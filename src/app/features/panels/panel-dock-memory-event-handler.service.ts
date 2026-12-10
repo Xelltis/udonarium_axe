@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { effect, inject, Injectable, untracked } from '@angular/core';
+import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
 import { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import {
@@ -91,6 +92,11 @@ interface StandingTool {
  * this screen, as a narrow one, nothing is remembered or forgotten, and what stands once it may be
  * again is docked again as come, a panel only where it comes back and has not been docked again
  * before.
+ *
+ * As this browser turns docking off (see `DockingChoiceService`), every panel and tool docked comes
+ * off its edge, to float where it stood before it was docked, and is remembered at that edge all the
+ * same. Turned on again, each docked again where it is remembered as it is come: a tool as always,
+ * and a panel taken off so as a panel coming back is, once.
  */
 @Injectable({ providedIn: 'root' })
 export class PanelDockMemoryEventHandlerService {
@@ -99,6 +105,7 @@ export class PanelDockMemoryEventHandlerService {
   private readonly layouts = inject(PanelLayoutStateService);
   private readonly document = inject(DOCUMENT);
   private readonly widgets = inject(WidgetLayoutService);
+  private readonly choice = inject(DockingChoiceService);
 
   private memory: DockMemory = readDockMemory(readLocal(STORAGE_KEYS.dockMemory));
   private settled: ToolsSettled = readToolsSettled(readLocal(STORAGE_KEYS.toolsSettled));
@@ -109,6 +116,8 @@ export class PanelDockMemoryEventHandlerService {
    * the docking code is at hand, and is not forgotten for that meanwhile.
    */
   private readonly comingBack = new Set<PanelService | DockTool>();
+  /** The panels taken off their edges as docking was turned off, each to be docked there again once it is turned on. */
+  private readonly setAside = new WeakSet<PanelService>();
   /** The panels that came back and were given their remembered edge once, docked there or not: never again. */
   private readonly givenBack = new WeakSet<PanelService>();
   /** The tools still to be shown as the first look has them, as they are docked (see `lookFirstTime`). */
@@ -120,7 +129,15 @@ export class PanelDockMemoryEventHandlerService {
       const tools = this.standingTools();
       const applying = this.layouts.applying() !== null;
       const allowed = this.dock.allowed();
-      untracked(() => (allowed ? this.follow(panels, tools, applying) : this.standAside()));
+      const chosen = this.choice.chosen();
+      untracked(() => {
+        if (allowed) {
+          this.follow(panels, tools, applying);
+          return;
+        }
+        if (!chosen) this.putAside();
+        this.standAside();
+      });
     });
   }
 
@@ -150,6 +167,27 @@ export class PanelDockMemoryEventHandlerService {
   }
 
   /**
+   * Takes every panel and tool docked off its edge, as docking is turned off, back where it floated
+   * before, leaving the memory of its edge alone; the room's panels among them are noted, to be docked
+   * there again as they come once docking is turned on (see `follow`).
+   */
+  private putAside(): void {
+    const frames = new Set<PanelFrame>();
+    for (const panel of this.panels.standingPanels()) {
+      const frame = panel.standingFrame;
+      if (!frame?.docking()) continue;
+      if (isStandingRoomPanel(panel.reopenName)) this.setAside.add(panel);
+      frames.add(frame);
+    }
+    for (const frame of frames) frame.undock();
+    const driver = this.dock.driver();
+    for (const tool of this.dock.tools()) {
+      const docking = tool.docking();
+      if (docking) driver?.undock(tool, docking.before);
+    }
+  }
+
+  /**
    * Leaves the memory alone while nothing may be docked on this screen, and takes all that stands
    * once it may again as come since it was last seen.
    */
@@ -169,7 +207,8 @@ export class PanelDockMemoryEventHandlerService {
     this.settle(comeTools.map((one) => one.tool.toolName()));
     if (applying) return;
     const panelsBack = comePanels.flatMap((one) => {
-      if (!one.panel.returnsToDock || this.givenBack.has(one.panel)) return [];
+      const asked = this.setAside.delete(one.panel) || (one.panel.returnsToDock && !this.givenBack.has(one.panel));
+      if (!asked) return [];
       this.givenBack.add(one.panel);
       const kept = one.dock ? undefined : this.memory.panels[one.name];
       return kept ? [{ ...one, kept }] : [];

@@ -365,6 +365,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('screenSettings', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),
   entry('screenSettings', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
   entry('screenSettings', 'denseLayout', 'density_small', { commands: ['denseLayout'], manual: 'screen#dense-layout' }),
+  entry('screenSettings', 'docking', 'view_sidebar', { commands: ['docking'], manual: 'screen#dock-off' }),
   entry('screenSettings', 'language', 'translate', { commands: ['language'], manual: 'screen' }),
   entry('screenSettings', 'pieceOverlays', 'label', {
     commands: ['nameLabels', 'resourceBars', 'buffs', 'speechBubbles', 'pieceActions', 'buffView', 'buffIconSize'],

@@ -1,5 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -42,6 +43,7 @@ class FakeFrame {
     dockInto(this, at);
     return true;
   });
+  undock = vi.fn(() => this.docking.set(null));
 }
 
 /**
@@ -93,6 +95,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
   const panelThicknessAt = (side: DockSide) => asked()[side] - toolRows()[side];
   const applying = signal<string | null>(null);
   const allowed = signal(true);
+  const chosen = signal(true);
   const stowed = signal<readonly DockSide[]>([]);
   const holding = signal<readonly DockSide[]>([]);
   const holdsPanel = (side: DockSide) => holding().includes(side);
@@ -107,6 +110,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
       return true;
     }),
     frameAt: (at: DockPlace) => stacked.get(at.side)?.[at.place] ?? null,
+    undock: vi.fn((one: Dockable) => one.docking.set(null)),
   };
   const fetched = signal<typeof driver | null>(driver);
   let fetch: () => void;
@@ -128,18 +132,21 @@ describe('PanelDockMemoryEventHandlerService', () => {
     toolRows.set({ left: 0, right: 0, top: 0, bottom: 0 });
     applying.set(null);
     allowed.set(true);
+    chosen.set(true);
     stowed.set([]);
     holding.set([]);
     stow.mockClear();
     fetched.set(driver);
     driver.setColumn.mockClear();
     driver.dock.mockClear();
+    driver.undock.mockClear();
     TestBed.configureTestingModule({});
     TestBed.overrideProvider(PanelService, { useValue: { standingPanels: () => standing() } });
     TestBed.overrideProvider(PanelDockService, {
       useValue: { driver: fetched, load, asked, panelThicknessAt, tools, allowed, isStowed, stow, holdsPanel },
     });
     TestBed.overrideProvider(PanelLayoutStateService, { useValue: { applying } });
+    TestBed.overrideProvider(DockingChoiceService, { useValue: { chosen } });
   });
 
   afterEach(() => {
@@ -419,6 +426,65 @@ describe('PanelDockMemoryEventHandlerService', () => {
     allowed.set(true);
     TestBed.tick();
     expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 });
+  });
+
+  describe('as this browser turns docking off and on again', () => {
+    function turn(on: boolean): void {
+      chosen.set(on);
+      allowed.set(on);
+      TestBed.tick();
+    }
+
+    it('takes every panel and tool docked off its edge, back where it floated, and leaves their edges remembered', () => {
+      const chat = new FakePanel('chatWindow');
+      const clock = new FakeTool('gameClock');
+      chat.frame.docking.set(dockedAt({ side: 'right', place: 1 }));
+      clock.docking.set(dockedAt({ side: 'right', place: 0 }));
+      tools.set([clock]);
+      asked.set({ left: 0, right: CHAT.columnWidth, top: 0, bottom: 0 });
+      start();
+      stand(chat);
+      const before = remembered();
+
+      turn(false);
+
+      expect(chat.frame.undock).toHaveBeenCalled();
+      expect(chat.frame.docking()).toBeNull();
+      expect(driver.undock).toHaveBeenCalledWith(clock, BOX);
+      expect(clock.docking()).toBeNull();
+      expect(remembered()).toEqual(before);
+    });
+
+    it('docks a panel taken off so at its edge again once docking is turned on, though it came back once before', () => {
+      remembering({ panels: { chatWindow: CHAT }, tools: {} });
+      const chat = new FakePanel('chatWindow');
+      asked.set({ left: 0, right: CHAT.columnWidth, top: 0, bottom: 0 });
+      start();
+      stand(chat);
+      expect(chat.frame.dockAt).toHaveBeenCalledTimes(1);
+
+      turn(false);
+      stacked.clear();
+      turn(true);
+
+      expect(chat.frame.dockAt).toHaveBeenCalledTimes(2);
+      expect(chat.frame.dockAt).toHaveBeenLastCalledWith({ side: 'right', place: 0 });
+    });
+
+    it('leaves a panel afloat that floated as docking was turned off, and one opened while it was off', () => {
+      remembering({ panels: { chatWindow: CHAT }, tools: {} });
+      const afloat = new FakePanel('inventory', false);
+      start();
+      stand(afloat);
+
+      turn(false);
+      const opened = new FakePanel('chatWindow', false);
+      stand(afloat, opened);
+      turn(true);
+
+      expect(afloat.frame.dockAt).not.toHaveBeenCalled();
+      expect(opened.frame.dockAt).not.toHaveBeenCalled();
+    });
   });
 
   it('docks a panel come again at a place past the second, where an edge holds many', () => {

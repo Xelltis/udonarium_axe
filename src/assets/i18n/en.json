@@ -7815,6 +7815,11 @@
           "summary": "Makes the menu column, the buttons of the GM and PL tools and the faces in the chat log smaller, so more of the table shows. Kept in this browser alone.",
           "keywords": "dense compact tight small smaller buttons padding density space"
         },
+        "docking": {
+          "name": "Docking",
+          "summary": "Turns docking panels and tools at the edges of the screen on or off. Off, whatever stood docked floats again and nothing docks however it is carried. Kept in this browser alone.",
+          "keywords": "docking dock edge side pin fix turn off disable float classic"
+        },
         "rendering": {
           "name": "Lighter drawing and quality",
           "summary": "When the screen is slow: draws the panels and effects more lightly, and lowers the quality of the table.",
@@ -8337,6 +8342,8 @@
       "sceneFollowsOff": "Toolbar scene: by hand only (click to follow the turn order)",
       "denseOn": "Dense layout: on (click to turn off)",
       "denseOff": "Dense layout: off (click to turn on)",
+      "dockingOn": "Docking: on (click to turn off)",
+      "dockingOff": "Docking: off (click to turn on)",
       "sheetSearch": "Search for a feature",
       "sheetRecent": "Used lately",
       "sheetFavorites": "Favourites",

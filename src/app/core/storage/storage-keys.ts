@@ -25,6 +25,7 @@ export const STORAGE_KEYS = {
   denseLayout: 'ui-dense-layout',
   djDeckOpen: 'mini-jukebox-dj-deck',
   dockMemory: 'ui-dock-memory',
+  docking: 'ui-docking',
   effectAutoPlay: 'axe.effect.autoPlay',
   effectLibrarySize: 'axe.effect.librarySize',
   featureGuideSeen: 'ui-feature-guide-seen',

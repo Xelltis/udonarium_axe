@@ -19,6 +19,7 @@ import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
+import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService, MotionSetting } from '@axe/application/ui/motion.service';
@@ -176,6 +177,7 @@ export class MenuCommandService {
   private readonly ruler = inject(RulerService);
   private readonly topDownLook = inject(TopDownLookService);
   private readonly dense = inject(DenseLayoutService);
+  private readonly docking = inject(DockingChoiceService);
 
   private readonly roomFiles = inject(RoomFilesService);
   private filePicker: (() => void) | null = null;
@@ -341,6 +343,8 @@ export class MenuCommandService {
           return this.overlay.speech() ? 'chat_bubble' : 'speaker_notes_off';
         case 'denseLayout':
           return this.dense.chosen() ? 'density_small' : 'density_medium';
+        case 'docking':
+          return this.docking.chosen() ? 'view_sidebar' : 'web_asset_off';
         default:
           return command.icon;
       }
@@ -398,6 +402,8 @@ export class MenuCommandService {
           return this.turnFocus.followsGathering() ? 'feature.turnFocus.gatherOn' : 'feature.turnFocus.gatherOff';
         case 'denseLayout':
           return this.dense.chosen() ? 'app.fab.denseOn' : 'app.fab.denseOff';
+        case 'docking':
+          return this.docking.chosen() ? 'app.fab.dockingOn' : 'app.fab.dockingOff';
         default:
           return command.labelKey;
       }
@@ -487,6 +493,8 @@ export class MenuCommandService {
         return this.topDownLook.chosen().labelsBelow;
       case 'denseLayout':
         return this.dense.chosen();
+      case 'docking':
+        return this.docking.chosen();
       case 'widgetPlToolbar':
         return this.widgets.plToolbar();
       case 'widgetGmToolbar':
@@ -668,6 +676,9 @@ export class MenuCommandService {
         return;
       case 'denseLayout':
         this.dense.toggle();
+        return;
+      case 'docking':
+        this.docking.toggle();
         return;
       case 'widgetPlToolbar':
         this.widgets.togglePlToolbar();
