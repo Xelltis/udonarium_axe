@@ -44,6 +44,11 @@
     </div>
   }
   <beat-light />
+  @defer (when portraitStage.staged()) {
+    <chat-portrait-stage />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @if (mobile.isActive()) {
     @if (!visualNovel.active()) {
       @defer (on immediate) {

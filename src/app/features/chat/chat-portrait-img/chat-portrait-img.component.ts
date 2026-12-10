@@ -5,16 +5,21 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -22,6 +27,7 @@ import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { portraitSlotLooks } from '@axe/domain/chat/portrait-slot-looks';
+import { showsStagedPortraits, stagedPortraitHeight } from '@axe/domain/chat/portrait-stage';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -55,16 +61,38 @@ export class ChatPortraitImageComponent {
   private readonly objectStore = inject(ObjectStore);
   private readonly imageStorage = inject(ImageStorage);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly dock = inject(PanelDockService);
+  private readonly stage = inject(PortraitStageService);
 
   readonly chatTabidentifier = input('');
   readonly isTilteTop = input(false);
   readonly dispByMouse = input(false);
+  /**
+   * Whether the portraits stand on the stage at the foot of the table, for the chats docked at an edge
+   * of the screen showing this tab, rather than in a window.
+   */
+  readonly staged = input(false);
 
   private readonly portraitAreaEl = viewChild.required<ElementRef>('portraitArea');
 
   readonly portraitAreaWidth = signal(0);
 
+  /**
+   * Whether the chat this stands in is docked at an edge of the screen, where its portraits stand on the
+   * stage at the foot of the table and not here: over its head there is no room, at an edge, nor
+   * beside its writing for a band of them.
+   */
+  private readonly dockedHere = computed(
+    () => !this.staged() && this.panelService.dockedAt() !== null && this.dock.allowed()
+  );
+
   constructor() {
+    effect(() => {
+      const standing = this.isTilteTop() && this.dockedHere();
+      const portraits = standing ? { tab: this.chatTabidentifier(), hovered: this.dispByMouse() } : null;
+      untracked(() => (portraits ? this.stage.stand(this, portraits) : this.stage.leave(this)));
+    });
+    inject(DestroyRef).onDestroy(() => this.stage.leave(this));
     afterNextRender(() => {
       this.portraitAreaWidth.set(this.portraitAreaEl().nativeElement.offsetWidth);
     });
@@ -99,14 +127,29 @@ export class ChatPortraitImageComponent {
   readonly portraitYPos = computed<number>(() => {
     this.chatTabListVersion();
     const h = this.chatTabList?.portraitHeight ?? 0;
-    if (!this.isPortraitInWindow()) return -h - 28;
+    if (!this.isPortraitInWindow() && !this.staged()) return -h - 28;
     return 0;
+  });
+
+  /** How tall the portraits stand: as set, and no taller than the table's part of the screen on the stage. */
+  private readonly standingHeight = computed<number>(() => {
+    this.chatTabListVersion();
+    const set = this.chatTabList?.portraitHeight ?? 0;
+    return this.staged() ? stagedPortraitHeight(set, this.dock.tableRange().height) : set;
   });
 
   readonly isPortraitDispMode = computed<boolean>(() => {
     this.chatTabListVersion();
     const chatTabList = this.chatTabList;
     if (!chatTabList) return false;
+    if (this.staged()) {
+      const settings = {
+        inWindow: chatTabList.isPortraitInWindow,
+        keepOutOfWindow: chatTabList.isKeepPortraitOutWindow,
+      };
+      return showsStagedPortraits(settings, this.stage.hovered(this.chatTabidentifier()));
+    }
+    if (this.dockedHere()) return false;
     const isTilteTop = this.isTilteTop();
     const dispFlag = (isTilteTop && !chatTabList.isPortraitInWindow) || (!isTilteTop && chatTabList.isPortraitInWindow);
     if (chatTabList.isKeepPortraitOutWindow) return dispFlag;
@@ -118,7 +161,6 @@ export class ChatPortraitImageComponent {
     this.chatTabListVersion();
     this.fileVer();
     const chatTab = this.chatTab;
-    const chatTabList = this.chatTabList;
     const slots: Omit<PortraitSlot, 'effects'>[] = [];
 
     for (let pos = 0; pos < PORTRAIT_COUNT; pos++) {
@@ -132,7 +174,7 @@ export class ChatPortraitImageComponent {
 
       let height = 0;
       if (chatTab?.portraitDisplayFlag && chatTab.isPortraitPosVisible(pos)) {
-        height = chatTabList?.portraitHeight ?? 0;
+        height = this.standingHeight();
       }
 
       slots.push({ pos, imageFileUrl, zIndex, opacity, height });
@@ -159,11 +201,9 @@ export class ChatPortraitImageComponent {
   }
 
   readonly bandHeight = computed<number>(() => {
-    if (!this.isPortraitInWindow() || this.vnMode.active()) return 0;
+    if ((!this.isPortraitInWindow() && !this.staged()) || this.vnMode.active()) return 0;
     if (!this.chatTab?.portraitDisplayFlag || !this.isPortraitDispMode()) return 0;
-    return this.portraitSlots().some((slot) => slot.imageFileUrl && 0 < slot.height)
-      ? (this.chatTabList?.portraitHeight ?? 0)
-      : 0;
+    return this.portraitSlots().some((slot) => slot.imageFileUrl && 0 < slot.height) ? this.standingHeight() : 0;
   });
 
   /**

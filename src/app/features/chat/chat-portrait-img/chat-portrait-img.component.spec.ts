@@ -1,9 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import type { PanelFrame } from '@axe/application/ui/panel.service';
+import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
+import type { DockSide } from '@axe/domain/ui/panel-dock';
 import { ChatPortraitImageComponent } from '@axe/features/chat/chat-portrait-img/chat-portrait-img.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
@@ -154,6 +159,132 @@ describe('ChatPortraitImageComponent', () => {
       chatTab.hidePortraitPos(0);
       await Promise.resolve();
       expect(component.bandHeight()).toBe(0);
+    });
+  });
+
+  describe('docked at an edge of the screen', () => {
+    let imageIdentifier: string;
+    let stage: PortraitStageService;
+
+    /** Stands the chat this is drawn in at an edge of the screen, or floats it where none is given. */
+    const dockAt = (side: DockSide | null) => {
+      const frame = { docking: () => (side ? { spot: { side } } : null), isFolded: () => false };
+      TestBed.inject(PanelService)['heldIn'].set(side ? (frame as unknown as PanelFrame) : null);
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    const drawnPortraits = () => (fixture.nativeElement as HTMLElement).querySelectorAll('.pos').length;
+
+    beforeEach(() => {
+      stage = TestBed.inject(PortraitStageService);
+      imageIdentifier = ImageStorage.instance.add('portrait-stage.png').identifier;
+      const identifiers = chatTab.imageIdentifier.slice();
+      identifiers[0] = imageIdentifier;
+      chatTab.imageIdentifier = identifiers;
+      ChatTabList.instance.portraitHeight = 200;
+      expect(TestBed.inject(PanelDockService).allowed()).toBe(true);
+    });
+
+    afterEach(() => {
+      dockAt(null);
+      ImageStorage.instance.delete(imageIdentifier);
+      ChatTabList.instance.isPortraitInWindow = false;
+      ChatTabList.instance.isKeepPortraitOutWindow = false;
+    });
+
+    it('stands the portraits over its head on the stage instead, with the pointer over it, until it floats again', () => {
+      ChatTabList.instance.isKeepPortraitOutWindow = true;
+      fixture.componentRef.setInput('isTilteTop', true);
+      fixture.componentRef.setInput('dispByMouse', true);
+      fixture.detectChanges();
+      expect(drawnPortraits()).toBe(1);
+
+      dockAt('top');
+      expect(stage.tabs()).toEqual([chatTab.identifier]);
+      expect(stage.hovered(chatTab.identifier)).toBe(true);
+      expect(component.isPortraitDispMode()).toBe(false);
+      expect(drawnPortraits()).toBe(0);
+
+      fixture.componentRef.setInput('dispByMouse', false);
+      TestBed.tick();
+      expect(stage.hovered(chatTab.identifier)).toBe(false);
+
+      dockAt(null);
+      expect(stage.staged()).toBe(false);
+      expect(drawnPortraits()).toBe(1);
+    });
+
+    it('takes the portraits off the stage as the chat goes', () => {
+      fixture.componentRef.setInput('isTilteTop', true);
+      dockAt('left');
+      expect(stage.staged()).toBe(true);
+
+      fixture.destroy();
+      expect(stage.staged()).toBe(false);
+    });
+
+    it('keeps no band over its writing while it is docked', async () => {
+      fixture.componentRef.setInput('dispByMouse', true);
+      ChatTabList.instance.isPortraitInWindow = true;
+      await Promise.resolve();
+      fixture.detectChanges();
+      expect(component.bandHeight()).toBe(200);
+
+      dockAt('bottom');
+      expect(component.bandHeight()).toBe(0);
+      expect(drawnPortraits()).toBe(0);
+      expect(stage.staged()).toBe(false);
+    });
+
+    describe('on the stage', () => {
+      beforeEach(() => {
+        fixture.componentRef.setInput('staged', true);
+        stage.stand(chatTab, { tab: chatTab.identifier, hovered: false });
+        fixture.detectChanges();
+      });
+
+      afterEach(() => stage.leave(chatTab));
+
+      it('shows them only while the pointer is over the docked chat, where neither setting keeps them shown', () => {
+        expect(component.bandHeight()).toBe(0);
+        expect(drawnPortraits()).toBe(0);
+
+        stage.stand(chatTab, { tab: chatTab.identifier, hovered: true });
+        fixture.detectChanges();
+        expect(component.bandHeight()).toBe(200);
+        expect(component.portraitYPos()).toBe(0);
+        expect(drawnPortraits()).toBe(1);
+      });
+
+      it('shows them always where the reader shows them in the window or keeps those out of it', async () => {
+        ChatTabList.instance.isKeepPortraitOutWindow = true;
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(component.bandHeight()).toBe(200);
+
+        ChatTabList.instance.isKeepPortraitOutWindow = false;
+        ChatTabList.instance.isPortraitInWindow = true;
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(component.bandHeight()).toBe(200);
+      });
+
+      it('stands them no taller than the table’s part of the screen', async () => {
+        ChatTabList.instance.isPortraitInWindow = true;
+        vi.spyOn(TestBed.inject(PanelDockService), 'tableRange').mockReturnValue({
+          left: 0,
+          top: 0,
+          right: 800,
+          bottom: 150,
+          width: 800,
+          height: 150,
+        });
+        ChatTabList.instance.portraitHeight = 201;
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(component.bandHeight()).toBe(150);
+        expect(component.portraitSlots()[0].height).toBe(150);
+      });
     });
   });
 });

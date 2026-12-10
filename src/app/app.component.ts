@@ -10,6 +10,7 @@ import {
 import { Title } from '@angular/platform-browser';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatFontService } from '@axe/application/chat/chat-font.service';
+import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
 import { DiceThrowService } from '@axe/application/dice/dice-throw.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
@@ -69,6 +70,7 @@ import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.compon
 import { CcfoliaRoomImportEventHandlerService } from '@axe/features/ccfolia-room-import/ccfolia-room-import-event-handler.service';
 import { PictureEffectChatEventHandlerService } from '@axe/features/character/picture-effect-chat/picture-effect-chat-event-handler.service';
 import { ResetUndoEventHandlerService } from '@axe/features/character/reset-undo/reset-undo-event-handler.service';
+import { ChatPortraitStageComponent } from '@axe/features/chat/chat-portrait-stage/chat-portrait-stage.component';
 import { ChatSettingsEventHandlerService } from '@axe/features/chat/chat-settings-event-handler.service';
 import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-event-handler.service';
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
@@ -186,6 +188,7 @@ import { version as APP_VERSION } from '@pkg';
     InterruptPromptComponent,
     SnackbarComponent,
     ChatTickerComponent,
+    ChatPortraitStageComponent,
     FabDrawerComponent,
     FeatureSearchComponent,
     UiPlaceSpotlightComponent,
@@ -209,6 +212,8 @@ export class AppComponent {
   protected readonly battleCutIn = inject(BattleCutInStateService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
+  /** The portraits of the chats docked at an edge, whose stage at the foot of the table is fetched the first time one stands. */
+  protected readonly portraitStage = inject(PortraitStageService);
   /** The brush that shapes the ground, whose band is fetched the first time it is taken up. */
   protected readonly groundBrush = inject(GroundBrushService);
   protected readonly ruler = inject(RulerService);
