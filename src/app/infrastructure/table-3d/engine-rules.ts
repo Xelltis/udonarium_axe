@@ -5,6 +5,7 @@ import {
   type DirectionalLight,
   type Frustum,
   type Layers,
+  Matrix4,
   type Mesh,
   type Object3D,
   type PointLight,
@@ -16,6 +17,36 @@ import {
 export function fieldOfViewDeg(heightPx: number, focalPx: number): number {
   return (2 * Math.atan(heightPx / 2 / focalPx) * 180) / Math.PI;
 }
+
+/** The box an orthographic camera sees, in the units of the space it looks through. */
+export interface OrthographicFrustum {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/**
+ * The box an orthographic camera sees through a box `width` by `height` on the page, with the stretch
+ * across the page taken out of the matrix that carries the scene into the camera's space and put into
+ * the box instead. A camera of three.js draws only the turn and the place of its matrix, leaving its
+ * scale out, so the scale an orthographic view zooms by would be lost; the box, `toCamera` changed in
+ * place to carry the scene without it, draws the scene as large as the matrix had it.
+ */
+export function orthographicFrustumOf(toCamera: Matrix4, width: number, height: number): OrthographicFrustum {
+  const e = toCamera.elements;
+  const acrossX = Math.hypot(e[0], e[4], e[8]) || 1;
+  const acrossY = Math.hypot(e[1], e[5], e[9]) || 1;
+  toCamera.premultiply(unstretch.makeScale(1 / acrossX, 1 / acrossY, 1));
+  return {
+    left: -width / 2 / acrossX,
+    right: width / 2 / acrossX,
+    top: height / 2 / acrossY,
+    bottom: -height / 2 / acrossY,
+  };
+}
+
+const unstretch = new Matrix4();
 
 /**
  * The finishing a scene is drawn through: the plan's, with the glow spilled only where anything

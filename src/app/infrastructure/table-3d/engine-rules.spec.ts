@@ -4,6 +4,7 @@ import {
   fieldOfViewDeg,
   finishingOf,
   nodeWornPictures,
+  orthographicFrustumOf,
   pictureKey,
   seenOrShadowSeen,
   shadowCastingPictures,
@@ -22,11 +23,14 @@ import {
   Frustum,
   Group,
   Layers,
+  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
+  OrthographicCamera,
   Plane,
   PlaneGeometry,
   PointLight,
+  Quaternion,
   Texture,
   Vector3,
 } from 'three/webgpu';
@@ -38,6 +42,46 @@ describe('fieldOfViewDeg', () => {
 
   it('sees narrower the further off the eye stands', () => {
     expect(fieldOfViewDeg(1000, 3000)).toBeLessThan(fieldOfViewDeg(1000, 1000));
+  });
+});
+
+describe('orthographicFrustumOf', () => {
+  const turned = new Matrix4().compose(
+    new Vector3(120, -40, -5000),
+    new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 6),
+    new Vector3(1, 1, 1)
+  );
+  const zoomed = (scale: number) => new Matrix4().makeScale(scale, scale, 1).multiply(turned);
+
+  const rounded = (numbers: Iterable<number>) => [...numbers].map((n) => Number(n.toFixed(9)) + 0);
+  const sides = (box: ReturnType<typeof orthographicFrustumOf>) => rounded([box.left, box.right, box.top, box.bottom]);
+
+  it('takes the stretch across the page out of the matrix and widens or narrows the box by it', () => {
+    const toCamera = zoomed(0.5);
+    expect(sides(orthographicFrustumOf(toCamera, 1600, 400))).toEqual([-1600, 1600, 400, -400]);
+    expect(rounded(toCamera.elements)).toEqual(rounded(turned.elements));
+  });
+
+  it('leaves a matrix with no stretch in it and its box as they are', () => {
+    const toCamera = turned.clone();
+    expect(sides(orthographicFrustumOf(toCamera, 1600, 400))).toEqual([-800, 800, 200, -200]);
+    expect(rounded(toCamera.elements)).toEqual(rounded(turned.elements));
+  });
+
+  it('has a camera of three.js draw a point where the stretched matrix puts it', () => {
+    const stretched = zoomed(0.586);
+    const toCamera = stretched.clone();
+    const camera = new OrthographicCamera(-1, 1, 1, -1, 100, 50000);
+    camera.matrixAutoUpdate = false;
+    Object.assign(camera, orthographicFrustumOf(toCamera, 1600, 400));
+    camera.updateProjectionMatrix();
+    camera.matrix.copy(toCamera).invert();
+    camera.updateMatrixWorld(true);
+    const point = new Vector3(300, 0, 250);
+    const drawn = point.clone().project(camera);
+    const meant = point.clone().applyMatrix4(stretched);
+    expect(drawn.x).toBeCloseTo(meant.x / 800, 9);
+    expect(drawn.y).toBeCloseTo(meant.y / 200, 9);
   });
 });
 

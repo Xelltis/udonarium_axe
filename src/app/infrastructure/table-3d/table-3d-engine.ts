@@ -36,6 +36,7 @@ import {
   fieldOfViewDeg,
   finishingOf,
   nodeWornPictures,
+  orthographicFrustumOf,
   pictureKey,
   seenOrShadowSeen,
   shadowCastingPictures,
@@ -774,12 +775,7 @@ class ThreeTableEngine implements Table3dEngine {
     eyeOfView.fromArray(view.eye as number[]);
     toCamera.makeTranslation(0, 0, -focal).premultiply(PAGE_UP).multiply(eyeOfView).multiply(BOARD_TO_SCENE);
     if (view.orthographic) {
-      Object.assign(this.orthographic, {
-        left: -view.width / 2,
-        right: view.width / 2,
-        top: view.height / 2,
-        bottom: -view.height / 2,
-      });
+      Object.assign(this.orthographic, orthographicFrustumOf(toCamera, view.width, view.height));
       this.orthographic.updateProjectionMatrix();
       this.camera = this.orthographic;
     } else {
