@@ -18,6 +18,11 @@ const pieces = (count: number, prefix = 'p') => Array.from({ length: count }, (_
 
 /** How tall the screen is in these tests. */
 const SCREEN = 600;
+/**
+ * What follows the turn order in its panel down to the panel's edge: the end that is dragged to make
+ * it shorter (20px), the dock's and the panel's padding (8px each) and the panel's edge (1px).
+ */
+const TRAILING = 37;
 const MOUSE: PointerEventInit = { pointerType: 'mouse' };
 const TOUCH: PointerEventInit = { pointerType: 'touch' };
 
@@ -126,12 +131,12 @@ describe('InventoryRoundViewComponent', () => {
     expect(parseFloat(face('p1').style.top)).toBe(DOCK_FACE + 10);
   });
 
-  it('lays every piece of a round of many on it, standing no longer than the screen leaves room for', () => {
+  it("lays every piece of a round of many on it, standing no longer than the screen leaves room for with the panel's end after it", () => {
     nextIdentifier.set('p11');
     const { root, strip, face } = render(40, 'p10');
 
     expect(root.querySelectorAll('[data-turn-piece]')).toHaveLength(40);
-    expect(parseFloat(strip().style.height)).toBeLessThanOrEqual(SCREEN - 12);
+    expect(parseFloat(strip().style.height)).toBeLessThanOrEqual(SCREEN - TRAILING);
     expect(face('p10').style.width).toBe(`${DOCK_FACE}px`);
     expect(face('p11').hasAttribute('data-next')).toBe(true);
     expect(parseFloat(face('p0').style.width)).toBeLessThan(DOCK_FACE);
@@ -145,7 +150,7 @@ describe('InventoryRoundViewComponent', () => {
     settle(fixture);
     settle(fixture);
 
-    expect(parseFloat(strip().style.height)).toBeLessThanOrEqual(SCREEN - 12);
+    expect(parseFloat(strip().style.height)).toBeLessThanOrEqual(SCREEN - TRAILING);
   });
 
   it('reads the room again a frame after a press is let go, and not for one let go of outside its panel', () => {

@@ -49,10 +49,11 @@ const PEEK_HALF_WIDTH = 120;
 /** How far a face drawn out keeps from the edge of the screen, in px. */
 const PEEK_EDGE = 8;
 /**
- * How far the turn order keeps from the edge of the screen it runs towards: room for the end that
- * is dragged to make it shorter, and the panel's own edge after it.
+ * How far the turn order keeps from the edge of the screen it runs towards: room for what follows it
+ * in the panel, the end that is dragged to make it shorter (20px), the dock's and the panel's
+ * padding (8px each) and the panel's edge (1px), and a gap left to the screen's edge after them.
  */
-const SCREEN_MARGIN = 32;
+const SCREEN_MARGIN = 40;
 /** How far beside the turn order a press may be drawn off and still point along it. */
 const CROSS_SLACK = 72;
 /** How far a press of a key moves the end of the turn order. */
