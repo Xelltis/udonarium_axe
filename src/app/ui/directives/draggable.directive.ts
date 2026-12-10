@@ -91,6 +91,15 @@ export class DraggableDirective {
     this.adjustPosition();
     this.settleLater();
   };
+  /**
+   * Keeps the browser from carrying off what lies under the pointer, an image, a link or words
+   * picked out, while the element is being carried: the browser looks for that where the pointer
+   * went down once it has moved, where the element carried there may no longer stand, and once it
+   * carries anything off the pointer is taken from the drag.
+   */
+  private callbackOnNativeDrag = (e: DragEvent) => {
+    if (this.begun && e.cancelable) e.preventDefault();
+  };
   private callbackOnOrientationChange = () =>
     setTimeout(() => {
       this.adjustPosition();
@@ -127,6 +136,7 @@ export class DraggableDirective {
 
   private initialize() {
     this.input = new InputHandler(this.elementRef.nativeElement);
+    this.elementRef.nativeElement.ownerDocument.addEventListener('dragstart', this.callbackOnNativeDrag, true);
     window.addEventListener('resize', this.callbackOnResize, false);
     window.addEventListener('orientationchange', this.callbackOnOrientationChange, false);
     this.input.onStart = (e) => this.onInputStart(e);
@@ -174,6 +184,7 @@ export class DraggableDirective {
    */
   destroy() {
     this.settleLater.cancel();
+    this.elementRef.nativeElement.ownerDocument.removeEventListener('dragstart', this.callbackOnNativeDrag, true);
     window.removeEventListener('resize', this.callbackOnResize, false);
     window.removeEventListener('orientationchange', this.callbackOnOrientationChange, false);
     if (this.input) this.input.destroy();

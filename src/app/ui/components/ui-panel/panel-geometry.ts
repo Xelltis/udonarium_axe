@@ -1,4 +1,5 @@
 import type { DockColumns } from '@axe/domain/ui/panel-dock';
+import { PANEL_BAR_PX, type PanelObstacle } from '@axe/domain/ui/tool-spread';
 
 /** Where a panel stands and how large it is, in pixels. */
 export interface PanelBox {
@@ -90,6 +91,35 @@ export function fenceShift(rect: ScreenRect, fence: PanelFence): { x: number; y:
     x: across(rect.left, rect.right, fence.left, fence.right),
     y: across(rect.top, rect.bottom, fence.top, fence.bottom),
   };
+}
+
+/**
+ * The fence a floating panel keeps within once the toolbars floating over the table are taken in (see
+ * `dockedFence`): its top brought down a gap below each toolbar that comes over the panel's bar where
+ * the fence draws the panel in, and below each one it comes over there in turn, so that no toolbar is
+ * left over its bar wherever the edges docked at put it.
+ */
+export function fenceBelowToolbars(
+  rect: ScreenRect,
+  fence: PanelFence,
+  toolbars: readonly PanelObstacle[],
+  gap: number
+): PanelFence {
+  let top = fence.top;
+  for (let round = 0; round <= toolbars.length; round++) {
+    const shift = fenceShift(rect, { ...fence, top });
+    const left = rect.left + shift.x;
+    const right = rect.right + shift.x;
+    const barTop = rect.top + shift.y;
+    const below = toolbars
+      .filter((bar) => bar.left < right && left < bar.left + bar.width)
+      .filter((bar) => bar.top < barTop + PANEL_BAR_PX && barTop < bar.top + bar.height)
+      .map((bar) => bar.top + bar.height + gap);
+    const lowered = Math.max(top, ...below);
+    if (lowered === top) break;
+    top = lowered;
+  }
+  return { ...fence, top };
 }
 
 /**

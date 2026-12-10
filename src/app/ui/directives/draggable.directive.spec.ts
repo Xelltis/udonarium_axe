@@ -211,6 +211,20 @@ describe('DraggableDirective', () => {
       expect(heard).toEqual(['start', 'end']);
     });
 
+    it('keeps the browser from carrying off what lies under the pointer while it is carried, and only then', () => {
+      const carriedOff = () => {
+        const drag = new Event('dragstart', { bubbles: true, cancelable: true });
+        document.body.dispatchEvent(drag);
+        return !drag.defaultPrevented;
+      };
+
+      expect(carriedOff()).toBe(true);
+      pressAt(10);
+      expect(carriedOff()).toBe(false);
+      letGo();
+      expect(carriedOff()).toBe(true);
+    });
+
     it('is given up when another button is pressed in the middle of it, and the release that follows ends nothing', () => {
       pressAt(10);
       pressAt(200, 2);

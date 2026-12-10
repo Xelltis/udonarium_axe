@@ -1151,28 +1151,67 @@ describe('a panel docked at a side of the screen', () => {
       expect(drawnAt(frame)).toEqual(moved);
     });
 
-    it('is drawn down below a toolbar floating over its bar, and back up once the toolbar is gone', () => {
-      const { frame } = openFrame('memo', { left: 400, top: 100, width: 360, height: 420 });
+    /** Stands a toolbar floating over the table in this box, spread with the other tools; answers how to take it away. */
+    function floatToolbar(box: DOMRect): () => void {
       const spread = TestBed.inject(TableToolSpread);
       const bar = document.createElement('div');
       bar.setAttribute(TOOLBAR_ATTRIBUTE, '');
-      Object.defineProperty(bar, 'offsetWidth', { value: 600 });
-      Object.defineProperty(bar, 'offsetHeight', { value: 46 });
-      vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 80, 600, 46));
+      Object.defineProperty(bar, 'offsetWidth', { value: box.width });
+      Object.defineProperty(bar, 'offsetHeight', { value: box.height });
+      vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(box);
       document.body.append(bar);
       const letGo = spread.register(bar);
-
       spread.spread();
       settle();
+      return () => {
+        letGo();
+        bar.remove();
+        spread.spread();
+        settle();
+      };
+    }
+
+    it('is drawn down below a toolbar floating over its bar, and back up once the toolbar is gone', () => {
+      const { frame } = openFrame('memo', { left: 400, top: 100, width: 360, height: 420 });
+
+      const takeAway = floatToolbar(new DOMRect(300, 80, 600, 46));
 
       expect(drawnAt(frame).top).toBe(80 + 46 + 8);
 
-      letGo();
-      bar.remove();
-      spread.spread();
-      settle();
+      takeAway();
 
       expect(drawnAt(frame).top).toBe(100);
+    });
+
+    it('is left where a hand carries it while a toolbar comes to float over where it stood, and stays where it is let go of', () => {
+      const { frame } = openFrame('memo', { left: 400, top: 100, width: 360, height: 420 });
+      const carried = frame.instance as unknown as Carried;
+      carried.onFrameDragStart({ target: barOf(frame), clientX: 500, clientY: 110 } as unknown as MouseEvent);
+      element(frame).style.top = '300px';
+
+      const takeAway = floatToolbar(new DOMRect(300, 80, 600, 46));
+
+      expect(drawnAt(frame).top).toBe(300);
+
+      carried.onFrameDragEnd();
+      settle();
+
+      expect(drawnAt(frame).top).toBe(300);
+      takeAway();
+    });
+
+    it('is drawn down below a toolbar floating over its bar from where a hand lets go of it', () => {
+      const { frame } = openFrame('memo', { left: 400, top: 300, width: 360, height: 420 });
+      const takeAway = floatToolbar(new DOMRect(300, 80, 600, 46));
+      const carried = frame.instance as unknown as Carried;
+      carried.onFrameDragStart({ target: barOf(frame), clientX: 500, clientY: 310 } as unknown as MouseEvent);
+      element(frame).style.top = '90px';
+
+      carried.onFrameDragEnd();
+      settle();
+
+      expect(drawnAt(frame).top).toBe(80 + 46 + 8);
+      takeAway();
     });
 
     it('is drawn as tall as the table’s part of the screen where it is taller, its bar at the top of it', () => {

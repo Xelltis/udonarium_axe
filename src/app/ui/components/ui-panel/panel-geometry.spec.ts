@@ -1,5 +1,6 @@
 import {
   dockedFence,
+  fenceBelowToolbars,
   fenceShift,
   fullScreenBox,
   leastSizeCorrection,
@@ -75,6 +76,43 @@ describe('fenceShift()', () => {
 
     expect(fenceShift(rect(1000, 700, 400, 300), leftOnly)).toEqual({ x: 0, y: 0 });
     expect(fenceShift(rect(100, -20, 400, 300), leftOnly)).toEqual({ x: 76, y: 0 });
+  });
+});
+
+describe('fenceBelowToolbars()', () => {
+  function rect(left: number, top: number, width: number, height: number) {
+    return { left, top, width, height, right: left + width, bottom: top + height };
+  }
+
+  const table = { left: 0, top: 376, right: 1280, bottom: 720 };
+  const topBand = dockedFence(table, { left: 0, top: 360, right: 0, bottom: 0 });
+  const GAP = 8;
+
+  it('leaves the fence as it is where no toolbar comes over the bar', () => {
+    expect(
+      fenceBelowToolbars(rect(650, 400, 630, 300), topBand, [{ left: 0, top: 600, width: 400, height: 46 }], GAP)
+    ).toEqual(topBand);
+  });
+
+  it('brings the top down below a toolbar over the bar where the panel stands', () => {
+    const open = dockedFence(table, { left: 0, top: 0, right: 0, bottom: 0 });
+
+    expect(
+      fenceBelowToolbars(rect(400, 100, 360, 420), open, [{ left: 300, top: 80, width: 600, height: 46 }], GAP).top
+    ).toBe(80 + 46 + GAP);
+  });
+
+  it('brings the top down below a toolbar over the bar where the docked edges draw the panel in, not where it stood', () => {
+    const bar = { left: 230, top: 380, width: 820, height: 46 };
+
+    expect(fenceBelowToolbars(rect(650, 112, 630, 500), topBand, [bar], GAP).top).toBe(380 + 46 + GAP);
+  });
+
+  it('brings it down below each toolbar it comes over in turn', () => {
+    const first = { left: 230, top: 380, width: 820, height: 46 };
+    const second = { left: 600, top: 430, width: 300, height: 100 };
+
+    expect(fenceBelowToolbars(rect(650, 112, 630, 500), topBand, [second, first], GAP).top).toBe(430 + 100 + GAP);
   });
 });
 
