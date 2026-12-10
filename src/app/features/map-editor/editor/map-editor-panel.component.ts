@@ -73,6 +73,7 @@ import {
 } from '@axe/infrastructure/map-editor/render-overlay';
 import { renderScene } from '@axe/infrastructure/map-editor/render-scene';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
+import { askPanelNarrowBelow } from '@axe/ui/components/ui-panel/panel-body';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -103,6 +104,12 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
 /** The margin round the map in the view, as the stage pads it. */
 const STAGE_MARGIN_PX = 40;
+/**
+ * How wide the editor must be to stand its columns side by side, in px: the tools, the settings and
+ * the layers as wide as they are drawn, and the map no less than 300 between them. Narrower, the
+ * columns stand one under another.
+ */
+const SIDE_BY_SIDE_FROM_PX = 56 + 230 + 210 + 300;
 
 const ERASER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -366,6 +373,7 @@ export class MapEditorPanelComponent {
   });
 
   constructor() {
+    askPanelNarrowBelow(() => SIDE_BY_SIDE_FROM_PX);
     inject(ShortcutScopeService).hold('mapEditor', this.destroyRef);
     this.state.layerNameOf = (kind, role) =>
       this.t(role === undefined ? `feature.mapEditor.layers.kinds.${kind}` : functionRoleLabelKey(role));

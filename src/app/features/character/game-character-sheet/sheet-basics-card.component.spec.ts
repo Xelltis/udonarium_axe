@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { SheetBasicsCardComponent } from '@axe/features/character/game-character-sheet/sheet-basics-card.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -25,6 +26,24 @@ describe('SheetBasicsCardComponent', () => {
     expect(root.classList).toContain('contents');
     expect(root.querySelector('[game-data-element]')).not.toBeNull();
     expect(root.innerHTML).toContain('見張り台');
+  });
+
+  it('shows the fields the app puts there under words for them, each telling the name it is referred to by', async () => {
+    const character = GameCharacter.create('見張り', 2, '');
+    fixture.componentRef.setInput('element', character.commonDataElement!);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const labels = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-reference-name]')
+    ).map((label) => ({ shown: label.textContent!.trim(), name: label.dataset['referenceName'] }));
+
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        { shown: '名前', name: 'name' },
+        { shown: '大きさ', name: 'size' },
+      ])
+    );
+    character.destroy();
   });
 
   it('stands where the sheet places it, keeping the look of a card', async () => {

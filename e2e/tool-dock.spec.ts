@@ -1,6 +1,17 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, dragDockEdge, waitAppReady } from './helpers';
+import { closeFabMenu, dragDockEdge, panelAtRest, takeSeat, waitAppReady } from './helpers';
+
+/**
+ * How far the island an edge is drawn as stands in from the edges of the screen, and the table in from
+ * the island, in px.
+ */
+const ISLAND_GAP = 8;
+
+/** Where the island an edge is drawn as stands, the tools docked there standing on it. */
+async function islandAt(page: Page, side: 'left' | 'right' | 'top' | 'bottom'): Promise<Box> {
+  return (await page.locator(`[data-testid="panel-dock-island"][data-side="${side}"]`).boundingBox())!;
+}
 
 /** Takes hold of a tool at a point of it, carries it to a point near an edge of the screen, and lets it go there. */
 async function carryTo(page: Page, grip: Locator, to: { x: number; y: number }): Promise<void> {
@@ -13,15 +24,13 @@ async function carryTo(page: Page, grip: Locator, to: { x: number; y: number }):
   await page.mouse.up();
 }
 
-/** Puts away the connection panel the room opens with, taking the seat of the game master first where asked. */
+/** Opens the app, taking the seat of the game master first where asked, with the menu closed. */
 async function settleIn(page: Page, asGameMaster = false): Promise<void> {
   await waitAppReady(page);
-  const connection = page.locator('ui-panel', { has: page.locator('peer-menu') });
   if (asGameMaster) {
-    await connection.getByRole('button', { name: /^\s*GM\s*$/ }).click();
+    await takeSeat(page, 'GM');
     await expect(page.locator('gm-toolbar [data-testid="gm-toolbar-fold"]')).toBeVisible({ timeout: 10000 });
   }
-  await connection.getByTestId('panel-close').dispatchEvent('click');
   await closeFabMenu(page);
 }
 
@@ -114,11 +123,13 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await carryTo(page, bar.getByText('GMツール'), { x: 640, y: 2 });
 
-    await expect.poll(async () => (await bar.boundingBox())?.y).toBe(0);
+    await expect.poll(async () => (await bar.boundingBox())?.y).toBe(ISLAND_GAP);
     const docked = (await bar.boundingBox())!;
-    expect(docked.x).toBe(0);
+    const island = await islandAt(page, 'top');
+    expect(docked.x).toBeGreaterThanOrEqual(island.x);
+    expect(docked.x + docked.width).toBeLessThanOrEqual(island.x + island.width);
     expect(docked.width).toBeCloseTo(Math.min(floating.width, page.viewportSize()!.width), 0);
-    await expect.poll(async () => (await table.boundingBox())?.y).toBeCloseTo(docked.height, 0);
+    await expect.poll(async () => (await table.boundingBox())?.y).toBeCloseTo(island.height + 2 * ISLAND_GAP, 0);
 
     await bar.getByText('GMツール').click({ button: 'right' });
     await page.locator('context-menu').getByText('ドッキング解除').click();
@@ -138,7 +149,7 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await bar.getByText('GMツール').click({ button: 'right' });
     await page.locator('context-menu').getByText('下にドッキング', { exact: true }).click();
-    await expect.poll(async () => bottomOf(await bar.boundingBox())).toBeCloseTo(height, 0);
+    await expect.poll(async () => bottomOf(await bar.boundingBox())).toBeCloseTo(height - ISLAND_GAP, 0);
 
     await page.locator('gm-toolbar button[title="ペルソナ（プレイヤー視点でレビュー）"]').click();
     const personas = page.locator('gm-toolbar .persona-dropdown');
@@ -147,7 +158,7 @@ test.describe('docking a tool at an edge of the screen', () => {
     await expect(page.locator('gm-toolbar').getByText('見学', { exact: true })).toBeVisible({ timeout: 5000 });
   });
 
-  test('docks the menu button down a column at the left with its list out, opens a small menu of it beside the column, offers the way off from its head, and pulls it off by a drag', async ({
+  test('docks the menu button down a column at the left with its list out, opens a small menu of it beside the column over a panel floating there, offers the way off from its head, and pulls it off by a drag', async ({
     page,
   }) => {
     await settleIn(page);
@@ -158,23 +169,39 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await carryTo(page, button, { x: 4, y: 400 });
 
-    await expect.poll(async () => (await menu.boundingBox())?.x).toBe(0);
+    await expect.poll(async () => (await menu.boundingBox())?.x).toBe(ISLAND_GAP);
     await expect(page.getByTestId('fab-entry-media')).toBeVisible();
-    const column = (await menu.boundingBox())!;
-    await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(column.width, 0);
+    const column = await islandAt(page, 'left');
+    await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(column.x + column.width + ISLAND_GAP, 0);
 
     await page.getByTestId('fab-entry-media').click();
     const small = page.getByTestId('fab-submenu-media');
-    await expect.poll(async () => (await small.boundingBox())?.x).toBeGreaterThanOrEqual(column.width);
+    await expect.poll(async () => (await small.boundingBox())?.x).toBeGreaterThanOrEqual(column.x + column.width);
+    const opened = (await small.boundingBox())!;
     await pressWhereDrawn(page, small.getByTestId('fab-entry-jukebox'));
-    await expect(page.locator('jukebox')).toBeVisible({ timeout: 10000 });
+    const jukebox = page.locator('jukebox');
+    await expect(jukebox).toBeVisible({ timeout: 10000 });
     await expect(small).toHaveCount(0);
+
+    const player = page.locator('[data-testid="ui-panel"]', { has: jukebox });
+    await panelAtRest(player);
+    const bar = (await player.getByTestId('panel-titlebar').first().boundingBox())!;
+    await page.mouse.move(bar.x + 40, bar.y + bar.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(opened.x + 40, opened.y + bar.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await panelAtRest(player);
+    expect(overlap((await player.boundingBox())!, opened)).toBe(true);
+    await page.getByTestId('fab-entry-media').click();
+    await expect(small).toBeVisible();
+    await pressWhereDrawn(page, small.getByTestId('fab-entry-jukebox'));
+    await expect(jukebox).toHaveCount(0);
 
     await button.click();
     await expect(page.getByTestId('fab-entry-media')).toBeVisible();
     const offered = page.locator('context-menu');
     await expect(offered.getByText('ドッキング解除')).toBeVisible();
-    await page.mouse.click(column.width + 300, 300);
+    await page.mouse.click(column.x + column.width + 300, 300);
     await expect(offered).toHaveCount(0);
 
     const grip = (await button.boundingBox())!;
@@ -185,6 +212,28 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await expect.poll(async () => (await table.boundingBox())?.x).toBe(0);
     await expect.poll(async () => (await menu.boundingBox())?.x).toBeGreaterThan(100);
+  });
+
+  test('opens a small menu of the menu docked down a column whole within a window too low for the column, its last button pressed', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await settleIn(page);
+    await closeChat(page);
+    const menu = page.getByTestId('fab-menu');
+
+    await carryTo(page, page.getByTestId('fab-toggle'), { x: 4, y: 300 });
+    await expect.poll(async () => (await menu.boundingBox())?.x).toBe(ISLAND_GAP);
+
+    await pressWhereDrawn(page, page.getByTestId('fab-entry-screenSettings'));
+    const small = page.getByTestId('fab-submenu-screenSettings');
+    await expect(small).toHaveAttribute('data-rows', /^\d+$/);
+    const opened = (await small.boundingBox())!;
+    expect(opened.y).toBeGreaterThanOrEqual(0);
+    expect(opened.y + opened.height).toBeLessThanOrEqual(560);
+
+    await pressWhereDrawn(page, small.getByTestId('fab-panel-layouts'));
+    await expect(page.getByTestId('panel-layout-panel')).toBeVisible({ timeout: 10000 });
   });
 
   test('docks the menu button across a band at the bottom from its right click, and opens a small menu of it over the band', async ({
@@ -198,8 +247,8 @@ test.describe('docking a tool at an edge of the screen', () => {
     await page.getByTestId('fab-toggle').click({ button: 'right' });
     await page.locator('context-menu').getByText('下にドッキング', { exact: true }).click();
 
-    await expect.poll(async () => bottomOf(await menu.boundingBox())).toBeCloseTo(height, 0);
-    const band = (await menu.boundingBox())!;
+    await expect.poll(async () => bottomOf(await menu.boundingBox())).toBeCloseTo(height - ISLAND_GAP, 0);
+    const band = await islandAt(page, 'bottom');
 
     await page.getByTestId('fab-entry-media').click();
     const small = page.getByTestId('fab-submenu-media');

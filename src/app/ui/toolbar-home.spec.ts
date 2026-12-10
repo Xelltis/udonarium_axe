@@ -1,4 +1,4 @@
-import { NO_DOCK_COLUMNS, type TableRange, tableRangeOf } from '@axe/domain/ui/panel-dock';
+import { DOCK_ISLAND_GAP_PX, NO_DOCK_COLUMNS, type TableRange, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
 import { PUT_BY_HAND_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 import { ToolbarHome, toolbarLeft, toolbarRoom, toolbarTop } from '@axe/ui/toolbar-home';
@@ -116,6 +116,19 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('220px');
   });
 
+  it('puts a toolbar first where a hand last put it in this browser, marked as put there, and moved in from there as it must be', () => {
+    const home = new ToolbarHome(wholeWindow, () => false, { left: 206, top: 300 });
+    const element = bar(1000);
+
+    home.settle(element);
+    expect([element.style.left, element.style.top]).toEqual(['206px', '300px']);
+    expect(element.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(true);
+
+    widen(element, 1300);
+    home.settle(element);
+    expect(element.style.left).toBe('132px');
+  });
+
   it('moves a toolbar in while it is too wide for where it was put, and back once it fits there again', () => {
     const { home, element } = put(206, 1000);
 
@@ -154,6 +167,34 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('40px');
   });
 
+  it('keeps a hand holding a toolbar followed again as the room it has changes, and takes where it was let go', () => {
+    const home = new ToolbarHome(wholeWindow);
+    const element = bar(1000);
+    stops.push(home.follow(element));
+
+    home.hold(element, new Event('mousedown'));
+    stops.push(home.follow(element));
+    element.style.left = '40px';
+    element.style.top = '300px';
+    home.release(element);
+
+    expect([element.style.left, element.style.top]).toEqual(['40px', '300px']);
+  });
+
+  it('lets go of a toolbar drawn as another element, which is settled where it was put', () => {
+    const home = new ToolbarHome(wholeWindow);
+    const first = bar(1000);
+    stops.push(home.follow(first));
+    home.hold(first, new Event('mousedown'));
+
+    const again = bar(1000);
+    stops.push(home.follow(again));
+    again.style.left = '40px';
+    home.release(again);
+
+    expect(again.style.left).toBe('220px');
+  });
+
   it('draws a toolbar let go against the edge in from it as it is let go', () => {
     const { home, element } = put(206, 1000);
 
@@ -163,6 +204,8 @@ describe('ToolbarHome', () => {
   });
 
   describe('beside panels docked at the sides', () => {
+    /** How far in from a docked column or band the table begins: the gaps either side of its island. */
+    const GAPS = 2 * DOCK_ISLAND_GAP_PX;
     let columns = NO_DOCK_COLUMNS;
     const docked = (): TableRange => tableRangeOf({ width: window.innerWidth, height: window.innerHeight }, columns);
 
@@ -175,7 +218,8 @@ describe('ToolbarHome', () => {
 
       home.settle(element);
 
-      expect(element.style.left).toBe('720px');
+      const table = docked();
+      expect(element.style.left).toBe(`${(table.left + table.right - 300) / 2}px`);
     });
 
     it('draws a toolbar in from panels docked over where it was put, and back there once they are gone', () => {
@@ -186,7 +230,7 @@ describe('ToolbarHome', () => {
 
       columns = { left: 300, right: 0, top: 0, bottom: 0 };
       home.settle(element);
-      expect(element.style.left).toBe('308px');
+      expect(element.style.left).toBe(`${300 + GAPS + 8}px`);
 
       columns = NO_DOCK_COLUMNS;
       home.settle(element);
@@ -201,7 +245,7 @@ describe('ToolbarHome', () => {
 
       columns = { left: 0, right: 0, top: 200, bottom: 0 };
       home.settle(element);
-      expect(element.style.top).toBe('208px');
+      expect(element.style.top).toBe(`${200 + GAPS + 8}px`);
 
       home.hold(element, new Event('mousedown'));
       home.release(element);

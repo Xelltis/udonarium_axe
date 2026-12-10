@@ -3,7 +3,12 @@ import { SPREAD_GAP_PX } from '@axe/domain/ui/tool-spread';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { DOCKED_TOOL_ATTRIBUTE } from '@axe/ui/directives/tool-dock.directive';
 import { TableToolSpread } from '@axe/ui/table-tool-spread';
-import { DRAGGED_ATTRIBUTE, PUT_BY_HAND_ATTRIBUTE, TABLE_ANCHOR_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
+import {
+  DRAGGED_ATTRIBUTE,
+  PUT_BY_HAND_ATTRIBUTE,
+  TABLE_ANCHOR_ATTRIBUTE,
+  TOOLBAR_ATTRIBUTE,
+} from '@axe/ui/tool-spread-marks';
 
 describe('TableToolSpread', () => {
   let spread: TableToolSpread;
@@ -30,8 +35,8 @@ describe('TableToolSpread', () => {
     Object.defineProperty(element, 'offsetWidth', { value: width });
     Object.defineProperty(element, 'offsetHeight', { value: height });
     vi.spyOn(element, 'getBoundingClientRect').mockImplementation(() => {
-      const down = Number.parseFloat(element.style.translate.split(' ')[1] ?? '') || 0;
-      return new DOMRect(left, top + down, width, height);
+      const [across = 0, down = 0] = element.style.translate.split(' ').map((part) => Number.parseFloat(part) || 0);
+      return new DOMRect(left + across, top + down, width, height);
     });
     document.body.append(element);
     tools.push(element);
@@ -96,7 +101,17 @@ describe('TableToolSpread', () => {
     expect(drawnIn.style.translate).toBe(`0px ${100 + SPREAD_GAP_PX - 50}px`);
   });
 
-  it('waits on no frame while nothing is docked and no tool is drawn moved', () => {
+  it('draws a tool moved by whole pixels, however far a fraction of a pixel puts it', () => {
+    dockStandIns({ right: 660 });
+    tool(0, 0, 300, 100, PUT_BY_HAND_ATTRIBUTE);
+    const drawnIn = tool(0, 50.25, 300, 100);
+
+    spread.spread();
+
+    expect(drawnIn.style.translate).toBe(`0px ${Math.round(100 + SPREAD_GAP_PX - 50.25)}px`);
+  });
+
+  it('waits on no frame while nothing is docked, no panel stands and no tool is drawn moved', () => {
     vi.useFakeTimers();
     tool(0, 0, 300, 100, PUT_BY_HAND_ATTRIBUTE);
     tool(0, 50, 300, 100);
@@ -114,5 +129,72 @@ describe('TableToolSpread', () => {
     letGo.pop()!();
 
     expect(drawnIn.style.translate).toBe('');
+  });
+  describe('beside the panels floating over the table', () => {
+    /** A panel's frame standing at a box, taking room there, watched for the tools to keep out of its way. */
+    function panel(left: number, top: number, width: number, height: number, ...marks: string[]): () => void {
+      const element = document.createElement('div');
+      element.setAttribute('data-panel-frame', '');
+      for (const mark of marks) element.setAttribute(mark, '');
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(left, top, width, height));
+      document.body.append(element);
+      tools.push(element);
+      return spread.watchPanel(element);
+    }
+
+    it('draws a tool over a panel just past it, whichever way moves it least, and back once the panel goes', () => {
+      const banner = tool(390, 75, 520, 56);
+      const gone = panel(0, 0, 420, 300);
+
+      spread.spread();
+
+      expect(banner.style.translate).toBe(`${420 + SPREAD_GAP_PX - 390}px 0px`);
+
+      gone();
+      spread.spread();
+
+      expect(banner.style.translate).toBe('');
+    });
+
+    it('leaves a tool drawn where it already stands alone, read as the browser writes the move back', () => {
+      const banner = tool(390, 75, 520, 56);
+      panel(0, 0, 420, 300);
+      spread.spread();
+      banner.style.translate = `${420 + SPREAD_GAP_PX - 390}px`;
+      const writes = new MutationObserver(() => {});
+      writes.observe(banner, { attributes: true, attributeFilter: ['style'] });
+
+      spread.spread();
+
+      expect(writes.takeRecords()).toEqual([]);
+      writes.disconnect();
+    });
+
+    it('leaves a toolbar over a panel where it stands, and tells where it stands for the panel to make way', () => {
+      const bar = tool(100, 60, 600, 46, TOOLBAR_ATTRIBUTE);
+      panel(200, 80, 420, 300);
+
+      spread.spread();
+
+      expect(bar.style.translate).toBe('');
+      expect(spread.toolbars()).toEqual([
+        { id: expect.any(Number), left: 100, top: 60, width: 600, height: 46, fixed: false },
+      ]);
+    });
+
+    it('leaves out a panel docked, being dragged or taking no room', () => {
+      const banner = tool(390, 75, 520, 56);
+      panel(0, 0, 420, 300, 'data-panel-docked');
+      panel(0, 0, 420, 300, DRAGGED_ATTRIBUTE);
+      const free = document.createElement('div');
+      vi.spyOn(free, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 420, 300));
+      document.body.append(free);
+      tools.push(free);
+      letGo.push(spread.watchPanel(free));
+
+      spread.spread();
+
+      expect(banner.style.translate).toBe('');
+    });
   });
 });

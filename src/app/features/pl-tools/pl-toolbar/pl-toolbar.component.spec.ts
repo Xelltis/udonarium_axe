@@ -35,11 +35,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 describe('PlToolbarComponent', () => {
   let component: PlToolbarComponent;
   let fixture: ComponentFixture<PlToolbarComponent>;
-  let panelStub: { open: ReturnType<typeof vi.fn>; openLazy: ReturnType<typeof vi.fn> };
+  let panelStub: {
+    open: ReturnType<typeof vi.fn>;
+    openLazy: ReturnType<typeof vi.fn>;
+    standingPanels: () => readonly PanelService[];
+  };
   let objectChange: ObjectChangeService;
 
   beforeEach(async () => {
-    panelStub = { open: vi.fn(), openLazy: vi.fn() };
+    panelStub = { open: vi.fn(), openLazy: vi.fn(), standingPanels: () => [] };
     await TestBed.configureTestingModule({
       imports: [PlToolbarComponent],
       providers: [...TEST_PROVIDERS],
@@ -601,14 +605,15 @@ describe('PlToolbarComponent', () => {
       expect(TestBed.inject(FirstPersonService).showing()).toBe(false);
     });
 
-    it('leaves the view again on the same button', async () => {
+    it('leaves the view again on the same button, framed and said in use while the view stands', async () => {
       const piece = pieceNamed('斥候');
       const first = TestBed.inject(FirstPersonService);
       first.enterSeat(piece.identifier);
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(button().title).toBe('卓に戻る');
+      expect(button().title).toBe('ダンジョンドリィマスターモード（使用中）');
+      expect(button().querySelector('[data-command-mark="held"]')).not.toBeNull();
 
       button().click();
       fixture.detectChanges();

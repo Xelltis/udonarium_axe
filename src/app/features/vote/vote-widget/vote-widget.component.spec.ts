@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -10,6 +11,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { Vote } from '@axe/domain/vote/vote';
 import { VoteWidgetComponent } from '@axe/features/vote/vote-widget/vote-widget.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 
 interface ComponentInternals {
   isCollapsed: { set: (value: boolean) => void };
@@ -119,6 +121,23 @@ describe('VoteWidgetComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid="vote-widget-abstain"]')).not.toBeNull();
+  });
+
+  it('shows its choices while it is docked, where the head it is drawn with folds it in place of its own button', () => {
+    create();
+    internals.toggleCollapsed();
+    fixture.detectChanges();
+    const toolDock = fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective);
+
+    toolDock.docking.set({ spot: { side: 'right', order: 0 }, before: { left: 0, top: 0, width: 360, height: 200 } });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="vote-widget-abstain"]')).not.toBeNull();
+
+    toolDock.docking.set(null);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="vote-widget-abstain"]')).toBeNull();
   });
 
   it('answers into the tab the vote started in', () => {

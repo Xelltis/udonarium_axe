@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
@@ -249,10 +250,12 @@ describe('MenuCommandService', () => {
       vi.spyOn(firstPerson, 'forced').mockImplementation(() => forced);
     });
 
-    it('sits among the table tools in the drawer', () => {
-      const table = commands.viewOf(defaultMenuLayout('fab')).find((node) => node.id === 'table') as MenuGroupView;
+    it('sits among movement and battle in the drawer', () => {
+      const movement = commands
+        .viewOf(defaultMenuLayout('fab'))
+        .find((node) => node.id === 'movement') as MenuGroupView;
 
-      expect(table.entries.map((entry) => entry.command.key)).toContain('firstPersonView');
+      expect(movement.entries.map((entry) => entry.command.key)).toContain('firstPersonView');
     });
 
     it('takes up the view at once from the one piece there is to look out of', () => {
@@ -283,13 +286,14 @@ describe('MenuCommandService', () => {
       expect(enter).toHaveBeenCalledWith('b');
     });
 
-    it('leaves the view it stands in, and reads as lit while it does', () => {
+    it('leaves the view it stands in, named as itself and marked as a tool in use while it does', () => {
       showing = true;
       const exit = vi.spyOn(firstPerson, 'exitSeat').mockImplementation(() => {});
       const command = commandOf('firstPersonView');
 
-      expect(commands.labelKeyOf(command)).toBe('app.fab.firstPersonExit');
+      expect(commands.labelKeyOf(command)).toBe('app.fab.firstPersonEnter');
       expect(commands.litOf(command)).toBe(true);
+      expect(commands.markOnOf(command)).toBe(true);
       commands.run(command);
       expect(exit).toHaveBeenCalled();
     });
@@ -315,6 +319,62 @@ describe('MenuCommandService', () => {
       expect(commands.offers(command)).toBe(true);
       seatAs(PeerRole.Guest);
       expect(commands.offers(command)).toBe(false);
+    });
+  });
+
+  describe('how its button marks what pressing it leaves standing', () => {
+    const ONE_OF_EACH = {
+      nodes: [
+        { id: 'inventory', command: 'inventory' },
+        { id: 'buffs', command: 'buffs' },
+        { id: 'ruler', command: 'ruler' },
+        { id: 'save', command: 'save' },
+      ],
+    };
+
+    function entryFor(key: string) {
+      return commands.entriesOf(ONE_OF_EACH).find((entry) => entry.command.key === key)!;
+    }
+
+    beforeEach(() => seatAs(PeerRole.Player));
+
+    it('marks an entry by what it opens, switches, takes in hand or only does', () => {
+      expect(commands.entriesOf(ONE_OF_EACH).map((entry) => entry.mark)).toEqual(['panel', 'switch', 'tool', 'none']);
+    });
+
+    it('marks a panel as open while one stands by its name, and not before', () => {
+      const standing = vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockReturnValue(false);
+      expect(entryFor('inventory').markOn).toBe(false);
+
+      standing.mockReturnValue(true);
+      expect(entryFor('inventory').markOn).toBe(true);
+      expect(standing).toHaveBeenCalledWith('inventory');
+    });
+
+    it('marks a switch as standing at the way it says it stands', () => {
+      const overlay = TestBed.inject(PieceOverlayPreferenceService);
+      const shown = overlay.buffs();
+
+      expect(entryFor('buffs').markOn).toBe(shown);
+      commands.run(commandOf('buffs'));
+      expect(entryFor('buffs').markOn).toBe(!shown);
+    });
+
+    it('marks a tool as in hand while it is held, and says it is in use after its name', () => {
+      const ruler = TestBed.inject(RulerService);
+      ruler.inHand.set(false);
+      expect(entryFor('ruler').markOn).toBe(false);
+      expect(commands.entryLabel(entryFor('ruler'))).toBe('物差し');
+
+      ruler.inHand.set(true);
+      expect(entryFor('ruler').markOn).toBe(true);
+      expect(commands.entryLabel(entryFor('ruler'))).toBe('物差し（使用中）');
+      expect(commands.markedLabel(commandOf('ruler'), '物差し')).toBe('物差し（使用中）');
+      expect(commands.markedLabel(commandOf('buffs'), 'バフ')).toBe('バフ');
+    });
+
+    it('marks nothing on what only does something', () => {
+      expect(entryFor('save').markOn).toBe(false);
     });
   });
 
@@ -380,7 +440,7 @@ describe('MenuCommandService', () => {
       seatAs(PeerRole.Guest);
       const preference = TestBed.inject(TurnFocusPreferenceService);
       const gather = commandOf('viewGather');
-      const display = defaultMenuLayout('fab').nodes.find((node) => node.id === 'display');
+      const characters = defaultMenuLayout('fab').nodes.find((node) => node.id === 'character');
 
       expect(commands.labelKeyOf(gather)).toBe('feature.turnFocus.gatherOn');
       expect(commands.run(gather)).toBe('done');
@@ -390,7 +450,7 @@ describe('MenuCommandService', () => {
       expect(localStorage.getItem(STORAGE_KEYS.viewGather)).toBe('off');
       commands.run(gather);
       expect(preference.followsGathering()).toBe(true);
-      expect(menuItemsOf({ nodes: [display!] }).map((held) => held.command)).toEqual(
+      expect(menuItemsOf({ nodes: [characters!] }).map((held) => held.command)).toEqual(
         expect.arrayContaining(['turnFocus', 'viewGather'])
       );
       localStorage.removeItem(STORAGE_KEYS.viewGather);
@@ -411,13 +471,13 @@ describe('MenuCommandService', () => {
       expect(preference.own()).toEqual({ northUp: true, bare: false, labelsBelow: false });
     });
 
-    it('switches the dense layout for anybody from the display menu, writing it down, and offers it on no small screen', () => {
+    it('switches the dense layout for anybody from this screen’s settings, writing it down, and offers it on no small screen', () => {
       localStorage.removeItem(STORAGE_KEYS.denseLayout);
       seatAs(PeerRole.Guest);
       const dense = commandOf('denseLayout');
-      const display = defaultMenuLayout('fab').nodes.find((node) => node.id === 'display');
+      const settings = defaultMenuLayout('fab').nodes.find((node) => node.id === 'screenSettings');
 
-      expect(menuItemsOf({ nodes: [display!] }).map((held) => held.command)).toContain('denseLayout');
+      expect(menuItemsOf({ nodes: [settings!] }).map((held) => held.command)).toContain('denseLayout');
       expect(commands.litOf(dense)).toBe(false);
       expect(commands.labelKeyOf(dense)).toBe('app.fab.denseOff');
       expect(commands.run(dense)).toBe('done');

@@ -20,7 +20,7 @@ import { forgetWithheldTable } from '@axe/domain/peer/withheld-table';
 import { resetChatBubbleBaseTone } from '@axe/domain/ui/chat-bubble-base';
 import { ComponentResources } from '@axe/testing/component-resources';
 import { lowerTimerFlags } from '@axe/testing/timer-flags';
-import { callOffWaitingTimers, keepWaitingTimers } from '@axe/testing/waiting-timers';
+import { callOffWaitingTimers, keepWaitingTimers, putBackTimers } from '@axe/testing/waiting-timers';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
@@ -319,6 +319,11 @@ afterAll(() => {
   callOffWaitingTimers();
   lowerTimerFlags();
 });
+
+// A fake clock left running, or a spy that kept a fake clock's setInterval on after the clock was
+// put away, leaves every test after it on a clock that never moves, in other files too. Each test
+// starts on the page's own timers.
+beforeEach(() => putBackTimers());
 
 // The dice bot starts fetching the dice library as it is first imported and waits for it nowhere, so
 // the library may be evaluated in the middle of whichever test the worker has reached. Evaluated

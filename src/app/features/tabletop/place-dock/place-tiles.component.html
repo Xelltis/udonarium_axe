@@ -36,7 +36,7 @@
   </div>
 } @else {
   <div
-    class="docked-band:auto-cols-20 docked-band:grid-flow-col docked-band:grid-cols-none docked-band:grid-rows-2 grid grid-cols-2 gap-0.5"
+    class="docked-band:auto-cols-20 docked-band:grid-flow-col docked-band:grid-cols-none docked-band:grid-rows-2 docked-column:grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] grid grid-cols-2 gap-0.5"
     data-testid="place-tiles"
   >
     @for (entry of entries(); track entry.id) {

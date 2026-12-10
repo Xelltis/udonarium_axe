@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closePanels, createCharacter, idle, openPanel, waitAppReady } from './helpers';
+import { closePanels, createCharacter, idle, openPanel, panelAtRest, waitAppReady } from './helpers';
 import { idsOf } from './piece-helpers';
 
 /**
@@ -298,12 +298,20 @@ test.describe('the list of effects', () => {
     await expect(panel.locator('[data-effect-tile]').first()).toBeVisible();
   });
 
-  test('comes back at the size it was left at, and from a size kept too small at the size it first opens at', async ({
+  test('comes back at the size it was left at, and with no place kept for it, from a size kept too small at the size it first opens at', async ({
     page,
   }) => {
     await waitAppReady(page);
     const panel = await openEffectLibrary(page);
     const frame = frameOf(page, panel);
+    // It opens in the clear, which may be against the right edge; it is carried off it first, to
+    // have room to be made wider.
+    const bar = (await frame.getByTestId('panel-titlebar').first().boundingBox())!;
+    await page.mouse.move(bar.x + 40, bar.y + bar.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bar.x + 40 - 300, bar.y + bar.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await panelAtRest(frame);
     const grip = (await frame.locator('.ui-resize-handler-se').boundingBox())!;
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
@@ -322,7 +330,14 @@ test.describe('the list of effects', () => {
     });
 
     await frameOf(page, page.locator('effect-library-panel')).getByTestId('panel-close').dispatchEvent('click');
-    await page.evaluate((key) => localStorage.setItem(key, '{"width":120,"height":90}'), SIZE_KEY);
+    // The place it was left at wins over the size it keeps of its own; with that place forgotten, it
+    // opens at the size of its own, which is kept too small here.
+    await page.evaluate((key) => {
+      localStorage.setItem(key, '{"width":120,"height":90}');
+      localStorage.removeItem('ui-panel-places');
+    }, SIZE_KEY);
+    await page.reload();
+    await waitAppReady(page);
     const reset = (await frameOf(page, await openEffectLibrary(page)).boundingBox())!;
     expect({ width: Math.round(reset.width), height: Math.round(reset.height) }).toEqual(FIRST_SIZE);
   });

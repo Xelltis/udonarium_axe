@@ -1,5 +1,8 @@
 <div class="contents" [attr.inert]="isReadOnly() ? '' : null">
-  <div class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3">
+  <div
+    data-panel-card
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
+  >
     <div class="flex min-w-0 items-baseline justify-between gap-2">
       <span class="text-ui-muted text-[11px] font-semibold tracking-[0.06em] uppercase">{{
         'feature.roomSettings.sectionRound' | transloco
@@ -105,6 +108,7 @@
 
 <div class="contents" [attr.inert]="isSharedReadOnly() ? '' : null">
   <div
+    data-panel-card
     class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
     data-testid="room-settings-turn-sound"
   >

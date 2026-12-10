@@ -2,9 +2,14 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PanelDockService, TABLE_LEFT_PROPERTY, TABLE_RIGHT_PROPERTY } from '@axe/application/ui/panel-dock.service';
-import { PANEL_DOCK_DRIVER_LOADER, type PanelDockDriver } from '@axe/application/ui/panel-dock-driver';
+import {
+  type DockableFrame,
+  PANEL_DOCK_DRIVER_LOADER,
+  type PanelDockDriver,
+} from '@axe/application/ui/panel-dock-driver';
 import { COMPACT_VIEWPORT_QUERY, ViewportService } from '@axe/application/ui/viewport.service';
 import {
+  DOCK_ISLAND_GAP_PX,
   DOCK_SCREEN_LEAST_PX,
   DOCK_STOWED_PX,
   DOCK_TABLE_LEAST_PX,
@@ -12,6 +17,9 @@ import {
   type PanelDocking,
 } from '@axe/domain/ui/panel-dock';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
+
+/** How far the table stands in beside a column, past the column itself: the gaps either side of its island. */
+const GAPS = 2 * DOCK_ISLAND_GAP_PX;
 
 describe('PanelDockService', () => {
   const compact = signal(false);
@@ -42,6 +50,19 @@ describe('PanelDockService', () => {
       undock: () => docking.set(null),
       leave,
     };
+  }
+
+  /** A tool docked at a side, laid out at the size given, standing at the order given there. */
+  function toolAt(dock: PanelDockService, side: DockSide, size: { width: number; height: number }, order = 0) {
+    const docking: PanelDocking = { spot: { side, order }, before: { left: 40, top: 60, ...size } };
+    return dock.register({
+      docking: () => docking,
+      isFolded: () => false,
+      toolName: () => `tool-${order}`,
+      toolTitle: () => `tool ${order}`,
+      toolWidth: () => size.width,
+      toolHeight: () => size.height,
+    } as DockableFrame);
   }
 
   function written(): { left: string; right: string } {
@@ -76,8 +97,15 @@ describe('PanelDockService', () => {
     TestBed.tick();
 
     expect(dock.docked()).toBe(true);
-    expect(dock.tableRange()).toEqual({ left: 300, top: 0, right: 1080, bottom: 800, width: 780, height: 800 });
-    expect(written()).toEqual({ left: '300px', right: '200px' });
+    expect(dock.tableRange()).toEqual({
+      left: 300 + GAPS,
+      top: 0,
+      right: 1280 - 200 - GAPS,
+      bottom: 800,
+      width: 1280 - 300 - 200 - 2 * GAPS,
+      height: 800,
+    });
+    expect(written()).toEqual({ left: `${300 + GAPS}px`, right: `${200 + GAPS}px` });
   });
 
   it('draws no column at a side kept a width where no panel is docked', () => {
@@ -119,15 +147,15 @@ describe('PanelDockService', () => {
       expect(dock.isStowed('left')).toBe(true);
       expect(dock.columns()).toEqual({ left: DOCK_STOWED_PX, right: 200, top: 0, bottom: 0 });
       expect(dock.openColumns()).toEqual({ left: 360, right: 200, top: 0, bottom: 0 });
-      expect(dock.tableRange().left).toBe(DOCK_STOWED_PX);
-      expect(written()).toEqual({ left: `${DOCK_STOWED_PX}px`, right: '200px' });
+      expect(dock.tableRange().left).toBe(DOCK_STOWED_PX + GAPS);
+      expect(written()).toEqual({ left: `${DOCK_STOWED_PX + GAPS}px`, right: `${200 + GAPS}px` });
 
       dock.unstow('left');
       TestBed.tick();
 
       expect(dock.isStowed('left')).toBe(false);
       expect(dock.columns()).toEqual({ left: 360, right: 200, top: 0, bottom: 0 });
-      expect(written()).toEqual({ left: '360px', right: '200px' });
+      expect(written()).toEqual({ left: `${360 + GAPS}px`, right: `${200 + GAPS}px` });
     });
 
     it('puts nothing away on a screen no column is drawn on, and puts it away again once one is', () => {
@@ -153,6 +181,26 @@ describe('PanelDockService', () => {
       expect(dock.columns().left).toBe(0);
     });
 
+    it('puts away an edge where only tools stand, and stops drawing its strip once the last tool goes', () => {
+      const dock = setup();
+      const leave = toolAt(dock, 'right', { width: 240, height: 120 });
+
+      expect(dock.holdsAny('right')).toBe(true);
+      expect(dock.holdsPanel('right')).toBe(false);
+
+      dock.stow('right');
+
+      expect(dock.stowed()).toEqual(['right']);
+      expect(dock.columns().right).toBe(DOCK_STOWED_PX);
+      expect(dock.openColumns().right).toBe(240);
+
+      leave();
+
+      expect(dock.holdsAny('right')).toBe(false);
+      expect(dock.stowed()).toEqual([]);
+      expect(dock.columns().right).toBe(0);
+    });
+
     it('stops drawing the strip once the last panel at the edge goes', () => {
       const dock = setup();
       const first = frameOf(dock);
@@ -162,6 +210,57 @@ describe('PanelDockService', () => {
 
       expect(dock.stowed()).toEqual([]);
       expect(dock.columns().left).toBe(0);
+    });
+  });
+
+  describe('an edge where only tools stand', () => {
+    it('draws a column as wide as its widest tool and a band as high as its highest', () => {
+      const dock = setup();
+      toolAt(dock, 'right', { width: 240, height: 120 }, 0);
+      toolAt(dock, 'right', { width: 300, height: 200 }, 1);
+      toolAt(dock, 'bottom', { width: 500, height: 60 }, 0);
+      toolAt(dock, 'bottom', { width: 400, height: 72 }, 1);
+
+      expect(dock.asked()).toEqual({ left: 0, right: 300, top: 0, bottom: 72 });
+    });
+
+    it('draws a column as wide as its edge is dragged to, narrower than its widest tool too, and a band as high as its highest tool whatever is asked of it', () => {
+      const dock = setup();
+      toolAt(dock, 'right', { width: 300, height: 120 });
+      toolAt(dock, 'bottom', { width: 500, height: 72 });
+
+      dock.setToolEdge('right', 220);
+      dock.setToolEdge('bottom', 40);
+
+      expect(dock.asked()).toEqual({ left: 0, right: 220, top: 0, bottom: 72 });
+
+      dock.setToolEdge('bottom', 120);
+
+      expect(dock.asked().bottom).toBe(72);
+    });
+
+    it('gives a column of tools alone an edge to drag, and a band of tools alone none until a panel stands in it', () => {
+      const dock = setup();
+      toolAt(dock, 'right', { width: 300, height: 120 });
+      toolAt(dock, 'top', { width: 500, height: 46 });
+
+      expect(dock.resizable('right')).toBe(true);
+      expect(dock.resizable('top')).toBe(false);
+      expect(dock.resizable('left')).toBe(false);
+
+      frameOf(dock).dockAt('top', 200);
+
+      expect(dock.resizable('top')).toBe(true);
+    });
+
+    it('draws a column as wide as kept for its panel once a panel stands beside the tools', () => {
+      const dock = setup();
+      toolAt(dock, 'left', { width: 240, height: 120 }, 1);
+      dock.setToolEdge('left', 200);
+
+      frameOf(dock).dockAt('left', 360);
+
+      expect(dock.asked().left).toBe(360);
     });
   });
 
@@ -175,9 +274,9 @@ describe('PanelDockService', () => {
     window.dispatchEvent(new Event('resize'));
     TestBed.tick();
     const columns = dock.columns();
-    expect(columns.left + columns.right).toBe(1000 - DOCK_TABLE_LEAST_PX);
+    expect(columns.left + columns.right).toBe(1000 - DOCK_TABLE_LEAST_PX - 2 * GAPS);
     expect(dock.screen()).toEqual({ width: 1000, height: 800 });
-    expect(written().left).toBe(`${columns.left}px`);
+    expect(written().left).toBe(`${columns.left + GAPS}px`);
   });
 
   it('draws no column on a compact screen, and draws the column again on a wider one', () => {
@@ -192,8 +291,8 @@ describe('PanelDockService', () => {
 
     compact.set(false);
     TestBed.tick();
-    expect(dock.tableRange().left).toBe(300);
-    expect(written().left).toBe('300px');
+    expect(dock.tableRange().left).toBe(300 + GAPS);
+    expect(written().left).toBe(`${300 + GAPS}px`);
   });
 
   it('draws no column on the screen laid over a stream', () => {
@@ -218,7 +317,7 @@ describe('PanelDockService', () => {
     dockStandIns({ left: 300 });
     const elsewhere = { innerWidth: 520, innerHeight: 680 } as Window;
 
-    expect(dock.tableRangeIn(window).left).toBe(300);
+    expect(dock.tableRangeIn(window).left).toBe(300 + GAPS);
     expect(dock.tableRangeIn(elsewhere)).toEqual({ left: 0, top: 0, right: 520, bottom: 680, width: 520, height: 680 });
   });
 

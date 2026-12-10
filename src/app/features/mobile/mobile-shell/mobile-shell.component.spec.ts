@@ -58,15 +58,20 @@ describe('MobileShellComponent', () => {
     expect(shell.offersCharacters()).toBe(false);
   });
 
-  it('draws the menu the seat has on a wide screen: its small menus under their names, then the tools of its role', () => {
+  it('draws the menu the seat has on a wide screen, its small menus under their names, the tools of its role among them', () => {
     const shell = TestBed.createComponent(MobileShellComponent).componentInstance as unknown as Shell;
     seatAs(PeerRole.GameMaster);
 
     const sections = shell.sections().map((section) => section.id);
     expect(sections[0]).toBe('lead');
-    expect(sections).toEqual(expect.arrayContaining(['menu:table', 'menu:gameResources', 'menu:media', 'tools']));
+    expect(sections).toEqual(
+      expect.arrayContaining(['menu:basics', 'menu:character', 'menu:media', 'menu:screenSettings'])
+    );
+    expect(sections).not.toContain('tools');
     expect(tileIds(shell).slice(0, 3)).toEqual(['featureGuide', 'place', 'activePalette']);
-    expect(tileIds(shell)).toEqual(expect.arrayContaining(['buffManager', 'statusAilment', 'scenarioText', 'skin']));
+    expect(tileIds(shell)).toEqual(
+      expect.arrayContaining(['buffManager', 'statusAilment', 'scenarioText', 'skin', 'objectList', 'darkness'])
+    );
   });
 
   it.each([PeerRole.GameMaster, PeerRole.Player, PeerRole.Guest])(
@@ -104,6 +109,25 @@ describe('MobileShellComponent', () => {
 
     expect(open).toHaveBeenCalledWith('featureGuide');
     expect(shell.isMenuOpen()).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it('marks a tile by what pressing it leaves standing, at its mark, as the desktop menus do', () => {
+    vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockImplementation((name) => name === 'featureGuide');
+    const fixture = TestBed.createComponent(MobileShellComponent);
+    const shell = fixture.componentInstance as unknown as Shell;
+    seatAs(PeerRole.Player);
+    shell.isMenuOpen.set(true);
+    fixture.detectChanges();
+    const mark = (id: string) =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector(`[data-testid="mobile-menu-${id}"] [data-command-mark]`)
+        ?.getAttribute('data-command-mark');
+
+    expect(mark('featureGuide')).toBe('open');
+    expect(mark('jukebox')).toBeUndefined();
+    expect(mark('handRail')).toMatch(/^(on|off)$/);
+    expect(mark('place')).toBeUndefined();
     vi.restoreAllMocks();
   });
 

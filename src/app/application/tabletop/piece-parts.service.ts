@@ -7,7 +7,7 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pieceCentreOf, pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
-import { writtenSeat } from '@axe/domain/tabletop/ride/ride-rules';
+import { isPartOf, writtenSeat } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 
 /** How a part is drawn on its body, as its look is written down; all empty for none. */
@@ -56,8 +56,8 @@ export class PiecePartsService {
 
   /**
    * The pieces a piece could be made a part of: those on the table whose base its middle stands on,
-   * none of them a part itself, and none where the piece rides, is ridden, has parts of its own, or
-   * holds on to another or is held. A piece kept from the reader's sight, or whose name is kept from
+   * none of them written down as a part of one on the table (`PieceLinksService.standsAsBody`), and
+   * none where the piece rides, is ridden, has parts of its own, or holds on to another or is held. A piece kept from the reader's sight, or whose name is kept from
    * them, is not offered, as the menu would name it.
    * None for one who may not handle the piece (`RolePermissionService.canHandle`), and no body they may
    * not handle, as the part comes to answer as its body.
@@ -69,7 +69,7 @@ export class PiecePartsService {
     if (this.links.holderOf(piece) || this.links.captivesOf(piece).length > 0) return [];
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((body) => body !== piece && body.isVisibleOnTable && !this.bodyOf(body))
+      .filter((body) => body !== piece && body.isVisibleOnTable && this.links.standsAsBody(body))
       .filter((body) => body.ridingOn !== piece.identifier && this.standsOn(piece, body))
       .filter((body) => this.vision.isTokenVisible(body) && !this.names.isKept(body))
       .filter((body) => this.rolePermission.canHandle(body));
@@ -78,11 +78,18 @@ export class PiecePartsService {
   /**
    * Makes a piece a part of one it may be made a part of, its middle put on the body's. Answers whether
    * it was. How it was drawn on a body before, laid over its picture, painted on it or on its model's
-   * faces, is let go of: it was worked out on that body's picture and model, not this one's.
+   * faces, is let go of: it was worked out on that body's picture and model, not this one's. A body
+   * written down as a part of one off the table, or gone, is that no longer, as nothing is a part of a
+   * part: it would leave its parts when that one came back to the table.
    */
   attach(part: GameCharacter, body: GameCharacter): boolean {
     if (!this.bodiesFor(part).includes(body)) return false;
     GameObject.batch(() => {
+      if (isPartOf({ id: body.identifier, ridingOn: body.ridingOn, rideSeat: body.rideSeat })) {
+        body.ridingOn = '';
+        body.rideSeat = '';
+        body.update();
+      }
       part.ridingOn = body.identifier;
       part.rideSeat = writtenSeat('part');
       part.partLayer = '';

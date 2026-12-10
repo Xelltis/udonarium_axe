@@ -1,9 +1,10 @@
-<div class="text-ui-text bg-ui-elevated low:flex-row flex h-full min-h-0 flex-col text-[13px]">
+<div data-panel-ground class="text-ui-text bg-ui-elevated low:flex-row flex h-full min-h-0 flex-col text-[13px]">
   <div
     class="border-ui-border-panel low:w-44 low:overflow-y-auto low:border-b-0 low:border-r low:pb-3 shrink-0 border-b border-solid px-3 pt-3 pb-2.5"
   >
     <div
-      class="border-ui-border-panel bg-ui-input rounded-ui narrow:flex-wrap low:flex-col flex gap-0.5 overflow-x-auto border border-solid p-0.5"
+      data-panel-card
+      class="border-ui-border-panel bg-ui-input rounded-ui low:flex-col flex flex-wrap gap-0.5 border border-solid p-0.5"
       role="tablist"
     >
       @for (name of tabs; track name) {
@@ -51,7 +52,8 @@
 
     @if (tab() === 'ui') {
       <div
-        class="border-ui-border-panel bg-ui-input rounded-ui narrow:flex-wrap flex gap-0.5 border border-solid p-0.5"
+        data-panel-card
+        class="border-ui-border-panel bg-ui-input rounded-ui flex flex-wrap gap-0.5 border border-solid p-0.5"
         role="tablist"
       >
         @for (name of uiTabs; track name) {
@@ -81,6 +83,7 @@
 
     @if (tab() === 'ui' && uiTab() === 'skin') {
       <div
+        data-panel-card
         class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-3 border border-solid p-3"
         data-testid="room-settings-skin"
       >

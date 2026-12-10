@@ -2,7 +2,9 @@ import { ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
 import { HandOverviewPanelComponent } from '@axe/features/card/hand-overview/hand-overview-panel.component';
 import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting/dice-table-setting.component';
@@ -10,26 +12,28 @@ import { DungeonGeneratorComponent } from '@axe/features/dungeon-generator/dunge
 import { MapEditorPanelComponent } from '@axe/features/map-editor/editor/map-editor-panel.component';
 import { PanelWindowRequest, PanelWindowService } from '@axe/features/panels/panel-window.service';
 import {
-  FEATURE_GUIDE_LEAST_SIZE,
-  FEATURE_GUIDE_SIZE,
   RoomPanelService,
-  START_GUIDE_DOCK_GAP,
-  START_GUIDE_TOP,
-  startGuidePlace,
+  START_CHAT_SIZE,
+  START_PANEL_LEFT,
+  startPanels,
+  WELCOME_SIZE,
+  welcomePlace,
 } from '@axe/features/panels/room-panel.service';
 import { CharacterRosterPanelComponent } from '@axe/features/tabletop/character-roster/character-roster-panel.component';
+import { SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING } from '@axe/infrastructure/ui/screen-boxes';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING } from '@axe/ui/screen-edge';
 
 describe('RoomPanelService', () => {
   let service: RoomPanelService;
   let openLazy: ReturnType<typeof vi.fn>;
+  let standing: PanelService[];
 
   beforeEach(() => {
     openLazy = vi.fn();
+    standing = [];
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
-    TestBed.overrideProvider(PanelService, { useValue: { openLazy } });
+    TestBed.overrideProvider(PanelService, { useValue: { openLazy, standingPanels: () => standing } });
     service = TestBed.inject(RoomPanelService);
   });
 
@@ -245,7 +249,11 @@ describe('RoomPanelService', () => {
     service.open('statusAilment');
     service.open('diceTableSetting', { left: 40, top: 50 });
 
-    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).left)).toEqual([105, 410, 40]);
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).left)).toEqual([
+      105,
+      300 + 2 * DOCK_ISLAND_GAP_PX + 110,
+      40,
+    ]);
     vi.restoreAllMocks();
   });
 
@@ -256,7 +264,11 @@ describe('RoomPanelService', () => {
     service.open('statusAilment');
     service.open('diceTableSetting', { left: 40, top: 50 });
 
-    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([64, 284, 50]);
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([
+      64,
+      200 + 2 * DOCK_ISLAND_GAP_PX + 84,
+      50,
+    ]);
     vi.restoreAllMocks();
   });
 
@@ -346,6 +358,50 @@ describe('RoomPanelService', () => {
     vi.restoreAllMocks();
   });
 
+  describe('where a panel opened by its name alone opens', () => {
+    const LEFT_AT = { left: 300, top: 200, width: 500, height: 400 };
+
+    it('opens where it was left, at the size it was left at, while no copy of it stands', () => {
+      vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(LEFT_AT);
+
+      service.open('inventory');
+
+      expect(option()).toMatchObject({ ...LEFT_AT, reopenAs: 'inventory' });
+      expect(option().seeksRoom).toBeUndefined();
+    });
+
+    it('opens a copy beside one standing in the clear nearest the step from the last, not where the first was left', () => {
+      vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(LEFT_AT);
+      standing.push({ reopenName: 'chatWindow' } as PanelService);
+
+      service.open('chatWindow');
+
+      expect(option()).toMatchObject({ left: 105, top: 64, width: 700, seeksRoom: true });
+    });
+
+    it('opens one never left in the clear nearest the step from the last', () => {
+      vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(null);
+
+      service.open('inventory');
+
+      expect(option()).toMatchObject({ left: 105, top: 64, seeksRoom: true, reopenAs: 'inventory' });
+    });
+
+    it('opens one asked for a place just there, and one asked for a size or something to set up in the clear', () => {
+      const recall = vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(LEFT_AT);
+
+      service.open('inventory', { left: 40, top: 50 });
+      service.open('inventory', { width: 300, height: 300 });
+      service.open('inventory', {}, () => undefined);
+
+      expect(option(0)).toMatchObject({ left: 40, top: 50 });
+      expect(option(0).seeksRoom).toBeUndefined();
+      expect(option(1)).toMatchObject({ width: 300, height: 300, seeksRoom: true });
+      expect(option(2)).toMatchObject({ seeksRoom: true });
+      expect(recall).not.toHaveBeenCalled();
+    });
+  });
+
   it('opens the list of pieces to aim at as one alone, however often it is asked for', () => {
     service.open('targetList');
 
@@ -433,40 +489,181 @@ describe('RoomPanelService', () => {
       await vi.waitFor(() => expect(opened).toEqual(['second']));
     });
   });
+
+  describe('pressing the button of a panel', () => {
+    interface StandIn {
+      readonly panel: PanelService;
+      readonly close: ReturnType<typeof vi.fn>;
+      readonly bringForward: ReturnType<typeof vi.fn>;
+      readonly focus: ReturnType<typeof vi.fn>;
+    }
+
+    /** A panel standing by a name, floating at an order among the others unless told otherwise. */
+    function stand(
+      name: string,
+      how: { order?: number; folded?: boolean; docked?: boolean; away?: boolean; cutIn?: boolean } = {}
+    ): StandIn {
+      const close = vi.fn();
+      const bringForward = vi.fn();
+      const focus = vi.fn();
+      const away = { defaultView: { focus } } as unknown as Document;
+      const panel = {
+        reopenName: name,
+        layer: 0,
+        isCutIn: how.cutIn ?? false,
+        invisible: false,
+        frameless: false,
+        isGhost: () => false,
+        close,
+        bringForward,
+      } as unknown as PanelService;
+      const frame = {
+        docking: () =>
+          how.docked ? { spot: { side: 'left' }, before: { left: 0, top: 0, width: 0, height: 0 } } : null,
+        frontPanel: () => panel,
+        isFolded: () => how.folded ?? false,
+        stackOrder: () => how.order ?? 0,
+        frameDocument: () => (how.away ? away : document),
+      };
+      (panel as unknown as { standingFrame: unknown }).standingFrame = frame;
+      standing.push(panel);
+      return { panel, close, bringForward, focus };
+    }
+
+    beforeEach(() => {
+      (TestBed.inject(PanelService) as unknown as Record<string, unknown>)['hasSingle'] = () => false;
+    });
+
+    it('opens the panel where none stands by its name', () => {
+      service.press('inventory');
+
+      expect(openLazy).toHaveBeenCalledTimes(1);
+      expect(option().reopenAs).toBe('inventory');
+    });
+
+    it('closes the panel standing in front of the others', () => {
+      stand('chatWindow', { order: 3 });
+      const inventory = stand('inventory', { order: 5 });
+
+      service.press('inventory');
+
+      expect(inventory.close).toHaveBeenCalled();
+      expect(openLazy).not.toHaveBeenCalled();
+    });
+
+    it('brings forward the panel standing behind another, or folded to its bar, rather than opening another', () => {
+      const inventory = stand('inventory', { order: 3, folded: true });
+      stand('chatWindow', { order: 5 });
+
+      service.press('inventory');
+
+      expect(inventory.bringForward).toHaveBeenCalled();
+      expect(inventory.close).not.toHaveBeenCalled();
+      expect(openLazy).not.toHaveBeenCalled();
+    });
+
+    it('takes no cut-in for a panel in front of the one pressed', () => {
+      const inventory = stand('inventory', { order: 3 });
+      stand('', { order: 9, cutIn: true });
+
+      service.press('inventory');
+
+      expect(inventory.close).toHaveBeenCalled();
+    });
+
+    it('brings forward the window of its own a panel stands in, rather than opening it again on the table', () => {
+      const inventory = stand('inventory', { away: true });
+
+      service.press('inventory');
+
+      expect(inventory.focus).toHaveBeenCalled();
+      expect(openLazy).not.toHaveBeenCalled();
+    });
+
+    it('opens one more beside the one standing with Shift held, for a panel that may stand several at a time', () => {
+      const inventory = stand('inventory', { order: 5 });
+
+      service.press('inventory', { another: true });
+
+      expect(openLazy).toHaveBeenCalledTimes(1);
+      expect(inventory.close).not.toHaveBeenCalled();
+    });
+
+    it('presses one that stands one at a time as ever with Shift held, as there is no second of it', () => {
+      const guide = stand('featureGuide', { order: 5 });
+
+      service.press('featureGuide', { another: true });
+
+      expect(guide.close).toHaveBeenCalled();
+      expect(openLazy).not.toHaveBeenCalled();
+      expect(service.mayOpenAnother('featureGuide')).toBe(false);
+      expect(service.mayOpenAnother('inventory')).toBe(true);
+    });
+
+    it('turns the AI link panel standing in front to the half its former name meant, rather than closing it', () => {
+      const view = TestBed.inject(AiLinkViewService);
+      const link = stand('aiLink', { order: 5 });
+
+      service.press('aiGm');
+      expect(view.tab()).toBe('gm');
+      expect(link.close).not.toHaveBeenCalled();
+
+      service.press('aiGm');
+      expect(link.close).toHaveBeenCalled();
+    });
+
+    it('shows a panel it is sent to without ever closing it', () => {
+      const inventory = stand('inventory', { order: 5 });
+
+      service.show('inventory');
+      expect(inventory.bringForward).toHaveBeenCalled();
+      expect(inventory.close).not.toHaveBeenCalled();
+
+      service.show('jukebox');
+      expect(openLazy).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells whether a panel stands by its name', () => {
+      expect(service.isStanding('inventory')).toBe(false);
+      stand('inventory');
+      expect(service.isStanding('inventory')).toBe(true);
+    });
+  });
 });
 
-describe('where the guide to the features opens with the room', () => {
-  it('stands toward the right of a wide screen at its full size, below the widgets in the corner and clear of the dock', () => {
-    const place = startGuidePlace({ width: 1920, height: 1080 });
-
-    expect(place).toEqual({
-      width: FEATURE_GUIDE_SIZE.width,
-      height: FEATURE_GUIDE_SIZE.height,
-      left: 1920 - FEATURE_GUIDE_SIZE.width - START_GUIDE_DOCK_GAP,
-      top: START_GUIDE_TOP,
+describe('where the connection panel opens as the welcome', () => {
+  it('stands in the middle of a wide screen at its full size', () => {
+    expect(welcomePlace({ width: 1440, height: 900 })).toEqual({
+      ...WELCOME_SIZE,
+      left: (1440 - WELCOME_SIZE.width) / 2,
+      top: (900 - WELCOME_SIZE.height) / 2,
     });
   });
 
-  it('gives up height on a shorter screen rather than running off its foot', () => {
-    const place = startGuidePlace({ width: 1366, height: 768 });
+  it('gives up width and height on a smaller screen rather than running off it, still in its middle', () => {
+    const place = welcomePlace({ width: 420, height: 400 });
 
-    expect(place.top).toBe(START_GUIDE_TOP);
-    expect(place.top! + place.height!).toBe(768 - 20);
+    expect(place).toEqual({ width: 420 - 32, height: 400 - 32, left: 16, top: 16 });
+  });
+});
+
+describe('the panels the room opens with', () => {
+  const view = { width: 1440, height: 900 };
+  const chat = { ...START_CHAT_SIZE, left: START_PANEL_LEFT, top: 900 - START_CHAT_SIZE.height - 20 };
+
+  it('are the chat window alone on a wide screen, for a browser welcomed before', () => {
+    expect(startPanels(view, false, false)).toEqual([['chatWindow', chat]]);
   });
 
-  it('starts higher on a screen too short for it below the widgets, and no higher than the toolbars', () => {
-    const short = startGuidePlace({ width: 1366, height: 520 });
-    const shorter = startGuidePlace({ width: 1366, height: 300 });
-
-    expect(short.top).toBe(520 - 20 - FEATURE_GUIDE_LEAST_SIZE.height);
-    expect(short.height).toBe(FEATURE_GUIDE_LEAST_SIZE.height);
-    expect(shorter.top).toBe(64);
+  it('are the chat window and the welcome over it in the middle of a wide screen, for a browser opening the app for the first time', () => {
+    expect(startPanels(view, false, true)).toEqual([
+      ['chatWindow', chat],
+      ['peerMenu', welcomePlace(view)],
+    ]);
   });
 
-  it('gives up width on a narrow screen rather than running off either side', () => {
-    const place = startGuidePlace({ width: 420, height: 800 });
-
-    expect(place.left).toBeGreaterThanOrEqual(0);
-    expect(place.left! + place.width!).toBeLessThanOrEqual(420);
+  it('are the welcome alone on a phone, rising from the bottom of its screen, and none for a phone welcomed before', () => {
+    expect(startPanels({ width: 390, height: 844 }, true, true)).toEqual([['peerMenu', { risesOnPhone: true }]]);
+    expect(startPanels({ width: 390, height: 844 }, true, false)).toEqual([]);
   });
 });

@@ -37,65 +37,56 @@
   font-size: 13px !important;
 }
 
-/* The speaker, recipient and dice bot selects in the row over chat-input. Each keeps a width that
-   still reads a name, and the row sends the dice bot on to a line of its own rather than squeeze them
-   below it. The speaker and the recipient share out what room the row has between them, so no gap
-   opens before the dice bot however wide the window is.
+/* The speaker, recipient and dice bot selects in the row over chat-input, drawn as chips as wide as what they
+   show, so the three and the bar of buttons that edit the line share one row wherever it has the width. A long
+   name stops at a width that still leaves the row to the rest and is cut short, read whole in the list.
    Moved over from chat-input.component.css, and kept global so that they survive the scoped CSS going
    away with the move to Tailwind. */
 .ng-select.ud-select.chat-select {
-  flex: 1 1 120px;
+  flex: 0 1 auto;
   width: auto !important;
-  min-width: 96px;
-}
-
-.ng-select.ud-select.chat-select.chat-select--to {
-  min-width: 72px;
-}
-
-/* In a narrow chat input the speaker's name takes twice the room of whom it is said to. */
-.chat-selects--narrow > .ng-select.ud-select.chat-select {
-  flex-basis: 0;
-}
-
-.chat-selects--narrow > .ng-select.ud-select.chat-select.chat-select--from {
-  flex-grow: 2;
-}
-
-/* In a panel docked as a column the row is narrower still, and the two give way down to what fits it. */
-[data-panel-narrow] .chat-selects--narrow > .ng-select.ud-select.chat-select {
   min-width: 56px;
+  max-width: 12rem;
+}
+
+.ng-select.ud-select.chat-select .ng-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ng-select.ud-select.chat-select.chat-select--game-type {
-  flex: 0 1 160px;
-  min-width: 112px;
+  max-width: 10rem;
 }
 
-/* Beside the portraits and the buttons for how the line goes out, the dice bot keeps to its least width. */
-.chat-line-row--narrow > .ng-select.ud-select.chat-select.chat-select--game-type {
-  flex-basis: 112px;
+/* Along the foot of a docked input's frame the dice bot is read as a word under the line rather than a field: no
+   box round it until it is pointed at or chosen from. */
+.ng-select.ud-select.chat-select.chat-select--foot .ng-select-container {
+  height: 26px;
+  min-height: 26px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--ui-text-muted);
 }
 
-/* In a panel docked as a column it gives way further, so the buttons stay in its row over the box. */
-[data-panel-narrow] .chat-line-row--narrow > .ng-select.ud-select.chat-select.chat-select--game-type {
-  flex-basis: 80px;
-  min-width: 80px;
+.ng-select.ud-select.chat-select.chat-select--foot:hover .ng-select-container,
+.ng-select.ud-select.chat-select.chat-select--foot.ng-select-opened .ng-select-container {
+  background: var(--ui-hover);
 }
 
-/* On a phone the dice bot shares the one row above the box with the speaker and whom it is said to,
-   and each of the three gives way to a least width that still fits the row on a screen 320px wide. */
-.chat-line-row--phone > .ng-select.ud-select.chat-select.chat-select--game-type {
-  flex: 0 1 96px;
-  min-width: 64px;
+.ng-select.ud-select.chat-select.chat-select--foot .ng-select-container .ng-value-container {
+  padding-left: 6px;
 }
 
+.ng-select.ud-select.chat-select.chat-select--foot .ng-select-container .ng-value-container .ng-value {
+  color: var(--ui-text-muted);
+}
+
+/* On a phone the three share the one row above the box, and each gives way to a least width that still fits
+   the row on a screen 320px wide. */
 .chat-selects--phone > .ng-select.ud-select.chat-select {
+  flex-shrink: 1;
   min-width: 64px;
-}
-
-.chat-selects--phone > .ng-select.ud-select.chat-select.chat-select--to {
-  min-width: 68px;
 }
 
 /* The novel mode toolbar is packed tight across, so the speaker select keeps its width down and shrinks. */

@@ -9,6 +9,8 @@ import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
+import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { WIDGET_HAND_RAIL } from '@axe/application/ui/widget-place';
 import { Network } from '@axe/core/network/network';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -78,6 +80,21 @@ describe('HandRailComponent', () => {
     const rail = fixture.nativeElement.querySelector('.hand-rail') as HTMLElement;
 
     expect(rail.style.left).toBe(`${300 + (780 - rail.offsetWidth) / 2}px`);
+    vi.restoreAllMocks();
+  });
+
+  it('opens where a hand last put it in this browser', async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const layout = TestBed.inject(WidgetLayoutService);
+    layout.remember(WIDGET_HAND_RAIL, { left: 400, top: 500 });
+    TestBed.inject(HandRailService).open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const rail = fixture.nativeElement.querySelector('.hand-rail') as HTMLElement;
+
+    expect([rail.style.left, rail.style.top]).toEqual(['400px', '500px']);
+    layout.forget(WIDGET_HAND_RAIL);
     vi.restoreAllMocks();
   });
 

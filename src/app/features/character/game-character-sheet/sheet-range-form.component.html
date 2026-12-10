@@ -1,6 +1,7 @@
 @let rangeArea = current();
 <div class="grid grid-cols-2 gap-2 px-2.5 pt-2.5 pb-3.5">
   <div
+    data-panel-card
     class="bg-ui-elevated border-ui-border-panel col-span-2 flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5"
   >
     <div
@@ -27,6 +28,7 @@
   </div>
 
   <div
+    data-panel-card
     class="bg-ui-elevated border-ui-border-panel col-span-2 flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5"
     data-testid="range-solid"
   >
@@ -107,7 +109,10 @@
     }
   </div>
 
-  <div class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5">
+  <div
+    data-panel-card
+    class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5"
+  >
     <div
       class="border-ui-border-panel text-ui-accent mt-0 mb-2 flex items-center gap-1.25 border-b border-solid pb-1.25 text-[0.72em] font-semibold tracking-[0.06em] uppercase [&_.material-icons]:text-[14px]!"
     >
@@ -127,7 +132,10 @@
     </div>
   </div>
 
-  <div class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5">
+  <div
+    data-panel-card
+    class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5"
+  >
     <div
       class="border-ui-border-panel text-ui-accent mt-0 mb-2 flex items-center gap-1.25 border-b border-solid pb-1.25 text-[0.72em] font-semibold tracking-[0.06em] uppercase [&_.material-icons]:text-[14px]!"
     >
@@ -195,7 +203,10 @@
   </div>
 
   @if (aimsInside(rangeArea)) {
-    <div class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5">
+    <div
+      data-panel-card
+      class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5"
+    >
       <div
         class="border-ui-border-panel text-ui-accent mt-0 mb-2 flex items-center gap-1.25 border-b border-solid pb-1.25 text-[0.72em] font-semibold tracking-[0.06em] uppercase [&_.material-icons]:text-[14px]!"
       >

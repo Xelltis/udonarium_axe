@@ -3,8 +3,12 @@ import { clamp } from '@axe/core/util/clamp';
 /** The narrowest a column of docked panels is drawn, in px. */
 export const DOCK_COLUMN_LEAST_PX = 200;
 
-/** The narrowest the table is left between the docked columns, in px. */
-export const DOCK_TABLE_LEAST_PX = 360;
+/**
+ * The narrowest the table is left between the docked columns, in px: so that two columns at their
+ * least, the gaps round their islands and the table at its least fit the narrowest screen docking is
+ * offered on (see `DOCK_SCREEN_LEAST_PX`).
+ */
+export const DOCK_TABLE_LEAST_PX = 328;
 
 /** The lowest a panel unfolded in a column beside others is drawn, in px. */
 export const DOCK_SLOT_LEAST_PX = 120;
@@ -22,7 +26,7 @@ export const DOCK_EDGE_PX = 16;
  */
 export const DOCK_TOP_EDGE_PX = 4;
 
-/** The lowest a panel docked at the top or the bottom is drawn, in px, unless it is folded to its bar. */
+/** The lowest a panel docked at the top or the bottom is drawn, in px, unless it is folded to its head. */
 export const DOCK_BAND_LEAST_PX = 120;
 
 /** The lowest the table is left between the panels docked at the top and the bottom, in px. */
@@ -38,15 +42,53 @@ export const UNDOCK_PULL_PX = 6;
  */
 export const DOCK_PLACE_MOST = 32;
 
-/** How high a docked panel folded to its bar is drawn in a column, in px: its title bar. */
-export const DOCK_FOLDED_PX = 28;
-
-/** How wide a docked panel folded to its bar is drawn in a band at the top or the bottom, in px. */
-export const DOCK_FOLDED_BAND_PX = DOCK_COLUMN_LEAST_PX;
+/**
+ * How far the island each edge's docked panels and tools stand on is drawn in from the edge of the
+ * screen, from the island beside it and from the table, in px: each column and band is drawn as a
+ * card of its own, with the table and the page's ground seen round it.
+ */
+export const DOCK_ISLAND_GAP_PX = 8;
 
 /**
- * An edge of the screen panels are docked at: a column at the left or the right, running the whole
- * height of the screen, or a band at the top or the bottom, between the columns.
+ * How high the head a docked tool is drawn with is in a column, in px: one row over the tool, naming
+ * it, which folds it away to that row and opens what may be done with it. A tool with no head of its
+ * own, as a toolbar, is drawn with one.
+ */
+export const DOCK_TOOL_HEAD_PX = 30;
+
+/** How wide the head of a docked tool is in a band at the top or the bottom, in px: standing at the tool's left. */
+export const DOCK_TOOL_HEAD_BAND_PX = 124;
+
+/**
+ * How high a docked panel folded to its head is drawn in a column, in px: its head, drawn as a
+ * docked tool's is (see `DOCK_TOOL_HEAD_PX`).
+ */
+export const DOCK_FOLDED_PX = DOCK_TOOL_HEAD_PX;
+
+/**
+ * How wide a docked panel folded to its head is drawn in a band at the top or the bottom, in px: its
+ * head as a card in the band's row of tools, after the tools, naming it, with its buttons beside the
+ * name. A name of six full-width letters fits it beside the count of unread lines.
+ */
+export const DOCK_FOLDED_BAND_PX = 216;
+
+/**
+ * How much of an edge the unfolded panels there are given at the least beside the tools there: the
+ * tools are folded away for them from the last back till they have it (see `dockToolsToFold`).
+ */
+export const DOCK_PANEL_ROOM_SHARE = 0.5;
+
+/**
+ * How high the row of tools of a band at the top or the bottom is drawn at the least where a panel
+ * folded to its head stands in it, in px: as high as the head needs (see `DOCK_FOLDED_BAND_PX`). A band
+ * whose panels are all folded is drawn as high as that row.
+ */
+export const DOCK_TOOL_ROW_LEAST_PX = 40;
+
+/**
+ * An edge of the screen panels are docked at: a column at the left or the right, running from the top
+ * of the screen down to the band at the foot, the band at the foot across the whole screen, or the
+ * band at the top between the columns (see `dockEdgeBox`).
  */
 export type DockSide = 'left' | 'right' | 'top' | 'bottom';
 
@@ -81,7 +123,7 @@ export function dockLeastAt(side: DockSide): number {
 }
 
 /**
- * What stands at a place of an edge, as its column or band draws it: a panel, folded to its bar
+ * What stands at a place of an edge, as its column or band draws it: a panel, folded to its head
  * (`true`) or not (`false`), or a tool, such as a toolbar or a clock, given as how far along the
  * edge it is laid out, in px: its height in a column, and its width in a band.
  */
@@ -94,11 +136,19 @@ export function isDockTool(slot: DockSlot): slot is number {
 
 /**
  * How wide each column and how high each band is drawn at the least, of the columns and the bands
- * asked for: as `dockLeastAt` says at an edge where a panel stands, and as asked at one where only
- * tools stand, which keep the size they are laid out at.
+ * asked for: as `dockLeastAt` says at an edge where a panel stands, a band with its row of tools over
+ * or under that (see `DockBandRows`), and as asked at one where only tools stand, which keep the size
+ * they are laid out at.
  */
-export function dockLeasts(asked: DockColumns, holdsPanel: (side: DockSide) => boolean): DockColumns {
-  const least = (side: DockSide) => (holdsPanel(side) ? dockLeastAt(side) : Math.max(0, asked[side]));
+export function dockLeasts(
+  asked: DockColumns,
+  holdsPanel: (side: DockSide) => boolean,
+  rows: DockBandRows = NO_BAND_ROWS
+): DockColumns {
+  const least = (side: DockSide) => {
+    if (!holdsPanel(side)) return Math.max(0, asked[side]);
+    return isDockBand(side) ? dockLeastAt(side) + rows[side] : dockLeastAt(side);
+  };
   return { left: least('left'), right: least('right'), top: least('top'), bottom: least('bottom') };
 }
 
@@ -223,14 +273,29 @@ export function columnWidthAt(columns: DockColumns, side: DockSide): number {
   return columns[side];
 }
 
+/**
+ * How much of the screen the edge at each side takes from the table, in px: its column or its band
+ * with the gap at either side of it (see `DOCK_ISLAND_GAP_PX`), and none where none is drawn.
+ */
+export function dockInsetsOf(columns: DockColumns): DockColumns {
+  const inset = (thick: number) => (thick > 0 ? thick + 2 * DOCK_ISLAND_GAP_PX : 0);
+  return {
+    left: inset(columns.left),
+    right: inset(columns.right),
+    top: inset(columns.top),
+    bottom: inset(columns.bottom),
+  };
+}
+
 /** A set of columns and bands with the one at an edge made to take this much. */
 export function withColumnWidth(columns: DockColumns, side: DockSide, width: number): DockColumns {
   return { ...columns, [side]: width };
 }
 
 /**
- * How high each band at the top and the bottom is drawn folded, every panel in it folded to its bar:
- * as high as the bar, or as the highest tool standing beside the bars; 0 for one that is not folded.
+ * How high each band at the top and the bottom is drawn folded, every panel in it folded to its head:
+ * as high as a head standing alone needs, or as the highest tool standing beside the heads; 0 for one
+ * that is not folded.
  */
 export interface FoldedBands {
   readonly top: number;
@@ -239,6 +304,21 @@ export interface FoldedBands {
 
 /** No band folded. */
 export const NO_FOLDED_BANDS: FoldedBands = Object.freeze({ top: 0, bottom: 0 });
+
+/**
+ * How high the row of tools of each band at the top and the bottom is drawn beside the row of its
+ * unfolded panels, in px: the tools and the panels folded to their heads stand in that row, at the
+ * band's outer edge, and the unfolded panels in the other, by the table, so that a panel docked there
+ * takes nothing from the tools and the tools nothing from it. 0 for a band with no such row: one with
+ * no unfolded panel, which is all one row, or one with nothing beside its unfolded panels.
+ */
+export interface DockBandRows {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** No band with a row of tools beside its panels. */
+export const NO_BAND_ROWS: DockBandRows = Object.freeze({ top: 0, bottom: 0 });
 
 /**
  * How wide a column, or how high a band, put away is drawn, in px: a strip at its edge naming the
@@ -334,7 +414,7 @@ export function dockSlotLeastAt(side: DockSide): number {
   return isDockBand(side) ? DOCK_COLUMN_LEAST_PX : DOCK_SLOT_LEAST_PX;
 }
 
-/** How far along its edge a panel folded to its bar is drawn: its bar's height in a column, and as wide as a folded panel in a band. */
+/** How far along its edge a panel folded to its head is drawn: its head's height in a column, and its head's width in a band. */
 function foldedLengthAt(side: DockSide): number {
   return isDockBand(side) ? DOCK_FOLDED_BAND_PX : DOCK_FOLDED_PX;
 }
@@ -347,11 +427,24 @@ function heldLengthOf(side: DockSide, slot: DockSlot): number {
 }
 
 /**
+ * How far along an edge what stands beside its unfolded panels takes from them: the tools and the
+ * folded panels in a column, and nothing in a band, where those stand in a row of their own.
+ */
+function heldBeside(side: DockSide, slots: readonly DockSlot[]): number {
+  if (isDockBand(side)) return 0;
+  return slots.reduce<number>((sum, slot) => sum + heldLengthOf(side, slot), 0);
+}
+
+/**
  * How far along an edge this long each thing standing at it is drawn, from the top of a column or
  * the left of a band (see `DockSlot`). A tool takes the length it is laid out at and a folded panel
- * its bar, as far as the edge has room, in their order; the unfolded panels share the rest by their
- * shares (see `dockSharesOf`), none shorter than its least where the rest has room for that (see
- * `sharedLengths`). An edge with no unfolded panel leaves the rest of it empty.
+ * its head, in their order, whether the edge has room for them or not; the unfolded panels share the
+ * rest by their shares (see `dockSharesOf`), none shorter than its least where the rest has room for
+ * that (see `sharedLengths`). Where the tools and the folded panels leave the unfolded panels less
+ * than their least, each is given its least all the same: the edge then runs on past its end, and
+ * is scrolled along (see `dockScrollMost`). Panels alone share an edge too short for them evenly. An
+ * edge with no unfolded panel leaves the rest of it empty. In a band the unfolded panels stand in a
+ * row of their own (see `DockBandRows`), so they share the whole of it, whatever stands in the other.
  */
 export function dockSlotLengths(
   side: DockSide,
@@ -360,14 +453,10 @@ export function dockSlotLengths(
   shares: readonly number[] = []
 ): number[] {
   const room = Math.max(0, Number.isFinite(length) ? length : 0);
-  let held = 0;
-  const lengths = slots.map((slot) => {
-    const taken = Math.min(heldLengthOf(side, slot), room - held);
-    held += taken;
-    return taken;
-  });
+  const lengths = slots.map((slot) => heldLengthOf(side, slot));
+  const held = isDockBand(side) ? 0 : lengths.reduce((sum, taken) => sum + taken, 0);
   const open = slots.flatMap((slot, index) => (slot === false ? [index] : []));
-  const rest = room - held;
+  const rest = held > 0 ? Math.max(room - held, open.length * dockSlotLeastAt(side)) : room;
   const shared = sharedLengths(rest, dockSharesOf(shares, open.length), dockSlotLeastAt(side));
   let reached = 0;
   let along = 0;
@@ -401,40 +490,173 @@ function sharedLengths(length: number, weights: readonly number[], least: number
 
 /**
  * The boxes the things standing at the edge at a side are drawn in, from the top of a column or the
- * left of a band, beside a table these columns and bands are drawn at (see `dockSlotLengths`). A
- * column runs the whole height of the screen and a band between the columns; each thing is as wide
- * as its column, or as high as its band. None where the edge is not drawn.
+ * left of a band, beside a table these columns and bands are drawn at (see `dockSlotLengths`): along
+ * the island the edge is drawn as (see `dockEdgeBox`), each as wide as its column. A band is drawn in
+ * two rows where an unfolded panel stands there beside anything else (see `bandSlotBoxes`), and as one
+ * row of its height otherwise. None where the edge is not drawn.
  */
 export function dockSlotBoxes(
   side: DockSide,
   slots: readonly DockSlot[],
   columns: DockColumns,
   screen: { readonly width: number; readonly height: number },
-  shares: readonly number[] = []
+  shares: readonly number[] = [],
+  toolRow = 0
 ): DockBox[] {
   const thick = columnWidthAt(columns, side);
   if (!(thick > 0)) return [];
+  const edge = dockEdgeBox(side, columns, screen);
+  if (isDockBand(side)) return bandSlotBoxes(side, slots, edge, shares, toolRow);
   let from = 0;
-  if (isDockBand(side)) {
-    const across = Math.max(0, screen.width - columns.left - columns.right);
-    const top = side === 'top' ? 0 : screen.height - thick;
-    return dockSlotLengths(side, slots, across, shares).map((width) => {
-      const box = { left: columns.left + from, top, width, height: thick };
-      from += width;
-      return box;
-    });
-  }
-  const left = side === 'left' ? 0 : screen.width - thick;
-  return dockSlotLengths(side, slots, screen.height, shares).map((height) => {
-    const box = { left, top: from, width: thick, height };
+  return dockSlotLengths(side, slots, edge.height, shares).map((height) => {
+    const box = { left: edge.left, top: edge.top + from, width: thick, height };
     from += height;
     return box;
   });
 }
 
+/**
+ * The boxes what stands in a band is drawn in, on its island (see `dockSlotBoxes`). The tools stand in
+ * its row of tools from its left, each at its own width, and the panels folded to their heads at its
+ * right end as cards (see `DOCK_FOLDED_BAND_PX`), which the tools are scrolled short of, so that the
+ * cards stay in sight however far the row is scrolled (see `dockToolLane`). The unfolded panels stand in
+ * the row of panels and share the whole width of it (see `dockSlotLengths`). The row of tools is at
+ * the band's outer edge, the top of the band at the top and the foot of the one at the foot, this
+ * high (see `DockBandRows`), and the row of panels takes the rest of the band by the table; a band
+ * with no unfolded panel, or with nothing beside them, is all one row.
+ */
+function bandSlotBoxes(
+  side: DockBandSide,
+  slots: readonly DockSlot[],
+  edge: DockBox,
+  shares: readonly number[],
+  toolRow: number
+): DockBox[] {
+  const lengths = dockSlotLengths(side, slots, edge.width, shares);
+  const opens = slots.some((slot) => slot === false);
+  const beside = slots.some((slot) => slot !== false);
+  const row = !opens ? edge.height : beside ? clamp(Math.round(toolRow), 0, edge.height) : 0;
+  const panelHigh = opens ? edge.height - row : 0;
+  const rowTop = side === 'top' ? edge.top : edge.top + panelHigh;
+  const panelTop = side === 'top' ? edge.top + row : edge.top;
+  const cards = slots.reduce<number>((sum, slot, index) => (slot === true ? sum + lengths[index] : sum), 0);
+  let tool = edge.left;
+  let card = Math.max(edge.left, edge.left + edge.width - cards);
+  let panel = edge.left;
+  return slots.map((slot, index) => {
+    const width = lengths[index];
+    if (slot === false) {
+      const box = { left: panel, top: panelTop, width, height: panelHigh };
+      panel += width;
+      return box;
+    }
+    const left = slot === true ? card : tool;
+    if (slot === true) card += width;
+    else tool += width;
+    return { left, top: rowTop, width, height: row };
+  });
+}
+
+/**
+ * The part of the island of an edge what is scrolled along it is drawn on: the whole island of a
+ * column, and of a band its row of tools short of the panels folded to their heads held at its right
+ * end (see `bandSlotBoxes`), the tools alone being scrolled there.
+ */
+export function dockToolLane(
+  side: DockSide,
+  slots: readonly DockSlot[],
+  boxes: readonly DockBox[],
+  island: DockBox
+): DockBox {
+  if (!isDockBand(side)) return island;
+  const cards = slots.reduce<number>((sum, slot, index) => (slot === true ? sum + (boxes[index]?.width ?? 0) : sum), 0);
+  const row = boxes.find((box, index) => slots[index] !== false && box !== undefined);
+  return {
+    left: island.left,
+    top: row ? row.top : island.top,
+    width: Math.max(0, island.width - cards),
+    height: row ? row.height : island.height,
+  };
+}
+
+/**
+ * How much of what stands at a place along an edge, drawn in this box, lies off the part of the island
+ * it is scrolled on (see `dockCutOf`, `dockToolLane`): what is drawn there is cut to it. Nothing for
+ * what is never scrolled, the panels and the cards of a band.
+ */
+export function dockCutAt(
+  side: DockSide,
+  slots: readonly DockSlot[],
+  boxes: readonly DockBox[],
+  place: number,
+  island: DockBox
+): { readonly before: number; readonly after: number } {
+  const box = boxes[place];
+  if (!box || !scrollsAlong(side, slots[place])) return { before: 0, after: 0 };
+  return dockCutOf(side, box, dockToolLane(side, slots, boxes, island));
+}
+
+/** Whether what stands at a place along an edge is scrolled with it: anything in a column, and a tool in a band. */
+function scrollsAlong(side: DockSide, slot: DockSlot | undefined): boolean {
+  return !isDockBand(side) || (slot !== undefined && isDockTool(slot));
+}
+
 /** How far along its edge a box starts, and how far it runs: down a column, across a band. */
 function spanOf(side: DockSide, box: DockBox): { readonly from: number; readonly length: number } {
   return isDockBand(side) ? { from: box.left, length: box.width } : { from: box.top, length: box.height };
+}
+
+/**
+ * How far the things drawn in these boxes at an edge, standing as these slots say, run on past the end
+ * of the part of its island they are scrolled on (see `dockToolLane`): how far the edge may be scrolled
+ * along, so that the last of them is seen at its end. None where they fit.
+ */
+export function dockScrollMost(
+  side: DockSide,
+  boxes: readonly DockBox[],
+  island: DockBox,
+  slots: readonly DockSlot[] = []
+): number {
+  const ends = boxes.flatMap((box, index) => {
+    if (isDockBand(side) && !scrollsAlong(side, slots[index])) return [];
+    const span = spanOf(side, box);
+    return [span.from + span.length];
+  });
+  if (ends.length < 1) return 0;
+  const edge = spanOf(side, dockToolLane(side, slots, boxes, island));
+  return Math.max(0, Math.round(Math.max(...ends) - (edge.from + edge.length)));
+}
+
+/**
+ * The boxes drawn at an edge scrolled this far along it: up a column, or the tools to the left across
+ * a band, the rest of the band standing where it stands (see `bandSlotBoxes`).
+ */
+export function dockScrolledBoxes(
+  side: DockSide,
+  boxes: readonly DockBox[],
+  by: number,
+  slots: readonly DockSlot[] = []
+): DockBox[] {
+  if (!(by > 0)) return [...boxes];
+  if (!isDockBand(side)) return boxes.map((box) => ({ ...box, top: box.top - by }));
+  return boxes.map((box, index) => (scrollsAlong(side, slots[index]) ? { ...box, left: box.left - by } : box));
+}
+
+/**
+ * How much of a box drawn at an edge lies off its island, scrolled out of it (see `dockScrollMost`):
+ * before it, above a column or left of a band, and after it. What is drawn there is cut to the island.
+ */
+export function dockCutOf(
+  side: DockSide,
+  box: DockBox,
+  island: DockBox
+): { readonly before: number; readonly after: number } {
+  const span = spanOf(side, box);
+  const edge = spanOf(side, island);
+  return {
+    before: Math.max(0, Math.min(span.length, edge.from - span.from)),
+    after: Math.max(0, Math.min(span.length, span.from + span.length - (edge.from + edge.length))),
+  };
 }
 
 /** How far along the edge at a side a point lies: how far down a column, or across a band. */
@@ -443,23 +665,119 @@ export function alongEdge(side: DockSide, at: { readonly x: number; readonly y: 
 }
 
 /**
- * Whether one thing more fits at an edge this long, beside what stands there: what the tools and
- * the folded panels leave, with it among them, still lets every unfolded panel be drawn at least
- * as far along the edge as one is (see `dockSlotLeastAt`).
+ * Whether one thing more fits at an edge this long, beside what stands there. A tool always does,
+ * however many stand there: the edge runs on past its end where it has no room, and is scrolled
+ * along (see `dockSlotLengths`). A panel does where what the tools and the folded panels leave, with
+ * it among them, still lets every unfolded panel be drawn at least as far along the edge as one is
+ * (see `dockSlotLeastAt`).
  */
 export function dockFits(side: DockSide, slots: readonly DockSlot[], length: number, adding: DockSlot): boolean {
-  const all = [...slots, adding];
-  const held = all.reduce<number>((sum, slot) => sum + heldLengthOf(side, slot), 0);
-  const open = all.filter((slot) => slot === false).length;
-  return length - held >= open * dockSlotLeastAt(side);
+  if (isDockTool(adding)) return true;
+  return dockSlotsFit(side, [...slots, adding], length);
+}
+
+/**
+ * Whether what stands at an edge this long leaves every unfolded panel there at least as far along
+ * the edge as one is drawn (see `dockSlotLeastAt`), past what the tools and the folded panels take
+ * (see `heldBeside`). Where no panel stands unfolded it does, however long the tools are: the edge then
+ * runs on past its end and is scrolled along.
+ */
+export function dockSlotsFit(side: DockSide, slots: readonly DockSlot[], length: number): boolean {
+  const open = slots.filter((slot) => slot === false).length;
+  if (open < 1) return true;
+  return length - heldBeside(side, slots) >= open * dockSlotLeastAt(side);
+}
+
+/**
+ * Whether what stands in a column this long leaves its unfolded panels the room the tools there give
+ * way to them for: each its least (see `dockSlotsFit`), and together `DOCK_PANEL_ROOM_SHARE` of the
+ * column. Where no panel stands unfolded it does.
+ */
+function dockSlotsRoomy(side: DockSide, slots: readonly DockSlot[], length: number): boolean {
+  const open = slots.filter((slot) => slot === false).length;
+  if (open < 1) return true;
+  return length - heldBeside(side, slots) >= Math.max(open * dockSlotLeastAt(side), length * DOCK_PANEL_ROOM_SHARE);
+}
+
+/** How far along its edge a tool folded away to its head is drawn: its head's height in a column, and its head's width in a band. */
+export function dockToolFoldedLengthAt(side: DockSide): number {
+  return isDockBand(side) ? DOCK_TOOL_HEAD_BAND_PX : DOCK_TOOL_HEAD_PX;
+}
+
+/** A tool's place as long as its head once folded away, or as long as it is where that is shorter. */
+function foldedTool(side: DockSide, slot: number): number {
+  return Math.min(slot, dockToolFoldedLengthAt(side));
+}
+
+/**
+ * What stands at an edge as it would once every tool there that may be folded away to make room for
+ * a panel (`foldable`, by place) were: each such tool as long as its head, the rest as they stand. A
+ * panel is let in where it fits beside these (see `dockFits`), as the tools are folded for it once it
+ * is docked there (see `dockToolsToFold`). Nothing is folded in a band, whose panels take nothing from
+ * its tools.
+ */
+export function dockSlotsFolded(side: DockSide, slots: readonly DockSlot[], foldable: readonly boolean[]): DockSlot[] {
+  if (isDockBand(side)) return [...slots];
+  return slots.map((slot, place) => (foldable[place] && isDockTool(slot) ? foldedTool(side, slot) : slot));
+}
+
+/**
+ * The places along a column of the tools to fold away to make room for the unfolded panels there, from
+ * the last back: none where the panels have their room already (see `dockSlotsRoomy`), and no more
+ * than it takes, each tool that may be folded (`foldable`, by place) taken to be as long as its head
+ * once it is. Where folding them all still leaves the panels too little, it is every one. None in a
+ * band, whose panels stand in a row of their own beside its tools (see `DockBandRows`).
+ */
+export function dockToolsToFold(
+  side: DockSide,
+  slots: readonly DockSlot[],
+  foldable: readonly boolean[],
+  length: number
+): number[] {
+  if (isDockBand(side)) return [];
+  const now = [...slots];
+  const places: number[] = [];
+  for (let place = now.length - 1; place >= 0 && !dockSlotsRoomy(side, now, length); place--) {
+    const slot = now[place];
+    if (!foldable[place] || !isDockTool(slot)) continue;
+    now[place] = foldedTool(side, slot);
+    places.push(place);
+  }
+  return places;
+}
+
+/**
+ * The places along an edge of the tools folded away for room to unfold again, from the first on: each
+ * that, as long as it was laid out before it was folded (`unfolded`, by place; null for anything not
+ * folded for room), still leaves the unfolded panels there their room beside the others unfolded (see
+ * `dockSlotsRoomy`). Every one in a band, where none needs folding for room.
+ */
+export function dockToolsToUnfold(
+  side: DockSide,
+  slots: readonly DockSlot[],
+  unfolded: readonly (number | null)[],
+  length: number
+): number[] {
+  if (isDockBand(side)) return unfolded.flatMap((was, place) => (was === null || was === undefined ? [] : [place]));
+  const now = [...slots];
+  const places: number[] = [];
+  for (let place = 0; place < now.length; place++) {
+    const was = unfolded[place];
+    if (was === null || was === undefined) continue;
+    const slot = now[place];
+    now[place] = was;
+    if (dockSlotsRoomy(side, now, length)) places.push(place);
+    else now[place] = slot;
+  }
+  return places;
 }
 
 /**
  * Where something let go of at an edge this far along it would land, beside what stands there,
  * drawn in these boxes (see `alongEdge`). At an empty edge, at its first place; where it fits (see
- * `dockFits`), at the place between the two things whose middles the pointer lies between, after
- * them all past the last; and where it does not, a panel goes into the panel drawn under the
- * pointer as a tab, and nothing lands where that is a tool, or for a tool carried.
+ * `dockFits`), as a tool always does, at the place between the two things whose middles the pointer
+ * lies between, after them all past the last; and where it does not, a panel goes into the panel
+ * drawn under the pointer as a tab, and nothing lands where that is a tool.
  */
 export function dockLandingAt(
   side: DockSide,
@@ -470,6 +788,7 @@ export function dockLandingAt(
   adding: DockSlot
 ): DockLanding | null {
   if (slots.length < 1) return { side, place: 0, join: false };
+  if (isDockBand(side)) return bandLandingAt(side, along, slots, boxes, length, adding);
   if (dockFits(side, slots, length, adding)) {
     const past = boxes.findIndex((box) => {
       const span = spanOf(side, box);
@@ -477,9 +796,43 @@ export function dockLandingAt(
     });
     return { side, place: past < 0 ? slots.length : past, join: false };
   }
-  if (isDockTool(adding)) return null;
   const under = boxes.reduce((found, box, index) => (along >= spanOf(side, box).from ? index : found), 0);
   return isDockTool(slots[under] ?? false) ? null : { side, place: under, join: true };
+}
+
+/**
+ * Where something let go of at a band this far across it would land (see `dockLandingAt`): a tool
+ * among the tools, in the row of tools, and a panel among the unfolded panels, in the row of panels,
+ * before the first of them whose middle the pointer lies before and after the last of them past it.
+ * A panel the row of panels has no room for goes into the unfolded panel drawn under the pointer as a
+ * tab, and lands nowhere where none is.
+ */
+function bandLandingAt(
+  side: DockBandSide,
+  along: number,
+  slots: readonly DockSlot[],
+  boxes: readonly DockBox[],
+  length: number,
+  adding: DockSlot
+): DockLanding | null {
+  const tool = isDockTool(adding);
+  const peers = slots.flatMap((slot, index) => ((tool ? isDockTool(slot) : slot === false) ? [index] : []));
+  if (!tool && !dockFits(side, slots, length, adding)) {
+    const under = peers.find((index) => {
+      const span = spanOf(side, boxes[index]);
+      return along >= span.from && along < span.from + span.length;
+    });
+    return under === undefined ? null : { side, place: under, join: true };
+  }
+  const past = peers.find((index) => {
+    const box = boxes[index];
+    if (!box) return false;
+    const span = spanOf(side, box);
+    return along < span.from + span.length / 2;
+  });
+  const after = peers.at(-1);
+  const place = past ?? (after === undefined ? slots.length : after + 1);
+  return { side, place, join: false };
 }
 
 /**
@@ -503,11 +856,22 @@ export interface DockSplitLine {
   readonly at: number;
 }
 
+/**
+ * The place of the unfolded panel standing next after the one at a place along an edge: the next
+ * place in a column, where anything between keeps them apart, and the next unfolded panel in a band,
+ * whose row of panels holds nothing else (see `bandSlotBoxes`). None where there is none.
+ */
+function nextOpenPanel(side: DockSide, slots: readonly DockSlot[], place: number): number | null {
+  if (!isDockBand(side)) return slots[place + 1] === false ? place + 1 : null;
+  const next = slots.findIndex((slot, index) => index > place && slot === false);
+  return next < 0 ? null : next;
+}
+
 /** The lines between each two unfolded panels standing next to one another at an edge, as drawn in these boxes. */
 export function dockSplitLines(side: DockSide, slots: readonly DockSlot[], boxes: readonly DockBox[]): DockSplitLine[] {
   return slots.flatMap((slot, index) => {
     const box = boxes[index];
-    if (slot !== false || slots[index + 1] !== false || !box) return [];
+    if (slot !== false || nextOpenPanel(side, slots, index) === null || !box) return [];
     const span = spanOf(side, box);
     return [{ after: index, at: span.from + span.length }];
   });
@@ -532,38 +896,41 @@ export function draggedShares(
   const whole = open.reduce((sum, index) => sum + (lengths[index] ?? 0), 0);
   if (!(whole > 0)) return [];
   const upper = boxes[after];
-  if (slots[after] === false && slots[after + 1] === false && upper && Number.isFinite(along)) {
-    const both = lengths[after] + lengths[after + 1];
+  const next = nextOpenPanel(side, slots, after);
+  if (slots[after] === false && next !== null && upper && Number.isFinite(along)) {
+    const both = lengths[after] + lengths[next];
     const least = dockSlotLeastAt(side);
     const first =
       both < least * 2
         ? Math.round(both / 2)
         : clamp(Math.round(along - spanOf(side, upper).from), least, both - least);
     lengths[after] = first;
-    lengths[after + 1] = both - first;
+    lengths[next] = both - first;
   }
   return open.map((index) => lengths[index] / whole);
 }
 
 /**
- * How wide the column at a side is made by its edge, the one beside the table, dragged this far
- * across a screen this wide: no narrower than a column is drawn, and leaving the table its least
- * width beside the column at the other side.
+ * How wide the column at a side is made by its edge, the edge of its island beside the table, dragged
+ * this far across a screen this wide: no narrower than a column is drawn, and leaving the table its
+ * least width beside the column at the other side.
  */
 export function draggedColumnWidth(side: DockSide, x: number, screenWidth: number, otherWidth: number): number {
-  const wanted = side === 'left' ? x : screenWidth - x;
-  const most = Math.max(DOCK_COLUMN_LEAST_PX, screenWidth - DOCK_TABLE_LEAST_PX - Math.max(0, otherWidth));
+  const wanted = (side === 'left' ? x : screenWidth - x) - DOCK_ISLAND_GAP_PX;
+  const other = otherWidth > 0 ? otherWidth + 2 * DOCK_ISLAND_GAP_PX : 0;
+  const most = Math.max(DOCK_COLUMN_LEAST_PX, screenWidth - DOCK_TABLE_LEAST_PX - other - 2 * DOCK_ISLAND_GAP_PX);
   return Number.isFinite(wanted) ? clamp(Math.round(wanted), DOCK_COLUMN_LEAST_PX, most) : DOCK_COLUMN_LEAST_PX;
 }
 
 /**
- * How high the band at the top or the bottom is made by its edge, the one beside the table, dragged
- * this far down a screen this high: no lower than a band is drawn, and leaving the table its least
- * height beside the band at the other edge.
+ * How high the band at the top or the bottom is made by its edge, the edge of its island beside the
+ * table, dragged this far down a screen this high: no lower than a band is drawn, and leaving the
+ * table its least height beside the band at the other edge.
  */
 export function draggedBandHeight(side: DockBandSide, y: number, screenHeight: number, otherHeight: number): number {
-  const wanted = side === 'top' ? y : screenHeight - y;
-  const most = Math.max(DOCK_BAND_LEAST_PX, screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - Math.max(0, otherHeight));
+  const wanted = (side === 'top' ? y : screenHeight - y) - DOCK_ISLAND_GAP_PX;
+  const other = otherHeight > 0 ? otherHeight + 2 * DOCK_ISLAND_GAP_PX : 0;
+  const most = Math.max(DOCK_BAND_LEAST_PX, screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - other - 2 * DOCK_ISLAND_GAP_PX);
   return Number.isFinite(wanted) ? clamp(Math.round(wanted), DOCK_BAND_LEAST_PX, most) : DOCK_BAND_LEAST_PX;
 }
 
@@ -616,7 +983,8 @@ export function cornerHolding(
 
 /**
  * The part of the screen the table is drawn in, on the page, in px: between the columns of docked
- * panels at the sides, and between the bands docked at the top and the bottom.
+ * panels at the sides, and between the bands docked at the top and the bottom, each with the gap
+ * round its island (see `dockInsetsOf`).
  */
 export interface TableRange {
   readonly left: number;
@@ -661,7 +1029,8 @@ export function dockBandHeightOf(height: number, screenHeight: number): number {
  * band for a panel is at least as high as a band is drawn; one for a tool as high as the tool.
  */
 export function bandRoomFor(screenHeight: number, otherHeight: number, least = DOCK_BAND_LEAST_PX): boolean {
-  return screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - Math.max(0, otherHeight) >= least;
+  const other = otherHeight > 0 ? otherHeight + 2 * DOCK_ISLAND_GAP_PX : 0;
+  return screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - other - 2 * DOCK_ISLAND_GAP_PX >= least;
 }
 
 /** A column or band asked for, at least `least`, or 0 for none. */
@@ -696,27 +1065,41 @@ export function fitDockColumns(
 }
 
 /**
- * The whole of the edge at a side as the columns draw it: a column from the top of the screen to its
- * bottom, and a band across what the columns leave of it. A column or a band put away is drawn as its
- * strip there.
+ * The whole of the edge at a side as the columns draw it: the island its panels and tools stand on,
+ * `DOCK_ISLAND_GAP_PX` in from the edge of the screen and from the islands beside it. The band at the
+ * foot runs across the whole screen, a column from the top of the screen down to it, and the band at
+ * the top between the columns. A column or a band put away is drawn as its strip there.
  */
 export function dockEdgeBox(
   side: DockSide,
   columns: DockColumns,
   screen: { readonly width: number; readonly height: number }
 ): DockBox {
+  const gap = DOCK_ISLAND_GAP_PX;
   const thick = columns[side];
-  if (!isDockBand(side)) {
-    return { left: side === 'left' ? 0 : screen.width - thick, top: 0, width: thick, height: screen.height };
+  const insets = dockInsetsOf(columns);
+  if (side === 'bottom') {
+    return { left: gap, top: screen.height - gap - thick, width: Math.max(0, screen.width - 2 * gap), height: thick };
   }
-  const across = Math.max(0, screen.width - columns.left - columns.right);
-  return { left: columns.left, top: side === 'top' ? 0 : screen.height - thick, width: across, height: thick };
+  if (side === 'top') {
+    const left = Math.max(gap, insets.left);
+    const right = screen.width - Math.max(gap, insets.right);
+    return { left, top: gap, width: Math.max(0, right - left), height: thick };
+  }
+  const bottom = screen.height - Math.max(gap, insets.bottom);
+  return {
+    left: side === 'left' ? gap : screen.width - gap - thick,
+    top: gap,
+    width: thick,
+    height: Math.max(0, bottom - gap),
+  };
 }
 
 function fitColumns(asked: DockColumns, screenWidth: number, least: DockColumns): { left: number; right: number } {
   const left = askedAtLeast(asked.left, least.left);
   const right = askedAtLeast(asked.right, least.right);
-  const room = screenWidth - DOCK_TABLE_LEAST_PX;
+  const gaps = (left > 0 ? 2 * DOCK_ISLAND_GAP_PX : 0) + (right > 0 ? 2 * DOCK_ISLAND_GAP_PX : 0);
+  const room = screenWidth - DOCK_TABLE_LEAST_PX - gaps;
   if (left + right <= room) return { left, right };
   if (left === 0) return { left: 0, right: Math.max(least.right, room) };
   if (right === 0) return { left: Math.max(least.left, room), right: 0 };
@@ -729,8 +1112,8 @@ function fitColumns(asked: DockColumns, screenWidth: number, least: DockColumns)
 }
 
 /**
- * How high the bands asked for are drawn on a screen this high: a band folded to its bar as high as
- * the bar, and each other one at its height while the table keeps its least height between them. On
+ * How high the bands asked for are drawn on a screen this high: a band folded to its heads as high
+ * as they need, and each other one at its height while the table keeps its least height between them. On
  * a screen too low for that they shrink together, keeping the share each has of what they take, but
  * none lower than a band is drawn, the table then given what is left.
  */
@@ -744,7 +1127,8 @@ function fitBands(
   const open = (side: DockBandSide) => (bar(side) > 0 ? 0 : askedAtLeast(asked[side], least[side]));
   const top = open('top');
   const bottom = open('bottom');
-  const room = screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - bar('top') - bar('bottom');
+  const gaps = (asked.top > 0 ? 2 * DOCK_ISLAND_GAP_PX : 0) + (asked.bottom > 0 ? 2 * DOCK_ISLAND_GAP_PX : 0);
+  const room = screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - bar('top') - bar('bottom') - gaps;
   if (!Number.isFinite(screenHeight) || top + bottom <= room) {
     return { top: top || bar('top'), bottom: bottom || bar('bottom') };
   }
@@ -776,7 +1160,7 @@ export function tableRangeCentre(range: TableRange): { x: number; y: number } {
 /**
  * Where across the page a box this wide stands, from where it was put, kept off the panels docked
  * beside the table: `gap` in from their edge where it reached over one, and where it was otherwise.
- * The columns run the whole height of the screen; the bands at the top and the bottom are kept off
+ * The columns run down the sides of the screen; the bands at the top and the bottom are kept off
  * by `keptDown`.
  */
 export function keptAcross(left: number, width: number, range: TableRange, gap: number): number {
@@ -790,15 +1174,16 @@ export function tableRangeOf(
   screen: { readonly width: number; readonly height: number },
   columns: DockColumns
 ): TableRange {
-  const right = screen.width - columns.right;
-  const bottom = screen.height - columns.bottom;
+  const insets = dockInsetsOf(columns);
+  const right = screen.width - insets.right;
+  const bottom = screen.height - insets.bottom;
   return {
-    left: columns.left,
-    top: columns.top,
+    left: insets.left,
+    top: insets.top,
     right,
     bottom,
-    width: right - columns.left,
-    height: bottom - columns.top,
+    width: right - insets.left,
+    height: bottom - insets.top,
   };
 }
 

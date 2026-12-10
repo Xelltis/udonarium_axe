@@ -1,15 +1,18 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openTableContextMenu, putAwayTutorial, revealMenuEntry, rightClickPiece, waitAppReady } from './helpers';
+import {
+  openTableContextMenu,
+  putAwayTutorial,
+  revealMenuEntry,
+  rightClickPiece,
+  takeSeat,
+  waitAppReady,
+} from './helpers';
 
 /** A block the master turns into a switch speaks into the chat when a player presses it. */
 test.describe('switches', () => {
   async function becomeRole(page: Page, role: 'GM' | 'PL' | '見学') {
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) })
-      .click();
+    await takeSeat(page, role);
   }
 
   async function terrainMenu(page: Page, item: string) {

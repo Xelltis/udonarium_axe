@@ -113,15 +113,18 @@ describe('small buttons that stay on screen on a phone', () => {
     expect(bare).toEqual([]);
   });
 
-  it('reach further than they are drawn', () => {
-    expect(css).toMatch(/body\.touch-input \.touch-target::after\s*\{[^}]*inset:\s*-/);
+  it('reach out to the size a fingertip needs, round their middle, on each side', () => {
+    const declarations = declarationsOf(css, 'body.touch-input .touch-target::after') ?? '';
+    const halfOfWhatIsMissing = String.raw`min\(0px,\s*calc\(\(100%\s*-\s*var\(--touch-target\)\)\s*/\s*2\)\)`;
+
+    expect(css).toMatch(/--touch-target:\s*44px;/);
+    expect(declarations).toMatch(new RegExp(`inset-block:\\s*${halfOfWhatIsMissing};`));
+    expect(declarations).toMatch(new RegExp(`inset-inline:\\s*${halfOfWhatIsMissing};`));
   });
 
   it('take no part of the neighbour they are written beside', () => {
-    const inset = /inset:\s*(-?\d+(?:\.\d+)?)px(?:\s+(-?\d+(?:\.\d+)?)px)?/.exec(
-      declarationsOf(css, 'body.touch-input .touch-target::after') ?? ''
-    );
-    const sideways = -Number(inset?.[2] ?? inset?.[1] ?? 0);
+    // Without a rule for a neighbour each reaches out to the size a fingertip needs, over any gap written.
+    const sideways = Number.POSITIVE_INFINITY;
     const towardsNext =
       reachOf(declarationsOf(css, 'body.touch-input .touch-target:has(+ .touch-target)::after'), 'right') ?? sideways;
     const towardsPrevious =

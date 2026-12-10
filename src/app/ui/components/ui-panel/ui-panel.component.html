@@ -3,9 +3,10 @@
   class="draggable-panel animate-fly-in rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text absolute top-50 isolate box-border h-50 max-h-full w-75 max-w-full overflow-visible border border-solid p-0 shadow-[var(--ui-shadow-md),inset_0_1px_0_rgba(255,255,255,0.06)] [backdrop-filter:blur(24px)_saturate(1.5)] transition-opacity duration-200 outline-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
   [ngClass]="{
     'pointer-events-none': isPointerDragging,
-    'inset-0!': isCompact(),
+    'inset-0!': isCompact() && !risen(),
     'w-screen!': isCompact(),
-    'rounded-none!': isCompact(),
+    'rounded-none!': isCompact() && !risen(),
+    'inset-x-0! top-auto! rounded-t-2xl! rounded-b-none! border-b-0! shadow-[0_-12px_32px_rgba(0,0,0,0.35)]!': risen(),
   }"
   [class.bg-transparent!]="unboxed"
   [class.border-transparent!]="unboxed"
@@ -14,13 +15,27 @@
   [style.-webkit-backdrop-filter]="unboxed ? 'none' : null"
   [style.left.px]="left"
   [style.top.px]="top"
-  [style.width]="contentMinimized && activePanel().shrunkToContentWidth() ? 'max-content' : width + 'px'"
-  [style.height]="contentMinimized ? 'auto' : isCompact() ? 'calc(100dvh - ' + keyboardInset() + 'px)' : height + 'px'"
+  [style.width]="
+    contentMinimized && activePanel().shrunkToContentWidth() ? 'max-content' : (sizeInRoom()?.width ?? width) + 'px'
+  "
+  [style.height]="
+    contentMinimized
+      ? 'auto'
+      : risen()
+        ? 'auto'
+        : isCompact()
+          ? 'calc(100dvh - ' + keyboardInset() + 'px)'
+          : (sizeInRoom()?.height ?? height) + 'px'
+  "
+  [style.bottom]="risen() ? keyboardInset() + 'px' : null"
   [style.rotate]="drawnRotation() + 'deg'"
   [style.transform-origin]="'center center'"
   [style.max-width]="isFullScreen() && isSideways ? 'none' : null"
   [style.max-height]="isFullScreen() && isSideways ? 'none' : null"
   [attr.data-panel-rotation]="drawnRotation()"
+  [attr.data-panel-frame]="takesRoom ? '' : null"
+  [attr.data-panel-docked]="isCompact() ? null : (docking()?.spot?.side ?? null)"
+  [attr.data-panel-folded]="dockHead() && isMinimized() ? '' : null"
   [style.opacity]="panelOpacity() < 1 ? panelOpacity() : null"
   tabindex="-1"
   (focusin)="onFocusIn()"
@@ -63,9 +78,11 @@
   <div
     class="rounded-t-ui-lg border-ui-border-titlebar bg-ui-titlebar text-ui-titlebar-muted relative box-border h-7 w-full border-b border-solid px-2 text-xs/7 font-medium tracking-[0.02em] select-none"
     [ngClass]="
-      isCompact()
-        ? 'flex! h-[calc(2.75rem+env(safe-area-inset-top))]! items-center rounded-none! pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))]! pl-[max(0.75rem,env(safe-area-inset-left))]! text-[0.9rem]!'
-        : ''
+      risen()
+        ? 'flex! h-11! items-center rounded-t-2xl! px-3! text-[0.9rem]!'
+        : isCompact()
+          ? 'flex! h-[calc(2.75rem+env(safe-area-inset-top))]! items-center rounded-none! pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))]! pl-[max(0.75rem,env(safe-area-inset-left))]! text-[0.9rem]!'
+          : ''
     "
     #titleBar
     data-testid="panel-titlebar"
@@ -84,12 +101,31 @@
     [style.-webkit-backdrop-filter]="isGhost ? 'none' : contentMinimized ? 'blur(8px)' : null"
     [style.display]="showsTitleBar ? '' : 'none'"
   >
-    @if (title !== menuTitle) {
+    @if (dockHead(); as head) {
+      <docked-tool-head
+        [icon]="head.icon"
+        [label]="head.label"
+        [text]="head.label ? null : activePanel().title"
+        [fullName]="activePanel().titleTooltip || activePanel().title"
+        [first]="head.first"
+        [card]="head.card"
+        [badge]="activePanel().unseen()"
+        [content]="activePanel().headContent()"
+        [folded]="isMinimized()"
+        [foldable]="foldable()"
+        [closes]="true"
+        [controls]="activePanel().headerControls()"
+        (fold)="toggleMinimize()"
+        (menu)="openDockMenu($event)"
+        (closePressed)="close()"
+      />
+    } @else if (title !== menuTitle) {
       <div
         class="absolute top-0 right-0 flex h-7 items-center gap-0.5 px-1.5"
         data-testid="panel-controls"
         [ngClass]="{
-          'top-[env(safe-area-inset-top)]! h-11! px-1!': isCompact(),
+          'top-[env(safe-area-inset-top)]! h-11! px-1!': isCompact() && !risen(),
+          'top-0! h-11! px-1!': risen(),
           'rounded-ui shadow-ui-md bg-ui-ghost [&_button]:text-ui-text!': isGhost,
         }"
       >
@@ -113,20 +149,6 @@
                 (press)="control.press(activePanel())"
               />
             }
-          }
-          <!--
-            Shrunk to its content a panel is as narrow as what it holds, which leaves room for
-            the buttons and nothing else: the bar for fading it and the one for filling the
-            screen would both spill out of it. Docked, a panel is drawn whole and upright in its
-            column, and offers a way off it instead.
-          -->
-          @if (docking() && !isCompact()) {
-            <panel-bar-button
-              icon="picture_in_picture"
-              testId="panel-undock"
-              [label]="undockTitle"
-              (press)="undock()"
-            />
           }
           @if (!isCompact() && !contentMinimized) {
             @if (!docking()) {
@@ -182,14 +204,16 @@
         </div>
       </div>
     }
-    <div
-      class="block truncate"
-      [ngClass]="isCompact() ? 'min-w-0 flex-1 pr-11' : 'pr-38'"
-      [class.invisible]="contentMinimized || isGhost || showsTabs()"
-      [appTextTooltip]="activePanel().titleTooltip"
-    >
-      {{ activePanel().title }}
-    </div>
+    @if (!dockHead()) {
+      <div
+        class="block truncate"
+        [ngClass]="isCompact() ? 'min-w-0 flex-1 pr-11' : 'pr-38'"
+        [class.invisible]="contentMinimized || isGhost || showsTabs()"
+        [appTextTooltip]="activePanel().titleTooltip"
+      >
+        {{ activePanel().title }}
+      </div>
+    }
   </div>
   @if (activePanel().chatTab && chatPortraitComponent) {
     <ng-container

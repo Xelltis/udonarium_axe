@@ -60,6 +60,51 @@ export async function expectChatText(input: Locator, text: string): Promise<void
   await expect.poll(() => chatInputText(input)).toBe(text);
 }
 
+/** What the specs read of the ProseMirror view that Tiptap leaves on an editor's element as `editor`. */
+interface EditorOnElement {
+  readonly view: {
+    readonly state: { readonly selection: { readonly anchor: number; readonly head: number } };
+    posAtDOM(node: Node, offset: number): number;
+  };
+}
+
+/**
+ * Clicks into an editor, the chat input's or a palette's, and waits for it to have taken the caret
+ * the click put down. The page moves the caret at once and tells the editor of it later: a key the
+ * editor answers itself, as select all, that comes before is undone as the editor hears of the
+ * click, its selection laid back on the caret, and a Delete after it then deletes nothing.
+ */
+export async function clickIntoEditor(editor: Locator): Promise<void> {
+  await editor.click();
+  await expect
+    .poll(() =>
+      editor.evaluate((element) => {
+        if (element instanceof HTMLTextAreaElement) return true;
+        const view = (element as HTMLElement & { editor?: EditorOnElement }).editor?.view;
+        const picked = element.ownerDocument.getSelection();
+        if (!view || !picked?.anchorNode || !picked.focusNode || !element.contains(picked.anchorNode)) return false;
+        try {
+          const { anchor, head } = view.state.selection;
+          return (
+            anchor === view.posAtDOM(picked.anchorNode, picked.anchorOffset) &&
+            head === view.posAtDOM(picked.focusNode, picked.focusOffset)
+          );
+        } catch {
+          return false;
+        }
+      })
+    )
+    .toBe(true);
+}
+
+/** Empties an editor by its own keys, select all and Delete, once it has taken the caret a click into it put down. */
+export async function emptyEditor(page: Page, editor: Locator): Promise<void> {
+  await clickIntoEditor(editor);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await expectChatText(editor, '');
+}
+
 /**
  * Has the sample room's pieces drawn as the models the app bundles for them, which the suite's
  * server holds back from the projects that draw the table on a canvas (see e2e/serve-dist.mjs).
@@ -172,11 +217,14 @@ export async function spotOnShape(of: Locator): Promise<{ x: number; y: number }
 
 /**
  * Right-clicks a piece on the table with the mouse, at a point where the press is the piece's, which
- * brings up its menu. Waits for there to be such a point, as a piece just made is not picked until
- * the table has taken it in, and for a press just made by this to be too old to make a double tap
- * with this one, and leaves the pointer there.
+ * brings up its menu. The pointer is taken off the table first (see `pointerOff`), as a hand reaching
+ * for the piece leaves the one it rested on, whose detail may stand over this one. Waits for there to
+ * be such a point, as a piece just made is not picked until the table has taken it in, and for a
+ * press just made by this to be too old to make a double tap with this one, and leaves the pointer
+ * there.
  */
 export async function rightClickPiece(piece: Locator): Promise<void> {
+  await pointerOff(piece.page());
   const isCharacter = await piece.evaluate((element) => element.tagName === 'GAME-CHARACTER');
   let spot: { x: number; y: number } | null = null;
   if (isCharacter) {
@@ -342,8 +390,17 @@ export async function waitAppReady(page: Page) {
  * loaded was still doing as it started.
  */
 export async function whenAppReady(page: Page) {
-  await expect(chatInput(page)).toBeVisible({ timeout: APP_START_MS });
+  await whenStartPanelsOpen(page);
   await lookFromNear(page);
+}
+
+/**
+ * Waits for the app to have opened the panels it opens as it starts, the chat window among them,
+ * whose code arrives when it will: a panel closed before is left, and one closed after may be
+ * missed by what closes them.
+ */
+export async function whenStartPanelsOpen(page: Page): Promise<void> {
+  await expect(chatInput(page)).toBeVisible({ timeout: APP_START_MS });
 }
 
 /**
@@ -455,13 +512,38 @@ export async function whenScrollStops(page: Page): Promise<void> {
   );
 }
 
-/** Takes the GM seat from the connection panel the app opens with. */
-export async function becomeGm(page: Page): Promise<void> {
-  await page
+/**
+ * The connection panel, opened from the menu where it is not open already: the app opens with it only
+ * to welcome a browser opening it for the first time, which no page here is but where it asks to be.
+ */
+export async function connectionPanel(page: Page): Promise<Locator> {
+  const panel = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
+  if (!(await panel.isVisible())) {
+    await openPanel(page, '接続');
+    await closeFabMenu(page);
+  }
+  return panel;
+}
+
+/**
+ * Takes a seat from the connection panel, as the game master, a player or a guest, and puts the panel
+ * away again where it was opened for it, so the screen is left as it was.
+ */
+export async function takeSeat(page: Page, role: 'GM' | 'PL' | '見学'): Promise<void> {
+  const open = await page
     .locator('ui-panel')
     .filter({ has: page.locator('peer-menu') })
-    .getByRole('button', { name: /^\s*GM\s*$/ })
-    .click();
+    .isVisible();
+  const panel = await connectionPanel(page);
+  await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
+  if (open) return;
+  await panel.getByTestId('panel-close').dispatchEvent('click');
+  await expect(panel).toHaveCount(0);
+}
+
+/** Takes the GM seat from the connection panel. */
+export async function becomeGm(page: Page): Promise<void> {
+  await takeSeat(page, 'GM');
   await expect(page.locator('gm-toolbar button').first()).toBeVisible({ timeout: 10000 });
 }
 
@@ -534,6 +616,12 @@ export async function dragDockEdge(
   await page.mouse.up();
 }
 
+/** Takes a docked panel off its edge from the menu the button on its head opens, as a hand does. */
+export async function undockPanel(panel: Locator): Promise<void> {
+  await panel.getByTestId('docked-tool-menu').click();
+  await panel.page().locator('context-menu').getByText('ドッキング解除', { exact: true }).click();
+}
+
 /**
  * Opens the app on a phone and waits for the phone's shell, leaving the panel the app opens with
  * where it is.
@@ -566,10 +654,7 @@ export async function openFabMenu(page: Page) {
 
 /** Opens Dungeondry Master mode from the menu, looking out of the first piece it offers, and answers the view. */
 export async function openFirstPersonView(page: Page): Promise<Locator> {
-  await openFabMenu(page);
-  const submenu = page.getByTestId('fab-submenu-table');
-  if (!(await submenu.isVisible())) await page.getByTestId('fab-entry-table').click();
-  await page.getByTestId('fab-entry-firstPersonView').click();
+  await (await openFabGroup(page, 'movement')).getByTestId('fab-entry-firstPersonView').click();
   await page.locator('context-menu').last().locator('li').first().click();
   const view = page.locator('first-person-view');
   await expect(view.locator('[data-piece]').first()).toBeAttached({ timeout: 10000 });
@@ -589,45 +674,54 @@ export async function closeFabMenu(page: Page) {
 }
 
 /**
- * Opens the FAB and, from Display at the bottom, the small window of this device's display
- * settings. Returns the window opened.
+ * The small menus the FAB comes with, one for each section of the feature guide: 基本の操作,
+ * キャラクター, テーブルに置く物, テーブルの環境, 移動と戦闘, 演出と音, GMの道具, 保存と記録 and
+ * この画面の設定.
  */
-export function openSeatDisplay(page: Page): Promise<Locator> {
-  return openFabSubmenu(page, 'fab-display', 'seat-display');
-}
+export type FabGroup =
+  | 'basics'
+  | 'character'
+  | 'tableObjects'
+  | 'environment'
+  | 'movement'
+  | 'media'
+  | 'gmTools'
+  | 'records'
+  | 'screenSettings';
 
-/** Opens the FAB and, from Widgets at the bottom, the small window of widgets. Returns the window opened. */
-export function openSeatWidgets(page: Page): Promise<Locator> {
-  return openFabSubmenu(page, 'fab-widgets', 'seat-widgets');
-}
-
-/**
- * Opens the FAB and, from Save & load at the bottom, the small window for saving and loading.
- * Returns the window opened.
- */
-export function openSaveLoad(page: Page): Promise<Locator> {
-  return openFabSubmenu(page, 'fab-save-load', 'save-load');
-}
-
-async function openFabSubmenu(page: Page, openerTestId: string, menuTestId: string): Promise<Locator> {
+/** Opens the FAB and one of its small menus, leaving it open where it already is. Returns the small menu. */
+export async function openFabGroup(page: Page, group: FabGroup): Promise<Locator> {
   await openFabMenu(page);
-  const panel = page.locator(`[data-testid="${menuTestId}"]`);
-  if (!(await panel.isVisible())) await page.locator(`[data-testid="${openerTestId}"]`).click();
-  await expect(panel).toBeVisible();
-  return panel;
+  const menu = page.getByTestId(`fab-submenu-${group}`);
+  if (!(await menu.isVisible())) await page.getByTestId(`fab-entry-${group}`).click();
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Opens the FAB and its small menu この画面の設定, which holds this screen's own settings. */
+export function openScreenSettings(page: Page): Promise<Locator> {
+  return openFabGroup(page, 'screenSettings');
+}
+
+/** Opens the FAB and its small menu 保存と記録, which holds saving and loading the room. */
+export function openSaveLoad(page: Page): Promise<Locator> {
+  return openFabGroup(page, 'records');
 }
 
 /**
- * Opens the FAB and clicks the menu entry with that data-label, and waits for the panel it opens
- * to come to rest. It replaces the places where earlier tests called `getByText('インベントリ')`
+ * Opens the FAB and clicks the menu entry with that data-label, and waits for the panel it opens, or
+ * what a switch among them brings out (see `TOGGLES`), to come to rest. It replaces the places where earlier tests called `getByText('インベントリ')`
  * and the like.
  */
 export async function openPanel(page: Page, dataLabel: string) {
   await openFabMenu(page);
-  const submenu = Object.entries(SUBMENU_LABELS).find(([, labels]) => labels.includes(dataLabel))?.[0];
-  if (submenu) await openFabSubmenu(page, `fab-entry-${submenu}`, `fab-submenu-${submenu}`);
-  if (TOGGLE_LABELS.includes(dataLabel)) {
+  const group = Object.entries(SUBMENU_LABELS).find(([, labels]) => labels.includes(dataLabel))?.[0];
+  if (group) await openFabGroup(page, group as FabGroup);
+  const brought = TOGGLES[dataLabel];
+  if (brought) {
     await page.locator(`[data-label="${dataLabel}"]`).click();
+    await expect(page.locator(brought)).toBeVisible();
+    await panelAtRest(page.locator(brought));
     return;
   }
   await openPanelFrom(page, page.locator(`[data-label="${dataLabel}"]`));
@@ -642,8 +736,14 @@ export async function openPanelFrom(page: Page, entry: Locator) {
   await panelAtRest(page.locator('[data-testid="ui-panel"]:not([data-e2e-opened-before])').first());
 }
 
-/** The FAB entries that turn something on or off rather than open a panel. */
-const TOGGLE_LABELS: readonly string[] = ['ノベルモード', '手札'];
+/**
+ * The FAB entries that turn something on or off rather than open a panel, each with what it brings
+ * out on the screen, which is waited for to come to rest as a panel is.
+ */
+const TOGGLES: Readonly<Record<string, string>> = {
+  ノベルモード: 'visual-novel-overlay',
+  手札: 'hand-rail .hand-rail',
+};
 
 /**
  * Waits for the panel a locator finds, or the panel it lies in, to have flown in. A panel opens
@@ -665,18 +765,13 @@ export async function panelAtRest(within: Locator) {
  * The small windows the FAB entries open, and the entries in each. An entry inside a small window
  * has the window opened before it is pressed.
  */
-const SUBMENU_LABELS: Readonly<Record<string, readonly string[]>> = {
-  table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', '卓上ディスプレイ', 'ノベルモード'],
-  gameResources: [
-    'インベントリ',
-    '卓上のキャラクター',
-    'バフマネージャー',
-    '状態異常',
-    'ダイス表設定',
-    '手札',
-    '全員の手札',
-  ],
-  media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
+const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
+  basics: ['卓上ディスプレイ'],
+  character: ['インベントリ', '卓上のキャラクター', 'バフマネージャー', '状態異常'],
+  tableObjects: ['手札', '全員の手札', '3Dモデル'],
+  environment: ['テーブル設定'],
+  media: ['画像', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'ノベルモード'],
+  gmTools: ['シーン', 'シナリオテキスト', 'マップエディター', 'マップ生成'],
 };
 
 /**

@@ -1,5 +1,11 @@
 {
   "common": {
+    "menuMark": {
+      "inUseLabel": "{{label}}（使用中）",
+      "inUse": "使用中",
+      "on": "ON",
+      "off": "OFF"
+    },
     "hiddenName": "？？？",
     "button": {
       "ok": "OK",
@@ -960,6 +966,8 @@
       },
       "miniJukebox": {
         "stopped": "— 停止中 —",
+        "noTracks": "曲がまだありません",
+        "addTracks": "曲を追加",
         "minimize": "最小化",
         "seekLock": "シークバーをロック",
         "seekUnlock": "シークバーのロック解除",
@@ -4412,6 +4420,14 @@
       }
     },
     "lobby": {
+      "welcome": {
+        "title": "ようこそ",
+        "heading": "Udonarium Axeへようこそ",
+        "lead": "卓で使う名前と役割を決めて始めます。あとからメニューの「接続」で変えられます。",
+        "details": "詳細（通信の設定・ロビー）",
+        "firstSteps": "はじめの手順で進める",
+        "start": "すぐ始める"
+      },
       "peerMenu": {
         "changeIcon": "アイコンを変更する",
         "nickname": "ニックネーム",
@@ -4757,7 +4773,20 @@
       "input": {
         "you": "（あなた）",
         "everyone": "全員",
-        "textareaPlaceholder": "Enter:送信 Shift+Enter:改行 Ctrl+上下:履歴 Ctrl+左右:タブ切替",
+        "keysHint": "Enter:送信 Shift+Enter:改行 Ctrl+上下:履歴 Ctrl+左右:タブ切替",
+        "keys": "キー操作",
+        "keySend": "送信",
+        "keyNewline": "改行",
+        "keyHistory": "前に書いた行を呼び出す",
+        "keyTab": "タブを切り替える",
+        "pickSpeaker": "話し手を選ぶ",
+        "pickTarget": "宛先を選ぶ",
+        "pickFilter": "名前で絞る",
+        "pickNone": "見つかりません",
+        "recentSpeakers": "さっき話した",
+        "otherSpeakers": "ほかのキャラクター",
+        "toEveryone": "全員へ",
+        "whisperTo": "{{name}}へ秘話",
         "viewOnly": "このタブは閲覧のみ（発言できません）",
         "diceBotNotFound": "※ダイスボットが見つかりません",
         "colorSetting": "色設定",
@@ -7538,7 +7567,7 @@
       "standsByItself": "卓の奥に立ちます（置く場所は選べません）",
       "fold": "畳む",
       "unfold": "開く",
-      "hide": "隠す（メニューの「ウィジェット」から出せます）",
+      "hide": "隠す（メニューの「テーブルに置く物」から出せます）",
       "back": "一覧に戻る",
       "thing": {
         "character": "キャラクター",
@@ -7593,7 +7622,7 @@
           },
           "table": {
             "title": "テーブルに背景を置く",
-            "body": "メニューの「テーブル関連」の「テーブル設定」で、背景の画像と盤の大きさを決めます。"
+            "body": "メニューの「テーブルの環境」の「テーブル設定」で、背景の画像と盤の大きさを決めます。"
           },
           "pieces": {
             "title": "コマを置く",
@@ -7601,11 +7630,11 @@
           },
           "music": {
             "title": "BGMを流す",
-            "body": "メニューの「メディア」の「ジュークボックス」に音楽ファイルを足して再生します。部屋の全員に流れます。"
+            "body": "メニューの「演出と音」の「ジュークボックス」に音楽ファイルを足して再生します。部屋の全員に流れます。"
           },
           "turns": {
             "title": "行動順を並べる",
-            "body": "メニューの「ゲームリソース」の「インベントリ」で行動順の「次へ」を押すと、ラウンドが始まります。ツールバーは「戦闘」の並びに切り替わります。"
+            "body": "メニューの「キャラクター」の「インベントリ」で行動順の「次へ」を押すと、ラウンドが始まります。ツールバーは「戦闘」の並びに切り替わります。"
           }
         },
         "player": {
@@ -7615,7 +7644,7 @@
           },
           "piece": {
             "title": "自分のコマを作る・取り込む",
-            "body": "「置く」ドックの「キャラクター」をつかんで卓へ運ぶと、コマができます。キャラクターシートのサイトから持ち込むときは、メニューの「セーブ&ロード」の「キャラ取り込み」にURLを貼ります。"
+            "body": "「置く」ドックの「キャラクター」をつかんで卓へ運ぶと、コマができます。キャラクターシートのサイトから持ち込むときは、メニューの「キャラクター」の「キャラ取り込み」にURLを貼ります。"
           },
           "dice": {
             "title": "チャットでダイスを振る",
@@ -7667,7 +7696,8 @@
         "chat": "チャットとダイス",
         "media": "演出と音",
         "gmTools": "GMの道具",
-        "records": "保存と記録"
+        "records": "保存と記録",
+        "screenSettings": "この画面の設定"
       },
       "entry": {
         "toolbarScenes": {
@@ -7868,7 +7898,7 @@
         "viewGather": {
           "name": "全員の画面をコマへ移す",
           "summary": "GMが選んだコマへ部屋の全員の画面を移し、コマを少し光らせます。場面の注目を集めるための、その場かぎりの合図です。",
-          "way": "GMがコマを右クリックして「視界と視点」→「全員の画面をこのコマへ移す」を選びます。合図で画面を移されたくない人は、メニューの「表示」の「GMの合図で画面を移す」を切ります。",
+          "way": "GMがコマを右クリックして「視界と視点」→「全員の画面をこのコマへ移す」を選びます。合図で画面を移されたくない人は、メニューの「キャラクター」の「GMの合図で画面を移す」を切ります。",
           "keywords": "がめん 画面 注目 ちゅうもく 合図 あいず 寄せる よせる 集める あつめる カメラ フォーカス 視点"
         },
         "inventory": {
@@ -8195,7 +8225,7 @@
         "roomImport": {
           "name": "ココフォリアのルーム取り込み",
           "summary": "ココフォリアで書き出したルームデータのzipを読み込み、盤面ごと再現します。",
-          "way": "zipを卓にドラッグ＆ドロップするか、「セーブ&ロード」の「ZIP読込」から選びます。",
+          "way": "zipを卓にドラッグ＆ドロップするか、「保存と記録」の「ZIP読込」から選びます。",
           "keywords": "ここふぉりあ ccfolia インポート いんぽーと 移行 いこう 取り込み とりこみ"
         }
       }
@@ -8212,6 +8242,7 @@
       "menuClose": "メニューを閉じる",
       "menuDocked": "メニュー（押すか右クリックで編集・ドッキング解除）",
       "menuName": "メニュー",
+      "openAnother": "もう1枚開く（Shift＋クリック）",
       "peerMenu": "接続",
       "chat": "チャット",
       "tableSetting": "テーブル設定",
@@ -8232,7 +8263,6 @@
       "visualNovel": "ノベルモード",
       "firstPersonEnter": "ダンジョンドリィマスターモード",
       "firstPersonChoose": "ダンジョンドリィマスターモード（コマを選ぶ）",
-      "firstPersonExit": "ダンジョンドリィマスターモードをやめる",
       "firstPersonNoSeat": "ダンジョンドリィマスターモード（見られるコマがいません）",
       "firstPersonShared": "ダンジョンドリィマスターモード（GM が共有中）",
       "gmTools": "GMツール",
@@ -8261,7 +8291,7 @@
       "recording": "録画",
       "fogOn": "戦場の霧: オン（クリックでオフ）",
       "fogOff": "戦場の霧: オフ（クリックでオン）",
-      "groundBrush": "地面を盛る・削る・塗る（canvasの卓）",
+      "groundBrush": "地面を盛る・削る・塗る",
       "ruler": "物差し",
       "namesShown": "名前: 表示中（クリックで隠す）",
       "namesHidden": "名前: 非表示（クリックで表示）",
@@ -8468,6 +8498,21 @@
   "feature.dataElement": {
     "placeholderName": "名前",
     "duplicateName": "同じキャラクターシート内に同名タグがあります",
+    "basicField": {
+      "name": "名前",
+      "size": "大きさ",
+      "altitude": "高度",
+      "width": "幅",
+      "height": "高さ",
+      "depth": "奥行き",
+      "length": "長さ",
+      "text": "本文",
+      "title": "タイトル",
+      "fontsize": "文字サイズ",
+      "fontcolor": "文字色",
+      "color": "色"
+    },
+    "referenceName": "参照名: {{name}}",
     "placeholderChoiceUnset": "選択肢未設定",
     "imageUnset": "画像未設定",
     "imageChange": "画像変更",
@@ -8896,7 +8941,13 @@
       "dockBandSplit": "ドッキングした帯の左右の割り振り",
       "dockJoin": "タブにまとめる",
       "dockStow": "ドッキングした所を畳む",
-      "dockUnstow": "{{names}}を広げる"
+      "dockScroll": "ドッキングした所を送る",
+      "dockUnstow": "{{names}}を広げる",
+      "dockToolFold": "{{name}}を畳む",
+      "dockToolUnfold": "{{name}}を広げる",
+      "dockToolMenu": "{{name}}のメニュー",
+      "dockToolClose": "{{name}}を閉じる",
+      "hideTool": "隠す"
     },
     "iconPicker": {
       "open": "{{name}}（クリックでアイコンを選ぶ）",

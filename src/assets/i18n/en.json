@@ -1,5 +1,11 @@
 {
   "common": {
+    "menuMark": {
+      "inUseLabel": "{{label}} (in use)",
+      "inUse": "In use",
+      "on": "ON",
+      "off": "OFF"
+    },
     "hiddenName": "???",
     "button": {
       "ok": "OK",
@@ -960,6 +966,8 @@
       },
       "miniJukebox": {
         "stopped": "— Stopped —",
+        "noTracks": "No tracks yet",
+        "addTracks": "Add tracks",
         "minimize": "Minimize",
         "seekLock": "Lock seek bar",
         "seekUnlock": "Unlock seek bar",
@@ -4412,6 +4420,14 @@
       }
     },
     "lobby": {
+      "welcome": {
+        "title": "Welcome",
+        "heading": "Welcome to Udonarium Axe",
+        "lead": "Choose the name and the role you use at the table to start. You can change them later from Connection in the menu.",
+        "details": "Details (connection settings and lobby)",
+        "firstSteps": "Follow the first steps",
+        "start": "Start now"
+      },
       "peerMenu": {
         "changeIcon": "Change icon",
         "nickname": "Nickname",
@@ -4757,7 +4773,20 @@
       "input": {
         "you": " (you)",
         "everyone": "Everyone",
-        "textareaPlaceholder": "Enter: send / Shift+Enter: new line / Ctrl+Up/Down: history / Ctrl+Left/Right: switch tab",
+        "keysHint": "Enter: send / Shift+Enter: new line / Ctrl+Up/Down: history / Ctrl+Left/Right: switch tab",
+        "keys": "Keys",
+        "keySend": "Send",
+        "keyNewline": "New line",
+        "keyHistory": "Bring back a line written before",
+        "keyTab": "Switch tab",
+        "pickSpeaker": "Choose who speaks",
+        "pickTarget": "Choose whom to speak to",
+        "pickFilter": "Filter by name",
+        "pickNone": "No match",
+        "recentSpeakers": "Spoken as lately",
+        "otherSpeakers": "Other characters",
+        "toEveryone": "To everyone",
+        "whisperTo": "Whisper to {{name}}",
         "viewOnly": "View only — you can't post in this tab",
         "diceBotNotFound": "* Dice bot not found",
         "colorSetting": "Color settings",
@@ -7538,7 +7567,7 @@
       "standsByItself": "It stands at the far edge of the table, wherever it is dropped",
       "fold": "Fold",
       "unfold": "Open",
-      "hide": "Hide (Widgets in the menu brings it back)",
+      "hide": "Hide (bring it back from “Things put on the table” in the menu)",
       "back": "Back to the tiles",
       "thing": {
         "character": "Character",
@@ -7593,7 +7622,7 @@
           },
           "table": {
             "title": "Put a background on the table",
-            "body": "“Table”, under “Table” in the menu, sets the background image and the size of the board."
+            "body": "“Table”, under “The table itself” in the menu, sets the background image and the size of the board."
           },
           "pieces": {
             "title": "Put pieces on the table",
@@ -7601,11 +7630,11 @@
           },
           "music": {
             "title": "Play some music",
-            "body": "Add music files to the “Jukebox”, under “Media” in the menu, and play them. Everyone in the room hears it."
+            "body": "Add music files to the “Jukebox”, under “Show and sound” in the menu, and play them. Everyone in the room hears it."
           },
           "turns": {
             "title": "Set out the turn order",
-            "body": "In the “Inventory”, under “Game resources” in the menu, press “Next” on the turn order to begin a round. The toolbar turns to its Battle lineup."
+            "body": "In the “Inventory”, under “Characters” in the menu, press “Next” on the turn order to begin a round. The toolbar turns to its Battle lineup."
           }
         },
         "player": {
@@ -7615,7 +7644,7 @@
           },
           "piece": {
             "title": "Make or bring in your piece",
-            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu."
+            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Characters” in the menu."
           },
           "dice": {
             "title": "Roll dice in chat",
@@ -7667,7 +7696,8 @@
         "chat": "Chat and dice",
         "media": "Show and sound",
         "gmTools": "The GM’s tools",
-        "records": "Saving and records"
+        "records": "Saving and records",
+        "screenSettings": "Settings for this screen"
       },
       "entry": {
         "toolbarScenes": {
@@ -7868,7 +7898,7 @@
         "viewGather": {
           "name": "Everyone's view to a piece",
           "summary": "The GM moves the whole room's view to a piece and makes it flash for a moment: a cue for everyone to look at it, kept nowhere.",
-          "way": "The GM right-clicks a piece and chooses “Sight and view” → “Move everyone's view to this piece”. Anyone who would rather keep their view where it is turns off “Move the view when the GM calls” under “Display” in the menu.",
+          "way": "The GM right-clicks a piece and chooses “Sight and view” → “Move everyone's view to this piece”. Anyone who would rather keep their view where it is turns off “Move the view when the GM calls” under “Characters” in the menu.",
           "keywords": "view camera focus attention cue call look gather"
         },
         "inventory": {
@@ -8195,7 +8225,7 @@
         "roomImport": {
           "name": "Importing a Ccfolia room",
           "summary": "Loads the zip of a room written out from Ccfolia and sets its board up again.",
-          "way": "Drop the zip on the table, or choose it with “Load ZIP” under “Save & load”.",
+          "way": "Drop the zip on the table, or choose it with “Load ZIP” under “Saving and records”.",
           "keywords": "ccfolia import migrate room"
         }
       }
@@ -8212,6 +8242,7 @@
       "menuClose": "Close menu",
       "menuDocked": "Menu (press or right-click to edit or undock)",
       "menuName": "Menu",
+      "openAnother": "Open another (Shift+click)",
       "peerMenu": "Connection",
       "chat": "Chat",
       "tableSetting": "Table",
@@ -8232,7 +8263,6 @@
       "visualNovel": "Novel mode",
       "firstPersonEnter": "Dungeondry Master mode",
       "firstPersonChoose": "Dungeondry Master mode (choose a piece)",
-      "firstPersonExit": "Leave Dungeondry Master mode",
       "firstPersonNoSeat": "Dungeondry Master mode (no piece to look out of)",
       "firstPersonShared": "Dungeondry Master mode (shared by the GM)",
       "gmTools": "GM tools",
@@ -8261,7 +8291,7 @@
       "recording": "Recording",
       "fogOn": "Fog of war: on (click to turn off)",
       "fogOff": "Fog of war: off (click to turn on)",
-      "groundBrush": "Raise, dig and paint the ground (canvas table)",
+      "groundBrush": "Raise, dig and paint the ground",
       "ruler": "Ruler",
       "namesShown": "Names: shown (click to hide)",
       "namesHidden": "Names: hidden (click to show)",
@@ -8468,6 +8498,21 @@
   "feature.dataElement": {
     "placeholderName": "Name",
     "duplicateName": "Another tag in this character sheet has the same name",
+    "basicField": {
+      "name": "Name",
+      "size": "Size",
+      "altitude": "Altitude",
+      "width": "Width",
+      "height": "Height",
+      "depth": "Depth",
+      "length": "Length",
+      "text": "Body",
+      "title": "Title",
+      "fontsize": "Font size",
+      "fontcolor": "Font colour",
+      "color": "Colour"
+    },
+    "referenceName": "Reference name: {{name}}",
     "placeholderChoiceUnset": "No choices configured",
     "imageUnset": "No image",
     "imageChange": "Change image",
@@ -8896,7 +8941,13 @@
       "dockBandSplit": "Split of the docked band",
       "dockJoin": "Group as tabs",
       "dockStow": "Fold the docked panels away",
-      "dockUnstow": "Bring out {{names}}"
+      "dockScroll": "Scroll the docked edge",
+      "dockUnstow": "Bring out {{names}}",
+      "dockToolFold": "Fold {{name}}",
+      "dockToolUnfold": "Unfold {{name}}",
+      "dockToolMenu": "{{name}} menu",
+      "dockToolClose": "Close {{name}}",
+      "hideTool": "Hide"
     },
     "iconPicker": {
       "open": "{{name}} (click to choose a mark)",

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
 import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
@@ -34,6 +35,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
 
 /** Stands the panel in a frame shrunk to its content or let out, which it reads as its own (see `PanelService.isShrunk`). */
 function standShrunk(panel: PanelService, shrunk: boolean, folded = false): void {
@@ -2525,5 +2527,62 @@ describe('GameObjectInventoryComponent', () => {
       expect((fixture.nativeElement as HTMLElement).textContent).toContain('一致するキャラクターがいません');
       expect(offered('inventory-empty-create')).toBeNull();
     });
+  });
+});
+
+describe('GameObjectInventoryComponent in a panel laid out narrow', () => {
+  const fit = signal({ narrow: true, low: false });
+  let fixture: ComponentFixture<GameObjectInventoryComponent>;
+
+  beforeEach(() => {
+    localStorage.removeItem('ui-inventory-parts');
+    TestBed.configureTestingModule({
+      imports: [GameObjectInventoryComponent],
+      providers: [...TEST_PROVIDERS, { provide: PanelBody, useValue: { fit, askNarrowBelow: () => () => {} } }],
+    });
+    fixture = TestBed.createComponent(GameObjectInventoryComponent);
+  });
+
+  afterEach(() => {
+    localStorage.removeItem('ui-inventory-parts');
+    Config.forget();
+  });
+
+  /** Which strip the display settings button stands in: the tabs' or the filter's. */
+  function settingsStrip(): 'tabs' | 'filter' | null {
+    fixture.detectChanges();
+    const icon = [...(fixture.nativeElement as HTMLElement).querySelectorAll('i.material-icons')].find(
+      (found) => found.textContent?.trim() === 'tune'
+    );
+    const strip = icon?.closest('[data-panel-ground]');
+    if (strip?.querySelector('form[name="game-object-inventory"]')) return 'tabs';
+    if ([...(strip?.querySelectorAll('i.material-icons') ?? [])].some((found) => found.textContent === 'filter_alt'))
+      return 'filter';
+    return null;
+  }
+
+  it('stands the buttons beside the tabs at the end of the filter strip, leaving the tabs the row', () => {
+    fit.set({ narrow: true, low: false });
+
+    expect(settingsStrip()).toBe('filter');
+  });
+
+  it('stands them there too in a low band', () => {
+    fit.set({ narrow: false, low: true });
+
+    expect(settingsStrip()).toBe('filter');
+  });
+
+  it('keeps them beside the tabs while the filter strip is put away', () => {
+    fit.set({ narrow: true, low: false });
+    fixture.debugElement.injector.get(InventoryViewPreferenceService).setShown('filter', false);
+
+    expect(settingsStrip()).toBe('tabs');
+  });
+
+  it('keeps them beside the tabs once the panel is wide again', () => {
+    fit.set({ narrow: false, low: false });
+
+    expect(settingsStrip()).toBe('tabs');
   });
 });

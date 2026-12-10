@@ -5,10 +5,11 @@
     appDraggable
     [appWidgetPlace]="widgetName"
     [appToolDock]="widgetName"
+    [toolDock.head]="dockHead"
     [widgetFallback]="fallback"
     [draggable.unhandle]="'button'"
   >
-    <div class="border-ui-border-panel flex items-center gap-2 border-b border-solid px-2.5 py-1.5">
+    <div class="border-ui-border-panel flex items-center gap-2 border-b border-solid px-2.5 py-1.5" data-tool-own-head>
       <i class="material-icons text-[18px]!" [class]="colorClass()">{{ icon() }}</i>
       <span class="min-w-0 flex-1 truncate text-[12px] font-semibold">{{
         'feature.lobby.linkQuality.widgetTitle' | transloco

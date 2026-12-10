@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 
-import { chatInput, createCharacter, expectChatText, sendMenuEvent, waitAppReady } from './helpers';
+import {
+  chatInput,
+  clickIntoEditor,
+  createCharacter,
+  emptyEditor,
+  expectChatText,
+  sendMenuEvent,
+  waitAppReady,
+} from './helpers';
 
 async function openChatPalette(page: import('@playwright/test').Page) {
   await waitAppReady(page);
@@ -84,9 +92,7 @@ test.describe('the chat palette', () => {
     await palette.getByRole('button', { name: '編集', exact: true }).click();
     const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
     await expect(editor).toBeVisible({ timeout: 10000 });
-    await editor.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('Delete');
+    await emptyEditor(page, editor);
     const long = `長い行${'あ'.repeat(90)}`;
     await editor.fill(`2d6 攻撃\\n命中したら追加\n${long}\n2d6+2 回避`);
     await palette.getByRole('button', { name: '確定' }).click();
@@ -107,7 +113,7 @@ test.describe('the chat palette', () => {
 
     // Typed over several lines, the box grows; a line picked into it then leaves the list where it
     // stood, so a double click on it sends it rather than landing on another.
-    await input.click();
+    await clickIntoEditor(input);
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type(`打った行${'い'.repeat(300)}`);
     const grown = (await last.boundingBox())!.y;
@@ -128,9 +134,7 @@ test.describe('the chat palette', () => {
     await palette.getByRole('button', { name: '編集', exact: true }).click();
     const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
     await expect(editor).toBeVisible({ timeout: 10000 });
-    await editor.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('Delete');
+    await emptyEditor(page, editor);
     await editor.fill('2d6+2 回避\n2d6+1 命中');
     await palette.getByRole('button', { name: '確定' }).click();
 
@@ -155,9 +159,7 @@ test.describe('the chat palette', () => {
     await palette.getByRole('button', { name: '編集', exact: true }).click();
     const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
     await expect(editor).toBeVisible({ timeout: 10000 });
-    await editor.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('Delete');
+    await emptyEditor(page, editor);
     await editor.fill('2d6+1 命中\n2d6>={目標値} 抵抗\n2d6+2 回避');
     await expectChatText(editor, '2d6+1 命中\n2d6>={目標値} 抵抗\n2d6+2 回避');
     await palette.getByRole('button', { name: '確定' }).click();

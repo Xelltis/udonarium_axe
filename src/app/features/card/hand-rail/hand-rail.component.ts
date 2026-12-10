@@ -27,6 +27,8 @@ import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { WIDGET_HAND_RAIL } from '@axe/application/ui/widget-place';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
@@ -37,7 +39,7 @@ import { mayHideHandCard, mayRevealHandCard } from '@axe/domain/card/hand-reveal
 import { sortHandCards } from '@axe/domain/card/hand-sort';
 import { findTrumpPairs } from '@axe/domain/card/trump-card';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
-import { isDockBand } from '@axe/domain/ui/panel-dock';
+import { dockInsetsOf, isDockBand } from '@axe/domain/ui/panel-dock';
 import {
   carryOutHandDrop,
   handDropMove,
@@ -69,7 +71,7 @@ import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/c
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
@@ -89,6 +91,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class HandRailComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dock = inject(PanelDockService);
+  private readonly layout = inject(WidgetLayoutService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly viewport = inject(ViewportService);
   private readonly mobileLayout = inject(MobileLayoutService);
@@ -101,6 +104,8 @@ export class HandRailComponent {
   private readonly tablePick = inject(TablePickService);
   private readonly tabletopService = inject(TabletopService);
   protected readonly rail = inject(HandRailService);
+  /** The head it is drawn with docked, over its own bar of buttons, which closes it as that bar does. */
+  protected readonly dockHead: DockToolHead = { icon: 'style', label: 'app.fab.hand', hide: () => this.close() };
   protected readonly drag = inject(HandDragService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly roomPanels = inject(RoomPanelService);
@@ -136,6 +141,13 @@ export class HandRailComponent {
         if (!isMobile && this.savedLeft !== null && this.savedTop !== null) {
           el.style.left = this.savedLeft;
           el.style.top = this.savedTop;
+          return;
+        }
+        const kept = isMobile ? null : this.layout.spotOf(WIDGET_HAND_RAIL);
+        if (kept) {
+          const spot = untracked(() => this.layout.keepInView(kept, el.offsetWidth, el.offsetHeight));
+          el.style.left = `${spot.left}px`;
+          el.style.top = `${spot.top}px`;
           return;
         }
         const range = untracked(() => this.dock.tableRange());
@@ -244,7 +256,8 @@ export class HandRailComponent {
     const columns = this.dock.columns();
     const side = this.toolDock()?.side() ?? null;
     if (side !== null && !isDockBand(side) && this.dock.holdsPanel(side)) return fitHandFanOptions(columns[side]);
-    return fitHandFanOptions(this.viewportSize().width - columns.left - columns.right);
+    const insets = dockInsetsOf(columns);
+    return fitHandFanOptions(this.viewportSize().width - insets.left - insets.right);
   });
   protected readonly fanWidthPx = computed(() => handFanWidthPx(this.fanOptions()));
 

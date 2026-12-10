@@ -1,4 +1,4 @@
-import { NO_DOCK_COLUMNS, tableRangeOf } from '@axe/domain/ui/panel-dock';
+import { DOCK_ISLAND_GAP_PX, NO_DOCK_COLUMNS, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import {
   dragPointer2d,
   handleInputMove,
@@ -92,10 +92,11 @@ describe('movable interaction', () => {
     const piece = heldPiece(() => 1, 1);
     piece.tableRange = () => tableRangeOf({ width: 1280, height: 800 }, { left: 300, right: 200, top: 0, bottom: 0 });
 
+    const gaps = 2 * DOCK_ISLAND_GAP_PX;
     piece.input!.pointer = { x: 120, y: 300, z: 0 };
-    expect(dragPointer2d(piece).x).toBe(300.1);
+    expect(dragPointer2d(piece).x).toBe(300 + gaps + 0.1);
     piece.input!.pointer = { x: 1200, y: 300, z: 0 };
-    expect(dragPointer2d(piece).x).toBe(1080 - 0.1);
+    expect(dragPointer2d(piece).x).toBe(1280 - 200 - gaps - 0.1);
     piece.input!.pointer = { x: 600, y: 300, z: 0 };
     expect(dragPointer2d(piece).x).toBe(620);
   });

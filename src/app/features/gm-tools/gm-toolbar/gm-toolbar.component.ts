@@ -9,7 +9,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -27,8 +26,11 @@ import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
 import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { WIDGET_GM_TOOLBAR } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isShiftHeld } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { menuLabelHead, sceneSurfaceOf } from '@axe/domain/ui/menu-command';
@@ -39,6 +41,7 @@ import {
 } from '@axe/features/gm-tools/gm-toolbar/first-person-share-choices';
 import { NpcBarComponent } from '@axe/features/gm-tools/npc-bar/npc-bar.component';
 import { MenuCommandService, MenuEntryView } from '@axe/features/menu/menu-command.service';
+import { MenuEntryMenuService } from '@axe/features/menu/menu-entry-menu.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-guide.component';
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
@@ -81,7 +84,6 @@ export class GmToolbarComponent {
   private readonly visionService = inject(VisionService);
   private readonly objectStore = inject(ObjectStore);
   private readonly turnOrder = inject(TurnOrderService);
-  private readonly t = inject(TRANSLATE_FN);
   private readonly confirm = inject(ConfirmService);
   private readonly firstPerson = inject(FirstPersonService);
 
@@ -96,6 +98,9 @@ export class GmToolbarComponent {
 
   /** Whether the bar is folded down to its title. */
   protected readonly folded = computed(() => this.folds.isFolded('gm'));
+
+  /** The bar's fold, as the docking code folds the bar away by to make room for a panel at its edge. */
+  protected readonly dockFold = this.folds.dockFoldOf('gm');
 
   /** Whether the name of every button is written out beside the bar. */
   protected readonly guide = inject(ButtonGuideService);
@@ -220,6 +225,7 @@ export class GmToolbarComponent {
   }
 
   private readonly menuCommands = inject(MenuCommandService);
+  private readonly entryMenu = inject(MenuEntryMenuService);
   private readonly menuLayouts = inject(MenuLayoutService);
   private readonly scenes = inject(ToolbarSceneService);
 
@@ -233,7 +239,8 @@ export class GmToolbarComponent {
   /** Where the bar was put, kept apart from where a wider lineup or docked panels have it drawn. */
   private readonly home = new ToolbarHome(
     () => this.dock.tableRange(),
-    () => this.toolDock()?.standsDocked() ?? false
+    () => this.toolDock()?.standsDocked() ?? false,
+    inject(WidgetLayoutService).spotOf(WIDGET_GM_TOOLBAR)
   );
   private readonly toolDock = viewChild(ToolDockDirective);
   /** Whether the bar is docked at an edge of the screen, which wraps it in the width it is drawn at there. */
@@ -263,15 +270,18 @@ export class GmToolbarComponent {
   /** The bar as this seat has it arranged, with what it is not offered left out. */
   protected readonly entries = computed<MenuEntryView[]>(() => this.menuCommands.entriesOf(this.barLayout()));
 
-  /** What is written on an entry, with a word in front where the name alone would not say. */
+  /** What is written on an entry, as every menu writes it (see `MenuCommandService.entryLabel`). */
   protected entryLabel(entry: MenuEntryView): string {
-    if (entry.label) return entry.label;
-    const name = this.t(entry.labelKey);
-    return entry.prefixKey ? `${this.t(entry.prefixKey)}: ${name}` : name;
+    return this.menuCommands.entryLabel(entry);
   }
 
-  protected press(entry: MenuEntryView): void {
-    this.menuCommands.run(entry.command);
+  protected press(entry: MenuEntryView, event?: Event): void {
+    this.menuCommands.run(entry.command, { another: isShiftHeld(event) });
+  }
+
+  /** Opens the menu of a button on a right-click, as the menu's own buttons do (see `MenuEntryMenuService`). */
+  protected openEntryMenu(event: MouseEvent, entry: MenuEntryView): void {
+    this.entryMenu.open(event, entry.command, this.entryLabel(entry));
   }
 
   protected togglePersona(): void {

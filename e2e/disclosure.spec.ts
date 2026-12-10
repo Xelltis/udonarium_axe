@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openPanel, sendMenuEvent, waitAppReady } from './helpers';
+import { openPanel, sendMenuEvent, takeSeat, waitAppReady } from './helpers';
 
 /**
  * Disclosure works by keeping what must not be seen out of sight, so when it breaks nothing happens
@@ -12,8 +12,7 @@ test.describe('how far information is disclosed', () => {
   const PUBLIC = 1;
 
   async function setRole(page: Page, role: 'GM' | 'PL' | '見学') {
-    const panel = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
-    await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
+    await takeSeat(page, role);
     // The toolbar is swapped once the role has gone round.
     const toolbar = role === 'GM' ? 'gm-toolbar [title^="暗闇"]' : 'pl-toolbar [title="所有キャラクター一覧"]';
     if (role !== '見学') await expect(page.locator(toolbar)).toBeVisible({ timeout: 10000 });
@@ -41,7 +40,7 @@ test.describe('how far information is disclosed', () => {
   }
 
   async function openSheet(page: Page, index: number) {
-    // The pieces are taken by their place among the room's own, and stand under the panels the room opens with.
+    // The pieces are taken by their place among the room's own, and stand under the chat window the room opens with.
     await sendMenuEvent(page.locator('game-character').nth(index));
     await page.locator('context-menu li').filter({ hasText: '詳細を表示' }).click();
     await expect(page.locator('game-character-sheet')).toBeVisible({ timeout: 10000 });
@@ -74,13 +73,13 @@ test.describe('how far information is disclosed', () => {
 
     // A piece left public opens as before. With this passing, the missing menu below can be said to
     // be one that truly does not open, rather than one not drawn yet.
-    // The pieces are taken by their place among the room's own, and stand under the panels the room opens with.
+    // The pieces are taken by their place among the room's own, and stand under the chat window the room opens with.
     await sendMenuEvent(page.locator('game-character').nth(PUBLIC));
     await expect(page.locator('context-menu li').filter({ hasText: '詳細を表示' })).toBeVisible({ timeout: 5000 });
     await dismissMenu(page);
 
     // The hidden piece opens a menu that only aims at it.
-    // The pieces are taken by their place among the room's own, and stand under the panels the room opens with.
+    // The pieces are taken by their place among the room's own, and stand under the chat window the room opens with.
     await sendMenuEvent(page.locator('game-character').nth(HIDDEN));
     const menu = page.locator('context-menu');
     await expect(menu.locator('li').filter({ hasText: 'ターゲット' }).first()).toBeVisible({ timeout: 5000 });

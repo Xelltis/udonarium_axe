@@ -1,3 +1,6 @@
+import type { DockColumns } from '@axe/domain/ui/panel-dock';
+import { PANEL_BAR_PX, type PanelObstacle } from '@axe/domain/ui/tool-spread';
+
 /** Where a panel stands and how large it is, in pixels. */
 export interface PanelBox {
   readonly left: number;
@@ -49,6 +52,88 @@ export function viewportShift(rect: ScreenRect, view: ViewSize): { x: number; y:
   else if (view.height < rect.bottom) y = view.height - rect.bottom;
 
   return { x, y };
+}
+
+/** The edges a floating panel keeps within, as screen coordinates; an infinite one where it keeps within none. */
+export interface PanelFence {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/**
+ * The edges of the table's part of the screen a floating panel keeps within: each one beside an edge
+ * of the screen something is docked at, a column or a band, open or put away, and none where nothing
+ * is, so that a panel may still be left hanging past the window's own edge there.
+ */
+export function dockedFence(range: PanelFence, docked: DockColumns): PanelFence {
+  return {
+    left: docked.left > 0 ? range.left : -Infinity,
+    top: docked.top > 0 ? range.top : -Infinity,
+    right: docked.right > 0 ? range.right : Infinity,
+    bottom: docked.bottom > 0 ? range.bottom : Infinity,
+  };
+}
+
+/**
+ * How far a panel has to move to stand within a fence (see `dockedFence`): one over an edge is
+ * brought back to that edge, one within it stays put, and one wider or taller than the room between
+ * two edges has its left or its top brought to the fence's, so that its bar stands within it.
+ */
+export function fenceShift(rect: ScreenRect, fence: PanelFence): { x: number; y: number } {
+  const across = (from: number, to: number, start: number, end: number) => {
+    if (to - from > end - start || from < start) return start - from;
+    if (to > end) return end - to;
+    return 0;
+  };
+  return {
+    x: across(rect.left, rect.right, fence.left, fence.right),
+    y: across(rect.top, rect.bottom, fence.top, fence.bottom),
+  };
+}
+
+/**
+ * The fence a floating panel keeps within once the toolbars floating over the table are taken in (see
+ * `dockedFence`): its top brought down a gap below each toolbar that comes over the panel's bar where
+ * the fence draws the panel in, and below each one it comes over there in turn, so that no toolbar is
+ * left over its bar wherever the edges docked at put it.
+ */
+export function fenceBelowToolbars(
+  rect: ScreenRect,
+  fence: PanelFence,
+  toolbars: readonly PanelObstacle[],
+  gap: number
+): PanelFence {
+  let top = fence.top;
+  for (let round = 0; round <= toolbars.length; round++) {
+    const shift = fenceShift(rect, { ...fence, top });
+    const left = rect.left + shift.x;
+    const right = rect.right + shift.x;
+    const barTop = rect.top + shift.y;
+    const below = toolbars
+      .filter((bar) => bar.left < right && left < bar.left + bar.width)
+      .filter((bar) => bar.top < barTop + PANEL_BAR_PX && barTop < bar.top + bar.height)
+      .map((bar) => bar.top + bar.height + gap);
+    const lowered = Math.max(top, ...below);
+    if (lowered === top) break;
+    top = lowered;
+  }
+  return { ...fence, top };
+}
+
+/**
+ * The size a floating panel is drawn at in the room the table's part of the screen leaves it: as large
+ * as it was left, but no wider or taller than that room, nor smaller than its least. A panel turned a
+ * quarter is held to the room turned with it, its width running up the screen.
+ */
+export function sizeWithinRoom(size: ViewSize, least: ViewSize, room: ViewSize, sideways: boolean): ViewSize {
+  const across = sideways ? room.height : room.width;
+  const down = sideways ? room.width : room.height;
+  return {
+    width: Math.min(size.width, Math.max(least.width, across)),
+    height: Math.min(size.height, Math.max(least.height, down)),
+  };
 }
 
 /**

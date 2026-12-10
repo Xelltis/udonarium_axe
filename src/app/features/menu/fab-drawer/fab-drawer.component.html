@@ -4,7 +4,6 @@
   data-testid="fab-menu"
   data-table-anchor
   [class.open]="fabOpen() || guide.shown() || dockedSide() !== null"
-  [ngClass]="fabDockedFrame()"
   [class.w-auto!]="dockedBand() !== null"
   [class.items-stretch]="dockedColumn()"
   [class.items-center]="dockedBand() !== null"
@@ -14,6 +13,7 @@
   appTableTool
   [appWidgetPlace]="fabWidget"
   [appToolDock]="fabWidget"
+  toolDock.title="app.fab.menuName"
   [widgetFallback]="fabFallback"
   [draggable.unhandle]="'input,textarea,select,option,span,.panel-no-drag'"
   (draggable.end)="measureFabSides()"
@@ -21,24 +21,20 @@
   (draggable.settled)="measureFabSides()"
 >
   <nav
-    class="panel-no-drag border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md dense:w-11 dense:[@media(max-height:760px)]:w-24 pointer-events-none absolute z-8 w-14 cursor-default border border-solid opacity-0 [backdrop-filter:blur(24px)_saturate(1.5)] transition-[transform,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] group-[.open]:pointer-events-auto group-[.open]:translate-y-0 group-[.open]:opacity-100 [@media(max-height:760px)]:w-28"
-    [ngClass]="[
-      fabDrawerPlace(),
-      fabNameSide(),
-      fabDockedList(),
-      guide.shown() && dockedSide() === null ? fabGuideDrawer : '',
-    ]"
+    #fabNav
+    class="panel-no-drag border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md dense:w-11 pointer-events-none absolute z-8 w-14 cursor-default border border-solid opacity-0 [backdrop-filter:blur(24px)_saturate(1.5)] transition-[transform,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] group-[.open]:pointer-events-auto group-[.open]:translate-y-0 group-[.open]:opacity-100"
+    [ngClass]="[fabDrawerPlace(), fabNameSide(), fabDockedList(), fabDrawerLook()]"
     [class.static!]="dockedSide() !== null"
     [class.w-auto!]="dockedBand() !== null"
     [class.w-full!]="dockedColumn()"
     [class.invisible]="sheetStands()"
     [attr.data-button-guide-keep]="guide.shown() ? '' : null"
     [attr.data-shortcut-sheet-avoid]="guide.shown() ? '' : null"
-    [attr.data-screen-edge]="navOut() ? 'passing' : null"
+    [attr.data-screen-edge]="columnEdge()"
   >
     <ul
       class="dense:p-1 m-0 list-none p-1.5"
-      [ngClass]="guide.shown() || dockedColumn() ? '' : fabColumns"
+      [ngClass]="fabListLook()"
       [class.flex]="dockedBand() !== null"
       [class.flex-wrap]="dockedBand() !== null"
     >
@@ -47,7 +43,7 @@
           class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui after:bg-ui-panel after:border-ui-border-panel after:text-ui-text after:rounded-ui after:shadow-ui-sm dense:size-9 dense:[&_i]:text-[20px] relative flex size-11 cursor-pointer items-center justify-center transition-[color,background] after:pointer-events-none after:absolute after:top-1/2 after:left-[calc(100%+10px)] after:z-10000 after:-translate-y-1/2 after:border after:border-solid after:px-2.5 after:py-1 after:text-[11px] after:whitespace-nowrap after:opacity-0 after:[backdrop-filter:blur(24px)_saturate(1.5)] after:transition-opacity after:content-[attr(data-label)] after:[-webkit-backdrop-filter:blur(24px)_saturate(1.5)] hover:after:opacity-100 focus-visible:after:opacity-100 [&_i]:text-[22px]"
           role="button"
           [attr.tabindex]="navOut() ? 0 : -1"
-          [class.text-ui-accent]="fabSubmenu() === node.id || (!isGroup(node) && $any(node).lit)"
+          [class.text-ui-accent]="fabSubmenu() === node.id"
           [class.after:hidden]="(isGroup(node) && fabSubmenu() !== null) || guide.shown() || dockedSide() !== null"
           [ngClass]="fabItemLook()"
           [attr.data-label]="fabNodeLabel(node)"
@@ -63,40 +59,25 @@
           (keydown.space)="pressFabFromKey(node, $event)"
           (contextmenu)="isGroup(node) || onFabEntryContextMenu($event, $any(node))"
         >
-          <i class="material-icons" [class.vibration-amine]="node.id === 'saveLoad' && roomFiles.isSaving()">{{
-            node.icon
-          }}</i>
+          <span class="rounded-ui-sm relative isolate flex size-7 shrink-0 items-center justify-center">
+            <i class="material-icons" [class.vibration-amine]="node.id === 'saveLoad' && roomFiles.isSaving()">{{
+              node.icon
+            }}</i>
+            @if (entryOf(node); as entry) {
+              <ui-command-mark [mark]="entry.mark" [on]="entry.markOn" />
+            }
+          </span>
           @if (dockedSide() !== null) {
             <span class="min-w-0 wrap-break-word" data-testid="fab-docked-name">{{ fabNodeLabel(node) }}</span>
           }
           @if (guide.shown()) {
             <span
-              class="text-ui-text absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 whitespace-nowrap"
+              class="bg-ui-elevated border-ui-accent rounded-ui shadow-ui-sm text-ui-text absolute top-1/2 z-10 -translate-y-1/2 border border-solid px-2.5 py-0.5 text-[11px]/4 whitespace-nowrap"
               [ngClass]="fabSubmenuSide()"
+              data-testid="button-guide-label"
               data-shortcut-sheet-avoid
+              >{{ fabNodeLabel(node) }}</span
             >
-              <span
-                class="bg-ui-elevated border-ui-accent rounded-ui shadow-ui-sm border border-solid px-2.5 py-0.5 text-[11px]/4"
-                data-testid="button-guide-label"
-                >{{ fabNodeLabel(node) }}</span
-              >
-              @for (entry of entriesOf(node); track entry.id) {
-                <button
-                  type="button"
-                  class="bg-ui-elevated border-ui-border-panel text-ui-text hover:border-ui-accent hover:text-ui-accent rounded-ui shadow-ui-sm flex cursor-pointer items-center gap-1 border border-solid px-2 py-0.5 text-[11px]/4 transition-colors disabled:cursor-default disabled:opacity-45 [&_i]:text-[15px]!"
-                  data-testid="button-guide-entry"
-                  [disabled]="entry.disabled"
-                  (click)="$event.stopPropagation(); chooseFromFabSubmenu(entry)"
-                >
-                  @if (entry.text) {
-                    <span class="font-semibold">{{ entry.text }}</span>
-                  } @else {
-                    <i class="material-icons" aria-hidden="true">{{ entry.icon }}</i>
-                  }
-                  {{ fabNodeLabel(entry) }}
-                </button>
-              }
-            </span>
           }
         </li>
       }
@@ -112,16 +93,21 @@
     />
     @if (navOut() && openGroup(); as group) {
       <div
+        #fabSubmenuBox
+        data-tool-list
         class="absolute z-20"
         [ngClass]="fabSubmenuHang()"
         [style.top.px]="dockedBand() ? null : fabSubmenuPlace().top"
         [style.bottom.px]="dockedBand() ? null : fabSubmenuPlace().bottom"
         [style.left.px]="dockedBand() ? fabBandSubmenuLeft() : null"
+        [attr.data-shortcut-sheet-avoid]="guide.shown() ? '' : null"
       >
         <ui-fab-submenu
           class="block"
           [label]="group.label ?? (group.labelKey | transloco)"
           [testId]="group.menuTestId"
+          [rows]="dockedBand() ? null : fabSubmenuRows()"
+          [named]="guide.shown()"
           (closed)="closeFabSubmenu()"
         >
           @for (entry of group.entries; track entry.id) {
@@ -130,10 +116,13 @@
               [text]="entry.text"
               [label]="fabNodeLabel(entry)"
               [lit]="entry.lit"
+              [mark]="entry.mark"
+              [markOn]="entry.markOn"
               [disabled]="entry.disabled"
               [testId]="entry.testId"
               [spot]="spotOf(entry)"
-              (press)="chooseFromFabSubmenu(entry)"
+              [named]="guide.shown()"
+              (press)="chooseFromFabSubmenu(entry, $event)"
               (contextMenuRequest)="onFabEntryContextMenu($event, entry)"
             />
           }
@@ -145,7 +134,7 @@
     @if (sheetOut()) {
       <menu-sheet
         class="absolute top-0 z-20"
-        data-screen-edge="passing"
+        [attr.data-screen-edge]="sheetEdge()"
         [ngClass]="fabSubmenuSide()"
         [class.top-auto]="sheetHangsUp()"
         [class.bottom-0]="sheetHangsUp()"

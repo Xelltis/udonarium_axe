@@ -1,6 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 
-import { MENU_GROUP_OF, waitAppReady } from '../helpers';
+import { type FabGroup, MENU_GROUP_OF, waitAppReady } from '../helpers';
 
 export { becomeGm, closePanels } from '../helpers';
 
@@ -47,6 +47,10 @@ export async function prepare(page: Page) {
     localStorage.setItem('ui-feature-guide-seen', 'seen');
     localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: false }));
     localStorage.setItem('ui-menu-state', JSON.stringify({ open: true, narrow: true, pinned: false }));
+    localStorage.setItem(
+      'ui-tools-settled',
+      '["clock","compass","connectionQuality","fab","gameClock","gmToolbar","handRail","hotbar","miniPlayer","plToolbar","placeDock","vote"]'
+    );
     localStorage.removeItem('ui-widget-layout');
   });
   await waitAppReady(page);
@@ -54,6 +58,7 @@ export async function prepare(page: Page) {
   await expect(page.locator('#app-loading')).toHaveCount(0, { timeout: 30_000 });
   await page.addStyleTag({ content: NO_RESTORE_OFFER });
   await page.addStyleTag({ content: NO_TRANSITIONS });
+  await page.addStyleTag({ content: NO_MESSAGE_TIMES });
 }
 
 /**
@@ -74,6 +79,13 @@ async function drawWhileClockHeld(page: Page) {
  * set by how fast the run goes.
  */
 const NO_RESTORE_OFFER = 'room-restore-banner { display: none !important; }';
+
+/**
+ * Keeps the time a chat message was sent off the shots, leaving the room it takes. What the room
+ * says as it opens is sent before the shots hold the clock, so it is stamped with the day the run
+ * is made.
+ */
+const NO_MESSAGE_TIMES = '.msg-timestamp { visibility: hidden !important; }';
 
 /**
  * Has every change of style take effect at once on a table drawn on a canvas. The canvas draws a
@@ -167,6 +179,27 @@ export async function settleLazy(page: Page, arrived: Locator) {
       { timeout: 20_000, intervals: [100] }
     )
     .toBe(true);
+}
+
+/**
+ * Opens a small menu of the menu's drawer with the clock held, opening the drawer first where taking
+ * a seat or anything else has shut it: the page draws only as the clock is run, so each press is
+ * followed by a little of it. Returns the small menu.
+ */
+export async function openMenuGroup(page: Page, group: FabGroup): Promise<Locator> {
+  const toggle = page.getByTestId('fab-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+    await settle(page);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
+  const menu = page.getByTestId(`fab-submenu-${group}`);
+  if (!(await menu.isVisible())) {
+    await page.getByTestId(`fab-entry-${group}`).click();
+    await settle(page);
+  }
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
 export async function rightClickTable(page: Page, position: { x: number; y: number }): Promise<Locator> {

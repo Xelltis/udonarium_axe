@@ -26,6 +26,7 @@ describe('readDockMemory', () => {
 
   it.each<[string, { panels?: object; tools?: object }]>([
     ['a panel this version does not know', { panels: { noSuchPanel: CHAT } }],
+    ['a panel by a name it no longer goes by', { panels: { aiGm: CHAT } }],
     ['a side that is none', { panels: { chatWindow: { ...CHAT, side: 'middle' } } }],
     ['a place past any an edge is read at', { panels: { chatWindow: { ...CHAT, slot: DOCK_PLACE_MOST } } }],
     ['a tool at a place past any an edge is read at', { tools: { gmToolbar: { side: 'top', slot: DOCK_PLACE_MOST } } }],
@@ -46,6 +47,15 @@ describe('readDockMemory', () => {
       panels: { peerMenu: { ...CHAT, side: 'left' } },
       tools: { miniPlayer: { side: 'bottom', slot: 0 } },
     });
+  });
+
+  it('reads back where a panel no arrangement holds was docked, as any other of the room', () => {
+    const memory: DockMemory = {
+      panels: { characterImport: CHAT, panelLayouts: { ...CHAT, side: 'left' } },
+      tools: {},
+    };
+
+    expect(readDockMemory(writeDockMemory(memory))).toEqual(memory);
   });
 
   it('reads a place at an edge holding many, the last that is read', () => {
@@ -94,6 +104,27 @@ describe('readDockMemory', () => {
 
     expect(readDockMemory(raw).panels.chatWindow).toEqual(CHAT);
   });
+
+  it('reads back a tool folded to its head, and writes nothing of it for one that is not', () => {
+    const memory: DockMemory = { panels: {}, tools: { compass: { ...BAR, folded: true }, gmToolbar: BAR } };
+
+    const written = writeDockMemory(memory);
+
+    expect(readDockMemory(written)).toEqual(memory);
+    expect(JSON.parse(written).tools.gmToolbar).not.toHaveProperty('folded');
+  });
+
+  it.each([
+    ['nothing of it', {}],
+    ['it written as false', { folded: false }],
+    ['it written as empty text', { folded: '' }],
+    ['it written as text', { folded: 'true' }],
+    ['it written as a number', { folded: 1 }],
+  ])('reads a tool as unfolded of %s, keeping where it was docked', (_case, written) => {
+    const raw = JSON.stringify({ panels: {}, tools: { compass: { ...BAR, ...written } } });
+
+    expect(readDockMemory(raw).tools.compass).toEqual(BAR);
+  });
 });
 
 describe('rememberDocks', () => {
@@ -114,6 +145,13 @@ describe('rememberDocks', () => {
       panels: { chatWindow: moved, peerMenu: CHAT },
       tools: { gmToolbar: BAR, miniPlayer: { side: 'bottom', slot: 0 } },
     });
+  });
+
+  it('remembers a tool folded to its head as it is seen, and unfolded once it is seen so', () => {
+    const folded = rememberDocks(memory, { panels: [], tools: [['gmToolbar', { ...BAR, folded: true }]] });
+
+    expect(folded.tools.gmToolbar).toEqual({ ...BAR, folded: true });
+    expect(rememberDocks(folded, { panels: [], tools: [['gmToolbar', BAR]] }).tools.gmToolbar).toEqual(BAR);
   });
 
   it('forgets each one seen floating', () => {

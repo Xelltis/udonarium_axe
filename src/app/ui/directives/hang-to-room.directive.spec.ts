@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { hangPlace, HangToRoomDirective } from '@axe/ui/directives/hang-to-room.directive';
+import { hangPlace, HangToRoomDirective, TOOL_LIST_ATTRIBUTE } from '@axe/ui/directives/hang-to-room.directive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const VIEW = { width: 1280, height: 720 };
@@ -54,6 +54,12 @@ describe('HangToRoomDirective', () => {
     await fixture.whenStable();
     return fixture.nativeElement.querySelector('ul');
   }
+
+  it('marks the list as one its tool has out, which stands the tool in front of the panels while docked', async () => {
+    const list = await drawnFrom({ left: 100, top: 0 });
+
+    expect(list.hasAttribute(TOOL_LIST_ATTRIBUTE)).toBe(true);
+  });
 
   it('leaves a list that fits under what it opens from as it is laid out', async () => {
     const list = await drawnFrom({ left: 100, top: 0 });

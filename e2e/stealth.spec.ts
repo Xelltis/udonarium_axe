@@ -1,14 +1,12 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openPanel, revealMenuEntry, rightClickPiece, waitAppReady } from './helpers';
+import { openPanel, revealMenuEntry, rightClickPiece, takeSeat, waitAppReady } from './helpers';
 import { piece } from './see-through-helpers';
 
 /** A piece put into stealth stays on the game master's table, marked, and goes from everyone else's. */
 test.describe('a piece in stealth', () => {
   async function setRole(page: Page, role: 'GM' | 'PL') {
-    const connection = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
-    await connection.getByTestId('panel-titlebar').click({ position: { x: 40, y: 12 } });
-    await connection.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
+    await takeSeat(page, role);
   }
 
   test("leaves a player's table and inventory, and stays marked on the game master's", async ({ page }) => {

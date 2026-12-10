@@ -1,10 +1,12 @@
 <div
+  data-panel-ground
   class="text-ui-text bg-ui-panel flex h-full text-[13px]"
-  [ngClass]="isCompact() ? 'h-auto! min-h-full flex-col' : ''"
+  [ngClass]="stacked() ? 'h-auto! min-h-full flex-col' : ''"
 >
   <div
+    data-panel-ground
     class="border-ui-border-panel bg-ui-panel flex h-full w-[22em] max-w-[22em] min-w-[18em] flex-col overflow-x-hidden overflow-y-auto border-r border-solid"
-    [ngClass]="isCompact() ? 'order-1 h-auto! w-full! max-w-full! min-w-0! shrink-0 border-r-0 border-b' : ''"
+    [ngClass]="stacked() ? 'order-1 h-auto! w-full! max-w-full! min-w-0! shrink-0 border-r-0 border-b' : ''"
   >
     <div class="border-ui-border-panel flex shrink-0 flex-col border-b border-solid">
       <controller-input
@@ -15,7 +17,7 @@
         (allBox)="allBoxCheck($event)"
         #controllerInput
       />
-      <div class="bg-ui-elevated flex flex-wrap items-center gap-0.5 px-2 py-1">
+      <div data-panel-ground class="bg-ui-elevated flex flex-wrap items-center gap-0.5 px-2 py-1">
         <span class="text-ui-muted shrink-0 pr-1.25 text-[10px] whitespace-nowrap">{{
           'feature.controller.remote.sendTarget' | transloco
         }}</span>
@@ -42,7 +44,7 @@
       </div>
     </div>
 
-    @if (isCompact()) {
+    @if (stacked()) {
       @let selectedCount = getTargetCharacters(true).length;
       <div
         class="border-ui-border-panel bg-ui-panel sticky top-0 z-10 flex shrink-0 flex-col gap-1.5 border-b border-solid p-2"
@@ -53,6 +55,7 @@
               class="text-ui-muted rounded-ui-sm flex flex-1 items-center justify-center gap-1 border-none bg-transparent p-2 text-[0.8rem] shadow-none transition-colors"
               [ngClass]="mobileSection() === section.id ? 'bg-ui-panel! text-ui-accent! font-semibold' : ''"
               type="button"
+              [attr.data-testid]="'remote-section-' + section.id"
               (click)="mobileSection.set(section.id)"
             >
               {{ section.labelKey | transloco }}
@@ -81,12 +84,13 @@
 
     <div
       class="border-ui-border-panel border-l-ui-accent shrink-0 border-b border-l-[3px] border-solid"
-      [hidden]="isCompact() && mobileSection() !== 'buff'"
+      data-testid="remote-buff-section"
+      [hidden]="stacked() && mobileSection() !== 'buff'"
     >
       <button
         class="bg-ui-accent-bg flex w-full cursor-pointer items-center gap-1.5 border-none py-1.75 pr-2.5 pl-2 text-left transition-[background] hover:bg-[color-mix(in_srgb,var(--ui-accent)_15%,transparent)]"
         type="button"
-        [hidden]="isCompact()"
+        [hidden]="stacked()"
         (click)="buffSectionOpen.set(!buffSectionOpen())"
       >
         <i class="material-icons shrink-0 text-base! opacity-60">{{
@@ -96,7 +100,7 @@
           'feature.controller.remote.buffSectionTitle' | transloco
         }}</span>
       </button>
-      @if (buffSectionOpen()) {
+      @if (buffSectionOpen() || stacked()) {
         <div class="flex flex-col py-1.5">
           @if (errorMessageBuff) {
             <div class="text-ui-danger bg-ui-danger-bg rounded-ui-sm mx-2 my-1 px-2.5 py-1 text-[12px]">
@@ -105,6 +109,7 @@
           }
 
           <div
+            data-panel-ground
             class="bg-ui-elevated border-ui-border-panel flex shrink-0 items-center gap-1 border-y border-solid px-2 py-1"
           >
             <button
@@ -172,6 +177,7 @@
               }
             </div>
             <div
+              data-panel-ground
               class="bg-ui-elevated border-ui-border-panel text-ui-dim border-t px-2 py-0.75 text-center text-[11px] select-none"
             >
               {{
@@ -299,12 +305,13 @@
 
     <div
       class="border-ui-border-panel border-l-ui-success shrink-0 border-b border-l-[3px] border-solid"
-      [hidden]="isCompact() && mobileSection() !== 'resource'"
+      data-testid="remote-resource-section"
+      [hidden]="stacked() && mobileSection() !== 'resource'"
     >
       <button
         class="flex w-full cursor-pointer items-center gap-1.5 border-none bg-[color-mix(in_srgb,var(--ui-success)_8%,transparent)] py-1.75 pr-2.5 pl-2 text-left transition-[background] hover:bg-[color-mix(in_srgb,var(--ui-success)_16%,transparent)]"
         type="button"
-        [hidden]="isCompact()"
+        [hidden]="stacked()"
         (click)="counterSectionOpen.set(!counterSectionOpen())"
       >
         <i class="material-icons shrink-0 text-base! opacity-60">{{
@@ -314,7 +321,7 @@
           'feature.controller.remote.counterSectionTitle' | transloco
         }}</span>
       </button>
-      @if (counterSectionOpen()) {
+      @if (counterSectionOpen() || stacked()) {
         <div class="flex flex-col py-1.5">
           @if (errorMessageController) {
             <div class="text-ui-danger bg-ui-danger-bg rounded-ui-sm mx-2 my-1 px-2.5 py-1 text-[12px]">
@@ -454,9 +461,11 @@
   </div>
 
   <div
+    data-panel-ground
     class="bg-ui-panel flex h-full flex-1 flex-col gap-1 overflow-y-auto p-1.5"
-    [ngClass]="isCompact() ? 'order-2 h-auto! min-h-0 flex-1!' : ''"
-    [hidden]="isCompact() && mobileSection() !== 'targets'"
+    data-testid="remote-targets"
+    [ngClass]="stacked() ? 'order-2 h-auto! min-h-0 flex-1!' : ''"
+    [hidden]="stacked() && mobileSection() !== 'targets'"
   >
     <div class="border-ui-border-panel flex shrink-0 flex-wrap gap-0.75 border-b px-1 pt-1">
       @for (tab of inventoryTypes(); track tab) {
@@ -549,16 +558,16 @@
           @case ('numberResource') {
             <div
               class="flex min-w-0 flex-col items-center gap-px overflow-visible"
-              [ngClass]="isCompact() ? 'flex-row! items-center gap-1.5' : ''"
+              [ngClass]="stacked() ? 'flex-row! items-center gap-1.5' : ''"
             >
               <span
                 class="text-ui-muted max-w-[6em] truncate text-center text-[10px]"
-                [ngClass]="isCompact() ? 'shrink-0 text-[11px]' : ''"
+                [ngClass]="stacked() ? 'shrink-0 text-[11px]' : ''"
                 >{{ dataElm.name }}</span
               >
               <div
                 class="grid w-full grid-cols-[1fr_auto_1fr] items-center"
-                [ngClass]="isCompact() ? 'mx-auto max-w-36 min-w-0' : ''"
+                [ngClass]="stacked() ? 'mx-auto max-w-36 min-w-0' : ''"
               >
                 <input
                   class="text-ui-text hover:border-b-ui-border-panel focus:border-b-ui-accent focus:bg-ui-input w-full min-w-0 [appearance:textfield] border-b border-none border-b-transparent bg-transparent px-0.5 py-px text-center font-[inherit] text-[13px] font-bold outline-none focus:appearance-auto"
@@ -570,7 +579,7 @@
                 />
                 <span
                   class="text-ui-dim self-end px-px pb-0.5 text-[12px]"
-                  [ngClass]="isCompact() ? 'self-center! pb-0' : ''"
+                  [ngClass]="stacked() ? 'self-center! pb-0' : ''"
                   >/</span
                 >
                 <input
@@ -586,11 +595,11 @@
           @case ('check') {
             <div
               class="flex min-w-0 flex-col items-center gap-px overflow-visible"
-              [ngClass]="isCompact() ? 'flex-row! items-center gap-1.5' : ''"
+              [ngClass]="stacked() ? 'flex-row! items-center gap-1.5' : ''"
             >
               <span
                 class="text-ui-muted max-w-[6em] truncate text-center text-[10px]"
-                [ngClass]="isCompact() ? 'shrink-0 text-[11px]' : ''"
+                [ngClass]="stacked() ? 'shrink-0 text-[11px]' : ''"
                 >{{ dataElm.name }}</span
               >
               @if (dataElm.isChecked) {
@@ -605,11 +614,11 @@
           @default {
             <div
               class="flex min-w-0 flex-col items-center gap-px overflow-visible"
-              [ngClass]="isCompact() ? 'flex-row! items-center gap-1.5' : ''"
+              [ngClass]="stacked() ? 'flex-row! items-center gap-1.5' : ''"
             >
               <span
                 class="text-ui-muted max-w-[6em] truncate text-center text-[10px]"
-                [ngClass]="isCompact() ? 'shrink-0 text-[11px]' : ''"
+                [ngClass]="stacked() ? 'shrink-0 text-[11px]' : ''"
                 >{{ dataElm.name }}</span
               >
               <input

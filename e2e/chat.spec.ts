@@ -89,7 +89,10 @@ test.describe('the character a chat line is sent as', () => {
     const [from, to, gameType] = await Promise.all(
       (await selects.locator('ng-select').all()).map(async (select) => (await select.boundingBox())!)
     );
-    expect(Math.abs(from.width - to.width)).toBeLessThan(2);
+    for (const pick of [from, to, gameType]) {
+      expect(pick.width).toBeGreaterThanOrEqual(55);
+      expect(pick.width).toBeLessThanOrEqual(193);
+    }
     expect(gameType.x - (to.x + to.width)).toBeLessThan(16);
     const color = await boxOf(edits.getByTestId('chat-input-color'));
     expect(band.x + band.width - (color.x + color.width)).toBeLessThan(16);

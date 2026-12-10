@@ -4,6 +4,7 @@
     carries a ground of its own rather than reading as text scattered over the table.
   -->
   <div
+    data-panel-ground
     class="text-ui-text low:flex-row flex h-full flex-col overflow-hidden text-[13px]"
     [ngClass]="isGhost() ? 'rounded-ui shadow-ui-md bg-ui-ghost [backdrop-filter:blur(6px)]' : 'bg-ui-panel'"
     data-testid="inventory-content"
@@ -16,20 +17,23 @@
     >
       @if (shows('tabs')) {
         <div
-          class="bg-ui-panel border-ui-border-panel narrow:flex-wrap low:flex-wrap flex shrink-0 items-center gap-1 border-b border-solid px-2 pt-1.5"
+          data-panel-ground
+          class="bg-ui-panel border-ui-border-panel narrow:px-1.5 low:px-1.5 flex shrink-0 items-center gap-1 border-b border-solid px-2 pt-1.5"
           [class.bg-transparent!]="isGhost()"
         >
           <!--
-          Scrolls sideways rather than running under the buttons in a narrow window. The pixel of
-          padding below keeps the picked tab's foot, which covers the line under the strip, in view.
+          Scrolls sideways rather than running under the buttons in a narrow window. Laid out narrow or
+          low, the tabs are packed to share one row, and the buttons beside them move to the filter's
+          strip while it is shown (see tabToolsInFilterRow). The pixel of padding below keeps the picked
+          tab's foot, which covers the line under the strip, in view.
         -->
           <form
             name="game-object-inventory"
-            class="narrow:basis-full narrow:flex-wrap narrow:overflow-visible low:basis-full low:flex-wrap low:overflow-visible -mb-px flex min-w-0 flex-1 scrollbar-none gap-0.5 overflow-x-auto overflow-y-hidden pb-px"
+            class="narrow:gap-0 low:gap-0 -mb-px flex min-w-0 flex-1 scrollbar-none gap-0.5 overflow-x-auto overflow-y-hidden pb-px"
           >
             @for (inventoryType of inventoryTypes(); track inventoryType) {
               <label
-                class="text-ui-muted hover:bg-ui-hover hover:text-ui-text relative inline-flex cursor-pointer items-center gap-1 rounded-t-md border border-b-0 border-solid border-transparent px-2.5 py-1.25 text-[12px] whitespace-nowrap transition-[background,color] select-none [&_input[type=radio]]:hidden"
+                class="text-ui-muted hover:bg-ui-hover hover:text-ui-text narrow:flex-auto narrow:justify-center narrow:gap-0.75 narrow:px-1 narrow:text-[11px] low:flex-auto low:justify-center low:gap-0.75 low:px-1 low:text-[11px] relative inline-flex cursor-pointer items-center gap-1 rounded-t-md border border-b-0 border-solid border-transparent px-2.5 py-1.25 text-[12px] whitespace-nowrap transition-[background,color] select-none [&_input[type=radio]]:hidden"
                 [class.bg-ui-elevated!]="selectTab() === inventoryType"
                 [class.text-ui-accent!]="selectTab() === inventoryType"
                 [class.border-ui-border-panel!]="selectTab() === inventoryType"
@@ -61,56 +65,15 @@
             }
           </form>
 
-          <div class="narrow:ml-auto low:ml-auto flex shrink-0 gap-1 pb-1">
-            @if (selectTab() === 'table' && shows('round') && canEdit() && roundWaitsForPlay()) {
-              <button
-                class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
-                type="button"
-                data-testid="inventory-begin-round"
-                [attr.aria-label]="'feature.inventory.panel.beginRound' | transloco"
-                [title]="'feature.inventory.panel.beginRound' | transloco"
-                (click)="turns.next()"
-              >
-                <i class="material-icons" aria-hidden="true">play_arrow</i>
-              </button>
-            }
-            @if (folders.foldersApply() && canEdit()) {
-              <button
-                class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
-                type="button"
-                [title]="'feature.inventory.panel.newFolder' | transloco"
-                (click)="folders.createFolder()"
-              >
-                <i class="material-icons">create_new_folder</i>
-              </button>
-            }
-            @if (!isMultiMove()) {
-              <button
-                class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
-                type="button"
-                [title]="'feature.inventory.panel.multiMove' | transloco"
-                (click)="toggleMultiMove()"
-              >
-                <i class="material-icons">open_with</i>
-              </button>
-            }
-            <button
-              class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
-              [class.bg-ui-accent-bg!]="isEdit()"
-              [class.text-ui-accent!]="isEdit()"
-              [class.border-ui-accent!]="isEdit()"
-              type="button"
-              [title]="'feature.inventory.panel.displaySettings' | transloco"
-              (click)="toggleEdit()"
-            >
-              <i class="material-icons">tune</i>
-            </button>
-          </div>
+          @if (!tabToolsInFilterRow()) {
+            <div class="shrink-0 pb-1"><ng-container *ngTemplateOutlet="tabTools"></ng-container></div>
+          }
         </div>
       }
 
       @if (showsSearchBar()) {
         <div
+          data-panel-ground
           class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
           [class.bg-transparent!]="isGhost()"
           data-testid="inventory-search-bar"
@@ -144,6 +107,7 @@
 
       @if (shows('filter')) {
         <div
+          data-panel-ground
           class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
           [class.bg-transparent!]="isGhost()"
         >
@@ -160,6 +124,9 @@
             <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap"
               >{{ filteredRows().length }} / {{ visibleRows().length }}</span
             >
+          }
+          @if (tabToolsInFilterRow()) {
+            <ng-container *ngTemplateOutlet="tabTools"></ng-container>
           }
         </div>
       }
@@ -382,6 +349,7 @@
 
       @if (selectTab() === 'graveyard') {
         <div
+          data-panel-ground
           class="bg-ui-panel border-ui-border-panel shrink-0 border-t border-solid px-2.5 py-2"
           [class.bg-transparent!]="isGhost()"
         >
@@ -742,7 +710,7 @@
   <div
     data-testid="inventory-item"
     [attr.data-folded]="folded ? '' : null"
-    class="hover:bg-ui-hover group relative flex cursor-pointer items-center gap-2 rounded-[5px] border border-solid border-transparent px-2 py-1.25 transition-[background,border-color] select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
+    class="hover:bg-ui-hover group narrow:grid narrow:grid-cols-[auto_minmax(0,1fr)] narrow:gap-x-1.5 narrow:gap-y-1 relative flex cursor-pointer items-center gap-2 rounded-[5px] border border-solid border-transparent px-2 py-1.25 transition-[background,border-color] select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
     [class.bg-ui-accent-bg!]="selectedIdentifier() === gameObject.identifier"
     [class.border-ui-accent!]="selectedIdentifier() === gameObject.identifier"
     [class.opacity-50]="isHiddenRowDimmed(gameObject)"
@@ -762,64 +730,68 @@
     (pointercancel)="drag.cancel()"
     (lostpointercapture)="drag.lostCapture($event)"
   >
-    @if (selectTab() === 'table') {
-      @if (
-        turns.progress().currentIdentifier !== gameObject.identifier &&
-        turns.progress().acted.has(gameObject.identifier)
-      ) {
-        <i
-          class="material-icons text-ui-dim w-3.5 shrink-0 text-[16px]!"
-          [title]="'feature.turnOrder.acted' | transloco"
-          >check</i
-        >
-      } @else if (turns.progress().held.has(gameObject.identifier)) {
-        <i
-          class="material-icons text-ui-accent w-3.5 shrink-0 text-[16px]!"
-          data-testid="inventory-turn-held"
-          [title]="'feature.turnOrder.held' | transloco"
-          >pause</i
-        >
-      } @else {
-        <i
-          class="material-icons text-ui-accent w-3.5 shrink-0 text-[16px]!"
-          [class.invisible]="turns.progress().currentIdentifier !== gameObject.identifier"
-          >play_arrow</i
-        >
+    <!-- Laid out narrow, the marks and the portrait stand together beside the name, and what the piece holds takes
+         the whole width under them; otherwise the wrapper draws nothing. -->
+    <span class="narrow:flex narrow:items-center narrow:gap-1.5 contents">
+      @if (selectTab() === 'table') {
+        @if (
+          turns.progress().currentIdentifier !== gameObject.identifier &&
+          turns.progress().acted.has(gameObject.identifier)
+        ) {
+          <i
+            class="material-icons text-ui-dim w-3.5 shrink-0 text-[16px]!"
+            [title]="'feature.turnOrder.acted' | transloco"
+            >check</i
+          >
+        } @else if (turns.progress().held.has(gameObject.identifier)) {
+          <i
+            class="material-icons text-ui-accent w-3.5 shrink-0 text-[16px]!"
+            data-testid="inventory-turn-held"
+            [title]="'feature.turnOrder.held' | transloco"
+            >pause</i
+          >
+        } @else {
+          <i
+            class="material-icons text-ui-accent w-3.5 shrink-0 text-[16px]!"
+            [class.invisible]="turns.progress().currentIdentifier !== gameObject.identifier"
+            >play_arrow</i
+          >
+        }
       }
-    }
-    @if (isMultiMove()) {
-      <input
-        class="size-3.5 shrink-0 cursor-pointer accent-(--ui-accent)"
-        type="checkbox"
-        [checked]="multiMoveTargets().has(gameObject.identifier)"
-        (change)="multi.setPickedFrom($event, gameObject)"
-      />
-    }
-
-    <div
-      class="bg-ui-input border-ui-border-panel flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-solid"
-      [class.size-7!]="folded"
-    >
-      @if (gameObject.imageFile.url) {
-        <img
-          class="size-full object-cover object-top"
-          [src]="gameObject.imageFile.url | safe: 'resourceUrl'"
-          draggable="false"
-          alt=""
+      @if (isMultiMove()) {
+        <input
+          class="size-3.5 shrink-0 cursor-pointer accent-(--ui-accent)"
+          type="checkbox"
+          [checked]="multiMoveTargets().has(gameObject.identifier)"
+          (change)="multi.setPickedFrom($event, gameObject)"
         />
-      } @else {
-        <i class="material-icons text-ui-dim text-[20px]! opacity-50">person</i>
       }
-    </div>
 
-    <div class="flex min-w-0 flex-1 flex-col gap-0.75">
+      <div
+        class="bg-ui-input border-ui-border-panel narrow:size-7 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-solid"
+        [class.size-7!]="folded"
+      >
+        @if (gameObject.imageFile.url) {
+          <img
+            class="size-full object-cover object-top"
+            [src]="gameObject.imageFile.url | safe: 'resourceUrl'"
+            draggable="false"
+            alt=""
+          />
+        } @else {
+          <i class="material-icons text-ui-dim text-[20px]! opacity-50">person</i>
+        }
+      </div>
+    </span>
+
+    <div class="narrow:contents flex min-w-0 flex-1 flex-col gap-0.75">
       <!--
         The row's buttons stand over the end of the name line, which keeps their room clear, so a
         pointer coming to rest on the row shows them without the fields below moving over.
       -->
       <div class="relative">
         <div
-          class="text-ui-text flex items-center gap-1 truncate pr-13 text-[13px] font-semibold"
+          class="text-ui-text finger:min-h-11 finger:pr-23 flex items-center gap-1 truncate pr-13 text-[13px] font-semibold"
           [class.text-ui-accent!]="selectedIdentifier() === gameObject.identifier"
         >
           <span class="truncate" [appTextTooltip]="names.shown(gameObject)">{{ names.shown(gameObject) }}</span>
@@ -888,7 +860,7 @@
       @if (gameObject.rootDataElement && canView(gameObject) && folded) {
         @let meters = foldedMeters().get(gameObject.identifier) ?? [];
         @if (meters.length > 0) {
-          <div class="flex w-full flex-wrap gap-x-2 gap-y-0.5">
+          <div class="narrow:col-span-full flex w-full flex-wrap gap-x-2 gap-y-0.5">
             @for (meter of meters; track meter.identifier) {
               <span
                 class="flex grow basis-22 items-center gap-1"
@@ -913,7 +885,7 @@
           </div>
         }
       } @else if (gameObject.rootDataElement && canView(gameObject)) {
-        <div class="narrow:grid-cols-1 grid w-full grid-cols-2 items-start gap-x-2 gap-y-0.75">
+        <div class="narrow:col-span-full narrow:grid-cols-1 grid w-full grid-cols-2 items-start gap-x-2 gap-y-0.75">
           @for (dataElm of getInventoryTags(gameObject); track dataElm?.identifier ?? $index) {
             <ng-container
               *ngTemplateOutlet="dataElmTag; context: { dataElm: dataElm, owner: gameObject }"
@@ -998,5 +970,53 @@
         }
       </div>
     }
+  </div>
+</ng-template>
+
+<ng-template #tabTools>
+  <div class="flex shrink-0 gap-1">
+    @if (selectTab() === 'table' && shows('round') && canEdit() && roundWaitsForPlay()) {
+      <button
+        class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+        type="button"
+        data-testid="inventory-begin-round"
+        [attr.aria-label]="'feature.inventory.panel.beginRound' | transloco"
+        [title]="'feature.inventory.panel.beginRound' | transloco"
+        (click)="turns.next()"
+      >
+        <i class="material-icons" aria-hidden="true">play_arrow</i>
+      </button>
+    }
+    @if (folders.foldersApply() && canEdit()) {
+      <button
+        class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+        type="button"
+        [title]="'feature.inventory.panel.newFolder' | transloco"
+        (click)="folders.createFolder()"
+      >
+        <i class="material-icons">create_new_folder</i>
+      </button>
+    }
+    @if (!isMultiMove()) {
+      <button
+        class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+        type="button"
+        [title]="'feature.inventory.panel.multiMove' | transloco"
+        (click)="toggleMultiMove()"
+      >
+        <i class="material-icons">open_with</i>
+      </button>
+    }
+    <button
+      class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+      [class.bg-ui-accent-bg!]="isEdit()"
+      [class.text-ui-accent!]="isEdit()"
+      [class.border-ui-accent!]="isEdit()"
+      type="button"
+      [title]="'feature.inventory.panel.displaySettings' | transloco"
+      (click)="toggleEdit()"
+    >
+      <i class="material-icons">tune</i>
+    </button>
   </div>
 </ng-template>

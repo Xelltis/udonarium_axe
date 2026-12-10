@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { holdsFor, openPanel, waitAppReady } from './helpers';
+import { holdsFor, openPanel, takeSeat, waitAppReady } from './helpers';
 
 /**
  * Putting a state on a piece plays the effect of the same name over it, once, where the room asked
@@ -19,11 +19,7 @@ test.describe('the effect of a state as it is put on a piece', () => {
     page,
   }) => {
     await waitAppReady(page);
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: /^\s*GM\s*$/ })
-      .click();
+    await takeSeat(page, 'GM');
     await openPanel(page, 'インベントリ');
     const inventory = page.locator('ui-panel').filter({ hasText: 'インベントリ' });
     await inventory.locator('button[title="リッチ表示"]').dispatchEvent('click');

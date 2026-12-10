@@ -8,6 +8,7 @@ import {
   reflectComponentType,
   Signal,
   signal,
+  TemplateRef,
   Type,
   untracked,
   ViewContainerRef,
@@ -16,6 +17,8 @@ import { mayOpenWindowAbout, withdrawWhenOutOfSight } from '@axe/application/ui/
 import { LOAD_FAILURE_NOTICE, PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { isTabbablePanel } from '@axe/application/ui/panel-drag-helpers';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { injectorHoldingDialogs } from '@axe/application/ui/window-dialogs';
 import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger } from '@axe/core/logging/logger';
@@ -44,7 +47,10 @@ export interface PanelHeaderControl {
   icon: string;
   label: string;
   active: boolean;
-  press: () => void;
+  /** How many of what it opens there are, counted on it, as the marks on lines; none drawn where left out or 0. */
+  count?: number;
+  /** Does what it is for, handed the button pressed, from whose foot what it opens may hang. */
+  press: (button?: HTMLElement) => void;
 }
 
 /**
@@ -85,6 +91,11 @@ export interface PanelOption {
   invisible?: boolean;
   minimizeToContent?: boolean;
   frameless?: boolean;
+  /**
+   * Whether the panel rises from the bottom of a phone's screen as high as what it shows, with the
+   * table left in sight above it, rather than filling the screen as every panel does there.
+   */
+  risesOnPhone?: boolean;
   /**
    * The least size the panel's content needs as it stands, which the frame keeps the panel at and
    * inside the window and which keeps it from being folded; null while it needs none. Asked again
@@ -132,6 +143,15 @@ export interface PanelOption {
    * out by a panel that cannot be opened by a name alone, as one about a single piece.
    */
   reopenAs?: string;
+
+  /**
+   * Whether `left` and `top` are only where the panel would rather open, and it opens at the clear
+   * place nearest there on the table instead: out of the way of the panels and the tools standing
+   * there as it opens, or over as little of them as may be (see `ScreenPlacesService.openingPlace`).
+   * Left out, it opens just where it is asked to. A panel drawn in a window of its own, turned
+   * sideways, or filling a phone's screen opens where it is asked to all the same.
+   */
+  seeksRoom?: boolean;
 }
 
 /** Where a frame stands and how large, in pixels. */
@@ -263,6 +283,7 @@ type PanelServiceAssignableKey =
   | 'invisible'
   | 'minimizeToContent'
   | 'frameless'
+  | 'risesOnPhone'
   | 'leastSize';
 
 /** The least a panel may be made high where it is opened saying nothing of it. */
@@ -277,6 +298,15 @@ export class PanelService {
   private readonly injector = inject(Injector);
   /** The frame this panel stands in, followed as it moves from one frame to another; null once it is closed. */
   private readonly heldIn = signal<PanelFrame | null>(null);
+
+  /**
+   * The side of the screen the frame this panel stands in is docked at; null while it floats or
+   * stands in no frame. Read as a signal.
+   */
+  readonly dockedAt = computed<DockSide | null>(() => this.heldIn()?.docking()?.spot.side ?? null);
+
+  /** Whether the frame this panel stands in is folded to its bar, its content out of sight. Read as a signal. */
+  readonly folded = computed(() => this.heldIn()?.isFolded() ?? false);
   private get frame(): PanelFrame | null {
     return this.heldIn();
   }
@@ -361,6 +391,8 @@ export class PanelService {
    */
   minimizeToContent: boolean = false;
   frameless: boolean = false;
+  /** Whether the panel rises from the bottom of a phone's screen as high as what it shows, as {@link PanelOption.risesOnPhone} asks. */
+  risesOnPhone: boolean = false;
   /** The least size the panel's content needs, as {@link PanelOption.leastSize} gives it; null for none. */
   leastSize: (() => PanelSize | null) | null = null;
   /**
@@ -395,6 +427,25 @@ export class PanelService {
   }
   /** Buttons the content put in the title bar, beside the ones every panel wears. */
   readonly headerControls = signal<readonly PanelHeaderControl[]>([]);
+
+  /**
+   * How many things the content holds that the local user has not seen yet, as lines arrived in a
+   * chat: counted on the head the frame is drawn with while it is docked, folded or not. None by default.
+   */
+  readonly unseen = signal(0);
+
+  /**
+   * What the content draws in the head the frame is drawn with while it is docked, between its name
+   * and its buttons, as the tabs of a chat: none by default, and none while the frame is folded.
+   */
+  readonly headContent = signal<TemplateRef<unknown> | null>(null);
+
+  /**
+   * Whether the content runs to the edges of the frame while it is docked, without the padding a
+   * body is given otherwise: for a content that draws itself flat on the island there, as a chat
+   * does. False by default, which keeps a docked panel laid out as it floats.
+   */
+  readonly flushWhenDocked = signal(false);
 
   /**
    * Controls put there by whatever opened the panel, rather than by what it is showing.
@@ -570,6 +621,7 @@ export class PanelService {
   open<T>(childComponent: Type<T>, option?: PanelOption, parentViewContainerRef?: ViewContainerRef): T {
     const windowLayer = parentViewContainerRef ? null : this.windowLayer();
     if (windowLayer) option = { ...option, windowed: true };
+    else if (option?.seeksRoom && !parentViewContainerRef) option = this.seated(option);
     if (!parentViewContainerRef) {
       parentViewContainerRef = windowLayer ?? this.overlays.mainLayer();
     }
@@ -632,6 +684,15 @@ export class PanelService {
     if (replaced && dockedHome) PanelService.replaceDocked(replaced, dockedHome, childPanelService);
 
     return bodyComponentRef.instance as T;
+  }
+
+  /** The option of a panel that seeks room, placed at the clear place nearest where it asked to open (see `PanelOption.seeksRoom`). */
+  private seated(option: PanelOption): PanelOption {
+    const { left, top, width, height } = option;
+    if (left === undefined || top === undefined || width === undefined || height === undefined) return option;
+    const turned = option.rotationDegrees ?? this.actionRotationDegrees;
+    if (turned === 90 || turned === 270 || this.injector.get(ViewportService).isCompact()) return option;
+    return { ...option, ...this.injector.get(ScreenPlacesService).openingPlace({ width, height }, { left, top }) };
   }
 
   /**
@@ -786,6 +847,7 @@ export class PanelService {
       'invisible',
       'minimizeToContent',
       'frameless',
+      'risesOnPhone',
       'layer',
       'leastSize',
     ] as const;
@@ -904,10 +966,14 @@ export class PanelService {
     this.close();
   }
 
-  /** Puts this panel away through its frame. Does nothing once it is already closed. */
+  /**
+   * Puts this panel away through its frame, and has the place it stood at remembered where it was
+   * opened by its name (see `ScreenPlacesService.noteClosing`). Does nothing once it is already closed.
+   */
   close() {
     const frame = this.frame;
     if (!frame) return;
+    if (this.reopenName) this.injector.get(ScreenPlacesService).noteClosing(this);
     this.frame = null;
     frame.closeTab(this);
   }

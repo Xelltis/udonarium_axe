@@ -96,6 +96,42 @@ describe('GameDataElementComponent', () => {
     }
   });
 
+  describe('a field of a piece’s basic section', () => {
+    let character: GameCharacter;
+
+    function nameCell(): HTMLElement {
+      return fixture.nativeElement.querySelector('.elm-name-cell');
+    }
+
+    beforeEach(() => {
+      character = GameCharacter.create('見張り', 2, '');
+      fixture.componentRef.setInput('gameDataElement', character.commonDataElement!.getFirstElementByName('size')!);
+    });
+
+    afterEach(() => character.destroy());
+
+    it('is shown under a word for it where its name is locked, which tells the name it is referred to by', () => {
+      fixture.componentRef.setInput('isTagLocked', true);
+      fixture.detectChanges();
+      const label = nameCell().querySelector<HTMLElement>('[data-reference-name]')!;
+
+      expect(label.textContent!.trim()).toBe('大きさ');
+      expect(label.dataset['referenceName']).toBe('size');
+      label.dispatchEvent(new MouseEvent('mouseenter', { clientX: 10, clientY: 10 }));
+      expect(document.querySelector('.app-text-tooltip')?.textContent).toBe('参照名: size');
+      label.dispatchEvent(new MouseEvent('mouseleave'));
+    });
+
+    it('keeps its own name in the box it is renamed in', async () => {
+      fixture.componentRef.setInput('isEdit', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(nameCell().querySelector('[data-reference-name]')).toBeNull();
+      expect(nameCell().querySelector<HTMLInputElement>('input[name="data-elm-name"]')!.value).toBe('size');
+    });
+  });
+
   describe('a long text being edited', () => {
     function edit(fieldType: string): HTMLElement {
       const field = DataElement.create('効果', '判定に成功した', {

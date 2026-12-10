@@ -418,6 +418,16 @@ game-data-element .elm-markdown-view,
   font-size: 16px;
 }
 
+/* Pressed with a finger on a phone, a box is as tall as any control then is (touch-targets.css). */
+body.mobile-layout.touch-input
+  [data-narrow]
+  [data-own-mobile-layout]
+  :is(game-data-element, [game-data-element])
+  .elm-value-content
+  :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), select, textarea) {
+  min-height: var(--touch-target);
+}
+
 [data-narrow]
   [data-own-mobile-layout]
   :is(game-data-element, [game-data-element])
@@ -466,6 +476,21 @@ game-data-element .elm-markdown-view,
 
 [data-narrow] [data-own-mobile-layout] :is(game-data-element, [game-data-element]) .elm-resource-view {
   gap: 4px;
+}
+
+/*
+ * A sheet narrower still, as one docked in a column 280px wide, leaves a row too little width to
+ * stand its value beside its label: a resource's ± crush what is left and what it can reach between
+ * them to a digit each. Below 20rem a row being read stands its label over its value instead.
+ */
+[data-narrow] > [data-own-mobile-layout] {
+  container-type: inline-size;
+}
+
+@container (width < 20rem) {
+  [data-narrow] [data-own-mobile-layout] :is(game-data-element, [game-data-element]):not(.elm-editing) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 [data-narrow] [data-own-mobile-layout] :is(game-data-element, [game-data-element]) .elm-resource-view input {

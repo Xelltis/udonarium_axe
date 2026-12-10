@@ -6,8 +6,8 @@ export const MANUAL_URL = 'https://xelltis.github.io/udonarium_axe/manual/';
 
 /**
  * The scenes of play the features are gathered under, in the order they are listed. They are the
- * groups the manual's own list of pages is cut into, so a feature is found under the same heading
- * in the app as on the site.
+ * groups the manual's own list of pages is cut into and the groups the menu comes with, so a feature
+ * is found under the same heading in the menu, in the guide and on the site.
  */
 export const FEATURE_SECTIONS = [
   'basics',
@@ -20,6 +20,7 @@ export const FEATURE_SECTIONS = [
   'media',
   'gmTools',
   'records',
+  'screenSettings',
 ] as const;
 
 export type FeatureSection = (typeof FEATURE_SECTIONS)[number];
@@ -134,37 +135,10 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'hotbar',
     way: true,
   }),
-  entry('basics', 'widgets', 'widgets', {
-    commands: ['widgetClock', 'widgetCompass', 'widgetConnectionQuality'],
-    manual: 'screen#ウィジェット',
-  }),
-  entry('basics', 'menuEditor', 'tune', {
-    commands: ['menuEditor'],
-    manual: 'screen#メニューを自分で組む',
-    way: true,
-  }),
-  entry('basics', 'panelLayouts', 'view_quilt', {
-    commands: ['panelLayouts'],
-    manual: 'screen#ウィンドウの配置を保存する',
-  }),
-  entry('basics', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),
-  entry('basics', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
-  entry('basics', 'denseLayout', 'density_small', { commands: ['denseLayout'], manual: 'screen#dense-layout' }),
-  entry('basics', 'language', 'translate', { commands: ['language'], manual: 'screen' }),
-  entry('basics', 'pieceOverlays', 'label', {
-    commands: ['nameLabels', 'resourceBars', 'buffs', 'speechBubbles', 'pieceActions', 'buffView', 'buffIconSize'],
-    manual: 'pl-tools#リソースバーとバフを隠す',
-  }),
   entry('basics', 'tabletopDisplay', 'tablet', {
     commands: ['tabletopDisplay'],
     manual: 'tabletop-display',
   }),
-  entry('basics', 'topDownLook', 'north', {
-    commands: ['topDownNorthUp', 'topDownBare', 'topDownLabelsBelow'],
-    manual: 'tabletop#top-down-look',
-    way: true,
-  }),
-  entry('basics', 'mobile', 'smartphone', { commands: ['useMobileLayout'], manual: 'mobile', way: true }),
 
   entry('room', 'rooms', 'people', { commands: ['peerMenu'], manual: 'rooms' }),
   entry('room', 'roles', 'manage_accounts', { manual: 'roles', way: true }),
@@ -184,6 +158,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
   }),
   entry('character', 'sheet', 'assignment', { manual: 'data-element', way: true }),
+  entry('character', 'inventory', 'folder_shared', { commands: ['inventory'], manual: 'inventory' }),
+  entry('character', 'characterRoster', 'recent_actors', {
+    commands: ['characterRoster'],
+    manual: 'character#卓上のキャラクター',
+  }),
   entry('character', 'characterImport', 'person_add', {
     audience: 'playing',
     commands: ['importCharacter'],
@@ -208,11 +187,6 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['viewGather'],
     manual: 'character#コンテキストメニュー',
     way: true,
-  }),
-  entry('character', 'inventory', 'folder_shared', { commands: ['inventory'], manual: 'inventory' }),
-  entry('character', 'characterRoster', 'recent_actors', {
-    commands: ['characterRoster'],
-    manual: 'character#卓上のキャラクター',
   }),
   entry('character', 'remoteController', 'settings_remote', {
     audience: 'playing',
@@ -387,6 +361,34 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('records', 'roomSnapshot', 'history', { commands: ['roomSnapshot'], manual: 'save-load#自動保存' }),
   entry('records', 'replay', 'movie_filter', { commands: ['replay', 'widgetRecording'], manual: 'replay' }),
   entry('records', 'roomImport', 'move_to_inbox', { audience: 'playing', manual: 'room-import', way: true }),
+
+  entry('screenSettings', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),
+  entry('screenSettings', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
+  entry('screenSettings', 'denseLayout', 'density_small', { commands: ['denseLayout'], manual: 'screen#dense-layout' }),
+  entry('screenSettings', 'language', 'translate', { commands: ['language'], manual: 'screen' }),
+  entry('screenSettings', 'pieceOverlays', 'label', {
+    commands: ['nameLabels', 'resourceBars', 'buffs', 'speechBubbles', 'pieceActions', 'buffView', 'buffIconSize'],
+    manual: 'pl-tools#リソースバーとバフを隠す',
+  }),
+  entry('screenSettings', 'topDownLook', 'north', {
+    commands: ['topDownNorthUp', 'topDownBare', 'topDownLabelsBelow'],
+    manual: 'tabletop#top-down-look',
+    way: true,
+  }),
+  entry('screenSettings', 'widgets', 'widgets', {
+    commands: ['widgetClock', 'widgetCompass', 'widgetConnectionQuality'],
+    manual: 'screen#ウィジェット',
+  }),
+  entry('screenSettings', 'menuEditor', 'tune', {
+    commands: ['menuEditor'],
+    manual: 'screen#メニューを自分で組む',
+    way: true,
+  }),
+  entry('screenSettings', 'panelLayouts', 'view_quilt', {
+    commands: ['panelLayouts'],
+    manual: 'screen#ウィンドウの配置を保存する',
+  }),
+  entry('screenSettings', 'mobile', 'smartphone', { commands: ['useMobileLayout'], manual: 'mobile', way: true }),
 ];
 
 const BY_ID: ReadonlyMap<string, FeatureEntry> = new Map(FEATURE_CATALOG.map((held) => [held.id, held]));
@@ -410,6 +412,21 @@ export function featureTextKey(id: string, text: 'name' | 'summary' | 'way' | 'k
 export function featureSectionKey(section: FeatureSection): string {
   return `feature.featureGuide.section.${section}`;
 }
+
+/** The mark a section is drawn by where it stands as a group of the menu. */
+export const FEATURE_SECTION_ICONS: Readonly<Record<FeatureSection, string>> = {
+  basics: 'touch_app',
+  room: 'meeting_room',
+  character: 'person',
+  tableObjects: 'category',
+  environment: 'landscape',
+  movement: 'directions_run',
+  chat: 'casino',
+  media: 'movie',
+  gmTools: 'shield',
+  records: 'sd_storage',
+  screenSettings: 'display_settings',
+};
 
 /** The page of the manual, without the heading on it, that an entry's link names. */
 export function manualPageOf(manual: string): string {

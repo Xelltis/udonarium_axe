@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import type { MenuMark } from '@axe/domain/ui/menu-command';
+import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
+import { TranslocoModule } from '@jsverse/transloco';
 
 /**
  * The attribute the button puts on the name it writes beside its icon. A bar that has room for only
@@ -11,6 +14,7 @@ export const BUTTON_NAME_MARK = 'data-button-name';
   templateUrl: './icon-button.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
+  imports: [CommandMarkComponent, TranslocoModule],
 })
 export class UiIconButtonComponent {
   readonly icon = input.required<string>();
@@ -24,6 +28,16 @@ export class UiIconButtonComponent {
   readonly text = input<string | null>(null);
   /** What the button is marked with for the light that shows where something is kept; unmarked when null. */
   readonly spot = input<string | null>(null);
+  /**
+   * How the button shows what pressing it leaves standing, as every menu shows it (see `MenuMark`);
+   * nothing drawn when null.
+   */
+  readonly mark = input<MenuMark | null>(null);
+  /** Whether what the mark stands for stands now: the panel open, the switch on, the tool in hand. */
+  readonly markOn = input(false);
+
+  /** Whether the button stands for a tool in hand, named in use beside its name (its mark frames it). */
+  protected readonly held = computed(() => this.mark() === 'tool' && this.markOn());
 
   readonly press = output<MouseEvent>();
 

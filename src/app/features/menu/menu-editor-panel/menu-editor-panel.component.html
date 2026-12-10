@@ -1,4 +1,7 @@
-<div class="bg-ui-panel text-ui-text low:flex-row flex h-full flex-col gap-2 overflow-hidden p-2 text-[12px]">
+<div
+  data-panel-ground
+  class="bg-ui-panel text-ui-text low:flex-row flex h-full flex-col gap-2 overflow-hidden p-2 text-[12px]"
+>
   <!-- In a low band the surfaces, the hint and the buttons that add stand in a column at the left and the rows
        take the rest; otherwise the wrapper draws nothing, and the buttons that add stand under the rows. -->
   <div class="low:flex low:w-72 low:shrink-0 low:flex-col low:gap-2 low:overflow-y-auto contents">
@@ -88,7 +91,7 @@
     @for (row of rows(); track row.node.id) {
       <li
         #rowEl
-        class="border-ui-border-panel narrow:flex-wrap narrow:gap-y-1 flex items-center gap-1.5 border-b border-solid p-1 transition-colors"
+        class="border-ui-border-panel flex items-center gap-1.5 border-b border-solid p-1 transition-colors"
         [class.pl-6]="row.nested"
         [class.opacity-60]="row.lost"
         [class.opacity-40]="dragging.isHeld(row.node.id)"
@@ -125,7 +128,7 @@
         }
 
         <input
-          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text narrow:min-w-16 min-w-0 grow border border-solid px-1 py-0.5 text-[11px] outline-none"
+          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text w-0 min-w-16 grow border border-solid px-1 py-0.5 text-[11px] outline-none"
           [ngModel]="row.name"
           [name]="'menu-editor-name-' + row.node.id"
           [attr.data-testid]="'menu-editor-name-' + row.node.id"

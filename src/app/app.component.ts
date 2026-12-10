@@ -39,7 +39,6 @@ import { MotionService } from '@axe/application/ui/motion.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
-import type { PanelOption } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
@@ -49,13 +48,13 @@ import { StartupLoadingService } from '@axe/application/ui/startup-loading.servi
 import { ThemeService } from '@axe/application/ui/theme.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
+import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { parseInviteLink } from '@axe/domain/peer/invite-link';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { RoomPanelName } from '@axe/domain/ui/room-panel';
 import type { Vote } from '@axe/domain/vote/vote';
 import { AlarmEventHandlerService } from '@axe/features/alarm/alarm-event-handler.service';
 import { BattleChatEventHandlerService } from '@axe/features/battle-cut-in/battle-chat-event-handler.service';
@@ -104,14 +103,7 @@ import { SurfaceSpotlightEventHandlerService } from '@axe/features/menu/surface-
 import { ToolbarSceneEventHandlerService } from '@axe/features/menu/toolbar-scene-event-handler.service';
 import { MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
 import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
-import {
-  RoomPanelService,
-  START_CHAT_BOTTOM_GAP,
-  START_CHAT_SIZE,
-  START_PANEL_LEFT,
-  START_PANEL_TOP,
-  startGuidePlace,
-} from '@axe/features/panels/room-panel.service';
+import { RoomPanelService, startPanels } from '@axe/features/panels/room-panel.service';
 import { PlToolbarComponent } from '@axe/features/pl-tools/pl-toolbar/pl-toolbar.component';
 import { ReplayBoardBannerComponent } from '@axe/features/replay/replay-board-banner/replay-board-banner.component';
 import { ReplayEventHandlerService } from '@axe/features/replay/replay-event-handler.service';
@@ -289,6 +281,8 @@ export class AppComponent {
 
   protected readonly isTableSplit = computed(() => this.mobile.isActive() && !this.visualNovel.active());
   private readonly roomPanels = inject(RoomPanelService);
+  private readonly welcome = inject(WelcomeService);
+  private readonly dockMemory: PanelDockMemoryEventHandlerService;
   private readonly fileArchiver = inject(FileArchiver);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
@@ -319,7 +313,7 @@ export class AppComponent {
     inject(FeatureGuideEventHandlerService);
     inject(SurfaceSpotlightEventHandlerService);
     inject(ToolbarSceneEventHandlerService);
-    inject(PanelDockMemoryEventHandlerService);
+    this.dockMemory = inject(PanelDockMemoryEventHandlerService);
     inject(PlaceSheetEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);
@@ -373,23 +367,14 @@ export class AppComponent {
     afterNextRender(() => {
       startupLoading.begin();
       this.overlays.main = this.modalLayerViewContainerRef();
-      const startPanels: [RoomPanelName, PanelOption][] = [
-        ['peerMenu', { left: START_PANEL_LEFT, top: START_PANEL_TOP }],
-      ];
-      if (!this.viewport.isCompact()) {
-        const { width, height } = START_CHAT_SIZE;
-        const top = Math.max(START_PANEL_TOP, window.innerHeight - height - START_CHAT_BOTTOM_GAP);
-        startPanels.push(['chatWindow', { width, height, left: START_PANEL_LEFT, top }]);
+      const welcoming = !this.overlayMode.active() && this.featureGuide.takeFirstShowing();
+      const compact = this.viewport.isCompact();
+      if (welcoming) {
+        this.welcome.begin();
+        if (!compact) this.dockMemory.lookFirstTime();
       }
-      // A browser that has never had the guide to the features up is shown it once, with its first room.
-      if (!this.overlayMode.active() && this.featureGuide.takeFirstShowing()) {
-        const place = this.viewport.isCompact()
-          ? {}
-          : startGuidePlace({ width: window.innerWidth, height: window.innerHeight });
-        startPanels.push(['featureGuide', place]);
-      }
-      // The chat window overlaps the connection panel, and stands over it; the guide stands over both.
-      this.roomPanels.openInTurn(startPanels);
+      const view = { width: window.innerWidth, height: window.innerHeight };
+      this.roomPanels.openInTurn(startPanels(view, compact, welcoming));
     });
   }
 }

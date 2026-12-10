@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelFrame, PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { Logger } from '@axe/core/logging/logger';
 import { GameObject } from '@axe/core/sync/game-object';
 
@@ -20,6 +21,13 @@ function layers(): OverlayLayers {
 @Component({ selector: 'dummy-panel-body', template: '' })
 class DummyPanelBodyComponent {}
 
+/**
+ * What takes down the panels and frames the stand-ins below put up, run after each test. They are
+ * never destroyed by Angular, and one left up stays among the standing panels every PanelService
+ * reads, with a stand-in for a frame, for the files the worker runs after this one.
+ */
+const takeDowns: (() => void)[] = [];
+
 function setupOpenMocks(initialChildState?: Partial<PanelService>) {
   const service = newPanelService();
   const childPanelService = newPanelService();
@@ -29,8 +37,14 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
   const setInput = vi.fn();
   const setInitialRotation = vi.fn();
   const destroy = vi.fn();
-  let destroyCallback: (() => void) | undefined;
+  const bodyGone: (() => void)[] = [];
   const frameGone: (() => void)[] = [];
+  const runDestroyCallback = () => bodyGone.splice(0).forEach((gone) => gone());
+  const takeFrameDown = () => frameGone.splice(0).forEach((gone) => gone());
+  takeDowns.push(() => {
+    runDestroyCallback();
+    takeFrameDown();
+  });
   let self: { destroy: () => void } | null = null;
 
   const panelComponentRef = {
@@ -43,9 +57,7 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
       openTab: () =>
         ({
           instance: bodyInstance,
-          onDestroy: (callback: () => void) => {
-            destroyCallback = callback;
-          },
+          onDestroy: (callback: () => void) => bodyGone.push(callback),
         }) as unknown as ComponentRef<DummyBodyComponent>,
     },
     injector: {
@@ -71,12 +83,14 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
     setInitialRotation,
     destroy,
     bodyInstance,
-    runDestroyCallback: () => destroyCallback?.(),
-    takeFrameDown: () => frameGone.splice(0).forEach((gone) => gone()),
+    runDestroyCallback,
+    takeFrameDown,
   };
 }
 
 describe('PanelService', () => {
+  afterEach(() => takeDowns.splice(0).forEach((takeDown) => takeDown()));
+
   it('takes what kind of panel it is from the selector of what it opens', () => {
     const { service, childPanelService, parentViewContainerRef } = setupOpenMocks();
 
@@ -350,6 +364,54 @@ describe('PanelService', () => {
       expect(service.framesIn(elsewhere)).toEqual([]);
       takeFrameDown();
     });
+  });
+
+  describe('a panel that seeks room', () => {
+    const ASKED: PanelOption = { left: 100, top: 64, width: 400, height: 300, seeksRoom: true };
+
+    it('opens on the table at the place the screen has for it nearest where it asked to', () => {
+      const { service, setInput, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
+      layers().main = parentViewContainerRef;
+      const openingPlace = vi
+        .spyOn(TestBed.inject(ScreenPlacesService), 'openingPlace')
+        .mockReturnValue({ left: 600, top: 90 });
+
+      service.open(DummyBodyComponent, ASKED);
+      runDestroyCallback();
+
+      expect(openingPlace).toHaveBeenCalledWith({ width: 400, height: 300 }, { left: 100, top: 64 });
+      expect(setInput).toHaveBeenCalledWith('left', 600);
+      expect(setInput).toHaveBeenCalledWith('top', 90);
+    });
+
+    it('opens where it asked to into a layer given it, turned sideways, and given no size', () => {
+      const { service, setInput, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
+      layers().main = parentViewContainerRef;
+      const openingPlace = vi.spyOn(TestBed.inject(ScreenPlacesService), 'openingPlace');
+
+      service.open(DummyBodyComponent, ASKED, parentViewContainerRef);
+      service.open(DummyBodyComponent, { ...ASKED, rotationDegrees: 90 });
+      service.open(DummyBodyComponent, { ...ASKED, height: undefined });
+      runDestroyCallback();
+
+      expect(openingPlace).not.toHaveBeenCalled();
+      expect(setInput).toHaveBeenCalledWith('left', 100);
+    });
+  });
+
+  it('has where a panel opened by its name stands noted as it closes, and nothing of one opened by none', () => {
+    const named = setupOpenMocks();
+    const noteClosing = vi.spyOn(TestBed.inject(ScreenPlacesService), 'noteClosing').mockImplementation(() => {});
+    named.service.open(DummyBodyComponent, { reopenAs: 'inventory' }, named.parentViewContainerRef);
+    const unnamed = setupOpenMocks();
+    unnamed.service.open(DummyBodyComponent, undefined, unnamed.parentViewContainerRef);
+
+    named.childPanelService.close();
+    unnamed.childPanelService.close();
+    named.runDestroyCallback();
+    unnamed.runDestroyCallback();
+
+    expect(noteClosing.mock.calls).toEqual([[named.childPanelService]]);
   });
 
   it('destroys the panel through the child service that made it', () => {

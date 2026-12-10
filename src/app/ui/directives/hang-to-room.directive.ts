@@ -4,6 +4,13 @@ import { isHtmlElement, viewSizeOf } from '@axe/core/util/dom-node';
 /** How far a list hangs from what it opens from, as the lists of the toolbars are laid out to. */
 const HANG_GAP_PX = 6;
 
+/**
+ * Marks a list a tool over the table opens out of its own box, as long as it is out: a tool docked at
+ * an edge of the screen stands in front of the panels that float while it has one out, so that the
+ * list is seen over them (the page's style sheet draws it so).
+ */
+export const TOOL_LIST_ATTRIBUTE = 'data-tool-list';
+
 /** The side of what it opens from that a list hangs on, and the edge it lines up with. */
 export interface HangPlace {
   /** It hangs over what it opens from rather than under it. */
@@ -35,12 +42,13 @@ export function hangPlace(
 
 /**
  * Hangs a list a toolbar opens from one of its buttons toward the room the window has
- * ({@link hangPlace}), so that it is never drawn off the screen wherever the toolbar is put or docked.
+ * ({@link hangPlace}), so that it is never drawn off the screen wherever the toolbar is put or docked,
+ * and marks it as a list the tool has out (see `TOOL_LIST_ATTRIBUTE`).
  *
  * The list is laid out under what it opens from, absolutely against it; it is read once as it is
  * drawn, and turned over or across from there where it does not fit.
  */
-@Directive({ selector: '[appHangToRoom]' })
+@Directive({ selector: '[appHangToRoom]', host: { [TOOL_LIST_ATTRIBUTE]: '' } })
 export class HangToRoomDirective {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 

@@ -1,4 +1,20 @@
-<div class="low:flex-row low:gap-1.5 flex h-full min-h-0 min-w-0 flex-col">
+<!-- Docked, the window is laid out for its edge as no floating window is (see `docked`): in a column, its tabs
+     underlined in a row of their own under the head, the log, and the writing under it; in a band, its tabs in the
+     head (see `headTabs`), and the writing beside the log once the band is 720px wide, the speaker's palette beside
+     that. -->
+<div
+  class="docked-band:border-t docked-band:border-ui-border-panel/35 docked-band:@min-[720px]/chat:flex-row flex h-full min-h-0 min-w-0 flex-col"
+  [ngClass]="floatsLow() ? 'flex-row gap-1.5' : ''"
+>
+  @if (docked() === 'column') {
+    <div
+      class="border-ui-border-panel/35 flex h-7 shrink-0 items-stretch border-b px-1.5"
+      data-testid="chat-dock-tabs"
+      role="presentation"
+    >
+      <chat-tab-strip tone="dock" [tabs]="visibleChatTabs()" [(selected)]="chatTabidentifier" />
+    </div>
+  }
   <!-- Who is typing hangs over the foot of the log rather than standing under it. Put in the
        flow it grew the block it sat in, which took its height off the log, so every line the
        reader was looking at moved the moment anybody touched a key. The strip it hangs over is
@@ -31,6 +47,25 @@
         [reveal]="revealLine"
         (closed)="closeSearch()"
       />
+    }
+
+    @if (newMessageCount() > 0 || !isNearBottom()) {
+      <button
+        type="button"
+        data-testid="chat-scroll-latest"
+        class="bg-ui-accent-solid shadow-ui-md absolute bottom-2.5 left-1/2 z-10 m-0 inline-flex max-w-[calc(100%-1rem)] -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border-none px-3 py-1.25 text-[12px] font-medium whitespace-nowrap text-white transition-[opacity,box-shadow] hover:border-transparent hover:text-white hover:opacity-90 hover:shadow-[0_0_0_2px_var(--ui-accent-glow)] [&_.material-icons]:text-[14px]!"
+        (click)="onClickScrollToBottom()"
+      >
+        @if (newMessageCount() > 0) {
+          <i class="material-icons">arrow_downward</i>
+          <span class="truncate">{{
+            'feature.chat.window.scrollNewCount' | transloco: { count: newMessageCount() }
+          }}</span>
+        } @else {
+          <i class="material-icons">arrow_downward</i>
+          <span class="truncate">{{ 'feature.chat.window.scrollLatest' | transloco }}</span>
+        }
+      </button>
     }
 
     @if (chatTabRef()?.writingSpeakers()?.length) {
@@ -70,32 +105,19 @@
     }
   </div>
   <div
-    class="border-ui-border-panel bg-ui-titlebar shadow-ui-sm rounded-ui low:flex low:w-[min(46rem,62%)] low:overflow-hidden @container relative z-10 box-border w-full min-w-0 shrink-0 border border-solid"
+    [attr.data-panel-card]="docked() ? null : ''"
+    [attr.data-palette]="paletteUnderInput() && canSpeakCurrentTab() ? '' : null"
+    class="border-ui-border-panel bg-ui-titlebar shadow-ui-sm rounded-ui docked:rounded-none docked:border-x-0 docked:border-b-0 docked:border-ui-border-panel/35 docked:bg-transparent docked:shadow-none docked-band:@min-[720px]/chat:flex docked-band:@min-[720px]/chat:w-[clamp(300px,38cqw,400px)] docked-band:@min-[720px]/chat:data-palette:w-[calc(clamp(300px,38cqw,400px)+15rem)] docked-band:@min-[720px]/chat:border-t-0 docked-band:@min-[720px]/chat:border-l @container relative z-10 box-border w-full min-w-0 shrink-0 border border-solid"
+    [ngClass]="floatsLow() ? 'flex w-[min(46rem,62%)] overflow-hidden' : ''"
   >
-    @if (newMessageCount() > 0 || !isNearBottom()) {
-      <button
-        type="button"
-        class="bg-ui-accent-solid shadow-ui-md absolute -top-9 left-1/2 z-10 m-0 inline-flex max-w-[calc(100%-1rem)] -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border-none px-3 py-1.25 text-[12px] font-medium whitespace-nowrap text-white transition-[opacity,box-shadow] hover:border-transparent hover:text-white hover:opacity-90 hover:shadow-[0_0_0_2px_var(--ui-accent-glow)] [&_.material-icons]:text-[14px]!"
-        (click)="onClickScrollToBottom()"
-      >
-        @if (newMessageCount() > 0) {
-          <i class="material-icons">arrow_downward</i>
-          <span class="truncate">{{
-            'feature.chat.window.scrollNewCount' | transloco: { count: newMessageCount() }
-          }}</span>
-        } @else {
-          <i class="material-icons">arrow_downward</i>
-          <span class="truncate">{{ 'feature.chat.window.scrollLatest' | transloco }}</span>
-        }
-      </button>
-    }
     <form
       name="chat-window"
-      class="low:w-52 low:shrink-0 low:overflow-y-auto low:border-r low:border-solid low:border-ui-border-panel m-0 min-w-0"
+      class="m-0 min-w-0"
+      [ngClass]="floatsLow() ? 'border-ui-border-panel w-52 shrink-0 overflow-y-auto border-r border-solid' : ''"
     >
       <chat-portrait [chatTabidentifier]="chatTabidentifier"></chat-portrait>
       <div
-        class="border-ui-border-panel relative z-10 box-border flex min-w-0 flex-wrap items-center gap-1 overflow-visible border-b border-solid p-1.5 select-none @max-[340px]:px-1"
+        class="border-ui-border-panel docked:hidden relative z-10 box-border flex min-w-0 flex-wrap items-center gap-1 overflow-visible border-b border-solid p-1.5 select-none @max-[340px]:px-1"
       >
         <chat-tab-strip [tabs]="visibleChatTabs()" [(selected)]="chatTabidentifier" />
 
@@ -209,43 +231,50 @@
         </details>
       </div>
     </form>
-    @if (textSuggestions(); as suggestions) {
-      @if (suggestions.length > 0) {
-        <div class="relative h-0 w-full">
-          <select
-            #suggestionBox
-            data-testid="chat-text-suggestions"
-            class="border-ui-border-panel bg-ui-elevated text-ui-text absolute bottom-0 left-2 z-10 box-border w-[calc(100%-1rem)] resize-none overflow-y-auto rounded-sm border border-solid font-sans text-[12px] opacity-95"
-            [attr.size]="suggestions.length < 2 ? 2 : suggestions.length"
-            [attr.aria-label]="'feature.scenarioText.suggestions' | transloco"
-            (input)="takeSuggestion($any($event.currentTarget).selectedIndex ?? -1)"
-            (click)="takeSuggestion($any($event.currentTarget).selectedIndex ?? -1)"
-          >
-            @for (suggestion of suggestions; track suggestion.identifier) {
-              <option [value]="suggestion.identifier">{{ suggestion.label }}</option>
-            }
-          </select>
-        </div>
+    <div
+      class="docked-band:@min-[720px]/chat:flex docked-band:@min-[720px]/chat:min-h-0 docked-band:@min-[720px]/chat:min-w-0 docked-band:@min-[720px]/chat:flex-1 docked-band:@min-[720px]/chat:flex-col contents"
+    >
+      @if (textSuggestions(); as suggestions) {
+        @if (suggestions.length > 0) {
+          <div class="relative h-0 w-full">
+            <select
+              #suggestionBox
+              data-testid="chat-text-suggestions"
+              class="border-ui-border-panel bg-ui-elevated text-ui-text absolute bottom-0 left-2 z-10 box-border w-[calc(100%-1rem)] resize-none overflow-y-auto rounded-sm border border-solid font-sans text-[12px] opacity-95"
+              [attr.size]="suggestions.length < 2 ? 2 : suggestions.length"
+              [attr.aria-label]="'feature.scenarioText.suggestions' | transloco"
+              (input)="takeSuggestion($any($event.currentTarget).selectedIndex ?? -1)"
+              (click)="takeSuggestion($any($event.currentTarget).selectedIndex ?? -1)"
+            >
+              @for (suggestion of suggestions; track suggestion.identifier) {
+                <option [value]="suggestion.identifier">{{ suggestion.label }}</option>
+              }
+            </select>
+          </div>
+        }
       }
-    }
-    <chat-input
-      class="low:min-w-0 low:flex-1 low:overflow-y-auto"
-      [narrow]="bodyFit().narrow"
-      [low]="bodyFit().low"
-      [chatTabidentifier]="chatTabidentifier"
-      [canSpeak]="canSpeakCurrentTab()"
-      [(gameType)]="gameType"
-      [(sendFrom)]="sendFrom"
-      [autoCompleteIndex]="suggestionIndex()"
-      [autoCompleteListLen]="textSuggestions().length"
-      (textChange)="typed.set($event)"
-      (autoCompleteSwitch)="stepSuggestion($event)"
-      (autoCompleteDo)="takeSuggestion($event)"
-      (chat)="sendChat($event)"
-    ></chat-input>
+      <chat-input
+        class="docked-band:@min-[720px]/chat:min-h-0 docked-band:@min-[720px]/chat:flex-1"
+        [ngClass]="floatsLow() ? 'min-w-0 flex-1 overflow-y-auto' : ''"
+        [docked]="docked()"
+        [narrow]="bodyFit().narrow"
+        [low]="floatsLow()"
+        [chatTabidentifier]="chatTabidentifier"
+        [canSpeak]="canSpeakCurrentTab()"
+        [(gameType)]="gameType"
+        [(sendFrom)]="sendFrom"
+        [autoCompleteIndex]="suggestionIndex()"
+        [autoCompleteListLen]="textSuggestions().length"
+        (textChange)="typed.set($event)"
+        (autoCompleteSwitch)="stepSuggestion($event)"
+        (autoCompleteDo)="takeSuggestion($event)"
+        (chat)="sendChat($event)"
+      ></chat-input>
+    </div>
     @if (paletteUnderInput() && canSpeakCurrentTab()) {
       <section
-        class="border-ui-border-panel bg-ui-panel rounded-b-ui flex max-h-[min(12rem,26dvh)] min-h-0 flex-col overflow-hidden border-t border-solid"
+        [attr.data-panel-card]="docked() ? null : ''"
+        class="border-ui-border-panel bg-ui-panel rounded-b-ui docked:rounded-none docked:border-ui-border-panel/35 docked:bg-transparent docked-band:@min-[720px]/chat:w-60 docked-band:@min-[720px]/chat:max-h-none docked-band:@min-[720px]/chat:shrink-0 docked-band:@min-[720px]/chat:border-t-0 docked-band:@min-[720px]/chat:border-l flex max-h-[min(12rem,26dvh)] min-h-0 flex-col overflow-hidden border-t border-solid"
         data-testid="chat-palette-under-input"
         [attr.aria-label]="'feature.chat.window.paletteUnderInput' | transloco"
       >
@@ -293,6 +322,11 @@
     }
   </div>
 </div>
+
+<!-- The tabs as the head of a chat docked in a band draws them, between its name and its buttons. -->
+<ng-template #headTabs>
+  <chat-tab-strip tone="dock" [tabs]="visibleChatTabs()" [(selected)]="chatTabidentifier" />
+</ng-template>
 
 <ng-template #writingBadge let-speaker="speaker" let-tail="tail">
   <div class="flex max-w-[45%] min-w-0 items-center gap-1.5" [class.flex-row-reverse]="tail">

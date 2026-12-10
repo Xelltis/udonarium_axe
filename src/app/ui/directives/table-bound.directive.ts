@@ -10,7 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import type { WidgetSpot } from '@axe/application/ui/widget-layout.service';
+import { WidgetLayoutService, type WidgetSpot } from '@axe/application/ui/widget-layout.service';
 import { keepOffDockedColumns, writtenSpot } from '@axe/application/ui/widget-place';
 import { keptAcross, keptDown } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
@@ -30,6 +30,10 @@ const PULLED_GAP_PX = 8;
  * meantime, as a hand dragging it does. Only the drawing is moved: what the thing keeps of where it
  * was put is its own. A thing docked at an edge of the screen (see `ToolDockDirective`), or being
  * carried to be, is drawn where docking says, and left alone here.
+ *
+ * Where a hand moves a thing docked by a name to is written down under that name in this browser
+ * (see `WidgetLayoutService`), for the thing to be put there as it opens next time, which it reads
+ * for itself.
  */
 @Directive({ selector: '[appTableBound]', host: { 'data-table-fit': '' } })
 export class TableBoundDirective {
@@ -38,19 +42,24 @@ export class TableBoundDirective {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly draggable = inject(DraggableDirective, { self: true, optional: true });
   private readonly toolDock = inject(ToolDockDirective, { self: true, optional: true });
+  private readonly layout = inject(WidgetLayoutService);
 
   /** Whether the thing is drawn in from docked panels as they come, and put back as they go. */
   readonly pulls = input(false, { alias: 'tableBound.pulls' });
 
   private stood: WidgetSpot | null = null;
   private drawnAt: WidgetSpot | null = null;
+  private heldAt: WidgetSpot | null = null;
 
   constructor() {
     const spread = inject(TableToolSpread).register(this.element);
     inject(DestroyRef).onDestroy(spread);
+    this.draggable?.onstart.subscribe(() => (this.heldAt = writtenSpot(this.element)));
     this.draggable?.onmove.subscribe(() => {
       if (!this.toolDock?.docking()) keepOffDockedColumns(this.element, this.dock);
     });
+    this.draggable?.onend.subscribe(() => this.rememberDrop());
+    this.draggable?.oncancel.subscribe(() => this.rememberDrop());
     effect((onCleanup) => {
       this.dock.columns();
       if (!this.pulls() || this.toolDock?.placesItself()) return;
@@ -78,6 +87,24 @@ export class TableBoundDirective {
     this.drawnAt = null;
     if (stood) this.draw(stood);
     markPutByHand(this.element, true);
+  }
+
+  /**
+   * Writes down where a drag let go of or gave up left the thing, once all that answers the drag has
+   * drawn it, as a toolbar fitted back to where it was put is: nothing where it stands where it was
+   * taken hold of, as a press that moved it nowhere leaves it, nor where it is docked or let go of to
+   * be, which is not where it floats.
+   */
+  private rememberDrop(): void {
+    const held = this.heldAt;
+    this.heldAt = null;
+    const name = this.toolDock?.toolName();
+    if (!name || this.toolDock?.standsDocked()) return;
+    queueMicrotask(() => {
+      if (this.toolDock?.standsDocked()) return;
+      const now = writtenSpot(this.element);
+      if (now && !sameSpot(now, held)) this.layout.remember(name, now);
+    });
   }
 
   private draw(spot: WidgetSpot): void {

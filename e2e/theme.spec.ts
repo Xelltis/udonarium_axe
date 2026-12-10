@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openSeatDisplay, waitAppReady } from './helpers';
+import { openScreenSettings, waitAppReady } from './helpers';
 
 test.describe('switching the theme', () => {
   test.beforeEach(async ({ page }) => {
@@ -8,7 +8,7 @@ test.describe('switching the theme', () => {
   });
 
   test('shows the name at once on hovering the icon, in the same tooltip as the Fav items', async ({ page }) => {
-    const panel = await openSeatDisplay(page);
+    const panel = await openScreenSettings(page);
     const theme = panel.getByTestId('seat-theme');
     const bubble = () =>
       theme.evaluate((el) => {
@@ -23,7 +23,7 @@ test.describe('switching the theme', () => {
   });
 
   test('keeps the chosen theme after a reload', async ({ page }) => {
-    const panel = await openSeatDisplay(page);
+    const panel = await openScreenSettings(page);
     await panel.getByTestId('seat-theme').click();
     await expect.poll(() => page.evaluate(() => localStorage.getItem('ui-theme'))).toBe('dark');
 
@@ -31,7 +31,7 @@ test.describe('switching the theme', () => {
     await waitAppReady(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-    const reopened = await openSeatDisplay(page);
+    const reopened = await openScreenSettings(page);
     await expect(reopened.getByTestId('seat-theme')).toHaveAttribute('data-label', 'テーマ: ダーク');
   });
 });

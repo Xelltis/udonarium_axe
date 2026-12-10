@@ -2,6 +2,7 @@
   class="panel-no-drag border-ui-border-titlebar bg-ui-titlebar absolute box-border flex h-7 w-full scrollbar-none items-stretch overflow-x-auto overflow-y-hidden border-b border-solid"
   [style.top]="top()"
   role="tablist"
+  data-panel-tabs
   #strip
 >
   @for (tab of tabs(); track $index) {

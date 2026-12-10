@@ -25,10 +25,12 @@ import { ReportService } from '@axe/application/moderation/report.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { FirstStepsService } from '@axe/application/ui/first-steps.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
+import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
@@ -58,6 +60,7 @@ import { roomDeletionMessageKey, RoomDeletionService } from '@axe/features/lobby
 import { ServerAccountComponent } from '@axe/features/lobby/server-account/server-account.component';
 import { ServerWatchService } from '@axe/features/lobby/server-watch.service';
 import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/report-dialog.component';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -206,10 +209,7 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
   templateUrl: './peer-menu.component.html',
   imports: [FormsModule, DatePipe, SafePipe, ServerAccountComponent, TranslocoModule],
   providers: [InviteLinkService],
-  host: {
-    class:
-      'low:flex low:h-full low:flex-row low:overflow-x-auto low:*:w-80 low:*:shrink-0 low:*:overflow-y-auto low:*:max-h-full low:[&>hr]:hidden',
-  },
+  host: { 'data-panel-sections': '' },
 })
 export class PeerMenuComponent {
   private readonly t = inject(TRANSLATE_FN);
@@ -290,7 +290,38 @@ export class PeerMenuComponent {
   protected reload(): void {
     location.reload();
   }
+
+  /**
+   * Follows the first steps of the guide to the features from the welcome: brings the steps back
+   * unfolded, opens the guide at them, and puts the welcome away.
+   */
+  protected followFirstSteps(): void {
+    this.firstSteps.show();
+    this.roomPanels.show('featureGuide');
+    this.closeWelcome();
+  }
+
+  /** Starts at once from the welcome, putting it away. */
+  protected startNow(): void {
+    this.closeWelcome();
+  }
+
+  private closeWelcome(): void {
+    this.welcome.end();
+    this.panelService.close();
+  }
   private readonly panelService = inject(PanelService);
+  private readonly welcome = inject(WelcomeService);
+  private readonly firstSteps = inject(FirstStepsService);
+  private readonly roomPanels = inject(RoomPanelService);
+  /**
+   * Whether the panel is shown as the welcome, to a browser opening the app for the first time (see
+   * `WelcomeService`): headed by a greeting, with the settings of the connection and the lobby folded
+   * under details, and ended by the choice of following the first steps or starting at once.
+   */
+  protected readonly welcoming = this.welcome.welcoming;
+  /** Whether the settings of the connection and the lobby are unfolded under the welcome's details. */
+  protected readonly detailsOpen = signal(false);
   private readonly objectStore = inject(ObjectStore);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
@@ -578,7 +609,11 @@ export class PeerMenuComponent {
         void this.requestServerInvite(role);
       });
     });
-    queueMicrotask(() => (this.panelService.title = this.t('common.panel.peerMenu')));
+    effect(() => {
+      const title = this.welcoming() ? 'feature.lobby.welcome.title' : 'common.panel.peerMenu';
+      queueMicrotask(() => (this.panelService.title = this.t(title)));
+    });
+    this.destroyRef.onDestroy(() => this.welcome.end());
     const timer = setInterval(() => this.dispInfo(), 1000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
     effect((onCleanup) => {

@@ -14,7 +14,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
@@ -47,6 +46,7 @@ import { MovableDirective } from '@axe/ui/directives/movable.directive';
 import { RotableOption } from '@axe/ui/directives/rotable.directive';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 import { SelectableDirective } from '@axe/ui/directives/selectable.directive';
+import { TypedTextDirective } from '@axe/ui/directives/typed-text.directive';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
@@ -77,7 +77,7 @@ const NOTE_FOOTPRINT = { width: 1, height: 0 } as const;
     RotableDirective,
     SelectableDirective,
     NgTemplateOutlet,
-    FormsModule,
+    TypedTextDirective,
     LinkifyPipe,
     SafePipe,
   ],

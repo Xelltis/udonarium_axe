@@ -1,3 +1,66 @@
+@for (island of islands(); track island.side) {
+  <div
+    data-testid="panel-dock-island"
+    aria-hidden="true"
+    class="rounded-ui-xl border-ui-border-panel/55 bg-ui-panel/82 shadow-ui-island pointer-events-none fixed box-border border border-solid"
+    [attr.data-side]="island.side"
+    [style.left.px]="island.box.left"
+    [style.top.px]="island.box.top"
+    [style.width.px]="island.box.width"
+    [style.height.px]="island.box.height"
+    [style.z-index]="islandLayer"
+  >
+    @if (island.rowLine !== null) {
+      <div
+        data-testid="panel-dock-row-line"
+        class="bg-ui-border-panel/45 absolute inset-x-3 h-px"
+        [style.top.px]="island.rowLine - 1"
+      ></div>
+    }
+  </div>
+}
+<!--
+  The scroll bar of an edge whose docked panels and tools run on past its island: a faint thumb along
+  the side of the island nearest the edge of the screen, drawn along its track to scroll the edge, as
+  the wheel turned over the island does.
+-->
+@for (bar of scrollBars(); track bar.side) {
+  <div
+    data-testid="panel-dock-scroll"
+    role="scrollbar"
+    class="group/scroll fixed touch-none"
+    [attr.aria-orientation]="bar.across ? 'horizontal' : 'vertical'"
+    [attr.aria-label]="scrollLabel"
+    [attr.aria-valuenow]="docker.scrolls()[bar.side].by"
+    aria-valuemin="0"
+    [attr.aria-valuemax]="docker.scrolls()[bar.side].most"
+    [attr.data-side]="bar.side"
+    [style.left.px]="bar.track.left"
+    [style.top.px]="bar.track.top"
+    [style.width.px]="bar.track.width"
+    [style.height.px]="bar.track.height"
+    [style.z-index]="edgeLayer"
+  >
+    <div
+      data-testid="panel-dock-scroll-thumb"
+      class="touch-target absolute cursor-grab active:cursor-grabbing"
+      [style.left.px]="bar.across ? bar.from : 0"
+      [style.top.px]="bar.across ? 0 : bar.from"
+      [style.width.px]="bar.across ? bar.length : bar.track.width"
+      [style.height.px]="bar.across ? bar.track.height : bar.length"
+      (pointerdown)="onGrabScroll($event, bar)"
+      (pointermove)="onDrag($event)"
+      (pointerup)="onLetGo($event)"
+      (pointercancel)="onLetGo($event)"
+    >
+      <span
+        aria-hidden="true"
+        class="bg-ui-muted/40 group-hover/scroll:bg-ui-muted/70 pointer-events-none absolute rounded-full transition-colors duration-150"
+        [ngClass]="bar.across ? 'inset-x-0 top-1/2 h-1 -translate-y-1/2' : 'inset-y-0 left-1/2 w-1 -translate-x-1/2'"
+      ></span>
+    </div>
+  </div>
+}
 @for (mark of marks(); track mark.side) {
   <div
     data-testid="panel-dock-mark"
@@ -50,42 +113,43 @@
   </div>
 }
 <!--
-  What every edge and every line between two docked frames is drawn with, whether or not the pointer
-  is over it: a thin line where it runs, and a grip of three short strokes at its middle, so that it
-  reads as something to draw before it is reached for. `down` is whether it runs from top to bottom,
-  and `at` where the line lies in what holds it (see `gripPlaceOf`). The grip takes the press that
-  starts a drag too, as it stands half off an edge's strip.
+  What every edge and every line between two docked frames is drawn with: a short bar at its middle,
+  drawn whether or not the pointer is over it, so that it reads as something to draw before it is
+  reached for, and a line along it. A line between two frames is drawn at rest; an edge's line is
+  drawn only while the pointer is over it or draws it, as the border of the island it stands beside is
+  the line between that island and the table. `down` is whether it runs from top to bottom, and `at`
+  the side of an edge (see `lineOf`).
 -->
 <ng-template #grip let-down let-at="at">
-  @let place = gripPlaceOf(down, at);
-  <span aria-hidden="true" class="bg-ui-border-separator pointer-events-none absolute" [ngClass]="place.line"></span>
+  <span
+    aria-hidden="true"
+    data-testid="panel-dock-line"
+    class="group-hover/separator:bg-ui-accent group-active/separator:bg-ui-accent pointer-events-none absolute transition-[background-color,width,height] duration-150"
+    [ngClass]="lineOf(down, at)"
+  ></span>
   <span
     aria-hidden="true"
     data-testid="panel-dock-grip"
-    class="border-ui-border-panel bg-ui-panel shadow-ui-sm absolute box-border flex items-center justify-center gap-0.5 rounded-full border border-solid"
-    [ngClass]="[down ? 'h-7 w-2.5 flex-row' : 'h-2.5 w-7 flex-col', place.grip]"
-  >
-    @for (stroke of gripStrokes; track stroke) {
-      <span class="bg-ui-muted shrink-0 rounded-full" [ngClass]="down ? 'h-3.5 w-px' : 'h-px w-3.5'"></span>
-    }
-  </span>
+    class="bg-ui-muted/40 group-hover/separator:bg-ui-accent group-active/separator:bg-ui-accent pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 rounded-full transition-colors duration-150"
+    [ngClass]="down ? 'h-8 w-1' : 'h-1 w-8'"
+  ></span>
 </ng-template>
 @for (edge of edges(); track edge.side) {
-  @if (edge.across) {
+  @if (edge.resizes && edge.across) {
     <div
       data-testid="panel-dock-edge"
       role="separator"
       aria-orientation="horizontal"
-      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-row-resize touch-none transition-colors duration-150"
-      [style.left.px]="edge.left"
-      [style.width.px]="edge.width"
+      class="group/separator fixed cursor-row-resize touch-none"
+      [style.left.px]="edge.from"
+      [style.width.px]="edge.length"
       [style.height.px]="grabWidth"
       [style.top.px]="edge.side === 'top' ? edge.inset : null"
       [style.bottom.px]="edge.side === 'bottom' ? edge.inset : null"
       [style.z-index]="edgeLayer"
       [attr.data-side]="edge.side"
       [attr.aria-label]="bandEdgeLabel"
-      [attr.aria-valuenow]="edge.inset"
+      [attr.aria-valuenow]="edge.thick"
       (pointerdown)="onGrab($event, 'edge', edge.side)"
       (pointermove)="onDrag($event)"
       (pointerup)="onLetGo($event)"
@@ -93,19 +157,21 @@
     >
       <ng-container *ngTemplateOutlet="grip; context: { $implicit: false, at: edge.side }" />
     </div>
-  } @else {
+  } @else if (edge.resizes) {
     <div
       data-testid="panel-dock-edge"
       role="separator"
       aria-orientation="vertical"
-      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed inset-y-0 cursor-col-resize touch-none transition-colors duration-150"
+      class="group/separator fixed cursor-col-resize touch-none"
+      [style.top.px]="edge.from"
+      [style.height.px]="edge.length"
       [style.width.px]="grabWidth"
       [style.left.px]="edge.side === 'left' ? edge.inset : null"
       [style.right.px]="edge.side === 'right' ? edge.inset : null"
       [style.z-index]="edgeLayer"
       [attr.data-side]="edge.side"
       [attr.aria-label]="edgeLabel"
-      [attr.aria-valuenow]="edge.inset"
+      [attr.aria-valuenow]="edge.thick"
       (pointerdown)="onGrab($event, 'edge', edge.side)"
       (pointermove)="onDrag($event)"
       (pointerup)="onLetGo($event)"
@@ -118,10 +184,9 @@
     type="button"
     data-testid="panel-dock-stow"
     class="border-ui-border-panel bg-ui-panel text-ui-muted shadow-ui-sm hover:bg-ui-hover hover:text-ui-text fixed box-border flex size-5 cursor-pointer items-center justify-center rounded-full border border-solid p-0 transition-colors duration-150 [&_i]:text-[16px]!"
-    [ngClass]="edge.across ? '' : 'top-[calc(50%+22px)]'"
-    [style.left.px]="edge.across ? edge.left + edge.width / 2 + 22 : edge.side === 'left' ? edge.inset : null"
+    [style.left.px]="edge.across ? edge.from + edge.length / 2 + 22 : edge.side === 'left' ? edge.inset : null"
     [style.right.px]="edge.side === 'right' ? edge.inset : null"
-    [style.top.px]="edge.side === 'top' ? edge.inset : null"
+    [style.top.px]="edge.across ? (edge.side === 'top' ? edge.inset : null) : edge.from + edge.length / 2 + 22"
     [style.bottom.px]="edge.side === 'bottom' ? edge.inset : null"
     [style.z-index]="edgeLayer"
     [attr.data-side]="edge.side"
@@ -141,7 +206,7 @@
   <button
     type="button"
     data-testid="panel-dock-strip"
-    class="bg-ui-panel border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text fixed box-border flex cursor-pointer items-center gap-3 overflow-hidden border-0 border-solid p-0 transition-colors duration-150 [&_i]:text-[18px]!"
+    class="bg-ui-panel/82 border-ui-border-panel/55 text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-xl shadow-ui-island fixed box-border flex cursor-pointer items-center gap-3 overflow-hidden border border-solid p-0 transition-colors duration-150 [&_i]:text-[18px]!"
     [ngClass]="stripClass[strip.side]"
     [attr.data-side]="strip.side"
     [style.left.px]="strip.box.left"
@@ -171,7 +236,7 @@
       data-testid="panel-dock-split"
       role="separator"
       aria-orientation="vertical"
-      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-col-resize touch-none transition-colors duration-150"
+      class="group/separator fixed cursor-col-resize touch-none"
       [style.left.px]="split.left - grabWidth / 2"
       [style.width.px]="grabWidth"
       [style.top.px]="split.top"
@@ -179,7 +244,7 @@
       [style.z-index]="edgeLayer"
       [attr.data-side]="split.side"
       [attr.aria-label]="bandSplitLabel"
-      [attr.aria-valuenow]="split.left"
+      [attr.aria-valuenow]="split.along"
       (pointerdown)="onGrab($event, 'split', split.side, split.after)"
       (pointermove)="onDrag($event)"
       (pointerup)="onLetGo($event)"
@@ -192,7 +257,7 @@
       data-testid="panel-dock-split"
       role="separator"
       aria-orientation="horizontal"
-      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-row-resize touch-none transition-colors duration-150"
+      class="group/separator fixed cursor-row-resize touch-none"
       [style.left.px]="split.left"
       [style.width.px]="split.width"
       [style.top.px]="split.top - grabWidth / 2"
@@ -200,7 +265,7 @@
       [style.z-index]="edgeLayer"
       [attr.data-side]="split.side"
       [attr.aria-label]="splitLabel"
-      [attr.aria-valuenow]="split.top"
+      [attr.aria-valuenow]="split.along"
       (pointerdown)="onGrab($event, 'split', split.side, split.after)"
       (pointermove)="onDrag($event)"
       (pointerup)="onLetGo($event)"

@@ -8,7 +8,6 @@ import {
   effect,
   ElementRef,
   inject,
-  Injector,
   linkedSignal,
   signal,
   viewChild,
@@ -17,7 +16,8 @@ import { FormsModule } from '@angular/forms';
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import { keepInRange } from '@axe/application/ui/widget-layout.service';
+import { keepInRange, WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { WIDGET_MINI_PLAYER } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -31,12 +31,14 @@ import { JukeboxPlaybackService } from '@axe/features/media/jukebox-playback.ser
 import { JukeboxSeekBar } from '@axe/features/media/jukebox-seek-bar';
 import { DjDeckComponent } from '@axe/features/media/mini-jukebox/dj-deck/dj-deck.component';
 import { readDeckOpen, writeDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
@@ -54,6 +56,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     TranslocoModule,
     DjDeckComponent,
     UiEmptyStateComponent,
+    UiEmptyActionComponent,
   ],
 })
 export class MiniJukeboxComponent {
@@ -61,13 +64,23 @@ export class MiniJukeboxComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly audioStorage = inject(AudioStorage);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
   private readonly dock = inject(PanelDockService);
+  private readonly layout = inject(WidgetLayoutService);
   protected readonly widgets = inject(WidgetVisibilityService);
   private readonly toolDock = viewChild.required(ToolDockDirective);
+  /**
+   * The head the player is drawn with docked, which folds it in place of its own button shrinking it
+   * to an icon, and hides it as the widget menu does.
+   */
+  protected readonly dockHead: DockToolHead = {
+    icon: 'play_circle',
+    label: 'app.fab.miniPlayer',
+    hide: () => this.widgets.miniPlayer.set(false),
+  };
   protected readonly playback = inject(JukeboxPlaybackService);
   protected readonly backgroundSounds = inject(BackgroundSoundPlaybackService);
   private readonly personalVolumes = inject(PersonalVolumeService);
+  private readonly roomPanels = inject(RoomPanelService);
 
   readonly isPlaylistOpen = signal(false);
   readonly isMinimized = signal(false);
@@ -103,12 +116,19 @@ export class MiniJukeboxComponent {
     afterNextRender(() => {
       const el = this.playerEl().nativeElement;
       const range = this.dock.tableRange();
-      el.style.left = `${range.right - el.offsetWidth - 37}px`;
-      el.style.top = `${range.top + 3}px`;
+      const kept = this.layout.spotOf(WIDGET_MINI_PLAYER);
+      const spot = kept
+        ? this.layout.keepInView(kept, el.offsetWidth, el.offsetHeight)
+        : { left: range.right - el.offsetWidth - 37, top: range.top + 3 };
+      el.style.left = `${spot.left}px`;
+      el.style.top = `${spot.top}px`;
       this.initialLeft = el.style.left;
       this.initialTop = el.style.top;
       this.expandedWidth = el.offsetWidth;
       this.expandedHeight = el.offsetHeight;
+    });
+    effect(() => {
+      if (this.toolDock().side() !== null) this.isMinimized.set(false);
     });
     effect((onCleanup) => {
       const box = this.titleTextEl()?.nativeElement.parentElement;
@@ -210,6 +230,20 @@ export class MiniJukeboxComponent {
   readonly bgmList = this.playback.queue;
 
   /**
+   * Whether the room has no track at all: nothing to play through, every playlist empty, and nothing
+   * held or sounding. The player then offers only adding tracks and its volume, in place of controls
+   * that could do nothing; a track merely stopped keeps them, as play still starts it.
+   */
+  readonly hasNoTracks = computed(
+    () =>
+      !this.bgmList().length &&
+      this.playback.playlists().every((playlist) => playlist.count === 0) &&
+      !this.isPlaying() &&
+      !this.isPaused() &&
+      !this.playback.jingle()
+  );
+
+  /**
    * Plays the track before the current one for the whole room, going round to the last, or starts
    * the current one again when it is a few seconds in.
    */
@@ -242,6 +276,11 @@ export class MiniJukeboxComponent {
     this.playback.stepPlaylist(direction);
   }
 
+  /** Brings up the jukebox, where tracks are added to the room. */
+  openJukebox() {
+    this.roomPanels.show('jukebox');
+  }
+
   /** Opens or closes the track list under the player. */
   togglePlaylist() {
     this.isPlaylistOpen.update((v) => !v);
@@ -257,16 +296,12 @@ export class MiniJukeboxComponent {
   /**
    * Shrinks the player to an icon near the bottom-right corner of the table's part of the screen,
    * or brings it back to where it first stood, kept inside that part. A player docked at an edge of
-   * the screen stays there, its column or band following its size.
+   * the screen is folded by the head it is drawn with there instead, and stays as it is.
    */
   toggleMinimize() {
+    if (this.toolDock().docking()) return;
     const willMinimize = !this.isMinimized();
     this.isMinimized.set(willMinimize);
-    const toolDock = this.toolDock();
-    if (toolDock.docking()) {
-      afterNextRender(() => toolDock.redraw(), { injector: this.injector });
-      return;
-    }
     const el = this.playerEl().nativeElement;
     const range = this.dock.tableRange();
     if (willMinimize) {

@@ -27,7 +27,7 @@ import {
 } from '@axe/domain/ui/compass';
 import { COMPASS_FACES } from '@axe/domain/ui/compass-face';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -63,6 +63,8 @@ export class CompassComponent {
   protected readonly widgetName = WIDGET_COMPASS;
   private readonly toolDock = viewChild(ToolDockDirective);
   protected readonly fallback = topRightFallback(96);
+  /** The head it is drawn with docked, which hides it as its own close button does. */
+  protected readonly dockHead: DockToolHead = { icon: 'explore', label: 'app.fab.compass', hide: () => this.close() };
 
   /** Whether the table this seat is looking at has a field the needle cannot read. */
   protected readonly anomalous = computed(() => this.tabletop.currentTableFields().magneticAnomaly);

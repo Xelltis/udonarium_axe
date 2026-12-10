@@ -155,6 +155,57 @@ describe('ContextMenuComponent', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="altitude-number"]')).toBeTruthy();
   });
 
+  describe('the altitude controls', () => {
+    let altitudeHandle: { altitude: number; update: ReturnType<typeof vi.fn> };
+
+    function input(name: 'altitude' | 'altitude-number'): HTMLInputElement {
+      return component.rootElementRef().nativeElement.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+    }
+
+    function enter(name: 'altitude' | 'altitude-number', value: string): void {
+      input(name).value = value;
+      input(name).dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      altitudeHandle = { altitude: 1.5, update: vi.fn() };
+      component.contextMenuService.actions = [
+        { name: 'Reset altitude', action: vi.fn(), altitudeHandle: altitudeHandle as unknown as TabletopObject },
+      ];
+      fixture.detectChanges();
+    });
+
+    it('show the altitude the piece stands at', () => {
+      expect(input('altitude').value).toBe('1.5');
+      expect(input('altitude-number').value).toBe('1.5');
+    });
+
+    it('lift the piece as the slider moves, and show the new altitude in the number beside it', () => {
+      enter('altitude', '4');
+
+      expect(altitudeHandle.altitude).toBe(4);
+      expect(altitudeHandle.update).toHaveBeenCalled();
+      expect(input('altitude-number').value).toBe('4');
+    });
+
+    it('lift the piece to the number typed, and move the slider with it', () => {
+      enter('altitude-number', '-2.5');
+
+      expect(altitudeHandle.altitude).toBe(-2.5);
+      expect(altitudeHandle.update).toHaveBeenCalled();
+      expect(input('altitude').value).toBe('-2.5');
+    });
+
+    it('leave the piece where it stands while the number is cleared to type another', () => {
+      enter('altitude-number', '');
+
+      expect(altitudeHandle.altitude).toBe(1.5);
+      expect(altitudeHandle.update).not.toHaveBeenCalled();
+      expect(input('altitude-number').value).toBe('');
+    });
+  });
+
   it('rotates the complete vertical menu toward the selected side', () => {
     component.contextMenuService.rotationDegrees = 90;
     fixture.detectChanges();

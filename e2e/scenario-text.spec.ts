@@ -1,13 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatInput, chatInputText, openPanel, waitAppReady } from './helpers';
+import { chatInput, chatInputText, openPanel, takeSeat, waitAppReady } from './helpers';
 
 async function becomeGameMaster(page: Page) {
-  await page
-    .locator('ui-panel')
-    .filter({ has: page.locator('peer-menu') })
-    .getByRole('button', { name: /^\s*GM\s*$/ })
-    .click();
+  await takeSeat(page, 'GM');
   await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
 }
 

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { BUTTON_NAME_MARK, UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 
 describe('UiIconButtonComponent', () => {
@@ -9,7 +10,7 @@ describe('UiIconButtonComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [UiIconButtonComponent] });
+    TestBed.configureTestingModule({ imports: [UiIconButtonComponent], providers: [...TEST_PROVIDERS] });
     fixture = TestBed.createComponent(UiIconButtonComponent);
     fixture.componentRef.setInput('icon', 'schedule');
     fixture.componentRef.setInput('label', 'Clock');
@@ -51,6 +52,34 @@ describe('UiIconButtonComponent', () => {
     fixture.componentInstance.press.subscribe((event) => pressed.push(event));
     button().click();
     expect(pressed).toHaveLength(1);
+  });
+
+  it('draws the mark of what pressing it leaves standing within itself, and none without one', () => {
+    expect(button().querySelector('[data-command-mark]')).toBeNull();
+
+    fixture.componentRef.setInput('mark', 'switch');
+    fixture.componentRef.setInput('markOn', true);
+    fixture.detectChanges();
+
+    expect(button().querySelector('[data-command-mark]')?.getAttribute('data-command-mark')).toBe('on');
+    expect(button().classList).toContain('relative');
+    expect(button().classList).toContain('isolate');
+    expect(button().classList.contains('bg-ui-accent-bg')).toBe(false);
+  });
+
+  it('says a tool in hand is in use within the name it writes, so that a bar short of room hides both', () => {
+    fixture.componentRef.setInput('text', '物差し');
+    fixture.componentRef.setInput('mark', 'tool');
+    fixture.detectChanges();
+    expect(button().querySelector('[data-testid="icon-button-in-use"]')).toBeNull();
+
+    fixture.componentRef.setInput('markOn', true);
+    fixture.detectChanges();
+
+    const name = button().querySelector(`[${BUTTON_NAME_MARK}]`)!;
+    expect(name.querySelector('[data-testid="icon-button-text"]')?.textContent).toBe('物差し');
+    expect(name.querySelector('[data-testid="icon-button-in-use"]')?.textContent?.trim()).toBe('使用中');
+    expect(button().querySelector('[data-command-mark="held"]')).not.toBeNull();
   });
 
   it('lights up while active, and can be dimmed or faded', () => {

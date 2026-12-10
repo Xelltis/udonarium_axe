@@ -1,0 +1,90 @@
+<div
+  #panel
+  popover="manual"
+  [attr.data-testid]="testId()"
+  class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 flex-col gap-1 border border-solid p-1.5"
+>
+  @if (open()) {
+    @if (filterable()) {
+      <label
+        class="border-ui-border-input bg-ui-input text-ui-dim rounded-ui-sm has-[input:focus]:border-ui-accent flex h-8 shrink-0 items-center gap-1.5 border border-solid px-2"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">search</i>
+        <input
+          #search
+          type="text"
+          role="combobox"
+          autocomplete="off"
+          data-testid="chat-pick-list-filter"
+          class="text-ui-text placeholder:text-ui-dim m-0 min-w-0 flex-1 border-none bg-transparent p-0 text-[13px] focus:outline-none"
+          [placeholder]="'feature.chat.input.pickFilter' | transloco"
+          [attr.aria-label]="'feature.chat.input.pickFilter' | transloco"
+          [attr.aria-controls]="listId"
+          aria-expanded="true"
+          [attr.aria-activedescendant]="activeId()"
+          [value]="query()"
+          (input)="filter($any($event.target).value)"
+          (keydown)="onKey($event)"
+        />
+      </label>
+    }
+    <div
+      #list
+      role="listbox"
+      class="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto focus:outline-none"
+      [id]="listId"
+      [attr.tabindex]="filterable() ? null : 0"
+      [attr.aria-label]="label()"
+      [attr.aria-activedescendant]="filterable() ? null : activeId()"
+      (keydown)="onKey($event)"
+    >
+      @for (group of groups(); track group.heading) {
+        <div role="group" class="flex flex-col gap-px" [attr.aria-label]="group.heading">
+          @if (group.heading) {
+            <div class="text-ui-dim px-2 pt-1.5 pb-0.5 text-[11px]" aria-hidden="true">{{ group.heading }}</div>
+          }
+          @for (item of group.rows; track item.row.id) {
+            <div
+              role="option"
+              data-testid="chat-pick-list-row"
+              [id]="listId + '-' + item.index"
+              [class]="rowClass"
+              [attr.data-active]="item.index === active() ? '' : null"
+              [attr.aria-selected]="item.row.id === chosen()"
+              (pointerenter)="active.set(item.index)"
+              (click)="pick(item.row)"
+            >
+              @if (item.row.face; as face) {
+                <span
+                  class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md text-[12px] font-bold text-white"
+                  [style.background-color]="face.url ? null : face.ink"
+                  aria-hidden="true"
+                >
+                  @if (face.url) {
+                    <img
+                      class="block size-full object-cover object-[50%_0%]"
+                      [src]="face.url | safe: 'resourceUrl'"
+                      alt=""
+                    />
+                  } @else {
+                    {{ initialOf(item.row.name) }}
+                  }
+                </span>
+              } @else if (item.row.icon) {
+                <i class="material-icons text-ui-muted w-5 shrink-0 text-center text-[16px]!" aria-hidden="true">{{
+                  item.row.icon
+                }}</i>
+              }
+              <span class="min-w-0 truncate" data-testid="chat-pick-list-name">{{ item.row.name }}</span>
+              @if (item.row.note) {
+                <span class="text-ui-dim shrink-0 font-normal">{{ item.row.note }}</span>
+              }
+            </div>
+          }
+        </div>
+      } @empty {
+        <div class="text-ui-dim px-2 py-1.5 text-[12px]">{{ 'feature.chat.input.pickNone' | transloco }}</div>
+      }
+    </div>
+  }
+</div>

@@ -1,5 +1,11 @@
 {
   "common": {
+    "menuMark": {
+      "inUseLabel": "{{label}} (사용 중)",
+      "inUse": "사용 중",
+      "on": "ON",
+      "off": "OFF"
+    },
     "hiddenName": "???",
     "button": {
       "ok": "확인",
@@ -960,6 +966,8 @@
       },
       "miniJukebox": {
         "stopped": "— 정지 중 —",
+        "noTracks": "아직 곡이 없습니다",
+        "addTracks": "곡 추가",
         "minimize": "최소화",
         "seekLock": "탐색 바 잠그기",
         "seekUnlock": "탐색 바 잠금 해제",
@@ -4412,6 +4420,14 @@
       }
     },
     "lobby": {
+      "welcome": {
+        "title": "환영합니다",
+        "heading": "Udonarium Axe에 오신 것을 환영합니다",
+        "lead": "테이블에서 쓸 이름과 역할을 정하고 시작합니다. 나중에 메뉴의 「접속」에서 바꿀 수 있습니다.",
+        "details": "상세(통신 설정·로비)",
+        "firstSteps": "처음 순서대로 진행",
+        "start": "바로 시작"
+      },
       "peerMenu": {
         "changeIcon": "아이콘 변경",
         "nickname": "닉네임",
@@ -4757,7 +4773,20 @@
       "input": {
         "you": "(당신)",
         "everyone": "전원",
-        "textareaPlaceholder": "Enter: 전송 Shift+Enter: 줄바꿈 Ctrl+↑↓: 기록 Ctrl+←→: 탭 전환",
+        "keysHint": "Enter: 전송 Shift+Enter: 줄바꿈 Ctrl+↑↓: 기록 Ctrl+←→: 탭 전환",
+        "keys": "키 조작",
+        "keySend": "전송",
+        "keyNewline": "줄바꿈",
+        "keyHistory": "이전에 쓴 줄 불러오기",
+        "keyTab": "탭 전환",
+        "pickSpeaker": "말하는 사람 선택",
+        "pickTarget": "받는 사람 선택",
+        "pickFilter": "이름으로 좁히기",
+        "pickNone": "찾을 수 없습니다",
+        "recentSpeakers": "방금 말한",
+        "otherSpeakers": "다른 캐릭터",
+        "toEveryone": "전원에게",
+        "whisperTo": "{{name}}에게 귓속말",
         "viewOnly": "이 탭은 열람만 가능합니다(발언할 수 없습니다)",
         "diceBotNotFound": "※ 다이스봇을 찾을 수 없습니다",
         "colorSetting": "색 설정",
@@ -6774,6 +6803,21 @@
     "dataElement": {
       "placeholderName": "이름",
       "duplicateName": "같은 캐릭터 시트 안에 같은 이름의 태그가 있습니다",
+      "basicField": {
+        "name": "이름",
+        "size": "크기",
+        "altitude": "고도",
+        "width": "너비",
+        "height": "높이",
+        "depth": "깊이",
+        "length": "길이",
+        "text": "본문",
+        "title": "제목",
+        "fontsize": "글자 크기",
+        "fontcolor": "글자 색",
+        "color": "색"
+      },
+      "referenceName": "참조명: {{name}}",
       "placeholderChoiceUnset": "선택지 미설정",
       "imageUnset": "이미지 미설정",
       "imageChange": "이미지 변경",
@@ -7948,7 +7992,7 @@
       "standsByItself": "테이블 안쪽에 세워집니다(놓을 곳은 고를 수 없습니다)",
       "fold": "접기",
       "unfold": "펼치기",
-      "hide": "숨기기(메뉴의 ‘위젯’에서 다시 꺼낼 수 있습니다)",
+      "hide": "숨기기(메뉴의 ‘테이블에 놓는 것’에서 다시 꺼낼 수 있습니다)",
       "back": "목록으로 돌아가기",
       "thing": {
         "character": "캐릭터",
@@ -8003,7 +8047,7 @@
           },
           "table": {
             "title": "테이블에 배경 놓기",
-            "body": "메뉴의 “테이블”에 있는 “테이블 설정”에서 배경 이미지와 판의 크기를 정합니다."
+            "body": "메뉴의 “테이블 환경”에 있는 “테이블 설정”에서 배경 이미지와 판의 크기를 정합니다."
           },
           "pieces": {
             "title": "말 놓기",
@@ -8011,11 +8055,11 @@
           },
           "music": {
             "title": "BGM 틀기",
-            "body": "메뉴의 “미디어”에 있는 “주크박스”에 음악 파일을 넣고 재생합니다. 방의 모두에게 들립니다."
+            "body": "메뉴의 “연출과 소리”에 있는 “주크박스”에 음악 파일을 넣고 재생합니다. 방의 모두에게 들립니다."
           },
           "turns": {
             "title": "행동 순서 정하기",
-            "body": "메뉴의 “게임 리소스”에 있는 “인벤토리”에서 행동 순서의 “다음으로”를 누르면 라운드가 시작됩니다. 툴바는 “전투” 배열로 바뀝니다."
+            "body": "메뉴의 “캐릭터”에 있는 “인벤토리”에서 행동 순서의 “다음으로”를 누르면 라운드가 시작됩니다. 툴바는 “전투” 배열로 바뀝니다."
           }
         },
         "player": {
@@ -8025,7 +8069,7 @@
           },
           "piece": {
             "title": "내 말을 만들거나 가져오기",
-            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮기면 말이 만들어집니다. 캐릭터 시트 사이트에서 가져올 때는 메뉴의 “저장 & 불러오기”에 있는 “캐릭터 가져오기”에 URL을 붙여 넣습니다."
+            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮기면 말이 만들어집니다. 캐릭터 시트 사이트에서 가져올 때는 메뉴의 “캐릭터”에 있는 “캐릭터 가져오기”에 URL을 붙여 넣습니다."
           },
           "dice": {
             "title": "채팅으로 주사위 굴리기",
@@ -8077,7 +8121,8 @@
         "chat": "채팅과 주사위",
         "media": "연출과 소리",
         "gmTools": "GM의 도구",
-        "records": "저장과 기록"
+        "records": "저장과 기록",
+        "screenSettings": "이 화면의 설정"
       },
       "entry": {
         "toolbarScenes": {
@@ -8278,7 +8323,7 @@
         "viewGather": {
           "name": "모두의 화면을 말로 이동",
           "summary": "GM이 고른 말로 방의 모두의 화면을 옮기고 말을 잠깐 빛나게 합니다. 장면의 주목을 모으는 그 자리 한정의 신호입니다.",
-          "way": "GM이 말을 우클릭하고 「시야와 시점」→「모두의 화면을 이 캐릭터로 이동」을 고릅니다. 신호로 화면이 옮겨지지 않게 하려면 메뉴의 「표시」에서 「GM의 신호로 화면 이동」을 끕니다.",
+          "way": "GM이 말을 우클릭하고 「시야와 시점」→「모두의 화면을 이 캐릭터로 이동」을 고릅니다. 신호로 화면이 옮겨지지 않게 하려면 메뉴의 「캐릭터」에서 「GM의 신호로 화면 이동」을 끕니다.",
           "keywords": "화면 주목 신호 시점 카메라 포커스 모으기"
         },
         "inventory": {
@@ -8605,7 +8650,7 @@
         "roomImport": {
           "name": "코코포리아 룸 가져오기",
           "summary": "코코포리아에서 내보낸 룸 데이터 zip을 불러와 판 전체를 재현합니다.",
-          "way": "zip을 테이블에 드래그 앤 드롭하거나 「저장 & 불러오기」의 「ZIP 불러오기」에서 고릅니다.",
+          "way": "zip을 테이블에 드래그 앤 드롭하거나 「저장과 기록」의 「ZIP 불러오기」에서 고릅니다.",
           "keywords": "코코포리아 ccfolia 임포트 이전 가져오기"
         }
       }
@@ -8622,6 +8667,7 @@
       "menuClose": "메뉴 닫기",
       "menuDocked": "메뉴(누르거나 우클릭으로 편집·도킹 해제)",
       "menuName": "메뉴",
+      "openAnother": "하나 더 열기 (Shift+클릭)",
       "peerMenu": "접속",
       "chat": "채팅",
       "tableSetting": "테이블 설정",
@@ -8642,7 +8688,6 @@
       "visualNovel": "노벨 모드",
       "firstPersonEnter": "던전드리 마스터 모드",
       "firstPersonChoose": "던전드리 마스터 모드(말 선택)",
-      "firstPersonExit": "던전드리 마스터 모드 끝내기",
       "firstPersonNoSeat": "던전드리 마스터 모드(볼 수 있는 말이 없습니다)",
       "firstPersonShared": "던전드리 마스터 모드(GM이 공유 중)",
       "gmTools": "GM 도구",
@@ -8671,7 +8716,7 @@
       "recording": "녹화",
       "fogOn": "전장의 안개: 켬(클릭하면 끔)",
       "fogOff": "전장의 안개: 끔(클릭하면 켬)",
-      "groundBrush": "지형 높이기·파기·칠하기(canvas 테이블)",
+      "groundBrush": "지형 높이기·파기·칠하기",
       "ruler": "자",
       "namesShown": "이름: 표시 중 (클릭하면 숨김)",
       "namesHidden": "이름: 숨김 (클릭하면 표시)",
@@ -8898,7 +8943,13 @@
       "dockBandSplit": "도킹한 띠의 좌우 나눔",
       "dockJoin": "탭으로 묶기",
       "dockStow": "도킹한 곳 접기",
-      "dockUnstow": "{{names}} 펼치기"
+      "dockScroll": "도킹한 곳 넘기기",
+      "dockUnstow": "{{names}} 펼치기",
+      "dockToolFold": "{{name}} 접기",
+      "dockToolUnfold": "{{name}} 펼치기",
+      "dockToolMenu": "{{name}} 메뉴",
+      "dockToolClose": "{{name}} 닫기",
+      "hideTool": "숨기기"
     },
     "iconPicker": {
       "open": "{{name}} (클릭하여 아이콘 선택)",

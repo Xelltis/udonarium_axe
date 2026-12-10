@@ -84,6 +84,10 @@
   --ui-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
   --ui-shadow-md: 0 4px 20px rgba(0, 0, 0, 0.65), 0 1px 4px rgba(0, 0, 0, 0.4);
   --ui-shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.75), 0 2px 8px rgba(0, 0, 0, 0.5);
+  /* The island an edge's docked panels and tools stand on: a wide soft shadow, a near one, and a faint
+     light along its top inside */
+  --ui-shadow-island:
+    0 12px 32px -8px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   /* Corner radii */
   --ui-radius-sm: 4px;
@@ -160,6 +164,8 @@
   --ui-shadow-sm: 0 2px 8px rgba(91, 64, 116, 0.14);
   --ui-shadow-md: 0 4px 20px rgba(91, 64, 116, 0.18), 0 1px 4px rgba(91, 64, 116, 0.1);
   --ui-shadow-lg: 0 8px 40px rgba(91, 64, 116, 0.22), 0 2px 8px rgba(91, 64, 116, 0.14);
+  --ui-shadow-island:
+    0 12px 32px -8px rgba(60, 40, 90, 0.22), 0 2px 6px rgba(60, 40, 90, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 /* Right-dragged piece menus use this translucent crosshair both while dragging and

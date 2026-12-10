@@ -1,7 +1,17 @@
 import { expect, Page, test } from '@playwright/test';
 
 import { createCharacter } from '../helpers';
-import { closePanels, freeze, prepare, reseedRandom, settle, settleLazy, snap, untilStill } from './fixtures';
+import {
+  closePanels,
+  freeze,
+  openMenuGroup,
+  prepare,
+  reseedRandom,
+  settle,
+  settleLazy,
+  snap,
+  untilStill,
+} from './fixtures';
 
 /** How many particles and marks on the floor the effects draw in the table's scene now. */
 function effectsDrawn(page: Page): Promise<number> {
@@ -9,9 +19,7 @@ function effectsDrawn(page: Page): Promise<number> {
 }
 
 async function castOn(page: Page, preset: string) {
-  await page.locator('[data-testid="fab-entry-media"]').click();
-  await settle(page);
-  await page.locator('[data-testid="fab-submenu-media"] [data-testid="fab-entry-effectLibrary"]').click();
+  await (await openMenuGroup(page, 'media')).getByTestId('fab-entry-effectLibrary').click();
   const panel = page.locator('effect-library-panel');
   const filter = panel.getByPlaceholder(/名前・系統/);
   await settleLazy(page, filter);

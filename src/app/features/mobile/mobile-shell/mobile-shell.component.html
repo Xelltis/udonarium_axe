@@ -96,22 +96,23 @@
               <li class="min-w-0">
                 <button
                   class="text-ui-text active:bg-ui-accent-bg active:text-ui-accent rounded-ui flex min-h-15 w-full flex-col items-center justify-center gap-1 border-none bg-transparent px-1 py-1.5 text-[0.68rem] leading-tight shadow-none transition-colors disabled:opacity-45"
-                  [class.text-ui-accent]="tile.kind === 'command' && tile.entry.lit === true"
                   [disabled]="tile.kind === 'command' && tile.entry.disabled"
                   [attr.aria-pressed]="tile.kind === 'command' ? tile.entry.lit : null"
                   [attr.data-testid]="'mobile-menu-' + tile.id"
                   (click)="pressTile(tile)"
                 >
-                  @if (tile.kind === 'command' && tile.entry.text) {
-                    <span class="text-ui-muted text-[0.8rem] font-bold">{{ tile.entry.text }}</span>
-                  } @else {
-                    <i
-                      class="material-icons text-[22px]!"
-                      [class.text-ui-muted]="!(tile.kind === 'command' && tile.entry.lit === true)"
-                      aria-hidden="true"
-                      >{{ tile.kind === 'command' ? tile.entry.icon : tile.icon }}</i
-                    >
-                  }
+                  <span class="rounded-ui-sm relative isolate flex size-8 shrink-0 items-center justify-center">
+                    @if (tile.kind === 'command' && tile.entry.text) {
+                      <span class="text-ui-muted text-[0.8rem] font-bold">{{ tile.entry.text }}</span>
+                    } @else {
+                      <i class="material-icons text-ui-muted text-[22px]!" aria-hidden="true">{{
+                        tile.kind === 'command' ? tile.entry.icon : tile.icon
+                      }}</i>
+                    }
+                    @if (tile.kind === 'command') {
+                      <ui-command-mark [mark]="tile.entry.mark" [on]="tile.entry.markOn" />
+                    }
+                  </span>
                   <span class="w-full text-center wrap-anywhere">{{ tileLabel(tile) }}</span>
                 </button>
               </li>

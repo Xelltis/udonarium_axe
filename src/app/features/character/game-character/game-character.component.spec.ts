@@ -2037,13 +2037,15 @@ describe('GameCharacterComponent', () => {
         }
       });
 
-      it('carries the display on to the next type at every press', () => {
+      it('carries the display on to the next type at every press', async () => {
         const character = bearBuff();
 
         try {
           expect(root().querySelector('[data-testid="buff-badge"]')).not.toBeNull();
 
           switchButton().click();
+          fixture.detectChanges();
+          await fixture.whenStable();
           fixture.detectChanges();
           expect(root().querySelector('[data-testid="buff-badge-grid"]')).toBeNull();
           expect(root().querySelector('[game-data-element-buff]')).not.toBeNull();

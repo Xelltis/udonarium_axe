@@ -39,6 +39,7 @@ import { isOffDefault, readDefault } from '@axe/domain/character/default-value';
 import { allowsOverResource } from '@axe/domain/character/over-resource';
 import { owningCharacterOf } from '@axe/domain/character/owning-character';
 import { ResourceSliderRange, resourceSliderRange } from '@axe/domain/character/resource-slider';
+import { basicFieldLabelKey } from '@axe/domain/data/basic-field';
 import {
   DataElement,
   DataElementAttribute,
@@ -282,6 +283,16 @@ export class GameDataElementComponent {
     this._name.set(name);
     this.writeSoon();
   }
+
+  /**
+   * The key of the word the row's name is shown under where its name may not be changed, for a
+   * field the app itself puts in an object's basic section (see `basicFieldLabelKey`); null for any
+   * other, shown under its own name.
+   */
+  protected readonly basicLabelKey = computed(() => {
+    this.held();
+    return basicFieldLabelKey(this.gameDataElement());
+  });
 
   /**
    * Whether the row shows the mark that puts it back to its default: the field keeps one it does not

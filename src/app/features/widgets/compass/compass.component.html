@@ -6,6 +6,7 @@
     [appWidgetPlace]="widgetName"
     [appToolDock]="widgetName"
     [toolDock.ownMenu]="true"
+    [toolDock.head]="dockHead"
     [widgetFallback]="fallback"
     [draggable.unhandle]="'button'"
     data-testid="compass-widget"
@@ -176,6 +177,7 @@
 
     <button
       type="button"
+      data-tool-own-head
       class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 cursor-pointer items-center justify-center border-none bg-transparent px-1 leading-none opacity-0 shadow-none transition-[color,background,opacity] outline-none group-hover:opacity-100 hover:border-transparent hover:shadow-none"
       [title]="'app.fab.compass' | transloco"
       data-testid="compass-close"

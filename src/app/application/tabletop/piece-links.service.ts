@@ -5,7 +5,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { BondedPiece, bondGroupOf, boundBelow, boundTo } from '@axe/domain/tabletop/move/piece-bonds';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
-import { isPartOf, partBodyOf } from '@axe/domain/tabletop/ride/ride-rules';
+import { isPartOf, partBodyOf, standsAsBody } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 
 /**
@@ -49,10 +49,15 @@ export class PieceLinksService {
    * body is on the table; null otherwise. A body need not be a mount.
    */
   bodyOf(piece: GameCharacter): GameCharacter | null {
-    return partBodyOf(piece, (identifier) => {
-      const found = this.objectStore.get(identifier);
-      return found instanceof GameCharacter ? found : null;
-    });
+    return partBodyOf(piece, (identifier) => this.characterAt(identifier));
+  }
+
+  /**
+   * Whether a piece may be the body of a part: unless it is written down as a part of one on the table,
+   * whether or not that one is a body. Whatever {@link bodyOf} takes for a body may be one.
+   */
+  standsAsBody(piece: GameCharacter): boolean {
+    return standsAsBody(piece, (identifier) => this.characterAt(identifier));
   }
 
   /**
@@ -272,6 +277,12 @@ export class PieceLinksService {
     const offset = pieceCentreOffsetPx(at, gridSize) - pieceCentreOffsetPx(piece, gridSize);
     piece.location.x = at.location.x + offset;
     piece.location.y = at.location.y + offset;
+  }
+
+  /** The piece in the room by an identifier, where that is a piece; null otherwise. */
+  private characterAt(identifier: string): GameCharacter | null {
+    const found = this.objectStore.get(identifier);
+    return found instanceof GameCharacter ? found : null;
   }
 }
 

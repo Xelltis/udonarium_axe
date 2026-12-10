@@ -3,7 +3,7 @@ import { WIDGET_CLOCK } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { CLOCK_GHOST_PATTERN, formatClockParts } from '@axe/features/widgets/digital-clock/clock-format';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -22,6 +22,8 @@ export class DigitalClockComponent {
 
   protected readonly widgetName = WIDGET_CLOCK;
   protected readonly fallback = topRightFallback(8);
+  /** The head it is drawn with docked, which hides it as its own close button does. */
+  protected readonly dockHead: DockToolHead = { icon: 'schedule', label: 'app.fab.clock', hide: () => this.close() };
 
   constructor() {
     const timer = setInterval(() => this.parts.set(formatClockParts(new Date())), 1000);

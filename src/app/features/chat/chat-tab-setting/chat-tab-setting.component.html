@@ -1,5 +1,8 @@
 <div class="text-ui-text grid h-full grid-cols-[160px_1fr] overflow-hidden text-[13px]">
-  <aside class="border-ui-border-panel bg-ui-panel flex flex-col overflow-hidden border-r border-solid">
+  <aside
+    data-panel-ground
+    class="border-ui-border-panel bg-ui-panel flex flex-col overflow-hidden border-r border-solid"
+  >
     <div class="border-ui-border-panel flex shrink-0 items-center justify-between border-b border-solid px-2.5 py-2">
       <span class="text-ui-muted text-[11px] font-semibold tracking-wider uppercase">{{
         'feature.chat.tabSetting.sidebarTitle' | transloco
@@ -43,7 +46,7 @@
     </div>
   </aside>
 
-  <main class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
+  <main data-panel-ground class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
     @if (isEmpty) {
       <ui-empty-state class="h-full" icon="tab" [message]="'feature.chat.tabSetting.emptyMessage' | transloco">
         <ui-empty-action

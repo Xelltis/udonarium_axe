@@ -45,11 +45,11 @@
     </button>
   </div>
 
-  <details class="text-xs">
+  <details class="@container text-xs">
     <summary class="cursor-pointer opacity-80">
       {{ 'feature.character.import.capability.title' | transloco }}
     </summary>
-    <div class="mt-2 overflow-x-auto">
+    <div class="mt-2 overflow-x-auto @max-xl:hidden">
       <table class="border-collapse text-center text-[11px]">
         <thead>
           <tr>
@@ -78,6 +78,19 @@
         </tbody>
       </table>
     </div>
+    <!-- Too narrow for the table, each service is listed with what it brings in, read across as lines rather than columns. -->
+    <dl class="m-0 mt-2 hidden text-[11px] @max-xl:block" data-testid="import-capability-list">
+      @for (source of sources; track source.id) {
+        <dt class="mt-1.5 font-semibold first:mt-0">{{ source.labelKey | transloco }}</dt>
+        <dd class="m-0 flex flex-wrap gap-x-2 gap-y-0.5">
+          @for (dataType of dataTypes; track dataType.id) {
+            <span class="whitespace-nowrap" [title]="levelLabelKey(source.id, dataType.id) | transloco">
+              {{ levelSymbol(source.id, dataType.id) }}{{ dataType.labelKey | transloco }}
+            </span>
+          }
+        </dd>
+      }
+    </dl>
     <p class="mt-1 opacity-70">{{ 'feature.character.import.capability.legend' | transloco }}</p>
   </details>
 

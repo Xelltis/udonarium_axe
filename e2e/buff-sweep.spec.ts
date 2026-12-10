@@ -1,15 +1,11 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { chatInput, openPanel, waitAppReady } from './helpers';
+import { chatInput, openPanel, takeSeat, waitAppReady } from './helpers';
 
 /** The game master can clear buffs off the whole table at once, from the buff manager or from chat. */
 test.describe('clearing a buff off the whole table', () => {
   async function setRole(page: Page, role: 'GM' | 'PL') {
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) })
-      .click();
+    await takeSeat(page, role);
   }
 
   async function send(page: Page, text: string) {

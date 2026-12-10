@@ -1,5 +1,7 @@
 <div
-  class="bg-ui-panel text-ui-text low:h-full low:flex-row low:overflow-x-auto low:overflow-y-hidden low:*:w-80 low:*:shrink-0 low:*:overflow-y-auto low:*:max-h-full low:gap-1.5 low:p-1.5 flex h-full flex-col gap-3 overflow-y-auto p-3"
+  data-panel-ground
+  data-panel-sections
+  class="bg-ui-panel text-ui-text flex h-full flex-col gap-3 overflow-y-auto p-3"
   data-testid="tabletop-display"
 >
   <p class="text-ui-dim m-0 text-[11px] leading-relaxed">
@@ -7,7 +9,10 @@
   </p>
 
   <!-- Which way this table is looked at, asked of the reader and of the table in that order. -->
-  <div class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-3 border border-solid p-3">
+  <div
+    data-panel-card
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-3 border border-solid p-3"
+  >
     <div class="border-ui-accent border-l-2 border-solid pl-2">
       <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{
         'feature.tabletop.displaySetting.sectionView' | transloco
@@ -106,6 +111,7 @@
 
   <!-- How the table is shown to this seat while it looks straight down on it. -->
   <div
+    data-panel-card
     class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
     data-testid="top-down-look"
     [class.opacity-60]="!lookingStraightDown()"
@@ -196,7 +202,10 @@
   </div>
 
   <!-- What a piece gives away about itself, which the room and the table answer for. -->
-  <div class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3">
+  <div
+    data-panel-card
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
+  >
     <div class="border-ui-accent border-l-2 border-solid pl-2">
       <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{
         'feature.tabletop.displaySetting.sectionPieces' | transloco
@@ -227,6 +236,7 @@
 
   <!-- Everything that is there because readers sit on all four sides of the glass. -->
   <div
+    data-panel-card
     class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
     [class.opacity-60]="!laysFlat()"
   >
@@ -254,6 +264,7 @@
     </label>
 
     <div
+      data-panel-card
       class="border-ui-border-panel bg-ui-input/35 narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[9.5rem_1fr] items-center gap-2 rounded-md border border-solid p-2"
       [class.opacity-45]="!multiAngleEnabled"
     >
@@ -477,6 +488,7 @@
 
   <!-- What one square measures on this glass, and the measuring that makes it true. -->
   <div
+    data-panel-card
     class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
     [class.opacity-60]="!laysFlat()"
   >
@@ -592,7 +604,7 @@
   </div>
 
   <button
-    class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text self-start border border-solid px-2 py-0.5 text-[12px]"
+    class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text self-start justify-self-start border border-solid px-2 py-0.5 text-[12px]"
     type="button"
     data-testid="forget-own-display"
     (click)="forgetOwnDisplay()"

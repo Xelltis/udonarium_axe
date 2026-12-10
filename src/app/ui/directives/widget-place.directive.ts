@@ -48,12 +48,14 @@ function middleAcross(element: HTMLElement, range: TableRange): number {
 }
 
 /**
- * Puts a widget where it was last left, or where its fallback says, and writes down where a hand or
- * the window moves it to.
+ * Puts a widget where it was last left, or where its fallback says, and writes down where a hand
+ * moves it to.
  *
  * It is drawn in the table's part of the screen: with panels docked at its edges it is drawn in
- * from them, and stops at their edge as it is dragged. Only the drawing is moved for them; where it
- * was left is written down only once a hand moves it, so it goes back there when they are gone.
+ * from them, and stops at their edge as it is dragged, and a window too small for where it was left
+ * draws it in from the window's edge. Only the drawing is moved for them; where it was left is
+ * written down only once a hand moves it, so it goes back there when they are gone or the window is
+ * wide again. A widget left nowhere follows its fallback as the window changes.
  *
  * A widget docked at an edge of the screen (see `ToolDockDirective`), or being carried to be, is
  * drawn where docking says, and left alone here; where it was left before is kept, for it to come
@@ -80,7 +82,6 @@ export class WidgetPlaceDirective {
   readonly fallback = input.required<WidgetFallback>({ alias: 'widgetFallback' });
   readonly enabled = input(true, { alias: 'widgetPlaceEnabled' });
 
-  private placed = false;
   private heldAt: WidgetSpot | null = null;
 
   constructor() {
@@ -88,20 +89,10 @@ export class WidgetPlaceDirective {
       if (!this.enabled() || this.toolDock?.placesItself()) return;
       const name = this.name();
       this.dock.columns();
-      const pending = afterNextRender(
-        () => {
-          this.place(name);
-          this.placed = true;
-        },
-        { injector: this.injector }
-      );
+      const pending = afterNextRender(() => this.place(name), { injector: this.injector });
       onCleanup(() => pending.destroy());
     });
-    const spread = inject(TableToolSpread).register(this.element);
-    inject(DestroyRef).onDestroy(() => {
-      if (this.placed) this.remember();
-      spread();
-    });
+    inject(DestroyRef).onDestroy(inject(TableToolSpread).register(this.element));
     this.draggable?.onstart.subscribe(() => (this.heldAt = writtenSpot(this.element)));
     this.draggable?.onmove.subscribe(() => {
       if (!this.toolDock?.docking()) keepOffDockedColumns(this.element, this.dock);
@@ -109,18 +100,18 @@ export class WidgetPlaceDirective {
     this.draggable?.onend.subscribe(() => this.rememberDrop());
     this.draggable?.oncancel.subscribe(() => this.rememberDrop());
     this.draggable?.onsettle.subscribe(() => {
-      if (this.toolDock?.docking()) return;
-      if (this.enabled() && this.dock.docked()) this.place(this.name());
-      else this.remember();
+      if (!this.enabled() || this.toolDock?.placesItself()) return;
+      this.place(this.name());
     });
   }
 
   /**
    * Writes where the widget now sits into the saved layout, so it opens there next time.
    *
-   * Called when the window settles and when the widget goes away; does nothing while placing is
-   * turned off, nor while panels are docked, which may have moved it in from where it was left, nor
-   * while the widget itself is docked, which is drawn where docking says.
+   * For a host putting the widget somewhere on the reader's word, as the hotbar's way back to where
+   * it first stood does. Does nothing while placing is turned off, nor while panels are docked,
+   * which may have moved it in from where it was left, nor while the widget itself is docked, which
+   * is drawn where docking says.
    */
   remember(): void {
     if (!this.enabled() || this.dock.docked() || this.toolDock?.docking()) return;

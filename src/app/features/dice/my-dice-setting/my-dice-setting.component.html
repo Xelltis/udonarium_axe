@@ -1,22 +1,22 @@
-<div
-  class="text-ui-text low:h-full low:flex-row low:overflow-x-auto low:overflow-y-hidden low:*:w-80 low:*:shrink-0 low:*:overflow-y-auto low:*:max-h-full low:gap-1.5 low:p-1.5 flex flex-col gap-3.5 px-3.5 py-3 text-[13px]"
->
-  <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.dice.myDice.hint' | transloco }}</p>
+<div data-panel-sections class="text-ui-text flex flex-col gap-3.5 px-3.5 py-3 text-[13px]">
+  <div data-panel-section class="contents">
+    <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.dice.myDice.hint' | transloco }}</p>
 
-  <div class="flex flex-col gap-1.5">
-    @if (tryFrame(); as frame) {
-      <div data-testid="my-dice-try-out">
-        <dice-tray-frame [messageIdentifier]="frame.key" [frame]="frame" />
-      </div>
-    }
-    <button
-      type="button"
-      class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:bg-ui-hover hover:text-ui-accent m-0 inline-flex cursor-pointer items-center gap-1 self-end border border-solid bg-transparent px-2 py-0.5 text-[12px] transition-colors hover:shadow-none"
-      data-testid="my-dice-roll-again"
-      (click)="roll()"
-    >
-      <i class="material-icons text-[14px]!">casino</i>{{ 'feature.dice.myDice.rollAgain' | transloco }}
-    </button>
+    <div class="flex flex-col gap-1.5">
+      @if (tryFrame(); as frame) {
+        <div data-testid="my-dice-try-out">
+          <dice-tray-frame [messageIdentifier]="frame.key" [frame]="frame" />
+        </div>
+      }
+      <button
+        type="button"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:bg-ui-hover hover:text-ui-accent m-0 inline-flex cursor-pointer items-center gap-1 self-end border border-solid bg-transparent px-2 py-0.5 text-[12px] transition-colors hover:shadow-none"
+        data-testid="my-dice-roll-again"
+        (click)="roll()"
+      >
+        <i class="material-icons text-[14px]!">casino</i>{{ 'feature.dice.myDice.rollAgain' | transloco }}
+      </button>
+    </div>
   </div>
 
   <section class="flex flex-col gap-1.5">

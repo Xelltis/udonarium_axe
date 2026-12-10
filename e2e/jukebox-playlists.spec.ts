@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { openPanel, waitAppReady } from './helpers';
+import { openPanel, takeSeat, waitAppReady } from './helpers';
 
 /** Seconds of 8-bit silence as a WAV file. Lengths differ per track, so each file is a sound of its own. */
 function silentWav(seconds: number): Buffer {
@@ -30,11 +30,7 @@ const TRACKS = [
 ];
 
 async function becomeRole(page: Page, role: 'GM' | 'PL' | '見学'): Promise<void> {
-  await page
-    .locator('ui-panel')
-    .filter({ has: page.locator('peer-menu') })
-    .getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) })
-    .click();
+  await takeSeat(page, role);
 }
 
 /**

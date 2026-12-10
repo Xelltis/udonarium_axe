@@ -24,6 +24,7 @@ import {
   FeatureSectionView,
 } from '@axe/features/feature-guide/feature-guide-view.service';
 import { FirstStepsComponent } from '@axe/features/feature-guide/first-steps/first-steps.component';
+import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The menu command that opens this panel. */
@@ -43,7 +44,7 @@ const TURNED_TO_MS = 1800;
   selector: 'feature-guide-panel',
   templateUrl: './feature-guide-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, TranslocoModule, FirstStepsComponent],
+  imports: [FormsModule, TranslocoModule, FirstStepsComponent, CommandMarkComponent],
   host: { class: 'block h-full' },
 })
 export class FeatureGuidePanelComponent {

@@ -1,11 +1,16 @@
 import {
   afterNextRender,
+  ApplicationRef,
+  type ComponentRef,
   computed,
+  createComponent,
   DestroyRef,
   Directive,
   effect,
   ElementRef,
+  EnvironmentInjector,
   inject,
+  Injector,
   input,
   signal,
   untracked,
@@ -15,11 +20,19 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import type { PanelBox, PanelSize } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import type { DockTool } from '@axe/application/ui/panel-dock-driver';
+import type { DockTool, DockToolFold } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { pointerOf } from '@axe/application/ui/panel-drag-helpers';
 import { isElementNode, viewSizeOf } from '@axe/core/util/dom-node';
-import { type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
+import {
+  DOCK_TOOL_HEAD_BAND_PX,
+  DOCK_TOOL_HEAD_PX,
+  dockEdgeBox,
+  type DockSide,
+  isDockBand,
+  type PanelDocking,
+} from '@axe/domain/ui/panel-dock';
+import { DockedToolHeadComponent } from '@axe/ui/components/docked-tool-head/docked-tool-head.component';
 import { viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
@@ -40,19 +53,43 @@ export function withDockEntries(
 export const DOCKED_TOOL_ATTRIBUTE = 'data-docked-tool';
 
 /**
+ * The attribute a docked tool drawn with a head carries (see `DockToolHead`): `column` where the head
+ * stands over it, and `band` where it stands at its left. The page's dock style sheet draws by it.
+ */
+export const DOCK_HEAD_ATTRIBUTE = 'data-dock-head';
+
+/** The attribute a docked tool folded away to its head carries, as `DOCK_HEAD_ATTRIBUTE` names it. */
+export const DOCK_FOLDED_ATTRIBUTE = 'data-dock-folded';
+
+/**
+ * What the head a docked tool is drawn with shows (see `DockedToolHeadComponent`): the tool's mark, as
+ * a name of the icon font, the key of what it is called, and how it is hidden, as the menu of the
+ * widgets hides it, for a tool that may be. A tool shown only for a while, as a vote while it runs,
+ * comes unfolded each time it is shown (`unfoldsAnew`): its fold is not remembered.
+ */
+export interface DockToolHead {
+  readonly icon: string;
+  readonly label: string;
+  readonly hide?: () => void;
+  readonly unfoldsAnew?: true;
+}
+
+/**
  * Lets a tool dragged about over the table, such as a toolbar, a clock or the menu's button, be
  * docked at an edge of the screen as a panel is: carried by where it is taken hold of to the edge, it
  * stands there in a column or a band of its own, or beside a panel, and the table shrinks by it.
  *
- * A docked tool is drawn as wide as a column it shares with a panel, and as high as it is laid out
- * across it. In a band it stands beside what else is docked there at its own width, no wider than
- * the band, so that a band of tools alone is as high as the highest. In a column of tools alone it
- * keeps its own width, the column as wide as the widest, and stands against the edge of the
- * screen. It stands behind the panels that float, as docked panels do, coming in front of them
- * while it holds the focus, so what it opens is seen. It is pulled off by being dragged away far
- * enough, back at the size it floated at, and put back where it floated by the entry its right
- * click offers. A tool that goes, as one hidden does, leaves its edge, and is docked there again
- * as it comes, as the docking this browser remembers says.
+ * A docked tool is drawn as wide as its column, and as high as it is laid out across it; a column
+ * of tools alone is as wide as the widest of them is of itself (see `toolWidth`). In a band it
+ * stands beside what else is docked there at its own width, no wider than the band, so that a band
+ * of tools alone is as high as the highest. It is drawn on the island of its edge without a card of
+ * its own (see the page's dock style sheet), with the head it is given (see `DockToolHead`), which
+ * folds it away to the head and opens what may be done with it: moving it to another edge, taking it
+ * off, hiding it. It stands behind the panels that float, as docked panels do, coming in front of
+ * them while it holds the focus, so what it opens is seen. It is pulled off by being dragged away far
+ * enough, by its head or its own ground, back at the size it floated at, and put back where it
+ * floated by the entry its right click offers. A tool that goes, as one hidden does, leaves its edge,
+ * and is docked there again as it comes, as the docking this browser remembers says.
  *
  * Where it floats it is left to its host, and to `appWidgetPlace` or `appTableBound`, which ask
  * `placesItself` to leave it alone while it is docked or being carried.
@@ -67,6 +104,9 @@ export class ToolDockDirective implements DockTool {
   private readonly draggable = inject(DraggableDirective, { self: true });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly element = this.host.nativeElement;
+  private readonly environment = inject(EnvironmentInjector);
+  private readonly injector = inject(Injector);
+  private readonly appRef = inject(ApplicationRef);
 
   /** What the tool is called in an arrangement of the windows that keeps where it is docked. */
   readonly name = input.required<string>({ alias: 'appToolDock' });
@@ -77,6 +117,21 @@ export class ToolDockDirective implements DockTool {
    * `menuEntries` itself; the tool's own is left alone otherwise, and its bare ground offers them.
    */
   readonly ownMenu = input(false, { alias: 'toolDock.ownMenu' });
+  /**
+   * The head the tool is drawn with while it is docked (see `DockToolHead`): every tool shown as a
+   * card has one, and a tool whose own head is drawn already, as a toolbar or the menu's button, none.
+   */
+  readonly head = input<DockToolHead | null>(null, { alias: 'toolDock.head' });
+  /**
+   * The key of what the tool is called, for one drawn with no head, whose own head names it, as a
+   * toolbar; a tool with a head is called as its head names it.
+   */
+  readonly title = input<string | null>(null, { alias: 'toolDock.title' });
+  /**
+   * The fold of the tool's own, for one drawn with no head that folds itself away, as a toolbar folds
+   * down to its title (see `DockToolFold`): what the docking code folds it by to make room for a panel.
+   */
+  readonly fold = input<DockToolFold | null>(null, { alias: 'toolDock.fold' });
 
   readonly docking = signal<PanelDocking | null>(null);
   readonly isFullScreen = signal(false);
@@ -90,14 +145,33 @@ export class ToolDockDirective implements DockTool {
   /** How wide the box the tool is docked at is, as last drawn; null while it floats. */
   private readonly drawnWidth = signal<number | null>(null);
   /**
-   * Whether the tool is made as wide as its box: in a column beside a panel. In a band it stands at
-   * the width it is laid out at, beside what else is docked there, and no wider than the band.
+   * Whether the tool is made as wide as its box: in a column. In a band it stands at the width it is
+   * laid out at, beside what else is docked there, and no wider than the band.
    */
   private readonly fillsWidth = computed(() => {
     const side = this.side();
-    return side !== null && !isDockBand(side) && this.dock.holdsPanel(side);
+    return side !== null && !isDockBand(side);
   });
   private readonly carrying = signal(false);
+  /** Whether the tool is folded away to its head where it is docked. */
+  private readonly headFolded = signal(false);
+  /** Whether the tool is folded away to its head for room (see `foldForRoom`), and not by a hand. */
+  private readonly headFoldedForRoom = signal(false);
+  /**
+   * What the tool is drawn as, which its size is measured for: where it is docked, as wide as it is
+   * made there, drawn with a head or not, and folded or not.
+   */
+  private readonly drawnAs = computed(
+    () =>
+      `${this.side() ?? ''}|${this.drawnWidth() ?? ''}|${this.head() !== null}|${this.headFolded()}|${this.fold()?.folded() ?? ''}`
+  );
+  /** What the tool was drawn as when its size was last measured (see `drawnAs`). */
+  private readonly measuredAs = signal<string | null>(null);
+  /** How far along its edge the tool was laid out before it was last folded away for room. */
+  private roomLength = 0;
+  private headRef: ComponentRef<DockedToolHeadComponent> | null = null;
+  /** What the tool's own style wrote inline of the padding the room for its head is made in, put back once it has none. */
+  private keptPadding: { readonly property: 'padding-top' | 'padding-left'; readonly written: string } | null = null;
   private grip: { x: number; y: number } | null = null;
   private dragFrom: PanelBox | null = null;
   /** What the tool's own style said of its width before it was drawn docked, put back as it floats. */
@@ -110,6 +184,7 @@ export class ToolDockDirective implements DockTool {
     effect(() => {
       this.dock.allowed();
       this.docking();
+      this.head();
       untracked(() => this.restack());
     });
     effect(() => {
@@ -121,6 +196,10 @@ export class ToolDockDirective implements DockTool {
       const width = this.fillsWidth() ? this.drawnWidth() : null;
       untracked(() => this.writeWidth(width));
     });
+    effect(() => {
+      this.drawnAs();
+      afterNextRender(() => this.measure(), { injector: this.injector });
+    });
     afterNextRender(() => {
       this.measure();
       if (typeof ResizeObserver === 'undefined') return;
@@ -130,6 +209,7 @@ export class ToolDockDirective implements DockTool {
     });
     destroyRef.onDestroy(() => {
       if (untracked(this.carrying)) this.panelDrag.endTool();
+      this.dropHead();
     });
     this.draggable.onstart.subscribe((event) => this.onDragStart(event));
     this.draggable.onmove.subscribe((event) => this.onDragMove(event));
@@ -172,12 +252,16 @@ export class ToolDockDirective implements DockTool {
    */
   menuEntries(): ContextMenuAction[] {
     const driver = this.dock.driver();
+    const docking = this.docking();
+    const hide = this.head()?.hide;
     return buildDockContextMenu(
       {
-        docked: this.docking() !== null,
+        dockedAt: docking?.spot.side ?? null,
         sides: driver && this.mayDock() ? driver.markedSides(this.drawnSize()) : [],
         dockAt: (side) => driver?.dock(this, side, this.restingBox()),
         undock: () => this.undock(),
+        moveTo: (side) => docking && driver?.dock(this, side, docking.before),
+        ...(hide ? { hide } : {}),
       },
       this.t
     );
@@ -211,14 +295,78 @@ export class ToolDockDirective implements DockTool {
     return false;
   }
 
+  /**
+   * Whether the tool is folded away to its head as a hand folded it, which is remembered: never for one
+   * folded for room, nor for one that comes unfolded anew.
+   */
+  isHeadFolded(): boolean {
+    return this.headFolded() && !this.headFoldedForRoom() && !this.head()?.unfoldsAnew;
+  }
+
+  foldToHead(folded: boolean): void {
+    const own = this.fold();
+    if (own) {
+      if (!folded && own.foldedForRoom()) own.foldForRoom(false);
+      return;
+    }
+    if (!this.headRef) return;
+    this.headFoldedForRoom.set(false);
+    this.headFolded.set(folded);
+    this.writeFolded();
+  }
+
+  mayFoldForRoom(): boolean {
+    if (!this.docking()) return false;
+    const own = this.fold();
+    if (own) return !own.folded();
+    return this.head() !== null && !this.headFolded();
+  }
+
+  foldForRoom(): void {
+    const side = this.side();
+    if (!side || !untracked(() => this.mayFoldForRoom())) return;
+    this.roomLength = isDockBand(side) ? untracked(this.laidOutWidth) : untracked(this.laidOut);
+    const own = untracked(this.fold);
+    if (own) {
+      own.foldForRoom(true);
+      return;
+    }
+    if (!this.headRef) return;
+    this.headFoldedForRoom.set(true);
+    this.headFolded.set(true);
+    this.writeFolded();
+  }
+
+  isFoldedForRoom(): boolean {
+    const own = this.fold();
+    return own ? own.foldedForRoom() : this.headFolded() && this.headFoldedForRoom();
+  }
+
+  lengthBeforeRoom(): number {
+    return this.roomLength;
+  }
+
   toolName(): string {
     return this.name();
+  }
+
+  toolTitle(): string {
+    const key = this.head()?.label ?? this.title();
+    return key ? this.t(key) : '';
   }
 
   toolHeight(): number {
     return this.laidOut();
   }
 
+  isLaidOutAsDrawn(): boolean {
+    return this.measuredAs() === this.drawnAs();
+  }
+
+  /**
+   * How wide the tool is of itself, as its own style lays it out, not as wide as a column has made it,
+   * so that a column of tools alone narrows again once its widest goes.
+   */
   toolWidth(): number {
     return this.laidOutWidth();
   }
@@ -227,16 +375,17 @@ export class ToolDockDirective implements DockTool {
 
   /**
    * Stands the tool at the box it is docked at, as high as it is laid out across it: as wide as the
-   * box where it fills it (see `fillsWidth`), and otherwise as wide as it is, against the edge of
-   * the screen the box stands at.
+   * box in a column (see `fillsWidth`), and as wide as it is of itself in a band.
    */
   applyPanelBox(_panel: HTMLElement, left: number, top: number, width: number): void {
     this.drawnWidth.set(width);
-    const fills = this.fillsWidth();
-    this.writeWidth(fills ? width : null);
-    const against = !fills && this.side() === 'right' ? width - this.element.offsetWidth : 0;
-    this.element.style.left = `${left + Math.max(0, against)}px`;
+    this.writeWidth(this.fillsWidth() ? width : null);
+    this.element.style.left = `${left}px`;
     this.element.style.top = `${top}px`;
+    const side = this.side();
+    if (!this.headRef || !side) return;
+    const edge = dockEdgeBox(side, this.dock.columns(), this.dock.screen());
+    this.headRef.setInput('first', isDockBand(side) ? left <= edge.left + 0.5 : top <= edge.top + 0.5);
   }
 
   /**
@@ -276,20 +425,117 @@ export class ToolDockDirective implements DockTool {
    * Marks the tool with the side it is docked at (see `DOCKED_TOOL_ATTRIBUTE`), on a screen docking
    * holds on, which stands it on
    * the layer of docked panels, keeping the layer it floats on for it to come in front at while it
-   * holds the focus; and takes the mark off once it floats, back on that layer. The layers are the
-   * page's style sheet's to draw, so whatever the tool's own binds of its layer stays its own.
+   * holds the focus; and takes the mark off once it floats, back on that layer, unfolded where it was
+   * folded for room. The layers are the page's style sheet's to draw, so whatever the tool's own binds
+   * of its layer stays its own.
    */
   restack(): void {
     const side = this.dock.allowed() ? this.docking()?.spot.side : undefined;
     if (!side) {
       this.element.removeAttribute(DOCKED_TOOL_ATTRIBUTE);
       this.element.style.removeProperty('--axe-tool-layer');
+      this.dressHead(null);
+      this.foldToHead(false);
       return;
     }
     if (!this.element.hasAttribute(DOCKED_TOOL_ATTRIBUTE)) {
       this.element.style.setProperty('--axe-tool-layer', getComputedStyle(this.element).zIndex);
     }
     this.element.setAttribute(DOCKED_TOOL_ATTRIBUTE, side);
+    this.dressHead(side);
+  }
+
+  /**
+   * Draws the tool with its head (see `DockToolHead`) where it stands docked at a side: the head is
+   * put inside the tool, before what it shows, in room made for it there, over the tool in a column
+   * and at its left in a band (see `DOCK_HEAD_ATTRIBUTE`), so that the tool is laid out as large as
+   * it is with its head, and taken hold of by the head as by its own ground. A tool that floats, or
+   * has no head, is drawn without one, unfolded.
+   */
+  private dressHead(side: DockSide | null): void {
+    const head = side ? this.head() : null;
+    this.undoHeadRoom();
+    if (!side || !head) {
+      this.dropHead();
+      this.element.removeAttribute(DOCK_HEAD_ATTRIBUTE);
+      this.headFolded.set(false);
+      this.headFoldedForRoom.set(false);
+      this.writeFolded();
+      return;
+    }
+    const across = isDockBand(side);
+    const ref = this.headRef ?? this.makeHead();
+    ref.setInput('icon', head.icon);
+    ref.setInput('label', head.label);
+    ref.setInput('across', across);
+    this.element.setAttribute(DOCK_HEAD_ATTRIBUTE, across ? 'band' : 'column');
+    this.makeHeadRoom(across);
+    this.writeFolded();
+  }
+
+  private makeHead(): ComponentRef<DockedToolHeadComponent> {
+    const ref = createComponent(DockedToolHeadComponent, {
+      environmentInjector: this.environment,
+      elementInjector: this.injector,
+    });
+    this.appRef.attachView(ref.hostView);
+    ref.instance.fold.subscribe(() => this.foldToHead(!this.headFolded()));
+    ref.instance.menu.subscribe((point) => this.openHeadMenu(point));
+    this.element.prepend(ref.location.nativeElement);
+    this.headRef = ref;
+    return ref;
+  }
+
+  private dropHead(): void {
+    const ref = this.headRef;
+    if (!ref) return;
+    this.headRef = null;
+    ref.location.nativeElement.remove();
+    ref.destroy();
+  }
+
+  /** Makes the room the head stands in: the tool's own padding before what it shows, with the head's added. */
+  private makeHeadRoom(across: boolean): void {
+    const property = across ? 'padding-left' : 'padding-top';
+    const written = this.element.style.getPropertyValue(property);
+    const own = parseFloat(getComputedStyle(this.element).getPropertyValue(property)) || 0;
+    this.keptPadding = { property, written };
+    this.element.style.setProperty(property, `${own + (across ? DOCK_TOOL_HEAD_BAND_PX : DOCK_TOOL_HEAD_PX)}px`);
+  }
+
+  private undoHeadRoom(): void {
+    const kept = this.keptPadding;
+    if (!kept) return;
+    this.keptPadding = null;
+    if (kept.written) this.element.style.setProperty(kept.property, kept.written);
+    else this.element.style.removeProperty(kept.property);
+  }
+
+  /** Marks the tool as folded away to its head (see `DOCK_FOLDED_ATTRIBUTE`), or unfolded, as it is. */
+  private writeFolded(): void {
+    const folded = untracked(this.headFolded);
+    this.headRef?.setInput('folded', folded);
+    const look = this.element.getAttribute(DOCK_HEAD_ATTRIBUTE);
+    if (folded && look) this.element.setAttribute(DOCK_FOLDED_ATTRIBUTE, look);
+    else this.element.removeAttribute(DOCK_FOLDED_ATTRIBUTE);
+  }
+
+  /**
+   * Opens what may be done with the docked tool from the button on its head, hung from the point
+   * given: the tool's own menu where it has one, which offers its docking itself, opened as a right
+   * click held still at that point opens it, and its docking otherwise (see `menuEntries`).
+   */
+  private openHeadMenu(point: { readonly x: number; readonly y: number }): void {
+    if (this.ownMenu()) {
+      this.pointers.primeForContextMenu(point.x, point.y);
+      this.element.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y })
+      );
+      return;
+    }
+    this.withMenuEntries((entries) => {
+      if (entries.length > 0) this.contextMenu.open(point, entries, undefined, { forGuests: true });
+    });
   }
 
   regrab(left: number, top: number): void {
@@ -309,9 +555,23 @@ export class ToolDockDirective implements DockTool {
     this.element.style.width = `${width}px`;
   }
 
+  /**
+   * Reads how high the tool is laid out as it is drawn, and how wide it is of itself: where a column
+   * has made it wider or narrower, as wide as its own style says, read with that style put back for
+   * the moment. It is read as it is drawn after each time it is drawn anew (see `drawnAs`), as well as
+   * whenever its size changes.
+   */
   private measure(): void {
+    this.measuredAs.set(untracked(this.drawnAs));
     this.laidOut.set(this.element.offsetHeight);
+    if (this.keptWidth === null) {
+      this.laidOutWidth.set(this.element.offsetWidth);
+      return;
+    }
+    const drawn = this.element.style.width;
+    this.element.style.width = this.keptWidth;
     this.laidOutWidth.set(this.element.offsetWidth);
+    this.element.style.width = drawn;
   }
 
   /** The size the tool is carried at: as it floated before it was docked, or as it is. */

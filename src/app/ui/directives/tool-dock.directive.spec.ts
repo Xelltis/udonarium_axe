@@ -10,17 +10,28 @@ import {
 } from '@axe/application/ui/context-menu.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import type { DockToolFold } from '@axe/application/ui/panel-dock-driver';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
-import { DOCK_COLUMN_LEAST_PX, DOCK_SLOT_LEAST_PX, dockMarkBox } from '@axe/domain/ui/panel-dock';
+import { DOCK_COLUMN_LEAST_PX, DOCK_ISLAND_GAP_PX, DOCK_SLOT_LEAST_PX, dockMarkBox } from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
+import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { DOCKED_TOOL_ATTRIBUTE, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import {
+  DOCK_FOLDED_ATTRIBUTE,
+  DOCK_HEAD_ATTRIBUTE,
+  DOCKED_TOOL_ATTRIBUTE,
+  type DockToolHead,
+  ToolDockDirective,
+} from '@axe/ui/directives/tool-dock.directive';
 import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 
 const SCREEN = { width: 1280, height: 800 };
 const TOOL = { width: 64, height: 44 };
 const FLOATING = { left: 300, top: 60 };
+
+/** How far the island of each edge stands in from the edge of the screen. */
+const GAP = DOCK_ISLAND_GAP_PX;
 
 @Component({
   imports: [DraggableDirective, WidgetPlaceDirective, ToolDockDirective],
@@ -36,6 +47,8 @@ const FLOATING = { left: 300, top: 60 };
         appToolDock="probe"
         [toolDock.enabled]="enabled()"
         [toolDock.ownMenu]="ownMenu()"
+        [toolDock.head]="head()"
+        [toolDock.fold]="fold()"
       >
         <button type="button">control</button>
         <input type="text" />
@@ -47,15 +60,22 @@ class HostComponent {
   readonly shown = signal(true);
   readonly enabled = signal(true);
   readonly ownMenu = signal(false);
+  readonly head = signal<DockToolHead | null>(null);
+  readonly fold = signal<DockToolFold | null>(null);
   readonly fallback = () => FLOATING;
 }
+
+/** What a docked tool's right click and the menu of its head offer at the left: the other edges, and the way back. */
+const DOCKED_LEFT_ENTRIES = ['ui.panel.dockRight', 'ui.panel.dockTop', 'ui.panel.dockBottom', 'ui.panel.undock'];
 
 describe('ToolDockDirective', () => {
   const compact = signal(false);
   let fixture: ComponentFixture<HostComponent>;
   let dock: PanelDockService;
   let opened: ContextMenuAction[] | null;
+  let openedAt: unknown;
   let openedFor: ContextMenuOpenOptions | null;
+  let primed: { x: number; y: number } | null;
 
   beforeEach(async () => {
     localStorage.removeItem('ui-widget-layout');
@@ -64,7 +84,9 @@ describe('ToolDockDirective', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(TOOL.width);
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(TOOL.height);
     opened = null;
+    openedAt = null;
     openedFor = null;
+    primed = null;
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
@@ -75,15 +97,20 @@ describe('ToolDockDirective', () => {
         {
           provide: ContextMenuService,
           useValue: {
-            open: (_at: unknown, actions: ContextMenuAction[], _title?: string, options?: ContextMenuOpenOptions) => {
+            open: (at: unknown, actions: ContextMenuAction[], _title?: string, options?: ContextMenuOpenOptions) => {
               opened = actions;
+              openedAt = at;
               openedFor = options ?? null;
             },
           },
         },
         {
           provide: PointerDeviceService,
-          useValue: { isAllowedToOpenContextMenu: true, pointers: [{ x: 0, y: 0, z: 0, identifier: -1 }] },
+          useValue: {
+            isAllowedToOpenContextMenu: true,
+            pointers: [{ x: 0, y: 0, z: 0, identifier: -1 }],
+            primeForContextMenu: (x: number, y: number) => (primed = { x, y }),
+          },
         },
       ],
     });
@@ -129,13 +156,13 @@ describe('ToolDockDirective', () => {
     await carry({ x: FLOATING.left + 10, y: FLOATING.top + 10 }, point);
   }
 
-  it('docks the tool in a column of its own as wide as it is, behind the panels that float', async () => {
+  it('docks the tool in a column of its own as wide as it is, on its island, behind the panels that float', async () => {
     await dockedAt({ x: 4, y: 400 });
 
     expect(dock.columns()).toEqual({ left: TOOL.width, right: 0, top: 0, bottom: 0 });
-    expect(tool().style.left).toBe('0px');
-    expect(tool().style.top).toBe('0px');
-    expect(tool().style.width).toBe('');
+    expect(tool().style.left).toBe(`${GAP}px`);
+    expect(tool().style.top).toBe(`${GAP}px`);
+    expect(tool().style.width).toBe(`${TOOL.width}px`);
     expect(tool().getAttribute(DOCKED_TOOL_ATTRIBUTE)).toBe('left');
     expect(tool().style.getPropertyValue('--axe-tool-layer')).toBe('100');
   });
@@ -155,18 +182,18 @@ describe('ToolDockDirective', () => {
     await dockedAt({ x: 640, y: SCREEN.height - 4 });
 
     expect(dock.columns()).toEqual({ left: 0, right: 0, top: 0, bottom: TOOL.height });
-    expect(tool().style.top).toBe(`${SCREEN.height - TOOL.height}px`);
-    expect(tool().style.left).toBe('0px');
+    expect(tool().style.top).toBe(`${SCREEN.height - GAP - TOOL.height}px`);
+    expect(tool().style.left).toBe(`${GAP}px`);
     expect(tool().style.width).toBe('');
   });
 
-  it('stands the tool beside a panel in a band at its own width, the band as high as the panel', async () => {
+  it('stands the tool at its own width in the row of tools along the foot of a band holding a panel, the band as high as the panel and the row', async () => {
     dockStandIns({ bottom: 200 });
     await dockedAt({ x: 100, y: SCREEN.height - 4 });
 
-    expect(dock.columns().bottom).toBe(200);
-    expect(tool().style.left).toBe('0px');
-    expect(tool().style.top).toBe(`${SCREEN.height - 200}px`);
+    expect(dock.columns().bottom).toBe(200 + TOOL.height);
+    expect(tool().style.left).toBe(`${GAP}px`);
+    expect(tool().style.top).toBe(`${SCREEN.height - GAP - TOOL.height}px`);
     expect(tool().style.width).toBe('');
   });
 
@@ -175,7 +202,7 @@ describe('ToolDockDirective', () => {
     await dockedAt({ x: 4, y: 700 });
 
     expect(dock.columns().left).toBe(300);
-    expect(tool().style.top).toBe(`${SCREEN.height - TOOL.height}px`);
+    expect(tool().style.top).toBe(`${SCREEN.height - GAP - TOOL.height}px`);
     expect(tool().style.width).toBe('300px');
   });
 
@@ -186,13 +213,16 @@ describe('ToolDockDirective', () => {
     expect(dock.columns().left).toBe(DOCK_COLUMN_LEAST_PX);
   });
 
-  it('docks no tool at an edge with no room left for it beside the panels there, nor into a panel as a tab', async () => {
+  it('docks a tool beside the panels at an edge with no room left for it, running the edge on to be scrolled, and never into a panel as a tab', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(SCREEN.height - DOCK_SLOT_LEAST_PX + 1);
     dockStandIns({ left: 300 });
     await dockedAt({ x: 4, y: 400 });
+    directives().toolDock.redraw();
 
-    expect(directives().toolDock.docking()).toBeNull();
+    expect(directives().toolDock.docking()?.spot.side).toBe('left');
     expect(dock.columns().left).toBe(300);
+    expect(dock.dockedFrames().filter(({ spot }) => spot.side === 'left')).toHaveLength(2);
+    expect(TestBed.inject(PanelDocker).scrolls().left.most).toBeGreaterThan(0);
   });
 
   it('pulls the tool off once it is dragged far enough, back at the size it floated at and on its own layer', async () => {
@@ -200,7 +230,7 @@ describe('ToolDockDirective', () => {
     await carry({ x: 10, y: 10 }, { x: 12, y: 10 });
 
     expect(directives().toolDock.docking()).not.toBeNull();
-    expect(tool().style.left).toBe('0px');
+    expect(tool().style.left).toBe(`${GAP}px`);
 
     await carry({ x: 10, y: 10 }, { x: 60, y: 10 });
 
@@ -211,18 +241,35 @@ describe('ToolDockDirective', () => {
     expect(tool().style.getPropertyValue('--axe-tool-layer')).toBe('');
   });
 
-  it('offers the way back from a right click on the bare ground of a docked tool, to where it floated, to a guest too', async () => {
+  it('offers the other edges and the way back from a right click on the bare ground of a docked tool, to a guest too', async () => {
     const floated = { left: tool().style.left, top: tool().style.top };
     await dockedAt({ x: 4, y: 400 });
     tool().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
-    expect(opened?.map((entry) => entry.name)).toEqual(['ui.panel.undock']);
+    expect(opened?.map((entry) => entry.name)).toEqual(DOCKED_LEFT_ENTRIES);
     expect(openedFor).toEqual({ forGuests: true });
 
-    opened?.[0].action?.();
+    opened?.[3].action?.();
     fixture.detectChanges();
 
     expect(directives().toolDock.docking()).toBeNull();
+    expect({ left: tool().style.left, top: tool().style.top }).toEqual(floated);
+  });
+
+  it('moves a docked tool to another edge chosen from its right click, and back from there to where it floated', async () => {
+    const floated = { left: tool().style.left, top: tool().style.top };
+    await dockedAt({ x: 4, y: 400 });
+    tool().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    opened?.[0].action?.();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(directives().toolDock.docking()?.spot.side).toBe('right');
+    expect(dock.columns()).toEqual({ left: 0, right: TOOL.width, top: 0, bottom: 0 });
+
+    directives().toolDock.undock();
+    fixture.detectChanges();
+
     expect({ left: tool().style.left, top: tool().style.top }).toEqual(floated);
   });
 
@@ -248,7 +295,7 @@ describe('ToolDockDirective', () => {
       directives()
         .toolDock.menuEntries()
         .map((entry) => entry.name)
-    ).toEqual(['ui.panel.undock']);
+    ).toEqual(DOCKED_LEFT_ENTRIES);
   });
 
   it('offers every edge from a right click on a tool that floats, and docks it at the one chosen without carrying it', async () => {
@@ -356,7 +403,7 @@ describe('ToolDockDirective', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(tool().style.left).toBe('0px');
+    expect(tool().style.left).toBe(`${GAP}px`);
     expect(tool().getAttribute(DOCKED_TOOL_ATTRIBUTE)).toBe('left');
   });
 
@@ -364,7 +411,7 @@ describe('ToolDockDirective', () => {
     await dockedAt({ x: SCREEN.width - 4, y: 400 });
 
     expect(dock.columns().right).toBe(TOOL.width);
-    expect(tool().style.left).toBe(`${SCREEN.width - TOOL.width}px`);
+    expect(tool().style.left).toBe(`${SCREEN.width - GAP - TOOL.width}px`);
 
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(56);
     directives().toolDock.redraw();
@@ -372,10 +419,10 @@ describe('ToolDockDirective', () => {
     await fixture.whenStable();
 
     expect(dock.columns().right).toBe(56);
-    expect(tool().style.left).toBe(`${SCREEN.width - 56}px`);
+    expect(tool().style.left).toBe(`${SCREEN.width - GAP - 56}px`);
   });
 
-  it('makes the tool as wide as its column once a panel stands beside it, and as wide as it is once the panel goes', async () => {
+  it('makes the tool as wide as its column, as wide as a panel beside it, and as wide as the tool once the panel goes', async () => {
     await dockedAt({ x: 4, y: 400 });
     dockStandIns({ left: 300 });
     fixture.detectChanges();
@@ -387,7 +434,50 @@ describe('ToolDockDirective', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(tool().style.width).toBe('');
+    expect(tool().style.width).toBe(`${TOOL.width}px`);
+  });
+
+  it('folds a tool with a fold of its own away for room by that fold, and unfolds it by that fold once it floats', async () => {
+    const folded = signal(false);
+    const forRoom = signal(false);
+    fixture.componentInstance.fold.set({
+      folded: () => folded() || forRoom(),
+      foldedForRoom: () => forRoom() && !folded(),
+      foldForRoom: (fold: boolean) => forRoom.set(fold),
+    });
+    fixture.detectChanges();
+    const { toolDock } = directives();
+
+    expect(toolDock.mayFoldForRoom()).toBe(false);
+    await dockedAt({ x: 640, y: 4 });
+    expect(toolDock.mayFoldForRoom()).toBe(true);
+
+    toolDock.foldForRoom();
+
+    expect(forRoom()).toBe(true);
+    expect(toolDock.isFoldedForRoom()).toBe(true);
+    expect(toolDock.mayFoldForRoom()).toBe(false);
+    expect(toolDock.lengthBeforeRoom()).toBe(TOOL.width);
+
+    toolDock.undock();
+    fixture.detectChanges();
+
+    expect(forRoom()).toBe(false);
+  });
+
+  it('leaves a tool whose own fold a hand folded as it is, unfolding nothing for room', async () => {
+    const folded = signal(true);
+    const foldForRoom = vi.fn();
+    fixture.componentInstance.fold.set({ folded, foldedForRoom: () => false, foldForRoom });
+    fixture.detectChanges();
+    const { toolDock } = directives();
+    await dockedAt({ x: 640, y: 4 });
+
+    expect(toolDock.mayFoldForRoom()).toBe(false);
+    toolDock.foldForRoom();
+    toolDock.foldToHead(false);
+
+    expect(foldForRoom).not.toHaveBeenCalled();
   });
 
   it('writes down no place for a widget let go of to be docked, nor moves it while it is docked', async () => {
@@ -401,6 +491,187 @@ describe('ToolDockDirective', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(tool().style.left).toBe('0px');
+    expect(tool().style.left).toBe(`${GAP}px`);
+  });
+
+  describe('drawn with a head', () => {
+    let hidden: number;
+
+    beforeEach(() => {
+      hidden = 0;
+      fixture.componentInstance.head.set({ icon: 'schedule', label: 'app.fab.clock', hide: () => hidden++ });
+      fixture.detectChanges();
+    });
+
+    function head(): HTMLElement | null {
+      return tool().querySelector('docked-tool-head');
+    }
+
+    function press(testId: 'docked-tool-fold' | 'docked-tool-menu'): void {
+      head()!.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click();
+      fixture.detectChanges();
+    }
+
+    it('stands the head over the tool in a column, in room made before what it shows, and takes it away once it floats', async () => {
+      expect(head()).toBeNull();
+
+      await dockedAt({ x: 4, y: 400 });
+
+      expect(tool().firstElementChild).toBe(head());
+      expect(tool().getAttribute(DOCK_HEAD_ATTRIBUTE)).toBe('column');
+      expect(tool().style.paddingTop).toBe('30px');
+      expect(head()!.querySelector('[data-testid="docked-tool-head-name"]')!.textContent!.trim()).toBe('時計');
+
+      directives().toolDock.undock();
+      fixture.detectChanges();
+
+      expect(head()).toBeNull();
+      expect(tool().hasAttribute(DOCK_HEAD_ATTRIBUTE)).toBe(false);
+      expect(tool().style.paddingTop).toBe('');
+    });
+
+    it('stands the head at the left of the tool in a band', async () => {
+      await dockedAt({ x: 640, y: SCREEN.height - 4 });
+
+      expect(tool().getAttribute(DOCK_HEAD_ATTRIBUTE)).toBe('band');
+      expect(tool().style.paddingLeft).toBe('124px');
+      expect(tool().style.paddingTop).toBe('');
+    });
+
+    it('folds the tool away to its head and back, as is remembered, and unfolds it once it floats', async () => {
+      const { toolDock } = directives();
+      await dockedAt({ x: 4, y: 400 });
+      press('docked-tool-fold');
+
+      expect(tool().getAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe('column');
+      expect(toolDock.isHeadFolded()).toBe(true);
+      expect(head()!.querySelector('[data-testid="docked-tool-fold"]')!.getAttribute('aria-expanded')).toBe('false');
+
+      press('docked-tool-fold');
+
+      expect(tool().hasAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe(false);
+      expect(toolDock.isHeadFolded()).toBe(false);
+
+      toolDock.foldToHead(true);
+      toolDock.undock();
+      fixture.detectChanges();
+
+      expect(tool().hasAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe(false);
+      expect(toolDock.isHeadFolded()).toBe(false);
+    });
+
+    it('is laid out as it is drawn only once it is measured after it is docked, folded or unfolded', async () => {
+      const { toolDock } = directives();
+      await fixture.whenStable();
+      expect(toolDock.isLaidOutAsDrawn()).toBe(true);
+
+      await dockedAt({ x: 4, y: 400 });
+      expect(toolDock.isLaidOutAsDrawn()).toBe(true);
+
+      toolDock.foldToHead(true);
+      expect(toolDock.isLaidOutAsDrawn()).toBe(false);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(toolDock.isLaidOutAsDrawn()).toBe(true);
+
+      toolDock.foldToHead(false);
+      expect(toolDock.isLaidOutAsDrawn()).toBe(false);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(toolDock.isLaidOutAsDrawn()).toBe(true);
+    });
+
+    it('folds the tool away to its head for room, as is not remembered, and unfolds it for a hand that folds it', async () => {
+      const { toolDock } = directives();
+      expect(toolDock.mayFoldForRoom()).toBe(false);
+      await dockedAt({ x: 4, y: 400 });
+      expect(toolDock.mayFoldForRoom()).toBe(true);
+
+      toolDock.foldForRoom();
+      fixture.detectChanges();
+
+      expect(tool().getAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe('column');
+      expect(toolDock.isFoldedForRoom()).toBe(true);
+      expect(toolDock.isHeadFolded()).toBe(false);
+      expect(toolDock.mayFoldForRoom()).toBe(false);
+      expect(toolDock.lengthBeforeRoom()).toBe(TOOL.height);
+
+      press('docked-tool-fold');
+
+      expect(tool().hasAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe(false);
+      expect(toolDock.isFoldedForRoom()).toBe(false);
+
+      press('docked-tool-fold');
+
+      expect(toolDock.isFoldedForRoom()).toBe(false);
+      expect(toolDock.isHeadFolded()).toBe(true);
+      expect(toolDock.mayFoldForRoom()).toBe(false);
+    });
+
+    it('unfolds a tool folded for room as the room is freed, and once it floats', async () => {
+      const { toolDock } = directives();
+      await dockedAt({ x: 4, y: 400 });
+      toolDock.foldForRoom();
+      toolDock.foldToHead(false);
+      fixture.detectChanges();
+
+      expect(tool().hasAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe(false);
+      expect(toolDock.isFoldedForRoom()).toBe(false);
+
+      toolDock.foldForRoom();
+      toolDock.undock();
+      fixture.detectChanges();
+
+      expect(tool().hasAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe(false);
+      expect(toolDock.isFoldedForRoom()).toBe(false);
+    });
+
+    it('never tells a tool that comes unfolded anew folded, so it is not remembered so', async () => {
+      fixture.componentInstance.head.set({ icon: 'how_to_vote', label: 'feature.vote.vote', unfoldsAnew: true });
+      fixture.detectChanges();
+      await dockedAt({ x: 4, y: 400 });
+      press('docked-tool-fold');
+
+      expect(tool().getAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe('column');
+      expect(directives().toolDock.isHeadFolded()).toBe(false);
+    });
+
+    it('offers the other edges, the way back and hiding from the menu of its head, hung from its button', async () => {
+      await dockedAt({ x: 4, y: 400 });
+      press('docked-tool-menu');
+
+      expect(opened?.map((entry) => entry.name)).toEqual([...DOCKED_LEFT_ENTRIES, 'ui.panel.hideTool']);
+      expect(openedAt).toEqual({ x: 0, y: 0 });
+      expect(openedFor).toEqual({ forGuests: true });
+
+      opened?.[4].action?.();
+
+      expect(hidden).toBe(1);
+    });
+
+    it("opens the tool's own menu from its head where it has one, as a right click held still at the button", async () => {
+      fixture.componentInstance.ownMenu.set(true);
+      fixture.detectChanges();
+      await dockedAt({ x: 4, y: 400 });
+      const asked: MouseEvent[] = [];
+      tool().addEventListener('contextmenu', (event) => asked.push(event));
+      press('docked-tool-menu');
+
+      expect(asked).toHaveLength(1);
+      expect(asked[0].target).toBe(tool());
+      expect(primed).toEqual({ x: 0, y: 0 });
+      expect(opened).toBeNull();
+    });
+
+    it('takes no part of the room made for a head once the tool has none', async () => {
+      await dockedAt({ x: 4, y: 400 });
+      fixture.componentInstance.head.set(null);
+      fixture.detectChanges();
+
+      expect(head()).toBeNull();
+      expect(tool().style.paddingTop).toBe('');
+    });
   });
 });

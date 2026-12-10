@@ -1,8 +1,16 @@
 <div
-  class="border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui-lg flex w-max flex-col items-center gap-0.5 border border-solid p-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
+  class="border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui-lg w-max gap-0.5 border border-solid p-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
+  [class.flex]="rows() === null"
+  [class.flex-col]="rows() === null"
+  [class.items-center]="rows() === null && !named()"
+  [class.grid]="rows() !== null"
+  [class.grid-flow-col]="rows() !== null"
+  [class.justify-items-center]="rows() !== null && !named()"
+  [style.grid-template-rows]="rows() === null ? null : 'repeat(' + rows() + ', auto)'"
   role="dialog"
   [attr.aria-label]="label()"
   [attr.data-testid]="testId()"
+  [attr.data-rows]="rows()"
 >
   <ng-content />
 </div>

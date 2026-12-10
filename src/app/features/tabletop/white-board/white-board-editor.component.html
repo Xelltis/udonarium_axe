@@ -10,7 +10,7 @@
   (mousedown)="$event.stopPropagation()"
   appKeepTouch
 >
-  <div class="bg-ui-panel border-ui-border-panel flex flex-col gap-1 border-r border-solid p-1">
+  <div data-panel-ground class="bg-ui-panel border-ui-border-panel flex flex-col gap-1 border-r border-solid p-1">
     @for (def of tools; track def.tool) {
       <button
         class="hover:bg-ui-hover rounded-ui-sm flex w-full flex-col items-center gap-0.5 border border-solid py-1"
@@ -490,7 +490,10 @@
   </div>
 
   <div class="flex min-w-0 flex-col">
-    <div class="bg-ui-panel border-ui-border-panel flex items-center gap-2 border-b border-solid px-2 py-1">
+    <div
+      data-panel-ground
+      class="bg-ui-panel border-ui-border-panel flex items-center gap-2 border-b border-solid px-2 py-1"
+    >
       @if (isCompact()) {
         <button
           class="text-ui-accent cursor-pointer border-0 bg-transparent p-0"

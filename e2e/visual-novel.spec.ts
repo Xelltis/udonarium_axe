@@ -1,6 +1,13 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { openPanel, openTableContextMenu, selectVnSpeaker, vnMessageInput, waitAppReady } from './helpers';
+import {
+  connectionPanel,
+  openPanel,
+  openTableContextMenu,
+  selectVnSpeaker,
+  vnMessageInput,
+  waitAppReady,
+} from './helpers';
 
 /** The log now has a window of its own, so it sits outside the overlay. */
 const backlogPanel = (page: Page) =>
@@ -23,6 +30,7 @@ test.describe('visual novel mode', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('ui-lang', 'ja'));
     await waitAppReady(page);
+    await connectionPanel(page);
     await openPanel(page, 'ノベルモード');
     await expect(page.locator('visual-novel-overlay')).toBeVisible();
   });

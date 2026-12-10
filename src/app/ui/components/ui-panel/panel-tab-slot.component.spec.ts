@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BorrowedGlobals } from '@axe/testing/borrowed-globals';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
+import { askPanelNarrowBelow, injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { PanelTabSlotComponent } from '@axe/ui/components/ui-panel/panel-tab-slot.component';
 
 class FakeResizeObserver {
@@ -23,6 +23,18 @@ class FakeResizeObserver {
 })
 class HeldComponent {
   readonly fit = injectPanelBodyFit();
+}
+
+const askedWidth = signal(600);
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class WideComponent {
+  constructor() {
+    askPanelNarrowBelow(() => askedWidth());
+  }
 }
 
 describe('PanelTabSlotComponent', () => {
@@ -47,6 +59,20 @@ describe('PanelTabSlotComponent', () => {
 
     expect(ground().style.top).toBe('28px');
     expect(ground().style.padding).toBe('8px');
+  });
+
+  it('stands under the bar as high as what it holds, up to the height given, where its frame rises from the bottom of a phone', () => {
+    fixture.componentRef.setInput('risenTo', 'calc(100dvh - 6rem)');
+    fixture.detectChanges();
+
+    expect(ground().classList.contains('static!')).toBe(true);
+    expect(ground().style.maxHeight).toBe('calc(100dvh - 6rem)');
+
+    fixture.componentRef.setInput('risenTo', null);
+    fixture.detectChanges();
+
+    expect(ground().classList.contains('static!')).toBe(false);
+    expect(ground().style.maxHeight).toBe('');
   });
 
   it('shows what it holds while it is the panel being looked at', () => {
@@ -97,7 +123,8 @@ describe('PanelTabSlotComponent', () => {
     it.each([
       { width: 200, height: 900, narrow: true, low: false },
       { width: 1200, height: 120, narrow: false, low: true },
-      { width: 300, height: 180, narrow: true, low: true },
+      { width: 300, height: 180, narrow: true, low: false },
+      { width: 700, height: 180, narrow: false, low: true },
       { width: 420, height: 420, narrow: false, low: false },
     ])('marks a body $width by $height narrow: $narrow, low: $low', ({ width, height, narrow, low }) => {
       measure(width, height);
@@ -115,6 +142,26 @@ describe('PanelTabSlotComponent', () => {
 
       expect(ground().hasAttribute('data-panel-narrow')).toBe(false);
       expect(ground().hasAttribute('data-panel-low')).toBe(false);
+    });
+
+    it('marks a body narrow below the width a part it holds asks for, for as long as the part stands', () => {
+      askedWidth.set(600);
+      measure(500, 900);
+      expect(ground().hasAttribute('data-panel-narrow')).toBe(false);
+
+      const wide = fixture.componentInstance.content().createComponent(WideComponent);
+      fixture.detectChanges();
+      expect(ground().hasAttribute('data-panel-narrow')).toBe(true);
+
+      askedWidth.set(480);
+      fixture.detectChanges();
+      expect(ground().hasAttribute('data-panel-narrow')).toBe(false);
+
+      askedWidth.set(600);
+      fixture.detectChanges();
+      wide.destroy();
+      fixture.detectChanges();
+      expect(ground().hasAttribute('data-panel-narrow')).toBe(false);
     });
 
     it('tells what it holds how its body is laid out, as the body changes size', () => {

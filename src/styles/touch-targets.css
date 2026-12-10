@@ -1,0 +1,133 @@
+/**************** touch targets ****************/
+
+/*
+ * How large a place each control is given to be pressed.
+ *
+ * A mouse lands on the 24 to 36px the controls are drawn at; a fingertip needs 44 by 44px to land
+ * on one surely, which is Apple's size for it and the WCAG's larger one. On a phone held in the
+ * hand, the phone layout used with a finger, every control of the room's parts stands that large:
+ * boxes written in, lists to choose from, buttons and the rows of a menu are at least 44px tall,
+ * a button at least 44px wide, and a checkbox or a radio button is pressed by its label, 44px tall.
+ * That holds in a part marked data-own-mobile-layout too, which otherwise sizes its own controls
+ * for a phone, by its own width. A control marked touch-target keeps the size it is drawn at and is
+ * pressed through a larger place round it instead (at the end of this file). The phone layout used
+ * with a mouse, as a narrow window on a PC is, keeps the smaller sizes below, which a part sizing
+ * its own controls is left out of. The table's pieces are pressed and dragged by the table, at the
+ * size the table is drawn at.
+ */
+:root {
+  --touch-target: 44px;
+}
+
+/* What a part draws on a phone held in the hand, the phone layout used with a finger, where its
+   controls stand at least 44px as below: finger: fits a row of them to the room they then take. */
+@custom-variant finger (&:where(body.mobile-layout.touch-input *));
+
+body.mobile-layout:not(.touch-input)
+  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not(
+    [data-own-mobile-layout] *
+  ),
+body.mobile-layout:not(.touch-input)
+  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
+  select:not([data-own-mobile-layout] *),
+body.mobile-layout:not(.touch-input)
+  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
+  textarea:not([data-own-mobile-layout] *) {
+  min-height: 40px;
+}
+
+body.mobile-layout:not(.touch-input)
+  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
+  button:not(.material-icons):not([data-own-mobile-layout] *) {
+  min-height: 36px;
+}
+
+body.mobile-layout
+  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
+  input[type='checkbox']:not([data-own-mobile-layout] *),
+body.mobile-layout
+  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
+  input[type='radio']:not([data-own-mobile-layout] *) {
+  width: 20px;
+  height: 20px;
+}
+
+body.mobile-layout.touch-input
+  :is(
+    button,
+    summary,
+    select,
+    textarea,
+    [role='button'],
+    [role='tab'],
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+    label:has(> input[type='checkbox'], > input[type='radio']),
+    .ng-select .ng-select-container,
+    .ng-dropdown-panel .ng-option
+  ):not(game-table *, .material-icons, .touch-target) {
+  min-height: var(--touch-target);
+}
+
+body.mobile-layout.touch-input
+  :is(button, summary, [role='button'], [role='tab']):not(game-table *, .material-icons, .touch-target) {
+  min-width: var(--touch-target);
+}
+
+body.mobile-layout.touch-input context-menu li[data-context-menu-item] {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target);
+}
+
+/*
+ * A finger on a wider screen, a tablet's, keeps the layout drawn for a mouse; the rows of a menu
+ * and of the dice to judge are spaced out for it, and a long menu less so, to stay on the screen.
+ */
+body.touch-input judgement-candidates-modal li {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+body.touch-input judgement-candidates-modal li button {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+}
+
+body.touch-input context-menu li:not(:has(hr)) {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+  font-size: 14px;
+}
+
+body.touch-input context-menu:has(li:nth-child(13)) li:not(:has(hr)) {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  font-size: 13px;
+}
+
+/*
+ * A small control drawn where it cannot grow, as one over something else, is marked touch-target
+ * and takes presses 44 by 44px round its middle while it keeps the size it is drawn at. Beside
+ * another such control it reaches sideways only half the narrowest gap written between them, 2px,
+ * so neither takes a press on the edge of the other. The place pressed stops where a part that
+ * scrolls stops.
+ */
+body.touch-input .touch-target {
+  position: relative;
+}
+
+body.touch-input .touch-target::after {
+  content: '';
+  position: absolute;
+  inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+  inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
+}
+
+body.touch-input .touch-target:has(+ .touch-target)::after {
+  right: -1px;
+}
+
+body.touch-input .touch-target + .touch-target::after {
+  left: -1px;
+}

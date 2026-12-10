@@ -302,6 +302,7 @@ describe('PanelLayoutService', () => {
       useValue: {
         driver: heldDriver,
         asked: () => asked,
+        panelThicknessAt: (side: DockSide) => asked[side],
         tools: () => tools,
         isStowed: (side: DockSide) => stowed.includes(side),
         stow: (side: DockSide) => stowed.push(side),

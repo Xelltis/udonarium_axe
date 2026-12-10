@@ -11,7 +11,7 @@
   <div
     data-testid="list-detail-list"
     class="flex min-h-0 flex-col overflow-hidden *:min-h-0 *:flex-1"
-    [ngClass]="{ 'narrow:hidden': detailShown() && !stacked() }"
+    [ngClass]="stacked() ? '*:border-r-0' : detailShown() ? 'narrow:hidden' : 'narrow:*:border-r-0'"
   >
     <ng-content select="[uiList]" />
   </div>

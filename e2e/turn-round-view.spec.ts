@@ -25,6 +25,11 @@ test.describe('the turn order shrunk from the inventory', () => {
     await expect(strip).toBeVisible();
     const next = round.getByRole('button', { name: '次へ', exact: true });
     for (let turn = 0; turn < 4; turn++) await next.dispatchEvent('click');
+    // The notice that the view went to the piece whose turn it is stands at the foot of the screen,
+    // over the faces there, till it is put away.
+    const notice = page.getByTestId('snackbar').filter({ hasText: '手番のコマへ画面を移しました' });
+    await notice.getByRole('button', { name: '閉じる' }).click();
+    await expect(notice).toHaveCount(0);
     // The faces move to where they come to stand as the turn passes on.
     await panelAtRest(strip);
 
@@ -37,6 +42,8 @@ test.describe('the turn order shrunk from the inventory', () => {
         return box.y + box.height;
       })
       .toBeLessThanOrEqual(640);
+    const down = (await panel.locator('[data-testid="ui-panel"]').boundingBox())!;
+    expect(down.y + down.height).toBeLessThanOrEqual(640);
 
     const last = faces.nth(count - 1);
     const lastName = (await last.getAttribute('aria-label'))!.split(' / ')[0];

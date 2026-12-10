@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { NgClass, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -11,6 +11,7 @@ import {
   Injector,
   linkedSignal,
   signal,
+  type TemplateRef,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -18,6 +19,7 @@ import { FormsModule } from '@angular/forms';
 import { AlarmService } from '@axe/application/alarm/alarm.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
+import { ChatDraftService } from '@axe/application/chat/chat-draft.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
@@ -31,7 +33,7 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
-import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { type PanelHeaderControl, PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { sheetPanelBox } from '@axe/application/ui/sheet-panel';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VoteService } from '@axe/application/vote/vote.service';
@@ -48,6 +50,7 @@ import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ScenarioText, scenarioTextsMatching } from '@axe/domain/scenario-text/scenario-text';
+import { isDockBand } from '@axe/domain/ui/panel-dock';
 import { ChatBookmarkService } from '@axe/features/chat/chat-bookmark.service';
 import { ChatBookmarkListComponent } from '@axe/features/chat/chat-bookmark/chat-bookmark-list.component';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
@@ -66,6 +69,7 @@ import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stre
 import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component';
 import { ChatTabSettingComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-setting.component';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
+import { buildChatSettingsMenu } from '@axe/features/chat/chat-window/chat-settings-menu';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -90,6 +94,7 @@ const STREAM_CONTROL_ICON = 'forum';
   selector: 'chat-window',
   templateUrl: './chat-window.component.html',
   imports: [
+    NgClass,
     TextTooltipDirective,
     ChatTabComponent,
     FormsModule,
@@ -104,7 +109,7 @@ const STREAM_CONTROL_ICON = 'forum';
     ChatPaletteListComponent,
   ],
   host: {
-    class: 'block h-full min-h-0 min-w-0',
+    class: 'block h-full min-h-0 min-w-0 @container/chat',
     tabindex: '-1',
     '(keydown.control.arrowleft)': 'switchTabByKey($event, -1)',
     '(keydown.control.arrowright)': 'switchTabByKey($event, 1)',
@@ -118,6 +123,7 @@ const STREAM_CONTROL_ICON = 'forum';
 export class ChatWindowComponent {
   chatMessageService = inject(ChatMessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly drafts = inject(ChatDraftService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly panelService = inject(PanelService);
   private readonly roomPanels = inject(RoomPanelService);
@@ -140,6 +146,41 @@ export class ChatWindowComponent {
   private readonly injector = inject(Injector);
   /** How the panel the chat is drawn in is laid out: narrow, it writes in the box laid out for a slim window. */
   protected readonly bodyFit = injectPanelBodyFit();
+
+  /**
+   * The kind of edge the window is docked at, which it is laid out for as no floating window is: a
+   * column at a side, its tabs in a row of their own under the head, or a band at the top or the
+   * foot, its tabs in the head and the writing beside the log where the band is wide enough. Null
+   * while it floats, or fills a small screen.
+   */
+  protected readonly docked = computed<'column' | 'band' | null>(() => {
+    const side = this.panelService.dockedAt();
+    if (!side || this.isCompact()) return null;
+    return isDockBand(side) ? 'band' : 'column';
+  });
+
+  /**
+   * Whether the window is laid out as a floating window made low is: the writing beside the log, the
+   * tabs and the buttons in a column of their own before it. Never while it is docked.
+   */
+  protected readonly floatsLow = computed(() => this.bodyFit().low && !this.docked());
+
+  /** The tabs as the head of a chat docked in a band draws them (see `PanelService.headContent`). */
+  private readonly headTabs = viewChild<TemplateRef<unknown>>('headTabs');
+
+  /** Bumped as a line comes into any tab, so that the count of lines not seen yet is counted again. */
+  private readonly linesArrived = signal(0);
+
+  /**
+   * How many lines the tabs this reader may read hold that they have not seen yet, which the head of
+   * a docked chat counts, folded or not.
+   */
+  private readonly unseenLines = computed(() => {
+    this.linesArrived();
+    const tabs = this.visibleChatTabs();
+    for (const tab of tabs) this.objectChange.versionOf(tab.identifier)();
+    return tabs.reduce((sum, tab) => sum + tab.unreadLength, 0);
+  });
 
   private readonly _sendFrom = signal('Guest');
   get sendFrom(): string {
@@ -527,7 +568,9 @@ export class ChatWindowComponent {
       );
     });
     this.show(this._chatTabidentifier());
+    this.followDock();
     this.objectChange.messageAdded$.subscribe((event) => {
+      this.linesArrived.update((count) => count + 1);
       if (event.tabIdentifier !== this.chatTabidentifier) return;
       const message = this.objectStore.get<ChatMessage>(event.messageIdentifier);
       if (message && message.isSendFromSelf) {
@@ -541,7 +584,7 @@ export class ChatWindowComponent {
         }
         this.newMessageCount.update((c) => c + 1);
       }
-      if (this.isAutoScroll) this.chatTab()?.markForRead();
+      if (this.isAutoScroll && !untracked(this.panelService.folded)) this.chatTab()?.markForRead();
     }, this.destroyRef);
     this.objectChange.writingMessage$.subscribe((event) => {
       if (event.isSendFromSelf || event.tabIdentifier !== this.chatTabidentifier) return;
@@ -584,6 +627,7 @@ export class ChatWindowComponent {
       },
     });
     afterNextRender(() => {
+      this.takeDraftBack();
       queueMicrotask(() => this.scrollToBottom(true));
       if (this.panelService.scrollablePanel) {
         this.scrollListener = () => this.onScrollPositionChange();
@@ -592,12 +636,117 @@ export class ChatWindowComponent {
     });
     this.panelService.activated$.subscribe(() => this.onPanelShown(), this.destroyRef);
     this.destroyRef.onDestroy(() => {
+      this.drafts.keep(this.chatTabidentifier, this.typed());
       this.paletteLines.cancel();
       this.stopListeningForSearch();
       if (this.scrollListener && this.panelService.scrollablePanel) {
         this.panelService.scrollablePanel.removeEventListener('scroll', this.scrollListener);
       }
     });
+  }
+
+  /**
+   * Follows the edge the window is docked at, as no floating window does: the chat's buttons in the
+   * head of a docked chat (see `dockedControls`), its tabs there in a band, the count of lines not
+   * seen yet on it, and the lines that came while it was folded marked read once it is unfolded at
+   * the foot of the log. Docked, the chat runs to the edges of its frame, drawn flat on the island.
+   */
+  private followDock(): void {
+    this.panelService.flushWhenDocked.set(true);
+    effect(() => {
+      const docked = this.docked();
+      const controls = docked ? this.dockedControls() : [];
+      untracked(() => this.panelService.headerControls.set(controls));
+    });
+    effect(() => {
+      const tabs = this.docked() === 'band' ? (this.headTabs() ?? null) : null;
+      untracked(() => this.panelService.headContent.set(tabs));
+    });
+    effect(() => {
+      const unseen = this.docked() ? this.unseenLines() : 0;
+      untracked(() => this.panelService.unseen.set(unseen));
+    });
+    let wasFolded = untracked(this.panelService.folded);
+    effect(() => {
+      const folded = this.panelService.folded();
+      if (wasFolded && !folded) {
+        afterNextRender(() => (this.isNearBottom() ? this.scrollToBottom(true) : this.refreshNearBottom()), {
+          injector: this.injector,
+        });
+      }
+      wasFolded = folded;
+    });
+  }
+
+  /**
+   * The chat's buttons as the head of a docked chat draws them, in place of the row of its tabs:
+   * search, the marks on lines with how many there are, a vote and an alarm for whoever may call
+   * them, and the settings.
+   */
+  private readonly dockedControls = computed<readonly PanelHeaderControl[]>(() => [
+    {
+      icon: 'search',
+      label: this.t('feature.chat.search.open'),
+      active: this.searchOpen(),
+      press: () => this.toggleSearch(),
+    },
+    {
+      icon: 'bookmarks',
+      label: this.t('feature.chat.bookmark.open'),
+      active: this.bookmarksOpen(),
+      count: this.bookmarkCount(),
+      press: () => this.toggleBookmarks(),
+    },
+    ...(this.mayCallVoteOrAlarm()
+      ? [
+          {
+            icon: 'group',
+            label: this.t('feature.chat.window.voteButton'),
+            active: false,
+            press: () => this.showVoteMenu(),
+          },
+          {
+            icon: 'alarm',
+            label: this.t('feature.chat.window.alarmButton'),
+            active: false,
+            press: () => this.showAlarmMenu(),
+          },
+        ]
+      : []),
+    {
+      icon: 'settings',
+      label: this.t('feature.chat.window.settingsTooltip'),
+      active: false,
+      press: (button?: HTMLElement) => this.openSettingsMenu(button),
+    },
+  ]);
+
+  /** Opens the chat's settings as a menu hanging from the button pressed, or at the pointer without one. */
+  private openSettingsMenu(button?: HTMLElement): void {
+    const box = button?.getBoundingClientRect();
+    const at = box ? { x: box.left, y: box.bottom } : this.pointerDeviceService.pointers[0];
+    const menu = buildChatSettingsMenu(
+      this.paletteUnderInput(),
+      {
+        onTabSetting: () => this.showTabSetting(),
+        onDiceTableSetting: () => this.showDiceTableSetting(),
+        onChatSetting: () => this.showChatSetting(),
+        onTogglePaletteUnderInput: () => this.togglePaletteUnderInput(),
+      },
+      this.t
+    );
+    this.contextMenuService.open(at, menu, this.t('feature.chat.window.settingsTooltip'));
+  }
+
+  /**
+   * Puts back in the input the line a window showing the same tab was closed with half written
+   * (see `ChatDraftService`), unless something is in it already.
+   */
+  private takeDraftBack(): void {
+    const input = this.chatInput();
+    if (!input || input.text) return;
+    const draft = this.drafts.take(this.chatTabidentifier);
+    if (draft) input.text = draft;
   }
 
   /**
@@ -676,7 +825,7 @@ export class ChatWindowComponent {
   /** Marks the tab read and, where asked, moves the log to its foot, once for every ask of one tick. */
   private readonly settleAtBottom = coalesce(() => {
     const movesScroll = this.movesScrollOnSettle;
-    this.chatTab()?.markForRead();
+    if (!untracked(this.panelService.folded)) this.chatTab()?.markForRead();
     this.objectChange.notifyChanged(this.chatTabidentifier);
     this.isAutoScroll = false;
     if (movesScroll && this.panelService.scrollablePanel) {

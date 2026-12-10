@@ -3,10 +3,17 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { FEATURE_SECTIONS, FeatureSection, featureSectionKey } from '@axe/domain/ui/feature-catalog';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import { isMenuGroupView, MenuEntryView, MenuNodeView } from '@axe/features/menu/menu-command.service';
+import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** An entry right-clicked in the sheet, with the click, for whoever offers something to do with it. */
 export interface MenuSheetEntryMenu {
+  readonly event: MouseEvent;
+  readonly entry: MenuEntryView;
+}
+
+/** An entry of the sheet pressed, with the press, for the keys held as it was. */
+export interface MenuSheetEntryPress {
   readonly event: MouseEvent;
   readonly entry: MenuEntryView;
 }
@@ -23,7 +30,7 @@ export interface MenuSheetEntryMenu {
   selector: 'menu-sheet',
   templateUrl: './menu-sheet.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, TranslocoModule],
+  imports: [NgTemplateOutlet, TranslocoModule, CommandMarkComponent],
   host: { class: 'block' },
 })
 export class MenuSheetComponent {
@@ -40,7 +47,7 @@ export class MenuSheetComponent {
   /** What an entry or a small menu is called just now. */
   readonly labelOf = input.required<(node: MenuNodeView) => string>();
 
-  readonly press = output<MenuEntryView>();
+  readonly press = output<MenuSheetEntryPress>();
   readonly groupToggle = output<string>();
   readonly entryMenu = output<MenuSheetEntryMenu>();
   readonly searchRequest = output<void>();

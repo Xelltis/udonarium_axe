@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { waitAppReady } from './helpers';
+import { connectionPanel, waitAppReady } from './helpers';
 
 test.describe('the change-icon modal (file-selector)', () => {
   test('closes the file-selector with the modal’s × button, and on a click outside the modal (on the backdrop)', async ({
     page,
   }) => {
     await waitAppReady(page);
+    await connectionPanel(page);
     // The avatar image in peer-menu (title="アイコンを変更する"), or a button with the same aria-label.
     const trigger = page.locator('peer-menu [title="アイコンを変更する"], peer-menu [aria-label="アイコンを変更する"]');
     await trigger.first().click();

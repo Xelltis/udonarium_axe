@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   CHARACTER_PANELS,
+  isStandingRoomPanel,
   panelLabelKey,
   ROOM_PANELS,
   roomPanelNamed,
@@ -31,6 +32,20 @@ describe('the panels that can be opened by name', () => {
         expect(typeof held, `${lang}: ${panelLabelKey(panel)}`).toBe('string');
       }
     }
+  });
+});
+
+describe('isStandingRoomPanel', () => {
+  it('takes every panel of the room by the name it goes by now, those no arrangement holds among them', () => {
+    expect(isStandingRoomPanel('inventory')).toBe(true);
+    expect(isStandingRoomPanel('characterImport')).toBe(true);
+    expect(isStandingRoomPanel('panelLayouts')).toBe(true);
+  });
+
+  it('refuses a name a panel used to go by, a panel of a character and a name no panel goes by', () => {
+    expect(isStandingRoomPanel('aiGm')).toBe(false);
+    expect(isStandingRoomPanel('sheet')).toBe(false);
+    expect(isStandingRoomPanel('noSuchPanel')).toBe(false);
   });
 });
 

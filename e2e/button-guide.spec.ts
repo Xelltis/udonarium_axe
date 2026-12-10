@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openPanelFrom, openSeatDisplay, waitAppReady, whenAnimationsEnd } from './helpers';
+import { closeFabMenu, openPanelFrom, openScreenSettings, waitAppReady, whenAnimationsEnd } from './helpers';
 
 /** Every button in the drawer and on the toolbar says what it is at once, and goes quiet again. */
 test.describe('showing the names of the buttons all at once', () => {
@@ -44,11 +44,53 @@ test.describe('showing the names of the buttons all at once', () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test('names what a small menu of the menu docked at the left holds once it is opened, every name in front of the chat window, and goes quiet once one is pressed', async ({
+    page,
+  }) => {
+    await ready(page);
+    const menu = page.getByTestId('fab-menu');
+    await closeFabMenu(page);
+    const button = (await page.getByTestId('fab-toggle').boundingBox())!;
+    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(124, 460, { steps: 12 });
+    await page.mouse.move(4, 400, { steps: 4 });
+    await expect(page.getByTestId('panel-dock-band')).toBeVisible();
+    await page.mouse.up();
+    await expect(menu).toHaveAttribute('data-docked-tool', 'left');
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+    await page.keyboard.press('?');
+    await expect(menu.getByTestId('button-guide-label').filter({ hasText: 'キャラクター' })).toBeVisible();
+    await expect(menu.getByTestId('button-guide-label').filter({ hasText: 'インベントリ' })).toHaveCount(0);
+
+    await whenAnimationsEnd(page);
+    const hidden = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid="fab-menu"] [data-testid="button-guide-label"]')]
+          .filter((label) => {
+            const rect = label.getBoundingClientRect();
+            return !label.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+          })
+          .map((label) => label.textContent?.trim())
+      );
+    await expect.poll(hidden).toEqual([]);
+
+    await menu.getByTestId('fab-entry-character').click();
+    const small = page.getByTestId('fab-submenu-character');
+    await expect(small.getByTestId('button-guide-label').filter({ hasText: 'インベントリ' })).toBeVisible();
+    await expect(page.getByTestId('shortcut-sheet')).toBeVisible();
+
+    await openPanelFrom(page, small.getByTestId('fab-entry-inventory'));
+    await expect(page.getByTestId('shortcut-sheet')).toHaveCount(0);
+    await expect(menu.getByTestId('button-guide-label')).toHaveCount(0);
+  });
+
   test('shows the names from a ? added to the toolbar in the menu editor, and from the ? key once it is out of the FAB', async ({
     page,
   }) => {
     await ready(page);
-    const display = await openSeatDisplay(page);
+    const display = await openScreenSettings(page);
     await openPanelFrom(page, display.getByTestId('fab-entry-menuEditor'));
     const editor = page.locator('ui-panel').filter({ has: page.getByTestId('menu-editor-rows') });
 

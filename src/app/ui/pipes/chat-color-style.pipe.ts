@@ -96,6 +96,18 @@ export function chatColorContrast(color: string, bubble: string, theme: 'light' 
   return contrastRatio(relativeLuminance(text), relativeLuminance(shown));
 }
 
+/**
+ * The colour a speaker's name is written in straight on the page rather than on a bubble: the
+ * colour itself where it can be made out on the page's own ground, and null where it cannot, for
+ * the page's own text colour to stand in. The colour is never changed, as on a bubble.
+ */
+export function readableOnPage(color: string, theme: 'light' | 'dark', base?: number): string | null {
+  const text = parseHexColor(color);
+  if (!text) return null;
+  const page = lchToRgb({ tone: base ?? chatBubbleBaseTone(theme), chroma: 0, hue: 0 });
+  return contrastRatio(relativeLuminance(text), relativeLuminance(page)) >= CHAT_WARN_RATIO ? color : null;
+}
+
 /** Converts an `rgb(r,g,b)` colour as written by `rgbToCss` to `#rrggbb`; anything else is returned unchanged. */
 export function cssToHex(css: string): string {
   const match = /rgb\((\d+),(\d+),(\d+)\)/.exec(css);

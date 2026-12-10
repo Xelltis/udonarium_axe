@@ -84,6 +84,7 @@ import {
   shownChangeDetail,
 } from '@axe/features/controller/remote-controller/remote-controller-helpers';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { askPanelNarrowBelow, injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -102,6 +103,12 @@ const SLOT_LABEL_KEYS: Record<ResourceSlot, string> = {
 
 /** How soon a second click on the same palette line counts with the first, sending the line. */
 const PALETTE_DOUBLE_CLICK_MS = 400;
+
+/**
+ * How wide the body of the panel is at the least for the controller to stand its means of sending
+ * beside the pieces to aim at, in px: the column of the one, 22em, and room to read the other's rows.
+ */
+const SIDE_BY_SIDE_FROM_PX = 600;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -137,6 +144,13 @@ export class RemoteControllerComponent {
   }
 
   protected readonly isCompact = inject(ViewportService).isCompact;
+  private readonly panelFit = injectPanelBodyFit();
+  /**
+   * Whether the controller is laid out as on a phone: its means of sending over a switch between the
+   * pieces to aim at, the buffs and the resources, one of them shown at a time. So it is on a phone,
+   * and in a panel too narrow to stand the two side by side (`SIDE_BY_SIDE_FROM_PX`).
+   */
+  protected readonly stacked = computed(() => this.isCompact() || this.panelFit().narrow);
   readonly chatMessageService = inject(ChatMessageService);
   private readonly characterMacro = inject(CharacterMacroService);
   private readonly speakers = inject(ChatSpeakerService);
@@ -270,6 +284,7 @@ export class RemoteControllerComponent {
   }
 
   constructor() {
+    askPanelNarrowBelow(() => SIDE_BY_SIDE_FROM_PX);
     // Made a guest meanwhile, the seat may no longer write what this panel writes.
     closeWhenOffTheTable();
     // The title names the piece as this seat is told it, so it follows the piece and the seat's role.

@@ -80,8 +80,60 @@ export interface DockHost extends DockableFrame {
  */
 export interface DockTool extends DockHost {
   toolName(): string;
+  /**
+   * What the tool is called where it is shown by name, as the strip of a column or a band put away
+   * lists what is docked there; empty for a tool with no name to show.
+   */
+  toolTitle(): string;
   toolHeight(): number;
   toolWidth(): number;
+  /**
+   * Whether the tool's height and width read (see `toolHeight`) are those it is laid out at as it is
+   * drawn now: docked where it is, as wide as it is made there, and folded or not as it is. Not so
+   * between its being drawn anew and its being measured so. Read as a signal.
+   */
+  isLaidOutAsDrawn(): boolean;
+  /**
+   * Whether the tool is folded away to the head it is drawn with where it is docked as a hand folded
+   * it, which is remembered, read as a signal: never one that floats, one drawn with no head, nor one
+   * folded for room (see `foldForRoom`).
+   */
+  isHeadFolded(): boolean;
+  /**
+   * Folds the docked tool away to its head, or unfolds it, as a hand does: one folded for room is
+   * folded so no longer. One that floats, or is drawn with no head, stays as it is, but for a tool
+   * with a fold of its own (see `DockToolFold`) folded for room, which this unfolds.
+   */
+  foldToHead(folded: boolean): void;
+  /**
+   * Whether the docking code may fold the docked tool away to make room for a panel at its edge (see
+   * `foldForRoom`): one drawn with a head, or with a fold of its own as a toolbar is, that is not
+   * folded now. Read as a signal.
+   */
+  mayFoldForRoom(): boolean;
+  /**
+   * Folds the docked tool away to make room for a panel at its edge, as no hand did: it is not
+   * remembered folded, and is unfolded again once the room is free, unless a hand has folded or
+   * unfolded it since. One that may not be (see `mayFoldForRoom`) stays as it is.
+   */
+  foldForRoom(): void;
+  /** Whether the tool stands folded away for room (see `foldForRoom`), and not by a hand; read as a signal. */
+  isFoldedForRoom(): boolean;
+  /** How far along its edge the tool was laid out before it was last folded away for room. */
+  lengthBeforeRoom(): number;
+}
+
+/**
+ * The fold a tool drawn with no head has of its own, as a toolbar folds down to its title, which the
+ * docking code folds the tool away by to make room for a panel (see `DockTool.foldForRoom`).
+ */
+export interface DockToolFold {
+  /** Whether the tool is folded, by a hand or for room; read as a signal. */
+  folded(): boolean;
+  /** Whether the tool is folded for room alone, and not by a hand; read as a signal. */
+  foldedForRoom(): boolean;
+  /** Folds the tool away for room, or unfolds it where it is folded for room alone. */
+  foldForRoom(folded: boolean): void;
 }
 
 /** Whether a frame docked is a tool known by a name, which an arrangement of the windows may dock again. */
@@ -100,8 +152,9 @@ export interface PanelDockDriver {
    * docked on: at the place along the edge nearest the pointer, or into the panel under it as a tab
    * where the edge has no room for one more; none away from an edge. Over the mark shown at an edge
    * it may land at (see `markedSides`), it is at that edge. A tool, given with the size it is laid
-   * out at, lands only where there is room for it, and never into what stands there as a tab. Read
-   * as a signal, it is followed as panels come and go.
+   * out at, lands at the place nearest the pointer however little room is left, the edge running on
+   * to be scrolled along, and never into what stands there as a tab. Read as a signal, it is followed
+   * as panels come and go.
    */
   landingAt(
     x: number,
@@ -122,8 +175,8 @@ export interface PanelDockDriver {
    * bar where `folded` asks and it may be (see `mayFold`). `before` is the box it floats at once it
    * comes away again. A column is opened as wide as that box where none stands, and the unfolded
    * panels at the edge are shared evenly again. Answers whether it docked: not where the frame may
-   * not be docked just now, nor where the edge has no room left for it beside what stands there
-   * (see `dockFits`).
+   * not be docked just now, nor, for a panel, where the edge has no room left for it beside what
+   * stands there (see `dockFits`). A tool is docked however little room is left.
    */
   dock(host: DockHost, at: DockSide | DockPlace, before: PanelBox, folded?: boolean): boolean;
   /** Takes a docked frame off its column to float at a box, in front of the other panels. */

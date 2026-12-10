@@ -112,6 +112,20 @@ describe('GameCharacter', () => {
       expect(arm.location.name).toBe('table');
     });
 
+    it('is a part of nothing where what it is written down as a part of has gone, and goes as a body', () => {
+      const body = GameCharacter.create('竜', 3, '');
+      body.setLocation('table');
+      const arm = partOf(body);
+      body.ridingOn = 'gone';
+      body.rideSeat = 'part';
+
+      expect(body.isWrittenAsPart).toBe(false);
+
+      body.setLocation('graveyard');
+
+      expect(arm.location.name).toBe('graveyard');
+    });
+
     it('takes none along for a part, which goes alone', () => {
       const body = GameCharacter.create('竜', 3, '');
       body.setLocation('table');

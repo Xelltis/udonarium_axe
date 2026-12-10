@@ -68,8 +68,9 @@ export class DraggableDirective {
   /**
    * The window stopped changing shape, and what it pushed about has come to rest.
    *
-   * A host that writes down where a thing sits listens for this as well as for the end of a
-   * drag: a window resized around a widget moves it just as surely as a hand does.
+   * A host that draws a thing from where it was left listens for this to draw it again for the
+   * window it now has. Where it was left is kept: only a hand moving it changes that, so a window
+   * made narrow for a while gives it back once it is wide again.
    */
   readonly onsettle = output<void>({ alias: 'draggable.settled' });
   /**
@@ -89,6 +90,15 @@ export class DraggableDirective {
   private callbackOnResize = () => {
     this.adjustPosition();
     this.settleLater();
+  };
+  /**
+   * Keeps the browser from carrying off what lies under the pointer, an image, a link or words
+   * picked out, while the element is being carried: the browser looks for that where the pointer
+   * went down once it has moved, where the element carried there may no longer stand, and once it
+   * carries anything off the pointer is taken from the drag.
+   */
+  private callbackOnNativeDrag = (e: DragEvent) => {
+    if (this.begun && e.cancelable) e.preventDefault();
   };
   private callbackOnOrientationChange = () =>
     setTimeout(() => {
@@ -126,6 +136,7 @@ export class DraggableDirective {
 
   private initialize() {
     this.input = new InputHandler(this.elementRef.nativeElement);
+    this.elementRef.nativeElement.ownerDocument.addEventListener('dragstart', this.callbackOnNativeDrag, true);
     window.addEventListener('resize', this.callbackOnResize, false);
     window.addEventListener('orientationchange', this.callbackOnOrientationChange, false);
     this.input.onStart = (e) => this.onInputStart(e);
@@ -173,6 +184,7 @@ export class DraggableDirective {
    */
   destroy() {
     this.settleLater.cancel();
+    this.elementRef.nativeElement.ownerDocument.removeEventListener('dragstart', this.callbackOnNativeDrag, true);
     window.removeEventListener('resize', this.callbackOnResize, false);
     window.removeEventListener('orientationchange', this.callbackOnOrientationChange, false);
     if (this.input) this.input.destroy();
@@ -203,7 +215,7 @@ export class DraggableDirective {
 
   /**
    * Marks the element as dragged once the hand has moved it, and makes the way the tools over the
-   * table drew it down out of one another's way (see `TableToolSpread`) part of where it stands: it
+   * table drew it out of one another's and the panels' way (see `TableToolSpread`) part of where it stands: it
    * goes on from where it was seen, not from where it was put.
    */
   private takeUpShift(): void {
@@ -211,9 +223,13 @@ export class DraggableDirective {
     if (element.hasAttribute(DRAGGED_ATTRIBUTE)) return;
     element.setAttribute(DRAGGED_ATTRIBUTE, '');
     const shift = shiftOf(element);
-    if (shift === 0) return;
+    if (shift.x === 0 && shift.y === 0) return;
     element.style.translate = '';
-    this.startPosition = { ...this.startPosition, y: this.startPosition.y + shift };
+    this.startPosition = {
+      ...this.startPosition,
+      x: this.startPosition.x + shift.x,
+      y: this.startPosition.y + shift.y,
+    };
   }
 
   private onInputMove(e: MouseEvent | TouchEvent) {

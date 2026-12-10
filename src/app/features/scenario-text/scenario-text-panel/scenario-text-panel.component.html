@@ -95,6 +95,7 @@
     </div>
     @if (importing()) {
       <div
+        data-panel-ground
         class="border-ui-border-panel bg-ui-elevated flex shrink-0 flex-col gap-1.5 border-b border-solid p-2 text-[12px]"
         data-testid="scenario-text-import-box"
       >
@@ -127,7 +128,7 @@
     }
     <div class="flex min-h-0 flex-1 flex-col @[620px]:flex-row">
       <div
-        class="border-ui-border-panel min-h-28 shrink-0 overflow-y-auto border-solid p-1.5 @[620px]:max-h-none! @[620px]:w-60 @[620px]:border-r"
+        class="border-ui-border-panel min-h-28 shrink-0 overflow-y-auto border-solid p-1.5 @[620px]:max-h-none! @[620px]:w-60 @[620px]:not-last:border-r"
         [class.max-h-[35%]]="pickedText() !== null"
         [class.flex-1]="pickedText() === null"
       >

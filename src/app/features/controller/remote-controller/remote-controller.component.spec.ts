@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BattleLaunchService } from '@axe/application/battle/battle-launch.service';
 import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
@@ -38,6 +39,7 @@ import { expectClosesForAGuest } from '@axe/testing/closes-for-a-guest';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
 
 describe('RemoteControllerComponent', () => {
   let component: RemoteControllerComponent;
@@ -1036,5 +1038,94 @@ describe('RemoteControllerComponent', () => {
       await vi.waitFor(() => expect(warn).toHaveBeenCalled());
       expect(component.gameType).toBe(before);
     });
+  });
+});
+
+describe('RemoteControllerComponent in a panel', () => {
+  const fit = signal({ narrow: false, low: false });
+  const asked: number[] = [];
+  let fixture: ComponentFixture<RemoteControllerComponent>;
+
+  beforeEach(async () => {
+    PeerCursor.createMyCursor();
+    fit.set({ narrow: false, low: false });
+    asked.length = 0;
+    TestBed.configureTestingModule({
+      imports: [RemoteControllerComponent],
+      providers: [
+        ...TEST_PROVIDERS,
+        {
+          provide: PanelBody,
+          useValue: {
+            fit,
+            askNarrowBelow: (width: number) => {
+              asked.push(width);
+              return () => {};
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(RemoteControllerComponent);
+    fixture.detectChanges();
+  });
+
+  function part(id: string): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  }
+
+  function shown(id: string): boolean {
+    return !part(id)!.hidden;
+  }
+
+  function layOut(narrow: boolean): void {
+    fit.set({ narrow, low: false });
+    fixture.detectChanges();
+  }
+
+  it('asks its panel to be laid out narrow below the width its two columns stand side by side in', () => {
+    expect(asked).toEqual([600]);
+  });
+
+  it('stands the buffs, the resources and the pieces to aim at side by side in a wide panel', () => {
+    layOut(false);
+
+    expect(part('remote-section-targets')).toBeNull();
+    expect([shown('remote-buff-section'), shown('remote-resource-section'), shown('remote-targets')]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it('shows one of them at a time behind a switch in a narrow panel, the pieces to aim at first', () => {
+    layOut(true);
+
+    expect([shown('remote-buff-section'), shown('remote-resource-section'), shown('remote-targets')]).toEqual([
+      false,
+      false,
+      true,
+    ]);
+
+    part('remote-section-buff')!.click();
+    fixture.detectChanges();
+
+    expect([shown('remote-buff-section'), shown('remote-resource-section'), shown('remote-targets')]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('opens behind the switch a section folded while the panel was wide', () => {
+    fixture.componentInstance.buffSectionOpen.set(false);
+    layOut(false);
+    const folded = part('remote-buff-section')!.textContent;
+
+    layOut(true);
+    part('remote-section-buff')!.click();
+    fixture.detectChanges();
+
+    expect(part('remote-buff-section')!.textContent!.length).toBeGreaterThan(folded!.length);
   });
 });

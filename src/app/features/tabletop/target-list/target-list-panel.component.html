@@ -1,4 +1,8 @@
-<div class="bg-ui-panel text-ui-text flex h-full flex-col overflow-y-auto p-2" data-testid="target-list">
+<div
+  data-panel-ground
+  class="bg-ui-panel text-ui-text flex h-full flex-col overflow-y-auto p-2"
+  data-testid="target-list"
+>
   @for (section of sections(); track section.side) {
     <div class="text-ui-muted my-1 px-1 text-[11px] font-bold">
       {{ 'feature.tabletop.targetList.side_' + section.side | transloco }}
@@ -6,7 +10,7 @@
     @for (row of section.rows; track row.piece.identifier) {
       <button
         type="button"
-        class="rounded-ui-sm border-ui-border-panel hover:bg-ui-menu-hover mb-1 flex min-h-10 w-full cursor-pointer items-center gap-2 border border-solid bg-transparent px-2 text-left"
+        class="rounded-ui-sm border-ui-border-panel hover:bg-ui-menu-hover mx-0 mb-1 flex min-h-10 w-full cursor-pointer items-center gap-2 border border-solid bg-transparent px-2 text-left"
         [class.bg-ui-accent-bg]="row.targeted"
         [class.border-ui-accent]="row.targeted"
         [attr.aria-pressed]="row.targeted"

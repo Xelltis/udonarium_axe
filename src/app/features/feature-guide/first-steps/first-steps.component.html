@@ -38,16 +38,19 @@
       <ol class="m-0 flex list-none flex-col gap-1.5 p-0">
         @for (step of view.firstSteps(); track step.key; let index = $index) {
           <li
-            class="narrow:flex-wrap narrow:gap-y-1 flex items-start gap-2"
+            class="narrow:flex-wrap narrow:gap-y-1 finger:gap-3 flex items-start gap-2"
             [attr.data-testid]="'first-step-' + step.id"
           >
-            <input
-              type="checkbox"
-              class="mt-0.5 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
-              [checked]="steps.isDone(step.key)"
-              [attr.aria-label]="('feature.featureGuide.firstSteps.done' | transloco) + ': ' + step.title"
-              (change)="steps.toggleDone(step.key)"
-            />
+            <!-- The box is pressed by the label round it, which a finger is given 44px of. -->
+            <label class="finger:-m-3 finger:-mt-2.5 finger:p-3 mt-0.5 flex shrink-0 cursor-pointer">
+              <input
+                type="checkbox"
+                class="cursor-pointer [accent-color:var(--ui-accent)]"
+                [checked]="steps.isDone(step.key)"
+                [attr.aria-label]="('feature.featureGuide.firstSteps.done' | transloco) + ': ' + step.title"
+                (change)="steps.toggleDone(step.key)"
+              />
+            </label>
             <div class="narrow:min-w-[8em] min-w-0 flex-1">
               <div class="text-[12px] font-semibold" [class.text-ui-dim]="steps.isDone(step.key)">
                 {{ index + 1 }}. {{ step.title }}
