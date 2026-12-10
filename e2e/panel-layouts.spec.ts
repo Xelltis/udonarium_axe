@@ -7,17 +7,22 @@ function frameOf(page: Page, selector: string): Locator {
   return page.locator('ui-panel', { has: page.locator(selector) }).getByTestId('ui-panel');
 }
 
+/** How far in from the right edge of the screen the panel of the arrangements is carried, short of docking it there. */
+const EDGE_KEPT_PX = 24;
+
 /**
- * Opens the panel the arrangements are kept from, and carries it off to the right: it opens over
- * the bars of the panels opened before it, which the test goes on to take hold of.
+ * Opens the panel the arrangements are kept from, and carries it over to the right, short of the
+ * edge it would be docked at: it may open over the bars of the panels opened before it, which the
+ * test goes on to take hold of.
  */
 async function openLayouts(page: Page): Promise<Locator> {
   const display = await openSeatDisplay(page);
   await openPanelFrom(page, display.getByTestId('fab-panel-layouts'));
   await closeFabMenu(page);
   const frame = frameOf(page, 'panel-layout-panel');
-  await boxOf(frame);
-  await dragBy(page, frame, { x: 640, y: 40 });
+  const opened = await boxOf(frame);
+  const right = page.viewportSize()!.width - EDGE_KEPT_PX;
+  await dragBy(page, frame, { x: right - (opened.x + opened.width), y: 40 });
   await boxOf(frame);
   return page.getByTestId('panel-layout-panel');
 }

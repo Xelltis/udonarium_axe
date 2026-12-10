@@ -2,6 +2,17 @@ import { expect, Locator, Page, test } from '@playwright/test';
 
 import { closeFabMenu, dragDockEdge, takeSeat, waitAppReady } from './helpers';
 
+/**
+ * How far the island an edge is drawn as stands in from the edges of the screen, and the table in from
+ * the island, in px.
+ */
+const ISLAND_GAP = 8;
+
+/** Where the island an edge is drawn as stands, the tools docked there standing on it. */
+async function islandAt(page: Page, side: 'left' | 'right' | 'top' | 'bottom'): Promise<Box> {
+  return (await page.locator(`[data-testid="panel-dock-island"][data-side="${side}"]`).boundingBox())!;
+}
+
 /** Takes hold of a tool at a point of it, carries it to a point near an edge of the screen, and lets it go there. */
 async function carryTo(page: Page, grip: Locator, to: { x: number; y: number }): Promise<void> {
   const box = (await grip.boundingBox())!;
@@ -112,11 +123,13 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await carryTo(page, bar.getByText('GMツール'), { x: 640, y: 2 });
 
-    await expect.poll(async () => (await bar.boundingBox())?.y).toBe(0);
+    await expect.poll(async () => (await bar.boundingBox())?.y).toBe(ISLAND_GAP);
     const docked = (await bar.boundingBox())!;
-    expect(docked.x).toBe(0);
+    const island = await islandAt(page, 'top');
+    expect(docked.x).toBeGreaterThanOrEqual(island.x);
+    expect(docked.x + docked.width).toBeLessThanOrEqual(island.x + island.width);
     expect(docked.width).toBeCloseTo(Math.min(floating.width, page.viewportSize()!.width), 0);
-    await expect.poll(async () => (await table.boundingBox())?.y).toBeCloseTo(docked.height, 0);
+    await expect.poll(async () => (await table.boundingBox())?.y).toBeCloseTo(island.height + 2 * ISLAND_GAP, 0);
 
     await bar.getByText('GMツール').click({ button: 'right' });
     await page.locator('context-menu').getByText('ドッキング解除').click();
@@ -136,7 +149,7 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await bar.getByText('GMツール').click({ button: 'right' });
     await page.locator('context-menu').getByText('下にドッキング', { exact: true }).click();
-    await expect.poll(async () => bottomOf(await bar.boundingBox())).toBeCloseTo(height, 0);
+    await expect.poll(async () => bottomOf(await bar.boundingBox())).toBeCloseTo(height - ISLAND_GAP, 0);
 
     await page.locator('gm-toolbar button[title="ペルソナ（プレイヤー視点でレビュー）"]').click();
     const personas = page.locator('gm-toolbar .persona-dropdown');
@@ -156,14 +169,14 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await carryTo(page, button, { x: 4, y: 400 });
 
-    await expect.poll(async () => (await menu.boundingBox())?.x).toBe(0);
+    await expect.poll(async () => (await menu.boundingBox())?.x).toBe(ISLAND_GAP);
     await expect(page.getByTestId('fab-entry-media')).toBeVisible();
-    const column = (await menu.boundingBox())!;
-    await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(column.width, 0);
+    const column = await islandAt(page, 'left');
+    await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(column.x + column.width + ISLAND_GAP, 0);
 
     await page.getByTestId('fab-entry-media').click();
     const small = page.getByTestId('fab-submenu-media');
-    await expect.poll(async () => (await small.boundingBox())?.x).toBeGreaterThanOrEqual(column.width);
+    await expect.poll(async () => (await small.boundingBox())?.x).toBeGreaterThanOrEqual(column.x + column.width);
     await pressWhereDrawn(page, small.getByTestId('fab-entry-jukebox'));
     await expect(page.locator('jukebox')).toBeVisible({ timeout: 10000 });
     await expect(small).toHaveCount(0);
@@ -172,7 +185,7 @@ test.describe('docking a tool at an edge of the screen', () => {
     await expect(page.getByTestId('fab-entry-media')).toBeVisible();
     const offered = page.locator('context-menu');
     await expect(offered.getByText('ドッキング解除')).toBeVisible();
-    await page.mouse.click(column.width + 300, 300);
+    await page.mouse.click(column.x + column.width + 300, 300);
     await expect(offered).toHaveCount(0);
 
     const grip = (await button.boundingBox())!;
@@ -196,8 +209,8 @@ test.describe('docking a tool at an edge of the screen', () => {
     await page.getByTestId('fab-toggle').click({ button: 'right' });
     await page.locator('context-menu').getByText('下にドッキング', { exact: true }).click();
 
-    await expect.poll(async () => bottomOf(await menu.boundingBox())).toBeCloseTo(height, 0);
-    const band = (await menu.boundingBox())!;
+    await expect.poll(async () => bottomOf(await menu.boundingBox())).toBeCloseTo(height - ISLAND_GAP, 0);
+    const band = await islandAt(page, 'bottom');
 
     await page.getByTestId('fab-entry-media').click();
     const small = page.getByTestId('fab-submenu-media');

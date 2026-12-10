@@ -172,11 +172,14 @@ export async function spotOnShape(of: Locator): Promise<{ x: number; y: number }
 
 /**
  * Right-clicks a piece on the table with the mouse, at a point where the press is the piece's, which
- * brings up its menu. Waits for there to be such a point, as a piece just made is not picked until
- * the table has taken it in, and for a press just made by this to be too old to make a double tap
- * with this one, and leaves the pointer there.
+ * brings up its menu. The pointer is taken off the table first (see `pointerOff`), as a hand reaching
+ * for the piece leaves the one it rested on, whose detail may stand over this one. Waits for there to
+ * be such a point, as a piece just made is not picked until the table has taken it in, and for a
+ * press just made by this to be too old to make a double tap with this one, and leaves the pointer
+ * there.
  */
 export async function rightClickPiece(piece: Locator): Promise<void> {
+  await pointerOff(piece.page());
   const isCharacter = await piece.evaluate((element) => element.tagName === 'GAME-CHARACTER');
   let spot: { x: number; y: number } | null = null;
   if (isCharacter) {

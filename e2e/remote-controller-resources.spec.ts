@@ -29,6 +29,9 @@ test.describe('the values and resources the remote controller shows', () => {
     // Panels can open over one another, so the press is sent straight to the checkbox.
     await section.locator('label:has(input[data-resource="器用度"])').dispatchEvent('click');
     await expect(section.locator('input[data-resource="器用度"]')).not.toBeChecked();
+    // The settings are put away, as they may stand over the piece the remote controller is opened from.
+    await page.locator('ui-panel', { has: section }).getByTestId('panel-close').first().dispatchEvent('click');
+    await expect(section).toHaveCount(0);
 
     const remote = await openRemote(page);
     const choices = remote.locator('input[name="controller"]');
@@ -38,6 +41,7 @@ test.describe('the values and resources the remote controller shows', () => {
     await expect(remote).toContainText('HP');
     await expect(remote).not.toContainText('器用度');
 
+    await openPanel(page, '部屋設定');
     await section.getByTestId('controller-resources-show-all').dispatchEvent('click');
 
     await expect(remote.locator('input[name="controller"][value="器用度"]')).toBeAttached();
