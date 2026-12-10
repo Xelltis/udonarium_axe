@@ -629,7 +629,6 @@ describe('FabDrawerComponent', () => {
     const within = (testId: string) => sheet()?.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`) ?? null;
     const toggle = () => root.querySelector<HTMLButtonElement>('[data-testid="fab-toggle"]')!;
 
-    /** Draws the menu for a browser that has kept the standing given, or nothing. */
     /** Draws the drawer as a seat left it, having `before` set up what it reads first. */
     async function drawn(standing: object | null, role = PeerRole.Player, before = () => {}): Promise<void> {
       if (standing) localStorage.setItem(STORAGE_KEYS.menuState, JSON.stringify(standing));
