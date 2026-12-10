@@ -10,8 +10,9 @@ export const SCREEN_EDGE_ATTRIBUTE = 'data-screen-edge';
 
 /**
  * The value of `SCREEN_EDGE_ATTRIBUTE` that marks a part out only while it is used, as the menu's
- * drawer opened from its button is, which goes once a choice is made in it. What is read keeps clear
- * of it as of the rest; what opens to stay, as a panel, is not put out of its way.
+ * sheet opened from its button is, which goes once a choice is made in it. What is read keeps clear
+ * of it as of the rest; what opens to stay, as a panel, is not put out of its way. A part that stays
+ * out through the choices made in it, as the menu's column of marks left out, is not marked so.
  */
 export const SCREEN_EDGE_PASSING = 'passing';
 

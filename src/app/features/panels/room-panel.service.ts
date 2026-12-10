@@ -399,7 +399,7 @@ export class RoomPanelService {
    * from the top left of the table's part of the screen, and below the tools standing over the
    * table across the width it opens at (see `roomClearOf`), which stand over panels and would hide
    * what a panel opened under them shows. A tool off to the side of it is left out, and so is a
-   * part out only while it is used, as the menu's drawer the panel is opened from (see
+   * part out only while it is used, as the menu's sheet the panel is opened from (see
    * `SCREEN_EDGE_PASSING`). Its bar is kept within the table's part of the screen. `lowered` is how
    * far below where it would open without the tools that is.
    */

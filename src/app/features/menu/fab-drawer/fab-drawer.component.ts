@@ -30,6 +30,7 @@ import { isHtmlElement, isShiftHeld } from '@axe/core/util/dom-node';
 import { FeatureSection } from '@axe/domain/ui/feature-catalog';
 import { MENU_SURFACES } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
+import { SCREEN_EDGE_PASSING } from '@axe/infrastructure/ui/screen-boxes';
 import {
   isMenuGroupView,
   MenuCommandService,
@@ -186,6 +187,20 @@ export class FabDrawerComponent {
 
   /** Whether the sheet stays out after an entry is pressed. */
   protected readonly pinned = computed(() => this.menuState.pinned());
+
+  /**
+   * How the column of marks is marked as standing at the edge of the screen while it is out (see
+   * `SCREEN_EDGE_PASSING`), null while it is not: the column this seat leaves out floating stays out
+   * through every choice made in it, so a panel opens clear of it; the column written out for the
+   * guide to the buttons goes with the guide, and a docked one stands outside the table.
+   */
+  protected readonly columnEdge = computed(() => {
+    if (!this.navOut()) return null;
+    return this.fabOpen() && this.menuState.narrow() && this.dockedSide() === null ? '' : SCREEN_EDGE_PASSING;
+  });
+
+  /** How the sheet is marked as standing at the edge of the screen: as staying out only where it is pinned. */
+  protected readonly sheetEdge = computed(() => (this.pinned() ? '' : SCREEN_EDGE_PASSING));
 
   /** What this seat used last that it is still offered, as the sheet lists it at its top. */
   protected readonly recentEntries = computed<MenuEntryView[]>(() =>
