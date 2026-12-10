@@ -3,6 +3,12 @@ import { expect, Locator, Page, test } from '@playwright/test';
 import { closeFabMenu, dragDockEdge, openPanel } from '../helpers';
 import { closePanels, freeze, prepare, settle, snap } from './fixtures';
 
+/**
+ * How far the island an edge is drawn as stands in from the edges of the screen, and the table in from
+ * the island, in px.
+ */
+const ISLAND_GAP = 8;
+
 /** The frame of the panel a component stands in. */
 function frameOf(page: Page, selector: string): Locator {
   return page.locator('[data-testid="ui-panel"]', { has: page.locator(selector) });
@@ -31,7 +37,7 @@ test('the room settings docked in a narrow column look the same', async ({ page 
   const settings = frameOf(page, 'room-settings-panel');
   await expect(settings).toBeVisible({ timeout: 10000 });
   await dockPanel(page, settings, { x: 4, y: 360 });
-  await expect.poll(async () => (await settings.boundingBox())?.x).toBe(0);
+  await expect.poll(async () => (await settings.boundingBox())?.x).toBe(ISLAND_GAP);
   await dragDockEdge(page, 'left', { x: 200, y: 360 });
   await expect.poll(async () => (await settings.boundingBox())?.width).toBeCloseTo(200, -1);
   await freeze(page);
@@ -47,7 +53,7 @@ test('the chat docked in a low band looks the same', async ({ page }) => {
   await expect(chat).toBeVisible({ timeout: 10000 });
   const screen = page.viewportSize()!;
   await dockPanel(page, chat, { x: screen.width / 2, y: screen.height - 4 });
-  await expect.poll(async () => (await chat.boundingBox())?.width).toBe(screen.width);
+  await expect.poll(async () => (await chat.boundingBox())?.width).toBe(screen.width - 2 * ISLAND_GAP);
   await dragDockEdge(page, 'bottom', { x: screen.width / 2, y: screen.height - 120 });
   await expect.poll(async () => (await chat.boundingBox())?.height).toBeCloseTo(120, -1);
   await freeze(page);
@@ -61,7 +67,7 @@ test('the menu docked in a column looks the same, the name of each item written 
   const menu = page.getByTestId('fab-menu');
   const button = (await page.getByTestId('fab-toggle').boundingBox())!;
   await carryTo(page, { x: button.x + button.width / 2, y: button.y + button.height / 2 }, { x: 4, y: 400 });
-  await expect.poll(async () => (await menu.boundingBox())?.x).toBe(0);
+  await expect.poll(async () => (await menu.boundingBox())?.x).toBe(ISLAND_GAP);
   await expect(page.getByTestId('fab-docked-name').first()).toBeVisible();
   await freeze(page);
   await settle(page, 400);
@@ -78,14 +84,14 @@ test('a column put away is drawn as a strip naming its panels down it, and a ban
   const settings = frameOf(page, 'room-settings-panel');
   await expect(settings).toBeVisible({ timeout: 10000 });
   await dockPanel(page, settings, { x: 4, y: 360 });
-  await expect.poll(async () => (await settings.boundingBox())?.x).toBe(0);
+  await expect.poll(async () => (await settings.boundingBox())?.x).toBe(ISLAND_GAP);
   await openPanel(page, 'チャット');
   await closeFabMenu(page);
   const chat = frameOf(page, 'chat-window');
   await expect(chat).toBeVisible({ timeout: 10000 });
   const screen = page.viewportSize()!;
   await dockPanel(page, chat, { x: screen.width / 2, y: screen.height - 4 });
-  await expect.poll(async () => (await chat.boundingBox())?.y).toBeGreaterThanOrEqual(screen.height / 2);
+  await expect.poll(async () => (await chat.boundingBox())?.y).toBeGreaterThanOrEqual(screen.height / 2 - ISLAND_GAP);
   await page.locator('[data-testid="panel-dock-stow"][data-side="left"]').click();
   await page.locator('[data-testid="panel-dock-stow"][data-side="bottom"]').click();
   await expect(page.getByTestId('panel-dock-strip')).toHaveCount(2);

@@ -58,6 +58,7 @@ export async function prepare(page: Page) {
   await expect(page.locator('#app-loading')).toHaveCount(0, { timeout: 30_000 });
   await page.addStyleTag({ content: NO_RESTORE_OFFER });
   await page.addStyleTag({ content: NO_TRANSITIONS });
+  await page.addStyleTag({ content: NO_MESSAGE_TIMES });
 }
 
 /**
@@ -78,6 +79,13 @@ async function drawWhileClockHeld(page: Page) {
  * set by how fast the run goes.
  */
 const NO_RESTORE_OFFER = 'room-restore-banner { display: none !important; }';
+
+/**
+ * Keeps the time a chat message was sent off the shots, leaving the room it takes. What the room
+ * says as it opens is sent before the shots hold the clock, so it is stamped with the day the run
+ * is made.
+ */
+const NO_MESSAGE_TIMES = '.msg-timestamp { visibility: hidden !important; }';
 
 /**
  * Has every change of style take effect at once on a table drawn on a canvas. The canvas draws a
