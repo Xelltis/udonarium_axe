@@ -28,6 +28,8 @@ import {
 import { DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
 import { isStandingRoomPanel, type StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 import {
+  FIRST_LOOK_CHAT_DOCK,
+  FIRST_LOOK_TOOLS,
   readToolsSettled,
   TOOL_HOME_MEMORY,
   toolHomeOf,
@@ -69,6 +71,8 @@ interface StandingTool {
  * as were remembered sharing it (see `dockSharesOf`), and evenly till then. A panel remembered in a
  * column or a band put away has it put away again as it is docked there.
  *
+ * A browser opening the app for the first time is given its first look (see `lookFirstTime`).
+ *
  * A tool this browser has given no place yet is docked at its home edge as it first comes (see
  * `TOOL_HOME_DOCKS`), among the others there as a tool remembered there is, folded away to its head
  * for room where a panel is docked there, unless a hand has moved it before (see
@@ -100,6 +104,8 @@ export class PanelDockMemoryEventHandlerService {
    * the docking code is at hand, and is not forgotten for that meanwhile.
    */
   private readonly comingBack = new Set<PanelService | DockTool>();
+  /** The tools still to be shown as the first look has them, as they are docked (see `lookFirstTime`). */
+  private firstLook = new Map<string, 'folded' | 'open'>();
 
   constructor() {
     effect(() => {
@@ -109,6 +115,31 @@ export class PanelDockMemoryEventHandlerService {
       const allowed = this.dock.allowed();
       untracked(() => (allowed ? this.follow(panels, tools, applying) : this.standAside()));
     });
+  }
+
+  /**
+   * Gives a browser opening the app for the first time its first look: the chat docked down the right
+   * after the tools there as it opens (see `FIRST_LOOK_CHAT_DOCK`), unless it is remembered somewhere
+   * already, and the tools of `FIRST_LOOK_TOOLS` folded to their heads as a hand folds them, or open,
+   * as each is docked, or at once where it stands docked already: never folded away for the chat's room.
+   */
+  lookFirstTime(): void {
+    if (!this.memory.panels.chatWindow) {
+      this.keep({ ...this.memory, panels: { ...this.memory.panels, chatWindow: FIRST_LOOK_CHAT_DOCK } });
+    }
+    this.firstLook = new Map(Object.entries(FIRST_LOOK_TOOLS));
+    for (const { tool, dock } of untracked(() => this.standingTools())) {
+      if (dock) this.showFirst(tool);
+    }
+  }
+
+  /** Shows a tool as the first look has it, folded or open, once only; whether the first look has it. */
+  private showFirst(tool: DockTool): boolean {
+    const look = this.firstLook.get(tool.toolName());
+    if (!look) return false;
+    this.firstLook.delete(tool.toolName());
+    tool.foldToHead(look === 'folded');
+    return true;
   }
 
   /**
@@ -185,7 +216,8 @@ export class PanelDockMemoryEventHandlerService {
    * panels, as tabs, floats: each of them is remembered on its own, and may be remembered at another
    * place. A tool docked at its home edge is placed among those there by the order of their homes
    * (see `TOOL_HOME_MEMORY`), and comes folded away to its head for room where a panel is docked there,
-   * so the panel keeps its room (see `DockTool.foldForRoom`).
+   * so the panel keeps its room (see `DockTool.foldForRoom`). A tool the first look has is shown as it
+   * has it instead (see `lookFirstTime`).
    */
   private async bringBack(
     panels: readonly (StandingPanel & { readonly kept: KeptPanelDock })[],
@@ -206,6 +238,7 @@ export class PanelDockMemoryEventHandlerService {
       if (!driver || tool.docking() || !tool.mayDock()) continue;
       const place = this.placeAmong(driver, home ? TOOL_HOME_MEMORY : this.memory, kept);
       if (!driver.dock(tool, { side: kept.side, place }, tool.restingBox())) continue;
+      if (this.showFirst(tool)) continue;
       if (home && this.dock.holdsPanel(kept.side)) tool.foldForRoom();
       else if (kept.folded) tool.foldToHead(true);
     }

@@ -166,6 +166,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   readonly isCompact = this.viewport.isCompact;
   readonly keyboardInset = inject(KeyboardInsetService).inset;
+  /**
+   * Whether the frame rises from the bottom of a phone's screen as high as the panel's content, with
+   * the table left in sight above it (see `PanelOption.risesOnPhone`), rather than filling the screen.
+   */
+  protected readonly risen = computed(() => this.isCompact() && this.activePanel().risesOnPhone);
 
   /**
    * The translated title of the menu panel.
@@ -979,6 +984,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
         tab.slot.setInput('collapsed', this.bodyCollapsed());
         tab.slot.setInput('active', at === active);
         tab.slot.setInput('fillsScreen', this.isCompact());
+        tab.slot.setInput('risenTo', this.risen() ? `calc(100dvh - ${this.keyboardInset()}px - 3rem - 2.75rem)` : null);
       }
     });
     afterNextRender({
@@ -1518,7 +1524,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /** Where the title bar leaves off, which is where a row of names goes: under the head of a docked frame. */
   protected barBottom(): string {
     if (!this.showsTitleBar) return '0';
-    if (this.isCompact()) return 'calc(2.75rem + env(safe-area-inset-top))';
+    if (this.isCompact()) return this.risen() ? '2.75rem' : 'calc(2.75rem + env(safe-area-inset-top))';
     if (this.dockHead()) return `${DOCK_TOOL_HEAD_PX}px`;
     return '28px';
   }

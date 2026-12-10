@@ -61,6 +61,20 @@ describe('PanelTabSlotComponent', () => {
     expect(ground().style.padding).toBe('8px');
   });
 
+  it('stands under the bar as high as what it holds, up to the height given, where its frame rises from the bottom of a phone', () => {
+    fixture.componentRef.setInput('risenTo', 'calc(100dvh - 6rem)');
+    fixture.detectChanges();
+
+    expect(ground().classList.contains('static!')).toBe(true);
+    expect(ground().style.maxHeight).toBe('calc(100dvh - 6rem)');
+
+    fixture.componentRef.setInput('risenTo', null);
+    fixture.detectChanges();
+
+    expect(ground().classList.contains('static!')).toBe(false);
+    expect(ground().style.maxHeight).toBe('');
+  });
+
   it('shows what it holds while it is the panel being looked at', () => {
     fixture.detectChanges();
 

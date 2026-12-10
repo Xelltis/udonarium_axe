@@ -49,6 +49,12 @@ export class PanelTabSlotComponent implements PanelBody {
   readonly collapsed = input(false);
   /** Whether the frame fills the screen, as every frame does on a small one, which is never narrow nor low. */
   readonly fillsScreen = input(false);
+  /**
+   * The most the body may be high where its frame rises from the bottom of a phone's screen as high
+   * as the panel's content: the body then stands under the bar as high as what it holds, up to this,
+   * scrolling past it. Null for a frame that does not.
+   */
+  readonly risenTo = input<string | null>(null);
   /** Whether the frame is docked in a band at the top or the bottom, where its body is laid out low (see `panelBodyFit`). */
   readonly inBand = input(false);
 

@@ -4414,6 +4414,14 @@
       }
     },
     "lobby": {
+      "welcome": {
+        "title": "Welcome",
+        "heading": "Welcome to Udonarium Axe",
+        "lead": "Choose the name and the role you use at the table to start. You can change them later from Connection in the menu.",
+        "details": "Details (connection settings and lobby)",
+        "firstSteps": "Follow the first steps",
+        "start": "Start now"
+      },
       "peerMenu": {
         "changeIcon": "Change icon",
         "nickname": "Nickname",

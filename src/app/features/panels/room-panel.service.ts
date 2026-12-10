@@ -30,10 +30,10 @@ const FIRST_PANEL_TOP = 64;
 /** How wide a panel given no size of its own is taken to open, for the tools it would open under. */
 const OPENING_WIDTH_PX = 400;
 
-/** How far in from the left of the screen the panels the room opens with stand, clear of the menu down that side. */
+/** How far in from the left of the screen the chat window the room opens with stands, clear of the menu down that side. */
 export const START_PANEL_LEFT = 80;
 
-/** How far down from the top of the screen the connection panel opens, and the highest the chat window may stand. */
+/** The highest the chat window the room opens with may stand, from the top of the screen. */
 export const START_PANEL_TOP = 10;
 
 /** How large the chat window opens, on a screen wide enough to open it with the room. */
@@ -42,7 +42,7 @@ export const START_CHAT_SIZE = { width: 660, height: 460 } as const;
 /** How much is left free below the chat window the room opens with, on a screen tall enough to leave it. */
 export const START_CHAT_BOTTOM_GAP = 20;
 
-/** How wide the connection panel opens, the panel the room opens with in the top left corner. */
+/** How wide the connection panel opens, unless as the welcome (see `welcomePlace`). */
 export const PEER_MENU_WIDTH = 420;
 
 /** How large the guide to the features opens, on a screen with room for it. */
@@ -51,40 +51,50 @@ export const FEATURE_GUIDE_SIZE = { width: 560, height: 640 } as const;
 /** The least the guide to the features can be made, which still shows one entry whole. */
 export const FEATURE_GUIDE_LEAST_SIZE = { width: 300, height: 320 } as const;
 
-/** How much is left free to the right of and below the guide to the features where it opens with the room. */
-export const START_GUIDE_GAP = 20;
+/** How large the connection panel opens as the welcome, on a screen with room for it (see `welcomePlace`). */
+export const WELCOME_SIZE = { width: 460, height: 500 } as const;
+
+/** How much is left free around the welcome, at the least, on a screen too small for it. */
+const WELCOME_GAP = 16;
 
 /**
- * How much is left free to the right of the guide on a screen with room for it: the width of the
- * dock of things to place, which stands down the right edge and over panels, and a gap beside it.
+ * Where the connection panel opens as the welcome to a browser opening the app for the first time:
+ * in the middle of the screen, as large as `WELCOME_SIZE`, or as large as the screen leaves room for
+ * within `WELCOME_GAP` of its edges.
  */
-export const START_GUIDE_DOCK_GAP = 160;
-
-/**
- * How far down the guide to the features opens with the room: below the widgets that stand in a
- * column down the top right corner, the clock in the story the lowest of those shown from the start.
- * Widgets stand over panels, so a panel opened behind them has its title bar and search box hidden.
- */
-export const START_GUIDE_TOP = 248;
-
-/**
- * Where the guide to the features stands when it opens with the room, the first time a browser
- * opens one: toward the right of the screen, clear of the panels that open down its left, of the
- * widgets in the top right corner and of the dock of things to place down the right edge. A screen too short for it below the widgets has it start higher,
- * down to the toolbars along the top, rather than run off the foot of the screen.
- */
-export function startGuidePlace(view: { readonly width: number; readonly height: number }): PanelOption {
-  const roomForDock = view.width >= FEATURE_GUIDE_SIZE.width + START_GUIDE_DOCK_GAP + START_GUIDE_GAP;
-  const right = roomForDock ? START_GUIDE_DOCK_GAP : START_GUIDE_GAP;
-  const width = Math.min(FEATURE_GUIDE_SIZE.width, Math.max(0, view.width - START_GUIDE_GAP - right));
-  const lowest = view.height - START_GUIDE_GAP - FEATURE_GUIDE_LEAST_SIZE.height;
-  const top = Math.max(FIRST_PANEL_TOP, Math.min(START_GUIDE_TOP, lowest));
-  const height = Math.min(FEATURE_GUIDE_SIZE.height, Math.max(0, view.height - top - START_GUIDE_GAP));
-  return { width, height, left: Math.max(0, view.width - width - right), top };
+export function welcomePlace(view: { readonly width: number; readonly height: number }): PanelOption {
+  const width = Math.min(WELCOME_SIZE.width, Math.max(0, view.width - 2 * WELCOME_GAP));
+  const height = Math.min(WELCOME_SIZE.height, Math.max(0, view.height - 2 * WELCOME_GAP));
+  return { width, height, left: Math.round((view.width - width) / 2), top: Math.round((view.height - height) / 2) };
 }
 
-/** What a panel may be asked for and still be opened again by its name alone: where it stands and how large. */
-const PLACE_OPTIONS: ReadonlySet<string> = new Set(['left', 'top', 'width', 'height']);
+/**
+ * The panels the room opens with, in the order they are to stand, each later one over those before:
+ * on a screen with room for panels beside the table, the chat window toward its bottom left, as high
+ * as `START_CHAT_SIZE` and no higher than `START_PANEL_TOP`; and, to a browser opening the app for the
+ * first time (`welcoming`), the connection panel as the welcome over it, in the middle of the screen
+ * (see `welcomePlace`), or rising from the bottom of a phone's (`compact`) over the table.
+ */
+export function startPanels(
+  view: { readonly width: number; readonly height: number },
+  compact: boolean,
+  welcoming: boolean
+): [RoomPanelName, PanelOption][] {
+  const panels: [RoomPanelName, PanelOption][] = [];
+  if (!compact) {
+    const { width, height } = START_CHAT_SIZE;
+    const top = Math.max(START_PANEL_TOP, view.height - height - START_CHAT_BOTTOM_GAP);
+    panels.push(['chatWindow', { width, height, left: START_PANEL_LEFT, top }]);
+  }
+  if (welcoming) panels.push(['peerMenu', compact ? { risesOnPhone: true } : welcomePlace(view)]);
+  return panels;
+}
+
+/**
+ * What a panel may be asked for and still be opened again by its name alone: where it stands and how
+ * large, and whether it rises from the bottom of a phone's screen.
+ */
+const PLACE_OPTIONS: ReadonlySet<string> = new Set(['left', 'top', 'width', 'height', 'risesOnPhone']);
 
 /**
  * Whether the options a panel is opened with ask only for where it stands and how large, so that

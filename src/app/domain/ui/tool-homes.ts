@@ -1,4 +1,5 @@
-import type { DockMemory, KeptDockSpot } from '@axe/domain/ui/dock-memory';
+import type { DockMemory, KeptDockSpot, KeptPanelDock } from '@axe/domain/ui/dock-memory';
+import { DOCK_PLACE_MOST } from '@axe/domain/ui/panel-dock';
 import { MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-layout';
 
 /**
@@ -66,3 +67,28 @@ export function writeToolsSettled(settled: ToolsSettled): string {
  * home there, as a panel, and before the first whose home there is further down or further right.
  */
 export const TOOL_HOME_MEMORY: DockMemory = { panels: {}, tools: TOOL_HOME_DOCKS };
+
+/**
+ * Where a browser opening the app for the first time finds the chat: docked down the right after the
+ * tools there, in a column as wide as theirs, so that the table is left clear and the chat is at hand
+ * beside the dock of things to place.
+ */
+export const FIRST_LOOK_CHAT_DOCK: KeptPanelDock = {
+  side: 'right',
+  slot: DOCK_PLACE_MOST - 1,
+  columnWidth: 380,
+  shares: [],
+};
+
+/**
+ * How a browser opening the app for the first time finds the tools down the right, by the name each is
+ * docked by: folded to its head as a hand folds it, or open. The time of the game is open; the mini
+ * player, which has no music to play yet, is folded; and the dock of things to place is open beside the
+ * chat, as the first steps carry a piece out of it. None of them is folded away for the chat's room,
+ * whatever order they come in, as the chat takes what they leave (see `FIRST_LOOK_CHAT_DOCK`).
+ */
+export const FIRST_LOOK_TOOLS: Readonly<Record<string, 'folded' | 'open'>> = {
+  gameClock: 'open',
+  miniPlayer: 'folded',
+  placeDock: 'open',
+};

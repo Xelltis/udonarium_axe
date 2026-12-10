@@ -2,6 +2,8 @@ import { dockPlaceAmong, panelDockKey, toolDockKey } from '@axe/domain/ui/dock-m
 import { DOCK_SIDES } from '@axe/domain/ui/panel-dock';
 import { MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-layout';
 import {
+  FIRST_LOOK_CHAT_DOCK,
+  FIRST_LOOK_TOOLS,
   readToolsSettled,
   TOOL_HOME_DOCKS,
   TOOL_HOME_MEMORY,
@@ -52,6 +54,25 @@ describe('the edges the tools are docked at as they first come', () => {
 
     expect(dockPlaceAmong(TOOL_HOME_MEMORY, 'right', 0, docked)).toBe(1);
     expect(dockPlaceAmong(TOOL_HOME_MEMORY, 'right', 4, docked)).toBe(2);
+  });
+});
+
+describe('the first look of a browser opening the app for the first time', () => {
+  it('docks the chat down the right after every tool there', () => {
+    const docked = Object.entries(TOOL_HOME_DOCKS)
+      .filter(([, home]) => home.side === 'right')
+      .sort(([, a], [, b]) => a.slot - b.slot)
+      .map(([name]) => toolDockKey(name));
+    const memory = { panels: { chatWindow: FIRST_LOOK_CHAT_DOCK }, tools: TOOL_HOME_DOCKS };
+
+    expect(FIRST_LOOK_CHAT_DOCK.side).toBe('right');
+    expect(dockPlaceAmong(memory, 'right', FIRST_LOOK_CHAT_DOCK.slot, docked)).toBe(docked.length);
+  });
+
+  it('folds only the mini player, and leaves open the dock of things to place below it, both docked down the right', () => {
+    expect(FIRST_LOOK_TOOLS).toEqual({ gameClock: 'open', miniPlayer: 'folded', placeDock: 'open' });
+    for (const name of Object.keys(FIRST_LOOK_TOOLS)) expect(TOOL_HOME_DOCKS[name].side).toBe('right');
+    expect(TOOL_HOME_DOCKS['miniPlayer'].slot).toBeLessThan(TOOL_HOME_DOCKS['placeDock'].slot);
   });
 });
 

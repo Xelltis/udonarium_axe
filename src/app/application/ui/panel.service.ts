@@ -92,6 +92,11 @@ export interface PanelOption {
   minimizeToContent?: boolean;
   frameless?: boolean;
   /**
+   * Whether the panel rises from the bottom of a phone's screen as high as what it shows, with the
+   * table left in sight above it, rather than filling the screen as every panel does there.
+   */
+  risesOnPhone?: boolean;
+  /**
    * The least size the panel's content needs as it stands, which the frame keeps the panel at and
    * inside the window and which keeps it from being folded; null while it needs none. Asked again
    * every half second, since what the content shows may change.
@@ -278,6 +283,7 @@ type PanelServiceAssignableKey =
   | 'invisible'
   | 'minimizeToContent'
   | 'frameless'
+  | 'risesOnPhone'
   | 'leastSize';
 
 /** The least a panel may be made high where it is opened saying nothing of it. */
@@ -385,6 +391,8 @@ export class PanelService {
    */
   minimizeToContent: boolean = false;
   frameless: boolean = false;
+  /** Whether the panel rises from the bottom of a phone's screen as high as what it shows, as {@link PanelOption.risesOnPhone} asks. */
+  risesOnPhone: boolean = false;
   /** The least size the panel's content needs, as {@link PanelOption.leastSize} gives it; null for none. */
   leastSize: (() => PanelSize | null) | null = null;
   /**
@@ -839,6 +847,7 @@ export class PanelService {
       'invisible',
       'minimizeToContent',
       'frameless',
+      'risesOnPhone',
       'layer',
       'leastSize',
     ] as const;

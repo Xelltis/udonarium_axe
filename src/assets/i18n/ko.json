@@ -4414,6 +4414,14 @@
       }
     },
     "lobby": {
+      "welcome": {
+        "title": "환영합니다",
+        "heading": "Udonarium Axe에 오신 것을 환영합니다",
+        "lead": "테이블에서 쓸 이름과 역할을 정하고 시작합니다. 나중에 메뉴의 「접속」에서 바꿀 수 있습니다.",
+        "details": "상세(통신 설정·로비)",
+        "firstSteps": "처음 순서대로 진행",
+        "start": "바로 시작"
+      },
       "peerMenu": {
         "changeIcon": "아이콘 변경",
         "nickname": "닉네임",

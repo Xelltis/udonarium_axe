@@ -605,6 +605,24 @@ describe('UIPanelComponent', () => {
       expect(panel().style.height).toContain('100dvh');
     });
 
+    it('rises from the bottom of the screen as high as what it holds where it is asked to, the table seen above it', () => {
+      fixture.debugElement.injector.get(PanelService).risesOnPhone = true;
+      setCompact(true);
+
+      expect(panel().classList.contains('inset-0!')).toBe(false);
+      expect(panel().classList.contains('inset-x-0!')).toBe(true);
+      expect(panel().classList.contains('top-auto!')).toBe(true);
+      expect(panel().style.height).toBe('auto');
+    });
+
+    it('stands as it is put on a wide screen, though asked to rise on a phone', () => {
+      fixture.debugElement.injector.get(PanelService).risesOnPhone = true;
+      setCompact(false);
+
+      expect(panel().classList.contains('inset-x-0!')).toBe(false);
+      expect(panel().classList.contains('top-auto!')).toBe(false);
+    });
+
     it('does not fill a wide screen', () => {
       setCompact(false);
 

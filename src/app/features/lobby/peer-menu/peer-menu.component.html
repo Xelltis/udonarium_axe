@@ -1,3 +1,9 @@
+@if (welcoming()) {
+  <div class="px-3 pt-4" data-testid="welcome-head">
+    <h2 class="text-ui-text m-0 text-lg font-bold">{{ 'feature.lobby.welcome.heading' | transloco }}</h2>
+    <p class="m-0 mt-1.5 text-xs/relaxed text-(--ui-text-muted)">{{ 'feature.lobby.welcome.lead' | transloco }}</p>
+  </div>
+}
 <div class="narrow:flex-col flex gap-3 p-3">
   <div class="shrink-0">
     @if (myPeer.image?.url) {
@@ -309,124 +315,139 @@
 
   <hr class="mx-3 border-(--ui-panel-border)" />
 
-  <div class="space-y-2 px-3 py-2 text-xs text-(--ui-text-muted)" data-testid="online-settings">
-    <label class="flex items-center gap-2">
-      <input class="w-16" name="peer-timeout" [(ngModel)]="myPeer.timeout" type="number" min="1" max="600" />
-      <span>{{ 'feature.lobby.peerMenu.timeoutLabel' | transloco }}</span>
-    </label>
-    <label class="flex cursor-pointer items-center gap-2">
-      <input
-        name="disp-detail-flag"
-        type="checkbox"
-        value="dispDetailFlag"
-        [ngModel]="dispDetailFlag()"
-        (ngModelChange)="dispDetailFlag.set($event)"
-      />
-      <span>{{ 'feature.lobby.peerMenu.showDetail' | transloco }}</span>
-    </label>
-  </div>
+  @if (welcoming()) {
+    <button
+      type="button"
+      class="m-0 flex w-full cursor-pointer items-center gap-1 border-0 bg-transparent px-3 py-2 text-left text-xs text-(--ui-text-muted)"
+      data-testid="welcome-details"
+      [attr.aria-expanded]="detailsOpen()"
+      (click)="detailsOpen.set(!detailsOpen())"
+    >
+      <i class="material-icons text-[16px]!">{{ detailsOpen() ? 'expand_more' : 'chevron_right' }}</i>
+      {{ 'feature.lobby.welcome.details' | transloco }}
+    </button>
+  }
 
-  <div #peerList data-testid="peer-menu-peers" [attr.data-narrow]="isNarrow() ? '' : null">
-    @for (row of peerRows(); track row.peerId) {
-      <div
-        class="border-t border-(--ui-panel-border) px-3 py-1 text-xs text-(--ui-text-muted)"
-        data-testid="peer-menu-row"
-        [attr.data-peer-id]="row.peerId"
-        [attr.data-link]="row.link?.state"
-      >
-        <div [class]="row.link ? 'flex flex-wrap items-center gap-x-2 gap-y-0.5' : 'flex items-center gap-2'">
-          @if (row.link; as link) {
-            <span
-              class="material-icons order-1 shrink-0 text-[1.2em]!"
-              [class]="link.colorClass"
-              data-testid="peer-menu-link"
-              [attr.role]="link.showsWord ? null : 'img'"
-              [attr.aria-label]="link.showsWord ? null : (link.labelKey | transloco)"
-              [attr.aria-hidden]="link.showsWord ? 'true' : null"
-              >{{ link.icon }}</span
-            >
-            @if (link.showsWord) {
+  <div class="contents" [class.hidden!]="welcoming() && !detailsOpen()">
+    <div class="space-y-2 px-3 py-2 text-xs text-(--ui-text-muted)" data-testid="online-settings">
+      <label class="flex items-center gap-2">
+        <input class="w-16" name="peer-timeout" [(ngModel)]="myPeer.timeout" type="number" min="1" max="600" />
+        <span>{{ 'feature.lobby.peerMenu.timeoutLabel' | transloco }}</span>
+      </label>
+      <label class="flex cursor-pointer items-center gap-2">
+        <input
+          name="disp-detail-flag"
+          type="checkbox"
+          value="dispDetailFlag"
+          [ngModel]="dispDetailFlag()"
+          (ngModelChange)="dispDetailFlag.set($event)"
+        />
+        <span>{{ 'feature.lobby.peerMenu.showDetail' | transloco }}</span>
+      </label>
+    </div>
+
+    <div #peerList data-testid="peer-menu-peers" [attr.data-narrow]="isNarrow() ? '' : null">
+      @for (row of peerRows(); track row.peerId) {
+        <div
+          class="border-t border-(--ui-panel-border) px-3 py-1 text-xs text-(--ui-text-muted)"
+          data-testid="peer-menu-row"
+          [attr.data-peer-id]="row.peerId"
+          [attr.data-link]="row.link?.state"
+        >
+          <div [class]="row.link ? 'flex flex-wrap items-center gap-x-2 gap-y-0.5' : 'flex items-center gap-2'">
+            @if (row.link; as link) {
               <span
+                class="material-icons order-1 shrink-0 text-[1.2em]!"
                 [class]="link.colorClass"
-                [class.order-2]="!isNarrow()"
-                [class.shrink-0]="!isNarrow()"
-                [class.order-6]="isNarrow()"
-                [class.min-w-0]="isNarrow()"
-                [class.flex-1]="isNarrow()"
-                [class.wrap-break-word]="isNarrow()"
-                data-testid="peer-menu-link-word"
-                >{{ link.labelKey | transloco }}</span
+                data-testid="peer-menu-link"
+                [attr.role]="link.showsWord ? null : 'img'"
+                [attr.aria-label]="link.showsWord ? null : (link.labelKey | transloco)"
+                [attr.aria-hidden]="link.showsWord ? 'true' : null"
+                >{{ link.icon }}</span
               >
+              @if (link.showsWord) {
+                <span
+                  [class]="link.colorClass"
+                  [class.order-2]="!isNarrow()"
+                  [class.shrink-0]="!isNarrow()"
+                  [class.order-6]="isNarrow()"
+                  [class.min-w-0]="isNarrow()"
+                  [class.flex-1]="isNarrow()"
+                  [class.wrap-break-word]="isNarrow()"
+                  data-testid="peer-menu-link-word"
+                  >{{ link.labelKey | transloco }}</span
+                >
+              }
+              @if (isNarrow()) {
+                <span class="order-5 h-0 basis-full" data-testid="peer-menu-row-break" aria-hidden="true"></span>
+              }
             }
-            @if (isNarrow()) {
-              <span class="order-5 h-0 basis-full" data-testid="peer-menu-row-break" aria-hidden="true"></span>
-            }
-          }
-          <span class="min-w-0 flex-1 truncate" [class.order-3]="!!row.link" [title]="row.userId">{{
-            row.name || shortId(row.peerId)
-          }}</span>
-          @if (amGameMaster()) {
-            <!-- Drawn again when the room server keeps a role as it was, so the picker shows the role as it stands;
+            <span class="min-w-0 flex-1 truncate" [class.order-3]="!!row.link" [title]="row.userId">{{
+              row.name || shortId(row.peerId)
+            }}</span>
+            @if (amGameMaster()) {
+              <!-- Drawn again when the room server keeps a role as it was, so the picker shows the role as it stands;
                  tracked by a key, as drawing anew is meant. -->
-            @for (drawn of [roleSelectsDrawn()]; track 'drawn ' + drawn) {
-              <select
-                class="shrink-0 text-[0.7rem]"
+              @for (drawn of [roleSelectsDrawn()]; track 'drawn ' + drawn) {
+                <select
+                  class="shrink-0 text-[0.7rem]"
+                  [class.order-4]="!!row.link && !isNarrow()"
+                  [class.order-7]="!!row.link && isNarrow()"
+                  [ngModel]="row.role"
+                  (ngModelChange)="reassignRole(row.peerId, $event)"
+                  [name]="'peer-role-' + row.peerId"
+                  [attr.data-testid]="'peer-menu-role-' + row.peerId"
+                >
+                  @for (role of assignableRoles; track role) {
+                    <option [ngValue]="role">{{ roleShortLabelKey(role) | transloco }}</option>
+                  }
+                </select>
+              }
+            } @else {
+              <span
+                class="shrink-0 rounded-sm px-1.5 py-0.5 text-[0.65rem] font-bold"
+                [class]="roleBadgeClass(row.role)"
                 [class.order-4]="!!row.link && !isNarrow()"
                 [class.order-7]="!!row.link && isNarrow()"
-                [ngModel]="row.role"
-                (ngModelChange)="reassignRole(row.peerId, $event)"
-                [name]="'peer-role-' + row.peerId"
-                [attr.data-testid]="'peer-menu-role-' + row.peerId"
+                data-testid="peer-menu-row-role"
+                >{{ roleShortLabelKey(row.role) | transloco }}</span
               >
-                @for (role of assignableRoles; track role) {
-                  <option [ngValue]="role">{{ roleShortLabelKey(role) | transloco }}</option>
-                }
-              </select>
             }
-          } @else {
             <span
-              class="shrink-0 rounded-sm px-1.5 py-0.5 text-[0.65rem] font-bold"
-              [class]="roleBadgeClass(row.role)"
-              [class.order-4]="!!row.link && !isNarrow()"
-              [class.order-7]="!!row.link && isNarrow()"
-              data-testid="peer-menu-row-role"
-              >{{ roleShortLabelKey(row.role) | transloco }}</span
+              class="shrink-0 text-(--ui-text-dim)"
+              [class.order-5]="!!row.link && !isNarrow()"
+              [class.order-4]="!!row.link && isNarrow()"
+              data-testid="peer-menu-last-answer"
+              >{{
+                heardFrom(row.peerId).receivedAt <= 0
+                  ? '[-:--:--]'
+                  : (heardFrom(row.peerId).receivedAt | date: 'HH:mm:ss')
+              }}</span
+            >
+          </div>
+          @if (row.link?.showsHint) {
+            <p class="m-0 py-0.5 text-[0.7rem] wrap-break-word text-(--ui-text-dim)" data-testid="peer-menu-link-hint">
+              {{ 'feature.lobby.peerMenu.linkRelayedOnlyHint' | transloco }}
+            </p>
+          }
+          <div class="text-[0.65rem] text-(--ui-text-dim)" [title]="row.userId">
+            {{ shortId(row.peerId) }}
+          </div>
+          @if (dispDetailFlag() && !isServerTransport() && heardFrom(row.peerId).receivedAt > 0) {
+            <span class="text-(--ui-text-dim)"
+              >{{ 'feature.lobby.peerMenu.latency' | transloco }}{{ heardFrom(row.peerId).latency
+              }}{{ 'feature.lobby.peerMenu.latencyUnit' | transloco }}</span
             >
           }
-          <span
-            class="shrink-0 text-(--ui-text-dim)"
-            [class.order-5]="!!row.link && !isNarrow()"
-            [class.order-4]="!!row.link && isNarrow()"
-            data-testid="peer-menu-last-answer"
-            >{{
-              heardFrom(row.peerId).receivedAt <= 0
-                ? '[-:--:--]'
-                : (heardFrom(row.peerId).receivedAt | date: 'HH:mm:ss')
-            }}</span
-          >
         </div>
-        @if (row.link?.showsHint) {
-          <p class="m-0 py-0.5 text-[0.7rem] wrap-break-word text-(--ui-text-dim)" data-testid="peer-menu-link-hint">
-            {{ 'feature.lobby.peerMenu.linkRelayedOnlyHint' | transloco }}
-          </p>
-        }
-        <div class="text-[0.65rem] text-(--ui-text-dim)" [title]="row.userId">
-          {{ shortId(row.peerId) }}
-        </div>
-        @if (dispDetailFlag() && !isServerTransport() && heardFrom(row.peerId).receivedAt > 0) {
-          <span class="text-(--ui-text-dim)"
-            >{{ 'feature.lobby.peerMenu.latency' | transloco }}{{ heardFrom(row.peerId).latency
-            }}{{ 'feature.lobby.peerMenu.latencyUnit' | transloco }}</span
-          >
-        }
-      </div>
-    }
-  </div>
+      }
+    </div>
 
-  <div class="px-3 py-2">
-    <button class="w-full" data-testid="peer-menu-show-lobby" (click)="showLobby()">
-      {{ 'feature.lobby.peerMenu.showLobby' | transloco }}
-    </button>
+    <div class="px-3 py-2">
+      <button class="w-full" data-testid="peer-menu-show-lobby" (click)="showLobby()">
+        {{ 'feature.lobby.peerMenu.showLobby' | transloco }}
+      </button>
+    </div>
   </div>
 } @else {
   <div
@@ -439,3 +460,23 @@
 <div class="px-3 pb-2">
   <span class="text-xs text-(--ui-text-dim)">{{ help() }}</span>
 </div>
+@if (welcoming()) {
+  <div class="flex flex-wrap gap-2 p-3" data-testid="welcome-actions">
+    <button
+      type="button"
+      class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover finger:min-h-11 m-0 flex min-h-9 flex-[1_1_12rem] cursor-pointer items-center justify-center gap-1.5 border border-solid px-3 text-[13px] font-bold text-white"
+      data-testid="welcome-first-steps"
+      (click)="followFirstSteps()"
+    >
+      <i class="material-icons text-[18px]!">flag</i>{{ 'feature.lobby.welcome.firstSteps' | transloco }}
+    </button>
+    <button
+      type="button"
+      class="finger:min-h-11 m-0 min-h-9 flex-[1_1_12rem] text-[13px]"
+      data-testid="welcome-start"
+      (click)="startNow()"
+    >
+      {{ 'feature.lobby.welcome.start' | transloco }}
+    </button>
+  </div>
+}

@@ -7,11 +7,13 @@ import { MoveInterruptService } from '@axe/application/tabletop/move-interrupt.s
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
+import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
+import { RoomPanelService, welcomePlace } from '@axe/features/panels/room-panel.service';
 import { refuseLocalStorage } from '@axe/testing/refused-storage';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { version } from '@pkg';
@@ -59,28 +61,40 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('fab-drawer [data-testid="fab-toggle"]')).toBeTruthy();
   });
 
-  it('opens the connection panel at start, and the chat window over it on a wide screen', async () => {
+  it('opens only the chat window at start on a wide screen, in a browser that has been welcomed', async () => {
     localStorage.setItem(STORAGE_KEYS.featureGuideSeen, 'seen');
 
     const { openInTurn } = await boot();
 
-    expect(openInTurn.mock.calls.map(([panels]) => panels.map(([name]) => name))).toEqual([['peerMenu', 'chatWindow']]);
+    expect(openInTurn.mock.calls.map(([panels]) => panels.map(([name]) => name))).toEqual([['chatWindow']]);
+    expect(TestBed.inject(WelcomeService).welcoming()).toBe(false);
   });
 
-  it('opens the guide to the features over both, in a browser that has never had it up', async () => {
-    const { openInTurn } = await boot();
+  it('welcomes a browser that has never had it up by the connection panel in the middle of the screen, over the chat window it gives its first look', async () => {
+    let firstLook!: ReturnType<typeof vi.spyOn>;
+    const { openInTurn } = await boot(
+      () => (firstLook = vi.spyOn(TestBed.inject(PanelDockMemoryEventHandlerService), 'lookFirstTime'))
+    );
 
-    expect(openInTurn.mock.calls.map(([panels]) => panels.map(([name]) => name))).toEqual([
-      ['peerMenu', 'chatWindow', 'featureGuide'],
+    expect(openInTurn.mock.calls).toEqual([
+      [
+        [
+          ['chatWindow', expect.anything()],
+          ['peerMenu', welcomePlace({ width: window.innerWidth, height: window.innerHeight })],
+        ],
+      ],
     ]);
+    expect(TestBed.inject(WelcomeService).welcoming()).toBe(true);
+    expect(firstLook).toHaveBeenCalledOnce();
   });
 
-  it('does not open the guide unasked in a browser that keeps nothing, which would see it at every start', async () => {
+  it('does not welcome a browser that keeps nothing, which would be welcomed at every start', async () => {
     refuseLocalStorage();
 
     const { openInTurn } = await boot();
 
-    expect(openInTurn.mock.calls.map(([panels]) => panels.map(([name]) => name))).toEqual([['peerMenu', 'chatWindow']]);
+    expect(openInTurn.mock.calls.map(([panels]) => panels.map(([name]) => name))).toEqual([['chatWindow']]);
+    expect(TestBed.inject(WelcomeService).welcoming()).toBe(false);
   });
 
   it('fetches the hotbar the first time this seat shows it, and not for a seat that keeps it away', async () => {

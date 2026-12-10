@@ -12,12 +12,12 @@ import { DungeonGeneratorComponent } from '@axe/features/dungeon-generator/dunge
 import { MapEditorPanelComponent } from '@axe/features/map-editor/editor/map-editor-panel.component';
 import { PanelWindowRequest, PanelWindowService } from '@axe/features/panels/panel-window.service';
 import {
-  FEATURE_GUIDE_LEAST_SIZE,
-  FEATURE_GUIDE_SIZE,
   RoomPanelService,
-  START_GUIDE_DOCK_GAP,
-  START_GUIDE_TOP,
-  startGuidePlace,
+  START_CHAT_SIZE,
+  START_PANEL_LEFT,
+  startPanels,
+  WELCOME_SIZE,
+  welcomePlace,
 } from '@axe/features/panels/room-panel.service';
 import { CharacterRosterPanelComponent } from '@axe/features/tabletop/character-roster/character-roster-panel.component';
 import { SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING } from '@axe/infrastructure/ui/screen-boxes';
@@ -631,38 +631,39 @@ describe('RoomPanelService', () => {
   });
 });
 
-describe('where the guide to the features opens with the room', () => {
-  it('stands toward the right of a wide screen at its full size, below the widgets in the corner and clear of the dock', () => {
-    const place = startGuidePlace({ width: 1920, height: 1080 });
-
-    expect(place).toEqual({
-      width: FEATURE_GUIDE_SIZE.width,
-      height: FEATURE_GUIDE_SIZE.height,
-      left: 1920 - FEATURE_GUIDE_SIZE.width - START_GUIDE_DOCK_GAP,
-      top: START_GUIDE_TOP,
+describe('where the connection panel opens as the welcome', () => {
+  it('stands in the middle of a wide screen at its full size', () => {
+    expect(welcomePlace({ width: 1440, height: 900 })).toEqual({
+      ...WELCOME_SIZE,
+      left: (1440 - WELCOME_SIZE.width) / 2,
+      top: (900 - WELCOME_SIZE.height) / 2,
     });
   });
 
-  it('gives up height on a shorter screen rather than running off its foot', () => {
-    const place = startGuidePlace({ width: 1366, height: 768 });
+  it('gives up width and height on a smaller screen rather than running off it, still in its middle', () => {
+    const place = welcomePlace({ width: 420, height: 400 });
 
-    expect(place.top).toBe(START_GUIDE_TOP);
-    expect(place.top! + place.height!).toBe(768 - 20);
+    expect(place).toEqual({ width: 420 - 32, height: 400 - 32, left: 16, top: 16 });
+  });
+});
+
+describe('the panels the room opens with', () => {
+  const view = { width: 1440, height: 900 };
+  const chat = { ...START_CHAT_SIZE, left: START_PANEL_LEFT, top: 900 - START_CHAT_SIZE.height - 20 };
+
+  it('are the chat window alone on a wide screen, for a browser welcomed before', () => {
+    expect(startPanels(view, false, false)).toEqual([['chatWindow', chat]]);
   });
 
-  it('starts higher on a screen too short for it below the widgets, and no higher than the toolbars', () => {
-    const short = startGuidePlace({ width: 1366, height: 520 });
-    const shorter = startGuidePlace({ width: 1366, height: 300 });
-
-    expect(short.top).toBe(520 - 20 - FEATURE_GUIDE_LEAST_SIZE.height);
-    expect(short.height).toBe(FEATURE_GUIDE_LEAST_SIZE.height);
-    expect(shorter.top).toBe(64);
+  it('are the chat window and the welcome over it in the middle of a wide screen, for a browser opening the app for the first time', () => {
+    expect(startPanels(view, false, true)).toEqual([
+      ['chatWindow', chat],
+      ['peerMenu', welcomePlace(view)],
+    ]);
   });
 
-  it('gives up width on a narrow screen rather than running off either side', () => {
-    const place = startGuidePlace({ width: 420, height: 800 });
-
-    expect(place.left).toBeGreaterThanOrEqual(0);
-    expect(place.left! + place.width!).toBeLessThanOrEqual(420);
+  it('are the welcome alone on a phone, rising from the bottom of its screen, and none for a phone welcomed before', () => {
+    expect(startPanels({ width: 390, height: 844 }, true, true)).toEqual([['peerMenu', { risesOnPhone: true }]]);
+    expect(startPanels({ width: 390, height: 844 }, true, false)).toEqual([]);
   });
 });

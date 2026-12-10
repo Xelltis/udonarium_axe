@@ -6,7 +6,10 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PeerLinkRow, PeerLinkService, SyncProgress } from '@axe/application/lobby/peer-link.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { FirstStepsService } from '@axe/application/ui/first-steps.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { PanelService } from '@axe/application/ui/panel.service';
+import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { loadConfig$ } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
@@ -25,6 +28,7 @@ import { PeerMenuComponent } from '@axe/features/lobby/peer-menu/peer-menu.compo
 import { RoomDeletionService } from '@axe/features/lobby/room-deletion.service';
 import { ServerWatchService } from '@axe/features/lobby/server-watch.service';
 import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/report-dialog.component';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -86,6 +90,103 @@ describe('PeerMenuComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.textContent).not.toContain('プライベート接続');
+  });
+
+  describe('as the welcome to a browser opening the app for the first time', () => {
+    let welcome: WelcomeService;
+
+    beforeEach(() => {
+      PeerCursor.createMyCursor();
+      welcome = TestBed.inject(WelcomeService);
+    });
+
+    afterEach(() => welcome.end());
+
+    async function drawn(): Promise<HTMLElement> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function folded(root: HTMLElement): boolean {
+      return root.querySelector('[data-testid="online-settings"]')!.closest('.contents')!.classList.contains('hidden!');
+    }
+
+    it('greets, folds the settings of the connection and the lobby under its details, and offers the first steps or starting at once', async () => {
+      welcome.begin();
+      const root = await drawn();
+
+      expect(root.querySelector('[data-testid="welcome-head"]')).toBeTruthy();
+      expect(root.querySelector('[data-testid="welcome-first-steps"]')).toBeTruthy();
+      expect(root.querySelector('[data-testid="welcome-start"]')).toBeTruthy();
+      expect(root.querySelector('[data-testid="connection-mode"]')).toBeTruthy();
+      expect(folded(root)).toBe(true);
+
+      root.querySelector<HTMLButtonElement>('[data-testid="welcome-details"]')!.click();
+      await drawn();
+
+      expect(root.querySelector('[data-testid="welcome-details"]')!.getAttribute('aria-expanded')).toBe('true');
+      expect(folded(root)).toBe(false);
+    });
+
+    it('is titled as the welcome, and as the connection panel once it is not', async () => {
+      const panel = TestBed.inject(PanelService);
+      welcome.begin();
+      await drawn();
+      await Promise.resolve();
+      expect(panel.title).toBe('ようこそ');
+
+      welcome.end();
+      await drawn();
+      await Promise.resolve();
+      expect(panel.title).toBe('接続');
+    });
+
+    it('opens the guide to the features at its first steps, unfolded, and puts the welcome away', async () => {
+      const shown = vi.spyOn(TestBed.inject(FirstStepsService), 'show');
+      const opened = vi.spyOn(TestBed.inject(RoomPanelService), 'show').mockImplementation(() => undefined);
+      const closed = vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => undefined);
+      welcome.begin();
+      const root = await drawn();
+
+      root.querySelector<HTMLButtonElement>('[data-testid="welcome-first-steps"]')!.click();
+
+      expect(shown).toHaveBeenCalledOnce();
+      expect(opened).toHaveBeenCalledWith('featureGuide');
+      expect(closed).toHaveBeenCalledOnce();
+      expect(welcome.welcoming()).toBe(false);
+    });
+
+    it('only puts the welcome away to start at once', async () => {
+      const opened = vi.spyOn(TestBed.inject(RoomPanelService), 'show').mockImplementation(() => undefined);
+      const closed = vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => undefined);
+      welcome.begin();
+      const root = await drawn();
+
+      root.querySelector<HTMLButtonElement>('[data-testid="welcome-start"]')!.click();
+
+      expect(opened).not.toHaveBeenCalled();
+      expect(closed).toHaveBeenCalledOnce();
+      expect(welcome.welcoming()).toBe(false);
+    });
+
+    it('ends the welcome as the panel is closed by its own button', async () => {
+      welcome.begin();
+      await drawn();
+
+      fixture.destroy();
+
+      expect(welcome.welcoming()).toBe(false);
+    });
+
+    it('shows none of it to a browser welcomed before', async () => {
+      const root = await drawn();
+
+      expect(root.querySelector('[data-testid="welcome-head"]')).toBeNull();
+      expect(root.querySelector('[data-testid="welcome-details"]')).toBeNull();
+      expect(root.querySelector('[data-testid="welcome-actions"]')).toBeNull();
+      expect(folded(root)).toBe(false);
+    });
   });
 
   describe('promoting yourself', () => {

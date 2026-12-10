@@ -66,7 +66,10 @@ class FakeTool {
   constructor(readonly name: string) {}
   readonly foldedForRoom = signal(false);
   isHeadFolded = () => this.folded();
-  foldToHead = (folded: boolean) => this.folded.set(folded);
+  foldToHead = (folded: boolean) => {
+    this.foldedForRoom.set(false);
+    this.folded.set(folded);
+  };
   foldForRoom = () => this.foldedForRoom.set(true);
   toolName = () => this.name;
   toolHeight = () => 40;
@@ -193,6 +196,28 @@ describe('PanelDockMemoryEventHandlerService', () => {
 
     expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 });
     expect(driver.setColumn).toHaveBeenCalledWith('right', CHAT.columnWidth, CHAT.shares);
+  });
+
+  it('docks the chat down the right after the tools there for the first look, as it opens', () => {
+    start();
+    TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
+    const chat = new FakePanel('chatWindow');
+
+    stand(chat);
+
+    expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 });
+    expect(driver.setColumn).toHaveBeenCalledWith('right', 380, []);
+  });
+
+  it('leaves the chat where it is remembered for the first look', () => {
+    remembering({ panels: { chatWindow: { ...CHAT, side: 'left' } }, tools: {} });
+    start();
+    TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
+    const chat = new FakePanel('chatWindow');
+
+    stand(chat);
+
+    expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'left', place: 0 });
   });
 
   it('remembers a panel whose column is put away as put away, and as not once it is brought out', () => {
@@ -514,6 +539,49 @@ describe('PanelDockMemoryEventHandlerService', () => {
       expect(driver.dock).toHaveBeenCalledWith(compass, { side: 'right', place: 0 }, BOX);
       expect(compass.foldedForRoom()).toBe(false);
       expect(compass.folded()).toBe(false);
+    });
+
+    it('folds the mini player to its head for the first look, as a hand does, and leaves the others open beside a panel, whatever order they come in', async () => {
+      holding.set(['right']);
+      start();
+      TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
+
+      const [placeDock, miniPlayer, gameClock] = come('placeDock', 'miniPlayer', 'gameClock');
+      await Promise.resolve();
+      TestBed.tick();
+
+      expect(miniPlayer.folded()).toBe(true);
+      expect(miniPlayer.foldedForRoom()).toBe(false);
+      expect([gameClock, placeDock].map((tool) => [tool.folded(), tool.foldedForRoom()])).toEqual([
+        [false, false],
+        [false, false],
+      ]);
+      expect(remembered().tools['miniPlayer']).toMatchObject({ side: 'right', folded: true });
+    });
+
+    it('shows the tools docked already as the first look has them at once, opening one folded for room', async () => {
+      holding.set(['right']);
+      start();
+      const [miniPlayer, placeDock] = come('miniPlayer', 'placeDock');
+      await Promise.resolve();
+      TestBed.tick();
+
+      TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
+
+      expect(miniPlayer.folded()).toBe(true);
+      expect([placeDock.folded(), placeDock.foldedForRoom()]).toEqual([false, false]);
+    });
+
+    it('folds a tool the first look does not have away for room beside a panel, as ever', async () => {
+      holding.set(['right']);
+      start();
+      TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
+
+      const [compass] = come('compass');
+      await Promise.resolve();
+      TestBed.tick();
+
+      expect(compass.foldedForRoom()).toBe(true);
     });
 
     it('floats as it comes where it has no home edge, and is known as given its first place', () => {

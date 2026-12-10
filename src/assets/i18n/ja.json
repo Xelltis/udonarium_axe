@@ -4414,6 +4414,14 @@
       }
     },
     "lobby": {
+      "welcome": {
+        "title": "ようこそ",
+        "heading": "Udonarium Axeへようこそ",
+        "lead": "卓で使う名前と役割を決めて始めます。あとからメニューの「接続」で変えられます。",
+        "details": "詳細（通信の設定・ロビー）",
+        "firstSteps": "はじめの手順で進める",
+        "start": "すぐ始める"
+      },
       "peerMenu": {
         "changeIcon": "アイコンを変更する",
         "nickname": "ニックネーム",

@@ -3,9 +3,10 @@
   class="draggable-panel animate-fly-in rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text absolute top-50 isolate box-border h-50 max-h-full w-75 max-w-full overflow-visible border border-solid p-0 shadow-[var(--ui-shadow-md),inset_0_1px_0_rgba(255,255,255,0.06)] [backdrop-filter:blur(24px)_saturate(1.5)] transition-opacity duration-200 outline-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
   [ngClass]="{
     'pointer-events-none': isPointerDragging,
-    'inset-0!': isCompact(),
+    'inset-0!': isCompact() && !risen(),
     'w-screen!': isCompact(),
-    'rounded-none!': isCompact(),
+    'rounded-none!': isCompact() && !risen(),
+    'inset-x-0! top-auto! rounded-t-2xl! rounded-b-none! border-b-0! shadow-[0_-12px_32px_rgba(0,0,0,0.35)]!': risen(),
   }"
   [class.bg-transparent!]="unboxed"
   [class.border-transparent!]="unboxed"
@@ -20,10 +21,13 @@
   [style.height]="
     contentMinimized
       ? 'auto'
-      : isCompact()
-        ? 'calc(100dvh - ' + keyboardInset() + 'px)'
-        : (sizeInRoom()?.height ?? height) + 'px'
+      : risen()
+        ? 'auto'
+        : isCompact()
+          ? 'calc(100dvh - ' + keyboardInset() + 'px)'
+          : (sizeInRoom()?.height ?? height) + 'px'
   "
+  [style.bottom]="risen() ? keyboardInset() + 'px' : null"
   [style.rotate]="drawnRotation() + 'deg'"
   [style.transform-origin]="'center center'"
   [style.max-width]="isFullScreen() && isSideways ? 'none' : null"
@@ -74,9 +78,11 @@
   <div
     class="rounded-t-ui-lg border-ui-border-titlebar bg-ui-titlebar text-ui-titlebar-muted relative box-border h-7 w-full border-b border-solid px-2 text-xs/7 font-medium tracking-[0.02em] select-none"
     [ngClass]="
-      isCompact()
-        ? 'flex! h-[calc(2.75rem+env(safe-area-inset-top))]! items-center rounded-none! pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))]! pl-[max(0.75rem,env(safe-area-inset-left))]! text-[0.9rem]!'
-        : ''
+      risen()
+        ? 'flex! h-11! items-center rounded-t-2xl! px-3! text-[0.9rem]!'
+        : isCompact()
+          ? 'flex! h-[calc(2.75rem+env(safe-area-inset-top))]! items-center rounded-none! pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))]! pl-[max(0.75rem,env(safe-area-inset-left))]! text-[0.9rem]!'
+          : ''
     "
     #titleBar
     data-testid="panel-titlebar"
@@ -118,7 +124,8 @@
         class="absolute top-0 right-0 flex h-7 items-center gap-0.5 px-1.5"
         data-testid="panel-controls"
         [ngClass]="{
-          'top-[env(safe-area-inset-top)]! h-11! px-1!': isCompact(),
+          'top-[env(safe-area-inset-top)]! h-11! px-1!': isCompact() && !risen(),
+          'top-0! h-11! px-1!': risen(),
           'rounded-ui shadow-ui-md bg-ui-ghost [&_button]:text-ui-text!': isGhost,
         }"
       >
