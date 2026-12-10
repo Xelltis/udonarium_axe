@@ -21,6 +21,13 @@ function layers(): OverlayLayers {
 @Component({ selector: 'dummy-panel-body', template: '' })
 class DummyPanelBodyComponent {}
 
+/**
+ * What takes down the panels and frames the stand-ins below put up, run after each test. They are
+ * never destroyed by Angular, and one left up stays among the standing panels every PanelService
+ * reads, with a stand-in for a frame, for the files the worker runs after this one.
+ */
+const takeDowns: (() => void)[] = [];
+
 function setupOpenMocks(initialChildState?: Partial<PanelService>) {
   const service = newPanelService();
   const childPanelService = newPanelService();
@@ -30,8 +37,14 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
   const setInput = vi.fn();
   const setInitialRotation = vi.fn();
   const destroy = vi.fn();
-  let destroyCallback: (() => void) | undefined;
+  const bodyGone: (() => void)[] = [];
   const frameGone: (() => void)[] = [];
+  const runDestroyCallback = () => bodyGone.splice(0).forEach((gone) => gone());
+  const takeFrameDown = () => frameGone.splice(0).forEach((gone) => gone());
+  takeDowns.push(() => {
+    runDestroyCallback();
+    takeFrameDown();
+  });
   let self: { destroy: () => void } | null = null;
 
   const panelComponentRef = {
@@ -44,9 +57,7 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
       openTab: () =>
         ({
           instance: bodyInstance,
-          onDestroy: (callback: () => void) => {
-            destroyCallback = callback;
-          },
+          onDestroy: (callback: () => void) => bodyGone.push(callback),
         }) as unknown as ComponentRef<DummyBodyComponent>,
     },
     injector: {
@@ -72,12 +83,14 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
     setInitialRotation,
     destroy,
     bodyInstance,
-    runDestroyCallback: () => destroyCallback?.(),
-    takeFrameDown: () => frameGone.splice(0).forEach((gone) => gone()),
+    runDestroyCallback,
+    takeFrameDown,
   };
 }
 
 describe('PanelService', () => {
+  afterEach(() => takeDowns.splice(0).forEach((takeDown) => takeDown()));
+
   it('takes what kind of panel it is from the selector of what it opens', () => {
     const { service, childPanelService, parentViewContainerRef } = setupOpenMocks();
 
