@@ -222,8 +222,6 @@ export default defineConfig({
             { text: 'キー操作の一覧', link: '/manual/shortcuts' },
             { text: 'PLツール', link: '/manual/pl-tools' },
             { text: 'ホットバー', link: '/manual/hotbar' },
-            { text: 'スマートフォンで使う', link: '/manual/mobile' },
-            { text: 'テーマ（配色と動き）', link: '/manual/theme' },
           ],
         },
         {
@@ -325,6 +323,13 @@ export default defineConfig({
             { text: '保存と読み込み', link: '/manual/save-load' },
             { text: 'セッションログ（リプレイ）', link: '/manual/replay' },
             { text: 'ココフォリアのルーム取り込み（実験的）', link: '/manual/room-import' },
+          ],
+        },
+        {
+          text: 'この画面の設定',
+          items: [
+            { text: 'テーマ（配色と動き）', link: '/manual/theme' },
+            { text: 'スマートフォンで使う', link: '/manual/mobile' },
           ],
         },
       ],

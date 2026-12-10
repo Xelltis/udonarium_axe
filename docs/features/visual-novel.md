@@ -2,7 +2,7 @@
 
 ## 開き方と画面
 
-- **開閉はその画面だけ** — FABの「テーブル関連」の「ノベルモード」（メニューの命令`visualNovel`）で開く。`VisualNovelModeService`は開閉を`VN_MODE_EVENT`として自分の端末の中にだけ流し（`localDispatch`）、部屋には送らないので、ほかの参加者の画面は変わらない。画面（`features/visual-novel/visual-novel-overlay`）は`app.component`の`@defer`で、初めて開いたときに読み込む。狭い画面での並びは[モバイル（狭い画面）](ui.md#モバイル狭い画面)
+- **開閉はその画面だけ** — FABの「演出と音」の「ノベルモード」（メニューの命令`visualNovel`）で開く。`VisualNovelModeService`は開閉を`VN_MODE_EVENT`として自分の端末の中にだけ流し（`localDispatch`）、部屋には送らないので、ほかの参加者の画面は変わらない。画面（`features/visual-novel/visual-novel-overlay`）は`app.component`の`@defer`で、初めて開いたときに読み込む。狭い画面での並びは[モバイル（狭い画面）](ui.md#モバイル狭い画面)
 - **別パネル** — ログ・演出・表示設定・進行はノベルモードの画面より上の層（`Z_VISUAL_NOVEL_PANEL`）に開くパネルで、ノベルモードを閉じると全部閉じる（`visual-novel-panels`の`closeVisualNovelPanels`）。操作列からは[ストリームチャットウィジェット](chat.md#チャット)も開ける
 
 ## 台本
