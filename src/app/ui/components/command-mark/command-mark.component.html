@@ -2,7 +2,7 @@
   @case ('panel') {
     @if (on()) {
       <span
-        class="bg-ui-accent ring-ui-panel pointer-events-none absolute bottom-px left-1/2 h-[3px] w-3.5 -translate-x-1/2 rounded-full ring-1"
+        class="bg-ui-accent ring-ui-panel pointer-events-none absolute bottom-px left-1/2 h-0.75 w-3.5 -translate-x-1/2 rounded-full ring-1"
         data-command-mark="open"
         aria-hidden="true"
       ></span>
@@ -10,7 +10,7 @@
   }
   @case ('switch') {
     <span
-      class="pointer-events-none absolute -right-[3px] -bottom-px rounded-[4px] px-[3px] py-[2px] text-[8px]/none font-bold tracking-[0.02em]"
+      class="pointer-events-none absolute -right-0.75 -bottom-px rounded-sm px-0.75 py-0.5 text-[8px]/none font-bold tracking-[0.02em]"
       [class.bg-ui-accent-solid]="on()"
       [class.text-white]="on()"
       [class.bg-ui-panel]="!on()"
