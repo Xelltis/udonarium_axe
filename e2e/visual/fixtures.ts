@@ -1,6 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 
-import { MENU_GROUP_OF, waitAppReady } from '../helpers';
+import { type FabGroup, MENU_GROUP_OF, waitAppReady } from '../helpers';
 
 export { becomeGm, closePanels } from '../helpers';
 
@@ -179,6 +179,27 @@ export async function settleLazy(page: Page, arrived: Locator) {
       { timeout: 20_000, intervals: [100] }
     )
     .toBe(true);
+}
+
+/**
+ * Opens a small menu of the menu's drawer with the clock held, opening the drawer first where taking
+ * a seat or anything else has shut it: the page draws only as the clock is run, so each press is
+ * followed by a little of it. Returns the small menu.
+ */
+export async function openMenuGroup(page: Page, group: FabGroup): Promise<Locator> {
+  const toggle = page.getByTestId('fab-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+    await settle(page);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
+  const menu = page.getByTestId(`fab-submenu-${group}`);
+  if (!(await menu.isVisible())) {
+    await page.getByTestId(`fab-entry-${group}`).click();
+    await settle(page);
+  }
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
 export async function rightClickTable(page: Page, position: { x: number; y: number }): Promise<Locator> {
