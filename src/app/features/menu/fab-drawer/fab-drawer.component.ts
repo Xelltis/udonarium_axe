@@ -247,9 +247,9 @@ export class FabDrawerComponent {
   /**
    * Which of the drawer's menus is open beside it, if any; opening one closes the one before.
    *
-   * The button guide coming out closes it, as what a small menu holds is written out beside it with
-   * the rest and one left open would only say it twice, over the names beside it. So does a save,
-   * which gets the menu out of the way as it runs.
+   * The button guide coming out closes it, as the drawer is laid out anew for the guide and a menu
+   * left open would hang where the item it was opened from no longer stands. So does a save, which
+   * gets the menu out of the way as it runs.
    */
   protected readonly fabSubmenu = linkedSignal<{ closes: boolean }, string | null>({
     source: () => ({ closes: this.guide.shown() || this.roomFiles.isSaving() }),
@@ -548,31 +548,19 @@ export class FabDrawerComponent {
   /**
    * Opens a small menu of the drawer, or does what one of its own entries is for.
    *
-   * With every name written out, a small menu is opened the usual way once the guide is put away,
-   * so whoever went looking for it sees where it lives.
+   * With every name written out, a small menu opens with the guide still out, and writes the names
+   * of its buttons beside them: the drawer names only what is in sight, and what a small menu holds
+   * is read by opening it.
    */
   protected chooseFab(node: MenuNodeView, event: Event): void {
-    if (isMenuGroupView(node)) {
-      this.guide.hide();
-      this.toggleFabSubmenu(node.id, event);
-    } else this.chooseFromFabSubmenu(node, event);
+    if (isMenuGroupView(node)) this.toggleFabSubmenu(node.id, event);
+    else this.chooseFromFabSubmenu(node, event);
   }
 
-  /**
-   * Presses an entry of the drawer from Enter or Space, as a click would.
-   *
-   * A key pressed on one of the buttons written beside it while every name is shown is left to
-   * that button.
-   */
+  /** Presses an entry of the drawer from Enter or Space, as a click would. */
   protected pressFabFromKey(node: MenuNodeView, event: Event): void {
-    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     this.chooseFab(node, event);
-  }
-
-  /** What a small menu holds, written beside it while every name is written out. */
-  protected entriesOf(node: MenuNodeView): readonly MenuEntryView[] {
-    return isMenuGroupView(node) ? node.entries : [];
   }
 
   /**

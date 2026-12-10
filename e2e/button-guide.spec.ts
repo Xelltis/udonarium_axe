@@ -44,7 +44,9 @@ test.describe('showing the names of the buttons all at once', () => {
     await expect(sheet).toHaveCount(0);
   });
 
-  test('names the items of the menu docked at the left in front of the chat window', async ({ page }) => {
+  test('names what a small menu of the menu docked at the left holds once it is opened, every name in front of the chat window, and goes quiet once one is pressed', async ({
+    page,
+  }) => {
     await ready(page);
     const menu = page.getByTestId('fab-menu');
     await closeFabMenu(page);
@@ -60,6 +62,7 @@ test.describe('showing the names of the buttons all at once', () => {
 
     await page.keyboard.press('?');
     await expect(menu.getByTestId('button-guide-label').filter({ hasText: 'キャラクター' })).toBeVisible();
+    await expect(menu.getByTestId('button-guide-label').filter({ hasText: 'インベントリ' })).toHaveCount(0);
 
     await whenAnimationsEnd(page);
     const hidden = () =>
@@ -72,6 +75,15 @@ test.describe('showing the names of the buttons all at once', () => {
           .map((label) => label.textContent?.trim())
       );
     await expect.poll(hidden).toEqual([]);
+
+    await menu.getByTestId('fab-entry-character').click();
+    const small = page.getByTestId('fab-submenu-character');
+    await expect(small.getByTestId('button-guide-label').filter({ hasText: 'インベントリ' })).toBeVisible();
+    await expect(page.getByTestId('shortcut-sheet')).toBeVisible();
+
+    await openPanelFrom(page, small.getByTestId('fab-entry-inventory'));
+    await expect(page.getByTestId('shortcut-sheet')).toHaveCount(0);
+    await expect(menu.getByTestId('button-guide-label')).toHaveCount(0);
   });
 
   test('shows the names from a ? added to the toolbar in the menu editor, and from the ? key once it is out of the FAB', async ({

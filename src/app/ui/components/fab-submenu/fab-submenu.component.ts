@@ -3,7 +3,8 @@ import { isDomNode, isElementNode } from '@axe/core/util/dom-node';
 
 /**
  * A small menu opened beside the drawer from one of its items, holding a column of buttons, or as
- * many columns as `rows` cuts them into.
+ * many columns as `rows` cuts them into. Its buttons stand centred under one another, and, while
+ * their names are written out beside their marks, lined up at the start of each row instead.
  *
  * A press anywhere outside it, or Escape, asks for it to be closed. A press on an item of the
  * drawer that opens a menu of its own is left to that item, which marks itself with
@@ -27,6 +28,8 @@ export class UiFabSubmenuComponent {
   readonly testId = input<string | null>(null);
   /** The rows its buttons are laid out in, column after column; null for one column. */
   readonly rows = input<number | null>(null);
+  /** Whether its buttons have their names written out beside their marks. */
+  readonly named = input(false);
 
   /** Asks whoever opened it to close it. */
   readonly closed = output<void>();

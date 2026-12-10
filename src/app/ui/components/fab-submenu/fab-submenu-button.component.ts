@@ -7,7 +7,8 @@ import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-ma
  *
  * It is named the way the drawer names its own items: in a bubble beside it that shows at once on
  * hover or focus, and turns to whichever side the drawer writes its names on. The browser's own
- * tooltip, which only shows after a wait, is not used.
+ * tooltip, which only shows after a wait, is not used. While every name is written out, its name is
+ * written beside its mark as part of the button, which the bubble then leaves to it.
  */
 @Component({
   selector: 'ui-fab-submenu-button',
@@ -35,6 +36,8 @@ export class UiFabSubmenuButtonComponent {
   readonly testId = input<string | null>(null);
   /** What the button is marked with for the light that shows where something is kept; unmarked when null. */
   readonly spot = input<string | null>(null);
+  /** Whether its name is written out beside its mark, as it is while every name is written out. */
+  readonly named = input(false);
 
   readonly press = output<MouseEvent>();
   /** The button was right-clicked, for whoever offers something to do with the entry it stands for. */

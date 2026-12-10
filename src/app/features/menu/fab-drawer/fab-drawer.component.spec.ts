@@ -967,16 +967,6 @@ describe('FabDrawerComponent', () => {
 
       expect((tool.nativeElement as HTMLElement).dataset['testid']).toBe('fab-menu');
     });
-
-    it('leaves a key pressed on a button written inside an entry to that button', () => {
-      TestBed.inject(ButtonGuideService).show();
-      fixture.detectChanges();
-      const inside = gameResources().querySelector('[data-testid="button-guide-entry"]') as HTMLElement;
-
-      pressKey(inside, 'Enter');
-
-      expect(submenu()).toBeNull();
-    });
   });
 
   describe('the drawer while every name is written out', () => {
@@ -999,25 +989,20 @@ describe('FabDrawerComponent', () => {
       vi.restoreAllMocks();
     });
 
-    function names(): string[] {
+    function names(within = '[data-testid="fab-menu"]'): string[] {
       return Array.from<HTMLElement>(
-        fixture.nativeElement.querySelectorAll('[data-testid="fab-menu"] [data-testid="button-guide-label"]')
+        fixture.nativeElement.querySelectorAll(`${within} [data-testid="button-guide-label"]`)
       ).map((label) => label.textContent?.trim() ?? '');
     }
 
-    function entry(name: string): HTMLButtonElement {
-      const found = Array.from<HTMLButtonElement>(
-        fixture.nativeElement.querySelectorAll('[data-testid="button-guide-entry"]')
-      ).find((button) => button.textContent?.trim().endsWith(name));
-      expect(found).toBeTruthy();
-      return found!;
-    }
+    const character = () => fixture.nativeElement.querySelector('[data-testid="fab-entry-character"]') as HTMLElement;
+    const characterMenu = () => fixture.nativeElement.querySelector('[data-testid="fab-submenu-character"]');
 
     it('writes nothing out until the guide is asked for', () => {
       expect(names()).toEqual([]);
     });
 
-    it('opens the drawer and names everything in it, with what each small menu holds beside it', () => {
+    it('opens the drawer and names what is in sight, leaving what a small menu holds to the menu', () => {
       fixture.componentInstance.fabOpen.set(false);
       guide.show();
       fixture.detectChanges();
@@ -1025,41 +1010,52 @@ describe('FabDrawerComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="fab-menu"]').classList).toContain('open');
       expect(names()).toContain('チャット');
       expect(names()).toContain('キャラクター');
-      expect(entry('インベントリ')).toBeTruthy();
+      expect(names()).not.toContain('インベントリ');
     });
 
-    it('does what an entry beside a small menu is for, and puts the guide away', () => {
+    it('opens a small menu with the guide still out, naming its buttons, and puts the guide away once one is pressed', () => {
       const open = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => {});
       guide.show();
       fixture.detectChanges();
 
-      entry('インベントリ').click();
+      character().click();
+      fixture.detectChanges();
+
+      expect(guide.shown()).toBe(true);
+      expect(names('[data-testid="fab-submenu-character"]')).toContain('インベントリ');
+      const list: HTMLElement = fixture.nativeElement.querySelector('[data-tool-list]');
+      expect(list.hasAttribute('data-shortcut-sheet-avoid')).toBe(true);
+
+      (characterMenu().querySelector('[data-testid="fab-entry-inventory"]') as HTMLElement).click();
 
       expect(open).toHaveBeenCalledWith('inventory');
       expect(guide.shown()).toBe(false);
     });
 
-    it('opens a small menu the usual way, once the guide is put away', () => {
+    it('leaves a small menu opened under the guide open once the guide is put away, without the names', () => {
       guide.show();
       fixture.detectChanges();
-
-      (fixture.nativeElement.querySelector('[data-testid="fab-entry-character"]') as HTMLElement).click();
+      character().click();
       fixture.detectChanges();
 
-      expect(guide.shown()).toBe(false);
-      expect(fixture.nativeElement.querySelector('[data-testid="fab-submenu-character"]')).toBeTruthy();
+      guide.hide();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(characterMenu()).toBeTruthy();
+      expect(names('[data-testid="fab-submenu-character"]')).toEqual([]);
     });
 
-    it('closes a small menu left open when the guide comes out, since the guide says what it holds', () => {
-      (fixture.nativeElement.querySelector('[data-testid="fab-entry-character"]') as HTMLElement).click();
+    it('closes a small menu left open when the guide comes out, as the drawer is laid out anew for it', () => {
+      character().click();
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('[data-testid="fab-submenu-character"]')).toBeTruthy();
+      expect(characterMenu()).toBeTruthy();
 
       guide.show();
       TestBed.tick();
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('[data-testid="fab-submenu-character"]')).toBeNull();
+      expect(characterMenu()).toBeNull();
     });
 
     it('closes a small menu left open as a save runs, and lets one be opened again', () => {
@@ -1136,18 +1132,26 @@ describe('FabDrawerComponent', () => {
         expect(guide.shown()).toBe(true);
         expect(fixture.nativeElement.querySelector('[data-testid="fab-submenu-tools"]')).toBeNull();
         expect(names()).toEqual(['道具']);
-        expect(entry('名前を見る')).toBeTruthy();
-        expect(entry('持ち物')).toBeTruthy();
+
+        (fixture.nativeElement.querySelector('[data-testid="fab-entry-tools"]') as HTMLElement).click();
+        fixture.detectChanges();
+        expect(names('[data-testid="fab-submenu-tools"]')).toEqual(['名前を見る', '持ち物']);
       });
 
-      it('keeps the guide out when its own entry is pressed from beside its small menu', () => {
+      it('keeps the guide out when its own entry is pressed in a small menu opened under it', () => {
         arrange([
           { id: 'tools', icon: 'folder', label: '道具', items: [{ id: 'buttonGuide', command: 'buttonGuide' }] },
         ]);
         guide.show();
         fixture.detectChanges();
+        (fixture.nativeElement.querySelector('[data-testid="fab-entry-tools"]') as HTMLElement).click();
+        fixture.detectChanges();
 
-        entry('ボタンの名前をすべて表示（? キー）').click();
+        (
+          fixture.nativeElement.querySelector(
+            '[data-testid="fab-submenu-tools"] [data-testid="fab-entry-buttonGuide"]'
+          ) as HTMLElement
+        ).click();
 
         expect(guide.shown()).toBe(true);
       });

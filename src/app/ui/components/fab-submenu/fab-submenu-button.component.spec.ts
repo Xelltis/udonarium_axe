@@ -58,6 +58,18 @@ describe('UiFabSubmenuButtonComponent', () => {
     expect(button().querySelector('[data-command-mark]')?.getAttribute('data-command-mark')).toBe('open');
   });
 
+  it('writes its name beside its mark while every name is written out, in place of the bubble', () => {
+    const written = () => button().querySelector('[data-testid="button-guide-label"]');
+    expect(written()).toBeNull();
+
+    set('named', true);
+
+    expect(written()!.textContent!.trim()).toBe('Clock');
+    expect(written()!.getAttribute('aria-hidden')).toBe('true');
+    expect(button().getAttribute('aria-label')).toBe('Clock');
+    expect(button().classList).toContain('after:hidden');
+  });
+
   it('says it was pressed, unless it is disabled', () => {
     const presses: MouseEvent[] = [];
     fixture.componentInstance.press.subscribe((event) => presses.push(event));

@@ -16,12 +16,13 @@ class HostComponent {
 @Component({
   imports: [UiFabSubmenuComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<ui-fab-submenu label="Widgets" testId="menu" [rows]="rows()">
+  template: `<ui-fab-submenu label="Widgets" testId="menu" [rows]="rows()" [named]="named()">
     <button type="button">one</button>
   </ui-fab-submenu>`,
 })
 class RowsHostComponent {
   readonly rows = signal<number | null>(null);
+  readonly named = signal(false);
 }
 
 describe('UiFabSubmenuComponent', () => {
@@ -80,6 +81,26 @@ describe('UiFabSubmenuComponent', () => {
     expect(menu().classList).toContain('grid-flow-col');
     expect(menu().classList).not.toContain('flex-col');
     expect(menu().style.gridTemplateRows).toBe('repeat(7, auto)');
+    rowsFixture.destroy();
+  });
+
+  it('lines its buttons up at the start of each row while their names are written out', () => {
+    const rowsFixture = TestBed.createComponent(RowsHostComponent);
+    rowsFixture.detectChanges();
+    const menu = () => (rowsFixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="menu"]')!;
+    expect(menu().classList).toContain('items-center');
+
+    rowsFixture.componentInstance.named.set(true);
+    rowsFixture.detectChanges();
+    expect(menu().classList).not.toContain('items-center');
+
+    rowsFixture.componentInstance.rows.set(7);
+    rowsFixture.detectChanges();
+    expect(menu().classList).not.toContain('justify-items-center');
+
+    rowsFixture.componentInstance.named.set(false);
+    rowsFixture.detectChanges();
+    expect(menu().classList).toContain('justify-items-center');
     rowsFixture.destroy();
   });
 });
