@@ -31,18 +31,62 @@ export function fabDrawerSide(button: FabButtonBox, view: FabWindowSize): FabDra
   };
 }
 
-/** How far the sheet keeps from the edge of the window it grows toward, in px. */
+/**
+ * How far down the screen the drawer and the sheet may grow: the table's part of it, which a band
+ * of panels or tools docked at the top or the bottom takes from the window.
+ */
+export interface FabRoomRange {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** How far the sheet keeps from the edge of the table's part of the screen it grows toward, in px. */
 const SHEET_EDGE_GAP_PX = 12;
 
 /**
- * How tall the sheet that names everything may be, in px: the room the window has left on the side
- * of the button the sheet hangs on. It hangs from the top of the button downward, or from the
- * bottom of it upward, so a button put in the middle of the window leaves it about half the window
- * and it scrolls within that.
+ * How tall the sheet that names everything may be, in px: the room the table's part of the screen
+ * has left on the side of the button the sheet hangs on. It hangs from the top of the button
+ * downward, or from the bottom of it upward, so a button put in the middle of the window leaves it
+ * about half the window and it scrolls within that; a band docked at the edge it grows toward is
+ * left uncovered.
  */
-export function fabSheetRoom(button: FabButtonBox, view: FabWindowSize, side: FabDrawerSide): number {
-  const room = side.up ? button.top + button.height : view.height - button.top;
+export function fabSheetRoom(button: FabButtonBox, range: FabRoomRange, side: FabDrawerSide): number {
+  const room = side.up ? button.top + button.height - range.top : range.bottom - button.top;
   return Math.max(0, room - SHEET_EDGE_GAP_PX);
+}
+
+/** How the drawer's items stand in one column, as measured where it is drawn, in px. */
+export interface FabDrawerColumn {
+  readonly items: number;
+  /** How tall each item stands in the column. */
+  readonly pitch: number;
+  /** What the drawer adds to the height of its items: its border and the space inside it. */
+  readonly frame: number;
+}
+
+/** How far the drawer hangs from the button, in px, as `fabDrawerPlaceClasses` hangs it. */
+const DRAWER_GAP_PX = 10;
+
+/** How far the drawer keeps from the edge of the table's part of the screen it grows toward, in px. */
+const DRAWER_EDGE_GAP_PX = 8;
+
+/**
+ * Whether the drawer's items are too many to stand in one column where it hangs: down from under
+ * the button to the bottom of the table's part of the screen, or up from over it to the top, which
+ * a band docked at that edge brings in. A drawer that is cramped so lays its items out in two
+ * columns (see `FAB_TWO_COLUMN_LIST_CLASSES`), and with every name written out draws them lower
+ * (see `FAB_GUIDE_ROW_CLASSES`), so that it never comes over a band docked beside the table.
+ */
+export function fabDrawerCramped(
+  button: FabButtonBox,
+  range: FabRoomRange,
+  side: FabDrawerSide,
+  column: FabDrawerColumn
+): boolean {
+  const room = side.up
+    ? button.top - DRAWER_GAP_PX - range.top
+    : range.bottom - (button.top + button.height + DRAWER_GAP_PX);
+  return column.items * column.pitch + column.frame > room - DRAWER_EDGE_GAP_PX;
 }
 
 /**
@@ -73,26 +117,26 @@ export function fabLabelSideClasses(side: FabDrawerSide): string {
 }
 
 /**
- * How the drawer is read when it is wide enough to hold two columns.
+ * How the list of a drawer too cramped for one column is read (see `fabDrawerCramped`).
  *
  * Down a column and then the column to its left, the way a Japanese page is read, whichever
  * corner the drawer opened from. The order of what is in it is written once and never turned
  * round to suit the direction it grew in.
  */
-export const FAB_COLUMN_CLASSES =
-  '[&>*]:break-inside-avoid [&>*]:[direction:ltr] [@media(max-height:760px)]:[column-count:2] [@media(max-height:760px)]:[direction:rtl]';
+export const FAB_TWO_COLUMN_LIST_CLASSES =
+  '[column-count:2] [direction:rtl] [&>*]:break-inside-avoid [&>*]:[direction:ltr]';
+
+/** The drawer itself while its list stands in two columns: wide enough for both. */
+export const FAB_TWO_COLUMN_DRAWER_CLASSES = 'w-28! dense:w-24!';
 
 /**
- * The drawer while every name in it is written out.
+ * One item of a drawer too cramped for one column while every name in it is written out.
  *
- * One column only, whatever the height of the window: a name is written level with its item, and in
- * two columns the names of the inner one would be written over the outer. A window too short for the
- * drawer's usual rows has them drawn lower instead, which is what the second column was making room for.
+ * Such a drawer keeps to one column: a name is written level with its item, and in two columns the
+ * names of the inner one would be written over the outer. Its items are drawn lower instead, which
+ * is what the second column would have made room for.
  */
-export const FAB_GUIDE_DRAWER_CLASSES = '[@media(max-height:760px)]:w-14!';
-
-/** One item of the drawer while every name in it is written out; see {@link FAB_GUIDE_DRAWER_CLASSES}. */
-export const FAB_GUIDE_ROW_CLASSES = '[@media(max-height:760px)]:h-7!';
+export const FAB_GUIDE_ROW_CLASSES = 'h-7!';
 
 /**
  * One item of the drawer docked in a column at the left or the right: a row of its mark and its

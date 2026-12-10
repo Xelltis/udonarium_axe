@@ -25,6 +25,7 @@ import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { WIDGET_FAB } from '@axe/application/ui/widget-place';
 import { isHtmlElement, isShiftHeld } from '@axe/core/util/dom-node';
@@ -51,16 +52,18 @@ import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import {
-  FAB_COLUMN_CLASSES,
   FAB_DOCKED_BAND_HEAD_CLASSES,
   FAB_DOCKED_BAND_ITEM_CLASSES,
   FAB_DOCKED_COLUMN_HEAD_CLASSES,
   FAB_DOCKED_COLUMN_ROW_CLASSES,
   FAB_DOCKED_LIST_CLASSES,
-  FAB_GUIDE_DRAWER_CLASSES,
   FAB_GUIDE_ROW_CLASSES,
+  FAB_TWO_COLUMN_DRAWER_CLASSES,
+  FAB_TWO_COLUMN_LIST_CLASSES,
   fabBandLabelClasses,
   fabBandPopoverClasses,
+  FabDrawerColumn,
+  fabDrawerCramped,
   fabDrawerPlaceClasses,
   FabDrawerSide,
   fabDrawerSide,
@@ -71,6 +74,7 @@ import {
   fabSubmenuAnchor,
   fabSubmenuFit,
 } from '@axe/ui/fab-drawer';
+import { DRAGGED_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** How far from the corner the button starts, before anybody has put it anywhere. */
@@ -146,12 +150,13 @@ export class FabDrawerComponent {
   /**
    * How an item of the drawer is drawn: docked, as a row of its mark and its name down a column or
    * its mark over its name across a band, the name written out rather than shown as the pointer
-   * rests on it; floating, with the rows made low in a short window while every name is written out.
+   * rests on it; floating, with the rows made low in a drawer too cramped for one column while every
+   * name is written out.
    */
   protected readonly fabItemLook = computed(() => {
     if (this.dockedColumn()) return FAB_DOCKED_COLUMN_ROW_CLASSES;
     if (this.dockedBand()) return FAB_DOCKED_BAND_ITEM_CLASSES;
-    return this.guide.shown() ? FAB_GUIDE_ROW_CLASSES : '';
+    return this.guide.shown() && this.fabCramped() ? FAB_GUIDE_ROW_CLASSES : '';
   });
 
   /** The list's own frame left off docked, as the island of its edge is drawn under it; none floating. */
@@ -219,7 +224,10 @@ export class FabDrawerComponent {
   protected readonly fabWidget = WIDGET_FAB;
   protected readonly fabFallback = topLeftFallback(FAB_MARGIN_PX, FAB_MARGIN_PX);
   private readonly fabMenuRef = viewChild<ElementRef<HTMLElement>>('fabMenu');
-  private readonly fabSide = signal<FabDrawerSide>({ up: false, left: false });
+  private readonly fabSide = signal<FabDrawerSide>(
+    { up: false, left: false },
+    { equal: (a, b) => a.up === b.up && a.left === b.left }
+  );
   /** How tall the sheet may be where the button now stands, in px; null until the button has been measured. */
   protected readonly sheetRoom = signal<number | null>(null);
 
@@ -235,11 +243,26 @@ export class FabDrawerComponent {
   /** Which side of an item its name is written on, so it is never written off the screen. */
   protected readonly fabLabelSide = computed(() => fabLabelSideClasses(this.fabSide()));
 
-  protected readonly fabColumns = FAB_COLUMN_CLASSES;
+  /**
+   * Whether the drawer's items are too many to stand in one column where it hangs, as far as the
+   * table's part of the screen goes (see `fabDrawerCramped`).
+   */
+  private readonly fabCramped = signal(false);
 
   /** Whether every button in the drawer and on the toolbars is saying what it is. */
   protected readonly guide = inject(ButtonGuideService);
-  protected readonly fabGuideDrawer = FAB_GUIDE_DRAWER_CLASSES;
+
+  /**
+   * Whether the floating drawer lays its items out in two columns, as it does where it is cramped;
+   * not while every name is written out, which keeps to one column with its items drawn lower.
+   */
+  private readonly fabTwoColumns = computed(
+    () => this.fabCramped() && !this.guide.shown() && this.dockedSide() === null
+  );
+  /** How the drawer itself is drawn for its items: wide enough for two columns where they stand in two. */
+  protected readonly fabDrawerLook = computed(() => (this.fabTwoColumns() ? FAB_TWO_COLUMN_DRAWER_CLASSES : ''));
+  /** How the drawer's list is laid out: in two columns where it is cramped, otherwise in one. */
+  protected readonly fabListLook = computed(() => (this.fabTwoColumns() ? FAB_TWO_COLUMN_LIST_CLASSES : ''));
 
   /** The drawer as this seat is offered it, in the order this screen has it arranged. */
   protected readonly fabNodes = computed<MenuNodeView[]>(() => this.menuCommands.viewOf(this.fabLayout()));
@@ -291,6 +314,11 @@ export class FabDrawerComponent {
   });
 
   private readonly zipInput = viewChild<ElementRef<HTMLInputElement>>('zipInput');
+  private readonly fabNavRef = viewChild<ElementRef<HTMLElement>>('fabNav');
+  private readonly dock = inject(PanelDockService);
+  private readonly destroyRef = inject(DestroyRef);
+  /** How many items the drawer holds, which with the bands docked settles whether they fit one column. */
+  private readonly fabItemCount = computed(() => this.fabNodes().length);
 
   protected readonly isGroup = isMenuGroupView;
 
@@ -301,9 +329,12 @@ export class FabDrawerComponent {
       this.closeFabSubmenu();
       this.zipInput()?.nativeElement.click();
     });
-    inject(DestroyRef).onDestroy(takeBack);
+    this.destroyRef.onDestroy(takeBack);
 
-    afterNextRender(() => this.measureFabSides());
+    afterNextRender(() => {
+      this.measureFabSides();
+      this.followTheButton();
+    });
 
     // Docked or taken off its edge, the drawer stands somewhere else, and opens from there.
     effect(() => {
@@ -316,6 +347,12 @@ export class FabDrawerComponent {
 
     // The menu is found the next time the way it was left.
     effect(() => this.menuState.setOpen(this.fabOpen()));
+
+    effect(() => {
+      this.dock.columns();
+      this.fabItemCount();
+      untracked(() => this.measureAfterRender());
+    });
 
     afterRenderEffect({ mixedReadWrite: () => this.fitFabSubmenu() });
 
@@ -533,7 +570,10 @@ export class FabDrawerComponent {
     afterNextRender(() => this.measureFabSides(), { injector: this.injector });
   }
 
-  /** Reads where the button has been put, which is what settles the way the drawer opens. */
+  /**
+   * Reads where the button has been put, which is what settles the way the drawer opens, and how far
+   * the table's part of the screen lets the drawer and the sheet grow from there.
+   */
   protected measureFabSides(): void {
     const element = this.fabMenuRef()?.nativeElement;
     if (!element) return;
@@ -541,8 +581,46 @@ export class FabDrawerComponent {
     if (box.width < 1 && box.height < 1) return;
     const view = { width: window.innerWidth, height: window.innerHeight };
     const side = fabDrawerSide(box, view);
+    const range = untracked(() => this.dock.tableRange());
     this.fabSide.set(side);
-    this.sheetRoom.set(fabSheetRoom(box, view, side));
+    this.sheetRoom.set(fabSheetRoom(box, range, side));
+    const column = this.measureFabColumn();
+    if (column) this.fabCramped.set(fabDrawerCramped(box, range, side, column));
+  }
+
+  /**
+   * How the drawer's items stand in one column, read from the drawer as it is drawn: each item is as
+   * tall as it is wide there, whether the column is laid out in two or drawn lower for the guide.
+   */
+  private measureFabColumn(): FabDrawerColumn | null {
+    const nav = this.fabNavRef()?.nativeElement;
+    const list = nav?.querySelector('ul');
+    const item = list?.querySelector('li');
+    if (!nav || !list || !item) return null;
+    const padding = getComputedStyle(list);
+    return {
+      items: list.children.length,
+      pitch: item.offsetWidth,
+      frame:
+        nav.offsetHeight -
+        nav.clientHeight +
+        (Number.parseFloat(padding.paddingTop) || 0) +
+        (Number.parseFloat(padding.paddingBottom) || 0),
+    };
+  }
+
+  /**
+   * Reads where the button stands again each time it is moved without a hand on it, as a dock
+   * pulling it clear of a column does: a hand moving it has it read once it is let go.
+   */
+  private followTheButton(): void {
+    const element = this.fabMenuRef()?.nativeElement;
+    if (!element || typeof MutationObserver === 'undefined') return;
+    const moved = new MutationObserver(() => {
+      if (!element.hasAttribute(DRAGGED_ATTRIBUTE)) this.measureFabSides();
+    });
+    moved.observe(element, { attributes: true, attributeFilter: ['style'] });
+    this.destroyRef.onDestroy(() => moved.disconnect());
   }
 
   /**

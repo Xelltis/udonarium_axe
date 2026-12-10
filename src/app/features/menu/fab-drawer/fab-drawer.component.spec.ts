@@ -10,6 +10,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -21,6 +22,7 @@ import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/butto
 import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.component';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TOOL_LIST_ATTRIBUTE } from '@axe/ui/directives/hang-to-room.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
@@ -413,6 +415,69 @@ describe('FabDrawerComponent', () => {
       fixture.detectChanges();
 
       expect(nav.getAttribute('data-screen-edge')).toBe('passing');
+    });
+  });
+
+  describe('the drawer floating over a band docked below it', () => {
+    let fixture: ComponentFixture<FabDrawerComponent>;
+    let root: HTMLElement;
+
+    const list = () => root.querySelector<HTMLElement>('[data-testid="fab-menu"] nav ul')!;
+
+    /** Lets what a change asks the drawer to read again be read, and drawn. */
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    /** Draws the drawer out on a screen of 1280 by 800, its items each a square of 44px, its button at the top left. */
+    beforeEach(async () => {
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(44);
+      await TestBed.configureTestingModule({
+        imports: [FabDrawerComponent],
+        providers: [...TEST_PROVIDERS],
+      }).compileComponents();
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+      fixture = TestBed.createComponent(FabDrawerComponent);
+      root = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!.getBoundingClientRect = () =>
+        ({ top: 12, left: 12, width: 56, height: 48 }) as DOMRect;
+      window.dispatchEvent(new Event('resize'));
+      await settle();
+    });
+
+    afterEach(() => {
+      dockStandIns({});
+      vi.restoreAllMocks();
+    });
+
+    it('lays its items out in two columns where the band leaves too little room for one, and in one once the band goes', async () => {
+      expect(list().classList).not.toContain('[column-count:2]');
+
+      dockStandIns({ bottom: 400 });
+      await settle();
+
+      expect(list().classList).toContain('[column-count:2]');
+      expect(root.querySelector('[data-testid="fab-menu"] nav')!.classList).toContain('w-28!');
+
+      dockStandIns({});
+      await settle();
+
+      expect(list().classList).not.toContain('[column-count:2]');
+    });
+
+    it('keeps to one column while every name is written out, its items drawn lower instead', async () => {
+      dockStandIns({ bottom: 400 });
+      TestBed.inject(ButtonGuideService).show();
+      await settle();
+
+      expect(list().classList).not.toContain('[column-count:2]');
+      expect(list().querySelector('li')!.classList).toContain('h-7!');
+      TestBed.inject(ButtonGuideService).hide();
     });
   });
 
@@ -860,6 +925,20 @@ describe('FabDrawerComponent', () => {
       standsAt(window.innerHeight - 60);
       await settle();
       expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 60 + 48 - 12}px`);
+    });
+
+    it('stops short of a band docked below the button it hangs down from', async () => {
+      await drawn({ open: true, narrow: false, pinned: true });
+      const menu = root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!;
+      menu.getBoundingClientRect = () => ({ top: 100, left: 16, width: 56, height: 48 }) as DOMRect;
+
+      dockStandIns({ bottom: 200 });
+      await settle();
+
+      const bottom = TestBed.inject(PanelDockService).tableRange().bottom;
+      expect(bottom).toBeLessThan(window.innerHeight);
+      expect(sheet()!.style.maxHeight).toBe(`${bottom - 100 - 12}px`);
+      dockStandIns({});
     });
 
     it('stands at the edge of the screen while it is out, rather than the column it keeps out of sight, in passing till it is pinned', async () => {

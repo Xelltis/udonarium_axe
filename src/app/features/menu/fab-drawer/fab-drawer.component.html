@@ -21,13 +21,9 @@
   (draggable.settled)="measureFabSides()"
 >
   <nav
-    class="panel-no-drag border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md dense:w-11 dense:[@media(max-height:760px)]:w-24 pointer-events-none absolute z-8 w-14 cursor-default border border-solid opacity-0 [backdrop-filter:blur(24px)_saturate(1.5)] transition-[transform,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] group-[.open]:pointer-events-auto group-[.open]:translate-y-0 group-[.open]:opacity-100 [@media(max-height:760px)]:w-28"
-    [ngClass]="[
-      fabDrawerPlace(),
-      fabNameSide(),
-      fabDockedList(),
-      guide.shown() && dockedSide() === null ? fabGuideDrawer : '',
-    ]"
+    #fabNav
+    class="panel-no-drag border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md dense:w-11 pointer-events-none absolute z-8 w-14 cursor-default border border-solid opacity-0 [backdrop-filter:blur(24px)_saturate(1.5)] transition-[transform,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] group-[.open]:pointer-events-auto group-[.open]:translate-y-0 group-[.open]:opacity-100"
+    [ngClass]="[fabDrawerPlace(), fabNameSide(), fabDockedList(), fabDrawerLook()]"
     [class.static!]="dockedSide() !== null"
     [class.w-auto!]="dockedBand() !== null"
     [class.w-full!]="dockedColumn()"
@@ -38,7 +34,7 @@
   >
     <ul
       class="dense:p-1 m-0 list-none p-1.5"
-      [ngClass]="guide.shown() || dockedColumn() ? '' : fabColumns"
+      [ngClass]="fabListLook()"
       [class.flex]="dockedBand() !== null"
       [class.flex-wrap]="dockedBand() !== null"
     >

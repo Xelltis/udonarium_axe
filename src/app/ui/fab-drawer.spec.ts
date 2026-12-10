@@ -1,5 +1,6 @@
 import {
-  FAB_COLUMN_CLASSES,
+  FAB_TWO_COLUMN_LIST_CLASSES,
+  fabDrawerCramped,
   fabDrawerPlaceClasses,
   FabDrawerSide,
   fabDrawerSide,
@@ -16,19 +17,56 @@ function buttonAt(left: number, top: number) {
   return { left, top, width: 56, height: 48 };
 }
 
+/** The table's part of a window as tall as `VIEW`, with nothing docked at the top or the bottom. */
+const WHOLE = { top: 0, bottom: 800 };
+
 describe('fabSheetRoom()', () => {
   it('is the window below the top of a button the sheet hangs down from, less a gap at the edge', () => {
-    expect(fabSheetRoom(buttonAt(12, 12), VIEW, { up: false, left: false })).toBe(776);
-    expect(fabSheetRoom(buttonAt(12, 300), VIEW, { up: false, left: false })).toBe(488);
+    expect(fabSheetRoom(buttonAt(12, 12), WHOLE, { up: false, left: false })).toBe(776);
+    expect(fabSheetRoom(buttonAt(12, 300), WHOLE, { up: false, left: false })).toBe(488);
   });
 
   it('is the window above the bottom of a button the sheet hangs up from, less the same gap', () => {
-    expect(fabSheetRoom(buttonAt(12, 740), VIEW, { up: true, left: false })).toBe(776);
-    expect(fabSheetRoom(buttonAt(12, 500), VIEW, { up: true, left: false })).toBe(536);
+    expect(fabSheetRoom(buttonAt(12, 740), WHOLE, { up: true, left: false })).toBe(776);
+    expect(fabSheetRoom(buttonAt(12, 500), WHOLE, { up: true, left: false })).toBe(536);
+  });
+
+  it('stops short of a band docked at the edge it grows toward', () => {
+    expect(fabSheetRoom(buttonAt(12, 12), { top: 0, bottom: 600 }, { up: false, left: false })).toBe(576);
+    expect(fabSheetRoom(buttonAt(12, 740), { top: 150, bottom: 800 }, { up: true, left: false })).toBe(626);
   });
 
   it('is never less than nothing, on a window shorter than the gap', () => {
-    expect(fabSheetRoom(buttonAt(12, 4), { width: 300, height: 10 }, { up: false, left: false })).toBe(0);
+    expect(fabSheetRoom(buttonAt(12, 4), { top: 0, bottom: 10 }, { up: false, left: false })).toBe(0);
+  });
+});
+
+describe('fabDrawerCramped()', () => {
+  /** Fifteen items a square of 44px each, in a drawer that adds 14px to them: 674px in one column. */
+  const FIFTEEN = { items: 15, pitch: 44, frame: 14 };
+
+  it('stands the items in one column where they fit down to the bottom of the window', () => {
+    expect(fabDrawerCramped(buttonAt(12, 12), WHOLE, { up: false, left: false }, FIFTEEN)).toBe(false);
+  });
+
+  it('is cramped on a window too short for the column under the button', () => {
+    expect(fabDrawerCramped(buttonAt(12, 12), { top: 0, bottom: 720 }, { up: false, left: false }, FIFTEEN)).toBe(true);
+  });
+
+  it('is cramped where a band docked at the bottom takes the room the column would have run into', () => {
+    expect(fabDrawerCramped(buttonAt(12, 12), { top: 0, bottom: 680 }, { up: false, left: false }, FIFTEEN)).toBe(true);
+  });
+
+  it('measures a drawer hanging up from the button against the top, and what is docked there', () => {
+    const low = buttonAt(12, 740);
+    expect(fabDrawerCramped(low, WHOLE, { up: true, left: false }, FIFTEEN)).toBe(false);
+    expect(fabDrawerCramped(low, { top: 120, bottom: 800 }, { up: true, left: false }, FIFTEEN)).toBe(true);
+  });
+
+  it('is never cramped by fewer items than fit', () => {
+    expect(
+      fabDrawerCramped(buttonAt(12, 12), { top: 0, bottom: 680 }, { up: false, left: false }, { ...FIFTEEN, items: 12 })
+    ).toBe(false);
   });
 });
 
@@ -103,18 +141,18 @@ describe('fabLabelSideClasses()', () => {
   });
 });
 
-describe('FAB_COLUMN_CLASSES', () => {
-  it('reads a wide drawer down a column and then the column to its left', () => {
-    expect(FAB_COLUMN_CLASSES).toContain('[column-count:2]');
-    expect(FAB_COLUMN_CLASSES).toContain('[direction:rtl]');
+describe('FAB_TWO_COLUMN_LIST_CLASSES', () => {
+  it('reads a cramped drawer down a column and then the column to its left', () => {
+    expect(FAB_TWO_COLUMN_LIST_CLASSES).toContain('[column-count:2]');
+    expect(FAB_TWO_COLUMN_LIST_CLASSES).toContain('[direction:rtl]');
   });
 
   it('keeps the writing in each item the right way round', () => {
-    expect(FAB_COLUMN_CLASSES).toContain('[&>*]:[direction:ltr]');
+    expect(FAB_TWO_COLUMN_LIST_CLASSES).toContain('[&>*]:[direction:ltr]');
   });
 
   it('does not let an item be split between two columns', () => {
-    expect(FAB_COLUMN_CLASSES).toContain('break-inside-avoid');
+    expect(FAB_TWO_COLUMN_LIST_CLASSES).toContain('break-inside-avoid');
   });
 });
 
