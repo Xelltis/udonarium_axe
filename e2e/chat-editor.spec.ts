@@ -5,6 +5,7 @@ import {
   chatInputText,
   chatTabPill,
   createCharacter,
+  emptyEditor,
   expectChatText,
   openChatSettingsMenuItem,
   rightClickPiece,
@@ -165,9 +166,7 @@ test.describe('the chat editor', () => {
     await expectChatText(input, '強く言う');
     await expect(bold).toHaveAttribute('aria-pressed', 'false');
 
-    await input.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('Delete');
+    await emptyEditor(page, input);
     await page.keyboard.type('普通');
     await page.keyboard.press('Control+b');
     await page.keyboard.type('太く');
@@ -348,10 +347,7 @@ test.describe('the chat editor', () => {
     await expectChatText(input, 't:HP-t{HP}');
     await expect(input.locator('[data-chip="reference"]')).toHaveCount(1);
 
-    await input.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('Delete');
-    await expectChatText(input, '');
+    await emptyEditor(page, input);
     await page.locator('chat-window [data-testid="chat-toolbar-group-reference"]').click();
     await panel
       .getByRole('listitem')
@@ -439,9 +435,7 @@ test.describe('the palette written in the editor', () => {
     await palette.getByRole('button', { name: '編集', exact: true }).click();
     const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
     await expect(editor).toBeVisible({ timeout: 10000 });
-    await editor.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('Delete');
+    await emptyEditor(page, editor);
     await editor.fill('//強さ=3\n2d6+{強さ} 殴る\n:気力-1');
     await expectChatText(editor, '//強さ=3\n2d6+{強さ} 殴る\n:気力-1');
     await expect(editor.locator('.chat-lint-error').first()).toHaveAttribute('data-tip', /気力/, { timeout: 5000 });
@@ -503,9 +497,7 @@ test.describe('the palette opened for editing', () => {
     await palette.getByRole('button', { name: '編集', exact: true }).click();
     const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
     await expect(editor).toBeVisible({ timeout: 10000 });
-    await editor.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('Delete');
+    await emptyEditor(page, editor);
     await editor.fill(Array.from({ length: 200 }, (_, index) => `2d6 行${index}`).join('\n'));
     await expect(editor.locator('p')).toHaveCount(200);
     await palette.getByRole('button', { name: '確定' }).click();

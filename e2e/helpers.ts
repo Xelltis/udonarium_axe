@@ -60,6 +60,51 @@ export async function expectChatText(input: Locator, text: string): Promise<void
   await expect.poll(() => chatInputText(input)).toBe(text);
 }
 
+/** What the specs read of the ProseMirror view that Tiptap leaves on an editor's element as `editor`. */
+interface EditorOnElement {
+  readonly view: {
+    readonly state: { readonly selection: { readonly anchor: number; readonly head: number } };
+    posAtDOM(node: Node, offset: number): number;
+  };
+}
+
+/**
+ * Clicks into an editor, the chat input's or a palette's, and waits for it to have taken the caret
+ * the click put down. The page moves the caret at once and tells the editor of it later: a key the
+ * editor answers itself, as select all, that comes before is undone as the editor hears of the
+ * click, its selection laid back on the caret, and a Delete after it then deletes nothing.
+ */
+export async function clickIntoEditor(editor: Locator): Promise<void> {
+  await editor.click();
+  await expect
+    .poll(() =>
+      editor.evaluate((element) => {
+        if (element instanceof HTMLTextAreaElement) return true;
+        const view = (element as HTMLElement & { editor?: EditorOnElement }).editor?.view;
+        const picked = element.ownerDocument.getSelection();
+        if (!view || !picked?.anchorNode || !picked.focusNode || !element.contains(picked.anchorNode)) return false;
+        try {
+          const { anchor, head } = view.state.selection;
+          return (
+            anchor === view.posAtDOM(picked.anchorNode, picked.anchorOffset) &&
+            head === view.posAtDOM(picked.focusNode, picked.focusOffset)
+          );
+        } catch {
+          return false;
+        }
+      })
+    )
+    .toBe(true);
+}
+
+/** Empties an editor by its own keys, select all and Delete, once it has taken the caret a click into it put down. */
+export async function emptyEditor(page: Page, editor: Locator): Promise<void> {
+  await clickIntoEditor(editor);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await expectChatText(editor, '');
+}
+
 /**
  * Has the sample room's pieces drawn as the models the app bundles for them, which the suite's
  * server holds back from the projects that draw the table on a canvas (see e2e/serve-dist.mjs).
