@@ -290,6 +290,7 @@ describe('PanelDockService', () => {
     TestBed.tick();
 
     expect(dock.allowed()).toBe(false);
+    expect(dock.roomy()).toBe(false);
     expect(dock.tableRange().left).toBe(0);
     expect(written().left).toBe('');
 
@@ -305,6 +306,7 @@ describe('PanelDockService', () => {
     frameOf(dock).dockAt('left', 300);
 
     expect(dock.allowed()).toBe(false);
+    expect(dock.roomy()).toBe(false);
     expect(dock.docked()).toBe(false);
     expect(dock.tableRange().width).toBe(1280);
   });
@@ -316,6 +318,7 @@ describe('PanelDockService', () => {
     TestBed.tick();
 
     expect(dock.allowed()).toBe(false);
+    expect(dock.roomy()).toBe(true);
     expect(dock.docked()).toBe(false);
     expect(dock.tableRange().width).toBe(1280);
 

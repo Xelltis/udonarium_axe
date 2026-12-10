@@ -199,10 +199,17 @@ export class PanelDockService {
   );
 
   /**
-   * Whether panels and tools may be docked on this screen: not where this browser turned docking off
-   * (see `DockingChoiceService`), nor on a narrow screen or the screen laid over a stream.
+   * Whether the screen leaves room over the table for panels and tools to stand clear of one another:
+   * not a narrow screen, where the panels fill it, nor the screen laid over a stream. It is the
+   * screen's own, whether or not this browser docks.
    */
-  readonly allowed = computed(() => this.choice.chosen() && !this.viewport.isCompact() && !this.overlayMode.active());
+  readonly roomy = computed(() => !this.viewport.isCompact() && !this.overlayMode.active());
+
+  /**
+   * Whether panels and tools may be docked on this screen: not where this browser turned docking off
+   * (see `DockingChoiceService`), nor where the screen has no room for it (see `roomy`).
+   */
+  readonly allowed = computed(() => this.choice.chosen() && this.roomy());
 
   /**
    * The edges whose column or band is put away, drawn as a strip naming its panels and tools (see

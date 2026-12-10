@@ -1,10 +1,18 @@
 import { clearOfPanels, PANEL_BAR_PX, SPREAD_GAP_PX, type SpreadBox, spreadTools } from '@axe/domain/ui/tool-spread';
 import { describe, expect, it } from 'vitest';
 
-const range = { bottom: 900 };
+const range = { right: 1200, bottom: 900 };
 
-function box(id: number, left: number, top: number, width: number, height: number, fixed = false): SpreadBox {
-  return { id, left, top, width, height, fixed };
+function box(
+  id: number,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  fixed = false,
+  more: Partial<SpreadBox> = {}
+): SpreadBox {
+  return { id, left, top, width, height, fixed, ...more };
 }
 
 describe('spreadTools', () => {
@@ -17,22 +25,22 @@ describe('spreadTools', () => {
   it('moves a tool down past a fixed one it comes over, and never the fixed one', () => {
     const offsets = spreadTools([box(0, 20, 15, 56, 48, true), box(1, 8, 8, 544, 82)], range);
 
-    expect(offsets.get(1)).toBe(63 + SPREAD_GAP_PX - 8);
+    expect(offsets.get(1)).toEqual({ x: 0, y: 63 + SPREAD_GAP_PX - 8 });
     expect(offsets.has(0)).toBe(false);
   });
 
   it('moves each tool past those moved before it, down the screen in turn', () => {
     const offsets = spreadTools([box(0, 0, 0, 300, 100), box(1, 0, 50, 300, 100), box(2, 0, 120, 300, 100)], range);
 
-    expect(offsets.get(1)).toBe(100 + SPREAD_GAP_PX - 50);
-    expect(offsets.get(2)).toBe(100 + SPREAD_GAP_PX + 100 + SPREAD_GAP_PX - 120);
+    expect(offsets.get(1)?.y).toBe(100 + SPREAD_GAP_PX - 50);
+    expect(offsets.get(2)?.y).toBe(100 + SPREAD_GAP_PX + 100 + SPREAD_GAP_PX - 120);
   });
 
   it('places the wider of two tools standing in one row first, so that a toolbar keeps its row', () => {
     const offsets = spreadTools([box(0, 250, 3, 300, 122), box(1, 8, 8, 544, 82)], range);
 
     expect(offsets.has(1)).toBe(false);
-    expect(offsets.get(0)).toBe(90 + SPREAD_GAP_PX - 3);
+    expect(offsets.get(0)?.y).toBe(90 + SPREAD_GAP_PX - 3);
   });
 
   it('leaves a tool where it stands where no room is left for it below', () => {
@@ -47,7 +55,73 @@ describe('spreadTools', () => {
       range
     );
 
-    expect(offsets.get(2)).toBe(108 + SPREAD_GAP_PX - 10);
+    expect(offsets.get(2)?.y).toBe(108 + SPREAD_GAP_PX - 10);
+  });
+
+  it('draws a toolbar that comes over the menu across past it, and a widget it then comes over down past it', () => {
+    const sheet = box(0, 78, 12, 288, 616, true, { menu: true });
+    const toolbar = box(1, 308, 8, 824, 46, false, { bar: true });
+    const player = box(2, 1103, 40, 300, 99);
+
+    const offsets = spreadTools([sheet, toolbar, player], { right: 1440, bottom: 892 });
+
+    expect(offsets.get(1)).toEqual({ x: 366 + SPREAD_GAP_PX - 308, y: 0 });
+    expect(offsets.get(2)).toEqual({ x: 0, y: 54 + SPREAD_GAP_PX - 40 });
+    expect(offsets.has(0)).toBe(false);
+  });
+
+  it('draws a toolbar over the menu down as any tool where across would take it out of the table, and any other tool down past the menu', () => {
+    const sheet = box(0, 78, 12, 288, 616, true, { menu: true });
+
+    const narrow = spreadTools([sheet, box(1, 100, 8, 824, 46, false, { bar: true })], { right: 900, bottom: 892 });
+    const widget = spreadTools([sheet, box(1, 300, 100, 200, 60)], { right: 1440, bottom: 892 });
+
+    expect(narrow.get(1)).toEqual({ x: 0, y: 628 + SPREAD_GAP_PX - 8 });
+    expect(widget.get(1)).toEqual({ x: 0, y: 628 + SPREAD_GAP_PX - 100 });
+  });
+
+  it('moves no toolbar for a panel it comes over, which makes way for it instead, and any other tool past the panel', () => {
+    const panel = box(-1, 300, 30, 420, 300, true, { panel: true });
+
+    const offsets = spreadTools(
+      [panel, box(1, 100, 8, 824, 46, false, { bar: true }), box(2, 400, 20, 100, 40)],
+      range
+    );
+
+    expect(offsets.has(1)).toBe(false);
+    expect(offsets.get(2)).toEqual({ x: 0, y: 330 + SPREAD_GAP_PX - 20 });
+  });
+
+  it('draws a tool no place clear of the panels is left for past the bars of the panels, over their bodies rather than over another tool', () => {
+    const toolbar = box(0, 374, 8, 824, 46, true, { bar: true });
+    const connection = box(-1, 384, 64, 420, 168, true, { panel: true });
+    const chat = box(-2, 384, 240, 640, 460, true, { panel: true });
+    const banner = box(1, 379, 12, 522, 59);
+
+    const offsets = spreadTools([toolbar, connection, chat, banner], { right: 1280, bottom: 712 });
+
+    expect(offsets.get(1)).toEqual({ x: 0, y: 64 + PANEL_BAR_PX + SPREAD_GAP_PX - 12 });
+  });
+
+  it('leaves a tool where it stands where no place is left for it past the bars of the panels either', () => {
+    const toolbar = box(0, 374, 8, 824, 46, true, { bar: true });
+    const tall = box(2, 300, 62, 700, 640, true);
+    const panel = box(-1, 384, 64, 420, 168, true, { panel: true });
+
+    const offsets = spreadTools([toolbar, tall, panel, box(1, 379, 12, 522, 59)], { right: 1280, bottom: 712 });
+
+    expect(offsets.has(1)).toBe(false);
+  });
+
+  it('draws a tool that may be drawn shorter as high as the room left below, and leaves it where that is less than its least', () => {
+    const clock = box(0, 1000, 160, 240, 100, true);
+    const dock = (least: number) => box(1, 1100, 232, 136, 480, false, { least });
+
+    const roomy = spreadTools([clock, dock(160)], { right: 1280, bottom: 712 });
+    const cramped = spreadTools([clock, dock(500)], { right: 1280, bottom: 712 });
+
+    expect(roomy.get(1)).toEqual({ x: 0, y: 260 + SPREAD_GAP_PX - 232, height: 712 - SPREAD_GAP_PX - 268 });
+    expect(cramped.has(1)).toBe(false);
   });
 });
 

@@ -8,10 +8,28 @@ export interface SpreadBox {
   readonly width: number;
   readonly height: number;
   /**
-   * Whether the tool stands where a hand put it, or is the menu button: it is never moved, and the
-   * others keep out of its way.
+   * Whether the tool stands where a hand put it, or is the menu: it is never moved, and the others
+   * keep out of its way.
    */
   readonly fixed: boolean;
+  /**
+   * Whether the tool is the menu, its button or its sheet pinned out beside it, which is fixed as
+   * well: a toolbar that comes over it is drawn across past it rather than down.
+   */
+  readonly menu?: boolean;
+  /** Whether the tool is a toolbar, drawn across past the menu it comes over (see `menu`). */
+  readonly bar?: boolean;
+  /**
+   * Whether the box is a panel floating over the table, fixed for the tools to keep out of its way
+   * but for a toolbar, which is not moved for it: the panel is drawn down below the toolbar instead.
+   */
+  readonly panel?: boolean;
+  /**
+   * The least the tool may be drawn high, for one whose content scrolls within it: drawn down to
+   * where it reaches below the table's part of the screen, it is drawn as high as the room left
+   * there, but never less than this. A tool without it is never drawn shorter.
+   */
+  readonly least?: number;
 }
 
 /** A panel floating over the table, which the tools are drawn out of the way of (see `clearOfPanels`). */
@@ -28,6 +46,11 @@ export interface SpreadShift {
   readonly y: number;
 }
 
+/** Where a tool is drawn out of the way of the others: how far from where it stands, and how high where it is drawn shorter. */
+export interface SpreadPlace extends SpreadShift {
+  readonly height?: number;
+}
+
 /** How far down a tool is moved past the one it came over, in px. */
 export const SPREAD_GAP_PX = 8;
 
@@ -35,31 +58,79 @@ export const SPREAD_GAP_PX = 8;
 export const SPREAD_ROW_PX = 16;
 
 /**
- * How far down each tool that is not fixed is drawn from where it stands, so that it comes over no
- * fixed tool and no tool moved before it, keyed by its id; a tool left where it stands has none.
+ * Where each tool that is not fixed is drawn, so that it comes over no fixed tool and no tool placed
+ * before it, keyed by its id; a tool left where it stands has none.
  *
- * The tools are moved in the order they stand down the screen, each to the gap below the lowest of
- * those it would come over, again until it comes over none. Of tools standing in one row the wider
- * goes first, as a toolbar does before a widget beside it, and then the one further left. A tool that would
- * then reach below the table's part of the screen is left where it stands, over the other, as no
- * place under it is left for it.
+ * The tools are placed in the order they stand down the screen, each moved to the gap below the
+ * lowest of those it would come over, again until it comes over none. Of tools standing in one row
+ * the wider goes first, as a toolbar does before a widget beside it, and then the one further left.
+ * A toolbar that comes over the menu is first drawn across, the gap to the right of it, where that
+ * leaves it within the table's part of the screen, and only then down past what it still comes over
+ * but the panels, which make way for it instead (see `SpreadBox.panel`).
+ * A tool that would then reach below the table's part of the screen is drawn as high as the room
+ * left there, but for the gap, where it may be drawn shorter and that room is no less than its least (see
+ * `SpreadBox.least`). Where no place clear of the panels is left for it, it is placed the same way past
+ * the panels' bars alone, over the body of a panel rather than over another tool, so that the bars
+ * and buttons of the panels can still be pressed (see `clearOfPanels`); and where no such place is
+ * left either, it is left where it stands, over the other.
  */
-export function spreadTools(boxes: readonly SpreadBox[], range: Pick<TableRange, 'bottom'>): Map<number, number> {
-  const placed: Box[] = boxes.filter((box) => box.fixed);
+export function spreadTools(
+  boxes: readonly SpreadBox[],
+  range: Pick<TableRange, 'right' | 'bottom'>
+): Map<number, SpreadPlace> {
+  const placed: SpreadBox[] = boxes.filter((box) => box.fixed);
   const moving = inPlacingOrder(boxes.filter((box) => !box.fixed));
-  const offsets = new Map<number, number>();
+  const places = new Map<number, SpreadPlace>();
   for (const box of moving) {
-    let top = box.top;
-    for (let guard = 0; guard <= placed.length; guard++) {
-      const over = placed.filter((other) => overlaps({ ...box, top }, other));
-      if (over.length === 0) break;
-      top = Math.max(...over.map((other) => other.top + other.height)) + SPREAD_GAP_PX;
-    }
-    if (top + box.height > range.bottom || placed.some((other) => overlaps({ ...box, top }, other))) top = box.top;
-    placed.push({ ...box, top });
-    if (top !== box.top) offsets.set(box.id, top - box.top);
+    const left = box.bar ? pastTheMenu(box, placed, range) : box.left;
+    const others = placed.filter((other) => !(box.bar && other.panel));
+    const { top, height } = placeBelow({ ...box, left }, others, range) ??
+      placeBelow({ ...box, left }, others.map(barOfPanel), range) ?? { top: box.top, height: box.height };
+    placed.push({ ...box, left, top, height });
+    if (left === box.left && top === box.top && height === box.height) continue;
+    places.set(box.id, { x: left - box.left, y: top - box.top, ...(height === box.height ? {} : { height }) });
   }
-  return offsets;
+  return places;
+}
+
+/**
+ * Where down a tool stands clear of `others`, and how high it is drawn there: at the gap below the
+ * lowest of those it comes over, again until it comes over none, and drawn shorter where it may be
+ * (see `spreadTools`); or none, where that takes it below the table's part of the screen.
+ */
+function placeBelow(
+  box: SpreadBox,
+  others: readonly SpreadBox[],
+  range: Pick<TableRange, 'bottom'>
+): { top: number; height: number } | null {
+  let top = box.top;
+  for (let guard = 0; guard <= others.length; guard++) {
+    const over = others.filter((other) => overlaps({ ...box, top }, other));
+    if (over.length === 0) break;
+    top = Math.max(...over.map((other) => other.top + other.height)) + SPREAD_GAP_PX;
+  }
+  let height = box.height;
+  const shortened = Math.min(height, range.bottom - SPREAD_GAP_PX - top);
+  if (top + height > range.bottom && box.least !== undefined && shortened >= box.least) height = shortened;
+  if (top + height > range.bottom || others.some((other) => overlaps({ ...box, top, height }, other))) return null;
+  return { top, height };
+}
+
+/** The box as a tool keeps out of its way where no room is left past a panel: only the bar of a panel. */
+function barOfPanel(box: SpreadBox): SpreadBox {
+  return box.panel ? { ...box, height: Math.min(box.height, PANEL_BAR_PX) } : box;
+}
+
+/**
+ * Where across a toolbar stands clear of the menu it comes over: the gap to the right of it, where
+ * that leaves the toolbar the gap from the right of the table's part of the screen, and otherwise
+ * where it stands.
+ */
+function pastTheMenu(bar: SpreadBox, placed: readonly SpreadBox[], range: Pick<TableRange, 'right'>): number {
+  const menus = placed.filter((other) => other.menu && overlaps(bar, other));
+  if (menus.length === 0) return bar.left;
+  const left = Math.max(...menus.map((menu) => menu.left + menu.width)) + SPREAD_GAP_PX;
+  return left + bar.width <= range.right - SPREAD_GAP_PX ? left : bar.left;
 }
 
 /** How high a panel's bar is, which a tool is never left over where it can be drawn off it, in px. */

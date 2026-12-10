@@ -8,6 +8,7 @@
   [widgetFallback]="fallback"
   [draggable.unhandle]="'button'"
   [attr.data-spot]="dockSpot"
+  [attr.data-spread-least]="leastHeight"
   data-testid="place-dock"
 >
   <div class="docked-band:flex-col docked-band:items-start flex items-center gap-1 [&_button]:w-6!" data-tool-own-head>
@@ -32,6 +33,6 @@
     />
   </div>
   @if (showsTiles()) {
-    <place-tiles class="docked-band:min-w-0 docked-band:overflow-x-auto" />
+    <place-tiles class="docked-band:min-w-0 docked-band:overflow-x-auto min-h-0 overflow-y-auto" data-spread-scroll />
   }
 </div>

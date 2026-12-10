@@ -1,8 +1,7 @@
 @if (isShown()) {
-  <div class="table-top-2 table-right-2 fixed z-100 flex flex-col items-end gap-1">
+  <div class="table-top-2 table-right-2 fixed z-100 flex flex-col items-end" appTableSpread>
     <button
       type="button"
-      appTableAnchor
       class="rounded-ui-lg text-ui-text hover:bg-ui-panel/65 hover:border-ui-border-panel flex cursor-pointer items-center gap-1.5 border border-solid border-transparent bg-transparent px-2.5 py-1 transition-[background-color,border-color] hover:[backdrop-filter:blur(20px)_saturate(1.4)] hover:[-webkit-backdrop-filter:blur(20px)_saturate(1.4)]"
       [title]="(isRecording() ? 'feature.replay.indicator.title' : 'feature.replay.indicator.idle') | transloco"
       (click)="toggle()"
@@ -24,7 +23,7 @@
 
     @if (isOpen()) {
       <div
-        class="border-ui-border-panel bg-ui-panel text-ui-text rounded-ui shadow-ui-md flex w-68 flex-col gap-2 border border-solid p-2.5 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
+        class="border-ui-border-panel bg-ui-panel text-ui-text rounded-ui shadow-ui-md absolute top-full right-0 mt-1 flex w-68 flex-col gap-2 border border-solid p-2.5 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
       >
         @if (isRecording()) {
           <span class="text-ui-muted text-[0.72rem]">
