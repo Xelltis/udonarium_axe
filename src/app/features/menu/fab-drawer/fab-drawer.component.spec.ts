@@ -22,6 +22,7 @@ import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.com
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TOOL_LIST_ATTRIBUTE } from '@axe/ui/directives/hang-to-room.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import type { MockInstance } from 'vitest';
@@ -261,7 +262,7 @@ describe('FabDrawerComponent', () => {
       expect(display()).toBeNull();
     });
 
-    it('gathers a player’s six kinds of media in a small menu of its own, saying it is open', () => {
+    it('gathers a player’s six kinds of media in a small menu of its own, saying it is open and marking it as a list the menu has out', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('[data-testid="fab-entry-jukebox"]')).toBeNull();
 
@@ -277,6 +278,7 @@ describe('FabDrawerComponent', () => {
         'fab-entry-battleCutIn',
       ]);
       expect(root.querySelector('[data-testid="fab-entry-media"]')!.getAttribute('aria-expanded')).toBe('true');
+      expect(media.closest(`[${TOOL_LIST_ATTRIBUTE}]`)).not.toBeNull();
     });
 
     it('names the theme a seat is on, with its mark, in the display menu', () => {

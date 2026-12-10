@@ -298,14 +298,16 @@ body {
 }
 
 /* A tool docked at an edge of the screen stands behind the panels that float, on the layer of docked panels
-   (Z_DOCKED_PANEL), and comes back to the layer it floats on while it holds the focus, so that what it opens
-   is seen in front of them. ToolDockDirective marks it, and keeps that layer in --axe-tool-layer. Both win
-   over the layer the tool's own style binds. */
+   (Z_DOCKED_PANEL), and comes back to the layer it floats on while it holds the focus or has a list out of
+   its own box (TOOL_LIST_ATTRIBUTE), so that what it opens is seen in front of them: a tool of the table
+   gives the focus back once it is pressed, the list it opened staying out. ToolDockDirective marks it, and
+   keeps that layer in --axe-tool-layer. Both win over the layer the tool's own style binds. */
 [data-docked-tool] {
   z-index: 0 !important;
 }
 
-[data-docked-tool]:focus-within {
+[data-docked-tool]:focus-within,
+[data-docked-tool]:has([data-tool-list]) {
   z-index: var(--axe-tool-layer) !important;
 }
 

@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, dragDockEdge, takeSeat, waitAppReady } from './helpers';
+import { closeFabMenu, dragDockEdge, panelAtRest, takeSeat, waitAppReady } from './helpers';
 
 /**
  * How far the island an edge is drawn as stands in from the edges of the screen, and the table in from
@@ -158,7 +158,7 @@ test.describe('docking a tool at an edge of the screen', () => {
     await expect(page.locator('gm-toolbar').getByText('見学', { exact: true })).toBeVisible({ timeout: 5000 });
   });
 
-  test('docks the menu button down a column at the left with its list out, opens a small menu of it beside the column, offers the way off from its head, and pulls it off by a drag', async ({
+  test('docks the menu button down a column at the left with its list out, opens a small menu of it beside the column over a panel floating there, offers the way off from its head, and pulls it off by a drag', async ({
     page,
   }) => {
     await settleIn(page);
@@ -177,9 +177,25 @@ test.describe('docking a tool at an edge of the screen', () => {
     await page.getByTestId('fab-entry-media').click();
     const small = page.getByTestId('fab-submenu-media');
     await expect.poll(async () => (await small.boundingBox())?.x).toBeGreaterThanOrEqual(column.x + column.width);
+    const opened = (await small.boundingBox())!;
     await pressWhereDrawn(page, small.getByTestId('fab-entry-jukebox'));
-    await expect(page.locator('jukebox')).toBeVisible({ timeout: 10000 });
+    const jukebox = page.locator('jukebox');
+    await expect(jukebox).toBeVisible({ timeout: 10000 });
     await expect(small).toHaveCount(0);
+
+    const player = page.locator('[data-testid="ui-panel"]', { has: jukebox });
+    await panelAtRest(player);
+    const bar = (await player.getByTestId('panel-titlebar').first().boundingBox())!;
+    await page.mouse.move(bar.x + 40, bar.y + bar.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(opened.x + 40, opened.y + bar.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await panelAtRest(player);
+    expect(overlap((await player.boundingBox())!, opened)).toBe(true);
+    await page.getByTestId('fab-entry-media').click();
+    await expect(small).toBeVisible();
+    await pressWhereDrawn(page, small.getByTestId('fab-entry-jukebox'));
+    await expect(jukebox).toHaveCount(0);
 
     await button.click();
     await expect(page.getByTestId('fab-entry-media')).toBeVisible();

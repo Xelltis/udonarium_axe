@@ -112,6 +112,7 @@
     />
     @if (navOut() && openGroup(); as group) {
       <div
+        data-tool-list
         class="absolute z-20"
         [ngClass]="fabSubmenuHang()"
         [style.top.px]="dockedBand() ? null : fabSubmenuPlace().top"
