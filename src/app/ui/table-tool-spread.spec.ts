@@ -35,8 +35,8 @@ describe('TableToolSpread', () => {
     Object.defineProperty(element, 'offsetWidth', { value: width });
     Object.defineProperty(element, 'offsetHeight', { value: height });
     vi.spyOn(element, 'getBoundingClientRect').mockImplementation(() => {
-      const down = Number.parseFloat(element.style.translate.split(' ')[1] ?? '') || 0;
-      return new DOMRect(left, top + down, width, height);
+      const [across = 0, down = 0] = element.style.translate.split(' ').map((part) => Number.parseFloat(part) || 0);
+      return new DOMRect(left + across, top + down, width, height);
     });
     document.body.append(element);
     tools.push(element);
@@ -101,6 +101,16 @@ describe('TableToolSpread', () => {
     expect(drawnIn.style.translate).toBe(`0px ${100 + SPREAD_GAP_PX - 50}px`);
   });
 
+  it('draws a tool moved by whole pixels, however far a fraction of a pixel puts it', () => {
+    dockStandIns({ right: 660 });
+    tool(0, 0, 300, 100, PUT_BY_HAND_ATTRIBUTE);
+    const drawnIn = tool(0, 50.25, 300, 100);
+
+    spread.spread();
+
+    expect(drawnIn.style.translate).toBe(`0px ${Math.round(100 + SPREAD_GAP_PX - 50.25)}px`);
+  });
+
   it('waits on no frame while nothing is docked, no panel stands and no tool is drawn moved', () => {
     vi.useFakeTimers();
     tool(0, 0, 300, 100, PUT_BY_HAND_ATTRIBUTE);
@@ -144,6 +154,20 @@ describe('TableToolSpread', () => {
       spread.spread();
 
       expect(banner.style.translate).toBe('');
+    });
+
+    it('leaves a tool drawn where it already stands alone, read as the browser writes the move back', () => {
+      const banner = tool(390, 75, 520, 56);
+      panel(0, 0, 420, 300);
+      spread.spread();
+      banner.style.translate = `${420 + SPREAD_GAP_PX - 390}px`;
+      const writes = new MutationObserver(() => {});
+      writes.observe(banner, { attributes: true, attributeFilter: ['style'] });
+
+      spread.spread();
+
+      expect(writes.takeRecords()).toEqual([]);
+      writes.disconnect();
     });
 
     it('leaves a toolbar over a panel where it stands, and tells where it stands for the panel to make way', () => {

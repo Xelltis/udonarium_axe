@@ -202,8 +202,18 @@ export class TableToolSpread {
     );
   }
 
+  /**
+   * Draws a tool moved by a shift, in whole pixels, and only where it is not drawn so already. The
+   * shift is read back from the style the next time the tools are spread (see `shiftOf`), and the
+   * browser writes it out shortened, to six figures and without a move down of nothing: a fraction
+   * would come back as another number and a string as another string, and the tool would be drawn
+   * again every frame, a hair off from where it was read to stand.
+   */
   private drawAt(element: HTMLElement, shift: SpreadShift): void {
-    const translate = shift.x === 0 && shift.y === 0 ? '' : `${shift.x}px ${shift.y}px`;
-    if (element.style.translate !== translate) element.style.translate = translate;
+    const x = Math.round(shift.x);
+    const y = Math.round(shift.y);
+    const drawn = shiftOf(element);
+    if (drawn.x === x && drawn.y === y) return;
+    element.style.translate = x === 0 && y === 0 ? '' : `${x}px ${y}px`;
   }
 }
