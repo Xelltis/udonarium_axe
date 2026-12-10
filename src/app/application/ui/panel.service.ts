@@ -145,6 +145,13 @@ export interface PanelOption {
   reopenAs?: string;
 
   /**
+   * Whether the panel goes back to the edge of the screen its kind was last docked at in this
+   * browser, as the panels the room opens with do, so that a reload brings back the docks that stood.
+   * Left out, as by a panel opened anew from a button, the panel opens afloat on the table.
+   */
+  returnsToDock?: boolean;
+
+  /**
    * Whether `left` and `top` are only where the panel would rather open, and it opens at the clear
    * place nearest there on the table instead: out of the way of the panels and the tools standing
    * there as it opens, or over as little of them as may be (see `ScreenPlacesService.openingPlace`).
@@ -334,6 +341,8 @@ export class PanelService {
   private static readonly framesByLayer = new Map<ViewContainerRef, Set<PanelFrame>>();
   /** The name this panel can be opened again by, empty for one that has none (see `PanelOption.reopenAs`). */
   reopenName = '';
+  /** Whether this panel goes back to where its kind was last docked (see `PanelOption.returnsToDock`). */
+  returnsToDock = false;
   /**
    * The thing in the room this panel is about, or null for one about nothing in particular: set from
    * `PanelOption.about` as it opens, and by content that comes to show something else, as a palette
@@ -655,6 +664,7 @@ export class PanelService {
       PanelService.noteSingles();
     }
     childPanelService.reopenName = option?.reopenAs ?? '';
+    childPanelService.returnsToDock = option?.returnsToDock === true;
     childPanelService.about.set(option?.about ?? null);
     const stopWatchingSight = withdrawWhenOutOfSight(
       childPanelService.injector,

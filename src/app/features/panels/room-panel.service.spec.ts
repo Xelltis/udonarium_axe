@@ -140,6 +140,24 @@ describe('RoomPanelService', () => {
     expect(parent).toBe(host);
   });
 
+  it('brings a panel that went back to its kind’s edge back from its window afloat, known by its name still', () => {
+    service.openInTurn([['chatWindow', { left: 10, top: 20, returnsToDock: true }]]);
+
+    popOut().restore();
+
+    const back = option(1);
+    expect(back.returnsToDock).toBeUndefined();
+    expect(back.reopenAs).toBe('chatWindow');
+  });
+
+  it('opens a panel from a button afloat, with no word of going back to its kind’s edge', () => {
+    service.press('chatWindow');
+    service.press('fileStorage');
+
+    expect(option(0).returnsToDock).toBeUndefined();
+    expect(option(1).returnsToDock).toBeUndefined();
+  });
+
   it('brings it back the size it was, not the size the panel is opened at by default', () => {
     const setup = vi.fn();
     service.open('cutInList', { width: 1200, title: 'カットイン' }, setup);
@@ -671,7 +689,12 @@ describe('where the connection panel opens as the welcome', () => {
 
 describe('the panels the room opens with', () => {
   const view = { width: 1440, height: 900 };
-  const chat = { ...START_CHAT_SIZE, left: START_PANEL_LEFT, top: 900 - START_CHAT_SIZE.height - 20 };
+  const chat = {
+    ...START_CHAT_SIZE,
+    left: START_PANEL_LEFT,
+    top: 900 - START_CHAT_SIZE.height - 20,
+    returnsToDock: true,
+  };
 
   it('are the chat window alone on a wide screen, for a browser welcomed before', () => {
     expect(startPanels(view, false, false)).toEqual([['chatWindow', chat]]);

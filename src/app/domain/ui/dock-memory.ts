@@ -172,7 +172,9 @@ interface SideEntry {
 /**
  * What a browser remembers once it has seen the panels and the tools standing now: where each
  * docked one stands, none for each that floats, and whatever it remembered of those not standing,
- * as a panel closed or a tool hidden while docked, kept for them to come back to. The places at each
+ * as a panel closed or a tool hidden while docked, kept for them to come back to. A kind of panel
+ * seen several times, as several chat windows, is remembered where one of them is docked, the last
+ * docked one seen; floating copies beside it take nothing away. The places at each
  * side are those of `orderAtSide`, so that one not standing keeps its place among the others however
  * many of them stand meanwhile, and in whatever order they came. The memory given is answered where
  * nothing in it changes.
@@ -183,6 +185,7 @@ export function rememberDocks(memory: DockMemory, seen: DocksSeen): DockMemory {
   const seenAt = new Map<DockKey, SideEntry | null>();
   for (const [name, dock] of seen.panels) {
     const key = panelDockKey(name);
+    if (!dock && seenAt.has(key)) continue;
     seenAt.set(key, dock && { key, ...dock, writeAt: (slot) => (panels[name] = { ...dock, slot }) });
   }
   for (const [name, dock] of seen.tools) {

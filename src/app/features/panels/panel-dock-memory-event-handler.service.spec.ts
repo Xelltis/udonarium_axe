@@ -44,11 +44,17 @@ class FakeFrame {
   });
 }
 
-/** A room panel standing in for the real one, in a frame of its own. */
+/**
+ * A room panel standing in for the real one, in a frame of its own: one the room opens with, which
+ * goes back to where its kind was docked, unless it is opened anew (`returnsToDock` false).
+ */
 class FakePanel {
   readonly frame = new FakeFrame();
   inWindow = false;
-  constructor(readonly reopenName: string) {
+  constructor(
+    readonly reopenName: string,
+    readonly returnsToDock = true
+  ) {
     this.frame.held = [this];
   }
   get standingFrame(): FakeFrame {
@@ -196,6 +202,53 @@ describe('PanelDockMemoryEventHandlerService', () => {
 
     expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 });
     expect(driver.setColumn).toHaveBeenCalledWith('right', CHAT.columnWidth, CHAT.shares);
+  });
+
+  it('leaves a panel opened anew afloat on the table, where its kind is remembered docked', () => {
+    remembering({ panels: { chatWindow: CHAT }, tools: {} });
+    const opened = new FakePanel('chatWindow', false);
+    start();
+
+    stand(opened);
+
+    expect(opened.frame.dockAt).not.toHaveBeenCalled();
+    expect(driver.setColumn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the edge of a kind remembered while one of it opened anew floats beside one docked there', () => {
+    remembering({ panels: { chatWindow: CHAT }, tools: {} });
+    const docked = new FakePanel('chatWindow');
+    asked.set({ left: 0, right: CHAT.columnWidth, top: 0, bottom: 0 });
+    start();
+    stand(docked);
+    expect(docked.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 });
+
+    const opened = new FakePanel('chatWindow', false);
+    stand(opened, docked);
+
+    expect(opened.frame.dockAt).not.toHaveBeenCalled();
+    expect(remembered().panels.chatWindow?.side).toBe('right');
+  });
+
+  it('docks a panel the room opens with again once only, not as it comes again once docking may be again', () => {
+    remembering({ panels: { chatWindow: CHAT }, tools: {} });
+    const chat = new FakePanel('chatWindow');
+    asked.set({ left: 0, right: CHAT.columnWidth, top: 0, bottom: 0 });
+    start();
+    stand(chat);
+    expect(chat.frame.dockAt).toHaveBeenCalledTimes(1);
+
+    const other = new FakePanel('chatWindow', false);
+    stacked.clear();
+    chat.frame.docking.set(null);
+    other.frame.docking.set(dockedAt({ side: 'right', place: 0 }));
+    stand(chat, other);
+    allowed.set(false);
+    TestBed.tick();
+    allowed.set(true);
+    TestBed.tick();
+
+    expect(chat.frame.dockAt).toHaveBeenCalledTimes(1);
   });
 
   it('docks the chat down the right after the tools there for the first look, as it opens', () => {
@@ -348,7 +401,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
     stand(chat);
     expect(remembered().panels).toEqual({});
 
-    const back = new FakePanel('chatWindow');
+    const back = new FakePanel('chatWindow', false);
     stand(back);
     expect(back.frame.dockAt).not.toHaveBeenCalled();
   });

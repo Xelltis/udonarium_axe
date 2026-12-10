@@ -73,7 +73,9 @@ export function welcomePlace(view: { readonly width: number; readonly height: nu
  * on a screen with room for panels beside the table, the chat window toward its bottom left, as high
  * as `START_CHAT_SIZE` and no higher than `START_PANEL_TOP`; and, to a browser opening the app for the
  * first time (`welcoming`), the connection panel as the welcome over it, in the middle of the screen
- * (see `welcomePlace`), or rising from the bottom of a phone's (`compact`) over the table.
+ * (see `welcomePlace`), or rising from the bottom of a phone's (`compact`) over the table. The chat
+ * window goes back to the edge it was last docked at in this browser, as a reload finds it; the
+ * welcome stands in the middle, as every panel opened anew floats.
  */
 export function startPanels(
   view: { readonly width: number; readonly height: number },
@@ -84,7 +86,7 @@ export function startPanels(
   if (!compact) {
     const { width, height } = START_CHAT_SIZE;
     const top = Math.max(START_PANEL_TOP, view.height - height - START_CHAT_BOTTOM_GAP);
-    panels.push(['chatWindow', { width, height, left: START_PANEL_LEFT, top }]);
+    panels.push(['chatWindow', { width, height, left: START_PANEL_LEFT, top, returnsToDock: true }]);
   }
   if (welcoming) panels.push(['peerMenu', compact ? { risesOnPhone: true } : welcomePlace(view)]);
   return panels;
@@ -92,9 +94,10 @@ export function startPanels(
 
 /**
  * What a panel may be asked for and still be opened again by its name alone: where it stands and how
- * large, and whether it rises from the bottom of a phone's screen.
+ * large, whether it rises from the bottom of a phone's screen, and whether it goes back to the edge
+ * its kind was last docked at.
  */
-const PLACE_OPTIONS: ReadonlySet<string> = new Set(['left', 'top', 'width', 'height', 'risesOnPhone']);
+const PLACE_OPTIONS: ReadonlySet<string> = new Set(['left', 'top', 'width', 'height', 'risesOnPhone', 'returnsToDock']);
 
 /**
  * Whether the options a panel is opened with ask only for where it stands and how large, so that
@@ -102,6 +105,12 @@ const PLACE_OPTIONS: ReadonlySet<string> = new Set(['left', 'top', 'width', 'hei
  */
 function asksOnlyForPlace(extra: PanelOption): boolean {
   return Object.keys(extra).every((key) => PLACE_OPTIONS.has(key));
+}
+
+/** The options a panel was opened with, but for going back to the edge its kind was docked at: it opens afloat. */
+function afloat(extra: PanelOption): PanelOption {
+  const { returnsToDock: _back, ...rest } = extra;
+  return rest;
 }
 
 interface RoomPanel {
@@ -440,7 +449,8 @@ export class RoomPanelService {
    * already out as a tab (`PanelWindowService.joinControl`).
    *
    * They are offered only on a panel standing on the table: one already in a window has the
-   * operating system's own frame to close, and closing it brings the panel back here.
+   * operating system's own frame to close, and closing it brings the panel back here, afloat as a
+   * panel opened anew, whatever edge its kind was docked at.
    */
   private popOutControl<T>(
     name: RoomPanelName,
@@ -464,8 +474,8 @@ export class RoomPanelService {
             key: `room:${name}`,
             // Opened again the way it was opened here, so a panel asked for at a size, with a
             // title of its own or something to set up keeps all of it on the way out and back.
-            open: (host) => this.open(name, { ...extra, left: 0, top: 0 }, setup, host),
-            restore: () => this.open(name, extra, setup),
+            open: (host) => this.open(name, { ...afloat(extra), left: 0, top: 0 }, setup, host),
+            restore: () => this.open(name, afloat(extra), setup),
             pose: frame?.pose(),
           });
           // Closed only once the window is really there: one the browser refuses would

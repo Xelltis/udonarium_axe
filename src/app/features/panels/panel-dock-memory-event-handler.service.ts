@@ -58,14 +58,18 @@ interface StandingTool {
 
 /**
  * Remembers in this browser where each of the room's panels and each tool was last docked, and
- * docks it there again the next time it comes: a panel opened again, the page loaded afresh, a tool
- * shown again (see `DockMemory`).
+ * docks it there again as it comes back: a panel the room opens with, as a reload opens it (see
+ * `PanelOption.returnsToDock`), and a tool shown again (see `DockMemory`). A panel opened anew, from
+ * a button, the menu or another panel, floats on the table whatever edge its kind was docked at, and
+ * a panel is docked again once at most, as it first comes.
  *
  * What stands now is seen each time it changes. A panel or tool docked is remembered where it
  * stands; one that floats where it stood docked before, as one taken off its edge by a hand, is
- * forgotten; one gone, as a panel closed or a tool hidden while docked, is remembered. One come
- * since it was last seen is docked again where it is remembered, unless it was docked already or
- * may not be docked now, and is not forgotten for coming afloat. The first panel docked again at
+ * forgotten; one gone, as a panel closed or a tool hidden while docked, is remembered. Several
+ * panels of a kind standing at once are remembered where one of them is docked, so one opened anew
+ * beside a docked one leaves its edge remembered. One come since it was last seen is docked again
+ * where it is remembered, unless it was docked already or may not be docked now, and is not
+ * forgotten for coming afloat. The first panel docked again at
  * an empty side has its column drawn as wide as remembered. Each panel docked again has the
  * unfolded panels at its edge shared as remembered, which they are once as many stand there again
  * as were remembered sharing it (see `dockSharesOf`), and evenly till then. A panel remembered in a
@@ -85,7 +89,8 @@ interface StandingTool {
  * stands: nothing is docked again, and what stands is remembered once it is done. A panel taken
  * out to a window of its own is forgotten, as it comes back afloat. While nothing may be docked on
  * this screen, as a narrow one, nothing is remembered or forgotten, and what stands once it may be
- * again is docked again as come.
+ * again is docked again as come, a panel only where it comes back and has not been docked again
+ * before.
  */
 @Injectable({ providedIn: 'root' })
 export class PanelDockMemoryEventHandlerService {
@@ -104,6 +109,8 @@ export class PanelDockMemoryEventHandlerService {
    * the docking code is at hand, and is not forgotten for that meanwhile.
    */
   private readonly comingBack = new Set<PanelService | DockTool>();
+  /** The panels that came back and were given their remembered edge once, docked there or not: never again. */
+  private readonly givenBack = new WeakSet<PanelService>();
   /** The tools still to be shown as the first look has them, as they are docked (see `lookFirstTime`). */
   private firstLook = new Map<string, 'folded' | 'open'>();
 
@@ -162,6 +169,8 @@ export class PanelDockMemoryEventHandlerService {
     this.settle(comeTools.map((one) => one.tool.toolName()));
     if (applying) return;
     const panelsBack = comePanels.flatMap((one) => {
+      if (!one.panel.returnsToDock || this.givenBack.has(one.panel)) return [];
+      this.givenBack.add(one.panel);
       const kept = one.dock ? undefined : this.memory.panels[one.name];
       return kept ? [{ ...one, kept }] : [];
     });
