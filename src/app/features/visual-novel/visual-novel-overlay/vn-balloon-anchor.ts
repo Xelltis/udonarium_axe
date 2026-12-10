@@ -1,16 +1,7 @@
 import { clamp } from '@axe/core/util/clamp';
+import { type VnBalloonReach, vnBalloonReachOf } from '@axe/domain/visual-novel/vn-balloon-reach';
 import { VnBubbleShape } from '@axe/domain/visual-novel/vn-emote';
 import { VnBalloonPlace } from '@axe/features/visual-novel/visual-novel-settings.service';
-
-/** How far a balloon's shape reaches out of its box, in px. */
-export interface VnBalloonReach {
-  /** To either side of it. */
-  readonly side: number;
-  /** Over its top. */
-  readonly above: number;
-  /** Under its foot. */
-  readonly below: number;
-}
 
 /** Where the balloon of the line being read is drawn over the stage. */
 export interface VnBalloonAnchor {
@@ -38,24 +29,6 @@ const FIXED_FOOT = '58vh';
 const SPEAKING_SCALE = 1.05;
 
 /**
- * How far an emotion mark over a balloon's top corner rises over its box, in px, as high as the
- * spikes of a shout do.
- */
-const REACH_ABOVE_PX = 28;
-
-/**
- * How far each shape of balloon reaches out of its box, in px: the tail of a normal one and the
- * lower of the dots of a thought under it, the spikes of a shout all round it, and a little air
- * under a whisper, which has none.
- */
-const REACH_PX: Readonly<Record<VnBubbleShape, VnBalloonReach>> = {
-  normal: { side: 0, above: REACH_ABOVE_PX, below: 12 },
-  thought: { side: 0, above: REACH_ABOVE_PX, below: 26 },
-  shout: { side: 36, above: REACH_ABOVE_PX, below: 28 },
-  whisper: { side: 0, above: REACH_ABOVE_PX, below: 4 },
-};
-
-/**
  * Where the balloon of a line is drawn, for a speaker standing `speakerLeft` percent of the way
  * across the stage, whose portrait stands `portraitHeightDvh` tall from the foot of the screen.
  *
@@ -71,7 +44,7 @@ export function vnBalloonAnchor(
   portraitHeightDvh: number,
   shape: VnBubbleShape
 ): VnBalloonAnchor {
-  const reach = REACH_PX[shape];
+  const reach = vnBalloonReachOf(shape);
   if (place === 'fixed') {
     return { left: clamp(speakerLeft, FIXED_BAND.from, FIXED_BAND.to), bottom: FIXED_FOOT, reach };
   }

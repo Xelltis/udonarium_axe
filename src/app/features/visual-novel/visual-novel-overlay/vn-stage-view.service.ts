@@ -25,6 +25,7 @@ import { readableMessageName, readableMessageText } from '@axe/features/visual-n
 import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';
+import { vnBubbleBoxClass, vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
 
 /**
  * How tall a portrait stands on the stage, in dvh, with the classes that draw it so - a picture,
@@ -82,47 +83,16 @@ export class VnStageViewService {
 
   readonly isShoutShape = computed(() => this.currentEmote().shape === 'shout');
 
-  readonly bubbleBoxClass = computed(() => {
-    switch (this.currentEmote().shape) {
-      case 'thought':
-        return 'vn-bubble-thought bg-white/92 px-6 py-4 shadow-xl';
-      case 'shout':
-        return 'px-8 py-6 font-bold';
-      case 'whisper':
-        return 'vn-bubble-whisper px-5 py-3 shadow-xl';
-      default:
-        return 'vn-bubble-normal rounded-2xl bg-white/92 px-5 py-3 shadow-xl';
-    }
-  });
+  readonly bubbleBoxClass = computed(() => vnBubbleBoxClass(this.currentEmote().shape));
 
   readonly bubbleEnterClass = computed(() => {
-    if (this.settings.reduceMotion()) return '';
-    if (this.currentEmote().bubbleAnimation === 'pop') return 'animate-vn-pop';
-    switch (this.currentEmote().shape) {
-      case 'thought':
-        return 'vn-enter-thought';
-      case 'shout':
-        return 'vn-enter-shout';
-      case 'whisper':
-        return 'vn-enter-whisper';
-      default:
-        return 'vn-enter-normal';
-    }
+    const emote = this.currentEmote();
+    return vnBubbleEnterClass(emote.shape, emote.bubbleAnimation, this.settings.reduceMotion());
   });
 
-  readonly bubbleAnimationClass = computed(() => {
-    if (this.settings.reduceMotion()) return '';
-    switch (this.currentEmote().bubbleAnimation) {
-      case 'shake':
-        return 'animate-vn-shake';
-      case 'pulse':
-        return 'animate-vn-pulse';
-      case 'float':
-        return 'animate-vn-float';
-      default:
-        return '';
-    }
-  });
+  readonly bubbleAnimationClass = computed(() =>
+    vnBubbleMotionClass(this.currentEmote().bubbleAnimation, this.settings.reduceMotion())
+  );
 
   readonly portraitEmoteClass = computed(() => {
     if (this.settings.reduceMotion()) return '';

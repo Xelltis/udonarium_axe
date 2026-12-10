@@ -1,32 +1,71 @@
 <div>
   <div id="portrait-component_">
-    <div class="w-full" [style.height.px]="bandHeight()" #portraitArea>
+    <div class="w-full" [class.relative]="staged()" [style.height.px]="bandHeight()" #portraitArea>
       @if (chatTab && !vnMode.active()) {
         @if (chatTab.portraitDisplayFlag) {
-          @if (isPortraitDispMode()) {
-            @for (slot of portraitSlots(); track slot.pos) {
-              @if (slot.imageFileUrl && slot.effects) {
-                @defer (on immediate) {
-                  <ui-effect-picture
-                    class="pos absolute z-1 p-0"
-                    pictureClass="max-w-none"
-                    [src]="slot.imageFileUrl"
-                    [effects]="slot.effects"
-                    [moving]="true"
-                    [pictureHeightPx]="slot.height"
-                    [ngStyle]="{ transform: slotPlace(slot), 'z-index': slot.zIndex, opacity: slot.opacity }"
-                    (mousedown)="portraitClick(slot.pos)"
-                  />
-                } @placeholder {
-                  <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />
-                } @error {
-                  <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />
-                  <ng-container appReloadNotice />
-                }
-              } @else if (slot.imageFileUrl) {
+          @for (slot of shownSlots(); track slot.pos) {
+            @if (slot.imageFileUrl && slot.effects) {
+              @defer (on immediate) {
+                <ui-effect-picture
+                  class="pos absolute z-1 p-0"
+                  pictureClass="max-w-none"
+                  [attr.data-portrait-pos]="slot.pos"
+                  [src]="slot.imageFileUrl"
+                  [effects]="slot.effects"
+                  [moving]="true"
+                  [pictureHeightPx]="slot.height"
+                  [ngStyle]="{ transform: slotPlace(slot), 'z-index': slot.zIndex, opacity: slot.opacity }"
+                  (mousedown)="portraitClick(slot.pos)"
+                />
+              } @placeholder {
                 <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />
+              } @error {
+                <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />
+                <ng-container appReloadNotice />
               }
+            } @else if (slot.imageFileUrl) {
+              <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />
             }
+          }
+          @for (balloon of shownBalloons(); track balloon.key; let last = $last) {
+            <div
+              class="vn-balloon absolute select-none"
+              data-testid="portrait-stage-balloon"
+              aria-hidden="true"
+              [appStageBalloon]="balloon"
+              [appStageBalloonArea]="portraitArea"
+              [class]="balloonMotionClass(balloon)"
+              [class.opacity-60]="!last"
+              [style.z-index]="last ? 40 : 30"
+            >
+              <div [class.animate-vn-leave]="balloon.leaving">
+                <div
+                  class="vn-balloon-box relative flex w-max min-w-24 flex-col text-[15px]/relaxed wrap-break-word text-gray-900"
+                  [class]="balloonBoxClass(balloon)"
+                >
+                  @if (balloon.shape === 'shout') {
+                    <span
+                      class="vn-bubble-shout-bg pointer-events-none absolute -inset-x-9 -inset-y-7 bg-white/95"
+                    ></span>
+                  }
+                  <span class="relative z-10 flex min-h-0 flex-col items-start gap-1">
+                    @if (balloon.name) {
+                      <span class="block shrink-0 text-[11px] font-bold text-gray-500">{{ balloon.name }}</span>
+                    }
+                    @if (balloon.stamp) {
+                      @defer (on immediate) {
+                        <ui-stamp [stampId]="balloon.stamp" [size]="balloonStampPx" />
+                      } @error {
+                        <ng-container appReloadNotice />
+                      }
+                    }
+                    @if (balloon.text) {
+                      <span class="whitespace-pre-line">{{ balloon.text }}</span>
+                    }
+                  </span>
+                </div>
+              </div>
+            </div>
           }
         }
       }
@@ -37,6 +76,7 @@
 <ng-template #plainPortrait let-slot>
   <img
     class="pos absolute z-1 h-62.5 p-0 align-bottom"
+    [attr.data-portrait-pos]="slot.pos"
     [src]="slot.imageFileUrl | safe: 'resourceUrl'"
     [ngStyle]="{
       transform: slotPlace(slot),

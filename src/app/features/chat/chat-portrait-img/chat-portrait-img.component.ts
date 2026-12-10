@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
+import { PortraitStageService, type StageBalloon } from '@axe/application/chat/portrait-stage.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -28,9 +28,12 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { portraitSlotLooks } from '@axe/domain/chat/portrait-slot-looks';
 import { showsStagedPortraits, stagedPortraitHeight } from '@axe/domain/chat/portrait-stage';
+import { StageBalloonDirective } from '@axe/features/chat/chat-portrait-img/stage-balloon.directive';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
+import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
+import { vnBubbleBoxClass, vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
 
 const PORTRAIT_COUNT = 12;
 const PORTRAIT_OPACITY_BACKGROUND = 0.66;
@@ -51,7 +54,15 @@ export interface PortraitSlot {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-portrait-img',
   templateUrl: './chat-portrait-img.component.html',
-  imports: [ReloadNoticeDirective, NgStyle, NgTemplateOutlet, SafePipe, EffectPictureComponent],
+  imports: [
+    ReloadNoticeDirective,
+    NgStyle,
+    NgTemplateOutlet,
+    SafePipe,
+    EffectPictureComponent,
+    StageBalloonDirective,
+    StampComponent,
+  ],
 })
 export class ChatPortraitImageComponent {
   chatMessageService = inject(ChatMessageService);
@@ -74,6 +85,9 @@ export class ChatPortraitImageComponent {
   readonly staged = input(false);
 
   private readonly portraitAreaEl = viewChild.required<ElementRef>('portraitArea');
+
+  /** How large a stamp shows in a balloon. */
+  protected readonly balloonStampPx = 56;
 
   readonly portraitAreaWidth = signal(0);
 
@@ -200,10 +214,48 @@ export class ChatPortraitImageComponent {
     );
   }
 
+  /** The balloons over this tab's places on the stage, the one said last at the end; none off the stage. */
+  private readonly balloons = computed<readonly StageBalloon[]>(() =>
+    this.staged() ? this.stage.balloonsOf(this.chatTabidentifier()) : []
+  );
+
+  /**
+   * The slots whose portraits are drawn: all of them while the portraits show, and otherwise, on the
+   * stage, those of the speakers in a balloon, each for as long as its balloon stays.
+   */
+  readonly shownSlots = computed<readonly PortraitSlot[]>(() => {
+    const slots = this.portraitSlots();
+    if (this.isPortraitDispMode()) return slots;
+    const speaking = new Set(this.balloons().map((balloon) => balloon.pos));
+    return speaking.size > 0 ? slots.filter((slot) => speaking.has(slot.pos)) : [];
+  });
+
+  /** The balloons drawn on the stage: those over a portrait standing there, the one said last at the end. */
+  readonly shownBalloons = computed<readonly StageBalloon[]>(() => {
+    const balloons = this.balloons();
+    if (balloons.length < 1 || !this.chatTab?.portraitDisplayFlag) return [];
+    const standing = new Set(
+      this.shownSlots()
+        .filter((slot) => slot.imageFileUrl && 0 < slot.height)
+        .map((slot) => slot.pos)
+    );
+    return balloons.filter((balloon) => standing.has(balloon.pos));
+  });
+
+  /** The classes a balloon's box is drawn and comes up with, for its shape. */
+  protected balloonBoxClass(balloon: StageBalloon): string {
+    return `${vnBubbleBoxClass(balloon.shape)} ${vnBubbleEnterClass(balloon.shape, balloon.animation, false)}`;
+  }
+
+  /** The class a balloon keeps moving with, as its line asks. */
+  protected balloonMotionClass(balloon: StageBalloon): string {
+    return vnBubbleMotionClass(balloon.animation, false);
+  }
+
   readonly bandHeight = computed<number>(() => {
     if ((!this.isPortraitInWindow() && !this.staged()) || this.vnMode.active()) return 0;
-    if (!this.chatTab?.portraitDisplayFlag || !this.isPortraitDispMode()) return 0;
-    return this.portraitSlots().some((slot) => slot.imageFileUrl && 0 < slot.height) ? this.standingHeight() : 0;
+    if (!this.chatTab?.portraitDisplayFlag) return 0;
+    return this.shownSlots().some((slot) => slot.imageFileUrl && 0 < slot.height) ? this.standingHeight() : 0;
   });
 
   /**

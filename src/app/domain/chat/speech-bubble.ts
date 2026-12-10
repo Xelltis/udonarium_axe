@@ -71,6 +71,15 @@ export function speechTextOf(text: string): string {
 }
 
 /**
+ * The words of the tool's answer to a roll as a balloon shows them: the whole answer, what it quotes
+ * and all, since the result is what it says, with the chat's decorations left out, and cut short as
+ * a line's words are.
+ */
+export function rollAnswerTextOf(text: string): string {
+  return cutShort(withoutChatDecoration(`${text ?? ''}`.replace(/\r\n?/g, '\n')));
+}
+
+/**
  * Whether a line could be said aloud on the table: said to everyone, in the open, by someone
  * rather than by the tool, and still standing. Whether its tab may be read and whether the tool
  * answered it are asked apart.
