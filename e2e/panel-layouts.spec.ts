@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, openPanel, openPanelFrom, openScreenSettings, panelAtRest, waitAppReady } from './helpers';
+import { closeFabMenu, openPanel, openPanelFrom, openSeatDisplay, panelAtRest, waitAppReady } from './helpers';
 
 /** The frame of the panel a component stands in. */
 function frameOf(page: Page, selector: string): Locator {
@@ -16,7 +16,7 @@ const EDGE_KEPT_PX = 24;
  * test goes on to take hold of.
  */
 async function openLayouts(page: Page): Promise<Locator> {
-  const display = await openScreenSettings(page);
+  const display = await openSeatDisplay(page);
   await openPanelFrom(page, display.getByTestId('fab-panel-layouts'));
   await closeFabMenu(page);
   const frame = frameOf(page, 'panel-layout-panel');

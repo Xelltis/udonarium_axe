@@ -259,12 +259,10 @@ describe('MenuCommandService', () => {
       vi.spyOn(firstPerson, 'forced').mockImplementation(() => forced);
     });
 
-    it('sits among movement and battle in the drawer', () => {
-      const movement = commands
-        .viewOf(defaultMenuLayout('fab'))
-        .find((node) => node.id === 'movement') as MenuGroupView;
+    it('sits among the table tools in the drawer', () => {
+      const table = commands.viewOf(defaultMenuLayout('fab')).find((node) => node.id === 'table') as MenuGroupView;
 
-      expect(movement.entries.map((entry) => entry.command.key)).toContain('firstPersonView');
+      expect(table.entries.map((entry) => entry.command.key)).toContain('firstPersonView');
     });
 
     it('takes up the view at once from the one piece there is to look out of', () => {
@@ -449,7 +447,7 @@ describe('MenuCommandService', () => {
       seatAs(PeerRole.Guest);
       const preference = TestBed.inject(TurnFocusPreferenceService);
       const gather = commandOf('viewGather');
-      const characters = defaultMenuLayout('fab').nodes.find((node) => node.id === 'character');
+      const display = defaultMenuLayout('fab').nodes.find((node) => node.id === 'display');
 
       expect(commands.labelKeyOf(gather)).toBe('feature.turnFocus.gatherOn');
       expect(commands.run(gather)).toBe('done');
@@ -459,7 +457,7 @@ describe('MenuCommandService', () => {
       expect(localStorage.getItem(STORAGE_KEYS.viewGather)).toBe('off');
       commands.run(gather);
       expect(preference.followsGathering()).toBe(true);
-      expect(menuItemsOf({ nodes: [characters!] }).map((held) => held.command)).toEqual(
+      expect(menuItemsOf({ nodes: [display!] }).map((held) => held.command)).toEqual(
         expect.arrayContaining(['turnFocus', 'viewGather'])
       );
       localStorage.removeItem(STORAGE_KEYS.viewGather);
@@ -480,13 +478,13 @@ describe('MenuCommandService', () => {
       expect(preference.own()).toEqual({ northUp: true, bare: false, labelsBelow: false });
     });
 
-    it('switches the dense layout for anybody from this screen’s settings, writing it down, and offers it on no small screen', () => {
+    it('switches the dense layout for anybody from the display menu, writing it down, and offers it on no small screen', () => {
       localStorage.removeItem(STORAGE_KEYS.denseLayout);
       seatAs(PeerRole.Guest);
       const dense = commandOf('denseLayout');
-      const settings = defaultMenuLayout('fab').nodes.find((node) => node.id === 'screenSettings');
+      const display = defaultMenuLayout('fab').nodes.find((node) => node.id === 'display');
 
-      expect(menuItemsOf({ nodes: [settings!] }).map((held) => held.command)).toContain('denseLayout');
+      expect(menuItemsOf({ nodes: [display!] }).map((held) => held.command)).toContain('denseLayout');
       expect(commands.litOf(dense)).toBe(false);
       expect(commands.labelKeyOf(dense)).toBe('app.fab.denseOff');
       expect(commands.run(dense)).toBe('done');

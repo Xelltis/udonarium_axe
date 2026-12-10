@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { closeFabMenu, openPanelFrom, openScreenSettings, waitAppReady, whenAnimationsEnd } from './helpers';
+import { closeFabMenu, openPanelFrom, openSeatDisplay, waitAppReady, whenAnimationsEnd } from './helpers';
 
 /** Every button in the drawer and on the toolbar says what it is at once, and goes quiet again. */
 test.describe('showing the names of the buttons all at once', () => {
@@ -76,8 +76,8 @@ test.describe('showing the names of the buttons all at once', () => {
       );
     await expect.poll(hidden).toEqual([]);
 
-    await menu.getByTestId('fab-entry-character').click();
-    const small = page.getByTestId('fab-submenu-character');
+    await menu.getByTestId('fab-entry-gameResources').click();
+    const small = page.getByTestId('fab-submenu-gameResources');
     await expect(small.getByTestId('button-guide-label').filter({ hasText: 'インベントリ' })).toBeVisible();
     await expect(page.getByTestId('shortcut-sheet')).toBeVisible();
 
@@ -90,7 +90,7 @@ test.describe('showing the names of the buttons all at once', () => {
     page,
   }) => {
     await ready(page);
-    const display = await openScreenSettings(page);
+    const display = await openSeatDisplay(page);
     await openPanelFrom(page, display.getByTestId('fab-entry-menuEditor'));
     const editor = page.locator('ui-panel').filter({ has: page.getByTestId('menu-editor-rows') });
 

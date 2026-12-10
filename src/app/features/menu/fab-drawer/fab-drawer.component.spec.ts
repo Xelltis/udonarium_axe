@@ -178,7 +178,7 @@ describe('FabDrawerComponent', () => {
 
       it('offers one more of a panel that may stand several at a time, beside the one standing', () => {
         const press = vi.spyOn(TestBed.inject(RoomPanelService), 'press').mockImplementation(() => undefined);
-        (fixture.nativeElement.querySelector('[data-testid="fab-entry-screenSettings"]') as HTMLElement).click();
+        (fixture.nativeElement.querySelector('[data-testid="fab-entry-display"]') as HTMLElement).click();
         fixture.detectChanges();
         rightClick('seat-skin');
 
@@ -188,7 +188,7 @@ describe('FabDrawerComponent', () => {
       });
 
       it('offers the same for an entry inside a small menu', () => {
-        (fixture.nativeElement.querySelector('[data-testid="fab-entry-screenSettings"]') as HTMLElement).click();
+        (fixture.nativeElement.querySelector('[data-testid="fab-entry-display"]') as HTMLElement).click();
         fixture.detectChanges();
 
         rightClick('seat-skin');
@@ -199,7 +199,7 @@ describe('FabDrawerComponent', () => {
       });
 
       it('offers nothing for a small menu itself', () => {
-        rightClick('fab-entry-screenSettings');
+        rightClick('fab-entry-display');
 
         expect(offered).toEqual([]);
       });
@@ -246,10 +246,10 @@ describe('FabDrawerComponent', () => {
       fixture.detectChanges();
     }
 
-    const display = () => fixture.nativeElement.querySelector('[data-testid="fab-submenu-screenSettings"]');
+    const display = () => fixture.nativeElement.querySelector('[data-testid="fab-submenu-display"]');
 
     it('stays open while a setting of this seat is pressed in turn through its choices', () => {
-      press('fab-entry-screenSettings');
+      press('fab-entry-display');
       for (let turn = 0; turn < 3; turn++) {
         press('seat-theme');
         expect(display()).toBeTruthy();
@@ -265,7 +265,7 @@ describe('FabDrawerComponent', () => {
         return { top: drawnTop + buttons.indexOf(this) * 34, height: 32, left: 0, width: 32 } as DOMRect;
       });
 
-      press('fab-entry-screenSettings');
+      press('fab-entry-display');
       await fixture.whenStable();
 
       const rows = Number(display().getAttribute('data-rows'));
@@ -276,7 +276,7 @@ describe('FabDrawerComponent', () => {
 
     it('closes behind a panel opened from it', () => {
       const open = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => {});
-      press('fab-entry-screenSettings');
+      press('fab-entry-display');
 
       press('seat-skin');
 
@@ -284,7 +284,7 @@ describe('FabDrawerComponent', () => {
       expect(display()).toBeNull();
     });
 
-    it('gathers what a player shows and plays in a small menu of its own, saying it is open and marking it as a list the menu has out', () => {
+    it('gathers a player’s six kinds of media in a small menu of its own, saying it is open and marking it as a list the menu has out', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('[data-testid="fab-entry-jukebox"]')).toBeNull();
 
@@ -293,13 +293,11 @@ describe('FabDrawerComponent', () => {
       const media = root.querySelector('[data-testid="fab-submenu-media"]')!;
       expect([...media.querySelectorAll('[data-label]')].map((entry) => entry.getAttribute('data-testid'))).toEqual([
         'fab-entry-images',
+        'fab-entry-models',
         'fab-entry-jukebox',
-        'seat-widget-miniPlayer',
-        'seat-sound-settings',
         'fab-entry-cutIn',
         'fab-entry-effectLibrary',
         'fab-entry-battleCutIn',
-        'fab-entry-visualNovel',
       ]);
       expect(root.querySelector('[data-testid="fab-entry-media"]')!.getAttribute('aria-expanded')).toBe('true');
       expect(media.closest(`[${TOOL_LIST_ATTRIBUTE}]`)).not.toBeNull();
@@ -307,7 +305,7 @@ describe('FabDrawerComponent', () => {
 
     it('marks the entries of a small menu by what pressing each leaves standing, and lights none of them for it', () => {
       vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockImplementation((name) => name === 'skin');
-      press('fab-entry-screenSettings');
+      press('fab-entry-display');
       const entry = (testId: string) => display().querySelector(`[data-testid="${testId}"]`) as HTMLElement;
       const mark = (testId: string) =>
         entry(testId).querySelector('[data-command-mark]')?.getAttribute('data-command-mark');
@@ -320,7 +318,7 @@ describe('FabDrawerComponent', () => {
     });
 
     it('names the theme a seat is on, with its mark, in this screen’s settings', () => {
-      press('fab-entry-screenSettings');
+      press('fab-entry-display');
 
       const theme = display().querySelector('[data-testid="seat-theme"]') as HTMLElement;
       expect(theme.getAttribute('data-label')).toBe('テーマ: 自動');
@@ -329,20 +327,20 @@ describe('FabDrawerComponent', () => {
 
     it('swaps one small menu for another pressed with it open, and shuts it on a second press', () => {
       const root = fixture.nativeElement as HTMLElement;
-      const records = () => root.querySelector('[data-testid="fab-submenu-records"]');
+      const widgets = () => root.querySelector('[data-testid="fab-submenu-widgets"]');
       const expanded = (testId: string) =>
         root.querySelector(`[data-testid="${testId}"]`)!.getAttribute('aria-expanded');
-      press('fab-entry-screenSettings');
+      press('fab-entry-display');
 
-      press('fab-entry-records');
+      press('fab-entry-widgets');
 
       expect(display()).toBeNull();
-      expect(records()).toBeTruthy();
-      expect(expanded('fab-entry-records')).toBe('true');
-      expect(expanded('fab-entry-screenSettings')).toBe('false');
+      expect(widgets()).toBeTruthy();
+      expect(expanded('fab-entry-widgets')).toBe('true');
+      expect(expanded('fab-entry-display')).toBe('false');
 
-      press('fab-entry-records');
-      expect(records()).toBeNull();
+      press('fab-entry-widgets');
+      expect(widgets()).toBeNull();
     });
   });
 
@@ -764,7 +762,7 @@ describe('FabDrawerComponent', () => {
       await drawn({ open: true, narrow: false, pinned: false });
       const run = vi.spyOn(commands, 'run').mockReturnValue('done');
 
-      expect(within('fab-entry-media')?.textContent).toContain('演出と音');
+      expect(within('fab-entry-media')?.textContent).toContain('メディア');
       const entry = sheet()!.querySelector<HTMLButtonElement>('[data-spot="fab:peerMenu"]')!;
       expect(entry.textContent).toContain('接続');
       entry.click();
@@ -797,10 +795,10 @@ describe('FabDrawerComponent', () => {
       expect(within('fab-submenu-media')).not.toBeNull();
       expect(within('fab-entry-media')!.getAttribute('aria-expanded')).toBe('true');
 
-      within('fab-entry-screenSettings')!.click();
+      within('fab-entry-display')!.click();
       await settle();
       expect(within('fab-submenu-media')).toBeNull();
-      expect(within('fab-submenu-screenSettings')).not.toBeNull();
+      expect(within('fab-submenu-display')).not.toBeNull();
 
       within('fab-entry-media')!.click();
       await settle();
@@ -813,7 +811,7 @@ describe('FabDrawerComponent', () => {
       await drawn({ open: true, narrow: false, pinned: false });
       vi.spyOn(commands, 'run').mockReturnValue('done');
 
-      within('fab-entry-screenSettings')!.click();
+      within('fab-entry-display')!.click();
       await settle();
       sheet()!.querySelector<HTMLButtonElement>('[data-spot="fab:theme"]')!.click();
       await settle();
@@ -1008,8 +1006,8 @@ describe('FabDrawerComponent', () => {
     });
 
     const gameResources = () =>
-      fixture.nativeElement.querySelector('[data-testid="fab-entry-character"]') as HTMLElement;
-    const submenu = () => fixture.nativeElement.querySelector('[data-testid="fab-submenu-character"]');
+      fixture.nativeElement.querySelector('[data-testid="fab-entry-gameResources"]') as HTMLElement;
+    const submenu = () => fixture.nativeElement.querySelector('[data-testid="fab-submenu-gameResources"]');
 
     function pressKey(target: HTMLElement, key: string): void {
       target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -1029,7 +1027,7 @@ describe('FabDrawerComponent', () => {
 
       expect(gameResources().getAttribute('tabindex')).toBe('0');
       expect(gameResources().getAttribute('role')).toBe('button');
-      expect(gameResources().getAttribute('aria-label')).toBe('キャラクター');
+      expect(gameResources().getAttribute('aria-label')).toBe('ゲームリソース');
     });
 
     it('opens a small menu from Enter and from Space', () => {
@@ -1076,8 +1074,9 @@ describe('FabDrawerComponent', () => {
       ).map((label) => label.textContent?.trim() ?? '');
     }
 
-    const character = () => fixture.nativeElement.querySelector('[data-testid="fab-entry-character"]') as HTMLElement;
-    const characterMenu = () => fixture.nativeElement.querySelector('[data-testid="fab-submenu-character"]');
+    const character = () =>
+      fixture.nativeElement.querySelector('[data-testid="fab-entry-gameResources"]') as HTMLElement;
+    const characterMenu = () => fixture.nativeElement.querySelector('[data-testid="fab-submenu-gameResources"]');
 
     it('writes nothing out until the guide is asked for', () => {
       expect(names()).toEqual([]);
@@ -1090,7 +1089,7 @@ describe('FabDrawerComponent', () => {
 
       expect(fixture.nativeElement.querySelector('[data-testid="fab-menu"]').classList).toContain('open');
       expect(names()).toContain('チャット');
-      expect(names()).toContain('キャラクター');
+      expect(names()).toContain('ゲームリソース');
       expect(names()).not.toContain('インベントリ');
     });
 
@@ -1103,7 +1102,7 @@ describe('FabDrawerComponent', () => {
       fixture.detectChanges();
 
       expect(guide.shown()).toBe(true);
-      expect(names('[data-testid="fab-submenu-character"]')).toContain('インベントリ');
+      expect(names('[data-testid="fab-submenu-gameResources"]')).toContain('インベントリ');
       const list: HTMLElement = fixture.nativeElement.querySelector('[data-tool-list]');
       expect(list.hasAttribute('data-shortcut-sheet-avoid')).toBe(true);
 
@@ -1124,7 +1123,7 @@ describe('FabDrawerComponent', () => {
       fixture.detectChanges();
 
       expect(characterMenu()).toBeTruthy();
-      expect(names('[data-testid="fab-submenu-character"]')).toEqual([]);
+      expect(names('[data-testid="fab-submenu-gameResources"]')).toEqual([]);
     });
 
     it('closes a small menu left open when the guide comes out, as the drawer is laid out anew for it', () => {
@@ -1140,8 +1139,8 @@ describe('FabDrawerComponent', () => {
     });
 
     it('closes a small menu left open as a save runs, and lets one be opened again', () => {
-      const entry = () => fixture.nativeElement.querySelector('[data-testid="fab-entry-character"]') as HTMLElement;
-      const submenu = () => fixture.nativeElement.querySelector('[data-testid="fab-submenu-character"]');
+      const entry = () => fixture.nativeElement.querySelector('[data-testid="fab-entry-gameResources"]') as HTMLElement;
+      const submenu = () => fixture.nativeElement.querySelector('[data-testid="fab-submenu-gameResources"]');
       const saving = (TestBed.inject(RoomFilesService) as unknown as { saving: WritableSignal<boolean> }).saving;
       entry().click();
       fixture.detectChanges();

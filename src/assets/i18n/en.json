@@ -7581,7 +7581,7 @@
       "standsByItself": "It stands at the far edge of the table, wherever it is dropped",
       "fold": "Fold",
       "unfold": "Open",
-      "hide": "Hide (bring it back from “Things put on the table” in the menu)",
+      "hide": "Hide (Widgets in the menu brings it back)",
       "back": "Back to the tiles",
       "thing": {
         "character": "Character",
@@ -7636,7 +7636,7 @@
           },
           "table": {
             "title": "Put a background on the table",
-            "body": "“Table”, under “The table itself” in the menu, sets the background image and the size of the board."
+            "body": "“Table”, under “Table” in the menu, sets the background image and the size of the board."
           },
           "pieces": {
             "title": "Put pieces on the table",
@@ -7644,11 +7644,11 @@
           },
           "music": {
             "title": "Play some music",
-            "body": "Add music files to the “Jukebox”, under “Show and sound” in the menu, and play them. Everyone in the room hears it."
+            "body": "Add music files to the “Jukebox”, under “Media” in the menu, and play them. Everyone in the room hears it."
           },
           "turns": {
             "title": "Set out the turn order",
-            "body": "In the “Inventory”, under “Characters” in the menu, press “Next” on the turn order to begin a round. The toolbar turns to its Battle lineup."
+            "body": "In the “Inventory”, under “Game resources” in the menu, press “Next” on the turn order to begin a round. The toolbar turns to its Battle lineup."
           }
         },
         "player": {
@@ -7658,7 +7658,7 @@
           },
           "piece": {
             "title": "Make or bring in your piece",
-            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Characters” in the menu."
+            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu."
           },
           "dice": {
             "title": "Roll dice in chat",
@@ -7917,7 +7917,7 @@
         "viewGather": {
           "name": "Everyone's view to a piece",
           "summary": "The GM moves the whole room's view to a piece and makes it flash for a moment: a cue for everyone to look at it, kept nowhere.",
-          "way": "The GM right-clicks a piece and chooses “Sight and view” → “Move everyone's view to this piece”. Anyone who would rather keep their view where it is turns off “Move the view when the GM calls” under “Characters” in the menu.",
+          "way": "The GM right-clicks a piece and chooses “Sight and view” → “Move everyone's view to this piece”. Anyone who would rather keep their view where it is turns off “Move the view when the GM calls” under “Display” in the menu.",
           "keywords": "view camera focus attention cue call look gather"
         },
         "inventory": {
@@ -8244,7 +8244,7 @@
         "roomImport": {
           "name": "Importing a Ccfolia room",
           "summary": "Loads the zip of a room written out from Ccfolia and sets its board up again.",
-          "way": "Drop the zip on the table, or choose it with “Load ZIP” under “Saving and records”.",
+          "way": "Drop the zip on the table, or choose it with “Load ZIP” under “Save & load”.",
           "keywords": "ccfolia import migrate room"
         }
       }

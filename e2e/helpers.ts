@@ -654,7 +654,7 @@ export async function openFabMenu(page: Page) {
 
 /** Opens Dungeondry Master mode from the menu, looking out of the first piece it offers, and answers the view. */
 export async function openFirstPersonView(page: Page): Promise<Locator> {
-  await (await openFabGroup(page, 'movement')).getByTestId('fab-entry-firstPersonView').click();
+  await (await openFabGroup(page, 'table')).getByTestId('fab-entry-firstPersonView').click();
   await page.locator('context-menu').last().locator('li').first().click();
   const view = page.locator('first-person-view');
   await expect(view.locator('[data-piece]').first()).toBeAttached({ timeout: 10000 });
@@ -674,20 +674,10 @@ export async function closeFabMenu(page: Page) {
 }
 
 /**
- * The small menus the FAB comes with, one for each section of the feature guide: 基本の操作,
- * キャラクター, テーブルに置く物, テーブルの環境, 移動と戦闘, 演出と音, GMの道具, 保存と記録 and
- * この画面の設定.
+ * The small menus the FAB comes with: テーブル関連, ゲームリソース, メディア, セーブ&ロード,
+ * ウィジェット and 表示.
  */
-export type FabGroup =
-  | 'basics'
-  | 'character'
-  | 'tableObjects'
-  | 'environment'
-  | 'movement'
-  | 'media'
-  | 'gmTools'
-  | 'records'
-  | 'screenSettings';
+export type FabGroup = 'table' | 'gameResources' | 'media' | 'saveLoad' | 'widgets' | 'display';
 
 /** Opens the FAB and one of its small menus, leaving it open where it already is. Returns the small menu. */
 export async function openFabGroup(page: Page, group: FabGroup): Promise<Locator> {
@@ -698,14 +688,19 @@ export async function openFabGroup(page: Page, group: FabGroup): Promise<Locator
   return menu;
 }
 
-/** Opens the FAB and its small menu この画面の設定, which holds this screen's own settings. */
-export function openScreenSettings(page: Page): Promise<Locator> {
-  return openFabGroup(page, 'screenSettings');
+/** Opens the FAB and its small menu 表示, which holds this screen's own display settings. */
+export function openSeatDisplay(page: Page): Promise<Locator> {
+  return openFabGroup(page, 'display');
 }
 
-/** Opens the FAB and its small menu 保存と記録, which holds saving and loading the room. */
+/** Opens the FAB and its small menu ウィジェット, which shows and hides the widgets. */
+export function openSeatWidgets(page: Page): Promise<Locator> {
+  return openFabGroup(page, 'widgets');
+}
+
+/** Opens the FAB and its small menu セーブ&ロード, which holds saving and loading the room. */
 export function openSaveLoad(page: Page): Promise<Locator> {
-  return openFabGroup(page, 'records');
+  return openFabGroup(page, 'saveLoad');
 }
 
 /**
@@ -766,12 +761,17 @@ export async function panelAtRest(within: Locator) {
  * has the window opened before it is pressed.
  */
 const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
-  basics: ['卓上ディスプレイ'],
-  character: ['インベントリ', '卓上のキャラクター', 'バフマネージャー', '状態異常'],
-  tableObjects: ['手札', '全員の手札', '3Dモデル'],
-  environment: ['テーブル設定'],
-  media: ['画像', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'ノベルモード'],
-  gmTools: ['シーン', 'シナリオテキスト', 'マップエディター', 'マップ生成'],
+  table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', '卓上ディスプレイ', 'ノベルモード'],
+  gameResources: [
+    'インベントリ',
+    '卓上のキャラクター',
+    'バフマネージャー',
+    '状態異常',
+    'ダイス表設定',
+    '手札',
+    '全員の手札',
+  ],
+  media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
 };
 
 /**
