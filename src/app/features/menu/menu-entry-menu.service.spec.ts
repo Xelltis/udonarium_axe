@@ -17,7 +17,12 @@ describe('MenuEntryMenuService', () => {
   const names = (key: string) => service.actionsOf(command(key)).map((action) => action.name);
 
   it('offers one more of a panel that may stand several at a time, then putting it on the hotbar', () => {
-    expect(names('chat')).toEqual(['もう1枚開く（Shift＋クリック）', 'ホットバーに入れる']);
+    expect(names('jukebox')).toEqual(['もう1枚開く（Shift＋クリック）', 'ホットバーに入れる']);
+  });
+
+  it('offers no second of a panel a press opens one more of already', () => {
+    expect(names('chat')).toEqual(['ホットバーに入れる']);
+    expect(names('inventory')).toEqual(['ホットバーに入れる']);
   });
 
   it('offers no second of a panel that stands one at a time, nor of what opens no panel', () => {
@@ -28,14 +33,14 @@ describe('MenuEntryMenuService', () => {
   it('opens one more as Shift held would, and puts the button on the hotbar as a slot of the menu', () => {
     const run = vi.spyOn(TestBed.inject(MenuCommandService), 'run').mockReturnValue('done');
     const fill = vi.spyOn(TestBed.inject(HotbarFillService), 'fill').mockReturnValue(null);
-    const [another, hotbar] = service.actionsOf(command('chat'));
+    const [another, hotbar] = service.actionsOf(command('jukebox'));
 
     another.action?.();
     hotbar.action?.();
 
-    expect(run).toHaveBeenCalledWith(command('chat'), { another: true });
+    expect(run).toHaveBeenCalledWith(command('jukebox'), { another: true });
     expect(fill).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'menu', payload: { kind: 'menu', command: 'chat' } })
+      expect.objectContaining({ kind: 'menu', payload: { kind: 'menu', command: 'jukebox' } })
     );
   });
 });

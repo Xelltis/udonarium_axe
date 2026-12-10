@@ -171,18 +171,20 @@ describe('FabDrawerComponent', () => {
       it('offers to put an entry standing in the drawer itself on the hotbar', () => {
         rightClick('fab-entry-chat');
 
-        expect(offered.map((action) => action.name)).toEqual(['もう1枚開く（Shift＋クリック）', 'ホットバーに入れる']);
-        offered[1].action?.();
+        expect(offered.map((action) => action.name)).toEqual(['ホットバーに入れる']);
+        offered[0].action?.();
         expect(fill).toHaveBeenCalledWith(menuSlot('chat'));
       });
 
       it('offers one more of a panel that may stand several at a time, beside the one standing', () => {
         const press = vi.spyOn(TestBed.inject(RoomPanelService), 'press').mockImplementation(() => undefined);
-        rightClick('fab-entry-chat');
+        (fixture.nativeElement.querySelector('[data-testid="fab-entry-screenSettings"]') as HTMLElement).click();
+        fixture.detectChanges();
+        rightClick('seat-skin');
 
         offered[0].action?.();
 
-        expect(press).toHaveBeenCalledWith('chatWindow', { another: true });
+        expect(press).toHaveBeenCalledWith('skin', { another: true });
       });
 
       it('offers the same for an entry inside a small menu', () => {

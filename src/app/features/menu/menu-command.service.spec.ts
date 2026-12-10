@@ -206,6 +206,15 @@ describe('MenuCommandService', () => {
     });
   });
 
+  describe('asking for one more of a panel', () => {
+    it('is offered for a panel that may stand several at a time, but not one a press opens one more of already', () => {
+      expect(commands.opensAnother(commandOf('jukebox'))).toBe(true);
+      expect(commands.opensAnother(commandOf('chat'))).toBe(false);
+      expect(commands.opensAnother(commandOf('inventory'))).toBe(false);
+      expect(commands.opensAnother(commandOf('featureGuide'))).toBe(false);
+    });
+  });
+
   describe('who it will do it for', () => {
     it("refuses a watcher the master's own command, panel and all", () => {
       seatAs(PeerRole.Guest);

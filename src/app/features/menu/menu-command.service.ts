@@ -510,9 +510,14 @@ export class MenuCommandService {
     }
   }
 
-  /** Whether the command opens a panel that may stand several at a time, so that it can open one more (see `run`). */
+  /**
+   * Whether the command opens a panel that may stand several at a time, so that it can be asked to
+   * open one more (see `run`); not one that opens one more at every press already.
+   */
   opensAnother(command: MenuCommand): boolean {
-    return command.action.kind === 'panel' && this.roomPanels.mayOpenAnother(command.action.panel);
+    if (command.action.kind !== 'panel') return false;
+    const panel = command.action.panel;
+    return this.roomPanels.mayOpenAnother(panel) && !this.roomPanels.opensAnotherAtPress(panel);
   }
 
   /** Whether the command cannot be pressed just now. */

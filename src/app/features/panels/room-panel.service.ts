@@ -107,6 +107,12 @@ function asksOnlyForPlace(extra: PanelOption): boolean {
 interface RoomPanel {
   load: () => Promise<Type<unknown>>;
   option: PanelOption;
+  /**
+   * Whether each copy of the panel shows something of its own, a tab or a mode picked in it, as
+   * several are kept open side by side; its button then opens one more at every press, rather than
+   * bringing forward or closing one standing.
+   */
+  eachItsOwn?: true;
 }
 
 /** How a press on the button of one of the room's panels asks for it (see `RoomPanelService.press`). */
@@ -169,11 +175,13 @@ export class RoomPanelService {
    * half where the panel stands in front showing the other.
    *
    * Asked for `another`, a panel that may stand several at a time opens one more beside those
-   * standing; one that stands one at a time is pressed as ever, a second of it being none.
+   * standing; one that stands one at a time is pressed as ever, a second of it being none. A panel
+   * whose copies each show something of their own opens one more at every press (see
+   * {@link opensAnotherAtPress}).
    */
   press(name: RoomPanelName, way: PanelPressWay = {}): void {
     const { panel, half } = roomPanelNamed(name);
-    if (way.another && this.mayOpenAnother(name)) {
+    if ((way.another && this.mayOpenAnother(name)) || this.opensAnotherAtPress(name)) {
       this.open(name);
       return;
     }
@@ -234,6 +242,15 @@ export class RoomPanelService {
   /** Whether one of the room's panels may stand several at a time, so that one more can be opened beside those standing. */
   mayOpenAnother(name: RoomPanelName): boolean {
     return this.panelOf(roomPanelNamed(name).panel).option.single === undefined;
+  }
+
+  /**
+   * Whether a press on the button of one of the room's panels opens one more of it whatever stands:
+   * a chat window, an inventory, the file list or the object list, each copy of which shows a tab, a
+   * mode or a filter of its own.
+   */
+  opensAnotherAtPress(name: RoomPanelName): boolean {
+    return this.panelOf(roomPanelNamed(name).panel).eachItsOwn === true;
   }
 
   /**
@@ -466,6 +483,7 @@ export class RoomPanelService {
         return {
           load: () => import('@axe/features/chat/chat-window/chat-window.component').then((m) => m.ChatWindowComponent),
           option: { width: 700, height: 500, minWidth: 300, minHeight: 460 },
+          eachItsOwn: true,
         };
       case 'peerMenu':
         return {
@@ -495,6 +513,7 @@ export class RoomPanelService {
               (m) => m.GameObjectInventoryComponent
             ),
           option: { width: 450, height: 600 },
+          eachItsOwn: true,
         };
       case 'menuEditor':
         return {
@@ -532,12 +551,14 @@ export class RoomPanelService {
               (m) => m.GameObjectListPanelComponent
             ),
           option: { width: 460, height: 620, left: 100, top: 40 },
+          eachItsOwn: true,
         };
       case 'fileStorage':
         return {
           load: () =>
             import('@axe/features/file/file-storage/file-storage.component').then((m) => m.FileStorageComponent),
           option: { width: 450, height: 600 },
+          eachItsOwn: true,
         };
       case 'modelLibrary':
         return {

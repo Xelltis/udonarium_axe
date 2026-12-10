@@ -535,58 +535,58 @@ describe('RoomPanelService', () => {
     });
 
     it('opens the panel where none stands by its name', () => {
-      service.press('inventory');
+      service.press('jukebox');
 
       expect(openLazy).toHaveBeenCalledTimes(1);
-      expect(option().reopenAs).toBe('inventory');
+      expect(option().reopenAs).toBe('jukebox');
     });
 
     it('closes the panel standing in front of the others', () => {
       stand('chatWindow', { order: 3 });
-      const inventory = stand('inventory', { order: 5 });
+      const jukebox = stand('jukebox', { order: 5 });
 
-      service.press('inventory');
+      service.press('jukebox');
 
-      expect(inventory.close).toHaveBeenCalled();
+      expect(jukebox.close).toHaveBeenCalled();
       expect(openLazy).not.toHaveBeenCalled();
     });
 
     it('brings forward the panel standing behind another, or folded to its bar, rather than opening another', () => {
-      const inventory = stand('inventory', { order: 3, folded: true });
+      const jukebox = stand('jukebox', { order: 3, folded: true });
       stand('chatWindow', { order: 5 });
 
-      service.press('inventory');
+      service.press('jukebox');
 
-      expect(inventory.bringForward).toHaveBeenCalled();
-      expect(inventory.close).not.toHaveBeenCalled();
+      expect(jukebox.bringForward).toHaveBeenCalled();
+      expect(jukebox.close).not.toHaveBeenCalled();
       expect(openLazy).not.toHaveBeenCalled();
     });
 
     it('takes no cut-in for a panel in front of the one pressed', () => {
-      const inventory = stand('inventory', { order: 3 });
+      const jukebox = stand('jukebox', { order: 3 });
       stand('', { order: 9, cutIn: true });
 
-      service.press('inventory');
+      service.press('jukebox');
 
-      expect(inventory.close).toHaveBeenCalled();
+      expect(jukebox.close).toHaveBeenCalled();
     });
 
     it('brings forward the window of its own a panel stands in, rather than opening it again on the table', () => {
-      const inventory = stand('inventory', { away: true });
+      const jukebox = stand('jukebox', { away: true });
 
-      service.press('inventory');
+      service.press('jukebox');
 
-      expect(inventory.focus).toHaveBeenCalled();
+      expect(jukebox.focus).toHaveBeenCalled();
       expect(openLazy).not.toHaveBeenCalled();
     });
 
     it('opens one more beside the one standing with Shift held, for a panel that may stand several at a time', () => {
-      const inventory = stand('inventory', { order: 5 });
+      const jukebox = stand('jukebox', { order: 5 });
 
-      service.press('inventory', { another: true });
+      service.press('jukebox', { another: true });
 
       expect(openLazy).toHaveBeenCalledTimes(1);
-      expect(inventory.close).not.toHaveBeenCalled();
+      expect(jukebox.close).not.toHaveBeenCalled();
     });
 
     it('presses one that stands one at a time as ever with Shift held, as there is no second of it', () => {
@@ -597,7 +597,29 @@ describe('RoomPanelService', () => {
       expect(guide.close).toHaveBeenCalled();
       expect(openLazy).not.toHaveBeenCalled();
       expect(service.mayOpenAnother('featureGuide')).toBe(false);
-      expect(service.mayOpenAnother('inventory')).toBe(true);
+      expect(service.mayOpenAnother('jukebox')).toBe(true);
+    });
+
+    it('opens one more at every press of a panel each copy of which shows a tab or a mode of its own', () => {
+      for (const name of ['chatWindow', 'inventory', 'fileStorage', 'objectList'] as const) {
+        openLazy.mockClear();
+        const inFront = stand(name, { order: 9 });
+        const behind = stand(name, { order: 1, folded: true });
+        const away = stand(name, { away: true });
+
+        service.press(name);
+
+        expect(openLazy).toHaveBeenCalledTimes(1);
+        expect(option().reopenAs).toBe(name);
+        for (const copy of [inFront, behind, away]) {
+          expect(copy.close).not.toHaveBeenCalled();
+          expect(copy.bringForward).not.toHaveBeenCalled();
+          expect(copy.focus).not.toHaveBeenCalled();
+        }
+        expect(service.opensAnotherAtPress(name)).toBe(true);
+      }
+      expect(service.opensAnotherAtPress('jukebox')).toBe(false);
+      expect(service.opensAnotherAtPress('featureGuide')).toBe(false);
     });
 
     it('turns the AI link panel standing in front to the half its former name meant, rather than closing it', () => {
