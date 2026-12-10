@@ -4,8 +4,9 @@
  * pictures a table lays over its board and the pictures laid on its floor, then the faces of the
  * blocks, so a block made as high as nothing is drawn over the floor it stands on, then the faces of
  * a block with no thickness, a sheet stood against the face of another or laid on its top, then the
- * grid and what is laid over a face, a sheet's among them, and last the canvases laid on the floor,
- * as where a piece may move, which show over all of them.
+ * grid and what is laid over a face, a sheet's among them, then the canvases laid on the floor, as
+ * where a piece may move, which show over all of those, and last the lines drawn over the table, a
+ * ruler laid on the floor among them, which show over everything they lie on.
  *
  * A pull ahead is told in the depth's own steps, and in steps of how steeply the face is seen. The
  * pictures over the board are laid on the board's own shape and need no more than one step; the
@@ -57,3 +58,10 @@ export const LAID_OVER_FACES = { polygonOffset: true, polygonOffsetFactor: -1, p
 
 /** The canvases laid on the floor, drawn ahead of all the rest of it; see {@link LAYERS_OVER_BOARD}. */
 export const CANVASES_OVER_ALL = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 } as const;
+
+/**
+ * The lines drawn over the table, the guides of a ruler or a range and the edges of a solid, drawn
+ * ahead of everything on the floor, the canvases too, so a line laid in the floor's plane is not lost
+ * under what it lies on; see {@link LAYERS_OVER_BOARD}.
+ */
+export const LINES_OVER_ALL = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -12 } as const;
