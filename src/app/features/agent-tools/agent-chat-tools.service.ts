@@ -15,6 +15,7 @@ import { composeChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import type { ChatTab } from '@axe/domain/chat/chat-tab';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
+import { lintFindingText } from '@axe/domain/chat-syntax/chat-lint-message';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { readRollLine, rollableText } from '@axe/domain/dice/dice-roll-line';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -188,7 +189,7 @@ export class AgentChatTools {
       ...stretch(found),
       severity: found.severity,
       code: found.code,
-      message: this.t(`feature.chat.lint.${found.code}`, found.params ? { ...found.params } : undefined),
+      message: lintFindingText(found, this.t),
     }));
     const annotations = session.annotations();
     return {

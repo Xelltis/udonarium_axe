@@ -5281,6 +5281,20 @@
           "unknownEmptied": "\"{{name}}\" is on neither the sheet nor the palette, so it comes out empty",
           "noSpeaker": "The speaker is no piece, so references are not filled in"
         },
+        "call": {
+          "round": "\"{{name}}\" leads into variables reading one another ({{route}}), so a reference is left when sent",
+          "rollNotAtHead": "\"{{name}}\" starts with a roll but is not at the head of the line, so it is not rolled",
+          "lineBreak": "The \\n in the value of \"{{name}}\" makes no line break, so it is sent as one line"
+        },
+        "var": {
+          "duplicate": "\"{{name}}\" is set on an earlier line, so this line is never read",
+          "round": "Variables read one another ({{route}}), so a reference is left wherever this is read",
+          "noValue": "No value, so this is no variable and the line is sent as chat",
+          "badName": "The name has a space or a brace in it, so this is no variable and the line is sent as chat",
+          "shadowsItem": "This variable is read before the sheet's item \"{{name}}\""
+        },
+        "via": "In \"{{name}}\": {{finding}}",
+        "nearName": ". Did you mean \"{{name}}\"?",
         "edit": {
           "noSpeaker": "The speaker is no piece, so this does nothing",
           "keptOffTable": "This does nothing while you are watching"

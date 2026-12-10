@@ -131,6 +131,8 @@ export interface ChatSyntaxScan {
   readonly decorations: readonly PlacedChatDecoration[];
   /** Each message the text holds: the whole of it in chat, each line that is said in a palette. */
   readonly messages: readonly TextRange[];
+  /** Whether the text was read as one chat message or as a palette. */
+  readonly mode: ChatSyntaxMode;
 }
 
 /**
@@ -159,7 +161,18 @@ export function scanChatSyntax(text: string, mode: ChatSyntaxMode = 'chat'): Cha
     }
   }
   spans.sort((a, b) => a.from - b.from || b.to - a.to);
-  return { text, spans, decorations, messages };
+  return { text, spans, decorations, messages, mode };
+}
+
+/**
+ * Reads one stretch of a text as a message, by where it stands in the whole text: a palette's
+ * variable's value, for one, which is said wherever a reference brings it in, though its line is
+ * not said itself.
+ */
+export function scanMessageAt(text: string, range: TextRange): SyntaxSpan[] {
+  const spans: SyntaxSpan[] = [];
+  scanMessage(text.slice(range.from, range.to), range.from, spans, []);
+  return spans.sort((a, b) => a.from - b.from || b.to - a.to);
 }
 
 function scanPaletteLine(

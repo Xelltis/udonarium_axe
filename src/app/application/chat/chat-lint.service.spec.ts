@@ -729,4 +729,77 @@ describe('ChatLintService', () => {
       ['ref.unknownEmptied', '弱さ'],
     ]);
   });
+
+  describe('a palette line called by a variable', () => {
+    beforeEach(() => {
+      const roll = (command: string) => (/^2d6/i.test(command) ? { text: '(2D6) ＞ 7' } : null);
+      const system = { ID: 'FakeSystem', COMMAND_PATTERN: null, eval: roll };
+      vi.spyOn(DiceBot, 'loadedGameSystem').mockReturnValue(
+        system as unknown as ReturnType<typeof DiceBot.loadedGameSystem>
+      );
+      speaker.chatPalette?.setPalette(
+        [
+          '//攻撃=:気力-5',
+          '//振る=2d6 攻撃',
+          '//斬る=3d6 攻撃',
+          '//連撃=2d6 一撃目\\n2d6 二撃目',
+          '//A={B}',
+          '//B={A}',
+          '//呼ぶ={無い名前}',
+        ].join('\n')
+      );
+    });
+
+    const seen = (text: string, overrides: Partial<ChatLintSource> = {}) =>
+      watch(text, overrides)
+        .session.diagnostics()
+        .map((found) => [found.code, found.via ?? '', text.slice(found.from, found.to)]);
+
+    it('finds what will not work in the line it calls, where it calls it', () => {
+      expect(seen('{攻撃}')).toEqual([['res.unknownStatus', '攻撃', '{攻撃}']]);
+      expect(seen('{斬る}')).toEqual([['dice.unrollable', '斬る', '{斬る}']]);
+      expect(seen('{呼ぶ}')).toEqual([['ref.unknownKept', '呼ぶ', '{呼ぶ}']]);
+      expect(seen('{振る}')).toEqual([]);
+    });
+
+    it('finds a line called after other words, whose roll is not rolled', () => {
+      expect(seen('やった{振る}')).toEqual([['call.rollNotAtHead', '', '{振る}']]);
+    });
+
+    it('finds variables calling one another, and a \\n that breaks no line', () => {
+      expect(seen('{A}')).toEqual([['call.round', '', '{A}']]);
+      expect(seen('{連撃}')).toEqual([['call.lineBreak', '', '{連撃}']]);
+    });
+
+    it('finds the same from a palette line calling it', () => {
+      const written = String(speaker.chatPalette?.value);
+      const palette = [written, '{攻撃}', 'やった{振る}'].join('\n');
+      expect(seen(palette, { path: 'palette', mode: 'palette' }).slice(-2)).toEqual([
+        ['res.unknownStatus', '攻撃', '{攻撃}'],
+        ['call.rollNotAtHead', '', '{振る}'],
+      ]);
+      expect(
+        watch(palette, { path: 'palette', mode: 'palette' })
+          .session.diagnostics()
+          .filter((found) => found.from > written.length)
+      ).toHaveLength(2);
+    });
+
+    it('offers the name one nothing answers was most likely meant as', () => {
+      const [found] = watch('{攻撃力}').session.diagnostics();
+      expect(found).toMatchObject({ code: 'ref.unknownKept', nearName: '攻撃' });
+    });
+
+    it('checks the variables a palette being edited sets, and each value as a line said from it', () => {
+      const palette = ['//X=1', '//X=2', '//HP=99', '//攻撃=', '//斬る=3d6 攻撃', '//A={B}', '//B={A}'].join('\n');
+      expect(seen(palette, { path: 'palette', mode: 'palette' })).toEqual([
+        ['var.duplicate', '', 'X'],
+        ['var.shadowsItem', '', 'HP'],
+        ['var.noValue', '', '//攻撃='],
+        ['dice.unrollable', '', '3d6'],
+        ['var.round', '', 'A'],
+        ['var.round', '', 'B'],
+      ]);
+    });
+  });
 });

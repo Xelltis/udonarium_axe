@@ -12,6 +12,7 @@ import {
   type ChatRichMode,
   parseChatRichText,
 } from '@axe/domain/chat/chat-rich-text';
+import { lintFindingText } from '@axe/domain/chat-syntax/chat-lint-message';
 import type { ChatSyntaxScan, SyntaxKind } from '@axe/domain/chat-syntax/chat-syntax';
 import { chatNotationEnding, isBattleChatTokenName } from '@axe/domain/effect/effect-chat-token';
 import { buildChatBubble, type ChatBubble, chatBubbleGap } from '@axe/features/chat/chat-editor/chat-editor-bubble';
@@ -952,10 +953,7 @@ export class ChatEditorField implements ChatTextField {
         if (from < to) lint.push(Decoration.inline(from, to, { 'data-tip': roll.label }));
       }
       for (const found of session.diagnostics()) {
-        const tip = this.host.translate(
-          `feature.chat.lint.${found.code}`,
-          found.params ? { ...found.params } : undefined
-        );
+        const tip = lintFindingText(found, this.host.translate);
         const attrs = { class: `chat-lint-${found.severity}`, 'data-tip': tip, 'data-severity': found.severity };
         const chip = chipAt(found.from, found.to);
         if (chip !== null) {

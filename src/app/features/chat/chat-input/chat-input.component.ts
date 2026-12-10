@@ -59,6 +59,7 @@ import { inlineStampsAlone, inlineStampToken, isInlineStampId } from '@axe/domai
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
 import { holdsTargetNumber, mayPinTargetNumber } from '@axe/domain/chat/target-number';
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
+import { lintFindingText } from '@axe/domain/chat-syntax/chat-lint-message';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
@@ -531,7 +532,7 @@ export class ChatInputComponent {
   /** What a finding says, in the reader's language. */
   protected findingText(found: ChatDiagnostic): string {
     this.language.currentLang();
-    return this.t(`feature.chat.lint.${found.code}`, found.params ? { ...found.params } : undefined);
+    return lintFindingText(found, this.t);
   }
 
   /**

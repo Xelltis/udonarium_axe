@@ -757,4 +757,126 @@ describe('lintChatSyntax', () => {
       ['res.unknownStatus', ':気力-1'],
     ]);
   });
+
+  describe('what a reference of the speaker brings in', () => {
+    const values: Record<string, string> = {
+      攻撃: ':気力-5',
+      振る: '2d6 攻撃',
+      ダメージ: '2d6',
+      修正: '+2',
+      連撃: '2d6 一撃目\\n2d6 二撃目',
+      呼ぶ: '{無い名前}',
+      狙う: '2d6 t:',
+      A: '{B}',
+      B: '{A}',
+    };
+    const filledFrom = (text: string) => text.replace(/\{([^{}]+)\}/g, (typed, name: string) => values[name] ?? typed);
+    const unrollable = () => ({ kind: 'unrollable' as const });
+
+    function calling(overrides: Partial<ChatLintContext> = {}): Partial<ChatLintContext> {
+      const own: Partial<ChatLintContext> = {
+        speakerFilled: filledFrom,
+        referenceValue: (site) => values[site.name] ?? null,
+        variables: () => Object.entries(values).map(([name, value]) => ({ name, value })),
+        ...overrides,
+      };
+      return { ...own, filledIn: () => contextOf({ ...own, filled: true }) };
+    }
+
+    const seen = (text: string, overrides: Partial<ChatLintContext> = {}) =>
+      lint(text, calling(overrides)).map((found) => ({
+        code: found.code,
+        at: text.slice(found.from, found.to),
+        ...(found.via ? { via: found.via } : {}),
+        ...(found.params ? { params: found.params } : {}),
+        ...(found.nearName ? { nearName: found.nearName } : {}),
+      }));
+
+    it('finds what will not work in what it brings in where it stands, by its name', () => {
+      expect(seen('{攻撃}')).toEqual([
+        { code: 'res.unknownStatus', at: '{攻撃}', via: '攻撃', params: { name: '気力', piece: '戦士' } },
+      ]);
+      expect(seen('{呼ぶ}')).toEqual([
+        { code: 'ref.unknownKept', at: '{呼ぶ}', via: '呼ぶ', params: { name: '無い名前' } },
+      ]);
+    });
+
+    it('finds a roll it brings to the head of the line that the game system will not roll', () => {
+      expect(seen('{振る}', { rollCheck: unrollable })).toEqual([
+        { code: 'dice.unrollable', at: '{振る}', via: '振る' },
+      ]);
+    });
+
+    it('leaves a roll the line makes as typed to the line, told once', () => {
+      expect(seen('2d6{修正} 攻撃', { rollCheck: unrollable })).toEqual([{ code: 'dice.unrollable', at: '2d6{修正}' }]);
+    });
+
+    it('leaves the targets to the line as typed, which reads its aim through the reference already', () => {
+      expect(seen('{狙う}').map((found) => found.code)).toEqual(['target.none']);
+    });
+
+    it('tells of a roll it brings that does not stand first in the line, and so is not rolled', () => {
+      expect(seen('やった{振る}')).toEqual([{ code: 'call.rollNotAtHead', at: '{振る}', params: { name: '振る' } }]);
+      expect(seen('{振る}')).toEqual([]);
+      expect(seen('3 {振る}')).toEqual([]);
+    });
+
+    it('says nothing of a roll it brings into a command, whose value the command reads', () => {
+      expect(seen(':HP-{ダメージ}').map((found) => found.code)).not.toContain('call.rollNotAtHead');
+    });
+
+    it('tells of a \\n written in what it brings in, which breaks no line', () => {
+      expect(seen('{連撃}')).toEqual([{ code: 'call.lineBreak', at: '{連撃}', params: { name: '連撃' } }]);
+    });
+
+    it('finds one leading into a round of variables, and keeps what the round brings in unchecked', () => {
+      expect(seen('{A}')).toEqual([{ code: 'call.round', at: '{A}', params: { name: 'A', route: 'A → B → A' } }]);
+    });
+
+    it('checks nothing again in a line already filled in', () => {
+      expect(seen('{攻撃}', { filled: true })).toEqual([]);
+    });
+
+    it('offers the name one nothing answers was most likely meant as', () => {
+      const nearName = (name: string) => (name === '攻げき' ? '攻撃' : null);
+      expect(seen('{攻げき}', { nearName })).toEqual([
+        { code: 'ref.unknownKept', at: '{攻げき}', params: { name: '攻げき' }, nearName: '攻撃' },
+      ]);
+      expect(seen('t{攻げき}', { nearName, targets: [target] }).map((found) => found.nearName)).toEqual([undefined]);
+    });
+  });
+
+  describe('the variables a palette sets', () => {
+    const lintPalette = (text: string, overrides: Partial<ChatLintContext> = {}) =>
+      lintChatSyntax(
+        scanChatSyntax(text, 'palette'),
+        contextOf({ path: 'palette', sentLater: true, ...overrides })
+      ).map((found) => [found.code, found.severity, text.slice(found.from, found.to)]);
+
+    it('finds a name set again and a line that is no variable', () => {
+      expect(lintPalette('//X=1\n//X=2\n//攻撃=')).toEqual([
+        ['var.duplicate', 'warning', 'X'],
+        ['var.noValue', 'warning', '//攻撃='],
+      ]);
+    });
+
+    it('checks a value as a line said from the palette, but not one set again or on a round', () => {
+      expect(lintPalette('//攻撃=:気力-5\n//攻撃=:気力-6\n//A={B} :気力-1\n//B={A}')).toEqual([
+        ['res.unknownStatus', 'error', ':気力-5'],
+        ['var.duplicate', 'warning', '攻撃'],
+        ['var.round', 'error', 'A'],
+        ['var.round', 'error', 'B'],
+      ]);
+    });
+
+    it('tells of a variable a sheet item of the same name gives way to', () => {
+      expect(lintPalette('//HP=99', { sheetHolds: (name) => name === 'HP' })).toEqual([
+        ['var.shadowsItem', 'info', 'HP'],
+      ]);
+    });
+
+    it('reads no line as a variable in chat', () => {
+      expect(codes('//X=1')).toEqual([]);
+    });
+  });
 });
