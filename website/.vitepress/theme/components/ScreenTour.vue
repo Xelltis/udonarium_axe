@@ -7,46 +7,46 @@ import { withBase } from 'vitepress';
  * `startup.webp` is captured with a different layout.
  */
 const spots = [
-  { x: 2.8, y: 4, name: 'メニュー', body: '各種パネルを開くメインメニュー。', link: '/manual/screen#メニュー' },
+  { x: 20.8, y: 44.4, name: 'メニュー', body: '各種パネルを開くメインメニュー。', link: '/manual/screen#メニュー' },
   {
-    x: 46.5,
+    x: 49.8,
     y: 3.4,
     name: 'ツールバー',
     body: 'ロールに応じてGM / PLのツールが並びます。',
     link: '/manual/pl-tools',
   },
   {
-    x: 87,
-    y: 7.2,
+    x: 86.8,
+    y: 15.1,
     name: 'ミニプレイヤー',
     body: 'BGMの再生状況。メニューのウィジェットで出し入れします。',
     link: '/manual/jukebox',
   },
   {
-    x: 91,
-    y: 20.5,
+    x: 84.7,
+    y: 21.1,
     name: 'ゲーム内時間',
     body: '物語の中の日と時刻。部屋の全員で同じ時刻を見ます。',
     link: '/manual/screen#ゲーム内時間',
   },
-  { x: 16, y: 21, name: '接続パネル', body: 'ニックネーム・アイコン・ロール・ロビー。', link: '/manual/roles' },
+  { x: 31.3, y: 25.3, name: '接続パネル', body: 'ニックネーム・アイコン・ロール・ロビー。', link: '/manual/roles' },
   {
-    x: 60,
-    y: 24,
+    x: 70,
+    y: 11.2,
     name: '「はじめに」のボード',
     body: '視点の動かしかたと使い方。右クリックで片付けます。',
     link: '/manual/tabletop#first-table',
   },
   { x: 80, y: 80, name: 'テーブル', body: 'ドラッグで視点移動、ホイールでズーム。', link: '/manual/tabletop' },
-  { x: 66.5, y: 57, name: 'コマ', body: '右クリックで詳細・バフ・公開範囲などの操作。', link: '/manual/objects' },
+  { x: 36.1, y: 45.3, name: 'コマ', body: '右クリックで詳細・バフ・公開範囲などの操作。', link: '/manual/objects' },
   {
-    x: 94.7,
-    y: 52,
+    x: 96.8,
+    y: 81.6,
     name: '「置く」ドック',
     body: '卓に置ける物の一覧。つかんで卓へ運びます。',
     link: '/manual/tabletop#place-dock',
   },
-  { x: 21, y: 56, name: 'チャットウィンドウ', body: '発言・ダイス・各種設定への入口。', link: '/manual/chat' },
+  { x: 48.6, y: 48.2, name: 'チャットウィンドウ', body: '発言・ダイス・各種設定への入口。', link: '/manual/chat' },
 ];
 
 const src = withBase('/images/screenshots/startup.webp');
@@ -57,7 +57,7 @@ const src = withBase('/images/screenshots/startup.webp');
     <div class="tour__stage">
       <img
         :src="src"
-        alt="Axeを開いた直後の画面。左に接続パネルとチャットウィンドウ、中央から右にテーブルと「はじめに」のボード、右端に「置く」ドックが表示されている"
+        alt="Axeを開いた直後の画面。左にメニューの一覧、その右に接続パネルとチャットウィンドウ、右上にミニプレイヤーとゲーム内時間、右端に「置く」ドック、奥にテーブルと「はじめに」のボードが表示されている"
       />
       <span
         v-for="(spot, index) in spots"
