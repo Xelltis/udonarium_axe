@@ -345,8 +345,17 @@ export async function waitAppReady(page: Page) {
  * loaded was still doing as it started.
  */
 export async function whenAppReady(page: Page) {
-  await expect(chatInput(page)).toBeVisible({ timeout: APP_START_MS });
+  await whenStartPanelsOpen(page);
   await lookFromNear(page);
+}
+
+/**
+ * Waits for the app to have opened the panels it opens as it starts, the chat window among them,
+ * whose code arrives when it will: a panel closed before is left, and one closed after may be
+ * missed by what closes them.
+ */
+export async function whenStartPanelsOpen(page: Page): Promise<void> {
+  await expect(chatInput(page)).toBeVisible({ timeout: APP_START_MS });
 }
 
 /**
@@ -652,16 +661,19 @@ async function openFabSubmenu(page: Page, openerTestId: string, menuTestId: stri
 }
 
 /**
- * Opens the FAB and clicks the menu entry with that data-label, and waits for the panel it opens
- * to come to rest. It replaces the places where earlier tests called `getByText('インベントリ')`
+ * Opens the FAB and clicks the menu entry with that data-label, and waits for the panel it opens, or
+ * what a switch among them brings out (see `TOGGLES`), to come to rest. It replaces the places where earlier tests called `getByText('インベントリ')`
  * and the like.
  */
 export async function openPanel(page: Page, dataLabel: string) {
   await openFabMenu(page);
   const submenu = Object.entries(SUBMENU_LABELS).find(([, labels]) => labels.includes(dataLabel))?.[0];
   if (submenu) await openFabSubmenu(page, `fab-entry-${submenu}`, `fab-submenu-${submenu}`);
-  if (TOGGLE_LABELS.includes(dataLabel)) {
+  const brought = TOGGLES[dataLabel];
+  if (brought) {
     await page.locator(`[data-label="${dataLabel}"]`).click();
+    await expect(page.locator(brought)).toBeVisible();
+    await panelAtRest(page.locator(brought));
     return;
   }
   await openPanelFrom(page, page.locator(`[data-label="${dataLabel}"]`));
@@ -676,8 +688,14 @@ export async function openPanelFrom(page: Page, entry: Locator) {
   await panelAtRest(page.locator('[data-testid="ui-panel"]:not([data-e2e-opened-before])').first());
 }
 
-/** The FAB entries that turn something on or off rather than open a panel. */
-const TOGGLE_LABELS: readonly string[] = ['ノベルモード', '手札'];
+/**
+ * The FAB entries that turn something on or off rather than open a panel, each with what it brings
+ * out on the screen, which is waited for to come to rest as a panel is.
+ */
+const TOGGLES: Readonly<Record<string, string>> = {
+  ノベルモード: 'visual-novel-overlay',
+  手札: 'hand-rail .hand-rail',
+};
 
 /**
  * Waits for the panel a locator finds, or the panel it lies in, to have flown in. A panel opens

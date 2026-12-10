@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { closePanels, keepLoadedParts } from './helpers';
+import { closePanels, keepLoadedParts, whenStartPanelsOpen } from './helpers';
 
 const TUTORIAL = '[data-object-id^="tutorial"], white-board [data-surface^="tutorial"]';
 
@@ -34,6 +34,7 @@ test.describe('the tutorial the first table opens with', () => {
     await page.goto('/');
     await expect(page.locator('game-character').first()).toBeAttached({ timeout: 20000 });
     await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: 20000 });
+    await whenStartPanelsOpen(page);
     await closePanels(page);
   });
 
