@@ -61,7 +61,7 @@ test.describe('showing the names of the buttons all at once', () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
     await page.keyboard.press('?');
-    await expect(menu.getByTestId('button-guide-label').filter({ hasText: 'キャラクター' })).toBeVisible();
+    await expect(menu.getByTestId('button-guide-label').filter({ hasText: /^\s*チャット\s*$/ })).toBeVisible();
     await expect(menu.getByTestId('button-guide-label').filter({ hasText: 'インベントリ' })).toHaveCount(0);
 
     await whenAnimationsEnd(page);
