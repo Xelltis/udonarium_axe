@@ -132,6 +132,16 @@ function foldsForRoom(frame: DockedFrame['frame']): frame is DockTool {
   return isDockedTool(frame) && typeof (frame as Partial<DockTool>).foldForRoom === 'function';
 }
 
+/**
+ * Whether a frame docked is laid out as it is drawn where it stands (see `DockTool.isLaidOutAsDrawn`):
+ * a tool once it is measured so, and a frame of panels, which fills its place, always.
+ */
+function laidOutAsDrawn(frame: DockedFrame['frame']): boolean {
+  if (!isDockedTool(frame)) return true;
+  const tool = frame as Partial<DockTool>;
+  return typeof tool.isLaidOutAsDrawn !== 'function' || tool.isLaidOutAsDrawn();
+}
+
 /** Whether a frame docked is one the docking code may fold and unfold, as every frame it docks is. */
 function isHost(frame: DockedFrame['frame']): frame is DockHost {
   return typeof (frame as Partial<DockHost>).toggleMinimize === 'function';
@@ -173,6 +183,11 @@ export class PanelDocker implements PanelDockDriver {
   private seenPanels: ReadonlyMap<DockableFrame, { readonly side: DockSide; readonly open: boolean }> = new Map();
   /** How long each edge was as last seen (see `makeRoom`); none before the edges are first seen. */
   private seenLengths: Readonly<Record<DockSide, number>> | null = null;
+  /**
+   * The edges whose tools are yet to be folded or unfolded for room, as `makeRoom` found them, till
+   * every tool there is laid out as it is drawn.
+   */
+  private readonly owedRoom = new Map<DockSide, 'fold' | 'unfold'>();
   /** The docking each frame was last drawn for, which tells a frame that has come off its column by itself. */
   private readonly drawn = new WeakMap<DockHost, PanelDocking>();
   /** How far each edge is asked to be scrolled along; drawn no further than it may be (see `scrolls`). */
@@ -199,6 +214,17 @@ export class PanelDocker implements PanelDockDriver {
     for (const side of DOCK_SIDES) columns[side].sort((a, b) => a.spot.order - b.spot.order);
     return columns;
   });
+
+  /** Whether everything docked at each side is laid out as it is drawn there (see `laidOutAsDrawn`). */
+  private readonly laidOutSides = computed(
+    () => {
+      const stacked = this.stacked();
+      const sides = {} as Record<DockSide, boolean>;
+      for (const side of DOCK_SIDES) sides[side] = stacked[side].every((held) => laidOutAsDrawn(held.frame));
+      return sides;
+    },
+    { equal: (a, b) => DOCK_SIDES.every((side) => a[side] === b[side]) }
+  );
 
   /**
    * The boxes what is docked at each side is laid out in along its edge, in the order it stands there,
@@ -265,7 +291,8 @@ export class PanelDocker implements PanelDockDriver {
     effect(() => {
       const stacked = this.stacked();
       const lengths = this.lengths();
-      untracked(() => this.makeRoom(stacked, lengths));
+      const laidOut = this.laidOutSides();
+      untracked(() => this.makeRoom(stacked, lengths, laidOut));
     });
   }
 
@@ -277,11 +304,15 @@ export class PanelDocker implements PanelDockDriver {
    * room are unfolded again from the first on as far as the panels left keep their least (see
    * `dockToolsToUnfold`). So too where an edge grows shorter, which may leave the panels there less
    * than their least, or longer, which may leave room for a tool folded for them. What a hand folds or
-   * unfolds is left as it is till a panel comes or goes, or the edge changes its length.
+   * unfolds is left as it is till a panel comes or goes, or the edge changes its length. The tools at
+   * an edge are folded or unfolded so only once every tool there is laid out as it is drawn (`laidOut`):
+   * one docked or folded just now is not yet as high as it stands there, and is measured first. Where
+   * an edge is found to need room and then to free it, or the other way, before that, the last stands.
    */
   private makeRoom(
     stacked: Readonly<Record<DockSide, readonly Stacked[]>>,
-    lengths: Readonly<Record<DockSide, number>>
+    lengths: Readonly<Record<DockSide, number>>,
+    laidOut: Readonly<Record<DockSide, boolean>>
   ): void {
     const seen = new Map<DockableFrame, { readonly side: DockSide; readonly open: boolean }>();
     const needing = new Set<DockSide>();
@@ -305,8 +336,14 @@ export class PanelDocker implements PanelDockDriver {
     }
     this.seenPanels = seen;
     this.seenLengths = lengths;
-    for (const side of freed) if (!needing.has(side)) this.unfoldToolsAt(side);
-    for (const side of needing) this.foldToolsAt(side);
+    for (const side of freed) if (!needing.has(side)) this.owedRoom.set(side, 'unfold');
+    for (const side of needing) this.owedRoom.set(side, 'fold');
+    for (const [side, owed] of this.owedRoom) {
+      if (!laidOut[side]) continue;
+      this.owedRoom.delete(side);
+      if (owed === 'fold') this.foldToolsAt(side);
+      else this.unfoldToolsAt(side);
+    }
   }
 
   /** Folds away for room the tools at the edge at a side that the unfolded panels there need the room of (see `dockToolsToFold`). */

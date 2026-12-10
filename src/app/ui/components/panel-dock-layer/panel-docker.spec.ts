@@ -145,6 +145,8 @@ class FakeTool extends FakeHost {
 class FoldingTool extends FakeTool {
   readonly folded = signal(false);
   readonly foldedForRoom = signal(false);
+  /** The height it was last measured at before it was drawn as it is, till it is measured again; null once it is. */
+  readonly measuredBefore = signal<number | null>(null);
   private before = 0;
 
   constructor(
@@ -155,7 +157,10 @@ class FoldingTool extends FakeTool {
   }
 
   override toolHeight(): number {
-    return this.folded() ? DOCK_TOOL_HEAD_PX : this.height;
+    return this.measuredBefore() ?? (this.folded() ? DOCK_TOOL_HEAD_PX : this.height);
+  }
+  isLaidOutAsDrawn(): boolean {
+    return this.measuredBefore() === null;
   }
   override isHeadFolded(): boolean {
     return this.folded() && !this.foldedForRoom();
@@ -687,6 +692,36 @@ describe('PanelDocker', () => {
       TestBed.tick();
 
       expect(folds(tools)).toEqual([false, true]);
+    });
+
+    it('folds the tools for a panel only once they are laid out as they are drawn, by the heights they are laid out at then', () => {
+      const tools = toolsAtLeft(150, 150, 150);
+      tools[1].measuredBefore.set(480);
+      docked('left');
+      TestBed.tick();
+      expect(folds(tools)).toEqual([false, false, false]);
+
+      tools[1].measuredBefore.set(null);
+      TestBed.tick();
+
+      expect(folds(tools)).toEqual([false, false, true]);
+    });
+
+    it('unfolds the tools a panel leaves room for only once they are laid out as they are drawn', () => {
+      const tools = toolsAtLeft(150, 150, 150);
+      const panel = docked('left');
+      TestBed.tick();
+      expect(folds(tools)).toEqual([false, false, true]);
+
+      tools[0].measuredBefore.set(150);
+      docker.undock(panel, { left: 400, top: 100, width: 360, height: 420 });
+      TestBed.tick();
+      expect(folds(tools)).toEqual([false, false, true]);
+
+      tools[0].measuredBefore.set(null);
+      TestBed.tick();
+
+      expect(folds(tools)).toEqual([false, false, false]);
     });
 
     it('folds the tools again as their edge grows shorter, and unfolds those it folded as it grows longer', () => {

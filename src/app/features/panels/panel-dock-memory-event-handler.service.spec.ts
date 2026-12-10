@@ -70,6 +70,7 @@ class FakeTool {
   foldForRoom = () => this.foldedForRoom.set(true);
   toolName = () => this.name;
   toolHeight = () => 40;
+  isLaidOutAsDrawn = () => true;
   toolWidth = () => 200;
   mayDock = () => true;
   restingBox = () => BOX;

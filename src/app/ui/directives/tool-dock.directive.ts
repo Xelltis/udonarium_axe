@@ -157,6 +157,16 @@ export class ToolDockDirective implements DockTool {
   private readonly headFolded = signal(false);
   /** Whether the tool is folded away to its head for room (see `foldForRoom`), and not by a hand. */
   private readonly headFoldedForRoom = signal(false);
+  /**
+   * What the tool is drawn as, which its size is measured for: where it is docked, as wide as it is
+   * made there, drawn with a head or not, and folded or not.
+   */
+  private readonly drawnAs = computed(
+    () =>
+      `${this.side() ?? ''}|${this.drawnWidth() ?? ''}|${this.head() !== null}|${this.headFolded()}|${this.fold()?.folded() ?? ''}`
+  );
+  /** What the tool was drawn as when its size was last measured (see `drawnAs`). */
+  private readonly measuredAs = signal<string | null>(null);
   /** How far along its edge the tool was laid out before it was last folded away for room. */
   private roomLength = 0;
   private headRef: ComponentRef<DockedToolHeadComponent> | null = null;
@@ -185,6 +195,10 @@ export class ToolDockDirective implements DockTool {
     effect(() => {
       const width = this.fillsWidth() ? this.drawnWidth() : null;
       untracked(() => this.writeWidth(width));
+    });
+    effect(() => {
+      this.drawnAs();
+      afterNextRender(() => this.measure(), { injector: this.injector });
     });
     afterNextRender(() => {
       this.measure();
@@ -343,6 +357,10 @@ export class ToolDockDirective implements DockTool {
 
   toolHeight(): number {
     return this.laidOut();
+  }
+
+  isLaidOutAsDrawn(): boolean {
+    return this.measuredAs() === this.drawnAs();
   }
 
   /**
@@ -540,9 +558,11 @@ export class ToolDockDirective implements DockTool {
   /**
    * Reads how high the tool is laid out as it is drawn, and how wide it is of itself: where a column
    * has made it wider or narrower, as wide as its own style says, read with that style put back for
-   * the moment.
+   * the moment. It is read as it is drawn after each time it is drawn anew (see `drawnAs`), as well as
+   * whenever its size changes.
    */
   private measure(): void {
+    this.measuredAs.set(untracked(this.drawnAs));
     this.laidOut.set(this.element.offsetHeight);
     if (this.keptWidth === null) {
       this.laidOutWidth.set(this.element.offsetWidth);

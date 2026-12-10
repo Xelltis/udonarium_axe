@@ -560,6 +560,29 @@ describe('ToolDockDirective', () => {
       expect(toolDock.isHeadFolded()).toBe(false);
     });
 
+    it('is laid out as it is drawn only once it is measured after it is docked, folded or unfolded', async () => {
+      const { toolDock } = directives();
+      await fixture.whenStable();
+      expect(toolDock.isLaidOutAsDrawn()).toBe(true);
+
+      await dockedAt({ x: 4, y: 400 });
+      expect(toolDock.isLaidOutAsDrawn()).toBe(true);
+
+      toolDock.foldToHead(true);
+      expect(toolDock.isLaidOutAsDrawn()).toBe(false);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(toolDock.isLaidOutAsDrawn()).toBe(true);
+
+      toolDock.foldToHead(false);
+      expect(toolDock.isLaidOutAsDrawn()).toBe(false);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(toolDock.isLaidOutAsDrawn()).toBe(true);
+    });
+
     it('folds the tool away to its head for room, as is not remembered, and unfolds it for a hand that folds it', async () => {
       const { toolDock } = directives();
       expect(toolDock.mayFoldForRoom()).toBe(false);
