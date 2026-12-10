@@ -3,6 +3,8 @@
     class="table-inset-x table-bottom-0 pointer-events-none fixed [&_.pos]:pointer-events-auto"
     data-testid="chat-portrait-stage"
     [style.z-index]="layer"
+    [style.left.px]="place()?.left"
+    [style.right.px]="place()?.right"
   >
     <div class="relative">
       <chat-portrait-img [chatTabidentifier]="tab" [staged]="true" />
