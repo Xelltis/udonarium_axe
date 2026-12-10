@@ -1,4 +1,5 @@
 const WAITING_TIMERS_KEY = '__axeWaitingTimers__';
+const STAND_INS_KEY = '__axeTimerStandIns__';
 const TIMER_FUNCTIONS = [
   ['setTimeout', 'clearTimeout'],
   ['setInterval', 'clearInterval'],
@@ -9,6 +10,10 @@ type CallOff = () => void;
 
 function kept(): CallOff[] | undefined {
   return (globalThis as unknown as Record<string, CallOff[] | undefined>)[WAITING_TIMERS_KEY];
+}
+
+function standIns(): Record<string, unknown> {
+  return (globalThis as unknown as Record<string, Record<string, unknown> | undefined>)[STAND_INS_KEY] ?? {};
 }
 
 /**
@@ -24,6 +29,7 @@ export function keepWaitingTimers(): void {
   if (kept()) return;
   const page = globalThis as unknown as Record<string, unknown>;
   const callOffs: CallOff[] = [];
+  const stood: Record<string, unknown> = {};
   for (const [set, clear] of TIMER_FUNCTIONS) {
     const realSet = page[set] as ((...args: unknown[]) => unknown) | undefined;
     const realClear = page[clear] as ((handle: unknown) => void) | undefined;
@@ -50,8 +56,26 @@ export function keepWaitingTimers(): void {
       for (const handle of waiting) realClear.call(globalThis, handle);
       waiting.clear();
     });
+    stood[set] = page[set];
+    stood[clear] = page[clear];
   }
   page[WAITING_TIMERS_KEY] = callOffs;
+  page[STAND_INS_KEY] = stood;
+}
+
+/**
+ * Gives a test the page's own timers and animation frames, whatever the test before it left in
+ * their place: a fake clock it never put away, or the fake clock's functions themselves. A spy laid
+ * on a timer while a fake clock runs wraps the clock's function, and as the spies are put back at
+ * the start of the next test, after the clock is gone, it leaves that function standing, through
+ * which nothing set ever goes off, in that file and every file the worker runs after.
+ */
+export function putBackTimers(): void {
+  if (vi.isFakeTimers()) vi.useRealTimers();
+  const page = globalThis as unknown as Record<string, unknown>;
+  for (const [name, standIn] of Object.entries(standIns())) {
+    if (page[name] !== standIn) page[name] = standIn;
+  }
 }
 
 /**

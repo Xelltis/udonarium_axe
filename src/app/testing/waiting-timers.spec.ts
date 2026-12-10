@@ -1,4 +1,4 @@
-import { callOffWaitingTimers } from '@axe/testing/waiting-timers';
+import { callOffWaitingTimers, putBackTimers } from '@axe/testing/waiting-timers';
 
 const moment = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -50,5 +50,35 @@ describe('the timers a file leaves waiting', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('the timers a test leaves in place of the page’s own', () => {
+  it('gives back a setInterval that goes off, where a spy kept a fake clock’s on past the clock', async () => {
+    const own = setInterval;
+    vi.useFakeTimers();
+    const spy = vi.spyOn(globalThis, 'setInterval');
+    vi.useRealTimers();
+    spy.mockRestore();
+    expect(setInterval).not.toBe(own);
+
+    putBackTimers();
+    const went = vi.fn();
+    const handle = setInterval(went, 5);
+    await moment(40);
+    clearInterval(handle);
+
+    expect(setInterval).toBe(own);
+    expect(went).toHaveBeenCalled();
+  });
+
+  it('puts away a fake clock a test left running', () => {
+    const own = setTimeout;
+    vi.useFakeTimers();
+
+    putBackTimers();
+
+    expect(vi.isFakeTimers()).toBe(false);
+    expect(setTimeout).toBe(own);
   });
 });
