@@ -86,7 +86,7 @@ describe('PlaceDockComponent', () => {
         root.querySelector<HTMLButtonElement>('[data-testid="place-dock-fold"]')!.click();
       fixture.detectChanges();
 
-      expect(hide().title).toContain('ウィジェット');
+      expect(hide().title).toContain('テーブルに置く物');
       hide().click();
 
       expect(widgets.placeDock(), `folded: ${folded}`).toBe(false);

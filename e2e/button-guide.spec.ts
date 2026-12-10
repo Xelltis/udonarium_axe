@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openPanelFrom, openSeatDisplay, waitAppReady, whenAnimationsEnd } from './helpers';
+import { openPanelFrom, openScreenSettings, waitAppReady, whenAnimationsEnd } from './helpers';
 
 /** Every button in the drawer and on the toolbar says what it is at once, and goes quiet again. */
 test.describe('showing the names of the buttons all at once', () => {
@@ -48,7 +48,7 @@ test.describe('showing the names of the buttons all at once', () => {
     page,
   }) => {
     await ready(page);
-    const display = await openSeatDisplay(page);
+    const display = await openScreenSettings(page);
     await openPanelFrom(page, display.getByTestId('fab-entry-menuEditor'));
     const editor = page.locator('ui-panel').filter({ has: page.getByTestId('menu-editor-rows') });
 

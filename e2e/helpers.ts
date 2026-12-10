@@ -609,10 +609,7 @@ export async function openFabMenu(page: Page) {
 
 /** Opens Dungeondry Master mode from the menu, looking out of the first piece it offers, and answers the view. */
 export async function openFirstPersonView(page: Page): Promise<Locator> {
-  await openFabMenu(page);
-  const submenu = page.getByTestId('fab-submenu-table');
-  if (!(await submenu.isVisible())) await page.getByTestId('fab-entry-table').click();
-  await page.getByTestId('fab-entry-firstPersonView').click();
+  await (await openFabGroup(page, 'movement')).getByTestId('fab-entry-firstPersonView').click();
   await page.locator('context-menu').last().locator('li').first().click();
   const view = page.locator('first-person-view');
   await expect(view.locator('[data-piece]').first()).toBeAttached({ timeout: 10000 });
@@ -632,32 +629,38 @@ export async function closeFabMenu(page: Page) {
 }
 
 /**
- * Opens the FAB and, from Display at the bottom, the small window of this device's display
- * settings. Returns the window opened.
+ * The small menus the FAB comes with, one for each section of the feature guide: 基本の操作,
+ * キャラクター, テーブルに置く物, テーブルの環境, 移動と戦闘, 演出と音, GMの道具, 保存と記録 and
+ * この画面の設定.
  */
-export function openSeatDisplay(page: Page): Promise<Locator> {
-  return openFabSubmenu(page, 'fab-display', 'seat-display');
-}
+export type FabGroup =
+  | 'basics'
+  | 'character'
+  | 'tableObjects'
+  | 'environment'
+  | 'movement'
+  | 'media'
+  | 'gmTools'
+  | 'records'
+  | 'screenSettings';
 
-/** Opens the FAB and, from Widgets at the bottom, the small window of widgets. Returns the window opened. */
-export function openSeatWidgets(page: Page): Promise<Locator> {
-  return openFabSubmenu(page, 'fab-widgets', 'seat-widgets');
-}
-
-/**
- * Opens the FAB and, from Save & load at the bottom, the small window for saving and loading.
- * Returns the window opened.
- */
-export function openSaveLoad(page: Page): Promise<Locator> {
-  return openFabSubmenu(page, 'fab-save-load', 'save-load');
-}
-
-async function openFabSubmenu(page: Page, openerTestId: string, menuTestId: string): Promise<Locator> {
+/** Opens the FAB and one of its small menus, leaving it open where it already is. Returns the small menu. */
+export async function openFabGroup(page: Page, group: FabGroup): Promise<Locator> {
   await openFabMenu(page);
-  const panel = page.locator(`[data-testid="${menuTestId}"]`);
-  if (!(await panel.isVisible())) await page.locator(`[data-testid="${openerTestId}"]`).click();
-  await expect(panel).toBeVisible();
-  return panel;
+  const menu = page.getByTestId(`fab-submenu-${group}`);
+  if (!(await menu.isVisible())) await page.getByTestId(`fab-entry-${group}`).click();
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Opens the FAB and its small menu この画面の設定, which holds this screen's own settings. */
+export function openScreenSettings(page: Page): Promise<Locator> {
+  return openFabGroup(page, 'screenSettings');
+}
+
+/** Opens the FAB and its small menu 保存と記録, which holds saving and loading the room. */
+export function openSaveLoad(page: Page): Promise<Locator> {
+  return openFabGroup(page, 'records');
 }
 
 /**
@@ -667,8 +670,8 @@ async function openFabSubmenu(page: Page, openerTestId: string, menuTestId: stri
  */
 export async function openPanel(page: Page, dataLabel: string) {
   await openFabMenu(page);
-  const submenu = Object.entries(SUBMENU_LABELS).find(([, labels]) => labels.includes(dataLabel))?.[0];
-  if (submenu) await openFabSubmenu(page, `fab-entry-${submenu}`, `fab-submenu-${submenu}`);
+  const group = Object.entries(SUBMENU_LABELS).find(([, labels]) => labels.includes(dataLabel))?.[0];
+  if (group) await openFabGroup(page, group as FabGroup);
   const brought = TOGGLES[dataLabel];
   if (brought) {
     await page.locator(`[data-label="${dataLabel}"]`).click();
@@ -717,18 +720,13 @@ export async function panelAtRest(within: Locator) {
  * The small windows the FAB entries open, and the entries in each. An entry inside a small window
  * has the window opened before it is pressed.
  */
-const SUBMENU_LABELS: Readonly<Record<string, readonly string[]>> = {
-  table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', '卓上ディスプレイ', 'ノベルモード'],
-  gameResources: [
-    'インベントリ',
-    '卓上のキャラクター',
-    'バフマネージャー',
-    '状態異常',
-    'ダイス表設定',
-    '手札',
-    '全員の手札',
-  ],
-  media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
+const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
+  basics: ['卓上ディスプレイ'],
+  character: ['インベントリ', '卓上のキャラクター', 'バフマネージャー', '状態異常'],
+  tableObjects: ['手札', '全員の手札', '3Dモデル'],
+  environment: ['テーブル設定'],
+  media: ['画像', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'ノベルモード'],
+  gmTools: ['シーン', 'シナリオテキスト', 'マップエディター', 'マップ生成'],
 };
 
 /**

@@ -58,15 +58,20 @@ describe('MobileShellComponent', () => {
     expect(shell.offersCharacters()).toBe(false);
   });
 
-  it('draws the menu the seat has on a wide screen: its small menus under their names, then the tools of its role', () => {
+  it('draws the menu the seat has on a wide screen, its small menus under their names, the tools of its role among them', () => {
     const shell = TestBed.createComponent(MobileShellComponent).componentInstance as unknown as Shell;
     seatAs(PeerRole.GameMaster);
 
     const sections = shell.sections().map((section) => section.id);
     expect(sections[0]).toBe('lead');
-    expect(sections).toEqual(expect.arrayContaining(['menu:table', 'menu:gameResources', 'menu:media', 'tools']));
+    expect(sections).toEqual(
+      expect.arrayContaining(['menu:basics', 'menu:character', 'menu:media', 'menu:screenSettings'])
+    );
+    expect(sections).not.toContain('tools');
     expect(tileIds(shell).slice(0, 3)).toEqual(['featureGuide', 'place', 'activePalette']);
-    expect(tileIds(shell)).toEqual(expect.arrayContaining(['buffManager', 'statusAilment', 'scenarioText', 'skin']));
+    expect(tileIds(shell)).toEqual(
+      expect.arrayContaining(['buffManager', 'statusAilment', 'scenarioText', 'skin', 'objectList', 'darkness'])
+    );
   });
 
   it.each([PeerRole.GameMaster, PeerRole.Player, PeerRole.Guest])(

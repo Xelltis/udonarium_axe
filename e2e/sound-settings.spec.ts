@@ -1,10 +1,10 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openPanel, openPanelFrom, openSeatDisplay, takeSeat, waitAppReady } from './helpers';
+import { openFabGroup, openPanel, openPanelFrom, takeSeat, waitAppReady } from './helpers';
 
 async function openSoundSettings(page: Page) {
-  const display = await openSeatDisplay(page);
-  await openPanelFrom(page, display.getByTestId('seat-sound-settings'));
+  const media = await openFabGroup(page, 'media');
+  await openPanelFrom(page, media.getByTestId('seat-sound-settings'));
   const panel = page.locator('sound-settings-panel');
   await expect(panel).toBeVisible({ timeout: 10000 });
   return panel;

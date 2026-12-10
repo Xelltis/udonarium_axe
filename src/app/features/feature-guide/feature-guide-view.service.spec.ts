@@ -83,15 +83,15 @@ describe('FeatureGuideViewService', () => {
   it('says which menu of this screen keeps an entry, and inside which small menu', () => {
     const view = seatedAs(PeerRole.GameMaster);
 
-    expect(placeTextsOf(entryOf(view, 'mapEditor'))).toEqual(['メニューの「テーブル関連」']);
-    expect(placeTextsOf(entryOf(view, 'objectList'))).toEqual(['GMツール']);
+    expect(placeTextsOf(entryOf(view, 'mapEditor'))).toEqual(['メニューの「GMの道具」']);
+    expect(placeTextsOf(entryOf(view, 'objectList'))).toEqual(['メニューの「GMの道具」', 'GMツール']);
   });
 
   it('names a place once where several commands of an entry sit together, and each menu that holds one', () => {
     const view = seatedAs(PeerRole.Player);
 
-    expect(placeTextsOf(entryOf(view, 'pieceOverlays'))).toEqual(['メニューの「表示」', 'PLツール']);
-    expect(placeTextsOf(entryOf(view, 'ruler'))).toEqual(['メニューの「テーブル関連」', 'PLツール']);
+    expect(placeTextsOf(entryOf(view, 'pieceOverlays'))).toEqual(['メニューの「この画面の設定」', 'PLツール']);
+    expect(placeTextsOf(entryOf(view, 'ruler'))).toEqual(['メニューの「テーブルに置く物」', 'PLツール']);
   });
 
   it('holds, for each place, what is lit to show it: the menu, the entry and the small menu to open first', () => {
@@ -100,9 +100,9 @@ describe('FeatureGuideViewService', () => {
     expect(entryOf(view, 'mapEditor').places[0].spot).toEqual({
       surface: 'fab',
       item: 'mapEditor',
-      group: 'table',
+      group: 'gmTools',
     });
-    expect(entryOf(view, 'objectList').places[0].spot).toEqual({
+    expect(entryOf(view, 'objectList').places[1].spot).toEqual({
       surface: 'gmToolbar',
       item: 'objectList',
       group: null,
@@ -113,7 +113,7 @@ describe('FeatureGuideViewService', () => {
     const view = seatedAs(PeerRole.GameMaster);
     const spotlight = TestBed.inject(PlaceSpotlightService);
 
-    view.showPlace(entryOf(view, 'objectList').places[0]);
+    view.showPlace(entryOf(view, 'objectList').places[1]);
 
     expect(spotlight.shown()).toEqual({ surface: 'gmToolbar', item: 'objectList', group: null });
     spotlight.clear();
@@ -171,8 +171,8 @@ describe('FeatureGuideViewService', () => {
   it('says so where an entry can be opened from here though no menu of this screen holds it', () => {
     const view = seatedAs(PeerRole.GameMaster);
 
-    expect(placeTextsOf(entryOf(view, 'roomSnapshot'))).toEqual([]);
-    expect(entryOf(view, 'roomSnapshot').unplaced).toBe(true);
+    expect(placeTextsOf(entryOf(view, 'topDownLook'))).toEqual([]);
+    expect(entryOf(view, 'topDownLook').unplaced).toBe(true);
     expect(entryOf(view, 'mapEditor').unplaced).toBe(false);
     expect(entryOf(view, 'notes').unplaced).toBe(false);
   });

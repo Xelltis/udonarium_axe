@@ -1,4 +1,4 @@
-import { openPanel, openSeatWidgets } from '../helpers';
+import { openFabGroup, openPanel } from '../helpers';
 import { createRoom, expect, joinRoom, leaveAll, openSeat, test, uniqueName } from './room-server';
 
 // How the links of a room on the room server are doing, as the connection panel and the link
@@ -23,7 +23,7 @@ test.describe('the links of a room on the room server', () => {
       timeout: 20_000,
     });
 
-    const widgets = await openSeatWidgets(gm.page);
+    const widgets = await openFabGroup(gm.page, 'screenSettings');
     await widgets.getByTestId('seat-widget-connectionQuality').click();
     const rows = gm.page.locator('connection-quality').getByTestId('link-quality-row');
     await expect(rows).toHaveCount(2, { timeout: 10_000 });

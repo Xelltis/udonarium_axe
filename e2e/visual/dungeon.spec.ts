@@ -37,9 +37,9 @@ async function settleUntilVisible(page: Page, locator: Locator, limitMs: number)
  * moments every run.
  */
 async function buildDungeon(page: Page, gridLabel: string, atmosphere?: string, rooms = ROOMS) {
-  await page.locator('[data-testid="fab-entry-table"]').click();
+  await page.locator('[data-testid="fab-entry-gmTools"]').click();
   await settle(page);
-  await page.locator('[data-testid="fab-submenu-table"] [data-testid="fab-entry-dungeonGenerator"]').click();
+  await page.locator('[data-testid="fab-submenu-gmTools"] [data-testid="fab-entry-dungeonGenerator"]').click();
   const panel = page.locator('ui-panel').filter({ hasText: 'マップ生成' });
   const grid = panel.getByRole('button', { name: gridLabel, exact: true });
   await settleLazy(page, grid);
@@ -150,9 +150,9 @@ const MILLS_HELD_AT_MS = 5000;
 
 /** Builds a settlement of the mood named in open country, from the seed, with the clock already stopped. */
 async function buildSettlement(page: Page, mood: string, seed: string, gridLabel = '四角') {
-  await page.locator('[data-testid="fab-entry-table"]').click();
+  await page.locator('[data-testid="fab-entry-gmTools"]').click();
   await settle(page);
-  await page.locator('[data-testid="fab-submenu-table"] [data-testid="fab-entry-dungeonGenerator"]').click();
+  await page.locator('[data-testid="fab-submenu-gmTools"] [data-testid="fab-entry-dungeonGenerator"]').click();
   const panel = page.locator('ui-panel').filter({ hasText: 'マップ生成' });
   const field = panel.getByRole('button', { name: 'フィールド', exact: true });
   await settleLazy(page, field);
