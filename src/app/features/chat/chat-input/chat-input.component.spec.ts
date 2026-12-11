@@ -25,6 +25,7 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { encodeVnEmote, VN_EMOTE_DEFAULT } from '@axe/domain/visual-novel/vn-emote';
 import { ChatColorSettingComponent } from '@axe/features/chat/chat-color-setting/chat-color-setting.component';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import { CHAT_EDITOR_LOADER, type ChatEditorModule } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -482,6 +483,84 @@ describe('ChatInputComponent', () => {
       [...panel.querySelectorAll('button')].find((button) => button.textContent?.includes('色設定'))!.click();
 
       expect(open).toHaveBeenCalledWith(ChatColorSettingComponent, expect.objectContaining({ title: '色設定' }));
+    });
+
+    describe('the staging of the next line', () => {
+      const stagingButton = () => find('[data-testid="chat-input-staging"]') as HTMLButtonElement | null;
+
+      /** Opens the staging popover from its button, the popover itself standing in for the browser's. */
+      function openStaging(): HTMLElement {
+        fixture.componentRef.setInput('canSpeak', true);
+        fixture.detectChanges();
+        const panel = find('[data-testid="chat-input-staging-panel"]') as HTMLElement;
+        panel.showPopover = () => undefined;
+        panel.hidePopover = () => undefined;
+        stagingButton()!.click();
+        fixture.detectChanges();
+        return panel;
+      }
+
+      const pick = (panel: HTMLElement, row: string, label: string) => {
+        [...panel.querySelectorAll<HTMLButtonElement>(`[data-testid="${row}"] button`)]
+          .find((button) => button.textContent?.trim() === label)!
+          .click();
+        fixture.detectChanges();
+      };
+
+      it('is picked from a button in the bar, the speaker’s rows first, and the button tells what is picked', () => {
+        const panel = openStaging();
+        expect(stagingButton()!.getAttribute('aria-expanded')).toBe('true');
+        expect(
+          [...panel.querySelectorAll('[data-testid^="staging-"]')].map((row) => row.getAttribute('data-testid'))
+        ).toEqual(['staging-portrait-emotes', 'staging-emotion-marks', 'staging-shapes', 'staging-bubble-animations']);
+        expect(stagingButton()!.hasAttribute('data-chosen')).toBe(false);
+        expect(stagingButton()!.title).toBe('演出');
+
+        pick(panel, 'staging-portrait-emotes', 'ジャンプ');
+        pick(panel, 'staging-emotion-marks', '！');
+
+        expect(stagingButton()!.hasAttribute('data-chosen')).toBe(true);
+        expect(stagingButton()!.title).toBe('演出：ジャンプ・！');
+
+        (panel.querySelector('[data-testid="chat-input-staging-reset"]') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(stagingButton()!.hasAttribute('data-chosen')).toBe(false);
+      });
+
+      it('goes out with the next line alone, and comes back to nothing once that is sent', async () => {
+        const panel = openStaging();
+        pick(panel, 'staging-portrait-emotes', 'ジャンプ');
+        pick(panel, 'staging-emotion-marks', '！');
+        component.text = '行くぞ';
+        const first = sent();
+        component.sendChat(null);
+        expect((await first).vnEmote).toBe(
+          encodeVnEmote({ ...VN_EMOTE_DEFAULT, portraitEmote: 'jump', emotionMark: 'surprise' })
+        );
+
+        fixture.detectChanges();
+        expect(stagingButton()!.hasAttribute('data-chosen')).toBe(false);
+        component.text = 'もう一度';
+        const second = sent();
+        component.sendChat(null);
+        expect(await second).not.toHaveProperty('vnEmote');
+      });
+
+      it('goes out with a stamp sent on its own as well', async () => {
+        const panel = openStaging();
+        pick(panel, 'staging-shapes', '叫び');
+        const outgoing = sent();
+        component.sendStamp('roll:critical');
+        expect((await outgoing).vnEmote).toBe(encodeVnEmote({ ...VN_EMOTE_DEFAULT, shape: 'shout' }));
+        fixture.detectChanges();
+        expect(stagingButton()!.hasAttribute('data-chosen')).toBe(false);
+      });
+
+      it('is not offered to a reader who may not speak in the tab', () => {
+        fixture.componentRef.setInput('canSpeak', false);
+        fixture.detectChanges();
+        expect(stagingButton()).toBeNull();
+      });
     });
 
     it('speaks to everyone until a seat is picked to whisper to', async () => {

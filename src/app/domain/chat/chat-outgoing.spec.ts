@@ -50,6 +50,12 @@ describe('composeChatOutgoing', () => {
     expect(composeChatOutgoing({ ...draft, targetNumber: 12 }).targetNumber).toBe(12);
     expect('targetNumber' in composeChatOutgoing({ ...draft, targetNumber: undefined })).toBe(false);
   });
+
+  it('carries the staging picked for the line, and none where nothing was picked', () => {
+    expect(composeChatOutgoing({ ...draft, vnEmote: 'pe:jump' }).vnEmote).toBe('pe:jump');
+    expect('vnEmote' in composeChatOutgoing({ ...draft, vnEmote: undefined })).toBe(false);
+    expect('vnEmote' in composeChatOutgoing({ ...draft, vnEmote: '' })).toBe(false);
+  });
 });
 
 describe('composeStampOutgoing', () => {

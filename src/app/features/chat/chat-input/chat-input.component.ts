@@ -70,6 +70,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { vnEmoteLabels } from '@axe/domain/visual-novel/vn-emote-label';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import type { ChatEditorField } from '@axe/features/chat/chat-editor/chat-editor';
 import { CHAT_HIGHLIGHT_LIMIT } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -80,6 +81,8 @@ import { ChatInputColorsComponent } from '@axe/features/chat/chat-input/chat-inp
 import { ChatInputDiceBotHelper } from '@axe/features/chat/chat-input/chat-input-dicebot';
 import { allowsChat } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { ChatInputHistory } from '@axe/features/chat/chat-input/chat-input-history';
+import { ChatInputStaging } from '@axe/features/chat/chat-input/chat-input-staging';
+import { ChatInputStagingComponent } from '@axe/features/chat/chat-input/chat-input-staging.component';
 import { type ChatPickRow, recentSpeakersOf, speakerRows } from '@axe/features/chat/chat-input/chat-pick-list';
 import { ChatPickListComponent } from '@axe/features/chat/chat-input/chat-pick-list.component';
 import { barFitsRow } from '@axe/features/chat/chat-input/chat-row-fit';
@@ -110,7 +113,7 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 const LIST_ROOM = 240;
 
 /** The popovers a chat input opens from its buttons, of which one stands open at a time. */
-type InputPopover = 'colors' | 'findings' | 'keys' | 'speaker' | 'target';
+type InputPopover = 'colors' | 'findings' | 'keys' | 'speaker' | 'staging' | 'target';
 
 /** The width each popover would like. */
 const POPOVER_WIDTHS: Record<InputPopover, number> = {
@@ -118,6 +121,7 @@ const POPOVER_WIDTHS: Record<InputPopover, number> = {
   findings: 320,
   keys: 290,
   speaker: 260,
+  staging: 300,
   target: 220,
 };
 
@@ -155,6 +159,7 @@ const KEY_ROWS: readonly { readonly chord: readonly string[]; readonly label: st
     ChatToolbarComponent,
     RovingToolbarDirective,
     ChatInputColorsComponent,
+    ChatInputStagingComponent,
     ChatPickListComponent,
   ],
 })
@@ -187,6 +192,8 @@ export class ChatInputComponent {
 
   private readonly colorsButton = viewChild<ElementRef<HTMLElement>>('colorsButton');
   private readonly colorsPanel = viewChild(ChatInputColorsComponent);
+  private readonly stagingButton = viewChild<ElementRef<HTMLElement>>('stagingButton');
+  private readonly stagingPanel = viewChild(ChatInputStagingComponent);
   private readonly findingsButton = viewChild<ElementRef<HTMLElement>>('findingsButton');
   private readonly findingsPanel = viewChild<ElementRef<HTMLElement>>('findingsPanel');
   private readonly keysButton = viewChild<ElementRef<HTMLElement>>('keysButton');
@@ -248,6 +255,8 @@ export class ChatInputComponent {
         return { anchor: this.keysButton(), panel: this.keysPanel() };
       case 'speaker':
         return { anchor: this.speakerButton(), panel: this.speakerList()?.panel() };
+      case 'staging':
+        return { anchor: this.stagingButton(), panel: this.stagingPanel()?.panel() };
       case 'target':
         return { anchor: this.targetButton(), panel: this.targetList()?.panel() };
     }
@@ -982,6 +991,16 @@ export class ChatInputComponent {
   /** The colours the lines go out in, for whoever is speaking. */
   protected readonly colors: ChatInputColors = new ChatInputColors({ sendFrom: () => this._sendFrom() });
 
+  /** How the next line is staged, as picked from the staging button's popover; gone once it is sent. */
+  protected readonly staging = new ChatInputStaging();
+
+  /** What the staging button says it is, with what is chosen for the next line where anything is. */
+  protected readonly stagingTitle = computed(() => {
+    const labels = vnEmoteLabels(this.staging.emote(), this.t);
+    if (labels.length < 1) return this.t('feature.chat.input.staging');
+    return this.t('feature.chat.input.stagingChosen', { labels: labels.join('・') });
+  });
+
   /** Which of the three colour slots the next line is sent in. */
   readonly colorSelectNo = this.colors.selected.asReadonly();
 
@@ -1332,7 +1351,8 @@ export class ChatInputComponent {
 
   /**
    * Sends what the box holds, with the number to beat the reader picked for it where they picked
-   * one, and clears the box, the reply, the quote and the pick.
+   * one and the staging picked for it, and clears the box, the reply, the quote, the pick and the
+   * staging.
    */
   private sendDraft(): void {
     if (!this.sendFrom.length) this.sendFrom = this.myPeer.identifier;
@@ -1350,8 +1370,10 @@ export class ChatInputComponent {
       quoteOf: this.quoteTarget()?.identifier ?? '',
       toTicker: this.showsTickerSwitch() && this.sendsToTicker(),
       targetNumber: this.lintSession.targetNumber()?.chosen?.total,
+      vnEmote: this.staging.code(),
     };
     this.chosenTargetNumber.set('');
+    this.staging.reset();
     DiceBot.gameSystemForLineAsync(this.gameType, draft.text)
       .then((gameSystem) => this.chat.emit(composeChatOutgoing({ ...draft, gameSystem })))
       .catch((reason: unknown) => Logger.error('[ChatInput] 発言を送れませんでした', reason));
@@ -1389,7 +1411,8 @@ export class ChatInputComponent {
 
   /**
    * Sends a stamp as a line of its own, from whoever the box speaks as and to whoever it speaks to,
-   * in its colour, as a line made of one stamp alone goes out.
+   * in its colour and with the staging picked, as a line made of one stamp alone goes out, and clears
+   * the staging.
    */
   sendStamp(stampId: string): void {
     if (!this.canSpeak() || !this.stampRules.allows('line', stampId)) return;
@@ -1404,11 +1427,13 @@ export class ChatInputComponent {
           portraitIndex: this.portraitIndex,
           color: this.selectChatColor,
           bubbles: this.colors.selectedBubbles,
+          vnEmote: this.staging.code(),
         },
         stampId,
         words
       )
     );
+    this.staging.reset();
   }
 
   /**

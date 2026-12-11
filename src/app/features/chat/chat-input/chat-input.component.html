@@ -133,6 +133,7 @@
     </div>
 
     <chat-input-colors [colors]="colors" [open]="openPanel() === 'colors'" (closed)="closePanel()" />
+    <chat-input-staging [staging]="staging" [open]="openPanel() === 'staging'" />
 
     @if (!boxFullWidth()) {
       <div
@@ -270,6 +271,7 @@
     </div>
 
     <chat-input-colors [colors]="colors" [open]="openPanel() === 'colors'" (closed)="closePanel()" />
+    <chat-input-staging [staging]="staging" [open]="openPanel() === 'staging'" />
     <chat-pick-list
       #speakerList
       testId="chat-input-speakers"
@@ -390,6 +392,26 @@
       (click)="openStamps($event.currentTarget)"
     >
       <i class="material-icons">emoji_emotions</i>
+    </button>
+  }
+  @if (canSpeak()) {
+    <button
+      #stagingButton
+      type="button"
+      data-testid="chat-input-staging"
+      aria-haspopup="dialog"
+      class="data-chosen:text-ui-accent relative"
+      [class]="barButtonClass"
+      [attr.data-chosen]="staging.chosen() ? '' : null"
+      [attr.aria-expanded]="openPanel() === 'staging'"
+      [title]="stagingTitle()"
+      [attr.aria-label]="stagingTitle()"
+      (click)="togglePanel('staging')"
+    >
+      <i class="material-icons">theater_comedy</i>
+      @if (staging.chosen()) {
+        <span class="bg-ui-accent absolute top-0.5 right-0.5 size-1.5 rounded-full" aria-hidden="true"></span>
+      }
     </button>
   }
   <button

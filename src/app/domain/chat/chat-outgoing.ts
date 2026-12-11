@@ -27,6 +27,11 @@ export interface ChatOutgoing {
   stamp?: OutgoingStamp;
   /** The number the reader picked to fill a `{目標値}` in the line with; absent to fill it with the one found. */
   targetNumber?: number;
+  /**
+   * How the line is staged, as `encodeVnEmote` writes it: the balloon, how the speaker's portrait
+   * moves and the mark over it; absent for a line staged with nothing.
+   */
+  vnEmote?: string;
 }
 
 export interface ChatOutgoingDraft {
@@ -42,6 +47,7 @@ export interface ChatOutgoingDraft {
   toTicker: boolean;
   stamp?: OutgoingStamp;
   targetNumber?: number;
+  vnEmote?: string;
 }
 
 /**
@@ -66,6 +72,7 @@ export function composeChatOutgoing(draft: ChatOutgoingDraft): ChatOutgoing {
     toTicker: draft.toTicker,
     ...(draft.stamp ? { stamp: draft.stamp } : {}),
     ...(draft.targetNumber != null ? { targetNumber: draft.targetNumber } : {}),
+    ...(draft.vnEmote ? { vnEmote: draft.vnEmote } : {}),
   };
 }
 

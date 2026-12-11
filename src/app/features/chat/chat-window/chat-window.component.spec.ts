@@ -149,6 +149,7 @@ describe('ChatWindowComponent', () => {
         quoteOf: '',
         toTicker: false,
         stamp: { id: 'sfx:creepy', words: '［ゾワッ］' },
+        vnEmote: 'mark:heart',
       });
 
       expect(words).not.toHaveBeenCalled();
@@ -160,7 +161,8 @@ describe('ChatWindowComponent', () => {
         '',
         0,
         '#000000',
-        { light: '', dark: '' }
+        { light: '', dark: '' },
+        'mark:heart'
       );
       expect(tab.chatMessages.map((message) => message.sentStamp)).toEqual(['sfx:creepy']);
     } finally {

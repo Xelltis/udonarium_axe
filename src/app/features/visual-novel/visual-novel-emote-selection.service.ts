@@ -57,7 +57,7 @@ export class VisualNovelEmoteSelectionService {
     this.isGameMaster() ? VN_MESSAGE_KINDS : VN_MESSAGE_KINDS.filter((kind) => kind !== 'scene')
   );
 
-  /** Puts every staging choice back to the default, as after a line is sent or novel mode closes. */
+  /** Puts every staging choice back to the default, as the reset button does and as novel mode closes. */
   reset(): void {
     this.kind.set(VN_EMOTE_DEFAULT.kind);
     this.shape.set(VN_EMOTE_DEFAULT.shape);

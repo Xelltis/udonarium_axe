@@ -105,12 +105,13 @@ describe('ChatSendService', () => {
         replyTo: 'answered',
         quoteOf: 'quoted',
         targetNumber: 13,
+        vnEmote: 'pe:jump em:surprise',
       })
     );
 
     const args = sendMessage.mock.calls[0];
     expect(args.slice(3, 7)).toEqual([PeerCursor.myCursor.identifier, 'somebody', 2, '#abcdef']);
-    expect(args.slice(9, 12)).toEqual(['answered', 'quoted', { light: '#ffffff', dark: '' }]);
+    expect(args.slice(9, 13)).toEqual(['answered', 'quoted', { light: '#ffffff', dark: '' }, 'pe:jump em:surprise']);
     expect(args[14]).toBe(13);
   });
 
@@ -204,8 +205,9 @@ describe('ChatSendService', () => {
   it('sends a stamp with nothing said as a line of its own, and one with words under them', () => {
     const stamp = { id: 'roll:critical', words: 'クリティカル' };
 
-    service.send(tab, line({ text: '', stamp }));
+    service.send(tab, line({ text: '', stamp, vnEmote: 'shape:shout' }));
     expect(sendStamp).toHaveBeenCalledTimes(1);
+    expect(sendStamp.mock.calls[0][8]).toBe('shape:shout');
     expect(sendMessage).not.toHaveBeenCalled();
 
     service.send(tab, line({ text: 'やった', stamp }));
@@ -254,14 +256,18 @@ describe('ChatSendService', () => {
       ]);
     });
 
-    it('keeps the stamp, what is answered and quoted, and the ticker for the last line said', () => {
+    it('keeps the stamp, what is answered and quoted, the ticker and the staging for the last line said', () => {
       const stamp = { id: 'roll:critical', words: 'クリティカル' };
+      const vnEmote = 'pe:jump';
 
-      service.send(tab, line({ text: '&RS 始めます', stamp, replyTo: 'answered', quoteOf: 'quoted', toTicker: true }));
+      service.send(
+        tab,
+        line({ text: '&RS 始めます', stamp, replyTo: 'answered', quoteOf: 'quoted', toTicker: true, vnEmote })
+      );
 
       const [command, rest] = sendMessage.mock.calls;
-      expect([command[9], command[10], command[13]]).toEqual(['', '', undefined]);
-      expect([rest[9], rest[10], rest[13]]).toEqual(['answered', 'quoted', stamp]);
+      expect([command[9], command[10], command[12], command[13]]).toEqual(['', '', undefined, undefined]);
+      expect([rest[9], rest[10], rest[12], rest[13]]).toEqual(['answered', 'quoted', vnEmote, stamp]);
       expect(showOnTicker).toHaveBeenCalledTimes(1);
       expect(showOnTicker).toHaveBeenCalledWith('sent-line-2');
     });
