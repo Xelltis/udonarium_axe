@@ -128,14 +128,15 @@ export class ChatMessageSettingComponent {
     this.chatPrefs.setAutoFollowScroll(v);
   }
 
-  /**
-   * Sets whether the expressions chosen in novel mode appear beside chat lines, for this reader.
-   */
-  /** Whether a portrait hops as its speaker speaks a line that asks for no motion, for this reader. */
+  /** Sets whether a portrait hops as its speaker speaks a line that asks for no motion, for this reader. */
   setPortraitHop(v: boolean): void {
     this.chatPrefs.setPortraitHop(v);
   }
 
+  /**
+   * Sets whether the names of the staging a line carries, chosen in the chat input or in novel mode,
+   * appear beside chat lines, for this reader.
+   */
   setShowVnEmoteBadge(v: boolean): void {
     this.chatPrefs.setShowVnEmoteBadge(v);
   }
