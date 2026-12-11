@@ -33,11 +33,20 @@ async function becomeRole(page: Page, role: 'GM' | 'PL'): Promise<void> {
   await takeSeat(page, role);
 }
 
-/** Lays this seat's view flat from 卓上ディスプレイ, and hands back the panel. */
+/**
+ * Lays this seat's view flat from 卓上ディスプレイ, and hands back the panel once the table is drawn
+ * from straight above: laying it flat takes back any turn made before, so a turn asked earlier is lost.
+ */
 async function lookStraightDown(page: Page): Promise<Locator> {
   const display = await openDisplay(page);
   await display.getByTestId('view-mode-flat').click();
+  await expect.poll(() => tilted(page)).toBe(0);
   return display;
+}
+
+/** How far the table's camera leans from looking straight down, in degrees, as it last drew. */
+function tilted(page: Page): Promise<number> {
+  return page.evaluate(() => window.__axeTable.camera()?.rotateX ?? Number.NaN);
 }
 
 /** Has the master advise north at the top on the table in view, from 卓上ディスプレイ. */
