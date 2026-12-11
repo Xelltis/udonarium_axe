@@ -3,7 +3,6 @@ import {
   showsStagedPortraits,
   stageBalloonFootPx,
   stageBalloonRoom,
-  stageBalloonSpan,
   stagedPortraitHeight,
   stageSpanOf,
 } from '@axe/domain/chat/portrait-stage';
@@ -62,19 +61,6 @@ describe('portrait stage', () => {
 
     it('never stands it under the stage’s foot', () => {
       expect(stageBalloonFootPx(0, 50, normal)).toBe(12);
-    });
-  });
-
-  describe('stageBalloonSpan', () => {
-    const stage = { left: 100, right: 900 };
-
-    it('centres the balloon over its speaker', () => {
-      expect(stageBalloonSpan(500, 200, stage)).toEqual({ left: 400, right: 600 });
-    });
-
-    it('slides it along to stay on the stage at either end', () => {
-      expect(stageBalloonSpan(120, 200, stage)).toEqual({ left: 100, right: 300 });
-      expect(stageBalloonSpan(880, 200, stage)).toEqual({ left: 700, right: 900 });
     });
   });
 

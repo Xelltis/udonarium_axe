@@ -1,6 +1,7 @@
 import type { TableRange } from '@axe/domain/ui/panel-dock';
-import { roomClearOf, type ScreenBox } from '@axe/domain/ui/screen-box';
+import { heightClearOver, roomClearOf, type ScreenBox } from '@axe/domain/ui/screen-box';
 import type { VnBalloonReach } from '@axe/domain/visual-novel/vn-balloon-reach';
+import { vnBalloonSpan } from '@axe/domain/visual-novel/vn-balloon-span';
 
 /** What the reader has set of how a chat's portraits are shown, which the portraits of a docked chat follow. */
 export interface PortraitStageSettings {
@@ -80,16 +81,6 @@ export function stageBalloonFootPx(headPx: number, roomTopPx: number, reach: VnB
   return Math.max(reach.below, Math.min(onHead, highest));
 }
 
-/**
- * Where across the screen a balloon `width` wide stands over a speaker whose middle is at `centre`:
- * centred over it, and slid along to stay on the stage, as `.vn-balloon` slides it. What stands at the
- * edges of the screen over or under that span is what the balloon keeps clear of.
- */
-export function stageBalloonSpan(centre: number, width: number, stage: StageSpan): StageSpan {
-  const left = Math.min(Math.max(centre - width / 2, stage.left), stage.right - width);
-  return { left, right: left + width };
-}
-
 /** What a balloon on the stage is measured by, each in px on the screen. */
 export interface StageBalloonMeasure {
   /** The stage's box, the band the portraits stand in at its foot. */
@@ -132,12 +123,7 @@ export interface StageBalloonRoom {
  */
 export function stageBalloonRoom(measure: StageBalloonMeasure): StageBalloonRoom {
   const { stage, range, boxes, reach, gap } = measure;
-  const span = stageBalloonSpan(measure.centre, measure.width, stage);
-  const upright = roomClearOf(
-    range,
-    boxes.filter((box) => box.right > span.left && box.left < span.right),
-    gap
-  );
+  const upright = heightClearOver(range, boxes, vnBalloonSpan(measure.centre, measure.width, stage), gap);
   const top = stage.bottom - upright.top;
   const bottom = Math.max(0, stage.bottom - upright.bottom);
   const foot = Math.max(stageBalloonFootPx(stage.bottom - measure.head, top, reach), bottom + reach.below);

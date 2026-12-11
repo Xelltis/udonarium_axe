@@ -619,8 +619,8 @@ describe('VisualNovelOverlayComponent', () => {
 
     it('keeps clear of what stands at the edges of the screen, the menu down the left among them, wherever the balloon is put', () => {
       standAtEdge(new DOMRect(12, 70, 56, 540));
-      standAtEdge(new DOMRect(300, 8, 400, 44));
-      standAtEdge(new DOMRect(200, window.innerHeight - 95, 600, 83));
+      standAtEdge(new DOMRect(60, 8, 640, 44));
+      standAtEdge(new DOMRect(60, window.innerHeight - 95, 640, 83));
 
       for (const place of ['portrait', 'fixed'] as const) {
         TestBed.inject(VisualNovelSettingsService).setBalloonPlace(place);
@@ -633,6 +633,33 @@ describe('VisualNovelOverlayComponent', () => {
         expect(room('bottom')).toBe('103px');
         fixture.destroy();
       }
+    });
+
+    it('leaves the height over the balloon whole beside a widget in a far corner, and keeps under one over it', () => {
+      const corner = { left: window.innerWidth - 300, top: 62, width: 290, height: 99 };
+      standAtEdge(new DOMRect(corner.left, corner.top, corner.width, corner.height));
+
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+      expect(room('top')).toBe(`${window.innerHeight - 8}px`);
+      expect(room('right')).toBe(`${window.innerWidth - 8}px`);
+      fixture.destroy();
+
+      addMessage('こんにちは', 'ボブ', addImage(), VN_STAGE_SLOT_COUNT - 1);
+      createComponent();
+      expect(room('top')).toBe(`${window.innerHeight - (corner.top + corner.height + 8)}px`);
+    });
+
+    it('keeps under what stands over any part of the balloon’s width, slid along into its room', () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.dataset['testid'] === 'vn-balloon' ? 400 : 0;
+      });
+      standAtEdge(new DOMRect(380, 8, 100, 44));
+
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(room('top')).toBe(`${window.innerHeight - 60}px`);
     });
 
     it('follows the menu brought out once the balloon is up, as the menu is drawn', () => {

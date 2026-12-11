@@ -1,7 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { afterEveryRender, Directive, ElementRef, inject, input } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import { roomClearOf } from '@axe/domain/ui/screen-box';
+import { heightClearOver, roomClearOf } from '@axe/domain/ui/screen-box';
+import { vnBalloonSpan } from '@axe/domain/visual-novel/vn-balloon-span';
 import { VnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 
@@ -23,12 +24,14 @@ interface RoomStyle {
  * Puts the balloon of the line being read where its anchor says, kept to the room the screen leaves it.
  *
  * The room is the table's part of the screen (see `PanelDockService.tableRange`), less what stands
- * over it at the edges of the screen (see `SCREEN_EDGE_ATTRIBUTE`), and is measured again after every
- * render and as the window is resized: the menu brought out or put away, a panel docked or a bar
- * moved is followed. `styles/visual-novel.css` (`.vn-balloon`) slides the box along into the room,
- * keeps the tail where the balloon stands, raises the box over what stands at the foot, and keeps
- * the box under the room's top, the text of a line too long for it scrolling in the box (see
- * `VnMessageTextDirective`).
+ * over it at the edges of the screen (see `SCREEN_EDGE_ATTRIBUTE`): across, whatever stands at its
+ * sides; up and down, only what stands over or under the balloon where it is slid to across the
+ * screen (see `heightClearOver`), so a widget in a far corner leaves the height over the balloon whole.
+ * It is measured again after every render and as the window is resized: the menu brought out or put
+ * away, a panel docked, a bar moved or the balloon grown wider is followed.
+ * `styles/visual-novel.css` (`.vn-balloon`) slides the box along into the room, keeps the tail where
+ * the balloon stands, raises the box over what stands at the foot, and keeps the box under the room's
+ * top, the text of a line too long for it scrolling in the box (see `VnMessageTextDirective`).
  */
 @Directive({
   selector: '[appVnBalloon]',
@@ -65,13 +68,17 @@ export class VnBalloonDirective {
 
   private roomNow(): RoomStyle {
     const range = this.dock.tableRange();
-    const foot = this.dock.screen().height;
-    const room = roomClearOf(range, screenEdgeBoxes(this.document), ROOM_GAP_PX);
+    const screen = this.dock.screen();
+    const boxes = screenEdgeBoxes(this.document);
+    const across = roomClearOf(range, boxes, ROOM_GAP_PX);
+    const { left, reach } = this.anchor();
+    const span = vnBalloonSpan((left / 100) * screen.width, this.element.offsetWidth + 2 * reach.side, across);
+    const height = heightClearOver(range, boxes, span, ROOM_GAP_PX);
     return {
-      left: `${room.left}px`,
-      right: `${room.right}px`,
-      bottom: `${foot - room.bottom}px`,
-      top: `${foot - room.top}px`,
+      left: `${across.left}px`,
+      right: `${across.right}px`,
+      bottom: `${screen.height - height.bottom}px`,
+      top: `${screen.height - height.top}px`,
     };
   }
 
