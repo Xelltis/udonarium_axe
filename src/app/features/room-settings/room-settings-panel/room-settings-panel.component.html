@@ -1,17 +1,21 @@
-<div data-panel-ground class="text-ui-text bg-ui-elevated low:flex-row flex h-full min-h-0 flex-col text-[13px]">
+<div
+  data-panel-ground
+  class="text-ui-text bg-ui-elevated flex h-full min-h-0 flex-col text-[13px] @min-[520px]:flex-row"
+>
   <div
-    class="border-ui-border-panel low:w-44 low:overflow-y-auto low:border-b-0 low:border-r low:pb-3 shrink-0 border-b border-solid px-3 pt-3 pb-2.5"
+    class="border-ui-border-panel shrink-0 border-b border-solid px-3 pt-3 pb-2.5 @min-[520px]:min-w-32 @min-[520px]:overflow-y-auto @min-[520px]:border-r @min-[520px]:border-b-0 @min-[520px]:px-2 @min-[520px]:pb-3"
   >
     <div
       data-panel-card
-      class="border-ui-border-panel bg-ui-input rounded-ui low:flex-col flex flex-wrap gap-0.5 border border-solid p-0.5"
+      appBalancedGrid
+      class="border-ui-border-panel bg-ui-input rounded-ui grid grid-cols-[repeat(var(--balanced-columns,1),minmax(0,1fr))] gap-0.5 border border-solid p-0.5 @min-[520px]:grid-cols-1 @min-[520px]:border-0 @min-[520px]:bg-transparent @min-[520px]:p-0"
       role="tablist"
     >
       @for (name of tabs; track name) {
         <button
           type="button"
           role="tab"
-          class="rounded-ui-sm grow cursor-pointer border-0 p-1.5 text-[11px] font-medium whitespace-nowrap transition-[background,color]"
+          class="rounded-ui-sm min-w-0 cursor-pointer border-0 p-1.5 text-[11px] font-medium whitespace-nowrap transition-[background,color] @min-[520px]:px-2.5 @min-[520px]:text-left @min-[520px]:text-[12px]"
           [class.bg-ui-accent-solid]="tab() === name"
           [class.text-white]="tab() === name"
           [class.bg-transparent]="tab() !== name"
@@ -22,7 +26,7 @@
           [attr.data-testid]="'room-settings-tab-' + name"
           (click)="tab.set(name)"
         >
-          {{ 'feature.roomSettings.tab_' + name | transloco }}
+          <span class="inline-block">{{ 'feature.roomSettings.tab_' + name | transloco }}</span>
         </button>
       }
     </div>
@@ -53,14 +57,15 @@
     @if (tab() === 'ui') {
       <div
         data-panel-card
-        class="border-ui-border-panel bg-ui-input rounded-ui flex flex-wrap gap-0.5 border border-solid p-0.5"
+        appBalancedGrid
+        class="border-ui-border-panel bg-ui-input rounded-ui grid grid-cols-[repeat(var(--balanced-columns,1),minmax(0,1fr))] gap-0.5 border border-solid p-0.5"
         role="tablist"
       >
         @for (name of uiTabs; track name) {
           <button
             type="button"
             role="tab"
-            class="rounded-ui-sm grow cursor-pointer border-0 p-1 text-[11px] font-medium whitespace-nowrap transition-[background,color]"
+            class="rounded-ui-sm min-w-0 cursor-pointer border-0 p-1 text-[11px] font-medium whitespace-nowrap transition-[background,color]"
             [class.bg-ui-accent-solid]="uiTab() === name"
             [class.text-white]="uiTab() === name"
             [class.bg-transparent]="uiTab() !== name"
@@ -71,7 +76,7 @@
             [attr.data-testid]="'room-settings-ui-tab-' + name"
             (click)="uiTab.set(name)"
           >
-            {{ 'feature.roomSettings.uiTab_' + name | transloco }}
+            <span class="inline-block">{{ 'feature.roomSettings.uiTab_' + name | transloco }}</span>
           </button>
         }
       </div>

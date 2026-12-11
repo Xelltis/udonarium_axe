@@ -22,12 +22,17 @@ import { RoomZocSettingsComponent } from '@axe/features/room-settings/room-zoc-s
 import { RoomZoneRideSettingsComponent } from '@axe/features/room-settings/room-zone-ride-settings/room-zone-ride-settings.component';
 import { StampRulesEditorComponent } from '@axe/features/room-settings/stamp-rules/stamp-rules-editor.component';
 import { SkinPickerComponent } from '@axe/features/skin/skin-picker/skin-picker.component';
+import { BalancedGridDirective } from '@axe/ui/directives/balanced-grid.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
  * The room settings: the room's own settings and rules of play, and what this screen shows, in
  * parts chosen from a strip of tabs. Each part is a component of its own, reading and writing the
  * room through {@link RoomSettingsAccessService}.
+ *
+ * The tabs stand in a list down the left of the parts where the panel is 520px wide or more, and in a
+ * grid of equal cells over them where it is narrower (see {@link BalancedGridDirective}), so that every
+ * tab is in sight and none is left alone in a row drawn as wide as the panel.
  *
  * A reader who may not edit is free to look through every part; what they may not change is held
  * still where it stands.
@@ -36,8 +41,9 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'room-settings-panel',
   templateUrl: './room-settings-panel.component.html',
-  host: { class: 'block' },
+  host: { class: 'block @container' },
   imports: [
+    BalancedGridDirective,
     RoomArchiveSettingsComponent,
     RoomElementAliasSettingsComponent,
     RoomGeneralSettingsComponent,
