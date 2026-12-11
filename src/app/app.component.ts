@@ -77,6 +77,8 @@ import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-even
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
 import { StampPackDropEventHandlerService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-drop-event-handler.service';
 import { ChohanEventHandlerService } from '@axe/features/chohan/chohan-event-handler.service';
+import { ChohanTableShowService } from '@axe/features/chohan/chohan-table-show.service';
+import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show/chohan-table-show.component';
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
@@ -199,6 +201,7 @@ import { version as APP_VERSION } from '@pkg';
     PlaceBandComponent,
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
+    ChohanTableShowComponent,
     ReloadNoticeDirective,
   ],
 })
@@ -212,6 +215,7 @@ export class AppComponent {
   private readonly language = inject(LanguageService);
   protected readonly visualNovel = inject(VisualNovelModeService);
   protected readonly battleCutIn = inject(BattleCutInStateService);
+  protected readonly chohanShow = inject(ChohanTableShowService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
   /** The portraits of the chats docked at an edge, whose stage at the foot of the table is fetched the first time one stands. */

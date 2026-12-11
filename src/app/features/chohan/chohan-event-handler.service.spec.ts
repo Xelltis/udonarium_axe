@@ -3,9 +3,11 @@ import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { ChohanPurseService } from '@axe/application/chohan/chohan-purse.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { CHOHAN_TABLE_IDENTIFIER, ChohanTable } from '@axe/domain/chohan/chohan-table';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ChohanEventHandlerService } from '@axe/features/chohan/chohan-event-handler.service';
+import { ChohanTableShowService } from '@axe/features/chohan/chohan-table-show.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
 
@@ -43,5 +45,51 @@ describe('ChohanEventHandlerService', () => {
     chohan.call(() => new Uint8Array([0, 0, 255, 255, 255, 255, 255, 255]));
 
     await waitFor(() => TestBed.inject(ChohanPurseService).points() === 1100);
+  });
+
+  describe('the table floated over the play table', () => {
+    function roomPlaysDice(stage: 'off' | 'frame' | 'table' | 'both'): void {
+      const config = new Config('Config');
+      config.initialize();
+      config.diceStage = stage;
+    }
+
+    it('floats as the cup is lifted off a round this screen saw go down, where the room plays dice on the table', async () => {
+      roomPlaysDice('both');
+      const show = TestBed.inject(ChohanTableShowService);
+      table.open('r1', 'dealer-peer', 1);
+      await waitFor(() => table.currentPhase === 'open');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(show.shown()).toBe(false);
+
+      table.show([1, 4], 2);
+      await waitFor(() => show.round() === 'r1');
+      show.hide();
+    });
+
+    it('stays off the play table where the room plays its dice in the frames alone', async () => {
+      roomPlaysDice('frame');
+      const show = TestBed.inject(ChohanTableShowService);
+      table.open('r1', 'dealer-peer', 1);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      table.show([1, 4], 2);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(show.shown()).toBe(false);
+    });
+
+    it('floats a throw once, not again as the table changes while it lies shown', async () => {
+      roomPlaysDice('table');
+      const show = TestBed.inject(ChohanTableShowService);
+      table.open('r1', 'dealer-peer', 1);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      table.show([1, 4], 2);
+      await waitFor(() => show.shown());
+      show.hide();
+
+      table.changedAt = 3;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(show.shown()).toBe(false);
+    });
   });
 });

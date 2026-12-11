@@ -1,0 +1,19 @@
+<div
+  class="w-[min(70cqw,calc(64cqh*1.71))] transition-opacity duration-600 ease-out"
+  [class.opacity-0]="!drawn() || fading()"
+  data-testid="chohan-table-show"
+  [attr.data-drawn]="drawn()"
+>
+  <chohan-stage
+    [overlay]="true"
+    [look]="looks.look()"
+    [phase]="feed.phase()"
+    [round]="feed.round()"
+    [dice]="feed.dice()"
+    [lastDice]="feed.lastDice()"
+    [totals]="feed.totals()"
+    [stakes]="feed.stakes()"
+    [call]="feed.call()"
+    (sceneDrawn)="onDrawn()"
+  />
+</div>
