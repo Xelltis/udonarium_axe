@@ -1,3 +1,4 @@
+import { isPieceSetting } from '@axe/domain/character/piece-setting';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 
 /** One number on a character's sheet that a bet may be staked out of. */
@@ -21,10 +22,11 @@ function wholeNumberOf(held: unknown): number | null {
 /**
  * What an item may be staked as, or null where it holds no whole number of its own: a resource by the
  * amount it has left, under its maximum, and a plain field by its number. A field worked out from
- * others, a tick box and a choice are no stake, being no amount anyone holds.
+ * others, a tick box and a choice are no stake, being no amount anyone holds, and nor are the numbers
+ * a sheet keeps of the piece itself, as where its portrait stands.
  */
 export function stakeableItemOf(element: DataElement): StakeableItem | null {
-  if (element.children.length > 0) return null;
+  if (element.children.length > 0 || isPieceSetting(element)) return null;
   if (element.isNumberResource) {
     const value = wholeNumberOf(element.currentValue);
     if (value === null) return null;

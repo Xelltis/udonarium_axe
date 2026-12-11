@@ -1,7 +1,8 @@
 import { GameObject } from '@axe/core/sync/game-object';
 import { toHalfWidth } from '@axe/core/util/string-util';
 import { heldForMate, sharedFieldOf, type SharedSlot, takesSharedValue } from '@axe/domain/character/alias-mate-follow';
-import { GameCharacter, KOMA_IMAGE_SECTION, PORTRAIT_POSITION_SECTION } from '@axe/domain/character/game-character';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { isPieceSetting } from '@axe/domain/character/piece-setting';
 import { heldWithinBounds, StatusAccessor } from '@axe/domain/character/status-accessor';
 import {
   DataElement,
@@ -79,19 +80,6 @@ function isTableCell(element: DataElement): boolean {
     if (parent.type === DataElementType.CHECK_TABLE || parent.fieldType === DataElementFieldType.CHECK_TABLE) {
       return true;
     }
-  }
-  return false;
-}
-
-/**
- * Whether an item is one of the settings a sheet keeps of the piece itself, under the sections that
- * say where its portrait stands and which of its pictures it shows. They are numbers on the sheet,
- * but no part of what a fight moves, so they keep no default and a reset never writes them.
- */
-function isPieceSetting(element: DataElement): boolean {
-  for (let parent = element.parent; parent instanceof DataElement; parent = parent.parent) {
-    const section = parent.name === PORTRAIT_POSITION_SECTION || parent.name === KOMA_IMAGE_SECTION;
-    if (section && parent.parent instanceof DataElement && parent.parent.name === 'detail') return true;
   }
   return false;
 }

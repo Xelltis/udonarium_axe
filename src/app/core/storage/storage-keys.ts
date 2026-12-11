@@ -21,6 +21,8 @@ export const STORAGE_KEYS = {
   chatLogStyle: 'chat-log-style',
   chatPersonalBookmarks: 'chat-personal-bookmarks',
   chatPreferences: 'chat-preferences',
+  chohanLook: 'axe.chohan.look',
+  chohanPurse: 'axe.chohan.purse',
   compassFace: 'axe.compass.face',
   denseLayout: 'ui-dense-layout',
   djDeckOpen: 'mini-jukebox-dj-deck',

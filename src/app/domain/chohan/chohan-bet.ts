@@ -8,8 +8,9 @@ export type ChohanStake =
 
 /**
  * One seat's bet on one throw, as the seat writes it on its own cursor: which throw, which side, how
- * much and out of what. Once the throw is known and the seat has settled it, what the item went from
- * and to, for the others to read.
+ * much and out of what. Once the throw is known and the seat has settled it, what the stake went from
+ * and to, for the others to read, or that it came to nothing, its piece or item gone or no longer the
+ * seat's to stake.
  */
 export interface ChohanBet {
   readonly round: string;
@@ -17,6 +18,7 @@ export interface ChohanBet {
   readonly amount: number;
   readonly stake: ChohanStake;
   readonly settled?: { readonly from: number; readonly to: number };
+  readonly voided?: true;
 }
 
 const POINTS: ChohanStake = { kind: 'points' };
@@ -52,7 +54,14 @@ export function readBet(text: unknown): ChohanBet | null {
   const from = finite(held['f']);
   const to = finite(held['t']);
   const settled = from !== null && to !== null ? { from, to } : undefined;
-  return { round, side, amount: Math.floor(amount), stake, ...(settled ? { settled } : {}) };
+  return {
+    round,
+    side,
+    amount: Math.floor(amount),
+    stake,
+    ...(settled ? { settled } : {}),
+    ...(held['v'] === 1 ? { voided: true as const } : {}),
+  };
 }
 
 /** Writes a bet the way {@link readBet} reads it. */
@@ -63,7 +72,13 @@ export function writeBet(bet: ChohanBet): string {
     a: bet.amount,
     ...(bet.stake.kind === 'item' ? { c: bet.stake.character, e: bet.stake.item } : {}),
     ...(bet.settled ? { f: bet.settled.from, t: bet.settled.to } : {}),
+    ...(bet.voided ? { v: 1 } : {}),
   });
+}
+
+/** Whether a bet has been settled or came to nothing, so that nothing is left to do with it. */
+export function isBetClosed(bet: ChohanBet): boolean {
+  return bet.settled !== undefined || bet.voided === true;
 }
 
 /** Whether a bet is on the given throw. */

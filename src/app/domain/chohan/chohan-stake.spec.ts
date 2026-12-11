@@ -51,4 +51,18 @@ describe('what a bet may be staked out of', () => {
     expect(stakeableItemsOf(detail).map((item) => item.element.name)).toEqual(['HP', '所持金']);
     expect(stakeableItemsOf(null)).toEqual([]);
   });
+
+  it('stakes none of the numbers a sheet keeps of the piece itself', () => {
+    const detail = DataElement.create('detail', '');
+    const portrait = DataElement.create('立ち絵位置', '');
+    const picture = DataElement.create('コマ画像', '');
+    const pos = resource('POS', 11, 0);
+    const icon = resource('ICON', 3, 1);
+    detail.appendChild(portrait);
+    portrait.appendChild(pos);
+    detail.appendChild(picture);
+    picture.appendChild(icon);
+
+    expect(stakeableItemsOf(detail)).toEqual([]);
+  });
 });

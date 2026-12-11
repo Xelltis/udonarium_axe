@@ -1,4 +1,4 @@
-import { isBetOn, readBet, writeBet } from '@axe/domain/chohan/chohan-bet';
+import { isBetClosed, isBetOn, readBet, writeBet } from '@axe/domain/chohan/chohan-bet';
 
 describe('chō-han bets', () => {
   it('reads back a bet of points', () => {
@@ -46,5 +46,16 @@ describe('chō-han bets', () => {
     expect(isBetOn(bet, 'r2')).toBe(false);
     expect(isBetOn(bet, '')).toBe(false);
     expect(isBetOn(null, 'r1')).toBe(false);
+  });
+
+  it('reads back a bet that came to nothing, and closes it as one settled is', () => {
+    const open = { round: 'r3', side: 'cho', amount: 5, stake: { kind: 'item', character: 'c', item: 'hp' } } as const;
+    const voided = { ...open, voided: true } as const;
+    const settled = { ...open, settled: { from: 10, to: 15 } } as const;
+
+    expect(readBet(writeBet(voided))).toEqual(voided);
+    expect(isBetClosed(open)).toBe(false);
+    expect(isBetClosed(voided)).toBe(true);
+    expect(isBetClosed(settled)).toBe(true);
   });
 });

@@ -76,6 +76,7 @@ import { ChatSettingsEventHandlerService } from '@axe/features/chat/chat-setting
 import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-event-handler.service';
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
 import { StampPackDropEventHandlerService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-drop-event-handler.service';
+import { ChohanEventHandlerService } from '@axe/features/chohan/chohan-event-handler.service';
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
@@ -341,6 +342,7 @@ export class AppComponent {
     inject(BattleChatEventHandlerService);
     inject(DefeatMoveEventHandlerService);
     inject(VoteEventHandlerService);
+    inject(ChohanEventHandlerService);
     inject(CardEventHandlerService);
     inject(VisualNovelEventHandlerService);
     inject(CutInEventHandlerService);
