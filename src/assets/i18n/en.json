@@ -3174,6 +3174,17 @@
         "moveAllGraveyard": "Move all to graveyard",
         "clear": "Clear selection"
       },
+      "arrange": {
+        "title": "Line up pieces",
+        "selected": "Line up the {{count}} selected pieces from here",
+        "all": "Line up every piece on the table by group",
+        "shift": "Move overlapping pieces apart",
+        "arranged": "Lined up {{count}} piece(s)",
+        "shifted": "Moved {{count}} piece(s) apart",
+        "noRoom": "{{count}} found no room and stayed put",
+        "undo": "Undo",
+        "separator": ". "
+      },
       "action": {
         "createCharacter": "Create character",
         "createMask": "Create map mask",

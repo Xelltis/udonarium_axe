@@ -96,6 +96,7 @@ import { TableEffectOverlayComponent } from '@axe/features/effect/table-effect-o
 import { PeerCursorComponent } from '@axe/features/lobby/peer-cursor/peer-cursor.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ReplayRouteOverlayComponent } from '@axe/features/replay/replay-route-overlay/replay-route-overlay.component';
+import { ArrangePiecesMenuService } from '@axe/features/tabletop/arrange/arrange-pieces-menu.service';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { FloorPictureComponent } from '@axe/features/tabletop/floor-picture/floor-picture.component';
 import { FloorPictureMenuService } from '@axe/features/tabletop/floor-picture/floor-picture-menu.service';
@@ -225,6 +226,7 @@ const CHARACTER_GENERATOR_PANEL = { width: 460, height: 420 };
 })
 export class GameTableComponent {
   private readonly createMenu = inject(CreateObjectMenuService);
+  private readonly arrangeMenu = inject(ArrangePiecesMenuService);
   private readonly floorPictureRules = inject(FloorPictureService);
   private readonly floorPictureMenus = inject(FloorPictureMenuService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
@@ -882,6 +884,7 @@ export class GameTableComponent {
         lockedFloorPictures: menuPosition ? this.floorPictureMenus.lockedMenuAt(menuPosition.x, menuPosition.y) : [],
         create: this.createMenu.tableMenuGroupsAt(objectPosition),
         party: this.createMenu.gatherPartyMenuAt(objectPosition),
+        arrange: this.arrangeMenu.menuAt(objectPosition),
         canEditSwitches,
         concealed: this.concealment.concealed().map((object) => ({
           label: listedThingLabel(object.name, this.t(`feature.boardSwitch.thing.${object.aliasName}`), this.t),

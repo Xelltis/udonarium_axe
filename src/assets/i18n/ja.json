@@ -3174,6 +3174,17 @@
         "moveAllGraveyard": "選択をすべて墓場へ",
         "clear": "選択をクリア"
       },
+      "arrange": {
+        "title": "コマを並べる",
+        "selected": "選んだ{{count}}体をここから並べる",
+        "all": "卓のコマを全部、まとまりごとに並べる",
+        "shift": "重なっているコマをほどく",
+        "arranged": "{{count}}体を並べました",
+        "shifted": "{{count}}体をずらしました",
+        "noRoom": "{{count}}体は場所がなく、そのままです",
+        "undo": "元に戻す",
+        "separator": "。"
+      },
       "action": {
         "createCharacter": "キャラクターを作成",
         "createMask": "マップマスクを作成",

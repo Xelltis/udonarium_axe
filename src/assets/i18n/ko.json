@@ -3174,6 +3174,17 @@
         "moveAllGraveyard": "선택 전부 무덤으로",
         "clear": "선택 해제"
       },
+      "arrange": {
+        "title": "말 정렬",
+        "selected": "선택한 {{count}}개를 여기서부터 정렬",
+        "all": "테이블의 말을 모두 그룹별로 정렬",
+        "shift": "겹친 말 떼어 놓기",
+        "arranged": "{{count}}개를 정렬했습니다",
+        "shifted": "{{count}}개를 옮겼습니다",
+        "noRoom": "{{count}}개는 자리가 없어 그대로 두었습니다",
+        "undo": "되돌리기",
+        "separator": ". "
+      },
       "action": {
         "createCharacter": "캐릭터 만들기",
         "createMask": "맵 마스크 만들기",

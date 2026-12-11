@@ -23,6 +23,11 @@ export interface GameTableMenuState {
   readonly create: readonly [readonly ContextMenuAction[], readonly ContextMenuAction[]];
   /** The entries for gathering a party there, empty for anybody but the master or in a room with no parties. */
   readonly party: readonly ContextMenuAction[];
+  /**
+   * The entries for lining pieces up from there and shifting them apart, empty for a guest and where
+   * none would do anything.
+   */
+  readonly arrange: readonly ContextMenuAction[];
   /** Whether the reader may bring back what is out of sight and set pressed ground back, as the master may. */
   readonly canEditSwitches: boolean;
   /** What the master has put out of sight. */
@@ -59,11 +64,11 @@ export interface GameTableMenuHands {
 /**
  * The table's right-click menu for a point on the table.
  *
- * It offers making objects there, making a deck, gathering a party for the game master, bringing back
- * what is out of sight and setting pressed ground back, the table's settings and, in 2D, holding the
- * view still. Over a picture laid on the floor and locked in place, the ways to let it go and to open
- * it come first, as a press on it reaches the table alone. The rotating menu shows the same entries in
- * groups, so the two answer alike. A half of what can be made that holds nothing, as for a seat the room
+ * It offers making objects there, making a deck, gathering a party for the game master, lining pieces
+ * up from there, bringing back what is out of sight and setting pressed ground back, the table's
+ * settings and, in 2D, holding the view still. Over a picture laid on the floor and locked in place,
+ * the ways to let it go and to open it come first, as a press on it reaches the table alone. The
+ * rotating menu shows the same entries in groups, so the two answer alike. A half of what can be made that holds nothing, as for a seat the room
  * offers nothing to make, is left out of both.
  */
 export function buildGameTableContextMenu(
@@ -83,7 +88,11 @@ export function buildGameTableContextMenu(
     { name: t('feature.tabletop.tableSetting.title'), action: () => hands.openTableSetting() },
     ...buildViewLockMenu(state, hands, t),
   ];
-  const partyActions = [...state.party];
+  const arrangeActions: ContextMenuAction[] =
+    state.arrange.length > 0
+      ? [{ name: t('feature.tabletop.arrange.title'), action: undefined, subActions: [...state.arrange] }]
+      : [];
+  const partyActions: ContextMenuAction[] = [...state.party, ...arrangeActions];
   // The entry goes in whole, the way the ambience entry does: the rotating menu opens what has
   // sub-entries rather than being handed them, and a group holding the same entries the flat menu
   // does is what keeps the two menus answering alike.
@@ -116,8 +125,11 @@ export function buildGameTableContextMenu(
       ...(secondaryCreateActions.length > 0
         ? [{ name: t('feature.tabletop.contextMenu.createObject2'), icon: 'add_box', actions: secondaryCreateActions }]
         : []),
-      ...(partyActions.length > 0
-        ? [{ name: t('feature.gmTools.party.title'), icon: 'group', actions: partyActions }]
+      ...(state.party.length > 0
+        ? [{ name: t('feature.gmTools.party.title'), icon: 'group', actions: [...state.party] }]
+        : []),
+      ...(arrangeActions.length > 0
+        ? [{ name: t('feature.tabletop.arrange.title'), icon: 'grid_view', actions: arrangeActions }]
         : []),
       ...(revealActions.length > 0
         ? [{ name: t('feature.boardSwitch.menu.concealed'), icon: 'visibility', actions: revealActions }]

@@ -48,7 +48,7 @@ export function gatherSpotsAround(
   for (const character of characters) {
     const spot = nearestRoomFor(grid, gridSize, start, character, ground, budget);
     if (!spot) continue;
-    coverOf(grid, gridSize, character, spot.cell, (cell) => ground.set(cell));
+    pieceCoverOn(grid, gridSize, character, spot.cell, (cell) => ground.set(cell));
     spots.push(spot);
   }
   return spots;
@@ -96,7 +96,7 @@ function hasRoomFor(
 ): boolean {
   let room = true;
   let covered = 0;
-  coverOf(grid, gridSize, character, cell, (covering) => {
+  pieceCoverOn(grid, gridSize, character, cell, (covering) => {
     covered++;
     if (ground.get(covering)) room = false;
   });
@@ -109,7 +109,7 @@ function hasRoomFor(
  * Read the same way the ground already taken is read, so a piece asking for room and a piece
  * answering for the room it takes up cannot disagree about which cells those are.
  */
-function coverOf(
+export function pieceCoverOn(
   grid: CellGrid,
   gridSize: number,
   character: GameCharacter,
