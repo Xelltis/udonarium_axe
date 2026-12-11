@@ -1,10 +1,31 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { CHOHAN_SCENE_LOADER } from '@axe/application/chohan/chohan-scene-loader';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { MotionService } from '@axe/application/ui/motion.service';
+import { RenderLiteService } from '@axe/application/ui/render-lite.service';
+import { observeSize } from '@axe/core/util/observe-size';
 import { type ChohanLook, DEFAULT_CHOHAN_LOOK } from '@axe/domain/chohan/chohan-look';
 import { type ChohanDice, type ChohanSide, sideOfDice } from '@axe/domain/chohan/chohan-rules';
 import type { ChohanPhase } from '@axe/domain/chohan/chohan-table';
+import { ChohanSoundService } from '@axe/features/chohan/chohan-sound.service';
 import { CHOHAN_LOOK_PALETTES, PIPS } from '@axe/features/chohan/chohan-stage/chohan-look-palette';
 import type { ChohanSideTotals } from '@axe/features/chohan/chohan-view';
 import { formatPoints } from '@axe/features/chohan/chohan-view';
+import type { ChohanScene, ChohanSceneStake, ChohanSceneState } from '@axe/infrastructure/chohan-3d/chohan-scene-port';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** No bets on either side. */
@@ -14,9 +35,12 @@ const NO_TOTALS: ChohanSideTotals = { cho: { amount: 0, seats: 0 }, han: { amoun
 const MOST_CHIPS = 6;
 
 /**
- * The chō-han table as the panel shows it: the cloth with the even and the odd side, the bets stacked
- * on each, the cup upright, down over the dice, or lifted off the throw with the side it fell on
- * stamped beside it, all in the colours of the dressing chosen.
+ * The chō-han table as the panel shows it, drawn in 3D in the dressing chosen: the room and the table,
+ * the cup shaken and slammed down for a new round, each bet slid onto its side of the cloth with a tag
+ * of who put it down, and the cup lifted off the throw with the side it fell on stamped over it.
+ *
+ * Until the scene has drawn, and where the browser cannot draw it, a flat picture of the same stands
+ * in: the cloth with both sides, the bets stacked on each, the cup and the dice in the dressing's colours.
  */
 @Component({
   selector: 'chohan-stage',
@@ -26,17 +50,43 @@ const MOST_CHIPS = 6;
   host: { class: 'block' },
 })
 export class ChohanStageComponent {
+  private readonly loadScene = inject(CHOHAN_SCENE_LOADER);
+  private readonly motion = inject(MotionService);
+  private readonly renderLite = inject(RenderLiteService);
+  private readonly t = inject(TRANSLATE_FN);
+  private readonly sounds = inject(ChohanSoundService);
+
   readonly look = input<ChohanLook>(DEFAULT_CHOHAN_LOOK);
   readonly phase = input<ChohanPhase>('idle');
+  /** The round open or last shown, which tells a new round from the one already drawn. */
+  readonly round = input('');
   /** The throw shown, or null while none is. */
   readonly dice = input<ChohanDice | null>(null);
   /** The throw before, shown beside the upright cup while no round is open. */
   readonly lastDice = input<ChohanDice | null>(null);
   readonly totals = input<ChohanSideTotals>(NO_TOTALS);
+  /** The bets on the round, each stacked on its side with its tag. */
+  readonly stakes = input<readonly ChohanSceneStake[]>([]);
+  /** The throw shown called out, as 四・六の丁, under the stamp; null while none is shown. */
+  readonly call = input<string | null>(null);
+  /**
+   * Whether the table is floated over the play table rather than shown in the panel: no room about it,
+   * nothing behind it, and no flat picture standing in for it. Read once, as the scene is made.
+   */
+  readonly overlay = input(false);
+  /** Told once the scene has drawn its dressing. */
+  readonly sceneDrawn = output<void>();
 
   protected readonly palette = computed(() => CHOHAN_LOOK_PALETTES[this.look()]);
   protected readonly pips = PIPS;
   protected readonly sides: readonly ChohanSide[] = ['cho', 'han'];
+
+  private readonly sceneCanvas = viewChild<ElementRef<HTMLCanvasElement>>('sceneCanvas');
+  private readonly scene = signal<ChohanScene | null>(null);
+  /** Whether the scene has drawn its dressing, from when the flat picture standing in for it is hidden. */
+  protected readonly drawn = signal(false);
+  /** Whether no scene could be made, the flat picture all there is, which then sounds the round itself. */
+  private readonly flat = signal(false);
 
   /** The side the throw shown fell on, or null while none is shown. */
   protected readonly fellOn = computed<ChohanSide | null>(() => {
@@ -50,6 +100,32 @@ export class ChohanStageComponent {
     return this.phase() === 'idle' ? this.lastDice() : null;
   });
 
+  /** The round as the scene draws it. */
+  private readonly sceneState = computed<ChohanSceneState>(() => {
+    const fellOn = this.fellOn();
+    const call = this.call();
+    return {
+      look: this.look(),
+      phase: this.phase(),
+      round: this.round(),
+      dice: this.dice(),
+      lastDice: this.lastDice(),
+      stakes: this.stakes(),
+      stamp: fellOn && call ? { glyph: this.t(`feature.chohan.${fellOn}`), call } : null,
+      sideNames: [this.t('feature.chohan.cho'), this.t('feature.chohan.han')],
+      moving: this.motion.enabled(),
+      lite: this.renderLite.active(),
+    };
+  });
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => void this.startScene(destroyRef));
+    effect(() => this.scene()?.show(this.sceneState()));
+    destroyRef.onDestroy(() => untracked(this.scene)?.dispose());
+    this.soundWithoutScene();
+  }
+
   /** As many chips as are drawn for a side. */
   protected chipsOf(side: ChohanSide): number[] {
     return Array.from({ length: Math.min(this.totals()[side].seats, MOST_CHIPS) }, (_, i) => i);
@@ -57,5 +133,56 @@ export class ChohanStageComponent {
 
   protected totalOf(side: ChohanSide): string {
     return formatPoints(this.totals()[side].amount);
+  }
+
+  /**
+   * Sounds the slam of a new round and the stamp and settling of its throw where no scene could be
+   * made to tell them as it draws them.
+   */
+  private soundWithoutScene(): void {
+    let seen: { readonly round: string; readonly phase: ChohanPhase } | null = null;
+    effect(() => {
+      const now = { round: this.round(), phase: this.phase() };
+      const before = seen;
+      seen = now;
+      if (!this.flat() || !before) return;
+      untracked(() => {
+        if (now.phase === 'open' && (before.phase !== 'open' || before.round !== now.round)) {
+          this.sounds.cue({ kind: 'slam', key: now.round });
+        } else if (now.phase === 'shown' && before.phase === 'open' && before.round === now.round) {
+          this.sounds.cue({ kind: 'stamp', key: now.round });
+          this.sounds.cue({ kind: 'settle', key: now.round });
+        }
+      });
+    });
+  }
+
+  /** Loads what draws the scene and makes it on the canvas, unless the stage is gone by then. */
+  private async startScene(destroyRef: DestroyRef): Promise<void> {
+    const module = await this.loadScene();
+    const canvas = this.sceneCanvas()?.nativeElement;
+    if (destroyRef.destroyed || !canvas) return;
+    if (!module) {
+      this.flat.set(true);
+      return;
+    }
+    const scene = await module.createChohanScene(canvas, {
+      overlay: untracked(this.overlay),
+      drawn: () => {
+        this.drawn.set(true);
+        this.sceneDrawn.emit();
+      },
+      cue: (cue) => this.sounds.cue(cue),
+    });
+    if (destroyRef.destroyed) {
+      scene?.dispose();
+      return;
+    }
+    if (!scene) {
+      this.flat.set(true);
+      return;
+    }
+    destroyRef.onDestroy(observeSize(canvas, () => scene.resize()));
+    this.scene.set(scene);
   }
 }

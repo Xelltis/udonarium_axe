@@ -8,15 +8,9 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import type { ChohanStake } from '@axe/domain/chohan/chohan-bet';
 import { CHOHAN_LOOKS, type ChohanLook } from '@axe/domain/chohan/chohan-look';
 import { type ChohanDice, type ChohanSide, clampStake, sideOfDice, stakeAfter } from '@axe/domain/chohan/chohan-rules';
+import { ChohanSceneFeedService } from '@axe/features/chohan/chohan-scene-feed.service';
 import { ChohanStageComponent } from '@axe/features/chohan/chohan-stage/chohan-stage.component';
-import {
-  type ChohanOutcome,
-  formatChange,
-  formatPoints,
-  outcomeOf,
-  sideTotalsOf,
-  winnersOf,
-} from '@axe/features/chohan/chohan-view';
+import { type ChohanOutcome, formatChange, formatPoints, outcomeOf, winnersOf } from '@axe/features/chohan/chohan-view';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** What may be staked, as the list of stakes offers it. */
@@ -80,12 +74,13 @@ export class ChohanPanelComponent {
   private readonly purse = inject(ChohanPurseService);
   private readonly t = inject(TRANSLATE_FN);
   protected readonly looks = inject(ChohanLookService);
+  protected readonly feed = inject(ChohanSceneFeedService);
 
   protected readonly allLooks = CHOHAN_LOOKS;
   protected readonly sides: readonly ChohanSide[] = ['cho', 'han'];
 
   protected readonly phase = computed(() => this.chohan.phase());
-  protected readonly dice = computed(() => this.chohan.table()?.shownDice ?? null);
+  protected readonly dice = this.feed.dice;
   protected readonly pastThrows = computed(() => this.chohan.table()?.pastThrows ?? []);
   protected readonly mayPlay = computed(() => this.chohan.mayPlay());
   protected readonly mayShake = computed(() => this.chohan.mayShake());
@@ -107,8 +102,6 @@ export class ChohanPanelComponent {
       outcome: outcomeOf(bet, dice),
     }));
   });
-
-  protected readonly totals = computed(() => sideTotalsOf(this.chohan.bets()));
 
   /** Who put the cup down, named as the seat is, or as the dealer who left. */
   protected readonly dealerName = computed(() => {
@@ -138,7 +131,7 @@ export class ChohanPanelComponent {
     const winners = winnersOf(this.chohan.bets(), dice);
     return {
       side,
-      call: this.throwCall(dice),
+      call: this.feed.callOf(dice),
       winners:
         winners > 0
           ? this.t('feature.chohan.winners', { side: sideName, count: winners })
@@ -300,14 +293,6 @@ export class ChohanPanelComponent {
 
   private answer(refusal: ChohanRefusal | null): void {
     this.refused.set(refusal);
-  }
-
-  private throwCall(dice: ChohanDice): string {
-    return this.t('feature.chohan.throwCall', {
-      a: this.faceOf(dice[0]),
-      b: this.faceOf(dice[1]),
-      side: this.t(`feature.chohan.${sideOfDice(dice)}`),
-    });
   }
 
   private stakeLabelOf(stake: ChohanStake): string {

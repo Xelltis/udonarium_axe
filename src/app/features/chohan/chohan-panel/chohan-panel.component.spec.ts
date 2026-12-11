@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { ChohanLookService } from '@axe/application/chohan/chohan-look.service';
+import { CHOHAN_SCENE_LOADER } from '@axe/application/chohan/chohan-scene-loader';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { readBet } from '@axe/domain/chohan/chohan-bet';
@@ -35,7 +36,10 @@ describe('ChohanPanelComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [ChohanPanelComponent], providers: [...TEST_PROVIDERS] });
+    TestBed.configureTestingModule({
+      imports: [ChohanPanelComponent],
+      providers: [...TEST_PROVIDERS, { provide: CHOHAN_SCENE_LOADER, useValue: () => Promise.resolve(null) }],
+    });
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.peerId = 'me-peer';
     PeerCursor.myCursor.userId = 'me';

@@ -4,80 +4,86 @@
   data-testid="chohan-stage"
   [attr.data-look]="look()"
   [attr.data-phase]="phase()"
+  [attr.data-drawn]="drawn()"
   [attr.aria-label]="
     ('feature.chohan.stage' | transloco) +
     ' · ' +
     ((phase() === 'open' ? 'feature.chohan.cupDown' : 'feature.chohan.cupUp') | transloco)
   "
-  [style.background]="'radial-gradient(ellipse at 50% 35%, ' + palette().cloth + '33, ' + palette().ground + ' 70%)'"
+  [style.background]="
+    overlay() ? null : 'radial-gradient(ellipse at 50% 35%, ' + palette().cloth + '33, ' + palette().ground + ' 70%)'
+  "
 >
-  <div
-    class="absolute inset-x-[5%] top-[12%] bottom-[9%] rounded-[14px] shadow-[inset_0_0_24px_rgba(0,0,0,0.45),0_8px_18px_rgba(0,0,0,0.5)]"
-    [style.background]="palette().cloth"
-  ></div>
-
-  @for (side of sides; track side) {
+  <div class="absolute inset-0" [class.invisible]="drawn() || overlay()" data-testid="chohan-stage-flat">
     <div
-      class="absolute top-[16%] bottom-[13%] flex w-[27%] flex-col items-center justify-between py-[2%]"
-      [class.left-[8%]]="side === 'cho'"
-      [class.right-[8%]]="side === 'han'"
-      [attr.data-testid]="'chohan-stage-side-' + side"
-    >
-      <span
-        class="text-[clamp(18px,7vw,40px)] leading-none font-bold transition-transform duration-300"
-        [style.color]="fellOn() === side ? palette().accent : palette().ink"
-        [class.scale-125]="fellOn() === side"
-        [style.opacity]="fellOn() && fellOn() !== side ? 0.45 : 1"
-        >{{ 'feature.chohan.' + side | transloco }}</span
-      >
-      <div class="relative flex h-[46%] w-full items-end justify-center">
-        @for (chip of chipsOf(side); track chip) {
-          <span
-            class="absolute h-[16%] w-[46%] rounded-[50%] border-2 border-solid shadow-[0_2px_3px_rgba(0,0,0,0.45)]"
-            [style.bottom.%]="chip * 11"
-            [style.background]="palette().accent"
-            [style.border-color]="palette().ink + '88'"
-          ></span>
-        }
-      </div>
-      <span class="text-[11px] font-semibold tabular-nums" [style.color]="palette().ink">{{ totalOf(side) }}</span>
-    </div>
-  }
+      class="absolute inset-x-[5%] top-[12%] bottom-[9%] rounded-[14px] shadow-[inset_0_0_24px_rgba(0,0,0,0.45),0_8px_18px_rgba(0,0,0,0.5)]"
+      [style.background]="palette().cloth"
+    ></div>
 
-  <div class="absolute top-[18%] bottom-[15%] left-1/2 flex w-[34%] -translate-x-1/2 items-center justify-center">
-    @if (phase() === 'open') {
+    @for (side of sides; track side) {
       <div
-        class="h-[62%] w-[78%] rounded-t-[50%] rounded-b-[18%] shadow-[0_10px_16px_rgba(0,0,0,0.55),inset_0_-8px_14px_rgba(0,0,0,0.35)]"
-        data-testid="chohan-stage-cup-down"
-        [style.background]="'linear-gradient(160deg, ' + palette().accent + ', ' + palette().ground + ')'"
-      ></div>
-    } @else {
-      <div class="flex items-center gap-[10%]" data-testid="chohan-stage-dice">
-        @if (lying(); as dice) {
-          @for (face of dice; track $index) {
-            <svg viewBox="0 0 100 100" class="size-[clamp(26px,10vw,56px)] drop-shadow-[0_3px_3px_rgba(0,0,0,0.5)]">
-              <rect x="4" y="4" width="92" height="92" rx="18" [attr.fill]="palette().die" />
-              @for (pip of pips[face]; track $index) {
-                <circle
-                  [attr.cx]="pip[0]"
-                  [attr.cy]="pip[1]"
-                  [attr.r]="face === 1 ? 15 : 9"
-                  [attr.fill]="face === 1 ? palette().accent : palette().pip"
-                />
-              }
-            </svg>
-          }
-        }
-      </div>
-      @if (fellOn(); as side) {
+        class="absolute top-[16%] bottom-[13%] flex w-[27%] flex-col items-center justify-between py-[2%]"
+        [class.left-[8%]]="side === 'cho'"
+        [class.right-[8%]]="side === 'han'"
+        [attr.data-testid]="'chohan-stage-side-' + side"
+      >
         <span
-          class="pointer-events-none absolute top-[-6%] right-[-6%] -rotate-12 rounded-md border-[3px] border-solid px-1.5 text-[clamp(16px,6vw,32px)] leading-tight font-black"
-          data-testid="chohan-stage-stamp"
-          [style.color]="palette().accent"
-          [style.border-color]="palette().accent"
+          class="text-[clamp(18px,7vw,40px)] leading-none font-bold transition-transform duration-300"
+          [style.color]="fellOn() === side ? palette().accent : palette().ink"
+          [class.scale-125]="fellOn() === side"
+          [style.opacity]="fellOn() && fellOn() !== side ? 0.45 : 1"
           >{{ 'feature.chohan.' + side | transloco }}</span
         >
-      }
+        <div class="relative flex h-[46%] w-full items-end justify-center">
+          @for (chip of chipsOf(side); track chip) {
+            <span
+              class="absolute h-[16%] w-[46%] rounded-[50%] border-2 border-solid shadow-[0_2px_3px_rgba(0,0,0,0.45)]"
+              [style.bottom.%]="chip * 11"
+              [style.background]="palette().accent"
+              [style.border-color]="palette().ink + '88'"
+            ></span>
+          }
+        </div>
+        <span class="text-[11px] font-semibold tabular-nums" [style.color]="palette().ink">{{ totalOf(side) }}</span>
+      </div>
     }
+
+    <div class="absolute top-[18%] bottom-[15%] left-1/2 flex w-[34%] -translate-x-1/2 items-center justify-center">
+      @if (phase() === 'open') {
+        <div
+          class="h-[62%] w-[78%] rounded-t-[50%] rounded-b-[18%] shadow-[0_10px_16px_rgba(0,0,0,0.55),inset_0_-8px_14px_rgba(0,0,0,0.35)]"
+          data-testid="chohan-stage-cup-down"
+          [style.background]="'linear-gradient(160deg, ' + palette().accent + ', ' + palette().ground + ')'"
+        ></div>
+      } @else {
+        <div class="flex items-center gap-[10%]" data-testid="chohan-stage-dice">
+          @if (lying(); as dice) {
+            @for (face of dice; track $index) {
+              <svg viewBox="0 0 100 100" class="size-[clamp(26px,10vw,56px)] drop-shadow-[0_3px_3px_rgba(0,0,0,0.5)]">
+                <rect x="4" y="4" width="92" height="92" rx="18" [attr.fill]="palette().die" />
+                @for (pip of pips[face]; track $index) {
+                  <circle
+                    [attr.cx]="pip[0]"
+                    [attr.cy]="pip[1]"
+                    [attr.r]="face === 1 ? 15 : 9"
+                    [attr.fill]="face === 1 ? palette().accent : palette().pip"
+                  />
+                }
+              </svg>
+            }
+          }
+        </div>
+        @if (fellOn(); as side) {
+          <span
+            class="pointer-events-none absolute top-[-6%] right-[-6%] -rotate-12 rounded-md border-[3px] border-solid px-1.5 text-[clamp(16px,6vw,32px)] leading-tight font-black"
+            data-testid="chohan-stage-stamp"
+            [style.color]="palette().accent"
+            [style.border-color]="palette().accent"
+            >{{ 'feature.chohan.' + side | transloco }}</span
+          >
+        }
+      }
+    </div>
   </div>
+  <canvas #sceneCanvas class="absolute inset-0 size-full" aria-hidden="true" data-testid="chohan-stage-scene"></canvas>
 </div>
