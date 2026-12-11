@@ -14,6 +14,7 @@ const FENCED: Readonly<Record<string, ReadonlySet<string>>> = {
   'infrastructure/dice-3d': new Set(['dice-physics-client', 'dice-physics-message', 'dice-geometry']),
   'infrastructure/table-3d': new Set(['table-3d-port', 'table-3d-quality', 'ready-ahead']),
   'infrastructure/model-viewer': new Set(['model-viewer-port']),
+  'infrastructure/chohan-3d': new Set(['chohan-scene-port']),
 };
 
 /** What the fenced folders share among themselves, reached from nowhere else. */
