@@ -61,7 +61,7 @@
               } @else {
                 <i class="material-icons" aria-hidden="true">{{ entry.icon }}</i>
               }
-              <ui-command-mark [mark]="entry.mark" [on]="entry.markOn" />
+              <ui-command-mark [mark]="entry.mark" [on]="entry.markOn" [notice]="entry.notice" />
             </span>
             <span class="truncate">{{ labelOf()(entry) }}</span>
           </button>
@@ -152,7 +152,7 @@
       } @else {
         <i class="material-icons" aria-hidden="true">{{ entry.icon }}</i>
       }
-      <ui-command-mark [mark]="entry.mark" [on]="entry.markOn" />
+      <ui-command-mark [mark]="entry.mark" [on]="entry.markOn" [notice]="entry.notice" />
     </span>
     <span class="min-w-0 flex-1 truncate">{{ labelOf()(entry) }}</span>
   </button>

@@ -205,6 +205,25 @@ describe('ChohanService', () => {
       expect(service.stakeChoices().map((choice) => choice.character)).toEqual([mine.piece, theirs.piece]);
     });
 
+    it('names a stake by its character and item, the name hidden from a player who may not see it', () => {
+      const mine = character('me', '自分の');
+      const theirs = character('someone', '伏せた');
+      theirs.piece.hideName = true;
+
+      expect(service.stakeNames({ kind: 'item', character: mine.piece.identifier, item: mine.hp.identifier })).toEqual({
+        character: '自分の',
+        item: 'HP',
+      });
+      expect(
+        service.stakeNames({ kind: 'item', character: theirs.piece.identifier, item: theirs.gold.identifier })
+      ).toEqual({ character: '？？？', item: '所持金' });
+      expect(service.stakeNames({ kind: 'points' })).toBeNull();
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      expect(
+        service.stakeNames({ kind: 'item', character: theirs.piece.identifier, item: theirs.gold.identifier })
+      ).toEqual({ character: '伏せた', item: '所持金' });
+    });
+
     it('lists the bets on the round seat by seat, leaving out those on another', () => {
       const other = seat('other-peer', PeerRole.Player, 'あなた');
       other.chohanBet = JSON.stringify({ r: 'r1', s: 'cho', a: 40 });

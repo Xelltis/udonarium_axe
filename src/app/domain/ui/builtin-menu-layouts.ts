@@ -58,6 +58,7 @@ const FAB: MenuLayout = {
       'turnPrev',
       'releaseOwnership',
       'myDice',
+      'chohan',
     ]),
     group('media', 'movie', 'app.fab.media', [
       'images',

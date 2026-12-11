@@ -12,6 +12,7 @@ import {
 } from '@axe/domain/character/controller-resource-pick';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { type ResourceCatalogEntry, resourceCatalogOf } from '@axe/domain/character/resource-catalog';
+import { CHOHAN_LOOKS, type ChohanLook } from '@axe/domain/chohan/chohan-look';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { DICE_STAGES, DiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
@@ -66,6 +67,15 @@ export class RoomGeneralSettingsComponent {
 
   /** Where the room has its rolls' dice tumble. */
   readonly diceStage = this.access.setting('diceStage');
+
+  /** The dressings the room's chō-han table can wear. */
+  readonly chohanLooks: readonly ChohanLook[] = CHOHAN_LOOKS;
+
+  /** The dressing the room's chō-han table wears for everyone who has not chosen their own. */
+  readonly chohanLook = this.access.setting('chohanLook');
+
+  /** Whether a bet at chō-han may be staked out of a number on a character's sheet. */
+  readonly chohanItemStakes = this.access.setting('chohanItemStakes');
 
   /** Whether what a character says shows in a bubble over its piece. */
   readonly speechBubbles = this.access.setting('speechBubblesEnabled');

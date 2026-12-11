@@ -355,6 +355,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('aiGm', 'support_agent', 'aiGm', 'feature.aiGm.title', { audience: 'gameMaster', testId: 'fab-ai-gm' }),
   panel('diceTableSetting', 'casino', 'diceTableSetting', 'feature.dice.tableSetting.title'),
   panel('myDice', 'format_paint', 'myDice', 'feature.dice.myDice.title', { audience: 'playing' }),
+  panel('chohan', 'toll', 'chohan', 'feature.chohan.title'),
   panel('images', 'photo_library', 'fileStorage', 'app.fab.images'),
   panel('models', 'view_in_ar', 'modelLibrary', 'app.fab.models'),
   panel('jukebox', 'queue_music', 'jukebox', 'app.fab.jukebox'),

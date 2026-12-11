@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -13,12 +14,14 @@ import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-
 import { TurnFocusPreferenceService } from '@axe/application/ui/turn-focus-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { CHOHAN_TABLE_IDENTIFIER, ChohanTable } from '@axe/domain/chohan/chohan-table';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { FirstPersonSeat } from '@axe/domain/tabletop/first-person/first-person-seats';
 import { defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
 import { MenuCommand, menuCommandOf } from '@axe/domain/ui/menu-command';
-import { menuItemsOf } from '@axe/domain/ui/menu-layout';
+import { menuItemsOf, type MenuLayout } from '@axe/domain/ui/menu-layout';
 import { MenuCommandService, MenuGroupView } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -45,6 +48,49 @@ describe('MenuCommandService', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     PeerCursor.myCursor = null!;
+  });
+
+  describe('the dot on what waits for this seat', () => {
+    const WITH_CHOHAN: MenuLayout = {
+      nodes: [{ id: 'gameResources', icon: 'backpack', items: [{ id: 'chohan', command: 'chohan' }] }],
+    };
+
+    let table: ChohanTable;
+
+    beforeEach(() => {
+      seatAs(PeerRole.Player);
+      PeerCursor.myCursor.peerId = 'me-peer';
+      table = new ChohanTable(CHOHAN_TABLE_IDENTIFIER);
+      table.initialize();
+    });
+
+    afterEach(() => {
+      for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    });
+
+    function dots(): [boolean, boolean] {
+      const group = commands.viewOf(WITH_CHOHAN)[0] as MenuGroupView;
+      return [group.notice, group.entries[0].notice];
+    }
+
+    it('dots chō-han, and the small menu holding it, while a round waits on this seat’s bet', () => {
+      expect(dots()).toEqual([false, false]);
+      table.open('r1', 'someone', 1);
+      expect(dots()).toEqual([true, true]);
+
+      TestBed.inject(ChohanService).bet('cho', 10, { kind: 'points' });
+      expect(dots()).toEqual([false, false]);
+    });
+
+    it('dots nothing for a seat that only watches, nor while the panel is open', () => {
+      table.open('r1', 'someone', 1);
+      vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockReturnValue(true);
+      expect(dots()).toEqual([false, false]);
+
+      vi.restoreAllMocks();
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      expect(dots()).toEqual([false, false]);
+    });
   });
 
   describe('the entries of an arrangement', () => {

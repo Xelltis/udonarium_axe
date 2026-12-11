@@ -220,6 +220,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
     dock: 'dice',
   }),
+  entry('tableObjects', 'chohan', 'toll', { commands: ['chohan'], manual: 'chohan' }),
   entry('tableObjects', 'notes', 'sticky_note_2', { audience: 'playing', manual: 'notes', way: true, dock: 'note' }),
   entry('tableObjects', 'range', 'radar', {
     audience: 'playing',

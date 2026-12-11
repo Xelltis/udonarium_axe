@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
+import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -116,6 +117,8 @@ export interface MenuEntryView {
   disabled: boolean;
   /** What it draws instead of a button, where it draws its own thing. */
   custom: MenuCustomName | null;
+  /** Whether something waits behind it for this reader, which a dot in its corner marks (see `noticeOf`). */
+  notice: boolean;
 }
 
 /** One small menu of a menu, with whatever of it this seat is offered. */
@@ -130,6 +133,8 @@ export interface MenuGroupView {
   /** What somebody called it, which is written instead of the key when it is there. */
   label: string | null;
   entries: readonly MenuEntryView[];
+  /** Whether anything in it waits for this reader, so that the dot shows on the closed menu too. */
+  notice: boolean;
 }
 
 export type MenuNodeView = MenuEntryView | MenuGroupView;
@@ -142,6 +147,7 @@ export function isMenuGroupView(node: MenuNodeView): node is MenuGroupView {
 @Injectable({ providedIn: 'root' })
 export class MenuCommandService {
   private readonly roomPanels = inject(RoomPanelService);
+  private readonly chohan = inject(ChohanService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
   private readonly tabletop = inject(TabletopService);
@@ -218,6 +224,7 @@ export class MenuCommandService {
           labelKey: node.labelKey ?? '',
           label: node.label ?? null,
           entries,
+          notice: entries.some((entry) => entry.notice),
         });
         continue;
       }
@@ -258,6 +265,7 @@ export class MenuCommandService {
       dim: command.dims === true && this.litOf(command) === false,
       disabled: this.disabledOf(command),
       custom: command.action.kind === 'custom' ? command.action.custom : null,
+      notice: this.noticeOf(command),
     };
   }
 
@@ -449,6 +457,16 @@ export class MenuCommandService {
     const action = command.action;
     if (action.kind === 'panel') return this.roomPanels.isStanding(action.panel);
     return this.litOf(command) === true;
+  }
+
+  /**
+   * Whether something waits behind a command for this reader: a round of chō-han open that they may
+   * bet on and have not, while its panel is not open. Nothing is put over the table for it.
+   */
+  noticeOf(command: MenuCommand): boolean {
+    const action = command.action;
+    if (action.kind !== 'panel' || action.panel !== 'chohan') return false;
+    return this.chohan.awaitsBet() && !this.roomPanels.isStanding('chohan');
   }
 
   /** Whether a switch stands on, or null for what has no off. */

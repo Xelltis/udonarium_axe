@@ -873,6 +873,12 @@ export class RoomPanelService {
             ),
           option: { width: 440, height: 560, single: 'my-dice' },
         };
+      case 'chohan':
+        return {
+          load: () =>
+            import('@axe/features/chohan/chohan-panel/chohan-panel.component').then((m) => m.ChohanPanelComponent),
+          option: { width: 420, height: 780, minWidth: 340, minHeight: 520, single: 'chohan' },
+        };
       case 'diceTableSetting':
         return {
           load: () =>

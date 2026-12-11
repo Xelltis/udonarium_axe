@@ -8,6 +8,7 @@ import { generateUuid } from '@axe/core/util/uuid';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { SAID_HIDDEN_NAME, shownNameOf } from '@axe/domain/character/hidden-name';
 import {
   type ChohanBet,
   type ChohanStake,
@@ -105,6 +106,11 @@ export class ChohanService {
   /** Whether a round is open and taking bets. */
   isOpen(): boolean {
     return this.phase() === 'open';
+  }
+
+  /** Whether a round is open that this reader may bet on and has not, which the menu marks. */
+  awaitsBet(): boolean {
+    return this.isOpen() && this.mayPlay() && this.myBet() === null;
   }
 
   /** Whether this reader may play, which every role but a guest's may. */
@@ -241,6 +247,20 @@ export class ChohanService {
     if (!(element instanceof DataElement) || !sheet?.contains(element)) return null;
     const item = stakeableItemOf(element);
     return item ? { character, item } : null;
+  }
+
+  /**
+   * What a stake of a character's number is named by on this screen: the character, by a hidden name
+   * where this reader may not see its own, and the item; null for points or where either is gone.
+   */
+  stakeNames(stake: ChohanStake): { readonly character: string; readonly item: string } | null {
+    if (stake.kind !== 'item') return null;
+    const character = this.objectStore.get<GameCharacter>(stake.character);
+    const element = this.objectStore.get<DataElement>(stake.item);
+    if (!(character instanceof GameCharacter) || !(element instanceof DataElement)) return null;
+    this.objectChange.versionOf(character.identifier)();
+    const sees = this.permission.canSeeHidden() || character.isOwnedBy(PeerCursor.myUserId);
+    return { character: shownNameOf(character, sees, SAID_HIDDEN_NAME), item: element.name };
   }
 
   /**
