@@ -2,6 +2,7 @@ import type { GameObject } from '@axe/core/sync/game-object';
 import { decode, encode } from '@axe/core/util/message-pack';
 import { isSupportedReplayFormat } from '@axe/domain/replay/replay-codec';
 import { REPLAY_FORMAT_VERSION } from '@axe/domain/replay/replay-event';
+import { isUnrecordedAlias, recordedSyncData } from '@axe/domain/replay/replay-unrecorded';
 
 export interface ReplayObjectSnapshot {
   identifier: string;
@@ -9,16 +10,21 @@ export interface ReplayObjectSnapshot {
   syncData: Record<string, unknown>;
 }
 
-/** What a board holds of each object in the room: its identifier, its alias and its synced data. */
+/**
+ * What a board holds of each object in the room: its identifier, its alias and its synced data, less
+ * what a recording keeps out (see `recordedSyncData`).
+ */
 export function replayObjectSnapshotsOf(objects: readonly GameObject[]): ReplayObjectSnapshot[] {
-  return objects.map((object) => {
-    const context = object.toContext();
-    return {
-      identifier: context.identifier,
-      aliasName: context.aliasName,
-      syncData: context.syncData as Record<string, unknown>,
-    };
-  });
+  return objects
+    .filter((object) => !isUnrecordedAlias(object.aliasName))
+    .map((object) => {
+      const context = object.toContext();
+      return {
+        identifier: context.identifier,
+        aliasName: context.aliasName,
+        syncData: recordedSyncData(context.aliasName, context.syncData as Record<string, unknown>),
+      };
+    });
 }
 
 interface KeyframeEnvelope {

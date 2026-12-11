@@ -67,6 +67,36 @@ describe('isRecordableDraft()', () => {
 });
 
 describe('interpretObjectChange()', () => {
+  it('returns nothing for the chō-han table, which a recording keeps out', () => {
+    expect(
+      interpretObjectChange({
+        aliasName: 'chohan-table',
+        identifier: 'ChohanTable',
+        before: { phase: '' },
+        after: { phase: 'open' },
+      })
+    ).toBeNull();
+  });
+
+  it("returns nothing for a seat's bet alone, and leaves it out of a change that has more", () => {
+    expect(
+      interpretObjectChange({
+        aliasName: 'PeerCursor',
+        identifier: 'cursor-1',
+        before: { name: 'アリス', chohanBet: '' },
+        after: { name: 'アリス', chohanBet: '{"r":"r1"}' },
+      })
+    ).toBeNull();
+
+    const draft = interpretObjectChange({
+      aliasName: 'PeerCursor',
+      identifier: 'cursor-1',
+      before: { name: 'アリス', chohanBet: '' },
+      after: { name: 'アリス・改', chohanBet: '{"r":"r1"}' },
+    });
+    expect(draft?.patch?.after).toEqual({ name: 'アリス・改' });
+  });
+
   it('returns nothing when nothing changed', () => {
     const data = { location: { name: 'table', x: 0, y: 0 }, posZ: 0 };
     expect(
