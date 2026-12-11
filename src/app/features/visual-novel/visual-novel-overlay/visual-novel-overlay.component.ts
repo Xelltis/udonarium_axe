@@ -106,6 +106,7 @@ import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ModelPreviewComponent } from '@axe/ui/components/piece-model-fields/model-preview.component';
 import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.component';
+import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -147,6 +148,7 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     EffectPictureComponent,
     VnBalloonDirective,
     VnMessageTextDirective,
+    MotionCueDirective,
   ],
 })
 export class VisualNovelOverlayComponent {
@@ -323,6 +325,7 @@ export class VisualNovelOverlayComponent {
   readonly bubbleEnterClass = this.stage.bubbleEnterClass;
   readonly bubbleAnimationClass = this.stage.bubbleAnimationClass;
   readonly portraitEmoteClass = this.stage.portraitEmoteClass;
+  readonly portraitMotionCue = this.stage.portraitMotionCue;
   readonly emotionMark = this.stage.emotionMark;
   readonly stageCharacters = this.stage.stageCharacters;
   /** The pieces on the stage that stand as their 3D models, by the piece's identifier. */

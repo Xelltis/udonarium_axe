@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { SPEECH_BUBBLE_WAIT_MS } from '@axe/application/chat/speech-bubble.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -10,9 +11,10 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
+import { PORTRAIT_CUE_MS } from '@axe/domain/chat/portrait-cue';
 import { STAGED_LINE_MS } from '@axe/domain/chat/staged-line';
 import type { DockSide } from '@axe/domain/ui/panel-dock';
-import { encodeVnEmote, VN_EMOTE_DEFAULT } from '@axe/domain/visual-novel/vn-emote';
+import { encodeVnEmote, VN_EMOTE_DEFAULT, VN_EMOTION_MARK_CHARS } from '@axe/domain/visual-novel/vn-emote';
 import { ChatPortraitImageComponent } from '@axe/features/chat/chat-portrait-img/chat-portrait-img.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
@@ -30,6 +32,16 @@ describe('ChatPortraitImageComponent', () => {
   });
 
   let chatTab: ChatTab;
+
+  /** The wrapper the portrait standing in a place moves with. */
+  const motionAt = (pos: number) =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      `[data-portrait-pos="${pos}"] [data-testid="portrait-motion"]`
+    );
+  const marks = () =>
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="portrait-emotion-mark"]')].map((mark) =>
+      mark.textContent?.trim()
+    );
 
   beforeEach(() => {
     fixture = TestBed.createComponent(ChatPortraitImageComponent);
@@ -120,7 +132,7 @@ describe('ChatPortraitImageComponent', () => {
 
       expect(component.portraitSlots()[4].effects).toBe('');
       expect(drawn()).toBeNull();
-      expect(fixture.nativeElement.querySelectorAll('img.pos')).toHaveLength(1);
+      expect(fixture.nativeElement.querySelectorAll('.pos img')).toHaveLength(1);
     });
   });
 
@@ -163,6 +175,85 @@ describe('ChatPortraitImageComponent', () => {
       chatTab.hidePortraitPos(0);
       await Promise.resolve();
       expect(component.bandHeight()).toBe(0);
+    });
+
+    describe('as its speaker speaks', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(TestBed.inject(ChatClockService), 'now').mockImplementation(() => Date.now());
+        ChatTabList.instance.isPortraitInWindow = true;
+      });
+
+      afterEach(() => {
+        TestBed.inject(ChatPreferencesService).setPortraitHop(true);
+        TestBed.tick();
+        vi.useRealTimers();
+      });
+
+      async function speak(staging: Partial<typeof VN_EMOTE_DEFAULT> = {}): Promise<void> {
+        chatTab.addMessage({
+          from: 'user-1',
+          name: 'ヒロ',
+          imageIdentifier,
+          imagePos: 0,
+          text: '行くぞ',
+          timestamp: Date.now(),
+          vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, ...staging }),
+        });
+        await Promise.resolve();
+        await Promise.resolve();
+        fixture.detectChanges();
+      }
+
+      it('hops the speaker on a line that asks for nothing', async () => {
+        await speak();
+        expect(motionAt(0)?.classList).toContain('animate-vn-hop');
+        expect(marks()).toEqual([]);
+      });
+
+      it('moves the speaker as the line asks and puts its mark over the head, both for a while', async () => {
+        await speak({ portraitEmote: 'tremble', emotionMark: 'surprise' });
+        expect(motionAt(0)?.classList).toContain('animate-vn-tremble');
+        expect(marks()).toEqual(['！']);
+
+        vi.advanceTimersByTime(PORTRAIT_CUE_MS);
+        fixture.detectChanges();
+        expect(motionAt(0)?.classList).not.toContain('animate-vn-tremble');
+        expect(marks()).toEqual([]);
+      });
+
+      it('keeps still the speaker who falls behind as another steps in front to speak', async () => {
+        const other = ImageStorage.instance.add('portrait-band-other.png').identifier;
+        try {
+          await speak({ portraitEmote: 'tremble', emotionMark: 'surprise' });
+          chatTab.addMessage({
+            from: 'user-2',
+            name: 'ミナ',
+            imageIdentifier: other,
+            imagePos: 5,
+            text: 'はい',
+            timestamp: Date.now(),
+          });
+          await Promise.resolve();
+          await Promise.resolve();
+          fixture.detectChanges();
+
+          expect(motionAt(0)?.className).toBe('');
+          expect(motionAt(5)?.classList).toContain('animate-vn-hop');
+          expect(marks()).toEqual([]);
+        } finally {
+          ImageStorage.instance.delete(other);
+        }
+      });
+
+      it('leaves the speaker still on a line that asks for nothing where the reader has the hop off', async () => {
+        TestBed.inject(ChatPreferencesService).setPortraitHop(false);
+        await speak();
+        expect(motionAt(0)?.className).toBe('');
+
+        await speak({ portraitEmote: 'nod' });
+        expect(motionAt(0)?.classList).toContain('animate-vn-nod');
+      });
     });
   });
 
@@ -339,6 +430,18 @@ describe('ChatPortraitImageComponent', () => {
           await speak({ vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, shape: 'shout', bubbleAnimation: 'shake' }) });
           expect(balloons()[0].classList).toContain('animate-vn-shake');
           expect(balloons()[0].querySelector('.vn-bubble-shout-bg')).not.toBeNull();
+        });
+
+        it('moves the speaker under its balloon as the line asks, and puts the line’s mark on the balloon', async () => {
+          await speak();
+          expect(motionAt(0)?.classList).toContain('animate-vn-hop');
+          expect(marks()).toEqual([]);
+
+          await speak({ vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, portraitEmote: 'sway', emotionMark: 'heart' }) });
+          expect(motionAt(0)?.classList).toContain('animate-vn-sway');
+          expect(balloons()[0].querySelector('[data-testid="portrait-emotion-mark"]')?.textContent?.trim()).toBe(
+            VN_EMOTION_MARK_CHARS.heart
+          );
         });
 
         it('takes the balloon away with the portrait the reader puts away', async () => {

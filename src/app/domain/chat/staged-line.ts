@@ -10,7 +10,14 @@
  */
 import type { ChatMessage } from '@axe/domain/chat/chat-message';
 import { isSpeechLine, rollAnswerTextOf, speechTextOf } from '@axe/domain/chat/speech-bubble';
-import { vnBodyOf, type VnBubbleAnimation, type VnBubbleShape, vnEmoteOf } from '@axe/domain/visual-novel/vn-emote';
+import {
+  vnBodyOf,
+  type VnBubbleAnimation,
+  type VnBubbleShape,
+  vnEmoteOf,
+  type VnEmotionMark,
+  type VnPortraitEmote,
+} from '@axe/domain/visual-novel/vn-emote';
 import { toPortraitSlot } from '@axe/domain/visual-novel/vn-portrait-position';
 
 /** How long a balloon stays over its speaker, counted from when its line was said. */
@@ -30,6 +37,10 @@ export interface StagedLine {
   readonly shape: VnBubbleShape;
   /** How the balloon moves, as novel mode moves the line's. */
   readonly animation: VnBubbleAnimation;
+  /** How the speaker's portrait moves while the balloon stands, as novel mode moves it. */
+  readonly portraitEmote: VnPortraitEmote;
+  /** The mark on the balloon, as novel mode puts it on the line's. */
+  readonly emotionMark: VnEmotionMark;
 }
 
 /** The place a line stood its speaker's portrait in, or null where it stood none there. */
@@ -65,7 +76,7 @@ export function stagedLineOf(line: ChatMessage, rollSource: ChatMessage | null):
   return stamp || text.length > 0 ? { ...lookOf(line), text, stamp } : null;
 }
 
-/** Where a line's speaker stands, who it is, and the shape and motion of its balloon. */
+/** Where a line's speaker stands, who it is, the shape and motion of its balloon, and the speaker's motion and mark. */
 function lookOf(line: ChatMessage): Omit<StagedLine, 'text' | 'stamp'> {
   const emote = vnEmoteOf(line.vnEmote, `${line.text ?? ''}`);
   return {
@@ -73,5 +84,7 @@ function lookOf(line: ChatMessage): Omit<StagedLine, 'text' | 'stamp'> {
     name: `${line.name ?? ''}`,
     shape: emote.shape,
     animation: emote.bubbleAnimation,
+    portraitEmote: emote.portraitEmote,
+    emotionMark: emote.emotionMark,
   };
 }

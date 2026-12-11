@@ -1,4 +1,5 @@
 import { computed, inject, Injectable } from '@angular/core';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -12,7 +13,8 @@ import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
-import { VN_EMOTION_MARK_CHARS, vnEmoteOf, VnEmotionMark } from '@axe/domain/visual-novel/vn-emote';
+import { portraitMotionOf } from '@axe/domain/visual-novel/portrait-motion';
+import { vnEmoteOf } from '@axe/domain/visual-novel/vn-emote';
 import { toPortraitSlot, toStageResetAt } from '@axe/domain/visual-novel/vn-portrait-position';
 import {
   buildVnStage,
@@ -26,6 +28,7 @@ import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/vis
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';
 import { vnBubbleBoxClass, vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
+import { vnEmotionMarkLook, vnPortraitMotionClass } from '@axe/ui/visual-novel/vn-emote-look';
 
 /**
  * How tall a portrait stands on the stage, in dvh, with the classes that draw it so - a picture,
@@ -36,16 +39,6 @@ const PORTRAIT_SIZES = {
   compact: { heightDvh: 46, picture: 'h-[46dvh]', model: 'h-[46dvh] w-[30dvh]' },
   regular: { heightDvh: 56, picture: 'h-[56dvh]', model: 'h-[56dvh] w-[36dvh]' },
 } as const;
-
-const EMOTION_MARK_COLORS: Record<Exclude<VnEmotionMark, 'none'>, string> = {
-  surprise: 'text-red-500',
-  question: 'text-sky-500',
-  anger: 'text-red-600',
-  sweat: 'text-sky-500',
-  heart: 'text-pink-500',
-  note: 'text-amber-500',
-  silence: 'text-gray-500',
-};
 
 /**
  * What novel mode's stage shows for the line being read: who stands on it and where, who is
@@ -65,6 +58,7 @@ export class VnStageViewService {
   private readonly t = inject(TRANSLATE_FN);
   private readonly language = inject(LanguageService);
   private readonly settings = inject(VisualNovelSettingsService);
+  private readonly chatPrefs = inject(ChatPreferencesService);
   private readonly playback = inject(VisualNovelPlaybackService);
   private readonly isCompact = inject(ViewportService).isCompact;
 
@@ -94,31 +88,20 @@ export class VnStageViewService {
     vnBubbleMotionClass(this.currentEmote().bubbleAnimation, this.settings.reduceMotion())
   );
 
+  /**
+   * The classes the speaker's portrait moves with for the line being read: the motion the line asks
+   * for, or the hop where it asks for none and the reader has the hop on; none while motion is held
+   * still. Moved from the start again for each line (see `portraitMotionCue`).
+   */
   readonly portraitEmoteClass = computed(() => {
     if (this.settings.reduceMotion()) return '';
-    switch (this.currentEmote().portraitEmote) {
-      case 'jump':
-        return 'animate-vn-jump';
-      case 'tremble':
-        return 'animate-vn-tremble';
-      case 'zoom':
-        return 'animate-vn-zoom';
-      case 'nod':
-        return 'animate-vn-nod';
-      case 'sway':
-        return 'animate-vn-sway origin-bottom';
-      case 'droop':
-        return 'animate-vn-droop';
-      default:
-        return '';
-    }
+    return vnPortraitMotionClass(portraitMotionOf(this.currentEmote().portraitEmote, this.chatPrefs.portraitHop()));
   });
 
-  readonly emotionMark = computed(() => {
-    const mark = this.currentEmote().emotionMark;
-    if (mark === 'none') return null;
-    return { char: VN_EMOTION_MARK_CHARS[mark], colorClass: EMOTION_MARK_COLORS[mark] };
-  });
+  /** The line the speaker's portrait moves for, so the same motion for the next line starts again. */
+  readonly portraitMotionCue = computed(() => this.currentMessage()?.identifier ?? null);
+
+  readonly emotionMark = computed(() => vnEmotionMarkLook(this.currentEmote().emotionMark));
 
   readonly stageCharacters = computed<VnStageCharacter[]>(() => {
     this.objectChange.fileVersion();

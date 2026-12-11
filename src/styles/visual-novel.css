@@ -80,6 +80,23 @@
   }
 }
 
+/* The small hop a portrait gives as its speaker says a line with no motion asked: once, by 6% of its height and 8px at least. */
+@keyframes vnHop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(min(-8px, -6%));
+  }
+  70% {
+    transform: translateY(0);
+  }
+  85% {
+    transform: translateY(min(-2px, -1.5%));
+  }
+}
+
 @keyframes vnJump {
   0%,
   100% {

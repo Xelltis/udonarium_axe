@@ -28,6 +28,21 @@ describe('the lines that come up over the portraits of a docked chat', () => {
       stamp: null,
       shape: 'normal',
       animation: 'none',
+      portraitEmote: 'none',
+      emotionMark: 'none',
+    });
+  });
+
+  it('takes the motion of the speaker and the mark on the balloon from how the line is staged', () => {
+    const staged = encodeVnEmote({ ...VN_EMOTE_DEFAULT, portraitEmote: 'jump', emotionMark: 'surprise' });
+    expect(stagedLineOf(line({ vnEmote: staged }), null)).toMatchObject({
+      portraitEmote: 'jump',
+      emotionMark: 'surprise',
+    });
+    expect(stagedLineOf(line({}, 'えっ 〔ぶるぶる・💧〕'), null)).toMatchObject({
+      text: 'えっ',
+      portraitEmote: 'tremble',
+      emotionMark: 'sweat',
     });
   });
 
@@ -80,6 +95,8 @@ describe('the lines that come up over the portraits of a docked chat', () => {
         stamp: null,
         shape: 'shout',
         animation: 'none',
+        portraitEmote: 'none',
+        emotionMark: 'none',
       });
     });
 

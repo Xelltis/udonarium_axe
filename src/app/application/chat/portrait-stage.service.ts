@@ -205,8 +205,23 @@ export class PortraitStageService {
         continue;
       }
       const was = shown.balloon;
-      if (line.text === was.text && line.stamp === was.stamp && line.shape === was.shape) continue;
-      const balloon = { ...was, text: line.text, stamp: line.stamp, shape: line.shape, animation: line.animation };
+      const same =
+        line.text === was.text &&
+        line.stamp === was.stamp &&
+        line.shape === was.shape &&
+        line.animation === was.animation &&
+        line.portraitEmote === was.portraitEmote &&
+        line.emotionMark === was.emotionMark;
+      if (same) continue;
+      const balloon = {
+        ...was,
+        text: line.text,
+        stamp: line.stamp,
+        shape: line.shape,
+        animation: line.animation,
+        portraitEmote: line.portraitEmote,
+        emotionMark: line.emotionMark,
+      };
       this.shown.set(at, { ...shown, balloon });
       this.write(at, balloon);
     }

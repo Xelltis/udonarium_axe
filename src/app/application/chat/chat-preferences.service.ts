@@ -63,8 +63,10 @@ const RICH_INPUT_BY_DEFAULT = true;
 
 interface StoredChatPreferences {
   fontSize?: number;
-  /** Whether the chat log says how novel mode was asked to stage a line. Off unless asked for. */
+  /** Whether the chat log says how a line was asked to be staged. Off unless asked for. */
   showVnEmoteBadge?: boolean;
+  /** Whether a portrait hops as its speaker says a line with no motion asked. Kept only when turned off. */
+  portraitHop?: false;
   /** Whether a chat window's title says how many lines the tab holds. Off unless asked for. */
   showMessageCount?: boolean;
   /** Whether lines are typed into the editor that draws them as they will look, or into a plain box. */
@@ -112,6 +114,15 @@ export class ChatPreferencesService {
   readonly hasPortraitAnswer = computed(() => this.stored().portrait !== undefined);
   readonly hasSimpleAnswer = computed(() => this.stored().simple !== undefined);
   readonly sound = computed<ChatScopedSoundSetting>(() => this.stored().sound ?? DEFAULT_SOUND);
+
+  /**
+   * Whether a portrait hops once as its speaker says a line that asks for no motion of its own, in a
+   * chat window's band, on the stage at the foot of the table and in novel mode.
+   *
+   * On by default, so a speaker is told at a glance; a reader who finds it busy turns it off, and it
+   * stays off on this browser rather than for the room.
+   */
+  readonly portraitHop = computed(() => this.stored().portraitHop !== false);
 
   /**
    * Whether a line says which novel-mode expression it was sent with.
@@ -181,6 +192,11 @@ export class ChatPreferencesService {
   /** Whether the log scrolls to each new line as it arrives. Kept in this browser only. */
   setAutoFollowScroll(v: boolean): void {
     this.autoFollowScroll.set(v);
+  }
+
+  /** Has portraits hop as their speakers say a line with no motion asked, or stand still, for this reader. */
+  setPortraitHop(v: boolean): void {
+    this.patch({ portraitHop: v ? undefined : false });
   }
 
   /** Turns the novel-mode expression badge on lines on or off for this reader. */
@@ -316,6 +332,7 @@ function readStored(): StoredChatPreferences {
     const stored: StoredChatPreferences = {};
     if (typeof source['fontSize'] === 'number') stored.fontSize = clampFontSize(source['fontSize']);
     if (source['showVnEmoteBadge'] === true) stored.showVnEmoteBadge = true;
+    if (source['portraitHop'] === false) stored.portraitHop = false;
     if (source['showMessageCount'] === true) stored.showMessageCount = true;
     if (typeof source['richInput'] === 'boolean') stored.richInput = source['richInput'];
     if (source['paletteUnderInput'] === true) stored.paletteUnderInput = true;

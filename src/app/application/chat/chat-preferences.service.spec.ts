@@ -101,6 +101,28 @@ describe('ChatPreferencesService', () => {
     });
   });
 
+  describe('whether a portrait hops as its speaker speaks', () => {
+    it('hops until the reader turns it off', () => {
+      expect(make().portraitHop()).toBe(true);
+    });
+
+    it('keeps the choice either way for the next visit, and writes nothing while it is on', () => {
+      make().setPortraitHop(false);
+      TestBed.tick();
+      expect(make().portraitHop()).toBe(false);
+
+      make().setPortraitHop(true);
+      TestBed.tick();
+      expect(make().portraitHop()).toBe(true);
+      expect(localStorage.getItem(STORAGE_KEYS.chatPreferences)).not.toContain('portraitHop');
+    });
+
+    it('hops for anything kept that is not a plain no', () => {
+      localStorage.setItem(STORAGE_KEYS.chatPreferences, '{"portraitHop": "no"}');
+      expect(make().portraitHop()).toBe(true);
+    });
+  });
+
   describe('whether lines are typed into the editor', () => {
     it('starts with the editor for a reader who has not chosen', () => {
       expect(make().richInput()).toBe(true);

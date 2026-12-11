@@ -126,6 +126,19 @@
         [disabled]="chatTabList.isPortraitInWindow"
       />
     </label>
+    <label
+      class="flex cursor-pointer items-center justify-between gap-2 py-1"
+      [title]="'feature.chat.messageSetting.portraitHopTooltip' | transloco"
+    >
+      <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.chat.messageSetting.portraitHop' | transloco }}</span>
+      <input
+        type="checkbox"
+        name="portrait-hop"
+        data-testid="chat-portrait-hop"
+        [ngModel]="portraitHop()"
+        (ngModelChange)="setPortraitHop($event)"
+      />
+    </label>
   </section>
 
   <section class="mb-3">

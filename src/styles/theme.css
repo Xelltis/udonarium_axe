@@ -125,6 +125,7 @@
   --animate-vn-pop: vnPop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
   --animate-vn-pulse: vnPulse 900ms ease-in-out infinite;
   --animate-vn-float: vnFloat 2200ms ease-in-out infinite;
+  --animate-vn-hop: vnHop 450ms ease-out;
   --animate-vn-jump: vnJump 1100ms ease-in-out infinite;
   --animate-vn-tremble: vnTremble 420ms linear infinite;
   --animate-vn-zoom: vnZoom 1400ms ease-in-out infinite;

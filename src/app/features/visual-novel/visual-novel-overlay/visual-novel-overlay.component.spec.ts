@@ -11,6 +11,7 @@ import { By } from '@angular/platform-browser';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { NO_SYSTEM_AVATAR, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -1344,13 +1345,23 @@ describe('VisualNovelOverlayComponent', () => {
     expect(component.portraitEmoteClass()).toBe('animate-vn-tremble');
   });
 
-  it('gives a line without one the plain shape and the usual entrance', () => {
+  it('gives a line without one the plain shape, the usual entrance and the hop', () => {
     addMessage('こんにちは');
     createComponent();
     expect(component.bubbleBoxClass()).toContain('vn-bubble-normal');
     expect(component.bubbleEnterClass()).toBe('vn-enter-normal');
     expect(component.bubbleAnimationClass()).toBe('');
+    expect(component.portraitEmoteClass()).toBe('animate-vn-hop');
+  });
+
+  it('leaves the speaker still on a line without a motion where the reader has the hop off', () => {
+    const prefs = TestBed.inject(ChatPreferencesService);
+    prefs.setPortraitHop(false);
+    addMessage('こんにちは');
+    createComponent();
     expect(component.portraitEmoteClass()).toBe('');
+    prefs.setPortraitHop(true);
+    TestBed.tick();
   });
 
   it('gives a shout the hard entrance and the spikes behind it', () => {

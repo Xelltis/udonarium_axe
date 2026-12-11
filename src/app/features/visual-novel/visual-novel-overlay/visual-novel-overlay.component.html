@@ -195,10 +195,10 @@
     <div
       class="absolute bottom-0 -translate-x-1/2 transition-[left,scale,filter] duration-300"
       [class]="
-        chara.isActive
-          ? classes('z-10 scale-105 brightness-100 saturate-100', portraitEmoteClass())
-          : 'scale-100 brightness-[0.55] saturate-[0.85]'
+        chara.isActive ? 'z-10 scale-105 brightness-100 saturate-100' : 'scale-100 brightness-[0.55] saturate-[0.85]'
       "
+      [appMotionCue]="chara.isActive ? portraitEmoteClass() : ''"
+      [appMotionCueKey]="portraitMotionCue()"
       [class.animate-vn-leave]="chara.isLeaving && isLeavingLine()"
       [style.left.%]="chara.left"
     >
