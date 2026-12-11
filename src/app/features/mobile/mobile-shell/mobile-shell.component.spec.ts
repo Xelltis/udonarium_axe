@@ -65,7 +65,7 @@ describe('MobileShellComponent', () => {
     const sections = shell.sections().map((section) => section.id);
     expect(sections[0]).toBe('lead');
     expect(sections).toEqual(
-      expect.arrayContaining(['menu:basics', 'menu:character', 'menu:media', 'menu:screenSettings'])
+      expect.arrayContaining(['menu:table', 'menu:gameResources', 'menu:media', 'menu:display'])
     );
     expect(sections).not.toContain('tools');
     expect(tileIds(shell).slice(0, 3)).toEqual(['featureGuide', 'place', 'activePalette']);

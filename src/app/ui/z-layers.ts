@@ -2,7 +2,8 @@
  * Where things sit, one above another, on top of the table.
  *
  * The table itself is sealed in its own stacking context, so anything here floats over it.
- * The rest of the ladder, for reference: the islands docked panels stand on -1, panels docked at a side 0, the edges of their columns 1,
+ * The rest of the ladder, for reference: the islands docked panels stand on -1, panels docked at a side 0, the portraits of a
+ * docked chat at the foot of the table 0, the edges of their columns 1,
  * panels and cut-in windows numbered from 1 (from 201 up while one fills the screen), the band showing where a panel would dock 99,
  * widgets 100, hand rail 140, cheat sheet 145, toolbars 150, mobile shell 160, the bands that
  * speak for a move 170, menu FAB 200, the search for a feature 300, the light on a place 310, bottom sheets 1000, their notices 1010, context menu 9900,
@@ -21,6 +22,14 @@ export const Z_HOTBAR_MOBILE = 155;
  * the screen it is counted among them, as one that floats is (see `Z_FILLED_PANEL`).
  */
 export const Z_DOCKED_PANEL = 0;
+
+/**
+ * The portraits of a chat docked at an edge of the screen, standing at the foot of the table: over the
+ * table, and under every panel that floats, the widgets, the hand, the toolbars and the hotbar, which
+ * stay in sight and to hand over them. They stand clear of the docked panels, which are on the same
+ * layer.
+ */
+export const Z_PORTRAIT_STAGE = 0;
 
 /**
  * The island each edge's docked panels and tools stand on: under them, and over nothing but the

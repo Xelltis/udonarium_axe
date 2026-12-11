@@ -15,6 +15,15 @@ import { describe, expect, it } from 'vitest';
 
 const ASSETS = join(process.cwd(), 'src/assets');
 
+/**
+ * The folders of bundled models that hold no models blocks are drawn as, each with what its models
+ * are for instead.
+ */
+const NOT_FOR_BLOCKS: Readonly<Record<string, string>> = {
+  pieces: 'the sample room’s pieces, read from beside the page',
+  chohan: 'the dressings of the chō-han table, which the app draws itself and no room ever holds',
+};
+
 describe('bundled piece models', () => {
   it('name each file bundled by the SHA-256 of its bytes, and every file bundled', () => {
     const files = readdirSync(join(ASSETS, 'models/pieces')).filter((file) => file.endsWith('.glb'));
@@ -38,7 +47,7 @@ describe('bundled piece models', () => {
 describe('bundled map models', () => {
   it('name each file blocks are drawn as by the SHA-256 of its bytes, and every such file bundled', () => {
     const files = readdirSync(join(ASSETS, 'models'), { withFileTypes: true })
-      .filter((folder) => folder.isDirectory() && folder.name !== 'pieces')
+      .filter((folder) => folder.isDirectory() && !(folder.name in NOT_FOR_BLOCKS))
       .flatMap((folder) =>
         readdirSync(join(ASSETS, 'models', folder.name))
           .filter((file) => file.endsWith('.glb'))

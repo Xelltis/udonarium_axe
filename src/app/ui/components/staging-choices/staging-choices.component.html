@@ -1,0 +1,75 @@
+@if (portraitFirst()) {
+  <ng-container [ngTemplateOutlet]="portraitRows" />
+  <ng-container [ngTemplateOutlet]="balloonRows" />
+} @else {
+  <ng-container [ngTemplateOutlet]="balloonRows" />
+  <ng-container [ngTemplateOutlet]="portraitRows" />
+}
+
+<ng-template #balloonRows>
+  <div class="text-ui-muted mb-1 flex items-baseline justify-between gap-2 text-[11px] font-semibold">
+    <span>{{ 'feature.visualNovel.emote.shape' | transloco }}</span>
+    @if (balloonNote()) {
+      <span class="text-ui-dim text-[10px] font-normal">{{ balloonNote() }}</span>
+    }
+  </div>
+  <div class="mb-2 grid grid-cols-4 gap-1" data-testid="staging-shapes">
+    @for (option of shapes; track option) {
+      <button type="button" [class]="choiceClass" [attr.aria-pressed]="shape() === option" (click)="shape.set(option)">
+        {{ 'feature.visualNovel.shape.' + option | transloco }}
+      </button>
+    }
+  </div>
+  <div class="text-ui-muted mb-1 text-[11px] font-semibold">
+    {{ 'feature.visualNovel.emote.bubbleAnim' | transloco }}
+  </div>
+  <div class="mb-2 grid grid-cols-4 gap-1" data-testid="staging-bubble-animations">
+    @for (option of bubbleAnimations; track option) {
+      <button
+        type="button"
+        [class]="choiceClass"
+        [attr.aria-pressed]="bubbleAnimation() === option"
+        (click)="bubbleAnimation.set(option)"
+      >
+        {{ 'feature.visualNovel.bubbleAnim.' + option | transloco }}
+      </button>
+    }
+  </div>
+</ng-template>
+
+<ng-template #portraitRows>
+  <div class="text-ui-muted mb-1 text-[11px] font-semibold">
+    {{ 'feature.visualNovel.emote.portraitAnim' | transloco }}
+  </div>
+  <div class="mb-2 grid grid-cols-4 gap-1" data-testid="staging-portrait-emotes">
+    @for (option of portraitEmotes; track option) {
+      <button
+        type="button"
+        [class]="choiceClass"
+        [attr.aria-pressed]="portraitEmote() === option"
+        (click)="portraitEmote.set(option)"
+      >
+        {{ 'feature.visualNovel.portraitEmote.' + option | transloco }}
+      </button>
+    }
+  </div>
+  <div class="text-ui-muted mb-1 text-[11px] font-semibold">
+    {{ 'feature.visualNovel.emote.mark' | transloco }}
+  </div>
+  <div class="mb-2 grid grid-cols-4 gap-1" data-testid="staging-emotion-marks">
+    @for (option of emotionMarks; track option) {
+      <button
+        type="button"
+        [class]="choiceClass"
+        [attr.aria-pressed]="emotionMark() === option"
+        (click)="emotionMark.set(option)"
+      >
+        @if (option === 'none') {
+          {{ 'feature.visualNovel.portraitEmote.none' | transloco }}
+        } @else {
+          {{ emotionMarkLabel(option) }}
+        }
+      </button>
+    }
+  </div>
+</ng-template>

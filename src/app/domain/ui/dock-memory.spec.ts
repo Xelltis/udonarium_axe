@@ -154,6 +154,23 @@ describe('rememberDocks', () => {
     expect(rememberDocks(folded, { panels: [], tools: [['gmToolbar', BAR]] }).tools.gmToolbar).toEqual(BAR);
   });
 
+  it('remembers a kind seen several times where one of them is docked, whatever order they are seen in', () => {
+    const moved = { ...CHAT, side: 'left' } as const;
+
+    for (const panels of [
+      [
+        ['chatWindow', moved],
+        ['chatWindow', null],
+      ],
+      [
+        ['chatWindow', null],
+        ['chatWindow', moved],
+      ],
+    ] as const) {
+      expect(rememberDocks(memory, { panels, tools: [] }).panels.chatWindow).toEqual(moved);
+    }
+  });
+
   it('forgets each one seen floating', () => {
     const next = rememberDocks(memory, { panels: [['chatWindow', null]], tools: [['gmToolbar', null]] });
 

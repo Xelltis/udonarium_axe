@@ -1,11 +1,5 @@
-import {
-  FEATURE_SECTION_ICONS,
-  FEATURE_SECTIONS,
-  featureEntriesIn,
-  featureSectionKey,
-} from '@axe/domain/ui/feature-catalog';
-import { menuCommandFits, menuCommandOf, MenuSurface, ToolbarScene } from '@axe/domain/ui/menu-command';
-import { MenuGroup, MenuItem, MenuLayout, MenuLayouts, MenuNode } from '@axe/domain/ui/menu-layout';
+import { MenuSurface, ToolbarScene } from '@axe/domain/ui/menu-command';
+import { MenuGroup, MenuItem, MenuLayout, MenuLayouts } from '@axe/domain/ui/menu-layout';
 
 function item(command: string): MenuItem {
   return { id: command, command };
@@ -15,42 +9,118 @@ function group(id: string, icon: string, labelKey: string, commands: readonly st
   return { id, icon, labelKey, items: commands.map(item) };
 }
 
-/** What the menu keeps on its first lines, outside every group: what is opened in every session. */
-const FAB_HEAD = ['peerMenu', 'chat', 'roomSettings'];
-
-/** What the menu keeps on its last lines, outside every group: the way to the rest, and to the AI. */
-const FAB_TAIL = ['aiLink', 'featureGuide', 'buttonGuide'];
-
 /**
- * What no menu comes with, to be put on one by whoever wants it: the choices of how a table seen
- * from straight above is shown, which the tabletop display sets.
- */
-const ON_NO_MENU = ['topDownNorthUp', 'topDownBare', 'topDownLabelsBelow'];
-
-/**
- * The menu as it comes, made from the guide to the features rather than listed by hand.
+ * The drawer as it has always been.
  *
- * Its groups are the guide's sections, in the guide's order and under the guide's names, and a
- * command goes in the group of the section its entry stands in, so each is found under the same
- * heading in the menu, in the guide and in the manual. Every command a menu can hold is in it once,
- * but for what no menu comes with, though a seat is still shown only what it is offered. A section
- * left with one command stands as that command rather than as a group of one, and one left with none
- * is left out.
+ * Who is here and what is being said come first, then the room, the table's own tools gathered
+ * under one entry, what the game is played with, and what is put in front of the table. Saving and
+ * loading, the widgets and this screen's display follow, each a small menu of its own, then the AI,
+ * and last of all the guide to everything the app can do and the way to have every button say what
+ * it is. What came later to a small menu stands after what it has always held, so a hand that knows
+ * the drawer finds everything where it was.
+ *
+ * Every command the drawer can hold is in it once, but for the choices of how a table seen from
+ * straight above is shown, which the tabletop display sets and which no menu comes with.
  */
-function fabLayout(): MenuLayout {
-  const kept = new Set([...FAB_HEAD, ...FAB_TAIL, ...ON_NO_MENU]);
-  const sections = FEATURE_SECTIONS.flatMap((section): MenuNode[] => {
-    const commands = featureEntriesIn(section)
-      .flatMap((entry) => entry.commands)
-      .filter((key) => !kept.has(key) && menuCommandFits(menuCommandOf(key)!, 'fab'));
-    if (commands.length === 0) return [];
-    if (commands.length === 1) return [item(commands[0])];
-    return [group(section, FEATURE_SECTION_ICONS[section], featureSectionKey(section), commands)];
-  });
-  return { nodes: [...FAB_HEAD.map(item), ...sections, ...FAB_TAIL.map(item)] };
-}
-
-const FAB: MenuLayout = fabLayout();
+const FAB: MenuLayout = {
+  nodes: [
+    item('peerMenu'),
+    item('chat'),
+    item('roomSettings'),
+    group('table', 'table_restaurant', 'app.fab.table', [
+      'tableSetting',
+      'scene',
+      'mapEditor',
+      'dungeonGenerator',
+      'tabletopDisplay',
+      'visualNovel',
+      'firstPersonView',
+      'ruler',
+      'darkness',
+      'fog',
+      'groundBrush',
+      'objectList',
+      'partyList',
+    ]),
+    group('gameResources', 'backpack', 'app.fab.gameResources', [
+      'inventory',
+      'characterRoster',
+      'buffManager',
+      'statusAilment',
+      'diceTableSetting',
+      'handRail',
+      'handOverview',
+      'characterGenerator',
+      'ownedCharacters',
+      'npcBar',
+      'targetList',
+      'turnNext',
+      'turnPrev',
+      'releaseOwnership',
+      'myDice',
+      'chohan',
+    ]),
+    group('media', 'movie', 'app.fab.media', [
+      'images',
+      'models',
+      'jukebox',
+      'cutIn',
+      'effectLibrary',
+      'battleCutIn',
+      'scenarioText',
+    ]),
+    group('saveLoad', 'sd_storage', 'app.fab.saveLoad', [
+      'save',
+      'zipLoad',
+      'importCharacter',
+      'startRoomKeep',
+      'startRoomForget',
+      'roomSnapshot',
+      'replay',
+    ]),
+    group('widgets', 'widgets', 'app.fab.widgets', [
+      'widgetPlToolbar',
+      'widgetGmToolbar',
+      'widgetClock',
+      'widgetGameClock',
+      'widgetCompass',
+      'widgetRecording',
+      'widgetConnectionQuality',
+      'widgetMiniPlayer',
+      'widgetHotbar',
+      'widgetPlaceDock',
+    ]),
+    group('display', 'display_settings', 'app.fab.display', [
+      'viewMode',
+      'theme',
+      'skin',
+      'soundSettings',
+      'motion',
+      'turnFocus',
+      'viewGather',
+      'pieceActions',
+      'toolbarFollowsTurn',
+      'renderLite',
+      'tableQuality',
+      'language',
+      'denseLayout',
+      'docking',
+      'menuEditor',
+      'panelLayouts',
+      'useMobileLayout',
+      'nameLabels',
+      'resourceBars',
+      'buffs',
+      'speechBubbles',
+      'buffView',
+      'buffIconSize',
+    ]),
+    item('aiLink'),
+    item('aiGm'),
+    item('featureGuide'),
+    item('buttonGuide'),
+  ],
+};
 
 /** The master's bar as it has always been, the things that draw themselves among it. */
 const GM_TOOLBAR: MenuLayout = {

@@ -47,10 +47,6 @@ export async function prepare(page: Page) {
     localStorage.setItem('ui-feature-guide-seen', 'seen');
     localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: false }));
     localStorage.setItem('ui-menu-state', JSON.stringify({ open: true, narrow: true, pinned: false }));
-    localStorage.setItem(
-      'ui-tools-settled',
-      '["clock","compass","connectionQuality","fab","gameClock","gmToolbar","handRail","hotbar","miniPlayer","plToolbar","placeDock","vote"]'
-    );
     localStorage.removeItem('ui-widget-layout');
   });
   await waitAppReady(page);
@@ -421,6 +417,8 @@ export interface SnapOptions {
   animationAt?: number;
   /** How long a picture may take to settle; a large 3D board rasterised in software takes seconds per shot. */
   timeout?: number;
+  /** The part of the page shot, for a scene that is all the shot is about, as a panel's own picture. */
+  clip?: { x: number; y: number; width: number; height: number };
 }
 
 export async function snap(page: Page, name: string, options: SnapOptions = {}) {

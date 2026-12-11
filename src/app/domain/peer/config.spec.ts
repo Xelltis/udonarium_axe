@@ -932,6 +932,68 @@ describe('Config', () => {
     });
   });
 
+  describe('the chō-han table', () => {
+    const attributesOf = (syncData: unknown) => (syncData as { attributes: Record<string, unknown> }).attributes;
+
+    it('dresses the table in the default way and lets characters be staked until the room says otherwise', () => {
+      expect(Config.instance.chohanLook).toBe('wa');
+      expect(Config.instance.chohanItemStakes).toBe(true);
+    });
+
+    it('keeps what the room chose', () => {
+      Config.instance.chohanLook = 'casino';
+      Config.instance.chohanItemStakes = false;
+
+      expect(Config.instance.chohanLook).toBe('casino');
+      expect(Config.instance.chohanItemStakes).toBe(false);
+    });
+
+    it('writes the defaults as empty, the same as a room that never chose', () => {
+      Config.instance.chohanLook = 'neon';
+      Config.instance.chohanItemStakes = false;
+
+      Config.instance.chohanLook = 'wa';
+      Config.instance.chohanItemStakes = true;
+
+      expect(Config.instance.getAttribute('_chohanLook')).toBe('');
+      expect(Config.instance.getAttribute('_chohanItemStakes')).toBe('');
+    });
+
+    it('reads what a loaded room carries, and takes what it does not know as the default', () => {
+      Config.instance.setAttribute('_chohanLook', 'pirate');
+      Config.instance.setAttribute('_chohanItemStakes', 'off');
+      expect(Config.instance.chohanLook).toBe('pirate');
+      expect(Config.instance.chohanItemStakes).toBe(false);
+
+      Config.instance.setAttribute('_chohanLook', 'moon');
+      expect(Config.instance.chohanLook).toBe('wa');
+    });
+
+    it('falls back to the defaults in a room from an older build, which carries neither attribute', () => {
+      Config.instance.chohanLook = 'court';
+      Config.instance.chohanItemStakes = false;
+
+      Config.instance.removeAttribute('_chohanLook');
+      Config.instance.removeAttribute('_chohanItemStakes');
+
+      expect(Config.instance.chohanLook).toBe('wa');
+      expect(Config.instance.chohanItemStakes).toBe(true);
+    });
+
+    it('keeps the choice when an older peer writes the config back with the attributes it was sent', () => {
+      Config.instance.chohanLook = 'festival';
+      Config.instance.chohanItemStakes = false;
+      const echoed = Config.instance.toContext();
+      attributesOf(echoed.syncData)['_defaultDiceBot'] = 'Cthulhu7th';
+      echoed.majorVersion += 1;
+
+      Config.instance.apply(echoed);
+
+      expect(Config.instance.chohanLook).toBe('festival');
+      expect(Config.instance.chohanItemStakes).toBe(false);
+    });
+  });
+
   describe('system avatar', () => {
     it('starts with no picture of its own', () => {
       expect(Config.instance.systemAvatarIdentifier).toBe('');

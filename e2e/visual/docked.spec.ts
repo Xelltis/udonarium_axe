@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, dragDockEdge, openPanel } from '../helpers';
+import { chatInput, closeFabMenu, dragDockEdge, openPanel } from '../helpers';
 import { closePanels, freeze, prepare, settle, snap } from './fixtures';
 
 /**
@@ -100,4 +100,40 @@ test('a column put away is drawn as a strip naming its panels down it, and a ban
   await freeze(page);
   await settle(page, 400);
   await snap(page, 'docked-strips');
+});
+
+test('a line staged with a jump and a mark stands its speaker on the stage at the foot of the table, the mark on its balloon', async ({
+  page,
+}) => {
+  await prepare(page);
+  await closePanels(page);
+  await openPanel(page, 'チャット');
+  await closeFabMenu(page);
+  const chat = frameOf(page, 'chat-window');
+  await expect(chat).toBeVisible({ timeout: 10000 });
+  await dockPanel(page, chat, { x: 4, y: 360 });
+  await expect.poll(async () => (await chat.boundingBox())?.x).toBe(ISLAND_GAP);
+  await chat.getByTestId('chat-input-speaker').click();
+  await page
+    .getByTestId('chat-input-speakers')
+    .getByTestId('chat-pick-list-row')
+    .filter({ has: page.getByTestId('chat-pick-list-name').getByText('モンスターA', { exact: true }) })
+    .click();
+  await expect(chat.getByTestId('chat-input-speaker-name')).toHaveText('モンスターA');
+
+  const button = chat.getByTestId('chat-input-staging');
+  await button.click();
+  const panel = page.getByTestId('chat-input-staging-panel');
+  await panel.getByTestId('staging-portrait-emotes').getByRole('button', { name: 'ジャンプ', exact: true }).click();
+  await panel.getByTestId('staging-emotion-marks').getByRole('button', { name: '！', exact: true }).click();
+  await button.click();
+  await expect(panel).toBeHidden();
+  const input = chatInput(chat);
+  await input.fill('行くぞ');
+  await freeze(page);
+  await input.press('Enter');
+  await settle(page, 1200);
+
+  await expect(page.getByTestId('portrait-stage-balloon').getByTestId('portrait-emotion-mark')).toHaveText('！');
+  await snap(page, 'docked-chat-staged-line');
 });

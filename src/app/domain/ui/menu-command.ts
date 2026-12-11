@@ -119,6 +119,7 @@ export const MENU_TOGGLES = [
   'topDownBare',
   'topDownLabelsBelow',
   'denseLayout',
+  'docking',
   'widgetPlToolbar',
   'widgetGmToolbar',
   'widgetClock',
@@ -354,6 +355,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('aiGm', 'support_agent', 'aiGm', 'feature.aiGm.title', { audience: 'gameMaster', testId: 'fab-ai-gm' }),
   panel('diceTableSetting', 'casino', 'diceTableSetting', 'feature.dice.tableSetting.title'),
   panel('myDice', 'format_paint', 'myDice', 'feature.dice.myDice.title', { audience: 'playing' }),
+  panel('chohan', 'toll', 'chohan', 'feature.chohan.title'),
   panel('images', 'photo_library', 'fileStorage', 'app.fab.images'),
   panel('models', 'view_in_ar', 'modelLibrary', 'app.fab.models'),
   panel('jukebox', 'queue_music', 'jukebox', 'app.fab.jukebox'),
@@ -419,6 +421,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     dims: true,
   }),
   toggle('denseLayout', 'density_medium', 'app.fab.denseOff', { testId: 'seat-dense-layout', stays: true }),
+  toggle('docking', 'view_sidebar', 'app.fab.dockingOn', { testId: 'seat-docking', stays: true }),
   widget('widgetPlToolbar', 'person', 'app.fab.plTools', { audience: 'player', testId: 'seat-widget-plToolbar' }),
   widget('widgetGmToolbar', 'shield', 'app.fab.gmTools', {
     audience: 'gameMaster',
@@ -598,7 +601,7 @@ export function menuLabelWithoutAside(label: string): string {
 /**
  * The commands for things the small-screen layout does not draw: the widgets that stand over the
  * table of a wide screen, the toolbars, the shelf in the master's toolbar, and the settings of
- * those, the dense layout of a wide screen among them. There they would switch something that is
+ * those, the dense layout and the docking of a wide screen among them. There they would switch something that is
  * not there, so the menus do not offer them.
  */
 export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
@@ -614,4 +617,5 @@ export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'toolbarFollowsTurn',
   'panelLayouts',
   'denseLayout',
+  'docking',
 ]);

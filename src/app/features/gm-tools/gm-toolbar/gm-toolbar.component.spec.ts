@@ -317,17 +317,19 @@ describe('GmToolbarComponent', () => {
     expect(open).toHaveBeenCalledWith('inventory');
   });
 
-  it('presses the inventory’s button, or opens one more with Shift held or from the button’s menu', () => {
+  it('presses a panel’s button, or opens one more with Shift held or from the button’s menu', () => {
     const roomPanels = TestBed.inject(RoomPanelService);
     const pressed = vi.spyOn(roomPanels, 'press').mockImplementation(() => undefined);
     PeerCursor.myCursor ??= Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
     fixture.detectChanges();
-    const button = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('ui-icon-button button')).find(
-      (held) => held.querySelector('i')?.textContent?.trim() === 'folder_shared'
-    )!;
+    const buttonOf = (icon: string) =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('ui-icon-button button')).find(
+        (held) => held.querySelector('i')?.textContent?.trim() === icon
+      )!;
+    const parties = buttonOf('group_work');
 
-    button.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
-    expect(pressed).toHaveBeenLastCalledWith('inventory', { another: true });
+    parties.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    expect(pressed).toHaveBeenLastCalledWith('partyList', { another: true });
 
     const offered: { name: string; action?: () => void }[] = [];
     vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
@@ -335,8 +337,12 @@ describe('GmToolbarComponent', () => {
       actions: { name: string; action?: () => void }[]
     ) => offered.push(...actions)) as never);
     vi.spyOn(TestBed.inject(PointerDeviceService), 'isAllowedToOpenContextMenu', 'get').mockReturnValue(true);
-    button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    parties.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     expect(offered.map((action) => action.name)).toEqual(['もう1枚開く（Shift＋クリック）', 'ホットバーに入れる']);
+
+    offered.length = 0;
+    buttonOf('folder_shared').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(offered.map((action) => action.name)).toEqual(['ホットバーに入れる']);
   });
 
   it('opens and closes the non-player bar', () => {

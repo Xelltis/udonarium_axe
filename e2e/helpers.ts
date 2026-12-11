@@ -513,30 +513,36 @@ export async function whenScrollStops(page: Page): Promise<void> {
 }
 
 /**
- * The connection panel, opened from the menu where it is not open already: the app opens with it only
- * to welcome a browser opening it for the first time, which no page here is but where it asks to be.
+ * The connection panel, opened from the menu where it is not open already: the app opens with it
+ * beside the chat on a screen wide enough, but a spec may have put it away since.
  */
 export async function connectionPanel(page: Page): Promise<Locator> {
-  const panel = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
+  const panel = page.getByTestId('ui-panel').filter({ has: page.locator('peer-menu') });
   if (!(await panel.isVisible())) {
     await openPanel(page, '接続');
     await closeFabMenu(page);
   }
+  await panelAtRest(panel);
   return panel;
 }
 
 /**
  * Takes a seat from the connection panel, as the game master, a player or a guest, and puts the panel
- * away again where it was opened for it, so the screen is left as it was.
+ * away again, so it covers nothing of the table the spec goes on to work.
  */
 export async function takeSeat(page: Page, role: 'GM' | 'PL' | '見学'): Promise<void> {
-  const open = await page
-    .locator('ui-panel')
-    .filter({ has: page.locator('peer-menu') })
-    .isVisible();
   const panel = await connectionPanel(page);
   await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
-  if (open) return;
+  await putConnectionPanelAway(page);
+}
+
+/**
+ * Puts away the connection panel the app opens with on a wide screen, where it stands, for a spec
+ * that works the table or lays out the panels from the chat alone.
+ */
+export async function putConnectionPanelAway(page: Page): Promise<void> {
+  const panel = page.getByTestId('ui-panel').filter({ has: page.locator('peer-menu') });
+  if (!(await panel.isVisible())) return;
   await panel.getByTestId('panel-close').dispatchEvent('click');
   await expect(panel).toHaveCount(0);
 }
@@ -654,7 +660,7 @@ export async function openFabMenu(page: Page) {
 
 /** Opens Dungeondry Master mode from the menu, looking out of the first piece it offers, and answers the view. */
 export async function openFirstPersonView(page: Page): Promise<Locator> {
-  await (await openFabGroup(page, 'movement')).getByTestId('fab-entry-firstPersonView').click();
+  await (await openFabGroup(page, 'table')).getByTestId('fab-entry-firstPersonView').click();
   await page.locator('context-menu').last().locator('li').first().click();
   const view = page.locator('first-person-view');
   await expect(view.locator('[data-piece]').first()).toBeAttached({ timeout: 10000 });
@@ -674,20 +680,10 @@ export async function closeFabMenu(page: Page) {
 }
 
 /**
- * The small menus the FAB comes with, one for each section of the feature guide: 基本の操作,
- * キャラクター, テーブルに置く物, テーブルの環境, 移動と戦闘, 演出と音, GMの道具, 保存と記録 and
- * この画面の設定.
+ * The small menus the FAB comes with: テーブル関連, ゲームリソース, メディア, セーブ&ロード,
+ * ウィジェット and 表示.
  */
-export type FabGroup =
-  | 'basics'
-  | 'character'
-  | 'tableObjects'
-  | 'environment'
-  | 'movement'
-  | 'media'
-  | 'gmTools'
-  | 'records'
-  | 'screenSettings';
+export type FabGroup = 'table' | 'gameResources' | 'media' | 'saveLoad' | 'widgets' | 'display';
 
 /** Opens the FAB and one of its small menus, leaving it open where it already is. Returns the small menu. */
 export async function openFabGroup(page: Page, group: FabGroup): Promise<Locator> {
@@ -698,14 +694,19 @@ export async function openFabGroup(page: Page, group: FabGroup): Promise<Locator
   return menu;
 }
 
-/** Opens the FAB and its small menu この画面の設定, which holds this screen's own settings. */
-export function openScreenSettings(page: Page): Promise<Locator> {
-  return openFabGroup(page, 'screenSettings');
+/** Opens the FAB and its small menu 表示, which holds this screen's own display settings. */
+export function openSeatDisplay(page: Page): Promise<Locator> {
+  return openFabGroup(page, 'display');
 }
 
-/** Opens the FAB and its small menu 保存と記録, which holds saving and loading the room. */
+/** Opens the FAB and its small menu ウィジェット, which shows and hides the widgets. */
+export function openSeatWidgets(page: Page): Promise<Locator> {
+  return openFabGroup(page, 'widgets');
+}
+
+/** Opens the FAB and its small menu セーブ&ロード, which holds saving and loading the room. */
 export function openSaveLoad(page: Page): Promise<Locator> {
-  return openFabGroup(page, 'records');
+  return openFabGroup(page, 'saveLoad');
 }
 
 /**
@@ -766,12 +767,18 @@ export async function panelAtRest(within: Locator) {
  * has the window opened before it is pressed.
  */
 const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
-  basics: ['卓上ディスプレイ'],
-  character: ['インベントリ', '卓上のキャラクター', 'バフマネージャー', '状態異常'],
-  tableObjects: ['手札', '全員の手札', '3Dモデル'],
-  environment: ['テーブル設定'],
-  media: ['画像', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'ノベルモード'],
-  gmTools: ['シーン', 'シナリオテキスト', 'マップエディター', 'マップ生成'],
+  table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', '卓上ディスプレイ', 'ノベルモード'],
+  gameResources: [
+    'インベントリ',
+    '卓上のキャラクター',
+    'バフマネージャー',
+    '状態異常',
+    'ダイス表設定',
+    '手札',
+    '全員の手札',
+    '丁半',
+  ],
+  media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
 };
 
 /**
@@ -1052,6 +1059,8 @@ export const MENU_GROUP_OF: Readonly<Record<string, string>> = {
   積める数: '乗り物',
   技能がなくても乗れる: '乗り物',
   乗る高さ: '乗り物',
+  '卓のコマを全部、まとまりごとに並べる': 'コマを並べる',
+  重なっているコマをほどく: 'コマを並べる',
 };
 
 /**

@@ -20,6 +20,7 @@ import { sameSet } from '@axe/core/util/same-set';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
+import { resourceCatalogOf } from '@axe/domain/character/resource-catalog';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { aimedCount, type AimPick, type GatheredAim, readLineAimMarks } from '@axe/domain/chat/aim-set';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -45,7 +46,10 @@ import {
   scanChatSyntax,
   type TextRange,
 } from '@axe/domain/chat-syntax/chat-syntax';
+import { nearestName } from '@axe/domain/chat-syntax/near-name';
+import { writtenVariables } from '@axe/domain/chat-syntax/palette-variable-lint';
 import { DataElement } from '@axe/domain/data/data-element';
+import { findReferencedElement } from '@axe/domain/data/element-reference';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { checkRollLine, isSecretRollLine, rollableText, type RollCheck } from '@axe/domain/dice/dice-roll-line';
 import { DiceTable } from '@axe/domain/dice/dice-table';
@@ -215,7 +219,7 @@ export class ChatLintService {
   watch(source: ChatLintSource): ChatLintWatch {
     const mode = source.mode ?? 'chat';
     const scan = computed(() => scanChatSyntax(source.text(), mode));
-    const variables = computed(() => (mode === 'palette' ? this.variablesWritten(scan()) : null), {
+    const variables = computed(() => (mode === 'palette' ? writtenVariables(scan()) : null), {
       equal: sameVariables,
     });
     // A `{目標値}` may come in through a reference, as a palette's variable `//抵抗=2d6>={目標値}` brings it.
@@ -258,9 +262,10 @@ export class ChatLintService {
    */
   private contextOf(
     source: ChatLintSource,
-    scan: Signal<ChatSyntaxScan>,
+    scan: () => ChatSyntaxScan,
     variables: readonly PaletteVariable[] | null,
-    toBeat: Signal<number | null>
+    toBeat: Signal<number | null>,
+    filled = false
   ): ChatLintContext {
     this.systems.arrivals();
     this.objectChange.fileVersion();
@@ -324,12 +329,17 @@ export class ChatLintService {
     };
     const sent = (message: TextRange): string => {
       const line = scan().text.slice(message.from, message.to);
-      return source.mode === 'palette' ? line.replace(/\\n/g, '\n') : line;
+      const breaks = source.mode === 'palette' && !filled && scan().messages.some((said) => said.from === message.from);
+      return breaks ? line.replace(/\\n/g, '\n') : line;
     };
     const lineAt = (site: ReferenceSite) => {
-      const message = scan().messages.find((range) => range.from <= site.from && site.to <= range.to);
-      return message ? sent(message) : '';
+      const holds = (range: TextRange) => range.from <= site.from && site.to <= range.to;
+      const message =
+        scan().messages.find(holds) ?? writtenVariables(scan()).find((variable) => holds(variable.valueAt));
+      if (!message) return '';
+      return 'valueAt' in message ? message.value : sent(message);
     };
+    const own = () => variables ?? speaker?.chatPalette?.paletteVariables ?? [];
     const countAt = (site: ReferenceSite) => countFor(lineAt(site));
 
     return {
@@ -362,6 +372,20 @@ export class ChatLintService {
         return value === typed ? null : value;
       },
       speakerFilled: (text: string) => this.filled(text, speaker, undefined, variables, 'always'),
+      filledIn: (line: ChatSyntaxScan) => this.contextOf(source, () => line, variables, toBeat, true),
+      filled,
+      variables: own,
+      sheetHolds: (name: string) => {
+        const root = speaker?.rootDataElement;
+        return root != null && findReferencedElement(root, name) !== null;
+      },
+      nearName: (name: string) =>
+        speaker
+          ? nearestName(name, [
+              ...own().map((variable) => variable.name),
+              ...resourceCatalogOf([speaker]).map((entry) => entry.name),
+            ])
+          : null,
       portraits: () => this.portraitsOf(speaker),
       isChatCutIn: (name: string) => cutIns.some((cutIn) => cutIn.chatActivate && cutIn.name === name),
       stampAllowed: (stampId: string) => this.stampRules.allows('line', stampId),
@@ -477,17 +501,6 @@ export class ChatLintService {
     return holdsTargetNumber(
       this.filled(text, speaker instanceof GameCharacter ? speaker : null, undefined, variables, true)
     );
-  }
-
-  /** The variables a palette being written sets, read from what is written rather than what was kept. */
-  private variablesWritten(scan: ChatSyntaxScan): PaletteVariable[] {
-    const variables: PaletteVariable[] = [];
-    for (const span of scan.spans) {
-      if (span.kind !== 'paletteVariable') continue;
-      const value = span.parts.find((part) => part.role === 'amount');
-      variables.push({ name: span.name, value: value ? scan.text.slice(value.from, value.to) : '' });
-    }
-    return variables;
   }
 
   private portraitsOf(speaker: GameCharacter | null): ImageNameEntry[] {

@@ -1,11 +1,14 @@
 import { TestBed } from '@angular/core/testing';
+import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { SPREAD_GAP_PX } from '@axe/domain/ui/tool-spread';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
-import { DOCKED_TOOL_ATTRIBUTE } from '@axe/ui/directives/tool-dock.directive';
 import { TableToolSpread } from '@axe/ui/table-tool-spread';
 import {
   DRAGGED_ATTRIBUTE,
   PUT_BY_HAND_ATTRIBUTE,
+  SPREAD_LEAST_ATTRIBUTE,
+  SPREAD_SCROLL_ATTRIBUTE,
   TABLE_ANCHOR_ATTRIBUTE,
   TOOLBAR_ATTRIBUTE,
 } from '@axe/ui/tool-spread-marks';
@@ -26,6 +29,7 @@ describe('TableToolSpread', () => {
     tools.splice(0).forEach((tool) => tool.remove());
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
+    localStorage.removeItem(STORAGE_KEYS.docking);
   });
 
   /** A tool standing where the directives placing it drew it, drawn as the spreading moves it. */
@@ -65,58 +69,77 @@ describe('TableToolSpread', () => {
     expect(drawnIn.style.translate).toBe(`0px ${100 + SPREAD_GAP_PX - 50}px`);
   });
 
-  it('moves nothing while nothing is docked, and draws back up what it moved once the panels are gone', () => {
-    dockStandIns({ right: 660 });
+  it('moves a tool past another with nothing docked as well, and with docking turned off in this browser', () => {
     tool(0, 0, 300, 100, PUT_BY_HAND_ATTRIBUTE);
     const drawnIn = tool(0, 50, 300, 100);
     spread.spread();
+    expect(drawnIn.style.translate).toBe(`0px ${100 + SPREAD_GAP_PX - 50}px`);
 
-    dockStandIns({});
+    drawnIn.style.translate = '';
+    TestBed.inject(DockingChoiceService).set(false);
     TestBed.tick();
-    spread.spread();
-
-    expect(drawnIn.style.translate).toBe('');
-  });
-
-  it('leaves out a tool docked at an edge and one being dragged', () => {
-    dockStandIns({ right: 660 });
-    tool(0, 0, 300, 100, PUT_BY_HAND_ATTRIBUTE);
-    const docked = tool(0, 50, 300, 100, DOCKED_TOOL_ATTRIBUTE);
-    const dragged = tool(0, 50, 300, 100, DRAGGED_ATTRIBUTE);
-
-    spread.spread();
-
-    expect(docked.style.translate).toBe('');
-    expect(dragged.style.translate).toBe('');
-  });
-
-  it('reads where a tool it has moved stands from below the moving, so that spreading again moves it no further', () => {
-    dockStandIns({ right: 660 });
-    tool(0, 0, 300, 100, PUT_BY_HAND_ATTRIBUTE);
-    const drawnIn = tool(0, 50, 300, 100);
-
-    spread.spread();
     spread.spread();
 
     expect(drawnIn.style.translate).toBe(`0px ${100 + SPREAD_GAP_PX - 50}px`);
   });
 
-  it('draws a tool moved by whole pixels, however far a fraction of a pixel puts it', () => {
-    dockStandIns({ right: 660 });
+  it('draws a tool back where it stands once the one it was drawn past is gone', () => {
     tool(0, 0, 300, 100, PUT_BY_HAND_ATTRIBUTE);
-    const drawnIn = tool(0, 50.25, 300, 100);
+    const drawnIn = tool(0, 50, 300, 100);
+    spread.spread();
+
+    letGo.shift()!();
+    spread.spread();
+
+    expect(drawnIn.style.translate).toBe('');
+  });
+
+  it('draws a toolbar that comes over the menu across past it, and the widget it then comes over down past it', () => {
+    tool(78, 12, 288, 616, TABLE_ANCHOR_ATTRIBUTE);
+    const bar = tool(308, 8, 824, 46, TOOLBAR_ATTRIBUTE);
+    const player = tool(1103, 40, 300, 99);
 
     spread.spread();
 
-    expect(drawnIn.style.translate).toBe(`0px ${Math.round(100 + SPREAD_GAP_PX - 50.25)}px`);
+    expect(bar.style.translate).toBe(`${366 + SPREAD_GAP_PX - 308}px 0px`);
+    expect(player.style.translate).toBe(`0px ${54 + SPREAD_GAP_PX - 40}px`);
+    expect(spread.toolbars()).toEqual([expect.objectContaining({ left: 366 + SPREAD_GAP_PX, top: 8 })]);
   });
 
-  it('waits on no frame while nothing is docked, no panel stands and no tool is drawn moved', () => {
-    vi.useFakeTimers();
-    tool(0, 0, 300, 100, PUT_BY_HAND_ATTRIBUTE);
-    tool(0, 50, 300, 100);
+  it('draws a tool whose content scrolls as high as the room left below it, and as high as it stands once there is room', () => {
+    tool(1000, 160, 240, 100, PUT_BY_HAND_ATTRIBUTE);
+    const dock = tool(1100, 232, 136, 640);
+    const drawnHigh = () => Number.parseFloat(dock.style.maxHeight) || 640;
+    vi.spyOn(dock, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(1100, 232 + (Number.parseFloat(dock.style.translate.split(' ')[1]) || 0), 136, drawnHigh())
+    );
+    dock.setAttribute(SPREAD_LEAST_ATTRIBUTE, '160');
+    const tiles = document.createElement('div');
+    tiles.setAttribute(SPREAD_SCROLL_ATTRIBUTE, '');
+    Object.defineProperty(tiles, 'scrollHeight', { get: () => 600 });
+    Object.defineProperty(tiles, 'clientHeight', { get: () => 600 - (640 - drawnHigh()) });
+    dock.append(tiles);
 
+    spread.spread();
+    spread.spread();
+
+    expect(dock.style.translate).toBe(`0px ${260 + SPREAD_GAP_PX - 232}px`);
+    expect(dock.style.maxHeight).toBe(`${900 - SPREAD_GAP_PX - 268}px`);
+
+    letGo.shift()!();
+    spread.spread();
+
+    expect(dock.style.translate).toBe('');
+    expect(dock.style.maxHeight).toBe('');
+  });
+
+  it('waits on no frame while nothing is docked, no panel stands, one tool stands alone and none is drawn moved', () => {
+    vi.useFakeTimers();
+    tool(0, 0, 300, 100);
     expect(vi.getTimerCount()).toBe(0);
+
+    tool(0, 50, 300, 100);
+    expect(vi.getTimerCount()).toBe(1);
     vi.useRealTimers();
   });
 
@@ -177,9 +200,7 @@ describe('TableToolSpread', () => {
       spread.spread();
 
       expect(bar.style.translate).toBe('');
-      expect(spread.toolbars()).toEqual([
-        { id: expect.any(Number), left: 100, top: 60, width: 600, height: 46, fixed: false },
-      ]);
+      expect(spread.toolbars()).toEqual([expect.objectContaining({ left: 100, top: 60, width: 600, height: 46 })]);
     });
 
     it('leaves out a panel docked, being dragged or taking no room', () => {

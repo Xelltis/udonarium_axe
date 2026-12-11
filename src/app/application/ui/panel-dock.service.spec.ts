@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PanelDockService, TABLE_LEFT_PROPERTY, TABLE_RIGHT_PROPERTY } from '@axe/application/ui/panel-dock.service';
 import {
@@ -24,6 +25,7 @@ const GAPS = 2 * DOCK_ISLAND_GAP_PX;
 describe('PanelDockService', () => {
   const compact = signal(false);
   const overlay = signal(false);
+  const chosen = signal(true);
 
   function setup(width = 1280, height = 800, loader: (() => Promise<PanelDockDriver>) | null = null): PanelDockService {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width);
@@ -32,6 +34,7 @@ describe('PanelDockService', () => {
       providers: [
         { provide: ViewportService, useValue: { isCompact: compact } },
         { provide: OverlayModeService, useValue: { active: overlay } },
+        { provide: DockingChoiceService, useValue: { chosen } },
         { provide: PANEL_DOCK_DRIVER_LOADER, useValue: loader },
       ],
     });
@@ -73,6 +76,7 @@ describe('PanelDockService', () => {
   afterEach(() => {
     compact.set(false);
     overlay.set(false);
+    chosen.set(true);
     TestBed.resetTestingModule();
     document.documentElement.style.removeProperty(TABLE_LEFT_PROPERTY);
     document.documentElement.style.removeProperty(TABLE_RIGHT_PROPERTY);
@@ -286,6 +290,7 @@ describe('PanelDockService', () => {
     TestBed.tick();
 
     expect(dock.allowed()).toBe(false);
+    expect(dock.roomy()).toBe(false);
     expect(dock.tableRange().left).toBe(0);
     expect(written().left).toBe('');
 
@@ -301,8 +306,26 @@ describe('PanelDockService', () => {
     frameOf(dock).dockAt('left', 300);
 
     expect(dock.allowed()).toBe(false);
+    expect(dock.roomy()).toBe(false);
     expect(dock.docked()).toBe(false);
     expect(dock.tableRange().width).toBe(1280);
+  });
+
+  it('draws no column where this browser turned docking off, and draws it again once turned on', () => {
+    const dock = setup();
+    frameOf(dock).dockAt('left', 300);
+    chosen.set(false);
+    TestBed.tick();
+
+    expect(dock.allowed()).toBe(false);
+    expect(dock.roomy()).toBe(true);
+    expect(dock.docked()).toBe(false);
+    expect(dock.tableRange().width).toBe(1280);
+
+    chosen.set(true);
+    TestBed.tick();
+    expect(dock.allowed()).toBe(true);
+    expect(dock.tableRange().left).toBe(300 + GAPS);
   });
 
   it('draws no column on a window narrower than docking is offered on', () => {

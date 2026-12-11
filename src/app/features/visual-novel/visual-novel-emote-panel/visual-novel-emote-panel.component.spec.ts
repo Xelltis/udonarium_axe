@@ -51,8 +51,10 @@ describe('VisualNovelEmotePanelComponent', () => {
     expect(selection.hasSelection()).toBe(false);
   });
 
-  it('shows a mark as its glyph and says nothing for none', () => {
-    expect(component.emotionMarkLabel('anger')).toBe('💢');
-    expect(component.emotionMarkLabel('none')).toBe('');
+  it('writes a mark pressed in its rows where the screen that sends will read it', () => {
+    const marks = fixture.nativeElement.querySelectorAll('[data-testid="staging-emotion-marks"] button');
+    const anger = [...marks].find((button) => (button as HTMLElement).textContent?.trim() === '💢') as HTMLElement;
+    anger.click();
+    expect(selection.emotionMark()).toBe('anger');
   });
 });

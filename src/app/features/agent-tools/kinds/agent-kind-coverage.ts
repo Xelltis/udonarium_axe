@@ -111,6 +111,10 @@ export const AGENT_KIND_COVERAGE: Readonly<Record<string, AgentKindCoverage>> = 
   PeerCursor: { by: 'none', why: "A seat's own presence in the room, which each seat keeps for itself." },
   node: { by: 'none', why: 'The kind every synced thing is made from; nothing in a room is a bare node.' },
   TabletopObject: { by: 'none', why: 'The kind every thing on the table is made from; nothing is a bare one.' },
+  'chohan-table': {
+    by: 'none',
+    why: 'A game of chance the people at the table play between themselves while they wait, kept out of the session and its saves.',
+  },
   'reload-check': {
     by: 'none',
     why: 'The question asked before a room is loaded over this one, answered by the person.',

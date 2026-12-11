@@ -7,6 +7,7 @@ import { Network } from '@axe/core/network/network';
 import { ReplayDetailLevel } from '@axe/domain/replay/replay-event';
 import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/replay-indicator.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolSpread } from '@axe/ui/table-tool-spread';
 import { TABLE_ANCHOR_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 
 describe('ReplayIndicatorComponent', () => {
@@ -85,13 +86,15 @@ describe('ReplayIndicatorComponent', () => {
     expect(pill()).toBeNull();
   });
 
-  it('stands at the top right of the table as a place the floating tools keep out of the way of', async () => {
+  it("stands at the top right of the table, among the floating tools that keep out of one another's way", async () => {
+    const register = vi.spyOn(TableToolSpread.prototype, 'register');
     await setup();
     const box = pill()!.parentElement!;
 
     expect(box.classList).toContain('table-top-2');
     expect(box.classList).toContain('table-right-2');
-    expect(pill()!.hasAttribute(TABLE_ANCHOR_ATTRIBUTE)).toBe(true);
+    expect(register).toHaveBeenCalledWith(box);
+    expect(box.hasAttribute(TABLE_ANCHOR_ATTRIBUTE)).toBe(false);
   });
 
   it('offers nothing until it is pressed', async () => {

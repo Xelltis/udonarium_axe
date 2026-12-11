@@ -1,6 +1,7 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { Solid, solidOf } from '@axe/domain/tabletop/solid/solid';
 import type { TableWorldSolid } from '@axe/domain/tabletop/world/table-solids';
+import { LINES_OVER_ALL } from '@axe/infrastructure/table-3d/floor-order';
 import { geometryOf, SolidLayer } from '@axe/infrastructure/table-3d/solid-layer';
 import { Box3, type Mesh } from 'three/webgpu';
 
@@ -81,5 +82,31 @@ describe('SolidLayer', () => {
     expect((edges.material as { opacity: number }).opacity).toBe(0.8);
     layer.dispose();
     expect(layer.count).toBe(0);
+  });
+
+  it('draws a guide laid on the floor and the edges of a solid ahead of all that lies on the floor', () => {
+    const layer = new SolidLayer();
+    layer.set([drawn('a', solid({}))]);
+    layer.setGuides([
+      {
+        id: 'ruler',
+        segments: [
+          [
+            { x: 0, y: 0, z: 0 },
+            { x: 100, y: 0, z: 0 },
+          ],
+        ],
+        colour: '#ffec8c',
+        opacity: 1,
+        outline: { colour: '#1a1405', opacity: 0.75, widthPx: 7 },
+      },
+    ]);
+    const lines = [
+      (layer.group.children[0].children as Mesh[])[1],
+      ...layer.group.children.slice(1).flatMap((guide) => guide.children as Mesh[]),
+    ];
+    expect(lines).toHaveLength(3);
+    for (const line of lines) expect(line.material).toMatchObject(LINES_OVER_ALL);
+    layer.dispose();
   });
 });

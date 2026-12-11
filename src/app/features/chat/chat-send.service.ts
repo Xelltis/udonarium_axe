@@ -47,7 +47,7 @@ export class ChatSendService {
    * it; a stamp with words goes under them, the line going through all the rest as any line does.
    * A line that opens with a round command, `&T`, is said as the command, which moves the round,
    * and then as the rest (see `TurnChatCommandService.say`); the stamp, what the line answers and
-   * quotes, and the ticker go with the last of them said.
+   * quotes, the ticker and how the line is staged go with the last of them said.
    */
   send(tab: ChatTab | null, value: ChatOutgoing): void {
     if (!tab) return;
@@ -56,7 +56,9 @@ export class ChatSendService {
     this.turnCommands.say(value.text, value.sendFrom, tab, (text, last) =>
       this.sayLine(
         tab,
-        last ? { ...value, text } : { ...value, text, stamp: undefined, replyTo: '', quoteOf: '', toTicker: false }
+        last
+          ? { ...value, text }
+          : { ...value, text, stamp: undefined, replyTo: '', quoteOf: '', toTicker: false, vnEmote: undefined }
       )
     );
   }
@@ -108,7 +110,7 @@ export class ChatSendService {
       value.replyTo,
       value.quoteOf,
       { light: value.messBubbleLight ?? '', dark: value.messBubbleDark ?? '' },
-      undefined,
+      value.vnEmote,
       value.stamp,
       value.targetNumber
     );

@@ -51,6 +51,8 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
     'opens the drawer on whichever side of the menu button the screen has room',
   'features/mobile/mobile-shell/mobile-shell.component.ts': 'lays out a phone, where nothing is docked',
   'features/panels/panel-layout.service.ts': 'fits the saved window layouts to the screen',
+  'features/panels/room-panel.service.ts':
+    'places the panels that follow the welcome of a browser new to the app where the room opens with them',
   'features/tabletop/game-table/table-mouse-gesture.ts':
     'scrolls a page of the wheel by the height of the window, as the browser counts a page',
   'features/visual-novel/visual-novel-overlay/visual-novel-overlay.component.ts': 'covers the whole screen',

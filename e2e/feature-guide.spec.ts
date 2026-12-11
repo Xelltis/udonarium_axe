@@ -26,7 +26,8 @@ test.describe('the guide to the features', () => {
     const guide = page.locator('feature-guide-panel');
     await expect(guide).toBeVisible({ timeout: 10000 });
     await panelAtRest(guide);
-    await expect(page.locator('peer-menu')).toHaveCount(0);
+    await expect(page.getByTestId('welcome-head')).toHaveCount(0);
+    await expect(page.locator('peer-menu')).toBeVisible();
 
     await guide.getByTestId('feature-guide-search').fill('いんべんとり');
     await expect(guide.locator('[data-feature="notes"]')).toHaveCount(0);
@@ -36,10 +37,10 @@ test.describe('the guide to the features', () => {
     await waitAppReady(page);
     await expect(chatInput(page)).toBeVisible();
     await expect(page.locator('feature-guide-panel')).toHaveCount(0);
-    await expect(page.locator('peer-menu')).toHaveCount(0);
+    await expect(page.locator('peer-menu')).toBeVisible();
   });
 
-  test('lets a browser new to it start at once from the welcome, leaving the table clear beside the chat docked down the right', async ({
+  test('lets a browser new to it start at once from the welcome, the connection panel left in sight above the guide opened beside it, nothing docked', async ({
     page,
   }) => {
     await firstTimeHere(page);
@@ -48,10 +49,17 @@ test.describe('the guide to the features', () => {
 
     await page.getByTestId('welcome-start').click();
 
-    await expect(page.locator('peer-menu')).toHaveCount(0);
-    await expect(page.locator('feature-guide-panel')).toHaveCount(0);
-    const chat = page.locator('ui-panel').filter({ has: page.locator('chat-window') });
-    await expect(chat.locator('[data-panel-docked="right"]')).toHaveCount(1);
+    const guide = page.locator('feature-guide-panel');
+    await expect(guide).toBeVisible({ timeout: 10000 });
+    await panelAtRest(guide);
+    await expect(page.getByTestId('welcome-head')).toHaveCount(0);
+    const connection = page.getByTestId('ui-panel').filter({ has: page.locator('peer-menu') });
+    await expect(connection).toBeVisible();
+    await panelAtRest(connection);
+    const above = (await connection.boundingBox())!;
+    const below = (await page.getByTestId('ui-panel').filter({ has: guide }).boundingBox())!;
+    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+    await expect(page.locator('[data-panel-docked]')).toHaveCount(0);
   });
 
   test('heads the guide with the first steps of the seat: a step is marked by hand, its place is lit, and the list is put away and brought back', async ({

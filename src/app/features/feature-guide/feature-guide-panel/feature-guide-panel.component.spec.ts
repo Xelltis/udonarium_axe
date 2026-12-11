@@ -104,7 +104,9 @@ describe('FeatureGuidePanelComponent', () => {
     await openAs(PeerRole.GameMaster);
 
     expect(cardOf('notes').querySelector('[data-testid="feature-guide-way"]')?.textContent).toContain('共有メモを作成');
-    expect(cardOf('mapEditor').querySelector('[data-testid="feature-guide-place"]')?.textContent).toContain('GMの道具');
+    expect(cardOf('mapEditor').querySelector('[data-testid="feature-guide-place"]')?.textContent).toContain(
+      'テーブル関連'
+    );
     expect(cardOf('topDownLook').querySelector('[data-testid="feature-guide-unplaced"]')).toBeTruthy();
   });
 
@@ -114,7 +116,7 @@ describe('FeatureGuidePanelComponent', () => {
 
     (cardOf('mapEditor').querySelector('[data-testid="feature-guide-place"]') as HTMLElement).click();
 
-    expect(spotlight.shown()).toEqual({ surface: 'fab', item: 'mapEditor', group: 'gmTools' });
+    expect(spotlight.shown()).toEqual({ surface: 'fab', item: 'mapEditor', group: 'table' });
     spotlight.clear();
   });
 

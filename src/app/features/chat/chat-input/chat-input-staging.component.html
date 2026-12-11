@@ -1,0 +1,30 @@
+<div
+  #panel
+  popover="manual"
+  role="dialog"
+  data-testid="chat-input-staging-panel"
+  class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 border border-solid p-2.5"
+  [attr.aria-label]="'feature.chat.input.staging' | transloco"
+>
+  @if (open()) {
+    <div class="mb-1.5 flex items-center justify-between gap-2">
+      <span class="text-ui-dim text-[11px]">{{ 'feature.chat.input.stagingLead' | transloco }}</span>
+      <button
+        type="button"
+        data-testid="chat-input-staging-reset"
+        class="text-ui-dim hover:text-ui-accent cursor-pointer border-0 bg-transparent p-0 text-[11px] underline"
+        (click)="staging().reset()"
+      >
+        {{ 'feature.visualNovel.emote.reset' | transloco }}
+      </button>
+    </div>
+    <ui-staging-choices
+      [portraitFirst]="true"
+      [balloonNote]="'feature.chat.input.stagingBalloonNote' | transloco"
+      [(shape)]="staging().shape"
+      [(bubbleAnimation)]="staging().bubbleAnimation"
+      [(portraitEmote)]="staging().portraitEmote"
+      [(emotionMark)]="staging().emotionMark"
+    />
+  }
+</div>

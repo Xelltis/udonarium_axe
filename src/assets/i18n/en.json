@@ -1702,6 +1702,97 @@
         "trouble_removed": "The GM deleted this picture from the room."
       }
     },
+    "chohan": {
+      "title": "Chō-han",
+      "cho": "Chō",
+      "han": "Han",
+      "choHint": "even",
+      "hanHint": "odd",
+      "face_1": "1",
+      "face_2": "2",
+      "face_3": "3",
+      "face_4": "4",
+      "face_5": "5",
+      "face_6": "6",
+      "pointsUnit": "pts",
+      "you": "{{name}} (you)",
+      "dealerGone": "The dealer, who has left,",
+      "statusIdle": "No round is open",
+      "statusOpen": "{{dealer}} put the cup down · {{count}} bet so far",
+      "statusShown": "The round has been called",
+      "idleHint": "Shake the cup to open a round. Everyone in the room can then bet Chō or Han in this panel.",
+      "shake": "Shake the cup",
+      "shakeNext": "Shake the cup (next round)",
+      "bets": "Bets",
+      "noBets": "Nobody has bet yet",
+      "yourBet": "Your bet",
+      "side": "Chō or Han",
+      "stake": "Stake",
+      "stakePoints": "Points ({{points}})",
+      "stakeItem": "{{item}} ({{value}})",
+      "stakePointsShort": "Points",
+      "stakeItemShort": "{{character}}'s {{item}}",
+      "stakeGone": "a value now gone",
+      "amount": "Amount",
+      "amountAll": "All",
+      "bet": "Bet",
+      "rebet": "Change bet",
+      "withdraw": "Take back",
+      "call": "Call",
+      "sweep": "Sweep",
+      "callHint": "Whoever shook the cup calls or sweeps the round. If they have left the room, anyone can.",
+      "watchOnly": "From a watching seat you can watch the table without betting.",
+      "throwCall": "{{a}}·{{b}}, {{side}}",
+      "winners": "{{count}} who bet {{side}} win",
+      "noWinners": "Nobody bet {{side}}",
+      "void": "Void",
+      "history": "Past throws (newest first, last 10)",
+      "historyEmpty": "No throws yet",
+      "pointsNote": "Your points stay in this browser. At 0 points, a button here gives you 1,000 again.",
+      "refill": "Back to 1,000",
+      "resultNote": "Others' points live in their own browsers, so only the change shows. Character values are seen by the whole room, so the before and after show too.",
+      "look": "Dressing",
+      "lookFollowRoom": "Match the room ({{look}})",
+      "lookRoom": "Room's dressing",
+      "lookSetRoom": "Make this the room's dressing",
+      "lookSetRoomHint": "Anyone who hasn't chosen their own sees the table in the room's dressing.",
+      "looks": {
+        "wa": "Japanese gambling den",
+        "tavern": "Tavern table",
+        "casino": "Luxury casino",
+        "neon": "Neon back-alley casino",
+        "court": "Court salon",
+        "pirate": "Pirate ship deck",
+        "starship": "Starship lounge",
+        "festival": "Festival stall"
+      },
+      "stage": "Chō-han table",
+      "cupDown": "The cup is down",
+      "cupUp": "The cup is up",
+      "confirm": {
+        "title": "Stake a character's value",
+        "lead": "Stake {{amount}} of {{character}}'s “{{item}}” on {{side}}.",
+        "now": "Now",
+        "win": "If you win",
+        "lose": "If you lose",
+        "writes": "When the round is called, your browser rewrites {{character}}'s {{item}}. Everyone in the room sees the new value.",
+        "bounds": "You can stake up to the current value. The value never goes below 0.",
+        "voids": "If {{character}} or {{item}} is gone before the call, this bet is void.",
+        "ok": "Stake it",
+        "cancel": "Cancel"
+      },
+      "refusal": {
+        "guest": "Watching seats can't bet",
+        "missing": "The table isn't ready yet",
+        "open": "A round is already open",
+        "closed": "No round is open",
+        "notCaller": "Whoever shook the cup calls or sweeps the round",
+        "noAmount": "Bet at least 1",
+        "itemStakesOff": "This room doesn't allow staking character values",
+        "notYours": "You can stake values of your own pieces only",
+        "noItem": "That value is gone"
+      }
+    },
     "effect": {
       "title": "Effects",
       "panelTitle": "Effect library",
@@ -3083,6 +3174,17 @@
         "moveAllGraveyard": "Move all to graveyard",
         "clear": "Clear selection"
       },
+      "arrange": {
+        "title": "Line up pieces",
+        "selected": "Line up the {{count}} selected pieces from here",
+        "all": "Line up every piece on the table by group",
+        "shift": "Move overlapping pieces apart",
+        "arranged": "Lined up {{count}} piece(s)",
+        "shifted": "Moved {{count}} piece(s) apart",
+        "noRoom": "{{count}} found no room and stayed put",
+        "undo": "Undo",
+        "separator": ". "
+      },
       "action": {
         "createCharacter": "Create character",
         "createMask": "Create map mask",
@@ -4080,6 +4182,10 @@
       "diceStage_table": "On the table",
       "diceStage_both": "Both",
       "diceStageHint": "Chat rolls tumble in 3D and land on the numbers rolled. A secret roll shows on the roller's screen alone",
+      "chohanLook": "Chō-han dressing for the room",
+      "chohanLookHint": "Anyone who hasn't chosen their own sees the chō-han table in this dressing",
+      "chohanItemStakes": "Allow staking character values in chō-han",
+      "chohanItemStakesHint": "When off, bets are made with points only",
       "sectionSpeechBubbles": "Speech bubbles",
       "speechBubbles": "Show what characters say in a bubble over their pieces",
       "sectionTurnSound": "Turn sounds",
@@ -4802,6 +4908,10 @@
         "tools": "Input settings",
         "myDice": "My Dice",
         "stamp": "Put in a stamp",
+        "staging": "Staging",
+        "stagingChosen": "Staging: {{labels}}",
+        "stagingLead": "Goes with the next line",
+        "stagingBalloonNote": "Shown at the foot of the table and in novel mode",
         "bar": "Chat input tools",
         "colorSlot": "Colour {{n}}",
         "colors": "Speech colour",
@@ -4973,14 +5083,16 @@
         "portraitSize": "Portrait size",
         "portraitInWindow": "Show portrait inside window",
         "keepPortraitOutWindow": "Keep portrait outside window",
+        "portraitHop": "Portraits hop as their speaker speaks",
+        "portraitHopTooltip": "A character’s portrait hops once as they speak. A line staged with a portrait motion moves as chosen instead. Kept on this device only",
         "sectionSimple": "Simple view",
         "showTime": "Show time",
         "showUserId": "Show ID",
         "sectionScroll": "Scroll",
         "autoFollowScroll": "Auto-follow latest message",
         "autoFollowScrollTooltip": "When off, new messages on the same tab will not auto-scroll",
-        "vnEmoteBadge": "Show novel-mode expressions",
-        "vnEmoteBadgeTooltip": "When on, the expressions chosen in novel mode appear beside the line. They are never written into an exported log",
+        "vnEmoteBadge": "Show staging names",
+        "vnEmoteBadgeTooltip": "When on, the staging chosen for a line, in the chat input or in novel mode, appears beside the line. It is never written into an exported log",
         "scope": "Applies to",
         "scope_all": "Every tab",
         "scope_perTab": "Each tab",
@@ -5281,6 +5393,20 @@
           "unknownEmptied": "\"{{name}}\" is on neither the sheet nor the palette, so it comes out empty",
           "noSpeaker": "The speaker is no piece, so references are not filled in"
         },
+        "call": {
+          "round": "\"{{name}}\" leads into variables reading one another ({{route}}), so a reference is left when sent",
+          "rollNotAtHead": "\"{{name}}\" starts with a roll but is not at the head of the line, so it is not rolled",
+          "lineBreak": "The \\n in the value of \"{{name}}\" makes no line break, so it is sent as one line"
+        },
+        "var": {
+          "duplicate": "\"{{name}}\" is set on an earlier line, so this line is never read",
+          "round": "Variables read one another ({{route}}), so a reference is left wherever this is read",
+          "noValue": "No value, so this is no variable and the line is sent as chat",
+          "badName": "The name has a space or a brace in it, so this is no variable and the line is sent as chat",
+          "shadowsItem": "This variable is read before the sheet's item \"{{name}}\""
+        },
+        "via": "In \"{{name}}\": {{finding}}",
+        "nearName": ". Did you mean \"{{name}}\"?",
         "edit": {
           "noSpeaker": "The speaker is no piece, so this does nothing",
           "keptOffTable": "This does nothing while you are watching"
@@ -7567,7 +7693,7 @@
       "standsByItself": "It stands at the far edge of the table, wherever it is dropped",
       "fold": "Fold",
       "unfold": "Open",
-      "hide": "Hide (bring it back from “Things put on the table” in the menu)",
+      "hide": "Hide (Widgets in the menu brings it back)",
       "back": "Back to the tiles",
       "thing": {
         "character": "Character",
@@ -7622,7 +7748,7 @@
           },
           "table": {
             "title": "Put a background on the table",
-            "body": "“Table”, under “The table itself” in the menu, sets the background image and the size of the board."
+            "body": "“Table”, under “Table” in the menu, sets the background image and the size of the board."
           },
           "pieces": {
             "title": "Put pieces on the table",
@@ -7630,11 +7756,11 @@
           },
           "music": {
             "title": "Play some music",
-            "body": "Add music files to the “Jukebox”, under “Show and sound” in the menu, and play them. Everyone in the room hears it."
+            "body": "Add music files to the “Jukebox”, under “Media” in the menu, and play them. Everyone in the room hears it."
           },
           "turns": {
             "title": "Set out the turn order",
-            "body": "In the “Inventory”, under “Characters” in the menu, press “Next” on the turn order to begin a round. The toolbar turns to its Battle lineup."
+            "body": "In the “Inventory”, under “Game resources” in the menu, press “Next” on the turn order to begin a round. The toolbar turns to its Battle lineup."
           }
         },
         "player": {
@@ -7644,7 +7770,7 @@
           },
           "piece": {
             "title": "Make or bring in your piece",
-            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Characters” in the menu."
+            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu."
           },
           "dice": {
             "title": "Roll dice in chat",
@@ -7801,6 +7927,11 @@
           "summary": "Makes the menu column, the buttons of the GM and PL tools and the faces in the chat log smaller, so more of the table shows. Kept in this browser alone.",
           "keywords": "dense compact tight small smaller buttons padding density space"
         },
+        "docking": {
+          "name": "Docking",
+          "summary": "Turns docking panels and tools at the edges of the screen on or off. Off, whatever stood docked floats again and nothing docks however it is carried. Kept in this browser alone.",
+          "keywords": "docking dock edge side pin fix turn off disable float classic"
+        },
         "rendering": {
           "name": "Lighter drawing and quality",
           "summary": "When the screen is slow: draws the panels and effects more lightly, and lowers the quality of the table.",
@@ -7898,7 +8029,7 @@
         "viewGather": {
           "name": "Everyone's view to a piece",
           "summary": "The GM moves the whole room's view to a piece and makes it flash for a moment: a cue for everyone to look at it, kept nowhere.",
-          "way": "The GM right-clicks a piece and chooses “Sight and view” → “Move everyone's view to this piece”. Anyone who would rather keep their view where it is turns off “Move the view when the GM calls” under “Characters” in the menu.",
+          "way": "The GM right-clicks a piece and chooses “Sight and view” → “Move everyone's view to this piece”. Anyone who would rather keep their view where it is turns off “Move the view when the GM calls” under “Display” in the menu.",
           "keywords": "view camera focus attention cue call look gather"
         },
         "inventory": {
@@ -7928,6 +8059,11 @@
           "summary": "Puts down a deck of playing cards or your own, to draw from, deal, turn over and hold in a hand.",
           "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create trump deck”.",
           "keywords": "deck playing cards hand everyone's hands draw deal TCG"
+        },
+        "chohan": {
+          "name": "Chō-han",
+          "summary": "A dice game of even or odd the whole room can play while waiting. Bet points, or a character's value.",
+          "keywords": "chohan cho han dice gamble bet wager cup mini game waiting"
         },
         "dice": {
           "name": "Dice",
@@ -8225,7 +8361,7 @@
         "roomImport": {
           "name": "Importing a Ccfolia room",
           "summary": "Loads the zip of a room written out from Ccfolia and sets its board up again.",
-          "way": "Drop the zip on the table, or choose it with “Load ZIP” under “Saving and records”.",
+          "way": "Drop the zip on the table, or choose it with “Load ZIP” under “Save & load”.",
           "keywords": "ccfolia import migrate room"
         }
       }
@@ -8323,6 +8459,8 @@
       "sceneFollowsOff": "Toolbar scene: by hand only (click to follow the turn order)",
       "denseOn": "Dense layout: on (click to turn off)",
       "denseOff": "Dense layout: off (click to turn on)",
+      "dockingOn": "Docking: on (click to turn off)",
+      "dockingOff": "Docking: off (click to turn on)",
       "sheetSearch": "Search for a feature",
       "sheetRecent": "Used lately",
       "sheetFavorites": "Favourites",

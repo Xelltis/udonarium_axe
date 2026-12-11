@@ -24,6 +24,7 @@ function entry(key: string, custom: string | null = null): MenuEntryView {
     dim: false,
     disabled: false,
     custom: custom as MenuEntryView['custom'],
+    notice: false,
   };
 }
 
@@ -36,6 +37,7 @@ function group(id: string, keys: string[], label: string | null = null): MenuGro
     labelKey: `app.fab.${id}`,
     label,
     entries: keys.map((key) => entry(key)),
+    notice: false,
   };
 }
 

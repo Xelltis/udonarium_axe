@@ -1,6 +1,14 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, openPanel, openPanelFrom, openScreenSettings, panelAtRest, waitAppReady } from './helpers';
+import {
+  closeFabMenu,
+  openPanel,
+  openPanelFrom,
+  openSeatDisplay,
+  panelAtRest,
+  putConnectionPanelAway,
+  waitAppReady,
+} from './helpers';
 
 /** The frame of the panel a component stands in. */
 function frameOf(page: Page, selector: string): Locator {
@@ -16,7 +24,7 @@ const EDGE_KEPT_PX = 24;
  * test goes on to take hold of.
  */
 async function openLayouts(page: Page): Promise<Locator> {
-  const display = await openScreenSettings(page);
+  const display = await openSeatDisplay(page);
   await openPanelFrom(page, display.getByTestId('fab-panel-layouts'));
   await closeFabMenu(page);
   const frame = frameOf(page, 'panel-layout-panel');
@@ -45,6 +53,12 @@ async function boxOf(frame: Locator): Promise<{ x: number; y: number; width: num
   return last!;
 }
 
+/** Brings a frame up over the panels opened after it, by a press on its bar near its left edge. */
+async function bringUp(page: Page, frame: Locator): Promise<void> {
+  const bar = (await frame.getByTestId('panel-titlebar').first().boundingBox())!;
+  await page.mouse.click(bar.x + 40, bar.y + bar.height / 2);
+}
+
 /** Carries a frame by its bar, taken near its left edge, clear of the buttons at its right. */
 async function dragBy(page: Page, frame: Locator, by: { x: number; y: number }): Promise<void> {
   const bar = await frame.getByTestId('panel-titlebar').first().boundingBox();
@@ -57,6 +71,7 @@ async function dragBy(page: Page, frame: Locator, by: { x: number; y: number }):
 test.describe('keeping an arrangement of the panels and bringing it back', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
+    await putConnectionPanelAway(page);
     await closeFabMenu(page);
   });
 
@@ -88,6 +103,7 @@ test.describe('keeping an arrangement of the panels and bringing it back', () =>
     await closeFabMenu(page);
     await expect(page.locator('file-storage')).toHaveCount(1);
 
+    await bringUp(page, frameOf(page, 'panel-layout-panel'));
     await row.getByTestId('panel-layout-apply').click();
 
     await expect(page.locator('file-storage')).toHaveCount(0);

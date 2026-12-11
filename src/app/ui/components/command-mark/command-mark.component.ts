@@ -10,7 +10,8 @@ import { TranslocoModule } from '@jsverse/transloco';
  * so that the kind and the state are told apart without the colour. The box it stands in is the one
  * it is drawn in, the mark of a button or the button itself, so is to be positioned and isolated
  * (`relative isolate`), which keeps the lit box behind what the box holds and in front of what
- * stands behind the box.
+ * stands behind the box. Besides any of them, a dot in the corner where something waits behind the
+ * button for whoever reads it.
  */
 @Component({
   selector: 'ui-command-mark',
@@ -23,4 +24,6 @@ export class CommandMarkComponent {
   readonly mark = input.required<MenuMark>();
   /** Whether what the mark stands for stands now: the panel open, the switch on, the tool in hand. */
   readonly on = input(false);
+  /** Whether something waits behind the button for whoever reads it. */
+  readonly notice = input(false);
 }

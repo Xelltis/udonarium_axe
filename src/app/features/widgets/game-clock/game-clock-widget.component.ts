@@ -36,7 +36,7 @@ let skiesDrawn = 0;
 const SKY_MOVE_MS = 700;
 
 /** How far down the screen the widget stands until it is dragged, under the player at the top right. */
-export const GAME_CLOCK_TOP_PX = 136;
+export const GAME_CLOCK_TOP_PX = 173;
 
 /**
  * The time the room keeps in its story, as a widget each seat shows or hides for itself: the day

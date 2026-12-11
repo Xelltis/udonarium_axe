@@ -1,12 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import {
-  emotionMarkLabelOf,
-  VN_BUBBLE_ANIMATIONS,
-  VN_BUBBLE_SHAPES,
-  VN_EMOTION_MARKS,
-  VN_PORTRAIT_EMOTES,
-} from '@axe/domain/visual-novel/vn-emote';
 import { VisualNovelEmoteSelectionService } from '@axe/features/visual-novel/visual-novel-emote-selection.service';
+import { StagingChoicesComponent } from '@axe/ui/components/staging-choices/staging-choices.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -21,16 +15,12 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'visual-novel-emote-panel',
   templateUrl: './visual-novel-emote-panel.component.html',
   host: { class: 'block' },
-  imports: [TranslocoModule],
+  imports: [StagingChoicesComponent, TranslocoModule],
 })
 export class VisualNovelEmotePanelComponent {
   private readonly selection = inject(VisualNovelEmoteSelectionService);
 
   readonly messageKindOptions = this.selection.messageKindOptions;
-  readonly bubbleShapeOptions = VN_BUBBLE_SHAPES;
-  readonly bubbleAnimationOptions = VN_BUBBLE_ANIMATIONS;
-  readonly portraitEmoteOptions = VN_PORTRAIT_EMOTES;
-  readonly emotionMarkOptions = VN_EMOTION_MARKS;
 
   readonly selectedKind = this.selection.kind;
   readonly selectedShape = this.selection.shape;
@@ -38,9 +28,6 @@ export class VisualNovelEmotePanelComponent {
   readonly selectedPortraitEmote = this.selection.portraitEmote;
   readonly selectedEmotionMark = this.selection.emotionMark;
   readonly selectedExit = this.selection.exited;
-
-  /** The character drawn for an emotion mark's button; empty for no mark. */
-  readonly emotionMarkLabel = emotionMarkLabelOf;
 
   /**
    * Puts every staging choice for the next line back to its default, from the panel's reset button.

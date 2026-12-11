@@ -10,6 +10,7 @@ function state(more: Partial<GameTableMenuState> = {}): GameTableMenuState {
   return {
     create: [[{ name: 'make A', action: () => {} }], [{ name: 'make B', action: () => {} }]],
     party: [],
+    arrange: [],
     canEditSwitches: false,
     concealed: [],
     pressedGround: [],
@@ -89,6 +90,37 @@ describe('the table’s right-click menu', () => {
       'restart_alt',
       'tune',
     ]);
+  });
+
+  it('offers lining pieces up as one entry beside the party, and the same entry in a group of its own on the rotating menu', () => {
+    const lineUp = { name: 'line up', action: () => {} };
+    const menu = buildGameTableContextMenu(
+      state({ party: [{ name: 'gather', action: () => {} }], arrange: [lineUp] }),
+      hands(),
+      t
+    );
+
+    expect(names(menu.actions).slice(4, 7)).toEqual(['gather', 'feature.tabletop.arrange.title', '---']);
+    const entry = named(menu.actions, 'feature.tabletop.arrange.title');
+    expect(entry.subActions).toEqual([lineUp]);
+    expect(menu.rotatingGroups.map((group) => group.icon)).toEqual([
+      'add_circle',
+      'add_box',
+      'group',
+      'grid_view',
+      'tune',
+    ]);
+    expect(menu.rotatingGroups.find((group) => group.icon === 'grid_view')?.actions).toEqual([entry]);
+  });
+
+  it('offers lining pieces up where there is no party to gather, and nothing of it where it has no entries', () => {
+    const lining = buildGameTableContextMenu(state({ arrange: [{ name: 'line up', action: () => {} }] }), hands(), t);
+    expect(names(lining.actions).slice(4, 6)).toEqual(['feature.tabletop.arrange.title', '---']);
+    expect(lining.rotatingGroups.map((group) => group.icon)).toEqual(['add_circle', 'add_box', 'grid_view', 'tune']);
+
+    const none = buildGameTableContextMenu(state(), hands(), t);
+    expect(names(none.actions)).not.toContain('feature.tabletop.arrange.title');
+    expect(none.rotatingGroups.map((group) => group.icon)).not.toContain('grid_view');
   });
 
   it('leaves out what is out of sight for a reader who may not bring it back', () => {

@@ -41,6 +41,12 @@ import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive'
 import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
+/**
+ * How far down the table's part of the screen the player stands until it is dragged: under the badge
+ * of the recording at the top right of the table, which it would cover there.
+ */
+export const MINI_PLAYER_TOP_PX = 40;
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'mini-jukebox',
@@ -119,7 +125,7 @@ export class MiniJukeboxComponent {
       const kept = this.layout.spotOf(WIDGET_MINI_PLAYER);
       const spot = kept
         ? this.layout.keepInView(kept, el.offsetWidth, el.offsetHeight)
-        : { left: range.right - el.offsetWidth - 37, top: range.top + 3 };
+        : { left: range.right - el.offsetWidth - 37, top: range.top + MINI_PLAYER_TOP_PX };
       el.style.left = `${spot.left}px`;
       el.style.top = `${spot.top}px`;
       this.initialLeft = el.style.left;

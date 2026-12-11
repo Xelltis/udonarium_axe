@@ -5,7 +5,7 @@ import {
   clearOfPanels,
   type PanelObstacle,
   type SpreadBox,
-  type SpreadShift,
+  type SpreadPlace,
   spreadTools,
 } from '@axe/domain/ui/tool-spread';
 import { PANEL_FRAME_ATTRIBUTE } from '@axe/infrastructure/ui/screen-boxes';
@@ -14,6 +14,8 @@ import {
   DRAGGED_ATTRIBUTE,
   PUT_BY_HAND_ATTRIBUTE,
   shiftOf,
+  SPREAD_LEAST_ATTRIBUTE,
+  SPREAD_SCROLL_ATTRIBUTE,
   TABLE_ANCHOR_ATTRIBUTE,
   TOOLBAR_ATTRIBUTE,
 } from '@axe/ui/tool-spread-marks';
@@ -21,7 +23,7 @@ import {
 /** The mark a panel's frame carries while it is docked at an edge of the screen. */
 const PANEL_DOCKED_ATTRIBUTE = 'data-panel-docked';
 
-const NO_SHIFT: SpreadShift = { x: 0, y: 0 };
+const NO_SHIFT: SpreadPlace = { x: 0, y: 0 };
 
 /** Whether two lists of boxes are the same, box for box. */
 function sameBoxes(a: readonly PanelObstacle[], b: readonly PanelObstacle[]): boolean {
@@ -36,23 +38,26 @@ function sameBoxes(a: readonly PanelObstacle[], b: readonly PanelObstacle[]): bo
 
 /**
  * Keeps the tools floating over the table from coming over the panels floating there, one another,
- * or the menu button, where panels docked beside the table have drawn them in from where they stood.
+ * or the menu, wherever they were first put or panels docked beside the table have drawn them in.
  *
  * Each tool that comes over a floating panel is drawn just past it, where that leaves it clear of
  * every panel within the table's part of the screen (see `clearOfPanels`), so that no tool hides a
  * panel's bar and buttons; a toolbar is not, as a panel it comes over is drawn down below it instead
- * (see `toolbars`). While anything is docked, each tool that does not stand where a hand put it is
- * also drawn moved down past the tools it would come over (see `spreadTools`). A tool is moved by
- * the CSS `translate` of its element, apart from the `left` and `top` the directives placing it
- * write, so where it was put is not touched, and it goes back once the panel moves away or nothing
- * is docked. A hand taking hold of it moves it from where it is drawn (see `DraggableDirective`). A
- * tool docked at an edge of the screen, one being dragged and one not drawn are left out, and so is
- * a panel docked, being dragged, taking no room or standing in a window of its own.
+ * (see `toolbars`), and the menu is not, which is never moved. Each tool that does not stand where a
+ * hand put it is then drawn down past the tools it would come over, a toolbar first across past the
+ * menu, and one whose content scrolls drawn shorter where the room below runs out (see
+ * `spreadTools`, `SPREAD_LEAST_ATTRIBUTE`). A tool is moved by the CSS `translate` of its element,
+ * apart from the `left` and `top` the directives placing it write, so where it was put is not
+ * touched, and it goes back once the panel or the tool moves away. A hand taking hold of it moves it
+ * from where it is drawn (see `DraggableDirective`). A tool docked at an edge of the screen, one
+ * being dragged and one not drawn are left out, and so is a panel docked, being dragged, taking no
+ * room or standing in a window of its own.
  *
- * The tools are registered by `TableBoundDirective` and `WidgetPlaceDirective`, and the panels by
- * their frames (see `watchPanel`). They are spread again after any of them is placed, grows or
- * shrinks, after a panel moves, opens or closes, and as the docked panels change. Nothing is spread
- * on a screen nothing may be docked on, as a narrow one, where the panels fill it.
+ * The tools are registered by `TableBoundDirective`, `WidgetPlaceDirective`, `TableAnchorDirective`
+ * and `TableSpreadDirective`, and the panels by their frames (see `watchPanel`). They are spread again
+ * after any of them is placed, grows or shrinks, after a panel moves, opens or closes, and as the
+ * docked panels change. Nothing is spread on a screen without room for it, as a narrow one, where
+ * the panels fill it (see `PanelDockService.roomy`), whether or not this browser docks.
  */
 @Injectable({ providedIn: 'root' })
 export class TableToolSpread {
@@ -70,7 +75,7 @@ export class TableToolSpread {
   private readonly ids = new WeakMap<HTMLElement, number>();
   private nextId = 0;
   private pending = 0;
-  /** Whether any tool is drawn moved down now, to be drawn back once nothing is docked. */
+  /** Whether any tool is drawn moved now, to be drawn back once nothing stands in its way. */
   private moved = false;
   private readonly resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.schedule());
   private readonly restyled =
@@ -79,7 +84,7 @@ export class TableToolSpread {
   constructor() {
     effect(() => {
       this.dock.columns();
-      this.dock.allowed();
+      this.dock.roomy();
       untracked(() => this.schedule());
     });
   }
@@ -119,13 +124,15 @@ export class TableToolSpread {
   }
 
   /**
-   * Spreads the tools again before the next frame is painted: on a screen something may be docked
-   * on, while anything is docked or a panel stands, or while a tool is still drawn moved, and not
-   * otherwise, so that nothing waits on a frame for a table with nothing beside it or over it.
+   * Spreads the tools again before the next frame is painted: on a screen with room for it, while
+   * anything is docked, a panel stands or more than one tool does, or while a tool is still drawn
+   * moved, and not otherwise, so that nothing waits on a frame for a table with one tool or none
+   * over it and nothing beside it.
    */
   schedule(): void {
     if (this.pending || typeof requestAnimationFrame === 'undefined') return;
-    if (!this.moved && !(this.dock.allowed() && (this.dock.docked() || this.panels.size > 0))) return;
+    const crowded = this.dock.docked() || this.panels.size > 0 || this.tools.size > 1;
+    if (!this.moved && !(this.dock.roomy() && crowded)) return;
     this.pending = requestAnimationFrame(() => {
       this.pending = 0;
       this.spread();
@@ -133,44 +140,67 @@ export class TableToolSpread {
   }
 
   /**
-   * Spreads the tools now: draws each out of the panels' way and down past the others as far as it
-   * has to be, and the rest back to where they stand.
+   * Spreads the tools now: draws each out of the panels' way and past the others as far as it has to
+   * be, and the rest back to where they stand.
    */
   spread(): void {
-    const allowed = this.dock.allowed();
+    const roomy = this.dock.roomy();
     const boxes: SpreadBox[] = [];
     const bars = new Set<number>();
+    const unmoved = new Set<number>();
     const drawn = new Map<number, HTMLElement>();
     for (const element of this.tools) {
-      if (!allowed || !this.takesPart(element)) {
+      if (!roomy || !this.takesPart(element)) {
         this.drawAt(element, NO_SHIFT);
         continue;
       }
       const id = this.ids.get(element)!;
       const box = element.getBoundingClientRect();
       const shift = shiftOf(element);
-      const fixed = element.hasAttribute(PUT_BY_HAND_ATTRIBUTE) || element.hasAttribute(TABLE_ANCHOR_ATTRIBUTE);
-      boxes.push({ id, left: box.left - shift.x, top: box.top - shift.y, width: box.width, height: box.height, fixed });
-      if (element.hasAttribute(TOOLBAR_ATTRIBUTE)) bars.add(id);
+      const menu = element.hasAttribute(TABLE_ANCHOR_ATTRIBUTE);
+      const bar = element.hasAttribute(TOOLBAR_ATTRIBUTE);
+      const least = Number.parseFloat(element.getAttribute(SPREAD_LEAST_ATTRIBUTE) ?? '');
+      boxes.push({
+        id,
+        left: box.left - shift.x,
+        top: box.top - shift.y,
+        width: box.width,
+        height: box.height + scrolledOut(element),
+        fixed: element.hasAttribute(PUT_BY_HAND_ATTRIBUTE) || menu,
+        menu,
+        bar,
+        ...(Number.isFinite(least) ? { least } : {}),
+      });
+      if (bar || menu) unmoved.add(id);
+      if (bar) bars.add(id);
       drawn.set(id, element);
     }
     this.moved = false;
-    this.drawnToolbars.set(boxes.filter((box) => bars.has(box.id)));
-    if (boxes.length === 0) return;
+    if (boxes.length === 0) {
+      this.drawnToolbars.set([]);
+      return;
+    }
     const range = this.dock.tableRange();
     const panels = this.panelBoxes();
-    const clear = clearOfPanels(boxes, panels, range, bars);
+    const clear = clearOfPanels(boxes, panels, range, unmoved);
     const cleared = boxes.map((box) => {
       const shift = clear.get(box.id) ?? NO_SHIFT;
       return { ...box, left: box.left + shift.x, top: box.top + shift.y };
     });
-    const obstacles = panels.map((panel, at) => ({ ...panel, id: -1 - at, fixed: true }));
-    const down = this.dock.docked() ? spreadTools([...cleared, ...obstacles], range) : new Map<number, number>();
-    for (const [id, element] of drawn) {
+    const obstacles = panels.map((panel, at) => ({ ...panel, id: -1 - at, fixed: true, panel: true }));
+    const spread = spreadTools([...cleared, ...obstacles], range);
+    const placeOf = (id: number): SpreadPlace => {
       const shift = clear.get(id) ?? NO_SHIFT;
-      this.drawAt(element, { x: shift.x, y: shift.y + (down.get(id) ?? 0) });
-    }
-    this.moved = clear.size > 0 || down.size > 0;
+      const place = spread.get(id);
+      return { x: shift.x + (place?.x ?? 0), y: shift.y + (place?.y ?? 0), height: place?.height };
+    };
+    for (const [id, element] of drawn) this.drawAt(element, placeOf(id));
+    this.drawnToolbars.set(
+      boxes
+        .filter((box) => bars.has(box.id))
+        .map((box) => ({ ...box, left: box.left + placeOf(box.id).x, top: box.top + placeOf(box.id).y }))
+    );
+    this.moved = clear.size > 0 || spread.size > 0;
   }
 
   /** The boxes of the panels floating over the table that take room there, as drawn now. */
@@ -203,17 +233,28 @@ export class TableToolSpread {
   }
 
   /**
-   * Draws a tool moved by a shift, in whole pixels, and only where it is not drawn so already. The
-   * shift is read back from the style the next time the tools are spread (see `shiftOf`), and the
-   * browser writes it out shortened, to six figures and without a move down of nothing: a fraction
-   * would come back as another number and a string as another string, and the tool would be drawn
-   * again every frame, a hair off from where it was read to stand.
+   * Draws a tool moved by a shift, in whole pixels, and as high as it is to be drawn where it is drawn
+   * shorter, each only where it is not drawn so already. The shift is read back from the style the
+   * next time the tools are spread (see `shiftOf`), and the browser writes it out shortened, to six
+   * figures and without a move down of nothing: a fraction would come back as another number and a
+   * string as another string, and the tool would be drawn again every frame, a hair off from where
+   * it was read to stand.
    */
-  private drawAt(element: HTMLElement, shift: SpreadShift): void {
-    const x = Math.round(shift.x);
-    const y = Math.round(shift.y);
+  private drawAt(element: HTMLElement, place: SpreadPlace): void {
+    const x = Math.round(place.x);
+    const y = Math.round(place.y);
     const drawn = shiftOf(element);
-    if (drawn.x === x && drawn.y === y) return;
-    element.style.translate = x === 0 && y === 0 ? '' : `${x}px ${y}px`;
+    if (drawn.x !== x || drawn.y !== y) element.style.translate = x === 0 && y === 0 ? '' : `${x}px ${y}px`;
+    const most = place.height === undefined ? '' : `${Math.floor(place.height)}px`;
+    if (element.style.maxHeight !== most) element.style.maxHeight = most;
   }
+}
+
+/**
+ * How much higher a tool whose content scrolls would stand than it is drawn: what its part marked to
+ * scroll (see `SPREAD_SCROLL_ATTRIBUTE`) holds past what it shows, and nothing for any other tool.
+ */
+function scrolledOut(element: HTMLElement): number {
+  const scroller = element.querySelector<HTMLElement>(`[${SPREAD_SCROLL_ATTRIBUTE}]`);
+  return scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : 0;
 }

@@ -19,6 +19,13 @@
     [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
   >
     <game-table></game-table>
+    @defer (when chohanShow.shown()) {
+      @if (chohanShow.shown()) {
+        <chohan-table-show />
+      }
+    } @error {
+      <ng-container appReloadNotice />
+    }
     @if (thirdPerson.following()) {
       <div class="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4">
         @defer (on immediate) {
@@ -44,6 +51,11 @@
     </div>
   }
   <beat-light />
+  @defer (when portraitStage.staged()) {
+    <chat-portrait-stage />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @if (mobile.isActive()) {
     @if (!visualNovel.active()) {
       @defer (on immediate) {

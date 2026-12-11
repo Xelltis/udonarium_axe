@@ -1,5 +1,4 @@
 import { DEFAULT_MENU_LAYOUTS, defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
-import { FEATURE_CATALOG, FEATURE_SECTIONS, FeatureSection, featureSectionKey } from '@axe/domain/ui/feature-catalog';
 import { MENU_COMMANDS, MENU_SURFACES, menuCommandFits, menuCommandOf, MenuSurface } from '@axe/domain/ui/menu-command';
 import {
   encodeMenuLayout,
@@ -82,7 +81,7 @@ describe('how a menu is arranged', () => {
     });
 
     it('finds an entry inside a small menu, and names the small menu', () => {
-      expect(menuPlaceOf(DEFAULT_MENU_LAYOUTS.fab, 'mapEditor')?.group?.id).toBe('gmTools');
+      expect(menuPlaceOf(DEFAULT_MENU_LAYOUTS.fab, 'mapEditor')?.group?.id).toBe('table');
     });
 
     it('answers nothing for a menu that does not hold the command', () => {
@@ -122,49 +121,76 @@ describe('how a menu is arranged', () => {
       }
     });
 
-    it('opens the drawer with what is opened every session, and ends it with the AI link and the two guides', () => {
-      const ids = DEFAULT_MENU_LAYOUTS.fab.nodes.map((node) => node.id);
-
-      expect(ids.slice(0, 3)).toEqual(['peerMenu', 'chat', 'roomSettings']);
-      expect(ids.slice(-3)).toEqual(['aiLink', 'featureGuide', 'buttonGuide']);
+    it('draws the drawer as it has always been drawn, the AI after it and the two guides last', () => {
+      expect(DEFAULT_MENU_LAYOUTS.fab.nodes.map((node) => node.id)).toEqual([
+        'peerMenu',
+        'chat',
+        'roomSettings',
+        'table',
+        'gameResources',
+        'media',
+        'saveLoad',
+        'widgets',
+        'display',
+        'aiLink',
+        'aiGm',
+        'featureGuide',
+        'buttonGuide',
+      ]);
     });
 
-    it('groups the drawer by the guide’s sections, in the guide’s order and under the guide’s names', () => {
-      const groups = DEFAULT_MENU_LAYOUTS.fab.nodes.filter(isMenuGroup);
-
-      expect(groups.map((group) => group.id)).toEqual(
-        FEATURE_SECTIONS.filter((section) => groups.some((group) => group.id === section))
-      );
-      for (const group of groups) expect(group.labelKey).toBe(featureSectionKey(group.id as FeatureSection));
-    });
-
-    it('holds every command the drawer can hold once, under the section of the guide’s entry that names it', () => {
+    it('holds every command the drawer can hold once, but for how a table seen from straight above is shown', () => {
       const placed = menuItemsOf(DEFAULT_MENU_LAYOUTS.fab).map((item) => item.command);
       const fitting = MENU_COMMANDS.filter((command) => menuCommandFits(command, 'fab'))
         .map((command) => command.key)
         .filter((key) => !key.startsWith('topDown'));
-      const sectionOf = (command: string) => FEATURE_CATALOG.find((entry) => entry.commands.includes(command))!.section;
 
       expect([...placed].sort()).toEqual([...fitting].sort());
-      for (const group of DEFAULT_MENU_LAYOUTS.fab.nodes.filter(isMenuGroup)) {
-        for (const item of group.items) expect(sectionOf(item.command), item.command).toBe(group.id);
-      }
     });
 
-    it('sets a section left with one command down as that command, rather than as a small menu of one', () => {
-      const groups = DEFAULT_MENU_LAYOUTS.fab.nodes.filter(isMenuGroup);
-
-      expect(groups.every((group) => group.items.length > 1)).toBe(true);
-      expect(menuPlaceOf(DEFAULT_MENU_LAYOUTS.fab, 'diceTableSetting')).toEqual({ group: null });
-    });
-
-    it('holds this screen’s own settings together, the widgets of a feature beside the feature', () => {
+    it('keeps what each small menu has always held at its head, in the order it held them', () => {
       const commandsOf = (id: string) =>
         (DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === id) as MenuGroup).items.map((item) => item.command);
 
-      expect(commandsOf('screenSettings')).toEqual(expect.arrayContaining(['theme', 'language', 'widgetClock']));
-      expect(commandsOf('media')).toEqual(expect.arrayContaining(['jukebox', 'widgetMiniPlayer', 'soundSettings']));
-      expect(commandsOf('character').slice(0, 3)).toEqual(['characterGenerator', 'inventory', 'characterRoster']);
+      expect(commandsOf('table').slice(0, 8)).toEqual([
+        'tableSetting',
+        'scene',
+        'mapEditor',
+        'dungeonGenerator',
+        'tabletopDisplay',
+        'visualNovel',
+        'firstPersonView',
+        'ruler',
+      ]);
+      expect(commandsOf('gameResources').slice(0, 7)).toEqual([
+        'inventory',
+        'characterRoster',
+        'buffManager',
+        'statusAilment',
+        'diceTableSetting',
+        'handRail',
+        'handOverview',
+      ]);
+      expect(commandsOf('saveLoad').slice(0, 5)).toEqual([
+        'save',
+        'zipLoad',
+        'importCharacter',
+        'startRoomKeep',
+        'startRoomForget',
+      ]);
+      expect(commandsOf('display').slice(0, 3)).toEqual(['viewMode', 'theme', 'skin']);
+    });
+
+    it('sets what came later in the small menu it belongs to, the switch of docking beside the dense layout', () => {
+      const commandsOf = (id: string) =>
+        (DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === id) as MenuGroup).items.map((item) => item.command);
+
+      expect(commandsOf('table')).toEqual(expect.arrayContaining(['darkness', 'fog', 'objectList', 'partyList']));
+      expect(commandsOf('gameResources')).toEqual(expect.arrayContaining(['characterGenerator', 'npcBar', 'myDice']));
+      expect(commandsOf('saveLoad')).toEqual(expect.arrayContaining(['roomSnapshot', 'replay']));
+      expect(commandsOf('display')).toEqual(expect.arrayContaining(['nameLabels', 'buffView']));
+      const display = commandsOf('display');
+      expect(display[display.indexOf('denseLayout') + 1]).toBe('docking');
     });
 
     it('puts the inventory and then the list of pieces to aim at on both toolbars, next to the lists each already leads with', () => {

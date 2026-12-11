@@ -45,6 +45,8 @@ test.describe('background layers placed at the back', () => {
     const follows = page.getByTestId('backdrop-layer-follow');
     await expect(follows).toHaveCount(2);
     await page.keyboard.press('Escape');
+    await page.locator('ui-panel', { has: settings }).getByTestId('panel-close').dispatchEvent('click');
+    await expect(settings).toHaveCount(0);
     const shifts = async () =>
       follows.evaluateAll((elements) =>
         elements.map((element) => Number(/translate3d\(([-\d.]+)px/.exec(element.style.transform)?.[1] ?? NaN))

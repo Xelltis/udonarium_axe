@@ -19,7 +19,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { readDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
-import { MiniJukeboxComponent } from '@axe/features/media/mini-jukebox/mini-jukebox.component';
+import { MINI_PLAYER_TOP_PX, MiniJukeboxComponent } from '@axe/features/media/mini-jukebox/mini-jukebox.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -65,7 +65,7 @@ describe('MiniJukeboxComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('stands at the top right of the table, and shrinks to an icon at its foot, beside panels docked at the side', async () => {
+  it('stands at the top right of the table under the badge of the recording, and shrinks to an icon at its foot, beside panels docked at the side', async () => {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
     dockStandIns({ right: 300 });
@@ -75,6 +75,7 @@ describe('MiniJukeboxComponent', () => {
     const tableRight = 1280 - 300 - 2 * DOCK_ISLAND_GAP_PX;
 
     expect(player.style.left).toBe(`${tableRight - player.offsetWidth - 37}px`);
+    expect(player.style.top).toBe(`${MINI_PLAYER_TOP_PX}px`);
 
     fixture.componentInstance.toggleMinimize();
     expect(player.style.left).toBe(`${tableRight - 64}px`);

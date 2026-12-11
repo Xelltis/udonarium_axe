@@ -18,6 +18,7 @@ import {
 import { NO_PIECE_GAUGE_NAMES, PieceGaugeNames, readPieceGaugeNames } from '@axe/domain/character/piece-gauge';
 import { readStampRules, StampRules, writeStampRules } from '@axe/domain/chat/stamp-rules';
 import { readSystemNotices, SystemNoticeRoutes, writeSystemNotices } from '@axe/domain/chat/system-notices';
+import { asChohanLook, ChohanLook, DEFAULT_CHOHAN_LOOK } from '@axe/domain/chohan/chohan-look';
 import { asDiceStage, DiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
 import { readFolderPaths, writeFolderPaths } from '@axe/domain/folder/folder-path';
 import {
@@ -139,6 +140,8 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_facingMark') protected _facingMark: string = '';
   @SyncVar('_pieceImageInCell') protected _pieceImageInCell: string = '';
   @SyncVar('_diceStage') private _diceStage: string = '';
+  @SyncVar('_chohanLook') private _chohanLook: string = '';
+  @SyncVar('_chohanItemStakes') private _chohanItemStakes: string = '';
 
   // How the room plays engagement zones, which is the room's own decision rather than a table's.
   @SyncVar('_zoneEnabled') protected _zoneEnabled: string = '';
@@ -176,6 +179,30 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
   set diceStage(stage: DiceStage) {
     this._diceStage = stage === 'off' ? '' : stage;
+  }
+
+  /**
+   * The dressing the room's chō-han table wears for whoever has not picked one of their own.
+   *
+   * The default one unless the game master chose otherwise, so a room saved before there was a table
+   * wears what every room wears.
+   */
+  get chohanLook(): ChohanLook {
+    return asChohanLook(this._chohanLook);
+  }
+  set chohanLook(look: ChohanLook) {
+    this._chohanLook = look === DEFAULT_CHOHAN_LOOK ? '' : look;
+  }
+
+  /**
+   * Whether a bet at the chō-han table may be staked out of a number on a character's sheet, which it
+   * may unless the game master said no; written as `off` when not, and empty otherwise.
+   */
+  get chohanItemStakes(): boolean {
+    return this._chohanItemStakes !== 'off';
+  }
+  set chohanItemStakes(allowed: boolean) {
+    this._chohanItemStakes = allowed ? '' : 'off';
   }
 
   /** The game system the room rolls dice with by default; blank reads as the generic `DiceBot`. */

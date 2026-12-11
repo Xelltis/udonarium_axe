@@ -53,31 +53,13 @@ const keepsToolbarAsTurned = { name: 'ui-toolbar-scene', value: '{"scene":"all",
  */
 const leftMenuNarrow = { name: 'ui-menu-state', value: '{"open":true,"narrow":true,"pinned":false}' };
 
-/**
- * A browser that has given every tool its first place, so each floats where it stands by default, as
- * every spec written before the tools were docked at the edges of the screen as they first come
- * expects; the spec about those edges starts from a browser that has given none.
- */
-const placedEveryTool = {
-  name: 'ui-tools-settled',
-  value:
-    '["clock","compass","connectionQuality","fab","gameClock","gmToolbar","handRail","hotbar","miniPlayer","plToolbar","placeDock","vote"]',
-};
-
 /** A browser set to play alone and nothing else. */
 const alone = {
   cookies: [],
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [
-        playsAlone,
-        hidesGameClock,
-        hasSeenFeatureGuide,
-        keepsToolbarAsTurned,
-        leftMenuNarrow,
-        placedEveryTool,
-      ],
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
     },
   ],
 };
@@ -88,14 +70,7 @@ const drawsOnCanvasPictures = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [
-        playsAlone,
-        hidesGameClock,
-        hasSeenFeatureGuide,
-        keepsToolbarAsTurned,
-        leftMenuNarrow,
-        placedEveryTool,
-      ],
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
     },
   ],
 };
@@ -115,7 +90,6 @@ const drawsNothing = {
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
         leftMenuNarrow,
-        placedEveryTool,
         { name: 'axe.table.renderer', value: 'none' },
       ],
     },
@@ -134,7 +108,6 @@ const drawsOnCanvas = {
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
         leftMenuNarrow,
-        placedEveryTool,
         { name: 'axe.table.renderer', value: 'three' },
       ],
     },
@@ -156,7 +129,6 @@ const drawsThroughWebGl2 = {
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
         leftMenuNarrow,
-        placedEveryTool,
         { name: 'axe.table.renderer', value: 'three-webgl2' },
       ],
     },

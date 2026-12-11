@@ -1,6 +1,7 @@
 import { wholeCellsOrNone } from '@axe/core/util/whole-cells';
 import type { Card } from '@axe/domain/card/card';
 import { alignHandCards, asHandReveal, type HandReveal } from '@axe/domain/card/hand-reveal';
+import { asChohanLook } from '@axe/domain/chohan/chohan-look';
 import { asDiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
 import { Config } from '@axe/domain/peer/config';
 import type { ConfigRuleAnswers } from '@axe/domain/peer/config-rule-answers';
@@ -273,6 +274,8 @@ export const ROOM_SETTINGS = {
 
   defaultDiceBot: held('defaultDiceBot', 'shared'),
   diceStage: held('diceStage', 'shared', asDiceStage),
+  chohanLook: held('chohanLook', 'shared', asChohanLook),
+  chohanItemStakes: held('chohanItemStakes', 'shared'),
   speechBubblesEnabled: held('speechBubblesEnabled', 'shared'),
   controllerResources: held('controllerResources', 'shared'),
   systemNotices: held('systemNotices', 'shared'),

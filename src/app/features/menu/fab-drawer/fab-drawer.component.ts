@@ -48,6 +48,7 @@ import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submen
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
+import { TableAnchorDirective } from '@axe/ui/directives/table-anchor.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
@@ -95,6 +96,7 @@ const FAB_MARGIN_PX = 12;
     NgClass,
     DraggableDirective,
     TableToolDirective,
+    TableAnchorDirective,
     WidgetPlaceDirective,
     ToolDockDirective,
     UiFabSubmenuComponent,

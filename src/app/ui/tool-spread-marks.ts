@@ -4,8 +4,21 @@
  */
 export const PUT_BY_HAND_ATTRIBUTE = 'data-put-by-hand';
 
-/** Marks the menu button, which the other tools keep out of the way of and which is never moved. */
+/**
+ * Marks the menu, its button and its sheet pinned out beside it: the other tools keep out of its way,
+ * a toolbar drawn across past it (see `spreadTools`), and it is never moved.
+ */
 export const TABLE_ANCHOR_ATTRIBUTE = 'data-table-anchor';
+
+/**
+ * Marks a tool whose content scrolls within it, by the least it may be drawn high, in px: drawn down
+ * past the others to where it would reach below the table's part of the screen, it is drawn as high
+ * as the room left there (see `spreadTools`), its part marked by `SPREAD_SCROLL_ATTRIBUTE` scrolled.
+ */
+export const SPREAD_LEAST_ATTRIBUTE = 'data-spread-least';
+
+/** Marks the part of a tool drawn shorter that scrolls what it no longer shows (see `SPREAD_LEAST_ATTRIBUTE`). */
+export const SPREAD_SCROLL_ATTRIBUTE = 'data-spread-scroll';
 
 /** Marks a thing while a hand drags it: it is left out of the spreading until it is let go. */
 export const DRAGGED_ATTRIBUTE = 'data-dragged';

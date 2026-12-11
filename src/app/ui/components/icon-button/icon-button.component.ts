@@ -35,6 +35,8 @@ export class UiIconButtonComponent {
   readonly mark = input<MenuMark | null>(null);
   /** Whether what the mark stands for stands now: the panel open, the switch on, the tool in hand. */
   readonly markOn = input(false);
+  /** Whether something waits behind the button for whoever reads it, which a dot in its corner marks. */
+  readonly notice = input(false);
 
   /** Whether the button stands for a tool in hand, named in use beside its name (its mark frames it). */
   protected readonly held = computed(() => this.mark() === 'tool' && this.markOn());

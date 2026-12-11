@@ -63,9 +63,11 @@
             <i class="material-icons" [class.vibration-amine]="node.id === 'saveLoad' && roomFiles.isSaving()">{{
               node.icon
             }}</i>
-            @if (entryOf(node); as entry) {
-              <ui-command-mark [mark]="entry.mark" [on]="entry.markOn" />
-            }
+            <ui-command-mark
+              [mark]="entryOf(node)?.mark ?? 'none'"
+              [on]="entryOf(node)?.markOn ?? false"
+              [notice]="node.notice"
+            />
           </span>
           @if (dockedSide() !== null) {
             <span class="min-w-0 wrap-break-word" data-testid="fab-docked-name">{{ fabNodeLabel(node) }}</span>
@@ -118,6 +120,7 @@
               [lit]="entry.lit"
               [mark]="entry.mark"
               [markOn]="entry.markOn"
+              [notice]="entry.notice"
               [disabled]="entry.disabled"
               [testId]="entry.testId"
               [spot]="spotOf(entry)"
@@ -135,6 +138,7 @@
       <menu-sheet
         class="absolute top-0 z-20"
         [attr.data-screen-edge]="sheetEdge()"
+        [appTableAnchor]="pinned()"
         [ngClass]="fabSubmenuSide()"
         [class.top-auto]="sheetHangsUp()"
         [class.bottom-0]="sheetHangsUp()"

@@ -125,6 +125,11 @@ export class GameTableGestureService {
    * of its own is the block's.
    */
   private groundPress = false;
+  /**
+   * Whether the press under way is the right button's, which opens the table's menu: letting it go
+   * keeps the pieces chosen, so the menu can line them up.
+   */
+  private menuPress = false;
 
   isTableTransformMode = false;
   isTableTransformed = false;
@@ -457,6 +462,7 @@ export class GameTableGestureService {
     const target = me.target as HTMLElement;
     const isEmptyTablePress = this.isBareTable(target) || me.button === 1 || me.button === 2;
     this.groundPress = isEmptyTablePress && me.button === 0 && target.closest('[data-switch-host]') == null;
+    this.menuPress = me.button === 2;
     if (isEmptyTablePress) {
       this.isTableTransformMode = true;
       if (!this.thirdPerson.following()) this.marqueeGesture?.arm(e as PointerEvent);
@@ -479,8 +485,10 @@ export class GameTableGestureService {
     this.uiSignalService.notifyTerrainGridEnd();
 
     const groundPress = this.groundPress;
+    const menuPress = this.menuPress;
     this.groundPress = false;
-    if (!released && !wasMarqueeActive && !this.isTableTransformed) {
+    this.menuPress = false;
+    if (!released && !wasMarqueeActive && !this.isTableTransformed && !menuPress) {
       this.selectionSignalService.clearSelection();
       if (groundPress) void this.pressGround(e as MouseEvent);
     }

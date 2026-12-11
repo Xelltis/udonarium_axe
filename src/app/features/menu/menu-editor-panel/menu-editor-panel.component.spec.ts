@@ -116,7 +116,7 @@ describe('MenuEditorPanelComponent', () => {
   });
 
   it('lists the drawer as it came, its small menus opened out beneath them', async () => {
-    expect(rowIds().slice(0, 4)).toEqual(['peerMenu', 'chat', 'roomSettings', 'basics']);
+    expect(rowIds().slice(0, 4)).toEqual(['peerMenu', 'chat', 'roomSettings', 'table']);
     expect(rowIds()).toContain('mapEditor');
   });
 
@@ -175,9 +175,9 @@ describe('MenuEditorPanelComponent', () => {
   });
 
   it('carries an entry into a small menu when it is dropped under its head', async () => {
-    await drag('chat', 'gmTools', 'after');
+    await drag('chat', 'table', 'after');
 
-    expect(parentOfMenuNode(layouts.layoutOf('fab')(), 'chat')).toBe('gmTools');
+    expect(parentOfMenuNode(layouts.layoutOf('fab')(), 'chat')).toBe('table');
     expect(nodeIds()).not.toContain('chat');
   });
 
@@ -189,12 +189,12 @@ describe('MenuEditorPanelComponent', () => {
   });
 
   it('will not carry a small menu into one of its own entries', async () => {
-    await drag('gmTools', 'mapEditor', 'after');
+    await drag('table', 'mapEditor', 'after');
     expect(layouts.isArranged('fab')).toBe(false);
 
-    await drag('gmTools', 'peerMenu', 'before');
+    await drag('table', 'peerMenu', 'before');
 
-    expect(nodeIds()[0]).toBe('gmTools');
+    expect(nodeIds()[0]).toBe('table');
   });
 
   it('calls an entry what somebody types', async () => {

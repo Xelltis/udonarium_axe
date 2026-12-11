@@ -17,7 +17,7 @@ import { findStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { type GatheredAim, isAimMarkProblem, readLineAimMarks } from '@axe/domain/chat/aim-set';
 import { decoratedRunsOf } from '@axe/domain/chat/chat-decoration';
-import { emptiesUnanswered, textTargetsCharacter } from '@axe/domain/chat/chat-palette';
+import { emptiesUnanswered, type PaletteVariable, textTargetsCharacter } from '@axe/domain/chat/chat-palette';
 import {
   findImageIdentifierByName,
   type ImageNameEntry,
@@ -27,7 +27,19 @@ import type { ReferenceSite } from '@axe/domain/chat/chat-reference';
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
 import { holdsTargetCount, isTargetCountReference } from '@axe/domain/chat/target-count';
 import { isTargetNumberReference } from '@axe/domain/chat/target-number';
-import type { ChatSyntaxScan, SyntaxSpan, TextRange } from '@axe/domain/chat-syntax/chat-syntax';
+import {
+  type ChatSyntaxScan,
+  scanChatSyntax,
+  scanMessageAt,
+  type SyntaxSpan,
+  type TextRange,
+} from '@axe/domain/chat-syntax/chat-syntax';
+import {
+  lintPaletteDefinitions,
+  type PaletteDefinitionFinding,
+  variableRoundFrom,
+  writtenVariables,
+} from '@axe/domain/chat-syntax/palette-variable-lint';
 import {
   hasSecretEditMark,
   readDefaultResetCommand,
@@ -49,6 +61,7 @@ import {
   rollableText,
   type RollCheck,
   rollLimitBreaches,
+  rollWordSite,
 } from '@axe/domain/dice/dice-roll-line';
 import { isKeptFromAnyone } from '@axe/domain/disclosure/disclosure';
 import type { TurnChatCommand, TurnChatRefusal } from '@axe/domain/tabletop/turn-chat-command';
@@ -82,6 +95,14 @@ export const CHAT_LINT_CODES = [
   'ref.targetCountNone',
   'ref.unknownEmptied',
   'ref.noSpeaker',
+  'call.round',
+  'call.rollNotAtHead',
+  'call.lineBreak',
+  'var.duplicate',
+  'var.round',
+  'var.noValue',
+  'var.badName',
+  'var.shadowsItem',
   'edit.noSpeaker',
   'edit.keptOffTable',
   'res.noOperator',
@@ -167,6 +188,13 @@ export interface ChatDiagnostic extends TextRange {
   readonly severity: ChatDiagnosticSeverity;
   readonly code: ChatLintCode;
   readonly params?: Readonly<Record<string, string | number>>;
+  /**
+   * The name of the reference the finding is in what it brings in, the finding standing where the
+   * reference does; none for one in the text as written.
+   */
+  readonly via?: string;
+  /** The name the speaker answers that a name nothing answers was most likely meant as. */
+  readonly nearName?: string;
 }
 
 /** What the text is checked against: who speaks it, whom it is aimed at, and what the room holds. */
@@ -200,6 +228,20 @@ export interface ChatLintContext {
    * typed where this is not told.
    */
   speakerFilled?(text: string): string;
+  /**
+   * What a line is checked against once the speaker's references in it are filled in, as it is
+   * sent: the same speaker, the same pieces and the same way of sending it, with the line filled in
+   * for its text. Left out, what a reference brings into a line is not checked.
+   */
+  filledIn?(scan: ChatSyntaxScan): ChatLintContext;
+  /** Whether the text is a line the speaker's references are already filled into, which bring nothing more in. */
+  readonly filled?: boolean;
+  /** The palette's variables the speaker's references read before the sheet, in the order they are written. */
+  variables?(): readonly PaletteVariable[];
+  /** Whether the speaker's sheet has an item a reference of that name would read, were no variable named so. */
+  sheetHolds?(name: string): boolean;
+  /** The name the speaker answers that a name nothing answers was most likely meant as, or null where none is close. */
+  nearName?(name: string): string | null;
   /** The speaker's portraits, by label; an identifier is empty where its picture is missing. */
   portraits(): readonly ImageNameEntry[];
   /** Whether a cut-in of that name starts from chat. */
@@ -262,7 +304,42 @@ export function lintChatSyntax(scan: ChatSyntaxScan, context: ChatLintContext): 
     }
     lintMessage(text, message, inside, context, found);
   }
+  if (scan.mode === 'palette') lintPaletteVariables(scan, context, found);
   return found.sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
+const DEFINITION_SEVERITIES: Record<PaletteDefinitionFinding['kind'], ChatDiagnosticSeverity> = {
+  duplicate: 'warning',
+  round: 'error',
+  noValue: 'warning',
+  badName: 'warning',
+  shadowsItem: 'info',
+};
+
+/**
+ * Checks how a palette being written sets its variables (see `lintPaletteDefinitions`), and each
+ * variable's value as a line said from the palette by the speaker, as wherever a reference brings it
+ * in it is: a value set again later is never read, and one on a round never comes out, which is told
+ * at its name, so neither is checked as said.
+ */
+function lintPaletteVariables(scan: ChatSyntaxScan, context: ChatLintContext, found: ChatDiagnostic[]): void {
+  const unsaid = new Set<number>();
+  for (const finding of lintPaletteDefinitions(scan, (name) => context.sheetHolds?.(name) ?? false)) {
+    const params: Record<string, string> = { name: finding.name };
+    if (finding.route) params['route'] = finding.route;
+    found.push({
+      from: finding.from,
+      to: finding.to,
+      severity: DEFINITION_SEVERITIES[finding.kind],
+      code: `var.${finding.kind}`,
+      params,
+    });
+    if (finding.kind === 'round') unsaid.add(finding.from);
+  }
+  for (const variable of writtenVariables(scan)) {
+    if (variable.repeated || unsaid.has(variable.nameAt.from)) continue;
+    lintMessage(variable.value, variable.valueAt, scanMessageAt(scan.text, variable.valueAt), context, found);
+  }
 }
 
 /**
@@ -347,7 +424,8 @@ function lintMessage(
         else add(span, 'info', `turn.${span.command}`);
         break;
       }
-      case 'reference':
+      case 'reference': {
+        const round = span.site.targeted ? null : roundFrom(span.site.name, context);
         if (noTarget && (span.site.targeted || aimsThrough(span.site))) {
           refused(span);
         } else if (
@@ -359,6 +437,7 @@ function lintMessage(
           !isTargetCountReference(span.site.name)
         )
           add(span, 'warning', 'ref.noSpeaker');
+        else if (round) add(span, 'error', 'call.round', { params: { name: span.site.name, route: round } });
         else if (
           context.referenceValue(span.site) == null &&
           !span.site.targeted &&
@@ -369,11 +448,14 @@ function lintMessage(
           if (!targeting) add(span, 'info', 'ref.targetCountNone');
         } else if (context.referenceValue(span.site) == null) {
           const emptied = context.path === 'palette' || emptiesUnanswered(text, span.site.from - message.from);
+          const near = span.site.targeted ? null : (context.nearName?.(span.site.name) ?? null);
           add(span, 'warning', emptied ? 'ref.unknownEmptied' : 'ref.unknownKept', {
             params: { name: span.site.name },
+            ...(near ? { nearName: near } : {}),
           });
         }
         break;
+      }
       case 'aim':
         if (noTarget) refused(span);
         break;
@@ -462,14 +544,110 @@ function lintMessage(
         break;
     }
   }
+  lintCalls(text, message, spans, context, add);
 }
 
 type Report = (
   span: TextRange,
   severity: ChatDiagnosticSeverity,
   code: ChatLintCode,
-  extra?: { params?: Record<string, string | number> }
+  extra?: { params?: Readonly<Record<string, string | number>>; via?: string; nearName?: string }
 ) => void;
+
+/**
+ * The round of the palette's variables a name of the speaker's leads into, told as the names it goes
+ * through, `A → B → A`, or null where it leads into none (see `variableRoundFrom`).
+ */
+function roundFrom(name: string, context: ChatLintContext): string | null {
+  if (!context.variables) return null;
+  return variableRoundFrom(name, context.variables())?.join(' → ') ?? null;
+}
+
+/** Whether a text starts with a word meant as a roll, dice thrown or a target compared to, as `2d6` or `CC<=50`. */
+function startsWithRoll(text: string): boolean {
+  const site = rollWordSite(text);
+  return meantAsRollWord(rollableText(text).slice(site.from, site.to));
+}
+
+/** The syntaxes a reference inside of is read as part of, its value with them, not as a line of its own. */
+const COMMAND_KINDS: ReadonlySet<SyntaxSpan['kind']> = new Set<SyntaxSpan['kind']>([
+  'roll',
+  'resource',
+  'buff',
+  'reset',
+  'sweep',
+  'portrait',
+  'effect',
+  'diceToken',
+  'stamp',
+]);
+
+/**
+ * Checks what the speaker's references bring into a message, as sending it would read it: the
+ * message is filled in with them and checked as typed, and what is found in a stretch one brought in
+ * is told where that reference stands, by its name. A finding on the targets is left to the message
+ * as typed, which reads its aim through the references already, and a finding on a roll to it
+ * where it rolls as typed. A reference whose value starts with a roll is told of where that roll
+ * does not stand first in the message, and so is not rolled, unless it is part of a command; and one
+ * whose value holds a `\n` written, which a palette breaks a line it says at but not a value it fills
+ * in. A reference leading into a round of variables is told of where it stands and kept as typed.
+ */
+function lintCalls(
+  text: string,
+  message: TextRange,
+  spans: readonly SyntaxSpan[],
+  context: ChatLintContext,
+  add: Report
+): void {
+  if (context.filled || !context.filledIn || !context.speakerFilled) return;
+  const calls: { span: TextRange; name: string; value: string; at: TextRange }[] = [];
+  let filled = '';
+  let at = 0;
+  for (const span of spans) {
+    if (span.kind !== 'reference' || span.site.targeted || roundFrom(span.site.name, context)) continue;
+    const typed = text.slice(span.from - message.from, span.to - message.from);
+    const value = context.speakerFilled(typed);
+    if (value === typed) continue;
+    filled += text.slice(at, span.from - message.from);
+    calls.push({ span, name: span.site.name, value, at: { from: filled.length, to: filled.length + value.length } });
+    filled += value;
+    at = span.to - message.from;
+  }
+  if (calls.length < 1) return;
+  filled += text.slice(at);
+  const scan = scanChatSyntax(filled);
+  const rollsAsTyped = spans.some((span) => span.kind === 'roll');
+  const told = new Set<string>();
+  for (const found of lintChatSyntax(scan, context.filledIn(scan))) {
+    if (found.code.startsWith('target.')) continue;
+    const isRoll = found.code.startsWith('dice.');
+    if (isRoll && rollsAsTyped) continue;
+    const call = calls.find((call) =>
+      isRoll
+        ? call.at.from <= found.from && found.from < call.at.to
+        : call.at.from <= found.from && found.to <= call.at.to
+    );
+    if (!call) continue;
+    const key = [call.span.from, found.code, JSON.stringify(found.params ?? {})].join('\u0000');
+    if (told.has(key)) continue;
+    told.add(key);
+    add(call.span, found.severity, found.code, {
+      ...(found.params ? { params: found.params } : {}),
+      via: call.name,
+      ...(found.nearName ? { nearName: found.nearName } : {}),
+    });
+  }
+  for (const call of calls) {
+    if (call.value.includes('\\n')) add(call.span, 'warning', 'call.lineBreak', { params: { name: call.name } });
+    if (spans.some((span) => COMMAND_KINDS.has(span.kind) && span.from <= call.span.from && call.span.to <= span.to)) {
+      continue;
+    }
+    if (!startsWithRoll(call.value)) continue;
+    if (scan.spans.some((span) => span.kind === 'roll' && call.at.from <= span.from && span.from < call.at.to))
+      continue;
+    add(call.span, 'warning', 'call.rollNotAtHead', { params: { name: call.name } });
+  }
+}
 
 const ROLL_CHECK_FINDINGS: Partial<Record<RollCheck['kind'], [ChatDiagnosticSeverity, ChatLintCode]>> = {
   plainText: ['warning', 'dice.plainText'],

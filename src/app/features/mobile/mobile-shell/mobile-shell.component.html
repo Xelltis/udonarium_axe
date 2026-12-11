@@ -110,7 +110,7 @@
                       }}</i>
                     }
                     @if (tile.kind === 'command') {
-                      <ui-command-mark [mark]="tile.entry.mark" [on]="tile.entry.markOn" />
+                      <ui-command-mark [mark]="tile.entry.mark" [on]="tile.entry.markOn" [notice]="tile.entry.notice" />
                     }
                   </span>
                   <span class="w-full text-center wrap-anywhere">{{ tileLabel(tile) }}</span>

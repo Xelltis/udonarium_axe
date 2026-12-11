@@ -17,6 +17,7 @@ import {
   type ReplaySignal,
 } from '@axe/domain/replay/replay-event';
 import { REPLAY_CAUGHT_UP_FLAG, REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
+import { isUnrecordedAlias, recordedSyncData } from '@axe/domain/replay/replay-unrecorded';
 
 export interface ReplayDraft {
   kind: ReplayEventKind;
@@ -147,9 +148,16 @@ export function isRecordableDraft(draft: Pick<ReplayDraft, 'kind' | 'detail'>, l
  * Turns a change to an object into a draft event, carrying a patch of just the fields that
  * changed, attribute by attribute.
  *
- * Null when nothing actually changed.
+ * Null when nothing actually changed, counting none of the fields a recording keeps out, and for a
+ * kind it keeps out altogether.
  */
-export function interpretObjectChange(input: ObjectChangeInput): ReplayDraft | null {
+export function interpretObjectChange(given: ObjectChangeInput): ReplayDraft | null {
+  if (isUnrecordedAlias(given.aliasName)) return null;
+  const input: ObjectChangeInput = {
+    ...given,
+    before: given.before ? recordedSyncData(given.aliasName, given.before) : null,
+    after: recordedSyncData(given.aliasName, given.after),
+  };
   const diff = diffSyncData(input.before ? flattenSyncData(input.before) : null, flattenSyncData(input.after));
   if (!diff) return null;
 

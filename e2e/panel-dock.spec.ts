@@ -7,7 +7,7 @@ import {
   expectChatText,
   openPanel,
   openPanelFrom,
-  openScreenSettings,
+  openSeatDisplay,
   panelAtRest,
   undockPanel,
   waitAppReady,
@@ -314,7 +314,7 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect.poll(async () => (await setting.boundingBox())?.x).toBe(ISLAND_GAP);
     const docked = (await setting.boundingBox())!;
 
-    const display = await openScreenSettings(page);
+    const display = await openSeatDisplay(page);
     await openPanelFrom(page, display.getByTestId('fab-panel-layouts'));
     await closeFabMenu(page);
     const layouts = page.getByTestId('panel-layout-panel');
@@ -324,7 +324,7 @@ test.describe('docking a panel at an edge of the screen', () => {
 
     await undockPanel(setting);
     await expect.poll(async () => (await table.boundingBox())?.x).toBe(0);
-    await (await openScreenSettings(page)).getByTestId('fab-panel-layouts').click();
+    await (await openSeatDisplay(page)).getByTestId('fab-panel-layouts').click();
     await closeFabMenu(page);
 
     await layouts.getByTestId('panel-layout-apply').click();

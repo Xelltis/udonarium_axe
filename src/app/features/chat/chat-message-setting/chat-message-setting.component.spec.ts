@@ -127,6 +127,20 @@ describe('ChatMessageSettingComponent', () => {
     expect(root().querySelector('input[name="isKeepPortraitOutWindow"]')).not.toBeNull();
   });
 
+  it('hops the portraits as their speakers speak until the reader unticks it, and hops them again once ticked', async () => {
+    const box = root().querySelector<HTMLInputElement>('[data-testid="chat-portrait-hop"]')!;
+    await fixture.whenStable();
+    expect(box.checked).toBe(true);
+
+    box.click();
+    fixture.detectChanges();
+    expect(TestBed.inject(ChatPreferencesService).portraitHop()).toBe(false);
+
+    box.click();
+    fixture.detectChanges();
+    expect(TestBed.inject(ChatPreferencesService).portraitHop()).toBe(true);
+  });
+
   it('offers showing the time and the user ID in the simple view', () => {
     expect(root().querySelector('input[name="simpleDispFlagTime"]')).not.toBeNull();
     expect(root().querySelector('input[name="simpleDispFlagUserId"]')).not.toBeNull();

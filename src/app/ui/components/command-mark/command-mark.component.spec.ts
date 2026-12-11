@@ -39,6 +39,16 @@ describe('CommandMarkComponent', () => {
     expect(drawn('tool', false)).toEqual([]);
   });
 
+  it('dots the corner of any mark while something waits behind the button', () => {
+    fixture.componentRef.setInput('notice', true);
+
+    expect(drawn('panel', false)).toEqual(['notice:']);
+    expect(drawn('panel', true)).toEqual(['open:', 'notice:']);
+    expect(drawn('none', false)).toEqual(['notice:']);
+    fixture.componentRef.setInput('notice', false);
+    expect(drawn('none', false)).toEqual([]);
+  });
+
   it('draws nothing over what does something once or moves on to its next choice', () => {
     expect(drawn('none', true)).toEqual([]);
     expect(drawn('none', false)).toEqual([]);

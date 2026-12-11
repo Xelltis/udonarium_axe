@@ -10,6 +10,7 @@ import {
 import { Title } from '@angular/platform-browser';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatFontService } from '@axe/application/chat/chat-font.service';
+import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
 import { DiceThrowService } from '@axe/application/dice/dice-throw.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
@@ -34,6 +35,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
+import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
@@ -69,10 +71,14 @@ import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.compon
 import { CcfoliaRoomImportEventHandlerService } from '@axe/features/ccfolia-room-import/ccfolia-room-import-event-handler.service';
 import { PictureEffectChatEventHandlerService } from '@axe/features/character/picture-effect-chat/picture-effect-chat-event-handler.service';
 import { ResetUndoEventHandlerService } from '@axe/features/character/reset-undo/reset-undo-event-handler.service';
+import { ChatPortraitStageComponent } from '@axe/features/chat/chat-portrait-stage/chat-portrait-stage.component';
 import { ChatSettingsEventHandlerService } from '@axe/features/chat/chat-settings-event-handler.service';
 import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-event-handler.service';
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
 import { StampPackDropEventHandlerService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-drop-event-handler.service';
+import { ChohanEventHandlerService } from '@axe/features/chohan/chohan-event-handler.service';
+import { ChohanTableShowService } from '@axe/features/chohan/chohan-table-show.service';
+import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show/chohan-table-show.component';
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
@@ -186,6 +192,7 @@ import { version as APP_VERSION } from '@pkg';
     InterruptPromptComponent,
     SnackbarComponent,
     ChatTickerComponent,
+    ChatPortraitStageComponent,
     FabDrawerComponent,
     FeatureSearchComponent,
     UiPlaceSpotlightComponent,
@@ -194,6 +201,7 @@ import { version as APP_VERSION } from '@pkg';
     PlaceBandComponent,
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
+    ChohanTableShowComponent,
     ReloadNoticeDirective,
   ],
 })
@@ -207,8 +215,11 @@ export class AppComponent {
   private readonly language = inject(LanguageService);
   protected readonly visualNovel = inject(VisualNovelModeService);
   protected readonly battleCutIn = inject(BattleCutInStateService);
+  protected readonly chohanShow = inject(ChohanTableShowService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
+  /** The portraits of the chats docked at an edge, whose stage at the foot of the table is fetched the first time one stands. */
+  protected readonly portraitStage = inject(PortraitStageService);
   /** The brush that shapes the ground, whose band is fetched the first time it is taken up. */
   protected readonly groundBrush = inject(GroundBrushService);
   protected readonly ruler = inject(RulerService);
@@ -282,7 +293,7 @@ export class AppComponent {
   protected readonly isTableSplit = computed(() => this.mobile.isActive() && !this.visualNovel.active());
   private readonly roomPanels = inject(RoomPanelService);
   private readonly welcome = inject(WelcomeService);
-  private readonly dockMemory: PanelDockMemoryEventHandlerService;
+  private readonly menuState = inject(MenuStateService);
   private readonly fileArchiver = inject(FileArchiver);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
@@ -313,7 +324,7 @@ export class AppComponent {
     inject(FeatureGuideEventHandlerService);
     inject(SurfaceSpotlightEventHandlerService);
     inject(ToolbarSceneEventHandlerService);
-    this.dockMemory = inject(PanelDockMemoryEventHandlerService);
+    inject(PanelDockMemoryEventHandlerService);
     inject(PlaceSheetEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);
@@ -335,6 +346,7 @@ export class AppComponent {
     inject(BattleChatEventHandlerService);
     inject(DefeatMoveEventHandlerService);
     inject(VoteEventHandlerService);
+    inject(ChohanEventHandlerService);
     inject(CardEventHandlerService);
     inject(VisualNovelEventHandlerService);
     inject(CutInEventHandlerService);
@@ -369,12 +381,10 @@ export class AppComponent {
       this.overlays.main = this.modalLayerViewContainerRef();
       const welcoming = !this.overlayMode.active() && this.featureGuide.takeFirstShowing();
       const compact = this.viewport.isCompact();
-      if (welcoming) {
-        this.welcome.begin();
-        if (!compact) this.dockMemory.lookFirstTime();
-      }
+      if (welcoming) this.welcome.begin();
       const view = { width: window.innerWidth, height: window.innerHeight };
-      this.roomPanels.openInTurn(startPanels(view, compact, welcoming));
+      const sheetOut = this.menuState.open() && !this.menuState.narrow();
+      this.roomPanels.openInTurn(startPanels(view, compact, welcoming, sheetOut));
     });
   }
 }

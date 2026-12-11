@@ -5,26 +5,42 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { PortraitCueService } from '@axe/application/chat/portrait-cue.service';
+import { PortraitStageService, type StageBalloon } from '@axe/application/chat/portrait-stage.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
+import { PORTRAIT_CUE_MS } from '@axe/domain/chat/portrait-cue';
 import { portraitSlotLooks } from '@axe/domain/chat/portrait-slot-looks';
+import { showsStagedPortraits, stagedPortraitHeight } from '@axe/domain/chat/portrait-stage';
+import { STAGED_LINE_MS } from '@axe/domain/chat/staged-line';
+import { portraitMotionOf } from '@axe/domain/visual-novel/portrait-motion';
+import { StageBalloonDirective } from '@axe/features/chat/chat-portrait-img/stage-balloon.directive';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
+import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
+import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
+import { vnBubbleBoxClass, vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
+import { type EmotionMarkLook, vnEmotionMarkLook, vnPortraitMotionClass } from '@axe/ui/visual-novel/vn-emote-look';
 
 const PORTRAIT_COUNT = 12;
 const PORTRAIT_OPACITY_BACKGROUND = 0.66;
@@ -41,11 +57,32 @@ export interface PortraitSlot {
   readonly effects: string;
 }
 
+/** What the line said last from a slot's place asks of its portrait while it still may. */
+export interface SlotCue {
+  /** The classes the portrait moves with; empty for none. */
+  readonly motion: string;
+  /** New for every line, so a second line from the same place moves the portrait again. */
+  readonly key: number;
+  /** How long the portrait may move, in ms. */
+  readonly runMs: number;
+  /** The mark drawn over the portrait's head, or null; on the stage it goes on the balloon instead. */
+  readonly mark: EmotionMarkLook | null;
+}
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-portrait-img',
   templateUrl: './chat-portrait-img.component.html',
-  imports: [ReloadNoticeDirective, NgStyle, NgTemplateOutlet, SafePipe, EffectPictureComponent],
+  imports: [
+    ReloadNoticeDirective,
+    NgStyle,
+    NgTemplateOutlet,
+    SafePipe,
+    EffectPictureComponent,
+    StageBalloonDirective,
+    StampComponent,
+    MotionCueDirective,
+  ],
 })
 export class ChatPortraitImageComponent {
   chatMessageService = inject(ChatMessageService);
@@ -55,16 +92,43 @@ export class ChatPortraitImageComponent {
   private readonly objectStore = inject(ObjectStore);
   private readonly imageStorage = inject(ImageStorage);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly dock = inject(PanelDockService);
+  private readonly stage = inject(PortraitStageService);
+  private readonly portraitCues = inject(PortraitCueService);
+  private readonly chatPreferences = inject(ChatPreferencesService);
 
   readonly chatTabidentifier = input('');
   readonly isTilteTop = input(false);
   readonly dispByMouse = input(false);
+  /**
+   * Whether the portraits stand on the stage at the foot of the table, for the chats docked at an edge
+   * of the screen showing this tab, rather than in a window.
+   */
+  readonly staged = input(false);
 
   private readonly portraitAreaEl = viewChild.required<ElementRef>('portraitArea');
 
+  /** How large a stamp shows in a balloon. */
+  protected readonly balloonStampPx = 56;
+
   readonly portraitAreaWidth = signal(0);
 
+  /**
+   * Whether the chat this stands in is docked at an edge of the screen, where its portraits stand on the
+   * stage at the foot of the table and not here: over its head there is no room, at an edge, nor
+   * beside its writing for a band of them.
+   */
+  private readonly dockedHere = computed(
+    () => !this.staged() && this.panelService.dockedAt() !== null && this.dock.allowed()
+  );
+
   constructor() {
+    effect(() => {
+      const standing = this.isTilteTop() && this.dockedHere();
+      const portraits = standing ? { tab: this.chatTabidentifier(), hovered: this.dispByMouse() } : null;
+      untracked(() => (portraits ? this.stage.stand(this, portraits) : this.stage.leave(this)));
+    });
+    inject(DestroyRef).onDestroy(() => this.stage.leave(this));
     afterNextRender(() => {
       this.portraitAreaWidth.set(this.portraitAreaEl().nativeElement.offsetWidth);
     });
@@ -99,14 +163,29 @@ export class ChatPortraitImageComponent {
   readonly portraitYPos = computed<number>(() => {
     this.chatTabListVersion();
     const h = this.chatTabList?.portraitHeight ?? 0;
-    if (!this.isPortraitInWindow()) return -h - 28;
+    if (!this.isPortraitInWindow() && !this.staged()) return -h - 28;
     return 0;
+  });
+
+  /** How tall the portraits stand: as set, and no taller than the table's part of the screen on the stage. */
+  private readonly standingHeight = computed<number>(() => {
+    this.chatTabListVersion();
+    const set = this.chatTabList?.portraitHeight ?? 0;
+    return this.staged() ? stagedPortraitHeight(set, this.dock.tableRange().height) : set;
   });
 
   readonly isPortraitDispMode = computed<boolean>(() => {
     this.chatTabListVersion();
     const chatTabList = this.chatTabList;
     if (!chatTabList) return false;
+    if (this.staged()) {
+      const settings = {
+        inWindow: chatTabList.isPortraitInWindow,
+        keepOutOfWindow: chatTabList.isKeepPortraitOutWindow,
+      };
+      return showsStagedPortraits(settings, this.stage.hovered(this.chatTabidentifier()));
+    }
+    if (this.dockedHere()) return false;
     const isTilteTop = this.isTilteTop();
     const dispFlag = (isTilteTop && !chatTabList.isPortraitInWindow) || (!isTilteTop && chatTabList.isPortraitInWindow);
     if (chatTabList.isKeepPortraitOutWindow) return dispFlag;
@@ -118,7 +197,6 @@ export class ChatPortraitImageComponent {
     this.chatTabListVersion();
     this.fileVer();
     const chatTab = this.chatTab;
-    const chatTabList = this.chatTabList;
     const slots: Omit<PortraitSlot, 'effects'>[] = [];
 
     for (let pos = 0; pos < PORTRAIT_COUNT; pos++) {
@@ -132,7 +210,7 @@ export class ChatPortraitImageComponent {
 
       let height = 0;
       if (chatTab?.portraitDisplayFlag && chatTab.isPortraitPosVisible(pos)) {
-        height = chatTabList?.portraitHeight ?? 0;
+        height = this.standingHeight();
       }
 
       slots.push({ pos, imageFileUrl, zIndex, opacity, height });
@@ -158,12 +236,83 @@ export class ChatPortraitImageComponent {
     );
   }
 
+  /** The balloons over this tab's places on the stage, the one said last at the end; none off the stage. */
+  private readonly balloons = computed<readonly StageBalloon[]>(() =>
+    this.staged() ? this.stage.balloonsOf(this.chatTabidentifier()) : []
+  );
+
+  /**
+   * The slots whose portraits are drawn: all of them while the portraits show, and otherwise, on the
+   * stage, those of the speakers in a balloon, each for as long as its balloon stays.
+   */
+  readonly shownSlots = computed<readonly PortraitSlot[]>(() => {
+    const slots = this.portraitSlots();
+    if (this.isPortraitDispMode()) return slots;
+    const speaking = new Set(this.balloons().map((balloon) => balloon.pos));
+    return speaking.size > 0 ? slots.filter((slot) => speaking.has(slot.pos)) : [];
+  });
+
+  /** The balloons drawn on the stage: those over a portrait standing there, the one said last at the end. */
+  readonly shownBalloons = computed<readonly StageBalloon[]>(() => {
+    const balloons = this.balloons();
+    if (balloons.length < 1 || !this.chatTab?.portraitDisplayFlag) return [];
+    const standing = new Set(
+      this.shownSlots()
+        .filter((slot) => slot.imageFileUrl && 0 < slot.height)
+        .map((slot) => slot.pos)
+    );
+    return balloons.filter((balloon) => standing.has(balloon.pos));
+  });
+
+  /**
+   * What the lines said a moment ago ask of the portrait standing in front, by its place: how it moves,
+   * with the hop of a line that asks for no motion while the reader has it on, and in a window the mark
+   * over it. On the stage this follows the balloons, for as long as each stays; in a window, the lines
+   * heard there. The portraits standing behind it keep still and bare.
+   */
+  readonly slotCues = computed<ReadonlyMap<number, SlotCue>>(() => {
+    const hops = this.chatPreferences.portraitHop();
+    const front = this.portraitSlots().find((slot) => slot.zIndex === PORTRAIT_ZINDEX_FRONT + PORTRAIT_ZINDEX_OFFSET);
+    const cues = new Map<number, SlotCue>();
+    if (!front) return cues;
+    if (this.staged()) {
+      const balloon = this.balloons()
+        .filter((each) => each.pos === front.pos)
+        .at(-1);
+      if (!balloon) return cues;
+      const motion = vnPortraitMotionClass(portraitMotionOf(balloon.portraitEmote, hops));
+      return cues.set(front.pos, { motion, key: balloon.key, runMs: STAGED_LINE_MS, mark: null });
+    }
+    const cue = this.portraitCues.cuesOf(this.chatTabidentifier()).get(front.pos);
+    if (!cue) return cues;
+    const motion = vnPortraitMotionClass(portraitMotionOf(cue.portraitEmote, hops));
+    return cues.set(front.pos, {
+      motion,
+      key: cue.key,
+      runMs: PORTRAIT_CUE_MS,
+      mark: vnEmotionMarkLook(cue.emotionMark),
+    });
+  });
+
+  /** The mark a balloon on the stage carries over its corner, as novel mode's does, or null. */
+  protected balloonMarkOf(balloon: StageBalloon): EmotionMarkLook | null {
+    return vnEmotionMarkLook(balloon.emotionMark);
+  }
+
+  /** The classes a balloon's box is drawn and comes up with, for its shape. */
+  protected balloonBoxClass(balloon: StageBalloon): string {
+    return `${vnBubbleBoxClass(balloon.shape)} ${vnBubbleEnterClass(balloon.shape, balloon.animation, false)}`;
+  }
+
+  /** The class a balloon keeps moving with, as its line asks. */
+  protected balloonMotionClass(balloon: StageBalloon): string {
+    return vnBubbleMotionClass(balloon.animation, false);
+  }
+
   readonly bandHeight = computed<number>(() => {
-    if (!this.isPortraitInWindow() || this.vnMode.active()) return 0;
-    if (!this.chatTab?.portraitDisplayFlag || !this.isPortraitDispMode()) return 0;
-    return this.portraitSlots().some((slot) => slot.imageFileUrl && 0 < slot.height)
-      ? (this.chatTabList?.portraitHeight ?? 0)
-      : 0;
+    if ((!this.isPortraitInWindow() && !this.staged()) || this.vnMode.active()) return 0;
+    if (!this.chatTab?.portraitDisplayFlag) return 0;
+    return this.shownSlots().some((slot) => slot.imageFileUrl && 0 < slot.height) ? this.standingHeight() : 0;
   });
 
   /**

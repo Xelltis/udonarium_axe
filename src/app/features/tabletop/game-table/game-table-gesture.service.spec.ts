@@ -718,6 +718,17 @@ describe('GameTableGestureService', () => {
       expect(press).not.toHaveBeenCalled();
     });
 
+    it('keeps the pieces chosen through a right click on the bare table, which opens its menu, and lets them go on a left one', () => {
+      const selection = TestBed.inject(SelectionSignalService);
+      selection.replaceSelection(['one', 'two']);
+
+      click(floor, 2);
+      expect([...selection.selectedObjects()]).toEqual(['one', 'two']);
+
+      click(floor);
+      expect(selection.selectionSize()).toBe(0);
+    });
+
     it('leaves a click on a block with a switch of its own to the block, and a right click to the menu', () => {
       const block = document.createElement('div');
       block.setAttribute('data-table-passthrough', '');

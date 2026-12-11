@@ -25,6 +25,7 @@ import { createDefaultStatusAilments } from '@axe/domain/character/builtin-statu
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DEFAULT_CHAT_TABS } from '@axe/domain/chat/constants';
+import { CHOHAN_TABLE_IDENTIFIER, ChohanTable } from '@axe/domain/chohan/chohan-table';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { MarkDown } from '@axe/domain/data/mark-down';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
@@ -177,6 +178,9 @@ export class AppInitializationService {
 
     const alarm = new Alarm('Alarm');
     alarm.initialize();
+
+    const chohan = new ChohanTable(CHOHAN_TABLE_IDENTIFIER);
+    chohan.initialize();
 
     const reloadCheck = new ReloadCheck('ReloadCheck');
     reloadCheck.initialize();

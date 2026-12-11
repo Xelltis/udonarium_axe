@@ -33,7 +33,9 @@ const PULLED_GAP_PX = 8;
  *
  * Where a hand moves a thing docked by a name to is written down under that name in this browser
  * (see `WidgetLayoutService`), for the thing to be put there as it opens next time, which it reads
- * for itself.
+ * for itself. A thing it pulls is marked as standing where a hand put it (see `markPutByHand`) while
+ * it stands where it was put, only once a hand has put it there, now or before under its name: until
+ * then it stands where it was first put, and makes way for the other tools.
  */
 @Directive({ selector: '[appTableBound]', host: { 'data-table-fit': '' } })
 export class TableBoundDirective {
@@ -50,6 +52,11 @@ export class TableBoundDirective {
   private stood: WidgetSpot | null = null;
   private drawnAt: WidgetSpot | null = null;
   private heldAt: WidgetSpot | null = null;
+  /**
+   * Whether a hand has put the thing where it is put: dragged there now, or before in this browser,
+   * where it was written down under its name.
+   */
+  private putByHand = false;
 
   constructor() {
     const spread = inject(TableToolSpread).register(this.element);
@@ -69,6 +76,8 @@ export class TableBoundDirective {
   }
 
   private pull(): void {
+    const name = this.toolDock?.toolName();
+    if (name && this.layout.spotOf(name)) this.putByHand = true;
     const now = writtenSpot(this.element);
     if (!sameSpot(now, this.drawnAt)) this.stood = null;
     if (this.dock.docked()) {
@@ -79,31 +88,34 @@ export class TableBoundDirective {
       const top = keptDown(this.stood.top, this.element.offsetHeight, range, PULLED_GAP_PX);
       this.draw({ left, top });
       this.drawnAt = writtenSpot(this.element);
-      markPutByHand(this.element, left === this.stood.left && top === this.stood.top);
+      markPutByHand(this.element, this.putByHand && left === this.stood.left && top === this.stood.top);
       return;
     }
     const stood = this.stood;
     this.stood = null;
     this.drawnAt = null;
     if (stood) this.draw(stood);
-    markPutByHand(this.element, true);
+    markPutByHand(this.element, this.putByHand);
   }
 
   /**
    * Writes down where a drag let go of or gave up left the thing, once all that answers the drag has
-   * drawn it, as a toolbar fitted back to where it was put is: nothing where it stands where it was
-   * taken hold of, as a press that moved it nowhere leaves it, nor where it is docked or let go of to
-   * be, which is not where it floats.
+   * drawn it, as a toolbar fitted back to where it was put is, and takes it as put there by a hand:
+   * nothing where it stands where it was taken hold of, as a press that moved it nowhere leaves it,
+   * nor where it is docked or let go of to be, which is not where it floats.
    */
   private rememberDrop(): void {
     const held = this.heldAt;
     this.heldAt = null;
     const name = this.toolDock?.toolName();
-    if (!name || this.toolDock?.standsDocked()) return;
+    if (this.toolDock?.standsDocked()) return;
     queueMicrotask(() => {
       if (this.toolDock?.standsDocked()) return;
       const now = writtenSpot(this.element);
-      if (now && !sameSpot(now, held)) this.layout.remember(name, now);
+      if (!now || sameSpot(now, held)) return;
+      if (name) this.layout.remember(name, now);
+      this.putByHand = true;
+      if (this.pulls()) markPutByHand(this.element, true);
     });
   }
 

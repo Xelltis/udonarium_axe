@@ -225,8 +225,8 @@ test.describe('docking a tool at an edge of the screen', () => {
     await carryTo(page, page.getByTestId('fab-toggle'), { x: 4, y: 300 });
     await expect.poll(async () => (await menu.boundingBox())?.x).toBe(ISLAND_GAP);
 
-    await pressWhereDrawn(page, page.getByTestId('fab-entry-screenSettings'));
-    const small = page.getByTestId('fab-submenu-screenSettings');
+    await pressWhereDrawn(page, page.getByTestId('fab-entry-display'));
+    const small = page.getByTestId('fab-submenu-display');
     await expect(small).toHaveAttribute('data-rows', /^\d+$/);
     const opened = (await small.boundingBox())!;
     expect(opened.y).toBeGreaterThanOrEqual(0);

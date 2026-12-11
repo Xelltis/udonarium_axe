@@ -1,9 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { ChatClockService } from '@axe/application/chat/chat-clock.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
+import { SPEECH_BUBBLE_WAIT_MS } from '@axe/application/chat/speech-bubble.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import type { PanelFrame } from '@axe/application/ui/panel.service';
+import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
+import { PORTRAIT_CUE_MS } from '@axe/domain/chat/portrait-cue';
+import { STAGED_LINE_MS } from '@axe/domain/chat/staged-line';
+import type { DockSide } from '@axe/domain/ui/panel-dock';
+import { encodeVnEmote, VN_EMOTE_DEFAULT, VN_EMOTION_MARK_CHARS } from '@axe/domain/visual-novel/vn-emote';
 import { ChatPortraitImageComponent } from '@axe/features/chat/chat-portrait-img/chat-portrait-img.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
@@ -21,6 +32,16 @@ describe('ChatPortraitImageComponent', () => {
   });
 
   let chatTab: ChatTab;
+
+  /** The wrapper the portrait standing in a place moves with. */
+  const motionAt = (pos: number) =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      `[data-portrait-pos="${pos}"] [data-testid="portrait-motion"]`
+    );
+  const marks = () =>
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="portrait-emotion-mark"]')].map((mark) =>
+      mark.textContent?.trim()
+    );
 
   beforeEach(() => {
     fixture = TestBed.createComponent(ChatPortraitImageComponent);
@@ -111,7 +132,7 @@ describe('ChatPortraitImageComponent', () => {
 
       expect(component.portraitSlots()[4].effects).toBe('');
       expect(drawn()).toBeNull();
-      expect(fixture.nativeElement.querySelectorAll('img.pos')).toHaveLength(1);
+      expect(fixture.nativeElement.querySelectorAll('.pos img')).toHaveLength(1);
     });
   });
 
@@ -154,6 +175,303 @@ describe('ChatPortraitImageComponent', () => {
       chatTab.hidePortraitPos(0);
       await Promise.resolve();
       expect(component.bandHeight()).toBe(0);
+    });
+
+    describe('as its speaker speaks', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(TestBed.inject(ChatClockService), 'now').mockImplementation(() => Date.now());
+        ChatTabList.instance.isPortraitInWindow = true;
+      });
+
+      afterEach(() => {
+        TestBed.inject(ChatPreferencesService).setPortraitHop(true);
+        TestBed.tick();
+        vi.useRealTimers();
+      });
+
+      async function speak(staging: Partial<typeof VN_EMOTE_DEFAULT> = {}): Promise<void> {
+        chatTab.addMessage({
+          from: 'user-1',
+          name: 'ヒロ',
+          imageIdentifier,
+          imagePos: 0,
+          text: '行くぞ',
+          timestamp: Date.now(),
+          vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, ...staging }),
+        });
+        await Promise.resolve();
+        await Promise.resolve();
+        fixture.detectChanges();
+      }
+
+      it('hops the speaker on a line that asks for nothing', async () => {
+        await speak();
+        expect(motionAt(0)?.classList).toContain('animate-vn-hop');
+        expect(marks()).toEqual([]);
+      });
+
+      it('moves the speaker as the line asks and puts its mark over the head, both for a while', async () => {
+        await speak({ portraitEmote: 'tremble', emotionMark: 'surprise' });
+        expect(motionAt(0)?.classList).toContain('animate-vn-tremble');
+        expect(marks()).toEqual(['！']);
+
+        vi.advanceTimersByTime(PORTRAIT_CUE_MS);
+        fixture.detectChanges();
+        expect(motionAt(0)?.classList).not.toContain('animate-vn-tremble');
+        expect(marks()).toEqual([]);
+      });
+
+      it('keeps still the speaker who falls behind as another steps in front to speak', async () => {
+        const other = ImageStorage.instance.add('portrait-band-other.png').identifier;
+        try {
+          await speak({ portraitEmote: 'tremble', emotionMark: 'surprise' });
+          chatTab.addMessage({
+            from: 'user-2',
+            name: 'ミナ',
+            imageIdentifier: other,
+            imagePos: 5,
+            text: 'はい',
+            timestamp: Date.now(),
+          });
+          await Promise.resolve();
+          await Promise.resolve();
+          fixture.detectChanges();
+
+          expect(motionAt(0)?.className).toBe('');
+          expect(motionAt(5)?.classList).toContain('animate-vn-hop');
+          expect(marks()).toEqual([]);
+        } finally {
+          ImageStorage.instance.delete(other);
+        }
+      });
+
+      it('leaves the speaker still on a line that asks for nothing where the reader has the hop off', async () => {
+        TestBed.inject(ChatPreferencesService).setPortraitHop(false);
+        await speak();
+        expect(motionAt(0)?.className).toBe('');
+
+        await speak({ portraitEmote: 'nod' });
+        expect(motionAt(0)?.classList).toContain('animate-vn-nod');
+      });
+    });
+  });
+
+  describe('docked at an edge of the screen', () => {
+    let imageIdentifier: string;
+    let stage: PortraitStageService;
+
+    /** Stands the chat this is drawn in at an edge of the screen, or floats it where none is given. */
+    const dockAt = (side: DockSide | null) => {
+      const frame = { docking: () => (side ? { spot: { side } } : null), isFolded: () => false };
+      TestBed.inject(PanelService)['heldIn'].set(side ? (frame as unknown as PanelFrame) : null);
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    const drawnPortraits = () => (fixture.nativeElement as HTMLElement).querySelectorAll('.pos').length;
+
+    beforeEach(() => {
+      stage = TestBed.inject(PortraitStageService);
+      imageIdentifier = ImageStorage.instance.add('portrait-stage.png').identifier;
+      const identifiers = chatTab.imageIdentifier.slice();
+      identifiers[0] = imageIdentifier;
+      chatTab.imageIdentifier = identifiers;
+      ChatTabList.instance.portraitHeight = 200;
+      expect(TestBed.inject(PanelDockService).allowed()).toBe(true);
+    });
+
+    afterEach(() => {
+      dockAt(null);
+      ImageStorage.instance.delete(imageIdentifier);
+      ChatTabList.instance.isPortraitInWindow = false;
+      ChatTabList.instance.isKeepPortraitOutWindow = false;
+    });
+
+    it('stands the portraits over its head on the stage instead, with the pointer over it, until it floats again', () => {
+      ChatTabList.instance.isKeepPortraitOutWindow = true;
+      fixture.componentRef.setInput('isTilteTop', true);
+      fixture.componentRef.setInput('dispByMouse', true);
+      fixture.detectChanges();
+      expect(drawnPortraits()).toBe(1);
+
+      dockAt('top');
+      expect(stage.tabs()).toEqual([chatTab.identifier]);
+      expect(stage.hovered(chatTab.identifier)).toBe(true);
+      expect(component.isPortraitDispMode()).toBe(false);
+      expect(drawnPortraits()).toBe(0);
+
+      fixture.componentRef.setInput('dispByMouse', false);
+      TestBed.tick();
+      expect(stage.hovered(chatTab.identifier)).toBe(false);
+
+      dockAt(null);
+      expect(stage.staged()).toBe(false);
+      expect(drawnPortraits()).toBe(1);
+    });
+
+    it('takes the portraits off the stage as the chat goes', () => {
+      fixture.componentRef.setInput('isTilteTop', true);
+      dockAt('left');
+      expect(stage.staged()).toBe(true);
+
+      fixture.destroy();
+      expect(stage.staged()).toBe(false);
+    });
+
+    it('keeps no band over its writing while it is docked', async () => {
+      fixture.componentRef.setInput('dispByMouse', true);
+      ChatTabList.instance.isPortraitInWindow = true;
+      await Promise.resolve();
+      fixture.detectChanges();
+      expect(component.bandHeight()).toBe(200);
+
+      dockAt('bottom');
+      expect(component.bandHeight()).toBe(0);
+      expect(drawnPortraits()).toBe(0);
+      expect(stage.staged()).toBe(false);
+    });
+
+    describe('on the stage', () => {
+      beforeEach(() => {
+        fixture.componentRef.setInput('staged', true);
+        stage.stand(chatTab, { tab: chatTab.identifier, hovered: false });
+        fixture.detectChanges();
+      });
+
+      afterEach(() => stage.leave(chatTab));
+
+      it('shows them only while the pointer is over the docked chat, where neither setting keeps them shown', () => {
+        expect(component.bandHeight()).toBe(0);
+        expect(drawnPortraits()).toBe(0);
+
+        stage.stand(chatTab, { tab: chatTab.identifier, hovered: true });
+        fixture.detectChanges();
+        expect(component.bandHeight()).toBe(200);
+        expect(component.portraitYPos()).toBe(0);
+        expect(drawnPortraits()).toBe(1);
+      });
+
+      it('shows them always where the reader shows them in the window or keeps those out of it', async () => {
+        ChatTabList.instance.isKeepPortraitOutWindow = true;
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(component.bandHeight()).toBe(200);
+
+        ChatTabList.instance.isKeepPortraitOutWindow = false;
+        ChatTabList.instance.isPortraitInWindow = true;
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(component.bandHeight()).toBe(200);
+      });
+
+      describe('with a character speaking', () => {
+        let other: string;
+
+        beforeEach(() => {
+          vi.useFakeTimers();
+          vi.spyOn(TestBed.inject(ChatClockService), 'now').mockImplementation(() => Date.now());
+          other = ImageStorage.instance.add('portrait-other.png').identifier;
+          const identifiers = chatTab.imageIdentifier.slice();
+          identifiers[5] = other;
+          chatTab.imageIdentifier = identifiers;
+        });
+
+        afterEach(() => {
+          ImageStorage.instance.delete(other);
+          vi.useRealTimers();
+        });
+
+        /** Has the character standing in slot 0 say a line, and waits for its balloon. */
+        async function speak(fields: Record<string, unknown> = {}): Promise<void> {
+          chatTab.addMessage({
+            from: 'user-1',
+            name: 'ヒロ',
+            imageIdentifier,
+            imagePos: 0,
+            text: '剣を抜く。「行くぞ」',
+            timestamp: Date.now(),
+            ...fields,
+          });
+          vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
+          await Promise.resolve();
+          await Promise.resolve();
+          fixture.detectChanges();
+        }
+
+        const balloons = () =>
+          [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="portrait-stage-balloon"]')].map(
+            (balloon) => balloon as HTMLElement
+          );
+
+        it('stands the speaker with its balloon over it, and no one else, until the balloon goes', async () => {
+          await speak();
+          expect(drawnPortraits()).toBe(1);
+          expect(component.bandHeight()).toBe(200);
+          expect(balloons()).toHaveLength(1);
+          expect(balloons()[0].textContent).toContain('ヒロ');
+          expect(balloons()[0].textContent).toContain('行くぞ');
+          expect(balloons()[0].textContent).not.toContain('剣を抜く');
+
+          vi.advanceTimersByTime(STAGED_LINE_MS);
+          fixture.detectChanges();
+          expect(balloons()).toHaveLength(0);
+          expect(drawnPortraits()).toBe(0);
+          expect(component.bandHeight()).toBe(0);
+        });
+
+        it('stands everyone where the portraits show always, the speaker with a balloon over it', async () => {
+          ChatTabList.instance.isKeepPortraitOutWindow = true;
+          await speak();
+          expect(drawnPortraits()).toBe(2);
+          expect(balloons()).toHaveLength(1);
+        });
+
+        it('draws the balloon in the shape the line asks for', async () => {
+          await speak({ vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, shape: 'shout', bubbleAnimation: 'shake' }) });
+          expect(balloons()[0].classList).toContain('animate-vn-shake');
+          expect(balloons()[0].querySelector('.vn-bubble-shout-bg')).not.toBeNull();
+        });
+
+        it('moves the speaker under its balloon as the line asks, and puts the line’s mark on the balloon', async () => {
+          await speak();
+          expect(motionAt(0)?.classList).toContain('animate-vn-hop');
+          expect(marks()).toEqual([]);
+
+          await speak({ vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, portraitEmote: 'sway', emotionMark: 'heart' }) });
+          expect(motionAt(0)?.classList).toContain('animate-vn-sway');
+          expect(balloons()[0].querySelector('[data-testid="portrait-emotion-mark"]')?.textContent?.trim()).toBe(
+            VN_EMOTION_MARK_CHARS.heart
+          );
+        });
+
+        it('takes the balloon away with the portrait the reader puts away', async () => {
+          ChatTabList.instance.isKeepPortraitOutWindow = true;
+          await speak();
+          expect(balloons()).toHaveLength(1);
+          component.portraitClick(0);
+          await Promise.resolve();
+          fixture.detectChanges();
+          expect(component.portraitSlots()[0].height).toBe(0);
+          expect(balloons()).toHaveLength(0);
+        });
+      });
+
+      it('stands them no taller than the table’s part of the screen', async () => {
+        ChatTabList.instance.isPortraitInWindow = true;
+        vi.spyOn(TestBed.inject(PanelDockService), 'tableRange').mockReturnValue({
+          left: 0,
+          top: 0,
+          right: 800,
+          bottom: 150,
+          width: 800,
+          height: 150,
+        });
+        ChatTabList.instance.portraitHeight = 201;
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(component.bandHeight()).toBe(150);
+        expect(component.portraitSlots()[0].height).toBe(150);
+      });
     });
   });
 });

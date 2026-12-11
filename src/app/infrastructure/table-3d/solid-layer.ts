@@ -3,6 +3,7 @@ import type { Solid } from '@axe/domain/tabletop/solid/solid';
 import { edgeKey, sharedEdgeKeys, solidWireSegments, WireSegment } from '@axe/domain/tabletop/solid/solid-wire';
 import type { Vec3 } from '@axe/domain/tabletop/surface-space';
 import type { TableWorldGuide, TableWorldSolid } from '@axe/domain/tabletop/world/table-solids';
+import { LINES_OVER_ALL } from '@axe/infrastructure/table-3d/floor-order';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
 import {
@@ -158,7 +159,10 @@ export class SolidLayer {
   }
 }
 
-/** Lines drawn as wide as asked whatever their distance, {@link WIRE_WIDTH_PX} where not asked. */
+/**
+ * Lines drawn as wide as asked whatever their distance, {@link WIRE_WIDTH_PX} where not asked, and
+ * ahead of the floor and all that lies on it where they lie in its plane ({@link LINES_OVER_ALL}).
+ */
 function wideLines(
   segments: readonly WireSegment[],
   colour: string,
@@ -177,6 +181,7 @@ function wideLines(
       transparent: true,
       opacity,
       depthWrite: false,
+      ...LINES_OVER_ALL,
     })
   );
 }

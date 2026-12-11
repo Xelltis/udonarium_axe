@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import {
   type DockableFrame,
@@ -77,6 +78,7 @@ export class PanelDockService {
   private readonly document = inject(DOCUMENT);
   private readonly viewport = inject(ViewportService);
   private readonly overlayMode = inject(OverlayModeService);
+  private readonly choice = inject(DockingChoiceService);
   private readonly loader = inject(PANEL_DOCK_DRIVER_LOADER);
   private readonly frames = signal<readonly DockableFrame[]>([]);
   private readonly widths = signal<DockColumns>(NO_DOCK_COLUMNS, { equal: sameDockColumns });
@@ -196,8 +198,18 @@ export class PanelDockService {
     { equal: (a, b) => a.top === b.top && a.bottom === b.bottom }
   );
 
-  /** Whether panels may be docked on this screen. */
-  readonly allowed = computed(() => !this.viewport.isCompact() && !this.overlayMode.active());
+  /**
+   * Whether the screen leaves room over the table for panels and tools to stand clear of one another:
+   * not a narrow screen, where the panels fill it, nor the screen laid over a stream. It is the
+   * screen's own, whether or not this browser docks.
+   */
+  readonly roomy = computed(() => !this.viewport.isCompact() && !this.overlayMode.active());
+
+  /**
+   * Whether panels and tools may be docked on this screen: not where this browser turned docking off
+   * (see `DockingChoiceService`), nor where the screen has no room for it (see `roomy`).
+   */
+  readonly allowed = computed(() => this.choice.chosen() && this.roomy());
 
   /**
    * The edges whose column or band is put away, drawn as a strip naming its panels and tools (see

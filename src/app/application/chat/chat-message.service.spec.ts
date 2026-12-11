@@ -266,8 +266,10 @@ describe('ChatMessageService', () => {
       expect(tab.chatMessages).toEqual([]);
       expect(service.sendLoneStamp(tab, { ...outgoing, stamp: undefined })).toBe(false);
 
-      expect(service.sendLoneStamp(tab, outgoing)).toBe(true);
-      expect(tab.chatMessages.map((message) => [message.sentStamp, message.text])).toEqual([['seal:ok', '［了解］']]);
+      expect(service.sendLoneStamp(tab, { ...outgoing, vnEmote: 'pe:jump' })).toBe(true);
+      expect(tab.chatMessages.map((message) => [message.sentStamp, message.text, message.vnEmote])).toEqual([
+        ['seal:ok', '［了解］', 'pe:jump'],
+      ]);
     });
 
     it('sends nothing for a stamp the room does not let be sent, or where stamps are not sent at all', () => {

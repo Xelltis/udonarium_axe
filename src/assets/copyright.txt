@@ -144,6 +144,30 @@ Comment: 町の建物を組む部品（1マス幅・1階分の外壁、1マス�
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
+Files: models/chohan/*
+Copyright: 2026 SavageChieftain / Xelltis（形・サイコロの目・賭け札と硬貨とチップの面・畳の縁・障子と行灯の格子・
+ 壁の模様・星空・画面・提灯・紅白の幕・うちわの絵）
+ ambientCG (ambientcg.com)（畳・布・籐・木・紙・板・革・金属・絨毯・大理石・縄・竹・ござの写真）
+License: MIT and CC0-1.0
+Comment: 丁半の場面の3Dモデル。和の賭場・酒場のテーブル・高級カジノ・ネオン街の裏カジノ・宮廷のサロン・
+ 海賊船の甲板・宇宙船の娯楽室・縁日の屋台の8つの装いを、1つずつのファイルにした。どのファイルにも、
+ 部屋・卓・小道具・壺・サイコロ・賭け札が入っている。角を丸めた箱・円柱・回転体・管・板を組んだもので、
+ 形は本プロジェクトで作成した（MIT）。絵はambientCGの素材の色の画像（1K-JPG）を縮めて色を寄せたもの
+ （CC0）。Bamboo001A・Carpet016・DiamondPlate009・Fabric030・Leather026・Leather037・Marble012・
+ Metal063・MetalPlates006・Paper001・Planks021・Planks037A・Rope001・Tatami001・Wicker010A・Wicker013・
+ Wood051・WoodFloor041・WoodFloor043から。サイコロの目、駒札・硬貨・チップ・真珠貝の札の面、畳の縁、
+ 障子と行灯の格子、壁の模様と額縁、絨毯の菱形、星空、画面、提灯、紅白の幕、うちわの絵は、本プロジェクトで
+ 描いた（MIT）。実在の文字・商標・紋章は描いていない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/chohan/*
+Copyright: 2026 SavageChieftain / Xelltis（形）
+ ambientCG (ambientcg.com)（畳・布・籐・木・紙・板・革・金属・絨毯・大理石・縄・竹・ござの写真）
+License: MIT and CC0-1.0
+Comment: models/chohan/の同じ名前の装いを、three.jsで壺を伏せて札を張った場面に描いた小さな絵。
+ 丁半のパネルで装いを選ぶ一覧に使う。帰属と許諾はもとのモデルと同じ（models/chohan/の項を参照）。
+
 Files: images/model-pictures/*
 Copyright: 2026 SavageChieftain / Xelltis（形）
  ambientCG (ambientcg.com)（樹皮・葉・岩・板・金属・革・布・漆喰・コンクリートの写真）

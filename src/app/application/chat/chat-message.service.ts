@@ -281,7 +281,8 @@ export class ChatMessageService {
       value.sendTo,
       value.portraitIndex,
       value.messColor,
-      { light: value.messBubbleLight ?? '', dark: value.messBubbleDark ?? '' }
+      { light: value.messBubbleLight ?? '', dark: value.messBubbleDark ?? '' },
+      value.vnEmote
     );
     return true;
   }
@@ -295,7 +296,8 @@ export class ChatMessageService {
    * those to show. A stamp this version does not know, one the room does not let be sent, one from a
    * reader whose role may not speak in the tab, or one sent as a piece the reader may not say lines
    * as ({@link maySendAs}), is not sent, and null comes back; the last is told the reader. A guest on a
-   * room server stands no portrait in the tab's slots, which the server would put back.
+   * room server stands no portrait in the tab's slots, which the server would put back. `vnEmote`
+   * stages it as a line of words is staged: its balloon, how its portrait moves and the mark over it.
    */
   sendStamp(
     chatTab: ChatTab,
@@ -305,7 +307,8 @@ export class ChatMessageService {
     sendTo?: string,
     portraitIndex?: number,
     color?: string,
-    bubbles?: { light: string; dark: string }
+    bubbles?: { light: string; dark: string },
+    vnEmote?: string
   ): ChatMessage | null {
     const stamp = stampOf(stampId);
     if (!stamp || !this.stampRules.allows('line', stampId)) return null;
@@ -330,6 +333,7 @@ export class ChatMessageService {
     if (stamp.kind === 'image') chatMessage.attachmentImageIdentifiers = JSON.stringify([stamp.imageIdentifier]);
     if (bubbles?.light) chatMessage.messBubbleLight = bubbles.light;
     if (bubbles?.dark) chatMessage.messBubbleDark = bubbles.dark;
+    if (vnEmote) chatMessage.vnEmote = vnEmote;
 
     this.setLastControlInfoToPeer(sendFrom, chatMessage.imageIdentifier ?? '', imgIndex, sendTo);
     return chatTab.addMessage(chatMessage);

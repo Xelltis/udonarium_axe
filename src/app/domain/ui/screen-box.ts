@@ -8,6 +8,9 @@ export interface ScreenBox {
   readonly bottom: number;
 }
 
+/** Where a box stands across the screen, in px from its left. */
+export type ScreenSpan = Pick<ScreenBox, 'left' | 'right'>;
+
 type Edge = 'top' | 'bottom' | 'left' | 'right';
 
 /** The edges in the order a tie between them goes, the top and the foot first. */
@@ -45,6 +48,26 @@ export function roomClearOf(range: TableRange, boxes: readonly ScreenBox[], gap:
     }
   }
   return { left: left + gap, top: top + gap, right: right - gap, bottom: bottom - gap };
+}
+
+/**
+ * The top and the foot of the part of the table's range clear of the boxes standing at its edges over
+ * or under `span`, as `roomClearOf` takes them, `gap` in: what is read across that span keeps clear
+ * of only those. A box off to the side of the span, as a button in a far corner is, leaves the height
+ * over the span whole.
+ */
+export function heightClearOver(
+  range: TableRange,
+  boxes: readonly ScreenBox[],
+  span: ScreenSpan,
+  gap: number
+): Pick<ScreenBox, 'top' | 'bottom'> {
+  const { top, bottom } = roomClearOf(
+    range,
+    boxes.filter((box) => box.right > span.left && box.left < span.right),
+    gap
+  );
+  return { top, bottom };
 }
 
 function thinnestEdge(range: TableRange, box: ScreenBox): Edge {

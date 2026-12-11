@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
+import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -19,6 +20,7 @@ import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
+import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService, MotionSetting } from '@axe/application/ui/motion.service';
@@ -115,6 +117,8 @@ export interface MenuEntryView {
   disabled: boolean;
   /** What it draws instead of a button, where it draws its own thing. */
   custom: MenuCustomName | null;
+  /** Whether something waits behind it for this reader, which a dot in its corner marks (see `noticeOf`). */
+  notice: boolean;
 }
 
 /** One small menu of a menu, with whatever of it this seat is offered. */
@@ -129,6 +133,8 @@ export interface MenuGroupView {
   /** What somebody called it, which is written instead of the key when it is there. */
   label: string | null;
   entries: readonly MenuEntryView[];
+  /** Whether anything in it waits for this reader, so that the dot shows on the closed menu too. */
+  notice: boolean;
 }
 
 export type MenuNodeView = MenuEntryView | MenuGroupView;
@@ -141,6 +147,7 @@ export function isMenuGroupView(node: MenuNodeView): node is MenuGroupView {
 @Injectable({ providedIn: 'root' })
 export class MenuCommandService {
   private readonly roomPanels = inject(RoomPanelService);
+  private readonly chohan = inject(ChohanService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
   private readonly tabletop = inject(TabletopService);
@@ -176,6 +183,7 @@ export class MenuCommandService {
   private readonly ruler = inject(RulerService);
   private readonly topDownLook = inject(TopDownLookService);
   private readonly dense = inject(DenseLayoutService);
+  private readonly docking = inject(DockingChoiceService);
 
   private readonly roomFiles = inject(RoomFilesService);
   private filePicker: (() => void) | null = null;
@@ -216,6 +224,7 @@ export class MenuCommandService {
           labelKey: node.labelKey ?? '',
           label: node.label ?? null,
           entries,
+          notice: entries.some((entry) => entry.notice),
         });
         continue;
       }
@@ -256,6 +265,7 @@ export class MenuCommandService {
       dim: command.dims === true && this.litOf(command) === false,
       disabled: this.disabledOf(command),
       custom: command.action.kind === 'custom' ? command.action.custom : null,
+      notice: this.noticeOf(command),
     };
   }
 
@@ -341,6 +351,8 @@ export class MenuCommandService {
           return this.overlay.speech() ? 'chat_bubble' : 'speaker_notes_off';
         case 'denseLayout':
           return this.dense.chosen() ? 'density_small' : 'density_medium';
+        case 'docking':
+          return this.docking.chosen() ? 'view_sidebar' : 'web_asset_off';
         default:
           return command.icon;
       }
@@ -398,6 +410,8 @@ export class MenuCommandService {
           return this.turnFocus.followsGathering() ? 'feature.turnFocus.gatherOn' : 'feature.turnFocus.gatherOff';
         case 'denseLayout':
           return this.dense.chosen() ? 'app.fab.denseOn' : 'app.fab.denseOff';
+        case 'docking':
+          return this.docking.chosen() ? 'app.fab.dockingOn' : 'app.fab.dockingOff';
         default:
           return command.labelKey;
       }
@@ -445,6 +459,16 @@ export class MenuCommandService {
     return this.litOf(command) === true;
   }
 
+  /**
+   * Whether something waits behind a command for this reader: a round of chō-han open that they may
+   * bet on and have not, while its panel is not open. Nothing is put over the table for it.
+   */
+  noticeOf(command: MenuCommand): boolean {
+    const action = command.action;
+    if (action.kind !== 'panel' || action.panel !== 'chohan') return false;
+    return this.chohan.awaitsBet() && !this.roomPanels.isStanding('chohan');
+  }
+
   /** Whether a switch stands on, or null for what has no off. */
   litOf(command: MenuCommand): boolean | null {
     const action = command.action;
@@ -487,6 +511,8 @@ export class MenuCommandService {
         return this.topDownLook.chosen().labelsBelow;
       case 'denseLayout':
         return this.dense.chosen();
+      case 'docking':
+        return this.docking.chosen();
       case 'widgetPlToolbar':
         return this.widgets.plToolbar();
       case 'widgetGmToolbar':
@@ -510,9 +536,14 @@ export class MenuCommandService {
     }
   }
 
-  /** Whether the command opens a panel that may stand several at a time, so that it can open one more (see `run`). */
+  /**
+   * Whether the command opens a panel that may stand several at a time, so that it can be asked to
+   * open one more (see `run`); not one that opens one more at every press already.
+   */
   opensAnother(command: MenuCommand): boolean {
-    return command.action.kind === 'panel' && this.roomPanels.mayOpenAnother(command.action.panel);
+    if (command.action.kind !== 'panel') return false;
+    const panel = command.action.panel;
+    return this.roomPanels.mayOpenAnother(panel) && !this.roomPanels.opensAnotherAtPress(panel);
   }
 
   /** Whether the command cannot be pressed just now. */
@@ -663,6 +694,9 @@ export class MenuCommandService {
         return;
       case 'denseLayout':
         this.dense.toggle();
+        return;
+      case 'docking':
+        this.docking.toggle();
         return;
       case 'widgetPlToolbar':
         this.widgets.togglePlToolbar();
