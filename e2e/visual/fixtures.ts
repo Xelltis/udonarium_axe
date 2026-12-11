@@ -417,6 +417,8 @@ export interface SnapOptions {
   animationAt?: number;
   /** How long a picture may take to settle; a large 3D board rasterised in software takes seconds per shot. */
   timeout?: number;
+  /** The part of the page shot, for a scene that is all the shot is about, as a panel's own picture. */
+  clip?: { x: number; y: number; width: number; height: number };
 }
 
 export async function snap(page: Page, name: string, options: SnapOptions = {}) {
