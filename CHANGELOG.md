@@ -1,3 +1,82 @@
+## [1.87.0](https://github.com/Xelltis/udonarium_axe/compare/v1.86.0...v1.87.0) (2026-12-11)
+
+### ✨ Features
+
+* **chat:** bring up what a docked chat's characters say in balloons over their portraits ([d3b2588](https://github.com/Xelltis/udonarium_axe/commit/d3b2588843bb45e9a1088fc7d312f915ce75739f))
+* **chat:** check what a palette call stands for where it is called ([5c8e805](https://github.com/Xelltis/udonarium_axe/commit/5c8e8052293805c287902125aa5928a3b75a6257))
+* **chat:** move a speaking portrait as its line asks wherever it stands, hopping on a plain line ([91c0f2f](https://github.com/Xelltis/udonarium_axe/commit/91c0f2f60cde68612118cbf51cbf02006470f033))
+* **chat:** stage the next line from a button by the stamps in the chat input ([0e2ea3a](https://github.com/Xelltis/udonarium_axe/commit/0e2ea3a50f4fbfaa4c0455eb779a8ae672523766))
+* **chat:** stand the portraits of a docked chat at the foot of the table ([e5d78d0](https://github.com/Xelltis/udonarium_axe/commit/e5d78d066dccbc7b6b9d64c54620917301a0748c))
+* **chohan:** add the eight dressings' models and their pictures ([5736558](https://github.com/Xelltis/udonarium_axe/commit/57365584338f6ac05e1696ad3dcdf8e07f6449d9))
+* **chohan:** add the room's chō-han table, bets and rules ([a5f7de3](https://github.com/Xelltis/udonarium_axe/commit/a5f7de32a8e71afcb4ff4801f2a52c0fdeb2b6e7))
+* **chohan:** deal, bet and settle chō-han rounds from each seat ([5e0c02a](https://github.com/Xelltis/udonarium_axe/commit/5e0c02a5554fe76c6633aa828a855f5e175c2898))
+* **chohan:** draw and sound the chō-han table in 3D in each dressing ([90c5a95](https://github.com/Xelltis/udonarium_axe/commit/90c5a95f7927188808aa6383450b05c1d17d2238))
+* **chohan:** float the table over the play table as a throw is shown ([fddf5c6](https://github.com/Xelltis/udonarium_axe/commit/fddf5c6659cbd4019b916178f3c3dec308fcf33f))
+* **chohan:** open the chō-han table from the menu, with a dot while a round waits ([c579465](https://github.com/Xelltis/udonarium_axe/commit/c57946540ab493b09f24222b9c5eb040f1384a9a))
+* **dock:** let a browser turn docking off from the settings of this screen ([16179ea](https://github.com/Xelltis/udonarium_axe/commit/16179eab6b9d6da3a8fbb1acf68594b1f8887e0f))
+* **menu:** bring back the drawer's small menus as they stood before v1.86.0 ([0c28cb8](https://github.com/Xelltis/udonarium_axe/commit/0c28cb882aad615785d737b50ae2baa4cc994060))
+* **panels:** open the room afloat, the menu named out beside the connection panel and the chat ([aa6c26a](https://github.com/Xelltis/udonarium_axe/commit/aa6c26a3705e2ad999eb74e8f9b3fb60d500a434))
+* **tabletop:** keep the pieces chosen through a right click on the bare table ([23246de](https://github.com/Xelltis/udonarium_axe/commit/23246dee521eeba46b308396c0aab2226a4a2d38))
+* **tabletop:** line pieces up a cell apart from the table menu, and shift overlapping ones apart ([1c87ec7](https://github.com/Xelltis/udonarium_axe/commit/1c87ec7e78a1e2f6b51daa5ffa5a7254f2d38736))
+* **ui:** dot the corner of a menu button where something waits for its reader ([926f7da](https://github.com/Xelltis/udonarium_axe/commit/926f7dac5c61254759fbf6ad584ea9b8764bfd4e))
+* **ui:** keep the floating tools apart whether or not anything is docked ([be9b67d](https://github.com/Xelltis/udonarium_axe/commit/be9b67d7109108af7a0941fd1dc1aa66a017549d))
+
+### 🐛 Bug Fixes
+
+* **chat:** keep the portrait slider on the line of the bar's buttons with the staging button added ([e0046c2](https://github.com/Xelltis/udonarium_axe/commit/e0046c216d0efff73b8edf196fda04272842913c))
+* **chat:** stand the portraits of a docked chat clear of the menu with a margin each side ([ec709e4](https://github.com/Xelltis/udonarium_axe/commit/ec709e4a0ef68571a8e8d06cf27c0374e909fe2c))
+* **panels:** open a panel anew afloat on the table rather than at its kind's dock ([c0007da](https://github.com/Xelltis/udonarium_axe/commit/c0007da46fc6f34b6e2ed72cc9411538c6949a99))
+* **panels:** open one more chat, inventory, file list or object list at every press ([702593f](https://github.com/Xelltis/udonarium_axe/commit/702593f2e1b3b16348c3f4016bea9bcd70804f2c))
+* **tabletop:** draw a ruler laid on the map in the flat view ahead of the floor ([48c1395](https://github.com/Xelltis/udonarium_axe/commit/48c1395feac0e31cf1cffc3b578d1e1d2762f0fa))
+* **tabletop:** zoom the table drawn from straight above with the wheel again ([a113779](https://github.com/Xelltis/udonarium_axe/commit/a11377911fa3a12d62865241cfd229bec354d6b4))
+* **visual-novel:** keep the balloon's top clear of only what stands over or under it ([a53d4d0](https://github.com/Xelltis/udonarium_axe/commit/a53d4d009e028010053d0aa8becb0f9fe9a03a37))
+
+### 📝 Documentation
+
+* **chat:** describe how a palette line is called and what is checked in it ([3472645](https://github.com/Xelltis/udonarium_axe/commit/3472645fbdf1e31488b8d74c2513890341a17c95))
+* **chat:** describe staging a line from the chat input and the hop of a speaking portrait ([3c24d8d](https://github.com/Xelltis/udonarium_axe/commit/3c24d8dbef2ecf6bf3a25bfea4ddb61b757c08a8))
+* **chat:** put the doc comment of showing staging names back over its setter ([a78d803](https://github.com/Xelltis/udonarium_axe/commit/a78d8036cf64cee990a70620238eb26bd3c920ee))
+* **chohan:** describe how the chō-han table is kept, drawn, sounded and shown on the table ([39affaa](https://github.com/Xelltis/udonarium_axe/commit/39affaa94175ea8fad3f92ee404daef6e943fc80))
+* describe the room opening afloat and the tools kept apart, and retake the start screen ([d8a7f56](https://github.com/Xelltis/udonarium_axe/commit/d8a7f56cb128c047e5037da57812107bbd1a01a5))
+* **manual:** describe the chō-han scene, its sounds and the throw shown on the table ([1d15c8b](https://github.com/Xelltis/udonarium_axe/commit/1d15c8b4d3b873c84b7e080225de9b2b17b5c7d6))
+* **menu:** name the drawer's small menus as they stand again ([70f3c0e](https://github.com/Xelltis/udonarium_axe/commit/70f3c0ebe591a0a75e99cc4e990dc5ed98848a83))
+* **tabletop:** describe lining pieces up from the table menu and shifting them apart ([a2c5695](https://github.com/Xelltis/udonarium_axe/commit/a2c5695da01d2f0b681c77b447d19b6d79a1ff23))
+* **website:** add chō-han to the v1.87.0 release notes ([96b6427](https://github.com/Xelltis/udonarium_axe/commit/96b642768fdca861fb2b94e271a937d9425966b0))
+* **website:** note staging a line from the chat and lining pieces up in the v1.87.0 notes ([61a74b8](https://github.com/Xelltis/udonarium_axe/commit/61a74b803afe7e34365e8fa166e049431fc17389))
+* **website:** note the novel mode balloon no longer held under a widget in a far corner ([42040ee](https://github.com/Xelltis/udonarium_axe/commit/42040ee6b1df086d51259194758ba5179304ab37))
+* **website:** note the parts taken in for v1.87.0 in its release notes ([2146f16](https://github.com/Xelltis/udonarium_axe/commit/2146f16b17d97d98c02aa3364c6ac36506e9dfb0))
+* **website:** note the two chō-han room settings a save of v1.87.0 may carry ([816fb44](https://github.com/Xelltis/udonarium_axe/commit/816fb445c968745fb1f5c756c5efe537bf03d02d))
+* **website:** point the v1.86.0 notes at the display menu the settings of this screen went back to ([37ea792](https://github.com/Xelltis/udonarium_axe/commit/37ea792a43e9b3263eca72c5ac3b66f03caad41f))
+* **website:** write the release notes for v1.87.0 ([9d1dff2](https://github.com/Xelltis/udonarium_axe/commit/9d1dff24944e06f4c4921c8c0369b37a97ce5045))
+
+### ♻️ Refactor
+
+* **visual-novel:** draw the emote panel's staging rows with a picker any input can use ([8079477](https://github.com/Xelltis/udonarium_axe/commit/8079477b9b27c1cdae9b260fe1575bf34218b935))
+
+### ✅ Tests
+
+* **chat:** stage a line from the docked chat input and see its speaker jump with the mark ([3238dd0](https://github.com/Xelltis/udonarium_axe/commit/3238dd06cb6f063d05c8ca3c9a18631c71d01a84))
+* **chohan:** name the chō-han scene and its models in the guards over three.js, timers and models ([25c9faf](https://github.com/Xelltis/udonarium_axe/commit/25c9faf57e65e89b9dd12871c0590583360ed815))
+* **chohan:** play a round on one screen and with three seats on the room server ([5e22b3b](https://github.com/Xelltis/udonarium_axe/commit/5e22b3b86eb67cb35f6853392db9a816a3534d92))
+* **chohan:** shoot four dressings of the table as a throw is shown ([f6d1660](https://github.com/Xelltis/udonarium_axe/commit/f6d16605b7225821c40142e41836d3dde569d275))
+* **e2e:** find the chat at the top of the docked menu as the menu stands again ([d0dabf4](https://github.com/Xelltis/udonarium_axe/commit/d0dabf4eb7148c47edb1e27c2bd5aa1640dadade))
+* **e2e:** turn the view laid flat only once the table is drawn from straight above ([d9a1239](https://github.com/Xelltis/udonarium_axe/commit/d9a1239cdcda4939370f20c18ccefbbfe643996f))
+* **tabletop:** check lined-up pieces from a bare table and by one cell's step on the page ([cc06738](https://github.com/Xelltis/udonarium_axe/commit/cc0673888eb58484014728904f58269cc46bdafa))
+* **visual:** shoot a line staged with a jump and a mark on the docked chat's stage ([3db0940](https://github.com/Xelltis/udonarium_axe/commit/3db0940a28afd1d0ce9fcec9c794d73b719c238c))
+* **visual:** take the pictures again on the room opened afloat and the menu as it stands again ([1d726f2](https://github.com/Xelltis/udonarium_axe/commit/1d726f2863d4d06ea69906d6e4187a16954444e3))
+* **visual:** take the room settings again with the two chō-han settings in them ([5199102](https://github.com/Xelltis/udonarium_axe/commit/5199102e251c48e7208447349fad18270fb68ee7))
+
+### 🧹 Chore
+
+* **deps-dev:** bump the development-minor-patch group with 5 updates ([72b392e](https://github.com/Xelltis/udonarium_axe/commit/72b392e64c7841bb13f994bfa443cf0e7808fcd5))
+* **deps:** approve the install script of lefthook 2.3.2 ([c0f1a6b](https://github.com/Xelltis/udonarium_axe/commit/c0f1a6bdd7adb36c71789fad213a6d4f3880f57f))
+* **deps:** bump the production-minor-patch group with 7 updates ([0f498e3](https://github.com/Xelltis/udonarium_axe/commit/0f498e30d2a77f6bb52604d10cb6ce601e171783))
+* **deps:** write the bridge's Anthropic SDK in the lock as its manifest pins it ([2cd668c](https://github.com/Xelltis/udonarium_axe/commit/2cd668c8676947f78b01bd33f0b7ebf8271391cb))
+
+### 💄 Style
+
+* **ui:** write the small hint lines' size and line height as one canonical class ([aa8ca91](https://github.com/Xelltis/udonarium_axe/commit/aa8ca917eb476b0c4706229ee41b4849df605a29))
+
 ## [1.86.0](https://github.com/Xelltis/udonarium_axe/compare/v1.85.0...v1.86.0) (2026-12-10)
 
 ### ✨ Features
