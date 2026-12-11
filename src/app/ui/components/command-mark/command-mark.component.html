@@ -33,3 +33,10 @@
     }
   }
 }
+@if (notice()) {
+  <span
+    class="bg-ui-danger ring-ui-panel pointer-events-none absolute top-0 right-0 size-2 rounded-full ring-2"
+    data-command-mark="notice"
+    aria-hidden="true"
+  ></span>
+}

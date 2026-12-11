@@ -23,7 +23,7 @@
       <i class="material-icons" aria-hidden="true">{{ icon() }}</i>
     }
     @if (mark(); as mark) {
-      <ui-command-mark [mark]="mark" [on]="markOn()" />
+      <ui-command-mark [mark]="mark" [on]="markOn()" [notice]="notice()" />
     }
   </span>
   @if (named()) {
