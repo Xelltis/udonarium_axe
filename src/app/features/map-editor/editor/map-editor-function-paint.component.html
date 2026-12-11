@@ -183,7 +183,7 @@
   }
 
   @if (state.functionRole() === 'hazard') {
-    <p class="text-ui-muted text-[10px] leading-snug">
+    <p class="text-ui-muted text-[10px]/snug">
       {{ 'feature.mapEditor.function.hazardHint' | transloco }}
     </p>
     <label class="flex items-center justify-between gap-2">
@@ -382,7 +382,7 @@
   }
 
   @if (state.functionRole() === 'moveCost') {
-    <p class="text-ui-muted text-[10px] leading-snug">
+    <p class="text-ui-muted text-[10px]/snug">
       {{ 'feature.mapEditor.function.moveCostHint' | transloco }}
     </p>
     <label class="flex items-center justify-between gap-2">
@@ -404,7 +404,7 @@
       </select>
     </label>
     @if (state.functionSpec().moveCost.halves) {
-      <span class="text-ui-dim text-[10px] leading-snug">
+      <span class="text-ui-dim text-[10px]/snug">
         {{ 'feature.mapEditor.function.moveCostHalvesHint' | transloco }}
       </span>
     }
@@ -451,7 +451,7 @@
   }
 
   @if (state.functionRole() === 'trigger') {
-    <p class="text-ui-muted text-[10px] leading-snug">
+    <p class="text-ui-muted text-[10px]/snug">
       {{ 'feature.mapEditor.function.triggerHint' | transloco }}
     </p>
     <label class="flex items-center justify-between gap-2">
@@ -478,7 +478,7 @@
       </select>
     </label>
     @if (state.functionSpec().trigger.moment === 'press') {
-      <p class="text-ui-muted text-[10px] leading-snug">
+      <p class="text-ui-muted text-[10px]/snug">
         {{ 'feature.mapEditor.function.triggerPressHint' | transloco }}
       </p>
       <switch-definition-fields
@@ -504,7 +504,7 @@
           }
         </datalist>
       </label>
-      <p class="text-ui-muted text-[10px] leading-snug">
+      <p class="text-ui-muted text-[10px]/snug">
         {{ 'feature.mapEditor.function.triggerElementHint' | transloco }}
       </p>
       <label class="flex items-center justify-between gap-2">
@@ -518,7 +518,7 @@
           (ngModelChange)="setTriggerPaint({ amount: $event })"
         />
       </label>
-      <p class="text-ui-muted text-[10px] leading-snug">
+      <p class="text-ui-muted text-[10px]/snug">
         {{ 'feature.mapEditor.function.triggerAmountHint' | transloco }}
       </p>
       <label class="flex items-center justify-between gap-2">
@@ -561,7 +561,7 @@
           [ngModel]="state.functionSpec().trigger.say"
           (ngModelChange)="setTriggerPaint({ say: $event })"
         />
-        <span class="text-ui-dim text-[10px] leading-snug">
+        <span class="text-ui-dim text-[10px]/snug">
           {{ 'feature.mapEditor.function.triggerSayHint' | transloco }}
         </span>
       </label>
@@ -611,10 +611,10 @@
             />
           </label>
         }
-        <span class="text-ui-dim text-[10px] leading-snug">
+        <span class="text-ui-dim text-[10px]/snug">
           {{ 'feature.mapEditor.function.triggerCheckHint' | transloco }}
         </span>
-        <span class="text-ui-dim text-[10px] leading-snug">
+        <span class="text-ui-dim text-[10px]/snug">
           {{ 'feature.mapEditor.function.triggerCheckRollHint' | transloco }}
         </span>
       }
@@ -704,7 +704,7 @@
             </select>
           </label>
         }
-        <span class="text-ui-dim text-[10px] leading-snug">
+        <span class="text-ui-dim text-[10px]/snug">
           {{ 'feature.mapEditor.function.triggerWarpHint' | transloco }}
         </span>
       }
