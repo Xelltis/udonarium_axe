@@ -17,6 +17,7 @@ import {
 import { CardTargetService } from '@axe/application/card/card-target.service';
 import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ShownPictureService } from '@axe/application/character/shown-picture.service';
 import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
 import { EffectAutoPlayService } from '@axe/application/effect/effect-auto-play.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
@@ -174,6 +175,7 @@ export class GameCharacterComponent {
   private readonly overlay = inject(PieceOverlayPreferenceService);
   private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly shownPicture = inject(ShownPictureService);
   private readonly tabletopService = inject(TabletopService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
@@ -644,7 +646,7 @@ export class GameCharacterComponent {
       const char = this.gameCharacter();
       if (!char) throw new Error('gameCharacter is not set');
       this.objectChange.versionOf(char.identifier)();
-      return char.imageFile;
+      return this.shownPicture.imageFileOf(char);
     },
     { equal: imageFileEqual() }
   );

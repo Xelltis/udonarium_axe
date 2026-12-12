@@ -414,11 +414,23 @@ export class GameCharacter extends OwnedTabletopObject {
   }
 
   /**
-   * The picture the piece shows on the table; see {@link shownImageIdentifier}. The empty image when
-   * nothing is found.
+   * The identifier of the picture the piece shows on the table, read from its sheet alone; see
+   * {@link shownImageIdentifier}. Empty when nothing is found.
+   */
+  get shownImageIdentifier(): string {
+    return shownImageIdentifier(this.imageDataElement, this.detailDataElement);
+  }
+
+  /**
+   * The picture the piece shows on the table: the image of `shownImageIdentifier` (see
+   * {@link GameCharacter.pictureOf}).
    */
   override get imageFile(): ImageFile {
-    const identifier = shownImageIdentifier(this.imageDataElement, this.detailDataElement);
+    return GameCharacter.pictureOf(this.shownImageIdentifier);
+  }
+
+  /** The image a piece showing the picture of this identifier shows: the empty image for none, or for one not at hand. */
+  static pictureOf(identifier: string): ImageFile {
     return (identifier.length > 0 ? ImageStorage.instance.get(identifier) : null) ?? ImageFile.Empty;
   }
 

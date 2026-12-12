@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, type Signal, untracked } from '@angular/core';
 import { PictureLookService } from '@axe/application/character/picture-look.service';
+import { ShownPictureService } from '@axe/application/character/shown-picture.service';
 import { EffectReactionService } from '@axe/application/effect/effect-reaction.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
@@ -163,6 +164,7 @@ const MOST_CELLS_LAID_OUT = 256;
 export class TablePiecesService {
   private readonly tabletop = inject(TabletopService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly shownPicture = inject(ShownPictureService);
   private readonly images = inject(ImageService);
   private readonly pictureSizes = inject(PictureSizeService);
   private readonly surfaces = inject(TableSurfaceService);
@@ -644,7 +646,8 @@ export class TablePiecesService {
       return drawCharacter(character, place, look, {
         pedestal: this.pictures.pageOf(character.identifier),
         picture:
-          this.partPictures.pictureOf(character) ?? this.pictures.sized(this.pictures.urlOf(character.imageFile)),
+          this.partPictures.pictureOf(character) ??
+          this.pictures.sized(this.pictures.urlOf(this.shownPicture.imageFileOf(character))),
         lean: look.mode2d || !place.onFloor ? null : this.leanUnder(character, look.gridSize, place),
         modelled: !!model && place.onFloor && this.modelUrlOf(model.identifier) !== '',
         pictureLook: this.pictureLookShown(character),
