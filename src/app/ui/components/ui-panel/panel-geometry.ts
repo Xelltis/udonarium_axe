@@ -36,6 +36,24 @@ export function fullScreenBox(view: ViewSize, sideways: boolean): PanelBox {
 }
 
 /**
+ * Where a panel's corner stands once it grows to a size: each way it grows, it grows toward the side
+ * of it with more room, keeping the edge nearer the window's where it was, so that a panel standing by
+ * an edge does not run over it, nor over what stands along it. A way it does not grow leaves the
+ * corner where it is.
+ */
+export function grownCorner(box: PanelBox, size: ViewSize, view: ViewSize): { left: number; top: number } {
+  const along = (start: number, length: number, grown: number, room: number) => {
+    const more = grown - length;
+    if (more <= 0) return start;
+    return start > room - (start + length) ? start - more : start;
+  };
+  return {
+    left: along(box.left, box.width, size.width, view.width),
+    top: along(box.top, box.height, size.height, view.height),
+  };
+}
+
+/**
  * How far a panel has to move to stand inside the window: one wider or taller than the window is
  * centred on it, one over an edge is brought back to that edge, and one inside it stays put.
  */

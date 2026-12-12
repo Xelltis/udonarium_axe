@@ -285,6 +285,42 @@ describe('UIPanelComponent', () => {
 
       expect(component.width).toBe(width);
     });
+
+    it('widens a panel narrower than it is asked to stand, keeping its height, and gives the width back', () => {
+      fixture.detectChanges();
+      component.width = 420;
+      component.height = 600;
+
+      component.panelService.widenRequest$.emit(760);
+      expect([component.width, component.height]).toEqual([760, 600]);
+
+      component.panelService.widenRequest$.emit(null);
+      expect([component.width, component.height]).toEqual([420, 600]);
+    });
+
+    it('leaves a panel already as wide as it is asked to stand as it is', () => {
+      fixture.detectChanges();
+      component.width = 900;
+
+      component.panelService.widenRequest$.emit(760);
+      component.panelService.widenRequest$.emit(null);
+
+      expect(component.width).toBe(900);
+    });
+
+    it('keeps the size the reader resized a widened panel to, giving back nothing over it', () => {
+      fixture.detectChanges();
+      component.width = 420;
+      const panel = fixture.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement;
+      vi.spyOn(panel, 'offsetWidth', 'get').mockReturnValue(640);
+      vi.spyOn(panel, 'offsetHeight', 'get').mockReturnValue(700);
+
+      component.panelService.widenRequest$.emit(760);
+      component.onPanelResizeEnd();
+      component.panelService.widenRequest$.emit(null);
+
+      expect([component.width, component.height]).toEqual([640, 700]);
+    });
   });
 
   describe('resized by the reader', () => {
