@@ -34,6 +34,7 @@ import { AnimatedImageService } from '@axe/features/tabletop/white-board/animate
 import { buildWhiteBoardContextMenu } from '@axe/features/tabletop/white-board/white-board-context-menu';
 import { LivePicture, livePicturesOf } from '@axe/features/tabletop/white-board/white-board-live-pictures';
 import { MovableDirective, MovableOption } from '@axe/ui/directives/movable.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { RotableDirective, RotableOption } from '@axe/ui/directives/rotable.directive';
 import { SelectableDirective } from '@axe/ui/directives/selectable.directive';
 import { TooltipDirective } from '@axe/ui/directives/tooltip.directive';
@@ -41,13 +42,15 @@ import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { pictureForCanvas } from '@axe/ui/tabletop/picture-for-canvas';
 import { setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
-import { TurnFrameComponent, type TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import type { TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import { TurnFrameComponent } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
 
 @Component({
   selector: 'white-board',
   templateUrl: './white-board.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ReloadNoticeDirective,
     TurnFrameComponent,
     NgTemplateOutlet,
     HudPlaceDirective,

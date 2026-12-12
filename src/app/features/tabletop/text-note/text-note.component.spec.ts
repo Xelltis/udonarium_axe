@@ -73,7 +73,7 @@ describe('TextNoteComponent', () => {
     note.destroy();
   });
 
-  it('is pointed at by its panel laid on the note, and turned by the frame round its foot, not by handles on the panel', () => {
+  it('is pointed at by its panel laid on the note, and turned by the frame round its foot, not by handles on the panel', async () => {
     const note = TextNote.create('メモ', '本文');
     fixture.componentRef.setInput('textNote', note);
     fixture.detectChanges();
@@ -88,6 +88,7 @@ describe('TextNoteComponent', () => {
     expect(panel.anchor).toEqual({ owner: note.identifier, part: 'panel', place: 'face' });
     expect(panel.element.classList).toContain('pointer-events-auto');
     expect(placed.some(({ element }) => element.matches('.rotate-grab'))).toBe(false);
+    await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('turn-frame')).toBeTruthy();
     note.destroy();
   });

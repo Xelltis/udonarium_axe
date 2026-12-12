@@ -11,11 +11,13 @@ import {
 } from '@axe/domain/tabletop/floor-picture';
 import { FloorPictureMenuService } from '@axe/features/tabletop/floor-picture/floor-picture-menu.service';
 import { MovableDirective, MovableOption } from '@axe/ui/directives/movable.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { RotableDirective, RotableOption } from '@axe/ui/directives/rotable.directive';
 import { SelectableDirective } from '@axe/ui/directives/selectable.directive';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
-import { TurnFrameComponent, type TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import type { TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import { TurnFrameComponent } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
 
 /**
  * A picture laid on the floor that this seat may take hold of, on the screen over the table's canvas
@@ -29,7 +31,14 @@ import { TurnFrameComponent, type TurnStand } from '@axe/ui/tabletop/turn-frame/
   selector: 'floor-picture',
   templateUrl: './floor-picture.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TurnFrameComponent, HudPlaceDirective, MovableDirective, RotableDirective, SelectableDirective],
+  imports: [
+    ReloadNoticeDirective,
+    TurnFrameComponent,
+    HudPlaceDirective,
+    MovableDirective,
+    RotableDirective,
+    SelectableDirective,
+  ],
   host: {
     class: 'block',
     '[attr.data-object-id]': 'picture().identifier',

@@ -94,7 +94,11 @@
       </div>
     </div>
     @if (!isLock()) {
-      <turn-frame [owner]="id" [stand]="turnStand()" />
+      @defer (on immediate) {
+        <turn-frame [owner]="id" [stand]="turnStand()" />
+      } @error {
+        <ng-container appReloadNotice />
+      }
     }
   </div>
   @if (altitudeGuide(); as guide) {

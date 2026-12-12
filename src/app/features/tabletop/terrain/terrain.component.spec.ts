@@ -297,10 +297,11 @@ describe('TerrainComponent', () => {
       return disabled;
     }
 
-    it('hands the handle back on a table seen from above, the way it does on one seen along', () => {
+    it('hands the handle back on a table seen from above, the way it does on one seen along', async () => {
       expect(rotationDisabledFor2dTerrain(false)).toBe(false);
       expect(rotationDisabledFor2dTerrain(false, false)).toBe(false);
       expect(rotationDisabledFor2dTerrain(false, false, true)).toBe(false);
+      await fixture.whenStable();
       expect(fixture.nativeElement.querySelector('turn-frame')).toBeTruthy();
     });
 

@@ -81,7 +81,11 @@
       <ng-container [ngTemplateOutlet]="livePictureLayer"></ng-container>
     </div>
     @if (!isLock()) {
-      <turn-frame [owner]="id" [stand]="turnStand()" [cornersAlwaysSeen]="true" />
+      @defer (on immediate) {
+        <turn-frame [owner]="id" [stand]="turnStand()" [cornersAlwaysSeen]="true" />
+      } @error {
+        <ng-container appReloadNotice />
+      }
     }
   </div>
 </div>

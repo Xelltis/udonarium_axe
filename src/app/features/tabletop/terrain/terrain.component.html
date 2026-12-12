@@ -37,7 +37,11 @@
       [appHudPlace]="{ owner: id, part: 'top' }"
     ></div>
     @if (!isLocked()) {
-      <turn-frame [owner]="id" [stand]="turnStand()" />
+      @defer (on immediate) {
+        <turn-frame [owner]="id" [stand]="turnStand()" />
+      } @error {
+        <ng-container appReloadNotice />
+      }
     }
     @if (switchLabel(); as label) {
       <div
