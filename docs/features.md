@@ -47,7 +47,9 @@ Udonarium Axeが**追加**または**大きく拡張・再設計**した機能�
 | [メディアと音楽](features/media.md)                | ジュークボックス、カットイン、DJデッキ、音 |
 | [マップ演出](features/map-effects.md)              | マップ演出（エフェクト）、環境エフェクト   |
 | [戦闘カットイン](features/battle-cut-in.md)        | 戦闘カットイン                             |
+| [ミニゲーム](features/minigame.md)                 | ミニゲームのパネル、回の進め方、場面を押す |
 | [丁半](features/chohan.md)                         | 部屋の全員で遊ぶ丁半、3Dの場面、音         |
+| [大小](features/sicbo.md)                          | 大小の区画と配当、盤、3Dの場面             |
 
 ## GMの道具
 
