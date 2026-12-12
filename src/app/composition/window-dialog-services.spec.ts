@@ -5,7 +5,7 @@ import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
-import { CONFIRM_DIALOG_COMPONENT } from '@axe/application/ui/overlay-components';
+import { CONFIRM_DIALOG_LOADER } from '@axe/application/ui/overlay-components';
 import { injectorHoldingDialogs } from '@axe/application/ui/window-dialogs';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -100,7 +100,7 @@ describe('what opens dialogs for what a window shows', () => {
 
   it('opens the questions and the table builder of a window through the dialogs of that window, going as it goes', async () => {
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, { provide: CONFIRM_DIALOG_COMPONENT, useValue: class {} }],
+      providers: [...TEST_PROVIDERS, { provide: CONFIRM_DIALOG_LOADER, useValue: () => Promise.resolve(class {}) }],
     });
     const root = TestBed.inject(ModalService);
     const opened: AbortSignal[] = [];

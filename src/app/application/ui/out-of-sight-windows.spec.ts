@@ -17,7 +17,7 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import {
   BOTTOM_SHEET_FRAME_COMPONENT,
-  CONFIRM_DIALOG_COMPONENT,
+  CONFIRM_DIALOG_LOADER,
   ContentFrame,
   MODAL_FRAME_COMPONENT,
 } from '@axe/application/ui/overlay-components';
@@ -146,7 +146,11 @@ describe('the windows about something a seat may lose sight of', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, ...DOCKING_PROVIDERS, { provide: CONFIRM_DIALOG_COMPONENT, useValue: class {} }],
+      providers: [
+        ...TEST_PROVIDERS,
+        ...DOCKING_PROVIDERS,
+        { provide: CONFIRM_DIALOG_LOADER, useValue: () => Promise.resolve(class {}) },
+      ],
     });
     table = new GameTable();
     table.width = 10;
@@ -444,6 +448,7 @@ describe('the windows about something a seat may lose sight of', () => {
     const fromPanel = AboutBodyComponent.questions.at(-1)!;
     expect(fromPanel).not.toBe(TestBed.inject(ConfirmService));
     const asking = fromPanel.ask('この画像を外しますか？');
+    await settle();
     expect(shown.up()).toBe(1);
 
     concealment.conceal(piece);

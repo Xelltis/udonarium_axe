@@ -57,11 +57,14 @@ export const BOTTOM_SHEET_FRAME_COMPONENT = new InjectionToken<Type<ContentFrame
   { providedIn: 'root', factory: () => null }
 );
 
-/** The yes-or-no dialogue. */
-export const CONFIRM_DIALOG_COMPONENT = new InjectionToken<Type<unknown> | null>('CONFIRM_DIALOG_COMPONENT', {
-  providedIn: 'root',
-  factory: () => null,
-});
+/** Fetches the yes-or-no dialogue, the first time a question is asked. */
+export const CONFIRM_DIALOG_LOADER = new InjectionToken<(() => Promise<Type<unknown>>) | null>(
+  'CONFIRM_DIALOG_LOADER',
+  {
+    providedIn: 'root',
+    factory: () => null,
+  }
+);
 
 /**
  * Told when the code of something opened lazily cannot be fetched, which after a release means the

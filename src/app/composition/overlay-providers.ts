@@ -3,7 +3,7 @@ import {
   BOTTOM_SHEET_FRAME_COMPONENT,
   CARD_STACK_LIST_COMPONENT,
   CHAT_PORTRAIT_COMPONENT,
-  CONFIRM_DIALOG_COMPONENT,
+  CONFIRM_DIALOG_LOADER,
   CONTEXT_MENU_COMPONENT,
   FOUR_WAY_RADIAL_MENU_LOADER,
   LOAD_FAILURE_NOTICE,
@@ -15,7 +15,6 @@ import { ReloadNoticeService } from '@axe/application/ui/reload-notice.service';
 import { CardStackListImageComponent } from '@axe/features/card/card-stack-list-img/card-stack-list-img.component';
 import { ChatPortraitImageComponent } from '@axe/features/chat/chat-portrait-img/chat-portrait-img.component';
 import { BottomSheetComponent } from '@axe/ui/components/bottom-sheet/bottom-sheet.component';
-import { ConfirmDialogComponent } from '@axe/ui/components/confirm-dialog/confirm-dialog.component';
 import { ContextMenuComponent } from '@axe/ui/components/context-menu/context-menu.component';
 import { ModalComponent } from '@axe/ui/components/modal/modal.component';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
@@ -37,7 +36,11 @@ export const OVERLAY_PROVIDERS: Provider[] = [
   { provide: MODAL_FRAME_COMPONENT, useValue: ModalComponent },
   { provide: CONTEXT_MENU_COMPONENT, useValue: ContextMenuComponent },
   { provide: BOTTOM_SHEET_FRAME_COMPONENT, useValue: BottomSheetComponent },
-  { provide: CONFIRM_DIALOG_COMPONENT, useValue: ConfirmDialogComponent },
+  {
+    provide: CONFIRM_DIALOG_LOADER,
+    useValue: () =>
+      import('@axe/ui/components/confirm-dialog/confirm-dialog.component').then((m) => m.ConfirmDialogComponent),
+  },
   {
     provide: FOUR_WAY_RADIAL_MENU_LOADER,
     useValue: () =>
