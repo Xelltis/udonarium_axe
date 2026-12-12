@@ -1,6 +1,16 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closePanels, freeze, hoverMenu, menuEntry, prepare, rightClickTable, settle, snap } from './fixtures';
+import {
+  clickSeeded,
+  closePanels,
+  freeze,
+  hoverMenu,
+  menuEntry,
+  prepare,
+  rightClickTable,
+  settle,
+  snap,
+} from './fixtures';
 
 /**
  * Chooses an entry of the menu in the same moment as the page's randomness is started over, with no
@@ -8,11 +18,7 @@ import { closePanels, freeze, hoverMenu, menuEntry, prepare, rightClickTable, se
  * ground effect made takes its identifier from it, which sets how far along its motion is.
  */
 async function chooseSeeded(page: Page, menu: Locator, text: string) {
-  const entry = await menuEntry(page, menu, text);
-  await entry.evaluate((element) => {
-    (window as unknown as { reseedRandom(seed: number): void }).reseedRandom(0x2f6e2b1);
-    (element as HTMLElement).click();
-  });
+  await clickSeeded(await menuEntry(page, menu, text));
   await settle(page);
 }
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { openPanel } from '../helpers';
-import { becomeGm, prepare, pressWithChance, reseedRandom, sceneAtRest, snap } from './fixtures';
+import { becomeGm, clickSeeded, prepare, pressWithChance, sceneAtRest, snap } from './fixtures';
 
 /*
  * The sic bo table as a throw is shown, in four of its dressings, with chips laid on spots it wins and
@@ -9,8 +9,9 @@ import { becomeGm, prepare, pressWithChance, reseedRandom, sceneAtRest, snap } f
  * chips gone to who won them, and draws nothing more once all has come to rest, which is what is shot.
  * The throw comes of the browser's source of chance, held for the one press of the call to bytes that
  * make the dice each dressing is shot with: big, small, and a triple the house takes. How the dice lie
- * turned comes of the round's identifier, so the page's randomness is started over just before the
- * dish goes down: every change to a synced object draws on it.
+ * turned comes of the round's identifier, so the page's randomness is started over in the same moment
+ * as the dish goes down, with no frame between: every change to a synced object draws on it, and so
+ * does the scene as it makes its parts afresh.
  */
 
 const SHOTS = [
@@ -42,8 +43,7 @@ for (const { look, bytes } of SHOTS) {
     await expect(panel.getByTestId('sicbo-look-list')).toHaveCount(0);
     await sceneAtRest(page, stage);
 
-    await reseedRandom(page);
-    await panel.getByTestId('sicbo-shake').click();
+    await clickSeeded(panel.getByTestId('sicbo-shake'));
     for (const [chip, spot] of LAID) {
       await panel.getByTestId(`sicbo-chip-${chip}`).click();
       await panel.getByTestId(`sicbo-spot-${spot}`).click();

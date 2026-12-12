@@ -102,6 +102,20 @@ export async function reseedRandom(page: Page, seed = 0x2f6e2b1) {
 }
 
 /**
+ * Clicks an element in the same moment as the page's randomness is started over from a seed, with no
+ * frame between, once it can be clicked: a scene drawn on a canvas takes numbers from it as it makes
+ * its parts afresh, so a frame drawn in between, as one waited for before a click, would shift what
+ * the click draws on it, such as the identifier of what it makes.
+ */
+export async function clickSeeded(target: Locator, seed = 0x2f6e2b1) {
+  await expect(target).toBeEnabled();
+  await target.evaluate((element, next) => {
+    (window as unknown as { reseedRandom(seed: number): void }).reseedRandom(next);
+    (element as HTMLElement).click();
+  }, seed);
+}
+
+/**
  * Presses a button with the browser's source of chance, the one a game of chance throws its dice
  * from, giving these bytes for that press alone.
  */

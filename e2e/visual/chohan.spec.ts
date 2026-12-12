@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test';
 
 import { openPanel } from '../helpers';
-import { becomeGm, prepare, pressWithChance, reseedRandom, sceneAtRest, snap } from './fixtures';
+import { becomeGm, clickSeeded, prepare, pressWithChance, sceneAtRest, snap } from './fixtures';
 
 /*
  * The chō-han table as a throw is shown, in four of its dressings. The clock is left running: the
  * scene plays the cup lifted off and the stamp, and draws nothing more once all has come to rest,
  * which is what is shot. The throw comes of the browser's source of chance, which is held, for the
  * one press of the call, to bytes that make the dice each dressing is shot with. How the dice lie
- * turned comes of the round's identifier, so the page's randomness is started over just before the
- * cup goes down: every change to a synced object draws on it.
+ * turned comes of the round's identifier, so the page's randomness is started over in the same moment
+ * as the cup goes down, with no frame between: every change to a synced object draws on it, and so
+ * does the scene as it makes its parts afresh.
  */
 
 const SHOTS = [
@@ -32,8 +33,7 @@ for (const { look, bytes } of SHOTS) {
     await expect(panel.getByTestId('chohan-look-list')).toHaveCount(0);
     await sceneAtRest(page, stage);
 
-    await reseedRandom(page);
-    await panel.getByTestId('chohan-shake').click();
+    await clickSeeded(panel.getByTestId('chohan-shake'));
     await panel.getByTestId('chohan-bet').click();
     await expect(panel.getByTestId('chohan-bet-row-mine')).toBeVisible();
     await sceneAtRest(page, stage);
