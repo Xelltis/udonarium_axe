@@ -1,6 +1,6 @@
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { GameCharacter } from '@axe/domain/character/game-character';
+import { GameCharacter, KOMA_IMAGE_SECTION, PORTRAIT_POSITION_SECTION } from '@axe/domain/character/game-character';
 import { paletteRowsOf, paletteTabsOf } from '@axe/domain/chat/palette-rows';
 import {
   DataElement,
@@ -397,6 +397,22 @@ describe('GameCharacter', () => {
       character.addExtendData();
 
       expect(told).not.toHaveBeenCalled();
+    });
+
+    it('puts the section of the picture on the table right after the portrait position, where more of the sheet follows that', () => {
+      character.createDataElements();
+      const detail = character.detailDataElement!;
+      detail.appendChild(DataElement.create(PORTRAIT_POSITION_SECTION, '', { role: DataElementRole.SECTION }));
+      detail.appendChild(DataElement.create('後の節', '', { role: DataElementRole.SECTION }));
+
+      character.addExtendData();
+
+      const names = detail.children.map((child) => child.name);
+      expect(names.slice(names.indexOf(PORTRAIT_POSITION_SECTION))).toEqual([
+        PORTRAIT_POSITION_SECTION,
+        KOMA_IMAGE_SECTION,
+        '後の節',
+      ]);
     });
 
     it('tells of the section it changes as changed, and the detail over it, and none it leaves alone', () => {

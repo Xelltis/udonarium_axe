@@ -733,8 +733,7 @@ export class GameCharacter extends OwnedTabletopObject {
 
     const buff = this.buffDataElement;
     if (!buff) return;
-    const isbuff = buff.getElementsByName('バフ/デバフ');
-    if (isbuff.length === 0) {
+    if (!buff.getFirstElementByName('バフ/デバフ')) {
       const buffElement: DataElement = DataElement.create('バフ/デバフ', '', {}, `バフ/デバフ${this.identifier}`);
       buff.appendChild(buffElement);
     }
@@ -858,13 +857,13 @@ export class GameCharacter extends OwnedTabletopObject {
     after: string | null,
     makeField: () => DataElement
   ): void {
-    if (detail.getElementsByName(name).length > 0) return;
+    if (detail.getFirstElementByName(name)) return;
     const section = this.createDetailSectionElement(name, `${name}${this.identifier}`);
     const group = this.createDetailGroupElement('基本', `${name}基本${this.identifier}`);
     detail.appendChild(section);
-    const previous = after ? detail.getElementsByName(after)[0] : undefined;
+    const previous = after ? detail.getFirstElementByName(after) : null;
     const parent = previous?.parent;
-    const next = parent ? parent.children[parent.children.indexOf(previous) + 1] : undefined;
+    const next = previous && parent ? parent.children[parent.children.indexOf(previous) + 1] : undefined;
     if (parent && next) parent.insertBefore(section, next);
     section.appendChild(group);
     group.appendChild(makeField());
