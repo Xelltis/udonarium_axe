@@ -118,6 +118,7 @@ import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-stagin
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
 import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handler.service';
+import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
@@ -203,6 +204,7 @@ import { version as APP_VERSION } from '@pkg';
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
     ChohanTableShowComponent,
+    SicboTableShowComponent,
     ReloadNoticeDirective,
   ],
 })

@@ -26,6 +26,13 @@
     } @error {
       <ng-container appReloadNotice />
     }
+    @defer (when tableShow.game() === 'sicbo') {
+      @if (tableShow.game() === 'sicbo') {
+        <sicbo-table-show />
+      }
+    } @error {
+      <ng-container appReloadNotice />
+    }
     @if (thirdPerson.following()) {
       <div class="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4">
         @defer (on immediate) {
