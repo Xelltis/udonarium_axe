@@ -31,6 +31,32 @@ describe('parseBuffStrength()', () => {
     expect(parseBuffStrength('0')).toBe('');
     expect(parseBuffStrength('効果+0')).toBe('');
   });
+
+  it('takes a roll the note carries whole, dice and the terms after them included', () => {
+    expect(parseBuffStrength('+1d4')).toBe('+1d4');
+    expect(parseBuffStrength('ダメージ+2D6')).toBe('+2D6');
+    expect(parseBuffStrength('+1d4+1')).toBe('+1d4+1');
+    expect(parseBuffStrength('1d4+1')).toBe('1d4+1');
+    expect(parseBuffStrength('-1d4')).toBe('-1d4');
+    expect(parseBuffStrength('命中−1d4−1')).toBe('-1d4-1');
+    expect(parseBuffStrength('+2-1d6、命中+1')).toBe('+2-1d6');
+  });
+
+  it('leaves out a later term that runs into a word, a percentage or a die without faces', () => {
+    expect(parseBuffStrength('攻撃+2-3R')).toBe('+2');
+    expect(parseBuffStrength('+2+1ターン')).toBe('+2');
+    expect(parseBuffStrength('+10+5%')).toBe('+10');
+    expect(parseBuffStrength('命+1攻+2')).toBe('+1');
+    expect(parseBuffStrength('+2+1d')).toBe('+2');
+    expect(parseBuffStrength('+1+2.5倍')).toBe('+1');
+    expect(parseBuffStrength('攻撃+2 回避-1')).toBe('+2');
+  });
+
+  it('reads two numbers written without a sign and joined by a hyphen as a span, not a sum', () => {
+    expect(parseBuffStrength('射程10-20')).toBe('10');
+    expect(parseBuffStrength('+10-2')).toBe('+10-2');
+    expect(parseBuffStrength('2-1d6')).toBe('2-1d6');
+  });
 });
 
 describe('toBuffBadges()', () => {
