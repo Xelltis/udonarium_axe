@@ -35,6 +35,15 @@ export function getBoundedScrollPosition(panel: HTMLDivElement): ScrollPosition 
   return { top, bottom, clientHeight, scrollHeight };
 }
 
+/**
+ * Where an element stands in what a panel scrolls, in pixels from the top of it: the same however
+ * far the panel is scrolled and wherever the panel stands on the page, and moved only as what stands
+ * above the element in the panel grows or shrinks.
+ */
+export function placeInScrolled(element: Element, panel: Element): number {
+  return element.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+}
+
 /** The height of the tallest rendered message, and never less than the minimum message height. */
 export function calcMaxElementHeight(elements: ArrayLike<{ clientHeight: number }>, minMessageHeight: number): number {
   let maxHeight = minMessageHeight;

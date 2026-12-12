@@ -7,6 +7,7 @@ import { emitMessageAdded } from '@axe/core/event/domain-events';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { setZeroTimeout } from '@axe/core/util/zero-timeout';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -365,6 +366,86 @@ describe('ChatTabComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.writingSpeakers().length).toBe(0);
+    });
+  });
+
+  describe('keeping the lines in place as the range drawn moves', () => {
+    const ROW = 61;
+    /** How the component moves the range drawn as the log is scrolled, and puts the lines back after. */
+    interface RangeMoving {
+      lazyScrollUpdate(): void;
+      adjustScrollPosition(): void;
+    }
+    let scrolled = 0;
+    let putAbove = 0;
+    const moving = () => component as unknown as RangeMoving;
+
+    beforeEach(() => {
+      const panel = document.createElement('div');
+      Object.defineProperty(panel, 'clientHeight', { value: 600 });
+      Object.defineProperty(panel, 'scrollHeight', { value: 400 * ROW });
+      Object.defineProperty(panel, 'scrollTop', {
+        get: () => scrolled,
+        set: (value: number) => (scrolled = value),
+      });
+      TestBed.inject(PanelService).scrollablePanel = panel as HTMLDivElement;
+      scrolled = 0;
+      putAbove = 0;
+
+      const chatTab = new ChatTab();
+      chatTab.initialize();
+      for (let i = 0; i < 300; i++) {
+        chatTab.addMessage({ from: 'someone', name: '語り手', text: `${i}行目`, timestamp: i + 1 });
+      }
+      fixture.componentRef.setInput('chatTab', chatTab);
+      fixture.detectChanges();
+
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const lines = Array.from(fixture.nativeElement.querySelectorAll('chat-message'));
+        const index = lines.indexOf(this);
+        const top = index < 0 ? 0 : index * ROW + putAbove - scrolled;
+        return DOMRect.fromRect({ x: 0, y: top, width: 300, height: index < 0 ? 0 : ROW });
+      });
+    });
+
+    afterEach(async () => {
+      vi.restoreAllMocks();
+      await new Promise<void>((resolve) => setZeroTimeout(resolve));
+    });
+
+    it('leaves where the log was scrolled to between the lines being measured and drawn again', () => {
+      moving().lazyScrollUpdate();
+      scrolled = 9000;
+
+      moving().adjustScrollPosition();
+
+      expect(scrolled).toBe(9000);
+    });
+
+    it('scrolls the lines the reader was looking at back in place as lines are put above them', () => {
+      scrolled = 3000;
+      moving().lazyScrollUpdate();
+      putAbove = 120;
+
+      moving().adjustScrollPosition();
+
+      expect(scrolled).toBe(3120);
+    });
+
+    it('keeps its lines out of the browser’s own scroll anchoring, as it keeps them in place itself', () => {
+      const log = fixture.nativeElement.querySelector('div') as HTMLElement;
+
+      expect(log.classList).toContain('[overflow-anchor:none]');
+    });
+
+    it('leaves a log standing at its foot there as the lines above are drawn shorter', () => {
+      scrolled = 400 * ROW - 600;
+      moving().lazyScrollUpdate();
+      putAbove = -125;
+
+      moving().adjustScrollPosition();
+
+      expect(scrolled).toBe(400 * ROW - 600);
     });
   });
 
