@@ -168,6 +168,18 @@ License: MIT and CC0-1.0
 Comment: models/chohan/の同じ名前の装いを、three.jsで壺を伏せて札を張った場面に描いた小さな絵。
  丁半のパネルで装いを選ぶ一覧に使う。帰属と許諾はもとのモデルと同じ（models/chohan/の項を参照）。
 
+Files: models/sicbo/*
+Copyright: 2026 SavageChieftain / Xelltis（形・革の縫い目）
+ ambientCG (ambientcg.com)（板・革・布・金属・縄・竹の写真）
+License: MIT and CC0-1.0
+Comment: 大小の場面の3Dモデル。丁半と同じ8つの装いを、1つずつのファイルにした。どのファイルにも、
+ サイコロを入れる皿・皿にかぶせる蓋・盤の縁が入っている。部屋・卓・サイコロ・賭け札は、models/chohan/の
+ 同じ装いのものを使う。回転体・管・板を組んだもので、形は本プロジェクトで作成した（MIT）。絵はambientCGの
+ 素材の色の画像（1K-JPG）を縮めて色を寄せたもの（CC0）。Bamboo001A・Fabric030・Leather037・Metal034・
+ Planks021・Planks037A・Planks040・Rope001から。革の縫い目は、本プロジェクトで描いた（MIT）。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
 Files: images/model-pictures/*
 Copyright: 2026 SavageChieftain / Xelltis（形）
  ambientCG (ambientcg.com)（樹皮・葉・岩・板・金属・革・布・漆喰・コンクリートの写真）
