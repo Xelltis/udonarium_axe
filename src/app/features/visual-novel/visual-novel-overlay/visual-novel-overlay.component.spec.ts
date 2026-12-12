@@ -13,7 +13,6 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { NO_SYSTEM_AVATAR, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
-import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -132,7 +131,7 @@ describe('VisualNovelOverlayComponent', () => {
     PeerCursor.createMyCursor();
     TestBed.configureTestingModule({
       imports: [VisualNovelOverlayComponent],
-      providers: [...TEST_PROVIDERS, { provide: EFFECT_STAGE_LOADER, useValue: () => Promise.resolve(null) }],
+      providers: [...TEST_PROVIDERS],
     }).compileComponents();
   });
 

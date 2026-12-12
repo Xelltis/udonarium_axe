@@ -146,6 +146,9 @@ export function avcCodecFor(width: number, height: number, fps = 30): string {
  * A short video is built in memory with its index first. A long one, or any given a destination
  * file, is written in fragmented form, straight to that file when there is one, and the blob comes
  * back null. Null overall when WebCodecs is missing, encoding fails or the request is cancelled.
+ *
+ * The encoders hand their chunks over without waiting, so each goes into the file in the order it
+ * came, and every frame waits for the file to take what came before it.
  */
 export async function encodeVideo(request: VideoEncodeRequest): Promise<EncodedVideo | null> {
   if (!isVideoEncodingSupported()) {
@@ -156,7 +159,15 @@ export async function encodeVideo(request: VideoEncodeRequest): Promise<EncodedV
   const ctx = new OffscreenCanvas(request.width, request.height).getContext('2d');
   if (!ctx) return null;
 
-  const { ArrayBufferTarget, FileSystemWritableFileStreamTarget, Muxer, StreamTarget } = await import('mp4-muxer');
+  const {
+    BufferTarget,
+    EncodedAudioPacketSource,
+    EncodedPacket,
+    EncodedVideoPacketSource,
+    Mp4OutputFormat,
+    Output,
+    StreamTarget,
+  } = await import('@axe/core/media/mp4-output');
   const sound = request.audio && request.audio.numberOfChannels > 0 && request.audio.length > 0 ? request.audio : null;
   const soundCodec = sound ? await audioCodecFor(sound) : null;
   const bitrate = request.bitrate ?? defaultVideoBitrate(request.width, request.height, request.fps);
@@ -172,33 +183,51 @@ export async function encodeVideo(request: VideoEncodeRequest): Promise<EncodedV
   let writable: FileSystemWritableFileStream | null = null;
   let opened: VideoEncoder | null = null;
   let audio: ReturnType<typeof soundPump> | null = null;
+  let output: InstanceType<typeof Output> | null = null;
   try {
     writable = request.file ? await request.file.createWritable() : null;
     const parts: BlobPart[] = [];
     const target = writable
-      ? new FileSystemWritableFileStreamTarget(writable)
+      ? new StreamTarget(writesTo(writable), { chunked: true })
       : streaming
-        ? new StreamTarget({ onData: (data) => parts.push(data.slice()), chunked: true })
-        : new ArrayBufferTarget();
+        ? new StreamTarget(appendsTo(parts), { chunked: true })
+        : new BufferTarget();
 
-    const muxer = new Muxer({
-      target,
-      video: { codec: 'avc', width: request.width, height: request.height, frameRate: request.fps },
-      audio:
-        sound && soundCodec
-          ? { codec: soundCodec.codec, numberOfChannels: sound.numberOfChannels, sampleRate: sound.sampleRate }
-          : undefined,
-      fastStart: streaming ? 'fragmented' : 'in-memory',
-    });
+    output = new Output({ format: new Mp4OutputFormat({ fastStart: streaming ? 'fragmented' : 'in-memory' }), target });
+    const pictures = new EncodedVideoPacketSource('avc');
+    output.addVideoTrack(pictures, { frameRate: request.fps });
+    const sounds = sound && soundCodec ? new EncodedAudioPacketSource(soundCodec.codec) : null;
+    if (sounds) output.addAudioTrack(sounds);
+    await output.start();
+
+    let muxing = Promise.resolve();
+    const mux = (add: () => Promise<void>) => {
+      muxing = muxing.then(add).catch((reason: unknown) => {
+        failure ??= reason;
+      });
+    };
 
     const encoder = new VideoEncoder({
-      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+      output: (chunk, meta) => {
+        const packet = EncodedPacket.fromEncodedChunk(chunk);
+        mux(() => pictures.add(packet, meta));
+      },
       error: (reason) => {
         failure = reason;
       },
     });
     opened = encoder;
-    audio = sound && soundCodec ? soundPump(muxer, sound, soundCodec.webCodec) : null;
+    audio =
+      sounds && sound && soundCodec
+        ? soundPump(
+            (chunk, meta) => {
+              const packet = EncodedPacket.fromEncodedChunk(chunk);
+              mux(() => sounds.add(packet, meta));
+            },
+            sound,
+            soundCodec.webCodec
+          )
+        : null;
 
     if (!(await configureVideo(encoder, request, bitrate))) throw new Error('この形式では書き出せません');
 
@@ -219,22 +248,25 @@ export async function encodeVideo(request: VideoEncodeRequest): Promise<EncodedV
 
       if (encoder.encodeQueueSize > VIDEO_ENCODE_QUEUE_LIMIT) await drain(encoder);
       if (audio) await audio.until((index + 1) * microsPerFrame);
+      await muxing;
       request.onProgress?.(index + 1, request.frameCount);
     }
 
     await encoder.flush();
     if (failure) throw failure;
     if (audio) await audio.finish();
+    await muxing;
+    if (failure) throw failure;
     if (request.isCancelled?.()) {
       if (writable) await writable.abort().catch(() => undefined);
       return null;
     }
-    muxer.finalize();
+    await output.finalize();
     if (writable) {
       await writable.close();
       return { blob: null, extension: 'mp4' };
     }
-    const body: BlobPart[] = target instanceof ArrayBufferTarget ? [target.buffer as BlobPart] : parts;
+    const body: BlobPart[] = target instanceof BufferTarget && target.buffer ? [target.buffer] : parts;
     return { blob: new Blob(body, { type: 'video/mp4' }), extension: 'mp4' };
   } catch (reason) {
     Logger.warn('[VideoEncoder] 書き出しに失敗しました', reason);
@@ -243,7 +275,38 @@ export async function encodeVideo(request: VideoEncodeRequest): Promise<EncodedV
   } finally {
     if (opened && opened.state !== 'closed') opened.close();
     audio?.close();
+    if (output && output.state !== 'finalized') await output.cancel().catch(() => undefined);
   }
+}
+
+/** A chunk of the file as the muxer writes it: its bytes and where in the file they go. */
+interface FileChunk {
+  type: 'write';
+  data: Uint8Array<ArrayBuffer>;
+  position: number;
+}
+
+/**
+ * A stream that writes what the muxer gives it into a file, and nothing else: the file is kept or
+ * let go of by whoever opened it, so a video given up on is never left behind half written.
+ */
+function writesTo(file: FileSystemWritableFileStream): WritableStream<FileChunk> {
+  return new WritableStream<FileChunk>({ write: (chunk) => file.write(chunk) });
+}
+
+/**
+ * A stream that keeps what the muxer gives it in order, for a video built in memory in its streaming
+ * form. That form is only ever written from front to back, so a write anywhere else is refused.
+ */
+function appendsTo(parts: BlobPart[]): WritableStream<FileChunk> {
+  let written = 0;
+  return new WritableStream<FileChunk>({
+    write: (chunk) => {
+      if (chunk.position !== written) throw new Error(`書き出しの位置が飛びました: ${chunk.position}`);
+      parts.push(chunk.data.slice());
+      written += chunk.data.byteLength;
+    },
+  });
 }
 
 /**
@@ -297,13 +360,13 @@ export const SOUND_READ_FRAMES = 240_000;
  * shorter one goes when the picture is done.
  */
 function soundPump(
-  muxer: { addAudioChunk(chunk: EncodedAudioChunk, meta?: EncodedAudioChunkMetadata): void },
+  mux: (chunk: EncodedAudioChunk, meta?: EncodedAudioChunkMetadata) => void,
   sound: VideoSoundSource,
   webCodec: string
 ) {
   let failure: unknown = null;
   const encoder = new AudioEncoder({
-    output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+    output: (chunk, meta) => mux(chunk, meta),
     error: (reason) => {
       failure = reason;
     },

@@ -55,7 +55,8 @@ export interface PanelCarried {
  * though onto no frame and into nothing docked as a tab.
  *
  * The docking code is fetched as a panel that may be docked is taken hold of. Until it is at hand,
- * no panel is docked, and no band says it would be.
+ * no panel is docked, and no band says it would be. Once it is, what is carried is aimed from where
+ * the pointer stands, whether or not it has moved since.
  */
 @Injectable({ providedIn: 'root' })
 export class PanelDragService {
@@ -76,6 +77,8 @@ export class PanelDragService {
   readonly carrying = signal<PanelCarried | null>(null);
   /** The mark at an edge the pointer took what is carried up in and has not left since; null otherwise. */
   private markTakenUpIn: DockSide | null = null;
+  /** Where the pointer last stood while something that may be docked was carried; null until it moves. */
+  private pointerAt: { x: number; y: number } | null = null;
 
   /** Offers a frame as somewhere to drop on. Returns the way to take the offer back. */
   register(frame: PanelDropFrame): () => void {
@@ -102,8 +105,9 @@ export class PanelDragService {
     this.dockAim.set(null);
     this.offered = [];
     this.carriedSize = frame.mayDock() ? (size ?? (() => frame.frameSize())) : null;
+    this.pointerAt = null;
     this.carrying.set(this.carriedSize ? { tool: null } : null);
-    if (this.carriedSize) void this.dock.load();
+    if (this.carriedSize) this.aimOnceAtHand();
     for (const other of this.frames.values()) {
       if (other.frameKey === frame.frameKey) continue;
       const zone = other.measureDropZone();
@@ -121,6 +125,7 @@ export class PanelDragService {
    */
   move(x: number, y: number): void {
     if (!this.held()) return;
+    this.pointerAt = { x, y };
     const over = findDropZone({ x, y }, this.offered)?.frame ?? null;
     const driver = this.carriedSize ? this.dock.driver() : null;
     const atEdge = this.aimed(driver?.landingAt(x, y) ?? null, x, y);
@@ -144,13 +149,14 @@ export class PanelDragService {
     this.takenUpAt(from);
     this.carriedTool = size;
     this.carrying.set({ tool: size() });
-    void this.dock.load();
+    this.aimOnceAtHand();
   }
 
   /** Updates where the tool carried would be docked for a pointer position. Ignored while no tool is carried. */
   moveTool(x: number, y: number): void {
     const carried = this.carriedTool;
     if (!carried) return;
+    this.pointerAt = { x, y };
     const size = carried();
     const landing = this.aimed(this.dock.driver()?.landingAt(x, y, size) ?? null, x, y);
     this.dockAim.set(landing && !landing.join ? { landing, size, tool: true } : null);
@@ -169,6 +175,22 @@ export class PanelDragService {
     const landing = { frame: this.target(), dock: aim && !aim.join ? aim : null };
     this.cancel();
     return landing;
+  }
+
+  /**
+   * Fetches the docking code for what is carried now, and aims it once the code is at hand from where
+   * the pointer last stood, so that one held still at an edge as the code comes is aimed there as one
+   * moved there afterwards would be. Nothing is aimed for a carry ended before then, or not yet moved.
+   */
+  private aimOnceAtHand(): void {
+    if (this.dock.driver()) return;
+    const carry = this.carrying();
+    void this.dock.load().then((driver) => {
+      const at = this.pointerAt;
+      if (!driver || !at || this.carrying() !== carry) return;
+      if (this.carriedTool) this.moveTool(at.x, at.y);
+      else this.move(at.x, at.y);
+    });
   }
 
   /**
@@ -202,6 +224,7 @@ export class PanelDragService {
     this.carriedSize = null;
     this.carriedTool = null;
     this.markTakenUpIn = null;
+    this.pointerAt = null;
     this.carrying.set(null);
   }
 }
