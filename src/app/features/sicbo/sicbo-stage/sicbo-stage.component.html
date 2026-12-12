@@ -1,0 +1,74 @@
+<div
+  class="relative w-full overflow-hidden select-none [-webkit-touch-callout:none]"
+  role="img"
+  [style.aspect-ratio]="enlarged() ? null : 1.71"
+  [class.h-full]="enlarged()"
+  [attr.data-enlarged]="enlarged()"
+  data-testid="sicbo-stage"
+  [attr.data-look]="look()"
+  [attr.data-phase]="phase()"
+  [attr.data-drawn]="drawn()"
+  [attr.aria-label]="
+    ('feature.sicbo.stage' | transloco) +
+    ' · ' +
+    ((phase() === 'open' ? 'feature.sicbo.bowlDown' : 'feature.sicbo.bowlUp') | transloco)
+  "
+  [style.background]="
+    overlay() ? null : 'radial-gradient(ellipse at 50% 35%, ' + palette().cloth + '33, ' + palette().ground + ' 70%)'
+  "
+>
+  <div class="absolute inset-0" [class.invisible]="drawn() || overlay()" data-testid="sicbo-stage-flat">
+    <div
+      class="absolute inset-x-[5%] top-[12%] bottom-[9%] rounded-[14px] shadow-[inset_0_0_24px_rgba(0,0,0,0.45),0_8px_18px_rgba(0,0,0,0.5)]"
+      [style.background]="palette().cloth"
+    ></div>
+    <div class="absolute top-[18%] bottom-[15%] left-1/2 flex w-[60%] -translate-x-1/2 items-center justify-center">
+      @if (phase() === 'open') {
+        <div
+          class="h-[62%] w-[46%] rounded-t-[50%] rounded-b-[18%] shadow-[0_10px_16px_rgba(0,0,0,0.55),inset_0_-8px_14px_rgba(0,0,0,0.35)]"
+          data-testid="sicbo-stage-bowl-down"
+          [style.background]="'linear-gradient(160deg, ' + palette().accent + ', ' + palette().ground + ')'"
+        ></div>
+      } @else {
+        <div class="flex items-center gap-[6%]" data-testid="sicbo-stage-dice" [style.opacity]="feed.dice() ? 1 : 0.55">
+          @if (lying(); as faces) {
+            @for (face of faces; track $index) {
+              <minigame-die
+                class="size-[clamp(26px,10vw,56px)] drop-shadow-[0_3px_3px_rgba(0,0,0,0.5)]"
+                [face]="face"
+                [body]="palette().die"
+                [pipColour]="palette().pip"
+                [aceColour]="palette().accent"
+              />
+            }
+          }
+        </div>
+        @if (called(); as call) {
+          <span
+            class="pointer-events-none absolute top-[-6%] right-[-2%] -rotate-12 rounded-md border-[3px] border-solid px-1.5 text-[clamp(16px,6vw,32px)] leading-tight font-black"
+            data-testid="sicbo-stage-stamp"
+            [style.color]="palette().accent"
+            [style.border-color]="palette().accent"
+            >{{ call.total }} {{ 'feature.sicbo.callName.' + call.size | transloco }}</span
+          >
+        }
+      }
+    </div>
+  </div>
+  <canvas
+    #sceneCanvas
+    class="absolute inset-0 size-full"
+    aria-hidden="true"
+    data-testid="sicbo-stage-scene"
+    [style.cursor]="lit() ? 'pointer' : null"
+    (pointermove)="point('move', $event, sceneCanvas)"
+    (pointerleave)="pointer.leave($event)"
+    (pointerdown)="point('down', $event, sceneCanvas)"
+    (pointerup)="point('up', $event, sceneCanvas)"
+    (pointercancel)="pointer.cancel()"
+    (contextmenu)="point('menu', $event, sceneCanvas)"
+  ></canvas>
+  @if (tip(); as shown) {
+    <minigame-scene-tip [tip]="shown" />
+  }
+</div>

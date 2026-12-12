@@ -6,10 +6,12 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { CHOHAN_TABLE_IDENTIFIER, ChohanTable } from '@axe/domain/chohan/chohan-table';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { SICBO_TABLE_IDENTIFIER, SicboTable } from '@axe/domain/sicbo/sicbo-table';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('MinigameViewService', () => {
   let chohan: ChohanTable;
+  let sicbo: SicboTable;
 
   function service(): MinigameViewService {
     return TestBed.inject(MinigameViewService);
@@ -23,6 +25,8 @@ describe('MinigameViewService', () => {
     PeerCursor.myCursor.role = PeerRole.Player;
     chohan = new ChohanTable(CHOHAN_TABLE_IDENTIFIER);
     chohan.initialize();
+    sicbo = new SicboTable(SICBO_TABLE_IDENTIFIER);
+    sicbo.initialize();
   });
 
   afterEach(() => {
@@ -37,47 +41,51 @@ describe('MinigameViewService', () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     localStorage.setItem(STORAGE_KEYS.minigame, 'no-such-game');
     expect(service().game()).toBe('chohan');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    localStorage.setItem(STORAGE_KEYS.minigame, 'sicbo');
+    expect(service().game()).toBe('sicbo');
   });
 
   it('remembers the game shown in this browser', () => {
-    service().show('chohan');
+    service().show('sicbo');
 
-    expect(localStorage.getItem(STORAGE_KEYS.minigame)).toBe('chohan');
+    expect(localStorage.getItem(STORAGE_KEYS.minigame)).toBe('sicbo');
   });
 
   it('remembers in this browser which games have their scene spread over the panel', () => {
-    expect(service().isEnlarged('chohan')).toBe(false);
+    expect([service().isEnlarged('chohan'), service().isEnlarged('sicbo')]).toEqual([false, false]);
+    service().setEnlarged('sicbo', true);
     service().setEnlarged('chohan', true);
-    expect(service().isEnlarged('chohan')).toBe(true);
-    expect(localStorage.getItem(STORAGE_KEYS.minigameEnlarged)).toBe('["chohan"]');
+    service().setEnlarged('chohan', false);
+    expect([service().isEnlarged('chohan'), service().isEnlarged('sicbo')]).toEqual([false, true]);
+    expect(localStorage.getItem(STORAGE_KEYS.minigameEnlarged)).toBe('["sicbo"]');
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
-    expect(service().isEnlarged('chohan')).toBe(true);
-    service().setEnlarged('chohan', false);
-    expect(localStorage.getItem(STORAGE_KEYS.minigameEnlarged)).toBe('[]');
+    expect([service().isEnlarged('chohan'), service().isEnlarged('sicbo')]).toEqual([false, true]);
   });
 
   it('spreads no scene where what this browser kept is not a list of games', () => {
     localStorage.setItem(STORAGE_KEYS.minigameEnlarged, '{not json');
-    expect(service().isEnlarged('chohan')).toBe(false);
+    expect(service().isEnlarged('sicbo')).toBe(false);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
-    localStorage.setItem(STORAGE_KEYS.minigameEnlarged, '["chohan","no-such-game"]');
-    expect(service().isEnlarged('chohan')).toBe(true);
+    localStorage.setItem(STORAGE_KEYS.minigameEnlarged, '["sicbo","no-such-game"]');
+    expect(service().isEnlarged('sicbo')).toBe(true);
   });
 
   it('tells which games wait for this reader’s bet: a round open they hold no bet on', () => {
     const view = service();
-    expect([view.awaitsBet('chohan'), view.anyAwaitsBet()]).toEqual([false, false]);
+    expect([view.awaitsBet('chohan'), view.awaitsBet('sicbo'), view.anyAwaitsBet()]).toEqual([false, false, false]);
 
-    chohan.open('r1', 'someone', 1);
-    expect([view.awaitsBet('chohan'), view.anyAwaitsBet()]).toEqual([true, true]);
+    sicbo.open('r1', 'someone', 1);
+    expect([view.awaitsBet('chohan'), view.awaitsBet('sicbo'), view.anyAwaitsBet()]).toEqual([false, true, true]);
 
-    PeerCursor.myCursor.chohanBet = JSON.stringify({ r: 'r0', s: 'cho', a: 10 });
-    expect(view.awaitsBet('chohan')).toBe(true);
-    PeerCursor.myCursor.chohanBet = JSON.stringify({ r: 'r1', s: 'cho', a: 10 });
-    expect(view.awaitsBet('chohan')).toBe(false);
+    PeerCursor.myCursor.sicboBets = JSON.stringify({ r: 'r0', p: { big: 10 } });
+    expect(view.awaitsBet('sicbo')).toBe(true);
+    PeerCursor.myCursor.sicboBets = JSON.stringify({ r: 'r1', p: { big: 10 } });
+    expect(view.awaitsBet('sicbo')).toBe(false);
   });
 
   it('marks no round for a seat that only watches', () => {
@@ -94,22 +102,27 @@ describe('MinigameViewService', () => {
     expect(view.holdsBetOnThrow('chohan')).toBe(false);
 
     chohan.show([1, 1], 2);
-    expect(view.holdsBetOnThrow('chohan')).toBe(true);
+    expect([view.holdsBetOnThrow('chohan'), view.holdsBetOnThrow('sicbo')]).toEqual([true, false]);
     chohan.open('r2', 'someone', 3);
     chohan.show([1, 2], 4);
     expect(view.holdsBetOnThrow('chohan')).toBe(false);
   });
 
-  it('opens on a game whose round is open, and leaves the game shown last where none is', () => {
+  it('opens on a game whose round waits for a bet, else one open, and leaves the game shown last where none is', () => {
     const view = service();
-    const show = vi.spyOn(view, 'show');
+    view.show('chohan');
 
     view.showFitting();
-    expect(show).not.toHaveBeenCalled();
+    expect(view.game()).toBe('chohan');
 
-    chohan.open('r1', 'someone', 1);
+    sicbo.open('r1', 'someone', 1);
     view.showFitting();
-    expect(show).toHaveBeenCalledWith('chohan');
+    expect(view.game()).toBe('sicbo');
+
+    chohan.open('r2', 'someone', 1);
+    PeerCursor.myCursor.sicboBets = JSON.stringify({ r: 'r1', p: { big: 10 } });
+    view.showFitting();
+    expect(view.game()).toBe('chohan');
   });
 
   it('follows nothing as it picks the game, so an effect that asks it runs once', () => {
@@ -122,7 +135,7 @@ describe('MinigameViewService', () => {
       })
     );
     TestBed.tick();
-    chohan.open('r1', 'someone', 1);
+    sicbo.open('r1', 'someone', 1);
     TestBed.tick();
 
     expect(runs).toBe(1);

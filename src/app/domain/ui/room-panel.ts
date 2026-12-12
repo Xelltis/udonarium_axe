@@ -26,6 +26,7 @@ export const ROOM_PANELS = [
   'myDice',
   'minigames',
   'chohan',
+  'sicbo',
   'effectLibrary',
   'battleCutIn',
   'boardScene',
@@ -51,11 +52,13 @@ export type PanelName = CharacterPanelName | RoomPanelName;
 /**
  * The names that ask for one part of another of the room's panels, each with that panel and the part
  * meant: a name a panel went by before another took it in, which a menu or an arrangement kept from
- * before still asks by, as the game master's half of the AI link panel and chō-han among the minigames.
+ * before still asks by, as the game master's half of the AI link panel and chō-han among the minigames;
+ * or one game among the minigames, which a menu entry of its own opens the panel on, as sic bo.
  */
 const ROOM_PANEL_PARTS = {
   aiGm: { panel: 'aiLink', part: 'gm' },
   chohan: { panel: 'minigames', part: 'chohan' },
+  sicbo: { panel: 'minigames', part: 'sicbo' },
 } as const satisfies Partial<Record<RoomPanelName, { panel: RoomPanelName; part: string }>>;
 
 type PartRoomPanelName = keyof typeof ROOM_PANEL_PARTS;

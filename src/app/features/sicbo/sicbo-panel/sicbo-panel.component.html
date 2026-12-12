@@ -1,0 +1,684 @@
+<div
+  data-panel-sections
+  class="text-ui-text flex flex-col text-[13px]"
+  data-testid="sicbo-panel"
+  [class]="enlarged() ? 'h-full' : 'gap-3 pb-3.5 @min-[720px]:flex-row @min-[720px]:items-start'"
+  [attr.data-enlarged]="enlarged()"
+>
+  <div
+    [class]="
+      enlarged()
+        ? 'flex min-h-0 flex-1 flex-col'
+        : 'contents @min-[720px]:flex @min-[720px]:w-[44%] @min-[720px]:shrink-0 @min-[720px]:flex-col @min-[720px]:gap-3'
+    "
+  >
+    <div data-panel-section class="contents">
+      <div [class]="enlarged() ? 'flex min-h-0 flex-1 flex-col' : 'contents'">
+        <div class="relative" [class.min-h-0]="enlarged()" [class.flex-1]="enlarged()">
+          <sicbo-stage
+            [class.h-full]="enlarged()"
+            [look]="looks.look()"
+            [enlarged]="enlarged()"
+            [drafts]="sceneDrafts()"
+            [describe]="describePoint"
+            (pressed)="pressPoint($event)"
+            (lifted)="liftPoint($event)"
+          />
+          <minigame-look-picker testIdPrefix="sicbo">
+            <minigame-enlarge-button
+              testIdPrefix="sicbo"
+              [enlarged]="enlarged()"
+              (enlargedChange)="setEnlarged($event)"
+            />
+          </minigame-look-picker>
+          @if (enlarged()) {
+            <p
+              class="pointer-events-none absolute top-2 left-2.5 m-0 max-w-[calc(100%-12rem)] truncate rounded-full bg-[rgba(13,17,23,0.78)] px-2.5 py-0.5 text-[12px] text-[#e6edf3]"
+              data-testid="sicbo-status"
+            >
+              {{ status() }}
+            </p>
+            <ng-container [ngTemplateOutlet]="pointsLine" [ngTemplateOutletContext]="{ over: true }" />
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (!enlarged()) {
+      <section class="flex items-end justify-between gap-3 px-3.5">
+        <p class="text-ui-muted m-0 min-w-0 text-xs/snug" data-testid="sicbo-status">{{ status() }}</p>
+        <ng-container [ngTemplateOutlet]="pointsLine" [ngTemplateOutletContext]="{ over: false }" />
+      </section>
+    }
+
+    @if (refused(); as refusal) {
+      <p
+        class="text-ui-danger m-0 px-3.5 text-[12px]"
+        role="status"
+        data-testid="sicbo-refused"
+        [class.py-1]="enlarged()"
+      >
+        {{ 'feature.minigame.refusal.' + refusal | transloco }}
+      </p>
+    }
+
+    @if (!enlarged()) {
+      @switch (phase()) {
+        @case ('shown') {
+          @if (called(); as called) {
+            <section class="flex flex-col items-center gap-1 px-3.5 text-center" data-testid="sicbo-called">
+              <div class="flex items-center gap-1.5">
+                @for (face of called.dice; track $index) {
+                  <minigame-die class="size-7" [face]="face" />
+                }
+              </div>
+              <p class="m-0 flex items-baseline gap-2 text-[22px] leading-tight font-bold">
+                <span class="tabular-nums">{{ called.total }}</span>
+                <span>{{ callName(called.size) }}</span>
+                @if (called.parity; as parity) {
+                  <span>{{ 'feature.sicbo.spot.' + parity | transloco }}</span>
+                }
+              </p>
+              @if (called.size === 'triple') {
+                <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.sicbo.tripleNote' | transloco }}</p>
+              }
+            </section>
+          }
+          @if (myBet(); as bet) {
+            @if (myOutcome(); as outcome) {
+              <section
+                class="border-ui-accent rounded-ui mx-3.5 flex flex-col gap-1 border border-solid px-3 py-2"
+                data-testid="sicbo-my-result"
+              >
+                <p class="m-0 flex items-baseline justify-between gap-2">
+                  <span class="text-[12px] font-semibold">{{
+                    'feature.sicbo.yourResult' | transloco: { stake: stakeChoice.shortLabelOf(bet.stake) }
+                  }}</span>
+                  @if (outcome.kind === 'void') {
+                    <span class="text-ui-dim text-[12px]">{{ 'feature.minigame.void' | transloco }}</span>
+                  } @else {
+                    <span class="flex items-baseline gap-1.5">
+                      @if (outcome.settled; as settled) {
+                        <span class="text-ui-dim text-[11px] tabular-nums"
+                          >{{ formatPoints(settled.from) }} → {{ formatPoints(settled.to) }}</span
+                        >
+                      }
+                      <span
+                        class="text-[16px] font-bold tabular-nums"
+                        [class.text-ui-success]="outcome.payout > 0"
+                        [class.text-ui-danger]="outcome.payout < 0"
+                        >{{ formatChange(outcome.payout) }}</span
+                      >
+                    </span>
+                  }
+                </p>
+                @if (outcome.kind !== 'void') {
+                  <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-[11px]">
+                    @for (chip of outcome.chips; track chip.spot) {
+                      <li class="flex items-baseline gap-2">
+                        <span class="min-w-0 flex-1 truncate">{{ spotName(chip.spot) }}</span>
+                        <span class="text-ui-dim tabular-nums">{{ formatPoints(chip.amount) }}</span>
+                        <span
+                          class="w-14 text-right font-semibold tabular-nums"
+                          [class.text-ui-success]="chip.payout > 0"
+                          [class.text-ui-danger]="chip.payout < 0"
+                          >{{ formatChange(chip.payout) }}</span
+                        >
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
+            }
+          }
+          <ng-container [ngTemplateOutlet]="betList" />
+          @if (mayPlay()) {
+            <div class="px-3.5">
+              <ng-container
+                [ngTemplateOutlet]="shakeButton"
+                [ngTemplateOutletContext]="{ label: 'feature.sicbo.shakeNext' }"
+              />
+            </div>
+          }
+          <p class="text-ui-dim m-0 px-3.5 text-[11px]/snug">{{ 'feature.sicbo.resultNote' | transloco }}</p>
+        }
+        @case ('open') {
+          <ng-container [ngTemplateOutlet]="betList" />
+          @if (!mayPlay()) {
+            <p class="text-ui-dim m-0 px-3.5 text-[12px]" data-testid="sicbo-watch-only">
+              {{ 'feature.minigame.watchOnly' | transloco }}
+            </p>
+          }
+        }
+        @default {
+          <section class="flex flex-col gap-2.5 px-3.5">
+            <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.sicbo.idleHint' | transloco }}</p>
+            @if (mayPlay()) {
+              <ng-container
+                [ngTemplateOutlet]="shakeButton"
+                [ngTemplateOutletContext]="{ label: 'feature.sicbo.shake' }"
+              />
+            } @else {
+              <p class="text-ui-dim m-0 text-[12px]" data-testid="sicbo-watch-only">
+                {{ 'feature.minigame.watchOnly' | transloco }}
+              </p>
+            }
+          </section>
+        }
+      }
+    }
+
+    @if (laying()) {
+      @if (checking(); as check) {
+        <section
+          class="border-ui-accent bg-ui-accent-bg rounded-ui mx-3.5 flex flex-col gap-2 border border-solid p-3"
+          role="alertdialog"
+          data-testid="sicbo-stake-check"
+          [attr.aria-label]="'feature.minigame.confirm.title' | transloco"
+        >
+          <h3 class="m-0 text-[13px] font-semibold">{{ 'feature.minigame.confirm.title' | transloco }}</h3>
+          <p class="m-0 text-xs/relaxed">
+            {{
+              'feature.sicbo.confirmLead'
+                | transloco
+                  : {
+                      character: check.character,
+                      item: check.item,
+                      count: check.chips.length,
+                      amount: formatPoints(check.amount),
+                    }
+            }}
+          </p>
+          <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-[11px]">
+            @for (chip of check.chips; track chip.spot) {
+              <li class="flex items-baseline gap-2">
+                <span class="min-w-0 flex-1 truncate">{{ spotName(chip.spot) }}</span>
+                <span class="tabular-nums">{{ formatPoints(chip.amount) }}</span>
+                <span class="text-ui-muted w-16 text-right">{{ rateOf(chip.spot) }}</span>
+              </li>
+            }
+          </ul>
+          <dl class="m-0 grid grid-cols-3 gap-1.5 text-center">
+            <div class="bg-ui-panel rounded-ui-sm px-1 py-1.5">
+              <dt class="text-ui-muted text-[10px]">{{ 'feature.minigame.confirm.now' | transloco }}</dt>
+              <dd class="m-0 text-[16px] font-bold tabular-nums" data-testid="sicbo-check-now">
+                {{ formatPoints(check.now) }}
+              </dd>
+            </div>
+            <div class="bg-ui-panel rounded-ui-sm px-1 py-1.5">
+              <dt class="text-ui-muted text-[10px]">{{ 'feature.sicbo.confirmBest' | transloco }}</dt>
+              <dd class="text-ui-success m-0 text-[16px] font-bold tabular-nums" data-testid="sicbo-check-best">
+                {{ formatPoints(check.best) }}
+                <span class="text-[10px] font-normal">({{ formatChange(check.best - check.now) }})</span>
+              </dd>
+            </div>
+            <div class="bg-ui-panel rounded-ui-sm px-1 py-1.5">
+              <dt class="text-ui-muted text-[10px]">{{ 'feature.sicbo.confirmWorst' | transloco }}</dt>
+              <dd class="text-ui-danger m-0 text-[16px] font-bold tabular-nums" data-testid="sicbo-check-worst">
+                {{ formatPoints(check.worst) }}
+                <span class="text-[10px] font-normal">({{ formatChange(check.worst - check.now) }})</span>
+              </dd>
+            </div>
+          </dl>
+          <ul class="text-ui-muted m-0 flex list-disc flex-col gap-0.5 pl-4 text-[11px]/snug">
+            <li>{{ 'feature.minigame.confirm.writes' | transloco: check }}</li>
+            <li>{{ 'feature.minigame.confirm.bounds' | transloco }}</li>
+            <li>{{ 'feature.minigame.confirm.voids' | transloco: check }}</li>
+            @if (check.bestDice; as best) {
+              <li>{{ 'feature.sicbo.confirmBestNote' | transloco: { dice: best.join('・') } }}</li>
+            }
+          </ul>
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent cursor-pointer border border-solid bg-transparent px-3 py-1 text-[12px]"
+              data-testid="sicbo-check-cancel"
+              (click)="checking.set(null)"
+            >
+              {{ 'feature.minigame.confirm.cancel' | transloco }}
+            </button>
+            <button
+              type="button"
+              class="bg-ui-accent-solid rounded-ui-sm cursor-pointer border-none px-3 py-1 text-[12px] font-semibold text-white hover:opacity-85"
+              data-testid="sicbo-check-ok"
+              (click)="confirmStake()"
+            >
+              {{ 'feature.minigame.confirm.ok' | transloco }}
+            </button>
+          </div>
+        </section>
+      }
+
+      @if (!enlarged()) {
+        <section class="flex items-center gap-2 px-3.5">
+          <label class="flex min-w-0 flex-1 items-center gap-2">
+            <span class="text-ui-muted shrink-0 text-[12px]">{{ 'feature.minigame.stake' | transloco }}</span>
+            <minigame-stake-select class="flex-1" testId="sicbo-stake" [choice]="stakeChoice" />
+          </label>
+          @if (previousChips().length > 0) {
+            <ng-container [ngTemplateOutlet]="repeatButton" />
+          }
+        </section>
+        <div class="hidden flex-col gap-1.5 px-3.5 @min-[720px]:flex">
+          <ng-container [ngTemplateOutlet]="boardHints" />
+        </div>
+      }
+    }
+
+    @if (enlarged()) {
+      <section
+        class="border-ui-border-panel bg-ui-panel flex min-h-11.5 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 border-0 border-y border-solid px-3.5 py-1.5"
+        data-testid="sicbo-strip"
+      >
+        @if (laying()) {
+          <label class="flex min-w-0 items-center gap-2">
+            <span class="text-ui-muted shrink-0 text-[12px]">{{ 'feature.minigame.stake' | transloco }}</span>
+            <minigame-stake-select class="w-50" testId="sicbo-stake" [choice]="stakeChoice" />
+          </label>
+          @if (previousChips().length > 0) {
+            <ng-container [ngTemplateOutlet]="repeatButton" />
+          }
+          <span class="text-ui-muted min-w-0 truncate text-[12px]" data-testid="sicbo-strip-draft">{{
+            draftSummary()
+          }}</span>
+        } @else if (phase() !== 'open' && mayPlay()) {
+          <button
+            type="button"
+            class="bg-ui-accent-solid rounded-ui-sm inline-flex cursor-pointer items-center gap-1.5 border-none px-3 py-1 text-[13px] font-semibold text-white hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45 [&_.material-icons]:text-[16px]!"
+            data-testid="sicbo-shake"
+            [disabled]="!mayShake()"
+            (click)="shake()"
+          >
+            <i class="material-icons" aria-hidden="true">casino</i
+            >{{ (phase() === 'shown' ? 'feature.sicbo.shakeNext' : 'feature.sicbo.shake') | transloco }}
+          </button>
+        } @else if (!mayPlay()) {
+          <span class="text-ui-dim min-w-0 text-[12px]" data-testid="sicbo-watch-only">{{
+            'feature.minigame.watchOnly' | transloco
+          }}</span>
+        }
+        @if (mayRefill()) {
+          <button
+            type="button"
+            class="rounded-ui-sm border-ui-accent text-ui-accent hover:bg-ui-accent-bg cursor-pointer border border-solid bg-transparent px-3 py-1 text-[12px]"
+            data-testid="sicbo-refill"
+            (click)="refill()"
+          >
+            {{ 'feature.minigame.refill' | transloco }}
+          </button>
+        }
+        <span class="flex-1"></span>
+        <button
+          type="button"
+          class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent inline-flex shrink-0 cursor-pointer items-center gap-1 border border-solid bg-transparent px-2.5 py-1 text-[12px] [&_.material-icons]:text-[16px]!"
+          data-testid="sicbo-open-board"
+          (click)="setEnlarged(false)"
+        >
+          {{ 'feature.sicbo.strip.openBoard' | transloco }}<i class="material-icons" aria-hidden="true">expand_more</i>
+        </button>
+      </section>
+    }
+
+    @if (!enlarged()) {
+      <section class="order-1 flex flex-col gap-1.5 px-3.5" data-testid="sicbo-history">
+        <p class="text-ui-muted m-0 flex items-baseline justify-between text-[11px]">
+          <b class="text-ui-text font-semibold">{{ 'feature.sicbo.history' | transloco }}</b>
+          <span>{{ 'feature.sicbo.historyNote' | transloco }}</span>
+        </p>
+        @if (pastThrows().length > 0) {
+          <ol class="m-0 grid list-none grid-cols-10 gap-0.75 p-0">
+            @for (past of pastThrows(); track $index) {
+              <li
+                class="rounded-ui-sm border-ui-border-panel flex min-w-0 flex-col items-center gap-0.5 border border-solid px-0.5 py-1"
+                [class.border-ui-accent]="$first"
+              >
+                <span class="flex gap-px">
+                  @for (face of past; track $index) {
+                    <minigame-die class="size-2.5" [face]="face" />
+                  }
+                </span>
+                <span class="text-[11px] leading-none font-bold tabular-nums">{{ past[0] + past[1] + past[2] }}</span>
+                <span class="text-ui-muted text-[10px] leading-none font-bold">{{
+                  'feature.sicbo.callShort.' + historyCallOf(past) | transloco
+                }}</span>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.minigame.historyEmpty' | transloco }}</p>
+        }
+      </section>
+
+      <section class="order-2 flex flex-col gap-1.5 px-3.5">
+        @if (mayRefill()) {
+          <button
+            type="button"
+            class="rounded-ui-sm border-ui-accent text-ui-accent hover:bg-ui-accent-bg cursor-pointer self-start border border-solid bg-transparent px-3 py-1 text-[12px]"
+            data-testid="sicbo-refill"
+            (click)="refill()"
+          >
+            {{ 'feature.minigame.refill' | transloco }}
+          </button>
+        }
+        <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.minigame.pointsNote' | transloco }}</p>
+      </section>
+    }
+  </div>
+
+  <div
+    [class]="
+      enlarged()
+        ? 'contents'
+        : 'contents @min-[720px]:flex @min-[720px]:min-w-0 @min-[720px]:flex-1 @min-[720px]:flex-col @min-[720px]:gap-3'
+    "
+  >
+    @if (!enlarged()) {
+      <section class="flex flex-col gap-1.5 px-3.5 @min-[720px]:gap-1" data-testid="sicbo-board">
+        @for (section of board; track section.key) {
+          <p class="text-ui-muted m-0 flex items-baseline justify-between gap-2 text-[11px]">
+            <b class="text-ui-text font-bold">{{ 'feature.sicbo.board.' + section.key + '.title' | transloco }}</b>
+            <span class="truncate">{{ 'feature.sicbo.board.' + section.key + '.note' | transloco }}</span>
+          </p>
+          <div class="grid gap-1" [style.grid-template-columns]="'repeat(' + section.columns + ', minmax(0, 1fr))'">
+            @for (spot of section.spots; track spot) {
+              @let mark = marksOf(spot);
+              <button
+                type="button"
+                class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text relative flex min-w-0 cursor-pointer flex-col items-center justify-center gap-px border border-solid p-0 disabled:cursor-default"
+                [class.border-ui-accent]="wonSpots().has(spot)"
+                [class.bg-ui-accent-bg]="wonSpots().has(spot)"
+                [class.opacity-40]="phase() === 'shown' && !wonSpots().has(spot)"
+                [style.height.px]="section.key === 'evenMoney' ? 52 : 42"
+                [attr.data-testid]="'sicbo-spot-' + spot"
+                [attr.data-won]="wonSpots().has(spot) || null"
+                [attr.aria-label]="
+                  ('feature.sicbo.betOn' | transloco: { spot: spotName(spot), rate: rateOf(spot) }) +
+                  (mark.mine > 0
+                    ? ' · ' + ('feature.sicbo.markMine' | transloco: { points: formatPoints(mark.mine) })
+                    : '') +
+                  (mark.draft > 0 && mark.draft !== mark.mine
+                    ? ' · ' + ('feature.sicbo.markDraft' | transloco: { points: formatPoints(mark.draft) })
+                    : '') +
+                  (mark.others > 0
+                    ? ' · ' + ('feature.sicbo.markOthers' | transloco: { points: formatPoints(mark.others) })
+                    : '')
+                "
+                [disabled]="!laying()"
+                (click)="lay(spot)"
+                (contextmenu)="lift(spot, $event)"
+                (pointerdown)="pressStart(spot, $event)"
+                (pointerup)="pressEnd()"
+                (pointercancel)="pressEnd()"
+                (pointerleave)="pressEnd()"
+              >
+                @switch (section.key) {
+                  @case ('evenMoney') {
+                    <span class="flex items-baseline gap-1">
+                      <span
+                        class="text-[20px] leading-none font-extrabold"
+                        [class.text-ui-accent]="spot === 'small' || spot === 'big'"
+                        >{{ 'feature.sicbo.spot.' + spot | transloco }}</span
+                      >
+                      <span class="text-[10px]">{{ 'feature.sicbo.spotHint.' + spot | transloco }}</span>
+                    </span>
+                  }
+                  @case ('totals') {
+                    <span class="text-[15px] leading-none font-bold tabular-nums">{{ totalOf(spot) }}</span>
+                  }
+                  @default {
+                    @if (spot === 'anyTriple') {
+                      <span class="text-[11px] font-bold">{{ 'feature.sicbo.anyTripleShort' | transloco }}</span>
+                    } @else {
+                      <span class="flex gap-px">
+                        @for (face of facesOf(spot); track $index) {
+                          <minigame-die class="size-3" [face]="face" />
+                        }
+                      </span>
+                    }
+                  }
+                }
+                @if (section.key !== 'singles') {
+                  <span class="text-ui-muted text-[10px] leading-none">{{ rateOf(spot) }}</span>
+                }
+                @if (mark.others > 0) {
+                  <span
+                    class="absolute -top-1.5 -left-1 h-4 min-w-4.5 rounded-full px-1 text-center text-[10px]/4 font-bold text-white"
+                    style="background: #1f6feb"
+                    data-testid="sicbo-mark-others"
+                    aria-hidden="true"
+                    >{{ formatPoints(mark.others) }}</span
+                  >
+                }
+                @if (mark.draft > 0 && mark.draft !== mark.mine) {
+                  <span
+                    class="absolute -top-1.5 -right-1 h-4 min-w-4.5 rounded-full px-1 text-center text-[10px]/4 font-bold"
+                    style="background: #0d1117; color: #f0b72f; box-shadow: inset 0 0 0 1px #f0b72f"
+                    data-testid="sicbo-mark-draft"
+                    aria-hidden="true"
+                    >{{ formatPoints(mark.draft) }}</span
+                  >
+                } @else if (mark.mine > 0) {
+                  <span
+                    class="absolute -top-1.5 -right-1 h-4 min-w-4.5 rounded-full px-1 text-center text-[10px]/4 font-bold"
+                    style="background: #f0b72f; color: #0d1117"
+                    data-testid="sicbo-mark-mine"
+                    aria-hidden="true"
+                    >{{ formatPoints(mark.mine) }}</span
+                  >
+                }
+              </button>
+            }
+          </div>
+        }
+        @if (laying()) {
+          <div class="flex flex-col gap-1.5 @min-[720px]:hidden">
+            <ng-container [ngTemplateOutlet]="boardHints" />
+          </div>
+        }
+      </section>
+    }
+
+    @if (laying()) {
+      <section
+        class="border-ui-border-panel bg-ui-panel sticky bottom-0 order-3 flex flex-col gap-2 border-0 border-t border-solid px-3 pt-2.5 pb-3"
+        data-testid="sicbo-band"
+      >
+        <div class="flex items-center gap-2">
+          <div class="flex gap-2" role="radiogroup" [attr.aria-label]="'feature.sicbo.chips' | transloco">
+            @for (value of chipValues; track value) {
+              <button
+                type="button"
+                role="radio"
+                class="size-9.5 shrink-0 cursor-pointer rounded-full border-[3px] border-dashed border-white/65 text-[11px] font-bold text-white"
+                [style.background]="
+                  value === 10 ? '#6e7681' : value === 50 ? '#1f6feb' : value === 100 ? '#d29922' : '#a371f7'
+                "
+                [style.box-shadow]="chip() === value ? '0 0 0 2px var(--color-ui-panel), 0 0 0 4px #f0b72f' : null"
+                [attr.aria-checked]="chip() === value"
+                [attr.aria-label]="'feature.sicbo.chip' | transloco: { points: value }"
+                [attr.data-testid]="'sicbo-chip-' + value"
+                (click)="chip.set(value)"
+              >
+                {{ value }}
+              </button>
+            }
+          </div>
+          <span class="flex-1"></span>
+          <button
+            type="button"
+            class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent cursor-pointer border border-solid bg-transparent px-2.5 py-1 text-[12px] disabled:cursor-not-allowed disabled:opacity-40"
+            data-testid="sicbo-undo"
+            [disabled]="(draft()?.length ?? 0) < 1"
+            (click)="undo()"
+          >
+            {{ 'feature.sicbo.undo' | transloco }}
+          </button>
+          <button
+            type="button"
+            class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent cursor-pointer border border-solid bg-transparent px-2.5 py-1 text-[12px] disabled:cursor-not-allowed disabled:opacity-40"
+            data-testid="sicbo-clear"
+            [disabled]="draftChips().length < 1"
+            (click)="clear()"
+          >
+            {{ 'feature.sicbo.clear' | transloco }}
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <p class="text-ui-muted m-0 flex min-w-19 flex-col text-[11px]/snug" data-testid="sicbo-total">
+            <span
+              >{{ 'feature.sicbo.total' | transloco }}
+              <b class="text-ui-text text-[14px] tabular-nums">{{ formatPoints(total()) }}</b></span
+            >
+            <span class="tabular-nums">{{
+              'feature.sicbo.remaining' | transloco: { points: formatPoints(remaining()) }
+            }}</span>
+          </p>
+          <button
+            type="button"
+            class="bg-ui-accent-solid rounded-ui-sm h-10 flex-2 cursor-pointer border-none px-2.5 text-[14px] font-bold text-white hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
+            data-testid="sicbo-bet"
+            [disabled]="!changed()"
+            (click)="bet()"
+          >
+            @if (draftChips().length < 1 && myBet()) {
+              {{ 'feature.sicbo.withdraw' | transloco }}
+            } @else {
+              {{
+                (myBet() ? 'feature.sicbo.rebet' : 'feature.sicbo.bet') | transloco: { points: formatPoints(total()) }
+              }}
+            }
+          </button>
+          @if (mayCall()) {
+            <button
+              type="button"
+              class="rounded-ui-sm h-10 flex-1 cursor-pointer border border-solid text-[17px] font-extrabold hover:opacity-85"
+              style="border-color: #f0b72f; background: #b0851c; color: #0d1117"
+              data-testid="sicbo-call"
+              (click)="call()"
+            >
+              {{ 'feature.sicbo.call' | transloco }}
+            </button>
+            <button
+              type="button"
+              class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent h-10 shrink-0 cursor-pointer border border-solid bg-transparent px-2 text-[12px]"
+              data-testid="sicbo-sweep"
+              (click)="sweep()"
+            >
+              {{ 'feature.sicbo.sweep' | transloco }}
+            </button>
+          }
+        </div>
+        @if (!mayCall()) {
+          <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.sicbo.callHint' | transloco }}</p>
+        }
+      </section>
+    }
+  </div>
+</div>
+
+<ng-template #betList>
+  <section class="flex flex-col gap-1 px-3.5" data-testid="sicbo-bets">
+    @if (rows().length > 0) {
+      <ul class="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        @for (row of rows(); track row.peerId) {
+          <li
+            class="border-ui-border-panel bg-ui-panel flex items-center gap-1.5 rounded-full border border-solid px-2 py-0.5 text-[11px]"
+            [class.border-ui-accent]="row.mine"
+            [attr.data-testid]="'sicbo-bet-row' + (row.mine ? '-mine' : '')"
+            [attr.title]="row.stakeLabel"
+          >
+            <span class="max-w-32 truncate">{{ row.seat }}</span>
+            @if (row.outcome; as outcome) {
+              @if (outcome.kind === 'void') {
+                <span class="text-ui-dim" data-testid="sicbo-row-outcome">{{
+                  'feature.minigame.void' | transloco
+                }}</span>
+              } @else {
+                <b
+                  class="text-[12px] tabular-nums"
+                  data-testid="sicbo-row-outcome"
+                  [class.text-ui-success]="outcome.payout > 0"
+                  [class.text-ui-danger]="outcome.payout < 0"
+                  [attr.title]="breakdownOf(outcome)"
+                  >{{ formatChange(outcome.payout) }}</b
+                >
+              }
+            } @else {
+              <b class="text-[12px] tabular-nums">{{ formatPoints(row.staked) }}</b>
+              <span class="text-ui-muted">{{ 'feature.sicbo.spots' | transloco: { count: row.spots } }}</span>
+            }
+          </li>
+        }
+      </ul>
+      @if (phase() === 'shown') {
+        <ul class="text-ui-muted m-0 flex list-none flex-col gap-0.5 p-0 text-[11px]/snug" data-testid="sicbo-others">
+          @for (row of rows(); track row.peerId) {
+            @if (!row.mine && row.outcome && row.outcome.kind !== 'void') {
+              <li>
+                <b class="text-ui-text">{{ row.seat }}</b> {{ breakdownOf(row.outcome) }}
+              </li>
+            }
+          }
+        </ul>
+      }
+    } @else {
+      <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.minigame.noBets' | transloco }}</p>
+    }
+  </section>
+</ng-template>
+
+<ng-template #pointsLine let-over="over">
+  <p
+    class="m-0 flex shrink-0 items-baseline gap-1"
+    data-testid="sicbo-points"
+    [class]="
+      over
+        ? 'pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[rgba(13,17,23,0.8)] px-2.5 py-0.5 text-[#e6edf3]'
+        : ''
+    "
+  >
+    <span class="leading-none font-bold tabular-nums" [class]="over ? 'text-[16px]' : 'text-[22px]'">{{
+      formatPoints(points())
+    }}</span>
+    <span class="text-[11px]" [class]="over ? 'text-[#8b949e]' : 'text-ui-muted'">{{
+      'feature.minigame.pointsUnit' | transloco
+    }}</span>
+    @if (myChange(); as change) {
+      <span
+        class="text-[12px] font-semibold tabular-nums"
+        data-testid="sicbo-my-change"
+        [class.text-ui-success]="change.startsWith('+')"
+        [class.text-ui-danger]="!change.startsWith('+')"
+        >{{ change }}</span
+      >
+    }
+  </p>
+</ng-template>
+
+<ng-template #repeatButton>
+  <button
+    type="button"
+    class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent shrink-0 cursor-pointer border border-solid bg-transparent px-2.5 py-1 text-[12px]"
+    data-testid="sicbo-repeat"
+    (click)="repeat()"
+  >
+    {{ 'feature.sicbo.repeat' | transloco }}
+  </button>
+</ng-template>
+
+<ng-template #boardHints>
+  <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.sicbo.boardHint' | transloco }}</p>
+  <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.sicbo.stakeNote' | transloco }}</p>
+</ng-template>
+
+<ng-template #shakeButton let-label="label">
+  <button
+    type="button"
+    class="bg-ui-accent-solid rounded-ui-sm inline-flex w-full cursor-pointer items-center justify-center gap-1.5 border-none px-3 py-2 text-[14px] font-semibold text-white hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45 [&_.material-icons]:text-[18px]!"
+    data-testid="sicbo-shake"
+    [disabled]="!mayShake()"
+    (click)="shake()"
+  >
+    <i class="material-icons" aria-hidden="true">casino</i>{{ label | transloco }}
+  </button>
+</ng-template>

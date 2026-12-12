@@ -11,6 +11,7 @@ describe('MinigameTableShowService', () => {
     const show = TestBed.inject(MinigameTableShowService);
     show.show('chohan', 'r1');
     expect(show.roundOf('chohan')).toBe('r1');
+    expect(show.roundOf('sicbo')).toBeNull();
     expect(show.game()).toBe('chohan');
 
     show.hide();
@@ -21,20 +22,21 @@ describe('MinigameTableShowService', () => {
   it('takes a round down on its own should it be left up too long', () => {
     vi.useFakeTimers();
     const show = TestBed.inject(MinigameTableShowService);
-    show.show('chohan', 'r1');
+    show.show('sicbo', 'r1');
     vi.advanceTimersByTime(MINIGAME_TABLE_SHOW_LIMIT_MS - 1);
-    expect(show.game()).toBe('chohan');
+    expect(show.game()).toBe('sicbo');
     vi.advanceTimersByTime(1);
     expect(show.game()).toBeNull();
   });
 
-  it('puts a newer round in the place of the one shown, its time counted afresh', () => {
+  it('puts a newer round, of either game, in the place of the one shown, its time counted afresh', () => {
     vi.useFakeTimers();
     const show = TestBed.inject(MinigameTableShowService);
     show.show('chohan', 'r1');
     vi.advanceTimersByTime(MINIGAME_TABLE_SHOW_LIMIT_MS - 100);
-    show.show('chohan', 'r2');
+    show.show('sicbo', 'r2');
     vi.advanceTimersByTime(200);
-    expect(show.roundOf('chohan')).toBe('r2');
+    expect(show.roundOf('sicbo')).toBe('r2');
+    expect(show.roundOf('chohan')).toBeNull();
   });
 });

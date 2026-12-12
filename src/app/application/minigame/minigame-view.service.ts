@@ -9,12 +9,14 @@ import { FIRST_MINIGAME, isMinigameName, type MinigameName, MINIGAMES } from '@a
 import { betRoundOf } from '@axe/domain/minigame/minigame-bet';
 import type { MinigameTable } from '@axe/domain/minigame/minigame-table';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { SICBO_TABLE_IDENTIFIER } from '@axe/domain/sicbo/sicbo-table';
 
 /** Where each game keeps its round, and the field of a seat's cursor its bet there is written in. */
 const GAME_SEATS: Readonly<
   Record<MinigameName, { readonly table: string; readonly betOf: (cursor: PeerCursor) => string }>
 > = {
   chohan: { table: CHOHAN_TABLE_IDENTIFIER, betOf: (cursor) => cursor.chohanBet },
+  sicbo: { table: SICBO_TABLE_IDENTIFIER, betOf: (cursor) => cursor.sicboBets },
 };
 
 /** The game this browser last had the panel show, or the first where it has none. */

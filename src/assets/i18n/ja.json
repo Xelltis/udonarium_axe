@@ -1814,6 +1814,121 @@
         "open": "壺を開ける（勝負）"
       }
     },
+    "sicbo": {
+      "title": "大小",
+      "stage": "大小の場",
+      "bowlDown": "器が伏せてあります",
+      "bowlUp": "器は上がっています",
+      "you": "{{name}}（あなた）",
+      "dealerGone": "席を外した胴元",
+      "statusIdle": "まだ場が立っていません",
+      "statusOpen": "{{dealer}}が器を伏せました・{{count}}人が張っています",
+      "statusShown": "勝負がつきました",
+      "idleHint": "器を振ると場が立ち、部屋のみんながこのパネルの盤に張れるようになります。",
+      "shake": "器を振る",
+      "shakeNext": "次の勝負（器を振る）",
+      "repeat": "前と同じ",
+      "spots": "{{count}}か所",
+      "call": "勝負",
+      "sweep": "流す",
+      "callHint": "勝負と流すは器を振った人が押せます。その人が部屋にいないときは誰でも押せます。",
+      "callName": {
+        "big": "大",
+        "small": "小",
+        "triple": "ゾロ目"
+      },
+      "callShort": {
+        "big": "大",
+        "small": "小",
+        "triple": "ゾロ"
+      },
+      "spot": {
+        "small": "小",
+        "big": "大",
+        "odd": "奇",
+        "even": "偶",
+        "anyTriple": "どれでもゾロ目",
+        "total": "合計{{total}}",
+        "triple": "{{face}}のゾロ目",
+        "double": "{{face}}のダブル",
+        "combo": "{{a}}と{{b}}の組",
+        "single": "{{face}}の目"
+      },
+      "spotHint": {
+        "small": "4〜10",
+        "big": "11〜17",
+        "odd": "奇数",
+        "even": "偶数"
+      },
+      "anyTripleShort": "どれでも",
+      "board": {
+        "evenMoney": {
+          "title": "大・小・奇・偶",
+          "note": "1:1　ゾロ目が出たら負け"
+        },
+        "triples": {
+          "title": "ゾロ目",
+          "note": "どれでも 1:24　指定 1:150"
+        },
+        "doubles": {
+          "title": "ダブル",
+          "note": "同じ目が2つ以上 1:8"
+        },
+        "totals": {
+          "title": "合計",
+          "note": "ゾロ目でも当たり"
+        },
+        "combos": {
+          "title": "2つの目の組",
+          "note": "両方が出たら 1:5"
+        },
+        "singles": {
+          "title": "1つの目",
+          "note": "出た数だけ 1:1・1:2・1:3"
+        }
+      },
+      "betOn": "{{spot}}に張る {{rate}}",
+      "markMine": "張った分 {{points}}",
+      "markDraft": "まだ張っていない分 {{points}}",
+      "markOthers": "ほかの人 {{points}}",
+      "boardHint": "区画を押すと、選んだチップを1枚置きます。右クリックか長押しで1枚外します。右上の金の丸は張った分、黒地に金の丸はまだ張っていない分（下の「張る」で決まる）、左上の青い丸はほかの人の合計です。",
+      "stakeNote": "張るものは、1回の勝負に1つです（持ち点か、1つのキャラクターの値）。区画はいくつでも選べ、合計は張るものの値までです。",
+      "chips": "置くチップ",
+      "chip": "{{points}}点のチップ",
+      "undo": "戻す",
+      "clear": "消す",
+      "total": "合計",
+      "remaining": "残り {{points}}",
+      "bet": "張る（{{points}}点）",
+      "rebet": "張り直す（{{points}}点）",
+      "withdraw": "張りを下げる",
+      "history": "出目の流れ",
+      "historyNote": "新しい順に10回",
+      "tripleNote": "ゾロ目のときは、大・小・奇・偶に張った分を胴元が取ります。",
+      "yourResult": "あなた（{{stake}}）",
+      "resultNote": "勝った区画は盤で光ります。ほかの人の持ち点はその人のブラウザにあるので、増えた減ったの数だけを出します。",
+      "confirmLead": "{{character}}の「{{item}}」から、{{count}}か所に合わせて{{amount}}を張ります。",
+      "confirmBest": "いちばん勝ったら",
+      "confirmWorst": "全部外れたら",
+      "confirmBestNote": "「いちばん勝ったら」は、216通りの出目のうち一番よいときです（{{dice}}）",
+      "throwCall": "{{a}}・{{b}}・{{c}}　合計{{total}}",
+      "houseTakes": "大・小・奇・偶は胴元の取り",
+      "layout": {
+        "loseOnTriple": "ゾロ目は負け",
+        "singleRate": "1:1・2・3"
+      },
+      "scene": {
+        "layClick": "押す：{{points}}点を置く　右クリック：1枚外す",
+        "layTap": "タップ：{{points}}点を置く　長押し：1枚外す",
+        "open": "器を開ける（勝負）"
+      },
+      "strip": {
+        "openBoard": "盤を開く",
+        "draftOne": "下書き：{{spot}}に{{change}}",
+        "draftMany": "下書き：{{count}}か所に{{change}}",
+        "bet": "張り：{{count}}か所に{{points}}"
+      }
+    },
     "effect": {
       "title": "エフェクト",
       "panelTitle": "エフェクト集",
@@ -8093,8 +8208,8 @@
         },
         "minigames": {
           "name": "ミニゲーム",
-          "summary": "待ちの間などに、部屋のみんなで遊べる賭け事です。丁半で、持ち点か、キャラクターの値を張ります。",
-          "keywords": "みにげーむ ミニゲーム ちょうはん 丁半 賭け かけ ばくち 博打 サイコロ さいころ 壺 つぼ 待ち時間"
+          "summary": "待ちの間などに、部屋のみんなで遊べる賭け事です。丁半と大小で、持ち点か、キャラクターの値を張ります。",
+          "keywords": "みにげーむ ミニゲーム ちょうはん 丁半 だいしょう 大小 シックボー しっくぼー 賭け かけ ばくち 博打 サイコロ さいころ 壺 つぼ 待ち時間"
         },
         "dice": {
           "name": "ダイス",

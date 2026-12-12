@@ -1814,6 +1814,121 @@
         "open": "Lift the cup (call)"
       }
     },
+    "sicbo": {
+      "title": "Sic Bo",
+      "stage": "Sic bo table",
+      "bowlDown": "The bowl is down",
+      "bowlUp": "The bowl is up",
+      "you": "{{name}} (you)",
+      "dealerGone": "The dealer, who has left,",
+      "statusIdle": "No round is open",
+      "statusOpen": "{{dealer}} put the bowl down · {{count}} bet so far",
+      "statusShown": "The round has been called",
+      "idleHint": "Shake the bowl to open a round. Everyone in the room can then bet on the layout in this panel.",
+      "shake": "Shake the bowl",
+      "shakeNext": "Next round (shake the bowl)",
+      "repeat": "Same as before",
+      "spots": "{{count}} spots",
+      "call": "Call",
+      "sweep": "Sweep",
+      "callHint": "Whoever shook the bowl calls or sweeps the round. If they have left the room, anyone can.",
+      "callName": {
+        "big": "Big",
+        "small": "Small",
+        "triple": "Triple"
+      },
+      "callShort": {
+        "big": "Big",
+        "small": "Sm",
+        "triple": "Tri"
+      },
+      "spot": {
+        "small": "Small",
+        "big": "Big",
+        "odd": "Odd",
+        "even": "Even",
+        "anyTriple": "Any triple",
+        "total": "Total {{total}}",
+        "triple": "Triple {{face}}",
+        "double": "Double {{face}}",
+        "combo": "{{a}} & {{b}}",
+        "single": "Single {{face}}"
+      },
+      "spotHint": {
+        "small": "4–10",
+        "big": "11–17",
+        "odd": "odd",
+        "even": "even"
+      },
+      "anyTripleShort": "Any",
+      "board": {
+        "evenMoney": {
+          "title": "Small, odd, even, big",
+          "note": "1:1  a triple loses"
+        },
+        "triples": {
+          "title": "Triples",
+          "note": "any 1:24  each 1:150"
+        },
+        "doubles": {
+          "title": "Doubles",
+          "note": "two or more alike 1:8"
+        },
+        "totals": {
+          "title": "Totals",
+          "note": "a triple wins too"
+        },
+        "combos": {
+          "title": "Two-dice combinations",
+          "note": "both come up 1:5"
+        },
+        "singles": {
+          "title": "Single faces",
+          "note": "by how many come up 1:1, 1:2, 1:3"
+        }
+      },
+      "betOn": "Bet on {{spot}} {{rate}}",
+      "markMine": "bet {{points}}",
+      "markDraft": "not yet bet {{points}}",
+      "markOthers": "others {{points}}",
+      "boardHint": "Press a spot to lay the chip chosen on it. Right-click or press and hold to take one off. The gold dot at the top right is what you have bet, gold on black is what you have laid but not bet yet (the Bet button below puts it down), and the blue dot at the top left is what the others have on it.",
+      "stakeNote": "You stake one thing a round: your points or one character value. Lay chips on as many spots as you like, up to what the stake holds in all.",
+      "chips": "Chip to lay",
+      "chip": "{{points}}-point chip",
+      "undo": "Undo",
+      "clear": "Clear",
+      "total": "Total",
+      "remaining": "{{points}} left",
+      "bet": "Bet ({{points}} pts)",
+      "rebet": "Change bet ({{points}} pts)",
+      "withdraw": "Take back",
+      "history": "Past throws",
+      "historyNote": "newest first, last 10",
+      "tripleNote": "On a triple, the dealer takes what was bet on small, big, odd and even.",
+      "yourResult": "You ({{stake}})",
+      "resultNote": "The spots that won light up on the layout. Others' points live in their own browsers, so only the change shows.",
+      "confirmLead": "Stake {{amount}} of {{character}}'s “{{item}}” across {{count}} spots.",
+      "confirmBest": "At best",
+      "confirmWorst": "If all lose",
+      "confirmBestNote": "“At best” is the best of the 216 throws the dice can make ({{dice}}).",
+      "throwCall": "{{a}}·{{b}}·{{c}}  total {{total}}",
+      "houseTakes": "The house takes small, big, odd and even",
+      "layout": {
+        "loseOnTriple": "lose on a triple",
+        "singleRate": "1:1 / 2 / 3"
+      },
+      "scene": {
+        "layClick": "Click: lay {{points}} · Right-click: take one off",
+        "layTap": "Tap: lay {{points}} · Hold: take one off",
+        "open": "Lift the bowl (call)"
+      },
+      "strip": {
+        "openBoard": "Open the board",
+        "draftOne": "Draft: {{change}} on {{spot}}",
+        "draftMany": "Draft: {{change}} on {{count}} spots",
+        "bet": "Bet: {{points}} on {{count}} spots"
+      }
+    },
     "effect": {
       "title": "Effects",
       "panelTitle": "Effect library",
@@ -8093,8 +8208,8 @@
         },
         "minigames": {
           "name": "Minigames",
-          "summary": "Games of chance the whole room can play while waiting. In chō-han, bet points or a character's value.",
-          "keywords": "minigames mini game chohan cho han dice gamble bet wager cup waiting"
+          "summary": "Games of chance the whole room can play while waiting. In chō-han and sic bo, bet points or a character's value.",
+          "keywords": "minigames mini game chohan cho han sic bo sicbo tai sai big small dice gamble bet wager cup waiting"
         },
         "dice": {
           "name": "Dice",
