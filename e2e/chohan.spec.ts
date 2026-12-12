@@ -15,7 +15,7 @@ test.use({
 /** The chō-han panel, opened from the menu unless it is up already. */
 async function chohanPanel(page: Page): Promise<Locator> {
   const panel = page.getByTestId('chohan-panel');
-  if ((await panel.count()) < 1) await openPanel(page, '丁半');
+  if ((await panel.count()) < 1) await openPanel(page, 'ミニゲーム');
   await expect(panel).toBeVisible();
   return panel;
 }

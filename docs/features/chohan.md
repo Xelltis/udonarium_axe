@@ -2,14 +2,14 @@
 
 ## 丁半
 
-待ちの間などに部屋の全員で遊ぶ丁半（`features/chohan`）。2つのサイコロの目の和が偶数なら丁、奇数なら半で、持ち点かキャラクターの値を張る。チャットに何も流さず、部屋の保存とリプレイにも入れない。
+待ちの間などに部屋の全員で遊ぶ丁半（`features/chohan`）。ミニゲームのパネル（`features/minigame`）の1つとして開く。2つのサイコロの目の和が偶数なら丁、奇数なら半で、持ち点かキャラクターの値を張る。チャットに何も流さず、部屋の保存とリプレイにも入れない。
 
 - **場は同期オブジェクト1つ** — 起動時に作る`ChohanTable`（識別子`ChohanTable`、`domain/chohan/chohan-table`）が、回の識別子`round`・段階`phase`（空・`open`・`shown`）・壺振りのpeerId・出目・出目の流れ（新しい順に10回）・`changedAt`を持つ。壺を振ると新しい`round`で`open`にし、勝負で出目を入れて`shown`にする。出目は勝負を押した画面が`crypto.getRandomValues`で決める（`diceFromBytes`）ので、勝負の前はどの画面にも出目がない
 - **張りは席に持つ** — 張りは各席の`PeerCursor.chohanBet`にJSONで書く（`domain/chohan/chohan-bet`。回・側・点・張るもの・精算の結果）。今の回の張りだけを場の張りとして読む（`isBetOn`）。席がいなくなれば張りも消える
-- **精算は張った人の画面で** — `ChohanEventHandlerService`が場の変更を聞き、自分の張りの回が`shown`になったら`ChohanService.settleMine()`で精算する。パネルを閉じていても精算する。持ち点はブラウザごとにlocalStorageに持ち（`ChohanPurseService`）、精算した回を覚えて二度精算しない。キャラクターの値は張った人の画面が項目を書き換え、前と後の値を張りに残す。勝負の前にコマか項目がなくなった張りは`voided`にする
-- **張れるもの** — 数が入った項目のうち、計算・チェック・選択・立ち絵の位置・コマ画像の番号を除いたもの（`domain/chohan/chohan-stake`）。自分が持ち主のコマの項目、GMはすべてのコマの項目。部屋設定`Config.chohanItemStakes`を切ると持ち点だけ
-- **装いは見る人ごと** — 8つの装い（`domain/chohan/chohan-look`）。自分で選んだ装いはlocalStorage（`ChohanLookService`）、選んでいなければ部屋設定`Config.chohanLook`（GMが決める、既定は和の賭場）で見る
-- **メニューの点** — 場が`open`で自分が張っていなければ、メニューの丁半の項目と、それを含むボタンの角に点を付ける（`ChohanService.awaitsBet`、`ui`の`command-mark`の`notice`）。見学の人と、パネルを開いている人には付けない
+- **精算は張った人の画面で** — `ChohanEventHandlerService`が場の変更を聞き、自分の張りの回が`shown`になったら`ChohanService.settleMine()`で精算する。パネルを閉じていても精算する。持ち点はブラウザごとにlocalStorageに持ち（`MinigamePurseService`、ミニゲームで共通）、精算した回を覚えて二度精算しない。キャラクターの値は張った人の画面が項目を書き換え、前と後の値を張りに残す。勝負の前にコマか項目がなくなった張りは`voided`にする
+- **張れるもの** — 数が入った項目のうち、計算・チェック・選択・立ち絵の位置・コマ画像の番号を除いたもの（`domain/minigame/minigame-stake`、ミニゲームで共通）。自分が持ち主のコマの項目、GMはすべてのコマの項目。部屋設定`Config.minigameItemStakes`を切ると持ち点だけ
+- **装いは見る人ごと** — 8つの装い（`domain/minigame/minigame-look`、ミニゲームで共通）。自分で選んだ装いはlocalStorage（`MinigameLookService`）、選んでいなければ部屋設定`Config.minigameLook`（GMが決める、既定は和の賭場）で見る
+- **メニューの点** — 場が`open`で自分が張っていなければ、メニューのミニゲームと丁半の項目と、それを含むボタンの角、ミニゲームのパネルの丁半のタブに点を付ける（`MinigameViewService.awaitsBet`、`ui`の`command-mark`の`notice`）。見学の人と、ミニゲームのパネルを開いている人にはメニューの点を付けない
 
 ## 3Dの場面
 

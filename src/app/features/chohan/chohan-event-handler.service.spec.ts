@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ChohanService } from '@axe/application/chohan/chohan.service';
-import { ChohanPurseService } from '@axe/application/chohan/chohan-purse.service';
+import { MinigamePurseService } from '@axe/application/minigame/minigame-purse.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { CHOHAN_TABLE_IDENTIFIER, ChohanTable } from '@axe/domain/chohan/chohan-table';
 import { Config } from '@axe/domain/peer/config';
@@ -35,7 +35,7 @@ describe('ChohanEventHandlerService', () => {
     chohan.bet('han', 100, { kind: 'points' });
     table.show([1, 4], 2);
 
-    await waitFor(() => TestBed.inject(ChohanPurseService).points() === 1100);
+    await waitFor(() => TestBed.inject(MinigamePurseService).points() === 1100);
   });
 
   it('settles a throw this seat called itself', async () => {
@@ -44,7 +44,7 @@ describe('ChohanEventHandlerService', () => {
     chohan.bet('cho', 100, { kind: 'points' });
     chohan.call(() => new Uint8Array([0, 0, 255, 255, 255, 255, 255, 255]));
 
-    await waitFor(() => TestBed.inject(ChohanPurseService).points() === 1100);
+    await waitFor(() => TestBed.inject(MinigamePurseService).points() === 1100);
   });
 
   describe('the table floated over the play table', () => {

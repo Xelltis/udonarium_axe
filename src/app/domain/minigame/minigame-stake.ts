@@ -1,6 +1,50 @@
 import { isPieceSetting } from '@axe/domain/character/piece-setting';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 
+/**
+ * What a bet at any of the room's games of chance is staked out of: the points this browser keeps, or
+ * a number on a character's sheet.
+ */
+export type MinigameStake =
+  { readonly kind: 'points' } | { readonly kind: 'item'; readonly character: string; readonly item: string };
+
+/** A stake of the points this browser keeps. */
+export const POINTS_STAKE: MinigameStake = { kind: 'points' };
+
+/**
+ * Reads what a bet was staked out of from the record it was written in, as {@link stakeFields} writes
+ * it there: a character's number where both the character and the item are named, the points
+ * otherwise.
+ */
+export function readStakeFields(held: Readonly<Record<string, unknown>>): MinigameStake {
+  const character = typeof held['c'] === 'string' ? held['c'] : '';
+  const item = typeof held['e'] === 'string' ? held['e'] : '';
+  return character && item ? { kind: 'item', character, item } : POINTS_STAKE;
+}
+
+/** What a bet's record carries of what it was staked out of: nothing for the points. */
+export function stakeFields(stake: MinigameStake): { readonly c?: string; readonly e?: string } {
+  return stake.kind === 'item' ? { c: stake.character, e: stake.item } : {};
+}
+
+/**
+ * The value a character's item comes to once a bet on it is settled: raised by the payout, never
+ * below nothing and never past the item's upper bound where it has one.
+ */
+export function stakeAfter(value: number, payout: number, upperBound: number | null = null): number {
+  const raised = Math.max(0, value + payout);
+  return upperBound === null ? raised : Math.min(raised, Math.max(upperBound, value));
+}
+
+/**
+ * How much may be staked out of what is held: a whole number from 1 up to all of it, or nothing where
+ * nothing is held or the amount is no amount.
+ */
+export function clampStake(amount: number, held: number): number {
+  if (!Number.isFinite(amount) || !Number.isFinite(held) || held < 1) return 0;
+  return Math.max(0, Math.min(Math.floor(amount), Math.floor(held)));
+}
+
 /** One number on a character's sheet that a bet may be staked out of. */
 export interface StakeableItem {
   readonly element: DataElement;

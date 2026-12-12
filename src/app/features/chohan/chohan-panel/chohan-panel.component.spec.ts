@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChohanService } from '@axe/application/chohan/chohan.service';
-import { ChohanLookService } from '@axe/application/chohan/chohan-look.service';
 import { CHOHAN_SCENE_LOADER } from '@axe/application/chohan/chohan-scene-loader';
+import { MinigameLookService } from '@axe/application/minigame/minigame-look.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { readBet } from '@axe/domain/chohan/chohan-bet';
@@ -146,7 +146,7 @@ describe('ChohanPanelComponent', () => {
     await press('chohan-look-button');
     await press('chohan-look-casino');
 
-    expect(TestBed.inject(ChohanLookService).look()).toBe('casino');
+    expect(TestBed.inject(MinigameLookService).look()).toBe('casino');
     expect(element('chohan-stage')?.getAttribute('data-look')).toBe('casino');
     await press('chohan-look-button');
     await press('chohan-look-room');

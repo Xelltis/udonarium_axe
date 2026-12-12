@@ -1,6 +1,6 @@
 import { DOCK_PLACE_MOST, DOCK_SIDES, type DockSide, isDockSide, readDockShares } from '@axe/domain/ui/panel-dock';
 import { MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-layout';
-import { isStandingRoomPanel, type StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import { keptRoomPanelName, type StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
 /**
  * Where a panel or a tool was last docked: the side of the screen, and its place there counted from
@@ -83,7 +83,8 @@ function readPanelDock(value: unknown): KeptPanelDock | null {
  * panel this version does not know, a tool's name that is empty or too long, a side that is none,
  * a place past any an edge is read at, or a column of no width. Shares that cannot be read are read
  * as even (see `readDockShares`), a column as put away only where `stowed` is `true`, and a tool as
- * folded only where `folded` is `true`.
+ * folded only where `folded` is `true`. A panel remembered by the name it went by before another took
+ * it in is remembered as that one, unless it is by its own name (see `keptRoomPanelName`).
  */
 export function readDockMemory(raw: string | null): DockMemory {
   if (!raw) return NO_DOCK_MEMORY;
@@ -97,9 +98,10 @@ export function readDockMemory(raw: string | null): DockMemory {
   const { panels, tools } = parsed as Record<string, unknown>;
   const keptPanels: Partial<Record<StandingRoomPanelName, KeptPanelDock>> = {};
   if (typeof panels === 'object' && panels !== null) {
-    for (const [name, value] of Object.entries(panels)) {
+    for (const [kept, value] of Object.entries(panels)) {
       const dock = readPanelDock(value);
-      if (dock && isStandingRoomPanel(name)) keptPanels[name] = dock;
+      const name = keptRoomPanelName(kept);
+      if (dock && name && (kept === name || !(name in keptPanels))) keptPanels[name] = dock;
     }
   }
   const keptTools: Record<string, KeptToolDock> = {};

@@ -64,7 +64,7 @@ for (const { look, bytes } of SHOTS) {
   test(`chohan-${look}-shown`, async ({ page }) => {
     await prepare(page);
     await becomeGm(page);
-    await openPanel(page, '丁半');
+    await openPanel(page, 'ミニゲーム');
     const panel = page.getByTestId('chohan-panel');
     const stage = panel.getByTestId('chohan-stage');
 

@@ -2,12 +2,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { type ChohanRefusal, ChohanService } from '@axe/application/chohan/chohan.service';
-import { ChohanLookService } from '@axe/application/chohan/chohan-look.service';
-import { ChohanPurseService } from '@axe/application/chohan/chohan-purse.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import type { ChohanStake } from '@axe/domain/chohan/chohan-bet';
-import { CHOHAN_LOOKS, type ChohanLook } from '@axe/domain/chohan/chohan-look';
-import { type ChohanDice, type ChohanSide, clampStake, sideOfDice, stakeAfter } from '@axe/domain/chohan/chohan-rules';
+import { MinigameLookService } from '@axe/application/minigame/minigame-look.service';
+import { MinigamePurseService } from '@axe/application/minigame/minigame-purse.service';
+import { MinigameStakeService } from '@axe/application/minigame/minigame-stake.service';
+import { type ChohanDice, type ChohanSide, sideOfDice } from '@axe/domain/chohan/chohan-rules';
+import { MINIGAME_LOOKS, type MinigameLook } from '@axe/domain/minigame/minigame-look';
+import { clampStake, type MinigameStake, stakeAfter } from '@axe/domain/minigame/minigame-stake';
 import { ChohanSceneFeedService } from '@axe/features/chohan/chohan-scene-feed.service';
 import { ChohanStageComponent } from '@axe/features/chohan/chohan-stage/chohan-stage.component';
 import { type ChohanOutcome, formatChange, formatPoints, outcomeOf, winnersOf } from '@axe/features/chohan/chohan-view';
@@ -17,7 +18,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 interface StakeOption {
   /** Tells the option apart: `points`, or the character and the item, as JSON. */
   readonly key: string;
-  readonly stake: ChohanStake;
+  readonly stake: MinigameStake;
   readonly label: string;
   /** What the stake holds now, the most that may be bet out of it. */
   readonly held: number;
@@ -44,7 +45,7 @@ interface BetRow {
 interface StakeCheck {
   readonly side: ChohanSide;
   readonly amount: number;
-  readonly stake: ChohanStake;
+  readonly stake: MinigameStake;
   readonly character: string;
   readonly item: string;
   readonly now: number;
@@ -71,18 +72,19 @@ const POINTS_KEY = 'points';
 })
 export class ChohanPanelComponent {
   private readonly chohan = inject(ChohanService);
-  private readonly purse = inject(ChohanPurseService);
+  private readonly purse = inject(MinigamePurseService);
+  private readonly stakes = inject(MinigameStakeService);
   private readonly t = inject(TRANSLATE_FN);
-  protected readonly looks = inject(ChohanLookService);
+  protected readonly looks = inject(MinigameLookService);
   protected readonly feed = inject(ChohanSceneFeedService);
 
-  protected readonly allLooks = CHOHAN_LOOKS;
+  protected readonly allLooks = MINIGAME_LOOKS;
   protected readonly sides: readonly ChohanSide[] = ['cho', 'han'];
 
   protected readonly phase = computed(() => this.chohan.phase());
   protected readonly dice = this.feed.dice;
   protected readonly pastThrows = computed(() => this.chohan.table()?.pastThrows ?? []);
-  protected readonly mayPlay = computed(() => this.chohan.mayPlay());
+  protected readonly mayPlay = computed(() => this.stakes.mayPlay());
   protected readonly mayShake = computed(() => this.chohan.mayShake());
   protected readonly mayCall = computed(() => this.chohan.mayCall());
   protected readonly points = this.purse.points;
@@ -153,10 +155,10 @@ export class ChohanPanelComponent {
    * every one for the game master, who sees every name.
    */
   protected readonly stakeGroups = computed<StakeGroup[]>(() =>
-    this.chohan.stakeChoices().map(({ character, items }) => ({
+    this.stakes.stakeChoices().map(({ character, items }) => ({
       name: character.name,
       options: items.map((item) => {
-        const stake: ChohanStake = { kind: 'item', character: character.identifier, item: item.element.identifier };
+        const stake: MinigameStake = { kind: 'item', character: character.identifier, item: item.element.identifier };
         return {
           key: JSON.stringify([character.identifier, item.element.identifier]),
           stake,
@@ -196,8 +198,8 @@ export class ChohanPanelComponent {
   protected readonly refused = signal<ChohanRefusal | null>(null);
   protected readonly pickingLook = signal(false);
 
-  protected lookName(look: ChohanLook): string {
-    return this.t(`feature.chohan.looks.${look}`);
+  protected lookName(look: MinigameLook): string {
+    return this.t(`feature.minigame.looks.${look}`);
   }
 
   protected faceOf(face: number): string {
@@ -251,8 +253,8 @@ export class ChohanPanelComponent {
       this.answer(this.chohan.bet(this.side(), amount, option.stake));
       return;
     }
-    const resolved = this.chohan.resolveStake(option.stake);
-    const names = this.chohan.stakeNames(option.stake);
+    const resolved = this.stakes.resolveStake(option.stake);
+    const names = this.stakes.stakeNames(option.stake);
     if (!resolved || !names) {
       this.refused.set('noItem');
       return;
@@ -281,7 +283,7 @@ export class ChohanPanelComponent {
     if (check) this.answer(this.chohan.bet(check.side, check.amount, check.stake));
   }
 
-  protected chooseLook(look: ChohanLook | null): void {
+  protected chooseLook(look: MinigameLook | null): void {
     this.looks.choose(look);
     this.pickingLook.set(false);
   }
@@ -295,9 +297,9 @@ export class ChohanPanelComponent {
     this.refused.set(refusal);
   }
 
-  private stakeLabelOf(stake: ChohanStake): string {
+  private stakeLabelOf(stake: MinigameStake): string {
     if (stake.kind === 'points') return this.t('feature.chohan.stakePointsShort');
-    const names = this.chohan.stakeNames(stake);
+    const names = this.stakes.stakeNames(stake);
     return names ? this.t('feature.chohan.stakeItemShort', names) : this.t('feature.chohan.stakeGone');
   }
 }

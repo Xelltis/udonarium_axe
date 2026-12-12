@@ -18,9 +18,9 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { observeSize } from '@axe/core/util/observe-size';
-import { type ChohanLook, DEFAULT_CHOHAN_LOOK } from '@axe/domain/chohan/chohan-look';
 import { type ChohanDice, type ChohanSide, sideOfDice } from '@axe/domain/chohan/chohan-rules';
 import type { ChohanPhase } from '@axe/domain/chohan/chohan-table';
+import { DEFAULT_MINIGAME_LOOK, type MinigameLook } from '@axe/domain/minigame/minigame-look';
 import { ChohanSoundService } from '@axe/features/chohan/chohan-sound.service';
 import { CHOHAN_LOOK_PALETTES, PIPS } from '@axe/features/chohan/chohan-stage/chohan-look-palette';
 import type { ChohanSideTotals } from '@axe/features/chohan/chohan-view';
@@ -56,7 +56,7 @@ export class ChohanStageComponent {
   private readonly t = inject(TRANSLATE_FN);
   private readonly sounds = inject(ChohanSoundService);
 
-  readonly look = input<ChohanLook>(DEFAULT_CHOHAN_LOOK);
+  readonly look = input<MinigameLook>(DEFAULT_MINIGAME_LOOK);
   readonly phase = input<ChohanPhase>('idle');
   /** The round open or last shown, which tells a new round from the one already drawn. */
   readonly round = input('');

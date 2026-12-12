@@ -1,45 +1,26 @@
 import { inject, Injectable } from '@angular/core';
-import { ChohanPurseService } from '@axe/application/chohan/chohan-purse.service';
-import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import {
+  type MinigameSettlement,
+  type MinigameStakeRefusal,
+  MinigameStakeService,
+} from '@axe/application/minigame/minigame-stake.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { generateUuid } from '@axe/core/util/uuid';
-import { writeElementField } from '@axe/domain/character/alias-mate-follow';
-import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
-import { GameCharacter } from '@axe/domain/character/game-character';
-import { SAID_HIDDEN_NAME, shownNameOf } from '@axe/domain/character/hidden-name';
-import {
-  type ChohanBet,
-  type ChohanStake,
-  isBetClosed,
-  isBetOn,
-  readBet,
-  writeBet,
-} from '@axe/domain/chohan/chohan-bet';
-import {
-  type ChohanDice,
-  type ChohanSide,
-  clampStake,
-  diceFromBytes,
-  payoutOf,
-  stakeAfter,
-} from '@axe/domain/chohan/chohan-rules';
-import { type StakeableItem, stakeableItemOf, stakeableItemsOf } from '@axe/domain/chohan/chohan-stake';
+import { type ChohanBet, isBetClosed, isBetOn, readBet, writeBet } from '@axe/domain/chohan/chohan-bet';
+import { type ChohanDice, type ChohanSide, diceFromBytes, payoutOf } from '@axe/domain/chohan/chohan-rules';
 import { CHOHAN_TABLE_IDENTIFIER, type ChohanPhase, ChohanTable } from '@axe/domain/chohan/chohan-table';
-import { DataElement } from '@axe/domain/data/data-element';
-import { Config } from '@axe/domain/peer/config';
+import { clampStake, type MinigameStake } from '@axe/domain/minigame/minigame-stake';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 
 /**
  * Why something was not done at the chō-han table: the seat only watches, the room has no table yet,
  * a round is open already or none is, the seat may not call this round, there is nothing to stake,
- * the room keeps numbers on sheets from being staked, the character is not the seat's to stake, or
- * the item is gone or holds no number.
+ * or the stake may not be bet (see `MinigameStakeRefusal`).
  */
-export type ChohanRefusal =
-  'guest' | 'missing' | 'open' | 'closed' | 'notCaller' | 'noAmount' | 'itemStakesOff' | 'notYours' | 'noItem';
+export type ChohanRefusal = 'guest' | 'missing' | 'open' | 'closed' | 'notCaller' | 'noAmount' | MinigameStakeRefusal;
 
 /** A bet on the round open, and the seat that put it down. */
 export interface ChohanSeatBet {
@@ -50,23 +31,6 @@ export interface ChohanSeatBet {
   readonly mine: boolean;
   readonly bet: ChohanBet;
 }
-
-/** A character whose sheet holds numbers that may be staked, and those numbers. */
-export interface ChohanStakeChoice {
-  readonly character: GameCharacter;
-  readonly items: readonly StakeableItem[];
-}
-
-/** A character's number a bet is staked out of, as it stands now. */
-export interface ResolvedStake {
-  readonly character: GameCharacter;
-  readonly item: StakeableItem;
-}
-
-/** What settling this seat's bet came to: what it went from and to, or nothing, its stake gone. */
-export type ChohanSettlement =
-  | { readonly kind: 'settled'; readonly from: number; readonly to: number; readonly payout: number }
-  | { readonly kind: 'voided' };
 
 /** Random bytes from the browser's source fit for a game of chance. */
 function cryptoBytes(count: number): Uint8Array {
@@ -80,17 +44,17 @@ function cryptoBytes(count: number): Uint8Array {
  * where the dealer has left; calling it throws the dice on the screen that calls, so that no screen
  * holds the throw before. Each seat writes only its own bet, on its own cursor, and settles it on its
  * own screen once the throw is shown: the points this browser keeps, or a number on the sheet of a
- * character the seat may stake. A seat that only watches does none of it.
+ * character the seat may stake, as every game of the room's stakes (see `MinigameStakeService`). A
+ * seat that only watches does none of it.
  *
- * Every read follows what it reads, so a computed or a template asking it follows the table, the
- * seats and the room's config.
+ * Every read follows what it reads, so a computed or a template asking it follows the table and the
+ * seats.
  */
 @Injectable({ providedIn: 'root' })
 export class ChohanService {
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
-  private readonly permission = inject(RolePermissionService);
-  private readonly purse = inject(ChohanPurseService);
+  private readonly stakes = inject(MinigameStakeService);
 
   /** The room's table, or null before the room has made it. */
   table(): ChohanTable | null {
@@ -115,7 +79,7 @@ export class ChohanService {
 
   /** Whether this reader may play, which every role but a guest's may. */
   mayPlay(): boolean {
-    return this.permission.canEditTabletop();
+    return this.stakes.mayPlay();
   }
 
   /** The seat dealing the round, or null where it has left. */
@@ -203,88 +167,19 @@ export class ChohanService {
     return found;
   }
 
-  /** The points this browser holds. */
-  points(): number {
-    return this.purse.points();
-  }
-
-  /** Whether the room lets numbers on sheets be staked, and this reader may play. */
-  mayStakeItems(): boolean {
-    this.objectChange.versionOf('Config')();
-    const config = this.objectStore.get<Config>('Config');
-    return this.mayPlay() && (config?.chohanItemStakes ?? true);
-  }
-
-  /**
-   * The characters whose numbers this reader may stake, each with those numbers, in the order the
-   * room holds them: their own, and every one for the game master, none in the graveyard.
-   */
-  stakeChoices(): ChohanStakeChoice[] {
-    if (!this.mayStakeItems()) return [];
-    this.objectChange.collectionOf(GameCharacter.aliasName)();
-    const choices: ChohanStakeChoice[] = [];
-    for (const character of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
-      this.objectChange.versionOf(character.identifier)();
-      if (!this.mayStakeOutOf(character)) continue;
-      const items = stakeableItemsOf(character.detailDataElement);
-      if (items.length > 0) choices.push({ character, items });
-    }
-    return choices;
-  }
-
-  /**
-   * A character's number a stake names, as it stands now, or null where the piece or the item is gone,
-   * no longer holds a number, or is not this reader's to stake.
-   */
-  resolveStake(stake: ChohanStake): ResolvedStake | null {
-    if (stake.kind !== 'item') return null;
-    const character = this.objectStore.get<GameCharacter>(stake.character);
-    if (!(character instanceof GameCharacter)) return null;
-    this.objectChange.versionOf(character.identifier)();
-    if (!this.mayStakeOutOf(character)) return null;
-    const element = this.objectStore.get<DataElement>(stake.item);
-    const sheet = character.detailDataElement;
-    if (!(element instanceof DataElement) || !sheet?.contains(element)) return null;
-    const item = stakeableItemOf(element);
-    return item ? { character, item } : null;
-  }
-
-  /**
-   * What a stake of a character's number is named by on this screen: the character, by a hidden name
-   * where this reader may not see its own, and the item; null for points or where either is gone.
-   */
-  stakeNames(stake: ChohanStake): { readonly character: string; readonly item: string } | null {
-    if (stake.kind !== 'item') return null;
-    const character = this.objectStore.get<GameCharacter>(stake.character);
-    const element = this.objectStore.get<DataElement>(stake.item);
-    if (!(character instanceof GameCharacter) || !(element instanceof DataElement)) return null;
-    this.objectChange.versionOf(character.identifier)();
-    const sees = this.permission.canSeeHidden() || character.isOwnedBy(PeerCursor.myUserId);
-    return { character: shownNameOf(character, sees, SAID_HIDDEN_NAME), item: element.name };
-  }
-
   /**
    * Puts this reader's bet down on the round open, or changes it: how much is held to what the stake
    * holds. Why it was not, or null where it was.
    */
-  bet(side: ChohanSide, amount: number, stake: ChohanStake): ChohanRefusal | null {
+  bet(side: ChohanSide, amount: number, stake: MinigameStake): ChohanRefusal | null {
     const table = this.table();
     if (!this.mayPlay()) return 'guest';
     if (!table) return 'missing';
     if (table.currentPhase !== 'open') return 'closed';
     const cursor = PeerCursor.myCursor;
     if (!cursor) return 'guest';
-    let held: number;
-    if (stake.kind === 'item') {
-      if (!this.mayStakeItems()) return 'itemStakesOff';
-      const character = this.objectStore.get<GameCharacter>(stake.character);
-      if (character instanceof GameCharacter && !this.mayStakeOutOf(character)) return 'notYours';
-      const resolved = this.resolveStake(stake);
-      if (!resolved) return 'noItem';
-      held = resolved.item.value;
-    } else {
-      held = this.purse.points();
-    }
+    const held = this.stakes.heldIn(stake);
+    if (typeof held !== 'number') return held;
     const staked = clampStake(amount, held);
     if (staked < 1) return 'noAmount';
     cursor.chohanBet = writeBet({ round: table.round, side, amount: staked, stake });
@@ -303,51 +198,29 @@ export class ChohanService {
   }
 
   /**
-   * Settles this reader's bet once the throw it was on is shown, on this screen alone and once only:
-   * the points this browser holds, or the character's number staked, which never goes below nothing
-   * nor past its maximum. A bet whose stake is gone, or is no longer this reader's to stake, comes to
-   * nothing. What it came to, or null where there was nothing to settle.
+   * Settles this reader's bet once the throw it was on is shown, on this screen alone and once only (see
+   * `MinigameStakeService.settle`), and writes on the seat's cursor what it came to. What it came to, or
+   * null where there was nothing to settle.
    */
-  settleMine(): ChohanSettlement | null {
+  settleMine(): MinigameSettlement | null {
     const table = this.objectStore.get<ChohanTable>(CHOHAN_TABLE_IDENTIFIER);
     const dice = table?.shownDice;
     const cursor = PeerCursor.myCursor;
     if (!table || !dice || !cursor) return null;
     const bet = readBet(cursor.chohanBet);
     if (!isBetOn(bet, table.round) || isBetClosed(bet)) return null;
-    const key = `${table.round}/${cursor.identifier}`;
-    if (this.purse.hasSettled(key)) return null;
-    const payout = payoutOf(bet.side, bet.amount, dice);
-
-    if (bet.stake.kind === 'points') {
-      const moved = this.purse.settle(key, payout);
-      if (!moved) return null;
-      cursor.chohanBet = writeBet({ ...bet, settled: moved });
-      return { kind: 'settled', ...moved, payout };
-    }
-
-    const resolved = this.isItemStakeAllowed() ? this.resolveStake(bet.stake) : null;
-    this.purse.remember(key);
-    if (!resolved) {
-      cursor.chohanBet = writeBet({ ...bet, voided: true });
-      return { kind: 'voided' };
-    }
-    const { element, value, upperBound } = resolved.item;
-    const to = stakeAfter(value, payout, upperBound);
-    writeElementField(element, element.isNumberResource ? 'currentValue' : 'value', to);
-    cursor.chohanBet = writeBet({ ...bet, settled: { from: value, to } });
-    return { kind: 'settled', from: value, to, payout };
-  }
-
-  /** Whether the room lets numbers on sheets be staked, read without following anything. */
-  private isItemStakeAllowed(): boolean {
-    return this.objectStore.get<Config>('Config')?.chohanItemStakes ?? true;
-  }
-
-  /** Whether this reader may stake a character's numbers: their own, any for the game master. */
-  private mayStakeOutOf(character: GameCharacter): boolean {
-    if (character.location.name === GRAVEYARD_LOCATION) return false;
-    return this.permission.isGameMaster() || character.isOwnedBy(PeerCursor.myUserId);
+    const settlement = this.stakes.settle(
+      `${table.round}/${cursor.identifier}`,
+      bet.stake,
+      payoutOf(bet.side, bet.amount, dice)
+    );
+    if (!settlement) return null;
+    cursor.chohanBet = writeBet(
+      settlement.kind === 'voided'
+        ? { ...bet, voided: true }
+        : { ...bet, settled: { from: settlement.from, to: settlement.to } }
+    );
+    return settlement;
   }
 
   private myPeerId(): string {

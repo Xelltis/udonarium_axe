@@ -33,13 +33,24 @@ describe('the places of the room’s panels kept in this browser', () => {
     const raw = JSON.stringify({
       inventory: INVENTORY,
       nothing: INVENTORY,
-      aiGm: INVENTORY,
       jukebox: { left: 1, top: 2, width: '300', height: 200 },
       roomSettings: { left: 1, top: 2, width: 10, height: 200 },
       chatWindow: { left: 1, top: 2, width: 300, height: null },
     });
 
     expect(readPanelPlaces(raw)).toEqual({ inventory: INVENTORY });
+  });
+
+  it('reads a place kept by the name a panel went by before another took it in as that one’s, unless it has one of its own', () => {
+    const elsewhere = { ...INVENTORY, left: 300 };
+
+    expect(readPanelPlaces(JSON.stringify({ chohan: INVENTORY }))).toEqual({ minigames: INVENTORY });
+    expect(readPanelPlaces(JSON.stringify({ chohan: INVENTORY, minigames: elsewhere }))).toEqual({
+      minigames: elsewhere,
+    });
+    expect(readPanelPlaces(JSON.stringify({ minigames: elsewhere, chohan: INVENTORY }))).toEqual({
+      minigames: elsewhere,
+    });
   });
 
   it('keeps the place of a panel no arrangement holds, as any other of the room', () => {

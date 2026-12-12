@@ -1,6 +1,7 @@
 import { signal, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
+import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -101,6 +102,21 @@ describe('RoomPanelService', () => {
     expect(panelOf).toHaveBeenCalledWith('aiLink');
 
     expect(view.tab()).toBe('gm');
+  });
+
+  it('opens the minigames panel on the game waiting for a bet when asked for by its own name, and on chō-han by the name chō-han went by', () => {
+    const view = TestBed.inject(MinigameViewService);
+    const show = vi.spyOn(view, 'show');
+    const fitting = vi.spyOn(view, 'showFitting');
+
+    service.open('minigames');
+    expect([fitting.mock.calls.length, show.mock.calls.length]).toEqual([1, 0]);
+    expect(option().single).toBe('minigames');
+
+    service.open('chohan');
+    expect(show).toHaveBeenLastCalledWith('chohan');
+    expect(fitting).toHaveBeenCalledTimes(1);
+    expect(option(1).single).toBe('minigames');
   });
 
   it('offers to send a panel on the table to a window of its own, or into one already out as a tab', () => {

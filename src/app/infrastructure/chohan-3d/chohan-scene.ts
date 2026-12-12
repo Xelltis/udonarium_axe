@@ -1,6 +1,6 @@
 import { drawsWithoutGpu } from '@axe/core/util/graphics-acceleration';
-import type { ChohanLook } from '@axe/domain/chohan/chohan-look';
 import type { ChohanDice, ChohanSide } from '@axe/domain/chohan/chohan-rules';
+import type { MinigameLook } from '@axe/domain/minigame/minigame-look';
 import { CHOHAN_LIGHTING, type ChohanLighting } from '@axe/infrastructure/chohan-3d/chohan-lighting';
 import {
   cameraJolt,
@@ -92,7 +92,7 @@ import {
 } from 'three/webgpu';
 
 /** Where each look's model is served from, alongside the app. */
-function modelUrlOf(look: ChohanLook): string {
+function modelUrlOf(look: MinigameLook): string {
   return `assets/models/chohan/${look}.glb`;
 }
 
@@ -113,7 +113,7 @@ const GHOSTS = [
 
 /** The parts of a look's model: what stands still about the cloth, and what moves on it. */
 interface Kit {
-  readonly look: ChohanLook;
+  readonly look: MinigameLook;
   /** The room, the table and what stands on and by it, with the look's lamps. */
   readonly set: Group;
   /** The room alone, left out where the table floats over the play table. */
@@ -217,7 +217,7 @@ class ChohanScene3d implements ChohanScene {
   private readonly loader = new GLTFLoader();
   private readonly baked: BakedLight;
   private kit: Kit | null = null;
-  private loading: ChohanLook | null = null;
+  private loading: MinigameLook | null = null;
   private state: ChohanSceneState | null = null;
   private stacks = new Map<string, Stack>();
   private playing: Playing | null = null;
@@ -345,7 +345,7 @@ class ChohanScene3d implements ChohanScene {
   }
 
   /** Fetches a look's model and stands its parts in the scene, in place of the look before. */
-  private async loadLook(look: ChohanLook): Promise<void> {
+  private async loadLook(look: MinigameLook): Promise<void> {
     this.loading = look;
     let kit: Kit | null = null;
     try {
@@ -824,7 +824,7 @@ class ChohanScene3d implements ChohanScene {
 }
 
 /** Takes a look's model apart into the parts the scene moves and what stands still, its lamps lit. */
-function kitOf(look: ChohanLook, root: Object3D): Kit {
+function kitOf(look: MinigameLook, root: Object3D): Kit {
   const set = new Group();
   let room: Object3D | null = null;
   let cup: Object3D | null = null;

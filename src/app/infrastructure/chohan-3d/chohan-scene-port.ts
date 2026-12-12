@@ -1,6 +1,6 @@
-import type { ChohanLook } from '@axe/domain/chohan/chohan-look';
 import type { ChohanDice, ChohanSide } from '@axe/domain/chohan/chohan-rules';
 import type { ChohanPhase } from '@axe/domain/chohan/chohan-table';
+import type { MinigameLook } from '@axe/domain/minigame/minigame-look';
 
 /** What a bet came to once the throw is shown, or null before it is. */
 export type ChohanSceneOutcome = 'won' | 'lost' | 'void' | null;
@@ -25,7 +25,7 @@ export interface ChohanSceneStake {
 
 /** Where the round stands, as the scene draws it. */
 export interface ChohanSceneState {
-  readonly look: ChohanLook;
+  readonly look: MinigameLook;
   readonly phase: ChohanPhase;
   /** The round open or last shown, which tells a new round from the one already drawn. */
   readonly round: string;

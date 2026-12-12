@@ -1702,6 +1702,26 @@
         "trouble_removed": "The GM deleted this picture from the room."
       }
     },
+    "minigame": {
+      "title": "Minigames",
+      "games": "Games",
+      "awaitsBet": "A round is open for your bet",
+      "look": "Dressing",
+      "lookFollowRoom": "Match the room ({{look}})",
+      "lookRoom": "Room's dressing",
+      "lookSetRoom": "Make this the room's dressing",
+      "lookSetRoomHint": "Anyone who hasn't chosen their own sees the table in the room's dressing.",
+      "looks": {
+        "wa": "Japanese gambling den",
+        "tavern": "Tavern table",
+        "casino": "Luxury casino",
+        "neon": "Neon back-alley casino",
+        "court": "Court salon",
+        "pirate": "Pirate ship deck",
+        "starship": "Starship lounge",
+        "festival": "Festival stall"
+      }
+    },
     "chohan": {
       "title": "Chō-han",
       "cho": "Chō",
@@ -1751,21 +1771,6 @@
       "pointsNote": "Your points stay in this browser. At 0 points, a button here gives you 1,000 again.",
       "refill": "Back to 1,000",
       "resultNote": "Others' points live in their own browsers, so only the change shows. Character values are seen by the whole room, so the before and after show too.",
-      "look": "Dressing",
-      "lookFollowRoom": "Match the room ({{look}})",
-      "lookRoom": "Room's dressing",
-      "lookSetRoom": "Make this the room's dressing",
-      "lookSetRoomHint": "Anyone who hasn't chosen their own sees the table in the room's dressing.",
-      "looks": {
-        "wa": "Japanese gambling den",
-        "tavern": "Tavern table",
-        "casino": "Luxury casino",
-        "neon": "Neon back-alley casino",
-        "court": "Court salon",
-        "pirate": "Pirate ship deck",
-        "starship": "Starship lounge",
-        "festival": "Festival stall"
-      },
       "stage": "Chō-han table",
       "cupDown": "The cup is down",
       "cupUp": "The cup is up",
@@ -4182,10 +4187,11 @@
       "diceStage_table": "On the table",
       "diceStage_both": "Both",
       "diceStageHint": "Chat rolls tumble in 3D and land on the numbers rolled. A secret roll shows on the roller's screen alone",
-      "chohanLook": "Chō-han dressing for the room",
-      "chohanLookHint": "Anyone who hasn't chosen their own sees the chō-han table in this dressing",
-      "chohanItemStakes": "Allow staking character values in chō-han",
-      "chohanItemStakesHint": "When off, bets are made with points only",
+      "sectionMinigames": "Minigames",
+      "minigameLook": "Room's dressing",
+      "minigameLookHint": "Anyone who hasn't chosen their own sees the minigames table in this dressing",
+      "minigameItemStakes": "Allow staking character values",
+      "minigameItemStakesHint": "When off, bets are made with points only",
       "sectionSpeechBubbles": "Speech bubbles",
       "speechBubbles": "Show what characters say in a bubble over their pieces",
       "sectionTurnSound": "Turn sounds",
@@ -8060,10 +8066,10 @@
           "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create trump deck”.",
           "keywords": "deck playing cards hand everyone's hands draw deal TCG"
         },
-        "chohan": {
-          "name": "Chō-han",
-          "summary": "A dice game of even or odd the whole room can play while waiting. Bet points, or a character's value.",
-          "keywords": "chohan cho han dice gamble bet wager cup mini game waiting"
+        "minigames": {
+          "name": "Minigames",
+          "summary": "Games of chance the whole room can play while waiting. In chō-han, bet points or a character's value.",
+          "keywords": "minigames mini game chohan cho han dice gamble bet wager cup waiting"
         },
         "dice": {
           "name": "Dice",

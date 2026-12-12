@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
-import { ChohanLookService } from '@axe/application/chohan/chohan-look.service';
+import { MinigameLookService } from '@axe/application/minigame/minigame-look.service';
 import { ChohanSceneFeedService } from '@axe/features/chohan/chohan-scene-feed.service';
 import { ChohanStageComponent } from '@axe/features/chohan/chohan-stage/chohan-stage.component';
 import { ChohanTableShowService } from '@axe/features/chohan/chohan-table-show.service';
@@ -24,7 +24,7 @@ const FADE_MS = 600;
 })
 export class ChohanTableShowComponent {
   protected readonly feed = inject(ChohanSceneFeedService);
-  protected readonly looks = inject(ChohanLookService);
+  protected readonly looks = inject(MinigameLookService);
   private readonly tableShow = inject(ChohanTableShowService);
   private readonly timers: ReturnType<typeof setTimeout>[] = [];
 

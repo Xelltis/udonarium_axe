@@ -1,10 +1,5 @@
 import { ChohanSide } from '@axe/domain/chohan/chohan-rules';
-
-/**
- * What a bet is staked out of: the points this browser keeps, or a number on a character's sheet.
- */
-export type ChohanStake =
-  { readonly kind: 'points' } | { readonly kind: 'item'; readonly character: string; readonly item: string };
+import { type MinigameStake, readStakeFields, stakeFields } from '@axe/domain/minigame/minigame-stake';
 
 /**
  * One seat's bet on one throw, as the seat writes it on its own cursor: which throw, which side, how
@@ -16,12 +11,10 @@ export interface ChohanBet {
   readonly round: string;
   readonly side: ChohanSide;
   readonly amount: number;
-  readonly stake: ChohanStake;
+  readonly stake: MinigameStake;
   readonly settled?: { readonly from: number; readonly to: number };
   readonly voided?: true;
 }
-
-const POINTS: ChohanStake = { kind: 'points' };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -48,9 +41,7 @@ export function readBet(text: unknown): ChohanBet | null {
   const side = held['s'] === 'cho' || held['s'] === 'han' ? held['s'] : null;
   const amount = finite(held['a']);
   if (round.length < 1 || side === null || amount === null || amount < 1) return null;
-  const character = typeof held['c'] === 'string' ? held['c'] : '';
-  const item = typeof held['e'] === 'string' ? held['e'] : '';
-  const stake: ChohanStake = character && item ? { kind: 'item', character, item } : POINTS;
+  const stake = readStakeFields(held);
   const from = finite(held['f']);
   const to = finite(held['t']);
   const settled = from !== null && to !== null ? { from, to } : undefined;
@@ -70,7 +61,7 @@ export function writeBet(bet: ChohanBet): string {
     r: bet.round,
     s: bet.side,
     a: bet.amount,
-    ...(bet.stake.kind === 'item' ? { c: bet.stake.character, e: bet.stake.item } : {}),
+    ...stakeFields(bet.stake),
     ...(bet.settled ? { f: bet.settled.from, t: bet.settled.to } : {}),
     ...(bet.voided ? { v: 1 } : {}),
   });

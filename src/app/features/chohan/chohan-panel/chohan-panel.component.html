@@ -16,7 +16,7 @@
         class="rounded-ui-sm absolute top-2 right-2 inline-flex cursor-pointer items-center gap-1 border border-solid border-white/25 bg-black/55 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm transition-colors hover:bg-black/75 [&_.material-icons]:text-[14px]!"
         data-testid="chohan-look-button"
         [attr.aria-expanded]="pickingLook()"
-        [attr.aria-label]="('feature.chohan.look' | transloco) + ': ' + lookName(looks.look())"
+        [attr.aria-label]="('feature.minigame.look' | transloco) + ': ' + lookName(looks.look())"
         (click)="pickingLook.set(!pickingLook())"
       >
         <i class="material-icons" aria-hidden="true">palette</i>{{ lookName(looks.look()) }}
@@ -27,7 +27,7 @@
           class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute top-9 right-2 z-10 flex max-h-[70vh] w-72 max-w-[calc(100%-1rem)] flex-col gap-0.5 overflow-y-auto border border-solid p-1.5"
           role="listbox"
           data-testid="chohan-look-list"
-          [attr.aria-label]="'feature.chohan.look' | transloco"
+          [attr.aria-label]="'feature.minigame.look' | transloco"
         >
           <button
             type="button"
@@ -37,7 +37,7 @@
             [attr.aria-selected]="looks.chosen() === null"
             (click)="chooseLook(null)"
           >
-            {{ 'feature.chohan.lookFollowRoom' | transloco: { look: lookName(looks.roomLook()) } }}
+            {{ 'feature.minigame.lookFollowRoom' | transloco: { look: lookName(looks.roomLook()) } }}
           </button>
           <hr class="border-ui-border-separator my-0.5 w-full border-0 border-t border-solid" />
           <div class="grid grid-cols-2 gap-1">
@@ -60,7 +60,7 @@
                 <span class="flex min-w-0 items-baseline gap-1">
                   <span class="min-w-0 flex-1 truncate">{{ lookName(look) }}</span>
                   @if (looks.roomLook() === look) {
-                    <span class="text-ui-dim shrink-0 text-[10px]">{{ 'feature.chohan.lookRoom' | transloco }}</span>
+                    <span class="text-ui-dim shrink-0 text-[10px]">{{ 'feature.minigame.lookRoom' | transloco }}</span>
                   }
                 </span>
               </button>
@@ -76,9 +76,9 @@
               (click)="setRoomLook()"
             >
               <i class="material-icons" aria-hidden="true">meeting_room</i
-              >{{ 'feature.chohan.lookSetRoom' | transloco }}
+              >{{ 'feature.minigame.lookSetRoom' | transloco }}
             </button>
-            <p class="text-ui-dim m-0 px-2 text-[10px]/snug">{{ 'feature.chohan.lookSetRoomHint' | transloco }}</p>
+            <p class="text-ui-dim m-0 px-2 text-[10px]/snug">{{ 'feature.minigame.lookSetRoomHint' | transloco }}</p>
           }
         </div>
       }

@@ -776,7 +776,7 @@ const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
     'ダイス表設定',
     '手札',
     '全員の手札',
-    '丁半',
+    'ミニゲーム',
   ],
   media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
 };

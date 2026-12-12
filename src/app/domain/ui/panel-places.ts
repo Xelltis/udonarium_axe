@@ -1,4 +1,4 @@
-import { isStandingRoomPanel, type StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import { keptRoomPanelName, type StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
 /** Where a panel stood floating on the table and how large, in px. */
 export interface PanelPlace {
@@ -22,7 +22,8 @@ const LEAST_SIDE_PX = 40;
 /**
  * The places kept in this browser, from what was written: a place that is not four finite numbers,
  * is drawn smaller than a panel may be, or is kept for a name no panel goes by is left out, and what
- * cannot be read at all is no place.
+ * cannot be read at all is no place. A place kept by the name a panel went by before another took it in
+ * is the place of that one, unless one is kept by its own name (see `keptRoomPanelName`).
  */
 export function readPanelPlaces(raw: string | null): PanelPlaces {
   if (!raw) return NO_PANEL_PLACES;
@@ -34,9 +35,10 @@ export function readPanelPlaces(raw: string | null): PanelPlaces {
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return NO_PANEL_PLACES;
   const places: Partial<Record<StandingRoomPanelName, PanelPlace>> = {};
-  for (const [name, value] of Object.entries(parsed)) {
+  for (const [kept, value] of Object.entries(parsed)) {
     const place = readPlace(value);
-    if (place && isStandingRoomPanel(name)) places[name] = place;
+    const name = keptRoomPanelName(kept);
+    if (place && name && (kept === name || !(name in places))) places[name] = place;
   }
   return places;
 }

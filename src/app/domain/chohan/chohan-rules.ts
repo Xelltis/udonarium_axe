@@ -9,9 +9,6 @@ export type ChohanDice = readonly [number, number];
 /** How many throws the room remembers, newest first. */
 export const CHOHAN_HISTORY_LIMIT = 10;
 
-/** The points a browser starts with, and comes back to once it has nothing left. */
-export const CHOHAN_STARTING_POINTS = 1000;
-
 /** The side a throw falls on: even when the two dice add up to an even number, odd otherwise. */
 export function sideOfDice(dice: ChohanDice): ChohanSide {
   return (dice[0] + dice[1]) % 2 === 0 ? 'cho' : 'han';
@@ -68,22 +65,4 @@ export function diceFromBytes(bytes: ArrayLike<number>): ChohanDice | null {
  */
 export function payoutOf(side: ChohanSide, amount: number, dice: ChohanDice): number {
   return sideOfDice(dice) === side ? amount : -amount;
-}
-
-/**
- * The value a character's item comes to once a bet on it is settled: raised by the payout, never
- * below nothing and never past the item's upper bound where it has one.
- */
-export function stakeAfter(value: number, payout: number, upperBound: number | null = null): number {
-  const raised = Math.max(0, value + payout);
-  return upperBound === null ? raised : Math.min(raised, Math.max(upperBound, value));
-}
-
-/**
- * How much may be staked out of what is held: a whole number from 1 up to all of it, or nothing where
- * nothing is held or the amount is no amount.
- */
-export function clampStake(amount: number, held: number): number {
-  if (!Number.isFinite(amount) || !Number.isFinite(held) || held < 1) return 0;
-  return Math.max(0, Math.min(Math.floor(amount), Math.floor(held)));
 }

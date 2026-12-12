@@ -3,6 +3,7 @@ import { inject, Injectable, Injector, Type, ViewContainerRef } from '@angular/c
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { EFFECT_LIBRARY_MIN_SIZE, readEffectLibrarySize } from '@axe/application/effect/effect-library-size';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { PANEL_LEAST_HEIGHT_PX, PanelOption, PanelService } from '@axe/application/ui/panel.service';
@@ -13,9 +14,11 @@ import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
 import { type PanelCopyStand, type PanelPress, panelPress } from '@axe/domain/ui/panel-press';
 import {
+  type AskedRoomPanel,
   panelLabelKey,
   RoomPanelName,
   roomPanelNamed,
+  type RoomPanelPart,
   StandingRoomPanelName,
   STATUS_AILMENT_PANEL,
 } from '@axe/domain/ui/room-panel';
@@ -239,6 +242,7 @@ export class RoomPanelService {
   private readonly t = inject(TRANSLATE_FN);
   private readonly injector = inject(Injector);
   private readonly aiLinkView = inject(AiLinkViewService);
+  private readonly minigameView = inject(MinigameViewService);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
   private readonly dock = inject(PanelDockService);
   private readonly places = inject(ScreenPlacesService);
@@ -271,22 +275,50 @@ export class RoomPanelService {
   }
 
   /**
-   * The panel a name asks for, turned to the half of it the name means where it is one the panel used
-   * to go by. From there on the panel goes by its own name: moved into a window of its own and brought
-   * back, it is opened again by that, and keeps the half it was showing.
+   * The panel a name asks for, turned to the part of it the name means where it means one. From there
+   * on the panel goes by its own name: moved into a window of its own and brought back, it is opened
+   * again by that, and keeps the part it was showing.
    */
   private turnedTo(name: RoomPanelName): StandingRoomPanelName {
-    const { panel, half } = roomPanelNamed(name);
-    if (half) this.aiLinkView.show(half);
-    return panel;
+    const asked = roomPanelNamed(name);
+    this.turnTo(asked);
+    return asked.panel;
+  }
+
+  /**
+   * Turns a panel with parts to the part a name asks for, before it is drawn or brought forward: the
+   * half of the AI link panel, or the game among the minigames, which asked for by its own name opens
+   * on the game that waits for a bet (see `MinigameViewService.showFitting`). Every panel with parts is
+   * turned here, so each is turned the same whichever way it is asked for.
+   */
+  private turnTo(asked: AskedRoomPanel): void {
+    switch (asked.panel) {
+      case 'aiLink':
+        if (asked.part) this.aiLinkView.show(asked.part);
+        return;
+      case 'minigames':
+        if (asked.part) this.minigameView.show(asked.part);
+        else this.minigameView.showFitting();
+        return;
+    }
+  }
+
+  /** Whether a panel with parts shows the part a name asks for, as {@link turnTo} turns it. */
+  private showsPart(asked: RoomPanelPart): boolean {
+    switch (asked.panel) {
+      case 'aiLink':
+        return this.aiLinkView.tab() === asked.part;
+      case 'minigames':
+        return this.minigameView.game() === asked.part;
+    }
   }
 
   /**
    * Presses the button of one of the room's panels, as a toolbar, the menu, a hotbar slot or a key
    * does (see `panelPress`): opens it where none stands by its name, brings forward one standing out
    * of sight or behind other panels, and closes the one in front. One standing only in a window of
-   * its own has that window brought forward instead. A name that means a half of a panel shows that
-   * half where the panel stands in front showing the other.
+   * its own has that window brought forward instead. A name that means a part of a panel shows that
+   * part where the panel stands in front showing another.
    *
    * Asked for `another`, a panel that may stand several at a time opens one more beside those
    * standing; one that stands one at a time is pressed as ever, a second of it being none. A panel
@@ -294,15 +326,15 @@ export class RoomPanelService {
    * {@link opensAnotherAtPress}).
    */
   press(name: RoomPanelName, way: PanelPressWay = {}): void {
-    const { panel, half } = roomPanelNamed(name);
+    const asked = roomPanelNamed(name);
     if ((way.another && this.mayOpenAnother(name)) || this.opensAnotherAtPress(name)) {
       this.open(name);
       return;
     }
-    const copies = this.copiesOf(panel);
+    const copies = this.copiesOf(asked.panel);
     const pressed = this.pressOn(copies);
-    if (pressed.kind === 'close' && half && this.aiLinkView.tab() !== half) {
-      this.aiLinkView.show(half);
+    if (pressed.kind === 'close' && asked.part && !this.showsPart(asked)) {
+      this.turnTo(asked);
       return;
     }
     this.carryOut(name, copies, pressed);
@@ -873,11 +905,13 @@ export class RoomPanelService {
             ),
           option: { width: 440, height: 560, single: 'my-dice' },
         };
-      case 'chohan':
+      case 'minigames':
         return {
           load: () =>
-            import('@axe/features/chohan/chohan-panel/chohan-panel.component').then((m) => m.ChohanPanelComponent),
-          option: { width: 420, height: 780, minWidth: 340, minHeight: 520, single: 'chohan' },
+            import('@axe/features/minigame/minigame-panel/minigame-panel.component').then(
+              (m) => m.MinigamePanelComponent
+            ),
+          option: { width: 420, height: 780, minWidth: 340, minHeight: 520, single: 'minigames' },
         };
       case 'diceTableSetting':
         return {

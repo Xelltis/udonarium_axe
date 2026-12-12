@@ -1,13 +1,11 @@
 import {
   CHOHAN_HISTORY_LIMIT,
-  clampStake,
   diceFromBytes,
   payoutOf,
   pushHistory,
   readDice,
   readHistory,
   sideOfDice,
-  stakeAfter,
   writeDice,
 } from '@axe/domain/chohan/chohan-rules';
 
@@ -95,37 +93,6 @@ describe('chō-han rules', () => {
       expect(payoutOf('cho', 200, [4, 6])).toBe(200);
       expect(payoutOf('han', 50, [4, 6])).toBe(-50);
       expect(payoutOf('han', 30, [2, 3])).toBe(30);
-    });
-  });
-
-  describe('stakeAfter()', () => {
-    it('raises or lowers the value by the payout', () => {
-      expect(stakeAfter(120, -50)).toBe(70);
-      expect(stakeAfter(120, 50)).toBe(170);
-    });
-
-    it('never takes the value below nothing', () => {
-      expect(stakeAfter(30, -50)).toBe(0);
-    });
-
-    it('never raises it past the upper bound, nor lowers one already past it by winning', () => {
-      expect(stakeAfter(18, 10, 20)).toBe(20);
-      expect(stakeAfter(25, 10, 20)).toBe(25);
-      expect(stakeAfter(25, -10, 20)).toBe(15);
-    });
-  });
-
-  describe('clampStake()', () => {
-    it('keeps a whole amount up to all that is held', () => {
-      expect(clampStake(200, 1000)).toBe(200);
-      expect(clampStake(1500, 1000)).toBe(1000);
-      expect(clampStake(12.7, 1000)).toBe(12);
-    });
-
-    it('stakes nothing where nothing is held or the amount is no amount', () => {
-      expect(clampStake(10, 0)).toBe(0);
-      expect(clampStake(-5, 100)).toBe(0);
-      expect(clampStake(Number.NaN, 100)).toBe(0);
     });
   });
 });

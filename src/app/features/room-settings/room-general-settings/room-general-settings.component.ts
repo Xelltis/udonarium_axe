@@ -12,11 +12,11 @@ import {
 } from '@axe/domain/character/controller-resource-pick';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { type ResourceCatalogEntry, resourceCatalogOf } from '@axe/domain/character/resource-catalog';
-import { CHOHAN_LOOKS, type ChohanLook } from '@axe/domain/chohan/chohan-look';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { DICE_STAGES, DiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
+import { MINIGAME_LOOKS, type MinigameLook } from '@axe/domain/minigame/minigame-look';
 import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -68,14 +68,14 @@ export class RoomGeneralSettingsComponent {
   /** Where the room has its rolls' dice tumble. */
   readonly diceStage = this.access.setting('diceStage');
 
-  /** The dressings the room's chō-han table can wear. */
-  readonly chohanLooks: readonly ChohanLook[] = CHOHAN_LOOKS;
+  /** The dressings the table of the room's games of chance can wear. */
+  readonly minigameLooks: readonly MinigameLook[] = MINIGAME_LOOKS;
 
-  /** The dressing the room's chō-han table wears for everyone who has not chosen their own. */
-  readonly chohanLook = this.access.setting('chohanLook');
+  /** The dressing the table of the room's games of chance wears for everyone who has not chosen their own. */
+  readonly minigameLook = this.access.setting('minigameLook');
 
-  /** Whether a bet at chō-han may be staked out of a number on a character's sheet. */
-  readonly chohanItemStakes = this.access.setting('chohanItemStakes');
+  /** Whether a bet at any of the room's games of chance may be staked out of a number on a character's sheet. */
+  readonly minigameItemStakes = this.access.setting('minigameItemStakes');
 
   /** Whether what a character says shows in a bubble over its piece. */
   readonly speechBubbles = this.access.setting('speechBubblesEnabled');

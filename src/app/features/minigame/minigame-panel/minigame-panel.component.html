@@ -1,0 +1,39 @@
+<div class="text-ui-text low:flex-row flex h-full min-h-0 flex-col text-[13px]" data-testid="minigame-panel">
+  <div
+    class="border-ui-border-panel low:flex-col low:border-b-0 low:border-r low:px-1 low:pt-3 flex shrink-0 gap-1 border-0 border-b border-solid px-3"
+    role="tablist"
+    [attr.aria-label]="'feature.minigame.games' | transloco"
+  >
+    @for (game of games; track game) {
+      <button
+        type="button"
+        role="tab"
+        class="text-ui-muted hover:text-ui-text -mb-px flex cursor-pointer items-center gap-1.5 rounded-none border-0 border-b-2 border-solid border-transparent bg-transparent px-3 py-1.5 text-[13px] hover:shadow-none"
+        [class.border-ui-accent!]="view.game() === game"
+        [class.text-ui-text!]="view.game() === game"
+        [class.font-semibold]="view.game() === game"
+        [attr.aria-selected]="view.game() === game"
+        [attr.data-testid]="'minigame-tab-' + game"
+        (click)="view.show(game)"
+      >
+        {{ 'feature.' + game + '.title' | transloco }}
+        @if (view.awaitsBet(game)) {
+          <span
+            class="bg-ui-danger size-2 shrink-0 rounded-full"
+            role="img"
+            [attr.aria-label]="'feature.minigame.awaitsBet' | transloco"
+            [attr.data-testid]="'minigame-tab-notice-' + game"
+          ></span>
+        }
+      </button>
+    }
+  </div>
+
+  <div class="min-h-0 min-w-0 flex-1">
+    @switch (view.game()) {
+      @case ('chohan') {
+        <chohan-panel />
+      }
+    }
+  </div>
+</div>

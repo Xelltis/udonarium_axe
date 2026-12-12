@@ -18,7 +18,6 @@ import {
 import { NO_PIECE_GAUGE_NAMES, PieceGaugeNames, readPieceGaugeNames } from '@axe/domain/character/piece-gauge';
 import { readStampRules, StampRules, writeStampRules } from '@axe/domain/chat/stamp-rules';
 import { readSystemNotices, SystemNoticeRoutes, writeSystemNotices } from '@axe/domain/chat/system-notices';
-import { asChohanLook, ChohanLook, DEFAULT_CHOHAN_LOOK } from '@axe/domain/chohan/chohan-look';
 import { asDiceStage, DiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
 import { readFolderPaths, writeFolderPaths } from '@axe/domain/folder/folder-path';
 import {
@@ -38,6 +37,7 @@ import {
   RoomVolumes,
   writeRoomVolumes,
 } from '@axe/domain/media/room-volumes';
+import { asMinigameLook, DEFAULT_MINIGAME_LOOK, type MinigameLook } from '@axe/domain/minigame/minigame-look';
 import { CONFIG_RULE_ANSWERS, withRuleAnswers, zoneRuleAnswersOf } from '@axe/domain/peer/config-rule-answers';
 import { type PlayLimits, readPlayLimits } from '@axe/domain/peer/play-limits';
 import { allowsDiagonal, asDiagonalMove, DiagonalMove } from '@axe/domain/tabletop/move/diagonal-move';
@@ -182,26 +182,29 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
 
   /**
-   * The dressing the room's chō-han table wears for whoever has not picked one of their own.
+   * The dressing the table of the room's games of chance wears for whoever has not picked one of their
+   * own.
    *
    * The default one unless the game master chose otherwise, so a room saved before there was a table
-   * wears what every room wears.
+   * wears what every room wears. Kept under the name it was given when chō-han was the only game, which
+   * rooms saved since and the versions before still read.
    */
-  get chohanLook(): ChohanLook {
-    return asChohanLook(this._chohanLook);
+  get minigameLook(): MinigameLook {
+    return asMinigameLook(this._chohanLook);
   }
-  set chohanLook(look: ChohanLook) {
-    this._chohanLook = look === DEFAULT_CHOHAN_LOOK ? '' : look;
+  set minigameLook(look: MinigameLook) {
+    this._chohanLook = look === DEFAULT_MINIGAME_LOOK ? '' : look;
   }
 
   /**
-   * Whether a bet at the chō-han table may be staked out of a number on a character's sheet, which it
-   * may unless the game master said no; written as `off` when not, and empty otherwise.
+   * Whether a bet at any of the room's games of chance may be staked out of a number on a character's
+   * sheet, which it may unless the game master said no; written as `off` when not, and empty otherwise.
+   * Kept under the name it was given when chō-han was the only game.
    */
-  get chohanItemStakes(): boolean {
+  get minigameItemStakes(): boolean {
     return this._chohanItemStakes !== 'off';
   }
-  set chohanItemStakes(allowed: boolean) {
+  set minigameItemStakes(allowed: boolean) {
     this._chohanItemStakes = allowed ? '' : 'off';
   }
 

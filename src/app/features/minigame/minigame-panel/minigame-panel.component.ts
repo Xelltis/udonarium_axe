@@ -1,0 +1,22 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
+import { MINIGAMES } from '@axe/domain/minigame/minigame';
+import { ChohanPanelComponent } from '@axe/features/chohan/chohan-panel/chohan-panel.component';
+import { TranslocoModule } from '@jsverse/transloco';
+
+/**
+ * The room's games of chance in one panel: the games to turn to along the top, each marked where a
+ * round waits for this reader's bet, and below them the game turned to. The points, the dressing of the
+ * table and what may be staked are the same at every game.
+ */
+@Component({
+  selector: 'minigame-panel',
+  templateUrl: './minigame-panel.component.html',
+  imports: [TranslocoModule, ChohanPanelComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block h-full' },
+})
+export class MinigamePanelComponent {
+  protected readonly view = inject(MinigameViewService);
+  protected readonly games = MINIGAMES;
+}

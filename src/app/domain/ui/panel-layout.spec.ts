@@ -38,6 +38,8 @@ describe('the panels an arrangement may hold', () => {
     expect(isPanelLayoutPanel('panelLayouts')).toBe(false);
     expect(isPanelLayoutPanel('characterImport')).toBe(false);
     expect(isPanelLayoutPanel('aiGm')).toBe(false);
+    expect(isPanelLayoutPanel('minigames')).toBe(true);
+    expect(isPanelLayoutPanel('chohan')).toBe(false);
     expect(isPanelLayoutPanel('sheet')).toBe(false);
     expect(isPanelLayoutPanel('')).toBe(false);
   });
@@ -116,6 +118,14 @@ describe('an arrangement as a browser keeps it', () => {
     ]);
 
     expect(readPanelLayouts(raw)[0].frames).toEqual([frameOf(['chatWindow', 'inventory'], { front: 1 })]);
+  });
+
+  it('reads a panel kept by the name it went by before another took it in as that one, in front where it was', () => {
+    const raw = JSON.stringify([
+      { id: 'a', name: 'A', frames: [frameOf(['chatWindow', 'chohan' as never], { front: 1 })] },
+    ]);
+
+    expect(readPanelLayouts(raw)[0].frames).toEqual([frameOf(['chatWindow', 'minigames'], { front: 1 })]);
   });
 
   it('reads the front as the first tab where it is out of the row or was a panel left out, and folded as true alone', () => {

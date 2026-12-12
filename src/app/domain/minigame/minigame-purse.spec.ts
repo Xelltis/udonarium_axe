@@ -1,15 +1,15 @@
 import {
-  CHOHAN_SETTLED_MEMORY,
   FRESH_PURSE,
   hasSettled,
+  MINIGAME_SETTLED_MEMORY,
   readPurse,
   refillPurse,
   rememberSettled,
   settlePoints,
   writePurse,
-} from '@axe/domain/chohan/chohan-purse';
+} from '@axe/domain/minigame/minigame-purse';
 
-describe('the chō-han purse', () => {
+describe('the minigames purse', () => {
   it('starts with a thousand points and nothing settled', () => {
     expect(FRESH_PURSE).toEqual({ points: 1000, settled: [] });
     expect(readPurse(null)).toEqual(FRESH_PURSE);
@@ -29,7 +29,7 @@ describe('the chō-han purse', () => {
     expect(readPurse(JSON.stringify({ p: 12.7 }))).toEqual({ points: 12, settled: [] });
   });
 
-  it('settles a round once, gaining or losing what was staked, and no lower than nothing', () => {
+  it('settles a bet once, gaining or losing what was staked, and no lower than nothing', () => {
     const won = settlePoints(FRESH_PURSE, 'r1', 200)!;
 
     expect(won).toEqual({ purse: { points: 1200, settled: ['r1'] }, from: 1000, to: 1200 });
@@ -41,12 +41,12 @@ describe('the chō-han purse', () => {
     });
   });
 
-  it('remembers the newest settled rounds only', () => {
+  it('remembers the newest settled bets only', () => {
     let purse = FRESH_PURSE;
-    for (let i = 0; i < CHOHAN_SETTLED_MEMORY + 5; i++) purse = rememberSettled(purse, `r${i}`);
+    for (let i = 0; i < MINIGAME_SETTLED_MEMORY + 5; i++) purse = rememberSettled(purse, `r${i}`);
 
-    expect(purse.settled).toHaveLength(CHOHAN_SETTLED_MEMORY);
-    expect(hasSettled(purse, `r${CHOHAN_SETTLED_MEMORY + 4}`)).toBe(true);
+    expect(purse.settled).toHaveLength(MINIGAME_SETTLED_MEMORY);
+    expect(hasSettled(purse, `r${MINIGAME_SETTLED_MEMORY + 4}`)).toBe(true);
     expect(hasSettled(purse, 'r0')).toBe(false);
     expect(rememberSettled(purse, 'r24')).toBe(purse);
   });

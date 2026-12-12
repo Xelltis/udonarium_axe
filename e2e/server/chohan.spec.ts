@@ -8,7 +8,7 @@ import { createRoom, expect, joinRoom, leaveAll, openSeat, Seat, test, uniqueNam
 
 /** Opens the chō-han panel on this page from the menu. */
 async function chohanPanel(page: Page): Promise<Locator> {
-  await openPanel(page, '丁半');
+  await openPanel(page, 'ミニゲーム');
   const panel = page.getByTestId('chohan-panel');
   await expect(panel).toBeVisible();
   return panel;

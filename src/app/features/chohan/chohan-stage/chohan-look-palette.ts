@@ -1,4 +1,4 @@
-import type { ChohanLook } from '@axe/domain/chohan/chohan-look';
+import type { MinigameLook } from '@axe/domain/minigame/minigame-look';
 
 /**
  * The colours a dressing is drawn in where the table is drawn flat: the ground round the table, the
@@ -15,7 +15,7 @@ export interface ChohanLookPalette {
 }
 
 /** The colours of every dressing, drawn flat. */
-export const CHOHAN_LOOK_PALETTES: Readonly<Record<ChohanLook, ChohanLookPalette>> = {
+export const CHOHAN_LOOK_PALETTES: Readonly<Record<MinigameLook, ChohanLookPalette>> = {
   wa: { ground: '#3a2c1c', cloth: '#ece5d2', ink: '#1d1a16', accent: '#b3261e', die: '#f4efe2', pip: '#1d1a16' },
   tavern: { ground: '#24170e', cloth: '#7a5232', ink: '#f6e7c8', accent: '#e0b04a', die: '#efe3c8', pip: '#2b1d12' },
   casino: { ground: '#0d1d16', cloth: '#0f5a36', ink: '#f5f1e3', accent: '#d8b23a', die: '#c3172e', pip: '#fdf8ee' },

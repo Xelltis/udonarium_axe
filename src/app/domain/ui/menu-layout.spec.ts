@@ -1,5 +1,12 @@
 import { DEFAULT_MENU_LAYOUTS, defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
-import { MENU_COMMANDS, MENU_SURFACES, menuCommandFits, menuCommandOf, MenuSurface } from '@axe/domain/ui/menu-command';
+import {
+  MENU_COMMANDS,
+  MENU_SURFACES,
+  type MenuCommand,
+  menuCommandFits,
+  menuCommandOf,
+  MenuSurface,
+} from '@axe/domain/ui/menu-command';
 import {
   encodeMenuLayout,
   isMenuGroup,
@@ -10,6 +17,7 @@ import {
   menuPlaceOf,
   parseMenuLayout,
 } from '@axe/domain/ui/menu-layout';
+import { roomPanelNamed } from '@axe/domain/ui/room-panel';
 
 describe('how a menu is arranged', () => {
   describe('writing it down and reading it back', () => {
@@ -139,9 +147,12 @@ describe('how a menu is arranged', () => {
       ]);
     });
 
-    it('holds every command the drawer can hold once, but for how a table seen from straight above is shown', () => {
+    it('holds every command the drawer can hold once, but for how a table seen from straight above is shown and each game of the minigames', () => {
       const placed = menuItemsOf(DEFAULT_MENU_LAYOUTS.fab).map((item) => item.command);
+      const aGame = (command: MenuCommand) =>
+        command.action.kind === 'panel' && roomPanelNamed(command.action.panel).panel === 'minigames';
       const fitting = MENU_COMMANDS.filter((command) => menuCommandFits(command, 'fab'))
+        .filter((command) => command.key === 'minigames' || !aGame(command))
         .map((command) => command.key)
         .filter((key) => !key.startsWith('topDown'));
 

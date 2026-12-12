@@ -1,4 +1,4 @@
-import type { ChohanLook } from '@axe/domain/chohan/chohan-look';
+import type { MinigameLook } from '@axe/domain/minigame/minigame-look';
 import type { ChohanCueStamp } from '@axe/infrastructure/chohan-3d/chohan-scene-port';
 
 /** How the stamp of the side the throw fell on is drawn: with a brush, struck in metal, or bent of light. */
@@ -31,7 +31,7 @@ export interface ChohanLighting {
   readonly sideAlpha: number;
 }
 
-export const CHOHAN_LIGHTING: Readonly<Record<ChohanLook, ChohanLighting>> = {
+export const CHOHAN_LIGHTING: Readonly<Record<MinigameLook, ChohanLighting>> = {
   wa: {
     background: 0x0e0905,
     fog: [8, 17],

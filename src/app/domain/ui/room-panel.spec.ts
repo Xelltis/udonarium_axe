@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   CHARACTER_PANELS,
   isStandingRoomPanel,
+  keptRoomPanelName,
   panelLabelKey,
   ROOM_PANELS,
   roomPanelNamed,
@@ -44,19 +45,25 @@ describe('isStandingRoomPanel', () => {
 
   it('refuses a name a panel used to go by, a panel of a character and a name no panel goes by', () => {
     expect(isStandingRoomPanel('aiGm')).toBe(false);
+    expect(isStandingRoomPanel('chohan')).toBe(false);
     expect(isStandingRoomPanel('sheet')).toBe(false);
     expect(isStandingRoomPanel('noSuchPanel')).toBe(false);
   });
 });
 
 describe('roomPanelNamed', () => {
-  it('reads a panel asked for by its own name as that panel, with no half of it meant', () => {
+  it('reads a panel asked for by its own name as that panel, with no part of it meant', () => {
     expect(roomPanelNamed('aiLink')).toEqual({ panel: 'aiLink' });
+    expect(roomPanelNamed('minigames')).toEqual({ panel: 'minigames' });
     expect(roomPanelNamed('chatWindow')).toEqual({ panel: 'chatWindow' });
   });
 
   it('reads the name the game master’s panel used to go by as that half of the AI link panel', () => {
-    expect(roomPanelNamed('aiGm')).toEqual({ panel: 'aiLink', half: 'gm' });
+    expect(roomPanelNamed('aiGm')).toEqual({ panel: 'aiLink', part: 'gm' });
+  });
+
+  it('reads the name the chō-han panel used to go by as that game among the minigames', () => {
+    expect(roomPanelNamed('chohan')).toEqual({ panel: 'minigames', part: 'chohan' });
   });
 
   it('calls every panel of the room, by whichever name, what the panel it asks for is called', () => {
@@ -64,5 +71,20 @@ describe('roomPanelNamed', () => {
       expect(panelLabelKey(name), name).toBe(panelLabelKey(roomPanelNamed(name).panel));
       expect(panelLabelKey(name), name).toEqual(expect.any(String));
     }
+  });
+});
+
+describe('keptRoomPanelName', () => {
+  it('reads a name kept by a panel as it goes by now as that panel, and one it went by before as the panel that took it in', () => {
+    expect(keptRoomPanelName('inventory')).toBe('inventory');
+    expect(keptRoomPanelName('minigames')).toBe('minigames');
+    expect(keptRoomPanelName('chohan')).toBe('minigames');
+    expect(keptRoomPanelName('aiGm')).toBe('aiLink');
+  });
+
+  it('reads no panel from a panel of a character or a name no panel goes by', () => {
+    expect(keptRoomPanelName('sheet')).toBeNull();
+    expect(keptRoomPanelName('noSuchPanel')).toBeNull();
+    expect(keptRoomPanelName('toString')).toBeNull();
   });
 });
