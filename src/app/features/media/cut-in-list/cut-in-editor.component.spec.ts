@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModelNamesService } from '@axe/application/tabletop/model-names.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -29,7 +28,7 @@ describe('CutInEditorComponent', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [CutInEditorComponent],
-      providers: [...TEST_PROVIDERS, { provide: EFFECT_STAGE_LOADER, useValue: () => Promise.resolve(null) }],
+      providers: [...TEST_PROVIDERS],
     }).compileComponents();
 
     const objectStore = TestBed.inject(ObjectStore);

@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
-import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -23,7 +22,7 @@ describe('EffectPresetEditorComponent', () => {
     TestBed.configureTestingModule({
       imports: [EffectPresetEditorComponent],
       // The preview's small stage is left unmade: what is checked is which effect it is given.
-      providers: [...TEST_PROVIDERS, { provide: EFFECT_STAGE_LOADER, useValue: () => Promise.resolve(null) }],
+      providers: [...TEST_PROVIDERS],
     });
     fixture = TestBed.createComponent(EffectPresetEditorComponent);
     change = TestBed.inject(ObjectChangeService);

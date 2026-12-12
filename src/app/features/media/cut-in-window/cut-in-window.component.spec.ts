@@ -1,6 +1,5 @@
 import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -38,7 +37,7 @@ describe('CutInWindowComponent', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [CutInWindowComponent],
-      providers: [...TEST_PROVIDERS, { provide: EFFECT_STAGE_LOADER, useValue: () => Promise.resolve(null) }],
+      providers: [...TEST_PROVIDERS],
     }).compileComponents();
   });
 

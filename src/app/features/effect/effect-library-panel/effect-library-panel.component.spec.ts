@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectFieldService } from '@axe/application/effect/effect-field.service';
-import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { HotbarFillService } from '@axe/application/hotbar/hotbar-fill.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -43,7 +42,7 @@ describe('EffectLibraryPanelComponent', () => {
     TestBed.configureTestingModule({
       imports: [EffectLibraryPanelComponent],
       // The preview's small stage is left unmade: what is checked is which effect it is given.
-      providers: [...TEST_PROVIDERS, { provide: EFFECT_STAGE_LOADER, useValue: () => Promise.resolve(null) }],
+      providers: [...TEST_PROVIDERS],
     });
     fixture = TestBed.createComponent(EffectLibraryPanelComponent);
 
