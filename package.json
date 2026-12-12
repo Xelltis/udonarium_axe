@@ -54,7 +54,7 @@
     "fflate": "^0.8.4",
     "linkify-html": "^4.4.0",
     "linkifyjs": "^4.3.2",
-    "mp4-muxer": "^5.2.2",
+    "mediabunny": "^1.66.7",
     "rxjs": "^7.5.5",
     "three": "0.187.0",
     "tslib": "^2.9.1"
