@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { openFabMenu, openPanel, takeSeat, waitAppReady } from './helpers';
+import { openFabMenu, openPanel, pointOnScene, takeSeat, waitAppReady } from './helpers';
 
 // The chō-han table draws its scene with three.js, which headless Chromium gives WebGL through
 // SwiftShader. The switches are Chromium's own; WebKit refuses to start with them.
@@ -41,9 +41,41 @@ async function chooseDiceStage(page: Page, stage: 'off' | 'frame' | 'table' | 'b
 }
 
 test.describe('the chō-han table on one screen', () => {
+  // One after another in one worker: each test builds the scene in software the moment the panel opens,
+  // and eight of them at once froze every page for longer than a click waits.
+  test.describe.configure({ mode: 'default' });
+
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
     await takeSeat(page, 'GM');
+  });
+
+  test('a round played on the scene: each press of a side stacks the amount, and the cup calls the round', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const panel = await chohanPanel(page);
+    await panel.getByTestId('chohan-shake').click();
+    await panel.getByTestId('chohan-enlarge').click();
+    await expect(panel.getByTestId('chohan-history')).toHaveCount(0);
+    await expect(panel.getByTestId('chohan-stage')).toHaveAttribute('data-drawn', 'true', { timeout: 30_000 });
+    const canvas = panel.getByTestId('chohan-stage-scene');
+
+    const han = await pointOnScene(page, canvas, '半（奇数）', { x: [0.55, 0.95], y: [0.4, 0.8] });
+    await page.mouse.click(han.x, han.y);
+    await page.mouse.click(han.x, han.y);
+    await page.mouse.click(han.x, han.y);
+    await expect(panel.getByTestId('chohan-amount')).toHaveValue('300');
+    await expect(panel.getByTestId('chohan-side-han')).toHaveAttribute('aria-checked', 'true');
+    await page.mouse.click(han.x, han.y, { button: 'right' });
+    await expect(panel.getByTestId('chohan-amount')).toHaveValue('200');
+    await panel.getByTestId('chohan-bet').click();
+    await expect(panel.getByTestId('chohan-bet')).toHaveText('張り直す');
+
+    const cup = await pointOnScene(page, canvas, '壺を開ける（勝負）', { x: [0.3, 0.7], y: [0.15, 0.6] });
+    await page.mouse.click(cup.x, cup.y);
+    await expect(panel.getByTestId('chohan-stage')).toHaveAttribute('data-phase', 'shown');
+    await expect(panel.getByTestId('chohan-called')).toBeVisible();
   });
 
   test('the menu dots the game resources while a round waits for this seat’s bet with the panel closed', async ({

@@ -1114,3 +1114,35 @@ export async function markTarget(page: Page, identifier: string): Promise<void> 
   await expect(menu.locator('li').first()).toBeVisible({ timeout: 7000 });
   await (await revealMenuEntry(page, menu, 'ターゲット', true)).click();
 }
+
+/**
+ * Finds a point of a minigame's scene by the words the pointer shows over it, passing the mouse over a
+ * grid of the part of the canvas given, as a share of its width and height, and gives where it is.
+ */
+export async function pointOnScene(
+  page: Page,
+  canvas: Locator,
+  title: string,
+  within: { readonly x: readonly [number, number]; readonly y: readonly [number, number] }
+): Promise<{ x: number; y: number }> {
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('the scene is not on the screen');
+  const steps = 12;
+  for (let row = 0; row <= steps; row++) {
+    for (let column = 0; column <= steps; column++) {
+      const x = box.x + box.width * (within.x[0] + ((within.x[1] - within.x[0]) * column) / steps);
+      const y = box.y + box.height * (within.y[0] + ((within.y[1] - within.y[0]) * row) / steps);
+      await page.mouse.move(x, y);
+      const shown = await page.evaluate(
+        () =>
+          new Promise<string | null>((resolve) =>
+            requestAnimationFrame(() =>
+              resolve(document.querySelector('[data-testid="minigame-scene-tip"] b')?.textContent?.trim() ?? null)
+            )
+          )
+      );
+      if (shown === title) return { x, y };
+    }
+  }
+  throw new Error(`no point of the scene shows ${title}`);
+}
