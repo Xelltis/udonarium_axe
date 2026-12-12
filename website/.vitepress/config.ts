@@ -250,7 +250,7 @@ export default defineConfig({
           items: [
             { text: 'カード', link: '/manual/cards' },
             { text: 'ダイス', link: '/manual/dice' },
-            { text: '丁半', link: '/manual/chohan' },
+            { text: 'ミニゲーム', link: '/manual/minigame' },
             { text: '共有メモ', link: '/manual/notes' },
             { text: '射程範囲', link: '/manual/range' },
             { text: '物差し', link: '/manual/ruler' },
