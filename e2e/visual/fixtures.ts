@@ -102,6 +102,50 @@ export async function reseedRandom(page: Page, seed = 0x2f6e2b1) {
 }
 
 /**
+ * Presses a button with the browser's source of chance, the one a game of chance throws its dice
+ * from, giving these bytes for that press alone.
+ */
+export async function pressWithChance(page: Page, button: Locator, bytes: readonly number[]) {
+  await page.evaluate((given) => {
+    const real = crypto.getRandomValues.bind(crypto);
+    Object.assign(window, { realRandomValues: real });
+    crypto.getRandomValues = (<T extends ArrayBufferView | null>(array: T): T => {
+      if (array instanceof Uint8Array) given.forEach((byte, i) => (array[i] = byte));
+      return array;
+    }) as typeof crypto.getRandomValues;
+  }, bytes);
+  await button.click();
+  await page.evaluate(() => {
+    crypto.getRandomValues = (
+      window as unknown as { realRandomValues: typeof crypto.getRandomValues }
+    ).realRandomValues;
+  });
+}
+
+/**
+ * Waits until a minigame's scene has drawn and its picture holds from one look to the next, which is
+ * when what it plays has come to rest. The canvas is not read: the scene keeps nothing of a frame once
+ * it has been shown.
+ */
+export async function sceneAtRest(page: Page, stage: Locator) {
+  let last: Buffer | null = null;
+  await expect
+    .poll(
+      async () => {
+        if ((await stage.getAttribute('data-drawn')) !== 'true') return false;
+        const box = await stage.boundingBox();
+        if (!box) return false;
+        const shot = await page.screenshot({ clip: box });
+        const still = last !== null && shot.equals(last);
+        last = shot;
+        return still;
+      },
+      { timeout: 45_000, intervals: [500] }
+    )
+    .toBe(true);
+}
+
+/**
  * Waits for the chat box to be the editor. The plain box is drawn first and put away once the
  * editor has been fetched, and a line filled in as the two change places is lost.
  */

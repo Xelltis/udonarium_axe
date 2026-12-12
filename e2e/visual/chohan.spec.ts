@@ -1,7 +1,7 @@
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import { openPanel } from '../helpers';
-import { becomeGm, prepare, reseedRandom, snap } from './fixtures';
+import { becomeGm, prepare, pressWithChance, reseedRandom, sceneAtRest, snap } from './fixtures';
 
 /*
  * The chō-han table as a throw is shown, in four of its dressings. The clock is left running: the
@@ -19,47 +19,6 @@ const SHOTS = [
   { look: 'pirate', bytes: [2, 4] },
 ] as const;
 
-/**
- * Waits until the scene has drawn and its picture holds from one look to the next, which is when what
- * it plays has come to rest. The canvas is not read: the scene keeps nothing of a frame once it has
- * been shown.
- */
-async function atRest(page: Page, stage: Locator) {
-  let last: Buffer | null = null;
-  await expect
-    .poll(
-      async () => {
-        if ((await stage.getAttribute('data-drawn')) !== 'true') return false;
-        const box = await stage.boundingBox();
-        if (!box) return false;
-        const shot = await page.screenshot({ clip: box });
-        const still = last !== null && shot.equals(last);
-        last = shot;
-        return still;
-      },
-      { timeout: 45_000, intervals: [500] }
-    )
-    .toBe(true);
-}
-
-/** Calls the round with the browser's source of chance giving these bytes for the press alone. */
-async function callWith(page: Page, panel: Locator, bytes: readonly number[]) {
-  await page.evaluate((given) => {
-    const real = crypto.getRandomValues.bind(crypto);
-    Object.assign(window, { realRandomValues: real });
-    crypto.getRandomValues = (<T extends ArrayBufferView | null>(array: T): T => {
-      if (array instanceof Uint8Array) given.forEach((byte, i) => (array[i] = byte));
-      return array;
-    }) as typeof crypto.getRandomValues;
-  }, bytes);
-  await panel.getByTestId('chohan-call').click();
-  await page.evaluate(() => {
-    crypto.getRandomValues = (
-      window as unknown as { realRandomValues: typeof crypto.getRandomValues }
-    ).realRandomValues;
-  });
-}
-
 for (const { look, bytes } of SHOTS) {
   test(`chohan-${look}-shown`, async ({ page }) => {
     await prepare(page);
@@ -71,16 +30,16 @@ for (const { look, bytes } of SHOTS) {
     await panel.getByTestId('chohan-look-button').click();
     await panel.getByTestId(`chohan-look-${look}`).click();
     await expect(panel.getByTestId('chohan-look-list')).toHaveCount(0);
-    await atRest(page, stage);
+    await sceneAtRest(page, stage);
 
     await reseedRandom(page);
     await panel.getByTestId('chohan-shake').click();
     await panel.getByTestId('chohan-bet').click();
     await expect(panel.getByTestId('chohan-bet-row-mine')).toBeVisible();
-    await atRest(page, stage);
-    await callWith(page, panel, bytes);
+    await sceneAtRest(page, stage);
+    await pressWithChance(page, panel.getByTestId('chohan-call'), bytes);
     await expect(panel.getByTestId('chohan-called')).toBeVisible();
-    await atRest(page, stage);
+    await sceneAtRest(page, stage);
 
     const box = await stage.boundingBox();
     expect(box).not.toBeNull();
