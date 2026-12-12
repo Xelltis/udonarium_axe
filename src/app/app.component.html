@@ -150,7 +150,11 @@
   } @error {
     <ng-container appReloadNotice />
   }
-  <hand-drag-ghost></hand-drag-ghost>
+  @defer (when handDrag.card(); prefetch on idle) {
+    <hand-drag-ghost />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <ui-piece-drag-ghost></ui-piece-drag-ghost>
   @if (!mobile.isActive()) {
     <fab-drawer />

@@ -67,6 +67,7 @@ import { BattleCutInStateService } from '@axe/features/battle-cut-in/battle-cut-
 import { DefeatMoveEventHandlerService } from '@axe/features/battle-cut-in/defeat-move-event-handler.service';
 import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/button-guide-event-handler.service';
 import { CardEventHandlerService } from '@axe/features/card/card-event-handler.service';
+import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import { HandDragGhostComponent } from '@axe/features/card/hand-rail/hand-drag-ghost.component';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
 import { CcfoliaRoomImportEventHandlerService } from '@axe/features/ccfolia-room-import/ccfolia-room-import-event-handler.service';
@@ -221,6 +222,8 @@ export class AppComponent {
   protected readonly tableShow = inject(MinigameTableShowService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
+  /** The card carried out of a hand, whose ghost is fetched the first time one is carried. */
+  protected readonly handDrag = inject(HandDragService);
   /** The portraits of the chats docked at an edge, whose stage at the foot of the table is fetched the first time one stands. */
   protected readonly portraitStage = inject(PortraitStageService);
   /** The brush that shapes the ground, whose band is fetched the first time it is taken up. */
