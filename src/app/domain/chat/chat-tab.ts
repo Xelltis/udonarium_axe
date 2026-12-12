@@ -2,7 +2,7 @@ import { emitMessageAdded } from '@axe/core/event/domain-events';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
-import { InnerXml, ObjectSerializer } from '@axe/core/sync/object-serializer';
+import { InnerXml, ObjectSerializer, SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureLookOf } from '@axe/domain/character/picture-look-of';
@@ -395,7 +395,7 @@ export class ChatTab extends ObjectNode implements InnerXml {
    * Reads the tab back, taking a saved identifier as its own so a reserved tab such as the system
    * tab keeps its identity.
    */
-  override parseAttributes(attributes: NamedNodeMap): void {
+  override parseAttributes(attributes: SavedAttributes): void {
     ObjectSerializer.parseAttributes(this.attributes, attributes);
     const persistedIdentifier = this.attributes['identifier'];
     if (typeof persistedIdentifier === 'string' && persistedIdentifier.length > 0) {

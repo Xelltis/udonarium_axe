@@ -1,6 +1,7 @@
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { parseAttributesKeepingIdentifier, toAttributesKeepingIdentifier } from '@axe/core/sync/persisted-identifier';
 import { inlineStampSites } from '@axe/domain/chat/inline-stamp';
@@ -114,7 +115,7 @@ export class BoardScene extends GameObject {
   }
 
   /** Reads the scene back from a save under the identifier written with it. */
-  parseAttributes(attributes: NamedNodeMap): void {
+  parseAttributes(attributes: SavedAttributes): void {
     parseAttributesKeepingIdentifier(this, attributes);
   }
 }

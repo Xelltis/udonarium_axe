@@ -1,6 +1,7 @@
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { parseAttributesKeepingIdentifier, toAttributesKeepingIdentifier } from '@axe/core/sync/persisted-identifier';
 import { readPartyIdentifiers } from '@axe/domain/party/party-membership';
 
@@ -55,7 +56,7 @@ export class Party extends GameObject {
   }
 
   /** Reads the name and colour back from a file, taking up the identifier written with them. */
-  parseAttributes(attributes: NamedNodeMap): void {
+  parseAttributes(attributes: SavedAttributes): void {
     parseAttributesKeepingIdentifier(this, attributes);
   }
 }

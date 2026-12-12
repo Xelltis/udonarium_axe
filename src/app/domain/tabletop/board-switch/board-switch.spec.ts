@@ -12,16 +12,7 @@ import {
 } from '@axe/domain/tabletop/board-switch/board-switch';
 import { defaultSwitchDefinition, newSwitchAction } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-
-/**
- * The attributes of a saved element, as the reader is handed them.
- *
- * Built by hand rather than off an element: happy-dom folds the case of an attribute name away,
- * and the names a switch is saved under have case in them.
- */
-function attributesOf(written: Record<string, string>): NamedNodeMap {
-  return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
-}
+import { savedAttributes } from '@axe/testing/saved-attributes';
 
 describe('BoardSwitch', () => {
   beforeEach(() => TestBed.configureTestingModule({}));
@@ -71,7 +62,7 @@ describe('BoardSwitch', () => {
     const made = new BoardSwitch();
     made.initialize();
 
-    made.parseAttributes(attributesOf({}));
+    made.parseAttributes(savedAttributes({}));
 
     expect(made.def).toEqual(defaultSwitchDefinition());
     expect(made.spent).toBeFalsy();
@@ -83,10 +74,10 @@ describe('BoardSwitch', () => {
     const made = new BoardSwitch();
     made.initialize();
 
-    made.parseAttributes(attributesOf({ spentRound: '' }));
+    made.parseAttributes(savedAttributes({ spentRound: '' }));
     expect(made.lastRound).toBe(-1);
 
-    made.parseAttributes(attributesOf({ spentRound: '3' }));
+    made.parseAttributes(savedAttributes({ spentRound: '3' }));
     expect(made.lastRound).toBe(3);
   });
 

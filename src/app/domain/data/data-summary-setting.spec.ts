@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { DataSummarySetting, readSortKeys, SortOrder, writeSortKeys } from '@axe/domain/data/data-summary-setting';
+import { savedAttributes } from '@axe/testing/saved-attributes';
 
 describe('DataSummarySetting', () => {
   beforeEach(() => {
@@ -119,10 +120,10 @@ describe('DataSummarySetting', () => {
       // attributes go straight to the serializer the way a browser would hand them over.
       const syncData = { folderPaths: [] as string[] };
 
-      ObjectSerializer.parseAttributes(syncData, [
-        { name: 'folderPaths.0', value: '第1話' },
-        { name: 'folderPaths.1', value: '第1話/洞窟' },
-      ] as unknown as NamedNodeMap);
+      ObjectSerializer.parseAttributes(
+        syncData,
+        savedAttributes({ 'folderPaths.0': '第1話', 'folderPaths.1': '第1話/洞窟' })
+      );
 
       expect(syncData.folderPaths).toEqual(['第1話', '第1話/洞窟']);
     });

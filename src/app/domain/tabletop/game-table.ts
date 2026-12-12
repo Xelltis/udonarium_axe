@@ -2,6 +2,7 @@ import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutInMultiDirectionMode } from '@axe/domain/tabletop/cut-in-multi-direction';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
@@ -274,7 +275,7 @@ export class GameTable extends ObjectNode {
   }
 
   /** Reads the table back from a save, with no view shared whatever the file says. */
-  override parseAttributes(attributes: NamedNodeMap) {
+  override parseAttributes(attributes: SavedAttributes) {
     super.parseAttributes(attributes);
     this.attributes[SHARED_VIEW_ATTRIBUTE] = '';
   }

@@ -3,6 +3,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
 import { clamp } from '@axe/core/util/clamp';
@@ -568,7 +569,7 @@ export class GameCharacter extends OwnedTabletopObject {
    * here: then it is a piece of its own, a copy or one brought in again beside itself, and holds no
    * hand. The identifier of a piece that holds none is not read.
    */
-  override parseAttributes(attributes: NamedNodeMap): void {
+  override parseAttributes(attributes: SavedAttributes): void {
     super.parseAttributes(attributes);
     const persisted = takePersistedIdentifierOut(this.attributes);
     if (!this.holdsHand) return;

@@ -4,7 +4,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
-import { ObjectSerializer } from '@axe/core/sync/object-serializer';
+import { ObjectSerializer, SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import {
@@ -418,7 +418,7 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
    * Reads the line back, taking a saved identifier as its own rather than leaving it among the
    * attributes.
    */
-  override parseAttributes(attributes: NamedNodeMap): void {
+  override parseAttributes(attributes: SavedAttributes): void {
     ObjectSerializer.parseAttributes(this.attributes, attributes);
     const persistedId = this.attributes['identifier'];
     if (typeof persistedId === 'string' && persistedId.length > 0) {

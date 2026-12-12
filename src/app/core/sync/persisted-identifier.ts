@@ -1,6 +1,6 @@
 import { Attributes } from '@axe/core/sync/attributes';
 import { GameObject } from '@axe/core/sync/game-object';
-import { ObjectSerializer } from '@axe/core/sync/object-serializer';
+import { ObjectSerializer, SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 
 const IDENTIFIER_ATTRIBUTE = 'identifier';
@@ -42,7 +42,7 @@ export interface KeepIdentifierOptions {
  */
 export function parseAttributesKeepingIdentifier(
   gameObject: GameObject,
-  attributes: NamedNodeMap,
+  attributes: SavedAttributes,
   options: KeepIdentifierOptions = {}
 ): void {
   const context = gameObject.toContext();

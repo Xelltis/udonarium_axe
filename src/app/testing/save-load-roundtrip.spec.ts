@@ -68,6 +68,7 @@ import {
   topDownAdviceOf,
 } from '@axe/domain/tabletop/top-down-look';
 import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
+import { savedAttributes } from '@axe/testing/saved-attributes';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
 
@@ -296,11 +297,6 @@ describe('save and load round trip', () => {
   });
 
   describe('a card shown in a hand', () => {
-    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
-    function attributesOf(written: Record<string, string>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
-    }
-
     it('is saved face up in the hand it is held in, as an older version saves any card', () => {
       const card = Card.create('切り札', 'front.webp', 'back.webp');
       card.toHand('me', 1, true);
@@ -314,9 +310,9 @@ describe('save and load round trip', () => {
 
     it('reads back shown where it was saved shown, and face down where it was saved before there was showing', () => {
       const shown = Card.create('切り札', 'front.webp', 'back.webp');
-      shown.parseAttributes(attributesOf({ state: '0', owner: '', 'location.name': handLocationOf('other') }));
+      shown.parseAttributes(savedAttributes({ state: '0', owner: '', 'location.name': handLocationOf('other') }));
       const held = Card.create('伏せ札', 'front.webp', 'back.webp');
-      held.parseAttributes(attributesOf({ state: '1', owner: '', 'location.name': handLocationOf('other') }));
+      held.parseAttributes(savedAttributes({ state: '1', owner: '', 'location.name': handLocationOf('other') }));
 
       expect([shown.isInAnyHand, shown.isFront, shown.isVisible]).toEqual([true, true, true]);
       expect([held.isInAnyHand, held.isFront, held.isVisible]).toEqual([true, false, false]);
@@ -331,11 +327,6 @@ describe('save and load round trip', () => {
       for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
       store.clearDeleteHistory();
     });
-
-    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
-    function attributesOf(written: Record<string, string | number>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value: `${value}` })) as unknown as NamedNodeMap;
-    }
 
     function holding(identifier: string): GameCharacter {
       const piece = new GameCharacter(identifier);
@@ -400,7 +391,7 @@ describe('save and load round trip', () => {
       const copy = new GameCharacter();
       const fresh = copy.identifier;
 
-      copy.parseAttributes(attributesOf(original.toAttributes()));
+      copy.parseAttributes(savedAttributes(original.toAttributes()));
       copy.initialize();
 
       expect([copy.identifier, copy.holdsHand]).toEqual([fresh, false]);
@@ -501,16 +492,6 @@ describe('save and load round trip', () => {
       expect(xml).toContain('isGrid="true"');
     });
 
-    /**
-     * The attributes of a saved element, as the reader is handed them.
-     *
-     * Built by hand rather than off an element: happy-dom folds the case of an attribute name
-     * away, xml document or not, and every name a room is saved under has case in it.
-     */
-    function attributesOf(written: Record<string, string>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
-    }
-
     it('says a sheer face in the saved room, and nothing of one that is not', () => {
       const plain = Terrain.create('丘', 1, 1, 1, '', '');
       const cliff = Terrain.create('崖', 1, 1, 1, '', '');
@@ -523,7 +504,7 @@ describe('save and load round trip', () => {
     it('leaves a room saved before there were sheer faces with none of them', () => {
       const terrain = Terrain.create('崖', 1, 1, 1, '', '');
 
-      terrain.parseAttributes(attributesOf({ name: '崖', mode: '3' }));
+      terrain.parseAttributes(savedAttributes({ name: '崖', mode: '3' }));
 
       expect(terrain.blocksClimb).toBe(false);
     });
@@ -531,11 +512,11 @@ describe('save and load round trip', () => {
     it('reads a sheer face back as something told apart from the word for it', () => {
       const terrain = Terrain.create('崖', 1, 1, 1, '', '');
 
-      terrain.parseAttributes(attributesOf({ blocksClimb: 'true' }));
+      terrain.parseAttributes(savedAttributes({ blocksClimb: 'true' }));
 
       expect(terrain.blocksClimb).toBe(true);
 
-      terrain.parseAttributes(attributesOf({ blocksClimb: 'false' }));
+      terrain.parseAttributes(savedAttributes({ blocksClimb: 'false' }));
 
       expect(terrain.blocksClimb).toBe(false);
     });
@@ -553,7 +534,7 @@ describe('save and load round trip', () => {
         expect(serializer.toXml(locked)).toContain('doorLocked="1"');
 
         const read = door();
-        read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: '1' }));
+        read.parseAttributes(savedAttributes({ doorStyle: 'swing', doorLocked: '1' }));
 
         expect(read.isDoorLocked).toBe(true);
       });
@@ -561,7 +542,7 @@ describe('save and load round trip', () => {
       it('reads a door saved before doors had locks as unlocked, a locked door’s name and all', () => {
         const read = door();
 
-        read.parseAttributes(attributesOf({ name: '扉（施錠）', doorStyle: 'swing', isDoorOpen: 'false' }));
+        read.parseAttributes(savedAttributes({ name: '扉（施錠）', doorStyle: 'swing', isDoorOpen: 'false' }));
 
         expect(read.isDoorLocked).toBe(false);
       });
@@ -582,7 +563,7 @@ describe('save and load round trip', () => {
       it('reads an empty lock as unlocked', () => {
         const read = door();
 
-        read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: '' }));
+        read.parseAttributes(savedAttributes({ doorStyle: 'swing', doorLocked: '' }));
 
         expect(read.isDoorLocked).toBe(false);
       });
@@ -590,7 +571,7 @@ describe('save and load round trip', () => {
       it('reads a lock written in a way it does not know as unlocked, saved or sent by a peer of another version', () => {
         for (const written of ['true', 'locked', '2', ' 1']) {
           const read = door();
-          read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: written }));
+          read.parseAttributes(savedAttributes({ doorStyle: 'swing', doorLocked: written }));
           expect(read.isDoorLocked).toBe(false);
         }
 
@@ -724,11 +705,6 @@ describe('save and load round trip', () => {
   });
 
   describe('a picture laid on the floor', () => {
-    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
-    function attributesOf(written: Record<string, string>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
-    }
-
     function laid(): FloorPicture {
       const picture = FloorPicture.create('地下牢', 'map-picture', 6, 3);
       picture.location = { name: 'table', x: 150, y: 250 };
@@ -766,7 +742,7 @@ describe('save and load round trip', () => {
     it('reads its turn, its order and its lock back', () => {
       const read = FloorPicture.create('地下牢', 'map-picture', 6, 3);
 
-      read.parseAttributes(attributesOf({ rotate: '30', zindex: '4', isLock: 'true', 'location.name': 'table' }));
+      read.parseAttributes(savedAttributes({ rotate: '30', zindex: '4', isLock: 'true', 'location.name': 'table' }));
 
       expect([read.rotate, read.zindex, read.isLock]).toEqual([30, 4, true]);
     });
@@ -2049,16 +2025,6 @@ describe('save and load round trip', () => {
       vi.restoreAllMocks();
       ImageStorage.instance.images.forEach((image) => ImageStorage.instance.delete(image.identifier));
     });
-
-    /**
-     * The attributes of a saved element, as the reader is handed them.
-     *
-     * Built by hand: happy-dom folds the case of attribute names and refuses dotted ones, and the
-     * legacy map is saved as one dotted attribute per cell.
-     */
-    function savedAttributes(written: Record<string, string>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
-    }
 
     function savedLegacyContent(name: string, width: number, height: number): string {
       return [
