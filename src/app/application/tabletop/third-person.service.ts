@@ -105,10 +105,10 @@ export class ThirdPersonService {
 
   /** The ceilings over the rooms of the roof, drawn while the piece stands under it. */
   private readonly ceilings = computed<readonly TableWorldCap[]>(() => {
-    const roofZ = this.roofOver();
+    if (this.roofOver() === null) return NO_CEILINGS;
     const roof = this.firstPerson.roof();
     const grid = this.firstPerson.grid();
-    return roofZ === null || !roof || !grid ? NO_CEILINGS : firstPersonCeilings(roof, grid, -Infinity);
+    return !roof || !grid ? NO_CEILINGS : firstPersonCeilings(roof, grid, -Infinity);
   });
 
   /** How far back the camera stands now, in table pixels, or null while no piece is followed. */
@@ -197,12 +197,16 @@ export class ThirdPersonService {
     return piece ? this.firstPerson.turnPiece(piece, turn) : Promise.resolve(false);
   }
 
-  /** The height of the roof over the piece, or null where it stands under none. */
+  /**
+   * The height of the roof over the piece, or null where it stands under none. The roof is worked out
+   * only while a piece is followed.
+   */
   private roofOver(): number | null {
     const shown = this.aim();
+    if (!shown) return null;
     const roof = this.firstPerson.roof();
     const grid = this.firstPerson.grid();
-    if (!shown || !roof || !grid) return null;
+    if (!roof || !grid) return null;
     const cell = cellIndexAt(grid, shown.point.x, shown.point.y);
     return cell >= 0 && roof.cells.get(cell) ? roofHeightAt(roof, cell) : null;
   }
