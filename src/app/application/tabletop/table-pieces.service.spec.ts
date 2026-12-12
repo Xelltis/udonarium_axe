@@ -11,6 +11,7 @@ import { TablePiecesService } from '@axe/application/tabletop/table-pieces.servi
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ImageFile } from '@axe/core/storage/image-file';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
@@ -353,6 +354,39 @@ describe('TablePiecesService', () => {
 
     change.notifyChanged(under.identifier);
     expect(parts()[0]).not.toBe(before[0]);
+  });
+
+  it('draws a character again as its own picture comes, and not as the other files come', () => {
+    vi.mocked(TestBed.inject(ImageService).getEmptyOr).mockRestore();
+    const storage = TestBed.inject(ImageStorage);
+    const files = TestBed.inject(ObjectChangeService).fileVersion;
+    const character = GameCharacter.create('騎士', 1, 'blob:knight');
+    character.location = { name: 'table', x: 100, y: 200 };
+    TestBed.inject(PiecePicturesService).show(character.identifier, {
+      url: 'blob:pedestal',
+      widthPx: 50,
+      heightPx: 50,
+    });
+    const parts = () => pieces.sprites().filter((sprite) => sprite.owner === character.identifier);
+    const pictured = () =>
+      parts().some((sprite) => sprite.look.kind === 'picture' && sprite.look.url === 'blob:knight');
+
+    try {
+      const before = parts();
+      expect(before.length).toBeGreaterThan(0);
+      expect(pictured()).toBe(false);
+
+      storage.add('blob:elsewhere');
+      files.update((version) => version + 1);
+      parts().forEach((part, index) => expect(part).toBe(before[index]));
+
+      storage.add('blob:knight');
+      files.update((version) => version + 1);
+      expect(pictured()).toBe(true);
+    } finally {
+      storage.delete('blob:elsewhere');
+      storage.delete('blob:knight');
+    }
   });
 
   it('draws a character no more for a block whose box is no box, as one typed endlessly wide', () => {

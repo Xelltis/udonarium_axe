@@ -1,5 +1,7 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ImageService } from '@axe/application/storage/image.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -66,6 +68,42 @@ describe('ImageService', () => {
 
       expect(service.getEmptyOr(image.identifier)).toBe(image);
       expect(service.getEmptyOr(image)).toBe(image);
+    });
+  });
+
+  describe('urlOf', () => {
+    function filesCome(): void {
+      TestBed.inject(ObjectChangeService).fileVersion.update((version) => version + 1);
+    }
+
+    it('gives nothing for nothing named, or for a picture the storage does not hold', () => {
+      expect(service.urlOf('')).toBe('');
+      expect(service.urlOf('no-such-picture')).toBe('');
+    });
+
+    it('gives where the picture named is read from', () => {
+      expect(service.urlOf(held('blob:drawn').identifier)).toBe('blob:drawn');
+    });
+
+    it('works out again what reads it as the picture comes, and not as other files come', () => {
+      const other = held('blob:other');
+      let reckoned = 0;
+      const read = computed(() => {
+        reckoned++;
+        return service.urlOf('blob:late');
+      });
+
+      expect(read()).toBe('');
+      filesCome();
+      expect(read()).toBe('');
+      expect(reckoned).toBe(1);
+
+      held('blob:late');
+      filesCome();
+
+      expect(read()).toBe('blob:late');
+      expect(reckoned).toBe(2);
+      expect(service.urlOf(other.identifier)).toBe('blob:other');
     });
   });
 });

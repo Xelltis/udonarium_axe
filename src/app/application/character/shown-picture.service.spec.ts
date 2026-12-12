@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ShownPictureService } from '@axe/application/character/shown-picture.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -79,6 +80,39 @@ describe('ShownPictureService', () => {
 
     expect(shown.imageFileOf(body).url).toBe('blob:wyvern');
     expect(looked).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells where the picture the piece shows is read from, following that picture and not the other files', () => {
+    const body = GameCharacter.create('ドラゴン', 2, 'wyvern');
+    const files = TestBed.inject(ObjectChangeService).fileVersion;
+    let reckoned = 0;
+    const url = computed(() => {
+      reckoned++;
+      return shown.urlOf(body);
+    });
+    expect(url()).toBe('');
+
+    picture('dragon');
+    files.update((version) => version + 1);
+    expect(url()).toBe('');
+    expect(reckoned).toBe(1);
+
+    picture('wyvern');
+    files.update((version) => version + 1);
+    expect(url()).toBe('blob:wyvern');
+    expect(reckoned).toBe(2);
+  });
+
+  it('tells where the picture the piece has come to show is read from once the change to it is told of', async () => {
+    const body = GameCharacter.create('ドラゴン', 2, picture('dragon'));
+    picture('wyvern');
+    const url = computed(() => shown.urlOf(body));
+    expect(url()).toBe('blob:dragon');
+
+    body.imageDataElement!.getFirstElementByName('imageIdentifier')!.value = 'wyvern';
+    await noticed();
+
+    expect(url()).toBe('blob:wyvern');
   });
 
   it('works out a piece made again under the same identifier afresh', () => {

@@ -236,23 +236,23 @@ export class Table3dService {
   /**
    * The faces of the board and of the blocks this seat is shown that are not drawn as models (see
    * `TablePiecesService.isBlockShown`): a block nobody gave a picture to is drawn as glass, for a seat
-   * that sees what is hidden alone.
+   * that sees what is hidden alone. Each picture they wear is followed alone (`ImageService.urlOf`),
+   * so the faces are built again as one of those comes, and not as each of the pieces' pictures does.
    */
   private readonly builtFaces = computed(() => {
-    this.objectChange.fileVersion();
     this.objectChange.collectionOf(TableBackgroundLayer.aliasName)();
     this.objectChange.collectionOf(Terrain.aliasName)();
     this.objectChange.trackMyCursor();
     const table = this.tabletop.currentTableMembers();
     for (const layer of table.backgroundLayers) this.objectChange.versionOf(layer.identifier)();
-    const modelled = new Set(this.terrainModels().map((model) => model.owner));
+    const modelled = new Set(this.terrainsDrawnAsModels().map(({ terrain }) => terrain.identifier));
     const terrains = this.tabletop.terrains.filter((terrain) => {
       this.objectChange.versionOf(terrain.identifier)();
       return this.pieces.isBlockShown(terrain) && !modelled.has(terrain.identifier);
     });
     return tableWorldOf(
       table,
-      (identifier) => this.images.getEmptyOr(identifier).url,
+      (identifier) => this.images.urlOf(identifier),
       terrains,
       (terrain) => this.vision.terrainFogCover(terrain),
       this.ground.surface(),
@@ -311,11 +311,11 @@ export class Table3dService {
   /**
    * The blocks this seat may see that are drawn as 3D models, each with its model and where the model
    * is fetched from: all the table's blocks are read through once here, and what is worked out of the
-   * models afterwards reads these alone.
+   * models afterwards reads these alone. Each model is followed alone (`TablePiecesService.modelUrlOf`),
+   * so these are read again as one of them comes, and not as each of the other files does.
    */
   private readonly terrainsDrawnAsModels = computed<readonly { terrain: Terrain; model: PieceModel; url: string }[]>(
     () => {
-      this.objectChange.fileVersion();
       this.objectChange.collectionOf(Terrain.aliasName)();
       this.tabletop.currentTableMembers();
       const drawn: { terrain: Terrain; model: PieceModel; url: string }[] = [];

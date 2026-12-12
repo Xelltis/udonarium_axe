@@ -16,6 +16,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BUNDLED_PIECE_MODELS } from '@axe/core/storage/bundled-models';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -882,6 +883,40 @@ describe('Table3dService', () => {
     expect(scene.world().board?.pictureUrl).toBe(
       TestBed.inject(ImageService).getEmptyOr(TestBed.inject(TabletopService).currentTable.imageIdentifier).url
     );
+  });
+
+  it('builds the faces of a block again as a picture it wears comes, and not as the other files come', () => {
+    const scene = service();
+    const table = new GameTable();
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    const wall = Terrain.create('壁', 1, 1, 2, 'blob:wall-face', 'blob:floor-face');
+    table.appendChild(wall);
+    vi.spyOn(TestBed.inject(TablePiecesService), 'isBlockShown').mockReturnValue(true);
+    const files = TestBed.inject(ObjectChangeService).fileVersion;
+    const storage = TestBed.inject(ImageStorage);
+    const wallFaces = () => scene.world().walls.filter((face) => face.id.startsWith(wall.identifier));
+
+    try {
+      const before = wallFaces();
+      expect(before.length).toBeGreaterThan(0);
+      expect(before.every((face) => face.pictureUrl === '')).toBe(true);
+
+      storage.add('blob:elsewhere');
+      files.update((version) => version + 1);
+      expect(wallFaces()).toEqual(before);
+      expect(wallFaces()[0]).toBe(before[0]);
+
+      storage.add('blob:wall-face');
+      files.update((version) => version + 1);
+      expect(wallFaces().some((face) => face.pictureUrl === 'blob:wall-face')).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+      storage.delete('blob:elsewhere');
+      storage.delete('blob:wall-face');
+      wall.destroy();
+      table.destroy();
+    }
   });
 
   it('hands the engine the grid the page draws, and draws it on the next frame', async () => {

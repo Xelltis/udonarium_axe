@@ -212,10 +212,7 @@ export class TablePiecesService {
   });
 
   private readonly modelDrawing = this.drawingOf<GameCharacter, TableWorldModel, ModelLook>({
-    look: () => {
-      this.objectChange.fileVersion();
-      return this.modelLook();
-    },
+    look: () => this.modelLook(),
     shown: (character) => {
       const model = pieceModelOf(character);
       if (!model) return false;
@@ -434,7 +431,6 @@ export class TablePiecesService {
   private drawnAsModel(terrain: Terrain): boolean {
     const model = pieceModelOf(terrain);
     if (!model) return false;
-    this.objectChange.fileVersion();
     return this.modelUrlOf(model.identifier) !== '';
   }
 
@@ -488,8 +484,27 @@ export class TablePiecesService {
     return this.motionFiles.givenTo(identifier);
   }
 
-  /** Where the bytes of a model held here in full are read from, or nothing for one not held. */
+  private readonly followedModels = new Map<string, Signal<string>>();
+
+  /**
+   * Where the bytes of a model held here in full are read from, or nothing for one not held. Read in a
+   * signal's reckoning, it follows that model alone: what is drawn from it is drawn again as the model
+   * comes, and not as each of the other files of a room being loaded comes.
+   */
   modelUrlOf(identifier: string): string {
+    let url = this.followedModels.get(identifier);
+    if (!url) {
+      url = computed(() => {
+        this.objectChange.fileVersion();
+        return this.heldModelUrlOf(identifier);
+      });
+      this.followedModels.set(identifier, url);
+    }
+    url();
+    return this.heldModelUrlOf(identifier);
+  }
+
+  private heldModelUrlOf(identifier: string): string {
     const model = this.modelStorage.get(identifier);
     return model?.isReady ? model.url : '';
   }
@@ -635,7 +650,6 @@ export class TablePiecesService {
     look: () => {
       this.objectChange.collectionOf(WhiteBoard.aliasName)();
       this.objectChange.collectionOf(Terrain.aliasName)();
-      this.objectChange.fileVersion();
       this.objectChange.networkVersion();
       this.myUserId();
       return this.characterLook();
@@ -645,9 +659,7 @@ export class TablePiecesService {
       const model = pieceModelOf(character);
       return drawCharacter(character, place, look, {
         pedestal: this.pictures.pageOf(character.identifier),
-        picture:
-          this.partPictures.pictureOf(character) ??
-          this.pictures.sized(this.pictures.urlOf(this.shownPicture.imageFileOf(character))),
+        picture: this.partPictures.pictureOf(character) ?? this.pictures.sized(this.shownPicture.urlOf(character)),
         lean: look.mode2d || !place.onFloor ? null : this.leanUnder(character, look.gridSize, place),
         modelled: !!model && place.onFloor && this.modelUrlOf(model.identifier) !== '',
         pictureLook: this.pictureLookShown(character),

@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,6 +40,34 @@ describe('PictureSizeService', () => {
 
     expect(sizes.version()).toBe(version + 1);
     expect(sizes.sizeOf('blob:picture')).toEqual({ width: 40, height: 30 });
+  });
+
+  it('works out again what reads a picture’s size as that picture comes, and not as another does', async () => {
+    let reckoned = 0;
+    const read = computed(() => {
+      reckoned++;
+      return sizes.sizeOf('blob:late');
+    });
+    expect(read()).toBeNull();
+    await Promise.resolve();
+    expect(read()).toEqual({ width: 40, height: 30 });
+
+    sizes.sizeOf('blob:other');
+    await Promise.resolve();
+
+    expect(read()).toEqual({ width: 40, height: 30 });
+    expect(reckoned).toBe(2);
+  });
+
+  it('tells what asked of a picture that it came, even where so many others were asked about since that it is not kept', async () => {
+    const read = computed(() => sizes.sizeOf('blob:first'));
+    expect(read()).toBeNull();
+    for (let i = 0; i < 600; i++) sizes.sizeOf(`blob:crowd-${i}`);
+    await Promise.resolve();
+    expect(read()).toBeNull();
+    await Promise.resolve();
+
+    expect(read()).toEqual({ width: 40, height: 30 });
   });
 
   it('loads a picture once however often it is asked about, and knows nothing of one that never comes', async () => {
