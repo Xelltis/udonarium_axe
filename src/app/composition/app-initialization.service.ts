@@ -43,6 +43,7 @@ import { Config } from '@axe/domain/peer/config';
 import { DEFAULT_CURSOR_IMAGE_IDENTIFIER, DEFAULT_CURSOR_NAME, PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { normalizePeerRole } from '@axe/domain/peer/peer-role';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
+import { SICBO_TABLE_IDENTIFIER, SicboTable } from '@axe/domain/sicbo/sicbo-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { VN_STAGE_IDENTIFIER, VnStage } from '@axe/domain/visual-novel/vn-stage';
@@ -181,6 +182,9 @@ export class AppInitializationService {
 
     const chohan = new ChohanTable(CHOHAN_TABLE_IDENTIFIER);
     chohan.initialize();
+
+    const sicbo = new SicboTable(SICBO_TABLE_IDENTIFIER);
+    sicbo.initialize();
 
     const reloadCheck = new ReloadCheck('ReloadCheck');
     reloadCheck.initialize();

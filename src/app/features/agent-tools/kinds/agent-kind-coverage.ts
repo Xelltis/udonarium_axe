@@ -115,6 +115,10 @@ export const AGENT_KIND_COVERAGE: Readonly<Record<string, AgentKindCoverage>> = 
     by: 'none',
     why: 'A game of chance the people at the table play between themselves while they wait, kept out of the session and its saves.',
   },
+  'sicbo-table': {
+    by: 'none',
+    why: 'A game of chance the people at the table play between themselves while they wait, kept out of the session and its saves.',
+  },
   'reload-check': {
     by: 'none',
     why: 'The question asked before a room is loaded over this one, answered by the person.',

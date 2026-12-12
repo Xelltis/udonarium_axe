@@ -1,14 +1,15 @@
 import { isUnrecordedAlias, recordedSyncData } from '@axe/domain/replay/replay-unrecorded';
 
 describe('what a recording keeps out', () => {
-  it('keeps out the chō-han table altogether, and nothing else', () => {
+  it('keeps out the tables of the minigames altogether, and nothing else', () => {
     expect(isUnrecordedAlias('chohan-table')).toBe(true);
+    expect(isUnrecordedAlias('sicbo-table')).toBe(true);
     expect(isUnrecordedAlias('character')).toBe(false);
     expect(isUnrecordedAlias('PeerCursor')).toBe(false);
   });
 
-  it("keeps a seat's bet out of its cursor and leaves the rest", () => {
-    const cursor = { name: 'アリス', chohanBet: '{"r":"r1"}', role: 'pl' };
+  it("keeps a seat's bets out of its cursor and leaves the rest", () => {
+    const cursor = { name: 'アリス', chohanBet: '{"r":"r1"}', sicboBets: '{"r":"r2"}', role: 'pl' };
 
     expect(recordedSyncData('PeerCursor', cursor)).toEqual({ name: 'アリス', role: 'pl' });
     expect(cursor.chohanBet).toBe('{"r":"r1"}');

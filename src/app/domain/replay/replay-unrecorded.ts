@@ -2,10 +2,10 @@
  * Kinds of synced thing a recording keeps out altogether: pastimes between the people at the table,
  * which are no part of the session it records.
  */
-const UNRECORDED_ALIASES: ReadonlySet<string> = new Set(['chohan-table']);
+const UNRECORDED_ALIASES: ReadonlySet<string> = new Set(['chohan-table', 'sicbo-table']);
 
 /** Fields a recording keeps out of the kinds it does record, for the same reason. */
-const UNRECORDED_FIELDS: Readonly<Record<string, readonly string[]>> = { PeerCursor: ['chohanBet'] };
+const UNRECORDED_FIELDS: Readonly<Record<string, readonly string[]>> = { PeerCursor: ['chohanBet', 'sicboBets'] };
 
 /** Whether a recording keeps out every change to this kind of synced thing. */
 export function isUnrecordedAlias(aliasName: string): boolean {
