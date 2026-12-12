@@ -1,5 +1,5 @@
 import { ApplicationRef } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService as ObjectChangeServiceForSpec } from '@axe/application/sync/object-change.service';
@@ -301,7 +301,7 @@ describe('TerrainComponent', () => {
       expect(rotationDisabledFor2dTerrain(false)).toBe(false);
       expect(rotationDisabledFor2dTerrain(false, false)).toBe(false);
       expect(rotationDisabledFor2dTerrain(false, false, true)).toBe(false);
-      await fixture.whenStable();
+      for (const block of await fixture.getDeferBlocks()) await block.render(DeferBlockState.Complete);
       expect(fixture.nativeElement.querySelector('turn-frame')).toBeTruthy();
     });
 
