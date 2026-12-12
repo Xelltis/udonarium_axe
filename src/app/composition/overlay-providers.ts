@@ -4,7 +4,7 @@ import {
   CARD_STACK_LIST_COMPONENT,
   CHAT_PORTRAIT_COMPONENT,
   CONFIRM_DIALOG_LOADER,
-  CONTEXT_MENU_COMPONENT,
+  CONTEXT_MENU_LOADER,
   FOUR_WAY_RADIAL_MENU_LOADER,
   LOAD_FAILURE_NOTICE,
   MODAL_FRAME_COMPONENT,
@@ -15,7 +15,6 @@ import { ReloadNoticeService } from '@axe/application/ui/reload-notice.service';
 import { CardStackListImageComponent } from '@axe/features/card/card-stack-list-img/card-stack-list-img.component';
 import { ChatPortraitImageComponent } from '@axe/features/chat/chat-portrait-img/chat-portrait-img.component';
 import { BottomSheetComponent } from '@axe/ui/components/bottom-sheet/bottom-sheet.component';
-import { ContextMenuComponent } from '@axe/ui/components/context-menu/context-menu.component';
 import { ModalComponent } from '@axe/ui/components/modal/modal.component';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
 import { TOOLTIP_PANEL_LOADER } from '@axe/ui/directives/tooltip.directive';
@@ -34,7 +33,6 @@ export const OVERLAY_PROVIDERS: Provider[] = [
   { provide: CHAT_PORTRAIT_COMPONENT, useValue: ChatPortraitImageComponent },
   { provide: CARD_STACK_LIST_COMPONENT, useValue: CardStackListImageComponent },
   { provide: MODAL_FRAME_COMPONENT, useValue: ModalComponent },
-  { provide: CONTEXT_MENU_COMPONENT, useValue: ContextMenuComponent },
   { provide: BOTTOM_SHEET_FRAME_COMPONENT, useValue: BottomSheetComponent },
   {
     provide: CONFIRM_DIALOG_LOADER,
@@ -58,6 +56,18 @@ export const OVERLAY_PROVIDERS: Provider[] = [
           .get(ReloadNoticeService)
           .noticingFailure(() =>
             import('@axe/ui/components/panel-dock-layer/panel-docker').then((m) => injector.get(m.PanelDocker))
+          )();
+    },
+  },
+  {
+    provide: CONTEXT_MENU_LOADER,
+    useFactory: () => {
+      const injector = inject(Injector);
+      return () =>
+        injector
+          .get(ReloadNoticeService)
+          .noticingFailure(() =>
+            import('@axe/ui/components/context-menu/context-menu.component').then((m) => m.ContextMenuComponent)
           )();
     },
   },

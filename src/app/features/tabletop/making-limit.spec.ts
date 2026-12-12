@@ -215,7 +215,7 @@ describe('every way a thing is made on the table, where the room offers players 
       createComponent: () => ({ injector: { get: () => shown }, onDestroy: () => undefined }),
     };
     (TestBed.inject(ContextMenuService) as unknown as { openComponent: (...args: unknown[]) => void }).openComponent(
-      null,
+      class {},
       { x: 1, y: 1 },
       menu.actions,
       menu.radialGroups ?? [],

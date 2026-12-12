@@ -7,12 +7,34 @@ import {
   ContextMenuSeparator,
   ContextMenuService,
 } from '@axe/application/ui/context-menu.service';
-import { FOUR_WAY_RADIAL_MENU_LOADER } from '@axe/application/ui/overlay-components';
+import { CONTEXT_MENU_LOADER, FOUR_WAY_RADIAL_MENU_LOADER } from '@axe/application/ui/overlay-components';
+
+class PlainMenuStub {}
+
+/** A place to put a menu that records what was put there, and what each menu shown was told. */
+function placeForMenus(): { createComponent: ReturnType<typeof vi.fn>; shown: { title: string }[] } {
+  const shown: { title: string }[] = [];
+  return {
+    shown,
+    createComponent: vi.fn(() => {
+      const told = { position: { x: 0, y: 0 }, title: '' };
+      shown.push(told);
+      return { injector: { get: () => told }, onDestroy: () => undefined, destroy: () => undefined };
+    }),
+    injector: {},
+  } as unknown as { createComponent: ReturnType<typeof vi.fn>; shown: { title: string }[] };
+}
+
+/** Lets a fetch already answered hand its answer on. */
+async function arrived(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+}
 
 describe('ContextMenuService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [ContextMenuService],
+      providers: [ContextMenuService, { provide: CONTEXT_MENU_LOADER, useValue: () => Promise.resolve(PlainMenuStub) }],
     });
   });
 
@@ -21,42 +43,89 @@ describe('ContextMenuService', () => {
   }));
 
   describe('a guest', () => {
-    /** A place to put a menu that only records that one was asked for. */
-    function placeForMenus(): { createComponent: ReturnType<typeof vi.fn> } {
-      return {
-        createComponent: vi.fn(() => {
-          throw new Error('menu asked for');
-        }),
-        injector: { get: () => class PlainMenuStub {} },
-      } as { createComponent: ReturnType<typeof vi.fn> };
-    }
-
     beforeEach(() => {
       vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
     });
 
     afterEach(() => vi.restoreAllMocks());
 
-    it('is opened no ordinary menu', () => {
+    it('is opened no ordinary menu', async () => {
       const place = placeForMenus();
 
       TestBed.inject(ContextMenuService).open({ x: 1, y: 1 }, [{ name: 'a' }], undefined, {
         parentViewContainerRef: place as unknown as ViewContainerRef,
       });
+      await arrived();
 
       expect(place.createComponent).not.toHaveBeenCalled();
     });
 
-    it('is opened a menu that says it is fit for a guest', () => {
+    it('is opened a menu that says it is fit for a guest', async () => {
       const place = placeForMenus();
 
-      expect(() =>
-        TestBed.inject(ContextMenuService).open({ x: 1, y: 1 }, [{ name: 'a' }], undefined, {
-          parentViewContainerRef: place as unknown as ViewContainerRef,
-          forGuests: true,
-        })
-      ).toThrow('menu asked for');
+      TestBed.inject(ContextMenuService).open({ x: 1, y: 1 }, [{ name: 'a' }], undefined, {
+        parentViewContainerRef: place as unknown as ViewContainerRef,
+        forGuests: true,
+      });
+      await arrived();
+
       expect(place.createComponent).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('the plain menu', () => {
+    function openIn(service: ContextMenuService, place: ReturnType<typeof placeForMenus>, title: string): void {
+      service.open({ x: 1, y: 1 }, [{ name: 'a' }], title, {
+        parentViewContainerRef: place as unknown as ViewContainerRef,
+        forGuests: true,
+      });
+    }
+
+    it('is fetched the first time a menu opens, and kept for the next, which opens at once', async () => {
+      const load = vi.fn(() => Promise.resolve(PlainMenuStub));
+      TestBed.overrideProvider(CONTEXT_MENU_LOADER, { useValue: load });
+      const service = TestBed.inject(ContextMenuService);
+      const place = placeForMenus();
+
+      openIn(service, place, 'first');
+      expect(place.createComponent).not.toHaveBeenCalled();
+      await arrived();
+
+      expect(place.createComponent).toHaveBeenCalledTimes(1);
+      expect(place.createComponent.mock.calls[0][0]).toBe(PlainMenuStub);
+      expect(place.shown.map((menu) => menu.title)).toEqual(['first']);
+
+      openIn(service, place, 'next');
+
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(place.shown.map((menu) => menu.title)).toEqual(['first', 'next']);
+    });
+
+    it('opens no menu that arrives after it was closed, and only the last of those asked for meanwhile', async () => {
+      const service = TestBed.inject(ContextMenuService);
+      const place = placeForMenus();
+
+      openIn(service, place, 'closed');
+      service.close();
+      await arrived();
+      expect(place.createComponent).not.toHaveBeenCalled();
+
+      const again = TestBed.runInInjectionContext(() => new ContextMenuService());
+      openIn(again, place, 'earlier');
+      openIn(again, place, 'later');
+      await arrived();
+
+      expect(place.shown.map((menu) => menu.title)).toEqual(['later']);
+    });
+
+    it('opens nothing where it cannot be fetched', async () => {
+      TestBed.overrideProvider(CONTEXT_MENU_LOADER, { useValue: () => Promise.reject(new Error('gone')) });
+      const place = placeForMenus();
+
+      openIn(TestBed.inject(ContextMenuService), place, 'lost');
+      await arrived();
+
+      expect(place.createComponent).not.toHaveBeenCalled();
     });
   });
 
@@ -103,8 +172,6 @@ describe('ContextMenuService', () => {
   });
 
   describe('entries marked with what they write', () => {
-    class FourWayMenuStub {}
-
     /** What a menu opened with these entries and groups shows, as the menu it opens reads them. */
     function shownFrom(
       actions: ContextMenuAction[],
@@ -113,11 +180,11 @@ describe('ContextMenuService', () => {
       const shown = { position: { x: 0, y: 0 }, actions: [] as ContextMenuAction[], radialGroups: [] };
       const place = {
         length: 0,
-        injector: { get: () => FourWayMenuStub },
+        injector: {},
         createComponent: () => ({ injector: { get: () => shown }, onDestroy: () => undefined }),
       };
       (TestBed.inject(ContextMenuService) as unknown as { openComponent: (...args: unknown[]) => void }).openComponent(
-        null,
+        PlainMenuStub,
         { x: 1, y: 1 },
         actions,
         radialGroups,
@@ -195,12 +262,12 @@ describe('ContextMenuService', () => {
         injector: { get: () => ({ position: { x: 0, y: 0 } }) },
         onDestroy: () => undefined,
       }));
-      const place = { length: 0, injector: { get: () => FourWayMenuStub }, createComponent: opened };
+      const place = { length: 0, injector: {}, createComponent: opened };
       const open = (actions: ContextMenuAction[], radialGroups: ContextMenuRadialGroup[]) =>
         (
           TestBed.inject(ContextMenuService) as unknown as { openComponent: (...args: unknown[]) => void }
         ).openComponent(
-          null,
+          PlainMenuStub,
           { x: 1, y: 1 },
           actions,
           radialGroups,

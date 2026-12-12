@@ -39,8 +39,8 @@ export const MODAL_FRAME_COMPONENT = new InjectionToken<Type<ContentFrame> | nul
   factory: () => null,
 });
 
-/** The plain context menu. */
-export const CONTEXT_MENU_COMPONENT = new InjectionToken<Type<unknown> | null>('CONTEXT_MENU_COMPONENT', {
+/** Fetches the plain context menu. */
+export const CONTEXT_MENU_LOADER = new InjectionToken<(() => Promise<Type<unknown>>) | null>('CONTEXT_MENU_LOADER', {
   providedIn: 'root',
   factory: () => null,
 });
