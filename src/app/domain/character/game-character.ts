@@ -774,22 +774,27 @@ export class GameCharacter extends OwnedTabletopObject {
    * Makes the sheet follow the section, group and field shape the character sheet expects.
    *
    * Loose fields sitting directly in a section are wrapped in generated `基本` groups, and a group
-   * nested more than two levels deep is lifted out into its section.
+   * nested more than two levels deep is lifted out into its section. The detail, and each section and
+   * group, is told of as changed only where something under it was changed, as a sheet already in
+   * shape, read again with every file of a room brought in, sends nothing to the room.
    */
   normalizeDetailDataElementHierarchy(): void {
     const detail = this.detailDataElement;
     if (!detail) return;
 
+    let changed = false;
     for (const section of [...detail.children]) {
-      this.ensureFieldRole(section, DataElementRole.SECTION);
-      this.normalizeSectionElement(section);
+      if (this.ensureFieldRole(section, DataElementRole.SECTION)) changed = true;
+      if (this.normalizeSectionElement(section)) changed = true;
     }
-    detail.update();
+    if (changed) detail.update();
   }
 
-  private normalizeSectionElement(section: DataElement): void {
+  /** Puts a section in shape, telling of it as changed where anything was; whether anything was. */
+  private normalizeSectionElement(section: DataElement): boolean {
     let generatedGroupCount = 0;
     let currentGeneratedGroup: DataElement | null = null;
+    let changed = false;
 
     for (const child of [...section.children]) {
       if (this.shouldWrapSectionChildAsField(child)) {
@@ -802,31 +807,37 @@ export class GameCharacter extends OwnedTabletopObject {
         }
         this.ensureFieldRole(child, DataElementRole.FIELD);
         currentGeneratedGroup.appendChild(child);
+        changed = true;
       } else {
         currentGeneratedGroup = null;
-        this.ensureFieldRole(child, DataElementRole.GROUP);
-        this.normalizeGroupElement(child, section);
+        if (this.ensureFieldRole(child, DataElementRole.GROUP)) changed = true;
+        if (this.normalizeGroupElement(child, section)) changed = true;
       }
     }
-    section.update();
+    if (changed) section.update();
+    return changed;
   }
 
-  private normalizeGroupElement(group: DataElement, parentSection: DataElement, groupDepth: number = 1): void {
+  /** Puts a group in shape, telling of it as changed where anything was; whether anything was. */
+  private normalizeGroupElement(group: DataElement, parentSection: DataElement, groupDepth: number = 1): boolean {
     let insertionTarget = group;
+    let changed = false;
 
     for (const child of [...group.children]) {
       if (child.children.length > 0 && child.fieldRole !== DataElementRole.FIELD) {
-        this.ensureFieldRole(child, DataElementRole.GROUP);
-        this.normalizeGroupElement(child, parentSection, groupDepth + 1);
+        if (this.ensureFieldRole(child, DataElementRole.GROUP)) changed = true;
+        if (this.normalizeGroupElement(child, parentSection, groupDepth + 1)) changed = true;
         if (groupDepth >= GameCharacter.MAX_DETAIL_GROUP_DEPTH) {
           this.insertElementAfter(child, insertionTarget, parentSection);
           insertionTarget = child;
+          changed = true;
         }
-      } else {
-        this.ensureFieldRole(child, DataElementRole.FIELD);
+      } else if (this.ensureFieldRole(child, DataElementRole.FIELD)) {
+        changed = true;
       }
     }
-    group.update();
+    if (changed) group.update();
+    return changed;
   }
 
   private shouldWrapSectionChildAsField(child: DataElement): boolean {
@@ -880,8 +891,11 @@ export class GameCharacter extends OwnedTabletopObject {
     );
   }
 
-  private ensureFieldRole(element: DataElement, role: DataElementRoleValue): void {
-    if (element.getAttribute(DataElementAttribute.ROLE) !== role) element.setFieldRole(role);
+  /** Gives an element the role, where it has another; whether it had another. */
+  private ensureFieldRole(element: DataElement, role: DataElementRoleValue): boolean {
+    if (element.getAttribute(DataElementAttribute.ROLE) === role) return false;
+    element.setFieldRole(role);
+    return true;
   }
 
   private insertElementAfter(element: DataElement, targetElement: DataElement, parentElement: DataElement): void {

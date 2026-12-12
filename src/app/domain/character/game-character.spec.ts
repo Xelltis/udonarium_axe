@@ -366,6 +366,8 @@ describe('GameCharacter', () => {
   });
 
   describe('detail data hierarchy migration', () => {
+    afterEach(() => vi.restoreAllMocks());
+
     it('reads a field directly under a section into the basic group', () => {
       character.createDataElements();
       const detail = character.detailDataElement!;
@@ -385,6 +387,34 @@ describe('GameCharacter', () => {
       expect(group.children.map((child) => child.name)).toEqual(['A', 'B']);
       expect(fieldA.fieldRole).toBe(DataElementRole.FIELD);
       expect(fieldB.fieldRole).toBe(DataElementRole.FIELD);
+    });
+
+    it('tells of nothing as changed for a sheet already in shape, as every file of a room brought in reads it again', () => {
+      character.createDataElements();
+      character.addExtendData();
+      const told = vi.spyOn(DataElement.prototype, 'update');
+
+      character.addExtendData();
+
+      expect(told).not.toHaveBeenCalled();
+    });
+
+    it('tells of the section it changes as changed, and the detail over it, and none it leaves alone', () => {
+      character.createDataElements();
+      character.addExtendData();
+      const detail = character.detailDataElement!;
+      const kept = detail.children[0];
+      const section = DataElement.create('旧セクション', '', { role: DataElementRole.SECTION });
+      detail.appendChild(section);
+      section.appendChild(DataElement.create('A', '1'));
+      const told = vi.spyOn(DataElement.prototype, 'update');
+
+      character.normalizeDetailDataElementHierarchy();
+
+      const changed = told.mock.contexts as DataElement[];
+      expect(changed).toContain(section);
+      expect(changed).toContain(detail);
+      expect(changed).not.toContain(kept);
     });
 
     it('keeps the order when groups and fields are mixed', () => {
