@@ -13,7 +13,11 @@ export interface ObjectContext {
 }
 
 export class GameObject {
-  /** Called after every update() invocation. Set externally (e.g. object-event-extension.ts) to hook local change notifications. */
+  /**
+   * Called as a change made here goes out to the room: after every update(), and as an object is put
+   * in the store to be sent. Set externally (object-event-extension.ts) to tell of the change here,
+   * as it is made: hearing the send back tells nothing again.
+   */
   static onUpdate: ((object: GameObject) => void) | null = null;
 
   private context: ObjectContext = {

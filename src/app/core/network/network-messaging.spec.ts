@@ -3,6 +3,7 @@ import { Network } from '@axe/core/network/network';
 import {
   EventContext,
   LOCAL_ONLY_EVENTS,
+  localDispatch,
   NetworkMessage,
   networkMessage$,
   receiveEvents,
@@ -100,6 +101,15 @@ describe('receiveEvents', () => {
     receiveEvents([event('UPDATE_GAME_OBJECT', '???')]);
 
     expect(received.map((message) => message.isSendFromSelf)).toEqual([true, false]);
+  });
+
+  it('marks as heard back the events of this device handed back to it from its send queue, and no others', () => {
+    receiveEvents([event('UPDATE_GAME_OBJECT', Network.peerId)], true);
+    receiveEvents([event('UPDATE_GAME_OBJECT', Network.peerId)]);
+    receiveEvents([event('UPDATE_GAME_OBJECT', 'peer-a')]);
+    localDispatch('UPDATE_GAME_OBJECT', { identifier: 'card-1', aliasName: 'card' });
+
+    expect(received.map((message) => message.isEcho ?? false)).toEqual([true, false, false, false]);
   });
 
   it('delivers the rest of a container, in order, after a listener throws on one of its events', () => {

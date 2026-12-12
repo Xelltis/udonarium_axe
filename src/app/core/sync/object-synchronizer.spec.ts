@@ -134,23 +134,84 @@ describe('ObjectSynchronizer', () => {
       );
     });
 
-    it('tells an update of its own heard back as its own, though its peer has been renamed since it went out', async () => {
-      ObjectSynchronizer.instance.initialize();
-      const piece = new GameObject('own-piece');
-      ObjectStore.instance.add(piece, false);
-      const sent = piece.toContext();
-      vi.spyOn(Network, 'peerId', 'get').mockReturnValue('renamed');
+    /** Whether each change told of the object was told as this seat's own, in the order told. */
+    const heardOf = (identifier: string) => {
       const heard: boolean[] = [];
       const off = objectChanged$.subscribe((event) => {
-        if (event.identifier === 'own-piece') heard.push(event.isSendFromSelf);
+        if (event.identifier === identifier) heard.push(event.isSendFromSelf);
       });
+      return { heard, off };
+    };
 
-      receiveEvents([{ eventName: 'UPDATE_GAME_OBJECT', data: sent, sendFrom: '???' }], true);
+    /** The last context the spied send sent of the object. */
+    const lastSentOf = (send: MockInstance<Network['send']>, identifier: string) =>
+      send.mock.calls
+        .map(([context]) => context as { eventName: string; data: { identifier: string } })
+        .filter((context) => context.eventName === 'UPDATE_GAME_OBJECT' && context.data.identifier === identifier)
+        .at(-1)!.data;
+
+    it('tells a change of its own once, as its own, as it is made, and not again as it is heard back, though its peer has been renamed since it went out', async () => {
+      ObjectSynchronizer.instance.initialize();
+      const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => {});
+      const piece = new GameObject('own-piece');
+      ObjectStore.instance.add(piece, false);
+      const { heard, off } = heardOf('own-piece');
+
+      piece.update();
+      await Promise.resolve();
+      vi.spyOn(Network, 'peerId', 'get').mockReturnValue('renamed');
+      receiveEvents([{ eventName: 'UPDATE_GAME_OBJECT', data: lastSentOf(send, 'own-piece'), sendFrom: '???' }], true);
       await Promise.resolve();
       off();
       ObjectStore.instance.delete(piece, false);
 
       expect(heard).toEqual([true]);
+    });
+
+    it('tells an object it puts in the store to send of as changed at once, and not again as the send is heard back', async () => {
+      ObjectSynchronizer.instance.initialize();
+      const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => {});
+      const { heard, off } = heardOf('sent-piece');
+      const piece = new GameObject('sent-piece');
+
+      ObjectStore.instance.add(piece);
+      await Promise.resolve();
+      receiveEvents([{ eventName: 'UPDATE_GAME_OBJECT', data: lastSentOf(send, 'sent-piece'), sendFrom: '???' }], true);
+      await Promise.resolve();
+      off();
+      ObjectStore.instance.delete(piece, false);
+
+      expect(heard).toEqual([true]);
+    });
+
+    it('tells of an object again as this seat dispatches its update to itself alone, as a table drawn again by hand is', async () => {
+      ObjectSynchronizer.instance.initialize();
+      const piece = new GameObject('redrawn-piece');
+      ObjectStore.instance.add(piece, false);
+      const { heard, off } = heardOf('redrawn-piece');
+
+      localDispatch('UPDATE_GAME_OBJECT', piece.toContext());
+      await Promise.resolve();
+      off();
+      ObjectStore.instance.delete(piece, false);
+
+      expect(heard).toEqual([true]);
+    });
+
+    it("tells of an update a peer sends as that peer's", async () => {
+      ObjectSynchronizer.instance.initialize();
+      const piece = new GameObject('their-piece');
+      ObjectStore.instance.add(piece, false);
+      const { heard, off } = heardOf('their-piece');
+
+      receiveEvents([
+        { eventName: 'UPDATE_GAME_OBJECT', data: { ...piece.toContext(), majorVersion: 7 }, sendFrom: 'peer-a' },
+      ]);
+      await Promise.resolve();
+      off();
+      ObjectStore.instance.delete(piece, false);
+
+      expect(heard).toEqual([false]);
     });
   });
 

@@ -274,13 +274,16 @@ export class ObjectSynchronizer {
   /**
    * Takes an update: into the object held, which is told as changed, or as a new object, unless it
    * was deleted here, or this seat is waiting on the room server's answer about it. A seat's own
-   * update heard back is told as its own however its peer is called by now.
+   * update is told as its own however its peer is called by now. One of its own sends heard back
+   * from its send queue tells nothing of an object held: that change was told here as it was made
+   * (`GameObject.onUpdate`), and telling it again would work out all that follows it again.
    */
   private takeUpdate(msg: NetworkMessage<ObjectContext>): void {
     const context = msg.data;
     const origin = msg.isSendFromSelf ? Network.peerId : msg.sendFrom;
     let object: GameObject | null = ObjectStore.instance.get(context.identifier);
     if (object) {
+      if (msg.isEcho) return;
       if (!msg.isSendFromSelf) object = this.updateObject(object, context);
       markForChanged(object, origin);
     } else if (ObjectStore.instance.isDeleted(context.identifier)) {

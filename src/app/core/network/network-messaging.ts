@@ -15,6 +15,11 @@ export interface NetworkMessage<T = unknown> {
   data: T;
   sendFrom: string;
   isSendFromSelf: boolean;
+  /**
+   * Whether this is a send of this device heard back from its own send queue, as every broadcast
+   * is, rather than one from a peer or one dispatched here alone.
+   */
+  isEcho?: boolean;
 }
 
 export const networkMessage$ = new EventChannel<NetworkMessage>();
@@ -136,7 +141,8 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
  * room server itself sent it: another seat, or any seat with SkyWay, could send one by that name.
  * An event this device only tells itself is dropped from anybody. With `own` set the events are
  * this device's own, handed back to it as they went out, and are its own though its peer has come
- * to be called otherwise since they were sent, as when its connection opens or gives up.
+ * to be called otherwise since they were sent, as when its connection opens or gives up, and are
+ * marked as heard back (`isEcho`).
  *
  * A listener that throws on an event is logged with the event's name. The other listeners still
  * hear that event, and the events after it are delivered in order.
@@ -160,6 +166,7 @@ export function receiveEvents(events: EventContext[], own = false): void {
         data: ctx.data,
         sendFrom: ctx.sendFrom,
         isSendFromSelf: own || ctx.sendFrom === Network.peerId,
+        isEcho: own,
       },
       (error) => Logger.error(`[NetworkMessaging] ${ctx.eventName} from <${ctx.sendFrom}> threw in a listener`, error)
     );

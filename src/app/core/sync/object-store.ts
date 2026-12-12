@@ -49,7 +49,8 @@ export class ObjectStore {
    * object that takes itself out again in onStoreAdded, as a holder of loaded data does, is not
    * sent, as nobody else, a room server included, has a use for it. Made here under the name of one
    * deleted, it goes past that one's version, as a seat that was away may still hold it and would
-   * otherwise win with it.
+   * otherwise win with it. One sent is told as changed here at once, as a change made here is
+   * (`GameObject.onUpdate`).
    */
   add(object: GameObject, shouldBroadcast: boolean = true, beforeLifecycle?: () => void): GameObject | null {
     if (this.get(object.identifier) != null) return null;
@@ -72,7 +73,10 @@ export class ObjectStore {
     objectsMap.set(object.identifier, object);
     beforeLifecycle?.();
     object.onStoreAdded();
-    if (shouldBroadcast && this.get(object.identifier) === object) this.update(object.toContext());
+    if (shouldBroadcast && this.get(object.identifier) === object) {
+      this.update(object.toContext());
+      GameObject.onUpdate?.(object);
+    }
     objectAdded$.emit({ identifier: object.identifier, aliasName: object.aliasName });
     return object;
   }
