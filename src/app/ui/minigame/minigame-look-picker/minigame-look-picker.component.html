@@ -1,0 +1,73 @@
+<div class="absolute top-2 right-2 flex items-center gap-1.5">
+  <ng-content />
+  <button
+    type="button"
+    class="rounded-ui-sm inline-flex cursor-pointer items-center gap-1 border border-solid border-white/25 bg-black/55 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm transition-colors hover:bg-black/75 [&_.material-icons]:text-[14px]!"
+    [attr.data-testid]="testIdPrefix() + '-look-button'"
+    [attr.aria-expanded]="picking()"
+    [attr.aria-label]="('feature.minigame.look' | transloco) + ': ' + lookName(looks.look())"
+    (click)="picking.set(!picking())"
+  >
+    <i class="material-icons" aria-hidden="true">palette</i>{{ lookName(looks.look()) }}
+    <i class="material-icons" aria-hidden="true">{{ picking() ? 'expand_less' : 'expand_more' }}</i>
+  </button>
+</div>
+@if (picking()) {
+  <div
+    class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute top-9 right-2 z-10 flex max-h-[70vh] w-72 max-w-[calc(100%-1rem)] flex-col gap-0.5 overflow-y-auto border border-solid p-1.5"
+    role="listbox"
+    [attr.data-testid]="testIdPrefix() + '-look-list'"
+    [attr.aria-label]="'feature.minigame.look' | transloco"
+  >
+    <button
+      type="button"
+      role="option"
+      class="rounded-ui-sm hover:bg-ui-hover aria-selected:bg-ui-accent-bg aria-selected:text-ui-accent flex cursor-pointer items-center gap-1.5 border-none bg-transparent px-2 py-1 text-left text-[12px]"
+      [attr.data-testid]="testIdPrefix() + '-look-room'"
+      [attr.aria-selected]="looks.chosen() === null"
+      (click)="choose(null)"
+    >
+      {{ 'feature.minigame.lookFollowRoom' | transloco: { look: lookName(looks.roomLook()) } }}
+    </button>
+    <hr class="border-ui-border-separator my-0.5 w-full border-0 border-t border-solid" />
+    <div class="grid grid-cols-2 gap-1">
+      @for (look of allLooks; track look) {
+        <button
+          type="button"
+          role="option"
+          class="rounded-ui-sm hover:bg-ui-hover aria-selected:bg-ui-accent-bg aria-selected:text-ui-accent aria-selected:outline-ui-accent flex cursor-pointer flex-col items-stretch gap-0.5 border-none bg-transparent p-1 text-left text-[11px] aria-selected:outline-2 aria-selected:outline-solid"
+          [attr.data-testid]="testIdPrefix() + '-look-' + look"
+          [attr.aria-selected]="looks.chosen() === look"
+          (click)="choose(look)"
+        >
+          <img
+            class="rounded-ui-sm aspect-342/200 w-full object-cover"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            [src]="'assets/images/chohan/' + look + '.webp'"
+          />
+          <span class="flex min-w-0 items-baseline gap-1">
+            <span class="min-w-0 flex-1 truncate">{{ lookName(look) }}</span>
+            @if (looks.roomLook() === look) {
+              <span class="text-ui-dim shrink-0 text-[10px]">{{ 'feature.minigame.lookRoom' | transloco }}</span>
+            }
+          </span>
+        </button>
+      }
+    </div>
+    @if (looks.mayChooseForRoom()) {
+      <hr class="border-ui-border-separator my-0.5 w-full border-0 border-t border-solid" />
+      <button
+        type="button"
+        class="rounded-ui-sm text-ui-accent hover:bg-ui-hover flex cursor-pointer items-center gap-1 border-none bg-transparent px-2 py-1 text-left text-[12px] disabled:cursor-default disabled:opacity-45 [&_.material-icons]:text-[14px]!"
+        [attr.data-testid]="testIdPrefix() + '-look-set-room'"
+        [disabled]="looks.roomLook() === looks.look()"
+        (click)="setRoomLook()"
+      >
+        <i class="material-icons" aria-hidden="true">meeting_room</i>{{ 'feature.minigame.lookSetRoom' | transloco }}
+      </button>
+      <p class="text-ui-dim m-0 px-2 text-[10px]/snug">{{ 'feature.minigame.lookSetRoomHint' | transloco }}</p>
+    }
+  </div>
+}

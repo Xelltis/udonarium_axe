@@ -3,6 +3,7 @@ import {
   fenceBelowToolbars,
   fenceShift,
   fullScreenBox,
+  grownCorner,
   leastSizeCorrection,
   sizeWithinRoom,
   viewportShift,
@@ -19,6 +20,38 @@ describe('fullScreenBox()', () => {
       top: -200,
       width: 800,
       height: 1200,
+    });
+  });
+});
+
+describe('grownCorner()', () => {
+  const view = { width: 1280, height: 800 };
+
+  it('grows a panel standing toward the right edge leftward, keeping its right edge', () => {
+    expect(grownCorner({ left: 704, top: 62, width: 420, height: 600 }, { width: 760, height: 600 }, view)).toEqual({
+      left: 364,
+      top: 62,
+    });
+  });
+
+  it('grows a panel standing toward the left edge rightward, keeping its left edge', () => {
+    expect(grownCorner({ left: 80, top: 62, width: 420, height: 600 }, { width: 760, height: 600 }, view)).toEqual({
+      left: 80,
+      top: 62,
+    });
+  });
+
+  it('grows a panel standing toward the foot upward, keeping its foot', () => {
+    expect(grownCorner({ left: 80, top: 500, width: 420, height: 200 }, { width: 420, height: 400 }, view)).toEqual({
+      left: 80,
+      top: 300,
+    });
+  });
+
+  it('leaves the corner where it is on a side that does not grow', () => {
+    expect(grownCorner({ left: 900, top: 500, width: 420, height: 200 }, { width: 300, height: 150 }, view)).toEqual({
+      left: 900,
+      top: 500,
     });
   });
 });

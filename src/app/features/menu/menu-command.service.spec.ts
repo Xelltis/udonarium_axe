@@ -51,8 +51,17 @@ describe('MenuCommandService', () => {
   });
 
   describe('the dot on what waits for this seat', () => {
-    const WITH_CHOHAN: MenuLayout = {
-      nodes: [{ id: 'gameResources', icon: 'backpack', items: [{ id: 'chohan', command: 'chohan' }] }],
+    const WITH_MINIGAMES: MenuLayout = {
+      nodes: [
+        {
+          id: 'gameResources',
+          icon: 'backpack',
+          items: [
+            { id: 'minigames', command: 'minigames' },
+            { id: 'chohan', command: 'chohan' },
+          ],
+        },
+      ],
     };
 
     let table: ChohanTable;
@@ -68,28 +77,29 @@ describe('MenuCommandService', () => {
       for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
     });
 
-    function dots(): [boolean, boolean] {
-      const group = commands.viewOf(WITH_CHOHAN)[0] as MenuGroupView;
-      return [group.notice, group.entries[0].notice];
+    function dots(): [boolean, boolean, boolean] {
+      const group = commands.viewOf(WITH_MINIGAMES)[0] as MenuGroupView;
+      return [group.notice, group.entries[0].notice, group.entries[1].notice];
     }
 
-    it('dots chō-han, and the small menu holding it, while a round waits on this seat’s bet', () => {
-      expect(dots()).toEqual([false, false]);
+    it('dots the minigames and chō-han, and the small menu holding them, while a round of chō-han waits on this seat’s bet', () => {
+      expect(dots()).toEqual([false, false, false]);
       table.open('r1', 'someone', 1);
-      expect(dots()).toEqual([true, true]);
+      expect(dots()).toEqual([true, true, true]);
 
       TestBed.inject(ChohanService).bet('cho', 10, { kind: 'points' });
-      expect(dots()).toEqual([false, false]);
+      expect(dots()).toEqual([false, false, false]);
     });
 
-    it('dots nothing for a seat that only watches, nor while the panel is open', () => {
+    it('dots nothing for a seat that only watches, nor while the minigames panel is open', () => {
       table.open('r1', 'someone', 1);
-      vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockReturnValue(true);
-      expect(dots()).toEqual([false, false]);
+      const isStanding = vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockReturnValue(true);
+      expect(dots()).toEqual([false, false, false]);
+      expect(isStanding).toHaveBeenCalledWith('minigames');
 
       vi.restoreAllMocks();
       PeerCursor.myCursor.role = PeerRole.Guest;
-      expect(dots()).toEqual([false, false]);
+      expect(dots()).toEqual([false, false, false]);
     });
   });
 

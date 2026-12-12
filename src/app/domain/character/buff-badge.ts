@@ -26,15 +26,37 @@ export interface BuffBadge {
 export const BUFF_BADGES_PER_ROW = 5;
 
 const DEFAULT_ICON = '✦';
-const STRENGTH_PATTERN = /[+\-−]?\d+(?:\.\d+)?/;
+/** The first number or roll of an effect, with its sign: `+2`, `-1d4`, `0.5`. */
+const FIRST_TERM = /[+-]?\d+(?:[dD]\d+|\.\d+)?/;
 
-/** Takes the strength alone out of an effect field. Empty when there is no number. */
+/**
+ * A term added on after the first, standing on its own: one run into a word (`-3R`, `+1ターン`), a
+ * percentage or a die without faces (`+1d`) belongs to the words after it, not to the sum.
+ */
+const LATER_TERM = /^[+-]\d+(?:[dD]\d+|\.\d+)?(?![\p{L}\p{N}_%％]|\.\d)/u;
+
+const PLAIN_NUMBER = /^\d+(?:\.\d+)?$/;
+const NEGATIVE_PLAIN_NUMBER = /^-\d+(?:\.\d+)?$/;
+
+/**
+ * Takes the strength out of an effect field: the first number or roll, with the terms added on
+ * after it, so `+1d4+1` lends all of itself. Two numbers written without a sign and joined by a
+ * hyphen (`10-20`) are a span, and only the first is taken. Empty when there is no number, and for
+ * a strength of nought.
+ */
 export function parseBuffStrength(effect: string): string {
-  const matched = STRENGTH_PATTERN.exec(effect ?? '');
-  if (!matched) return '';
+  const text = (effect ?? '').replace(/−/g, '-');
+  const first = FIRST_TERM.exec(text);
+  if (!first) return '';
 
-  const normalized = matched[0].replace('−', '-');
-  return Number(normalized) === 0 ? '' : normalized;
+  let strength = first[0];
+  let rest = text.slice(first.index + strength.length);
+  for (let later = LATER_TERM.exec(rest); later; later = LATER_TERM.exec(rest)) {
+    if (PLAIN_NUMBER.test(strength) && NEGATIVE_PLAIN_NUMBER.test(later[0])) break;
+    strength += later[0];
+    rest = rest.slice(later[0].length);
+  }
+  return Number(strength) === 0 ? '' : strength;
 }
 
 /** The colour a buff's badge is drawn in, or the translucent black default when none was set. */

@@ -1,4 +1,5 @@
-import { isBetClosed, isBetOn, readBet, writeBet } from '@axe/domain/chohan/chohan-bet';
+import { readBet, writeBet } from '@axe/domain/chohan/chohan-bet';
+import { isBetClosed, isBetOn } from '@axe/domain/minigame/minigame-bet';
 
 describe('chō-han bets', () => {
   it('reads back a bet of points', () => {

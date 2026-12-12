@@ -27,6 +27,10 @@
       data-testid="floor-picture-face"
       [appHudPlace]="{ owner: id, part: 'top', place: 'cover' }"
     ></div>
-    <turn-frame [owner]="id" [stand]="turnStand()" />
+    @defer (on immediate) {
+      <turn-frame [owner]="id" [stand]="turnStand()" />
+    } @error {
+      <ng-container appReloadNotice />
+    }
   </div>
 </div>

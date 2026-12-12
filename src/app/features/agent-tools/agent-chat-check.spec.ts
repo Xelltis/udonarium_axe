@@ -6,6 +6,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { diceRolled$ } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
+import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
@@ -42,6 +43,15 @@ describe('AgentChatTools check_chat', () => {
   let goblin: GameCharacter;
   let stamina: DataElement;
 
+  /**
+   * Has what this device sends dispatched here as it is sent, instead of queued to go out a moment
+   * later, so that nothing the setup writes is still on its way when a test starts listening, and a
+   * listener hears exactly what is sent after it starts.
+   */
+  function sendAtOnce(): void {
+    setNetworkIsolated(true);
+  }
+
   /** The settings a room in play holds from its start, which a check reads and a bare test room makes as it is read. */
   function holdRoomSettings(): void {
     expect(Config.instance).toBeDefined();
@@ -53,6 +63,7 @@ describe('AgentChatTools check_chat', () => {
   }
 
   beforeEach(() => {
+    sendAtOnce();
     setPeerContextProvider({
       peerContext: { userId: 'ai-gm-user' } as IPeerContext,
       peerContexts: [],
@@ -95,6 +106,7 @@ describe('AgentChatTools check_chat', () => {
   });
 
   afterEach(() => {
+    setNetworkIsolated(false);
     Config.forget();
     PeerCursor.myCursor = null!;
     resetPeerContextProvider();
@@ -155,7 +167,6 @@ describe('AgentChatTools check_chat', () => {
     const heard: string[] = [];
     const stopHearing = networkMessage$.subscribe((message) => {
       const about = message.data as { aliasName?: string; identifier?: string } | null;
-      if (about?.identifier === PeerCursor.myCursor.identifier) return;
       heard.push(`${message.eventName} ${about?.aliasName ?? ''} ${about?.identifier ?? ''}`.trim());
     });
     const rolled: string[] = [];

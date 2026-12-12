@@ -22,7 +22,11 @@
     (rotable.ondragend)="onMoved()"
   >
     @if (!isIconHidden() && !isLock && !mode2dEnabled()) {
-      <turn-frame [owner]="id" [stand]="turnStand()" />
+      @defer (on immediate) {
+        <turn-frame [owner]="id" [stand]="turnStand()" />
+      } @error {
+        <ng-container appReloadNotice />
+      }
     }
     <div data-part="frame" [appHudPlace]="{ owner: id, part: 'frame' }"></div>
     <div data-part="picture" [appHudPlace]="{ owner: id, part: 'picture' }"></div>

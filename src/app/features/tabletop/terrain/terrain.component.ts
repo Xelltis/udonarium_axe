@@ -30,12 +30,14 @@ import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.
 import { AltitudeGuideComponent, altitudeGuideOf } from '@axe/ui/components/altitude-guide/altitude-guide.component';
 import { MovableOption } from '@axe/ui/directives/movable.directive';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { RotableOption } from '@axe/ui/directives/rotable.directive';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 import { SelectableDirective } from '@axe/ui/directives/selectable.directive';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { setupInputHandler, setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
-import { TurnFrameComponent, type TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import type { TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import { TurnFrameComponent } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
 
 /** How far a pointer may wander between pressing a switch and letting go, and still press it. */
 const PRESS_SLOP_PX = 6;
@@ -45,6 +47,7 @@ const PRESS_SLOP_PX = 6;
   templateUrl: './terrain.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ReloadNoticeDirective,
     TurnFrameComponent,
     AltitudeGuideComponent,
     HudPlaceDirective,

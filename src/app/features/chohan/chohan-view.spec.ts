@@ -1,5 +1,5 @@
 import type { ChohanBet } from '@axe/domain/chohan/chohan-bet';
-import { formatChange, formatPoints, outcomeOf, sideTotalsOf, winnersOf } from '@axe/features/chohan/chohan-view';
+import { outcomeOf, sideTotalsOf, winnersOf } from '@axe/features/chohan/chohan-view';
 
 const points = { kind: 'points' } as const;
 
@@ -28,10 +28,5 @@ describe('the chō-han panel as it reads the round', () => {
     expect(sideTotalsOf(bets)).toEqual({ cho: { amount: 305, seats: 3 }, han: { amount: 50, seats: 1 } });
     expect(winnersOf(bets, [4, 6])).toBe(2);
     expect(winnersOf(bets, [2, 3])).toBe(1);
-  });
-
-  it('writes points with their thousands marked, and a change with its sign', () => {
-    expect(formatPoints(1200)).toBe('1,200');
-    expect([formatChange(200), formatChange(-50), formatChange(0)]).toEqual(['+200', '−50', '0']);
   });
 });

@@ -250,7 +250,7 @@ export default defineConfig({
           items: [
             { text: 'カード', link: '/manual/cards' },
             { text: 'ダイス', link: '/manual/dice' },
-            { text: '丁半', link: '/manual/chohan' },
+            { text: 'ミニゲーム', link: '/manual/minigame' },
             { text: '共有メモ', link: '/manual/notes' },
             { text: '射程範囲', link: '/manual/range' },
             { text: '物差し', link: '/manual/ruler' },
@@ -365,6 +365,7 @@ export default defineConfig({
           text: 'リリースノート',
           items: [
             { text: '一覧', link: '/release-notes/' },
+            { text: 'v1.88.0', link: '/release-notes/v1.88.0' },
             { text: 'v1.87.0', link: '/release-notes/v1.87.0' },
             { text: 'v1.86.0', link: '/release-notes/v1.86.0' },
             { text: 'v1.85.0', link: '/release-notes/v1.85.0' },

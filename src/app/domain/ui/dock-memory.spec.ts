@@ -26,7 +26,7 @@ describe('readDockMemory', () => {
 
   it.each<[string, { panels?: object; tools?: object }]>([
     ['a panel this version does not know', { panels: { noSuchPanel: CHAT } }],
-    ['a panel by a name it no longer goes by', { panels: { aiGm: CHAT } }],
+    ['a panel by a name no panel goes by', { panels: { noSuchPanel: CHAT } }],
     ['a side that is none', { panels: { chatWindow: { ...CHAT, side: 'middle' } } }],
     ['a place past any an edge is read at', { panels: { chatWindow: { ...CHAT, slot: DOCK_PLACE_MOST } } }],
     ['a tool at a place past any an edge is read at', { tools: { gmToolbar: { side: 'top', slot: DOCK_PLACE_MOST } } }],
@@ -46,6 +46,18 @@ describe('readDockMemory', () => {
     expect(readDockMemory(raw)).toEqual({
       panels: { peerMenu: { ...CHAT, side: 'left' } },
       tools: { miniPlayer: { side: 'bottom', slot: 0 } },
+    });
+  });
+
+  it('remembers a panel docked by the name it went by before another took it in as that one, unless that one is by its own', () => {
+    const left = { ...CHAT, side: 'left' };
+
+    expect(readDockMemory(JSON.stringify({ panels: { chohan: left } })).panels).toEqual({ minigames: left });
+    expect(readDockMemory(JSON.stringify({ panels: { chohan: left, minigames: CHAT } })).panels).toEqual({
+      minigames: CHAT,
+    });
+    expect(readDockMemory(JSON.stringify({ panels: { minigames: CHAT, chohan: left } })).panels).toEqual({
+      minigames: CHAT,
     });
   });
 

@@ -1,6 +1,12 @@
 import { isMenuCommandOffered, MENU_COMMANDS, MenuCommand, MenuSeat } from '@axe/domain/ui/menu-command';
 import { DOCK_PLACE_MOST, type DockSide, isDockSide, readDockShares } from '@axe/domain/ui/panel-dock';
-import { ROOM_PANELS, RoomPanelName, roomPanelNamed, StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import {
+  keptRoomPanelName,
+  ROOM_PANELS,
+  RoomPanelName,
+  roomPanelNamed,
+  StandingRoomPanelName,
+} from '@axe/domain/ui/room-panel';
 
 /** A box on the screen, in px. */
 export interface PanelLayoutBox {
@@ -181,8 +187,9 @@ function readLayoutDock(value: unknown): PanelLayoutDock | null {
 
 /**
  * One frame of an arrangement as it was written, or null for one that cannot be read: a box that is
- * not numbers or is empty, or no panel this version knows. The panels this version does not know are
- * left out of it, and so is anything else it carries that this version does not read. Where it was
+ * not numbers or is empty, or no panel this version knows. A panel kept by a name it went by before
+ * another panel took it in is read as that panel (see `keptRoomPanelName`). The panels this version
+ * does not know are left out of it, and so is anything else it carries that this version does not read. Where it was
  * docked is read where it can be, and a frame whose docking cannot be read is read as one that floated.
  */
 export function readPanelLayoutFrame(value: unknown): PanelLayoutFrame | null {
@@ -190,8 +197,11 @@ export function readPanelLayoutFrame(value: unknown): PanelLayoutFrame | null {
   const held = value as Record<string, unknown>;
   const box = readBox(held);
   if (!box) return null;
-  const named: unknown[] = Array.isArray(held['panels']) ? held['panels'] : [];
-  const known = (name: unknown): name is StandingRoomPanelName => typeof name === 'string' && isPanelLayoutPanel(name);
+  const named = (Array.isArray(held['panels']) ? held['panels'] : []).map((name: unknown) =>
+    typeof name === 'string' ? keptRoomPanelName(name) : null
+  );
+  const known = (name: StandingRoomPanelName | null | undefined): name is StandingRoomPanelName =>
+    typeof name === 'string' && isPanelLayoutPanel(name);
   const panels = named.filter(known);
   if (panels.length < 1) return null;
   // The front is told by where its tab stands, not by its name, as a frame may hold two tabs of one

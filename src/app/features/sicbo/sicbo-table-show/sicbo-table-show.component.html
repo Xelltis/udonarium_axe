@@ -1,0 +1,8 @@
+<div
+  class="w-[min(70cqw,calc(64cqh*1.71))] transition-opacity duration-600 ease-out"
+  [class.opacity-0]="!fade.seen()"
+  data-testid="sicbo-table-show"
+  [attr.data-drawn]="fade.drawn()"
+>
+  <sicbo-stage [overlay]="true" [look]="looks.look()" (sceneDrawn)="fade.sceneDrawn()" />
+</div>

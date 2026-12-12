@@ -589,6 +589,7 @@ export class GameTableComponent {
         void trackLazyLoad(
           import('@axe/features/character/game-data-element-buff/game-data-element-buff.component')
         ).catch(() => undefined);
+        void trackLazyLoad(import('@axe/ui/components/context-menu/context-menu.component')).catch(() => undefined);
       });
     });
   }

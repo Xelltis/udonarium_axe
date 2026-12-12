@@ -501,6 +501,12 @@ export class PanelService {
    */
   readonly resizeRequest$ = new EventChannel<{ width: number; height: number } | null>();
   /**
+   * Asks the frame to stand at least so wide, keeping its height, for content that needs the room; or,
+   * with null, to give back the size it had before. A frame already as wide is left as it is, and so
+   * is the size the reader resized it to in between (see {@link resizeRequest$}).
+   */
+  readonly widenRequest$ = new EventChannel<number | null>();
+  /**
    * Fires with the frame's new size when the reader has resized it by its edge with this panel in
    * front, for a panel that keeps the size it was left at. A size the frame was given from code, as
    * by full screen or a narrow screen, does not fire it.

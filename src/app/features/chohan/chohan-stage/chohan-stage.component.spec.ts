@@ -8,12 +8,16 @@ import type {
   ChohanScene,
   ChohanSceneModule,
   ChohanSceneOptions,
+  ChohanScenePoint,
   ChohanSceneState,
 } from '@axe/infrastructure/chohan-3d/chohan-scene-port';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
 
-/** A scene that keeps what it was shown and how it was made, and draws nothing. */
+/**
+ * A scene that keeps what it was shown and how it was made, and draws nothing: its left part is the
+ * side of chō, the right the cup.
+ */
 class FakeScene implements ChohanScene {
   readonly shown: ChohanSceneState[] = [];
   disposed = false;
@@ -22,6 +26,9 @@ class FakeScene implements ChohanScene {
     this.shown.push(state);
   }
   resize(): void {}
+  pointAt(x: number): ChohanScenePoint | null {
+    return x < 100 ? { kind: 'side', side: 'cho' } : { kind: 'cup' };
+  }
   dispose(): void {
     this.disposed = true;
   }
@@ -110,6 +117,41 @@ describe('ChohanStageComponent', () => {
 
     fixture.destroy();
     expect(made[0].disposed).toBe(true);
+  });
+
+  it('lights what may be pressed, tells the panel of presses on it, and hands the scene the bet being made', async () => {
+    setUp(sceneModule);
+    const pressed: ChohanScenePoint[] = [];
+    const lifted: ChohanScenePoint[] = [];
+    fixture.componentRef.setInput('describe', (point: ChohanScenePoint) =>
+      point.kind === 'side' ? { title: '丁（偶数）', aside: '1:1', hint: 'press' } : null
+    );
+    fixture.componentRef.setInput('draft', { side: 'cho', amount: 200, label: '下書き', change: '200' });
+    fixture.componentRef.setInput('enlarged', true);
+    fixture.componentInstance.pressed.subscribe((point) => pressed.push(point));
+    fixture.componentInstance.lifted.subscribe((point) => lifted.push(point));
+    await settled();
+    await waitFor(() => made.length > 0);
+    await settled();
+    const canvas = element('chohan-stage-scene')!;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+    const pointer = (type: string, x: number): boolean =>
+      canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: 40, button: 0, pointerType: 'mouse' }));
+
+    pointer('pointermove', 40);
+    await settled();
+    expect(made[0].shown.at(-1)).toMatchObject({
+      lit: { kind: 'side', side: 'cho' },
+      draft: { side: 'cho', amount: 200 },
+      enlarged: true,
+    });
+    pointer('pointerdown', 40);
+    pointer('pointerup', 40);
+    pointer('pointerdown', 200);
+    pointer('pointerup', 200);
+    canvas.dispatchEvent(new MouseEvent('contextmenu', { clientX: 40, clientY: 40, cancelable: true }));
+    expect(pressed).toEqual([{ kind: 'side', side: 'cho' }]);
+    expect(lifted).toEqual([{ kind: 'side', side: 'cho' }]);
   });
 
   it('keeps the flat picture where no scene can be made, and sounds the slam and the stamp itself', async () => {

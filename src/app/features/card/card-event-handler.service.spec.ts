@@ -4,6 +4,7 @@ import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { objectChanged$ } from '@axe/core/sync/object-event-extension';
+import { lazyLoadsSettled } from '@axe/core/util/lazy-loads';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -101,13 +102,15 @@ describe('CardEventHandlerService and the card carried out of a hand', () => {
     PeerCursor.myCursor = null!;
   });
 
-  it('draws it in the window it is carried over, showing the side the reader is shown there, and not in the app’s own page', () => {
+  it('draws it in the window it is carried over, showing the side the reader is shown there, and not in the app’s own page', async () => {
     const own = TestBed.createComponent(HandDragGhostComponent);
     own.detectChanges();
     const page = windowOfItsOwn();
     const drag = TestBed.inject(HandDragService);
 
     drag.begin(held, 'them', 40, 50, page);
+    TestBed.tick();
+    await lazyLoadsSettled();
     TestBed.tick();
 
     expect(ghostIn(page)?.dataset['side']).toBe('back');
@@ -123,6 +126,20 @@ describe('CardEventHandlerService and the card carried out of a hand', () => {
     TestBed.tick();
     expect(ghostIn(page)).toBeNull();
     own.destroy();
+  });
+
+  it('puts no ghost in a window a card was let go of over before the ghost arrived', async () => {
+    const page = windowOfItsOwn();
+    const drag = TestBed.inject(HandDragService);
+
+    drag.begin(held, 'them', 40, 50, page);
+    TestBed.tick();
+    drag.end();
+    TestBed.tick();
+    await lazyLoadsSettled();
+    TestBed.tick();
+
+    expect(page.querySelector('hand-drag-ghost')).toBeNull();
   });
 
   it('leaves the app’s own page to the app’s own ghost, putting none of its own there', () => {

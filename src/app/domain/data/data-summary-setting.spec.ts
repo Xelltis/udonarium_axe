@@ -228,6 +228,66 @@ describe('DataSummarySetting', () => {
     });
   });
 
+  describe('the names an item can carry to change what the inventory shows', () => {
+    afterEach(() => {
+      const setting = DataSummarySetting.instance;
+      setting.dataTag = '';
+      setting.sortTag = '';
+      setting.sortTag2nd = 'name';
+      setting.extraSortKeys = [];
+      setting.aliases = [];
+    });
+
+    it('watches the last name of each column and of each item a column written as an alias stands for', () => {
+      const setting = DataSummarySetting.instance;
+      setting.dataTag = 'HP "リソース/正気度" 命中';
+      setting.aliases = [{ name: '命中', candidates: ['技能/命中判定', '命中力'] }];
+
+      expect([...setting.watchedColumnNames]).toEqual(['HP', '正気度', '命中', '命中判定', '命中力']);
+    });
+
+    it('keeps the columns it watches until the columns or the aliases change', () => {
+      const setting = DataSummarySetting.instance;
+      setting.dataTag = 'HP 命中';
+      const first = setting.watchedColumnNames;
+      expect(setting.watchedColumnNames).toBe(first);
+
+      setting.dataTag = 'HP MP';
+      expect([...setting.watchedColumnNames]).toEqual(['HP', 'MP']);
+
+      setting.aliases = [{ name: 'MP', candidates: ['精神力'] }];
+      expect([...setting.watchedColumnNames]).toEqual(['HP', 'MP', '精神力']);
+    });
+
+    it('watches each step of the order as written, and through the aliases the items behind it', () => {
+      const setting = DataSummarySetting.instance;
+      setting.sortTag = '能力値/敏捷';
+      setting.extraSortKeys = [{ tag: '回避', order: SortOrder.DESC }];
+
+      expect([...setting.watchedSortNames]).toEqual(['能力値/敏捷', 'name', '回避']);
+
+      setting.aliases = [{ name: '回避', candidates: ['回避力'] }];
+      expect([...setting.watchedSortNames]).toEqual(['能力値/敏捷', 'name', '回避', '敏捷', '回避力']);
+    });
+
+    it('keeps the order it watches until a step changes', () => {
+      const setting = DataSummarySetting.instance;
+      setting.sortTag = 'HP';
+      const first = setting.watchedSortNames;
+      expect(setting.watchedSortNames).toBe(first);
+
+      setting.sortTag = 'MP';
+      expect(setting.watchedSortNames.has('MP')).toBe(true);
+      expect(setting.watchedSortNames.has('HP')).toBe(false);
+
+      setting.sortTag2nd = '幸運';
+      expect(setting.watchedSortNames.has('幸運')).toBe(true);
+
+      setting.extraSortKeys = [{ tag: '回避', order: SortOrder.ASC }];
+      expect(setting.watchedSortNames.has('回避')).toBe(true);
+    });
+  });
+
   describe('innerXml / parseInnerXml', () => {
     it('writes nothing inside itself', () => {
       expect(DataSummarySetting.instance.innerXml()).toBe('');

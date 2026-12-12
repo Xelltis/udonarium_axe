@@ -54,6 +54,7 @@ export const TIMER_FLAGS: readonly TimerFlags[] = [
 export const TIMER_FLAGS_MADE_ANEW: Readonly<Record<string, string>> = {
   'src/app/infrastructure/chohan-3d/chohan-scene.ts':
     'kept by a scene the chō-han stage makes, and lets go of as it goes',
+  'src/app/infrastructure/sicbo-3d/sicbo-scene.ts': 'kept by a scene the sic bo stage makes, and lets go of as it goes',
   'src/app/domain/dice/server-roll-requests.ts':
     'kept by the dice bot, which clears it as the store it is emptied from before every test lets go of it',
   'src/app/infrastructure/model-viewer/model-viewer.ts': 'kept by a viewer the component showing a model makes',

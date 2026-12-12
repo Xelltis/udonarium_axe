@@ -36,12 +36,14 @@ import { isOffTheFloor } from '@axe/domain/tabletop/tabletop-object';
 import { PieceMotionKind } from '@axe/domain/tabletop/world/piece-motions';
 import { buildDiceSymbolContextMenu } from '@axe/features/dice/dice-symbol/dice-symbol-context-menu';
 import { MovableDirective, MovableOption } from '@axe/ui/directives/movable.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { RotableDirective, RotableOption } from '@axe/ui/directives/rotable.directive';
 import { SelectableDirective } from '@axe/ui/directives/selectable.directive';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { hideIconWhileTouched } from '@axe/ui/tabletop/icon-hiding';
 import { setupDoubleTap, setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
-import { TurnFrameComponent, type TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import type { TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import { TurnFrameComponent } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
 
 /** How long the die rolls before it settles, which is the length of the tumble animation. */
 const TUMBLE_MS = 800;
@@ -55,7 +57,14 @@ const TUMBLE_PATHS = TUMBLES.length;
   selector: 'dice-symbol',
   templateUrl: './dice-symbol.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TurnFrameComponent, HudPlaceDirective, MovableDirective, RotableDirective, SelectableDirective],
+  imports: [
+    ReloadNoticeDirective,
+    TurnFrameComponent,
+    HudPlaceDirective,
+    MovableDirective,
+    RotableDirective,
+    SelectableDirective,
+  ],
   host: {
     '[style.display]': "isHiddenByFog() ? 'none' : null",
     '[attr.data-object-id]': 'diceSymbol().identifier',

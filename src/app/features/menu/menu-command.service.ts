@@ -1,11 +1,11 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
-import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -54,6 +54,7 @@ import {
   SMALL_SCREEN_ABSENT,
 } from '@axe/domain/ui/menu-command';
 import { isMenuGroup, MenuLayout, MenuNode } from '@axe/domain/ui/menu-layout';
+import { roomPanelNamed } from '@axe/domain/ui/room-panel';
 import { nextViewMode, viewModeIcon, viewModeLabelKey } from '@axe/domain/ui/view-mode';
 import { type PanelPressWay, RoomPanelService } from '@axe/features/panels/room-panel.service';
 import type { Table3dQualitySetting } from '@axe/infrastructure/table-3d/table-3d-quality';
@@ -147,7 +148,7 @@ export function isMenuGroupView(node: MenuNodeView): node is MenuGroupView {
 @Injectable({ providedIn: 'root' })
 export class MenuCommandService {
   private readonly roomPanels = inject(RoomPanelService);
-  private readonly chohan = inject(ChohanService);
+  private readonly minigameView = inject(MinigameViewService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
   private readonly tabletop = inject(TabletopService);
@@ -460,13 +461,16 @@ export class MenuCommandService {
   }
 
   /**
-   * Whether something waits behind a command for this reader: a round of chō-han open that they may
-   * bet on and have not, while its panel is not open. Nothing is put over the table for it.
+   * Whether something waits behind a command for this reader: a round open at one of the minigames
+   * that they may bet on and have not, while the minigames panel is not open; at the game a command
+   * opens the panel on, where it opens on one. Nothing is put over the table for it.
    */
   noticeOf(command: MenuCommand): boolean {
     const action = command.action;
-    if (action.kind !== 'panel' || action.panel !== 'chohan') return false;
-    return this.chohan.awaitsBet() && !this.roomPanels.isStanding('chohan');
+    if (action.kind !== 'panel') return false;
+    const asked = roomPanelNamed(action.panel);
+    if (asked.panel !== 'minigames' || this.roomPanels.isStanding('minigames')) return false;
+    return asked.part ? this.minigameView.awaitsBet(asked.part) : this.minigameView.anyAwaitsBet();
   }
 
   /** Whether a switch stands on, or null for what has no off. */

@@ -43,6 +43,7 @@ import {
 import { AltitudeGuideComponent, altitudeGuideOf } from '@axe/ui/components/altitude-guide/altitude-guide.component';
 import { MovableOption } from '@axe/ui/directives/movable.directive';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { RotableOption } from '@axe/ui/directives/rotable.directive';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 import { SelectableDirective } from '@axe/ui/directives/selectable.directive';
@@ -52,7 +53,8 @@ import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { pictureForCanvas } from '@axe/ui/tabletop/picture-for-canvas';
 import { setupInputHandler, setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
-import { TurnFrameComponent, type TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import type { TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+import { TurnFrameComponent } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
 import { decorateChatStyleText } from '@axe/ui/text-decoration/decorate-chat-text';
 import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 
@@ -70,6 +72,7 @@ const NOTE_FOOTPRINT = { width: 1, height: 0 } as const;
   templateUrl: './text-note.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ReloadNoticeDirective,
     TurnFrameComponent,
     AltitudeGuideComponent,
     HudPlaceDirective,

@@ -1,3 +1,4 @@
+import { copySyncData } from '@axe/core/sync/copy-sync-data';
 import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -216,7 +217,7 @@ export class GameObject {
       identifier: this.context.identifier,
       majorVersion: this.context.majorVersion,
       minorVersion: this.context.minorVersion,
-      syncData: structuredClone(this.context.syncData),
+      syncData: copySyncData(this.context.syncData),
     };
   }
 

@@ -400,6 +400,24 @@ describe('ChatPalette', () => {
         expect(evaluateCharacterReferences('K20@{加護}', guarded).text).toBe('K20@3');
       });
 
+      it('lends a roll its note carries, dice and all, to the roll the line starts with', () => {
+        const blessed = wearing(makeCharacter(false), '&ブレス/+1d4/10');
+
+        expect(evaluateCharacterReferences('1d20+5{ブレス}', blessed).text).toBe('1d20+5+1d4');
+        expect(evaluateCharacterReferences('1d20+5+{ブレス}', blessed).text).toBe('1d20+5+1d4');
+        expect(evaluateCharacterReferences(':HP-{ブレス}', blessed).text).toBe(':HP-1d4');
+      });
+
+      it('brackets a note of more than one term after an operator, so the operator takes all of it', () => {
+        const blessed = wearing(wearing(makeCharacter(false), '&祝福/+1d4+1/3'), '&呪い/-1d4/3');
+
+        expect(evaluateCharacterReferences('2d6-{祝福}', blessed).text).toBe('2d6-(1d4+1)');
+        expect(evaluateCharacterReferences(':HP-{祝福}', blessed).text).toBe(':HP-(1d4+1)');
+        expect(evaluateCharacterReferences('2d6+10{祝福}', blessed).text).toBe('2d6+10+1d4+1');
+        expect(evaluateCharacterReferences('2d6+{呪い}', blessed).text).toBe('2d6+(-1d4)');
+        expect(evaluateCharacterReferences('2d6+10{呪い}', blessed).text).toBe('2d6+10-1d4');
+      });
+
       it('lends the number in a roll repeated by a count before it', () => {
         const attacker = wearing(makeCharacter(false), '&練技/攻撃+2/3');
 

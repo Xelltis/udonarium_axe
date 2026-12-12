@@ -105,7 +105,7 @@ describe('every way the board is changed, where the room keeps the board to the 
       createComponent: () => ({ injector: { get: () => shown }, onDestroy: () => undefined }),
     };
     (TestBed.inject(ContextMenuService) as unknown as { openComponent: (...args: unknown[]) => void }).openComponent(
-      null,
+      class {},
       { x: 1, y: 1 },
       menu.actions,
       menu.radialGroups ?? [],

@@ -19,9 +19,16 @@
     [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
   >
     <game-table></game-table>
-    @defer (when chohanShow.shown()) {
-      @if (chohanShow.shown()) {
+    @defer (when tableShow.game() === 'chohan') {
+      @if (tableShow.game() === 'chohan') {
         <chohan-table-show />
+      }
+    } @error {
+      <ng-container appReloadNotice />
+    }
+    @defer (when tableShow.game() === 'sicbo') {
+      @if (tableShow.game() === 'sicbo') {
+        <sicbo-table-show />
       }
     } @error {
       <ng-container appReloadNotice />
@@ -143,7 +150,11 @@
   } @error {
     <ng-container appReloadNotice />
   }
-  <hand-drag-ghost></hand-drag-ghost>
+  @defer (when handDrag.card(); prefetch on idle) {
+    <hand-drag-ghost />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <ui-piece-drag-ghost></ui-piece-drag-ghost>
   @if (!mobile.isActive()) {
     <fab-drawer />

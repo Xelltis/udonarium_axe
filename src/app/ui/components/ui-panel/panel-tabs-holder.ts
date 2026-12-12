@@ -25,6 +25,7 @@ export interface PanelTab extends PanelTabHandle {
 export interface PanelTabsFrame {
   setShrunk(shrunk: boolean): void;
   resizeTo(size: PanelSize | null): void;
+  widenTo(width: number | null): void;
 }
 
 /**
@@ -115,9 +116,13 @@ export class PanelTabsHolder {
     const stopResize = panel.resizeRequest$.subscribe((size) => {
       if (panel === this.activePanel()) this.frame.resizeTo(size);
     });
+    const stopWiden = panel.widenRequest$.subscribe((width) => {
+      if (panel === this.activePanel()) this.frame.widenTo(width);
+    });
     return () => {
       stopShrink();
       stopResize();
+      stopWiden();
     };
   }
 }

@@ -15,6 +15,8 @@ const FENCED: Readonly<Record<string, ReadonlySet<string>>> = {
   'infrastructure/table-3d': new Set(['table-3d-port', 'table-3d-quality', 'ready-ahead']),
   'infrastructure/model-viewer': new Set(['model-viewer-port']),
   'infrastructure/chohan-3d': new Set(['chohan-scene-port']),
+  'infrastructure/sicbo-3d': new Set(['sicbo-scene-port']),
+  'infrastructure/minigame-3d': new Set(['minigame-lighting']),
 };
 
 /** What the fenced folders share among themselves, reached from nowhere else. */

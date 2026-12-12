@@ -10,6 +10,7 @@ describe('PanelTabsHolder', () => {
   let frame: {
     setShrunk: ReturnType<typeof vi.fn<PanelTabsFrame['setShrunk']>>;
     resizeTo: ReturnType<typeof vi.fn<PanelTabsFrame['resizeTo']>>;
+    widenTo: ReturnType<typeof vi.fn<PanelTabsFrame['widenTo']>>;
   };
   let holder: PanelTabsHolder;
 
@@ -35,7 +36,11 @@ describe('PanelTabsHolder', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     own = newPanel('Own');
-    frame = { setShrunk: vi.fn<PanelTabsFrame['setShrunk']>(), resizeTo: vi.fn<PanelTabsFrame['resizeTo']>() };
+    frame = {
+      setShrunk: vi.fn<PanelTabsFrame['setShrunk']>(),
+      resizeTo: vi.fn<PanelTabsFrame['resizeTo']>(),
+      widenTo: vi.fn<PanelTabsFrame['widenTo']>(),
+    };
     holder = new PanelTabsHolder(own, frame);
   });
 
@@ -126,12 +131,17 @@ describe('PanelTabsHolder', () => {
 
     sheet.shrinkRequest$.emit(true);
     sheet.resizeRequest$.emit({ width: 300, height: 200 });
+    chat.widenRequest$.emit(900);
+    sheet.widenRequest$.emit(760);
     expect(frame.setShrunk).toHaveBeenCalledWith(true);
     expect(frame.resizeTo).toHaveBeenCalledWith({ width: 300, height: 200 });
+    expect(frame.widenTo.mock.calls).toEqual([[760]]);
 
     holder.drop(holder.find(sheet)!);
     sheet.shrinkRequest$.emit(false);
+    sheet.widenRequest$.emit(null);
     expect(frame.setShrunk).toHaveBeenCalledTimes(1);
+    expect(frame.widenTo).toHaveBeenCalledTimes(1);
   });
 
   it("leaves the frame's own panel to the frame, which already follows it", () => {

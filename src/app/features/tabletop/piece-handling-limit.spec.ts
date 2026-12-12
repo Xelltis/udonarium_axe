@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal, ViewContainerRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
@@ -127,12 +127,24 @@ describe('every way the table handles a piece, where the room keeps a player to 
     const shown = { position: { x: 0, y: 0 }, actions: [] as ContextMenuAction[] };
     const place = {
       length: 0,
-      injector: { get: () => class PlainMenuStub {} },
+      injector: {},
       createComponent: () => ({ injector: { get: () => shown }, onDestroy: () => undefined }),
     };
-    TestBed.inject(ContextMenuService).open(at, actions, undefined, {
-      parentViewContainerRef: place as unknown as ViewContainerRef,
-    });
+    (TestBed.inject(ContextMenuService) as unknown as { openComponent: (...args: unknown[]) => void }).openComponent(
+      class {},
+      at,
+      actions,
+      [],
+      0,
+      true,
+      1,
+      1,
+      0,
+      0,
+      undefined,
+      undefined,
+      place
+    );
     return shown.actions;
   }
 

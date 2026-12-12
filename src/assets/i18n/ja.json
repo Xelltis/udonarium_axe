@@ -1702,55 +1702,10 @@
         "trouble_removed": "GMが部屋から削除した画像です。"
       }
     },
-    "chohan": {
-      "title": "丁半",
-      "cho": "丁",
-      "han": "半",
-      "choHint": "偶数",
-      "hanHint": "奇数",
-      "face_1": "一",
-      "face_2": "二",
-      "face_3": "三",
-      "face_4": "四",
-      "face_5": "五",
-      "face_6": "六",
-      "pointsUnit": "点",
-      "you": "{{name}}（あなた）",
-      "dealerGone": "席を外した壺振り",
-      "statusIdle": "まだ場が立っていません",
-      "statusOpen": "{{dealer}}が壺を伏せました・{{count}}人が張っています",
-      "statusShown": "勝負がつきました",
-      "idleHint": "壺を振ると場が立ち、部屋のみんながこのパネルで丁か半に張れるようになります。",
-      "shake": "壺を振る",
-      "shakeNext": "壺を振る（次の勝負）",
-      "bets": "張り",
-      "noBets": "まだ誰も張っていません",
-      "yourBet": "あなたの張り",
-      "side": "丁か半か",
-      "stake": "張るもの",
-      "stakePoints": "持ち点（{{points}}）",
-      "stakeItem": "{{item}}（{{value}}）",
-      "stakePointsShort": "持ち点",
-      "stakeItemShort": "{{character}}の{{item}}",
-      "stakeGone": "なくなった値",
-      "amount": "張る点",
-      "amountAll": "全部",
-      "bet": "張る",
-      "rebet": "張り直す",
-      "withdraw": "張りを下げる",
-      "call": "勝負",
-      "sweep": "流す",
-      "callHint": "勝負と流すは壺を振った人が押せます。その人が部屋にいないときは誰でも押せます。",
-      "watchOnly": "見学の席では、張らずに場を見ていられます。",
-      "throwCall": "{{a}}・{{b}}の{{side}}",
-      "winners": "{{side}}に張った{{count}}人の勝ち",
-      "noWinners": "{{side}}に張った人はいません",
-      "void": "無効",
-      "history": "出目の流れ（新しい順に10回）",
-      "historyEmpty": "まだ勝負がありません",
-      "pointsNote": "持ち点はこのブラウザに残ります。0点になったら、ここに「1,000点に戻す」が出ます。",
-      "refill": "1,000点に戻す",
-      "resultNote": "ほかの人の持ち点はその人のブラウザにあるので、増えた減ったの数だけを出します。キャラクターの値は部屋で見える値なので、前と後の値も出します。",
+    "minigame": {
+      "title": "ミニゲーム",
+      "games": "ゲーム",
+      "awaitsBet": "張れる場が立っています",
       "look": "場の装い",
       "lookFollowRoom": "部屋の装いに合わせる（{{look}}）",
       "lookRoom": "部屋の装い",
@@ -1766,17 +1721,24 @@
         "starship": "宇宙船の娯楽室",
         "festival": "縁日の屋台"
       },
-      "stage": "丁半の場",
-      "cupDown": "壺が伏せてあります",
-      "cupUp": "壺は上がっています",
+      "pointsUnit": "点",
+      "stake": "張るもの",
+      "stakePoints": "持ち点（{{points}}）",
+      "stakeItem": "{{item}}（{{value}}）",
+      "stakePointsShort": "持ち点",
+      "stakeItemShort": "{{character}}の{{item}}",
+      "stakeGone": "なくなった値",
+      "void": "無効",
+      "noBets": "まだ誰も張っていません",
+      "watchOnly": "見学の席では、張らずに場を見ていられます。",
+      "historyEmpty": "まだ勝負がありません",
+      "pointsNote": "持ち点はこのブラウザに残ります。0点になったら、ここに「1,000点に戻す」が出ます。",
+      "refill": "1,000点に戻す",
       "confirm": {
         "title": "キャラクターの値を張ります",
-        "lead": "{{character}}の「{{item}}」を{{amount}}、{{side}}に張ります。",
         "now": "いまの値",
-        "win": "当たったら",
-        "lose": "外れたら",
         "writes": "勝負のときに、あなたのブラウザが{{character}}の{{item}}を書き換えます。書き換えた値は部屋のみんなに見えます。",
-        "bounds": "張れるのは、いまの値までです。値は0より下になりません。",
+        "bounds": "張れるのは、いまの値までです。値は0より下にならず、最大のある値は最大を超えません。",
         "voids": "勝負の前に{{character}}か{{item}}がなくなったら、この張りは無効になります。",
         "ok": "この値で張る",
         "cancel": "やめる"
@@ -1786,11 +1748,185 @@
         "missing": "場の用意がまだできていません",
         "open": "もう場が立っています",
         "closed": "場が立っていません",
-        "notCaller": "勝負と流すは壺を振った人が押せます",
+        "notCaller": "勝負と流すは場を立てた人が押せます",
         "noAmount": "張る点を1以上にしてください",
+        "overHeld": "張るものの値より多くは張れません",
         "itemStakesOff": "この部屋ではキャラクターの値を張れません",
         "notYours": "張れるのは、自分が持ち主のコマの値だけです",
         "noItem": "その値はもうありません"
+      },
+      "enlarge": "場面を広げる",
+      "shrink": "場面を戻す",
+      "scene": {
+        "draft": "下書き",
+        "dealerOnly": "胴元だけ",
+        "opens": "場を立てる"
+      }
+    },
+    "chohan": {
+      "title": "丁半",
+      "cho": "丁",
+      "han": "半",
+      "choHint": "偶数",
+      "hanHint": "奇数",
+      "face_1": "一",
+      "face_2": "二",
+      "face_3": "三",
+      "face_4": "四",
+      "face_5": "五",
+      "face_6": "六",
+      "you": "{{name}}（あなた）",
+      "dealerGone": "席を外した壺振り",
+      "statusIdle": "まだ場が立っていません",
+      "statusOpen": "{{dealer}}が壺を伏せました・{{count}}人が張っています",
+      "statusShown": "勝負がつきました",
+      "idleHint": "壺を振ると場が立ち、部屋のみんながこのパネルで丁か半に張れるようになります。",
+      "shake": "壺を振る",
+      "shakeNext": "壺を振る（次の勝負）",
+      "bets": "張り",
+      "yourBet": "あなたの張り",
+      "side": "丁か半か",
+      "amount": "張る点",
+      "amountAll": "全部",
+      "bet": "張る",
+      "rebet": "張り直す",
+      "withdraw": "張りを下げる",
+      "call": "勝負",
+      "sweep": "流す",
+      "callHint": "勝負と流すは壺を振った人が押せます。その人が部屋にいないときは誰でも押せます。",
+      "throwCall": "{{a}}・{{b}}の{{side}}",
+      "winners": "{{side}}に張った{{count}}人の勝ち",
+      "noWinners": "{{side}}に張った人はいません",
+      "history": "出目の流れ（新しい順に10回）",
+      "resultNote": "ほかの人の持ち点はその人のブラウザにあるので、増えた減ったの数だけを出します。キャラクターの値は部屋で見える値なので、前と後の値も出します。",
+      "stage": "丁半の場",
+      "cupDown": "壺が伏せてあります",
+      "cupUp": "壺は上がっています",
+      "confirm": {
+        "lead": "{{character}}の「{{item}}」を{{amount}}、{{side}}に張ります。",
+        "win": "当たったら",
+        "lose": "外れたら"
+      },
+      "scene": {
+        "side": "{{side}}（{{hint}}）",
+        "stackClick": "押す：{{points}}点積む　右クリック：1回分戻す",
+        "stackTap": "タップ：{{points}}点積む　長押し：1回分戻す",
+        "open": "壺を開ける（勝負）"
+      }
+    },
+    "sicbo": {
+      "title": "大小",
+      "stage": "大小の場",
+      "bowlDown": "器が伏せてあります",
+      "bowlUp": "器は上がっています",
+      "you": "{{name}}（あなた）",
+      "dealerGone": "席を外した胴元",
+      "statusIdle": "まだ場が立っていません",
+      "statusOpen": "{{dealer}}が器を伏せました・{{count}}人が張っています",
+      "statusShown": "勝負がつきました",
+      "idleHint": "器を振ると場が立ち、部屋のみんながこのパネルの盤に張れるようになります。",
+      "shake": "器を振る",
+      "shakeNext": "次の勝負（器を振る）",
+      "repeat": "前と同じ",
+      "spots": "{{count}}か所",
+      "call": "勝負",
+      "sweep": "流す",
+      "callHint": "勝負と流すは器を振った人が押せます。その人が部屋にいないときは誰でも押せます。",
+      "callName": {
+        "big": "大",
+        "small": "小",
+        "triple": "ゾロ目"
+      },
+      "callShort": {
+        "big": "大",
+        "small": "小",
+        "triple": "ゾロ"
+      },
+      "spot": {
+        "small": "小",
+        "big": "大",
+        "odd": "奇",
+        "even": "偶",
+        "anyTriple": "どれでもゾロ目",
+        "total": "合計{{total}}",
+        "triple": "{{face}}のゾロ目",
+        "double": "{{face}}のダブル",
+        "combo": "{{a}}と{{b}}の組",
+        "single": "{{face}}の目"
+      },
+      "spotHint": {
+        "small": "4〜10",
+        "big": "11〜17",
+        "odd": "奇数",
+        "even": "偶数"
+      },
+      "anyTripleShort": "どれでも",
+      "board": {
+        "evenMoney": {
+          "title": "大・小・奇・偶",
+          "note": "1:1　ゾロ目が出たら負け"
+        },
+        "triples": {
+          "title": "ゾロ目",
+          "note": "どれでも 1:24　指定 1:150"
+        },
+        "doubles": {
+          "title": "ダブル",
+          "note": "同じ目が2つ以上 1:8"
+        },
+        "totals": {
+          "title": "合計",
+          "note": "ゾロ目でも当たり"
+        },
+        "combos": {
+          "title": "2つの目の組",
+          "note": "両方が出たら 1:5"
+        },
+        "singles": {
+          "title": "1つの目",
+          "note": "出た数だけ 1:1・1:2・1:3"
+        }
+      },
+      "betOn": "{{spot}}に張る {{rate}}",
+      "markMine": "張った分 {{points}}",
+      "markDraft": "まだ張っていない分 {{points}}",
+      "markOthers": "ほかの人 {{points}}",
+      "boardHint": "区画を押すと、選んだチップを1枚置きます。右クリックか長押しで1枚外します。右上の金の丸は張った分、黒地に金の丸はまだ張っていない分（下の「張る」で決まる）、左上の青い丸はほかの人の合計です。",
+      "stakeNote": "張るものは、1回の勝負に1つです（持ち点か、1つのキャラクターの値）。区画はいくつでも選べ、合計は張るものの値までです。",
+      "chips": "置くチップ",
+      "chip": "{{points}}点のチップ",
+      "undo": "戻す",
+      "clear": "消す",
+      "total": "合計",
+      "remaining": "残り {{points}}",
+      "bet": "張る（{{points}}点）",
+      "rebet": "張り直す（{{points}}点）",
+      "withdraw": "張りを下げる",
+      "history": "出目の流れ",
+      "historyNote": "新しい順に10回",
+      "tripleNote": "ゾロ目のときは、大・小・奇・偶に張った分を胴元が取ります。",
+      "yourResult": "あなた（{{stake}}）",
+      "resultNote": "勝った区画は盤で光ります。ほかの人の持ち点はその人のブラウザにあるので、増えた減ったの数だけを出します。",
+      "confirmLead": "{{character}}の「{{item}}」から、{{count}}か所に合わせて{{amount}}を張ります。",
+      "confirmBest": "いちばん勝ったら",
+      "confirmWorst": "全部外れたら",
+      "confirmBestNote": "「いちばん勝ったら」は、216通りの出目のうち一番よいときです（{{dice}}）",
+      "throwCall": "{{a}}・{{b}}・{{c}}　合計{{total}}",
+      "houseTakes": "大・小・奇・偶は胴元の取り",
+      "layout": {
+        "loseOnTriple": "ゾロ目は負け",
+        "singleRate": "1:1・2・3"
+      },
+      "scene": {
+        "layClick": "押す：{{points}}点を置く　右クリック：1枚外す",
+        "layTap": "タップ：{{points}}点を置く　長押し：1枚外す",
+        "open": "器を開ける（勝負）"
+      },
+      "strip": {
+        "openBoard": "盤を開く",
+        "draftOne": "下書き：{{spot}}に{{change}}",
+        "draftMany": "下書き：{{count}}か所に{{change}}",
+        "bet": "張り：{{count}}か所に{{points}}"
       }
     },
     "effect": {
@@ -2667,8 +2803,14 @@
       }
     },
     "character": {
-      "turnHandle": { "name": "向きを変える", "hint": "向きを変える（Alt を押しながら回すと {{step}}° ずつ）" },
-      "rollHandle": { "name": "傾ける", "hint": "前後に傾ける（ダブルクリックでまっすぐに戻す）" },
+      "turnHandle": {
+        "name": "向きを変える",
+        "hint": "向きを変える（Alt を押しながら回すと {{step}}° ずつ）"
+      },
+      "rollHandle": {
+        "name": "傾ける",
+        "hint": "前後に傾ける（ダブルクリックでまっすぐに戻す）"
+      },
       "contextMenu": {
         "reset_allBuffs": "バフをすべて外す",
         "reset_buffs": "バフだけ外す",
@@ -3098,7 +3240,10 @@
       }
     },
     "tabletop": {
-      "turnFrame": { "name": "向きを変える", "hint": "向きを変える（Alt を押しながら回すと {{step}}° ずつ）" },
+      "turnFrame": {
+        "name": "向きを変える",
+        "hint": "向きを変える（Alt を押しながら回すと {{step}}° ずつ）"
+      },
       "tutorial": {
         "putAway": "チュートリアルだけを片付ける",
         "board": {
@@ -4182,10 +4327,11 @@
       "diceStage_table": "卓の上",
       "diceStage_both": "両方",
       "diceStageHint": "チャットで振ったダイスが 3D で転がり、出た目で止まります。シークレットのロールは振った人の画面にだけ出ます",
-      "chohanLook": "丁半の部屋の装い",
-      "chohanLookHint": "自分で装いを選んでいない人は、この装いで丁半の場を見ます",
-      "chohanItemStakes": "丁半でキャラクターの値を張れる",
-      "chohanItemStakesHint": "切ると、持ち点だけで張ります",
+      "sectionMinigames": "ミニゲーム",
+      "minigameLook": "部屋の装い",
+      "minigameLookHint": "自分で装いを選んでいない人は、この装いでミニゲームの場を見ます",
+      "minigameItemStakes": "キャラクターの値を張れる",
+      "minigameItemStakesHint": "切ると、持ち点だけで張ります",
       "sectionSpeechBubbles": "吹き出し",
       "speechBubbles": "キャラクターの発言を頭上の吹き出しに出す",
       "sectionTurnSound": "手番の効果音",
@@ -8060,10 +8206,10 @@
           "way": "卓の何もない所を右クリック（スマートフォンは長押し）して「トランプの山札を作成」を選びます。",
           "keywords": "かーど トランプ とらんぷ 山札 やまふだ 手札 てふだ 全員の手札 ぜんいんのてふだ デッキ TCG 配る"
         },
-        "chohan": {
-          "name": "丁半",
-          "summary": "待ちの間などに、部屋のみんなで遊べる丁半です。持ち点か、キャラクターの値を張ります。",
-          "keywords": "ちょうはん 丁半 賭け かけ ばくち 博打 サイコロ さいころ 壺 つぼ ミニゲーム 待ち時間"
+        "minigames": {
+          "name": "ミニゲーム",
+          "summary": "待ちの間などに、部屋のみんなで遊べる賭け事です。丁半と大小で、持ち点か、キャラクターの値を張ります。",
+          "keywords": "みにげーむ ミニゲーム ちょうはん 丁半 だいしょう 大小 シックボー しっくぼー 賭け かけ ばくち 博打 サイコロ さいころ 壺 つぼ 待ち時間"
         },
         "dice": {
           "name": "ダイス",

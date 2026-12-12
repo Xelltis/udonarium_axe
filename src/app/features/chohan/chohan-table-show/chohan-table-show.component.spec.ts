@@ -1,14 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CHOHAN_SCENE_LOADER } from '@axe/application/chohan/chohan-scene-loader';
+import { MinigameTableShowService } from '@axe/application/minigame/minigame-table-show.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { ChohanTableShowService } from '@axe/features/chohan/chohan-table-show.service';
-import {
-  CHOHAN_TABLE_SHOW_MS,
-  ChohanTableShowComponent,
-} from '@axe/features/chohan/chohan-table-show/chohan-table-show.component';
+import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show/chohan-table-show.component';
 import type { ChohanSceneModule, ChohanSceneOptions } from '@axe/infrastructure/chohan-3d/chohan-scene-port';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
+import { MINIGAME_TABLE_SHOW_MS } from '@axe/ui/minigame/minigame-table-fade';
 
 describe('ChohanTableShowComponent', () => {
   let fixture: ComponentFixture<ChohanTableShowComponent>;
@@ -17,7 +15,12 @@ describe('ChohanTableShowComponent', () => {
   const sceneModule: ChohanSceneModule = {
     createChohanScene: (_canvas, options) => {
       made.push(options);
-      return Promise.resolve({ show: () => undefined, resize: () => undefined, dispose: () => undefined });
+      return Promise.resolve({
+        show: () => undefined,
+        resize: () => undefined,
+        pointAt: () => null,
+        dispose: () => undefined,
+      });
     },
   };
 
@@ -31,7 +34,7 @@ describe('ChohanTableShowComponent', () => {
       imports: [ChohanTableShowComponent],
       providers: [...TEST_PROVIDERS, { provide: CHOHAN_SCENE_LOADER, useValue: () => Promise.resolve(sceneModule) }],
     });
-    TestBed.inject(ChohanTableShowService).show('r1');
+    TestBed.inject(MinigameTableShowService).show('chohan', 'r1');
     fixture = TestBed.createComponent(ChohanTableShowComponent);
   });
 
@@ -58,13 +61,13 @@ describe('ChohanTableShowComponent', () => {
     made[0].drawn?.();
     fixture.detectChanges();
 
-    vi.advanceTimersByTime(CHOHAN_TABLE_SHOW_MS - 1);
+    vi.advanceTimersByTime(MINIGAME_TABLE_SHOW_MS - 1);
     fixture.detectChanges();
     expect(box().classList.contains('opacity-0')).toBe(false);
     vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(box().classList.contains('opacity-0')).toBe(true);
     vi.advanceTimersByTime(1000);
-    expect(TestBed.inject(ChohanTableShowService).shown()).toBe(false);
+    expect(TestBed.inject(MinigameTableShowService).shown()).toBeNull();
   });
 });

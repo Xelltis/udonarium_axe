@@ -1,6 +1,6 @@
 import { ComponentRef, inject, Injectable, ViewContainerRef } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { CONTEXT_MENU_COMPONENT, FOUR_WAY_RADIAL_MENU_LOADER } from '@axe/application/ui/overlay-components';
+import { CONTEXT_MENU_LOADER, FOUR_WAY_RADIAL_MENU_LOADER } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelRotationDegrees } from '@axe/application/ui/panel.service';
 import type { Making } from '@axe/domain/peer/play-limits';
@@ -63,12 +63,36 @@ export interface ContextMenuOpenOptions {
 
 type ContextMenuComponentClass = { new (...args: unknown[]): unknown };
 
+/** How a menu asked for is drawn, once its component is at hand. */
+interface ContextMenuShown {
+  readonly actions: ContextMenuAction[];
+  readonly radialGroups: ContextMenuRadialGroup[];
+  readonly rotationDegrees: PanelRotationDegrees;
+  readonly radialMenuEnabled: boolean;
+  readonly radialMenuRotationSpeed: number;
+  readonly fontScale: number;
+  readonly radialMenuClearanceRadius: number;
+  readonly radialMenuOcclusionHalfExtent: number;
+  readonly position: ContextMenuPoint;
+  readonly radialAnchorPosition: ContextMenuPoint | undefined;
+  readonly title: string | undefined;
+  readonly layer: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ContextMenuService {
   private readonly overlays = inject(OverlayLayers);
   /** The four-way menu is only ever wanted on a table seen from above, so it is fetched the first time. */
   private readonly loadFourWayMenu = inject(FOUR_WAY_RADIAL_MENU_LOADER);
   private fourWayMenu: ContextMenuComponentClass | null = null;
+  /** The plain menu is fetched the first time a menu opens; the table fetches it ahead once the app has started. */
+  private readonly loadPlainMenu = inject(CONTEXT_MENU_LOADER);
+  private plainMenu: ContextMenuComponentClass | null = null;
+  /**
+   * Counts the menus asked for and the closings, so that a plain menu still being fetched opens only
+   * where nothing was asked for or closed since it was.
+   */
+  private asked = 0;
   private readonly rolePermission = inject(RolePermissionService);
   private panelComponentRef: ComponentRef<unknown> | null = null;
 
@@ -102,7 +126,8 @@ export class ContextMenuService {
    *
    * Nothing opens for a peer who may not edit the table, unless the menu says it is fit for a guest.
    * Without a parent container the menu goes into the layer of the detached window that has the
-   * focus, or the app's default layer.
+   * focus, or the app's default layer. Until the menu has been fetched it opens once it arrives, unless
+   * it was closed or another menu was asked for meanwhile; a fetch that fails opens nothing.
    */
   open(position: ContextMenuPoint, actions: ContextMenuAction[], title?: string, options?: ContextMenuOpenOptions) {
     this.openComponent(
@@ -239,40 +264,69 @@ export class ContextMenuService {
     });
     if (isEmptied(actions, offeredActions) && offeredGroups.every((group) => group.actions.length < 1)) return;
 
+    // Where the menu opens is taken as it is asked for, not once its component has arrived.
     const parent = parentViewContainerRef ?? this.overlays.front();
-    // Null asks for the plain menu, as the layer it opens in names it.
-    const menu = componentClass ?? parent.injector.get(CONTEXT_MENU_COMPONENT);
-    if (!menu) throw new Error('[ContextMenuService] no context menu has been handed in');
-    const injector = parent.injector;
+    const shown: ContextMenuShown = {
+      actions: offeredActions,
+      radialGroups: offeredGroups,
+      rotationDegrees,
+      radialMenuEnabled,
+      radialMenuRotationSpeed,
+      fontScale,
+      radialMenuClearanceRadius,
+      radialMenuOcclusionHalfExtent,
+      position,
+      radialAnchorPosition,
+      title,
+      layer,
+    };
+    // Null asks for the plain menu.
+    const menu = componentClass ?? this.plainMenu;
+    if (menu) {
+      this.showMenu(menu, parent, shown);
+      return;
+    }
+    if (!this.loadPlainMenu) throw new Error('[ContextMenuService] no context menu has been handed in');
+    const asked = this.asked;
+    void this.loadPlainMenu().then(
+      (loaded) => {
+        this.plainMenu = loaded;
+        if (asked === this.asked) this.showMenu(loaded, parent, shown);
+      },
+      () => undefined
+    );
+  }
 
+  /** Draws a menu in the container it was asked to open in, as it was asked for. */
+  private showMenu(menu: ContextMenuComponentClass, parent: ViewContainerRef, shown: ContextMenuShown): void {
     const panelComponentRef = parent.createComponent(menu, {
       index: parent.length,
-      injector,
+      injector: parent.injector,
     });
 
     const childPanelService: ContextMenuService = panelComponentRef.injector.get(ContextMenuService);
 
     childPanelService.panelComponentRef = panelComponentRef;
-    if (offeredActions) {
-      childPanelService.actions = offeredActions;
+    if (shown.actions) {
+      childPanelService.actions = shown.actions;
     }
-    childPanelService.radialGroups = offeredGroups;
-    childPanelService.radialMenuEnabled = radialMenuEnabled;
-    childPanelService.radialMenuRotationSpeed = radialMenuRotationSpeed;
-    childPanelService.radialMenuClearanceRadius = radialMenuClearanceRadius;
-    childPanelService.radialMenuOcclusionHalfExtent = radialMenuOcclusionHalfExtent;
-    childPanelService.rotationDegrees = rotationDegrees;
-    childPanelService.fontScale = Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1;
-    if (position) {
-      childPanelService.position.x = position.x;
-      childPanelService.position.y = position.y;
+    childPanelService.radialGroups = shown.radialGroups;
+    childPanelService.radialMenuEnabled = shown.radialMenuEnabled;
+    childPanelService.radialMenuRotationSpeed = shown.radialMenuRotationSpeed;
+    childPanelService.radialMenuClearanceRadius = shown.radialMenuClearanceRadius;
+    childPanelService.radialMenuOcclusionHalfExtent = shown.radialMenuOcclusionHalfExtent;
+    childPanelService.rotationDegrees = shown.rotationDegrees;
+    childPanelService.fontScale = Number.isFinite(shown.fontScale) && shown.fontScale > 0 ? shown.fontScale : 1;
+    if (shown.position) {
+      childPanelService.position.x = shown.position.x;
+      childPanelService.position.y = shown.position.y;
     }
-    childPanelService.radialAnchorPosition = radialAnchorPosition
-      ? { x: radialAnchorPosition.x, y: radialAnchorPosition.y }
+    childPanelService.radialAnchorPosition = shown.radialAnchorPosition
+      ? { x: shown.radialAnchorPosition.x, y: shown.radialAnchorPosition.y }
       : null;
 
-    childPanelService.title = title != null ? title : '';
-    childPanelService.layer = layer;
+    childPanelService.title = shown.title != null ? shown.title : '';
+    childPanelService.layer = shown.layer;
 
     panelComponentRef.onDestroy(() => {
       childPanelService.panelComponentRef = null;
@@ -316,8 +370,9 @@ export class ContextMenuService {
     );
   }
 
-  /** Closes the menu this service opened, if it is still up. */
+  /** Closes the menu this service opened, if it is still up, and gives up one still being fetched. */
   close() {
+    this.asked++;
     if (this.panelComponentRef) {
       this.panelComponentRef.destroy();
       this.panelComponentRef = null;

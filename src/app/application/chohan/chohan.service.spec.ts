@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ChohanService } from '@axe/application/chohan/chohan.service';
-import { ChohanPurseService } from '@axe/application/chohan/chohan-purse.service';
+import { MinigamePurseService } from '@axe/application/minigame/minigame-purse.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { readBet } from '@axe/domain/chohan/chohan-bet';
@@ -184,44 +184,10 @@ describe('ChohanService', () => {
       expect(
         service.bet('cho', 5, { kind: 'item', character: mine.piece.identifier, item: theirs.hp.identifier })
       ).toBe('noItem');
-      Config.instance.chohanItemStakes = false;
+      Config.instance.minigameItemStakes = false;
       expect(service.bet('cho', 5, { kind: 'item', character: mine.piece.identifier, item: mine.hp.identifier })).toBe(
         'itemStakesOff'
       );
-    });
-
-    it("offers this seat's own characters with numbers to stake, every one to the game master, none in the graveyard", () => {
-      const mine = character('me', '自分の');
-      const theirs = character('someone', 'よその');
-      const buried = character('me', '墓の');
-      buried.piece.setLocation('graveyard');
-
-      expect(service.stakeChoices().map((choice) => choice.character)).toEqual([mine.piece]);
-      const staked = service.stakeChoices()[0].items.map((item) => item.element.name);
-      expect(staked).toEqual(expect.arrayContaining(['HP', '所持金']));
-      expect(staked).not.toContain('合計');
-      expect(staked).not.toContain('POS');
-      PeerCursor.myCursor.role = PeerRole.GameMaster;
-      expect(service.stakeChoices().map((choice) => choice.character)).toEqual([mine.piece, theirs.piece]);
-    });
-
-    it('names a stake by its character and item, the name hidden from a player who may not see it', () => {
-      const mine = character('me', '自分の');
-      const theirs = character('someone', '伏せた');
-      theirs.piece.hideName = true;
-
-      expect(service.stakeNames({ kind: 'item', character: mine.piece.identifier, item: mine.hp.identifier })).toEqual({
-        character: '自分の',
-        item: 'HP',
-      });
-      expect(
-        service.stakeNames({ kind: 'item', character: theirs.piece.identifier, item: theirs.gold.identifier })
-      ).toEqual({ character: '？？？', item: '所持金' });
-      expect(service.stakeNames({ kind: 'points' })).toBeNull();
-      PeerCursor.myCursor.role = PeerRole.GameMaster;
-      expect(
-        service.stakeNames({ kind: 'item', character: theirs.piece.identifier, item: theirs.gold.identifier })
-      ).toEqual({ character: '伏せた', item: '所持金' });
     });
 
     it('lists the bets on the round seat by seat, leaving out those on another', () => {
@@ -245,7 +211,7 @@ describe('ChohanService', () => {
       table.show([2, 4], 2);
 
       expect(service.settleMine()).toEqual({ kind: 'settled', from: 1000, to: 1200, payout: 200 });
-      expect(TestBed.inject(ChohanPurseService).points()).toBe(1200);
+      expect(TestBed.inject(MinigamePurseService).points()).toBe(1200);
       expect(readBet(PeerCursor.myCursor.chohanBet)?.settled).toEqual({ from: 1000, to: 1200 });
       expect(service.settleMine()).toBeNull();
     });
@@ -258,7 +224,7 @@ describe('ChohanService', () => {
       PeerCursor.myCursor.chohanBet = unsettled;
 
       expect(service.settleMine()).toBeNull();
-      expect(TestBed.inject(ChohanPurseService).points()).toBe(800);
+      expect(TestBed.inject(MinigamePurseService).points()).toBe(800);
     });
 
     it("takes a lost stake out of the character's number, never below nothing, and a won one no past its maximum", () => {
@@ -294,7 +260,7 @@ describe('ChohanService', () => {
       const other = character('me');
       table.open('r2', 'dealer-peer', 3);
       service.bet('cho', 5, { kind: 'item', character: other.piece.identifier, item: other.hp.identifier });
-      Config.instance.chohanItemStakes = false;
+      Config.instance.minigameItemStakes = false;
       table.show([2, 2], 4);
       expect(service.settleMine()).toEqual({ kind: 'voided' });
       expect(Number(other.hp.currentValue)).toBe(12);
@@ -308,7 +274,7 @@ describe('ChohanService', () => {
       table.open('r2', 'dealer-peer', 3);
       table.show([2, 2], 4);
       expect(service.settleMine()).toBeNull();
-      expect(TestBed.inject(ChohanPurseService).points()).toBe(1000);
+      expect(TestBed.inject(MinigamePurseService).points()).toBe(1000);
     });
   });
 });

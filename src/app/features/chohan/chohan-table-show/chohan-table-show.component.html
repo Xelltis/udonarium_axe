@@ -1,8 +1,8 @@
 <div
   class="w-[min(70cqw,calc(64cqh*1.71))] transition-opacity duration-600 ease-out"
-  [class.opacity-0]="!drawn() || fading()"
+  [class.opacity-0]="!fade.seen()"
   data-testid="chohan-table-show"
-  [attr.data-drawn]="drawn()"
+  [attr.data-drawn]="fade.drawn()"
 >
   <chohan-stage
     [overlay]="true"
@@ -14,6 +14,6 @@
     [totals]="feed.totals()"
     [stakes]="feed.stakes()"
     [call]="feed.call()"
-    (sceneDrawn)="onDrawn()"
+    (sceneDrawn)="fade.sceneDrawn()"
   />
 </div>

@@ -22,6 +22,7 @@ const ASSETS = join(process.cwd(), 'src/assets');
 const NOT_FOR_BLOCKS: Readonly<Record<string, string>> = {
   pieces: 'the sample room’s pieces, read from beside the page',
   chohan: 'the dressings of the chō-han table, which the app draws itself and no room ever holds',
+  sicbo: 'the dish, cover and board rim of the sic bo table, which the app draws itself and no room ever holds',
 };
 
 describe('bundled piece models', () => {

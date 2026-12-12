@@ -17,6 +17,7 @@ import { EffectTargetingService } from '@axe/application/effect/effect-targeting
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { AudioAnalysisService } from '@axe/application/media/audio-analysis.service';
 import { CutInService } from '@axe/application/media/cut-in.service';
+import { MinigameTableShowService } from '@axe/application/minigame/minigame-table-show.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -66,6 +67,7 @@ import { BattleCutInStateService } from '@axe/features/battle-cut-in/battle-cut-
 import { DefeatMoveEventHandlerService } from '@axe/features/battle-cut-in/defeat-move-event-handler.service';
 import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/button-guide-event-handler.service';
 import { CardEventHandlerService } from '@axe/features/card/card-event-handler.service';
+import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import { HandDragGhostComponent } from '@axe/features/card/hand-rail/hand-drag-ghost.component';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
 import { CcfoliaRoomImportEventHandlerService } from '@axe/features/ccfolia-room-import/ccfolia-room-import-event-handler.service';
@@ -77,7 +79,6 @@ import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-even
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
 import { StampPackDropEventHandlerService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-drop-event-handler.service';
 import { ChohanEventHandlerService } from '@axe/features/chohan/chohan-event-handler.service';
-import { ChohanTableShowService } from '@axe/features/chohan/chohan-table-show.service';
 import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show/chohan-table-show.component';
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
@@ -117,6 +118,8 @@ import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/
 import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-staging-banner/replay-staging-banner.component';
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
+import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handler.service';
+import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
@@ -202,6 +205,7 @@ import { version as APP_VERSION } from '@pkg';
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
     ChohanTableShowComponent,
+    SicboTableShowComponent,
     ReloadNoticeDirective,
   ],
 })
@@ -215,9 +219,11 @@ export class AppComponent {
   private readonly language = inject(LanguageService);
   protected readonly visualNovel = inject(VisualNovelModeService);
   protected readonly battleCutIn = inject(BattleCutInStateService);
-  protected readonly chohanShow = inject(ChohanTableShowService);
+  protected readonly tableShow = inject(MinigameTableShowService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
+  /** The card carried out of a hand, whose ghost is fetched the first time one is carried. */
+  protected readonly handDrag = inject(HandDragService);
   /** The portraits of the chats docked at an edge, whose stage at the foot of the table is fetched the first time one stands. */
   protected readonly portraitStage = inject(PortraitStageService);
   /** The brush that shapes the ground, whose band is fetched the first time it is taken up. */
@@ -347,6 +353,7 @@ export class AppComponent {
     inject(DefeatMoveEventHandlerService);
     inject(VoteEventHandlerService);
     inject(ChohanEventHandlerService);
+    inject(SicboEventHandlerService);
     inject(CardEventHandlerService);
     inject(VisualNovelEventHandlerService);
     inject(CutInEventHandlerService);

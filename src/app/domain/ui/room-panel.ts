@@ -24,7 +24,9 @@ export const ROOM_PANELS = [
   'statusAilment',
   'diceTableSetting',
   'myDice',
+  'minigames',
   'chohan',
+  'sicbo',
   'effectLibrary',
   'battleCutIn',
   'boardScene',
@@ -48,39 +50,53 @@ export type RoomPanelName = (typeof ROOM_PANELS)[number];
 export type PanelName = CharacterPanelName | RoomPanelName;
 
 /**
- * The names a panel of the room used to be asked for by, each with the panel that took it over and
- * the half of that panel the name meant. A menu kept from before still asks by them.
+ * The names that ask for one part of another of the room's panels, each with that panel and the part
+ * meant: a name a panel went by before another took it in, which a menu or an arrangement kept from
+ * before still asks by, as the game master's half of the AI link panel and chō-han among the minigames;
+ * or one game among the minigames, which a menu entry of its own opens the panel on, as sic bo.
  */
-const FORMER_ROOM_PANELS = {
-  aiGm: { panel: 'aiLink', half: 'gm' },
-} as const satisfies Partial<Record<RoomPanelName, { panel: RoomPanelName; half: string }>>;
+const ROOM_PANEL_PARTS = {
+  aiGm: { panel: 'aiLink', part: 'gm' },
+  chohan: { panel: 'minigames', part: 'chohan' },
+  sicbo: { panel: 'minigames', part: 'sicbo' },
+} as const satisfies Partial<Record<RoomPanelName, { panel: RoomPanelName; part: string }>>;
 
-type FormerRoomPanelName = keyof typeof FORMER_ROOM_PANELS;
+type PartRoomPanelName = keyof typeof ROOM_PANEL_PARTS;
 /** A panel of the room by the name it goes by now. */
-export type StandingRoomPanelName = Exclude<RoomPanelName, FormerRoomPanelName>;
-/** The half of a panel a name it used to go by meant. */
-export type RoomPanelHalf = (typeof FORMER_ROOM_PANELS)[FormerRoomPanelName]['half'];
+export type StandingRoomPanelName = Exclude<RoomPanelName, PartRoomPanelName>;
+/** A part of one of the room's panels, as a name asks for it. */
+export type RoomPanelPart = (typeof ROOM_PANEL_PARTS)[PartRoomPanelName];
+/** The panel a name asks for, and the part of it where the name means one. */
+export type AskedRoomPanel = RoomPanelPart | { readonly panel: StandingRoomPanelName; readonly part?: undefined };
 
 /**
  * Whether a name is that of one of the room's panels as it goes by now: one this browser remembers
  * where it was left and where it was docked, as anything opened by its name alone.
  */
 export function isStandingRoomPanel(name: string): name is StandingRoomPanelName {
-  return (ROOM_PANELS as readonly string[]).includes(name) && !(name in FORMER_ROOM_PANELS);
+  return (ROOM_PANELS as readonly string[]).includes(name) && !(name in ROOM_PANEL_PARTS);
 }
 
 /**
- * The panel a name of the room's panels asks for, and the half of it where the name is one a panel
- * used to go by. Everything that takes a panel's name reads it through here, so a former name means
- * the same wherever it is asked by.
+ * The panel a name of the room's panels asks for, and the part of it where the name means one.
+ * Everything that takes a panel's name reads it through here, so a name means the same wherever it is
+ * asked by.
  */
-export function roomPanelNamed(name: RoomPanelName): {
-  readonly panel: StandingRoomPanelName;
-  readonly half?: RoomPanelHalf;
-} {
-  return name in FORMER_ROOM_PANELS
-    ? FORMER_ROOM_PANELS[name as FormerRoomPanelName]
+export function roomPanelNamed(name: RoomPanelName): AskedRoomPanel {
+  return name in ROOM_PANEL_PARTS
+    ? ROOM_PANEL_PARTS[name as PartRoomPanelName]
     : { panel: name as StandingRoomPanelName };
+}
+
+/**
+ * The panel a name this browser kept stands for now, as where a panel was left, where it was docked, or
+ * the panels of an arrangement: a name a panel goes by now as that panel, one that asks for a part of a
+ * panel as the panel, and null for anything else. Everything that reads a name kept reads it through
+ * here, so a panel kept by the name it went by before another took it in comes back as that one.
+ */
+export function keptRoomPanelName(name: string): StandingRoomPanelName | null {
+  if (isStandingRoomPanel(name)) return name;
+  return Object.hasOwn(ROOM_PANEL_PARTS, name) ? ROOM_PANEL_PARTS[name as PartRoomPanelName].panel : null;
 }
 
 export const DEFAULT_CHARACTER_PANEL: CharacterPanelName = 'chatPalette';
@@ -112,7 +128,7 @@ const LABEL_KEYS: Record<CharacterPanelName | StandingRoomPanelName, string> = {
   statusAilment: 'feature.statusAilment.title',
   diceTableSetting: 'feature.dice.tableSetting.title',
   myDice: 'feature.dice.myDice.title',
-  chohan: 'feature.chohan.title',
+  minigames: 'feature.minigame.title',
   effectLibrary: 'feature.effect.panelTitle',
   battleCutIn: 'feature.battleCutIn.title',
   boardScene: 'feature.scene.title',

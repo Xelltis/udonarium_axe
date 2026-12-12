@@ -46,37 +46,52 @@
         {{ 'feature.roomSettings.diceStageHint' | transloco }}
       </p>
     </div>
-    <div class="flex flex-col gap-1.5" data-testid="room-settings-chohan">
+  </div>
+
+  <div
+    data-panel-card
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
+    data-testid="room-settings-minigames"
+  >
+    <div class="min-w-0">
+      <span class="text-ui-muted text-[11px] font-semibold tracking-[0.06em] uppercase">{{
+        'feature.roomSettings.sectionMinigames' | transloco
+      }}</span>
+      <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.roomSettings.sharedHint' | transloco }}</p>
+    </div>
+    <div class="flex flex-col gap-1.5">
       <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
-        <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.chohanLook' | transloco }}</span>
+        <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.minigameLook' | transloco }}</span>
         <select
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px] disabled:cursor-not-allowed disabled:opacity-50"
-          [(ngModel)]="chohanLook.value"
-          name="chohanLook"
-          data-testid="chohan-room-look"
+          [(ngModel)]="minigameLook.value"
+          name="minigameLook"
+          data-testid="minigame-room-look"
           [disabled]="isSharedReadOnly()"
         >
-          @for (look of chohanLooks; track look) {
-            <option [value]="look">{{ 'feature.chohan.looks.' + look | transloco }}</option>
+          @for (look of minigameLooks; track look) {
+            <option [value]="look">{{ 'feature.minigame.looks.' + look | transloco }}</option>
           }
         </select>
       </label>
       <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
-        {{ 'feature.roomSettings.chohanLookHint' | transloco }}
+        {{ 'feature.roomSettings.minigameLookHint' | transloco }}
       </p>
+    </div>
+    <div class="flex flex-col gap-1.5">
       <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
         <input
           type="checkbox"
           class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
-          [(ngModel)]="chohanItemStakes.value"
-          name="chohanItemStakes"
-          data-testid="chohan-item-stakes"
+          [(ngModel)]="minigameItemStakes.value"
+          name="minigameItemStakes"
+          data-testid="minigame-item-stakes"
           [disabled]="isSharedReadOnly()"
         />
-        {{ 'feature.roomSettings.chohanItemStakes' | transloco }}
+        {{ 'feature.roomSettings.minigameItemStakes' | transloco }}
       </label>
       <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
-        {{ 'feature.roomSettings.chohanItemStakesHint' | transloco }}
+        {{ 'feature.roomSettings.minigameItemStakesHint' | transloco }}
       </p>
     </div>
   </div>

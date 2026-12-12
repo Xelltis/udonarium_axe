@@ -1138,6 +1138,48 @@ describe('a panel docked at a side of the screen', () => {
       expect(drawnAt(frame)).toEqual(FLOATING);
     });
 
+    it('grows toward the room as its content widens it, keeping the edge it stands by, and back as it narrows again', () => {
+      const box = { left: 800, top: 120, width: 360, height: 420 };
+      const { frame, panel } = openFrame('memo', box);
+      laidOut(frame);
+
+      panel.widenRequest$.emit(760);
+      settle();
+      expect(drawnAt(frame)).toEqual({ left: 400, top: 120, width: 760, height: 420 });
+
+      panel.widenRequest$.emit(null);
+      settle();
+      expect(drawnAt(frame)).toEqual(box);
+    });
+
+    it('is drawn in as its content widens it past the screen’s edge with no room left to grow into, and back as it narrows', () => {
+      const box = { left: 100, top: 120, width: 1000, height: 420 };
+      const { frame, panel } = openFrame('memo', box);
+      laidOut(frame);
+
+      panel.widenRequest$.emit(1200);
+      settle();
+      expect(drawnAt(frame)).toEqual({ left: SCREEN.width - 1200, top: 120, width: 1200, height: 420 });
+
+      panel.widenRequest$.emit(null);
+      settle();
+      expect(drawnAt(frame)).toEqual(box);
+    });
+
+    it('stays where something has moved it while its content had it wide, as it narrows again', () => {
+      const { frame, panel } = openFrame('memo', { left: 800, top: 120, width: 360, height: 420 });
+      laidOut(frame);
+      panel.widenRequest$.emit(760);
+      settle();
+      const wide = drawnAt(frame);
+      frame.instance.applyPanelBox(element(frame), wide.left - 100, wide.top + 100, wide.width, wide.height);
+
+      panel.widenRequest$.emit(null);
+      settle();
+
+      expect(drawnAt(frame)).toEqual({ left: wide.left - 100, top: wide.top + 100, width: 360, height: 420 });
+    });
+
     it('stays where something has moved it since it was drawn in, once the column goes', () => {
       const { frame } = openFrame('memo');
       dockStandIns({ right: 600 });

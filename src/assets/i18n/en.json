@@ -1702,55 +1702,10 @@
         "trouble_removed": "The GM deleted this picture from the room."
       }
     },
-    "chohan": {
-      "title": "Chō-han",
-      "cho": "Chō",
-      "han": "Han",
-      "choHint": "even",
-      "hanHint": "odd",
-      "face_1": "1",
-      "face_2": "2",
-      "face_3": "3",
-      "face_4": "4",
-      "face_5": "5",
-      "face_6": "6",
-      "pointsUnit": "pts",
-      "you": "{{name}} (you)",
-      "dealerGone": "The dealer, who has left,",
-      "statusIdle": "No round is open",
-      "statusOpen": "{{dealer}} put the cup down · {{count}} bet so far",
-      "statusShown": "The round has been called",
-      "idleHint": "Shake the cup to open a round. Everyone in the room can then bet Chō or Han in this panel.",
-      "shake": "Shake the cup",
-      "shakeNext": "Shake the cup (next round)",
-      "bets": "Bets",
-      "noBets": "Nobody has bet yet",
-      "yourBet": "Your bet",
-      "side": "Chō or Han",
-      "stake": "Stake",
-      "stakePoints": "Points ({{points}})",
-      "stakeItem": "{{item}} ({{value}})",
-      "stakePointsShort": "Points",
-      "stakeItemShort": "{{character}}'s {{item}}",
-      "stakeGone": "a value now gone",
-      "amount": "Amount",
-      "amountAll": "All",
-      "bet": "Bet",
-      "rebet": "Change bet",
-      "withdraw": "Take back",
-      "call": "Call",
-      "sweep": "Sweep",
-      "callHint": "Whoever shook the cup calls or sweeps the round. If they have left the room, anyone can.",
-      "watchOnly": "From a watching seat you can watch the table without betting.",
-      "throwCall": "{{a}}·{{b}}, {{side}}",
-      "winners": "{{count}} who bet {{side}} win",
-      "noWinners": "Nobody bet {{side}}",
-      "void": "Void",
-      "history": "Past throws (newest first, last 10)",
-      "historyEmpty": "No throws yet",
-      "pointsNote": "Your points stay in this browser. At 0 points, a button here gives you 1,000 again.",
-      "refill": "Back to 1,000",
-      "resultNote": "Others' points live in their own browsers, so only the change shows. Character values are seen by the whole room, so the before and after show too.",
+    "minigame": {
+      "title": "Minigames",
+      "games": "Games",
+      "awaitsBet": "A round is open for your bet",
       "look": "Dressing",
       "lookFollowRoom": "Match the room ({{look}})",
       "lookRoom": "Room's dressing",
@@ -1766,17 +1721,24 @@
         "starship": "Starship lounge",
         "festival": "Festival stall"
       },
-      "stage": "Chō-han table",
-      "cupDown": "The cup is down",
-      "cupUp": "The cup is up",
+      "pointsUnit": "pts",
+      "stake": "Stake",
+      "stakePoints": "Points ({{points}})",
+      "stakeItem": "{{item}} ({{value}})",
+      "stakePointsShort": "Points",
+      "stakeItemShort": "{{character}}'s {{item}}",
+      "stakeGone": "a value now gone",
+      "void": "Void",
+      "noBets": "Nobody has bet yet",
+      "watchOnly": "From a watching seat you can watch the table without betting.",
+      "historyEmpty": "No throws yet",
+      "pointsNote": "Your points stay in this browser. At 0 points, a button here gives you 1,000 again.",
+      "refill": "Back to 1,000",
       "confirm": {
         "title": "Stake a character's value",
-        "lead": "Stake {{amount}} of {{character}}'s “{{item}}” on {{side}}.",
         "now": "Now",
-        "win": "If you win",
-        "lose": "If you lose",
         "writes": "When the round is called, your browser rewrites {{character}}'s {{item}}. Everyone in the room sees the new value.",
-        "bounds": "You can stake up to the current value. The value never goes below 0.",
+        "bounds": "You can stake up to the current value. The value never goes below 0, nor past its maximum where it has one.",
         "voids": "If {{character}} or {{item}} is gone before the call, this bet is void.",
         "ok": "Stake it",
         "cancel": "Cancel"
@@ -1786,11 +1748,185 @@
         "missing": "The table isn't ready yet",
         "open": "A round is already open",
         "closed": "No round is open",
-        "notCaller": "Whoever shook the cup calls or sweeps the round",
+        "notCaller": "Whoever opened the round calls or sweeps it",
         "noAmount": "Bet at least 1",
+        "overHeld": "You can bet no more than the stake holds",
         "itemStakesOff": "This room doesn't allow staking character values",
         "notYours": "You can stake values of your own pieces only",
         "noItem": "That value is gone"
+      },
+      "enlarge": "Spread the scene",
+      "shrink": "Put the scene back",
+      "scene": {
+        "draft": "Draft",
+        "dealerOnly": "Dealer only",
+        "opens": "Opens a round"
+      }
+    },
+    "chohan": {
+      "title": "Chō-han",
+      "cho": "Chō",
+      "han": "Han",
+      "choHint": "even",
+      "hanHint": "odd",
+      "face_1": "1",
+      "face_2": "2",
+      "face_3": "3",
+      "face_4": "4",
+      "face_5": "5",
+      "face_6": "6",
+      "you": "{{name}} (you)",
+      "dealerGone": "The dealer, who has left,",
+      "statusIdle": "No round is open",
+      "statusOpen": "{{dealer}} put the cup down · {{count}} bet so far",
+      "statusShown": "The round has been called",
+      "idleHint": "Shake the cup to open a round. Everyone in the room can then bet Chō or Han in this panel.",
+      "shake": "Shake the cup",
+      "shakeNext": "Shake the cup (next round)",
+      "bets": "Bets",
+      "yourBet": "Your bet",
+      "side": "Chō or Han",
+      "amount": "Amount",
+      "amountAll": "All",
+      "bet": "Bet",
+      "rebet": "Change bet",
+      "withdraw": "Take back",
+      "call": "Call",
+      "sweep": "Sweep",
+      "callHint": "Whoever shook the cup calls or sweeps the round. If they have left the room, anyone can.",
+      "throwCall": "{{a}}·{{b}}, {{side}}",
+      "winners": "{{count}} who bet {{side}} win",
+      "noWinners": "Nobody bet {{side}}",
+      "history": "Past throws (newest first, last 10)",
+      "resultNote": "Others' points live in their own browsers, so only the change shows. Character values are seen by the whole room, so the before and after show too.",
+      "stage": "Chō-han table",
+      "cupDown": "The cup is down",
+      "cupUp": "The cup is up",
+      "confirm": {
+        "lead": "Stake {{amount}} of {{character}}'s “{{item}}” on {{side}}.",
+        "win": "If you win",
+        "lose": "If you lose"
+      },
+      "scene": {
+        "side": "{{side}} ({{hint}})",
+        "stackClick": "Click: stack {{points}} · Right-click: one back",
+        "stackTap": "Tap: stack {{points}} · Hold: one back",
+        "open": "Lift the cup (call)"
+      }
+    },
+    "sicbo": {
+      "title": "Sic Bo",
+      "stage": "Sic bo table",
+      "bowlDown": "The bowl is down",
+      "bowlUp": "The bowl is up",
+      "you": "{{name}} (you)",
+      "dealerGone": "The dealer, who has left,",
+      "statusIdle": "No round is open",
+      "statusOpen": "{{dealer}} put the bowl down · {{count}} bet so far",
+      "statusShown": "The round has been called",
+      "idleHint": "Shake the bowl to open a round. Everyone in the room can then bet on the layout in this panel.",
+      "shake": "Shake the bowl",
+      "shakeNext": "Next round (shake the bowl)",
+      "repeat": "Same as before",
+      "spots": "{{count}} spots",
+      "call": "Call",
+      "sweep": "Sweep",
+      "callHint": "Whoever shook the bowl calls or sweeps the round. If they have left the room, anyone can.",
+      "callName": {
+        "big": "Big",
+        "small": "Small",
+        "triple": "Triple"
+      },
+      "callShort": {
+        "big": "Big",
+        "small": "Sm",
+        "triple": "Tri"
+      },
+      "spot": {
+        "small": "Small",
+        "big": "Big",
+        "odd": "Odd",
+        "even": "Even",
+        "anyTriple": "Any triple",
+        "total": "Total {{total}}",
+        "triple": "Triple {{face}}",
+        "double": "Double {{face}}",
+        "combo": "{{a}} & {{b}}",
+        "single": "Single {{face}}"
+      },
+      "spotHint": {
+        "small": "4–10",
+        "big": "11–17",
+        "odd": "odd",
+        "even": "even"
+      },
+      "anyTripleShort": "Any",
+      "board": {
+        "evenMoney": {
+          "title": "Small, odd, even, big",
+          "note": "1:1  a triple loses"
+        },
+        "triples": {
+          "title": "Triples",
+          "note": "any 1:24  each 1:150"
+        },
+        "doubles": {
+          "title": "Doubles",
+          "note": "two or more alike 1:8"
+        },
+        "totals": {
+          "title": "Totals",
+          "note": "a triple wins too"
+        },
+        "combos": {
+          "title": "Two-dice combinations",
+          "note": "both come up 1:5"
+        },
+        "singles": {
+          "title": "Single faces",
+          "note": "by how many come up 1:1, 1:2, 1:3"
+        }
+      },
+      "betOn": "Bet on {{spot}} {{rate}}",
+      "markMine": "bet {{points}}",
+      "markDraft": "not yet bet {{points}}",
+      "markOthers": "others {{points}}",
+      "boardHint": "Press a spot to lay the chip chosen on it. Right-click or press and hold to take one off. The gold dot at the top right is what you have bet, gold on black is what you have laid but not bet yet (the Bet button below puts it down), and the blue dot at the top left is what the others have on it.",
+      "stakeNote": "You stake one thing a round: your points or one character value. Lay chips on as many spots as you like, up to what the stake holds in all.",
+      "chips": "Chip to lay",
+      "chip": "{{points}}-point chip",
+      "undo": "Undo",
+      "clear": "Clear",
+      "total": "Total",
+      "remaining": "{{points}} left",
+      "bet": "Bet ({{points}} pts)",
+      "rebet": "Change bet ({{points}} pts)",
+      "withdraw": "Take back",
+      "history": "Past throws",
+      "historyNote": "newest first, last 10",
+      "tripleNote": "On a triple, the dealer takes what was bet on small, big, odd and even.",
+      "yourResult": "You ({{stake}})",
+      "resultNote": "The spots that won light up on the layout. Others' points live in their own browsers, so only the change shows.",
+      "confirmLead": "Stake {{amount}} of {{character}}'s “{{item}}” across {{count}} spots.",
+      "confirmBest": "At best",
+      "confirmWorst": "If all lose",
+      "confirmBestNote": "“At best” is the best of the 216 throws the dice can make ({{dice}}).",
+      "throwCall": "{{a}}·{{b}}·{{c}}  total {{total}}",
+      "houseTakes": "The house takes small, big, odd and even",
+      "layout": {
+        "loseOnTriple": "lose on a triple",
+        "singleRate": "1:1 / 2 / 3"
+      },
+      "scene": {
+        "layClick": "Click: lay {{points}} · Right-click: take one off",
+        "layTap": "Tap: lay {{points}} · Hold: take one off",
+        "open": "Lift the bowl (call)"
+      },
+      "strip": {
+        "openBoard": "Open the board",
+        "draftOne": "Draft: {{change}} on {{spot}}",
+        "draftMany": "Draft: {{change}} on {{count}} spots",
+        "bet": "Bet: {{points}} on {{count}} spots"
       }
     },
     "effect": {
@@ -2667,8 +2803,14 @@
       }
     },
     "character": {
-      "turnHandle": { "name": "Turn", "hint": "Turn the piece (hold Alt to turn by {{step}}°)" },
-      "rollHandle": { "name": "Tip", "hint": "Tip the piece forward or back (double-click to stand it upright)" },
+      "turnHandle": {
+        "name": "Turn",
+        "hint": "Turn the piece (hold Alt to turn by {{step}}°)"
+      },
+      "rollHandle": {
+        "name": "Tip",
+        "hint": "Tip the piece forward or back (double-click to stand it upright)"
+      },
       "contextMenu": {
         "reset_allBuffs": "Clear all buffs",
         "reset_buffs": "Clear buffs only",
@@ -3098,7 +3240,10 @@
       }
     },
     "tabletop": {
-      "turnFrame": { "name": "Turn", "hint": "Turn it (hold Alt to turn by {{step}}°)" },
+      "turnFrame": {
+        "name": "Turn",
+        "hint": "Turn it (hold Alt to turn by {{step}}°)"
+      },
       "tutorial": {
         "putAway": "Put away the tutorial only",
         "board": {
@@ -4182,10 +4327,11 @@
       "diceStage_table": "On the table",
       "diceStage_both": "Both",
       "diceStageHint": "Chat rolls tumble in 3D and land on the numbers rolled. A secret roll shows on the roller's screen alone",
-      "chohanLook": "Chō-han dressing for the room",
-      "chohanLookHint": "Anyone who hasn't chosen their own sees the chō-han table in this dressing",
-      "chohanItemStakes": "Allow staking character values in chō-han",
-      "chohanItemStakesHint": "When off, bets are made with points only",
+      "sectionMinigames": "Minigames",
+      "minigameLook": "Room's dressing",
+      "minigameLookHint": "Anyone who hasn't chosen their own sees the minigames table in this dressing",
+      "minigameItemStakes": "Allow staking character values",
+      "minigameItemStakesHint": "When off, bets are made with points only",
       "sectionSpeechBubbles": "Speech bubbles",
       "speechBubbles": "Show what characters say in a bubble over their pieces",
       "sectionTurnSound": "Turn sounds",
@@ -8060,10 +8206,10 @@
           "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create trump deck”.",
           "keywords": "deck playing cards hand everyone's hands draw deal TCG"
         },
-        "chohan": {
-          "name": "Chō-han",
-          "summary": "A dice game of even or odd the whole room can play while waiting. Bet points, or a character's value.",
-          "keywords": "chohan cho han dice gamble bet wager cup mini game waiting"
+        "minigames": {
+          "name": "Minigames",
+          "summary": "Games of chance the whole room can play while waiting. In chō-han and sic bo, bet points or a character's value.",
+          "keywords": "minigames mini game chohan cho han sic bo sicbo tai sai big small dice gamble bet wager cup waiting"
         },
         "dice": {
           "name": "Dice",

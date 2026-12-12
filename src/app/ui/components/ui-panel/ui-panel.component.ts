@@ -61,6 +61,7 @@ import {
   fenceBelowToolbars,
   fenceShift,
   fullScreenBox,
+  grownCorner,
   leastSizeCorrection,
   sizeWithinRoom,
   viewportShift,
@@ -978,6 +979,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.panelService.resizeRequest$.subscribe((size) => {
       if (this.activePanel() === this.panelService) this.resizeTo(size);
     }, this.destroyRef);
+    this.panelService.widenRequest$.subscribe((width) => {
+      if (this.activePanel() === this.panelService) this.widenTo(width);
+    }, this.destroyRef);
     effect(() => {
       const active = this.activeIndex();
       for (const [at, tab] of this.tabs().entries()) {
@@ -1339,26 +1343,82 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    *
    * The size it had is put aside on the way out and given back on the way in, so a panel that
    * grew to show everything returns to whatever the reader had set it to. A docked panel keeps the
-   * size its column gives it.
+   * size its column gives it. It grows toward the side with more room (see `grownCorner`), and one the
+   * new size still takes past the edge of the screen, or of the table's part of it (see `keepToTable`),
+   * is drawn in; given its size back, it stands where it stood before, unless something has moved it
+   * in between.
    */
   resizeTo(size: { width: number; height: number } | null): void {
     if (this.isFullScreen() || this.isCompact() || this.docking()) return;
 
     if (size) {
-      if (!this.sizeBeforeFit) this.sizeBeforeFit = { width: this.width, height: this.height };
+      if (!this.sizeBeforeFit) {
+        this.sizeBeforeFit = { width: this.width, height: this.height };
+        this.placeBeforeFit = { left: this.left, top: this.top };
+      }
       const screen = viewSizeOf(this.draggablePanel().nativeElement);
-      this.width = Math.max(this.minWidth, Math.min(size.width, screen.width));
-      this.height = Math.max(this.minHeight, Math.min(size.height, screen.height));
+      const grown = {
+        width: Math.max(this.minWidth, Math.min(size.width, screen.width)),
+        height: Math.max(this.minHeight, Math.min(size.height, screen.height)),
+      };
+      const corner = grownCorner(
+        { left: this.left, top: this.top, width: this.width, height: this.height },
+        grown,
+        screen
+      );
+      this.width = grown.width;
+      this.height = grown.height;
+      this.standCornerAt(corner);
     } else {
       if (!this.sizeBeforeFit) return;
       this.width = this.sizeBeforeFit.width;
       this.height = this.sizeBeforeFit.height;
       this.sizeBeforeFit = null;
+      const fitted = this.fittedAt;
+      if (this.placeBeforeFit && fitted?.left === this.left && fitted.top === this.top) {
+        this.standCornerAt(this.placeBeforeFit);
+      }
     }
     this.sizeVersion.update((version) => version + 1);
+    const onScreen = PanelService.clampPanelOptionToViewport(
+      { left: this.left, top: this.top, width: this.width, height: this.height, rotationDegrees: this.drawnRotation() },
+      this.panelService
+    );
+    this.standCornerAt({ left: onScreen.left ?? this.left, top: onScreen.top ?? this.top });
+    afterNextRender(
+      {
+        write: () => {
+          this.keepToTable();
+          this.fittedAt = this.sizeBeforeFit ? { left: this.left, top: this.top } : null;
+        },
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /** Stands the frame's corner here, by its own numbers and on its element alike. */
+  private standCornerAt(corner: { left: number; top: number }): void {
+    this.left = corner.left;
+    this.top = corner.top;
+    const panel = this.draggablePanel().nativeElement;
+    panel.style.left = `${corner.left}px`;
+    panel.style.top = `${corner.top}px`;
+  }
+
+  /**
+   * Widens the panel to a width its content asked for, keeping its height, where it stands narrower;
+   * given null, gives back the size it had before (see {@link resizeTo}).
+   */
+  widenTo(width: number | null): void {
+    if (width === null) this.resizeTo(null);
+    else if (this.width < width) this.resizeTo({ width, height: this.height });
   }
 
   private sizeBeforeFit: { width: number; height: number } | null = null;
+  /** Where the frame stood before its content had it grow, to stand there again as it gives the size back. */
+  private placeBeforeFit: { left: number; top: number } | null = null;
+  /** Where the frame was left standing once it grew, so that one moved since is not stood back. */
+  private fittedAt: { left: number; top: number } | null = null;
 
   /**
    * Minimizes the panel, or restores it, from the title bar button.
@@ -1476,10 +1536,13 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * in to the table's part of it, tells the panel in front its new size, and has where it stands
    * remembered for its panels (see `ScreenPlacesService.noteSettled`). A side the room the table
    * leaves it draws shorter (see `sizeInRoom`) and the reader did not drag keeps the size it was left.
+   * The size is the reader's from then on: one the content had the panel grow from is not given back
+   * over it.
    */
   onPanelResizeEnd(): void {
     const panel = this.draggablePanel().nativeElement;
     const held = this.sizeInRoom();
+    this.sizeBeforeFit = null;
     this.left = panel.offsetLeft;
     this.top = panel.offsetTop;
     if (!held || panel.offsetWidth !== held.width) this.width = panel.offsetWidth;

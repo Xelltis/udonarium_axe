@@ -1,384 +1,447 @@
-<div data-panel-sections class="text-ui-text flex flex-col gap-3 pb-3.5 text-[13px]" data-testid="chohan-panel">
+<div
+  data-panel-sections
+  class="text-ui-text flex flex-col text-[13px]"
+  data-testid="chohan-panel"
+  [class]="enlarged() ? 'h-full' : 'gap-3 pb-3.5'"
+  [attr.data-enlarged]="enlarged()"
+>
   <div data-panel-section class="contents">
-    <div class="relative">
-      <chohan-stage
-        [look]="looks.look()"
-        [phase]="feed.phase()"
-        [round]="feed.round()"
-        [dice]="feed.dice()"
-        [lastDice]="feed.lastDice()"
-        [totals]="feed.totals()"
-        [stakes]="feed.stakes()"
-        [call]="feed.call()"
-      />
-      <button
-        type="button"
-        class="rounded-ui-sm absolute top-2 right-2 inline-flex cursor-pointer items-center gap-1 border border-solid border-white/25 bg-black/55 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm transition-colors hover:bg-black/75 [&_.material-icons]:text-[14px]!"
-        data-testid="chohan-look-button"
-        [attr.aria-expanded]="pickingLook()"
-        [attr.aria-label]="('feature.chohan.look' | transloco) + ': ' + lookName(looks.look())"
-        (click)="pickingLook.set(!pickingLook())"
-      >
-        <i class="material-icons" aria-hidden="true">palette</i>{{ lookName(looks.look()) }}
-        <i class="material-icons" aria-hidden="true">{{ pickingLook() ? 'expand_less' : 'expand_more' }}</i>
-      </button>
-      @if (pickingLook()) {
-        <div
-          class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute top-9 right-2 z-10 flex max-h-[70vh] w-72 max-w-[calc(100%-1rem)] flex-col gap-0.5 overflow-y-auto border border-solid p-1.5"
-          role="listbox"
-          data-testid="chohan-look-list"
-          [attr.aria-label]="'feature.chohan.look' | transloco"
-        >
-          <button
-            type="button"
-            role="option"
-            class="rounded-ui-sm hover:bg-ui-hover aria-selected:bg-ui-accent-bg aria-selected:text-ui-accent flex cursor-pointer items-center gap-1.5 border-none bg-transparent px-2 py-1 text-left text-[12px]"
-            data-testid="chohan-look-room"
-            [attr.aria-selected]="looks.chosen() === null"
-            (click)="chooseLook(null)"
+    <div [class]="enlarged() ? 'flex min-h-0 flex-1 flex-col' : 'contents'">
+      <div class="relative" [class.min-h-0]="enlarged()" [class.flex-1]="enlarged()">
+        <chohan-stage
+          [class.h-full]="enlarged()"
+          [look]="looks.look()"
+          [phase]="feed.phase()"
+          [round]="feed.round()"
+          [dice]="feed.dice()"
+          [lastDice]="feed.lastDice()"
+          [totals]="feed.totals()"
+          [stakes]="feed.stakes()"
+          [call]="feed.call()"
+          [enlarged]="enlarged()"
+          [draft]="sceneDraft()"
+          [describe]="describePoint"
+          (pressed)="pressPoint($event)"
+          (lifted)="liftPoint($event)"
+        />
+        <minigame-look-picker testIdPrefix="chohan">
+          <minigame-enlarge-button
+            testIdPrefix="chohan"
+            [enlarged]="enlarged()"
+            (enlargedChange)="setEnlarged($event)"
+          />
+        </minigame-look-picker>
+        @if (enlarged()) {
+          <p
+            class="pointer-events-none absolute top-2 left-2.5 m-0 max-w-[calc(100%-12rem)] truncate rounded-full bg-[rgba(13,17,23,0.78)] px-2.5 py-0.5 text-[12px] text-[#e6edf3]"
+            data-testid="chohan-status"
           >
-            {{ 'feature.chohan.lookFollowRoom' | transloco: { look: lookName(looks.roomLook()) } }}
-          </button>
-          <hr class="border-ui-border-separator my-0.5 w-full border-0 border-t border-solid" />
-          <div class="grid grid-cols-2 gap-1">
-            @for (look of allLooks; track look) {
-              <button
-                type="button"
-                role="option"
-                class="rounded-ui-sm hover:bg-ui-hover aria-selected:bg-ui-accent-bg aria-selected:text-ui-accent aria-selected:outline-ui-accent flex cursor-pointer flex-col items-stretch gap-0.5 border-none bg-transparent p-1 text-left text-[11px] aria-selected:outline-2 aria-selected:outline-solid"
-                [attr.data-testid]="'chohan-look-' + look"
-                [attr.aria-selected]="looks.chosen() === look"
-                (click)="chooseLook(look)"
-              >
-                <img
-                  class="rounded-ui-sm aspect-342/200 w-full object-cover"
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  [src]="'assets/images/chohan/' + look + '.webp'"
-                />
-                <span class="flex min-w-0 items-baseline gap-1">
-                  <span class="min-w-0 flex-1 truncate">{{ lookName(look) }}</span>
-                  @if (looks.roomLook() === look) {
-                    <span class="text-ui-dim shrink-0 text-[10px]">{{ 'feature.chohan.lookRoom' | transloco }}</span>
-                  }
-                </span>
-              </button>
-            }
-          </div>
-          @if (looks.mayChooseForRoom()) {
-            <hr class="border-ui-border-separator my-0.5 w-full border-0 border-t border-solid" />
-            <button
-              type="button"
-              class="rounded-ui-sm text-ui-accent hover:bg-ui-hover flex cursor-pointer items-center gap-1 border-none bg-transparent px-2 py-1 text-left text-[12px] disabled:cursor-default disabled:opacity-45 [&_.material-icons]:text-[14px]!"
-              data-testid="chohan-look-set-room"
-              [disabled]="looks.roomLook() === looks.look()"
-              (click)="setRoomLook()"
-            >
-              <i class="material-icons" aria-hidden="true">meeting_room</i
-              >{{ 'feature.chohan.lookSetRoom' | transloco }}
-            </button>
-            <p class="text-ui-dim m-0 px-2 text-[10px]/snug">{{ 'feature.chohan.lookSetRoomHint' | transloco }}</p>
-          }
-        </div>
-      }
+            {{ status() }}
+          </p>
+          <ng-container [ngTemplateOutlet]="pointsLine" [ngTemplateOutletContext]="{ over: true }" />
+        }
+      </div>
     </div>
   </div>
 
-  <section class="flex items-end justify-between gap-3 px-3.5">
-    <p class="text-ui-muted m-0 min-w-0 text-xs/snug" data-testid="chohan-status">{{ status() }}</p>
-    <p class="m-0 flex shrink-0 items-baseline gap-1" data-testid="chohan-points">
-      <span class="text-[22px] leading-none font-bold tabular-nums">{{ formatPoints(points()) }}</span>
-      <span class="text-ui-muted text-[11px]">{{ 'feature.chohan.pointsUnit' | transloco }}</span>
-      @if (myChange(); as change) {
-        <span
-          class="text-[12px] font-semibold tabular-nums"
-          data-testid="chohan-my-change"
-          [class.text-ui-success]="change.startsWith('+')"
-          [class.text-ui-danger]="!change.startsWith('+')"
-          >{{ change }}</span
-        >
-      }
-    </p>
-  </section>
+  @if (!enlarged()) {
+    <section class="flex items-end justify-between gap-3 px-3.5">
+      <p class="text-ui-muted m-0 min-w-0 text-xs/snug" data-testid="chohan-status">{{ status() }}</p>
+      <ng-container [ngTemplateOutlet]="pointsLine" [ngTemplateOutletContext]="{ over: false }" />
+    </section>
+  }
 
   @if (refused(); as refusal) {
-    <p class="text-ui-danger m-0 px-3.5 text-[12px]" role="status" data-testid="chohan-refused">
-      {{ 'feature.chohan.refusal.' + refusal | transloco }}
+    <p
+      class="text-ui-danger m-0 px-3.5 text-[12px]"
+      role="status"
+      data-testid="chohan-refused"
+      [class.py-1]="enlarged()"
+    >
+      {{ 'feature.minigame.refusal.' + refusal | transloco }}
     </p>
   }
 
-  @switch (phase()) {
-    @case ('open') {
-      <ng-container [ngTemplateOutlet]="betList" />
-      @if (mayPlay()) {
-        @if (checking(); as check) {
-          <section
-            class="border-ui-accent bg-ui-accent-bg rounded-ui mx-3.5 flex flex-col gap-2 border border-solid p-3"
-            role="alertdialog"
-            data-testid="chohan-stake-check"
-            [attr.aria-label]="'feature.chohan.confirm.title' | transloco"
-          >
-            <h3 class="m-0 text-[13px] font-semibold">{{ 'feature.chohan.confirm.title' | transloco }}</h3>
-            <p class="m-0 text-xs/relaxed">
-              {{
-                'feature.chohan.confirm.lead'
-                  | transloco
-                    : {
-                        character: check.character,
-                        item: check.item,
-                        amount: formatPoints(check.amount),
-                        side: ('feature.chohan.' + check.side | transloco),
-                      }
-              }}
+  @if (enlarged()) {
+    <section
+      class="border-ui-border-panel bg-ui-panel flex shrink-0 flex-col gap-2 border-0 border-t border-solid px-3.5 pt-2.5 pb-3"
+      data-testid="chohan-strip"
+    >
+      @switch (phase()) {
+        @case ('open') {
+          @if (mayPlay()) {
+            @if (checking(); as check) {
+              <ng-container [ngTemplateOutlet]="stakeCheck" [ngTemplateOutletContext]="{ $implicit: check }" />
+            } @else {
+              <div class="flex flex-col gap-2" data-testid="chohan-bet-form">
+                <div class="flex items-center gap-2">
+                  <ng-container [ngTemplateOutlet]="sideChoice" [ngTemplateOutletContext]="{ compact: true }" />
+                  <label class="flex shrink-0 items-center">
+                    <span class="sr-only">{{ 'feature.minigame.stake' | transloco }}</span>
+                    <minigame-stake-select class="w-40" testId="chohan-stake" [choice]="stakeChoice" />
+                  </label>
+                </div>
+                <ng-container [ngTemplateOutlet]="amountField" [ngTemplateOutletContext]="{ compact: true }" />
+                <div class="flex gap-2">
+                  <ng-container [ngTemplateOutlet]="betButtons" />
+                  <ng-container [ngTemplateOutlet]="callButtons" [ngTemplateOutletContext]="{ compact: true }" />
+                </div>
+              </div>
+            }
+          } @else {
+            <p class="text-ui-dim m-0 text-[12px]" data-testid="chohan-watch-only">
+              {{ 'feature.minigame.watchOnly' | transloco }}
             </p>
-            <dl class="m-0 grid grid-cols-3 gap-1.5 text-center">
-              <div class="bg-ui-panel rounded-ui-sm px-1 py-1.5">
-                <dt class="text-ui-muted text-[10px]">{{ 'feature.chohan.confirm.now' | transloco }}</dt>
-                <dd class="m-0 text-[16px] font-bold tabular-nums" data-testid="chohan-check-now">
-                  {{ formatPoints(check.now) }}
-                </dd>
-              </div>
-              <div class="bg-ui-panel rounded-ui-sm px-1 py-1.5">
-                <dt class="text-ui-muted text-[10px]">{{ 'feature.chohan.confirm.win' | transloco }}</dt>
-                <dd class="text-ui-success m-0 text-[16px] font-bold tabular-nums" data-testid="chohan-check-win">
-                  {{ formatPoints(check.win) }}
-                  <span class="text-[10px] font-normal">({{ formatChange(check.win - check.now) }})</span>
-                </dd>
-              </div>
-              <div class="bg-ui-panel rounded-ui-sm px-1 py-1.5">
-                <dt class="text-ui-muted text-[10px]">{{ 'feature.chohan.confirm.lose' | transloco }}</dt>
-                <dd class="text-ui-danger m-0 text-[16px] font-bold tabular-nums" data-testid="chohan-check-lose">
-                  {{ formatPoints(check.lose) }}
-                  <span class="text-[10px] font-normal">({{ formatChange(check.lose - check.now) }})</span>
-                </dd>
-              </div>
-            </dl>
-            <ul class="text-ui-muted m-0 flex list-disc flex-col gap-0.5 pl-4 text-[11px]/snug">
-              <li>{{ 'feature.chohan.confirm.writes' | transloco: check }}</li>
-              <li>{{ 'feature.chohan.confirm.bounds' | transloco }}</li>
-              <li>{{ 'feature.chohan.confirm.voids' | transloco: check }}</li>
-            </ul>
-            <div class="flex justify-end gap-2">
-              <button
-                type="button"
-                class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent cursor-pointer border border-solid bg-transparent px-3 py-1 text-[12px]"
-                data-testid="chohan-check-cancel"
-                (click)="checking.set(null)"
-              >
-                {{ 'feature.chohan.confirm.cancel' | transloco }}
-              </button>
-              <button
-                type="button"
-                class="bg-ui-accent-solid rounded-ui-sm cursor-pointer border-none px-3 py-1 text-[12px] font-semibold text-white hover:opacity-85"
-                data-testid="chohan-check-ok"
-                (click)="confirmStake()"
-              >
-                {{ 'feature.chohan.confirm.ok' | transloco }}
-              </button>
-            </div>
-          </section>
-        } @else {
-          <section class="flex flex-col gap-2 px-3.5" data-testid="chohan-bet-form">
-            <h3 class="text-ui-muted m-0 text-[11px] font-semibold tracking-wider">
-              {{ 'feature.chohan.yourBet' | transloco }}
-            </h3>
-            <div class="grid grid-cols-2 gap-2" role="radiogroup" [attr.aria-label]="'feature.chohan.side' | transloco">
-              @for (s of sides; track s) {
-                <button
-                  type="button"
-                  role="radio"
-                  class="rounded-ui border-ui-border-panel hover:border-ui-accent aria-checked:border-ui-accent aria-checked:bg-ui-accent-bg aria-checked:text-ui-accent flex cursor-pointer items-baseline justify-center gap-1.5 border-2 border-solid bg-transparent py-1.5"
-                  [attr.aria-checked]="side() === s"
-                  [attr.data-testid]="'chohan-side-' + s"
-                  (click)="side.set(s)"
-                >
-                  <span class="text-[20px] leading-none font-bold">{{ 'feature.chohan.' + s | transloco }}</span>
-                  <span class="text-ui-muted text-[11px]">{{
-                    (s === 'cho' ? 'feature.chohan.choHint' : 'feature.chohan.hanHint') | transloco
-                  }}</span>
-                </button>
-              }
-            </div>
-            <label class="flex flex-col gap-0.5">
-              <span class="text-ui-muted text-[11px]">{{ 'feature.chohan.stake' | transloco }}</span>
-              <select
-                class="bg-ui-input border-ui-border-input rounded-ui-sm text-ui-text border border-solid px-1.5 py-1 text-[12px]"
-                data-testid="chohan-stake"
-                [ngModel]="chosenStake().key"
-                (ngModelChange)="stakeKey.set($event)"
-              >
-                <option [ngValue]="pointsOption().key">{{ pointsOption().label }}</option>
-                @for (group of stakeGroups(); track group.name + $index) {
-                  <optgroup [label]="group.name">
-                    @for (option of group.options; track option.key) {
-                      <option [ngValue]="option.key">{{ option.label }}</option>
-                    }
-                  </optgroup>
-                }
-              </select>
-            </label>
-            <div class="flex flex-col gap-0.5">
-              <span class="text-ui-muted text-[11px]" id="chohan-amount-label">{{
-                'feature.chohan.amount' | transloco
-              }}</span>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  class="bg-ui-input border-ui-border-input rounded-ui-sm text-ui-text w-24 border border-solid px-1.5 py-1 text-[13px] tabular-nums"
-                  aria-labelledby="chohan-amount-label"
-                  data-testid="chohan-amount"
-                  [max]="chosenStake().held"
-                  [ngModel]="amount()"
-                  (ngModelChange)="amount.set(+$event)"
-                />
-                <button
-                  type="button"
-                  class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[12px]"
-                  (click)="raise(10)"
-                >
-                  +10
-                </button>
-                <button
-                  type="button"
-                  class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[12px]"
-                  (click)="raise(100)"
-                >
-                  +100
-                </button>
-                <button
-                  type="button"
-                  class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[12px]"
-                  data-testid="chohan-amount-all"
-                  (click)="raise('all')"
-                >
-                  {{ 'feature.chohan.amountAll' | transloco }}
-                </button>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                class="bg-ui-accent-solid rounded-ui-sm flex-1 cursor-pointer border-none px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-85"
-                data-testid="chohan-bet"
-                (click)="bet()"
-              >
-                {{ (myBet() ? 'feature.chohan.rebet' : 'feature.chohan.bet') | transloco }}
-              </button>
-              @if (myBet()) {
-                <button
-                  type="button"
-                  class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent cursor-pointer border border-solid bg-transparent px-3 py-1.5 text-[12px]"
-                  data-testid="chohan-withdraw"
-                  (click)="withdraw()"
-                >
-                  {{ 'feature.chohan.withdraw' | transloco }}
-                </button>
-              }
-            </div>
-          </section>
+          }
         }
-        <section class="flex flex-col gap-1.5 px-3.5">
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              class="rounded-ui-sm border-ui-accent text-ui-accent hover:bg-ui-accent-bg cursor-pointer border-2 border-solid bg-transparent py-1.5 text-[14px] font-bold disabled:cursor-not-allowed disabled:opacity-40"
-              data-testid="chohan-call"
-              [disabled]="!mayCall()"
-              (click)="call()"
-            >
-              {{ 'feature.chohan.call' | transloco }}
-            </button>
-            <button
-              type="button"
-              class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent cursor-pointer border border-solid bg-transparent py-1.5 text-[12px] disabled:cursor-not-allowed disabled:opacity-40"
-              data-testid="chohan-sweep"
-              [disabled]="!mayCall()"
-              (click)="sweep()"
-            >
-              {{ 'feature.chohan.sweep' | transloco }}
-            </button>
-          </div>
-          <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.chohan.callHint' | transloco }}</p>
-        </section>
-      } @else {
-        <p class="text-ui-dim m-0 px-3.5 text-[12px]" data-testid="chohan-watch-only">
-          {{ 'feature.chohan.watchOnly' | transloco }}
-        </p>
+        @default {
+          @if (phase() === 'shown') {
+            @if (called(); as called) {
+              <p class="text-ui-muted m-0 text-[12px]" data-testid="chohan-called">
+                <b class="text-ui-text text-[14px]">{{ called.call }}</b>　{{ called.winners }}
+              </p>
+            }
+          }
+          @if (mayPlay()) {
+            <ng-container
+              [ngTemplateOutlet]="shakeButton"
+              [ngTemplateOutletContext]="{
+                label: phase() === 'shown' ? 'feature.chohan.shakeNext' : 'feature.chohan.shake',
+              }"
+            />
+          } @else {
+            <p class="text-ui-dim m-0 text-[12px]" data-testid="chohan-watch-only">
+              {{ 'feature.minigame.watchOnly' | transloco }}
+            </p>
+          }
+        }
       }
-    }
-    @case ('shown') {
-      @if (called(); as called) {
-        <section class="flex flex-col items-center gap-0.5 px-3.5 text-center" data-testid="chohan-called">
-          <p class="m-0 text-[22px] leading-tight font-bold">{{ called.call }}</p>
-          <p class="text-ui-muted m-0 text-[12px]">{{ called.winners }}</p>
-        </section>
+      @if (mayRefill()) {
+        <ng-container [ngTemplateOutlet]="refillButton" />
       }
-      <ng-container [ngTemplateOutlet]="betList" />
-      <div class="px-3.5">
-        <ng-container
-          [ngTemplateOutlet]="shakeButton"
-          [ngTemplateOutletContext]="{ label: 'feature.chohan.shakeNext' }"
-        />
-      </div>
-      <p class="text-ui-dim m-0 px-3.5 text-[11px]/snug">{{ 'feature.chohan.resultNote' | transloco }}</p>
-    }
-    @default {
-      <section class="flex flex-col gap-2.5 px-3.5">
-        <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.chohan.idleHint' | transloco }}</p>
+    </section>
+  } @else {
+    @switch (phase()) {
+      @case ('open') {
+        <ng-container [ngTemplateOutlet]="betList" />
         @if (mayPlay()) {
-          <ng-container
-            [ngTemplateOutlet]="shakeButton"
-            [ngTemplateOutletContext]="{ label: 'feature.chohan.shake' }"
-          />
+          @if (checking(); as check) {
+            <div class="px-3.5">
+              <ng-container [ngTemplateOutlet]="stakeCheck" [ngTemplateOutletContext]="{ $implicit: check }" />
+            </div>
+          } @else {
+            <section class="flex flex-col gap-2 px-3.5" data-testid="chohan-bet-form">
+              <h3 class="text-ui-muted m-0 text-[11px] font-semibold tracking-wider">
+                {{ 'feature.chohan.yourBet' | transloco }}
+              </h3>
+              <ng-container [ngTemplateOutlet]="sideChoice" [ngTemplateOutletContext]="{ compact: false }" />
+              <label class="flex flex-col gap-0.5">
+                <span class="text-ui-muted text-[11px]">{{ 'feature.minigame.stake' | transloco }}</span>
+                <minigame-stake-select testId="chohan-stake" [choice]="stakeChoice" />
+              </label>
+              <ng-container [ngTemplateOutlet]="amountField" [ngTemplateOutletContext]="{ compact: false }" />
+              <div class="flex flex-wrap gap-2">
+                <ng-container [ngTemplateOutlet]="betButtons" />
+              </div>
+            </section>
+          }
+          <section class="flex flex-col gap-1.5 px-3.5">
+            <div class="grid grid-cols-2 gap-2">
+              <ng-container [ngTemplateOutlet]="callButtons" [ngTemplateOutletContext]="{ compact: false }" />
+            </div>
+            <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.chohan.callHint' | transloco }}</p>
+          </section>
         } @else {
-          <p class="text-ui-dim m-0 text-[12px]" data-testid="chohan-watch-only">
-            {{ 'feature.chohan.watchOnly' | transloco }}
+          <p class="text-ui-dim m-0 px-3.5 text-[12px]" data-testid="chohan-watch-only">
+            {{ 'feature.minigame.watchOnly' | transloco }}
           </p>
         }
-      </section>
-    }
-  }
-
-  <section class="flex flex-col gap-1.5 px-3.5" data-testid="chohan-history">
-    <h3 class="text-ui-muted m-0 text-[11px] font-semibold tracking-wider">
-      {{ 'feature.chohan.history' | transloco }}
-    </h3>
-    @if (pastThrows().length > 0) {
-      <ol class="m-0 flex list-none flex-wrap gap-1 p-0">
-        @for (past of pastThrows(); track $index) {
-          <li
-            class="rounded-ui-sm border-ui-border-panel inline-flex items-baseline gap-1 border border-solid px-1.5 py-0.5 text-[11px] tabular-nums"
-            [class.border-ui-accent]="$first"
-          >
-            <span class="font-bold" [class.text-ui-accent]="sideOf(past) === 'cho'">{{
-              'feature.chohan.' + sideOf(past) | transloco
-            }}</span>
-            <span class="text-ui-muted">{{ past[0] }}・{{ past[1] }}</span>
-          </li>
+      }
+      @case ('shown') {
+        @if (called(); as called) {
+          <section class="flex flex-col items-center gap-0.5 px-3.5 text-center" data-testid="chohan-called">
+            <p class="m-0 text-[22px] leading-tight font-bold">{{ called.call }}</p>
+            <p class="text-ui-muted m-0 text-[12px]">{{ called.winners }}</p>
+          </section>
         }
-      </ol>
-    } @else {
-      <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.chohan.historyEmpty' | transloco }}</p>
+        <ng-container [ngTemplateOutlet]="betList" />
+        <div class="px-3.5">
+          <ng-container
+            [ngTemplateOutlet]="shakeButton"
+            [ngTemplateOutletContext]="{ label: 'feature.chohan.shakeNext' }"
+          />
+        </div>
+        <p class="text-ui-dim m-0 px-3.5 text-[11px]/snug">{{ 'feature.chohan.resultNote' | transloco }}</p>
+      }
+      @default {
+        <section class="flex flex-col gap-2.5 px-3.5">
+          <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.chohan.idleHint' | transloco }}</p>
+          @if (mayPlay()) {
+            <ng-container
+              [ngTemplateOutlet]="shakeButton"
+              [ngTemplateOutletContext]="{ label: 'feature.chohan.shake' }"
+            />
+          } @else {
+            <p class="text-ui-dim m-0 text-[12px]" data-testid="chohan-watch-only">
+              {{ 'feature.minigame.watchOnly' | transloco }}
+            </p>
+          }
+        </section>
+      }
     }
-  </section>
 
-  <section class="flex flex-col gap-1.5 px-3.5">
-    @if (mayRefill()) {
+    <section class="flex flex-col gap-1.5 px-3.5" data-testid="chohan-history">
+      <h3 class="text-ui-muted m-0 text-[11px] font-semibold tracking-wider">
+        {{ 'feature.chohan.history' | transloco }}
+      </h3>
+      @if (pastThrows().length > 0) {
+        <ol class="m-0 flex list-none flex-wrap gap-1 p-0">
+          @for (past of pastThrows(); track $index) {
+            <li
+              class="rounded-ui-sm border-ui-border-panel inline-flex items-baseline gap-1 border border-solid px-1.5 py-0.5 text-[11px] tabular-nums"
+              [class.border-ui-accent]="$first"
+            >
+              <span class="font-bold" [class.text-ui-accent]="sideOf(past) === 'cho'">{{
+                'feature.chohan.' + sideOf(past) | transloco
+              }}</span>
+              <span class="text-ui-muted">{{ past[0] }}・{{ past[1] }}</span>
+            </li>
+          }
+        </ol>
+      } @else {
+        <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.minigame.historyEmpty' | transloco }}</p>
+      }
+    </section>
+
+    <section class="flex flex-col gap-1.5 px-3.5">
+      @if (mayRefill()) {
+        <ng-container [ngTemplateOutlet]="refillButton" />
+      }
+      <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.minigame.pointsNote' | transloco }}</p>
+    </section>
+  }
+</div>
+
+<ng-template #pointsLine let-over="over">
+  <p
+    class="m-0 flex shrink-0 items-baseline gap-1"
+    data-testid="chohan-points"
+    [class]="
+      over
+        ? 'pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[rgba(13,17,23,0.8)] px-2.5 py-0.5 text-[#e6edf3]'
+        : ''
+    "
+  >
+    <span class="leading-none font-bold tabular-nums" [class]="over ? 'text-[16px]' : 'text-[22px]'">{{
+      formatPoints(points())
+    }}</span>
+    <span class="text-[11px]" [class]="over ? 'text-[#8b949e]' : 'text-ui-muted'">{{
+      'feature.minigame.pointsUnit' | transloco
+    }}</span>
+    @if (myChange(); as change) {
+      <span
+        class="text-[12px] font-semibold tabular-nums"
+        data-testid="chohan-my-change"
+        [class.text-ui-success]="change.startsWith('+')"
+        [class.text-ui-danger]="!change.startsWith('+')"
+        >{{ change }}</span
+      >
+    }
+  </p>
+</ng-template>
+
+<ng-template #sideChoice let-compact="compact">
+  <div
+    class="grid grid-cols-2 gap-2"
+    role="radiogroup"
+    [class.flex-1]="compact"
+    [attr.aria-label]="'feature.chohan.side' | transloco"
+  >
+    @for (s of sides; track s) {
       <button
         type="button"
-        class="rounded-ui-sm border-ui-accent text-ui-accent hover:bg-ui-accent-bg cursor-pointer self-start border border-solid bg-transparent px-3 py-1 text-[12px]"
-        data-testid="chohan-refill"
-        (click)="refill()"
+        role="radio"
+        class="rounded-ui border-ui-border-panel hover:border-ui-accent aria-checked:border-ui-accent aria-checked:bg-ui-accent-bg aria-checked:text-ui-accent flex cursor-pointer items-baseline justify-center gap-1.5 border-2 border-solid bg-transparent"
+        [class.py-1.5]="!compact"
+        [class.py-1]="compact"
+        [attr.aria-checked]="side() === s"
+        [attr.data-testid]="'chohan-side-' + s"
+        (click)="chooseSide(s)"
       >
-        {{ 'feature.chohan.refill' | transloco }}
+        <span class="leading-none font-bold" [class]="compact ? 'text-[17px]' : 'text-[20px]'">{{
+          'feature.chohan.' + s | transloco
+        }}</span>
+        <span class="text-ui-muted text-[11px]">{{
+          (s === 'cho' ? 'feature.chohan.choHint' : 'feature.chohan.hanHint') | transloco
+        }}</span>
       </button>
     }
-    <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.chohan.pointsNote' | transloco }}</p>
+  </div>
+</ng-template>
+
+<ng-template #amountField let-compact="compact">
+  <div [class]="compact ? 'flex items-center gap-1.5' : 'flex flex-col gap-0.5'">
+    <span class="text-ui-muted text-[11px]" id="chohan-amount-label">{{ 'feature.chohan.amount' | transloco }}</span>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <input
+        type="number"
+        min="1"
+        step="1"
+        class="bg-ui-input border-ui-border-input rounded-ui-sm text-ui-text w-24 border border-solid px-1.5 py-1 text-[13px] tabular-nums"
+        aria-labelledby="chohan-amount-label"
+        data-testid="chohan-amount"
+        [max]="stakeChoice.chosen().held"
+        [ngModel]="amount()"
+        (ngModelChange)="setAmount(+$event)"
+      />
+      <button
+        type="button"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[12px]"
+        (click)="raise(10)"
+      >
+        +10
+      </button>
+      <button
+        type="button"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[12px]"
+        (click)="raise(100)"
+      >
+        +100
+      </button>
+      <button
+        type="button"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[12px]"
+        data-testid="chohan-amount-all"
+        (click)="raise('all')"
+      >
+        {{ 'feature.chohan.amountAll' | transloco }}
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #betButtons>
+  <button
+    type="button"
+    class="bg-ui-accent-solid rounded-ui-sm flex-1 cursor-pointer border-none px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-85"
+    data-testid="chohan-bet"
+    (click)="bet()"
+  >
+    {{ (myBet() ? 'feature.chohan.rebet' : 'feature.chohan.bet') | transloco }}
+  </button>
+  @if (myBet()) {
+    <button
+      type="button"
+      class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent cursor-pointer border border-solid bg-transparent px-3 py-1.5 text-[12px]"
+      data-testid="chohan-withdraw"
+      (click)="withdraw()"
+    >
+      {{ 'feature.chohan.withdraw' | transloco }}
+    </button>
+  }
+</ng-template>
+
+<ng-template #callButtons let-compact="compact">
+  <button
+    type="button"
+    class="rounded-ui-sm border-ui-accent text-ui-accent hover:bg-ui-accent-bg cursor-pointer border-2 border-solid bg-transparent py-1.5 text-[14px] font-bold disabled:cursor-not-allowed disabled:opacity-40"
+    data-testid="chohan-call"
+    [class.px-4]="compact"
+    [disabled]="!mayCall()"
+    (click)="call()"
+  >
+    {{ 'feature.chohan.call' | transloco }}
+  </button>
+  <button
+    type="button"
+    class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent cursor-pointer border border-solid bg-transparent py-1.5 text-[12px] disabled:cursor-not-allowed disabled:opacity-40"
+    data-testid="chohan-sweep"
+    [class.px-3]="compact"
+    [disabled]="!mayCall()"
+    (click)="sweep()"
+  >
+    {{ 'feature.chohan.sweep' | transloco }}
+  </button>
+</ng-template>
+
+<ng-template #stakeCheck let-check>
+  <section
+    class="border-ui-accent bg-ui-accent-bg rounded-ui flex flex-col gap-2 border border-solid p-3"
+    role="alertdialog"
+    data-testid="chohan-stake-check"
+    [attr.aria-label]="'feature.minigame.confirm.title' | transloco"
+  >
+    <h3 class="m-0 text-[13px] font-semibold">{{ 'feature.minigame.confirm.title' | transloco }}</h3>
+    <p class="m-0 text-xs/relaxed">
+      {{
+        'feature.chohan.confirm.lead'
+          | transloco
+            : {
+                character: check.character,
+                item: check.item,
+                amount: formatPoints(check.amount),
+                side: ('feature.chohan.' + check.side | transloco),
+              }
+      }}
+    </p>
+    <dl class="m-0 grid grid-cols-3 gap-1.5 text-center">
+      <div class="bg-ui-panel rounded-ui-sm px-1 py-1.5">
+        <dt class="text-ui-muted text-[10px]">{{ 'feature.minigame.confirm.now' | transloco }}</dt>
+        <dd class="m-0 text-[16px] font-bold tabular-nums" data-testid="chohan-check-now">
+          {{ formatPoints(check.now) }}
+        </dd>
+      </div>
+      <div class="bg-ui-panel rounded-ui-sm px-1 py-1.5">
+        <dt class="text-ui-muted text-[10px]">{{ 'feature.chohan.confirm.win' | transloco }}</dt>
+        <dd class="text-ui-success m-0 text-[16px] font-bold tabular-nums" data-testid="chohan-check-win">
+          {{ formatPoints(check.win) }}
+          <span class="text-[10px] font-normal">({{ formatChange(check.win - check.now) }})</span>
+        </dd>
+      </div>
+      <div class="bg-ui-panel rounded-ui-sm px-1 py-1.5">
+        <dt class="text-ui-muted text-[10px]">{{ 'feature.chohan.confirm.lose' | transloco }}</dt>
+        <dd class="text-ui-danger m-0 text-[16px] font-bold tabular-nums" data-testid="chohan-check-lose">
+          {{ formatPoints(check.lose) }}
+          <span class="text-[10px] font-normal">({{ formatChange(check.lose - check.now) }})</span>
+        </dd>
+      </div>
+    </dl>
+    <ul class="text-ui-muted m-0 flex list-disc flex-col gap-0.5 pl-4 text-[11px]/snug">
+      <li>{{ 'feature.minigame.confirm.writes' | transloco: check }}</li>
+      <li>{{ 'feature.minigame.confirm.bounds' | transloco }}</li>
+      <li>{{ 'feature.minigame.confirm.voids' | transloco: check }}</li>
+    </ul>
+    <div class="flex justify-end gap-2">
+      <button
+        type="button"
+        class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent cursor-pointer border border-solid bg-transparent px-3 py-1 text-[12px]"
+        data-testid="chohan-check-cancel"
+        (click)="checking.set(null)"
+      >
+        {{ 'feature.minigame.confirm.cancel' | transloco }}
+      </button>
+      <button
+        type="button"
+        class="bg-ui-accent-solid rounded-ui-sm cursor-pointer border-none px-3 py-1 text-[12px] font-semibold text-white hover:opacity-85"
+        data-testid="chohan-check-ok"
+        (click)="confirmStake()"
+      >
+        {{ 'feature.minigame.confirm.ok' | transloco }}
+      </button>
+    </div>
   </section>
-</div>
+</ng-template>
+
+<ng-template #refillButton>
+  <button
+    type="button"
+    class="rounded-ui-sm border-ui-accent text-ui-accent hover:bg-ui-accent-bg cursor-pointer self-start border border-solid bg-transparent px-3 py-1 text-[12px]"
+    data-testid="chohan-refill"
+    (click)="refill()"
+  >
+    {{ 'feature.minigame.refill' | transloco }}
+  </button>
+</ng-template>
 
 <ng-template #betList>
   <section class="flex flex-col gap-1 px-3.5" data-testid="chohan-bets">
@@ -405,7 +468,7 @@
             @if (row.outcome; as outcome) {
               @if (outcome.kind === 'void') {
                 <span class="text-ui-dim text-[12px]" data-testid="chohan-row-outcome">{{
-                  'feature.chohan.void' | transloco
+                  'feature.minigame.void' | transloco
                 }}</span>
               } @else {
                 <span class="flex flex-col items-end" data-testid="chohan-row-outcome">
@@ -429,7 +492,7 @@
         }
       </ul>
     } @else {
-      <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.chohan.noBets' | transloco }}</p>
+      <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.minigame.noBets' | transloco }}</p>
     }
   </section>
 </ng-template>

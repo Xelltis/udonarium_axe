@@ -1,4 +1,4 @@
-import { Type, ViewContainerRef } from '@angular/core';
+import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { PieceResetService } from '@axe/application/character/piece-reset.service';
@@ -100,12 +100,24 @@ describe('every way a sheet, a list or a tool writes a piece, where the room kee
     const shown = { position: { x: 0, y: 0 }, actions: [] as ContextMenuAction[] };
     const place = {
       length: 0,
-      injector: { get: () => class PlainMenuStub {} },
+      injector: {},
       createComponent: () => ({ injector: { get: () => shown }, onDestroy: () => undefined }),
     };
-    TestBed.inject(ContextMenuService).open({ x: 0, y: 0 }, actions, undefined, {
-      parentViewContainerRef: place as unknown as ViewContainerRef,
-    });
+    (TestBed.inject(ContextMenuService) as unknown as { openComponent: (...args: unknown[]) => void }).openComponent(
+      class {},
+      { x: 0, y: 0 },
+      actions,
+      [],
+      0,
+      true,
+      1,
+      1,
+      0,
+      0,
+      undefined,
+      undefined,
+      place
+    );
     return shown.actions;
   }
 
