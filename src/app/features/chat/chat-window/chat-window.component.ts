@@ -539,6 +539,10 @@ export class ChatWindowComponent {
   });
 
   private isAutoScroll = true;
+  /** How many lines have arrived in the tab shown, counted against those a follow was asked for. */
+  private linesHeard = 0;
+  /** How many of {@link linesHeard} had arrived as the follow waiting in {@link settleAtBottom} was last asked for. */
+  private linesFollowed = 0;
   readonly hasNewMessage = signal(false);
   readonly isNearBottom = signal(true);
   readonly writingStripPx = WRITING_STRIP_PX;
@@ -572,6 +576,7 @@ export class ChatWindowComponent {
     this.objectChange.messageAdded$.subscribe((event) => {
       this.linesArrived.update((count) => count + 1);
       if (event.tabIdentifier !== this.chatTabidentifier) return;
+      this.linesHeard++;
       const message = this.objectStore.get<ChatMessage>(event.messageIdentifier);
       if (message && message.isSendFromSelf) {
         this.isAutoScroll = true;
@@ -804,7 +809,8 @@ export class ChatWindowComponent {
    *
    * Without force it acts only while the log is following new messages, and moves the scroll only
    * when auto-follow is on in the chat preferences. The scroll waits a tick, and calls within that
-   * tick are merged into one.
+   * tick are merged into one, which follows every line arrived by the last of them and moves the log
+   * if any of them asked it to.
    */
   scrollToBottom(isForce: boolean = false) {
     if (isForce) this.isAutoScroll = true;
@@ -814,7 +820,11 @@ export class ChatWindowComponent {
     // `scrollToBottom$` makes the chat tab draw its newest lines, so it is not emitted when the
     // scroll is not going to move.
     if (shouldMoveScroll) this.panelService.scrollToBottom$.emit();
-    if (this.settleAtBottom.pending()) return;
+    this.linesFollowed = this.linesHeard;
+    if (this.settleAtBottom.pending()) {
+      this.movesScrollOnSettle ||= shouldMoveScroll;
+      return;
+    }
     this.movesScrollOnSettle = shouldMoveScroll;
     this.settleAtBottom();
   }
@@ -822,12 +832,16 @@ export class ChatWindowComponent {
   /** Whether the scroll waiting in {@link settleAtBottom} moves the log, as the call that asked for it decided. */
   private movesScrollOnSettle = false;
 
-  /** Marks the tab read and, where asked, moves the log to its foot, once for every ask of one tick. */
+  /**
+   * Marks the tab read and, where asked, moves the log to its foot, once for every ask of one tick.
+   * The log stops following once it has followed every line arrived; a line arrived since the follow
+   * was asked for is followed in turn, as its own drawing asks.
+   */
   private readonly settleAtBottom = coalesce(() => {
     const movesScroll = this.movesScrollOnSettle;
     if (!untracked(this.panelService.folded)) this.chatTab()?.markForRead();
     this.objectChange.notifyChanged(this.chatTabidentifier);
-    this.isAutoScroll = false;
+    if (this.linesFollowed === this.linesHeard) this.isAutoScroll = false;
     if (movesScroll && this.panelService.scrollablePanel) {
       this.panelService.scrollablePanel.scrollTop = this.panelService.scrollablePanel.scrollHeight;
     }
@@ -835,13 +849,15 @@ export class ChatWindowComponent {
   }, 0);
 
   /**
-   * Decides whether the log keeps following new messages, which it does only while scrolled to the
-   * bottom.
+   * Decides whether the log keeps following new messages: it does while scrolled to the bottom, and
+   * while it owes a follow to lines that arrived as it followed, whose drawing pushes the bottom down
+   * before the follow is made.
    */
   checkAutoScroll() {
     const distance = this.distanceFromBottom();
     if (distance == null) return;
-    this.isAutoScroll = distance <= AT_BOTTOM_THRESHOLD_PX;
+    const owesFollow = this.isAutoScroll && this.linesFollowed < this.linesHeard;
+    this.isAutoScroll = distance <= AT_BOTTOM_THRESHOLD_PX || owesFollow;
   }
 
   /**

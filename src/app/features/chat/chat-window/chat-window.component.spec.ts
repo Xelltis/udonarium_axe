@@ -27,6 +27,7 @@ import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { ChatWindowComponent } from '@axe/features/chat/chat-window/chat-window.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
+import { beMyself } from '@axe/testing/peer-context-stub';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
@@ -800,6 +801,57 @@ describe('ChatWindowComponent', () => {
       component.checkAutoScroll();
 
       expect(follows()).toBe(false);
+    });
+
+    describe('as lines come one after another', () => {
+      let tab: ChatTab;
+
+      beforeEach(() => {
+        beMyself('me');
+        tab = ChatTabList.instance.addChatTab('雑談');
+        fixture.detectChanges();
+        component.chatTabidentifier = tab.identifier;
+        TestBed.tick();
+      });
+
+      afterEach(() => tab.destroy());
+
+      /** Lets the follow waiting a tick be made. */
+      const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+      it('keeps following a line that comes as the one before it pushes the bottom down unfollowed', () => {
+        standAt(500);
+        tab.addMessage({ from: 'p1', text: '一言目' });
+        standAt(440);
+
+        tab.addMessage({ from: 'p1', text: '二言目' });
+
+        expect(follows()).toBe(true);
+      });
+
+      it('follows in turn a line that comes after the follow before it was asked for', async () => {
+        standAt(500);
+        tab.addMessage({ from: 'p1', text: '一言目' });
+        component.scrollToBottom();
+        standAt(440);
+        tab.addMessage({ from: 'p1', text: '二言目' });
+
+        await settled();
+
+        expect(follows()).toBe(true);
+      });
+
+      it('stops following once every line come has been followed, for a reader who scrolls up', async () => {
+        standAt(500);
+        tab.addMessage({ from: 'p1', text: '一言目' });
+        component.scrollToBottom();
+        await settled();
+        standAt(440);
+
+        tab.addMessage({ from: 'p1', text: '二言目' });
+
+        expect(follows()).toBe(false);
+      });
     });
 
     it('clears the unread badge on returning to the bottom', () => {
