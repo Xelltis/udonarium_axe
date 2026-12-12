@@ -6,6 +6,7 @@ import {
   type ElementAliasTable,
   NO_ELEMENT_ALIASES,
   readElementAliases,
+  watchedLeafNames,
   writeElementAliases,
 } from '@axe/domain/data/element-alias';
 import { splitSummaryTags } from '@axe/domain/data/summary-tag-list';
@@ -166,6 +167,60 @@ export class DataSummarySetting extends GameObject implements InnerXml {
       this._dataTags = splitSummaryTags(this.dataTag ?? '');
     }
     return this._dataTags;
+  }
+
+  private _columnNamesOf: { readonly tags: string[]; readonly aliases: ElementAliasTable } | undefined;
+  private _columnNames: ReadonlySet<string> = new Set();
+  /**
+   * The names an item can carry to decide the inventory's columns: the last name of each column,
+   * and of each item a column written as an alias stands for.
+   *
+   * Every change to an item on a sheet asks, so the set is kept until the columns or the aliases
+   * change.
+   */
+  get watchedColumnNames(): ReadonlySet<string> {
+    const tags = this.dataTags;
+    const aliases = this.aliases;
+    const seen = this._columnNamesOf;
+    if (seen === undefined || seen.tags !== tags || seen.aliases !== aliases) {
+      this._columnNamesOf = { tags, aliases };
+      this._columnNames = new Set(watchedLeafNames(tags, aliases));
+    }
+    return this._columnNames;
+  }
+
+  private _sortNamesOf:
+    | {
+        readonly tag: string;
+        readonly tag2nd: string;
+        readonly more: readonly SortKey[];
+        readonly aliases: ElementAliasTable;
+      }
+    | undefined;
+  private _sortNames: ReadonlySet<string> = new Set();
+  /**
+   * The names an item can carry to change the order: the name of each step as written, and where
+   * the room has aliases the last name of each step and of each item a step written as an alias
+   * stands for.
+   *
+   * Every change to an item on a sheet asks, so the set is kept until a step or the aliases change.
+   */
+  get watchedSortNames(): ReadonlySet<string> {
+    const more = this.extraSortKeys;
+    const aliases = this.aliases;
+    const seen = this._sortNamesOf;
+    if (
+      seen === undefined ||
+      seen.tag !== this.sortTag ||
+      seen.tag2nd !== this.sortTag2nd ||
+      seen.more !== more ||
+      seen.aliases !== aliases
+    ) {
+      this._sortNamesOf = { tag: this.sortTag, tag2nd: this.sortTag2nd, more, aliases };
+      const tags = this.sortKeys.map((key) => key.tag);
+      this._sortNames = new Set(aliases.length < 1 ? tags : [...tags, ...watchedLeafNames(tags, aliases)]);
+    }
+    return this._sortNames;
   }
 
   private _tableDataTag!: string;

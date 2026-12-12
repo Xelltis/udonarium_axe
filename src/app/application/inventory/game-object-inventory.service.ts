@@ -11,7 +11,6 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { isResourceElement } from '@axe/domain/character/resource-catalog';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, type SortKey, SortOrder } from '@axe/domain/data/data-summary-setting';
-import { watchedLeafNames } from '@axe/domain/data/element-alias';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 
 type ObjectIdentifier = string;
@@ -267,8 +266,8 @@ export class GameObjectInventoryService {
    */
   private isWatchedName(element: DataElement, prevName: string | undefined): boolean {
     if (this.dataTags.length < 1) return isResourceElement(element);
-    const watched = watchedLeafNames(this.dataTags, this.summarySetting.aliases);
-    return watched.includes(prevName ?? '') || watched.includes(element.name);
+    const watched = this.summarySetting.watchedColumnNames;
+    return watched.has(prevName ?? '') || watched.has(element.name);
   }
 
   /**
@@ -276,14 +275,7 @@ export class GameObjectInventoryService {
    * one of the items a step written as an alias stands for.
    */
   private sortedByName(name: string): boolean {
-    const setting = this.summarySetting;
-    if (setting.sortKeys.some((key) => key.tag === name)) return true;
-    const aliases = setting.aliases;
-    if (aliases.length < 1) return false;
-    return watchedLeafNames(
-      setting.sortKeys.map((key) => key.tag),
-      aliases
-    ).includes(name);
+    return this.summarySetting.watchedSortNames.has(name);
   }
 
   private containsInGameCharacter(element: DataElement): boolean {
