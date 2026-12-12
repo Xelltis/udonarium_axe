@@ -1,11 +1,10 @@
 import type { MinigameLook } from '@axe/domain/minigame/minigame-look';
-import type { ChohanCueStamp } from '@axe/infrastructure/chohan-3d/chohan-scene-port';
 
-/** How the stamp of the side the throw fell on is drawn: with a brush, struck in metal, or bent of light. */
-export type ChohanStampKind = ChohanCueStamp;
+/** How the stamp over a throw shown is put down: with a brush, struck in metal, or bent of light. */
+export type MinigameStampKind = 'brush' | 'struck' | 'light';
 
-/** How a look is lit and the stamp drawn, beside the model that is its room, table and things. */
-export interface ChohanLighting {
+/** How a look is lit and the stamp over a throw drawn, beside the model that is its room, table and things. */
+export interface MinigameLighting {
   /** What the room fades into, near and far, in table units from the camera. */
   readonly background: number;
   readonly fog: readonly [number, number];
@@ -23,15 +22,16 @@ export interface ChohanLighting {
   readonly glow: number;
   readonly glowRadius: number;
   /** The stamp's colour and how it is drawn, and the colour of the ink it throws. */
-  readonly stamp: ChohanStampKind;
+  readonly stamp: MinigameStampKind;
   readonly ink: string;
   readonly splash: string;
-  /** The colour the sides' names are written on the cloth in, and how faint. */
+  /** The colour chō-han's sides' names are written on the cloth in, and how faint. */
   readonly sideInk: string;
   readonly sideAlpha: number;
 }
 
-export const CHOHAN_LIGHTING: Readonly<Record<MinigameLook, ChohanLighting>> = {
+/** How each look is lit, for every game played in it. */
+export const MINIGAME_LIGHTING: Readonly<Record<MinigameLook, MinigameLighting>> = {
   wa: {
     background: 0x0e0905,
     fog: [8, 17],

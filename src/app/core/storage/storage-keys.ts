@@ -51,6 +51,7 @@ export const STORAGE_KEYS = {
   menuRecent: 'ui-menu-recent',
   menuState: 'ui-menu-state',
   minigame: 'axe.minigame.game',
+  minigameEnlarged: 'axe.minigame.enlarged',
   minigameLook: 'axe.chohan.look',
   minigamePurse: 'axe.chohan.purse',
   mobileLayout: 'ui-mobile-layout',

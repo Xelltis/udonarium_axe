@@ -1,6 +1,5 @@
 import {
   cameraJolt,
-  chipsFor,
   CLOTH_HALF,
   CUP_DOWN,
   cupAside,
@@ -9,12 +8,15 @@ import {
   cupResting,
   diceToLay,
   dieInShake,
+  MAT_REGION,
+  matView,
   NEAR_VIEW,
   PANEL_VIEW,
   REVEAL_CUES,
   REVEAL_MS,
   SHAKE_CUES,
   SHAKE_MS,
+  sideAt,
   SLAM_AT,
   SLIDE_MS,
   stakeSliding,
@@ -22,7 +24,9 @@ import {
   STAMP_AT,
   stampAt,
   viewInReveal,
+  viewInShake,
 } from '@axe/infrastructure/chohan-3d/chohan-motion';
+import { chipsFor } from '@axe/infrastructure/minigame-3d/minigame-motion';
 
 const HEIGHT = 0.885;
 const RADIUS = 0.6;
@@ -101,5 +105,20 @@ describe('how the chō-han table moves', () => {
     expect(REVEAL_CUES.find((cue) => cue.kind === 'stamp')?.at).toBe(STAMP_AT);
     for (const cue of SHAKE_CUES) expect(cue.at).toBeLessThan(SHAKE_MS);
     for (const cue of REVEAL_CUES) expect(cue.at).toBeLessThan(REVEAL_MS);
+  });
+
+  it('tells the side a point on the cloth lies on, chō on the left and han on the right, and none off it', () => {
+    expect(sideAt(-1, 0.3)).toBe('cho');
+    expect(sideAt(1, -0.3)).toBe('han');
+    expect(sideAt(-CLOTH_HALF.x - 0.05, 0)).toBeNull();
+    expect(sideAt(0.5, CLOTH_HALF.z + 0.05)).toBeNull();
+  });
+
+  it('rests enlarged in the view over the whole cloth, and plays the reveal from it and the shake back to it', () => {
+    const rest = matView(0.97);
+    expect(rest.look[2]).toBeCloseTo((MAT_REGION.z0 + MAT_REGION.z1) / 2, 6);
+    expect(viewInReveal(0, rest)).toEqual(rest);
+    expect(viewInReveal(REVEAL_MS, rest)).toEqual(NEAR_VIEW);
+    expect(viewInShake(SHAKE_MS, NEAR_VIEW, rest)).toEqual(rest);
   });
 });

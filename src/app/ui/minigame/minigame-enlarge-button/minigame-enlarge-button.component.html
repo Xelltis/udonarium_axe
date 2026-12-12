@@ -1,0 +1,31 @@
+<button
+  type="button"
+  class="inline-flex size-5.5 cursor-pointer items-center justify-center rounded-full border border-solid border-white/35 bg-black/55 p-0 text-white backdrop-blur-sm transition-colors hover:bg-black/75"
+  [attr.data-testid]="testIdPrefix() + '-enlarge'"
+  [attr.aria-pressed]="enlarged()"
+  [attr.aria-label]="(enlarged() ? 'feature.minigame.shrink' : 'feature.minigame.enlarge') | transloco"
+  [attr.title]="(enlarged() ? 'feature.minigame.shrink' : 'feature.minigame.enlarge') | transloco"
+  (click)="enlargedChange.emit(!enlarged())"
+>
+  <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
+    @if (enlarged()) {
+      <path
+        d="M12.5 5.5h-4v-4M8.5 5.5L13 1M1.5 8.5h4v4M5.5 8.5L1 13"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    } @else {
+      <path
+        d="M8.5 1.5h4v4M12.5 1.5L8 6M5.5 12.5h-4v-4M1.5 12.5L6 8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    }
+  </svg>
+</button>

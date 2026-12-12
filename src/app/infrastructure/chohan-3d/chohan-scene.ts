@@ -1,12 +1,8 @@
-import { drawsWithoutGpu } from '@axe/core/util/graphics-acceleration';
 import type { ChohanDice, ChohanSide } from '@axe/domain/chohan/chohan-rules';
 import type { MinigameLook } from '@axe/domain/minigame/minigame-look';
-import { CHOHAN_LIGHTING, type ChohanLighting } from '@axe/infrastructure/chohan-3d/chohan-lighting';
 import {
   cameraJolt,
-  chipsFor,
-  type ChohanPose,
-  type ChohanView,
+  CLOTH_HALF,
   CUP_DOWN,
   cupAside,
   cupInReveal,
@@ -18,9 +14,8 @@ import {
   diceToLay,
   DIE_SIZE,
   dieInShake,
-  dieTurnFor,
   impactAt,
-  lerp,
+  matView,
   NEAR_VIEW,
   OVERLAY_VIEW,
   PANEL_VIEW,
@@ -29,6 +24,7 @@ import {
   settleAt,
   SHAKE_CUES,
   SHAKE_MS,
+  sideAt,
   SLIDE_MS,
   splashAt,
   stackHop,
@@ -38,6 +34,24 @@ import {
   viewInReveal,
   viewInShake,
 } from '@axe/infrastructure/chohan-3d/chohan-motion';
+import type {
+  ChohanCueKind,
+  ChohanScene,
+  ChohanSceneDraft,
+  ChohanSceneOptions,
+  ChohanScenePoint,
+  ChohanSceneStake,
+  ChohanSceneState,
+} from '@axe/infrastructure/chohan-3d/chohan-scene-port';
+import { MINIGAME_LIGHTING, type MinigameLighting } from '@axe/infrastructure/minigame-3d/minigame-lighting';
+import {
+  chipsFor,
+  dieTurnFor,
+  lerp,
+  type MinigamePose,
+  type MinigameView,
+  turnOf,
+} from '@axe/infrastructure/minigame-3d/minigame-motion';
 import {
   callPicture,
   puffPicture,
@@ -48,14 +62,18 @@ import {
   stampPicture,
   tagPicture,
   type TagTone,
-} from '@axe/infrastructure/chohan-3d/chohan-pictures';
-import type {
-  ChohanCueKind,
-  ChohanScene,
-  ChohanSceneOptions,
-  ChohanSceneStake,
-  ChohanSceneState,
-} from '@axe/infrastructure/chohan-3d/chohan-scene-port';
+} from '@axe/infrastructure/minigame-3d/minigame-pictures';
+import {
+  drawingWithoutGpu,
+  frameGeometry,
+  lampOf,
+  litMaterial,
+  place,
+  seeThroughCopy,
+  spriteOf,
+  textureOf,
+  tintLit,
+} from '@axe/infrastructure/minigame-3d/minigame-scene-kit';
 import { type BakedLight, bakeLight } from '@axe/infrastructure/three-kit/baked-light';
 import { createCanvasRenderer } from '@axe/infrastructure/three-kit/canvas-renderer';
 import { disposeObject, letGoOfRenderer } from '@axe/infrastructure/three-kit/dispose';
@@ -79,15 +97,17 @@ import {
   NeutralToneMapping,
   type Object3D,
   PerspectiveCamera,
+  Plane,
   PlaneGeometry,
   PMREMGenerator,
-  PointLight,
+  Raycaster,
   RenderPipeline,
+  RingGeometry,
   Scene,
   SpotLight,
   Sprite,
-  SpriteMaterial,
-  SRGBColorSpace,
+  Vector2,
+  Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
 
@@ -128,6 +148,23 @@ interface Kit {
   readonly seeThrough: readonly { readonly mesh: Mesh; readonly opacity: number }[];
 }
 
+/** This seat's bet laid out but not yet put down, as drawn see-through: the stack and its tag. */
+interface DraftStack {
+  readonly draft: ChohanSceneDraft;
+  readonly index: number;
+  readonly group: Group;
+  readonly tag: Sprite;
+}
+
+/** The cloth's top, where a point of the canvas is looked for on the cloth. */
+const CLOTH_TOP = new Plane(new Vector3(0, 1, 0), 0);
+/** How wide the frame lit about a side under the pointer stands, in the table's units. */
+const LIT_EDGE = 0.04;
+/** The light laid over what the pointer is on, the same on every look's cloth. */
+const LIT_GLOW = '#ffd24a';
+/** How see-through a bet laid out but not yet put down is drawn. */
+const DRAFT_OPACITY = 0.5;
+
 /** A bet's stack as drawn: its chips, the extra ones a win stacks on, and its tag. */
 interface Stack {
   stake: ChohanSceneStake;
@@ -142,49 +179,7 @@ interface Stack {
 interface Playing {
   readonly kind: 'shake' | 'reveal';
   readonly start: number;
-  readonly from: ChohanView;
-}
-
-let withoutGpu: boolean | null = null;
-
-/** Whether this browser draws without the GPU, asked once, as the asking makes a context of its own. */
-function drawingWithoutGpu(): boolean {
-  withoutGpu ??= drawsWithoutGpu();
-  return withoutGpu;
-}
-
-function textureOf(canvas: HTMLCanvasElement | null): CanvasTexture | null {
-  if (!canvas) return null;
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
-
-function spriteOf(texture: CanvasTexture | null, additive = false): Sprite {
-  const material = new SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    toneMapped: false,
-    blending: additive ? AdditiveBlending : undefined,
-  });
-  const sprite = new Sprite(material);
-  sprite.renderOrder = 10;
-  sprite.visible = false;
-  return sprite;
-}
-
-function place(object: Object3D, pose: ChohanPose): void {
-  object.position.set(pose.x, pose.y, pose.z);
-  object.rotation.set(pose.rx, pose.ry, pose.rz);
-}
-
-/** A small number of its own drawn from a round's name, for the dice of the round to lie turned alike everywhere. */
-function turnOf(round: string, index: number): number {
-  let hash = 7 + index * 31;
-  for (const c of round) hash = (hash * 33 + c.charCodeAt(0)) % 100003;
-  return ((hash % 1000) / 1000 - 0.5) * 0.9;
+  readonly from: MinigameView;
 }
 
 /**
@@ -206,6 +201,16 @@ class ChohanScene3d implements ChohanScene {
   private readonly sideNames = new Group();
   private readonly ghosts: Group[] = [];
   private readonly ghostMaterials: Material[] = [];
+  private readonly raycaster = new Raycaster();
+  private readonly litFillMaterial = litMaterial();
+  private readonly litEdgeMaterial = litMaterial();
+  private readonly litFill: Mesh;
+  private readonly litFrame: Mesh;
+  private readonly litCup: Mesh;
+  private litKey = '';
+  private draftChip: Object3D | null = null;
+  private readonly draftMaterials: Material[] = [];
+  private draft: DraftStack | null = null;
   private readonly stamp = spriteOf(null);
   private readonly call = spriteOf(null);
   private readonly splash = spriteOf(null);
@@ -222,7 +227,7 @@ class ChohanScene3d implements ChohanScene {
   private stacks = new Map<string, Stack>();
   private playing: Playing | null = null;
   private readonly slides = new Map<string, number>();
-  private view: ChohanView;
+  private view: MinigameView;
   private pipeline: RenderPipeline | null = null;
   private pipelineKey = '';
   private lite = false;
@@ -251,7 +256,19 @@ class ChohanScene3d implements ChohanScene {
     this.key.shadow.mapSize.set(1024, 1024);
     this.key.shadow.bias = -0.0004;
     this.scene.add(this.hemi, this.key, this.key.target, this.world, this.camera);
+    const flat = new PlaneGeometry(CLOTH_HALF.x, CLOTH_HALF.z * 2).rotateX(-Math.PI / 2);
+    this.litFill = new Mesh(flat, this.litFillMaterial);
+    this.litFrame = new Mesh(frameGeometry(CLOTH_HALF.x, CLOTH_HALF.z * 2, LIT_EDGE), this.litEdgeMaterial);
+    this.litCup = new Mesh(new RingGeometry(1.04, 1.16, 64).rotateX(-Math.PI / 2), this.litEdgeMaterial);
+    for (const lit of [this.litFill, this.litFrame, this.litCup]) {
+      lit.renderOrder = 3;
+      lit.visible = false;
+    }
+    tintLit(this.litFillMaterial, LIT_GLOW, null, 0.22);
+    tintLit(this.litEdgeMaterial, LIT_GLOW, null, 0.95);
+    this.owned.push(flat, this.litFrame.geometry, this.litCup.geometry, this.litFillMaterial, this.litEdgeMaterial);
     this.world.add(this.cupHolder, this.stacksGroup, this.sideNames, ...this.dice);
+    this.world.add(this.litFill, this.litFrame, this.litCup);
     for (const sprite of [this.stamp, this.call, this.splash]) this.world.add(sprite);
     this.stamp.renderOrder = 13;
     this.call.renderOrder = 13;
@@ -311,9 +328,24 @@ class ChohanScene3d implements ChohanScene {
     }
     this.lighten(state.lite || drawingWithoutGpu());
     this.layStacks(state);
+    this.layDraft(state);
+    this.layLit(state);
     this.laySideNames(state);
     this.layStamp(state);
     this.requestDraw();
+  }
+
+  pointAt(x: number, y: number): ChohanScenePoint | null {
+    const kit = this.kit;
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    if (!kit || this.disposed || width < 1 || height < 1) return null;
+    this.camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), this.camera);
+    if (this.raycaster.intersectObject(kit.cup, true).length > 0) return { kind: 'cup' };
+    const onCloth = this.raycaster.ray.intersectPlane(CLOTH_TOP, new Vector3());
+    const side = onCloth ? sideAt(onCloth.x, onCloth.z) : null;
+    return side ? { kind: 'side', side } : null;
   }
 
   resize(): void {
@@ -367,19 +399,22 @@ class ChohanScene3d implements ChohanScene {
     this.world.add(kit.set);
     this.cupHolder.add(kit.cup);
     this.dice.forEach((holder) => holder.add(kit.die.clone()));
+    this.draftChip = seeThroughCopy(kit.chip, DRAFT_OPACITY, this.draftMaterials);
     for (const { behind, opacity } of GHOSTS) {
       const ghost = this.ghostOf(kit.cup, behind, opacity);
       this.ghosts.push(ghost);
       this.world.add(ghost);
     }
     if (kit.room) kit.room.visible = !this.options.overlay;
-    this.light(CHOHAN_LIGHTING[look]);
+    this.light(MINIGAME_LIGHTING[look]);
     this.stacks.forEach((stack) => this.stacksGroup.remove(stack.group));
     this.stacks.clear();
     const state = this.state;
     if (state) {
       this.lighten(state.lite || drawingWithoutGpu(), true);
       this.layStacks(state);
+      this.layDraft(state);
+      this.layLit(state);
       this.laySideNames(state);
       this.layStamp(state);
       if (this.revealOnArrival && state.phase === 'shown') this.begin('reveal', performance.now(), state);
@@ -404,7 +439,7 @@ class ChohanScene3d implements ChohanScene {
   /** Tells a moment of the round, with how the look puts its stamp down for the stamp's. */
   private tell(kind: ChohanCueKind, key: string): void {
     const look = this.kit?.look ?? this.state?.look;
-    const stamp = kind === 'stamp' && look ? CHOHAN_LIGHTING[look].stamp : undefined;
+    const stamp = kind === 'stamp' && look ? MINIGAME_LIGHTING[look].stamp : undefined;
     this.options.cue?.(stamp ? { kind, key, stamp } : { kind, key });
   }
 
@@ -443,6 +478,11 @@ class ChohanScene3d implements ChohanScene {
     this.ghostMaterials.length = 0;
     for (const stack of this.stacks.values()) this.stacksGroup.remove(stack.group);
     this.stacks.clear();
+    if (this.draft) this.dropDraft(this.draft);
+    this.draft = null;
+    this.draftChip = null;
+    for (const material of this.draftMaterials) material.dispose();
+    this.draftMaterials.length = 0;
     disposeObject(kit.set);
     disposeObject(kit.cup);
     disposeObject(kit.die);
@@ -450,7 +490,7 @@ class ChohanScene3d implements ChohanScene {
   }
 
   /** Lights and fogs the scene as the look is, and readies the glow it spills. */
-  private light(lighting: ChohanLighting): void {
+  private light(lighting: MinigameLighting): void {
     const overlay = this.options.overlay;
     this.scene.background = overlay ? null : new Color(lighting.background);
     this.scene.fog = overlay ? null : new Fog(lighting.background, lighting.fog[0], lighting.fog[1]);
@@ -482,7 +522,7 @@ class ChohanScene3d implements ChohanScene {
 
   /** The finishing the scene is drawn through: what glows spilling its light, unless drawn the lighter way. */
   private finishing(): RenderPipeline | null {
-    const lighting = this.kit ? CHOHAN_LIGHTING[this.kit.look] : null;
+    const lighting = this.kit ? MINIGAME_LIGHTING[this.kit.look] : null;
     const key = this.lite || !lighting ? '' : `${lighting.glow}|${lighting.glowRadius}`;
     if (key === this.pipelineKey) return this.pipeline;
     this.pipelineKey = key;
@@ -571,11 +611,78 @@ class ChohanScene3d implements ChohanScene {
     stack.tag.material.dispose();
   }
 
+  /** Stands this seat's bet laid out but not yet put down see-through on its side, beside the bets there, with a tag of how much. */
+  private layDraft(state: ChohanSceneState): void {
+    const kit = this.kit;
+    const chip = this.draftChip;
+    const draft = kit && chip ? state.draft : null;
+    const index = draft ? state.stakes.filter((stake) => stake.side === draft.side).length : 0;
+    const have = this.draft;
+    if (
+      have &&
+      draft &&
+      have.index === index &&
+      have.draft.side === draft.side &&
+      have.draft.amount === draft.amount &&
+      have.draft.label === draft.label &&
+      have.draft.change === draft.change
+    ) {
+      return;
+    }
+    if (have) this.dropDraft(have);
+    this.draft = kit && chip && draft ? this.draftOf(kit, chip, draft, index) : null;
+  }
+
+  private draftOf(kit: Kit, chip: Object3D, draft: ChohanSceneDraft, index: number): DraftStack {
+    const at = stakeSpot(draft.side, index);
+    const group = new Group();
+    group.position.set(at.x, 0, at.z);
+    const count = chipsFor(draft.amount);
+    for (let i = 0; i < count; i++) {
+      const one = chip.clone();
+      one.position.set(0, i * kit.chipHeight, 0);
+      one.rotation.y = Math.sin(i * 3.1) * 0.35;
+      group.add(one);
+    }
+    const name = `draft|${draft.label}|${draft.change}`;
+    const tag = spriteOf(this.texture(name, () => tagPicture(draft.label, draft.change, 'draft', true)));
+    tag.renderOrder = 11;
+    tag.visible = true;
+    tag.position.set(at.x, count * kit.chipHeight + 0.24, at.z);
+    tag.scale.set(0.95, 0.95 * (150 / 640), 1);
+    this.stacksGroup.add(group);
+    this.world.add(tag);
+    return { draft, index, group, tag };
+  }
+
+  private dropDraft(draft: DraftStack): void {
+    this.stacksGroup.remove(draft.group);
+    this.world.remove(draft.tag);
+    draft.tag.material.dispose();
+  }
+
+  /** Lights what the pointer is on that may be pressed: a side's half of the cloth, or a ring about the cup. */
+  private layLit(state: ChohanSceneState): void {
+    const lit = this.kit ? state.lit : null;
+    const key = lit ? (lit.kind === 'side' ? `side|${lit.side}` : 'cup') : '';
+    if (key === this.litKey) return;
+    this.litKey = key;
+    const side = lit?.kind === 'side' ? lit.side : null;
+    this.litFill.visible = !!side;
+    this.litFrame.visible = !!side;
+    this.litCup.visible = lit?.kind === 'cup';
+    if (side) {
+      const x = ((side === 'cho' ? -1 : 1) * CLOTH_HALF.x) / 2;
+      this.litFill.position.set(x, 0.008, 0);
+      this.litFrame.position.set(x, 0.008, 0);
+    }
+  }
+
   /** Writes each side's name faintly on its half of the cloth. */
   private laySideNames(state: ChohanSceneState): void {
     const kit = this.kit;
     if (!kit) return;
-    const lighting = CHOHAN_LIGHTING[kit.look];
+    const lighting = MINIGAME_LIGHTING[kit.look];
     const key = `${kit.look}|${state.sideNames.join('|')}`;
     if (this.sideNames.userData['key'] === key) return;
     this.sideNames.userData['key'] = key;
@@ -605,7 +712,7 @@ class ChohanScene3d implements ChohanScene {
   private layStamp(state: ChohanSceneState): void {
     const kit = this.kit;
     if (!kit || !state.stamp) return;
-    const lighting = CHOHAN_LIGHTING[kit.look];
+    const lighting = MINIGAME_LIGHTING[kit.look];
     const { glyph, call } = state.stamp;
     this.stamp.material.map = this.texture(`stamp|${glyph}|${kit.look}`, () =>
       stampPicture(glyph, lighting.stamp, lighting.ink)
@@ -672,14 +779,19 @@ class ChohanScene3d implements ChohanScene {
               ? cupAside(kit.cupRadius)
               : cupResting(kit.cupHeight);
     place(this.cupHolder, cup);
+    if (this.litCup.visible) {
+      this.litCup.position.set(cup.x, 0.012, cup.z);
+      this.litCup.scale.setScalar(kit.cupRadius);
+    }
     this.layGhosts(shake, kit);
     this.layDice(state, shake, reveal, kit);
 
-    let view: ChohanView;
+    const rest = state.enlarged ? matView(this.camera.aspect) : PANEL_VIEW;
+    let view: MinigameView;
     if (this.options.overlay) view = OVERLAY_VIEW;
-    else if (shake !== null && playing) view = viewInShake(shake, playing.from);
-    else if (reveal !== null) view = viewInReveal(reveal);
-    else view = state.phase === 'shown' ? NEAR_VIEW : PANEL_VIEW;
+    else if (shake !== null && playing) view = viewInShake(shake, playing.from, rest);
+    else if (reveal !== null) view = viewInReveal(reveal, rest);
+    else view = state.phase === 'shown' ? NEAR_VIEW : rest;
     this.view = view;
     const jolt = shake !== null ? cameraJolt(shake) : { dx: 0, dy: 0 };
     this.camera.position.set(view.at[0] + jolt.dx, view.at[1] + jolt.dy, view.at[2]);
@@ -733,7 +845,7 @@ class ChohanScene3d implements ChohanScene {
     });
   }
 
-  private layImpact(shake: number | null, cup: ChohanPose): void {
+  private layImpact(shake: number | null, cup: MinigamePose): void {
     const u = shake === null ? null : impactAt(shake);
     this.ring.visible = u !== null;
     this.rush.visible = u !== null && u < 0.7;
@@ -833,10 +945,8 @@ function kitOf(look: MinigameLook, root: Object3D): Kit {
   let chipHeight = 0.02;
   for (const child of [...root.children]) {
     const part = child.userData['part'];
-    if (part === 'lamp') {
-      const [r, g, b, intensity, distance] = child.userData['lamp'] as number[];
-      const lamp = new PointLight(new Color(r, g, b), intensity, distance, 2);
-      lamp.position.copy(child.position);
+    const lamp = lampOf(child);
+    if (lamp) {
       set.add(lamp);
       continue;
     }

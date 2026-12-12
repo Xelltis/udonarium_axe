@@ -17,6 +17,7 @@ import { EffectTargetingService } from '@axe/application/effect/effect-targeting
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { AudioAnalysisService } from '@axe/application/media/audio-analysis.service';
 import { CutInService } from '@axe/application/media/cut-in.service';
+import { MinigameTableShowService } from '@axe/application/minigame/minigame-table-show.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -77,7 +78,6 @@ import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-even
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
 import { StampPackDropEventHandlerService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-drop-event-handler.service';
 import { ChohanEventHandlerService } from '@axe/features/chohan/chohan-event-handler.service';
-import { ChohanTableShowService } from '@axe/features/chohan/chohan-table-show.service';
 import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show/chohan-table-show.component';
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
@@ -215,7 +215,7 @@ export class AppComponent {
   private readonly language = inject(LanguageService);
   protected readonly visualNovel = inject(VisualNovelModeService);
   protected readonly battleCutIn = inject(BattleCutInStateService);
-  protected readonly chohanShow = inject(ChohanTableShowService);
+  protected readonly tableShow = inject(MinigameTableShowService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
   /** The portraits of the chats docked at an edge, whose stage at the foot of the table is fetched the first time one stands. */

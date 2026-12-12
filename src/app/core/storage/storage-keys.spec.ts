@@ -48,6 +48,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       menuRecent: 'ui-menu-recent',
       menuState: 'ui-menu-state',
       minigame: 'axe.minigame.game',
+      minigameEnlarged: 'axe.minigame.enlarged',
       minigameLook: 'axe.chohan.look',
       minigamePurse: 'axe.chohan.purse',
       mobileLayout: 'ui-mobile-layout',

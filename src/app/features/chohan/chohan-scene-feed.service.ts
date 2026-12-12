@@ -2,8 +2,9 @@ import { computed, inject, Injectable } from '@angular/core';
 import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { type ChohanDice, sideOfDice } from '@axe/domain/chohan/chohan-rules';
-import { formatChange, formatPoints, outcomeOf, sideTotalsOf } from '@axe/features/chohan/chohan-view';
+import { outcomeOf, sideTotalsOf } from '@axe/features/chohan/chohan-view';
 import type { ChohanSceneStake } from '@axe/infrastructure/chohan-3d/chohan-scene-port';
+import { formatChange, formatPoints } from '@axe/ui/minigame/minigame-points';
 
 /**
  * The round as the chō-han table draws it, for the panel and for the table shown over the play table

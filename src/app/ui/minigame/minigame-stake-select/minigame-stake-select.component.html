@@ -1,0 +1,15 @@
+<select
+  class="bg-ui-input border-ui-border-input rounded-ui-sm text-ui-text w-full border border-solid px-1.5 py-1 text-[12px]"
+  [attr.data-testid]="testId()"
+  [ngModel]="choice().chosen().key"
+  (ngModelChange)="choice().key.set($event)"
+>
+  <option [ngValue]="choice().pointsOption().key">{{ choice().pointsOption().label }}</option>
+  @for (group of choice().groups(); track group.name + $index) {
+    <optgroup [label]="group.name">
+      @for (option of group.options; track option.key) {
+        <option [ngValue]="option.key">{{ option.label }}</option>
+      }
+    </optgroup>
+  }
+</select>

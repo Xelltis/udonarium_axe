@@ -19,8 +19,8 @@
     [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
   >
     <game-table></game-table>
-    @defer (when chohanShow.shown()) {
-      @if (chohanShow.shown()) {
+    @defer (when tableShow.game() === 'chohan') {
+      @if (tableShow.game() === 'chohan') {
         <chohan-table-show />
       }
     } @error {

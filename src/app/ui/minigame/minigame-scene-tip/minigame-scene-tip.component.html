@@ -1,0 +1,16 @@
+<div
+  class="pointer-events-none absolute z-10 rounded-md bg-[rgba(13,17,23,0.92)] px-2 py-1 text-xs/normal whitespace-nowrap text-[#e6edf3] shadow-[0_2px_8px_rgba(0,0,0,0.4)]"
+  role="tooltip"
+  data-testid="minigame-scene-tip"
+  [style.left.px]="tip().x"
+  [style.top.px]="tip().y"
+  [style.transform]="transform()"
+>
+  <b>{{ tip().title }}</b>
+  @if (tip().aside; as aside) {
+    <span class="ml-2">{{ aside }}</span>
+  }
+  @if (tip().hint) {
+    <br /><span class="text-[11px] text-[#8b949e]">{{ tip().hint }}</span>
+  }
+</div>

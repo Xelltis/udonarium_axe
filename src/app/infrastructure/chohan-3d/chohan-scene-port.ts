@@ -1,6 +1,7 @@
 import type { ChohanDice, ChohanSide } from '@axe/domain/chohan/chohan-rules';
-import type { ChohanPhase } from '@axe/domain/chohan/chohan-table';
 import type { MinigameLook } from '@axe/domain/minigame/minigame-look';
+import type { MinigamePhase } from '@axe/domain/minigame/minigame-table';
+import type { MinigameStampKind } from '@axe/infrastructure/minigame-3d/minigame-lighting';
 
 /** What a bet came to once the throw is shown, or null before it is. */
 export type ChohanSceneOutcome = 'won' | 'lost' | 'void' | null;
@@ -23,10 +24,22 @@ export interface ChohanSceneStake {
   readonly mine: boolean;
 }
 
+/** This seat's bet laid out but not yet put down, as the scene stands it see-through on its side with a tag. */
+export interface ChohanSceneDraft {
+  readonly side: ChohanSide;
+  readonly amount: number;
+  /** What the tag over the stack reads: that it is not yet bet, and how much it is (`+300`). */
+  readonly label: string;
+  readonly change: string;
+}
+
+/** What a point of the canvas falls on that may be pressed: a side of the cloth, or the cup. */
+export type ChohanScenePoint = { readonly kind: 'side'; readonly side: ChohanSide } | { readonly kind: 'cup' };
+
 /** Where the round stands, as the scene draws it. */
 export interface ChohanSceneState {
   readonly look: MinigameLook;
-  readonly phase: ChohanPhase;
+  readonly phase: MinigamePhase;
   /** The round open or last shown, which tells a new round from the one already drawn. */
   readonly round: string;
   /** The throw shown, while it is. */
@@ -34,6 +47,12 @@ export interface ChohanSceneState {
   /** The throw before, left lying by the upright cup while no round is open. */
   readonly lastDice: ChohanDice | null;
   readonly stakes: readonly ChohanSceneStake[];
+  /** This seat's bet laid out but not yet put down, stood see-through beside the bets on its side. */
+  readonly draft: ChohanSceneDraft | null;
+  /** What the pointer is on that may be pressed, lit on the cloth; null where it is on nothing. */
+  readonly lit: ChohanScenePoint | null;
+  /** Whether the scene fills the panel, looking down on the whole cloth filling the canvas. */
+  readonly enlarged: boolean;
   /** The side the throw fell on as the stamp reads it (丁, 半), and the throw called out under it. */
   readonly stamp: { readonly glyph: string; readonly call: string } | null;
   /** The two sides' names as the cloth reads them, even first. */
@@ -47,16 +66,13 @@ export interface ChohanSceneState {
 /** A moment of the round the scene has reached, for a sound to go with it. */
 export type ChohanCueKind = 'toss' | 'rattle' | 'slam' | 'slide' | 'lift' | 'stamp' | 'settle';
 
-/** How the stamp of the side is put down, which its sound follows. */
-export type ChohanCueStamp = 'brush' | 'struck' | 'light';
-
 /** A moment the scene has reached, told as it is drawn. */
 export interface ChohanCue {
   readonly kind: ChohanCueKind;
   /** Tells the moment apart, so that two scenes drawing the same round sound it once: the round, and the bet for a slide. */
   readonly key: string;
   /** How the stamp is put down, for the stamp's moment. */
-  readonly stamp?: ChohanCueStamp;
+  readonly stamp?: MinigameStampKind;
 }
 
 /** How a scene is made: in the panel, or floated over the play table. */
@@ -75,6 +91,11 @@ export interface ChohanScene {
   show(state: ChohanSceneState): void;
   /** Fits the drawing to the canvas as it is laid out now. */
   resize(): void;
+  /**
+   * What a point of the canvas falls on as last drawn, in CSS pixels from its top left corner: the cup
+   * where it is in front, else the side of the cloth under it; null on anything else.
+   */
+  pointAt(x: number, y: number): ChohanScenePoint | null;
   /** Stops drawing and lets go of the model, the textures and the renderer. */
   dispose(): void;
 }

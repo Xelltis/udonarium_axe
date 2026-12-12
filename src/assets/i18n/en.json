@@ -1720,6 +1720,47 @@
         "pirate": "Pirate ship deck",
         "starship": "Starship lounge",
         "festival": "Festival stall"
+      },
+      "pointsUnit": "pts",
+      "stake": "Stake",
+      "stakePoints": "Points ({{points}})",
+      "stakeItem": "{{item}} ({{value}})",
+      "stakePointsShort": "Points",
+      "stakeItemShort": "{{character}}'s {{item}}",
+      "stakeGone": "a value now gone",
+      "void": "Void",
+      "noBets": "Nobody has bet yet",
+      "watchOnly": "From a watching seat you can watch the table without betting.",
+      "historyEmpty": "No throws yet",
+      "pointsNote": "Your points stay in this browser. At 0 points, a button here gives you 1,000 again.",
+      "refill": "Back to 1,000",
+      "confirm": {
+        "title": "Stake a character's value",
+        "now": "Now",
+        "writes": "When the round is called, your browser rewrites {{character}}'s {{item}}. Everyone in the room sees the new value.",
+        "bounds": "You can stake up to the current value. The value never goes below 0, nor past its maximum where it has one.",
+        "voids": "If {{character}} or {{item}} is gone before the call, this bet is void.",
+        "ok": "Stake it",
+        "cancel": "Cancel"
+      },
+      "refusal": {
+        "guest": "Watching seats can't bet",
+        "missing": "The table isn't ready yet",
+        "open": "A round is already open",
+        "closed": "No round is open",
+        "notCaller": "Whoever opened the round calls or sweeps it",
+        "noAmount": "Bet at least 1",
+        "overHeld": "You can bet no more than the stake holds",
+        "itemStakesOff": "This room doesn't allow staking character values",
+        "notYours": "You can stake values of your own pieces only",
+        "noItem": "That value is gone"
+      },
+      "enlarge": "Spread the scene",
+      "shrink": "Put the scene back",
+      "scene": {
+        "draft": "Draft",
+        "dealerOnly": "Dealer only",
+        "opens": "Opens a round"
       }
     },
     "chohan": {
@@ -1734,7 +1775,6 @@
       "face_4": "4",
       "face_5": "5",
       "face_6": "6",
-      "pointsUnit": "pts",
       "you": "{{name}} (you)",
       "dealerGone": "The dealer, who has left,",
       "statusIdle": "No round is open",
@@ -1744,15 +1784,8 @@
       "shake": "Shake the cup",
       "shakeNext": "Shake the cup (next round)",
       "bets": "Bets",
-      "noBets": "Nobody has bet yet",
       "yourBet": "Your bet",
       "side": "Chō or Han",
-      "stake": "Stake",
-      "stakePoints": "Points ({{points}})",
-      "stakeItem": "{{item}} ({{value}})",
-      "stakePointsShort": "Points",
-      "stakeItemShort": "{{character}}'s {{item}}",
-      "stakeGone": "a value now gone",
       "amount": "Amount",
       "amountAll": "All",
       "bet": "Bet",
@@ -1761,41 +1794,24 @@
       "call": "Call",
       "sweep": "Sweep",
       "callHint": "Whoever shook the cup calls or sweeps the round. If they have left the room, anyone can.",
-      "watchOnly": "From a watching seat you can watch the table without betting.",
       "throwCall": "{{a}}·{{b}}, {{side}}",
       "winners": "{{count}} who bet {{side}} win",
       "noWinners": "Nobody bet {{side}}",
-      "void": "Void",
       "history": "Past throws (newest first, last 10)",
-      "historyEmpty": "No throws yet",
-      "pointsNote": "Your points stay in this browser. At 0 points, a button here gives you 1,000 again.",
-      "refill": "Back to 1,000",
       "resultNote": "Others' points live in their own browsers, so only the change shows. Character values are seen by the whole room, so the before and after show too.",
       "stage": "Chō-han table",
       "cupDown": "The cup is down",
       "cupUp": "The cup is up",
       "confirm": {
-        "title": "Stake a character's value",
         "lead": "Stake {{amount}} of {{character}}'s “{{item}}” on {{side}}.",
-        "now": "Now",
         "win": "If you win",
-        "lose": "If you lose",
-        "writes": "When the round is called, your browser rewrites {{character}}'s {{item}}. Everyone in the room sees the new value.",
-        "bounds": "You can stake up to the current value. The value never goes below 0.",
-        "voids": "If {{character}} or {{item}} is gone before the call, this bet is void.",
-        "ok": "Stake it",
-        "cancel": "Cancel"
+        "lose": "If you lose"
       },
-      "refusal": {
-        "guest": "Watching seats can't bet",
-        "missing": "The table isn't ready yet",
-        "open": "A round is already open",
-        "closed": "No round is open",
-        "notCaller": "Whoever shook the cup calls or sweeps the round",
-        "noAmount": "Bet at least 1",
-        "itemStakesOff": "This room doesn't allow staking character values",
-        "notYours": "You can stake values of your own pieces only",
-        "noItem": "That value is gone"
+      "scene": {
+        "side": "{{side}} ({{hint}})",
+        "stackClick": "Click: stack {{points}} · Right-click: one back",
+        "stackTap": "Tap: stack {{points}} · Hold: one back",
+        "open": "Lift the cup (call)"
       }
     },
     "effect": {
@@ -2672,8 +2688,14 @@
       }
     },
     "character": {
-      "turnHandle": { "name": "Turn", "hint": "Turn the piece (hold Alt to turn by {{step}}°)" },
-      "rollHandle": { "name": "Tip", "hint": "Tip the piece forward or back (double-click to stand it upright)" },
+      "turnHandle": {
+        "name": "Turn",
+        "hint": "Turn the piece (hold Alt to turn by {{step}}°)"
+      },
+      "rollHandle": {
+        "name": "Tip",
+        "hint": "Tip the piece forward or back (double-click to stand it upright)"
+      },
       "contextMenu": {
         "reset_allBuffs": "Clear all buffs",
         "reset_buffs": "Clear buffs only",
@@ -3103,7 +3125,10 @@
       }
     },
     "tabletop": {
-      "turnFrame": { "name": "Turn", "hint": "Turn it (hold Alt to turn by {{step}}°)" },
+      "turnFrame": {
+        "name": "Turn",
+        "hint": "Turn it (hold Alt to turn by {{step}}°)"
+      },
       "tutorial": {
         "putAway": "Put away the tutorial only",
         "board": {

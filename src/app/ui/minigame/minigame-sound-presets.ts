@@ -1,4 +1,5 @@
 import type { ChimePreset, ChimeVoice } from '@axe/core/audio/turn-chime';
+import type { MinigameStampKind } from '@axe/infrastructure/minigame-3d/minigame-lighting';
 
 /** A die striking wood or another die: a short, bright knock. */
 function clack(t: number, f: number, g: number): ChimeVoice {
@@ -20,35 +21,50 @@ function clatter(from: number, to: number, count: number, gain: number, seed: nu
   });
 }
 
-/** The dice tossed into the cup: two knocks as they land in it, and a hollow knock of the cup. */
-export const CHOHAN_SOUND_TOSS: ChimePreset = {
-  id: 'chohan-toss',
-  name: 'toss',
-  reverb: 0.1,
-  brightness: 9000,
-  voices: [
-    clack(0.27, 3000, 0.55),
-    clack(0.31, 2500, 0.45),
-    { t: 0.28, f: 380, g: 0.35, d: 0.09, w: 'triangle' },
-    ...clatter(0.33, 0.42, 3, 0.25, 11),
-  ],
-};
+/**
+ * Dice tossed into a cup: a knock for each die as it lands in it, a hollow knock of the cup, and the dice
+ * tumbling a moment after.
+ */
+export function diceTossSound(dice: number): ChimePreset {
+  const knocks: readonly (readonly [number, number, number])[] = [
+    [0.27, 3000, 0.55],
+    [0.31, 2500, 0.45],
+    [0.35, 2800, 0.4],
+    [0.38, 3300, 0.35],
+  ];
+  return {
+    id: `minigame-toss-${dice}`,
+    name: 'toss',
+    reverb: 0.1,
+    brightness: 9000,
+    voices: [
+      ...knocks.slice(0, dice).map(([t, f, g]) => clack(t, f, g)),
+      { t: 0.28, f: 380, g: 0.35, d: 0.09, w: 'triangle' },
+      ...clatter(0.33, 0.42, 1 + dice, 0.25, 11),
+    ],
+  };
+}
 
-/** The cup shaken: the dice rattling to and fro four times, with the rush of the cup through the air. */
-export const CHOHAN_SOUND_RATTLE: ChimePreset = {
-  id: 'chohan-rattle',
-  name: 'rattle',
-  reverb: 0.08,
-  brightness: 10000,
-  voices: [
-    ...[0, 0.115, 0.23, 0.345].flatMap((at, i) => clatter(at, at + 0.07, 4, 0.42, 31 + i)),
-    { t: 0, f: 900, g: 0.12, a: 0.06, d: 0.4, q: 0.8, type: 'noise' },
-  ],
-};
+/**
+ * A cup shaken: the dice rattling to and fro at each moment it is swung, more of them the more dice, with
+ * the rush of the cup through the air over `length` seconds.
+ */
+export function diceRattleSound(dice: number, swings: readonly number[], length: number): ChimePreset {
+  return {
+    id: `minigame-rattle-${dice}-${swings.length}`,
+    name: 'rattle',
+    reverb: 0.08,
+    brightness: 10000,
+    voices: [
+      ...swings.flatMap((at, i) => clatter(at, at + 0.07, dice * 2, 0.42, 31 + i)),
+      { t: 0, f: 900, g: 0.12, a: 0.06, d: length, q: 0.8, type: 'noise' },
+    ],
+  };
+}
 
-/** The cup slammed down on the cloth: a deep thud through the table, the dice settling under it. */
-export const CHOHAN_SOUND_SLAM: ChimePreset = {
-  id: 'chohan-slam',
+/** A cup slammed down on the cloth: a deep thud through the table, the dice settling under it. */
+export const MINIGAME_SOUND_SLAM: ChimePreset = {
+  id: 'minigame-slam',
   name: 'slam',
   reverb: 0.25,
   brightness: 7000,
@@ -63,8 +79,8 @@ export const CHOHAN_SOUND_SLAM: ChimePreset = {
 };
 
 /** A bet slid over the cloth and set down on its stack. */
-export const CHOHAN_SOUND_SLIDE: ChimePreset = {
-  id: 'chohan-slide',
+export const MINIGAME_SOUND_SLIDE: ChimePreset = {
+  id: 'minigame-slide',
   name: 'slide',
   reverb: 0.06,
   brightness: 9000,
@@ -85,9 +101,9 @@ export const CHOHAN_SOUND_SLIDE: ChimePreset = {
   ],
 };
 
-/** The cup gripped and swept up off the throw. */
-export const CHOHAN_SOUND_LIFT: ChimePreset = {
-  id: 'chohan-lift',
+/** A cup gripped and swept up off the throw. */
+export const MINIGAME_SOUND_LIFT: ChimePreset = {
+  id: 'minigame-lift',
   name: 'lift',
   reverb: 0.15,
   brightness: 8000,
@@ -97,9 +113,9 @@ export const CHOHAN_SOUND_LIFT: ChimePreset = {
   ],
 };
 
-/** The stamp of the side brushed down: the swish of the brush and a drum's heavy beat. */
-export const CHOHAN_SOUND_STAMP_BRUSH: ChimePreset = {
-  id: 'chohan-stamp-brush',
+/** The stamp over a throw brushed down: the swish of the brush and a drum's heavy beat. */
+export const MINIGAME_SOUND_STAMP_BRUSH: ChimePreset = {
+  id: 'minigame-stamp-brush',
   name: 'stamp',
   reverb: 0.4,
   brightness: 8000,
@@ -112,9 +128,9 @@ export const CHOHAN_SOUND_STAMP_BRUSH: ChimePreset = {
   ],
 };
 
-/** The stamp of the side struck in metal: a hammer's clang ringing out. */
-export const CHOHAN_SOUND_STAMP_STRUCK: ChimePreset = {
-  id: 'chohan-stamp-struck',
+/** The stamp over a throw struck in metal: a hammer's clang ringing out. */
+export const MINIGAME_SOUND_STAMP_STRUCK: ChimePreset = {
+  id: 'minigame-stamp-struck',
   name: 'stamp',
   reverb: 0.35,
   brightness: 11000,
@@ -137,9 +153,9 @@ export const CHOHAN_SOUND_STAMP_STRUCK: ChimePreset = {
   ],
 };
 
-/** The stamp of the side bent of light: a charged hum swelling to a burst. */
-export const CHOHAN_SOUND_STAMP_LIGHT: ChimePreset = {
-  id: 'chohan-stamp-light',
+/** The stamp over a throw bent of light: a charged hum swelling to a burst. */
+export const MINIGAME_SOUND_STAMP_LIGHT: ChimePreset = {
+  id: 'minigame-stamp-light',
   name: 'stamp',
   reverb: 0.35,
   brightness: 6000,
@@ -152,9 +168,16 @@ export const CHOHAN_SOUND_STAMP_LIGHT: ChimePreset = {
   ],
 };
 
+/** The sound of the stamp over a throw, as the look puts it down. */
+export const MINIGAME_STAMP_SOUNDS: Readonly<Record<MinigameStampKind, ChimePreset>> = {
+  brush: MINIGAME_SOUND_STAMP_BRUSH,
+  struck: MINIGAME_SOUND_STAMP_STRUCK,
+  light: MINIGAME_SOUND_STAMP_LIGHT,
+};
+
 /** The bets settled: the losing stakes raked in and the winners' chips stacked, a run of coins. */
-export const CHOHAN_SOUND_SETTLE: ChimePreset = {
-  id: 'chohan-settle',
+export const MINIGAME_SOUND_SETTLE: ChimePreset = {
+  id: 'minigame-settle',
   name: 'settle',
   reverb: 0.15,
   brightness: 11000,
@@ -175,8 +198,8 @@ export const CHOHAN_SOUND_SETTLE: ChimePreset = {
 };
 
 /** This seat's bet won: a bright rising call. */
-export const CHOHAN_SOUND_WON: ChimePreset = {
-  id: 'chohan-won',
+export const MINIGAME_SOUND_WON: ChimePreset = {
+  id: 'minigame-won',
   name: 'won',
   reverb: 0.3,
   brightness: 10000,
@@ -194,8 +217,8 @@ export const CHOHAN_SOUND_WON: ChimePreset = {
 };
 
 /** This seat's bet lost: a low falling pair of notes. */
-export const CHOHAN_SOUND_LOST: ChimePreset = {
-  id: 'chohan-lost',
+export const MINIGAME_SOUND_LOST: ChimePreset = {
+  id: 'minigame-lost',
   name: 'lost',
   reverb: 0.25,
   brightness: 5000,

@@ -1,6 +1,6 @@
-import type { ChohanStampKind } from '@axe/infrastructure/chohan-3d/chohan-lighting';
+import type { MinigameStampKind } from '@axe/infrastructure/minigame-3d/minigame-lighting';
 
-/** The type the stamp and the sides' names are drawn in: a heavy Mincho where the system has one. */
+/** The type the stamp and what is written on the cloth are drawn in: a heavy Mincho where the system has one. */
 const STAMP_FONT = '"Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif';
 /** The type the tags over the stacks are drawn in. */
 const TAG_FONT = '"Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif';
@@ -41,10 +41,10 @@ function seeded(seed: number): () => number {
 }
 
 /**
- * The stamp of the side the throw fell on, 512 square: the glyph in a ring, brushed in ink with the
- * bristles' dry edges, struck in metal with a bevel, or bent of glowing tube, as the look has it.
+ * The stamp over a throw shown, 512 square: the glyph in a ring, brushed in ink with the bristles' dry
+ * edges, struck in metal with a bevel, or bent of glowing tube, as the look has it.
  */
-export function stampPicture(glyph: string, kind: ChohanStampKind, ink: string): HTMLCanvasElement | null {
+export function stampPicture(glyph: string, kind: MinigameStampKind, ink: string): HTMLCanvasElement | null {
   return drawnCanvas(512, 512, (g) => {
     const random = seeded(glyph.charCodeAt(0));
     g.translate(256, 256);
@@ -153,7 +153,7 @@ export function splashPicture(colour: string, seed: number): HTMLCanvasElement |
 }
 
 /** The throw called out under the stamp, as 四・六の丁, on a band. */
-export function callPicture(call: string, kind: ChohanStampKind, ink: string): HTMLCanvasElement | null {
+export function callPicture(call: string, kind: MinigameStampKind, ink: string): HTMLCanvasElement | null {
   return drawnCanvas(640, 140, (g) => {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -182,8 +182,8 @@ export function sideNamePicture(name: string, colour: string): HTMLCanvasElement
   });
 }
 
-/** How a tag over a stack reads it: before the throw, won, lost, or voided. */
-export type TagTone = 'plain' | 'won' | 'lost' | 'void';
+/** How a tag over a stack reads it: before the throw, won, lost, voided, or laid out but not yet bet. */
+export type TagTone = 'plain' | 'won' | 'lost' | 'void' | 'draft';
 
 /** The tag over a bet's stack: who put it down and how much, and once shown what it came to. */
 export function tagPicture(
@@ -209,6 +209,7 @@ export function tagPicture(
             ? 'rgba(240,213,138,0.95)'
             : 'rgba(139,148,158,0.6)';
     g.lineWidth = 5;
+    if (tone === 'draft') g.setLineDash([16, 10]);
     g.beginPath();
     g.roundRect(x0, 24, width, 102, 51);
     g.fill();
@@ -216,7 +217,7 @@ export function tagPicture(
     g.textBaseline = 'middle';
     g.textAlign = 'left';
     g.font = `700 50px ${TAG_FONT}`;
-    g.fillStyle = tone === 'void' ? '#8b949e' : '#e6edf3';
+    g.fillStyle = tone === 'void' ? '#8b949e' : tone === 'draft' ? '#f0d58a' : '#e6edf3';
     g.fillText(label, x0 + 36, 76, width - changeWidth - 60);
     if (change) {
       g.font = `800 54px ${TAG_FONT}`;

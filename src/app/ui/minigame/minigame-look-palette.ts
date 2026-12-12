@@ -1,11 +1,11 @@
 import type { MinigameLook } from '@axe/domain/minigame/minigame-look';
 
 /**
- * The colours a dressing is drawn in where the table is drawn flat: the ground round the table, the
- * cloth the dice land on, what is written on it, the mark of the side a throw fell on, and the face
- * of the dice and their pips.
+ * The colours a dressing is drawn in where a game's table is drawn flat: the ground round the table,
+ * the cloth the dice land on, what is written on it, the mark of what a throw fell on, and the face of
+ * the dice and their pips.
  */
-export interface ChohanLookPalette {
+export interface MinigameLookPalette {
   readonly ground: string;
   readonly cloth: string;
   readonly ink: string;
@@ -15,7 +15,7 @@ export interface ChohanLookPalette {
 }
 
 /** The colours of every dressing, drawn flat. */
-export const CHOHAN_LOOK_PALETTES: Readonly<Record<MinigameLook, ChohanLookPalette>> = {
+export const MINIGAME_LOOK_PALETTES: Readonly<Record<MinigameLook, MinigameLookPalette>> = {
   wa: { ground: '#3a2c1c', cloth: '#ece5d2', ink: '#1d1a16', accent: '#b3261e', die: '#f4efe2', pip: '#1d1a16' },
   tavern: { ground: '#24170e', cloth: '#7a5232', ink: '#f6e7c8', accent: '#e0b04a', die: '#efe3c8', pip: '#2b1d12' },
   casino: { ground: '#0d1d16', cloth: '#0f5a36', ink: '#f5f1e3', accent: '#d8b23a', die: '#c3172e', pip: '#fdf8ee' },
@@ -27,7 +27,7 @@ export const CHOHAN_LOOK_PALETTES: Readonly<Record<MinigameLook, ChohanLookPalet
 };
 
 /** Where the pips of each face sit on a die a hundred wide. */
-export const PIPS: Readonly<Record<number, readonly (readonly [number, number])[]>> = {
+export const DIE_PIPS: Readonly<Record<number, readonly (readonly [number, number])[]>> = {
   1: [[50, 50]],
   2: [
     [28, 28],

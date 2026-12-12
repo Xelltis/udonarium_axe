@@ -35,8 +35,8 @@ describe('ChohanSoundService', () => {
     sounds.cue({ kind: 'stamp', key: 'r1', stamp: 'struck' });
 
     expect(played).toEqual([
-      ['chohan-slam', VolumeType.HANDLING],
-      ['chohan-stamp-struck', VolumeType.EFFECT],
+      ['minigame-slam', VolumeType.HANDLING],
+      ['minigame-stamp-struck', VolumeType.EFFECT],
     ]);
   });
 
@@ -45,14 +45,14 @@ describe('ChohanSoundService', () => {
     sounds.cue({ kind: 'slam', key: 'r1' });
     sounds.cue({ kind: 'slam', key: 'r2' });
 
-    expect(played.map(([id]) => id)).toEqual(['chohan-slam', 'chohan-slam']);
+    expect(played.map(([id]) => id)).toEqual(['minigame-slam', 'minigame-slam']);
   });
 
   it('sounds each bet slid on, told apart by the bet', () => {
     sounds.cue({ kind: 'slide', key: 'r1|a' });
     sounds.cue({ kind: 'slide', key: 'r1|b' });
 
-    expect(played.map(([id]) => id)).toEqual(['chohan-slide', 'chohan-slide']);
+    expect(played.map(([id]) => id)).toEqual(['minigame-slide', 'minigame-slide']);
   });
 
   it('calls this seat’s bet won or lost as the bets settle', () => {
@@ -67,7 +67,7 @@ describe('ChohanSoundService', () => {
     table.show([2, 4], 4);
     sounds.cue({ kind: 'settle', key: 'r2' });
 
-    expect(played.map(([id]) => id)).toEqual(['chohan-settle', 'chohan-won', 'chohan-settle', 'chohan-lost']);
+    expect(played.map(([id]) => id)).toEqual(['minigame-settle', 'minigame-won', 'minigame-settle', 'minigame-lost']);
   });
 
   it('calls nothing more for a seat that did not bet', () => {
@@ -75,6 +75,6 @@ describe('ChohanSoundService', () => {
     table.show([1, 4], 2);
     sounds.cue({ kind: 'settle', key: 'r1' });
 
-    expect(played.map(([id]) => id)).toEqual(['chohan-settle']);
+    expect(played.map(([id]) => id)).toEqual(['minigame-settle']);
   });
 });

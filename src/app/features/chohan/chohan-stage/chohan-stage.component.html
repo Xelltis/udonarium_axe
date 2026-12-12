@@ -1,6 +1,9 @@
 <div
-  class="relative aspect-[1.71/1] w-full overflow-hidden select-none"
+  class="relative w-full overflow-hidden select-none [-webkit-touch-callout:none]"
   role="img"
+  [style.aspect-ratio]="enlarged() ? null : 1.71"
+  [class.h-full]="enlarged()"
+  [attr.data-enlarged]="enlarged()"
   data-testid="chohan-stage"
   [attr.data-look]="look()"
   [attr.data-phase]="phase()"
@@ -85,5 +88,20 @@
       }
     </div>
   </div>
-  <canvas #sceneCanvas class="absolute inset-0 size-full" aria-hidden="true" data-testid="chohan-stage-scene"></canvas>
+  <canvas
+    #sceneCanvas
+    class="absolute inset-0 size-full"
+    aria-hidden="true"
+    data-testid="chohan-stage-scene"
+    [style.cursor]="lit() ? 'pointer' : null"
+    (pointermove)="point('move', $event, sceneCanvas)"
+    (pointerleave)="pointer.leave($event)"
+    (pointerdown)="point('down', $event, sceneCanvas)"
+    (pointerup)="point('up', $event, sceneCanvas)"
+    (pointercancel)="pointer.cancel()"
+    (contextmenu)="point('menu', $event, sceneCanvas)"
+  ></canvas>
+  @if (tip(); as shown) {
+    <minigame-scene-tip [tip]="shown" />
+  }
 </div>

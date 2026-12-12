@@ -1720,6 +1720,47 @@
         "pirate": "海賊船の甲板",
         "starship": "宇宙船の娯楽室",
         "festival": "縁日の屋台"
+      },
+      "pointsUnit": "点",
+      "stake": "張るもの",
+      "stakePoints": "持ち点（{{points}}）",
+      "stakeItem": "{{item}}（{{value}}）",
+      "stakePointsShort": "持ち点",
+      "stakeItemShort": "{{character}}の{{item}}",
+      "stakeGone": "なくなった値",
+      "void": "無効",
+      "noBets": "まだ誰も張っていません",
+      "watchOnly": "見学の席では、張らずに場を見ていられます。",
+      "historyEmpty": "まだ勝負がありません",
+      "pointsNote": "持ち点はこのブラウザに残ります。0点になったら、ここに「1,000点に戻す」が出ます。",
+      "refill": "1,000点に戻す",
+      "confirm": {
+        "title": "キャラクターの値を張ります",
+        "now": "いまの値",
+        "writes": "勝負のときに、あなたのブラウザが{{character}}の{{item}}を書き換えます。書き換えた値は部屋のみんなに見えます。",
+        "bounds": "張れるのは、いまの値までです。値は0より下にならず、最大のある値は最大を超えません。",
+        "voids": "勝負の前に{{character}}か{{item}}がなくなったら、この張りは無効になります。",
+        "ok": "この値で張る",
+        "cancel": "やめる"
+      },
+      "refusal": {
+        "guest": "見学の席では張れません",
+        "missing": "場の用意がまだできていません",
+        "open": "もう場が立っています",
+        "closed": "場が立っていません",
+        "notCaller": "勝負と流すは場を立てた人が押せます",
+        "noAmount": "張る点を1以上にしてください",
+        "overHeld": "張るものの値より多くは張れません",
+        "itemStakesOff": "この部屋ではキャラクターの値を張れません",
+        "notYours": "張れるのは、自分が持ち主のコマの値だけです",
+        "noItem": "その値はもうありません"
+      },
+      "enlarge": "場面を広げる",
+      "shrink": "場面を戻す",
+      "scene": {
+        "draft": "下書き",
+        "dealerOnly": "胴元だけ",
+        "opens": "場を立てる"
       }
     },
     "chohan": {
@@ -1734,7 +1775,6 @@
       "face_4": "四",
       "face_5": "五",
       "face_6": "六",
-      "pointsUnit": "点",
       "you": "{{name}}（あなた）",
       "dealerGone": "席を外した壺振り",
       "statusIdle": "まだ場が立っていません",
@@ -1744,15 +1784,8 @@
       "shake": "壺を振る",
       "shakeNext": "壺を振る（次の勝負）",
       "bets": "張り",
-      "noBets": "まだ誰も張っていません",
       "yourBet": "あなたの張り",
       "side": "丁か半か",
-      "stake": "張るもの",
-      "stakePoints": "持ち点（{{points}}）",
-      "stakeItem": "{{item}}（{{value}}）",
-      "stakePointsShort": "持ち点",
-      "stakeItemShort": "{{character}}の{{item}}",
-      "stakeGone": "なくなった値",
       "amount": "張る点",
       "amountAll": "全部",
       "bet": "張る",
@@ -1761,41 +1794,24 @@
       "call": "勝負",
       "sweep": "流す",
       "callHint": "勝負と流すは壺を振った人が押せます。その人が部屋にいないときは誰でも押せます。",
-      "watchOnly": "見学の席では、張らずに場を見ていられます。",
       "throwCall": "{{a}}・{{b}}の{{side}}",
       "winners": "{{side}}に張った{{count}}人の勝ち",
       "noWinners": "{{side}}に張った人はいません",
-      "void": "無効",
       "history": "出目の流れ（新しい順に10回）",
-      "historyEmpty": "まだ勝負がありません",
-      "pointsNote": "持ち点はこのブラウザに残ります。0点になったら、ここに「1,000点に戻す」が出ます。",
-      "refill": "1,000点に戻す",
       "resultNote": "ほかの人の持ち点はその人のブラウザにあるので、増えた減ったの数だけを出します。キャラクターの値は部屋で見える値なので、前と後の値も出します。",
       "stage": "丁半の場",
       "cupDown": "壺が伏せてあります",
       "cupUp": "壺は上がっています",
       "confirm": {
-        "title": "キャラクターの値を張ります",
         "lead": "{{character}}の「{{item}}」を{{amount}}、{{side}}に張ります。",
-        "now": "いまの値",
         "win": "当たったら",
-        "lose": "外れたら",
-        "writes": "勝負のときに、あなたのブラウザが{{character}}の{{item}}を書き換えます。書き換えた値は部屋のみんなに見えます。",
-        "bounds": "張れるのは、いまの値までです。値は0より下になりません。",
-        "voids": "勝負の前に{{character}}か{{item}}がなくなったら、この張りは無効になります。",
-        "ok": "この値で張る",
-        "cancel": "やめる"
+        "lose": "外れたら"
       },
-      "refusal": {
-        "guest": "見学の席では張れません",
-        "missing": "場の用意がまだできていません",
-        "open": "もう場が立っています",
-        "closed": "場が立っていません",
-        "notCaller": "勝負と流すは壺を振った人が押せます",
-        "noAmount": "張る点を1以上にしてください",
-        "itemStakesOff": "この部屋ではキャラクターの値を張れません",
-        "notYours": "張れるのは、自分が持ち主のコマの値だけです",
-        "noItem": "その値はもうありません"
+      "scene": {
+        "side": "{{side}}（{{hint}}）",
+        "stackClick": "押す：{{points}}点積む　右クリック：1回分戻す",
+        "stackTap": "タップ：{{points}}点積む　長押し：1回分戻す",
+        "open": "壺を開ける（勝負）"
       }
     },
     "effect": {
@@ -2672,8 +2688,14 @@
       }
     },
     "character": {
-      "turnHandle": { "name": "向きを変える", "hint": "向きを変える（Alt を押しながら回すと {{step}}° ずつ）" },
-      "rollHandle": { "name": "傾ける", "hint": "前後に傾ける（ダブルクリックでまっすぐに戻す）" },
+      "turnHandle": {
+        "name": "向きを変える",
+        "hint": "向きを変える（Alt を押しながら回すと {{step}}° ずつ）"
+      },
+      "rollHandle": {
+        "name": "傾ける",
+        "hint": "前後に傾ける（ダブルクリックでまっすぐに戻す）"
+      },
       "contextMenu": {
         "reset_allBuffs": "バフをすべて外す",
         "reset_buffs": "バフだけ外す",
@@ -3103,7 +3125,10 @@
       }
     },
     "tabletop": {
-      "turnFrame": { "name": "向きを変える", "hint": "向きを変える（Alt を押しながら回すと {{step}}° ずつ）" },
+      "turnFrame": {
+        "name": "向きを変える",
+        "hint": "向きを変える（Alt を押しながら回すと {{step}}° ずつ）"
+      },
       "tutorial": {
         "putAway": "チュートリアルだけを片付ける",
         "board": {

@@ -1,19 +1,11 @@
-import { ChohanSide } from '@axe/domain/chohan/chohan-rules';
-import { type MinigameStake, readStakeFields, stakeFields } from '@axe/domain/minigame/minigame-stake';
+import type { ChohanSide } from '@axe/domain/chohan/chohan-rules';
+import { type MinigameBet, readSettledFields, settledFields } from '@axe/domain/minigame/minigame-bet';
+import { readStakeFields, stakeFields } from '@axe/domain/minigame/minigame-stake';
 
-/**
- * One seat's bet on one throw, as the seat writes it on its own cursor: which throw, which side, how
- * much and out of what. Once the throw is known and the seat has settled it, what the stake went from
- * and to, for the others to read, or that it came to nothing, its piece or item gone or no longer the
- * seat's to stake.
- */
-export interface ChohanBet {
-  readonly round: string;
+/** One seat's bet on one throw of chō-han (see `MinigameBet`): which side, and how much. */
+export interface ChohanBet extends MinigameBet {
   readonly side: ChohanSide;
   readonly amount: number;
-  readonly stake: MinigameStake;
-  readonly settled?: { readonly from: number; readonly to: number };
-  readonly voided?: true;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -41,18 +33,7 @@ export function readBet(text: unknown): ChohanBet | null {
   const side = held['s'] === 'cho' || held['s'] === 'han' ? held['s'] : null;
   const amount = finite(held['a']);
   if (round.length < 1 || side === null || amount === null || amount < 1) return null;
-  const stake = readStakeFields(held);
-  const from = finite(held['f']);
-  const to = finite(held['t']);
-  const settled = from !== null && to !== null ? { from, to } : undefined;
-  return {
-    round,
-    side,
-    amount: Math.floor(amount),
-    stake,
-    ...(settled ? { settled } : {}),
-    ...(held['v'] === 1 ? { voided: true as const } : {}),
-  };
+  return { round, side, amount: Math.floor(amount), stake: readStakeFields(held), ...readSettledFields(held) };
 }
 
 /** Writes a bet the way {@link readBet} reads it. */
@@ -62,17 +43,6 @@ export function writeBet(bet: ChohanBet): string {
     s: bet.side,
     a: bet.amount,
     ...stakeFields(bet.stake),
-    ...(bet.settled ? { f: bet.settled.from, t: bet.settled.to } : {}),
-    ...(bet.voided ? { v: 1 } : {}),
+    ...settledFields(bet),
   });
-}
-
-/** Whether a bet has been settled or came to nothing, so that nothing is left to do with it. */
-export function isBetClosed(bet: ChohanBet): boolean {
-  return bet.settled !== undefined || bet.voided === true;
-}
-
-/** Whether a bet is on the given throw. */
-export function isBetOn(bet: ChohanBet | null, round: string): bet is ChohanBet {
-  return bet !== null && round.length > 0 && bet.round === round;
 }
