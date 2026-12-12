@@ -1,3 +1,53 @@
+## [1.88.0](https://github.com/Xelltis/udonarium_axe/compare/v1.87.0...v1.88.0) (2026-12-12)
+
+### ✨ Features
+
+* **minigame:** gather chō-han into a minigames panel that more games can join ([fe4315a](https://github.com/Xelltis/udonarium_axe/commit/fe4315a9c084d301c13252298f2cbd502acbe350))
+* **minigame:** open the minigames panel at 600 by 820 and widen it to 1000 for sic bo ([7f2c620](https://github.com/Xelltis/udonarium_axe/commit/7f2c6206986d6b5d29d1ca6a698c5ff3cf26c6a6))
+* **minigame:** play chō-han on its 3D scene, and spread the scene over the panel ([ebb78cb](https://github.com/Xelltis/udonarium_axe/commit/ebb78cbd689d3d829da0fd1b2764588af076cec2))
+* **sicbo:** add the eight dressings' models of the dish, its cover and the board rim ([f436c64](https://github.com/Xelltis/udonarium_axe/commit/f436c64d2fcb8ee21d2832e6110ef4a4497c7276))
+* **sicbo:** add the room's sic bo table, bets and rules ([36d8581](https://github.com/Xelltis/udonarium_axe/commit/36d8581ec87452e9ab630bcc3ca72f03538f12c2))
+* **sicbo:** deal, bet and settle sic bo rounds from each seat ([cdfb173](https://github.com/Xelltis/udonarium_axe/commit/cdfb173e3e0859b5702161c7867d205118acfc68))
+* **sicbo:** float the sic bo table over the play table as a throw is shown ([ee355e7](https://github.com/Xelltis/udonarium_axe/commit/ee355e7c488ba518d7906878d77983bd2d984345))
+* **sicbo:** play sic bo in the minigames panel, on its board and on its 3D scene ([cbf0079](https://github.com/Xelltis/udonarium_axe/commit/cbf0079da8e06714a25173e9a042c8c2b4dc7ad9))
+* **ui-panel:** let a panel's content widen it, growing toward the side with room ([7a881cd](https://github.com/Xelltis/udonarium_axe/commit/7a881cd9227b853646248e87b9376916936761af))
+* **ui:** lay a row of equal cells in as few and as even rows as their widest label allows ([7402f5d](https://github.com/Xelltis/udonarium_axe/commit/7402f5d4bc92dc0d1fe33a64ad5df8dfa4ccb837))
+
+### 🐛 Bug Fixes
+
+* **character:** cut a long buff strength short before the next badge ([a1b74e8](https://github.com/Xelltis/udonarium_axe/commit/a1b74e824fb6e599d28552175afe1128111588f0))
+* **chat:** lend the whole roll a buff's note carries, dice and later terms included ([64a68b8](https://github.com/Xelltis/udonarium_axe/commit/64a68b8b23a51a61a220bcb205fed26b01ae11ed))
+* **room-settings:** list the tabs down the left when the panel is wide, and in a grid when narrow ([57e041d](https://github.com/Xelltis/udonarium_axe/commit/57e041d6eadc423fe1b63e53438686b024415dbc))
+
+### ⚡ Performance
+
+* **card:** fetch the hand drag ghost the first time a card is carried ([f6d5075](https://github.com/Xelltis/udonarium_axe/commit/f6d5075b1147bc0c39915099fcf40a65e76103d3))
+* **inventory:** keep the names the inventory watches until the room's setting changes ([71aa81f](https://github.com/Xelltis/udonarium_axe/commit/71aa81ff1b2fd375e639b6e1390e27ba4c0b7470))
+* **sync:** copy plain sync data by hand rather than with structuredClone ([5d09963](https://github.com/Xelltis/udonarium_axe/commit/5d09963cc6f2c54b75a497addd70664890108538))
+* **tabletop:** draw the turn frame from a chunk of its own ([d9a82b6](https://github.com/Xelltis/udonarium_axe/commit/d9a82b6eb1ff7155e54e1bd26aacb3adc9be54e7))
+* **ui:** fetch the confirm dialog the first time a question is asked ([1d1a493](https://github.com/Xelltis/udonarium_axe/commit/1d1a4938440c300e247c0d8238e7ba02b42d3123))
+* **ui:** fetch the plain context menu ahead, or the first time one opens ([78a1a3f](https://github.com/Xelltis/udonarium_axe/commit/78a1a3f9e12a83c77b8709fe7a4e8b2dfc243b2d))
+
+### 📝 Documentation
+
+* **minigame:** describe the minigames panel and sic bo's design ([23414e8](https://github.com/Xelltis/udonarium_axe/commit/23414e8c0e52a1b347491317b5abaf9f7d17691a))
+* **website:** add the buff dice fix and the lighter start to the v1.88.0 notes ([3c85b71](https://github.com/Xelltis/udonarium_axe/commit/3c85b7185cf598ff99b267327e36e606f3e09114))
+* **website:** add the quicker room loading to the v1.88.0 notes ([b1aca25](https://github.com/Xelltis/udonarium_axe/commit/b1aca25f9cf1a6ee0dc078b4bf88af1f6d8cfbb8))
+* **website:** add the release notes for v1.88.0 ([ef3b96d](https://github.com/Xelltis/udonarium_axe/commit/ef3b96d9721898740909f0615fbb29916574975b))
+* **website:** say that a buff lends the whole roll its note carries ([fa431ba](https://github.com/Xelltis/udonarium_axe/commit/fa431baa838439a7636bf2fb9f912c98f0e808b7))
+* **website:** take the room settings again with its tabs listed down the left ([308423a](https://github.com/Xelltis/udonarium_axe/commit/308423aab83d29b3a99647eaee3078aaeb95cbca))
+* **website:** turn the chō-han manual into the minigames manual, with sic bo ([e86d690](https://github.com/Xelltis/udonarium_axe/commit/e86d69003a111f1853ad50811c0137af1525d926))
+
+### ✅ Tests
+
+* **agent-tools:** send at once in the chat check spec, so a listener hears only its own test ([81652e7](https://github.com/Xelltis/udonarium_axe/commit/81652e78bf9d3708809980a5fb34cc9eb8084019))
+* **chohan:** play a round on the scene, stacking the amount on each press of a side ([1509886](https://github.com/Xelltis/udonarium_axe/commit/1509886a6cec33e2115e92c9c6077402224f2aba))
+* **sicbo:** play sic bo rounds on one screen and across the room server ([714170b](https://github.com/Xelltis/udonarium_axe/commit/714170b70700b6d66a3db2de3be955517f2af2d0))
+* **tabletop:** render the turn frame's deferred block before looking for it ([27314a3](https://github.com/Xelltis/udonarium_axe/commit/27314a3515dc52674d8beb27f91b1d21c3628c6f))
+* **visual:** retake chō-han's shown throws in the wider panel, and share the scene's waits ([d307d6a](https://github.com/Xelltis/udonarium_axe/commit/d307d6a05376250517ed06645fddeff02570e984))
+* **visual:** shoot sic bo's shown throws in four dressings ([6d99fd1](https://github.com/Xelltis/udonarium_axe/commit/6d99fd1f0be2d39aa2818a8df6f9e720f753321c))
+* **visual:** take the room settings again with their tabs down the left and the minigames section ([5528e67](https://github.com/Xelltis/udonarium_axe/commit/5528e67842c8df938c742fa8787e75290620beeb))
+
 ## [1.87.0](https://github.com/Xelltis/udonarium_axe/compare/v1.86.0...v1.87.0) (2026-12-11)
 
 ### ✨ Features
