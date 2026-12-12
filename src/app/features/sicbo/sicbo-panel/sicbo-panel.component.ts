@@ -35,9 +35,10 @@ import { TranslocoModule } from '@jsverse/transloco';
 
 /**
  * How wide a panel stands while it shows sic bo, whose board needs the room: wide enough for the scene
- * to stand beside the board, which it does from 720 pixels of the panel's body on.
+ * to stand beside the board, which it does from 720 pixels of the panel's body on, with the smallest
+ * spots of the board wide enough to press easily.
  */
-export const SICBO_PANEL_WIDTH = 760;
+export const SICBO_PANEL_WIDTH = 1000;
 
 /** The chips a seat lays one at a time, in points. */
 const CHIP_VALUES = [10, 50, 100, 500] as const;

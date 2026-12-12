@@ -911,7 +911,7 @@ export class RoomPanelService {
             import('@axe/features/minigame/minigame-panel/minigame-panel.component').then(
               (m) => m.MinigamePanelComponent
             ),
-          option: { width: 420, height: 780, minWidth: 340, minHeight: 520, single: 'minigames' },
+          option: { width: 600, height: 820, minWidth: 340, minHeight: 520, single: 'minigames' },
         };
       case 'diceTableSetting':
         return {

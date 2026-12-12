@@ -98,6 +98,6 @@ describe('MinigamePanelComponent', () => {
     view.show('chohan');
     await settled();
 
-    expect(asked).toEqual([null, 760, null]);
+    expect(asked).toEqual([null, 1000, null]);
   });
 });
