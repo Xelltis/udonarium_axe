@@ -233,6 +233,13 @@ export const EMPTY_TABLE_WORLD: TableWorld = {
 };
 
 /**
+ * The mesh of the board last laid over each surface, with the board it was laid for. A surface is not
+ * changed once read, so the same board over the same ground has the same mesh, which the canvas does
+ * not build again.
+ */
+const meshesLaid = new WeakMap<GroundSurface, { readonly board: string; readonly mesh: GroundMesh }>();
+
+/**
  * The scene of a table, or the empty scene where there is none in view, with the blocks given
  * standing on it and no pieces: the sprites the pieces are drawn with, the layers drifting past the
  * board and behind it, the pictures laid on its floor and the water, are worked out apart.
@@ -256,12 +263,17 @@ export function tableWorldOf(
   if (!table) return EMPTY_TABLE_WORLD;
   const gridSize = table.gridSize > 0 ? table.gridSize : 50;
   const shape = boardShapeOf(table.width, table.height, gridSize, table.gridType);
-  const meshOf = (surface: GroundSurface) =>
-    surface.isFlat
-      ? null
-      : shape.hexes
-        ? hexGroundMesh(shape.hexes, shape.box, surface, gridSize)
-        : squareGroundMesh(shape.box, surface, gridSize);
+  const boardKey = `${table.width}|${table.height}|${gridSize}|${table.gridType}`;
+  const meshOf = (surface: GroundSurface) => {
+    if (surface.isFlat) return null;
+    const laid = meshesLaid.get(surface);
+    if (laid?.board === boardKey) return laid.mesh;
+    const mesh = shape.hexes
+      ? hexGroundMesh(shape.hexes, shape.box, surface, gridSize)
+      : squareGroundMesh(shape.box, surface, gridSize);
+    meshesLaid.set(surface, { board: boardKey, mesh });
+    return mesh;
+  };
   const groundMesh = meshOf(ground);
   const laidUnder = table.backgroundLayers.some(
     (layer) => !layer.placedOver && !layer.placedBackdrop && pictureOf(layer.imageIdentifier) !== ''
