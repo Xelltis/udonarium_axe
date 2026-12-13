@@ -105,9 +105,10 @@ export class ObjectInventory {
     if (this.needsRefreshElements) {
       this._dataElementMap.clear();
       const caches = this.tabletopObjects;
+      const tags = this.dataTags;
       for (const object of caches) {
         if (!object.rootDataElement) continue;
-        const elements = this.dataTags.map((tag) =>
+        const elements = tags.map((tag) =>
           tag === this.newLineString
             ? this.newLineDataElement
             : object.rootDataElement

@@ -44,6 +44,31 @@ describe('GameObjectInventoryService', () => {
       expect(inventory.dataElementMap.get(other.identifier)?.[0]).toBeNull();
     });
 
+    it('works the columns out once for all the pieces it lays out, not once for each', async () => {
+      const service = TestBed.inject(GameObjectInventoryService);
+      service.dataTag = '';
+      const pieces = ['A', 'B', 'C'].map((name) => {
+        const character = GameCharacter.create(name, 1, '');
+        character.setLocation('table');
+        created.push(character);
+        return character;
+      });
+      await Promise.resolve();
+      const inventory = service.tableInventory;
+      inventory.refreshDataElements();
+      const reads = vi.spyOn(inventory, 'dataTags', 'get');
+      onTestFinished(() => {
+        reads.mockRestore();
+      });
+
+      const laidOut = inventory.dataElementMap;
+
+      expect(reads).toHaveBeenCalledTimes(1);
+      for (const piece of pieces) {
+        expect(laidOut.get(piece.identifier)?.map((element) => element?.name)).toEqual(reads.mock.results[0].value);
+      }
+    });
+
     it('lays the columns out again when the room changes the names it shows as bars', async () => {
       const service = TestBed.inject(GameObjectInventoryService);
       service.dataTag = '';
