@@ -55,13 +55,8 @@ describe('OverviewPanelComponent', () => {
 
   /** Has the inventory, which the panel reads its rows from, offer these rows for any piece. */
   function spyOnInventoryTags(tags: (DataElement | null)[] = []) {
-    class TagsOfAnyPiece extends Map<string, (DataElement | null)[]> {
-      override get(): (DataElement | null)[] {
-        return tags;
-      }
-    }
     const inventory = TestBed.inject(GameObjectInventoryService).tableInventory;
-    return vi.spyOn(inventory, 'dataElementMap', 'get').mockReturnValue(new TagsOfAnyPiece());
+    return vi.spyOn(inventory, 'dataElementsOf').mockReturnValue(tags);
   }
 
   it('should create', () => {
