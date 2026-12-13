@@ -8,9 +8,12 @@ import { TablePiecesService } from '@axe/application/tabletop/table-pieces.servi
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { tableEyeMatrix } from '@axe/domain/tabletop/camera/table-camera';
+import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
+import { PickTarget } from '@axe/domain/tabletop/pick/pick-index';
 import {
   blockPageBoxes,
   drawnRanks,
+  KeptPieceBoxes,
   PageBox,
   partOutlineBox,
   PiecePageBoxes,
@@ -104,6 +107,30 @@ const EDGE_CORNERS = { top: [0, 1], right: [1, 2], bottom: [2, 3], left: [3, 0] 
 interface Placed {
   anchor: HudAnchor;
   written: string | null;
+  /** What its style against the piece was last worked out from, while it is put against the piece's boxes. */
+  styledFrom: StyledFrom | null;
+}
+
+/** What an element's style against a piece's boxes is worked out from. */
+interface StyledFrom {
+  readonly piece: PiecePageBoxes;
+  readonly rank: number;
+  readonly width: number | undefined;
+  readonly height: number | undefined;
+  readonly left: number;
+  readonly top: number;
+  readonly largest: number;
+}
+
+/**
+ * The boxes worked out for the pieces and the blocks, kept for a later working out through the same
+ * camera over the same ground to hand back for what has not moved.
+ */
+interface KeptBoxes {
+  readonly camera: number;
+  readonly ground: GroundSurface;
+  readonly pieces: Map<string, KeptPieceBoxes>;
+  readonly blocks: WeakMap<PickTarget, PiecePageBoxes | null>;
 }
 
 /**
@@ -137,6 +164,7 @@ export class HudFrameService {
   private readonly placed = new Map<HTMLElement, Placed>();
   private following: EffectRef | null = null;
   private frame: number | null = null;
+  private kept: KeptBoxes | null = null;
 
   /**
    * Puts an element against a piece from now on. Hands back the way to stop. An element not put
@@ -144,7 +172,7 @@ export class HudFrameService {
    */
   place(element: HTMLElement, anchor: HudAnchor): () => void {
     if (!element.style.transform) element.style.visibility = 'hidden';
-    const placed: Placed = { anchor, written: null };
+    const placed: Placed = { anchor, written: null, styledFrom: null };
     this.placed.set(element, placed);
     this.follow();
     this.writeSoon();
@@ -171,11 +199,21 @@ export class HudFrameService {
     const eye = eyeAxesOf(tableEyeMatrix(view, layout));
     const ground = untracked(this.standing.surface);
     const groundAt = ground.isFlat ? undefined : (x: number, y: number) => this.standing.heightPxAt(x, y);
-    const boxes = piecePageBoxes(untracked(this.pieces.sprites), untracked(this.pieces.coins), scene, eye, groundAt);
+    const kept = this.keptFor(untracked(this.camera.version), ground);
+    const sprites = untracked(this.pieces.sprites);
+    const boxes = piecePageBoxes(sprites, untracked(this.pieces.coins), scene, eye, groundAt, kept.pieces);
     const owners = new Set<string>();
     for (const { anchor } of this.placed.values()) if (!boxes.has(anchor.owner)) owners.add(anchor.owner);
-    for (const [id, block] of blockPageBoxes(this.pick.targetsOf(owners), scene, eye, groundAt)) boxes.set(id, block);
+    const blocks = blockPageBoxes(this.pick.targetsOf(owners), scene, eye, groundAt, kept.blocks);
+    for (const [id, block] of blocks) boxes.set(id, block);
     return boxes;
+  }
+
+  /** The boxes kept for this version of the camera and this ground, kept afresh once either is another. */
+  private keptFor(camera: number, ground: GroundSurface): KeptBoxes {
+    const kept = this.kept;
+    if (kept && kept.camera === camera && kept.ground === ground) return kept;
+    return (this.kept = { camera, ground, pieces: new Map(), blocks: new WeakMap() });
   }
 
   /** Puts every element where it goes now, rather than in the next frame. */
@@ -226,28 +264,37 @@ export class HudFrameService {
     for (const [element, placed] of this.placed) {
       const piece = placed.anchor.owner === followed ? undefined : boxes.get(placed.anchor.owner);
       const at = placed.anchor.at;
-      const point = at ? this.surfaces.pageOf(at.surface, at.x, at.y, at.height) : null;
-      const beside = at && placed.anchor.scaled ? this.surfaces.pageOf(at.surface, at.x + 1, at.y, at.height) : null;
-      const scale = point && beside ? Math.min(largest, Math.hypot(beside.x - point.x, beside.y - point.y)) : null;
-      const reach = placed.anchor.reach;
-      const end = point && reach ? this.surfaces.pageOf(reach.surface, reach.x, reach.y, reach.height) : null;
       const lay = placed.anchor.lay;
-      const style = !piece
-        ? null
-        : lay
-          ? laidOn(lay, (x, y) => this.surfaces.pageOf(lay.surface, x, y, lay.height), piece)
-          : at && reach
-            ? point && end && laidBetween(point, end, piece)
-            : at
-              ? point && centredOn(point, piece, scale)
-              : styleOf(
-                  placed.anchor,
-                  piece,
-                  (ranks.get(placed.anchor.owner) ?? 0) + (placed.anchor.raised ? ranks.size : 0),
-                  sizes.get(element),
-                  origin,
-                  largest
-                );
+      let style: HudStyle | null;
+      if (piece && !lay && !at) {
+        const size = sizes.get(element);
+        const from: StyledFrom = {
+          piece,
+          rank: (ranks.get(placed.anchor.owner) ?? 0) + (placed.anchor.raised ? ranks.size : 0),
+          width: size?.width,
+          height: size?.height,
+          left: origin.left,
+          top: origin.top,
+          largest,
+        };
+        if (placed.styledFrom && sameStyledFrom(placed.styledFrom, from)) continue;
+        placed.styledFrom = from;
+        style = styleOf(placed.anchor, piece, from.rank, size, origin, largest);
+      } else {
+        placed.styledFrom = null;
+        const point = at ? this.surfaces.pageOf(at.surface, at.x, at.y, at.height) : null;
+        const beside = at && placed.anchor.scaled ? this.surfaces.pageOf(at.surface, at.x + 1, at.y, at.height) : null;
+        const scale = point && beside ? Math.min(largest, Math.hypot(beside.x - point.x, beside.y - point.y)) : null;
+        const reach = placed.anchor.reach;
+        const end = point && reach ? this.surfaces.pageOf(reach.surface, reach.x, reach.y, reach.height) : null;
+        style = !piece
+          ? null
+          : lay
+            ? laidOn(lay, (x, y) => this.surfaces.pageOf(lay.surface, x, y, lay.height), piece)
+            : at && reach
+              ? point && end && laidBetween(point, end, piece)
+              : point && centredOn(point, piece, scale);
+      }
       const written = style ? JSON.stringify(style) : '';
       if (written === placed.written) continue;
       placed.written = written;
@@ -264,6 +311,19 @@ export class HudFrameService {
       }
     }
   }
+}
+
+/** Whether an element's style is worked out from the very same as before. */
+function sameStyledFrom(a: StyledFrom, b: StyledFrom): boolean {
+  return (
+    a.piece === b.piece &&
+    a.rank === b.rank &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.left === b.left &&
+    a.top === b.top &&
+    a.largest === b.largest
+  );
 }
 
 /**

@@ -1,4 +1,4 @@
-import { effect, Injector, signal } from '@angular/core';
+import { effect, Injector, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
@@ -398,6 +398,63 @@ describe('HudFrameService', () => {
     frame.writeNow();
     expect(part.style.visibility).toBe('');
     expect(part.style.width).toBe('40px');
+  });
+
+  describe('the boxes of the pieces', () => {
+    it('are the very same for a piece that has not moved, and worked out anew for one that has', () => {
+      const die = sprites();
+      sprites.set([...die, lying('other#frame', 300, 300, 0, 50)]);
+      const first = frame.boxesNow()!;
+      sprites.set([...die, lying('other#frame', 360, 300, 0, 50)]);
+      const then = frame.boxesNow()!;
+
+      expect(then.get('die')).toBe(first.get('die'));
+      expect(then.get('other')!.whole.left).toBe(first.get('other')!.whole.left + 60);
+    });
+
+    it('leave a piece that has not moved drawn over one that has come to lie further off', () => {
+      const die = sprites();
+      sprites.set([...die, lying('near#frame', 300, 300, 40, 50)]);
+      const still = element();
+      const near = element();
+      frame.place(still, { owner: 'die' });
+      frame.place(near, { owner: 'near' });
+      frame.writeNow();
+      expect(Number(near.style.zIndex)).toBeGreaterThan(Number(still.style.zIndex));
+
+      sprites.set([...die, lying('near#frame', 300, 300, 5, 50)]);
+      frame.writeNow();
+
+      expect(Number(still.style.zIndex)).toBeGreaterThan(Number(near.style.zIndex));
+    });
+
+    it('are worked out anew once the camera turns, and what is put against them put again', () => {
+      const root = element();
+      frame.place(root, { owner: 'die' });
+      frame.writeNow();
+      const camera = TestBed.inject(TableCameraService) as unknown as {
+        version: WritableSignal<number>;
+        sceneMatrix: () => Matrix3D;
+      };
+      const halved = new Matrix3D().identity();
+      halved.m11 = 0.5;
+      halved.m22 = 0.5;
+      camera.sceneMatrix = () => halved;
+      camera.version.update((version) => version + 1);
+      frame.writeNow();
+
+      expect(root.style.transform).toBe('translate(37.5px, 25px)');
+    });
+
+    it('are worked out anew once the ground under them is raised', () => {
+      sprites.update((drawn) => [...drawn, { ...lying('card#face', 125, 125, 0, 50), order: 0 }]);
+      expect(frame.boxesNow()!.get('card')!.onGround).toBe(true);
+
+      const heights = new Int16Array(GROUND_CHUNK_SAMPLE_COUNT).fill(64);
+      ground.set(groundSurfaceOf([{ cx: 0, cy: 0, heights, paint: null }]));
+
+      expect(frame.boxesNow()!.get('card')!.onGround).toBeUndefined();
+    });
   });
 
   it('leaves an element where it was once it is no longer put', () => {
