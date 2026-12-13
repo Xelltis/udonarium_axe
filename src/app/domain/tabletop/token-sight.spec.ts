@@ -22,7 +22,7 @@ function pieceAt(x: number, y: number, more: Partial<Pick<GameCharacter, 'owner'
 
 function sightOf(more: Partial<TokenSight>): TokenSight {
   return {
-    scene: DARK,
+    scene: () => DARK,
     viewer: PLAYER,
     found: () => new Set(),
     fog: () => undefined,
@@ -51,15 +51,17 @@ describe('whether a reader sees a piece', () => {
   it('shows a game master everything, and a player their own pieces, without asking anything', () => {
     const asked = vi.fn(() => false);
     const found = vi.fn(() => new Set<string>());
+    const scene = vi.fn(() => DARK);
 
-    expect(tokenVisibleTo(sightOf({ viewer: MASTER, pointVisible: asked, found }), at(100, 100))).toBe(true);
-    expect(tokenVisibleTo(sightOf({ pointVisible: asked, found }), at(100, 100, { owner: 'p1' }))).toBe(true);
+    expect(tokenVisibleTo(sightOf({ viewer: MASTER, pointVisible: asked, found, scene }), at(100, 100))).toBe(true);
+    expect(tokenVisibleTo(sightOf({ pointVisible: asked, found, scene }), at(100, 100, { owner: 'p1' }))).toBe(true);
     expect(asked).not.toHaveBeenCalled();
     expect(found).not.toHaveBeenCalled();
+    expect(scene).not.toHaveBeenCalled();
   });
 
   it('hides a piece in stealth from everybody but the game master, its owner and its party', () => {
-    const lit = sightOf({ scene: null, pointVisible: () => true });
+    const lit = sightOf({ scene: () => null, pointVisible: () => true });
 
     expect(tokenVisibleTo(lit, at(100, 100, { stealth: '1' }))).toBe(false);
     expect(tokenVisibleTo({ ...lit, viewer: MASTER }, at(100, 100, { stealth: '1' }))).toBe(true);
@@ -70,7 +72,7 @@ describe('whether a reader sees a piece', () => {
     const visible = new CellBits(cellCount(GRID));
     visible.set(cellIndexAt(GRID, 125, 125));
     const fog = { grid: GRID, visible, explored: new CellBits(cellCount(GRID)), rememberSeen: false } as OverlayVision;
-    const sight = sightOf({ scene: FOGGED, fog: () => fog });
+    const sight = sightOf({ scene: () => FOGGED, fog: () => fog });
 
     expect(tokenVisibleTo(sight, at(100, 100))).toBe(true);
     expect(tokenVisibleTo(sight, at(300, 300))).toBe(false);

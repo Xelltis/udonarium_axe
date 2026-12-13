@@ -885,7 +885,7 @@ function figureSeenBy(sight: BoardSight, snapshot: ReplayObjectSnapshot): boolea
   const { sees } = sight;
   return pieceVisibleTo(
     {
-      scene: sees.scene,
+      scene: () => sees.scene,
       viewer: sees.seat,
       found: () => sees.found,
       fog: () => sees.fog ?? undefined,

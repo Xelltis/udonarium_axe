@@ -1063,17 +1063,18 @@ export class VisionService {
    * body, so it is seen where its body is: a body in stealth hides its parts with it.
    */
   isTokenVisible(character: GameCharacter): boolean {
-    const scene = this.scene();
     const viewer = this.viewer();
     const judged = this.links.seenAs(character);
     return tokenVisibleTo(
       {
-        scene,
+        scene: () => (this.active() ? this.scene() : null),
         viewer,
         found: () => this.foundPieces(),
         fog: () => this.overlayVision(),
-        pointVisible: (x, y, z) =>
-          !scene || this.recall(`tok:${x}:${y}:${z}`, () => isPointVisible(scene, x, y, viewer, z)),
+        pointVisible: (x, y, z) => {
+          const scene = this.scene();
+          return !scene || this.recall(`tok:${x}:${y}:${z}`, () => isPointVisible(scene, x, y, viewer, z));
+        },
       },
       judged
     );

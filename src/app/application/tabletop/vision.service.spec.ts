@@ -602,6 +602,46 @@ describe('VisionService', () => {
     expect(service.isTokenVisible(enemy)).toBe(true);
   });
 
+  it('answers the game master without the scene, so a list of what they see does not follow it', () => {
+    makeMyCursor('gm', PeerRole.GameMaster);
+    makeDarkTable();
+    const enemy = GameCharacter.create('Enemy', 1, '');
+    enemy.owner = 'enemy';
+    const scene = vi.spyOn(service, 'scene');
+    onTestFinished(() => {
+      scene.mockRestore();
+    });
+
+    expect(service.isTokenVisible(enemy)).toBe(true);
+    expect(scene).not.toHaveBeenCalled();
+
+    makeMyCursor('p1', PeerRole.Player);
+    service.isTokenVisible(enemy);
+    expect(scene).toHaveBeenCalled();
+  });
+
+  it('answers a player at a table with neither dark nor fog without the scene', async () => {
+    makeMyCursor('p1', PeerRole.Player);
+    const table = makeDarkTable();
+    table.darknessEnabled = false;
+    const enemy = GameCharacter.create('Enemy', 1, '');
+    enemy.owner = 'enemy';
+    enemy.location.x = 800;
+    enemy.location.y = 800;
+    const scene = vi.spyOn(service, 'scene');
+    onTestFinished(() => {
+      scene.mockRestore();
+    });
+
+    expect(service.isTokenVisible(enemy)).toBe(true);
+    expect(scene).not.toHaveBeenCalled();
+
+    table.fogEnabled = true;
+    await Promise.resolve();
+    service.isTokenVisible(enemy);
+    expect(scene).toHaveBeenCalled();
+  });
+
   it('shows a player their own tokens and hides an enemy standing in the dark', () => {
     makeMyCursor('p1', PeerRole.Player);
     makeDarkTable();
