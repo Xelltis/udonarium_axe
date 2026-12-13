@@ -503,12 +503,9 @@ export class FirstPersonService {
    * opened or shut (`DoorService.refusalOf`), or null where one was.
    */
   toggleDoorAhead(): DoorRefusal | null {
-    const piece = this.piece();
     const table = this.table();
-    const grid = this.grid();
-    if (!piece || !table || !grid || !this.canWalk()) return 'unreachable';
-    const probes = this.doorProbes(piece, table, grid);
-    for (const probe of probes) {
+    if (!table || !this.canWalk()) return 'unreachable';
+    for (const probe of this.handPoints()) {
       for (const terrain of table.terrains) {
         if (surfaceOf(terrain) !== 'floor' || !this.doors.reaches(terrain)) continue;
         const box = terrainBoxOf(terrain, table.gridSize);
@@ -567,7 +564,19 @@ export class FirstPersonService {
     return cell >= 0 ? cellCenterOf(grid, cell) : null;
   }
 
-  private doorProbes(piece: GameCharacter, table: GameTable, grid: CellGrid): CellPoint[] {
+  /**
+   * The points of the board the hand of the piece looked out of reaches for, nearest the way it faces
+   * first: just ahead of it, then where it stands. On a board without cells, half a cell ahead and a
+   * cell ahead come before where it stands. None before there is a piece to look out of.
+   */
+  readonly handPoints = computed<readonly CellPoint[]>(() => {
+    const piece = this.piece();
+    const table = this.table();
+    const grid = this.grid();
+    return piece && table && grid ? this.handPointsOf(piece, table, grid) : [];
+  });
+
+  private handPointsOf(piece: GameCharacter, table: GameTable, grid: CellGrid): CellPoint[] {
     const lattice = this.lattice();
     const standing = this.standingPoint(piece, table, grid);
     if (!standing) return [];

@@ -104,6 +104,7 @@ import {
   waterSkyAt,
   withBillboardCut,
 } from '@axe/features/first-person/first-person-style';
+import { FirstPersonSwitchService } from '@axe/features/first-person/first-person-switch.service';
 import {
   FirstPersonSight,
   NEAR_CELLS,
@@ -274,6 +275,7 @@ export class FirstPersonViewComponent {
   private readonly screen = inject(FirstPersonScreen);
   private readonly notices = inject(SwitchNoticeService);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly switches = inject(FirstPersonSwitchService);
 
   /** The ceilings over the rooms the eye stands under, for the canvas, unchanged while the roof and the eye's height are. */
   private readonly ceilings = computed<readonly TableWorldCap[]>(
@@ -846,10 +848,40 @@ export class FirstPersonViewComponent {
     void this.firstPerson.turn(turn);
   }
 
-  /** Opens or shuts the door ahead; one found locked says so beside the pointer for a moment. */
-  protected door(): void {
-    if (this.firstPerson.toggleDoorAhead() !== 'locked') return;
-    this.notices.showAtPointer(this.t('feature.tabletop.contextMenu.doorLocked'));
+  /**
+   * Looks into what lies just ahead: opens or shuts the door there, or where there is none, presses
+   * the switch the hand reaches. A door found locked, or a switch that will not go, says why beside
+   * the pointer for a moment.
+   */
+  protected async examine(): Promise<void> {
+    const door = this.firstPerson.toggleDoorAhead();
+    if (door === 'locked') this.notices.showAtPointer(this.t('feature.tabletop.contextMenu.doorLocked'));
+    if (door !== 'unreachable') return;
+    await this.pressSwitch();
+  }
+
+  /** Presses the switch the hand reaches; one that will not go says why beside the pointer for a moment. */
+  protected async pressSwitch(): Promise<void> {
+    const outcome = await this.switches.pressAhead();
+    if (!outcome || outcome === 'pressed' || outcome === 'busy') return;
+    this.notices.showAtPointer(this.t(`feature.boardSwitch.refused.${outcome}`));
+  }
+
+  /**
+   * Presses the switch of what a click on the view lands on first, a block or the ground, unless the
+   * click only ends a look about or aims at targets. A click on a piece is the piece's.
+   */
+  protected async pressView(event: MouseEvent): Promise<void> {
+    if (event.target !== event.currentTarget || this.looking.takeClickAsLook()) return;
+    if (this.effectTargeting.isPicking()) return;
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const ray = this.screen.rayAt(
+      (event.clientX - box.left) * (box.width > 0 ? this.width() / box.width : 1),
+      (event.clientY - box.top) * (box.height > 0 ? this.height() / box.height : 1)
+    );
+    const outcome = ray ? await this.switches.pressAlong(ray) : null;
+    if (!outcome || outcome === 'pressed' || outcome === 'busy') return;
+    this.notices.show(this.t(`feature.boardSwitch.refused.${outcome}`), event.clientX, event.clientY);
   }
 
   protected torch(): void {
@@ -868,8 +900,11 @@ export class FirstPersonViewComponent {
       case 'turn':
         this.turn(command.turn);
         return;
-      case 'door':
-        this.door();
+      case 'examine':
+        void this.examine();
+        return;
+      case 'pressSwitch':
+        void this.pressSwitch();
         return;
       case 'torch':
         this.torch();

@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 
 import {
+  cellSpot,
   openTableContextMenu,
   putAwayTutorial,
   revealMenuEntry,
@@ -32,12 +33,17 @@ test.describe('switches', () => {
     await expect(page.locator('ui-panel').filter({ hasText: title })).toHaveCount(0, { timeout: 5000 });
   }
 
-  async function setUpChest(page: Page) {
+  /**
+   * A crate two cells across the master locks and makes a switch of, made centred on the corner of a
+   * cell of the board where one is given, else on any bare ground.
+   */
+  async function setUpChest(page: Page, corner?: { col: number; row: number }) {
     await waitAppReady(page);
     await putAwayTutorial(page);
     await becomeRole(page, 'GM');
     await expect(page.locator('gm-toolbar [data-testid="gm-toolbar-fold"]')).toBeVisible({ timeout: 10000 });
-    const menu = await openTableContextMenu(page);
+    const at = corner ? await cellSpot(page, corner.col, corner.row) : undefined;
+    const menu = await openTableContextMenu(page, at);
     await (await revealMenuEntry(page, menu, '地形を作成')).click();
     await expect(page.locator('terrain')).toHaveCount(1, { timeout: 10000 });
     await terrainMenu(page, '固定する');
@@ -76,5 +82,50 @@ test.describe('switches', () => {
     await press(page);
 
     await expect(page.locator('chat-window')).toContainText('ギィ…と蓋が開いた', { timeout: 10000 });
+  });
+
+  test('lets a piece walking the dungeon press the switch ahead, by looking into it with Space and by a click on it in the view', async ({
+    page,
+  }) => {
+    await setUpChest(page, { col: 26, row: 10 });
+    const before = new Set(
+      await page
+        .locator('game-character')
+        .evaluateAll((all) => all.map((piece) => piece.getAttribute('data-object-id')))
+    );
+    const menu = await openTableContextMenu(page, await cellSpot(page, 24.5, 10.5));
+    await menu.getByText('キャラクターを作成').click();
+    await expect(page.locator('game-character')).toHaveCount(before.size + 1, { timeout: 10000 });
+    const made = await page
+      .locator('game-character')
+      .evaluateAll(
+        (all, known) => all.map((piece) => piece.getAttribute('data-object-id')).find((id) => !known.includes(id)),
+        [...before]
+      );
+    await rightClickPiece(page.locator(`game-character[data-object-id="${made}"]`));
+    await (await revealMenuEntry(page, page.locator('context-menu'), 'このコマの視点で見る')).click();
+    const view = page.locator('first-person-view');
+    await expect(view.getByTestId('first-person-examine')).toBeVisible({ timeout: 10000 });
+    await expect(view.getByTestId('first-person-switch')).toHaveCount(0);
+
+    await page.keyboard.press('KeyE');
+    await expect(view.getByTestId('first-person-switch')).toBeVisible();
+    await page.keyboard.press('Space');
+    const said = page.locator('chat-window').getByText('ギィ…と蓋が開いた');
+    await expect(said).toHaveCount(1, { timeout: 10000 });
+
+    const spot = await view.getByTestId('first-person-scene').evaluate((scene) => {
+      const box = scene.getBoundingClientRect();
+      const y = box.top + box.height / 2;
+      for (let x = box.left + box.width * 0.52; x < box.left + box.width * 0.75; x += 10) {
+        if (document.elementFromPoint(x, y) === scene) return { x, y };
+      }
+      return null;
+    });
+    expect(spot, 'a point of the view right of its middle, on the crate, that no panel lies over').not.toBeNull();
+    await expect(async () => {
+      await page.mouse.click(spot!.x, spot!.y);
+      await expect(said).toHaveCount(2, { timeout: 1000 });
+    }).toPass({ timeout: 10000 });
   });
 });

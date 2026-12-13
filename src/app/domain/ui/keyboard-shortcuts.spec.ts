@@ -160,7 +160,9 @@ describe('the sections of the cheat sheet', () => {
       'escape',
       'look',
     ]);
-    expect(idsIn({ ...guest, seat: seatOf(PeerRole.Player) }, 'firstPerson')).toContain('door');
+    expect(idsIn({ ...guest, seat: seatOf(PeerRole.Player) }, 'firstPerson')).toEqual(
+      expect.arrayContaining(['examine', 'pressSwitch'])
+    );
   });
 
   it('lists the moves of the grid being looked at', () => {

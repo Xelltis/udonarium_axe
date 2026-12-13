@@ -34,9 +34,16 @@ describe('firstPersonKeyDown', () => {
     expect(firstPersonKeyDown('ArrowRight', square)).toEqual({ kind: 'turn', turn: 1 });
   });
 
-  it('opens the door ahead with the space bar, and leaves the view with escape', () => {
-    expect(firstPersonKeyDown('Space', contextOn(GridType.SQUARE))).toEqual({ kind: 'door' });
+  it('looks into what lies ahead with the space bar, and leaves the view with escape', () => {
+    expect(firstPersonKeyDown('Space', contextOn(GridType.SQUARE))).toEqual({ kind: 'examine' });
     expect(firstPersonKeyDown('Escape', contextOn(GridType.SQUARE))).toEqual({ kind: 'exit' });
+  });
+
+  it('presses the switch ahead or underfoot with R, on every board', () => {
+    for (const gridType of [GridType.SQUARE, GridType.HEX_VERTICAL, GridType.NONE]) {
+      expect(firstPersonKeyDown('KeyR', contextOn(gridType))).toEqual({ kind: 'pressSwitch' });
+    }
+    expect(firstPersonKeyDown('KeyR', contextOn(GridType.SQUARE, { typing: true }))).toBeNull();
   });
 
   it('strikes and puts out the light the piece carries with F', () => {

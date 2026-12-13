@@ -175,7 +175,11 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
     audience: 'playing',
     probe: { code: 'KeyQ', command: 'turn' },
   }),
-  line('firstPerson', 'door', [['Space']], { audience: 'playing', probe: { code: 'Space', command: 'door' } }),
+  line('firstPerson', 'examine', [['Space']], { audience: 'playing', probe: { code: 'Space', command: 'examine' } }),
+  line('firstPerson', 'pressSwitch', [['R']], {
+    audience: 'playing',
+    probe: { code: 'KeyR', command: 'pressSwitch' },
+  }),
   line('firstPerson', 'torch', [['F']], { audience: 'playing', probe: { code: 'KeyF', command: 'torch' } }),
   line('firstPerson', 'target', [['T']], { probe: { code: 'KeyT', command: 'target' } }),
   line('firstPerson', 'clearTargets', [['Shift', 'T']], {

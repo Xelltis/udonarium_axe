@@ -313,6 +313,23 @@ describe('SwitchPressService', () => {
       expect(await presses.press(chest)).toBe('tooFar');
     });
 
+    it('measures the reach from the piece named as pressing it, not the chat’s, speaks as it and counts its press', async () => {
+      vi.useFakeTimers();
+      const chest = chestAt(5, 5, { range: 1, repeat: 'oncePerPiece', actions: [say('opened')] });
+      const speaker = speakAs(9, 9);
+      const walker = GameCharacter.create('歩き手', 1, '');
+      walker.location = { name: 'table', x: 5 * GRID, y: 4 * GRID } as never;
+
+      expect(await presses.press(chest)).toBe('tooFar');
+      expect(await presses.press(chest, { presser: walker })).toBe('pressed');
+      expect(said).toEqual(['歩き手:opened']);
+
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      expect(await presses.press(chest, { presser: walker })).toBe('spent');
+      speaker.location = { name: 'table', x: 5 * GRID, y: 6 * GRID } as never;
+      expect(await presses.press(chest)).toBe('pressed');
+    });
+
     it('turns away somebody with no piece on the table, but not the master', async () => {
       const chest = chestAt(5, 5, { range: 1, actions: [say('opened')] });
 

@@ -198,7 +198,11 @@ export class TerrainComponent {
   );
 
   /** Whether a click on the block presses its switch, which only a block locked in place does. */
-  protected readonly pressable = computed(() => this.activeSwitch() !== null && this.isLocked());
+  protected readonly pressable = computed(() => {
+    this.activeSwitch();
+    this.isLocked();
+    return this.terrain().pressedSwitch !== null;
+  });
 
   /**
    * What is written over the block for its switch, or nothing.

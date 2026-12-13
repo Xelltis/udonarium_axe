@@ -150,6 +150,15 @@ export class Terrain extends TabletopObject {
   }
 
   /**
+   * The switch a press on the block presses: its own, where it has not been put away and the block is
+   * locked in place. An unlocked block is taken up by a press, not pressed.
+   */
+  get pressedSwitch(): BoardSwitch | null {
+    const held = this.boardSwitch;
+    return held && !held.retired && this.isLocked ? held : null;
+  }
+
+  /**
    * What the terrain stops right now, rather than what it stops when shut.
    *
    * An open door has to let sight and light past without forgetting that it blocks them

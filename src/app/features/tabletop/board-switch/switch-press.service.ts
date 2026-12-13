@@ -62,6 +62,12 @@ export type SwitchPressOutcome = 'pressed' | 'busy' | SwitchRefusal;
 export interface SwitchPressOptions {
   /** The master trying the switch out, which neither counts as a press nor is held to its count. */
   trial?: boolean;
+  /**
+   * The piece pressing it, where that is not the piece the chat speaks as: the one a seat looks out
+   * of in the first-person view. Its reach is measured, its presses counted, and it speaks the
+   * switch's lines, as the chat's speaker does on the table.
+   */
+  presser?: GameCharacter;
 }
 
 /** What the switch sits on, as far as pressing it needs to know. */
@@ -139,7 +145,7 @@ export class SwitchPressService {
   /** Why this seat may not press the switch just now, or null where it may. */
   refusalFor(target: BoardSwitch, options: SwitchPressOptions = {}): SwitchRefusal | null {
     const definition = target.def;
-    const character = this.speaker.current();
+    const character = this.presserOf(options);
     const host = this.hostOf(target);
     return pressRefusal({
       definition,
@@ -162,7 +168,16 @@ export class SwitchPressService {
    * Where two stretches overlap, the one laid last is pressed, which is the one drawn on top.
    * Ground that gives itself away is shown to the room by being pressed, as a trap is by going off.
    */
-  async pressGroundAt(x: number, y: number): Promise<SwitchPressOutcome | null> {
+  async pressGroundAt(x: number, y: number, options: SwitchPressOptions = {}): Promise<SwitchPressOutcome | null> {
+    const held = this.groundSwitchAt(x, y);
+    return held ? this.press(held, options) : null;
+  }
+
+  /**
+   * The switch of the pressed ground under a point of the table that {@link pressGroundAt} would
+   * press, or null where there is none.
+   */
+  groundSwitchAt(x: number, y: number): BoardSwitch | null {
     const grid = this.grid();
     if (!grid) return null;
     const cell = cellIndexAt(grid, x, y);
@@ -172,14 +187,14 @@ export class SwitchPressService {
       .shown()
       .filter((trigger) => trigger.pressSwitch && !trigger.pressSwitch.retired && trigger.covers(col, row))
       .pop();
-    const held = ground?.pressSwitch;
-    if (!ground || !held) return null;
-    const outcome = await this.press(held);
-    if (outcome === 'pressed' && ground.reveals && !ground.found) ground.found = true;
-    return outcome;
+    return ground?.pressSwitch ?? null;
   }
 
-  /** Presses the switch, and answers once everything it does has been done or turned away. */
+  /**
+   * Presses the switch, and answers once everything it does has been done or turned away. Pressed
+   * ground that gives itself away is shown to the room by a press, as a trap is by going off; the
+   * master trying it out gives nothing away.
+   */
   async press(target: BoardSwitch, options: SwitchPressOptions = {}): Promise<SwitchPressOutcome> {
     const key = target.identifier;
     const now = Date.now();
@@ -191,7 +206,7 @@ export class SwitchPressService {
     this.running.add(key);
     this.pressedAt.set(key, now);
     const definition = target.def;
-    const character = this.speaker.current();
+    const character = this.presserOf(options);
     if (!options.trial) spendSwitch(target, this.presserKey(character), this.round());
     const context: PressContext = {
       target,
@@ -218,6 +233,8 @@ export class SwitchPressService {
     } finally {
       this.running.delete(key);
     }
+    const ground = target.parent;
+    if (!options.trial && ground instanceof TableTrigger && ground.reveals && !ground.found) ground.found = true;
     return 'pressed';
   }
 
@@ -446,6 +463,11 @@ export class SwitchPressService {
 
   private hostName(context: PressContext): string {
     return context.host.name.trim() || context.definition.label.trim();
+  }
+
+  /** The piece pressing a switch: the one named, else the one the chat speaks as, else none. */
+  private presserOf(options: SwitchPressOptions): GameCharacter | null {
+    return options.presser ?? this.speaker.current();
   }
 
   /** Who a press is counted against: the piece pressing it, else the person. */

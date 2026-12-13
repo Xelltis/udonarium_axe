@@ -21,8 +21,9 @@ import {
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
-import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
+import { SWITCH_COOLDOWN_MS, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { onTestFinished } from 'vitest';
 
 const GRID = 50;
 
@@ -138,6 +139,23 @@ describe('pressed ground', () => {
     expect(said).toEqual(['ガコン']);
     expect(ground.found).toBe(true);
     expect(await presses.pressGroundAt(8.5 * GRID, 5.5 * GRID)).toBeNull();
+  });
+
+  it('gives itself away however its switch is pressed, but not to the master trying it out', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const ground = lay(pressBrush({ shownTo: 'master', reveals: true }));
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    const presses = TestBed.inject(SwitchPressService);
+
+    expect(await presses.press(ground.pressSwitch!, { trial: true })).toBe('pressed');
+    expect(ground.found).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+    expect(await presses.press(ground.pressSwitch!)).toBe('pressed');
+    expect(ground.found).toBe(true);
   });
 
   it('is not pressed by a player it is not shown to, nor once the master has put it away', async () => {

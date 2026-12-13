@@ -9,6 +9,7 @@
   (pointerup)="looking.letGo($event)"
   (pointercancel)="looking.letGo($event)"
   (lostpointercapture)="looking.letGo($event)"
+  (click)="pressView($event)"
 >
   @if (sky(); as sky) {
     @if (skyGradient(); as gradient) {
@@ -350,13 +351,26 @@
     <button
       type="button"
       class="flex h-10 items-center gap-1 rounded-sm bg-black/60 px-3 text-white hover:bg-black/80 disabled:opacity-40"
-      data-testid="first-person-door"
+      data-testid="first-person-examine"
       [disabled]="!firstPerson.canWalk()"
-      (click)="door()"
+      [title]="'feature.firstPerson.hud.examineTitle' | transloco"
+      (click)="examine()"
     >
-      <i class="material-icons text-[18px]!">meeting_room</i>
-      {{ 'feature.firstPerson.hud.door' | transloco }}
+      <i class="material-icons text-[18px]!">search</i>
+      {{ 'feature.firstPerson.hud.examine' | transloco }}
     </button>
+    @if (switches.ahead()) {
+      <button
+        type="button"
+        class="flex h-10 items-center gap-1 rounded-sm bg-sky-800/80 px-3 text-white hover:bg-sky-800"
+        data-testid="first-person-switch"
+        [title]="'feature.firstPerson.hud.pressSwitchTitle' | transloco"
+        (click)="pressSwitch()"
+      >
+        <i class="material-icons text-[18px]!">touch_app</i>
+        {{ 'feature.firstPerson.hud.pressSwitch' | transloco }}
+      </button>
+    }
     <button
       type="button"
       class="flex h-10 items-center gap-1 rounded-sm px-3 text-white disabled:opacity-40"

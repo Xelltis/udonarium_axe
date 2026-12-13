@@ -175,8 +175,7 @@ export class TablePickService {
     if (target.layer !== TERRAIN_PICK_LAYER) return false;
     const block = this.objectStore.get(target.id);
     if (!(block instanceof Terrain) || !block.isLocked || block.doorStyle !== DoorStyle.NONE) return false;
-    const held = block.boardSwitch;
-    return !held || held.retired;
+    return block.pressedSwitch === null;
   }
 
   /**
@@ -375,10 +374,19 @@ export class TablePickService {
   landingAt(pageX: number, pageY: number): PointerCoordinate {
     const ray = this.rayAt(pageX, pageY);
     if (!ray) return { ...this.coordinates.floorPointOf(pageX, pageY), z: 0 };
-    const hit = pickFirst([...this.faceTargets(), ...this.targets()], ray);
+    const hit = this.landingAlong(ray);
     if (hit) return { x: hit.point.x, y: hit.point.y, z: Math.max(0, hit.point.z) };
     const along = ray.direction.z !== 0 ? -ray.origin.z / ray.direction.z : 0;
     return { x: ray.origin.x + ray.direction.x * along, y: ray.origin.y + ray.direction.y * along, z: 0 };
+  }
+
+  /**
+   * The first thing a line of sight meets that a piece can be put on: a block, a wall drawn with a
+   * picture, a white board or the floor; null where it meets none of them. The line may be cast from
+   * any eye, the table's or one a piece looks out of.
+   */
+  landingAlong(ray: TableRay): PickHit | null {
+    return pickFirst([...this.faceTargets(), ...this.targets()], ray);
   }
 
   /** Where the pointer lands on the table, as {@link landingAt} says. */
