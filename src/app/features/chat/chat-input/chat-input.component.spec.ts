@@ -309,6 +309,23 @@ describe('ChatInputComponent', () => {
       unseen.destroy();
     });
 
+    it('asks again only about the piece that changed, keeping the others as they were listed', () => {
+      const pieces = ['勇者', '魔法使い', '僧侶'].map((name) => speaker(name));
+      onTestFinished(() => {
+        for (const piece of pieces) piece.destroy();
+      });
+      const before = component.gameCharacters();
+      const named = vi.spyOn(TestBed.inject(VisionService), 'mayBeNamed');
+
+      pieces[1].name = '賢者';
+      TestBed.inject(ObjectChangeService).notifyChanged(pieces[1].identifier);
+      const after = component.gameCharacters();
+
+      expect(after).toEqual(before);
+      expect(after).toEqual(expect.arrayContaining(pieces));
+      expect(named.mock.calls.map(([piece]) => piece)).toEqual([pieces[1]]);
+    });
+
     it('speaks as its own seat again once the piece it speaks as is put out of its sight, but not where it is not', async () => {
       const kept = speaker('闇の魔物');
       const known = speaker('自分の魔物');

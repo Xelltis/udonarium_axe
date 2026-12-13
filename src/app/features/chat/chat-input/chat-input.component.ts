@@ -13,6 +13,7 @@ import {
   input,
   linkedSignal,
   output,
+  Signal,
   signal,
   untracked,
   viewChild,
@@ -1192,20 +1193,41 @@ export class ChatInputComponent {
    */
   readonly gameCharacters = computed(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
-    const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
-    for (const c of all) this.objectChange.versionOf(c.identifier)();
+    const kept = new Map<string, Signal<boolean>>();
+    const listed: GameCharacter[] = [];
+    for (const character of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
+      const identifier = character.identifier;
+      const speaks =
+        kept.get(identifier) ?? this.speaksAsPiece.get(identifier) ?? computed(() => this.listsToSpeakAs(identifier));
+      kept.set(identifier, speaks);
+      if (speaks()) listed.push(character);
+    }
+    this.speaksAsPiece = kept;
+    return listed;
+  });
+
+  /**
+   * Whether each piece is listed, as `gameCharacters` last worked it out, so a piece moving is asked
+   * again and the rest are left as they were.
+   */
+  private speaksAsPiece = new Map<string, Signal<boolean>>();
+
+  /** Whether a piece is listed among those this seat may speak as; see {@link gameCharacters}. */
+  private listsToSpeakAs(identifier: string): boolean {
+    this.objectChange.versionOf(identifier)();
     this.objectChange.trackMyCursor();
+    const character = this.objectStore.get<GameCharacter>(identifier);
+    if (!(character instanceof GameCharacter)) return false;
     const ignoreNonTalk = this.onlyCharacters();
     const chosen = this.sendFrom;
     // The one chosen stays listed, so the select does not go blank where it is kept from view since.
-    return all.filter(
-      (character) =>
-        allowsChat(character, this.myPeer.peerId, ignoreNonTalk) &&
-        this.speakers.maySpeakAs(character.identifier) &&
-        (character.identifier === chosen ||
-          (this.vision.mayBeNamed(character) && (!ignoreNonTalk || this.disclosure.canView(character))))
+    return (
+      allowsChat(character, this.myPeer.peerId, ignoreNonTalk) &&
+      this.speakers.maySpeakAs(identifier) &&
+      (identifier === chosen ||
+        (this.vision.mayBeNamed(character) && (!ignoreNonTalk || this.disclosure.canView(character))))
     );
-  });
+  }
 
   /**
    * Lets the one chosen to speak give way, as one that may no longer be spoken as does: to the first
