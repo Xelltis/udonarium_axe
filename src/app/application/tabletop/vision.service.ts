@@ -1,5 +1,6 @@
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal, untracked } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ShownPictureService } from '@axe/application/character/shown-picture.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -85,6 +86,7 @@ import {
   characterSceneKey,
   collectLights,
   collectSegments,
+  type PictureUrlOf,
 } from '@axe/domain/tabletop/vision-scene-assembly';
 import { collectBlockingCells } from '@axe/domain/tabletop/vision-scene-standing';
 
@@ -213,6 +215,14 @@ export class VisionService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly links = inject(PieceLinksService);
   private readonly names = inject(PieceNameService);
+  private readonly shownPictures = inject(ShownPictureService);
+  /**
+   * The picture each piece shows, as the scene reads it: worked out once each time the piece changes
+   * (see `ShownPictureService`), rather than looked for through every piece's sheet each time the
+   * scene is built, which is each time any piece moves. Read without being followed, so that the scene
+   * is built again for what it is built again for now, and not for every change to every piece.
+   */
+  private readonly pictureUrlOf: PictureUrlOf = (character) => untracked(() => this.shownPictures.urlOf(character));
 
   readonly previewAsUserId = signal<string | null>(null);
   private readonly geometryEpoch = signal(0);
@@ -373,13 +383,16 @@ export class VisionService {
     if (!standing) return null;
     const characters = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     this.sceneKeys.clear();
-    for (const character of characters) this.sceneKeys.set(character.identifier, characterSceneKey(character));
+    for (const character of characters) {
+      this.sceneKeys.set(character.identifier, characterSceneKey(character, this.pictureUrlOf));
+    }
     return assembleScene(
       table,
       characters,
       standing,
       (identifier) => this.objectStore.get<GameCharacter>(identifier),
-      this.raisedGround()
+      this.raisedGround(),
+      this.pictureUrlOf
     );
   }
 
@@ -394,7 +407,7 @@ export class VisionService {
     const built = this.sceneKeys.get(identifier);
     if (built === undefined) return false;
     const character = this.objectStore.get<GameCharacter>(identifier);
-    return character instanceof GameCharacter && characterSceneKey(character) === built;
+    return character instanceof GameCharacter && characterSceneKey(character, this.pictureUrlOf) === built;
   }
 
   readonly cellGrid = computed<CellGrid | null>(() => {
