@@ -578,6 +578,22 @@ describe('ChatLintService', () => {
     }
   });
 
+  it('reads again only the name of the piece that changed', () => {
+    const pieces = ['ゴブ', 'コボルド', 'オーク'].map((name) => GameCharacter.create(name, 1, ''));
+    onTestFinished(() => {
+      for (const piece of pieces) piece.destroy();
+    });
+    const { session } = watch('2d6 dice:ゴブリン');
+    expect(codesOf(session)).toEqual(['diceToken.unknown']);
+    const named = vi.spyOn(TestBed.inject(VisionService), 'mayBeNamed');
+
+    pieces[0].name = 'ゴブリン';
+    TestBed.inject(ObjectChangeService).notifyChanged(pieces[0].identifier);
+
+    expect(codesOf(session)).toEqual([]);
+    expect(named.mock.calls.map(([piece]) => piece)).toEqual([pieces[0]]);
+  });
+
   it('knows no dice token put onto the name of a piece kept from the reader', () => {
     vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(
       (character) => character.name !== 'ゴブリン'
