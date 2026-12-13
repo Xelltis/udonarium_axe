@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -264,6 +265,43 @@ describe('FirstPersonService', () => {
           .seats()
           .map((seat) => seat.identifier)
       ).toEqual([piece.identifier]);
+    });
+
+    it('works out again only the piece that changed, leaving the others as they were', () => {
+      const pieces = [pieceAt(2, 2), pieceAt(5, 5), pieceAt(8, 8)];
+      for (const piece of pieces) piece.owner = PeerCursor.myCursor.userId;
+      touch(...pieces.map((piece) => piece.identifier));
+      const before = service().seats();
+      const shown = vi.spyOn(TestBed.inject(PieceNameService), 'shown');
+      onTestFinished(() => {
+        shown.mockRestore();
+      });
+
+      pieces[1].location = { name: 'table', x: 6 * GRID, y: 5 * GRID };
+      touch(pieces[1].identifier);
+      const after = service().seats();
+
+      expect(after.map((seat) => seat.identifier)).toEqual(pieces.map((piece) => piece.identifier));
+      expect(shown.mock.calls.map(([piece]) => piece)).toEqual([pieces[1]]);
+      expect(after[0]).toBe(before[0]);
+      expect(after[2]).toBe(before[2]);
+    });
+
+    it('names a piece as it is renamed, and lets one go as it is taken away', () => {
+      const [kept, renamed, gone] = [pieceAt(2, 2), pieceAt(5, 5), pieceAt(8, 8)];
+      for (const piece of [kept, renamed, gone]) piece.owner = PeerCursor.myCursor.userId;
+      touch(kept.identifier, renamed.identifier, gone.identifier);
+      expect(service().seats()).toHaveLength(3);
+
+      renamed.name = '斥候';
+      touch(renamed.identifier);
+      gone.destroy();
+      TestBed.inject(ObjectChangeService).notifyCollectionChanged(GameCharacter.aliasName);
+
+      expect(service().seats()).toEqual([
+        { identifier: kept.identifier, name: 'コマ' },
+        { identifier: renamed.identifier, name: '斥候' },
+      ]);
     });
   });
 
