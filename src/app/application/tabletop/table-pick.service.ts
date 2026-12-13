@@ -101,8 +101,15 @@ export class TablePickService {
   private readonly floorPictureRules = inject(FloorPictureService);
   private readonly injector = inject(Injector);
 
-  /** Each object's target, kept until the object or the table's grid changes. */
-  private readonly made = new Map<string, { key: string; target: PickTarget }>();
+  /**
+   * Each block's target, kept until the block or the table's grid changes, or the ground it stands on
+   * lifts it otherwise: with the ground it was last measured on, null for a block no ground lifts,
+   * and how far that ground lifts it.
+   */
+  private readonly made = new Map<
+    string,
+    { key: string; ground: GroundSurface | null; lift: number; target: PickTarget }
+  >();
   /** Each picture laid on the floor's target, kept until it, its place, the grid, the ground or its picture's mask changes. */
   private readonly floorPicturesMade = new Map<string, { key: string; ground: GroundSurface; target: PickTarget }>();
   /** The pieces' targets, kept until the pieces, the camera or the ground change. */
@@ -441,12 +448,16 @@ export class TablePickService {
       const boardFrame = board ? this.surfaces.frameOf(board) : null;
       if (board && !boardFrame) return null;
       const boardVersion = board ? this.objectChange.versionOf(board)() : '';
-      const lift = onFloor && !board ? groundLiftOfBlock(ground, table.gridSize, terrain) : 0;
       const size = `${table.width}|${table.height}|${table.wallHeight}`;
-      return this.keep(terrain.identifier, `${grid}|${size}|${boardVersion}|${lift}`, () =>
-        onFloor
-          ? terrainPickTarget(terrain, table.gridSize, table.gridType, boardFrame ?? undefined, lift)
-          : beamPickTarget(terrain, table.gridSize, dims)
+      return this.keep(
+        terrain.identifier,
+        `${grid}|${size}|${boardVersion}`,
+        onFloor && !board ? ground : null,
+        () => groundLiftOfBlock(ground, table.gridSize, terrain),
+        (lift) =>
+          onFloor
+            ? terrainPickTarget(terrain, table.gridSize, table.gridType, boardFrame ?? undefined, lift)
+            : beamPickTarget(terrain, table.gridSize, dims)
       );
     };
   }
@@ -593,12 +604,27 @@ export class TablePickService {
     });
   }
 
-  private keep(identifier: string, grid: string, make: () => PickTarget): PickTarget {
+  /**
+   * A block's target as kept, or made anew: the ground under it is measured only once the block has
+   * changed or the ground is another, and a target the ground lifts as far as before is kept.
+   */
+  private keep(
+    identifier: string,
+    grid: string,
+    ground: GroundSurface | null,
+    liftOf: () => number,
+    make: (lift: number) => PickTarget
+  ): PickTarget {
     const key = `${grid}|${this.objectChange.versionOf(identifier)()}`;
     const kept = this.made.get(identifier);
-    if (kept?.key === key) return kept.target;
-    const target = make();
-    this.made.set(identifier, { key, target });
+    if (kept?.key === key && kept.ground === ground) return kept.target;
+    const lift = ground ? liftOf() : 0;
+    if (kept?.key === key && kept.lift === lift) {
+      kept.ground = ground;
+      return kept.target;
+    }
+    const target = make(lift);
+    this.made.set(identifier, { key, ground, lift, target });
     return target;
   }
 

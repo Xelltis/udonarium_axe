@@ -70,6 +70,17 @@ describe('TablePickService', () => {
     return terrain;
   }
 
+  /** Ground standing as high everywhere on the board, in cells, read sample by sample. */
+  function raisedGround(height: number) {
+    return {
+      isFlat: false,
+      sampleAt: vi.fn((_i: number, _j: number) => height),
+      paintAt: () => null,
+      heightAt: () => height,
+      extent: { i0: 0, j0: 0, i1: 40, j1: 40 },
+    } satisfies GroundSurface;
+  }
+
   /** Where the middle of a cell's top is drawn on the page. */
   function onPage(col: number, row: number, z: number): { x: number; y: number } {
     return pageOfTablePoint(camera.sceneMatrix()!, (col + 0.5) * GRID, (row + 0.5) * GRID, z);
@@ -131,6 +142,37 @@ describe('TablePickService', () => {
     await settled();
     expect(service.targets()[0]).not.toBe(first);
     const top = onPage(8, 5, 2 * GRID);
+    expect(service.pickAt(top.x, top.y)?.target.id).toBe(block.identifier);
+  });
+
+  it('measures the ground under a block once, however often its target is asked for, while the ground stays as it is', async () => {
+    blockAt(5, 5);
+    await settled();
+    const raised = raisedGround(1);
+    vi.spyOn(TestBed.inject(StandingGroundService), 'surface').mockReturnValue(raised);
+
+    service.targets();
+    expect(raised.sampleAt).toHaveBeenCalled();
+    raised.sampleAt.mockClear();
+    service.targets();
+    service.targets();
+
+    expect(raised.sampleAt).not.toHaveBeenCalled();
+  });
+
+  it('lifts a block as the ground under it is raised, and keeps its target on other ground as high', async () => {
+    const block = blockAt(5, 5);
+    await settled();
+    const surface = vi.spyOn(TestBed.inject(StandingGroundService), 'surface');
+    surface.mockReturnValue(raisedGround(1));
+    const first = service.targets()[0];
+
+    surface.mockReturnValue(raisedGround(1));
+    expect(service.targets()[0]).toBe(first);
+
+    surface.mockReturnValue(raisedGround(3));
+    expect(service.targets()[0]).not.toBe(first);
+    const top = onPage(5, 5, 5 * GRID);
     expect(service.pickAt(top.x, top.y)?.target.id).toBe(block.identifier);
   });
 
