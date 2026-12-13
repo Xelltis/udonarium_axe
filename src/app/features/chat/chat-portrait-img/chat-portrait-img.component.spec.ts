@@ -309,6 +309,23 @@ describe('ChatPortraitImageComponent', () => {
       expect(drawnPortraits()).toBe(1);
     });
 
+    it('keeps its tab off the stage while it floats, though another chat docked shows the tab', () => {
+      const docked = {};
+      stage.stand(docked, { tab: chatTab.identifier, hovered: false });
+      ChatTabList.instance.isKeepPortraitOutWindow = true;
+      fixture.componentRef.setInput('isTilteTop', true);
+      fixture.componentRef.setInput('dispByMouse', true);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(stage.tabs()).toEqual([]);
+      expect(drawnPortraits()).toBe(1);
+
+      fixture.destroy();
+      expect(stage.tabs()).toEqual([chatTab.identifier]);
+      stage.leave(docked);
+    });
+
     it('takes the portraits off the stage as the chat goes', () => {
       fixture.componentRef.setInput('isTilteTop', true);
       dockAt('left');
