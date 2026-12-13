@@ -50,7 +50,7 @@ import { ThirdPersonService } from '@axe/application/tabletop/third-person.servi
 import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
-import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
+import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -230,6 +230,7 @@ export class GameTableComponent {
   private readonly floorPictureRules = inject(FloorPictureService);
   private readonly floorPictureMenus = inject(FloorPictureMenuService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
+  private readonly contextMenus = inject(ContextMenuService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly tableCamera = inject(TableCameraService);
   private readonly tablePick = inject(TablePickService);
@@ -589,7 +590,7 @@ export class GameTableComponent {
         void trackLazyLoad(
           import('@axe/features/character/game-data-element-buff/game-data-element-buff.component')
         ).catch(() => undefined);
-        void trackLazyLoad(import('@axe/ui/components/context-menu/context-menu.component')).catch(() => undefined);
+        void trackLazyLoad(this.contextMenus.fetchPlainMenuAhead());
       });
     });
   }

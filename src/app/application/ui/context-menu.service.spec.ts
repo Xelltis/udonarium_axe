@@ -118,6 +118,38 @@ describe('ContextMenuService', () => {
       expect(place.shown.map((menu) => menu.title)).toEqual(['later']);
     });
 
+    it('fetched ahead, opens the first menu as it is asked for, and is not fetched again', async () => {
+      const load = vi.fn(() => Promise.resolve(PlainMenuStub));
+      TestBed.overrideProvider(CONTEXT_MENU_LOADER, { useValue: load });
+      const service = TestBed.inject(ContextMenuService);
+      const place = placeForMenus();
+
+      await service.fetchPlainMenuAhead();
+      openIn(service, place, 'first');
+
+      expect(place.createComponent).toHaveBeenCalledTimes(1);
+      expect(place.createComponent.mock.calls[0][0]).toBe(PlainMenuStub);
+      await service.fetchPlainMenuAhead();
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('fetched ahead in vain, is fetched again by the first menu asked for', async () => {
+      const load = vi
+        .fn<() => Promise<typeof PlainMenuStub>>()
+        .mockReturnValueOnce(Promise.reject(new Error('gone')))
+        .mockReturnValue(Promise.resolve(PlainMenuStub));
+      TestBed.overrideProvider(CONTEXT_MENU_LOADER, { useValue: load });
+      const service = TestBed.inject(ContextMenuService);
+      const place = placeForMenus();
+
+      await expect(service.fetchPlainMenuAhead()).resolves.toBeUndefined();
+      openIn(service, place, 'first');
+      await arrived();
+
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(place.shown.map((menu) => menu.title)).toEqual(['first']);
+    });
+
     it('opens nothing where it cannot be fetched', async () => {
       TestBed.overrideProvider(CONTEXT_MENU_LOADER, { useValue: () => Promise.reject(new Error('gone')) });
       const place = placeForMenus();
