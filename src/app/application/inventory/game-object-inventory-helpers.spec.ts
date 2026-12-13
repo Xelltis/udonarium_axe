@@ -115,6 +115,29 @@ describe('game-object-inventory-helpers', () => {
       expect(result.map((x) => x.identifier)).toEqual(['a', 'b']);
     });
 
+    it('looks a piece up once for a step however many times the sort compares it', () => {
+      const hps = [7, 3, 12, 1, 9, 15, 4, 11, 2, 14, 6, 10, 8, 13, 5, 0];
+      const lookUps = new Map<string, number>();
+      const pieces = hps.map((hp, index) => {
+        const { identifier, rootDataElement } = createObject(`p${index}`, hp, 0);
+        if (index === 5) rootDataElement.getElementsByName('HP')[0].destroy();
+        return {
+          identifier,
+          get rootDataElement() {
+            lookUps.set(identifier, (lookUps.get(identifier) ?? 0) + 1);
+            return rootDataElement;
+          },
+        };
+      });
+
+      const sorted: unknown[] = sortObjectsByKeys([...pieces] as never[], [{ tag: 'HP', order: SortOrder.DESC }]);
+
+      expect(sorted.map((piece) => hps[pieces.indexOf(piece as (typeof pieces)[number])])).toEqual([
+        14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 15,
+      ]);
+      expect(Math.max(...lookUps.values())).toBeLessThanOrEqual(2);
+    });
+
     it('sorts by a tag named with a path', () => {
       const a = createObject('a', 20, 5);
       const b = createObject('b', 10, 8);

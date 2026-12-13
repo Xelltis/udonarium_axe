@@ -31,16 +31,26 @@ export function sortObjectsByKeys(objects: TabletopObject[], keys: readonly Sort
     .filter((step, index) => index === 0 || step.tag.length > 0);
   if (steps.length < 1 || steps[0].tag.length < 1) return objects;
 
-  objects.sort((a, b) => {
-    for (const { tag, direction } of steps) {
-      const aElm = a.rootDataElement ? findReferencedElement(a.rootDataElement, tag) : null;
-      const bElm = b.rootDataElement ? findReferencedElement(b.rootDataElement, tag) : null;
-      if (!aElm && !bElm) continue;
-      if (!bElm) return -1;
-      if (!aElm) return 1;
+  const read = new Map<TabletopObject, (number | string | null)[]>();
+  const valueOf = (object: TabletopObject, step: number): number | string | null => {
+    let values = read.get(object);
+    if (!values) read.set(object, (values = []));
+    if (values[step] === undefined) {
+      const element = object.rootDataElement ? findReferencedElement(object.rootDataElement, steps[step].tag) : null;
+      values[step] = element ? toSortableValue(element) : null;
+    }
+    return values[step];
+  };
 
-      const aValue = toSortableValue(aElm);
-      const bValue = toSortableValue(bElm);
+  objects.sort((a, b) => {
+    for (let step = 0; step < steps.length; step++) {
+      const aValue = valueOf(a, step);
+      const bValue = valueOf(b, step);
+      if (aValue === null && bValue === null) continue;
+      if (bValue === null) return -1;
+      if (aValue === null) return 1;
+
+      const direction = steps[step].direction;
       if (aValue < bValue) return direction;
       if (aValue > bValue) return direction * -1;
     }
