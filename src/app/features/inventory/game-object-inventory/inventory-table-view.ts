@@ -9,7 +9,7 @@ import { buffIconUrlOf } from '@axe/domain/character/buff-badge';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { StatusAilment } from '@axe/domain/character/status-ailment';
 import { DataElement } from '@axe/domain/data/data-element';
-import { findReferencedElement } from '@axe/domain/data/element-reference';
+import { referenceFinderOn } from '@axe/domain/data/element-reference';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import type { InventoryRow } from '@axe/features/inventory/game-object-inventory/inventory-list';
 import {
@@ -95,6 +95,7 @@ export class InventoryTableView {
     const root = object.rootDataElement;
     if (!root) return tags.map(() => null);
     const newLine = this.inventoryService.newLineString;
-    return tags.map((tag) => (tag === newLine ? null : findReferencedElement(root, tag)));
+    const find = referenceFinderOn(root);
+    return tags.map((tag) => (tag === newLine ? null : find(tag)));
   }
 }

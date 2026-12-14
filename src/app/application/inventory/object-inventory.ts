@@ -4,7 +4,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
-import { findReferencedElement } from '@axe/domain/data/element-reference';
+import { referenceFinderOn } from '@axe/domain/data/element-reference';
 import { Config } from '@axe/domain/peer/config';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
@@ -134,9 +134,8 @@ export class ObjectInventory {
     if (kept) return kept;
     const root = object.rootDataElement;
     if (!root || !this.pieces().includes(object)) return undefined;
-    const elements = this.columnsNow().map((tag) =>
-      tag === this.newLineString ? this.newLineDataElement : findReferencedElement(root, tag)
-    );
+    const find = referenceFinderOn(root);
+    const elements = this.columnsNow().map((tag) => (tag === this.newLineString ? this.newLineDataElement : find(tag)));
     this.laidOut.set(object.identifier, elements);
     return elements;
   }

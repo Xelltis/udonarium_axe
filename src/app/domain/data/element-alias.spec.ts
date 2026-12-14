@@ -8,6 +8,7 @@ import {
   watchedLeafNames,
   writeElementAliases,
 } from '@axe/domain/data/element-alias';
+import { findReferencedElement, referenceFinderOn } from '@axe/domain/data/element-reference';
 
 function resource(name: string, max: number, current: number): DataElement {
   return DataElement.create(name, max, { type: DataElementType.NUMBER_RESOURCE, currentValue: String(current) });
@@ -90,6 +91,19 @@ describe('element aliases', () => {
 
       expect(elementReferredTo(detail, 'リソース/基本/行動値', SPEED)).toBe(first);
       expect(elementReferredTo(detail, '行動値', [])).toBeNull();
+    });
+  });
+
+  describe('reading many references of one sheet', () => {
+    it('finds each as findReferencedElement does, aliases and all', () => {
+      const { detail, first } = twoSpeedSheet();
+      const bareFirst: ElementAliasTable = [...SPEED, { name: '速さ', candidates: ['行動値', '戦闘/基本/行動値'] }];
+      const find = referenceFinderOn(detail, bareFirst);
+
+      for (const reference of ['行動値', '速さ', 'リソース/基本/行動値', '基本', 'ない']) {
+        expect(find(reference)).toBe(findReferencedElement(detail, reference, bareFirst));
+      }
+      expect(find('行動値')).toBe(first);
     });
   });
 
