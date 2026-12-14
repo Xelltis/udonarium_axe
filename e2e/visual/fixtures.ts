@@ -173,11 +173,33 @@ const CLOCK_ORIGIN = new Date('2026-09-03T00:00:00Z');
 const FROZEN_AT_MS = 2000;
 
 /**
+ * How many of the handles things on the table bring out are out only because the pointer has just left
+ * the thing, waiting a moment to go: a piece's or a light's handles, and the frame that turns a die, a
+ * note, a block or a board.
+ */
+function handlesLeftBehind(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const handles = [...document.querySelectorAll('[data-handles-out]')].filter((out) => !out.matches(':hover'));
+    const frames = [...document.querySelectorAll('[data-testid="turn-frame"]')].filter((frame) => {
+      const host = frame.closest('turn-frame');
+      const owner = host?.closest('[data-hud-box]') ?? host?.parentElement;
+      return !owner?.matches(':hover');
+    });
+    return handles.length + frames.length;
+  });
+}
+
+/**
  * Stops the page's clock at a moment of its own. A table drawn on a canvas then draws what moves by
  * itself only as a shot is taken, at the moment the clock stands at, rather than the whole scene
  * again for every frame the clock is run through.
+ *
+ * Handles the pointer has just left are let go first, on the page's own clock: the wait before they
+ * go runs on that clock, but the page draws them gone on the clock held from then on, which nothing
+ * runs once the shot is taken, so they would be shot out.
  */
 export async function freeze(page: Page) {
+  await expect.poll(() => handlesLeftBehind(page), { message: 'the handles of things the pointer has left' }).toBe(0);
   await page.clock.install({ time: CLOCK_ORIGIN });
   await page.clock.pauseAt(CLOCK_ORIGIN.getTime() + 1000);
   const drift = await page.evaluate(() => performance.now());
@@ -436,11 +458,12 @@ export async function holdFlicker(page: Page, timeMs: number) {
 const SHOT_TIMEOUT_MS = 30_000;
 
 /**
- * How long a frame that turns a thing stays out once the pointer has left the thing, with a little
- * over: a clock held for the shots never lets it pass, so a frame brought out by the pointer last
- * resting over a thing would be shot with the thing.
+ * How long the handles a thing on the table brings out stay once the pointer has left the thing, with
+ * a little over the 600ms they wait: the frame that turns a die, a note, a block or a board, a piece's
+ * ring and knobs, a light's handle. A clock held for the shots never lets that pass, so handles
+ * brought out by the pointer last resting over a thing would be shot with the thing.
  */
-const TURN_FRAME_STAYS_MS = 700;
+const HANDLES_STAY_MS = 700;
 
 /**
  * How long a piece's detail stays up once the pointer has left the piece, with a little over the
@@ -449,18 +472,21 @@ const TURN_FRAME_STAYS_MS = 700;
 const DETAIL_STAYS_MS = 500;
 
 /**
- * Lets pass the while that what the pointer brought out stays once the pointer has gone, a frame that
- * turns a thing and a piece's detail, so that a shot holds neither: the pointer is left wherever a
- * scene's last press or menu entry was, over a piece as often as not, and a clock held for the shots
- * never lets that while pass by itself.
+ * Lets pass the while that what the pointer brought out stays once the pointer has gone, the handles
+ * of a thing on the table and a piece's detail, so that a shot holds neither: the pointer is left
+ * wherever a scene's last press or menu entry was, over a piece as often as not, and a clock held for
+ * the shots never lets that while pass by itself.
  */
 async function letGoOfWhatThePointerLeft(page: Page) {
   const detail = page.locator('overview-panel');
-  const frameStays = (await page.locator('[data-testid="turn-frame"]').count()) > 0 ? TURN_FRAME_STAYS_MS : 0;
+  const handlesOut = page.locator('[data-handles-out]');
+  const handles = page.locator('[data-testid="turn-frame"], [data-handles-out]');
+  const handlesStay = (await handles.count()) > 0 ? HANDLES_STAY_MS : 0;
   const detailStays = (await detail.count()) > 0 ? DETAIL_STAYS_MS : 0;
-  const stays = Math.max(frameStays, detailStays);
+  const stays = Math.max(handlesStay, detailStays);
   if (frozen.has(page) && stays > 0) await page.clock.runFor(stays);
   await expect(detail, 'the detail of a piece the pointer was left over').toHaveCount(0);
+  await expect(handlesOut, 'the handles of a thing the pointer was left over').toHaveCount(0);
 }
 
 /**
