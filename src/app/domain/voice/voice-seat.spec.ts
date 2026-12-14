@@ -7,6 +7,7 @@ import {
   voiceSeatOnJoining,
   voiceSeatOnRole,
   voiceSpeakAsOf,
+  voiceSpeakAsOnSeat,
 } from '@axe/domain/voice/voice-seat';
 
 describe('where a seat stands in the voice call', () => {
@@ -24,6 +25,12 @@ describe('where a seat stands in the voice call', () => {
     expect(voiceSpeakAsOf('name')).toBe('name');
     expect(voiceSpeakAsOf('')).toBe('name');
     expect(voiceSpeakAsOf(3)).toBe('name');
+  });
+
+  it('writes the character spoken as for the transcription only where the seat asks for it and speaks as one', () => {
+    expect(voiceSpeakAsOnSeat('character', 'hero')).toBe('hero');
+    expect(voiceSpeakAsOnSeat('character', '')).toBe('name');
+    expect(voiceSpeakAsOnSeat('name', 'hero')).toBe('name');
   });
 
   it('counts listening and either microphone as in the call, and only a microphone on as sending', () => {

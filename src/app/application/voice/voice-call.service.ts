@@ -1,4 +1,5 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VOICE_CALL_DEVICES } from '@axe/application/voice/voice-call-devices';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
@@ -16,6 +17,7 @@ import {
   voiceSeatOnJoining,
   voiceSeatOnRole,
   type VoiceSpeakAs,
+  voiceSpeakAsOnSeat,
 } from '@axe/domain/voice/voice-seat';
 import {
   voiceGainOf,
@@ -96,6 +98,7 @@ export class VoiceCallService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly devices = inject(VOICE_CALL_DEVICES);
   private readonly settingsService = inject(VoiceSettingsService);
+  private readonly chatSpeaker = inject(ChatSpeakerService);
 
   private openTransport: (() => Promise<VoiceTransport> | null) | null = null;
   private session: Session | null = null;
@@ -130,6 +133,12 @@ export class VoiceCallService {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => void this.leave());
+    effect(() => {
+      if (this._phase() !== 'in') return;
+      this.chatSpeaker.identifier();
+      const speakAs = this.settingsService.settings().speakAs;
+      untracked(() => this.writeSpeaking(speakAs));
+    });
   }
 
   /**
@@ -195,7 +204,7 @@ export class VoiceCallService {
     if (this.session !== session) return;
     this._microphoneOn.set(session.microphone !== null);
     this.writeSeat(session, voiceSeatOnJoining(cursor.role, session.microphone !== null));
-    this.writeSpeakAs(this.settingsService.settings().speakAs);
+    this.writeSpeaking(this.settingsService.settings().speakAs);
     session.unlisten.push(
       this.objectChange.onObjectChangedForAlias([PeerCursor.aliasName], () => this.follow()),
       this.objectChange.objectRemoved$.subscribe((event) => {
@@ -222,6 +231,7 @@ export class VoiceCallService {
     const cursor = PeerCursor.myCursor;
     if (cursor?.voice) cursor.voice = '';
     if (cursor?.voiceTrack) cursor.voiceTrack = '';
+    if (cursor?.voiceCharacter) cursor.voiceCharacter = '';
     if (!session) return;
     session.stopTicking?.();
     for (const unlisten of session.unlisten) unlisten();
@@ -280,7 +290,6 @@ export class VoiceCallService {
   /** Changes under which name the transcription writes this reader's lines, and tells the room where in the call. */
   setSpeakAs(speakAs: VoiceSpeakAs): void {
     this.settingsService.update((settings) => ({ ...settings, speakAs }));
-    if (this.session) this.writeSpeakAs(speakAs);
   }
 
   /** Changes the microphone or its cleaning, taking the new one in place of the old while in the call. */
@@ -493,9 +502,17 @@ export class VoiceCallService {
     if (cursor && cursor.voice !== seat) cursor.voice = seat;
   }
 
-  private writeSpeakAs(speakAs: VoiceSpeakAs): void {
+  /**
+   * Writes on this seat whom it speaks as in the call: the character the chat speaks as, whose piece
+   * is ringed as it speaks, and the name the transcription writes its lines under.
+   */
+  private writeSpeaking(speakAs: VoiceSpeakAs): void {
     const cursor = PeerCursor.myCursor;
-    if (cursor && cursor.voiceSpeakAs !== speakAs) cursor.voiceSpeakAs = speakAs;
+    if (!cursor) return;
+    const character = this.chatSpeaker.current()?.identifier ?? '';
+    const named = voiceSpeakAsOnSeat(speakAs, character);
+    if (cursor.voiceCharacter !== character) cursor.voiceCharacter = character;
+    if (cursor.voiceSpeakAs !== named) cursor.voiceSpeakAs = named;
   }
 
   private gainOf(userId: string): number {

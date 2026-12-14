@@ -20,7 +20,8 @@ describe('what a recording keeps out', () => {
       name: 'アリス',
       voice: 'on',
       voiceTrack: 'session/track',
-      voiceSpeakAs: 'character',
+      voiceSpeakAs: 'character-17',
+      voiceCharacter: 'character-17',
       voiceRecording: true,
       role: 'pl',
     };

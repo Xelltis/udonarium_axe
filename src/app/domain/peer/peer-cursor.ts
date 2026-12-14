@@ -135,13 +135,22 @@ export class PeerCursor extends GameObject {
   @SyncVar() voice = '';
 
   /**
-   * How the others reach this seat's voice where a room server carries it, as the seat itself writes
-   * it; empty where the room's channel carries it, or while the seat sends none.
+   * How the others reach this seat's voice, as the seat itself writes it: its publication in a SkyWay
+   * room, its track on a room server; empty while the seat sends none.
    */
   @SyncVar() voiceTrack = '';
 
-  /** Under which name the transcription of the call writes this seat's lines: its own or its character's. */
+  /**
+   * Under which name the room server's transcription of the call writes this seat's lines: `name` for
+   * the seat's own, or the identifier of the character it speaks as.
+   */
   @SyncVar() voiceSpeakAs = '';
+
+  /**
+   * The character this seat speaks as in the chat while it is in the voice call, whose piece is ringed
+   * on the table as the seat speaks; empty out of the call or speaking as itself.
+   */
+  @SyncVar() voiceCharacter = '';
 
   /** Whether this seat is keeping the voices of the call in its recording of the session just now. */
   @SyncVar() voiceRecording = false;

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VOICE_CALL_DEVICES, type VoiceCallDevices } from '@axe/application/voice/voice-call-devices';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -6,6 +7,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { MicrophoneError, type MicrophoneOptions } from '@axe/core/voice/microphone';
 import type { VoiceMixer } from '@axe/core/voice/voice-mixer';
 import type { VoiceTransport } from '@axe/core/voice/voice-transport';
+import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -433,13 +435,55 @@ describe('VoiceCallService', () => {
       expect(transport.sent).toEqual([sentOf(0), sentOf(1)]);
       expect(me().voiceTrack).toBe('ref-2');
     });
+  });
 
-    it('tells the room under which name to transcribe, as chosen', async () => {
+  describe('whom it speaks as', () => {
+    let speaker: ChatSpeakerService;
+    let speaking: GameCharacter | null;
+
+    beforeEach(() => {
+      speaker = TestBed.inject(ChatSpeakerService);
+      speaking = null;
+      vi.spyOn(speaker, 'current').mockImplementation(() => speaking);
+    });
+
+    function speakAs(identifier: string): void {
+      speaking = identifier ? ({ identifier } as GameCharacter) : null;
+      speaker.set(identifier);
+      TestBed.tick();
+    }
+
+    it('writes the character the chat speaks as, and its own name to transcribe under until asked for the character’s', async () => {
+      speakAs('hero');
       await service.join();
 
-      service.setSpeakAs('character');
+      expect(me().voiceCharacter).toBe('hero');
+      expect(me().voiceSpeakAs).toBe('name');
 
-      expect(me().voiceSpeakAs).toBe('character');
+      service.setSpeakAs('character');
+      TestBed.tick();
+      expect(me().voiceSpeakAs).toBe('hero');
+    });
+
+    it('follows the chat as it speaks as another, and as the seat itself', async () => {
+      service.setSpeakAs('character');
+      await service.join();
+
+      speakAs('hero');
+      expect([me().voiceCharacter, me().voiceSpeakAs]).toEqual(['hero', 'hero']);
+
+      speakAs('');
+      expect([me().voiceCharacter, me().voiceSpeakAs]).toEqual(['', 'name']);
+    });
+
+    it('writes no character out of the call, and lets it go as it leaves', async () => {
+      speakAs('hero');
+      expect(me().voiceCharacter).toBe('');
+
+      await service.join();
+      await service.leave();
+
+      expect(me().voiceCharacter).toBe('');
     });
   });
 

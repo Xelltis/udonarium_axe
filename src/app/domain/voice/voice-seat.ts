@@ -19,6 +19,14 @@ export function voiceSpeakAsOf(value: unknown): VoiceSpeakAs {
   return value === 'character' ? 'character' : 'name';
 }
 
+/**
+ * What a seat in the call writes for the room server's transcription to name its lines by: the
+ * character it speaks as where it chose to be named by its character and speaks as one, else `name`.
+ */
+export function voiceSpeakAsOnSeat(speakAs: VoiceSpeakAs, character: string): string {
+  return speakAs === 'character' && character ? character : 'name';
+}
+
 /** Whether a seat is in the call, listening or with its microphone. */
 export function isInVoiceCall(seat: VoiceSeat): boolean {
   return seat !== '';

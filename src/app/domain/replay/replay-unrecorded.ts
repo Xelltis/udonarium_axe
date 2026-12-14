@@ -9,7 +9,7 @@ const UNRECORDED_ALIASES: ReadonlySet<string> = new Set(['chohan-table', 'sicbo-
  * each seat stands in the voice call, which the recording keeps as sound of its own if at all.
  */
 const UNRECORDED_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  PeerCursor: ['chohanBet', 'sicboBets', 'voice', 'voiceTrack', 'voiceSpeakAs', 'voiceRecording'],
+  PeerCursor: ['chohanBet', 'sicboBets', 'voice', 'voiceTrack', 'voiceSpeakAs', 'voiceCharacter', 'voiceRecording'],
 };
 
 /** Whether a recording keeps out every change to this kind of synced thing. */
