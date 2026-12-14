@@ -15,6 +15,19 @@ describe('what a recording keeps out', () => {
     expect(cursor.chohanBet).toBe('{"r":"r1"}');
   });
 
+  it('keeps where a seat stands in the voice call out of its cursor', () => {
+    const cursor = {
+      name: 'アリス',
+      voice: 'on',
+      voiceTrack: 'session/track',
+      voiceSpeakAs: 'character',
+      voiceRecording: true,
+      role: 'pl',
+    };
+
+    expect(recordedSyncData('PeerCursor', cursor)).toEqual({ name: 'アリス', role: 'pl' });
+  });
+
   it('hands back the very same data where it keeps nothing out', () => {
     const piece = { name: 'ゴブリン' };
     const cursor = { name: 'ボブ' };

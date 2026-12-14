@@ -127,6 +127,25 @@ export class PeerCursor extends GameObject {
    */
   @SyncVar() sicboBets = '';
 
+  /**
+   * Where this seat stands in the voice call, as only the seat itself writes it: empty while it is
+   * out of the call, `listen` while it only listens, `on` or `off` with its microphone. Builds made
+   * without the voice call leave it empty and pass on what others write.
+   */
+  @SyncVar() voice = '';
+
+  /**
+   * How the others reach this seat's voice where a room server carries it, as the seat itself writes
+   * it; empty where the room's channel carries it, or while the seat sends none.
+   */
+  @SyncVar() voiceTrack = '';
+
+  /** Under which name the transcription of the call writes this seat's lines: its own or its character's. */
+  @SyncVar() voiceSpeakAs = '';
+
+  /** Whether this seat is keeping the voices of the call in its recording of the session just now. */
+  @SyncVar() voiceRecording = false;
+
   @SyncVar() voteAnswer = -1; // the index of the option chosen in the vote; -2 for an abstention
   @SyncVar() voteId = -1; // the ID of the vote answered
 
