@@ -87,6 +87,9 @@ function novel(
 export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('global', 'guide', [['?']], { probe: { key: '?', command: 'toggle' } }),
   line('global', 'featureSearch', [['Ctrl', 'K']], { probe: { key: 'k', ctrl: true, command: 'toggle' } }),
+  ...(AXE_EXPERIMENTAL_VOICE
+    ? [line('global', 'pushToTalk', [['V']], { audience: 'playing', labelKey: 'voice.shortcut.pushToTalk' })]
+    : []),
 
   line('tabletop', 'pan', ARROWS),
   line('tabletop', 'turn', [

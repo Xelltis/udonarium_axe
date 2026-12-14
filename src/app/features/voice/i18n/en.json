@@ -37,6 +37,9 @@
     "hold": "Hold to talk",
     "hint": "While you are in a text field, the key types a letter."
   },
+  "shortcut": {
+    "pushToTalk": "Talk in the call while held (the key can be changed in the voice panel)"
+  },
   "guestOnly": "Guests can only listen.",
   "self": "{{name}} (you)",
   "selfHint": "Your ring lights as you speak",

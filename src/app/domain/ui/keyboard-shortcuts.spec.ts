@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
   KEYBOARD_SHORTCUTS,
@@ -10,10 +8,11 @@ import {
   shortcutSheetSections,
   ShortcutSituation,
 } from '@axe/domain/ui/keyboard-shortcuts';
+import { appWordsOf } from '@axe/testing/app-words';
 import { seatOf } from '@axe/testing/menu-seat';
 
 function dictionary(language: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf-8'));
+  return appWordsOf(language);
 }
 
 function lookup(tree: Record<string, unknown>, key: string): unknown {
@@ -136,6 +135,13 @@ describe('the sections of the cheat sheet', () => {
     expect(scopesOf(player)).not.toContain('mapEditor');
     expect(idsIn(player, 'tabletop')).toContain('disclosure');
     expect(idsIn({ ...onTheTable, seat: seatOf(PeerRole.Guest) }, 'tabletop')).not.toContain('disclosure');
+  });
+
+  it('lists the key held to talk in the voice call to those who may speak in it, not a guest who only listens', () => {
+    expect(idsIn(onTheTable, 'global')).toContain('pushToTalk');
+    expect(idsIn({ ...onTheTable, seat: seatOf(PeerRole.Player) }, 'global')).toContain('pushToTalk');
+    expect(idsIn({ ...onTheTable, seat: seatOf(PeerRole.Guest) }, 'global')).not.toContain('pushToTalk');
+    expect(idsIn({ ...onTheTable, firstPerson: true }, 'global')).toContain('pushToTalk');
   });
 
   it('lists a guest none of the hotbar, nor rotating or settling what an effect falls on', () => {
