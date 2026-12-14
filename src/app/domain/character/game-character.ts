@@ -236,6 +236,12 @@ export class GameCharacter extends OwnedTabletopObject {
    * that has never heard of them sends the piece without it. A part shows its body's.
    */
   @SyncVar() pictureEffects: string = '';
+  /**
+   * The voice bound to the piece in the voice call, as `writeBoundVoice` writes it: whoever speaks as
+   * the piece goes out with it. Empty for none, where they keep their own. Kept by every build, the
+   * call or not, so a room saved where there is no call keeps it.
+   */
+  @SyncVar() voiceEffect: string = '';
 
   @SyncVar() chatColorCode: string[] = [...DEFAULT_CHAT_COLOR_CODES];
   /** The bubble each colour is shown on, per theme. An empty entry is worked out instead. */

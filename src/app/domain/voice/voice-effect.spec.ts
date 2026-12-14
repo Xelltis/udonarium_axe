@@ -1,15 +1,17 @@
-import { PLAIN_CHAIN, sameChain } from '@axe/core/voice/voice-effect-chain';
+import { PLAIN_CHAIN, sameChain } from '@axe/core/voice/voice-chain-plan';
 import {
   isPlainVoice,
   PLAIN_VOICE,
   presetOf,
   presetVoice,
+  readBoundVoice,
   readVoiceEffect,
   sameVoice,
   shiftsVoice,
   VOICE_PRESETS,
   voiceChainOf,
   type VoiceEffect,
+  writeBoundVoice,
   writeVoiceEffect,
 } from '@axe/domain/voice/voice-effect';
 
@@ -99,5 +101,15 @@ describe('what is done to a voice before it goes out', () => {
     const chain = voiceChainOf({ ...PLAIN_VOICE, robot: 40, pitch: -3, body: 2, band: 'radio' });
 
     expect(chain).toMatchObject({ ring: 0.4, pitch: -3, body: 2, band: 'radio' });
+  });
+
+  it('binds the voice as it is to a character by its name, told apart from none being bound', () => {
+    expect(writeBoundVoice(PLAIN_VOICE)).toBe('plain');
+    expect(writeBoundVoice(presetVoice('giant'))).toBe('giant');
+    expect(readBoundVoice('plain')).toEqual(PLAIN_VOICE);
+    expect(readBoundVoice('giant')).toEqual(presetVoice('giant'));
+    expect(readBoundVoice('')).toBeNull();
+    expect(readBoundVoice('  ')).toBeNull();
+    expect(readBoundVoice(undefined)).toBeNull();
   });
 });

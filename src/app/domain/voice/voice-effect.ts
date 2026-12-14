@@ -1,4 +1,4 @@
-import type { VoiceChainPlan, VoiceChainReverb } from '@axe/core/voice/voice-effect-chain';
+import type { VoiceChainPlan, VoiceChainReverb } from '@axe/core/voice/voice-chain-plan';
 
 /** A band the voice is narrowed to, as a telephone or a radio passes it. */
 export type VoiceBand = 'none' | 'phone' | 'radio';
@@ -146,6 +146,19 @@ export function writeVoiceEffect(effect: VoiceEffect): string {
   const parts = [`p${effect.pitch}`, `b${effect.body}`, `r${effect.robot}`, `n${effect.band}`, `s${effect.space}`];
   if (effect.echo > 0) parts.push(`e${effect.echo}`, `d${effect.echoDelay}`);
   return parts.join(' ');
+}
+
+/**
+ * A voice bound to a character, as the character keeps it: the voice as it is by its name, so that
+ * it is told apart from none being bound.
+ */
+export function writeBoundVoice(effect: VoiceEffect): string {
+  return writeVoiceEffect(effect) || 'plain';
+}
+
+/** The voice bound to a character as it keeps it, or null where none is, as where nothing is written. */
+export function readBoundVoice(text: unknown): VoiceEffect | null {
+  return typeof text !== 'string' || text.trim() === '' ? null : readVoiceEffect(text);
 }
 
 /**

@@ -1,10 +1,5 @@
-import {
-  PLAIN_CHAIN,
-  reverbImpulse,
-  sameChain,
-  type VoiceChainPlan,
-  VoiceEffectChain,
-} from '@axe/core/voice/voice-effect-chain';
+import { PLAIN_CHAIN, sameChain, type VoiceChainPlan } from '@axe/core/voice/voice-chain-plan';
+import { reverbImpulse, VoiceEffectChain } from '@axe/core/voice/voice-effect-chain';
 
 class FakeParam {
   value: number;

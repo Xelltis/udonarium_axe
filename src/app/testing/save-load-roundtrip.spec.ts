@@ -68,6 +68,7 @@ import {
   topDownAdviceOf,
 } from '@axe/domain/tabletop/top-down-look';
 import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
+import { PLAIN_VOICE, readBoundVoice, writeBoundVoice } from '@axe/domain/voice/voice-effect';
 import { savedAttributes } from '@axe/testing/saved-attributes';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
@@ -1249,6 +1250,72 @@ describe('save and load round trip', () => {
 
       expect(piece.rotate).toBe(90);
       expect(piece.pictureEffects).toBe(BURNING);
+    });
+  });
+
+  describe('the voice bound to a piece in the voice call', () => {
+    const GIANT_ECHO = 'p-9 b3 r0 nnone shall e40 d250';
+
+    afterEach(() => {
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    function bare(identifier: string): GameCharacter {
+      const piece = new GameCharacter(identifier);
+      piece.initialize();
+      return piece;
+    }
+
+    const sentAttributes = (piece: GameCharacter) =>
+      piece.toContext().syncData['attributes'] as Record<string, unknown>;
+
+    it('writes the field empty for a piece with no voice bound, saved or sent, as stealth is written', () => {
+      const piece = bare('voice-bare');
+
+      expect(sentAttributes(piece)).toMatchObject({ voiceEffect: '' });
+      expect(serializer.toXml(piece)).toContain('voiceEffect=""');
+      expect(readBoundVoice(piece.voiceEffect)).toBeNull();
+    });
+
+    it('goes through a save and a load, the voice as it is bound by its name', () => {
+      const piece = bare('voice-giant');
+      piece.voiceEffect = GIANT_ECHO;
+      const plain = bare('voice-plain');
+      plain.voiceEffect = writeBoundVoice(PLAIN_VOICE);
+
+      const read = serializer.parseXml(`<character voiceEffect="${GIANT_ECHO}"></character>`) as GameCharacter;
+      const readPlain = serializer.parseXml('<character voiceEffect="plain"></character>') as GameCharacter;
+
+      expect(serializer.toXml(piece)).toContain(`voiceEffect="${GIANT_ECHO}"`);
+      expect(serializer.toXml(plain)).toContain('voiceEffect="plain"');
+      expect(readBoundVoice(read.voiceEffect)).toMatchObject({ pitch: -9, body: 3, space: 'hall', echo: 40 });
+      expect(readBoundVoice(readPlain.voiceEffect)).toEqual(PLAIN_VOICE);
+    });
+
+    it('reads a piece saved before there were voices as having none bound, and writes it back empty', () => {
+      const old = serializer.parseXml('<character isNpc="true"></character>') as GameCharacter;
+
+      expect(old.voiceEffect).toBe('');
+      expect(readBoundVoice(old.voiceEffect)).toBeNull();
+      expect(serializer.toXml(old)).toContain('voiceEffect=""');
+    });
+
+    it('reads a piece from a peer of an older version, sent without the field, as having none bound', () => {
+      const piece = bare('voice-sent');
+      piece.voiceEffect = 'robot';
+      const { voiceEffect: _left, ...without } = sentAttributes(piece);
+
+      piece.apply({ ...piece.toContext(), syncData: { ...piece.toContext().syncData, attributes: without } });
+
+      expect(readBoundVoice(piece.voiceEffect)).toBeNull();
+    });
+
+    it('reads what a later version writes as far as this one knows it', () => {
+      const read = serializer.parseXml('<character voiceEffect="p4 x9 nphone"></character>') as GameCharacter;
+
+      expect(serializer.toXml(read)).toContain('voiceEffect="p4 x9 nphone"');
+      expect(readBoundVoice(read.voiceEffect)).toMatchObject({ pitch: 4, band: 'phone', robot: 0 });
     });
   });
 
