@@ -1,0 +1,81 @@
+{
+  "title": "통화",
+  "badge": {
+    "idle": "통화",
+    "inCall": "통화 중 {{count}}명",
+    "count": "{{count}}명",
+    "more": "+{{count}}",
+    "recording": "{{name}} 님이 음성을 기록 중",
+    "open": "통화 패널 열기"
+  },
+  "join": "통화 참가",
+  "joining": "참가하는 중…",
+  "joinHint": "처음 참가할 때 브라우저가 마이크 사용을 허락할지 묻습니다.",
+  "leave": "나가기",
+  "microphone": {
+    "on": "마이크 켬",
+    "off": "마이크 끔",
+    "turnOn": "마이크 켜기",
+    "turnOff": "마이크 끄기"
+  },
+  "deafen": {
+    "on": "다른 사람의 목소리 듣지 않기",
+    "off": "다른 사람의 목소리 다시 듣기"
+  },
+  "talkMode": {
+    "label": "말하는 방법",
+    "detect": "목소리를 감지하면 보내기",
+    "push": "누르는 동안만"
+  },
+  "threshold": "감도 (선보다 큰 목소리를 보냄)",
+  "pushKey": {
+    "label": "눌러서 말하기 키",
+    "change": "바꾸기",
+    "waiting": "키를 누르세요",
+    "hold": "누르는 동안 말하기",
+    "hint": "글자를 쓰는 칸에 있는 동안에는 키가 글자로 입력됩니다."
+  },
+  "guestOnly": "관전자는 듣기만 할 수 있습니다.",
+  "self": "{{name}} (나)",
+  "selfHint": "말하면 테두리가 빛납니다",
+  "person": {
+    "volume": "{{name}}의 음량",
+    "mute": "{{name}}을(를) 나에게만 음소거",
+    "unmute": "{{name}}의 음소거 해제"
+  },
+  "state": {
+    "speaking": "말하는 중",
+    "on": "마이크 켬",
+    "off": "마이크 끔",
+    "listen": "듣기만"
+  },
+  "settings": {
+    "title": "마이크와 소리 설정",
+    "microphone": "사용할 마이크",
+    "browserDefault": "브라우저 기본값",
+    "echoCancellation": "에코 제거",
+    "noiseSuppression": "잡음 제거",
+    "autoGainControl": "목소리 크기를 자동으로 조절",
+    "earphones": "스피커로 들으면 상대에게 목소리가 되돌아갈 수 있습니다. 이어폰을 쓰면 막을 수 있습니다."
+  },
+  "speakAs": {
+    "label": "받아쓰기 이름",
+    "name": "이름",
+    "character": "캐릭터"
+  },
+  "trouble": {
+    "denied": "마이크를 사용할 수 없습니다. 브라우저 설정에서 이 페이지에 마이크를 허용하세요.",
+    "missing": "마이크를 찾을 수 없습니다.",
+    "busy": "다른 앱이 마이크를 사용하고 있습니다.",
+    "unsupported": "이 브라우저에서는 마이크를 사용할 수 없습니다.",
+    "failed": "마이크를 사용할 수 없었습니다.",
+    "unavailable": "이 방에서는 통화를 사용할 수 없습니다.",
+    "transport": "목소리를 연결하지 못했습니다."
+  },
+  "guide": {
+    "name": "통화",
+    "summary": "방의 사람들과 목소리로 이야기합니다. 관전자는 듣기만 합니다.",
+    "way": "화면 오른쪽 위의 「통화」를 누릅니다.",
+    "keywords": "통화 목소리 보이스 마이크 대화 voice"
+  }
+}

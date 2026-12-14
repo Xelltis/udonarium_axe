@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,6 +37,7 @@ import { MotionService } from '@axe/application/ui/motion.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { isTypingTarget } from '@axe/core/input/typing-target';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
@@ -240,11 +242,19 @@ interface SkyView {
     '(document:keydown)': 'onKeydown($event)',
     '(window:blur)': 'looking.letGo()',
   },
-  imports: [EffectTargetOverlayComponent, TranslocoModule, TableEffectOverlayComponent, TableWeatherOverlayComponent],
+  imports: [
+    EffectTargetOverlayComponent,
+    NgComponentOutlet,
+    TranslocoModule,
+    TableEffectOverlayComponent,
+    TableWeatherOverlayComponent,
+  ],
   providers: [FirstPersonLookService, FirstPersonScreen, { provide: TABLE_SCREEN, useExisting: FirstPersonScreen }],
 })
 export class FirstPersonViewComponent {
   protected readonly firstPerson = inject(FirstPersonService);
+  /** The voice call's rings at the feet of the pieces speaking, in a build carrying the call. */
+  protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly playback = inject(EffectPlaybackService);
   private readonly imageService = inject(ImageService);
   private readonly objectChange = inject(ObjectChangeService);

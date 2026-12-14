@@ -86,14 +86,14 @@ describe('ReplayIndicatorComponent', () => {
     expect(pill()).toBeNull();
   });
 
-  it("stands at the top right of the table, among the floating tools that keep out of one another's way", async () => {
+  it('takes no place of its own, standing in the row of badges the screen puts at the top right', async () => {
     const register = vi.spyOn(TableToolSpread.prototype, 'register');
     await setup();
     const box = pill()!.parentElement!;
 
-    expect(box.classList).toContain('table-top-2');
-    expect(box.classList).toContain('table-right-2');
-    expect(register).toHaveBeenCalledWith(box);
+    expect(box.classList).not.toContain('fixed');
+    expect(box.classList).toContain('relative');
+    expect(register).not.toHaveBeenCalled();
     expect(box.hasAttribute(TABLE_ANCHOR_ATTRIBUTE)).toBe(false);
   });
 

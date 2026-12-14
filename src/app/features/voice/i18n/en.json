@@ -1,0 +1,81 @@
+{
+  "title": "Voice",
+  "badge": {
+    "idle": "Voice",
+    "inCall": "In call: {{count}}",
+    "count": "{{count}}",
+    "more": "+{{count}}",
+    "recording": "{{name}} is recording voices",
+    "open": "Open the voice panel"
+  },
+  "join": "Join the call",
+  "joining": "Joining…",
+  "joinHint": "The first time you join, the browser asks whether this page may use your microphone.",
+  "leave": "Leave",
+  "microphone": {
+    "on": "Mic on",
+    "off": "Mic off",
+    "turnOn": "Turn the microphone on",
+    "turnOff": "Turn the microphone off"
+  },
+  "deafen": {
+    "on": "Stop hearing the others",
+    "off": "Hear the others again"
+  },
+  "talkMode": {
+    "label": "How to talk",
+    "detect": "Send when voice is detected",
+    "push": "Only while held"
+  },
+  "threshold": "Sensitivity (voices above the line are sent)",
+  "pushKey": {
+    "label": "Push-to-talk key",
+    "change": "Change",
+    "waiting": "Press a key",
+    "hold": "Hold to talk",
+    "hint": "While you are in a text field, the key types a letter."
+  },
+  "guestOnly": "Guests can only listen.",
+  "self": "{{name}} (you)",
+  "selfHint": "Your ring lights as you speak",
+  "person": {
+    "volume": "Volume of {{name}}",
+    "mute": "Mute {{name}} for you only",
+    "unmute": "Unmute {{name}}"
+  },
+  "state": {
+    "speaking": "Speaking",
+    "on": "Mic on",
+    "off": "Mic off",
+    "listen": "Listening only"
+  },
+  "settings": {
+    "title": "Microphone and sound settings",
+    "microphone": "Microphone",
+    "browserDefault": "Browser default",
+    "echoCancellation": "Remove echo",
+    "noiseSuppression": "Remove noise",
+    "autoGainControl": "Even out the loudness of your voice",
+    "earphones": "Listening through speakers can send the others' voices back to them. Earphones prevent this."
+  },
+  "speakAs": {
+    "label": "Name in the transcription",
+    "name": "Name",
+    "character": "Character"
+  },
+  "trouble": {
+    "denied": "The microphone is blocked. Allow this page to use it in the browser's settings.",
+    "missing": "No microphone was found.",
+    "busy": "Another app is using the microphone.",
+    "unsupported": "This browser cannot use a microphone.",
+    "failed": "The microphone could not be used.",
+    "unavailable": "Voice calls are not available in this room.",
+    "transport": "The voices could not be connected."
+  },
+  "guide": {
+    "name": "Voice call",
+    "summary": "Talk with the people in the room by voice. Guests only listen.",
+    "way": "Press “Voice” at the top right of the screen.",
+    "keywords": "voice call talk microphone mic chat audio"
+  }
+}

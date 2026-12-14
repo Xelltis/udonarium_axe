@@ -1,0 +1,26 @@
+import { Injector, Type } from '@angular/core';
+import { VoiceCallService } from '@axe/application/voice/voice-call.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
+import { Network } from '@axe/core/network/network';
+import { VoiceBadgeComponent } from '@axe/features/voice/voice-badge/voice-badge.component';
+import { VoicePushKeyEventHandlerService } from '@axe/features/voice/voice-push-key-event-handler.service';
+import { VoiceSeatMarkComponent } from '@axe/features/voice/voice-seat-mark/voice-seat-mark.component';
+import { VoiceTableRingsComponent } from '@axe/features/voice/voice-table-rings/voice-table-rings.component';
+import { installVoiceWords } from '@axe/features/voice/voice-words';
+import { TranslocoService } from '@jsverse/transloco';
+
+/**
+ * Starts the voice call beside the room, in a build that carries it: its words, the way its voices
+ * travel in whichever room the page is in, the key held to talk, and its marks in the screens every
+ * build has (see `VoiceSlotsService`). Hands back the badge to draw at the top right of the screen,
+ * from which the rest of the call is reached.
+ */
+export function startVoiceCall(injector: Injector): Type<unknown> {
+  installVoiceWords(injector.get(TranslocoService));
+  injector.get(VoiceCallService).useTransport(() => Network.openVoice());
+  injector.get(VoicePushKeyEventHandlerService);
+  const slots = injector.get(VoiceSlotsService);
+  slots.seatMark.set(VoiceSeatMarkComponent);
+  slots.tableRings.set(VoiceTableRingsComponent);
+  return VoiceBadgeComponent;
+}

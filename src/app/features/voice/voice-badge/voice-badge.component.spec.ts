@@ -1,0 +1,97 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { VoiceCallService } from '@axe/application/voice/voice-call.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { VoiceBadgeComponent } from '@axe/features/voice/voice-badge/voice-badge.component';
+import { installVoiceWords } from '@axe/features/voice/voice-words';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
+
+describe('VoiceBadgeComponent', () => {
+  let fixture: ComponentFixture<VoiceBadgeComponent>;
+  let stopWords: () => void;
+  const phase = signal<'out' | 'joining' | 'in'>('out');
+  const speaking = signal<ReadonlySet<string>>(new Set());
+
+  const badge = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="voice-badge"]')!;
+
+  function seat(peerId: string, name: string, voice = 'on'): PeerCursor {
+    const cursor = new PeerCursor();
+    cursor.peerId = peerId;
+    cursor.name = name;
+    cursor.voice = voice;
+    cursor.initialize();
+    return cursor;
+  }
+
+  async function open(): Promise<void> {
+    fixture = TestBed.createComponent(VoiceBadgeComponent);
+    await fixture.whenStable();
+  }
+
+  beforeEach(() => {
+    phase.set('out');
+    speaking.set(new Set());
+    TestBed.configureTestingModule({
+      providers: [...TEST_PROVIDERS, { provide: VoiceCallService, useValue: { phase, speaking } }],
+    });
+    const transloco = TestBed.inject(TranslocoService);
+    transloco.setActiveLang('ja');
+    stopWords = installVoiceWords(transloco);
+    PeerCursor.createMyCursor();
+  });
+
+  afterEach(() => {
+    stopWords();
+    vi.restoreAllMocks();
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+  });
+
+  it('says “通話” while nobody is in the call', async () => {
+    await open();
+
+    expect(badge().textContent).toContain('通話');
+    expect(badge().querySelector('voice-face')).toBeNull();
+  });
+
+  it('counts who is in the call and shows four faces, the rest counted after them', async () => {
+    for (const name of ['あ', 'い', 'う', 'え', 'お', 'か']) seat(`p-${name}`, name);
+    await open();
+
+    expect(badge().textContent).toContain('通話中 6人');
+    expect(badge().querySelectorAll('voice-face')).toHaveLength(4);
+    expect(badge().textContent).toContain('+2');
+  });
+
+  it('rings the face of whoever is speaking', async () => {
+    seat('p1', 'ねこ');
+    seat('p2', 'たぬき');
+    await open();
+
+    speaking.set(new Set(['p2']));
+    await fixture.whenStable();
+
+    expect([...badge().querySelectorAll('[data-speaking]')].map((face) => face.textContent!.trim())).toEqual(['た']);
+  });
+
+  it('tells everyone whose recording keeps the voices, edged in red', async () => {
+    seat('gm', 'GM').voiceRecording = true;
+    await open();
+
+    expect(badge().querySelector('[data-testid="voice-badge-recording"]')!.textContent).toContain('GMが声を記録中');
+    expect(badge().classList).toContain('border-ui-danger');
+    expect(badge().textContent).toContain('1人');
+  });
+
+  it('opens the voice call’s panel as it is pressed', async () => {
+    const press = vi.spyOn(TestBed.inject(RoomPanelService), 'press').mockImplementation(() => undefined);
+    await open();
+
+    badge().click();
+
+    expect(press).toHaveBeenCalledWith('voiceCall');
+  });
+});

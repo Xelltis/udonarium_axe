@@ -212,6 +212,9 @@
       <div class="pointer-events-none absolute top-0 left-0" data-testid="first-person-effects">
         <table-effect-overlay class="contents" [eye]="eye" />
         <effect-target-overlay class="contents" [badges]="false" [casterRing]="false" />
+        @if (voiceSlots.tableRings(); as voiceRings) {
+          <ng-container *ngComponentOutlet="voiceRings" />
+        }
       </div>
     }
   </div>

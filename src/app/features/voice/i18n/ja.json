@@ -1,0 +1,81 @@
+{
+  "title": "通話",
+  "badge": {
+    "idle": "通話",
+    "inCall": "通話中 {{count}}人",
+    "count": "{{count}}人",
+    "more": "+{{count}}",
+    "recording": "{{name}}が声を記録中",
+    "open": "通話のパネルを開く"
+  },
+  "join": "通話に参加",
+  "joining": "参加しています…",
+  "joinHint": "初めて参加するとき、ブラウザがマイクを使ってよいかを聞きます。",
+  "leave": "退出",
+  "microphone": {
+    "on": "マイク オン",
+    "off": "マイク オフ",
+    "turnOn": "マイクをオンにする",
+    "turnOff": "マイクをオフにする"
+  },
+  "deafen": {
+    "on": "ほかの人の声を聞こえなくする",
+    "off": "ほかの人の声を聞こえるようにする"
+  },
+  "talkMode": {
+    "label": "話し方",
+    "detect": "声を検出して送る",
+    "push": "押している間だけ"
+  },
+  "threshold": "感度（線より大きい声を送る）",
+  "pushKey": {
+    "label": "押して話すキー",
+    "change": "変える",
+    "waiting": "キーを押してください",
+    "hold": "押している間 話す",
+    "hint": "文字を書く欄にいるあいだは、キーは文字になります。"
+  },
+  "guestOnly": "見学の人は聞くだけです。",
+  "self": "{{name}}（自分）",
+  "selfHint": "話すと輪が光る",
+  "person": {
+    "volume": "{{name}}の音量",
+    "mute": "{{name}}を自分だけ消音にする",
+    "unmute": "{{name}}の消音を解く"
+  },
+  "state": {
+    "speaking": "話している",
+    "on": "マイク オン",
+    "off": "マイク オフ",
+    "listen": "聞くだけ"
+  },
+  "settings": {
+    "title": "マイクと音の設定",
+    "microphone": "使うマイク",
+    "browserDefault": "ブラウザの既定",
+    "echoCancellation": "エコーを除く",
+    "noiseSuppression": "雑音を除く",
+    "autoGainControl": "声の大きさを自動で整える",
+    "earphones": "スピーカーで聞くと相手に声が返ることがあります。イヤホンを使うと防げます。"
+  },
+  "speakAs": {
+    "label": "文字起こしの名前",
+    "name": "名前",
+    "character": "キャラ"
+  },
+  "trouble": {
+    "denied": "マイクを使えません。ブラウザの設定で、このページにマイクを許可してください。",
+    "missing": "マイクが見つかりません。",
+    "busy": "マイクをほかのアプリが使っています。",
+    "unsupported": "このブラウザではマイクを使えません。",
+    "failed": "マイクを使えませんでした。",
+    "unavailable": "この部屋では通話を使えません。",
+    "transport": "声をつなげませんでした。"
+  },
+  "guide": {
+    "name": "通話",
+    "summary": "部屋の人と声で話します。見学の人は聞くだけです。",
+    "way": "画面の右上の「通話」を押します。",
+    "keywords": "つうわ 声 こえ ボイス ボイスチャット マイク まいく 会話 かいわ voice"
+  }
+}

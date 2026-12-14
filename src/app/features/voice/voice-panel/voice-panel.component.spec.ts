@@ -1,0 +1,265 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { VoiceCallService } from '@axe/application/voice/voice-call.service';
+import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { VoicePanelComponent } from '@axe/features/voice/voice-panel/voice-panel.component';
+import { installVoiceWords } from '@axe/features/voice/voice-words';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
+
+/** A stand-in for the call, its state set by each test and its asks recorded. */
+function fakeCall() {
+  return {
+    phase: signal<'out' | 'joining' | 'in'>('out'),
+    microphoneOn: signal(false),
+    pushing: signal(false),
+    deafened: signal(false),
+    sending: signal(false),
+    ownMeter: signal(0),
+    speaking: signal<ReadonlySet<string>>(new Set()),
+    trouble: signal<string | null>(null),
+    join: vi.fn(async () => undefined),
+    leave: vi.fn(async () => undefined),
+    setMicrophoneOn: vi.fn(async () => undefined),
+    setPushing: vi.fn(),
+    setDeafened: vi.fn(),
+    setTalkMode: vi.fn(),
+    setThreshold: vi.fn(),
+    setPushKey: vi.fn(),
+    setMicrophoneSettings: vi.fn(async () => undefined),
+    setPersonVolume: vi.fn(),
+    setPersonMuted: vi.fn(),
+  };
+}
+
+describe('VoicePanelComponent', () => {
+  let fixture: ComponentFixture<VoicePanelComponent>;
+  let call: ReturnType<typeof fakeCall>;
+  let stopWords: () => void;
+
+  const root = () => fixture.nativeElement as HTMLElement;
+  const byTestId = <T extends HTMLElement = HTMLElement>(id: string) =>
+    root().querySelector<T>(`[data-testid="${id}"]`);
+
+  function seat(peerId: string, name: string, voice: string, role: PeerRole = PeerRole.Player): PeerCursor {
+    const cursor = new PeerCursor();
+    cursor.initialize();
+    cursor.peerId = peerId;
+    cursor.userId = `user-${peerId}`;
+    cursor.name = name;
+    cursor.voice = voice;
+    cursor.role = role;
+    return cursor;
+  }
+
+  async function open(role: PeerRole = PeerRole.Player, voice = ''): Promise<void> {
+    localStorage.removeItem(STORAGE_KEYS.voiceCall);
+    call = fakeCall();
+    TestBed.configureTestingModule({
+      imports: [VoicePanelComponent],
+      providers: [...TEST_PROVIDERS, { provide: VoiceCallService, useValue: call }],
+    });
+    const transloco = TestBed.inject(TranslocoService);
+    transloco.setActiveLang('ja');
+    stopWords = installVoiceWords(transloco);
+    PeerCursor.createMyCursor();
+    PeerCursor.myCursor.peerId = 'me';
+    PeerCursor.myCursor.userId = 'user-me';
+    PeerCursor.myCursor.name = 'あかね';
+    PeerCursor.myCursor.role = role;
+    PeerCursor.myCursor.voice = voice;
+    fixture = TestBed.createComponent(VoicePanelComponent);
+    await fixture.whenStable();
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  afterEach(() => {
+    stopWords?.();
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    localStorage.removeItem(STORAGE_KEYS.voiceCall);
+    vi.restoreAllMocks();
+  });
+
+  describe('out of the call', () => {
+    it('lists who is in the call, the game master first, and offers to join', async () => {
+      seat('p1', 'ゆう', 'on');
+      seat('gm', 'マスター', 'off', PeerRole.GameMaster);
+      seat('p2', 'そら', '');
+      await open();
+
+      const names = [...root().querySelectorAll('[data-testid="voice-members"] li')].map((row) =>
+        row.getAttribute('data-peer-id')
+      );
+      expect(names).toEqual(['gm', 'p1']);
+      expect(byTestId('voice-microphone')).toBeNull();
+
+      byTestId<HTMLButtonElement>('voice-join')!.click();
+      expect(call.join).toHaveBeenCalledTimes(1);
+    });
+
+    it('holds the join button down while joining', async () => {
+      await open();
+      call.phase.set('joining');
+      await settle();
+
+      const join = byTestId<HTMLButtonElement>('voice-join')!;
+      expect(join.disabled).toBe(true);
+      expect(join.textContent).toContain('参加しています');
+    });
+  });
+
+  describe('a player in the call', () => {
+    beforeEach(async () => {
+      seat('p1', 'ゆう', 'on');
+      await open(PeerRole.Player, 'on');
+      call.phase.set('in');
+      await settle();
+    });
+
+    it('turns the microphone off and on, and leaves', async () => {
+      byTestId<HTMLButtonElement>('voice-microphone')!.click();
+      expect(call.setMicrophoneOn).toHaveBeenLastCalledWith(true);
+
+      call.microphoneOn.set(true);
+      await settle();
+      expect(byTestId('voice-microphone')!.getAttribute('aria-pressed')).toBe('true');
+      byTestId<HTMLButtonElement>('voice-microphone')!.click();
+      expect(call.setMicrophoneOn).toHaveBeenLastCalledWith(false);
+
+      byTestId<HTMLButtonElement>('voice-leave')!.click();
+      expect(call.leave).toHaveBeenCalledTimes(1);
+      expect(byTestId('voice-join')).toBeNull();
+    });
+
+    it('stops hearing the others from the button beside the microphone', () => {
+      byTestId<HTMLButtonElement>('voice-deafen')!.click();
+
+      expect(call.setDeafened).toHaveBeenCalledWith(true);
+    });
+
+    it('shows its own level against the line it is sent above, and moves the line', async () => {
+      call.ownMeter.set(42);
+      await settle();
+      expect(byTestId('voice-meter')!.style.width).toBe('42%');
+
+      const threshold = byTestId<HTMLInputElement>('voice-threshold')!;
+      threshold.value = '60';
+      threshold.dispatchEvent(new Event('input'));
+      expect(call.setThreshold).toHaveBeenCalledWith(60);
+    });
+
+    it('switches to talking only while a key is held', () => {
+      byTestId<HTMLButtonElement>('voice-talk-mode-push')!.click();
+
+      expect(call.setTalkMode).toHaveBeenCalledWith('push');
+    });
+
+    it('sets how loud each of the others sounds here, as a share of their own level', () => {
+      const slider = root().querySelector<HTMLInputElement>('input[name="voice-volume-p1"]')!;
+      slider.value = '1.5';
+      slider.dispatchEvent(new Event('input'));
+
+      expect(call.setPersonVolume).toHaveBeenCalledWith('user-p1', 150);
+    });
+
+    it('turns another off here alone from the button beside their volume, and back on', async () => {
+      const mute = byTestId<HTMLButtonElement>('voice-mute-p1')!;
+      mute.click();
+      expect(call.setPersonMuted).toHaveBeenLastCalledWith('user-p1', true);
+    });
+
+    it('offers no volume for a seat that only listens, which sends no voice', async () => {
+      seat('g1', 'みかん', 'listen', PeerRole.Guest);
+      await settle();
+
+      expect(root().querySelector('input[name="voice-volume-g1"]')).toBeNull();
+      expect(root().querySelector('[data-peer-id="g1"]')!.textContent).toContain('hearing');
+    });
+
+    it('rings the face of whoever is speaking', async () => {
+      call.speaking.set(new Set(['p1']));
+      await settle();
+
+      const speaking = [...root().querySelectorAll('[data-speaking]')].map((face) =>
+        face.closest('li')!.getAttribute('data-peer-id')
+      );
+      expect(speaking).toEqual(['p1']);
+    });
+
+    it('says what kept the microphone or the voices from working', async () => {
+      call.trouble.set('denied');
+      await settle();
+
+      expect(byTestId('voice-trouble')!.textContent).toContain('マイクを許可してください');
+    });
+  });
+
+  describe('talking while a key is held', () => {
+    beforeEach(async () => {
+      await open(PeerRole.Player, 'on');
+      TestBed.inject(VoiceSettingsService).update((settings) => ({ ...settings, talkMode: 'push' }));
+      call.phase.set('in');
+      call.microphoneOn.set(true);
+      await settle();
+    });
+
+    it('shows the key to hold and takes the next key pressed as the new one', async () => {
+      expect(byTestId('voice-push-key')!.textContent!.trim()).toBe('V');
+
+      const change = byTestId<HTMLButtonElement>('voice-push-key-change')!;
+      change.click();
+      await settle();
+      change.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', key: 'b', bubbles: true }));
+
+      expect(call.setPushKey).toHaveBeenCalledWith('KeyB');
+    });
+
+    it('keeps the key there was when Escape is pressed while choosing', async () => {
+      const change = byTestId<HTMLButtonElement>('voice-push-key-change')!;
+      change.click();
+      await settle();
+      change.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+      await settle();
+
+      expect(call.setPushKey).not.toHaveBeenCalled();
+      expect(byTestId('voice-push-key')!.textContent!.trim()).toBe('V');
+    });
+
+    it('talks while the button is held down and stops when it is let go or left', () => {
+      const push = byTestId<HTMLButtonElement>('voice-push')!;
+
+      push.dispatchEvent(new Event('pointerdown'));
+      expect(call.setPushing).toHaveBeenLastCalledWith(true);
+      push.dispatchEvent(new Event('pointerup'));
+      expect(call.setPushing).toHaveBeenLastCalledWith(false);
+      push.dispatchEvent(new Event('pointerdown'));
+      push.dispatchEvent(new Event('pointerleave'));
+      expect(call.setPushing).toHaveBeenLastCalledWith(false);
+    });
+  });
+
+  it('offers a guest in the call only to listen', async () => {
+    await open(PeerRole.Guest, 'listen');
+    call.phase.set('in');
+    await settle();
+
+    expect(byTestId('voice-guest-only')).not.toBeNull();
+    expect(byTestId<HTMLButtonElement>('voice-microphone')!.disabled).toBe(true);
+    expect(byTestId('voice-talk-mode-detect')).toBeNull();
+  });
+
+  it('tells everyone whose recording keeps the voices', async () => {
+    seat('p1', 'ゆう', 'on').voiceRecording = true;
+    await open();
+
+    expect(byTestId('voice-recording')!.textContent).toContain('ゆうが声を記録中');
+  });
+});

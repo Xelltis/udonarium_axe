@@ -1,0 +1,18 @@
+import { Injectable, signal, Type } from '@angular/core';
+
+/**
+ * The places that screens every build has leave for the voice call to draw in. The call fills them
+ * as it starts, in a build that carries it (see `AXE_EXPERIMENTAL_VOICE`); in one without it they stay
+ * empty, so those screens draw nothing for it and carry none of its code.
+ */
+@Injectable({ providedIn: 'root' })
+export class VoiceSlotsService {
+  /**
+   * Drawn beside a seat's name in the connection panel, given the seat's `peerId` and whether the row
+   * sets the order of what it holds (`ordered`): where the seat stands in the call, and whether it
+   * speaks.
+   */
+  readonly seatMark = signal<Type<unknown> | null>(null);
+  /** Drawn in the layer of marks over the table: a ring at the feet of each piece a seat speaks as, while it speaks. */
+  readonly tableRings = signal<Type<unknown> | null>(null);
+}

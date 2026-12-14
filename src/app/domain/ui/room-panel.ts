@@ -38,6 +38,7 @@ export const ROOM_PANELS = [
   'tabletopDisplay',
   'skin',
   'soundSettings',
+  'voiceCall',
   'menuEditor',
   'panelLayouts',
   'featureGuide',
@@ -74,7 +75,16 @@ export type AskedRoomPanel = RoomPanelPart | { readonly panel: StandingRoomPanel
  * where it was left and where it was docked, as anything opened by its name alone.
  */
 export function isStandingRoomPanel(name: string): name is StandingRoomPanelName {
-  return (ROOM_PANELS as readonly string[]).includes(name) && !(name in ROOM_PANEL_PARTS);
+  return (ROOM_PANELS as readonly string[]).includes(name) && !(name in ROOM_PANEL_PARTS) && isRoomPanelBuilt(name);
+}
+
+/**
+ * Whether this build carries a panel of the room: every one does but the voice call's, which only
+ * the experimental build does (see `AXE_EXPERIMENTAL_VOICE`). A name of a panel the build leaves out
+ * reads as no panel's, so a place or an arrangement an experimental build kept is let go.
+ */
+export function isRoomPanelBuilt(name: string): boolean {
+  return AXE_EXPERIMENTAL_VOICE || name !== 'voiceCall';
 }
 
 /**
@@ -140,6 +150,7 @@ const LABEL_KEYS: Record<CharacterPanelName | StandingRoomPanelName, string> = {
   tabletopDisplay: 'feature.tabletop.displaySetting.title',
   skin: 'feature.skin.title',
   soundSettings: 'common.panel.soundSettings',
+  voiceCall: 'voice.title',
   menuEditor: 'feature.menuEditor.title',
   panelLayouts: 'feature.panelLayout.title',
   featureGuide: 'feature.featureGuide.title',

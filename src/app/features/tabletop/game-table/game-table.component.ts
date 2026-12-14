@@ -1,4 +1,4 @@
-import { NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
+import { NgClass, NgComponentOutlet, NgStyle, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ApplicationRef,
@@ -66,6 +66,7 @@ import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.ser
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { isTypingTarget } from '@axe/core/input/typing-target';
 import { imageFileEqual } from '@axe/core/storage/image-file';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -161,6 +162,7 @@ const GLIDE_DELAY_MS = 50;
     FloorPlaneDirective,
     HudPlaceDirective,
     NgClass,
+    NgComponentOutlet,
     NgTemplateOutlet,
     TerrainComponent,
     WhiteBoardComponent,
@@ -219,6 +221,8 @@ const GLIDE_DELAY_MS = 50;
 })
 export class GameTableComponent {
   private readonly createMenu = inject(CreateObjectMenuService);
+  /** The voice call's rings at the feet of the pieces speaking, in a build carrying the call. */
+  protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly arrangeMenu = inject(ArrangePiecesMenuService);
   private readonly floorPictureRules = inject(FloorPictureService);
   private readonly floorPictureMenus = inject(FloorPictureMenuService);

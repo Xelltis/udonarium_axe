@@ -942,6 +942,16 @@ export class RoomPanelService {
             ),
           option: { width: 440, height: 680, minWidth: 340, minHeight: 360 },
         };
+      case 'voiceCall':
+        return {
+          load: () => {
+            if (AXE_EXPERIMENTAL_VOICE) {
+              return import('@axe/features/voice/voice-panel/voice-panel.component').then((m) => m.VoicePanelComponent);
+            }
+            return Promise.reject(new Error('voice call not built in'));
+          },
+          option: { width: 360, height: 520, minWidth: 300, minHeight: 280, single: 'voice-call' },
+        };
       case 'aiLink':
         return {
           load: () =>

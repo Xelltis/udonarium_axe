@@ -1,0 +1,13 @@
+@if (member(); as seat) {
+  <i
+    class="material-icons text-[1.1em]! leading-none transition-colors"
+    [class.text-ui-success]="speaking()"
+    [class.text-ui-dim]="!speaking()"
+    role="img"
+    [attr.aria-label]="(speaking() ? 'voice.state.speaking' : 'voice.state.' + seat.seat) | transloco"
+    [title]="(speaking() ? 'voice.state.speaking' : 'voice.state.' + seat.seat) | transloco"
+    [attr.data-speaking]="speaking() ? '' : null"
+    data-testid="voice-seat-mark"
+    >{{ seat.seat === 'on' ? 'mic' : seat.seat === 'off' ? 'mic_off' : 'hearing' }}</i
+  >
+}

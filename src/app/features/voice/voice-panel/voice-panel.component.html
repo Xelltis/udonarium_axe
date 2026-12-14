@@ -1,0 +1,290 @@
+<div
+  data-panel-ground
+  data-panel-sections
+  class="text-ui-text bg-ui-elevated flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto p-3 text-[12px]"
+  data-testid="voice-panel"
+>
+  @for (name of recorders(); track $index) {
+    <div
+      class="bg-ui-danger-bg text-ui-danger rounded-ui-sm flex items-center gap-1.5 px-2 py-1 text-[11px]"
+      data-testid="voice-recording"
+    >
+      <span class="size-2 shrink-0 rounded-full bg-current"></span>
+      {{ 'voice.badge.recording' | transloco: { name } }}
+    </div>
+  }
+
+  @if (call.trouble(); as trouble) {
+    <p class="bg-ui-danger-bg text-ui-danger rounded-ui-sm m-0 px-2 py-1 text-[11px]" data-testid="voice-trouble">
+      {{ 'voice.trouble.' + trouble | transloco }}
+    </p>
+  }
+
+  @if (inCall()) {
+    <div class="flex items-center gap-1.5">
+      <button
+        type="button"
+        class="rounded-ui-sm inline-flex flex-1 cursor-pointer items-center justify-center gap-1 border border-solid px-2.5 py-1.5 text-[12px] disabled:cursor-not-allowed disabled:opacity-40"
+        [class]="
+          call.microphoneOn()
+            ? 'bg-ui-success border-ui-success text-white'
+            : 'border-ui-border-panel bg-ui-surface text-ui-text'
+        "
+        [disabled]="!maySpeak()"
+        [attr.aria-pressed]="call.microphoneOn()"
+        [title]="(call.microphoneOn() ? 'voice.microphone.turnOff' : 'voice.microphone.turnOn') | transloco"
+        data-testid="voice-microphone"
+        (click)="toggleMicrophone()"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">{{ call.microphoneOn() ? 'mic' : 'mic_off' }}</i>
+        {{ (call.microphoneOn() ? 'voice.microphone.on' : 'voice.microphone.off') | transloco }}
+      </button>
+      <button
+        type="button"
+        class="rounded-ui-sm inline-flex size-8 shrink-0 cursor-pointer items-center justify-center border border-solid"
+        [class]="
+          call.deafened()
+            ? 'bg-ui-danger border-ui-danger text-white'
+            : 'border-ui-border-panel bg-ui-surface text-ui-text'
+        "
+        [attr.aria-pressed]="call.deafened()"
+        [attr.aria-label]="(call.deafened() ? 'voice.deafen.off' : 'voice.deafen.on') | transloco"
+        [title]="(call.deafened() ? 'voice.deafen.off' : 'voice.deafen.on') | transloco"
+        data-testid="voice-deafen"
+        (click)="toggleDeafened()"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">headset_off</i>
+      </button>
+      <button
+        type="button"
+        class="border-ui-border-panel bg-ui-surface text-ui-danger rounded-ui-sm inline-flex shrink-0 cursor-pointer items-center gap-1 border border-solid px-2.5 py-1.5 text-[12px]"
+        data-testid="voice-leave"
+        (click)="leave()"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">call_end</i>
+        {{ 'voice.leave' | transloco }}
+      </button>
+    </div>
+
+    @if (maySpeak()) {
+      <div
+        class="border-ui-border-panel rounded-ui-sm flex overflow-hidden border border-solid"
+        role="radiogroup"
+        [attr.aria-label]="'voice.talkMode.label' | transloco"
+      >
+        @for (mode of ['detect', 'push']; track mode) {
+          <button
+            type="button"
+            role="radio"
+            class="flex-1 cursor-pointer border-none px-1 py-1.5 text-[11px]"
+            [class]="settings().talkMode === mode ? 'bg-ui-accent-solid text-white' : 'text-ui-text bg-transparent'"
+            [attr.aria-checked]="settings().talkMode === mode"
+            [attr.data-testid]="'voice-talk-mode-' + mode"
+            (click)="setTalkMode($any(mode))"
+          >
+            {{ 'voice.talkMode.' + mode | transloco }}
+          </button>
+        }
+      </div>
+
+      @if (settings().talkMode === 'detect') {
+        <label class="flex flex-col gap-1">
+          <span class="text-ui-dim text-[11px]">{{ 'voice.threshold' | transloco }}</span>
+          <span class="relative block h-4">
+            <span class="bg-ui-hover absolute inset-x-0 top-1.5 h-1 rounded-full"></span>
+            <span
+              class="absolute top-1.5 left-0 h-1 rounded-full transition-[width] duration-75"
+              [class]="call.sending() ? 'bg-ui-success' : 'bg-ui-dim'"
+              [style.width.%]="call.ownMeter()"
+              data-testid="voice-meter"
+            ></span>
+            <input
+              type="range"
+              class="absolute inset-0 m-0 h-4 w-full cursor-pointer appearance-auto bg-transparent [accent-color:var(--ui-accent)]"
+              min="0"
+              max="100"
+              step="1"
+              [value]="settings().threshold"
+              [attr.aria-label]="'voice.threshold' | transloco"
+              data-testid="voice-threshold"
+              (input)="onThreshold($event)"
+            />
+          </span>
+        </label>
+      } @else {
+        <div class="flex items-center gap-1.5">
+          <span class="text-ui-dim flex-1 text-[11px]">{{ 'voice.pushKey.label' | transloco }}</span>
+          <kbd
+            class="border-ui-border-panel bg-ui-surface rounded-ui-sm min-w-6 border border-solid px-1.5 py-0.5 text-center font-mono text-[11px]"
+            data-testid="voice-push-key"
+            >{{ choosingKey() ? '…' : pushKeyLabel() }}</kbd
+          >
+          <button
+            type="button"
+            class="border-ui-border-panel bg-ui-surface text-ui-text rounded-ui-sm cursor-pointer border border-solid px-2 py-0.5 text-[11px]"
+            data-testid="voice-push-key-change"
+            (click)="startChoosingKey()"
+            (keydown)="onChoosingKey($event)"
+          >
+            {{ (choosingKey() ? 'voice.pushKey.waiting' : 'voice.pushKey.change') | transloco }}
+          </button>
+        </div>
+        <button
+          type="button"
+          class="rounded-ui-sm inline-flex cursor-pointer touch-none flex-col items-center justify-center gap-1 border border-solid px-2.5 py-3 text-[12px] select-none disabled:cursor-not-allowed disabled:opacity-40"
+          [class]="
+            call.pushing()
+              ? 'bg-ui-success border-ui-success text-white'
+              : 'border-ui-border-panel bg-ui-surface text-ui-text'
+          "
+          [disabled]="!call.microphoneOn()"
+          data-testid="voice-push"
+          (pointerdown)="push(true)"
+          (pointerup)="push(false)"
+          (pointercancel)="push(false)"
+          (pointerleave)="push(false)"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">mic</i>
+          {{ 'voice.pushKey.hold' | transloco }}
+        </button>
+        <p class="text-ui-dim m-0 text-[11px]">{{ 'voice.pushKey.hint' | transloco }}</p>
+      }
+    } @else {
+      <p class="text-ui-dim m-0 text-[11px]" data-testid="voice-guest-only">{{ 'voice.guestOnly' | transloco }}</p>
+    }
+  }
+
+  @if (!inCall() && members().length > 0) {
+    <p class="text-ui-dim m-0 text-[11px]" data-testid="voice-count">
+      {{ 'voice.badge.inCall' | transloco: { count: members().length } }}
+    </p>
+  }
+  <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="voice-members">
+    @for (member of members(); track member.peerId) {
+      <li class="flex min-h-7 items-center gap-2" [attr.data-peer-id]="member.peerId">
+        <voice-face [name]="member.name" [speaking]="isSpeaking(member)" />
+        @if (member.mine || !inCall() || member.seat === 'listen') {
+          <span class="min-w-0 flex-1 truncate">
+            {{ member.mine ? ('voice.self' | transloco: { name: member.name }) : member.name }}
+          </span>
+          @if (member.mine && inCall()) {
+            <span class="text-ui-dim shrink-0 text-[10px]">{{ 'voice.selfHint' | transloco }}</span>
+          } @else {
+            <i
+              class="material-icons text-[16px]!"
+              [class.text-ui-success]="isSpeaking(member)"
+              [class.text-ui-dim]="!isSpeaking(member)"
+              [title]="(isSpeaking(member) ? 'voice.state.speaking' : 'voice.state.' + member.seat) | transloco"
+              aria-hidden="true"
+              >{{
+                isSpeaking(member)
+                  ? 'graphic_eq'
+                  : member.seat === 'on'
+                    ? 'mic'
+                    : member.seat === 'off'
+                      ? 'mic_off'
+                      : 'hearing'
+              }}</i
+            >
+          }
+        } @else {
+          <span class="w-20 min-w-0 shrink-0 truncate" [title]="member.name">{{ member.name }}</span>
+          <input
+            type="range"
+            class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
+            [class.opacity-35]="personOf(member).muted"
+            min="0"
+            max="2"
+            step="0.01"
+            [name]="'voice-volume-' + member.peerId"
+            [value]="personOf(member).volume / 100"
+            [attr.aria-label]="'voice.person.volume' | transloco: { name: member.name }"
+            (input)="onVolume(member, $event)"
+          />
+          <button
+            type="button"
+            class="hover:bg-ui-hover rounded-ui-sm inline-flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0"
+            [class.text-ui-danger]="personOf(member).muted"
+            [class.text-ui-dim]="!personOf(member).muted"
+            [attr.aria-pressed]="personOf(member).muted"
+            [attr.aria-label]="
+              (personOf(member).muted ? 'voice.person.unmute' : 'voice.person.mute') | transloco: { name: member.name }
+            "
+            [title]="
+              (personOf(member).muted ? 'voice.person.unmute' : 'voice.person.mute') | transloco: { name: member.name }
+            "
+            [attr.data-testid]="'voice-mute-' + member.peerId"
+            (click)="setMuted(member, !personOf(member).muted)"
+          >
+            <i class="material-icons text-[15px]!" aria-hidden="true">{{
+              personOf(member).muted ? 'volume_off' : 'volume_up'
+            }}</i>
+          </button>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (!inCall()) {
+    <button
+      type="button"
+      class="bg-ui-accent-solid hover:bg-ui-accent-solid-hover rounded-ui-sm inline-flex cursor-pointer items-center justify-center gap-1 border-none px-3 py-2 text-[12px] text-white disabled:cursor-wait disabled:opacity-60"
+      [disabled]="joining()"
+      data-testid="voice-join"
+      (click)="join()"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">call</i>
+      {{ (joining() ? 'voice.joining' : 'voice.join') | transloco }}
+    </button>
+    <p class="text-ui-dim m-0 text-[11px]">{{ 'voice.joinHint' | transloco }}</p>
+  }
+
+  <div class="border-ui-border-panel border-t border-solid pt-2">
+    <button
+      type="button"
+      class="text-ui-text inline-flex cursor-pointer items-center gap-1 border-none bg-transparent p-0 text-[12px]"
+      [attr.aria-expanded]="settingsOpen()"
+      data-testid="voice-settings-toggle"
+      (click)="toggleSettings()"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">{{
+        settingsOpen() ? 'expand_more' : 'chevron_right'
+      }}</i>
+      {{ 'voice.settings.title' | transloco }}
+    </button>
+    @if (settingsOpen()) {
+      <div class="mt-2 flex flex-col gap-2" data-testid="voice-settings">
+        <label class="flex flex-col gap-1">
+          <span class="text-ui-dim text-[11px]">{{ 'voice.settings.microphone' | transloco }}</span>
+          <select
+            class="border-ui-border-panel bg-ui-surface text-ui-text rounded-ui-sm border border-solid px-1.5 py-1 text-[12px]"
+            data-testid="voice-microphone-choice"
+            (change)="chooseMicrophone($event)"
+          >
+            <option value="" [selected]="settings().microphone === ''">
+              {{ 'voice.settings.browserDefault' | transloco }}
+            </option>
+            @for (microphone of microphones(); track microphone.id) {
+              <option [value]="microphone.id" [selected]="settings().microphone === microphone.id">
+                {{ microphone.label || microphone.id }}
+              </option>
+            }
+          </select>
+        </label>
+        @for (cleaning of ['echoCancellation', 'noiseSuppression', 'autoGainControl']; track cleaning) {
+          <label class="flex cursor-pointer items-center gap-1.5">
+            <input
+              type="checkbox"
+              class="m-0 [accent-color:var(--ui-accent)]"
+              [checked]="$any(settings())[cleaning]"
+              [attr.data-testid]="'voice-' + cleaning"
+              (change)="setCleaning($any(cleaning), $event)"
+            />
+            {{ 'voice.settings.' + cleaning | transloco }}
+          </label>
+        }
+        <p class="text-ui-dim m-0 text-[11px]">{{ 'voice.settings.earphones' | transloco }}</p>
+      </div>
+    }
+  </div>
+</div>

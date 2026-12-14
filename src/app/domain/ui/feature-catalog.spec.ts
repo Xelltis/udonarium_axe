@@ -15,13 +15,10 @@ import {
 import { canIconFontDraw } from '@axe/domain/ui/icon-font';
 import { KEYBOARD_SHORTCUTS } from '@axe/domain/ui/keyboard-shortcuts';
 import { isAudienceOffered, MENU_COMMANDS, MenuAudience, menuCommandOf } from '@axe/domain/ui/menu-command';
+import { appWordsOf } from '@axe/testing/app-words';
 import { seatOf } from '@axe/testing/menu-seat';
 
 const LANGUAGES = ['ja', 'en', 'ko'];
-
-function dictionary(language: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf-8'));
-}
 
 function lookup(tree: Record<string, unknown>, key: string): unknown {
   return key.split('.').reduce<unknown>((node, part) => {
@@ -176,7 +173,7 @@ describe('the catalog of features', () => {
 
   for (const language of LANGUAGES) {
     describe(`in ${language}`, () => {
-      const tree = dictionary(language);
+      const tree = appWordsOf(language);
       const written = (key: string) => typeof lookup(tree, key) === 'string' && lookup(tree, key) !== '';
 
       it('names every section', () => {

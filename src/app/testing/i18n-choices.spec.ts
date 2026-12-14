@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { CHAT_OFFER_SEND_REFUSALS } from '@axe/application/chat/chat-offer.service';
 import { MAP_KINDS } from '@axe/application/tabletop/map-generation/map-settings';
 import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
@@ -71,6 +69,7 @@ import { MENU_COMMANDS } from '@axe/domain/ui/menu-command';
 import { isMenuGroup } from '@axe/domain/ui/menu-layout';
 import { VIEW_MODES } from '@axe/domain/ui/view-mode';
 import { FIRST_PERSON_FACING_NAMES, FIRST_PERSON_PAD_LABELS } from '@axe/features/first-person/first-person-hud';
+import { appWordsOf } from '@axe/testing/app-words';
 const HOTBAR_FAILURES = ['noCharacter', 'notFound', 'noTab', 'offTable', 'empty', 'notAllowed', 'unavailable'] as const;
 
 /**
@@ -172,7 +171,7 @@ const CHOICES: Record<string, readonly string[]> = {
 };
 
 function dictionary(language: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf-8'));
+  return appWordsOf(language);
 }
 
 function lookup(tree: Record<string, unknown>, key: string): unknown {
