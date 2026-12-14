@@ -93,6 +93,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       viewGather: 'ui-view-gather',
       viewMode: 'ui-view-mode',
       visualNovelSettings: 'vn-settings',
+      voiceCall: 'axe.voice-call',
       widgetLayout: 'ui-widget-layout',
       widgets: 'ui-widgets',
     });

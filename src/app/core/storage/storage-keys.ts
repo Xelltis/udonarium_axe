@@ -97,6 +97,7 @@ export const STORAGE_KEYS = {
   viewGather: 'ui-view-gather',
   viewMode: 'ui-view-mode',
   visualNovelSettings: 'vn-settings',
+  voiceCall: 'axe.voice-call',
   widgetLayout: 'ui-widget-layout',
   widgets: 'ui-widgets',
 } as const;

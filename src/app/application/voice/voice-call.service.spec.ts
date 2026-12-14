@@ -1,0 +1,587 @@
+import { TestBed } from '@angular/core/testing';
+import { VoiceCallService } from '@axe/application/voice/voice-call.service';
+import { VOICE_CALL_DEVICES, type VoiceCallDevices } from '@axe/application/voice/voice-call-devices';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { MicrophoneError, type MicrophoneOptions } from '@axe/core/voice/microphone';
+import type { VoiceMixer } from '@axe/core/voice/voice-mixer';
+import type { VoiceTransport } from '@axe/core/voice/voice-transport';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+
+class FakeTrack {
+  enabled = true;
+  stopped = false;
+  private readonly ended: (() => void)[] = [];
+
+  stop(): void {
+    this.stopped = true;
+  }
+
+  addEventListener(type: string, listener: () => void): void {
+    if (type === 'ended') this.ended.push(listener);
+  }
+
+  end(): void {
+    for (const listener of this.ended) listener();
+  }
+}
+
+function fakeStream(track = new FakeTrack()): { stream: MediaStream; track: FakeTrack } {
+  const stream = { getAudioTracks: () => [track], getTracks: () => [track] } as unknown as MediaStream;
+  return { stream, track };
+}
+
+class FakeMixer {
+  readonly voices = new Map<string, { stream: MediaStream; gain: number }>();
+  readonly meters = new Map<string, number>();
+  deafened = false;
+  disposed = false;
+
+  get keys(): string[] {
+    return [...this.voices.keys()];
+  }
+
+  has(key: string, stream?: MediaStream): boolean {
+    const voice = this.voices.get(key);
+    return voice !== undefined && (stream === undefined || voice.stream === stream);
+  }
+
+  add(key: string, stream: MediaStream, gain: number): void {
+    this.voices.set(key, { stream, gain });
+  }
+
+  remove(key: string): void {
+    this.voices.delete(key);
+  }
+
+  setGain(key: string, gain: number): void {
+    const voice = this.voices.get(key);
+    if (voice) voice.gain = gain;
+  }
+
+  setDeafened(deafened: boolean): void {
+    this.deafened = deafened;
+  }
+
+  meterOf(key: string): number {
+    return this.voices.has(key) ? (this.meters.get(key) ?? 0) : 0;
+  }
+
+  dispose(): void {
+    this.voices.clear();
+    this.disposed = true;
+  }
+}
+
+class FakeTransport implements VoiceTransport {
+  readonly sent: MediaStreamTrack[] = [];
+  readonly received: [string, string][] = [];
+  readonly stoppedReceiving: string[] = [];
+  readonly streams = new Map<string, MediaStream>();
+  stoppedSending = 0;
+  closed = false;
+
+  async send(track: MediaStreamTrack): Promise<string> {
+    this.sent.push(track);
+    return `ref-${this.sent.length}`;
+  }
+
+  async stopSending(): Promise<void> {
+    this.stoppedSending++;
+  }
+
+  async receive(peerId: string, trackRef: string): Promise<MediaStream | null> {
+    this.received.push([peerId, trackRef]);
+    return this.streams.get(peerId) ?? null;
+  }
+
+  async stopReceiving(peerId: string): Promise<void> {
+    this.stoppedReceiving.push(peerId);
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+  }
+}
+
+/** The microphone's level, in dB below full scale, as the fake analyser hands it over. */
+let microphoneDb = -90;
+
+function fakeContext() {
+  return {
+    resume: vi.fn(async () => undefined),
+    close: vi.fn(async () => undefined),
+    createMediaStreamSource: vi.fn(() => ({ connect: vi.fn(), disconnect: vi.fn() })),
+    createAnalyser: vi.fn(() => ({
+      fftSize: 2048,
+      getFloatTimeDomainData: (samples: Float32Array) => samples.fill(10 ** (microphoneDb / 20)),
+    })),
+  };
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+}
+
+describe('VoiceCallService', () => {
+  let service: VoiceCallService;
+  let transport: FakeTransport;
+  let mixer: FakeMixer;
+  let context: ReturnType<typeof fakeContext>;
+  let microphones: FakeTrack[];
+  let openMicrophone: ReturnType<typeof vi.fn<(options: MicrophoneOptions) => Promise<MediaStream>>>;
+  let tick: (() => void) | null;
+  let stopTicking: ReturnType<typeof vi.fn<() => void>>;
+  let now: number;
+
+  function seat(peerId: string, userId: string, voice = '', role: PeerRole = PeerRole.Player): PeerCursor {
+    const cursor = new PeerCursor();
+    cursor.peerId = peerId;
+    cursor.userId = userId;
+    cursor.name = peerId;
+    cursor.role = role;
+    cursor.voice = voice;
+    cursor.initialize();
+    return cursor;
+  }
+
+  function me(): PeerCursor {
+    return PeerCursor.myCursor;
+  }
+
+  /** Lets the time go by and reads the levels as the call does every 50 ms. */
+  function runFor(ms: number): void {
+    const end = now + ms;
+    while (now < end) {
+      now += 50;
+      tick?.();
+    }
+  }
+
+  beforeEach(() => {
+    microphoneDb = -90;
+    now = 1000;
+    tick = null;
+    microphones = [];
+    transport = new FakeTransport();
+    mixer = new FakeMixer();
+    context = fakeContext();
+    stopTicking = vi.fn<() => void>();
+    openMicrophone = vi.fn(async () => {
+      const { stream, track } = fakeStream();
+      microphones.push(track);
+      return stream;
+    });
+    const devices: VoiceCallDevices = {
+      makeAudioContext: () => context as unknown as AudioContext,
+      openMicrophone,
+      makeMixer: () => mixer as unknown as VoiceMixer,
+      startTicking: (intervalMs, onTick) => {
+        expect(intervalMs).toBe(50);
+        tick = onTick;
+        return stopTicking;
+      },
+      now: () => now,
+    };
+    TestBed.configureTestingModule({
+      providers: [...TEST_PROVIDERS, { provide: VOICE_CALL_DEVICES, useValue: devices }],
+    });
+    PeerCursor.createMyCursor();
+    me().peerId = 'me-peer';
+    me().userId = 'me';
+    me().role = PeerRole.Player;
+    service = TestBed.inject(VoiceCallService);
+    service.useTransport(async () => transport);
+  });
+
+  afterEach(async () => {
+    await service.leave();
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    localStorage.removeItem(STORAGE_KEYS.voiceCall);
+  });
+
+  describe('joining', () => {
+    it('joins a player with the microphone on, sending its track and writing where it stands', async () => {
+      await service.join();
+
+      expect(service.phase()).toBe('in');
+      expect(service.microphoneOn()).toBe(true);
+      expect(context.resume).toHaveBeenCalled();
+      expect(openMicrophone).toHaveBeenCalledWith({
+        deviceId: '',
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      });
+      expect(transport.sent).toEqual([microphones[0]]);
+      expect(me().voice).toBe('on');
+      expect(me().voiceTrack).toBe('ref-1');
+      expect(me().voiceSpeakAs).toBe('name');
+    });
+
+    it('joins a guest as a listener, without asking for the microphone', async () => {
+      me().role = PeerRole.Guest;
+
+      await service.join();
+
+      expect(me().voice).toBe('listen');
+      expect(openMicrophone).not.toHaveBeenCalled();
+      expect(transport.sent).toEqual([]);
+      expect(service.microphoneOn()).toBe(false);
+    });
+
+    it('joins with the microphone off where the browser refuses it, and tells why', async () => {
+      openMicrophone.mockRejectedValueOnce(new MicrophoneError('denied'));
+
+      await service.join();
+
+      expect(service.phase()).toBe('in');
+      expect(service.trouble()).toBe('denied');
+      expect(me().voice).toBe('off');
+      expect(transport.sent).toEqual([]);
+    });
+
+    it('does not join where the room has no way to carry voices', async () => {
+      service.useTransport(null);
+
+      await service.join();
+
+      expect(service.phase()).toBe('out');
+      expect(service.trouble()).toBe('unavailable');
+      expect(me().voice).toBe('');
+    });
+
+    it('does not join where the way the voices travel cannot be opened, and lets the audio go', async () => {
+      service.useTransport(async () => Promise.reject(new Error('no relay')));
+
+      await service.join();
+
+      expect(service.phase()).toBe('out');
+      expect(service.trouble()).toBe('transport');
+      expect(context.close).toHaveBeenCalled();
+    });
+
+    it('gives up a join overtaken by a leave, letting go of what it had opened', async () => {
+      let open!: (transport: VoiceTransport) => void;
+      service.useTransport(() => new Promise((resolve) => (open = resolve)));
+
+      const joining = service.join();
+      expect(service.phase()).toBe('joining');
+      await service.leave();
+      open(transport);
+      await joining;
+
+      expect(service.phase()).toBe('out');
+      expect(transport.closed).toBe(true);
+      expect(context.close).toHaveBeenCalled();
+      expect(me().voice).toBe('');
+    });
+
+    it('gives up a join overtaken by a leave and a join still under way, leaving the later one in the call', async () => {
+      const opens: ((transport: VoiceTransport) => void)[] = [];
+      service.useTransport(() => new Promise((resolve) => opens.push(resolve)));
+      const first = new FakeTransport();
+      const joiningFirst = service.join();
+      await service.leave();
+      const joiningSecond = service.join();
+
+      opens[0](first);
+      await joiningFirst;
+      expect(service.phase()).toBe('joining');
+      opens[1](transport);
+      await joiningSecond;
+
+      expect(first.closed).toBe(true);
+      expect(first.sent).toEqual([]);
+      expect(transport.sent).toHaveLength(1);
+      expect(service.phase()).toBe('in');
+      expect(me().voiceTrack).toBe('ref-1');
+    });
+  });
+
+  describe('sending the voice', () => {
+    it('sends only while the voice is heard above the threshold, and 0.4 seconds after', async () => {
+      await service.join();
+      const track = microphones[0];
+      runFor(100);
+      expect(track.enabled).toBe(false);
+      expect(service.sending()).toBe(false);
+
+      microphoneDb = -30;
+      runFor(50);
+      expect(track.enabled).toBe(true);
+      expect(service.speaking().has('me-peer')).toBe(true);
+      expect(service.ownMeter()).toBe(67);
+
+      microphoneDb = -90;
+      runFor(350);
+      expect(track.enabled).toBe(true);
+      runFor(50);
+      expect(track.enabled).toBe(false);
+      expect(service.speaking().has('me-peer')).toBe(false);
+    });
+
+    it('sends nothing with the microphone off, however loud, and writes it off', async () => {
+      await service.join();
+      microphoneDb = -20;
+
+      await service.setMicrophoneOn(false);
+      runFor(100);
+
+      expect(microphones[0].enabled).toBe(false);
+      expect(service.sending()).toBe(false);
+      expect(me().voice).toBe('off');
+      expect(service.speaking().size).toBe(0);
+    });
+
+    it('sends only while the key is held in that way of talking', async () => {
+      service.setTalkMode('push');
+      await service.join();
+      microphoneDb = -30;
+      runFor(100);
+      expect(microphones[0].enabled).toBe(false);
+
+      service.setPushing(true);
+      expect(microphones[0].enabled).toBe(true);
+      service.setPushing(false);
+      expect(microphones[0].enabled).toBe(false);
+    });
+
+    it('asks for the microphone the first time it is turned on after joining without it', async () => {
+      openMicrophone.mockRejectedValueOnce(new MicrophoneError('busy'));
+      await service.join();
+
+      await service.setMicrophoneOn(true);
+
+      expect(openMicrophone).toHaveBeenCalledTimes(2);
+      expect(transport.sent).toEqual([microphones[0]]);
+      expect(me().voice).toBe('on');
+      expect(service.trouble()).toBeNull();
+    });
+
+    it('goes on with the microphone off once it is unplugged', async () => {
+      await service.join();
+
+      microphones[0].end();
+
+      expect(service.microphoneOn()).toBe(false);
+      expect(service.trouble()).toBe('missing');
+      expect(me().voice).toBe('off');
+      expect(microphones[0].stopped).toBe(true);
+    });
+
+    it('takes a new microphone in place of the old, sending its track', async () => {
+      await service.join();
+
+      await service.setMicrophoneSettings({ microphone: 'usb', noiseSuppression: false });
+
+      expect(openMicrophone).toHaveBeenLastCalledWith({
+        deviceId: 'usb',
+        echoCancellation: true,
+        noiseSuppression: false,
+        autoGainControl: true,
+      });
+      expect(microphones[0].stopped).toBe(true);
+      expect(transport.sent).toEqual([microphones[0], microphones[1]]);
+      expect(me().voiceTrack).toBe('ref-2');
+    });
+
+    it('tells the room under which name to transcribe, as chosen', async () => {
+      await service.join();
+
+      service.setSpeakAs('character');
+
+      expect(me().voiceSpeakAs).toBe('character');
+    });
+  });
+
+  describe('hearing the others', () => {
+    it('takes in each seat with a microphone in the call, at the volume chosen for its user', async () => {
+      service.setPersonVolume('user-b', 50);
+      const voiceA = fakeStream().stream;
+      const voiceB = fakeStream().stream;
+      transport.streams.set('peer-a', voiceA);
+      transport.streams.set('peer-b', voiceB);
+      seat('peer-a', 'user-a', 'on');
+      const b = seat('peer-b', 'user-b', 'off');
+      b.voiceTrack = 'session-b/track';
+      seat('peer-c', 'user-c', 'listen');
+      seat('peer-d', 'user-d', '');
+
+      await service.join();
+      await settle();
+
+      expect(transport.received).toEqual([
+        ['peer-a', ''],
+        ['peer-b', 'session-b/track'],
+      ]);
+      expect(mixer.voices.get('peer-a')).toEqual({ stream: voiceA, gain: 1 });
+      expect(mixer.voices.get('peer-b')).toEqual({ stream: voiceB, gain: 0.5 });
+    });
+
+    it('takes in a seat that joins later, and lets one go that leaves the call or the room', async () => {
+      transport.streams.set('peer-a', fakeStream().stream);
+      transport.streams.set('peer-b', fakeStream().stream);
+      await service.join();
+      const a = seat('peer-a', 'user-a', '');
+      const b = seat('peer-b', 'user-b', '');
+      await settle();
+      expect(mixer.keys).toEqual([]);
+
+      a.voice = 'on';
+      b.voice = 'on';
+      await settle();
+      expect(mixer.keys.sort()).toEqual(['peer-a', 'peer-b']);
+
+      a.voice = '';
+      ObjectStore.instance.remove(b);
+      await settle();
+      expect(mixer.keys).toEqual([]);
+      expect(transport.stoppedReceiving.sort()).toEqual(['peer-a', 'peer-b']);
+    });
+
+    it('takes a seat in anew once it sends under another name', async () => {
+      transport.streams.set('peer-a', fakeStream().stream);
+      const a = seat('peer-a', 'user-a', 'on');
+      a.voiceTrack = 's1/t';
+      await service.join();
+      await settle();
+
+      a.voiceTrack = 's2/t';
+      await settle();
+
+      expect(transport.received).toEqual([
+        ['peer-a', 's1/t'],
+        ['peer-a', 's2/t'],
+      ]);
+      expect(transport.stoppedReceiving).toEqual(['peer-a']);
+      expect(mixer.has('peer-a')).toBe(true);
+    });
+
+    it('asks again for a seat whose voice could not be found once its seat changes', async () => {
+      const a = seat('peer-a', 'user-a', 'on');
+      await service.join();
+      await settle();
+      expect(mixer.keys).toEqual([]);
+
+      transport.streams.set('peer-a', fakeStream().stream);
+      a.voice = 'off';
+      await settle();
+
+      expect(mixer.has('peer-a')).toBe(true);
+    });
+
+    it('tells who is speaking from the level of each voice taken in', async () => {
+      transport.streams.set('peer-a', fakeStream().stream);
+      seat('peer-a', 'user-a', 'on');
+      await service.join();
+      await settle();
+
+      mixer.meters.set('peer-a', 40);
+      runFor(50);
+      expect([...service.speaking()]).toEqual(['peer-a']);
+
+      mixer.meters.set('peer-a', 0);
+      runFor(250);
+      expect(service.speaking().has('peer-a')).toBe(true);
+      runFor(50);
+      expect(service.speaking().has('peer-a')).toBe(false);
+    });
+
+    it('turns one user up, down or off for this reader alone, and remembers it', async () => {
+      transport.streams.set('peer-a', fakeStream().stream);
+      seat('peer-a', 'user-a', 'on');
+      await service.join();
+      await settle();
+
+      service.setPersonVolume('user-a', 150);
+      expect(mixer.voices.get('peer-a')?.gain).toBe(1.5);
+      service.setPersonMuted('user-a', true);
+      expect(mixer.voices.get('peer-a')?.gain).toBe(0);
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.voiceCall) ?? '{}').people).toEqual({
+        'user-a': { volume: 150, muted: true },
+      });
+    });
+
+    it('hears none of the others while deafened', async () => {
+      await service.join();
+
+      service.setDeafened(true);
+
+      expect(mixer.deafened).toBe(true);
+      expect(service.deafened()).toBe(true);
+    });
+  });
+
+  describe('a change of role', () => {
+    it('stops a player made a guest speaking, and lets it listen', async () => {
+      await service.join();
+
+      me().role = PeerRole.Guest;
+      await settle();
+
+      expect(me().voice).toBe('listen');
+      expect(microphones[0].stopped).toBe(true);
+      expect(transport.stoppedSending).toBe(1);
+      expect(me().voiceTrack).toBe('');
+      expect(service.microphoneOn()).toBe(false);
+    });
+
+    it('lets a guest made a player start with the microphone off, to turn on when it chooses', async () => {
+      me().role = PeerRole.Guest;
+      await service.join();
+
+      me().role = PeerRole.Player;
+      await settle();
+
+      expect(me().voice).toBe('off');
+      expect(openMicrophone).not.toHaveBeenCalled();
+      await service.setMicrophoneOn(true);
+      expect(me().voice).toBe('on');
+    });
+
+    it('keeps a guest from turning the microphone on', async () => {
+      me().role = PeerRole.Guest;
+      await service.join();
+
+      await service.setMicrophoneOn(true);
+
+      expect(openMicrophone).not.toHaveBeenCalled();
+      expect(me().voice).toBe('listen');
+    });
+  });
+
+  describe('leaving', () => {
+    it('lets the microphone, every voice and the audio go, and writes the seat out of the call', async () => {
+      transport.streams.set('peer-a', fakeStream().stream);
+      seat('peer-a', 'user-a', 'on');
+      await service.join();
+      await settle();
+
+      await service.leave();
+
+      expect(service.phase()).toBe('out');
+      expect(stopTicking).toHaveBeenCalled();
+      expect(microphones[0].stopped).toBe(true);
+      expect(mixer.disposed).toBe(true);
+      expect(transport.closed).toBe(true);
+      expect(context.close).toHaveBeenCalled();
+      expect(me().voice).toBe('');
+      expect(me().voiceTrack).toBe('');
+      expect(service.speaking().size).toBe(0);
+    });
+
+    it('follows the seats no more once out of the call', async () => {
+      await service.join();
+      await service.leave();
+      transport.streams.set('peer-a', fakeStream().stream);
+
+      seat('peer-a', 'user-a', 'on');
+      await settle();
+
+      expect(transport.received).toEqual([]);
+    });
+  });
+});
