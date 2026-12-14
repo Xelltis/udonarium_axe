@@ -1,6 +1,5 @@
 import { NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -56,39 +55,27 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { imageFileEqual } from '@axe/core/storage/image-file';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { isMouseEvent } from '@axe/core/util/dom-node';
-import { sameEntries } from '@axe/core/util/same-fields';
-import { BUFF_BADGES_PER_ROW, BuffBadge, countBuffs, toBuffBadges } from '@axe/domain/character/buff-badge';
+import { BUFF_BADGES_PER_ROW } from '@axe/domain/character/buff-badge';
 import { BUFF_VIEW_LABEL_KEYS, type BuffViewMode, nextBuffViewMode } from '@axe/domain/character/buff-view-mode';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { HIDDEN_GAUGE_STRIPES, PieceGauge, selectPieceGauges, shownGauge } from '@axe/domain/character/piece-gauge';
-import { DataElement } from '@axe/domain/data/data-element';
-import { findOwnerRootElement } from '@axe/domain/data/data-element-templates';
-import { collectDataElements } from '@axe/domain/data/data-element-tree';
-import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
-import { Config } from '@axe/domain/peer/config';
-import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { HIDDEN_GAUGE_STRIPES } from '@axe/domain/character/piece-gauge';
 import { pageOfTablePoint } from '@axe/domain/tabletop/camera/table-camera';
 import { GridSnapStyle } from '@axe/domain/tabletop/game-table';
 import { calcHexFlowerParams, HexFlowerParams } from '@axe/domain/tabletop/hex-flower-geometry';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { pieceCornerOnSquare } from '@axe/domain/tabletop/move/piece-on-grid';
-import { multiAnglePieceMotionMode } from '@axe/domain/tabletop/multi-angle';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { asTableFacingMark, TableFacingMark } from '@axe/domain/tabletop/table-facing-mark';
 import { isOffTheFloor } from '@axe/domain/tabletop/tabletop-object';
-import { PieceMotionKind } from '@axe/domain/tabletop/world/piece-motions';
 import { BuffBadgeComponent } from '@axe/features/character/buff-badge/buff-badge.component';
-import {
-  GameCharacterMenuHost,
-  GameCharacterMenuOpenerService,
-  screenCentreOf,
-} from '@axe/features/character/game-character/game-character-menu-opener.service';
-import { landsOnPiece, opensDetailOnDoubleClick } from '@axe/features/character/game-character/piece-double-click';
+import { GameCharacterMenuOpenerService } from '@axe/features/character/game-character/game-character-menu-opener.service';
+import { PieceBars } from '@axe/features/character/game-character/piece-bars';
+import { PieceCarry } from '@axe/features/character/game-character/piece-carry';
+import { PieceMotionCues } from '@axe/features/character/game-character/piece-motion-cues';
 import { PieceMultiAngleOrbit } from '@axe/features/character/game-character/piece-multi-angle-orbit';
+import { PiecePresses } from '@axe/features/character/game-character/piece-presses';
 import { PieceResourceChanges } from '@axe/features/character/game-character/piece-resource-changes';
 import { PieceRidingLabels } from '@axe/features/character/game-character/piece-riding-labels';
-import { PieceRightDrag } from '@axe/features/character/game-character/piece-right-drag';
 import { PieceTurnHandles } from '@axe/features/character/game-character/piece-turn-handles';
 import { GameDataElementBuffComponent } from '@axe/features/character/game-data-element-buff/game-data-element-buff.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
@@ -104,17 +91,9 @@ import { TooltipDirective } from '@axe/ui/directives/tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { hexPedestalRingStyle } from '@axe/ui/tabletop/hex-pedestal-style';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
-import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
 import { pictureForCanvas } from '@axe/ui/tabletop/picture-for-canvas';
 import { setupInputHandler, setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
 import { TranslocoModule } from '@jsverse/transloco';
-
-/** How a piece that falls falls on the canvas, by how the page plays it. */
-const FALLS: Readonly<Record<string, PieceMotionKind>> = {
-  dissolve: 'defeat-dissolve',
-  bisect: 'defeat-bisect',
-  flinch: 'defeat-flinch',
-};
 
 const DECOR_BASE_FONT_PX = 10;
 const NAME_BASE_FONT_PX = 15;
@@ -336,6 +315,20 @@ export class GameCharacterComponent {
     return isOffTheFloor(char);
   });
 
+  /** The motions the canvas plays on the piece as things happen to it. */
+  private readonly cues = new PieceMotionCues({
+    motions: this.motions,
+    modelActs: this.modelActs,
+    tabletop: this.tabletopService,
+    character: () => this.gameCharacter(),
+    drawnOnCanvas: () => this.drawnOnCanvas(),
+    turnsOnItsOwn: () => this.turnsOnItsOwn(),
+    revolutionSeconds: () => this.multiAnglePieceRevolutionSeconds(),
+    phase: () => this.multiAnglePiecePhase(),
+    defeatReaction: () => this.defeatReaction(),
+    hitFlash: () => this.hitFlash(),
+  });
+
   constructor() {
     effect(() => {
       const highlight = this.selectionSignalService.highlightedObject();
@@ -387,45 +380,7 @@ export class GameCharacterComponent {
       snapToSquare: (char, at) => pieceCornerOnSquare(this.tabletopService.currentTable, char, at),
       footprint: () => ({ width: this.size() * this.gridSize, height: this.size() * this.gridSize }),
     });
-    effect(() => {
-      const char = this.gameCharacter();
-      if (!char) return;
-      const turning = this.turnsOnItsOwn()
-        ? {
-            mode: multiAnglePieceMotionMode(this.tabletopService.display().multiAngleMotionMode),
-            revolutionSeconds: this.multiAnglePieceRevolutionSeconds(),
-            pauseSeconds: this.tabletopService.display().multiAnglePauseSeconds,
-            phase: this.multiAnglePiecePhase(),
-          }
-        : null;
-      untracked(() => this.motions.turnOnItsOwn(char.identifier, turning));
-    });
-    afterNextRender(() => {
-      const char = this.gameCharacter();
-      if (char && this.drawnOnCanvas()) this.motions.play(char.identifier, 'bounce-in');
-    });
-    let felling: string | null = null;
-    effect(() => {
-      const reaction = this.defeatReaction();
-      const char = this.gameCharacter();
-      untracked(() => {
-        if (felling) this.motions.stop(felling);
-        felling = null;
-        const falls = FALLS[reaction];
-        if (!char || !this.drawnOnCanvas() || !falls) return;
-        this.motions.play(char.identifier, falls, { holds: true });
-        felling = char.identifier;
-      });
-    });
-    effect(() => {
-      if (this.hitFlash() !== 'damage' || this.defeatReaction()) return;
-      const char = this.gameCharacter();
-      untracked(() => {
-        if (!char || !this.drawnOnCanvas()) return;
-        this.motions.play(char.identifier, 'hit-shake');
-        this.modelActs.strike(char.identifier);
-      });
-    });
+    this.cues.follow();
 
     effect(() => {
       const over = this.hovered();
@@ -442,7 +397,7 @@ export class GameCharacterComponent {
       }
       clearTimeout(this.highlightTimer);
       clearTimeout(this.unhighlightTimer);
-      this.rightDrag.dispose();
+      this.presses.dispose();
     });
   }
 
@@ -499,7 +454,7 @@ export class GameCharacterComponent {
   });
   private readonly riding: PieceRidingLabels = new PieceRidingLabels({
     character: () => this.gameCharacter(),
-    followedTree: (root) => this.followedTree(root),
+    followedTree: (root) => this.bars.followedTree(root),
     name: () => this.name(),
     hideName: () => this.hideName(),
     hideBuff: () => this.hideBuff(),
@@ -527,30 +482,12 @@ export class GameCharacterComponent {
 
   /** Aims at a part listed in the piece's card, or lets go of it, from a press on its row. */
   protected aimAtPart(identifier: string, event: Event): void {
-    event.stopPropagation();
-    const part = this.objectStore.get<GameCharacter>(identifier);
-    if (part instanceof GameCharacter && this.parts.bodyOf(part) === this.gameCharacter()) this.aimAtPiece(part);
-  }
-
-  /**
-   * Aims at a part, or lets go of it; while an effect's targets are being picked, picks it among them
-   * instead, as a press on a piece drawn as itself does.
-   */
-  private aimAtPiece(part: GameCharacter): void {
-    if (this.effectTargeting.isPicking()) {
-      this.selectionSignalService.selectObject(part.identifier, part.aliasName);
-      return;
-    }
-    this.pieceTarget.toggle(part);
+    this.presses.aimAtPart(identifier, event);
   }
 
   /** Opens the menu of a part listed in the piece's card, as a right-click on the part would. */
   protected openPartMenu(identifier: string, event: MouseEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    const part = this.objectStore.get<GameCharacter>(identifier);
-    if (!(part instanceof GameCharacter) || this.parts.bodyOf(part) !== this.gameCharacter()) return;
-    this.menu.open(part, this.menuHost, { x: event.clientX, y: event.clientY, z: 0 });
+    this.presses.openPartMenu(identifier, event);
   }
 
   /** The parts of the piece, in a card of their own under it while its name and bars run round it. */
@@ -775,77 +712,34 @@ export class GameCharacterComponent {
     return gauge.segments.length > 0 ? baseOffset + gauge.strokeWidth : baseOffset;
   });
 
+  /** The resource bars and the buffs drawn over the piece. */
+  private readonly bars = new PieceBars({
+    objectChange: this.objectChange,
+    overlay: this.overlay,
+    gaugeNames: this.gaugeNames,
+    disclosure: this.disclosureService,
+    character: () => this.gameCharacter(),
+  });
+
   /** The resource bars drawn over the piece, none while this seat has them switched off. */
-  readonly pieceGauges = computed<PieceGauge[]>(
-    () => {
-      if (!this.overlay.resourceBars()) return [];
-      const detail = this.gameCharacter()?.detailDataElement ?? null;
-      if (this.followedTree(detail) === null || !detail) return [];
-      return selectPieceGauges(detail, this.gaugeNames.roomNames());
-    },
-    { equal: sameEntries }
-  );
+  readonly pieceGauges = this.bars.pieceGauges;
 
-  /**
-   * Follows one part of the piece's data so that a computation hears it change, and hands back
-   * everything under it.
-   *
-   * A part the piece does not have yet is followed through every data element, since it may be
-   * added anywhere under the piece. A part it has is followed through the outermost data element
-   * above it, whose version moves with the part and everything under it, and with the part being
-   * taken away or another put in its place, rather than through every data element of every piece
-   * on the table. The piece itself is not followed: moving it changes it many times a second, and
-   * none of that reaches its data.
-   */
-  private followedTree(element: DataElement | null): DataElement[] | null {
-    if (!element) {
-      this.objectChange.collectionOf('data')();
-      return null;
-    }
-    this.objectChange.versionOf(findOwnerRootElement(element).identifier)();
-    return collectDataElements(element);
-  }
+  /** Whether the reader may read the numbers on this piece's bars. */
+  readonly gaugeNumbersReadable = this.bars.gaugeNumbersReadable;
 
-  /**
-   * Whether the reader may read the numbers on this piece's bars.
-   *
-   * The same answer that settles whether they may open its sheet: a piece kept to the master
-   * or to a few names has its readings kept with it, wherever those readings are shown.
-   */
-  readonly gaugeNumbersReadable = computed<boolean>(() => {
-    const char = this.gameCharacter();
-    if (!char) return true;
-    this.objectChange.versionOf(char.identifier)();
-    this.objectChange.trackMyCursor();
-    return this.disclosureService.canView(char);
-  });
+  /** The bars as the reader is shown them: with their numbers, or kept from them. */
+  readonly gaugeRows = this.bars.gaugeRows;
 
-  readonly gaugeRows = computed<{ gauge: PieceGauge; numbers: string; kept: boolean }[]>(() => {
-    const readable = this.gaugeNumbersReadable();
-    return this.pieceGauges().map((gauge) => shownGauge(gauge, readable));
-  });
-
-  readonly buffBadges = computed<BuffBadge[]>(
-    () => {
-      const buffEl = this.gameCharacter()?.buffDataElement ?? null;
-      if (this.followedTree(buffEl) === null || !buffEl) return [];
-      this.objectChange.fileVersion();
-      return toBuffBadges(buffEl);
-    },
-    { equal: sameEntries }
-  );
+  /** The buffs on the piece, as the badges over it show them. */
+  readonly buffBadges = this.bars.buffBadges;
 
   /** The bars drawn round the piece, as the reader is shown them: those of a piece kept from them full and grey. */
-  readonly orbitPieceGauges = computed(() =>
-    this.gaugeRows()
-      .slice(0, MAX_MULTI_ANGLE_RESOURCE_GAUGES)
-      .map((row) => row.gauge)
-  );
+  readonly orbitPieceGauges = this.bars.orbitPieceGauges;
 
   private readonly resourceChanges = new PieceResourceChanges({
     character: () => this.gameCharacter(),
     partsOf: (character) => this.parts.partsOfFollowed(character),
-    followedTree: (root) => this.followedTree(root),
+    followedTree: (root) => this.bars.followedTree(root),
     localChangeCountOf: (identifier) => this.objectStore.localChangeCountOf(identifier),
     partNameOf: (identifier) => this.partNameOf(identifier),
     playEffects: (character, changes) => this.effectAutoPlay.play(character, changes),
@@ -891,14 +785,7 @@ export class GameCharacterComponent {
    */
   protected readonly keptStripesId = computed(() => `kept-gauge-stripes-${this.gameCharacter()?.identifier ?? ''}`);
   /** The bars on the ring round the piece kept from this reader, which are drawn striped. */
-  protected readonly keptGaugeIds = computed(
-    () =>
-      new Set(
-        this.gaugeRows()
-          .filter((row) => row.kept)
-          .map((row) => row.gauge.identifier)
-      )
-  );
+  protected readonly keptGaugeIds = this.bars.keptGaugeIds;
 
   readonly multiAngleResourceGaugeLayout = this.orbit.resourceGauge;
   readonly multiAngleBuffOrbitLayout = this.orbit.buffOrbit;
@@ -1006,94 +893,50 @@ export class GameCharacterComponent {
     if (this.input) this.input.cancel();
   }
 
-  /** The piece's menu, which a right-click or a right-drag on it opens. */
-  private readonly menuHost: GameCharacterMenuHost = {
+  /** The presses on the piece that are not a move: its menu, its detail and the aim at it. */
+  private readonly presses = new PiecePresses({
+    menu: this.menu,
+    contextMenu: this.contextMenuService,
+    pointer: this.pointerDeviceService,
+    selection: this.selectionSignalService,
+    effectTargeting: this.effectTargeting,
+    cardTarget: this.cardTarget,
+    pieceTarget: this.pieceTarget,
+    store: this.objectStore,
+    parts: this.parts,
+    partPick: this.partPick,
+    character: () => this.gameCharacter(),
+    root: () => this.rootElementRef()?.nativeElement,
+    flat: () => this.mode2dEnabled(),
     buffViewMode: () => this.buffViewMode(),
     setBuffViewMode: (mode) => this.buffViewMode.set(mode),
-    bounds: () => this.rootElementRef()?.nativeElement.getBoundingClientRect(),
     clearanceRadius: (bounds) => this.contextMenuClearanceRadius(bounds),
-  };
-
-  /** Says to the menu what draws this piece, for as long as it does, so its detail can open the menu too. */
-  private readonly menuAttached = effect((onCleanup) => {
-    const identifier = this.gameCharacter()?.identifier;
-    if (!identifier) return;
-    onCleanup(this.menu.attach(identifier, this.menuHost));
   });
-
-  private readonly rightDrag = new PieceRightDrag({
-    flat: () => this.mode2dEnabled(),
-    cancelTableGesture: () => this.selectionSignalService.cancelTableGesture(),
-    closeMenu: () => this.contextMenuService.close(),
-    openMenu: (at) => {
-      const char = this.gameCharacter();
-      if (char) this.menu.open(char, this.menuHost, at, at, screenCentreOf(this.menuHost.bounds(), at));
-    },
-  });
-
-  /** The kind of pointer that last pressed the piece, which tells a double click from a finger's double tap. */
-  private pressedBy = '';
 
   protected onPiecePointerDown(event: PointerEvent): void {
-    this.pressedBy = event.pointerType;
-    this.checkKey(event);
-    this.rightDrag.down(event);
+    this.presses.pointerDown(event);
   }
 
   protected onPiecePointerMove(event: PointerEvent): void {
-    this.rightDrag.move(event);
+    this.presses.pointerMove(event);
   }
 
   protected onPiecePointerUp(event: PointerEvent): void {
-    this.rightDrag.up(event);
+    this.presses.pointerUp(event);
   }
 
   protected onPiecePointerCancel(event: PointerEvent): void {
-    this.rightDrag.cancel(event);
+    this.presses.pointerCancel(event);
   }
 
-  /**
-   * Opens the character's context menu at the pointer, if the reader may view the piece.
-   *
-   * When several pieces are selected the shared selection menu opens instead. Seen from above with
-   * a radial menu style chosen, the menu opens as a radial menu around the piece.
-   */
+  /** Opens the character's context menu at the pointer, if the reader may view the piece. */
   onContextMenu(e: Event) {
-    e.stopPropagation();
-    e.preventDefault();
-
-    const char = this.gameCharacter();
-    if (!char) return;
-
-    if (!this.pointerDeviceService.isAllowedToOpenContextMenu) return;
-
-    const part = this.partPressed(e);
-    if (part) {
-      this.menu.open(part, this.menuHost, this.pointerDeviceService.pointers[0]);
-      return;
-    }
-    this.menu.open(char, this.menuHost, this.pointerDeviceService.pointers[0]);
+    this.presses.contextMenu(e);
   }
 
-  /**
-   * Opens the piece's detail on a double click, through what the entry of its menu calls, so a seat
-   * and a piece the menu would not open it for are not opened it for here either. A part drawn on the
-   * picture opens its own, as its menu would. Only a plain double click of a pointer that can hover,
-   * on the piece itself and not at the end of a drag, opens it (see {@link opensDetailOnDoubleClick}).
-   */
+  /** Opens the piece's detail on a plain double click on it, as the entry of its menu does. */
   onDoubleClick(event: MouseEvent): void {
-    const char = this.gameCharacter();
-    if (!char) return;
-    const opens = opensDetailOnDoubleClick({
-      pressedBy: this.pressedBy,
-      withKey: event.altKey || event.ctrlKey || event.metaKey || event.shiftKey,
-      onPiece: landsOnPiece(event.target, this.rootElementRef()?.nativeElement ?? null),
-      moved: !this.pointerDeviceService.isAllowedToOpenContextMenu,
-      picking: this.effectTargeting.isPicking() || this.cardTarget.isPicking(),
-    });
-    if (!opens) return;
-    event.stopPropagation();
-    this.menu.run(this.partPressed(event) ?? char, 'detail', this.pointerDeviceService.pointers[0]);
+    this.presses.doubleClick(event);
   }
 
   private contextMenuClearanceRadius(rootBounds: DOMRect): number {
@@ -1137,15 +980,32 @@ export class GameCharacterComponent {
     return char.zindex;
   });
 
+  /** Carrying the piece across the table: taken up or turned away, raised, and settled where it is put down. */
+  private readonly carry = new PieceCarry({
+    movePlan: this.movePlan,
+    ride: this.ride,
+    zones: this.engagementZones,
+    moveRange: this.moveRangeService,
+    triggers: this.triggerFire,
+    links: this.links,
+    multiMovable: this.multiMovable,
+    snackbar: this.snackbar,
+    names: this.names,
+    store: this.objectStore,
+    t: this.translateFn,
+    character: () => this.gameCharacter(),
+    locked: () => this.isLock,
+    movable: () => this.movableRef(),
+  });
+
   /** Brings the piece to the top and plays the pick-up sound when a drag or turn starts. */
   onMove() {
-    this.gameCharacter()?.toTopmost();
-    SoundEffect.play(PresetSound.piecePick);
+    this.carry.lift();
   }
 
   /** Plays the put-down sound when a drag or turn ends. */
   onMoved() {
-    SoundEffect.play(PresetSound.piecePut);
+    this.carry.setDown();
   }
 
   /** Whether this piece is the one whose move is being worked out, and so is not to be dragged. */
@@ -1154,210 +1014,34 @@ export class GameCharacterComponent {
     return moving != null && moving === this.gameCharacter()?.identifier;
   });
 
-  /**
-   * Working a move out, rather than carrying the piece to where it should end up.
-   *
-   * The press is turned away rather than followed: a planned move leaves the piece standing
-   * while the way is drawn, and a piece that came along with the hand would be standing
-   * somewhere the way was never drawn from. Turned away once the press has finished being
-   * taken up, not in the middle of it: the drag puts the piece's transition and its
-   * collidable layer aside after saying it has started, and a refusal that arrives first is
-   * undone by the very setting up it refused.
-   *
-   * A room that holds pieces to a way they could have walked works out every move, since
-   * being sent back after the fact and being shown the way beforehand are the same rule, and
-   * having them behave differently only depending on which hand opened the move made two
-   * features out of one.
-   *
-   * Shift asks for the other kind of move to the room's own: the way drawn out beforehand
-   * where a press would carry the piece, and the piece carried where a press would draw it.
-   */
+  /** Takes the piece up as a press starts, or turns the press away where the move is to be worked out. */
   onGrab(event: PointerEvent) {
-    if (event.altKey) return;
-    if (this.asksForTheOtherMove(event) === this.isStrictMove()) return;
-    const character = this.gameCharacter();
-    if (!character || this.isLock) return;
-    if (!this.movePlan.begin(character)) {
-      const seat = this.ride.seatOf(character);
-      const carriedBy = seat === 'passenger' || seat === 'cargo' ? this.ride.mountOf(character) : null;
-      const unridden = character.mountable === '1' && !this.ride.riderOf(character) && !PeerCursor.isMyselfGameMaster;
-      if (carriedBy || unridden) {
-        queueMicrotask(() => this.movableRef()?.cancel());
-        const why = carriedBy ? 'feature.ride.carriedInPlace' : 'feature.ride.noRider';
-        this.snackbar.show(
-          this.translateFn(why, {
-            name: this.names.shown(character),
-            mount: carriedBy ? this.names.shown(carriedBy) : '',
-          })
-        );
-        return;
-      }
-      const rideRefusal = this.ride.moveRefusal(character);
-      if (rideRefusal) {
-        queueMicrotask(() => this.movableRef()?.cancel());
-        const mount = this.ride.mountOf(character) ?? this.ride.leftMountOf(character);
-        this.snackbar.show(
-          this.translateFn(`feature.ride.${rideRefusal}`, {
-            name: this.names.shown(character),
-            mount: mount ? this.names.shown(mount) : '',
-          })
-        );
-        return;
-      }
-      if (this.isHeldByZone(character)) {
-        queueMicrotask(() => this.movableRef()?.cancel());
-        const holder = this.objectStore.get<GameCharacter>(character.grabbedBy);
-        const why =
-          character.downed === '1'
-            ? 'feature.zone.downInPlace'
-            : character.heldFast === '1'
-              ? 'feature.zone.heldFastInPlace'
-              : holder instanceof GameCharacter
-                ? 'feature.zone.grabbedInPlace'
-                : 'feature.zone.heldInPlace';
-        this.snackbar.show(
-          this.translateFn(why, {
-            name: this.names.shown(character),
-            holder: holder instanceof GameCharacter ? this.names.shown(holder) : '',
-          })
-        );
-      }
-      return;
-    }
-    queueMicrotask(() => this.movableRef()?.cancel());
-  }
-
-  /**
-   * Whether an engagement zone holds the piece whatever kind of move it makes, in a room that holds
-   * pieces to the way they could walk. The game master may still carry it.
-   */
-  private isHeldByZone(character: GameCharacter): boolean {
-    if (!this.isStrictMove() || PeerCursor.isMyselfGameMaster) return false;
-    return this.engagementZones.kindFor(character, '') === null;
-  }
-
-  /**
-   * Whether the press asks for the other kind of move to the one the room works in.
-   *
-   * Shift asks for it. In a room that holds pieces to a way they could have walked, it is the
-   * game master's to ask: a rule anybody at the table could step out of by holding a key down
-   * is not a rule the table is held to.
-   */
-  private asksForTheOtherMove(event: PointerEvent): boolean {
-    if (!event.shiftKey) return false;
-    return !this.isStrictMove() || PeerCursor.isMyselfGameMaster;
-  }
-
-  private isStrictMove(): boolean {
-    return this.objectStore.get<Config>('Config')?.moveStrict === true;
+    this.carry.grab(event);
   }
 
   /** Starts carrying the piece: raises it, shows how far it may move and fires its pick-up triggers. */
   onPickUp() {
-    this.onMove();
-    const character = this.gameCharacter();
-    if (!character) return;
-    this.moveRangeService.show(character);
-    this.triggerFire.pickedUp(character);
+    this.carry.pickUp();
   }
 
-  /**
-   * Puts the carried piece down: plays the put-down sound and hides the move range. What follows
-   * from where it was put down waits for the press to end, when it stands where it snapped to.
-   */
+  /** Puts the carried piece down; what follows from where it was put down waits for the press to end. */
   onPutDown() {
-    this.onMoved();
-    this.moveRangeService.hide();
-    this.putDownPending = true;
+    this.carry.putDown();
   }
 
-  /**
-   * Hides the move range once the press on the piece ends, whether or not it was dragged. A piece
-   * put down stands where it snapped to by then, and what follows from that is settled from there.
-   */
+  /** Hides the move range once the press on the piece ends, and settles a piece put down. */
   onLetGo() {
-    this.moveRangeService.hide();
-    if (!this.putDownPending) return;
-    this.putDownPending = false;
-    this.movableRef()?.commitPosition();
-    this.settlePutDown();
+    this.carry.letGo();
   }
 
-  /** Whether a piece was put down and what follows from where it stands is still to be settled. */
-  private putDownPending = false;
-
-  /**
-   * Settles where a piece was put down: those it carries come along, and those the pieces moved with
-   * it in a selection carry, these written where they stand first, so one carried with it is stood on
-   * it rather than left where it was dragged; it gets off a mount it was put down off, its put-down
-   * triggers fire, and a fight or a seat on a mount where it stands is offered. All that comes along
-   * is brought before the triggers fire, so ground that carries the piece off has the last word.
-   */
-  private settlePutDown() {
-    const character = this.gameCharacter();
-    if (!character) return;
-    this.links.carryBoundAll([character, ...this.multiMovable.carriedFollowersFor(character.identifier)]);
-    this.ride.afterPutDown(character);
-    this.triggerFire.putDown(character);
-    this.engagementZones.offerFight(character);
-    this.ride.offerRide(character);
-  }
-
-  /**
-   * Aims at the piece on an Alt press, or clears every aim on Shift+Alt, swallowing the press so it
-   * does not also start a drag.
-   */
+  /** Aims at the piece on an Alt press, or clears every aim on Shift+Alt. */
   checkKey(event: KeyboardEvent | MouseEvent) {
-    const key_event = (event || window.event) as KeyboardEvent | MouseEvent;
-    const key_shift = key_event.shiftKey;
-    const _key_ctrl = key_event.ctrlKey;
-    const key_alt = key_event.altKey;
-    const _key_meta = key_event.metaKey;
-
-    if (key_shift && key_alt) {
-      key_event.preventDefault();
-      key_event.stopPropagation();
-      this.clearEveryTarget();
-      return;
-    }
-
-    if (key_alt) {
-      key_event.preventDefault();
-      key_event.stopPropagation();
-      const part = this.partPressed(key_event);
-      if (part) this.aimAtPiece(part);
-      else this.toggleTarget();
-    }
+    this.presses.checkKey(event);
   }
 
-  /** The part of the piece a press lands on, where its parts are drawn as pieces of its picture; null otherwise. */
-  private partPressed(event: Event): GameCharacter | null {
-    const char = this.gameCharacter();
-    if (!char || !isMouseEvent(event)) return null;
-    return this.partPick.partAt(char, event.clientX, event.clientY);
-  }
+  protected readonly buffChildren = this.bars.buffChildren;
 
-  /** Marks the piece as one an effect is aimed at, or takes the mark off it. */
-  toggleTarget(): void {
-    const char = this.gameCharacter();
-    if (!char) return;
-    this.pieceTarget.toggle(char);
-  }
-
-  /** Takes the aim mark off every character in the room, signalling each change so its marker redraws. */
-  clearEveryTarget(): void {
-    this.pieceTarget.clear();
-  }
-
-  protected readonly buffChildren = computed<DataElement[]>(() => {
-    const char = this.gameCharacter();
-    const buffEl = char?.buffDataElement;
-    if (!buffEl) return [];
-    this.objectChange.versionOf(buffEl.identifier)();
-    return buffEl.children.slice() as DataElement[];
-  });
-
-  protected readonly buffNum = computed<number>(() => countBuffs(this.buffChildren()));
+  protected readonly buffNum = this.bars.buffNum;
 }
 
 /** How many points the round a turning foot sweeps is drawn with: enough that its box hardly changes as it turns. */
