@@ -6,29 +6,15 @@ import type { EffectFrame, EffectGround } from '@axe/domain/effect/scene/effect-
 import { cameraDepthOver } from '@axe/domain/tabletop/camera/camera-depth';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
-import { animationIntensity } from '@axe/domain/tabletop/vision-scene/light-flicker';
-import { lightAxis } from '@axe/domain/tabletop/vision-scene/light-shape';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
-import type {
-  TableWorld,
-  TableWorldBoard,
-  TableWorldBoardShape,
-  TableWorldCap,
-  TableWorldWall,
-} from '@axe/domain/tabletop/world/table-world';
+import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
-import {
-  canvasOfPicture,
-  retakeCanvasPicture,
-  takeInReadPicture,
-  wearFittedFrame,
-} from '@axe/infrastructure/table-3d/canvas-picture';
+import { takeInReadPicture, wearFittedFrame } from '@axe/infrastructure/table-3d/canvas-picture';
 import { CoinLayer } from '@axe/infrastructure/table-3d/coin-layer';
-import { ConeLamp } from '@axe/infrastructure/table-3d/cone-lamp';
 import { DrawnKinds } from '@axe/infrastructure/table-3d/drawn-kinds';
 import { EffectLayer } from '@axe/infrastructure/table-3d/effect-layer';
 import {
@@ -39,26 +25,13 @@ import {
   orthographicFrustumOf,
   pictureKey,
   seenOrShadowSeen,
-  shadowCastingPictures,
   shadowLightsOf,
   sharedPictureKey,
   unwornPictureKeys,
   wornPictures,
 } from '@axe/infrastructure/table-3d/engine-rules';
-import { changedChunks, chunkSignatures, facesByOwner, OwnedFaces } from '@axe/infrastructure/table-3d/face-chunks';
-import {
-  boardGeometry,
-  capGeometry,
-  griddedTops,
-  gridOverBoard,
-  gridOverGround,
-  groundGeometry,
-  mergedFaces,
-  wallGeometry,
-} from '@axe/infrastructure/table-3d/face-geometry';
-import { type FaceLook, faceMaterialOf, lookOf, pictureOfLook } from '@axe/infrastructure/table-3d/face-materials';
+import { boardGeometry, groundGeometry } from '@axe/infrastructure/table-3d/face-geometry';
 import { FloorCanvasLayer } from '@axe/infrastructure/table-3d/floor-canvas-layer';
-import { LAID_OVER_FACES } from '@axe/infrastructure/table-3d/floor-order';
 import { FloorPictureLayer } from '@axe/infrastructure/table-3d/floor-picture-layer';
 import { FogAirLayer } from '@axe/infrastructure/table-3d/fog-air-layer';
 import { ModelLayer } from '@axe/infrastructure/table-3d/model-layer';
@@ -66,7 +39,7 @@ import { MovingPictures, type PictureWearer } from '@axe/infrastructure/table-3d
 import { readiesAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import { SkyLayer } from '@axe/infrastructure/table-3d/sky-layer';
 import { SolidLayer } from '@axe/infrastructure/table-3d/solid-layer';
-import { SHADOW_CASTERS_LAYER, SpriteLayer } from '@axe/infrastructure/table-3d/sprite-layer';
+import { SpriteLayer } from '@axe/infrastructure/table-3d/sprite-layer';
 import type {
   Table3dCamera,
   Table3dDiceThrow,
@@ -85,14 +58,16 @@ import type {
 import { FRAME_SLACK_MS, LONGEST_PICTURE_PX, SLOW_MOTION_FRAME_MS } from '@axe/infrastructure/table-3d/table-3d-port';
 import { TABLE_3D_QUALITY, type Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
 import { TableDiceLayer } from '@axe/infrastructure/table-3d/table-dice-layer';
+import { TableFaces } from '@axe/infrastructure/table-3d/table-faces';
+import { SHADOW_LIGHTS, TableLights, TALLEST_PX } from '@axe/infrastructure/table-3d/table-lights';
 import { TablePost } from '@axe/infrastructure/table-3d/table-post';
-import { lampColour, NO_LIGHT, SceneVeil } from '@axe/infrastructure/table-3d/veil';
+import { SceneVeil } from '@axe/infrastructure/table-3d/veil';
 import { WaterLayer } from '@axe/infrastructure/table-3d/water-layer';
 import { WeatherLayer } from '@axe/infrastructure/table-3d/weather-layer';
 import { BOARD_TO_SCENE } from '@axe/infrastructure/three-kit/board-space';
 import { createCanvasRenderer } from '@axe/infrastructure/three-kit/canvas-renderer';
 import { colourNode } from '@axe/infrastructure/three-kit/colour-node';
-import { disposeObject, forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
+import { disposeObject } from '@axe/infrastructure/three-kit/dispose';
 import { sourceTriangleOf } from '@axe/infrastructure/three-kit/model-faces';
 import {
   attribute,
@@ -107,26 +82,18 @@ import {
   vec4,
 } from 'three/tsl';
 import {
-  BufferGeometry,
   Camera,
-  CanvasTexture,
-  Color,
-  DirectionalLight,
   DoubleSide,
   Fog,
   type FogExp2,
   Frustum,
-  Group,
-  HemisphereLight,
   Matrix4,
   Mesh,
-  MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
   type Node,
   type Object3D,
   OrthographicCamera,
   PerspectiveCamera,
-  PointLight,
   Raycaster,
   RepeatWrapping,
   Scene,
@@ -155,34 +122,11 @@ const MOST_NEAR_PX = 10000;
 const BOARD_VEIL = 0.15;
 
 /**
- * Where the board and the blocks come in the order things are drawn: before everything standing on
- * them, so the soft edge of a picture standing at the far side of the board is laid over the board
+ * Where the board comes in the order things are drawn: before the blocks and everything standing on
+ * it, so the soft edge of a picture standing at the far side of the board is laid over the board
  * rather than over nothing.
  */
 const BOARD_ORDER = -2;
-const BLOCKS_ORDER = -1;
-
-/** How far above the board the grid is laid, as the page lifts it. */
-const GRID_LIFT_PX = 0.15;
-
-/**
- * How much stronger the lights are made than the shares of the sky's light they give: a surface the
- * library lights takes in its light shared out over the half of the sky it faces, a third of it
- * straight on, so a light of strength pi lights a white surface facing it white.
- */
-const LIGHT_SCALE = Math.PI;
-
-/** How much harder the sun or the moon and the sky light the scene at the height of a lightning strike, over what they light it. */
-const FLASH_BOOST = 3;
-
-/** How much the sky lights the scene at the height of a strike besides, under a sky lighting it with nothing. */
-const FLASH_SKY = 0.8;
-
-/** How far the light of a strike has to have changed before the scene is drawn again for it. */
-const FLASH_STEP = 0.004;
-
-/** How dark the ground is that the sky lights a surface facing down with, beside the sky itself. */
-const GROUND_BOUNCE = 0.6;
 
 /** The pictures the kinds of ground are painted with, in the order of `GROUND_PAINT_LAYERS`. */
 const GROUND_PAINT_PICTURES = GROUND_PAINT_LAYERS.map((kind) => `assets/images/ground/${kind}.webp`);
@@ -191,49 +135,14 @@ const GROUND_PAINT_PICTURES = GROUND_PAINT_LAYERS.map((kind) => `assets/images/g
 const GROUND_PAINT_TILE_CELLS = 2;
 
 /**
- * How far off the board's middle the sun and the moon are put, beside how far across the board is:
- * their light falls the same everywhere, and the shadows they throw are worked out from there.
- */
-const SKY_DISTANCE_BOARDS = 1.5;
-/** How many pixels a side the map of the shadows the sun and the moon throw is drawn in. */
-const SKY_SHADOW_PX = 2048;
-/**
- * How far the shadows the sun and the moon throw are pulled back from the faces that throw them,
- * in depth and then along their normals in table pixels, so a face does not shadow itself in stripes.
- */
-const SKY_SHADOW_BIAS = -0.0005;
-const SKY_SHADOW_NORMAL_BIAS = 1;
-/** How many lights the scene lights itself with at the most, each throwing shadows of its own. */
-const SHADOW_LIGHTS = TABLE_3D_QUALITY.high.shadowedLights;
-/** How many pixels a side each face of the map of a lamp's shadows is drawn in. */
-const LAMP_SHADOW_PX = 512;
-/** How far a lamp's shadows are pulled back in depth from the faces that throw them. */
-const LAMP_SHADOW_BIAS = -0.002;
-/**
  * How many samples a picture laid on a face is read with along the way the face runs off from the
  * eye: the board and the blocks are seen aslant, and read with one they blur ever more towards the
  * far side, where the page draws them sharp.
  */
 const PICTURE_ANISOTROPY = 8;
-/**
- * How much further than its dim reach a lamp's light is let fall off to nothing: it falls off slowly
- * at first, so it is still nearly full at its bright reach.
- */
-const LAMP_REACH = 1.1;
 
 /** The room the canvas has to draw in, read afresh each time it is asked. */
 const drawingRoom = new Vector2();
-
-/** How much of the cone of a lamp thrown one way, from its edge in, its light fades over. */
-const THROWN_LAMP_PENUMBRA = 0.3;
-/** How far along its way the target a lamp thrown one way is aimed at stands from it, in table pixels; only the way matters. */
-const THROWN_LAMP_AIM_PX = 100;
-
-/** How long at least the shadows are left as they are after they were drawn again for pieces that moved, in milliseconds. */
-const PIECE_SHADOWS_MS = 150;
-
-/** How high anything on the table is reckoned to stand, for the shadows of the sun and the moon to reach it, in table pixels. */
-const TALLEST_PX = 2000;
 
 /** The eye's y, which runs down the page, turned to run up it as the camera's does. */
 const PAGE_UP = new Matrix4().makeScale(1, -1, 1);
@@ -281,56 +190,31 @@ class ThreeTableEngine implements Table3dEngine {
   /** The pictures painted ground is drawn with, read the first time any ground is painted. */
   private groundPictures: Texture[] | null = null;
   private readonly loaded = new Map<string, Texture>();
-  /** The shared pictures the faces of blocks and walls laid now wear and throw a shadow cut to. */
-  private facePictures = new Set<Texture>();
   /** The world last laid, for the pictures its layers, backdrops and board wear. */
   private laidWorld: TableWorld | null = null;
   /** The deepest the ground of the board laid now goes, which a shadow may fall down to (see `deepestGroundOf`). */
   private laidFloor = 0;
   /** The ground `laidFloor` was read from, so that it is read again only once the ground changes. */
   private floorOf: GroundMesh | null | undefined;
-  private readonly facesRoot = new Group();
-  private readonly chunks = new Map<string, { owners: Map<string, string>; meshes: Group }>();
-  private readonly looks = new Map<string, MeshBasicNodeMaterial | MeshLambertNodeMaterial>();
-  private grid: Mesh | null = null;
-  private gridPicture: CanvasTexture | null = null;
-  private gridDrawn = '';
-  private boardHexes: TableWorldBoardShape['hexes'] = null;
-  private lastGrid: Table3dGrid | null = null;
-  private gridded: readonly TableWorldCap[] = [];
-  private topsGrid: Mesh | null = null;
-  private laidWalls: readonly TableWorldWall[] | null = null;
-  private laidCaps: readonly TableWorldCap[] | null = null;
   private readonly veil = new SceneVeil(SHADOW_LIGHTS, MAX_EFFECT_LIGHTS);
-  /** The lamps of the slots, each throwing its light all round or one way, so the scene never has to be built again as lamps change. */
-  private readonly lamps = Array.from({ length: SHADOW_LIGHTS }, () => new ConeLamp(0xffffff, 0, 1, 0));
-  private laidLamps: readonly Table3dShadowLight[] = [];
-  /** How strong each lamp lights in its colour, written anew each time the lamps are lit. */
-  private readonly lampStrengths = this.lamps.map(() => new Vector3());
-  /**
-   * The lights effects throw over the table, which throw no shadows: in the scene from the start and
-   * left dark while no effect lights, so the scene is not built again as effects come and go.
-   */
-  private readonly effectLamps = Array.from({ length: MAX_EFFECT_LIGHTS }, () => new PointLight(0xffffff, 0, 1, 0));
-  private laidEffectLights = '[]';
-  private askedLamps: readonly Table3dShadowLight[] = [];
-  /** How many lamps of each kind the quality the table is drawn at lets light the scene. */
-  private lampSlots = -1;
+  /** The faces of the blocks and the walls, and the grid over the board and the tops of the blocks. */
+  private readonly faces = new TableFaces(this.scene, this.veil, {
+    sharedPicture: (url, tiled) => this.sharedPicture(url, tiled),
+    shadowsMoved: () => this.lights.shadowsMoved(),
+  });
+  /** The sun or the moon, the sky, the lamps of the slots and the lights effects throw. */
+  private readonly lights = new TableLights(this.veil, {
+    redraw: () => {
+      this.changed = true;
+      this.needsFrame();
+    },
+  });
   /** What the quality the table is drawn at draws. */
   private plan: Table3dQualityPlan = TABLE_3D_QUALITY.standard;
   private readonly post: TablePost;
-  private readonly litLamps = new Set<ConeLamp>();
-  private shadowsDrawnAt = -Infinity;
-  private shadowTimer: ReturnType<typeof setTimeout> | null = null;
-  private flickeredAt = 0;
   private draws = 0;
   private drawCalls = 0;
   private laidSprites: TableWorld['sprites'] = [];
-  private readonly sun = new DirectionalLight(0xffffff, 0);
-  private readonly sky = new HemisphereLight(0xffffff, 0xffffff, LIGHT_SCALE);
-  private lastSkyLight = '';
-  private lastSkyDirection: SkyLight['direction'] = { x: 0, y: 0, z: 1 };
-  private lastSky: SkyLight = skyLightAt(0.5);
   private boardBox = { x: 0, y: 0, width: 0, height: 0 };
   private readonly sprites = new SpriteLayer(
     (url) => this.spritePicture(url),
@@ -339,7 +223,7 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly movingPictures = new MovingPictures(
     (shadows) => {
       this.changed = true;
-      if (shadows) this.piecesMoved();
+      if (shadows) this.lights.piecesMoved();
       this.needsFrame();
     },
     undefined,
@@ -350,12 +234,10 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly fogAir = new FogAirLayer();
   private readonly weather = new WeatherLayer();
   private readonly effects = new EffectLayer();
-  /** How hard lightning lights the scene now, from 0 to 1. */
-  private flash = 0;
   private readonly models = new ModelLayer(
     (material, moonlit) => this.veil.cover(material, 'lit', moonlit, true),
     () => {
-      this.piecesMoved();
+      this.lights.piecesMoved();
       this.needsFrame();
     },
     () => this.renderer,
@@ -409,7 +291,7 @@ class ThreeTableEngine implements Table3dEngine {
   ) {
     this.post = new TablePost(renderer, this.veil.glowNode as unknown as Node<'vec3'>);
     for (const camera of [this.perspective, this.orthographic]) camera.matrixAutoUpdate = false;
-    this.scene.add(this.facesRoot);
+    this.scene.add(this.faces.root);
     this.scene.add(this.sprites.group);
     this.scene.add(this.coins.group);
     this.scene.add(this.floorCanvases.group);
@@ -424,24 +306,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.dice.group);
     this.scene.add(this.skyDome.group);
     this.scene.add(this.backdrops.group);
-    this.scene.add(this.sun, this.sun.target, this.sky);
-    this.sun.castShadow = true;
-    this.sun.shadow.autoUpdate = false;
-    this.sun.shadow.mapSize.set(SKY_SHADOW_PX, SKY_SHADOW_PX);
-    this.sun.shadow.bias = SKY_SHADOW_BIAS;
-    this.sun.shadow.normalBias = SKY_SHADOW_NORMAL_BIAS;
-    this.sun.shadow.camera.layers.enable(SHADOW_CASTERS_LAYER);
-    for (const lamp of this.lamps) {
-      lamp.target.position.set(0, -1, 0);
-      lamp.target.updateMatrixWorld();
-      lamp.castShadow = true;
-      lamp.shadow.autoUpdate = false;
-      lamp.shadow.mapSize.set(LAMP_SHADOW_PX, LAMP_SHADOW_PX);
-      lamp.shadow.bias = LAMP_SHADOW_BIAS;
-      lamp.shadow.camera.layers.enable(SHADOW_CASTERS_LAYER);
-      this.scene.add(lamp, lamp.target);
-    }
-    for (const lamp of this.effectLamps) this.scene.add(lamp);
+    this.lights.addTo(this.scene);
     this.setQuality(TABLE_3D_QUALITY.standard);
     this.setSkyLight(skyLightAt(0.5));
   }
@@ -454,180 +319,23 @@ class ThreeTableEngine implements Table3dEngine {
     this.floorPictures.setLongest(plan.floorPicturePx);
     this.sprites.setEffectDetail(plan.pictureEffects);
     this.models.setPictureEffects(plan.pictureEffects);
-    const slots = Math.min(SHADOW_LIGHTS, plan.shadowedLights);
-    if (slots === this.lampSlots && this.sun.castShadow === plan.skyShadows) return;
-    this.lampSlots = slots;
-    this.lamps.forEach((lamp, index) => (lamp.visible = index < slots));
-    this.sun.castShadow = plan.skyShadows;
-    this.sun.shadow.needsUpdate = true;
-    this.laidLamps = this.askedLamps.slice(0, slots);
-    this.lightLamps();
-    this.changed = true;
+    if (this.lights.setSlots(plan.shadowedLights, plan.skyShadows)) this.changed = true;
   }
 
   setShadowLights(lights: readonly Table3dShadowLight[]): void {
-    this.askedLamps = lights;
-    const laid = JSON.stringify(lights.slice(0, this.lampSlots));
-    if (laid === JSON.stringify(this.laidLamps)) return;
-    this.laidLamps = lights.slice(0, this.lampSlots);
-    this.lightLamps();
-    this.changed = true;
+    if (this.lights.setShadowLights(lights)) this.changed = true;
   }
 
   setEffectLights(lights: readonly Table3dEffectLight[]): void {
-    const laid = JSON.stringify(lights.slice(0, MAX_EFFECT_LIGHTS));
-    if (laid === this.laidEffectLights) return;
-    this.laidEffectLights = laid;
-    const strengths = this.effectLamps.map((lamp, index) => {
-      const light = lights[index];
-      lamp.intensity = light ? light.strength * LIGHT_SCALE : 0;
-      if (!light) return NO_LIGHT;
-      lamp.position.set(light.x, light.z, light.y);
-      lamp.distance = Math.max(1, light.reachPx);
-      lamp.color.set(light.color || '#ffffff');
-      return lampColour(lamp.color, light.strength);
-    });
-    this.veil.setEffectLamps(lights, strengths);
-    this.changed = true;
+    if (this.lights.setEffectLights(lights)) this.changed = true;
   }
 
   flicker(timeMs: number): void {
-    if (!this.laidLamps.some((light) => light.animation && light.animation !== 'none')) return;
-    this.flickeredAt = timeMs;
-    this.lightLamps(false);
-    this.changed = true;
-  }
-
-  /**
-   * Lights each lamp as strong as the dark leaves room for, so a board lit by one is as bright as the
-   * dark would let a lamp make it, and stands it where its light is where the lights moved; a slot
-   * with no light in it is left dark, still in the scene, so the scene is not built again as lamps
-   * come and go. A lamp that only flickers keeps its place and its shadows.
-   */
-  private lightLamps(moved = true): void {
-    const room = Math.max(0, 1 - this.veil.ambient);
-    const free = this.lamps.slice(0, this.lampSlots);
-    for (const lamp of this.lamps) lamp.intensity = 0;
-    this.litLamps.clear();
-    const strengths = this.laidLamps.map((light, index) => {
-      const strength = room * animationIntensity(light.animation, this.flickeredAt);
-      const lamp = free.shift();
-      if (!lamp) return NO_LIGHT;
-      lamp.intensity = strength * LIGHT_SCALE;
-      this.litLamps.add(lamp);
-      if (moved) this.placeLamp(lamp, light);
-      return lampColour(lamp.color, strength, this.lampStrengths[index]);
-    });
-    this.veil.setLamps(this.laidLamps, strengths);
-  }
-
-  /**
-   * Stands a lamp where its light is, in its colour, reaching as far as its light dims, turned the
-   * way it throws where it throws one way, with the box its shadows are worked out in set to its
-   * reach, and has its shadows drawn again.
-   */
-  private placeLamp(lamp: ConeLamp, light: Table3dShadowLight): void {
-    lamp.position.set(light.x, light.z, light.y);
-    lamp.distance = Math.max(1, light.dimPx * LAMP_REACH);
-    lamp.color.set(light.color || '#ffffff');
-    if (light.angle < 360) {
-      const axis = lightAxis(light);
-      lamp.target.position.set(
-        light.x + axis.x * THROWN_LAMP_AIM_PX,
-        light.z + axis.z * THROWN_LAMP_AIM_PX,
-        light.y + axis.y * THROWN_LAMP_AIM_PX
-      );
-      lamp.target.updateMatrixWorld();
-      lamp.angle = ((light.angle / 2) * Math.PI) / 180;
-      lamp.penumbra = THROWN_LAMP_PENUMBRA;
-    } else {
-      lamp.target.position.set(light.x, light.z - 1, light.y);
-      lamp.target.updateMatrixWorld();
-      lamp.angle = Math.PI;
-      lamp.penumbra = 0;
-    }
-    const camera = lamp.shadow.camera;
-    camera.near = 1;
-    camera.far = lamp.distance;
-    camera.updateProjectionMatrix();
-    lamp.shadow.needsUpdate = true;
-  }
-
-  /**
-   * Has the shadows drawn again for pieces that moved: at once where they were not drawn a moment
-   * ago, and otherwise once that moment is out, so a piece dragged about has its shadow follow it a
-   * few times a second rather than the whole board's shadows drawn again every frame.
-   */
-  private piecesMoved(): void {
-    const wait = this.shadowsDrawnAt + PIECE_SHADOWS_MS - performance.now();
-    if (wait <= 0) {
-      this.shadowsMoved();
-      return;
-    }
-    this.shadowTimer ??= setTimeout(() => {
-      this.shadowTimer = null;
-      this.shadowsMoved();
-      this.changed = true;
-      this.needsFrame();
-    }, wait);
-  }
-
-  /** Has the shadows of the sun, the moon and every lamp drawn again, as what throws them has moved. */
-  private shadowsMoved(): void {
-    this.shadowsDrawnAt = performance.now();
-    this.sun.shadow.needsUpdate = true;
-    for (const lamp of this.litLamps) lamp.shadow.needsUpdate = true;
-  }
-
-  /**
-   * Puts the sun or the moon off the board's middle the way its light comes from, with the box its
-   * shadows are worked out in round the whole board, and has the shadows drawn again.
-   */
-  private placeSun(): void {
-    const { x, y, z } = this.lastSkyDirection;
-    const box = this.boardBox;
-    const across = Math.max(1, Math.hypot(box.width, box.height));
-    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const distance = across * SKY_DISTANCE_BOARDS;
-    this.sun.target.position.set(middle.x, 0, middle.y);
-    this.sun.position.set(middle.x + x * distance, z * distance, middle.y + y * distance);
-    this.sun.target.updateMatrixWorld();
-    this.sun.updateMatrixWorld();
-    const reach = across / 2 + TALLEST_PX;
-    Object.assign(this.sun.shadow.camera, {
-      left: -reach,
-      right: reach,
-      top: reach,
-      bottom: -reach,
-      near: 1,
-      far: distance + reach,
-    });
-    this.sun.shadow.camera.updateProjectionMatrix();
-    this.sun.shadow.needsUpdate = true;
+    if (this.lights.flicker(timeMs)) this.changed = true;
   }
 
   setSkyLight(light: SkyLight): void {
-    const lit = JSON.stringify(light);
-    if (lit === this.lastSkyLight) return;
-    this.lastSkyLight = lit;
-    this.lastSkyDirection = light.direction;
-    this.lastSky = light;
-    this.placeSun();
-    this.sun.color.set(light.colour);
-    this.sky.color.set(light.skyColour);
-    this.sky.groundColor.copy(new Color(light.skyColour).multiplyScalar(GROUND_BOUNCE));
-    this.veil.setMoonlit(light.moonlit);
-    this.lightSky();
-    this.changed = true;
-  }
-
-  /** Sets how strong the sky's light is, as the hour has it, dimmed as the table is dark. */
-  private lightSky(): void {
-    const ambient = this.veil.ambient;
-    const struck = 1 + this.flash * FLASH_BOOST;
-    this.sun.intensity = this.lastSky.strength * LIGHT_SCALE * ambient * struck;
-    this.sky.intensity = (this.lastSky.skyStrength * ambient * struck + this.flash * FLASH_SKY) * LIGHT_SCALE;
-    this.veil.setSkyMirror(this.sky.color, struck + this.flash * FLASH_SKY, GROUND_BOUNCE);
+    if (this.lights.setSkyLight(light)) this.changed = true;
   }
 
   onNeedsFrame(listener: () => void): void {
@@ -635,7 +343,7 @@ class ThreeTableEngine implements Table3dEngine {
   }
 
   isLoading(): boolean {
-    return this.loading > 0 || this.shadowTimer !== null || this.models.isLoading || this.readying !== null;
+    return this.loading > 0 || this.lights.holdingShadows || this.models.isLoading || this.readying !== null;
   }
 
   modelFaceAt(pageX: number, pageY: number): { owner: string; mesh: number; triangle: number } | null {
@@ -668,19 +376,14 @@ class ThreeTableEngine implements Table3dEngine {
   }
 
   stopHoldingBack(): void {
-    if (this.shadowTimer === null) return;
-    clearTimeout(this.shadowTimer);
-    this.shadowTimer = null;
-    this.shadowsMoved();
-    this.changed = true;
+    if (this.lights.stopHoldingShadows()) this.changed = true;
   }
 
   stats(): Table3dStats {
-    const shown = (mesh: Mesh | null) => (mesh?.visible ? mesh.geometry.getAttribute('position').count / 3 : 0);
     return {
-      chunks: this.chunks.size,
-      boardGridTriangles: shown(this.grid),
-      topsGridTriangles: shown(this.topsGrid),
+      chunks: this.faces.chunkCount,
+      boardGridTriangles: this.faces.boardGridTriangles,
+      topsGridTriangles: this.faces.topsGridTriangles,
       sprites: this.sprites.group.children.length,
       coins: this.coins.group.children.length,
       floorCanvases: this.floorCanvases.group.children.length,
@@ -699,7 +402,7 @@ class ThreeTableEngine implements Table3dEngine {
       modelMeshes: this.models.meshes,
       veilRevision: this.veil.revision,
       lightMapRevision: this.veil.lightRevision,
-      shadowLights: this.laidLamps.length,
+      shadowLights: this.lights.shadowLights,
       glowRevision: this.veil.glowRevision,
       shadowCasters: this.sprites.casterCount,
       pictureEffects: this.sprites.effectedCount + this.models.effectedCount,
@@ -727,11 +430,7 @@ class ThreeTableEngine implements Table3dEngine {
     const shapeKey = `${this.boardShape}|${this.groundGeneration}`;
     this.layers.place(world.layers, board, shape, shapeKey);
     this.floorPictures.place(world.floorPictures, board, shapeKey);
-    if (world.walls !== this.laidWalls || world.caps !== this.laidCaps) {
-      this.laidWalls = world.walls;
-      this.laidCaps = world.caps;
-      this.placeFaces(world.walls, world.caps, world.board?.gridSize ?? 50);
-    }
+    this.faces.set(world.walls, world.caps, world.board?.gridSize ?? 50);
     this.sprites.set(world.sprites);
     this.coins.set(world.coins);
     this.solids.set(world.solids);
@@ -739,14 +438,14 @@ class ThreeTableEngine implements Table3dEngine {
     if (world.models !== this.laidModels) {
       this.laidModels = world.models;
       this.models.set(world.models);
-      this.piecesMoved();
+      this.lights.piecesMoved();
     }
     this.laidBackdrops = world.backdrops;
     this.standBackdrops();
     this.water.set(world.water, shape, shapeKey);
     if (world.sprites !== this.laidSprites) {
       this.laidSprites = world.sprites;
-      this.piecesMoved();
+      this.lights.piecesMoved();
     }
     this.forgetPictures(world);
     this.changed = true;
@@ -762,12 +461,7 @@ class ThreeTableEngine implements Table3dEngine {
       this.loaded.get(key)!.dispose();
       this.loaded.delete(key);
     }
-    for (const [look, material] of this.looks) {
-      const url = pictureOfLook(look);
-      if (url === null || worn.has(url)) continue;
-      material.dispose();
-      this.looks.delete(look);
-    }
+    this.faces.forgetLooks(worn);
   }
 
   setCamera(view: Table3dCamera): void {
@@ -830,20 +524,7 @@ class ThreeTableEngine implements Table3dEngine {
   }
 
   setGrid(grid: Table3dGrid | null): void {
-    const drawn = grid ? JSON.stringify([grid.box, grid.revision]) : '';
-    this.lastGrid = grid;
-    if (drawn !== this.gridDrawn) {
-      this.gridDrawn = drawn;
-      this.placeGrid(grid);
-      this.placeTopsGrid();
-    } else if (grid) {
-      for (const mesh of [this.grid, this.topsGrid]) {
-        if (mesh) (mesh.material as MeshBasicNodeMaterial).opacity = grid.opacity;
-      }
-    }
-    for (const mesh of [this.grid, this.topsGrid]) {
-      if (mesh) mesh.visible = (grid?.opacity ?? 0) > 0;
-    }
+    this.faces.setGrid(grid);
     this.changed = true;
   }
 
@@ -862,8 +543,7 @@ class ThreeTableEngine implements Table3dEngine {
 
   setLightMap(map: Table3dLightMap | null): void {
     if (!this.veil.setLightMap(map)) return;
-    this.lightSky();
-    this.lightLamps();
+    this.lights.relight();
     this.changed = true;
   }
 
@@ -949,10 +629,7 @@ class ThreeTableEngine implements Table3dEngine {
   setWeather(weather: Table3dWeatherFall | null): void {
     this.laidWeather = weather;
     this.weather.set(weather);
-    if (!weather?.fall.flashes && this.flash !== 0) {
-      this.flash = 0;
-      this.lightSky();
-    }
+    if (!weather?.fall.flashes) this.lights.calm();
     this.takeChanges();
   }
 
@@ -960,10 +637,7 @@ class ThreeTableEngine implements Table3dEngine {
   private strike(timeMs: number): void {
     const fall = this.laidWeather?.fall;
     const power = fall?.flashes ? skyAmbienceFlash('storm', timeMs, fall.density) : 0;
-    if (Math.abs(power - this.flash) < FLASH_STEP && !(power === 0 && this.flash !== 0)) return;
-    this.flash = power;
-    this.lightSky();
-    this.changed = true;
+    if (this.lights.flashTo(power)) this.changed = true;
   }
 
   renderIfChanged(): boolean {
@@ -1004,7 +678,7 @@ class ThreeTableEngine implements Table3dEngine {
       : new Set<Texture>();
     const board = this.laidWorld?.board;
     const shadows = {
-      lights: shadowLightsOf(this.sun, this.lamps),
+      lights: shadowLightsOf(this.lights.sun, this.lights.lamps),
       reach: board ? Math.hypot(board.widthPx, board.depthPx) : 0,
       floor: this.laidFloor,
     };
@@ -1019,7 +693,7 @@ class ThreeTableEngine implements Table3dEngine {
     };
     this.sprites.group.traverseVisible(look);
     this.coins.group.traverseVisible(look);
-    this.facesRoot.traverseVisible(look);
+    this.faces.root.traverseVisible(look);
     if (this.movingPictures.see(seen)) this.needsFrame();
   }
 
@@ -1079,7 +753,7 @@ class ThreeTableEngine implements Table3dEngine {
   }
 
   dispose(): void {
-    if (this.shadowTimer !== null) clearTimeout(this.shadowTimer);
+    this.lights.dispose();
     this.post.dispose();
     this.sprites.dispose();
     this.coins.dispose();
@@ -1100,7 +774,7 @@ class ThreeTableEngine implements Table3dEngine {
     disposeObject(this.scene);
     for (const picture of this.loaded.values()) picture.dispose();
     for (const picture of this.groundPictures ?? []) picture.dispose();
-    for (const material of this.looks.values()) material.dispose();
+    this.faces.dispose();
     try {
       this.renderer.dispose();
     } catch {
@@ -1133,9 +807,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.boardShape = shape;
     if (this.boardGround !== (board?.ground ?? null)) this.groundGeneration++;
     this.boardGround = board?.ground ?? null;
-    this.boardHexes = board?.shape.hexes ?? null;
-    this.gridDrawn = '';
-    if (this.lastGrid) this.setGrid(this.lastGrid);
+    if (this.faces.layOver(this.boardGround, board?.shape.hexes ?? null)) this.changed = true;
     if (this.board) {
       this.scene.remove(this.board);
       disposeObject(this.board);
@@ -1152,152 +824,10 @@ class ThreeTableEngine implements Table3dEngine {
     this.board = new Mesh(board.ground ? groundGeometry(board.ground) : boardGeometry(board), material);
     this.board.receiveShadow = true;
     this.boardBox = board.shape.box;
-    this.placeSun();
+    this.lights.standSunOver(this.boardBox);
     this.board.renderOrder = BOARD_ORDER;
     this.scene.add(this.board);
     if (this.laidSky) this.setSky(this.laidSky);
-  }
-
-  /**
-   * Lays the page's grid canvas over the board where the page lays it, a hair above the board as the
-   * page lifts it, drawn again from the canvas whenever the page draws on it.
-   */
-  private placeGrid(grid: Table3dGrid | null): void {
-    if (this.grid) {
-      this.scene.remove(this.grid);
-      this.grid.geometry.dispose();
-      (this.grid.material as MeshBasicNodeMaterial).dispose();
-      this.grid = null;
-    }
-    if (!grid) {
-      this.gridPicture?.dispose();
-      this.gridPicture = null;
-      return;
-    }
-    if (!this.gridPicture || canvasOfPicture(this.gridPicture) !== grid.canvas) {
-      this.gridPicture?.dispose();
-      this.gridPicture = new CanvasTexture(grid.canvas);
-      this.gridPicture.colorSpace = SRGBColorSpace;
-    }
-    retakeCanvasPicture(this.gridPicture, grid.canvas);
-    const geometry = this.boardGround
-      ? gridOverGround(this.boardGround, grid.box, GRID_LIFT_PX)
-      : gridOverBoard(this.boardHexes, grid.box, GRID_LIFT_PX);
-    this.grid = new Mesh(geometry, this.gridMaterial(grid.opacity));
-    this.grid.renderOrder = 1;
-    this.scene.add(this.grid);
-  }
-
-  /**
-   * Lays out the faces of the blocks and of the table's walls in chunks of the table's cells, and
-   * builds again only the chunks where anything changed: a block moved takes the chunk it left and
-   * the one it came to. Within a chunk the faces wearing the same picture the same way are drawn as
-   * one shape, so a chunk is drawn in as many calls as it has pictures rather than faces.
-   */
-  private placeFaces(walls: readonly TableWorldWall[], caps: readonly TableWorldCap[], gridSize: number): void {
-    const owned = facesByOwner(walls, caps, gridSize);
-    const wanted = chunkSignatures(owned);
-    const before = new Map([...this.chunks].map(([key, chunk]) => [key, chunk.owners]));
-    for (const key of changedChunks(before, wanted)) this.buildChunk(key, wanted.get(key) ?? null, owned);
-    this.gridded = caps.filter((cap) => cap.gridded);
-    this.placeTopsGrid();
-    this.noteFacePictures();
-  }
-
-  /** Takes down which pictures the faces laid now throw a shadow cut to, as the faces are laid. */
-  private noteFacePictures(): void {
-    this.facePictures = shadowCastingPictures(this.facesRoot);
-  }
-
-  private buildChunk(key: string, owners: Map<string, string> | null, owned: ReadonlyMap<string, OwnedFaces>): void {
-    const old = this.chunks.get(key);
-    if (old) {
-      this.facesRoot.remove(old.meshes);
-      forgetDrawn(old.meshes);
-      old.meshes.traverse((object) => (object as Mesh).geometry?.dispose());
-      this.chunks.delete(key);
-    }
-    this.shadowsMoved();
-    if (!owners) return;
-    const byLook = new Map<string, { face: FaceLook; shapes: BufferGeometry[] }>();
-    const add = (face: FaceLook, shape: BufferGeometry) => {
-      const look = byLook.get(lookOf(face)) ?? { face, shapes: [] };
-      look.shapes.push(shape);
-      byLook.set(lookOf(face), look);
-    };
-    for (const owner of owners.keys()) {
-      const entry = owned.get(owner)!;
-      for (const wall of entry.walls) {
-        add(wall, wallGeometry(wall));
-        if (wall.gridUrl) {
-          const grid = { pictureUrl: wall.gridUrl, tilePx: 0, glass: false, laidOver: true };
-          add(
-            grid,
-            wallGeometry({ ...wall, tilePx: 0, uvs: wall.gridUvs ?? (wall.tilePx > 0 ? undefined : wall.uvs) })
-          );
-        }
-      }
-      for (const cap of entry.caps) add(cap, capGeometry(cap));
-    }
-    const meshes = new Group();
-    for (const [look, { face, shapes }] of byLook) {
-      const mesh = new Mesh(mergedFaces(shapes), this.sharedLook(look, face));
-      mesh.castShadow = !face.glass && !face.colour && !face.laidOver;
-      mesh.receiveShadow = true;
-      mesh.renderOrder = BLOCKS_ORDER;
-      meshes.add(mesh);
-      for (const shape of shapes) shape.dispose();
-    }
-    this.chunks.set(key, { owners, meshes });
-    this.facesRoot.add(meshes);
-  }
-
-  /** The material every face wearing one picture one way is drawn with, made once. */
-  private sharedLook(look: string, face: FaceLook): MeshBasicNodeMaterial | MeshLambertNodeMaterial {
-    let material = this.looks.get(look);
-    if (!material) {
-      material = this.faceMaterial(face);
-      this.looks.set(look, material);
-    }
-    return material;
-  }
-
-  /** Lays the table's grid over the tops of the blocks that wear it, as it shows on the board. */
-  private placeTopsGrid(): void {
-    if (this.topsGrid) {
-      this.scene.remove(this.topsGrid);
-      this.topsGrid.geometry.dispose();
-      (this.topsGrid.material as MeshBasicNodeMaterial).dispose();
-      this.topsGrid = null;
-    }
-    const grid = this.lastGrid;
-    if (!grid || !this.gridPicture || this.gridded.length === 0) return;
-    this.topsGrid = new Mesh(griddedTops(this.gridded, grid.box, GRID_LIFT_PX), this.gridMaterial(grid.opacity));
-    this.topsGrid.renderOrder = 1;
-    this.topsGrid.visible = grid.opacity > 0;
-    this.scene.add(this.topsGrid);
-  }
-
-  /** The material the grid is drawn with, on the board or on the tops of the blocks: its picture, as opaque as it is shown, laid over the faces. */
-  private gridMaterial(opacity: number): MeshBasicNodeMaterial {
-    const material = new MeshBasicNodeMaterial({
-      map: this.gridPicture,
-      transparent: true,
-      opacity,
-      depthWrite: false,
-      side: DoubleSide,
-      ...LAID_OVER_FACES,
-    });
-    this.veil.cover(material, 'unlit', true);
-    return material;
-  }
-
-  private faceMaterial(face: FaceLook): MeshBasicNodeMaterial | MeshLambertNodeMaterial {
-    return faceMaterialOf(
-      face,
-      (url, tiled) => this.sharedPicture(url, tiled),
-      (material, taking) => this.veil.cover(material, taking, true)
-    );
   }
 
   /**
@@ -1310,7 +840,7 @@ class ThreeTableEngine implements Table3dEngine {
     if (!picture) {
       const shared: Texture = this.picture(url, undefined, {
         judged: true,
-        shadows: () => this.facePictures.has(shared),
+        shadows: () => this.faces.throwsShadowWith(shared),
       });
       picture = shared;
       if (tiled) picture.wrapS = picture.wrapT = RepeatWrapping;
@@ -1368,7 +898,7 @@ class ThreeTableEngine implements Table3dEngine {
       this.loading--;
       takeInReadPicture(picture, longestPx, (worn) => this.movingPictures.redress(worn), came);
       this.changed = true;
-      this.shadowsMoved();
+      this.lights.shadowsMoved();
       this.needsFrame();
     };
     const picture = this.pictures.load(url, settle, undefined, settle);
