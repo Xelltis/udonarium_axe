@@ -1,0 +1,284 @@
+<div class="flex flex-col gap-2.5" data-testid="voice-effects">
+  <div class="flex items-center gap-1.5">
+    <button
+      type="button"
+      class="hover:bg-ui-hover rounded-ui-sm text-ui-text inline-flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0"
+      [attr.aria-label]="'voice.effects.back' | transloco"
+      [title]="'voice.effects.back' | transloco"
+      data-testid="voice-effects-back"
+      (click)="back()"
+    >
+      <i class="material-icons text-[18px]!" aria-hidden="true">chevron_left</i>
+    </button>
+    <span class="flex-1 text-[13px] font-bold">
+      {{ (page() === 'adjust' ? 'voice.effects.custom' : 'voice.effects.title') | transloco }}
+    </span>
+  </div>
+
+  @if (editing(); as character) {
+    <p class="text-ui-accent m-0 text-[11px]" data-testid="voice-effects-editing">
+      {{ 'voice.effects.editing' | transloco: { name: character.name } }}
+    </p>
+  }
+
+  @if (page() === 'choose') {
+    <span class="text-ui-dim text-[11px]">{{ 'voice.effects.presets' | transloco }}</span>
+    <div class="grid grid-cols-4 gap-1.5" role="radiogroup" [attr.aria-label]="'voice.effects.presets' | transloco">
+      @for (name of presets; track name) {
+        <button
+          type="button"
+          role="radio"
+          class="rounded-ui-sm min-w-0 cursor-pointer truncate border border-solid px-1 py-1.5 text-[12px]"
+          [class]="
+            preset() === name
+              ? 'bg-ui-accent-solid border-ui-accent-solid text-white'
+              : 'border-ui-border-panel bg-ui-surface text-ui-text'
+          "
+          [attr.aria-checked]="preset() === name"
+          [attr.data-testid]="'voice-preset-' + name"
+          (click)="choose(name)"
+        >
+          {{ 'voice.effects.preset.' + name | transloco }}
+        </button>
+      }
+      <button
+        type="button"
+        class="rounded-ui-sm col-span-2 min-w-0 cursor-pointer truncate border border-solid px-1 py-1.5 text-[12px]"
+        [class]="
+          preset() === null
+            ? 'bg-ui-accent-solid border-ui-accent-solid text-white'
+            : 'border-ui-border-panel bg-ui-surface text-ui-text'
+        "
+        data-testid="voice-effects-adjust"
+        (click)="page.set('adjust')"
+      >
+        {{ 'voice.effects.adjust' | transloco }}
+      </button>
+    </div>
+
+    <button
+      type="button"
+      class="rounded-ui-sm inline-flex cursor-pointer items-center justify-center gap-1 border border-solid px-2.5 py-1.5 text-[12px]"
+      [class]="
+        call.hearingSelf()
+          ? 'border-ui-accent text-ui-accent bg-ui-accent-bg'
+          : 'border-ui-border-panel bg-ui-surface text-ui-text'
+      "
+      [attr.aria-pressed]="call.hearingSelf()"
+      data-testid="voice-hear-self"
+      (click)="toggleHearing()"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">hearing</i>
+      {{ (call.hearingSelf() ? 'voice.effects.hear.on' : 'voice.effects.hear.off') | transloco }}
+    </button>
+    <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'voice.effects.hearHint' | transloco }}</p>
+
+    <div class="border-ui-border-panel flex flex-col gap-1.5 border-t border-solid pt-2.5">
+      <span class="text-ui-dim text-[11px]">{{ 'voice.effects.bind.label' | transloco }}</span>
+      @if (chosenCharacter(); as chosen) {
+        <div class="flex items-center gap-1.5">
+          <select
+            class="border-ui-border-panel bg-ui-surface text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-1.5 py-1 text-[12px]"
+            [attr.aria-label]="'voice.effects.bind.character' | transloco"
+            data-testid="voice-bind-character"
+            (change)="chooseCharacter($event)"
+          >
+            @for (character of characters(); track character.identifier) {
+              <option [value]="character.identifier" [selected]="character === chosen">{{ character.name }}</option>
+            }
+          </select>
+          <button
+            type="button"
+            class="border-ui-border-panel bg-ui-surface text-ui-text rounded-ui-sm shrink-0 cursor-pointer border border-solid px-2 py-1 text-[12px]"
+            data-testid="voice-bind"
+            (click)="bindChosen()"
+          >
+            {{ 'voice.effects.bind.button' | transloco }}
+          </button>
+        </div>
+      } @else {
+        <p class="text-ui-dim m-0 text-[11px]">{{ 'voice.effects.bind.none' | transloco }}</p>
+      }
+      <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="voice-bindings">
+        @for (binding of bindings(); track binding.character.identifier) {
+          <li class="bg-ui-surface rounded-ui-sm flex min-h-7 items-center gap-1.5 px-1.5">
+            <span class="min-w-0 flex-1 truncate">{{ binding.character.name }}</span>
+            <span class="text-ui-dim shrink-0 text-[11px]">{{ presetLabelOf(binding.voice) | transloco }}</span>
+            <button
+              type="button"
+              class="hover:bg-ui-hover text-ui-dim rounded-ui-sm inline-flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0"
+              [attr.aria-label]="'voice.effects.bind.remove' | transloco: { name: binding.character.name }"
+              [title]="'voice.effects.bind.remove' | transloco: { name: binding.character.name }"
+              [attr.data-testid]="'voice-unbind-' + binding.character.identifier"
+              (click)="unbind(binding)"
+            >
+              <i class="material-icons text-[15px]!" aria-hidden="true">close</i>
+            </button>
+          </li>
+        }
+      </ul>
+      <label class="flex items-center gap-1.5">
+        <span class="text-ui-dim min-w-0 flex-1 text-[11px]">{{ 'voice.effects.bind.others' | transloco }}</span>
+        <select
+          class="border-ui-border-panel bg-ui-surface text-ui-text rounded-ui-sm shrink-0 border border-solid px-1.5 py-1 text-[12px]"
+          [attr.aria-label]="'voice.effects.bind.othersVoice' | transloco"
+          data-testid="voice-own-voice"
+          (change)="chooseOwn($event)"
+        >
+          @for (name of presets; track name) {
+            <option [value]="name" [selected]="ownPreset() === name">
+              {{ 'voice.effects.preset.' + name | transloco }}
+            </option>
+          }
+          @if (ownPreset() === null) {
+            <option value="" selected>{{ 'voice.effects.custom' | transloco }}</option>
+          }
+        </select>
+      </label>
+      <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'voice.effects.bind.hint' | transloco }}</p>
+    </div>
+  } @else {
+    <div class="flex flex-col gap-2.5" data-testid="voice-adjust">
+      <label class="flex items-center gap-2">
+        <span class="w-16 shrink-0">{{ 'voice.effects.pitch' | transloco }}</span>
+        <input
+          type="range"
+          class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
+          min="-12"
+          max="12"
+          step="1"
+          [value]="voice().pitch"
+          data-testid="voice-adjust-pitch"
+          (input)="onSlider('pitch', $event)"
+        />
+        <span class="text-ui-dim w-14 shrink-0 text-right text-[11px]">
+          {{ 'voice.effects.semitones' | transloco: { value: signedLabel(voice().pitch) } }}
+        </span>
+      </label>
+      <label class="flex items-center gap-2">
+        <span class="w-16 shrink-0">{{ 'voice.effects.body' | transloco }}</span>
+        <input
+          type="range"
+          class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
+          min="-6"
+          max="6"
+          step="1"
+          [value]="voice().body"
+          data-testid="voice-adjust-body"
+          (input)="onSlider('body', $event)"
+        />
+        <span class="text-ui-dim w-14 shrink-0 text-right text-[11px]">{{ signedLabel(voice().body) }}</span>
+      </label>
+      <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'voice.effects.bodyHint' | transloco }}</p>
+      <label class="flex items-center gap-2">
+        <span class="w-16 shrink-0">{{ 'voice.effects.robot' | transloco }}</span>
+        <input
+          type="range"
+          class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
+          min="0"
+          max="100"
+          step="10"
+          [value]="voice().robot"
+          data-testid="voice-adjust-robot"
+          (input)="onSlider('robot', $event)"
+        />
+        <span class="text-ui-dim w-14 shrink-0 text-right text-[11px]">{{ voice().robot }}%</span>
+      </label>
+      <div class="flex items-center gap-2">
+        <span class="w-16 shrink-0">{{ 'voice.effects.band' | transloco }}</span>
+        <div
+          class="border-ui-border-panel rounded-ui-sm flex flex-1 overflow-hidden border border-solid"
+          role="radiogroup"
+          [attr.aria-label]="'voice.effects.band' | transloco"
+        >
+          @for (band of bands; track band) {
+            <button
+              type="button"
+              role="radio"
+              class="flex-1 cursor-pointer border-none p-1 text-[11px]"
+              [class]="voice().band === band ? 'bg-ui-accent-solid text-white' : 'text-ui-text bg-transparent'"
+              [attr.aria-checked]="voice().band === band"
+              [attr.data-testid]="'voice-band-' + band"
+              (click)="setBand(band)"
+            >
+              {{ 'voice.effects.bands.' + band | transloco }}
+            </button>
+          }
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="w-16 shrink-0">{{ 'voice.effects.space' | transloco }}</span>
+        <div
+          class="border-ui-border-panel rounded-ui-sm flex flex-1 overflow-hidden border border-solid"
+          role="radiogroup"
+          [attr.aria-label]="'voice.effects.space' | transloco"
+        >
+          @for (space of spaces; track space) {
+            <button
+              type="button"
+              role="radio"
+              class="flex-1 cursor-pointer border-none p-1 text-[11px]"
+              [class]="voice().space === space ? 'bg-ui-accent-solid text-white' : 'text-ui-text bg-transparent'"
+              [attr.aria-checked]="voice().space === space"
+              [attr.data-testid]="'voice-space-' + space"
+              (click)="setSpace(space)"
+            >
+              {{ 'voice.effects.spaces.' + space | transloco }}
+            </button>
+          }
+        </div>
+      </div>
+      <label class="flex items-center gap-2">
+        <span class="w-16 shrink-0">{{ 'voice.effects.echo' | transloco }}</span>
+        <input
+          type="range"
+          class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
+          min="0"
+          max="100"
+          step="10"
+          [value]="voice().echo"
+          data-testid="voice-adjust-echo"
+          (input)="onSlider('echo', $event)"
+        />
+        <span class="text-ui-dim w-14 shrink-0 text-right text-[11px]">
+          {{ voice().echo === 0 ? ('voice.effects.echoNone' | transloco) : voice().echo + '%' }}
+        </span>
+      </label>
+      <label class="flex items-center gap-2">
+        <span class="text-ui-dim w-16 shrink-0 pl-2.5 text-[11px]">{{ 'voice.effects.echoDelay' | transloco }}</span>
+        <input
+          type="range"
+          class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-40"
+          min="100"
+          max="800"
+          step="50"
+          [value]="voice().echoDelay"
+          [disabled]="voice().echo === 0"
+          data-testid="voice-adjust-echo-delay"
+          (input)="onSlider('echoDelay', $event)"
+        />
+        <span class="text-ui-dim w-14 shrink-0 text-right text-[11px]">
+          {{ 'voice.effects.seconds' | transloco: { value: voice().echoDelay / 1000 } }}
+        </span>
+      </label>
+      <div class="border-ui-border-panel flex gap-1.5 border-t border-solid pt-2.5">
+        <button
+          type="button"
+          class="border-ui-border-panel bg-ui-surface text-ui-text rounded-ui-sm flex-1 cursor-pointer border border-solid px-2 py-1.5 text-[12px]"
+          data-testid="voice-adjust-reset"
+          (click)="reset()"
+        >
+          {{ 'voice.effects.reset' | transloco }}
+        </button>
+        <button
+          type="button"
+          class="border-ui-border-panel bg-ui-surface text-ui-text rounded-ui-sm flex-1 cursor-pointer border border-solid px-2 py-1.5 text-[12px]"
+          data-testid="voice-adjust-from-preset"
+          (click)="page.set('choose')"
+        >
+          {{ 'voice.effects.fromPreset' | transloco }}
+        </button>
+      </div>
+    </div>
+  }
+</div>

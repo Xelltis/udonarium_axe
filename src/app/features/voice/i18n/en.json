@@ -77,6 +77,66 @@
     "unavailable": "Voice calls are not available in this room.",
     "transport": "The voices could not be connected."
   },
+  "effects": {
+    "title": "Voice effects",
+    "open": "Open the voice effects",
+    "back": "Back",
+    "presets": "Ready-made voices",
+    "editing": "Changes the voice bound to {{name}}",
+    "preset": {
+      "plain": "As it is",
+      "high": "Higher",
+      "low": "Lower",
+      "giant": "Giant",
+      "fairy": "Fairy",
+      "robot": "Robot",
+      "radio": "Radio",
+      "phone": "Phone",
+      "cave": "Cave",
+      "echo": "Echo"
+    },
+    "custom": "Adjusted",
+    "adjust": "Adjust…",
+    "hear": {
+      "on": "Hear my voice (on)",
+      "off": "Hear my voice (off)"
+    },
+    "hearHint": "Use earphones: through speakers your voice comes back into the microphone. You can try it before joining the call.",
+    "bind": {
+      "label": "Bind to a character",
+      "character": "Character to bind to",
+      "button": "Bind this voice",
+      "remove": "Take the voice off {{name}}",
+      "others": "Characters with none bound, and your name",
+      "othersVoice": "The voice for characters with none bound, and for your name",
+      "none": "No characters",
+      "hint": "Choose a character in the chat to switch to the voice bound to it. Bound voices are kept in the room's save."
+    },
+    "pitch": "Pitch",
+    "semitones": "{{value}} st",
+    "body": "Body",
+    "bodyHint": "Body moves apart from pitch, so a raised voice does not sound sped up.",
+    "robot": "Robot",
+    "band": "Band",
+    "bands": {
+      "none": "None",
+      "phone": "Phone",
+      "radio": "Radio"
+    },
+    "space": "Space",
+    "spaces": {
+      "none": "None",
+      "room": "Room",
+      "hall": "Hall",
+      "cave": "Cave"
+    },
+    "echo": "Echo",
+    "echoNone": "None",
+    "echoDelay": "Delay",
+    "seconds": "{{value}} s",
+    "reset": "Start over",
+    "fromPreset": "Start from a ready-made voice"
+  },
   "guide": {
     "name": "Voice call",
     "summary": "Talk with the people in the room by voice. Guests only listen.",

@@ -1,12 +1,16 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
+import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
 import { type VoiceMember, VoiceRosterService } from '@axe/application/voice/voice-roster.service';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
 import { listMicrophones, type MicrophoneDevice } from '@axe/core/voice/microphone';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { presetOf } from '@axe/domain/voice/voice-effect';
 import { mayVoiceSpeak } from '@axe/domain/voice/voice-seat';
 import { voicePersonOf, type VoicePersonSetting, type VoiceTalkMode } from '@axe/domain/voice/voice-settings';
+import { VoiceEffectsComponent } from '@axe/features/voice/voice-effects/voice-effects.component';
 import { VoiceFaceComponent } from '@axe/features/voice/voice-face/voice-face.component';
 import { keyCapLabel } from '@axe/features/voice/voice-keys';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -20,19 +24,22 @@ type Cleaning = 'echoCancellation' | 'noiseSuppression' | 'autoGainControl';
  * the microphone's settings.
  *
  * The same panel serves every seat: out of the call it lists who is in and offers to join; a guest
- * in the call only listens; a player or the game master has the microphone and the ways of talking.
+ * in the call only listens; a player or the game master has the microphone and the ways of talking,
+ * and opens what is done to their voice (see `VoiceEffectsComponent`) in the panel's place, in the
+ * call or before joining it.
  */
 @Component({
   selector: 'voice-panel',
   templateUrl: './voice-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, VoiceFaceComponent],
+  imports: [NgTemplateOutlet, TranslocoModule, VoiceEffectsComponent, VoiceFaceComponent],
   host: { class: 'block h-full' },
 })
 export class VoicePanelComponent {
   protected readonly call = inject(VoiceCallService);
   private readonly roster = inject(VoiceRosterService);
   private readonly settingsService = inject(VoiceSettingsService);
+  private readonly choice = inject(VoiceChoiceService);
   private readonly objectChange = inject(ObjectChangeService);
 
   protected readonly settings = this.settingsService.settings;
@@ -47,6 +54,14 @@ export class VoicePanelComponent {
     return cursor ? mayVoiceSpeak(cursor.role) : false;
   });
   protected readonly settingsOpen = signal(false);
+  /** Whether the panel shows what is done to the voice in place of the call. */
+  protected readonly effectsOpen = signal(false);
+  /** The ready-made voice in effect, or null for one adjusted by hand. */
+  protected readonly voicePreset = computed(() => presetOf(this.choice.voice()));
+  protected readonly voiceLabel = computed(() => {
+    const preset = this.voicePreset();
+    return preset ? `voice.effects.preset.${preset}` : 'voice.effects.custom';
+  });
   protected readonly microphones = signal<MicrophoneDevice[]>([]);
   /** Whether the next key pressed becomes the key to talk. */
   protected readonly choosingKey = signal(false);

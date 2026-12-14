@@ -1,11 +1,13 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
+import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { presetVoice } from '@axe/domain/voice/voice-effect';
 import { VoicePanelComponent } from '@axe/features/voice/voice-panel/voice-panel.component';
 import { installVoiceWords } from '@axe/features/voice/voice-words';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -22,6 +24,7 @@ function fakeCall() {
     ownMeter: signal(0),
     speaking: signal<ReadonlySet<string>>(new Set()),
     trouble: signal<string | null>(null),
+    hearingSelf: signal(false),
     join: vi.fn(async () => undefined),
     leave: vi.fn(async () => undefined),
     setMicrophoneOn: vi.fn(async () => undefined),
@@ -33,6 +36,7 @@ function fakeCall() {
     setMicrophoneSettings: vi.fn(async () => undefined),
     setPersonVolume: vi.fn(),
     setPersonMuted: vi.fn(),
+    setHearingSelf: vi.fn(async () => undefined),
   };
 }
 
@@ -261,5 +265,45 @@ describe('VoicePanelComponent', () => {
     await open();
 
     expect(byTestId('voice-recording')!.textContent).toContain('ゆうが声を記録中');
+  });
+
+  describe('what is done to the voice', () => {
+    it('opens in the panel’s place for a player in the call, and goes back', async () => {
+      await open(PeerRole.Player, 'on');
+      call.phase.set('in');
+      await settle();
+      expect(byTestId('voice-effects-chip')!.textContent!.trim()).toBe('そのまま');
+
+      byTestId('voice-effects-open')!.click();
+      await settle();
+      expect(byTestId('voice-effects')).not.toBeNull();
+      expect(byTestId('voice-microphone')).toBeNull();
+
+      byTestId('voice-effects-back')!.click();
+      await settle();
+      expect(byTestId('voice-effects')).toBeNull();
+      expect(byTestId('voice-microphone')).not.toBeNull();
+    });
+
+    it('is offered to a player before joining, so the voice can be tried', async () => {
+      await open();
+
+      expect(byTestId('voice-effects-open')).not.toBeNull();
+    });
+
+    it('is not offered to a guest, who only listens', async () => {
+      await open(PeerRole.Guest);
+
+      expect(byTestId('voice-effects-open')).toBeNull();
+    });
+
+    it('names the voice chosen on its row', async () => {
+      await open();
+
+      TestBed.inject(VoiceChoiceService).setOwnVoice(presetVoice('robot'));
+      await settle();
+
+      expect(byTestId('voice-effects-chip')!.textContent!.trim()).toBe('ロボット');
+    });
   });
 });
