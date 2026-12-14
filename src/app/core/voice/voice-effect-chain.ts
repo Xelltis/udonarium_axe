@@ -18,6 +18,8 @@ export const VOICE_CHAIN_FADE_S = 0.05;
 const RING_HZ = 50;
 /** How long a voice's sound is kept ringing after the fade before it is let go, in milliseconds. */
 const LET_GO_MS = 150;
+/** How hard a radio's voice is overdriven: its loud peaks rounded off, its quiet sounds left as they are. */
+const RADIO_DRIVE = 3;
 
 /**
  * Makes the node that moves a sound's pitch and formants in an audio context, loading what it runs
@@ -195,10 +197,10 @@ export class VoiceEffectChain {
       return presence;
     }
     const shaper = this.context.createWaveShaper();
-    shaper.curve = softClip(6);
+    shaper.curve = softClip(RADIO_DRIVE);
     shaper.oversample = '2x';
     stage.nodes.push(shaper);
-    const level = this.gain(stage, 0.7);
+    const level = this.gain(stage, Math.tanh(RADIO_DRIVE) / RADIO_DRIVE);
     high.connect(shaper);
     shaper.connect(presence);
     presence.connect(level);
@@ -275,7 +277,10 @@ function letShifterGo(shifter: AudioWorkletNode): void {
   shifter.disconnect();
 }
 
-/** A curve that rounds the loud peaks off, harder the higher the drive, as an overdriven radio does. */
+/**
+ * A curve that rounds the loud peaks off, harder the higher the drive, as an overdriven radio does;
+ * it raises quiet sounds by the drive over `tanh(drive)`, which the gain after it takes back.
+ */
 function softClip(drive: number): Float32Array<ArrayBuffer> {
   const points = 1024;
   const curve = new Float32Array(points);

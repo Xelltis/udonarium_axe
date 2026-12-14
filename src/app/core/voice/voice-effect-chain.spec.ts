@@ -185,6 +185,22 @@ describe('the chain of effects done to a voice', () => {
     expect(reaches(input, shaper) && reaches(shaper, output)).toBe(true);
   });
 
+  it('overdrives a radio’s voice only on its loud peaks, its quiet sounds going out at their own level', async () => {
+    const { audio, chain } = setUp();
+
+    await chain.apply(plan({ band: 'radio' }));
+    const curve = audio.of('shaper')[0].curve as Float32Array;
+    const middle = (curve.length - 1) / 2;
+    const slope = (curve[Math.ceil(middle)] - curve[Math.floor(middle)]) / (2 / (curve.length - 1));
+    const level = audio.of('gain').find((node) => {
+      const value = (node.gain as FakeParam).value;
+      return value > 0 && value < 1;
+    })!;
+
+    expect(slope * (level.gain as FakeParam).value).toBeCloseTo(1, 1);
+    expect(curve.at(-1)! * (level.gain as FakeParam).value).toBeLessThan(0.5);
+  });
+
   it('rings the voice in a space as long as asked, beside the voice as it came', async () => {
     const { audio, input, output, chain } = setUp();
 
