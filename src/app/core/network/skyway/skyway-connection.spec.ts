@@ -4,6 +4,7 @@ import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import { PeerLink } from '@axe/core/network/peer-link';
 import { PeerReconnectScheduler } from '@axe/core/network/peer-reconnect-scheduler';
 import { CONNECT_DEADLINE_MS, SkyWayConnection } from '@axe/core/network/skyway/skyway-connection';
+import { SkyWayVoiceTransport } from '@axe/core/network/skyway/skyway-voice';
 import { decompressAsync } from '@axe/core/util/compress';
 import * as MessagePack from '@axe/core/util/message-pack';
 import { PERF_INBOUND_DRAIN, perfCounters } from '@axe/core/util/perf-counters';
@@ -89,6 +90,13 @@ describe('SkyWayConnection', () => {
     const conn = new SkyWayConnection();
     expect(conn.callback).toBeDefined();
     expect(conn.bandwidthUsage).toBe(0);
+  });
+
+  it("opens the room's voices beside its data, in builds made with the voice call", async () => {
+    const transport = await new SkyWayConnection().openVoice();
+
+    expect(transport).toBeInstanceOf(SkyWayVoiceTransport);
+    await transport.close();
   });
 
   describe('opening', () => {

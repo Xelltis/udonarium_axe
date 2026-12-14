@@ -76,6 +76,7 @@ class FakeMixer {
 }
 
 class FakeTransport implements VoiceTransport {
+  onRenewed: (() => void) | null = null;
   readonly sent: MediaStreamTrack[] = [];
   readonly received: [string, string][] = [];
   readonly stoppedReceiving: string[] = [];
@@ -503,6 +504,27 @@ describe('VoiceCallService', () => {
       expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.voiceCall) ?? '{}').people).toEqual({
         'user-a': { volume: 150, muted: true },
       });
+    });
+
+    it('sends again and takes every voice in again once the link is made anew', async () => {
+      const a = seat('peer-a', 'user-a', 'on');
+      a.voiceTrack = 'pub-a';
+      transport.streams.set('peer-a', fakeStream().stream);
+      await service.join();
+      await settle();
+      const before = mixer.voices.get('peer-a')?.stream;
+      transport.streams.set('peer-a', fakeStream().stream);
+
+      transport.onRenewed?.();
+      await settle();
+
+      expect(transport.sent).toEqual([microphones[0], microphones[0]]);
+      expect(me().voiceTrack).toBe('ref-2');
+      expect(transport.received).toEqual([
+        ['peer-a', 'pub-a'],
+        ['peer-a', 'pub-a'],
+      ]);
+      expect(mixer.voices.get('peer-a')?.stream).not.toBe(before);
     });
 
     it('hears none of the others while deafened', async () => {

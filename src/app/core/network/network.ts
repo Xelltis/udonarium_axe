@@ -6,6 +6,7 @@ import { IRoomInfo } from '@axe/core/network/room-info';
 import { CreateRoomResponse, InviteMessage, ServerRole } from '@axe/core/network/server/server-protocol';
 import { Transport, transportOf } from '@axe/core/network/transport';
 import { setZeroTimeout } from '@axe/core/util/zero-timeout';
+import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 
 type QueueItem = { data: unknown; sendTo: string | undefined; turn: number };
 type ConnectionClass = new (...args: never[]) => Connection;
@@ -161,6 +162,13 @@ export class Network {
   /** Asks the room server when it last heard from each of the others; nothing with SkyWay. */
   static askSeen(): void {
     Network.instance.askSeen();
+  }
+  /**
+   * Opens the way the voice call's voices travel in the room this seat is in, or null where the
+   * connection has none: without a connection, or in builds made without the voice call.
+   */
+  static openVoice(): Promise<VoiceTransport> | null {
+    return Network.instance.openVoice();
   }
   /** When the room server last heard from that member, by this clock; null with SkyWay or before it has said. */
   static heardAt(peerId: string): number | null {
@@ -366,6 +374,10 @@ export class Network {
 
   watchLink(closely: boolean): void {
     this.connection?.watchLink?.(closely);
+  }
+
+  openVoice(): Promise<VoiceTransport> | null {
+    return this.connection?.openVoice?.() ?? null;
   }
 
   askSeen(): void {

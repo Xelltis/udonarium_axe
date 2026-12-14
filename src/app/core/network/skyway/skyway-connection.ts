@@ -15,6 +15,7 @@ import { decompressAsync } from '@axe/core/util/compress';
 import * as MessagePack from '@axe/core/util/message-pack';
 import { PERF_INBOUND_DRAIN, perfCounters } from '@axe/core/util/perf-counters';
 import { waitZeroTimeout } from '@axe/core/util/zero-timeout';
+import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 
 type PeerId = string;
 
@@ -126,6 +127,15 @@ export class SkyWayConnection implements Connection {
   /** Takes the backend URL from the app config; token requests on the next open go there. */
   configure(config: Record<string, unknown>) {
     this.skyWay.url = readBackendUrl(config);
+  }
+
+  /** The room's voices carried beside its data; loaded only by builds made with the voice call. */
+  async openVoice(): Promise<VoiceTransport> {
+    if (AXE_EXPERIMENTAL_VOICE) {
+      const { SkyWayVoiceTransport } = await import('@axe/core/network/skyway/skyway-voice');
+      return new SkyWayVoiceTransport(this.skyWay);
+    }
+    throw new Error('voice call not built in');
   }
 
   /** Opens a session in no room, as the given user or a new one; callback reports the result. */

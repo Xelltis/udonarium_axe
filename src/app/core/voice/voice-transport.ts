@@ -20,4 +20,9 @@ export interface VoiceTransport {
   stopReceiving(peerId: string): Promise<void>;
   /** Lets everything go, as the seat leaves the call. */
   close(): Promise<void>;
+  /**
+   * Called when what was sent and taken in has gone with a link the room made anew, as when the seat
+   * had to join its room again: the call sends its track again and takes the others in again.
+   */
+  onRenewed: (() => void) | null;
 }

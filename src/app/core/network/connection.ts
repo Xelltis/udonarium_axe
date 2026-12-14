@@ -7,6 +7,7 @@ import {
   InviteMessage,
   ServerRole,
 } from '@axe/core/network/server/server-protocol';
+import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 
 /**
  * Where a dropped link stands: being tried again, back, given up on, or back on a new link the room
@@ -153,4 +154,9 @@ export interface Connection {
   heardAt?(peerId: string): number | null;
   /** When the room server last said when it heard from the others, by this clock, or null before it has. */
   readonly seenAnsweredAt?: number | null;
+  /**
+   * Opens the way the voice call's voices travel in the room this seat is in. Only builds made with
+   * the voice call have it; it fails where the seat is in no room.
+   */
+  openVoice?(): Promise<VoiceTransport>;
 }

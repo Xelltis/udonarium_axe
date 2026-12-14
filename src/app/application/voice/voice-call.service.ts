@@ -178,6 +178,7 @@ export class VoiceCallService {
       unlisten: [],
     };
     this.session = session;
+    transport.onRenewed = () => this.renew(session);
     if (mayVoiceSpeak(cursor.role)) {
       await this.inTurn(session, async () => {
         if (await this.openMicrophone(session)) await this.sendMicrophone(session);
@@ -440,6 +441,18 @@ export class VoiceCallService {
       });
     }
     if (next !== session.seat || cursor.voice !== next) this.writeSeat(session, next);
+  }
+
+  /** The link the voices went by was made anew: sends the track again and takes every voice in again. */
+  private renew(session: Session): void {
+    if (this.session !== session) return;
+    for (const peerId of [...session.receiving.keys()]) {
+      session.mixer.remove(peerId);
+      session.heard.delete(peerId);
+    }
+    session.receiving.clear();
+    void this.inTurn(session, () => this.sendMicrophone(session));
+    this.follow();
   }
 
   private async receive(session: Session, peerId: string, trackRef: string, userId: string): Promise<void> {
