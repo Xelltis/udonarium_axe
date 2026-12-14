@@ -49,13 +49,17 @@ export interface BoardPicturesHost {
 /**
  * The pictures on a board: stuck on from a file or the clipboard, and trimmed or put back whole.
  *
- * Every picture is measured before it goes down or is cut, so it is never stuck up squashed.
+ * Every picture is measured before it goes down or is cut, so it is never stuck up squashed. The
+ * file picker is opened through the editor's own dialogs, handed in, so it comes up in the window
+ * the editor stands in.
  */
 export class BoardPictures {
-  private readonly modalService = inject(ModalService);
   private readonly imageStorage = inject(ImageStorage);
 
-  constructor(private readonly host: BoardPicturesHost) {}
+  constructor(
+    private readonly host: BoardPicturesHost,
+    private readonly modalService: ModalService
+  ) {}
 
   /** The window over the picture being trimmed, in the picture's own drawn pixels. */
   readonly trimming = signal<MarkBox | null>(null);

@@ -17,6 +17,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
+import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -147,6 +148,7 @@ const TURN_STEP = 15;
   ],
 })
 export class WhiteBoardEditorComponent {
+  private readonly modalService = inject(ModalService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -488,18 +490,21 @@ export class WhiteBoardEditorComponent {
   }
 
   /** The pictures on the board: stuck on from a file or the clipboard, and trimmed. */
-  private readonly pictures = new BoardPictures({
-    scene: () => this.scene,
-    revision: () => this.revision(),
-    selected: () => this.selected(),
-    activeLayerId: () => this.activeLayerId(),
-    sheetWidth: () => this.sceneWidth(),
-    sheetHeight: () => this.sceneHeight(),
-    hold: (marks) => this.hold(marks),
-    pickSelect: () => this.tool.set('select'),
-    touched: () => this.touched(),
-    redraw: () => void this.redraw(),
-  });
+  private readonly pictures = new BoardPictures(
+    {
+      scene: () => this.scene,
+      revision: () => this.revision(),
+      selected: () => this.selected(),
+      activeLayerId: () => this.activeLayerId(),
+      sheetWidth: () => this.sceneWidth(),
+      sheetHeight: () => this.sceneHeight(),
+      hold: (marks) => this.hold(marks),
+      pickSelect: () => this.tool.set('select'),
+      touched: () => this.touched(),
+      redraw: () => void this.redraw(),
+    },
+    this.modalService
+  );
 
   /** The window over the picture being trimmed, in the picture's own drawn pixels. */
   readonly trimming = this.pictures.trimming;

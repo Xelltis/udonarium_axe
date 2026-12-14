@@ -22,6 +22,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -121,6 +122,7 @@ export class ChatMessageComponent {
   private readonly systemAvatarMenu = inject(SystemAvatarMenuService);
   private readonly chatPrefs = inject(ChatPreferencesService);
   private readonly contextMenuService = inject(ContextMenuService);
+  private readonly confirm = inject(ConfirmService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly viewport = inject(ViewportService);
   private readonly panels = inject(PanelService);
@@ -152,10 +154,13 @@ export class ChatMessageComponent {
   });
 
   /** What can be done with the line, from its toolbar and its menu. */
-  private readonly acts = new ChatLineActs({
-    message: () => this.chatMessageInput(),
-    readOnly: () => this.readOnly(),
-  });
+  private readonly acts = new ChatLineActs(
+    {
+      message: () => this.chatMessageInput(),
+      readOnly: () => this.readOnly(),
+    },
+    this.confirm
+  );
 
   /** Whether the pencil is offered on this line. */
   get canChange(): boolean {

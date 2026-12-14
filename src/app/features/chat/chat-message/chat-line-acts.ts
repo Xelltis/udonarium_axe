@@ -53,7 +53,8 @@ export interface ChatLineActsHost {
  * another tab, lay it on the table as a note, run it in the ticker, set it as the tab's number to
  * beat, show a kept-back roll and take back a reset it reports.
  *
- * Made where services can be injected, as the line's component makes its fields.
+ * Made where services can be injected, as the line's component makes its fields. The questions it
+ * asks go through the component's own, handed in, so they come up in the window the line stands in.
  */
 export class ChatLineActs {
   private readonly chatMessageService = inject(ChatMessageService);
@@ -73,12 +74,14 @@ export class ChatLineActs {
   private readonly tabletopService = inject(TabletopService);
   private readonly tabletopActions = inject(TabletopActionService);
   private readonly tabletopDisplay = inject(TabletopDisplayService);
-  private readonly confirm = inject(ConfirmService);
   private readonly reactions = inject(ChatReactionService);
   private readonly stampPicker = inject(StampPickerService);
   private readonly stampRules = inject(StampRulesService);
 
-  constructor(private readonly host: ChatLineActsHost) {}
+  constructor(
+    private readonly host: ChatLineActsHost,
+    private readonly confirm: ConfirmService
+  ) {}
 
   /** The line, as the host reads it. */
   private get chatMessage(): ChatMessage {
