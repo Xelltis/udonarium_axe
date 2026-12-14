@@ -30,3 +30,15 @@ export function roundedRectPath(
   ctx.roundRect(x, y, width, height, Math.min(radius, width / 2, height / 2));
   return true;
 }
+
+/**
+ * How far a length on the table reaches on the screen, where the drawing now stands.
+ *
+ * A canvas measures its shadows on the screen whatever it has been scaled by, so a shadow sized
+ * in table units has to be carried out to the screen by hand. Left in table units it would
+ * shrink as the camera closes in and swell as it pulls away.
+ */
+export function onScreen(ctx: ReplayFrameCanvas, units: number): number {
+  const { a, b } = ctx.getTransform();
+  return units * Math.hypot(a, b);
+}
