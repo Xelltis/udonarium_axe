@@ -22,6 +22,7 @@ import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { capturePointer } from '@axe/core/input/pointer-capture';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { generateUuid } from '@axe/core/util/uuid';
 import { ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
 import { SceneHistory } from '@axe/domain/map-editor/history';
 import {
@@ -37,6 +38,7 @@ import { addShape, addText, updateText } from '@axe/domain/map-editor/scene-ops'
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
+import { boardPasteOf, leaveCopyMark } from '@axe/features/tabletop/white-board/white-board-clipboard';
 import { BoardGesture } from '@axe/features/tabletop/white-board/white-board-gesture';
 import { BoardKeeper } from '@axe/features/tabletop/white-board/white-board-keeper';
 import {
@@ -254,6 +256,7 @@ export class WhiteBoardEditorComponent {
 
   private history = new SceneHistory(createBoardScene(4, 3, 50));
   private clipboard: MarkRef[] = [];
+  private readonly copiedBy = generateUuid();
   private keepingShape = false;
   private retyping: MarkRef | null = null;
   private board: WhiteBoard | null = null;
@@ -777,12 +780,6 @@ export class WhiteBoardEditorComponent {
       case 'duplicate':
         this.duplicateSelected();
         break;
-      case 'copy':
-        this.copySelected();
-        break;
-      case 'paste':
-        this.pasteCopied();
-        break;
       case 'bringForward':
         this.bringForward();
         break;
@@ -872,9 +869,31 @@ export class WhiteBoardEditorComponent {
     this.touched();
   }
 
-  /** A picture on the clipboard is stuck straight onto the sheet. */
+  /**
+   * The marks held are copied, and the clipboard is left saying this editor copied them last.
+   *
+   * Words being typed are copied by the box they are typed in. With nothing held, nothing is left
+   * to paste here, but the clipboard keeps whatever it held.
+   */
+  protected onCopy(event: ClipboardEvent): void {
+    if (isTypingKey(event.target, false)) return;
+    this.copySelected();
+    if (this.clipboard.length < 1 || !leaveCopyMark(event.clipboardData, this.copiedBy)) return;
+    event.preventDefault();
+  }
+
+  /**
+   * Pastes whatever was copied last, as far as the board can: the marks copied here, or a
+   * picture copied anywhere since. Words typed into a field are left to that field, though a
+   * picture pasted there still lands on the sheet.
+   */
   protected onPaste(event: ClipboardEvent): Promise<void> {
-    return this.pictures.paste(event);
+    if (isTypingKey(event.target, false) || boardPasteOf(event.clipboardData, this.copiedBy) === 'pictures') {
+      return this.pictures.paste(event);
+    }
+    event.preventDefault();
+    this.pasteCopied();
+    return Promise.resolve();
   }
 
   /** The board as a picture, for anyone who wants it in a deck rather than on the table. */

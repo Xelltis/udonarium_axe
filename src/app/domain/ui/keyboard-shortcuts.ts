@@ -229,15 +229,10 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('whiteBoard', 'zoomFit', [['Ctrl', '9']], { probe: { key: '9', ctrl: true, command: 'zoomFit' } }),
   line('whiteBoard', 'selectAll', [['Ctrl', 'A']], { probe: { key: 'a', ctrl: true, command: 'selectAll' } }),
   line('whiteBoard', 'duplicate', [['Ctrl', 'D']], { probe: { key: 'd', ctrl: true, command: 'duplicate' } }),
-  line(
-    'whiteBoard',
-    'copyPaste',
-    [
-      ['Ctrl', 'C'],
-      ['Ctrl', 'V'],
-    ],
-    { probe: { key: 'c', ctrl: true, command: 'copy' } }
-  ),
+  line('whiteBoard', 'copyPaste', [
+    ['Ctrl', 'C'],
+    ['Ctrl', 'V'],
+  ]),
   line(
     'whiteBoard',
     'order',

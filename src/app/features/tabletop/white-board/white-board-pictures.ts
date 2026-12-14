@@ -3,6 +3,7 @@ import { ModalService } from '@axe/application/ui/modal.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { MapScene } from '@axe/domain/map-editor/scene';
 import { addImage } from '@axe/domain/map-editor/scene-ops';
+import { picturesOn } from '@axe/features/tabletop/white-board/white-board-clipboard';
 import {
   BoardPoint,
   boxOf,
@@ -107,7 +108,7 @@ export class BoardPictures {
    * out to a file, saving it, and coming back through a picker is not.
    */
   async paste(event: ClipboardEvent): Promise<void> {
-    const files = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith('image/'));
+    const files = picturesOn(event.clipboardData);
     if (files.length < 1) return;
     event.preventDefault();
     const stuck: MarkRef[] = [];

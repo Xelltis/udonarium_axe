@@ -13,8 +13,6 @@ export type BoardCommand =
   | 'zoomFit'
   | 'selectAll'
   | 'duplicate'
-  | 'copy'
-  | 'paste'
   | 'bringForward'
   | 'sendBackward';
 
@@ -47,8 +45,6 @@ const CHORDS: Readonly<Record<string, BoardCommand>> = {
   '9': 'zoomFit',
   a: 'selectAll',
   d: 'duplicate',
-  c: 'copy',
-  v: 'paste',
   ']': 'bringForward',
   '[': 'sendBackward',
 };
@@ -58,7 +54,8 @@ const CHORDS: Readonly<Record<string, BoardCommand>> = {
  *
  * Space starts panning, Ctrl/Cmd+Z undoes (redoes with Shift) and Ctrl/Cmd+Y redoes. While a path is
  * being laid, Enter finishes it and Escape drops it. Delete or Backspace removes the selection. Other
- * Ctrl/Cmd chords zoom, select all, duplicate, copy, paste and restack; a plain letter picks a tool.
+ * Ctrl/Cmd chords zoom, select all, duplicate and restack; a plain letter picks a tool. Copy and paste
+ * are left to the browser, whose clipboard is what says which copy is the last.
  */
 export function boardKeyDown(key: string, context: BoardKeyContext): BoardKeyAction | null {
   if (key === ' ') return { command: 'panStart' };
