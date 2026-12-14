@@ -17,6 +17,9 @@ export interface VoiceShiftOptions {
   readonly body: number;
 }
 
+/** What the processor is told as it runs: to move the voice another way, or to stop for good. */
+export type VoiceShifterMessage = VoiceShiftOptions | { readonly stop: true };
+
 declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
@@ -30,19 +33,23 @@ declare const sampleRate: number;
 function defineProcessor(Shifter: typeof VoicePitchShifter, name: string, frame: number, overlap: number): void {
   class VoiceEffectsProcessor extends AudioWorkletProcessor {
     private readonly shifter: VoicePitchShifter;
+    private running = true;
 
     constructor(options: { processorOptions?: VoiceShiftOptions }) {
       super();
       this.shifter = new Shifter(frame, overlap, sampleRate);
       this.shifter.setShift(options.processorOptions?.pitch ?? 0, options.processorOptions?.body ?? 0);
-      this.port.onmessage = (event: MessageEvent<VoiceShiftOptions>) =>
-        this.shifter.setShift(event.data.pitch, event.data.body);
+      this.port.onmessage = (event: MessageEvent<VoiceShifterMessage>) => {
+        const message = event.data;
+        if ('stop' in message) this.running = false;
+        else this.shifter.setShift(message.pitch, message.body);
+      };
     }
 
     process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
       const output = outputs[0]?.[0];
       if (output) this.shifter.process(inputs[0]?.[0], output);
-      return true;
+      return this.running;
     }
   }
   registerProcessor(name, VoiceEffectsProcessor);

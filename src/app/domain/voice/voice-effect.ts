@@ -1,3 +1,5 @@
+import type { VoiceChainPlan, VoiceChainReverb } from '@axe/core/voice/voice-effect-chain';
+
 /** A band the voice is narrowed to, as a telephone or a radio passes it. */
 export type VoiceBand = 'none' | 'phone' | 'radio';
 
@@ -108,6 +110,29 @@ export function sameVoice(a: VoiceEffect, b: VoiceEffect): boolean {
     a.echo === b.echo &&
     (a.echo === 0 || a.echoDelay === b.echoDelay)
   );
+}
+
+/** How each space rings: how long it takes to die away and how much of it is heard. */
+const SPACE_REVERBS: Readonly<Record<Exclude<VoiceSpace, 'none'>, VoiceChainReverb>> = {
+  room: { seconds: 0.6, wet: 0.22 },
+  hall: { seconds: 1.8, wet: 0.3 },
+  cave: { seconds: 3.2, wet: 0.42 },
+};
+
+/**
+ * What the chain of effects does to the voice for an effect: the robot rung by its own share, a space
+ * by how it rings, and an echo coming back as strongly again as it is loud, never building up.
+ */
+export function voiceChainOf(effect: VoiceEffect): VoiceChainPlan {
+  const echo = effect.echo / 100;
+  return {
+    pitch: effect.pitch,
+    body: effect.body,
+    ring: effect.robot / 100,
+    band: effect.band,
+    reverb: effect.space === 'none' ? null : SPACE_REVERBS[effect.space],
+    echo: echo > 0 ? { delay: effect.echoDelay / 1000, feedback: echo * 0.55, wet: echo * 0.6 } : null,
+  };
 }
 
 /**

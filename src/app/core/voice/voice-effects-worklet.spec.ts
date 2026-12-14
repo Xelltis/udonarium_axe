@@ -4,7 +4,7 @@ const RATE = 48000;
 const BLOCK = 128;
 
 interface Processor {
-  port: { onmessage: ((event: { data: { pitch: number; body: number } }) => void) | null };
+  port: { onmessage: ((event: { data: { pitch: number; body: number } | { stop: true } }) => void) | null };
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean;
 }
 
@@ -154,6 +154,16 @@ describe('the audio worklet that moves a voice’s pitch and formants', () => {
     const out = streamThrough(processor, tone(330, 0.8));
 
     expect(Math.abs(semitonesBetween(660, strongestOf(out, scan(150, 800, 1))))).toBeLessThan(1);
+  });
+
+  it('asks to be kept running until it is told to stop, and then no more', () => {
+    const { Processor } = loadProcessor();
+    const processor = new Processor({ processorOptions: { pitch: 5, body: 0 } });
+    const block = () => processor.process([[new Float32Array(BLOCK)]], [[new Float32Array(BLOCK)]]);
+
+    expect(block()).toBe(true);
+    processor.port.onmessage!({ data: { stop: true } });
+    expect(block()).toBe(false);
   });
 
   it('writes silence for a missing input', () => {

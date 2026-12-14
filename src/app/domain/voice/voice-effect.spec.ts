@@ -1,3 +1,4 @@
+import { PLAIN_CHAIN, sameChain } from '@axe/core/voice/voice-effect-chain';
 import {
   isPlainVoice,
   PLAIN_VOICE,
@@ -7,6 +8,7 @@ import {
   sameVoice,
   shiftsVoice,
   VOICE_PRESETS,
+  voiceChainOf,
   type VoiceEffect,
   writeVoiceEffect,
 } from '@axe/domain/voice/voice-effect';
@@ -74,5 +76,28 @@ describe('what is done to a voice before it goes out', () => {
     expect(readVoiceEffect(undefined)).toEqual(PLAIN_VOICE);
     expect(readVoiceEffect(42)).toEqual(PLAIN_VOICE);
     expect(readVoiceEffect('')).toEqual(PLAIN_VOICE);
+  });
+
+  it('lets the voice as it is through the chain untouched, and every other ready-made voice not', () => {
+    expect(voiceChainOf(PLAIN_VOICE)).toEqual(PLAIN_CHAIN);
+    for (const preset of VOICE_PRESETS.slice(1))
+      expect(sameChain(voiceChainOf(presetVoice(preset)), PLAIN_CHAIN)).toBe(false);
+  });
+
+  it('rings a space longer the larger it is, and an echo by its delay, never building up', () => {
+    const reverb = (space: VoiceEffect['space']) => voiceChainOf({ ...PLAIN_VOICE, space }).reverb!.seconds;
+    const echo = voiceChainOf({ ...PLAIN_VOICE, echo: 100, echoDelay: 250 }).echo!;
+
+    expect(reverb('room')).toBeLessThan(reverb('hall'));
+    expect(reverb('hall')).toBeLessThan(reverb('cave'));
+    expect(echo.delay).toBe(0.25);
+    expect(echo.feedback).toBeLessThan(1);
+    expect(voiceChainOf({ ...PLAIN_VOICE, echoDelay: 250 }).echo).toBeNull();
+  });
+
+  it('rings a robot’s voice by its share, and moves the pitch and thickness as they are', () => {
+    const chain = voiceChainOf({ ...PLAIN_VOICE, robot: 40, pitch: -3, body: 2, band: 'radio' });
+
+    expect(chain).toMatchObject({ ring: 0.4, pitch: -3, body: 2, band: 'radio' });
   });
 });
