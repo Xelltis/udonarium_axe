@@ -75,22 +75,17 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { glideToCentre } from '@axe/domain/tabletop/camera/camera-glide';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
-import { FilterType, GameTable, GridType } from '@axe/domain/tabletop/game-table';
-import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
-import { squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
-import { zoomToViewPositionZ } from '@axe/domain/tabletop/physical-scale';
+import { FilterType, GameTable } from '@axe/domain/tabletop/game-table';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { tableForegroundOf } from '@axe/domain/tabletop/table-foreground';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
 import { dockInsetsOf, hasDockColumns } from '@axe/domain/ui/panel-dock';
 import { CardComponent } from '@axe/features/card/card/card.component';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
 import { CoinComponent } from '@axe/features/coin/coin/coin.component';
 import { DiceSymbolComponent } from '@axe/features/dice/dice-symbol/dice-symbol.component';
-import { listedThingLabel } from '@axe/features/disclosure/concealment-context-menu';
 import { EffectTargetOverlayComponent } from '@axe/features/effect/effect-target-overlay/effect-target-overlay.component';
 import { TableEffectOverlayComponent } from '@axe/features/effect/table-effect-overlay/table-effect-overlay.component';
 import { PeerCursorComponent } from '@axe/features/lobby/peer-cursor/peer-cursor.component';
@@ -108,15 +103,16 @@ import {
 } from '@axe/features/tabletop/game-table/background-layer-views';
 import { handCanvasPressesOn } from '@axe/features/tabletop/game-table/canvas-presses';
 import { firstTableView } from '@axe/features/tabletop/game-table/first-table-view';
-import { buildGameTableContextMenu, GameTableMenu } from '@axe/features/tabletop/game-table/game-table-context-menu';
+import { GameTableMenu } from '@axe/features/tabletop/game-table/game-table-context-menu';
 import { GameTableGestureService } from '@axe/features/tabletop/game-table/game-table-gesture.service';
 import { GameTableGridFaces } from '@axe/features/tabletop/game-table/game-table-grid-faces';
-import { gridCanvasScale } from '@axe/features/tabletop/game-table/grid-canvas-scale';
-import { GridLineRender } from '@axe/features/tabletop/game-table/grid-line-render';
 import { TableDropPreviewComponent } from '@axe/features/tabletop/game-table/table-drop-preview/table-drop-preview.component';
+import { TableGridCanvas } from '@axe/features/tabletop/game-table/table-grid-canvas';
 import { TableHintBandComponent } from '@axe/features/tabletop/game-table/table-hint-band/table-hint-band.component';
 import { TableMarqueeOverlayComponent } from '@axe/features/tabletop/game-table/table-marquee-overlay/table-marquee-overlay.component';
+import { TableMenu } from '@axe/features/tabletop/game-table/table-menu';
 import { installTableTestHooks } from '@axe/features/tabletop/game-table/table-test-hooks';
+import { TableViewMode } from '@axe/features/tabletop/game-table/table-view-mode';
 import { GameTableMaskComponent } from '@axe/features/tabletop/game-table-mask/game-table-mask.component';
 import { TableInterruptOverlayComponent } from '@axe/features/tabletop/interrupt-prompt/table-interrupt-overlay.component';
 import { LightSourceComponent } from '@axe/features/tabletop/light-source/light-source.component';
@@ -154,9 +150,6 @@ import { TranslocoModule } from '@jsverse/transloco';
 
 /** How long after the selection asks, in milliseconds, the view starts gliding to the point asked for. */
 const GLIDE_DELAY_MS = 50;
-
-/** The size the character generator opens at from the table's menu. */
-const CHARACTER_GENERATOR_PANEL = { width: 460, height: 420 };
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -295,17 +288,53 @@ export class GameTableComponent {
   private readonly topDownLook = inject(TopDownLookService);
 
   private _initialized = false;
-  /** A resize fires many times over one drag; only the last of them has to reach the camera. */
-  private _resizeFrame: number | null = null;
   private _lastTableId: string | null = null;
-  private _lastMode2dTableId: string | null = null;
-  /** What the grid on the canvas was drawn from, so it is only drawn again when one of them changes. */
-  private _gridDrawnFrom: string | null = null;
   private readonly renderLite = inject(RenderLiteService);
   readonly gestureService = inject(GameTableGestureService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly boardSwitches = inject(BoardSwitchService);
   private readonly concealment = inject(ConcealmentService);
+
+  /** How the table is looked at: tilted or flat, free or locked, and at real size where asked. */
+  private readonly viewMode = new TableViewMode({
+    tabletop: this.tabletopService,
+    gesture: this.gestureService,
+    calibration: this.displayCalibration,
+    viewLock: this.viewLock,
+    topDownLook: this.topDownLook,
+    initialized: () => this._initialized,
+    table: () => this.currentTable,
+  });
+
+  /** The table's grid, drawn on a canvas of its own and handed to the scene. */
+  private readonly grid = new TableGridCanvas({
+    renderLite: this.renderLite,
+    scene: this.table3d,
+    gesture: this.gestureService,
+    injector: this.injector,
+    table: () => this.currentTable,
+    canvas: () => this.gridCanvas().nativeElement,
+    layOutCamera: () => this.updateCameraLayout(),
+  });
+
+  /** The table's own right-click menu. */
+  private readonly menu = new TableMenu({
+    createMenu: this.createMenu,
+    arrangeMenu: this.arrangeMenu,
+    floorPictureMenus: this.floorPictureMenus,
+    pieceContextMenu: this.pieceContextMenu,
+    boardSwitches: this.boardSwitches,
+    concealment: this.concealment,
+    mobileLayout: this.mobileLayout,
+    roomPanels: this.roomPanels,
+    modal: this.modalService,
+    tabletop: this.tabletopService,
+    viewLock: this.viewLock,
+    calibration: this.displayCalibration,
+    t: this.t,
+    view: this.viewMode,
+    table: () => this.currentTable,
+  });
 
   constructor() {
     effect((onCleanup) => {
@@ -316,18 +345,18 @@ export class GameTableComponent {
     this.followThirdPersonView();
     this.followStackOrder();
     this.followCancelledGestures();
-    this.followFlatView();
+    this.viewMode.followFlatView();
     this.followFirstPersonView();
     this.glideToFocus();
     this.followTableInUse();
-    this.followDeviceSettings();
+    this.viewMode.followDeviceSettings();
     this.followRenderLite();
     this.followStartupLoading();
     this.followDockedColumns();
     this.destroyRef.onDestroy(() => {
       if (this.glideTimer !== null) clearTimeout(this.glideTimer);
       this.glideTimer = null;
-      if (this._resizeFrame !== null) cancelAnimationFrame(this._resizeFrame);
+      this.viewMode.stop();
       this.gestureService.destroy();
     });
 
@@ -359,12 +388,12 @@ export class GameTableComponent {
     this.gestureService.initialize(root, () => this.currentTable.gridShow);
     this.gestureService.cancelInput();
 
-    this.redrawTableGrid();
+    this.grid.redraw();
     this.gestureService.setTransform(0, 0, 0, 0, 0, 0);
     this.updateCameraLayout();
     this.destroyRef.onDestroy(() => this.tableCamera.forget());
     this.destroyRef.onDestroy(observeSize(root, () => this.updateCameraLayout()));
-    this.followGridShown();
+    this.grid.followShown();
     this.followFaceGrids();
     this.destroyRef.onDestroy(handRulerPressesOn(root, this.ruler));
     this.destroyRef.onDestroy(
@@ -395,7 +424,7 @@ export class GameTableComponent {
         },
       })
     );
-    this.syncMode2d();
+    this.viewMode.sync();
     if (setsOutSample) this.frameFirstTable();
   }
 
@@ -437,16 +466,6 @@ export class GameTableComponent {
     });
   }
 
-  /** Lays the view flat, or lets it tilt again, as the seat and the table ask, and holds it north up while the seat asks. */
-  private followFlatView(): void {
-    effect(() => {
-      this.tabletopService.mode2d();
-      this.tabletopService.orthographicProjection();
-      this.topDownLook.northUp();
-      if (this._initialized) untracked(() => this.syncMode2d());
-    });
-  }
-
   /**
    * Holds the table's gestures still while the first-person view is up, and on the way back
    * draws the grid again and lays the view out as the table has it.
@@ -461,9 +480,9 @@ export class GameTableComponent {
           return;
         }
         if (!this._initialized) return;
-        this.redrawTableGrid();
-        this.syncMode2d();
-        this.snapToRealSize();
+        this.grid.redraw();
+        this.viewMode.sync();
+        this.viewMode.snapToRealSize();
       });
     });
   }
@@ -500,30 +519,11 @@ export class GameTableComponent {
           this.selectionSignalService.clearSelection();
         }
         this._lastTableId = id;
-        this.redrawTableGrid();
-        this.syncMode2d();
+        this.grid.redraw();
+        this.viewMode.sync();
       },
       this.destroyRef
     );
-  }
-
-  /**
-   * The calibration, the lock and the width a square is meant to measure are all kept on the
-   * device rather than on the table, so no table event announces them. Without this, measuring
-   * the screen or asking for a wider square would change nothing until something else
-   * happened to redraw the board.
-   */
-  private followDeviceSettings(): void {
-    effect(() => {
-      this.displayCalibration.realSizeEnabled();
-      this.viewLock.locked();
-      this.displayCalibration.pxPerMm();
-      this.tabletopService.cellMm();
-      untracked(() => {
-        this.syncViewLock();
-        this.snapToRealSize();
-      });
-    });
   }
 
   /**
@@ -547,7 +547,7 @@ export class GameTableComponent {
     effect(() => {
       this.renderLite.active();
       if (!this._initialized) return;
-      untracked(() => this.redrawTableGrid());
+      untracked(() => this.grid.redraw());
     });
   }
 
@@ -602,70 +602,9 @@ export class GameTableComponent {
     this.gestureService.moveTo(firstTableView(this.gestureService.tableView(), layout, this.currentTable));
   }
 
-  /**
-   * Whether a square could measure its real width right now.
-   *
-   * Perspective stretches the far edge of the screen, so a board drawn under it has no single
-   * scale to set. The test lives here rather than at each caller, so no way in can skip it.
-   */
-  private canShowRealSize(): boolean {
-    return (
-      this._initialized &&
-      this.tabletopService.mode2d() &&
-      this.gestureService.orthographicProjection &&
-      this.displayCalibration.realSizeEnabled()
-    );
-  }
-
-  /**
-   * The camera goes where a square measures the width it is meant to.
-   *
-   * The gestures stop at life size, so this reaches past them by setting the depth outright.
-   * Real size only holds still under the lock, which is why turning it on takes the lock with it.
-   */
-  private snapToRealSize(): void {
-    if (!this.canShowRealSize()) return;
-    const zoom = this.displayCalibration.zoomFor(this.tabletopService.cellMm(), this.currentTable.gridSize);
-    if (zoom === null) return;
-    this.gestureService.snapToViewPositionZ(zoomToViewPositionZ(zoom));
-  }
-
-  /**
-   * A resize is the one moment the camera is written to while locked.
-   *
-   * Real size is a property of the glass rather than of the window, so it survives the window
-   * changing shape - but only if it is put back afterwards.
-   */
+  /** Puts real size back after the window changes shape, which is the one write a locked camera takes. */
   onWindowResize(): void {
-    // The warning is wanted at once; the camera can wait for the frame the drag settles on.
-    this.displayCalibration.refreshScreenScale();
-    if (!this.viewLock.locked() || !this.canShowRealSize()) return;
-    if (this._resizeFrame !== null) return;
-    this._resizeFrame = requestAnimationFrame(() => {
-      this._resizeFrame = null;
-      this.snapToRealSize();
-    });
-  }
-
-  private syncViewLock(): void {
-    this.gestureService.viewLocked = this.viewLock.locked() && this.tabletopService.mode2d();
-  }
-
-  private syncMode2d(): void {
-    const enabled = this.tabletopService.mode2d();
-    const enteredMode2d = enabled && this._lastMode2dTableId !== this.currentTable.identifier;
-    this._lastMode2dTableId = enabled ? this.currentTable.identifier : null;
-    const orthographicProjection = enabled && this.tabletopService.orthographicProjection();
-    const projectionChanged = this.gestureService.orthographicProjection !== orthographicProjection;
-    this.gestureService.tiltLocked = enabled;
-    this.gestureService.turnLocked = this.topDownLook.northUp();
-    this.gestureService.orthographicProjection = orthographicProjection;
-    if (enabled || projectionChanged) {
-      const rotateZ = enteredMode2d ? -this.gestureService.viewRotateZ : 0;
-      this.gestureService.setTransform(0, 0, 0, 0, 0, rotateZ);
-    }
-    this.syncViewLock();
-    this.snapToRealSize();
+    this.viewMode.resized();
   }
 
   readonly rootElementRef = viewChild.required<ElementRef<HTMLElement>>('root');
@@ -683,8 +622,6 @@ export class GameTableComponent {
   }
 
   private glideTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The board as wide and deep as its cells run, as last written to the table's box. */
-  private boardPx = { width: 0, height: 0 };
 
   /**
    * How large each background picture really is, kept by the picture rather than by the layer.
@@ -860,12 +797,6 @@ export class GameTableComponent {
     terrains: this.terrains,
   });
 
-  private async openTableSetting(): Promise<void> {
-    const { GameTableSettingComponent } =
-      await import('@axe/features/tabletop/game-table-setting/game-table-setting.component');
-    await this.modalService.open(GameTableSettingComponent);
-  }
-
   /**
    * The entries of the table's plain right-click menu for a point on the table, as
    * `buildContextMenuModel` lists them.
@@ -880,49 +811,7 @@ export class GameTableComponent {
    * the point of the page it was opened at, the locked pictures laid on the floor there as well.
    */
   buildContextMenuModel(objectPosition: PointerCoordinate, menuPosition?: PointerCoordinate): GameTableMenu {
-    const canEditSwitches = this.boardSwitches.canEdit();
-    return buildGameTableContextMenu(
-      {
-        lockedFloorPictures: menuPosition ? this.floorPictureMenus.lockedMenuAt(menuPosition.x, menuPosition.y) : [],
-        create: this.createMenu.tableMenuGroupsAt(objectPosition),
-        party: this.createMenu.gatherPartyMenuAt(objectPosition),
-        arrange: this.arrangeMenu.menuAt(objectPosition),
-        canEditSwitches,
-        concealed: this.concealment.concealed().map((object) => ({
-          label: listedThingLabel(object.name, this.t(`feature.boardSwitch.thing.${object.aliasName}`), this.t),
-          reveal: () => this.concealment.revealByHand(object),
-        })),
-        pressedGround: this.boardSwitches.pressedGround().map((ground) => ({
-          label: listedThingLabel(
-            ground.pressSwitch?.def.label.trim() || ground.name,
-            this.t(
-              ground.pressSwitch?.retired ? 'feature.boardSwitch.groundRetired' : 'feature.boardSwitch.groundPressed'
-            ),
-            this.t
-          ),
-          reset: () => this.boardSwitches.reset(ground),
-        })),
-        mobile: this.mobileLayout.isActive(),
-        mode2d: this.tabletopService.mode2d(),
-        viewLocked: this.viewLock.locked(),
-        canSnapToRealSize: this.displayCalibration.isCalibrated() && this.tabletopService.orthographicProjection(),
-      },
-      {
-        openCharacterGenerator: () => this.roomPanels.open('characterGenerator', CHARACTER_GENERATOR_PANEL),
-        openTableSetting: () => void this.openTableSetting(),
-        setViewLocked: (locked) => {
-          this.viewLock.set(locked);
-          this.syncViewLock();
-        },
-        snapToRealSize: () => {
-          // Real size brings the lock with it; the service settles that for every way in.
-          this.displayCalibration.setRealSizeEnabled(true);
-          this.snapToRealSize();
-          this.syncViewLock();
-        },
-      },
-      this.t
-    );
+    return this.menu.build(objectPosition, menuPosition);
   }
 
   /**
@@ -945,12 +834,7 @@ export class GameTableComponent {
    * style chosen it opens as the rotating menu; otherwise as a plain list.
    */
   openTableContextMenu(menuPosition: PointerCoordinate, objectPosition: PointerCoordinate): void {
-    const menu = this.buildContextMenuModel(objectPosition, menuPosition);
-    this.pieceContextMenu.openPieceMenu(
-      menuPosition,
-      { actions: menu.actions, radialGroups: menu.rotatingGroups },
-      this.currentTable.name
-    );
+    this.menu.open(menuPosition, objectPosition);
   }
   /** Forgets that the last press moved the view, as any new mouse press begins. */
   onDocumentMouseDown(_e: MouseEvent) {
@@ -1091,34 +975,6 @@ export class GameTableComponent {
     });
   }
 
-  /** Hands the canvas the grid again whenever the grid is shown or hidden. */
-  private followGridShown(): void {
-    effect(
-      () => {
-        this.gestureService.gridOpacity();
-        untracked(() => this.shareGrid());
-      },
-      { injector: this.injector }
-    );
-  }
-
-  /** How many times the page has drawn its grid, so the canvas draws it again from the page's. */
-  private gridRevision = 0;
-
-  /**
-   * Hands the canvas the grid: the canvas it is drawn on, where that lies on the board, which is the
-   * box the board's picture is stretched over, and how opaque it is shown.
-   */
-  private shareGrid(): void {
-    const table = this.currentTable;
-    this.table3d.showGrid({
-      canvas: this.gridCanvas().nativeElement,
-      box: boardShapeOf(table.width, table.height, table.gridSize, table.gridType).box,
-      opacity: this.gestureService.gridOpacity(),
-      revision: this.gridRevision,
-    });
-  }
-
   /**
    * Tells the camera where the table sits on the page and how big its board is, once the table has
    * been set up, whenever the box it is seen through changes size or place, and whenever the board
@@ -1134,72 +990,9 @@ export class GameTableComponent {
       top: rect.top,
       width: rect.width,
       height: rect.height,
-      boardWidth: this.boardPx.width,
-      boardHeight: this.boardPx.height,
+      boardWidth: this.grid.boardSize.width,
+      boardHeight: this.grid.boardSize.height,
       ...(hasDockColumns(columns) ? { frameWidth: rect.width + insets.left + insets.right } : {}),
     });
-  }
-
-  /** Draws the grid from the table as it stands now. */
-  private redrawTableGrid(): void {
-    this.setGameTableGrid(
-      this.currentTable.width,
-      this.currentTable.height,
-      this.currentTable.gridSize,
-      this.currentTable.gridType,
-      this.currentTable.gridColor,
-      this.currentTable.gridFontColor,
-      squareSpanOf(this.currentTable)
-    );
-  }
-
-  /**
-   * Sizes the board and draws its grid.
-   *
-   * A table announces every change to itself and to what stands on it, and drawing the grid over a
-   * whole board is the dearest thing on that path, so the drawing is left as it stands unless one
-   * of the things it is drawn from has changed.
-   */
-  private setGameTableGrid(
-    width: number,
-    height: number,
-    gridSize: number,
-    gridType: GridType,
-    gridColor: string,
-    gridFontColor: string,
-    squareSpan: number
-  ) {
-    const geo = computeHexMaskGeometry(width, height, gridSize, gridType);
-    const boardWidthPx = geo ? geo.pixelW : width * gridSize;
-    const boardHeightPx = geo ? geo.pixelH : height * gridSize;
-    const scale = gridCanvasScale(boardWidthPx, boardHeightPx, this.renderLite.active());
-    const drawnFrom = `${width}|${height}|${gridSize}|${gridType}|${gridColor}|${gridFontColor}|${scale}|${squareSpan}`;
-    if (drawnFrom !== this._gridDrawnFrom) {
-      this._gridDrawnFrom = drawnFrom;
-      const canvas = this.gridCanvas().nativeElement;
-      this.boardPx = { width: width * gridSize, height: height * gridSize };
-      this.updateCameraLayout();
-      canvas.style.width = scale === 1 ? '' : `${boardWidthPx}px`;
-      canvas.style.height = scale === 1 ? '' : `${boardHeightPx}px`;
-
-      const render = new GridLineRender(canvas, scale);
-      if (geo) {
-        render.renderViewport(
-          geo.pixelW,
-          geo.pixelH,
-          gridSize,
-          gridType,
-          gridColor,
-          gridFontColor,
-          -geo.offsetY,
-          -geo.offsetX
-        );
-      } else {
-        render.render(width, height, gridSize, gridType, gridColor, gridFontColor, false, 0, 0, squareSpan);
-      }
-      this.gridRevision++;
-      this.shareGrid();
-      afterNextRender(() => this.shareGrid(), { injector: this.injector });
-    }
   }
 }
