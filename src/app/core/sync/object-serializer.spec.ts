@@ -130,6 +130,27 @@ describe('ObjectSerializer', () => {
       expect(attrs['location.x']).toBe(10);
       expect(Object.keys(attrs)).not.toContain('location.surface');
     });
+
+    it('writes the names in the order of the sync data, nested ones in their place', () => {
+      const syncData = { a: 1, b: { c: 2, d: [3, null, 4] }, e: 'x' };
+
+      expect(Object.entries(ObjectSerializer.toAttributes(syncData))).toEqual([
+        ['a', 1],
+        ['b.c', 2],
+        ['b.d.0', 3],
+        ['b.d.2', 4],
+        ['e', 'x'],
+      ]);
+    });
+
+    it('keeps the place of a name written twice and the value written last', () => {
+      const syncData = { 'b.c': 1, a: 0, b: { c: 2 } };
+
+      expect(Object.entries(ObjectSerializer.toAttributes(syncData))).toEqual([
+        ['b.c', 2],
+        ['a', 0],
+      ]);
+    });
   });
 
   describe('undefined attributes in the xml', () => {

@@ -74,43 +74,27 @@ export class ObjectSerializer {
   static toAttributes(syncData: object): Attributes {
     const attributes: Attributes = {};
     for (const syncVar of Object.keys(syncData as Record<string, unknown>)) {
-      Object.assign(
-        attributes,
-        ObjectSerializer.make2Attributes((syncData as Record<string, unknown>)[syncVar], syncVar)
-      );
+      ObjectSerializer.writeAttributes(attributes, (syncData as Record<string, unknown>)[syncVar], syncVar);
     }
     return attributes;
   }
 
-  private static make2Attributes(item: unknown, key: string): Attributes {
+  /**
+   * Writes a value into the attributes under its name, an array's items and an object's members
+   * under dotted names after it, in order. Nothing is written for nothing, however it is spelled: a
+   * value cleared here travels to the others as undefined and comes back from them as null, and
+   * written out as the word it turns into something the next load reads as a real answer.
+   */
+  private static writeAttributes(attributes: Attributes, item: unknown, key: string): void {
     if (Array.isArray(item)) {
-      return ObjectSerializer.array2attributes(item, key);
+      for (const [i, member] of item.entries()) ObjectSerializer.writeAttributes(attributes, member, `${key}.${i}`);
     } else if (item != null && typeof item === 'object') {
-      return ObjectSerializer.object2attributes(item as Record<string, unknown>, key);
-    } else if (item == null) {
-      // Nothing is nothing, however it is spelled. A value cleared here travels to the others
-      // as undefined and comes back from them as null, and written out as the word it turns
-      // into something the next load reads as a real answer.
-      return {};
-    } else {
-      return { [key]: item as string | number };
+      for (const objKey of Object.keys(item)) {
+        ObjectSerializer.writeAttributes(attributes, (item as Record<string, unknown>)[objKey], `${key}.${objKey}`);
+      }
+    } else if (item != null) {
+      attributes[key] = item as string | number;
     }
-  }
-
-  private static object2attributes(obj: Record<string, unknown>, rootKey: string): Attributes {
-    const attributes: Attributes = {};
-    for (const objKey of Object.keys(obj)) {
-      Object.assign(attributes, ObjectSerializer.make2Attributes(obj[objKey], `${rootKey}.${objKey}`));
-    }
-    return attributes;
-  }
-
-  private static array2attributes(array: Array<unknown>, rootKey: string): Attributes {
-    const attributes: Attributes = {};
-    for (const [i, item] of array.entries()) {
-      Object.assign(attributes, ObjectSerializer.make2Attributes(item, `${rootKey}.${i}`));
-    }
-    return attributes;
   }
 
   /**
