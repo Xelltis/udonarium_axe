@@ -6,7 +6,12 @@ import {
   DataElementType,
 } from '@axe/domain/data/data-element';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
-import { buildInventoryTable } from '@axe/features/inventory/game-object-inventory/inventory-table';
+import {
+  buildInventoryTable,
+  gapCellsOf,
+  InventoryCellKind,
+  InventoryTableRow,
+} from '@axe/features/inventory/game-object-inventory/inventory-table';
 
 describe('buildInventoryTable()', () => {
   const created: DataElement[] = [];
@@ -172,5 +177,36 @@ describe('buildInventoryTable()', () => {
     );
 
     for (const row of table.rows) expect(row.cells).toHaveLength(table.columns.length);
+  });
+});
+
+describe('gapCellsOf()', () => {
+  const worked = { name: '命中' } as unknown as DataElement;
+  const other = { name: '回避' } as unknown as DataElement;
+
+  function rowOf(...kinds: InventoryCellKind[]): InventoryTableRow {
+    return {
+      object: { identifier: 'a' } as unknown as TabletopObject,
+      order: 1,
+      cells: kinds.map((kind, at) => ({ element: kind === 'calc' ? (at === 1 ? worked : other) : null, kind })),
+    };
+  }
+
+  it('keeps each worked-out value in its column, the columns between them as one empty cell', () => {
+    expect(gapCellsOf(rowOf('numberResource', 'calc', 'check', 'value', 'calc'), true)).toEqual([
+      { span: 1, element: null },
+      { span: 1, element: worked },
+      { span: 2, element: null },
+      { span: 1, element: other },
+    ]);
+  });
+
+  it('leaves out the columns after the last worked-out value', () => {
+    expect(gapCellsOf(rowOf('calc', 'numberResource', 'ailment'), true)).toEqual([{ span: 1, element: other }]);
+  });
+
+  it('holds nothing for a row without a worked-out value, nor for a piece the reader may not view', () => {
+    expect(gapCellsOf(rowOf('numberResource', 'value'), true)).toEqual([]);
+    expect(gapCellsOf(rowOf('numberResource', 'calc'), false)).toEqual([]);
   });
 });
