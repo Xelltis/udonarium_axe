@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Packs the contents of dist/ into axe_{version}.zip.
+// Packs the contents of dist/ into axe_{version}.zip, or axe_{version}_{variant}.zip when given a
+// variant (`npm run build:experimental` passes experimental-voice, so its package stays apart).
 // fflate is already used by file-archiver, so this adds no dependency.
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -12,7 +13,12 @@ const root = resolve(here, '..');
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 const version = pkg.version;
 const distDir = resolve(root, 'dist');
-const outFile = resolve(distDir, `axe_${version}.zip`);
+const variant = process.argv[2];
+if (variant !== undefined && !/^[a-z0-9-]+$/.test(variant)) {
+  console.error(`[zip-dist] 名前に使えない variant です: ${variant}`);
+  process.exit(1);
+}
+const outFile = resolve(distDir, variant ? `axe_${version}_${variant}.zip` : `axe_${version}.zip`);
 
 function collect(dir, files = {}) {
   for (const entry of readdirSync(dir)) {

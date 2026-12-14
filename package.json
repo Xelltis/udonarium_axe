@@ -5,7 +5,9 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build && node scripts/stamp-app-version.mjs && node scripts/copy-default-config.mjs && node scripts/zip-dist.mjs",
+    "start:voice": "ng serve --configuration voice",
+    "build": "ng build && node scripts/check-experimental-voice.mjs absent && node scripts/stamp-app-version.mjs && node scripts/copy-default-config.mjs && node scripts/zip-dist.mjs",
+    "build:experimental": "ng build --configuration production,voice && node scripts/stamp-app-version.mjs && node scripts/copy-default-config.mjs && node scripts/zip-dist.mjs experimental-voice",
     "test": "ng test",
     "lint": "ng lint",
     "format": "prettier --write .",
