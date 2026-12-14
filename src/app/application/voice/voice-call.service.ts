@@ -97,7 +97,7 @@ export class VoiceCallService {
   private readonly devices = inject(VOICE_CALL_DEVICES);
   private readonly settingsService = inject(VoiceSettingsService);
 
-  private openTransport: (() => Promise<VoiceTransport>) | null = null;
+  private openTransport: (() => Promise<VoiceTransport> | null) | null = null;
   private session: Session | null = null;
   /** Counts each join and leave, so a join overtaken by a leave, or by a leave and a join, gives up. */
   private turn = 0;
@@ -132,8 +132,11 @@ export class VoiceCallService {
     inject(DestroyRef).onDestroy(() => void this.leave());
   }
 
-  /** Hands the call the way its voices travel in this room, or takes it away where there is none. */
-  useTransport(open: (() => Promise<VoiceTransport>) | null): void {
+  /**
+   * Hands the call the way its voices travel, or takes it away. The opener answers null where the
+   * room it is asked in has no way to carry voices.
+   */
+  useTransport(open: (() => Promise<VoiceTransport> | null) | null): void {
     this.openTransport = open;
   }
 
@@ -143,9 +146,9 @@ export class VoiceCallService {
    */
   async join(): Promise<void> {
     const cursor = PeerCursor.myCursor;
-    const open = this.openTransport;
     if (this._phase() !== 'out') return;
-    if (!cursor || !open) {
+    const opening = cursor ? (this.openTransport?.() ?? null) : null;
+    if (!cursor || !opening) {
       this._trouble.set('unavailable');
       return;
     }
@@ -156,7 +159,7 @@ export class VoiceCallService {
     context.resume().catch(() => undefined);
     let transport: VoiceTransport;
     try {
-      transport = await open();
+      transport = await opening;
     } catch {
       context.close().catch(() => undefined);
       if (this.turn !== turn) return;

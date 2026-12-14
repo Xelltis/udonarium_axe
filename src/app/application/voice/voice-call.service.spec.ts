@@ -275,6 +275,16 @@ describe('VoiceCallService', () => {
       expect(me().voice).toBe('');
     });
 
+    it('does not join where the room it is in answers that it carries no voices', async () => {
+      service.useTransport(() => null);
+
+      await service.join();
+
+      expect(service.phase()).toBe('out');
+      expect(service.trouble()).toBe('unavailable');
+      expect(context.resume).not.toHaveBeenCalled();
+    });
+
     it('does not join where the way the voices travel cannot be opened, and lets the audio go', async () => {
       service.useTransport(async () => Promise.reject(new Error('no relay')));
 
