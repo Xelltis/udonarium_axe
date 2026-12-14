@@ -23,7 +23,7 @@ import { CutInLayer } from '@axe/domain/media/cut-in-layer';
  */
 
 /** Where each track's resting value lives on the layer. */
-const RESTING: Record<CutInTrackName, keyof CutInLayer> = {
+const RESTING = {
   x: 'x',
   y: 'y',
   scaleX: 'scaleX',
@@ -33,7 +33,7 @@ const RESTING: Record<CutInTrackName, keyof CutInLayer> = {
   blur: 'blur',
   wipe: 'wipe',
   crumble: 'crumble',
-};
+} as const satisfies Record<CutInTrackName, keyof CutInLayer>;
 
 /** The value a track holds on the layer itself when no key applies, taken as 0 when it is not a number. */
 export function restingValue(layer: CutInLayer, track: CutInTrackName): number {
@@ -42,7 +42,7 @@ export function restingValue(layer: CutInLayer, track: CutInTrackName): number {
 }
 
 function setResting(layer: CutInLayer, track: CutInTrackName, value: number): void {
-  (layer as unknown as Record<string, number>)[RESTING[track] as string] = value;
+  layer[RESTING[track]] = value;
 }
 
 function writeTracks(layer: CutInLayer, tracks: CutInTrackSet): void {

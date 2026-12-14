@@ -1,4 +1,5 @@
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { copyField } from '@axe/core/util/copy-field';
 import { CutInLayer } from '@axe/domain/media/cut-in-layer';
 import { CutInScene } from '@axe/domain/media/cut-in-scene';
 
@@ -135,9 +136,7 @@ export function restoreScene(scene: CutInScene | null, snapshot: CutInSceneSnaps
 
 function snapshotLayer(layer: CutInLayer): CutInLayerSnapshot {
   const written = { identifier: layer.identifier } as CutInLayerSnapshot;
-  for (const field of LAYER_FIELDS) {
-    (written as Record<string, unknown>)[field] = layer[field];
-  }
+  for (const field of LAYER_FIELDS) copyField(written, layer, field);
   return written;
 }
 
@@ -145,6 +144,6 @@ function applyLayer(layer: CutInLayer, snapshot: CutInLayerSnapshot): void {
   for (const field of LAYER_FIELDS) {
     const wanted = snapshot[field];
     if (layer[field] === wanted) continue;
-    (layer as unknown as Record<string, unknown>)[field] = wanted;
+    copyField(layer, snapshot, field);
   }
 }

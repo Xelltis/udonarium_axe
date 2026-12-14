@@ -6,6 +6,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { callSceneFade, emitSelectGameTable } from '@axe/core/event/domain-events';
 import { GameObject } from '@axe/core/sync/game-object';
 import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { copyField, copyFieldIfSet } from '@axe/core/util/copy-field';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { fileUnderFolder } from '@axe/domain/folder/folder-path';
 import { numberInOrder, withMovedInFolder } from '@axe/domain/folder/folder-tree';
@@ -150,9 +151,7 @@ export class BoardSceneService {
     const now = this.capture();
     const parts = new Set(scenePartsOf(scene));
     const take = (fields: readonly (keyof BoardSceneFields)[]) => {
-      for (const field of fields) {
-        if (now[field] !== undefined) (scene as unknown as Record<string, unknown>)[field] = now[field];
-      }
+      for (const field of fields) copyFieldIfSet(scene, now, field);
     };
     GameObject.batch(() => {
       for (const part of parts) {
@@ -167,7 +166,7 @@ export class BoardSceneService {
   duplicate(scene: BoardScene, name: string): BoardScene | null {
     if (!this.canUse()) return null;
     const copy = new BoardScene();
-    for (const field of BOARD_SCENE_FIELDS) (copy as unknown as Record<string, unknown>)[field] = scene[field];
+    for (const field of BOARD_SCENE_FIELDS) copyField(copy, scene, field);
     copy.name = name;
     copy.order = BoardScene.nextOrder();
     copy.initialize();
