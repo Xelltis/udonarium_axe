@@ -43,8 +43,7 @@ describe('PasswordCheckComponent', () => {
     });
 
     it('resolves with the right password', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.spyOn((component as any).targetPeerContext, 'verifyPassword').mockResolvedValue(true);
+      vi.spyOn(component['targetPeerContext'], 'verifyPassword').mockResolvedValue(true);
       component.password.set('correct');
 
       await component.submit();
@@ -53,8 +52,7 @@ describe('PasswordCheckComponent', () => {
     });
 
     it('says nothing about a wrong one', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.spyOn((component as any).targetPeerContext, 'verifyPassword').mockResolvedValue(true);
+      vi.spyOn(component['targetPeerContext'], 'verifyPassword').mockResolvedValue(true);
       component.password.set('correct');
 
       await component.submit();
@@ -63,8 +61,7 @@ describe('PasswordCheckComponent', () => {
     });
 
     it('resolves nothing for a wrong password', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.spyOn((component as any).targetPeerContext, 'verifyPassword').mockResolvedValue(false);
+      vi.spyOn(component['targetPeerContext'], 'verifyPassword').mockResolvedValue(false);
       component.password.set('wrong');
 
       await component.submit();
@@ -73,8 +70,7 @@ describe('PasswordCheckComponent', () => {
     });
 
     it('says the password is wrong', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.spyOn((component as any).targetPeerContext, 'verifyPassword').mockResolvedValue(false);
+      vi.spyOn(component['targetPeerContext'], 'verifyPassword').mockResolvedValue(false);
       component.password.set('wrong');
 
       await component.submit();
@@ -91,8 +87,7 @@ describe('PasswordCheckComponent', () => {
         title: 'マイルーム/a1',
       });
       const probe = TestBed.createComponent(PasswordCheckComponent);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const target = (probe.componentInstance as any).targetPeerContext as PeerContext;
+      const target = probe.componentInstance['targetPeerContext'];
 
       expect(target.roomName).toBe('マイルーム');
       expect(await target.verifyPassword('secret')).toBe(true);

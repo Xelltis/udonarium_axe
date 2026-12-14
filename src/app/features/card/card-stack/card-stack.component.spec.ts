@@ -242,8 +242,7 @@ describe('CardStackComponent', () => {
 
     it('asks for no change detector', () => {
       // No change detector is needed, since nothing is marked by hand.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((component as any).changeDetector).toBeUndefined();
+      expect('changeDetector' in component).toBe(false);
     });
   });
 

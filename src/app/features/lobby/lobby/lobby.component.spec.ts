@@ -39,8 +39,7 @@ describe('LobbyComponent', () => {
   });
 
   it('asks for no change detector', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((component as any).cdr).toBeUndefined();
+    expect('cdr' in component).toBe(false);
   });
 
   describe('connect()', () => {

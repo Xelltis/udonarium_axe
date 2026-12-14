@@ -2390,8 +2390,7 @@ describe('GameCharacterComponent', () => {
   });
 
   it('asks for no change detector', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((component as any).changeDetector).toBeUndefined();
+    expect('changeDetector' in component).toBe(false);
   });
 
   it('computes whether it is targeted', () => {
