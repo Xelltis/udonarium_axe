@@ -1,3 +1,4 @@
+import { PLAIN_VOICE, readVoiceEffect, type VoiceEffect, writeVoiceEffect } from '@axe/domain/voice/voice-effect';
 import { VoiceSpeakAs, voiceSpeakAsOf } from '@axe/domain/voice/voice-seat';
 
 /** How the voice goes out: whenever the microphone hears it, or only while a key or button is held. */
@@ -23,6 +24,8 @@ export interface VoiceSettings {
   readonly noiseSuppression: boolean;
   readonly autoGainControl: boolean;
   readonly speakAs: VoiceSpeakAs;
+  /** What is done to this reader's voice where it speaks as no character with a voice of its own. */
+  readonly voice: VoiceEffect;
   /** How each person sounds, by user id; a person not listed sounds as everyone does at first. */
   readonly people: Readonly<Record<string, VoicePersonSetting>>;
 }
@@ -38,6 +41,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   noiseSuppression: true,
   autoGainControl: true,
   speakAs: 'name',
+  voice: PLAIN_VOICE,
   people: {},
 };
 
@@ -66,17 +70,21 @@ export function readVoiceSettings(text: string | null): VoiceSettings {
     noiseSuppression: booleanOr(raw['noiseSuppression'], d.noiseSuppression),
     autoGainControl: booleanOr(raw['autoGainControl'], d.autoGainControl),
     speakAs: voiceSpeakAsOf(raw['speakAs']),
+    voice: readVoiceEffect(raw['voice']),
     people: peopleOf(raw['people']),
   };
 }
 
-/** The settings as written down, leaving out each person who sounds as everyone does at first. */
+/**
+ * The settings as written down, the voice as its short text, leaving out each person who sounds as
+ * everyone does at first.
+ */
 export function writeVoiceSettings(settings: VoiceSettings): string {
   const people: Record<string, VoicePersonSetting> = {};
   for (const [userId, person] of Object.entries(settings.people)) {
     if (!isDefaultPerson(person)) people[userId] = person;
   }
-  return JSON.stringify({ ...settings, people });
+  return JSON.stringify({ ...settings, voice: writeVoiceEffect(settings.voice), people });
 }
 
 /** How a person sounds to this reader. */

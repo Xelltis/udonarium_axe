@@ -2,6 +2,7 @@ import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } f
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VOICE_CALL_DEVICES } from '@axe/application/voice/voice-call-devices';
+import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
 import { getPeerContext, getRoomKey } from '@axe/core/network/peer-context-source';
@@ -10,9 +11,11 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { MicrophoneError, type MicrophoneTrouble, stopStream } from '@axe/core/voice/microphone';
 import { meterOf, rmsOf, VoiceActivityGate } from '@axe/core/voice/voice-level';
 import type { VoiceMixer } from '@axe/core/voice/voice-mixer';
+import type { VoiceOutlet } from '@axe/core/voice/voice-outlet';
 import type { StopTicking } from '@axe/core/voice/voice-ticker';
 import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { voiceChainOf } from '@axe/domain/voice/voice-effect';
 import {
   mayVoiceSpeak,
   type VoiceSeat,
@@ -58,11 +61,19 @@ interface Microphone {
   readonly stream: MediaStream;
   /** The microphone's own track, always on, which the level is read from. */
   readonly track: MediaStreamTrack;
-  /** The copy of it sent to the others, turned on only while the voice goes out. */
-  readonly sent: MediaStreamTrack;
+  /** The voice's way out to the others, with the effects chosen, turned on only while the voice goes out. */
+  readonly outlet: VoiceOutlet;
   readonly source: MediaStreamAudioSourceNode;
   readonly analyser: AnalyserNode;
   readonly samples: Float32Array<ArrayBuffer>;
+}
+
+/** The microphone opened out of the call only for this reader to hear their own voice, as it would go out. */
+interface Rehearsal {
+  readonly context: AudioContext;
+  readonly stream: MediaStream;
+  readonly source: MediaStreamAudioSourceNode;
+  readonly outlet: VoiceOutlet;
 }
 
 interface Session {
@@ -90,10 +101,15 @@ interface Session {
  *
  * A seat writes where it stands on its own cursor (see `VoiceSeat`) and takes in the voice of every
  * other seat with a microphone in the call. Its own voice goes out only while the microphone is on
- * and, as chosen, while it is heard or while the key is held: a copy of the microphone's track is
- * sent and turned on and off, never sent anew, while the microphone's own stays on for its level to
- * be read, a track turned off being silent. Who is speaking is read from the sound on each screen and
- * never sent.
+ * and, as chosen, while it is heard or while the key is held: the track of its way out is sent and
+ * turned on and off, sent anew only as the voice chosen changes it (see `VoiceOutlet`), while the
+ * microphone's own stays on for its level to be read, a track turned off being silent. The level is
+ * read from the voice as it is, whatever is done to it. Who is speaking is read from the sound on each
+ * screen and never sent.
+ *
+ * The voice goes out as `VoiceChoiceService` says, changing as soon as it does. This reader can hear
+ * their own voice as it goes out, in the call and out of it, the microphone being opened out of it for
+ * that alone.
  *
  * The way the voices travel is handed over by what loads the call (see `useTransport`).
  *
@@ -108,9 +124,13 @@ export class VoiceCallService {
   private readonly devices = inject(VOICE_CALL_DEVICES);
   private readonly settingsService = inject(VoiceSettingsService);
   private readonly chatSpeaker = inject(ChatSpeakerService);
+  private readonly choice = inject(VoiceChoiceService);
 
   private openTransport: (() => Promise<VoiceTransport> | null) | null = null;
   private session: Session | null = null;
+  private rehearsal: Rehearsal | null = null;
+  /** Counts the times hearing one's own voice out of the call was started or stopped. */
+  private rehearsalTurn = 0;
   /** Counts each join and leave, so a join overtaken by a leave, or by a leave and a join, gives up. */
   private turn = 0;
 
@@ -122,6 +142,7 @@ export class VoiceCallService {
   private readonly _ownMeter = signal(0);
   private readonly _speaking = signal<ReadonlySet<string>>(new Set(), { equal: sameMembers });
   private readonly _trouble = signal<VoiceCallTrouble | null>(null);
+  private readonly _hearingSelf = signal(false);
   /** The room this seat is in, read again as its link opens, closes or comes back; empty in none. */
   private readonly room = signal(currentRoom());
   /** The room whose call this tab was last in, as noted before the tab was loaded or since. */
@@ -143,6 +164,8 @@ export class VoiceCallService {
   readonly speaking = this._speaking.asReadonly();
   /** What last went wrong, or null. */
   readonly trouble = this._trouble.asReadonly();
+  /** Whether this reader hears their own voice as it goes out. */
+  readonly hearingSelf = this._hearingSelf.asReadonly();
   /**
    * Whether this tab was in the call of the room it is in before it was loaded again, and is out of
    * it, so the call is offered back.
@@ -153,7 +176,10 @@ export class VoiceCallService {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => void this.end());
+    destroyRef.onDestroy(() => {
+      this.stopRehearsal();
+      void this.end();
+    });
     networkMessage$.subscribe((message) => {
       if (ROOM_EVENTS.has(message.eventName)) this.room.set(currentRoom());
     }, destroyRef);
@@ -162,6 +188,10 @@ export class VoiceCallService {
       this.chatSpeaker.identifier();
       const speakAs = this.settingsService.settings().speakAs;
       untracked(() => this.writeSpeaking(speakAs));
+    });
+    effect(() => {
+      this.choice.voice();
+      untracked(() => this.applyVoice());
     });
   }
 
@@ -188,6 +218,7 @@ export class VoiceCallService {
     const turn = ++this.turn;
     this._trouble.set(null);
     this._phase.set('joining');
+    this.stopRehearsal();
     const context = this.devices.makeAudioContext();
     context.resume().catch(() => undefined);
     let transport: VoiceTransport;
@@ -259,6 +290,7 @@ export class VoiceCallService {
     this._sending.set(false);
     this._ownMeter.set(0);
     this._speaking.set(new Set());
+    this._hearingSelf.set(false);
     const cursor = PeerCursor.myCursor;
     if (cursor?.voice) cursor.voice = '';
     if (cursor?.voiceTrack) cursor.voiceTrack = '';
@@ -302,6 +334,26 @@ export class VoiceCallService {
     this.session?.mixer.setDeafened(deafened);
   }
 
+  /**
+   * Lets this reader hear their own voice as it goes out, or stops it. Out of the call the microphone
+   * is opened for that alone, and let go as it stops or the call is joined, the voice heard on going
+   * on in the call.
+   */
+  async setHearingSelf(hearing: boolean): Promise<void> {
+    if (this._hearingSelf() === hearing) return;
+    this._hearingSelf.set(hearing);
+    const session = this.session;
+    if (session) {
+      await this.inTurn(session, async () => {
+        await session.microphone?.outlet.hear(this._hearingSelf());
+      });
+      return;
+    }
+    if (this._phase() !== 'out') return;
+    if (hearing) await this.startRehearsal();
+    else this.stopRehearsal();
+  }
+
   /** Changes the way of talking: whenever the voice is heard, or while the key or button is held. */
   setTalkMode(talkMode: VoiceTalkMode): void {
     this.settingsService.update((settings) => ({ ...settings, talkMode }));
@@ -327,7 +379,13 @@ export class VoiceCallService {
   async setMicrophoneSettings(change: Partial<VoiceMicrophoneSettings>): Promise<void> {
     this.settingsService.update((settings) => ({ ...settings, ...change }));
     const session = this.session;
-    if (!session) return;
+    if (!session) {
+      if (this._hearingSelf() && this._phase() === 'out') {
+        this.stopRehearsal();
+        await this.startRehearsal();
+      }
+      return;
+    }
     await this.inTurn(session, async () => {
       if (session.microphone && (await this.openMicrophone(session))) await this.sendMicrophone(session);
     });
@@ -373,14 +431,21 @@ export class VoiceCallService {
       if (this.session === session) this._trouble.set('missing');
       return false;
     }
-    const sent = track.clone();
-    sent.enabled = false;
     const source = session.context.createMediaStreamSource(stream);
     const analyser = session.context.createAnalyser();
     analyser.fftSize = ANALYSER_SIZE;
     source.connect(analyser);
+    const outlet = this.devices.makeOutlet(session.context, source, track);
+    await outlet.apply(voiceChainOf(untracked(this.choice.voice)));
+    if (this.session !== session) {
+      outlet.dispose();
+      source.disconnect();
+      stopStream(stream);
+      return false;
+    }
+    if (this._hearingSelf()) void outlet.hear(true);
     this.closeMicrophone(session);
-    session.microphone = { stream, track, sent, source, analyser, samples: new Float32Array(ANALYSER_SIZE) };
+    session.microphone = { stream, track, outlet, source, analyser, samples: new Float32Array(ANALYSER_SIZE) };
     track.addEventListener('ended', () => this.onMicrophoneEnded(session, track));
     this._trouble.set(null);
     return true;
@@ -390,7 +455,7 @@ export class VoiceCallService {
     const microphone = session.microphone;
     if (!microphone) return;
     try {
-      const trackRef = await session.transport.send(microphone.sent);
+      const trackRef = await session.transport.send(microphone.outlet.track);
       const cursor = PeerCursor.myCursor;
       if (this.session === session && cursor && cursor.voiceTrack !== trackRef) cursor.voiceTrack = trackRef;
     } catch {
@@ -402,9 +467,9 @@ export class VoiceCallService {
     const microphone = session.microphone;
     session.microphone = null;
     if (!microphone) return;
+    microphone.outlet.dispose();
     microphone.source.disconnect();
     stopStream(microphone.stream);
-    microphone.sent.stop();
   }
 
   /** A microphone unplugged or taken by the system ends its track: the seat goes on with it off. */
@@ -450,8 +515,80 @@ export class VoiceCallService {
     const talkMode = this.settingsService.settings().talkMode;
     const sending =
       microphone !== null && this._microphoneOn() && (talkMode === 'push' ? this._pushing() : session.gate.open);
-    if (microphone && microphone.sent.enabled !== sending) microphone.sent.enabled = sending;
+    microphone?.outlet.setSending(sending);
     this._sending.set(sending);
+  }
+
+  /** Does the voice chosen to the voice going out, sending its track anew where that changes it. */
+  private applyVoice(): void {
+    const session = this.session;
+    if (session) {
+      void this.inTurn(session, async () => {
+        const microphone = session.microphone;
+        if (!microphone) return;
+        const changed = await microphone.outlet.apply(voiceChainOf(untracked(this.choice.voice)));
+        if (changed && this.session === session && session.microphone === microphone)
+          await this.sendMicrophone(session);
+      });
+    }
+    void this.rehearsal?.outlet.apply(voiceChainOf(untracked(this.choice.voice)));
+  }
+
+  /** Opens the microphone out of the call for this reader to hear their own voice as it would go out. */
+  private async startRehearsal(): Promise<void> {
+    if (this.rehearsal || this.session) return;
+    const turn = ++this.rehearsalTurn;
+    const settings = this.settingsService.settings();
+    const context = this.devices.makeAudioContext();
+    context.resume().catch(() => undefined);
+    let stream: MediaStream;
+    try {
+      stream = await this.devices.openMicrophone({
+        deviceId: settings.microphone,
+        echoCancellation: settings.echoCancellation,
+        noiseSuppression: settings.noiseSuppression,
+        autoGainControl: settings.autoGainControl,
+      });
+    } catch (error) {
+      context.close().catch(() => undefined);
+      if (turn === this.rehearsalTurn) this.failRehearsal(error instanceof MicrophoneError ? error.trouble : 'failed');
+      return;
+    }
+    const track = stream.getAudioTracks()[0];
+    if (turn !== this.rehearsalTurn || this.session || !track) {
+      stopStream(stream);
+      context.close().catch(() => undefined);
+      if (turn === this.rehearsalTurn && !this.session) this.failRehearsal('missing');
+      return;
+    }
+    const source = context.createMediaStreamSource(stream);
+    const outlet = this.devices.makeOutlet(context, source, track);
+    const rehearsal: Rehearsal = { context, stream, source, outlet };
+    this.rehearsal = rehearsal;
+    this._trouble.set(null);
+    track.addEventListener('ended', () => {
+      if (this.rehearsal === rehearsal) this.failRehearsal('missing');
+    });
+    await outlet.apply(voiceChainOf(untracked(this.choice.voice)));
+    if (this.rehearsal === rehearsal) await outlet.hear(true);
+  }
+
+  private failRehearsal(trouble: VoiceCallTrouble): void {
+    this.stopRehearsal();
+    this._hearingSelf.set(false);
+    this._trouble.set(trouble);
+  }
+
+  /** Lets go of the microphone opened out of the call, or of any on its way. */
+  private stopRehearsal(): void {
+    this.rehearsalTurn++;
+    const rehearsal = this.rehearsal;
+    this.rehearsal = null;
+    if (!rehearsal) return;
+    rehearsal.outlet.dispose();
+    rehearsal.source.disconnect();
+    stopStream(rehearsal.stream);
+    rehearsal.context.close().catch(() => undefined);
   }
 
   /** Follows the seats: this one's role, and the voices of the others to take in or let go. */

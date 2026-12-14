@@ -1,3 +1,4 @@
+import { PLAIN_VOICE, presetVoice } from '@axe/domain/voice/voice-effect';
 import {
   DEFAULT_VOICE_PERSON,
   DEFAULT_VOICE_SETTINGS,
@@ -39,12 +40,26 @@ describe('the voice settings kept in this browser', () => {
         microphone: 'device-1',
         noiseSuppression: false,
         speakAs: 'character',
+        voice: { ...PLAIN_VOICE, pitch: 3, echo: 20 },
       },
       'user-a',
       { volume: 140, muted: true }
     );
 
     expect(readVoiceSettings(writeVoiceSettings(settings))).toEqual(settings);
+  });
+
+  it('starts with the voice as it is, and writes a voice as its short text', () => {
+    const settings = { ...DEFAULT_VOICE_SETTINGS, voice: presetVoice('robot') };
+
+    expect(DEFAULT_VOICE_SETTINGS.voice).toEqual(PLAIN_VOICE);
+    expect(JSON.parse(writeVoiceSettings(settings)).voice).toBe('robot');
+    expect(JSON.parse(writeVoiceSettings(DEFAULT_VOICE_SETTINGS)).voice).toBe('');
+  });
+
+  it('reads settings written before there were voices as keeping the voice as it is', () => {
+    expect(readVoiceSettings(JSON.stringify({ talkMode: 'push' })).voice).toEqual(PLAIN_VOICE);
+    expect(readVoiceSettings(JSON.stringify({ voice: 12 })).voice).toEqual(PLAIN_VOICE);
   });
 
   it('falls back field by field, keeping the fields written well', () => {

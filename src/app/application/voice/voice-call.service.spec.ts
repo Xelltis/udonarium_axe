@@ -3,16 +3,20 @@ import { TestBed } from '@angular/core/testing';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VOICE_CALL_DEVICES, type VoiceCallDevices } from '@axe/application/voice/voice-call-devices';
+import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { readVoiceCallRoom, writeVoiceCallRoom } from '@axe/core/storage/voice-call-room';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { MicrophoneError, type MicrophoneOptions } from '@axe/core/voice/microphone';
+import type { VoiceChainPlan } from '@axe/core/voice/voice-chain-plan';
 import type { VoiceMixer } from '@axe/core/voice/voice-mixer';
+import { type VoiceChainMaker, VoiceOutlet } from '@axe/core/voice/voice-outlet';
 import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { presetVoice } from '@axe/domain/voice/voice-effect';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -124,8 +128,40 @@ class FakeTransport implements VoiceTransport {
 /** The microphone's level, in dB below full scale, as the fake analyser hands it over. */
 let microphoneDb = -90;
 
+/** A gain node as the way out of a voice uses one: where it leads, and how loud. */
+interface FakeGain {
+  edges: unknown[];
+  gain: { value: number; setTargetAtTime: (value: number) => void };
+  connect(target: unknown): void;
+  disconnect(): void;
+}
+
 function fakeContext() {
+  const gains: FakeGain[] = [];
+  const processed: FakeTrack[] = [];
+  const destination = { kind: 'speakers' };
   return {
+    gains,
+    /** The tracks the chain of effects has sent out, one for each time it was built. */
+    processed,
+    destination,
+    /** Whether this reader's own voice is heard on the speakers just now. */
+    heardBack: () => gains.some((gain) => gain.edges.includes(destination) && gain.gain.value > 0),
+    createGain: vi.fn(() => {
+      const gain: FakeGain = {
+        edges: [],
+        gain: { value: 1, setTargetAtTime: (value: number) => (gain.gain.value = value) },
+        connect: (target: unknown) => gain.edges.push(target),
+        disconnect: () => (gain.edges = []),
+      };
+      gains.push(gain);
+      return gain;
+    }),
+    createMediaStreamDestination: vi.fn(() => {
+      const track = new FakeTrack();
+      processed.push(track);
+      return { channelCount: 2, channelCountMode: 'max', stream: { getAudioTracks: () => [track] } };
+    }),
     resume: vi.fn(async () => undefined),
     close: vi.fn(async () => undefined),
     createMediaStreamSource: vi.fn((stream: MediaStream) => ({
@@ -153,6 +189,9 @@ describe('VoiceCallService', () => {
   let transport: FakeTransport;
   let mixer: FakeMixer;
   let context: ReturnType<typeof fakeContext>;
+  let contexts: ReturnType<typeof fakeContext>[];
+  /** The plans each chain of effects was asked for, one list a chain. */
+  let chains: VoiceChainPlan[][];
   let microphones: FakeTrack[];
   let openMicrophone: ReturnType<typeof vi.fn<(options: MicrophoneOptions) => Promise<MediaStream>>>;
   let tick: (() => void) | null;
@@ -196,16 +235,28 @@ describe('VoiceCallService', () => {
     transport = new FakeTransport();
     mixer = new FakeMixer();
     context = fakeContext();
+    contexts = [];
+    chains = [];
     stopTicking = vi.fn<() => void>();
+    const makeChain: VoiceChainMaker = () => {
+      const plans: VoiceChainPlan[] = [];
+      chains.push(plans);
+      return { apply: async (plan) => void plans.push(plan), dispose: () => undefined };
+    };
     openMicrophone = vi.fn(async () => {
       const { stream, track } = fakeStream();
       microphones.push(track);
       return stream;
     });
     const devices: VoiceCallDevices = {
-      makeAudioContext: () => context as unknown as AudioContext,
+      makeAudioContext: () => {
+        const made = contexts.length === 0 ? context : fakeContext();
+        contexts.push(made);
+        return made as unknown as AudioContext;
+      },
       openMicrophone,
       makeMixer: () => mixer as unknown as VoiceMixer,
+      makeOutlet: (made, source, track) => new VoiceOutlet(made, source, track, async () => makeChain),
       startTicking: (intervalMs, onTick) => {
         expect(intervalMs).toBe(50);
         tick = onTick;
@@ -438,6 +489,151 @@ describe('VoiceCallService', () => {
       expect(sentOf(0).stopped).toBe(true);
       expect(transport.sent).toEqual([sentOf(0), sentOf(1)]);
       expect(me().voiceTrack).toBe('ref-2');
+    });
+  });
+
+  describe('the voice as it goes out', () => {
+    const robot = presetVoice('robot');
+
+    function choose(voice = robot): void {
+      TestBed.inject(VoiceChoiceService).setOwnVoice(voice);
+      TestBed.tick();
+    }
+
+    it('sends the voice chosen as it joins, out of the chain of effects', async () => {
+      choose();
+
+      await service.join();
+
+      expect(transport.sent).toEqual([context.processed[0]]);
+      expect(chains[0].at(-1)).toMatchObject({ ring: 1 });
+    });
+
+    it('sends the changed voice in place of the copy as it is chosen in the call, on as the copy was', async () => {
+      await service.join();
+      microphoneDb = -30;
+      runFor(100);
+      expect(sentOf(0).enabled).toBe(true);
+
+      choose();
+      await settle();
+
+      expect(transport.sent).toEqual([sentOf(0), context.processed[0]]);
+      expect(context.processed[0].enabled).toBe(true);
+      expect(me().voiceTrack).toBe('ref-2');
+    });
+
+    it('goes back to the copy for the voice as it is, letting the chain go', async () => {
+      choose();
+      await service.join();
+
+      choose(presetVoice('plain'));
+      await settle();
+
+      expect(transport.sent).toEqual([context.processed[0], sentOf(0)]);
+      expect(context.processed[0].stopped).toBe(true);
+    });
+
+    it('reads the level from the microphone as it is, whatever is done to the voice', async () => {
+      choose();
+      await service.join();
+
+      microphoneDb = -30;
+      runFor(50);
+
+      expect(service.ownMeter()).toBe(67);
+      expect(context.processed[0].enabled).toBe(true);
+    });
+
+    it('turns the changed voice on and off with the key held, as the copy was', async () => {
+      choose();
+      service.setTalkMode('push');
+      await service.join();
+
+      service.setPushing(true);
+      expect(context.processed[0].enabled).toBe(true);
+      service.setPushing(false);
+      expect(context.processed[0].enabled).toBe(false);
+    });
+
+    it('lets the reader hear their own voice in the call, and stops', async () => {
+      await service.join();
+
+      await service.setHearingSelf(true);
+      await settle();
+      expect(context.heardBack()).toBe(true);
+
+      await service.setHearingSelf(false);
+      expect(context.heardBack()).toBe(false);
+      expect(transport.sent).toEqual([sentOf(0)]);
+    });
+
+    it('stops the reader hearing their own voice as they leave the call', async () => {
+      await service.join();
+      await service.setHearingSelf(true);
+
+      await service.leave();
+
+      expect(service.hearingSelf()).toBe(false);
+    });
+
+    it('opens the microphone out of the call for the reader to hear their own voice, and lets it go', async () => {
+      await service.setHearingSelf(true);
+      await settle();
+
+      expect(openMicrophone).toHaveBeenCalledTimes(1);
+      expect(contexts[0].heardBack()).toBe(true);
+      expect(transport.sent).toEqual([]);
+
+      await service.setHearingSelf(false);
+
+      expect(microphones[0].stopped).toBe(true);
+      expect(contexts[0].close).toHaveBeenCalled();
+    });
+
+    it('changes the voice heard out of the call as another is chosen', async () => {
+      await service.setHearingSelf(true);
+      await settle();
+
+      choose();
+      await settle();
+
+      expect(chains[0].at(-1)).toMatchObject({ ring: 1 });
+    });
+
+    it('lets the microphone opened out of the call go as the call is joined, the voice heard on in it', async () => {
+      await service.setHearingSelf(true);
+      await settle();
+
+      await service.join();
+      await settle();
+
+      expect(microphones[0].stopped).toBe(true);
+      expect(contexts[0].close).toHaveBeenCalled();
+      expect(contexts[1].heardBack()).toBe(true);
+      expect(service.hearingSelf()).toBe(true);
+    });
+
+    it('tells of a microphone that cannot be had out of the call, and stops hearing', async () => {
+      openMicrophone.mockRejectedValueOnce(new MicrophoneError('busy'));
+
+      await service.setHearingSelf(true);
+
+      expect(service.trouble()).toBe('busy');
+      expect(service.hearingSelf()).toBe(false);
+      expect(contexts[0].close).toHaveBeenCalled();
+    });
+
+    it('opens the microphone anew out of the call as another is chosen', async () => {
+      await service.setHearingSelf(true);
+      await settle();
+
+      await service.setMicrophoneSettings({ microphone: 'usb' });
+      await settle();
+
+      expect(microphones[0].stopped).toBe(true);
+      expect(openMicrophone).toHaveBeenLastCalledWith(expect.objectContaining({ deviceId: 'usb' }));
+      expect(contexts[1].heardBack()).toBe(true);
     });
   });
 
