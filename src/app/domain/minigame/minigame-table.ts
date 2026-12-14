@@ -40,12 +40,12 @@ export abstract class MinigameTable<Dice extends readonly number[]> extends Game
 
   /** The throw shown, or null while none is. */
   get shownDice(): Dice | null {
-    return this.currentPhase === 'shown' ? (readFaces(this.dice, this.dieCount) as Dice | null) : null;
+    return this.currentPhase === 'shown' ? readFaces<Dice>(this.dice, this.dieCount) : null;
   }
 
   /** The throws the room remembers, newest first. */
   get pastThrows(): Dice[] {
-    return readFacesHistory(this.history, this.dieCount) as unknown as Dice[];
+    return readFacesHistory<Dice>(this.history, this.dieCount);
   }
 
   /** Puts the cup down for a new round, with the seat that did it as the dealer. */

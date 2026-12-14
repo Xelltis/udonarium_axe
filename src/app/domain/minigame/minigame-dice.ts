@@ -6,10 +6,16 @@ function isFace(value: number): boolean {
   return Number.isInteger(value) && value >= 1 && value <= 6;
 }
 
-/** Reads a throw of `count` dice written as `a,b,…`, or null for anything that is not that many faces. */
-export function readFaces(text: unknown, count: number): number[] | null {
+/**
+ * Reads a throw of `count` dice written as `a,b,…`, or null for anything that is not that many faces.
+ * A game's throw of a fixed count of dice is read as its own kind of throw.
+ */
+export function readFaces<Dice extends readonly number[] = number[]>(
+  text: unknown,
+  count: Dice['length']
+): Dice | null {
   const parts = `${text ?? ''}`.split(',').map((part) => Number(part.trim()));
-  return parts.length === count && parts.every(isFace) ? parts : null;
+  return parts.length === count && parts.every(isFace) ? (parts as readonly number[] as Dice) : null;
 }
 
 /** Writes a throw the way {@link readFaces} reads it. */
@@ -18,11 +24,14 @@ export function writeFaces(faces: readonly number[]): string {
 }
 
 /** The throws of `count` dice a room remembers, newest first, read from `a,b;a,b;…`; anything unreadable is left out. */
-export function readFacesHistory(text: unknown, count: number): number[][] {
+export function readFacesHistory<Dice extends readonly number[] = number[]>(
+  text: unknown,
+  count: Dice['length']
+): Dice[] {
   return `${text ?? ''}`
     .split(';')
-    .map((part) => readFaces(part, count))
-    .filter((faces): faces is number[] => faces !== null)
+    .map((part) => readFaces<Dice>(part, count))
+    .filter((faces): faces is Dice => faces !== null)
     .slice(0, MINIGAME_HISTORY_LIMIT);
 }
 
@@ -45,9 +54,15 @@ export function facesFromBytes(bytes: ArrayLike<number>, count: number): number[
   return faces.length === count ? faces : null;
 }
 
-/** Throws `count` dice from a source of random bytes, asking for more bytes until it has enough. */
-export function throwFaces(count: number, randomBytes: (count: number) => Uint8Array): number[] {
+/**
+ * Throws `count` dice from a source of random bytes, asking for more bytes until it has enough. A
+ * game's throw of a fixed count of dice comes as its own kind of throw.
+ */
+export function throwFaces<Dice extends readonly number[] = number[]>(
+  count: Dice['length'],
+  randomBytes: (count: number) => Uint8Array
+): Dice {
   let faces: number[] | null = null;
   while (!faces) faces = facesFromBytes(randomBytes(count * 4), count);
-  return faces;
+  return faces as readonly number[] as Dice;
 }
