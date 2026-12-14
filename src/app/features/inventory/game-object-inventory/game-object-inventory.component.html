@@ -71,7 +71,7 @@
         </div>
       }
 
-      @if (showsSearchBar()) {
+      @if (searchBarShown()) {
         <div
           data-panel-ground
           class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
@@ -80,6 +80,7 @@
         >
           <i class="material-icons text-ui-muted text-[15px]!" aria-hidden="true">search</i>
           <input
+            #searchInput
             class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border min-w-0 flex-1 border border-solid px-1.75 py-0.5 text-[12px] outline-none"
             type="search"
             name="inventory-search-bar"
@@ -87,6 +88,7 @@
             [placeholder]="'feature.inventory.panel.searchPlaceholder' | transloco"
             [ngModel]="searchQuery()"
             (ngModelChange)="searchQuery.set($event)"
+            (blur)="leaveFind()"
           />
           @if (hasQuery()) {
             <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap tabular-nums"
@@ -120,7 +122,7 @@
             <i class="material-icons text-[15px]!">filter_alt</i>
             <span class="truncate">{{ filterSummary() }}</span>
           </button>
-          @if ((hasQuery() && !showsSearchBar()) || isHiddenFiltered()) {
+          @if ((hasQuery() && !searchBarShown()) || isHiddenFiltered()) {
             <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap"
               >{{ filteredRows().length }} / {{ visibleRows().length }}</span
             >

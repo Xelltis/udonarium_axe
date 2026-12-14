@@ -84,6 +84,7 @@ import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-act
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { AutoFocusDirective } from '@axe/ui/directives/auto-focus.directive';
+import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { NearRowDirective } from '@axe/ui/near-rows/near-row.directive';
 import { NearRows } from '@axe/ui/near-rows/near-rows';
@@ -142,6 +143,8 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
     UiEmptyActionComponent,
     NearRowDirective,
   ],
+  // Ctrl+F puts the caret in the list's search, as the browser's find cannot see the rows not drawn.
+  hostDirectives: [FindKeysDirective],
   // A window apiece, so a second inventory can be narrowed and read its own way. What the room
   // decided - the order, the display items - still comes from the one place it is written down.
   providers: [InventoryFilterService, InventoryViewPreferenceService],
@@ -314,6 +317,7 @@ export class GameObjectInventoryComponent {
   });
 
   constructor() {
+    inject(FindKeysDirective).find.subscribe(() => this.openFind());
     effect(() => {
       if (this.viewPreference.foldsOnOpen()) this.folders.foldOnOpen();
     });
@@ -393,6 +397,7 @@ export class GameObjectInventoryComponent {
   /** Empties the inventory search. */
   clearSearch(): void {
     this.filter.clearSearch();
+    this.findOpened.set(false);
   }
 
   /**
@@ -407,6 +412,37 @@ export class GameObjectInventoryComponent {
 
   /** Whether a search box stands above the list, which the reader turns on in the display settings. */
   readonly showsSearchBar = this.viewPreference.searchBar;
+
+  /** Whether Ctrl+F brought the search box up while the display settings put it away. */
+  private readonly findOpened = signal(false);
+
+  /** Whether the search box stands above the list: as the display settings say, or brought up by Ctrl+F. */
+  readonly searchBarShown = computed(() => this.showsSearchBar() || this.findOpened());
+
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+
+  /**
+   * Puts the caret in the search box with what is typed picked out, for Ctrl+F over the list. A
+   * box the display settings put away stands while it is in use and goes once it is left empty.
+   */
+  openFind(): void {
+    const focus = () => {
+      const input = this.searchInput()?.nativeElement;
+      input?.focus();
+      input?.select();
+    };
+    if (this.searchInput()) {
+      focus();
+      return;
+    }
+    this.findOpened.set(true);
+    afterNextRender(focus, { injector: this.injector });
+  }
+
+  /** Puts a search box brought up by Ctrl+F away again once it is left empty. */
+  leaveFind(): void {
+    if (!this.hasQuery()) this.findOpened.set(false);
+  }
 
   /**
    * The thin gauges of every folded row, by piece, worked out again only as the pieces or their
