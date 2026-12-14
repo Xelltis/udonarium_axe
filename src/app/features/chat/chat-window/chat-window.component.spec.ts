@@ -902,7 +902,7 @@ describe('ChatWindowComponent', () => {
     });
 
     afterEach(() => {
-      component.stopListeningForSearch();
+      fixture.nativeElement.dispatchEvent(new Event('pointerleave'));
       (fixture.nativeElement as HTMLElement).remove();
     });
 

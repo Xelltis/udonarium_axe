@@ -56,13 +56,3 @@ export function chatSearchOffsets(text: string, query: string): [number, number]
   }
   return offsets;
 }
-
-/**
- * Whether a key press asks to find words: Ctrl+F, or ⌘F on a Mac. A keyboard whose F key types
- * another letter still counts by where the key sits.
- */
-export function isChatSearchShortcut(event: KeyboardEvent): boolean {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
-  const key = event.key ?? '';
-  return key.toLowerCase() === 'f' || (event.code === 'KeyF' && !/^[a-z]$/i.test(key));
-}

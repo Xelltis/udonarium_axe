@@ -62,7 +62,6 @@ import { ChatPaletteListComponent } from '@axe/features/chat/chat-palette/chat-p
 import { PaletteLinePicker } from '@axe/features/chat/chat-palette/palette-line-picker';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { ChatPortraitComponent } from '@axe/features/chat/chat-portrait/chat-portrait.component';
-import { isChatSearchShortcut } from '@axe/features/chat/chat-search/chat-search';
 import { ChatSearchBarComponent } from '@axe/features/chat/chat-search/chat-search-bar.component';
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
@@ -72,6 +71,7 @@ import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-ta
 import { buildChatSettingsMenu } from '@axe/features/chat/chat-window/chat-settings-menu';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
+import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -113,10 +113,10 @@ const STREAM_CONTROL_ICON = 'forum';
     tabindex: '-1',
     '(keydown.control.arrowleft)': 'switchTabByKey($event, -1)',
     '(keydown.control.arrowright)': 'switchTabByKey($event, 1)',
-    '(keydown)': 'onWindowKeydown($event)',
-    '(pointerenter)': 'listenForSearchWhileHovered()',
-    '(pointerleave)': 'stopListeningForSearch()',
   },
+  // Ctrl+F opens the window's search in place of the browser's find, which cannot see the lines of
+  // a long log that are not drawn.
+  hostDirectives: [FindKeysDirective],
   // One of these to a window, so answering a line in this one puts the caret in this one.
   providers: [ChatComposeService],
 })
@@ -387,16 +387,6 @@ export class ChatWindowComponent {
   readonly revealLine = (message: ChatMessage): Promise<HTMLElement | null> =>
     this.chatTabRef()?.reveal(message) ?? Promise.resolve(null);
 
-  /**
-   * Ctrl+F (⌘F on a Mac) inside the window opens its search in place of the browser's find, which
-   * cannot see the lines of a long log that are not drawn.
-   */
-  onWindowKeydown(event: KeyboardEvent): void {
-    if (!isChatSearchShortcut(event)) return;
-    event.preventDefault();
-    this.openSearch();
-  }
-
   /** Opens the search, or puts the caret back in it with what is typed picked out. */
   openSearch(): void {
     this.bookmarksOpen.set(false);
@@ -467,33 +457,6 @@ export class ChatWindowComponent {
     if (line) this.chatTabRef()?.flash(message);
   }
 
-  private searchKeysDocument: Document | null = null;
-
-  /**
-   * While the pointer is over the window, Ctrl+F opens its search even though the keyboard is
-   * elsewhere, as it is after a click on the table. The window's own key handler sees it first when
-   * the keyboard is in the window.
-   */
-  listenForSearchWhileHovered(): void {
-    const document = this.hostElement.nativeElement.ownerDocument;
-    if (this.searchKeysDocument === document) return;
-    this.stopListeningForSearch();
-    document.addEventListener('keydown', this.onHoveredKeydown);
-    this.searchKeysDocument = document;
-  }
-
-  /** Leaves Ctrl+F to the browser again once the pointer has left the window. */
-  stopListeningForSearch(): void {
-    this.searchKeysDocument?.removeEventListener('keydown', this.onHoveredKeydown);
-    this.searchKeysDocument = null;
-  }
-
-  private readonly onHoveredKeydown = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || !isChatSearchShortcut(event)) return;
-    event.preventDefault();
-    this.openSearch();
-  };
-
   /**
    * Bound to the window rather than to the input: a tab nobody may speak in renders no textarea,
    * so a shortcut living on that textarea would leave no way back out of such a tab by keyboard.
@@ -551,6 +514,7 @@ export class ChatWindowComponent {
   private scrollListener: (() => void) | null = null;
 
   constructor() {
+    inject(FindKeysDirective).find.subscribe(() => this.openSearch());
     // Opening a window is nobody's choice of speaker: a second one would otherwise put back
     // the reader's own name over the character the first one is speaking as.
     this._sendFrom.set(PeerCursor.myCursor.identifier);
@@ -643,7 +607,6 @@ export class ChatWindowComponent {
     this.destroyRef.onDestroy(() => {
       this.drafts.keep(this.chatTabidentifier, this.typed());
       this.paletteLines.cancel();
-      this.stopListeningForSearch();
       if (this.scrollListener && this.panelService.scrollablePanel) {
         this.panelService.scrollablePanel.removeEventListener('scroll', this.scrollListener);
       }
