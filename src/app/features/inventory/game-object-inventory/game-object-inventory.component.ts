@@ -808,12 +808,11 @@ export class GameObjectInventoryComponent {
 
   /**
    * The data elements shown on a character's row, in display item order, with null where the sheet
-   * has no such item.
+   * has no such item. Found for that character alone, so a list drawing a few rows of a long cast
+   * does not lay out the rest.
    */
   getInventoryTags(gameObject: TabletopObject): (DataElement | null)[] {
-    return (
-      this.getInventory(this.tabOfLocation(gameObject.location.name)).dataElementMap.get(gameObject.identifier) ?? []
-    );
+    return this.getInventory(this.tabOfLocation(gameObject.location.name)).dataElementsOf(gameObject) ?? [];
   }
 
   /**

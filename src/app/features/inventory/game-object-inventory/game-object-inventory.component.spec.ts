@@ -1819,6 +1819,17 @@ describe('GameObjectInventoryComponent', () => {
         expect(fixture.nativeElement.querySelector('input[type="range"][name="data-current-value"]')).toBeTruthy();
       });
 
+      it('finds the display items of a row for that piece alone, leaving the rest of the cast unread', () => {
+        const goblin = putOnTable('ゴブリン');
+        putOnTable('村長');
+        TestBed.inject(GameObjectInventoryService).dataTag = 'HP';
+        const inventory = TestBed.inject(GameObjectInventoryService).tableInventory;
+        const everyone = vi.spyOn(inventory, 'dataElementMap', 'get');
+
+        expect(component.getInventoryTags(goblin).map((element) => element?.name)).toEqual(['HP']);
+        expect(everyone).not.toHaveBeenCalled();
+      });
+
       it('writes the maximum beside the value of a resource', () => {
         const goblin = putOnTable('ゴブリン');
         const hp = DataElement.findElementByReference(goblin.rootDataElement!, 'HP')!;
