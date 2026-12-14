@@ -10,9 +10,20 @@ import { fileURLToPath } from 'node:url';
 /**
  * Words only the voice features put into a build. Every part of them carries at least one: the
  * SkyWay stream's metadata, the room server's voice route, the name the voice effects' worklet
- * registers under and the client the room server's calls go through.
+ * registers under, the client the room server's calls go through and the selector of each part
+ * drawn on the screen.
  */
-export const VOICE_MARKS = ['udonarium-voice', '/voice/', 'axe-voice-effects', 'partytracks'];
+export const VOICE_MARKS = [
+  'udonarium-voice',
+  '/voice/',
+  'axe-voice-effects',
+  'partytracks',
+  'voice-badge',
+  'voice-panel',
+  'voice-face',
+  'voice-seat-mark',
+  'voice-table-rings',
+];
 
 const SCANNED = /\.(m?js|html|json)$/;
 
