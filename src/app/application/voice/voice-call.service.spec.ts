@@ -13,10 +13,18 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 class FakeTrack {
   enabled = true;
   stopped = false;
+  /** The copies made of it, as the call sends one. */
+  readonly copies: FakeTrack[] = [];
   private readonly ended: (() => void)[] = [];
 
   stop(): void {
     this.stopped = true;
+  }
+
+  clone(): FakeTrack {
+    const copy = new FakeTrack();
+    this.copies.push(copy);
+    return copy;
   }
 
   addEventListener(type: string, listener: () => void): void {
@@ -114,11 +122,19 @@ function fakeContext() {
   return {
     resume: vi.fn(async () => undefined),
     close: vi.fn(async () => undefined),
-    createMediaStreamSource: vi.fn(() => ({ connect: vi.fn(), disconnect: vi.fn() })),
-    createAnalyser: vi.fn(() => ({
-      fftSize: 2048,
-      getFloatTimeDomainData: (samples: Float32Array) => samples.fill(10 ** (microphoneDb / 20)),
+    createMediaStreamSource: vi.fn((stream: MediaStream) => ({
+      connect: vi.fn((node: { heard?: MediaStream }) => (node.heard = stream)),
+      disconnect: vi.fn(),
     })),
+    createAnalyser: vi.fn(() => {
+      const analyser = {
+        fftSize: 2048,
+        heard: undefined as MediaStream | undefined,
+        getFloatTimeDomainData: (samples: Float32Array) =>
+          samples.fill(analyser.heard?.getAudioTracks()[0].enabled === false ? 0 : 10 ** (microphoneDb / 20)),
+      };
+      return analyser;
+    }),
   };
 }
 
@@ -150,6 +166,11 @@ describe('VoiceCallService', () => {
 
   function me(): PeerCursor {
     return PeerCursor.myCursor;
+  }
+
+  /** The copy of a microphone's track the call sends, the microphones counted as they were opened. */
+  function sentOf(index: number): FakeTrack {
+    return microphones[index].copies[0];
   }
 
   /** Lets the time go by and reads the levels as the call does every 50 ms. */
@@ -216,7 +237,7 @@ describe('VoiceCallService', () => {
         noiseSuppression: true,
         autoGainControl: true,
       });
-      expect(transport.sent).toEqual([microphones[0]]);
+      expect(transport.sent).toEqual([sentOf(0)]);
       expect(me().voice).toBe('on');
       expect(me().voiceTrack).toBe('ref-1');
       expect(me().voiceSpeakAs).toBe('name');
@@ -305,7 +326,7 @@ describe('VoiceCallService', () => {
   describe('sending the voice', () => {
     it('sends only while the voice is heard above the threshold, and 0.4 seconds after', async () => {
       await service.join();
-      const track = microphones[0];
+      const track = sentOf(0);
       runFor(100);
       expect(track.enabled).toBe(false);
       expect(service.sending()).toBe(false);
@@ -324,6 +345,19 @@ describe('VoiceCallService', () => {
       expect(service.speaking().has('me-peer')).toBe(false);
     });
 
+    it('hears the microphone while its voice is held back, the copy sent being the one turned off', async () => {
+      await service.join();
+      runFor(100);
+      expect(sentOf(0).enabled).toBe(false);
+      expect(microphones[0].enabled).toBe(true);
+
+      microphoneDb = -30;
+      runFor(50);
+
+      expect(service.ownMeter()).toBe(67);
+      expect(sentOf(0).enabled).toBe(true);
+    });
+
     it('sends nothing with the microphone off, however loud, and writes it off', async () => {
       await service.join();
       microphoneDb = -20;
@@ -331,7 +365,7 @@ describe('VoiceCallService', () => {
       await service.setMicrophoneOn(false);
       runFor(100);
 
-      expect(microphones[0].enabled).toBe(false);
+      expect(sentOf(0).enabled).toBe(false);
       expect(service.sending()).toBe(false);
       expect(me().voice).toBe('off');
       expect(service.speaking().size).toBe(0);
@@ -342,12 +376,12 @@ describe('VoiceCallService', () => {
       await service.join();
       microphoneDb = -30;
       runFor(100);
-      expect(microphones[0].enabled).toBe(false);
+      expect(sentOf(0).enabled).toBe(false);
 
       service.setPushing(true);
-      expect(microphones[0].enabled).toBe(true);
+      expect(sentOf(0).enabled).toBe(true);
       service.setPushing(false);
-      expect(microphones[0].enabled).toBe(false);
+      expect(sentOf(0).enabled).toBe(false);
     });
 
     it('asks for the microphone the first time it is turned on after joining without it', async () => {
@@ -357,7 +391,7 @@ describe('VoiceCallService', () => {
       await service.setMicrophoneOn(true);
 
       expect(openMicrophone).toHaveBeenCalledTimes(2);
-      expect(transport.sent).toEqual([microphones[0]]);
+      expect(transport.sent).toEqual([sentOf(0)]);
       expect(me().voice).toBe('on');
       expect(service.trouble()).toBeNull();
     });
@@ -385,7 +419,8 @@ describe('VoiceCallService', () => {
         autoGainControl: true,
       });
       expect(microphones[0].stopped).toBe(true);
-      expect(transport.sent).toEqual([microphones[0], microphones[1]]);
+      expect(sentOf(0).stopped).toBe(true);
+      expect(transport.sent).toEqual([sentOf(0), sentOf(1)]);
       expect(me().voiceTrack).toBe('ref-2');
     });
 
@@ -518,7 +553,7 @@ describe('VoiceCallService', () => {
       transport.onRenewed?.();
       await settle();
 
-      expect(transport.sent).toEqual([microphones[0], microphones[0]]);
+      expect(transport.sent).toEqual([sentOf(0), sentOf(0)]);
       expect(me().voiceTrack).toBe('ref-2');
       expect(transport.received).toEqual([
         ['peer-a', 'pub-a'],

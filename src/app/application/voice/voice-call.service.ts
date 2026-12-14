@@ -49,7 +49,10 @@ export type VoiceMicrophoneSettings = Pick<
 
 interface Microphone {
   readonly stream: MediaStream;
+  /** The microphone's own track, always on, which the level is read from. */
   readonly track: MediaStreamTrack;
+  /** The copy of it sent to the others, turned on only while the voice goes out. */
+  readonly sent: MediaStreamTrack;
   readonly source: MediaStreamAudioSourceNode;
   readonly analyser: AnalyserNode;
   readonly samples: Float32Array<ArrayBuffer>;
@@ -80,8 +83,10 @@ interface Session {
  *
  * A seat writes where it stands on its own cursor (see `VoiceSeat`) and takes in the voice of every
  * other seat with a microphone in the call. Its own voice goes out only while the microphone is on
- * and, as chosen, while it is heard or while the key is held: the track is turned on and off, never
- * sent anew. Who is speaking is read from the sound on each screen and never sent.
+ * and, as chosen, while it is heard or while the key is held: a copy of the microphone's track is
+ * sent and turned on and off, never sent anew, while the microphone's own stays on for its level to
+ * be read, a track turned off being silent. Who is speaking is read from the sound on each screen and
+ * never sent.
  *
  * The way the voices travel is handed over by what loads the call (see `useTransport`).
  */
@@ -325,13 +330,14 @@ export class VoiceCallService {
       if (this.session === session) this._trouble.set('missing');
       return false;
     }
-    track.enabled = false;
+    const sent = track.clone();
+    sent.enabled = false;
     const source = session.context.createMediaStreamSource(stream);
     const analyser = session.context.createAnalyser();
     analyser.fftSize = ANALYSER_SIZE;
     source.connect(analyser);
     this.closeMicrophone(session);
-    session.microphone = { stream, track, source, analyser, samples: new Float32Array(ANALYSER_SIZE) };
+    session.microphone = { stream, track, sent, source, analyser, samples: new Float32Array(ANALYSER_SIZE) };
     track.addEventListener('ended', () => this.onMicrophoneEnded(session, track));
     this._trouble.set(null);
     return true;
@@ -341,7 +347,7 @@ export class VoiceCallService {
     const microphone = session.microphone;
     if (!microphone) return;
     try {
-      const trackRef = await session.transport.send(microphone.track);
+      const trackRef = await session.transport.send(microphone.sent);
       const cursor = PeerCursor.myCursor;
       if (this.session === session && cursor && cursor.voiceTrack !== trackRef) cursor.voiceTrack = trackRef;
     } catch {
@@ -355,6 +361,7 @@ export class VoiceCallService {
     if (!microphone) return;
     microphone.source.disconnect();
     stopStream(microphone.stream);
+    microphone.sent.stop();
   }
 
   /** A microphone unplugged or taken by the system ends its track: the seat goes on with it off. */
@@ -400,7 +407,7 @@ export class VoiceCallService {
     const talkMode = this.settingsService.settings().talkMode;
     const sending =
       microphone !== null && this._microphoneOn() && (talkMode === 'push' ? this._pushing() : session.gate.open);
-    if (microphone && microphone.track.enabled !== sending) microphone.track.enabled = sending;
+    if (microphone && microphone.sent.enabled !== sending) microphone.sent.enabled = sending;
     this._sending.set(sending);
   }
 
