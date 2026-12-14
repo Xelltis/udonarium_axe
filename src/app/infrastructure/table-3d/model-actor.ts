@@ -68,7 +68,7 @@ interface ExpressionMorph {
 function expressionsOn(root: Object3D, rig: VrmRig | null): Map<string, ExpressionMorph[]> {
   const found = new Map<string, ExpressionMorph[]>();
   if (!rig || rig.expressions.length === 0) return found;
-  const meshes = meshesOf(root) as unknown as { morphTargetInfluences?: number[] }[];
+  const meshes = meshesOf(root);
   for (const { name, binds } of rig.expressions) {
     const morphs = binds.flatMap(({ mesh, morph, weight }) => {
       const influences = meshes[mesh]?.morphTargetInfluences;

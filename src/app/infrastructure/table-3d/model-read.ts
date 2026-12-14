@@ -116,7 +116,7 @@ export function madeOf(
     return made;
   };
   const made = meshesOf(scene).map((found) => {
-    const worn = (found as unknown as Mesh).material;
+    const worn = found.material;
     return Array.isArray(worn) ? worn.map(one) : one(worn);
   });
   return { made, worn: [...known.keys()] };
@@ -201,7 +201,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
     size,
     foot,
     animated: gltf.animations.length > 0,
-    shaped: meshesOf(gltf.scene).some((mesh) => ((mesh as unknown as Mesh).morphTargetInfluences?.length ?? 0) > 0),
+    shaped: meshesOf(gltf.scene).some((mesh) => (mesh.morphTargetInfluences?.length ?? 0) > 0),
     parts,
     stretch,
     facade,

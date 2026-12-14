@@ -512,13 +512,13 @@ export class ModelLayer {
     const loaded = this.loaded.get(key);
     if (!loaded || !this.standsApart(one, loaded)) return false;
     const worn = meshesOf(loaded.gltf.scene);
-    const meshes = meshesOf(stood.root).filter((mesh) => !mesh.userData[DEPTH_FIRST]) as unknown as Mesh[];
+    const meshes = meshesOf(stood.root).filter((mesh) => !mesh.userData[DEPTH_FIRST]);
     for (const mesh of meshes) {
       for (const twin of mesh.children.filter((child) => child.userData[DEPTH_FIRST])) {
         mesh.remove(twin);
         forgetDrawn(twin);
       }
-      const from = worn[mesh.userData['partMesh'] as number] as unknown as Mesh | undefined;
+      const from: Mesh | undefined = worn[mesh.userData['partMesh'] as number];
       if (!from) continue;
       mesh.material = from.material;
       mesh.renderOrder = from.renderOrder;
@@ -734,7 +734,7 @@ export class ModelLayer {
     });
     const actor = new ModelActor(inner, loaded.gltf.animations, model.owner, loaded.rig ?? null);
     const depths = loaded.depths;
-    if (depths) for (const mesh of meshes) drawDepthFirst(mesh as unknown as Mesh, depths);
+    if (depths) for (const mesh of meshes) drawDepthFirst(mesh, depths);
     return {
       owner: model.owner,
       key: modelReadKeyOf(model),
@@ -904,10 +904,9 @@ export class ModelLayer {
       }
       return material;
     };
-    meshesOf(scene).forEach((found, index) => {
+    meshesOf(scene).forEach((mesh, index) => {
       const of = made[index];
       if (!of) return;
-      const mesh = found as unknown as Mesh;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.material = isSeveral(of) ? of.map(wornFor) : wornFor(of);
