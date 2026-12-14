@@ -18,8 +18,9 @@
     (movable.ondragstart)="onPickUp()"
     (movable.ondragend)="onPutDown()"
     (movable.onend)="onLetGo()"
-    (pointerenter)="hovered.set(true)"
-    (pointerleave)="hovered.set(false)"
+    [attr.data-handles-out]="handlesOut() ? '' : null"
+    (pointerenter)="pointerOver(true)"
+    (pointerleave)="pointerOver(false)"
     (pointerdown)="onPiecePointerDown($event)"
     (pointermove)="onPiecePointerMove($event)"
     (pointerup)="onPiecePointerUp($event)"
@@ -86,7 +87,7 @@
             [appTextTooltip]="'feature.character.turnHandle.hint' | transloco: { step: turnSnapStep() }"
           ></div>
           <div
-            class="pointer-events-none absolute z-[-1] opacity-0 transition-opacity group-hover:opacity-85 group-active:opacity-0"
+            class="pointer-events-none absolute z-[-1] opacity-0 transition-opacity group-hover:opacity-85 group-active:opacity-0 in-data-handles-out:opacity-85"
             [class.opacity-100!]="turning() === 'turn' || pressChosen()"
             [ngStyle]="turnRing().ring"
           >
@@ -124,7 +125,7 @@
           @for (knob of turnRing().knobs; track $index) {
             @if (knob.seen) {
               <div
-                class="rotate-grab border-ui-accent absolute flex -translate-1/2 cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100!"
+                class="rotate-grab border-ui-accent absolute flex -translate-1/2 cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100! in-data-handles-out:opacity-85"
                 data-testid="turn-grab"
                 [class.pointer-events-none!]="!handlesPressable()"
                 [attr.data-facing]="knob.facing || null"
@@ -458,7 +459,7 @@
                 [appHudPlace]="{ owner: id, part: 'picture', corner: handle.corner }"
               >
                 <div
-                  class="rotate-grab bg-ui-elevated border-ui-accent text-ui-text pointer-events-auto absolute flex cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100!"
+                  class="rotate-grab bg-ui-elevated border-ui-accent text-ui-text pointer-events-auto absolute flex cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100! in-data-handles-out:opacity-85"
                   [attr.data-testid]="handle.testId"
                   [class.pointer-events-none!]="!handlesPressable()"
                   [class.opacity-100!]="turning() === 'roll' || pressChosen()"

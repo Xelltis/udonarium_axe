@@ -176,7 +176,7 @@ describe('PieceTurnHandles', () => {
     expect(handles.ringSeen().every(Boolean)).toBe(true);
     expect(sightOf).not.toHaveBeenCalled();
 
-    handles.hovered.set(true);
+    handles.pointerOver(true);
     const seen = handles.ringSeen();
     expect(seen[0]).toBe(false);
     expect(seen[24]).toBe(true);
@@ -187,7 +187,7 @@ describe('PieceTurnHandles', () => {
   it('weighs nothing round a piece in hand, though the pointer is over it', () => {
     const sightOf = drawPicture(() => true);
     const { handles } = setup();
-    handles.hovered.set(true);
+    handles.pointerOver(true);
     TestBed.inject(HeldPieceService).take({ identifier: character.identifier } as Parameters<
       HeldPieceService['take']
     >[0]);
@@ -202,7 +202,7 @@ describe('PieceTurnHandles', () => {
       y < 225 ? { x: 121, y: 114 } : { x: 0, y: 300 }
     );
     const { handles, state } = setup();
-    handles.hovered.set(true);
+    handles.pointerOver(true);
 
     expect(handles.ring().knobs.map((knob) => knob.seen)).toEqual([false, true]);
 

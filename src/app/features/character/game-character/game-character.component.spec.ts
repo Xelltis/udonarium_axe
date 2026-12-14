@@ -63,6 +63,7 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 import { TooltipDirective } from '@axe/ui/directives/tooltip.directive';
+import { HOVER_GRACE_MS } from '@axe/ui/tabletop/hover-grace';
 
 describe('GameCharacterComponent', () => {
   let component: GameCharacterComponent;
@@ -2661,6 +2662,40 @@ describe('GameCharacterComponent', () => {
       }
     });
 
+    it('keeps the handles out a moment after the pointer leaves the piece, for it to reach one clear of the piece', () => {
+      const character = withPicture('roll-grab-grace');
+      const group = () => fixture.nativeElement.querySelector('[data-hud-box]') as HTMLElement;
+      const out = () => group().hasAttribute('data-handles-out');
+      vi.useFakeTimers();
+
+      try {
+        choose(character);
+        for (const handle of [testOf('turn-ring')?.nextElementSibling, testOf('turn-grab'), headOf()]) {
+          expect(handle?.className).toContain('in-data-handles-out:opacity-85');
+        }
+        expect(out()).toBe(false);
+
+        group().dispatchEvent(new Event('pointerenter'));
+        fixture.detectChanges();
+        expect(out()).toBe(true);
+
+        group().dispatchEvent(new Event('pointerleave'));
+        fixture.detectChanges();
+        expect(out()).toBe(true);
+        vi.advanceTimersByTime(HOVER_GRACE_MS);
+        fixture.detectChanges();
+        expect(out()).toBe(false);
+
+        hoverOf().set(false);
+        group().dispatchEvent(new Event('pointerenter'));
+        fixture.detectChanges();
+        expect(out()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+        character.destroy();
+      }
+    });
+
     it('stands the one that tips it beside the top of the picture, clear of it by half its size and a gap', () => {
       const character = withPicture('roll-grab');
 
@@ -2791,7 +2826,7 @@ describe('GameCharacterComponent', () => {
     it('draws the ring and its knobs round the piece, leaving out what the piece hides while the handles are out', () => {
       const character = withPicture('turn-ring-hidden');
       drawPicture(character);
-      type Ring = { hovered: { set(value: boolean): void }; turnRing(): { arc: string; radius: number } };
+      type Ring = { pointerOver(over: boolean): void; turnRing(): { arc: string; radius: number } };
       const ring = () => component as unknown as Ring;
       const hides = vi.fn((_surface: string, _x: number, y: number) => y < 24.5);
       const sightOf = vi
@@ -2804,7 +2839,7 @@ describe('GameCharacterComponent', () => {
         expect(sightOf).not.toHaveBeenCalled();
 
         expect(fixture.nativeElement.querySelectorAll('[data-testid="turn-grab"]')).toHaveLength(2);
-        ring().hovered.set(true);
+        ring().pointerOver(true);
         const arc = ring().turnRing().arc;
         expect(arc).not.toMatch(/A/);
         expect(arc.match(/M/g)).toHaveLength(1);
@@ -2835,7 +2870,7 @@ describe('GameCharacterComponent', () => {
       try {
         choose(character);
         expect(knobs()).toHaveLength(2);
-        (component as unknown as { hovered: { set(value: boolean): void } }).hovered.set(true);
+        (component as unknown as { pointerOver(over: boolean): void }).pointerOver(true);
         fixture.detectChanges();
         expect(knobs()).toHaveLength(1);
         expect(knobs()[0]!.hasAttribute('data-facing')).toBe(false);
@@ -2886,13 +2921,13 @@ describe('GameCharacterComponent', () => {
       const sightOf = vi
         .spyOn(TestBed.inject(TablePickService), 'pictureSightOf')
         .mockReturnValue({ hides, cornerOnPage: () => ({ x: -1000, y: -1000 }) });
-      type Carry = { hovered: { set(value: boolean): void }; turnRingSeen(): unknown };
+      type Carry = { pointerOver(over: boolean): void; turnRingSeen(): unknown };
       const carry = () => component as unknown as Carry;
       const heldPiece = TestBed.inject(HeldPieceService);
 
       try {
         choose(character);
-        carry().hovered.set(true);
+        carry().pointerOver(true);
         heldPiece.take({
           identifier: character.identifier,
           x: 0,
@@ -2982,12 +3017,12 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
         expect(shownAtFull()).toBe(false);
         expect(pressable()).toEqual([false, false, false]);
-        const passed = component as unknown as { hovered: { set(value: boolean): void }; turnRingSeen(): unknown };
+        const passed = component as unknown as { pointerOver(over: boolean): void; turnRingSeen(): unknown };
         sightOf.mockClear();
-        passed.hovered.set(true);
+        passed.pointerOver(true);
         passed.turnRingSeen();
         expect(sightOf).not.toHaveBeenCalled();
-        passed.hovered.set(false);
+        passed.pointerOver(false);
 
         selection.pressObject(character.identifier, 'character');
         fixture.detectChanges();

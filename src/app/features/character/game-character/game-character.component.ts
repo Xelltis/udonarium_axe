@@ -256,8 +256,10 @@ export class GameCharacterComponent {
   protected readonly turnSnapStep = this.turnHandles.snapStep;
   /** The ring round the pedestal that turns the piece, with its knobs. */
   protected readonly turnRing = this.turnHandles.ring;
-  /** Whether the pointer is over the piece, which brings its handles out where the main pointer can hover. */
+  /** Whether the pointer is over the piece now. */
   protected readonly hovered = this.turnHandles.hovered;
+  /** Whether the pointer brings the handles out, a moment longer than it is over the piece. */
+  protected readonly handlesOut = this.turnHandles.handlesOut;
   /** Which of the points round the ring the eye sees. */
   protected readonly turnRingSeen = this.turnHandles.ringSeen;
   /** The marks round the ring at every step a held Alt turns the piece to. */
@@ -265,6 +267,11 @@ export class GameCharacterComponent {
   /** How far the piece leans, read out while it is tipped. */
   protected readonly rollGauge = this.turnHandles.rollGauge;
   private readonly ringMiddle = this.turnHandles.ringMiddle;
+
+  /** Says the pointer has come over the piece, or left it. */
+  protected pointerOver(over: boolean): void {
+    this.turnHandles.pointerOver(over);
+  }
 
   /** Stands the piece upright again, as a double click on the handle that tips it asks. */
   protected standUpright(event: MouseEvent): void {
