@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
@@ -11,8 +11,10 @@ import { presetOf } from '@axe/domain/voice/voice-effect';
 import { mayVoiceSpeak } from '@axe/domain/voice/voice-seat';
 import { voicePersonOf, type VoicePersonSetting, type VoiceTalkMode } from '@axe/domain/voice/voice-settings';
 import { VoiceEffectsComponent } from '@axe/features/voice/voice-effects/voice-effects.component';
+import { voiceLabelKey } from '@axe/features/voice/voice-effects/voice-label';
 import { VoiceFaceComponent } from '@axe/features/voice/voice-face/voice-face.component';
 import { keyCapLabel } from '@axe/features/voice/voice-keys';
+import { VoicePanelPageService } from '@axe/features/voice/voice-panel-page.service';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The cleaning the browser can do to the microphone's sound, each switched on or off here. */
@@ -55,17 +57,18 @@ export class VoicePanelComponent {
   });
   protected readonly settingsOpen = signal(false);
   /** Whether the panel shows what is done to the voice in place of the call. */
-  protected readonly effectsOpen = signal(false);
+  protected readonly effectsOpen = inject(VoicePanelPageService).effectsOpen;
   /** The ready-made voice in effect, or null for one adjusted by hand. */
   protected readonly voicePreset = computed(() => presetOf(this.choice.voice()));
-  protected readonly voiceLabel = computed(() => {
-    const preset = this.voicePreset();
-    return preset ? `voice.effects.preset.${preset}` : 'voice.effects.custom';
-  });
+  protected readonly voiceLabel = computed(() => voiceLabelKey(this.choice.voice()));
   protected readonly microphones = signal<MicrophoneDevice[]>([]);
   /** Whether the next key pressed becomes the key to talk. */
   protected readonly choosingKey = signal(false);
   protected readonly pushKeyLabel = computed(() => keyCapLabel(this.settings().pushKey));
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.effectsOpen.set(false));
+  }
 
   protected isSpeaking(member: VoiceMember): boolean {
     return this.call.speaking().has(member.peerId);

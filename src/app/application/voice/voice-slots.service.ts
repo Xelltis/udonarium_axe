@@ -15,4 +15,10 @@ export class VoiceSlotsService {
   readonly seatMark = signal<Type<unknown> | null>(null);
   /** Drawn in the layer of marks over the table: a ring at the feet of each piece a seat speaks as, while it speaks. */
   readonly tableRings = signal<Type<unknown> | null>(null);
+  /**
+   * Drawn in the chat's box beside whom it speaks as, given that speaker's identifier (`speaker`) and
+   * whether the box is laid out for a phone's screen (`compact`): the voice this reader goes out with
+   * in the call, which opens what is done to it.
+   */
+  readonly chatVoice = signal<Type<unknown> | null>(null);
 }

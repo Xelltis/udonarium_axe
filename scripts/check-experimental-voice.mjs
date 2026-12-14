@@ -23,6 +23,7 @@ export const VOICE_MARKS = [
   'voice-face',
   'voice-seat-mark',
   'voice-table-rings',
+  'voice-chat-chip',
 ];
 
 const SCANNED = /\.(m?js|html|json)$/;

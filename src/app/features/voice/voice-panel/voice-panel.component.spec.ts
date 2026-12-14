@@ -9,6 +9,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { presetVoice } from '@axe/domain/voice/voice-effect';
 import { VoicePanelComponent } from '@axe/features/voice/voice-panel/voice-panel.component';
+import { VoicePanelPageService } from '@axe/features/voice/voice-panel-page.service';
 import { installVoiceWords } from '@axe/features/voice/voice-words';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TranslocoService } from '@jsverse/transloco';
@@ -304,6 +305,19 @@ describe('VoicePanelComponent', () => {
       await settle();
 
       expect(byTestId('voice-effects-chip')!.textContent!.trim()).toBe('ロボット');
+    });
+
+    it('opens on what is done to the voice where it was asked for from elsewhere, and goes back to the call as it closes', async () => {
+      await open(PeerRole.Player, 'on');
+      call.phase.set('in');
+      const page = TestBed.inject(VoicePanelPageService);
+
+      page.effectsOpen.set(true);
+      await settle();
+      expect(byTestId('voice-effects')).not.toBeNull();
+
+      fixture.destroy();
+      expect(page.effectsOpen()).toBe(false);
     });
   });
 });

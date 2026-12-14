@@ -1,4 +1,4 @@
-import { NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
+import { NgClass, NgComponentOutlet, NgStyle, NgTemplateOutlet } from '@angular/common';
 import {
   afterEveryRender,
   afterNextRender,
@@ -41,6 +41,7 @@ import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -149,6 +150,7 @@ const KEY_ROWS: readonly { readonly chord: readonly string[]; readonly label: st
     NgClass,
     NgStyle,
     NgTemplateOutlet,
+    NgComponentOutlet,
     NgSelectComponent,
     FormsModule,
     NgOptionComponent,
@@ -372,6 +374,8 @@ export class ChatInputComponent {
   protected readonly names = inject(PieceNameService);
   private readonly disclosure = inject(DisclosureService);
   private readonly speakers = inject(ChatSpeakerService);
+  /** Where the voice call, in a build that carries it, shows the voice this box goes out with. */
+  protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly uiSignalService = inject(UiSignalService);
   /**

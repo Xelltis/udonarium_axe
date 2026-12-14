@@ -3,6 +3,7 @@ import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { Network } from '@axe/core/network/network';
 import { VoiceBadgeComponent } from '@axe/features/voice/voice-badge/voice-badge.component';
+import { VoiceChatChipComponent } from '@axe/features/voice/voice-chat-chip/voice-chat-chip.component';
 import { VoicePushKeyEventHandlerService } from '@axe/features/voice/voice-push-key-event-handler.service';
 import { VoiceSeatMarkComponent } from '@axe/features/voice/voice-seat-mark/voice-seat-mark.component';
 import { VoiceTableRingsComponent } from '@axe/features/voice/voice-table-rings/voice-table-rings.component';
@@ -22,5 +23,6 @@ export function startVoiceCall(injector: Injector): Type<unknown> {
   const slots = injector.get(VoiceSlotsService);
   slots.seatMark.set(VoiceSeatMarkComponent);
   slots.tableRings.set(VoiceTableRingsComponent);
+  slots.chatVoice.set(VoiceChatChipComponent);
   return VoiceBadgeComponent;
 }

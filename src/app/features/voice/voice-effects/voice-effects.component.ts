@@ -17,6 +17,7 @@ import {
   type VoicePreset,
   type VoiceSpace,
 } from '@axe/domain/voice/voice-effect';
+import { voiceLabelKey } from '@axe/features/voice/voice-effects/voice-label';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The page of the effects shown: the ready-made voices and binding, or adjusting by hand. */
@@ -52,6 +53,7 @@ export class VoiceEffectsComponent {
   protected readonly presets = VOICE_PRESETS;
   protected readonly bands = VOICE_BANDS;
   protected readonly spaces = VOICE_SPACES;
+  protected readonly labelOf = voiceLabelKey;
   protected readonly page = signal<EffectsPage>('choose');
   protected readonly voice = this.choice.voice;
   protected readonly preset = computed(() => presetOf(this.voice()));
@@ -108,11 +110,6 @@ export class VoiceEffectsComponent {
 
   protected unbind(binding: VoiceBinding): void {
     this.choice.unbind(binding.character);
-  }
-
-  protected presetLabelOf(voice: VoiceEffect): string {
-    const preset = presetOf(voice);
-    return preset ? `voice.effects.preset.${preset}` : 'voice.effects.custom';
   }
 
   protected chooseOwn(event: Event): void {

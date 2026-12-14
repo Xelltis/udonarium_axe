@@ -80,6 +80,7 @@
   "effects": {
     "title": "Voice effects",
     "open": "Open the voice effects",
+    "chip": "Your voice now is {{voice}}. Press to open the voice effects",
     "back": "Back",
     "presets": "Ready-made voices",
     "editing": "Changes the voice bound to {{name}}",

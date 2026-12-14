@@ -103,7 +103,7 @@
         @for (binding of bindings(); track binding.character.identifier) {
           <li class="bg-ui-surface rounded-ui-sm flex min-h-7 items-center gap-1.5 px-1.5">
             <span class="min-w-0 flex-1 truncate">{{ binding.character.name }}</span>
-            <span class="text-ui-dim shrink-0 text-[11px]">{{ presetLabelOf(binding.voice) | transloco }}</span>
+            <span class="text-ui-dim shrink-0 text-[11px]">{{ labelOf(binding.voice) | transloco }}</span>
             <button
               type="button"
               class="hover:bg-ui-hover text-ui-dim rounded-ui-sm inline-flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0"
