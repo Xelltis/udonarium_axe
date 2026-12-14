@@ -87,6 +87,7 @@ import { AutoFocusDirective } from '@axe/ui/directives/auto-focus.directive';
 import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { NearRowDirective } from '@axe/ui/near-rows/near-row.directive';
+import { NearRowDrawnDirective } from '@axe/ui/near-rows/near-row-drawn.directive';
 import { NearRows } from '@axe/ui/near-rows/near-rows';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -142,6 +143,7 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
     UiEmptyStateComponent,
     UiEmptyActionComponent,
     NearRowDirective,
+    NearRowDrawnDirective,
   ],
   // Ctrl+F puts the caret in the list's search, as the browser's find cannot see the rows not drawn.
   hostDirectives: [FindKeysDirective],
@@ -237,9 +239,9 @@ export class GameObjectInventoryComponent {
   private readonly injector = inject(Injector);
 
   /**
-   * Which rows of the list are drawn: those in sight at once, the rest while the page is idle. The
-   * guesses are the heights rows stand at before any is drawn: a rich row, one folded down, and a
-   * row of the table.
+   * Which rows of the list are drawn: those in sight at once, the rest a few at a time as the page
+   * is idle. The guesses are the heights rows stand at before any is drawn: a rich row, one folded
+   * down, and a row of the table.
    */
   protected readonly nearRows = new NearRows(this.injector, { guesses: { open: 48, folded: 40, table: 23 } });
 

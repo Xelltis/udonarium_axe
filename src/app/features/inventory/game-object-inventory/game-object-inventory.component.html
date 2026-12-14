@@ -460,162 +460,7 @@
             }
             @for (row of band.rows; track row.object.identifier) {
               @let nearKey = nearKeyOf(row.object);
-              @if (nearRows.near(nearKey)) {
-                <tr
-                  data-testid="inventory-table-row"
-                  [uiNearRow]="nearRows"
-                  [nearRowKey]="nearKey"
-                  nearRowKind="table"
-                  class="hover:bg-ui-hover cursor-pointer transition-colors select-none"
-                  [class.bg-ui-accent-bg!]="selectedIdentifier() === row.object.identifier"
-                  [class.opacity-50]="isHiddenRowDimmed(row.object)"
-                  [class.italic]="isHiddenRowDimmed(row.object)"
-                  [class.opacity-40]="drag.isDragging(row.object)"
-                  [class.panel-no-drag]="drag.canDrag(row.object)"
-                  [class.cursor-grab!]="drag.canDrag(row.object) && !drag.isDragging(row.object)"
-                  [class.cursor-grabbing!]="drag.isDragging(row.object)"
-                  (contextmenu)="onContextMenu($event, row.object)"
-                  (click)="selectGameObject(row.object)"
-                  (dblclick)="focusToObject($event, row.object)"
-                  (pointerdown)="drag.down($event, row.object)"
-                  (pointermove)="drag.move($event)"
-                  (pointerup)="drag.up($event)"
-                  (pointercancel)="drag.cancel()"
-                  (lostpointercapture)="drag.lostCapture($event)"
-                >
-                  @let viewable = canView(row.object);
-                  @let handles = mayHandle(row.object);
-                  @let picture = pictureUrlOf(row.object);
-                  @let shownName = names.shown(row.object);
-                  @if (isMultiMove()) {
-                    <td class="border-ui-border-panel w-0 border-b border-solid px-1 py-0.5">
-                      <input
-                        class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
-                        type="checkbox"
-                        [checked]="multiMoveTargets().has(row.object.identifier)"
-                        (click)="$event.stopPropagation()"
-                        (change)="multi.setPickedFrom($event, row.object)"
-                      />
-                    </td>
-                  }
-                  <td class="border-ui-border-panel w-0 border-b border-solid px-1 py-0.5">
-                    <span class="flex items-center justify-end gap-0.5">
-                      @if (
-                        turns.progress().currentIdentifier !== row.object.identifier &&
-                        turns.progress().acted.has(row.object.identifier)
-                      ) {
-                        <i
-                          class="material-icons text-ui-dim block text-[14px]!"
-                          [title]="'feature.turnOrder.acted' | transloco"
-                          >check</i
-                        >
-                      } @else if (turns.progress().held.has(row.object.identifier)) {
-                        <i
-                          class="material-icons text-ui-accent block text-[14px]!"
-                          [title]="'feature.turnOrder.held' | transloco"
-                          >pause</i
-                        >
-                      } @else {
-                        <i
-                          class="material-icons text-ui-accent block text-[14px]!"
-                          [class.invisible]="turns.progress().currentIdentifier !== row.object.identifier"
-                          >play_arrow</i
-                        >
-                      }
-                      <span class="text-ui-muted tabular-nums">{{ row.order }}</span>
-                    </span>
-                  </td>
-                  <td class="border-ui-border-panel w-0 border-b border-solid py-0.5 pr-1">
-                    <span
-                      class="bg-ui-input border-ui-border-panel flex size-4.5 items-center justify-center overflow-hidden rounded-sm border border-solid"
-                    >
-                      @if (picture) {
-                        <img
-                          class="size-full object-cover object-top"
-                          [src]="picture | safe: 'resourceUrl'"
-                          draggable="false"
-                          alt=""
-                        />
-                      }
-                    </span>
-                  </td>
-                  <td class="border-ui-border-panel border-b border-solid px-1 py-0.5">
-                    <span class="flex items-center gap-1 font-semibold" [title]="shownName">
-                      <span class="max-w-40 truncate">{{ shownName }}</span>
-                      @if (!viewable) {
-                        <i class="material-icons text-ui-dim shrink-0 text-[12px]!">lock</i>
-                      }
-                      @if (isInStealth(row.object)) {
-                        <i
-                          class="material-icons text-ui-accent shrink-0 text-[12px]!"
-                          data-testid="inventory-stealth-mark"
-                          [title]="'feature.character.stealth.mark' | transloco"
-                          >visibility_off</i
-                        >
-                      }
-                    </span>
-                  </td>
-
-                  @for (cell of row.cells; track $index) {
-                    <td class="border-ui-border-panel border-b border-solid px-1.5 py-0.5 text-center">
-                      @if (!viewable) {
-                        <span class="text-ui-dim">-</span>
-                      } @else {
-                        @switch (cell.kind) {
-                          @case ('ailment') {
-                            @let ailment = table.columns[$index].ailment!;
-                            <input
-                              class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
-                              type="checkbox"
-                              [title]="ailment.effect || ailment.name"
-                              [checked]="isAilmentOn(row.object, ailment)"
-                              [disabled]="!handles"
-                              (click)="$event.stopPropagation()"
-                              (change)="toggleAilment($event, row.object, ailment)"
-                            />
-                          }
-                          @case ('numberResource') {
-                            <input
-                              class="border-ui-border-panel text-ui-text hover:border-b-ui-accent focus:border-b-ui-accent w-16 [appearance:textfield] rounded-none border-0 border-b border-solid bg-transparent px-0.5 text-center font-[inherit] text-[12px] font-bold outline-none"
-                              type="number"
-                              name="table-current-value"
-                              [style.color]="cell.element!.nowValueColor || null"
-                              [title]="cell.element!.currentValue + ' / ' + cell.element!.value"
-                              [ngModel]="cell.element!.currentValue"
-                              (ngModelChange)="writeField(cell.element!, 'currentValue', $event)"
-                              [readonly]="!handles"
-                              (click)="$event.stopPropagation()"
-                            />
-                          }
-                          @case ('check') {
-                            <input
-                              class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
-                              type="checkbox"
-                              [checked]="cell.element!.isChecked"
-                              [disabled]="!handles"
-                              (click)="$event.stopPropagation()"
-                              (change)="cell.element!.value = cell.element!.isChecked ? 0 : 1"
-                            />
-                          }
-                          @case ('calc') {
-                            <span class="text-ui-text font-bold">{{ calcText(cell.element!) }}</span>
-                          }
-                          @case ('value') {
-                            <input
-                              class="border-ui-border-panel text-ui-text hover:border-b-ui-accent focus:border-b-ui-accent w-16 rounded-none border-0 border-b border-solid bg-transparent px-0.5 text-center font-[inherit] text-[12px] outline-none"
-                              name="table-value"
-                              [ngModel]="cell.element!.value"
-                              (ngModelChange)="writeField(cell.element!, 'value', $event)"
-                              [readonly]="!handles"
-                              (click)="$event.stopPropagation()"
-                            />
-                          }
-                        }
-                      }
-                    </td>
-                  }
-                </tr>
-              } @else {
+              <ng-template #tableGap>
                 <!--
                   The gap holds what sets the width of a column - the order, the name and its marks,
                   a worked-out value - unseen, so the columns stand as wide as with every row drawn.
@@ -659,7 +504,162 @@
                     </td>
                   }
                 </tr>
-              }
+              </ng-template>
+              <tr
+                *uiNearRowDrawn="nearRows; key: nearKey; else tableGap"
+                data-testid="inventory-table-row"
+                [uiNearRow]="nearRows"
+                [nearRowKey]="nearKey"
+                nearRowKind="table"
+                class="hover:bg-ui-hover cursor-pointer transition-colors select-none"
+                [class.bg-ui-accent-bg!]="selectedIdentifier() === row.object.identifier"
+                [class.opacity-50]="isHiddenRowDimmed(row.object)"
+                [class.italic]="isHiddenRowDimmed(row.object)"
+                [class.opacity-40]="drag.isDragging(row.object)"
+                [class.panel-no-drag]="drag.canDrag(row.object)"
+                [class.cursor-grab!]="drag.canDrag(row.object) && !drag.isDragging(row.object)"
+                [class.cursor-grabbing!]="drag.isDragging(row.object)"
+                (contextmenu)="onContextMenu($event, row.object)"
+                (click)="selectGameObject(row.object)"
+                (dblclick)="focusToObject($event, row.object)"
+                (pointerdown)="drag.down($event, row.object)"
+                (pointermove)="drag.move($event)"
+                (pointerup)="drag.up($event)"
+                (pointercancel)="drag.cancel()"
+                (lostpointercapture)="drag.lostCapture($event)"
+              >
+                @let viewable = canView(row.object);
+                @let handles = mayHandle(row.object);
+                @let picture = pictureUrlOf(row.object);
+                @let shownName = names.shown(row.object);
+                @if (isMultiMove()) {
+                  <td class="border-ui-border-panel w-0 border-b border-solid px-1 py-0.5">
+                    <input
+                      class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
+                      type="checkbox"
+                      [checked]="multiMoveTargets().has(row.object.identifier)"
+                      (click)="$event.stopPropagation()"
+                      (change)="multi.setPickedFrom($event, row.object)"
+                    />
+                  </td>
+                }
+                <td class="border-ui-border-panel w-0 border-b border-solid px-1 py-0.5">
+                  <span class="flex items-center justify-end gap-0.5">
+                    @if (
+                      turns.progress().currentIdentifier !== row.object.identifier &&
+                      turns.progress().acted.has(row.object.identifier)
+                    ) {
+                      <i
+                        class="material-icons text-ui-dim block text-[14px]!"
+                        [title]="'feature.turnOrder.acted' | transloco"
+                        >check</i
+                      >
+                    } @else if (turns.progress().held.has(row.object.identifier)) {
+                      <i
+                        class="material-icons text-ui-accent block text-[14px]!"
+                        [title]="'feature.turnOrder.held' | transloco"
+                        >pause</i
+                      >
+                    } @else {
+                      <i
+                        class="material-icons text-ui-accent block text-[14px]!"
+                        [class.invisible]="turns.progress().currentIdentifier !== row.object.identifier"
+                        >play_arrow</i
+                      >
+                    }
+                    <span class="text-ui-muted tabular-nums">{{ row.order }}</span>
+                  </span>
+                </td>
+                <td class="border-ui-border-panel w-0 border-b border-solid py-0.5 pr-1">
+                  <span
+                    class="bg-ui-input border-ui-border-panel flex size-4.5 items-center justify-center overflow-hidden rounded-sm border border-solid"
+                  >
+                    @if (picture) {
+                      <img
+                        class="size-full object-cover object-top"
+                        [src]="picture | safe: 'resourceUrl'"
+                        draggable="false"
+                        alt=""
+                      />
+                    }
+                  </span>
+                </td>
+                <td class="border-ui-border-panel border-b border-solid px-1 py-0.5">
+                  <span class="flex items-center gap-1 font-semibold" [title]="shownName">
+                    <span class="max-w-40 truncate">{{ shownName }}</span>
+                    @if (!viewable) {
+                      <i class="material-icons text-ui-dim shrink-0 text-[12px]!">lock</i>
+                    }
+                    @if (isInStealth(row.object)) {
+                      <i
+                        class="material-icons text-ui-accent shrink-0 text-[12px]!"
+                        data-testid="inventory-stealth-mark"
+                        [title]="'feature.character.stealth.mark' | transloco"
+                        >visibility_off</i
+                      >
+                    }
+                  </span>
+                </td>
+
+                @for (cell of row.cells; track $index) {
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-0.5 text-center">
+                    @if (!viewable) {
+                      <span class="text-ui-dim">-</span>
+                    } @else {
+                      @switch (cell.kind) {
+                        @case ('ailment') {
+                          @let ailment = table.columns[$index].ailment!;
+                          <input
+                            class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
+                            type="checkbox"
+                            [title]="ailment.effect || ailment.name"
+                            [checked]="isAilmentOn(row.object, ailment)"
+                            [disabled]="!handles"
+                            (click)="$event.stopPropagation()"
+                            (change)="toggleAilment($event, row.object, ailment)"
+                          />
+                        }
+                        @case ('numberResource') {
+                          <input
+                            class="border-ui-border-panel text-ui-text hover:border-b-ui-accent focus:border-b-ui-accent w-16 [appearance:textfield] rounded-none border-0 border-b border-solid bg-transparent px-0.5 text-center font-[inherit] text-[12px] font-bold outline-none"
+                            type="number"
+                            name="table-current-value"
+                            [style.color]="cell.element!.nowValueColor || null"
+                            [title]="cell.element!.currentValue + ' / ' + cell.element!.value"
+                            [ngModel]="cell.element!.currentValue"
+                            (ngModelChange)="writeField(cell.element!, 'currentValue', $event)"
+                            [readonly]="!handles"
+                            (click)="$event.stopPropagation()"
+                          />
+                        }
+                        @case ('check') {
+                          <input
+                            class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
+                            type="checkbox"
+                            [checked]="cell.element!.isChecked"
+                            [disabled]="!handles"
+                            (click)="$event.stopPropagation()"
+                            (change)="cell.element!.value = cell.element!.isChecked ? 0 : 1"
+                          />
+                        }
+                        @case ('calc') {
+                          <span class="text-ui-text font-bold">{{ calcText(cell.element!) }}</span>
+                        }
+                        @case ('value') {
+                          <input
+                            class="border-ui-border-panel text-ui-text hover:border-b-ui-accent focus:border-b-ui-accent w-16 rounded-none border-0 border-b border-solid bg-transparent px-0.5 text-center font-[inherit] text-[12px] outline-none"
+                            name="table-value"
+                            [ngModel]="cell.element!.value"
+                            (ngModelChange)="writeField(cell.element!, 'value', $event)"
+                            [readonly]="!handles"
+                            (click)="$event.stopPropagation()"
+                          />
+                        }
+                      }
+                    }
+                  </td>
+                }
+              </tr>
             }
           }
         </tbody>
@@ -763,13 +763,11 @@
 
 <!--
   A row not drawn yet is a gap of the height it is taken to stand (see NearRows): a long list opens
-  with the rows in sight drawn, and the rest are drawn while the page is idle.
+  with the rows in sight drawn, and the rest are drawn a few at a time as the page is idle.
 -->
 <ng-template #itemRow let-gameObject>
   @let nearKey = nearKeyOf(gameObject);
-  @if (nearRows.near(nearKey)) {
-    <ng-container *ngTemplateOutlet="drawnItemRow; context: { $implicit: gameObject }"></ng-container>
-  } @else {
+  <ng-template #itemGap>
     @let kind = isFoldedRow(gameObject) ? 'folded' : 'open';
     <div
       aria-hidden="true"
@@ -779,7 +777,10 @@
       [nearRowKind]="kind"
       [style.height.px]="nearRows.heightOf(nearKey, kind)"
     ></div>
-  }
+  </ng-template>
+  <ng-container *uiNearRowDrawn="nearRows; key: nearKey; else itemGap">
+    <ng-container *ngTemplateOutlet="drawnItemRow; context: { $implicit: gameObject }"></ng-container>
+  </ng-container>
 </ng-template>
 
 <ng-template #drawnItemRow let-gameObject>

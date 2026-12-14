@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, Injector, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NearRowDirective } from '@axe/ui/near-rows/near-row.directive';
+import { NearRowDrawnDirective } from '@axe/ui/near-rows/near-row-drawn.directive';
 import { firstIndex, NEAR_ROWS_LIST, NearRows, RowHeights } from '@axe/ui/near-rows/near-rows';
 
 const ROW_HEIGHT = 20;
@@ -8,16 +9,12 @@ const SIGHT = 100;
 const KEYS = Array.from({ length: 50 }, (_, at) => `k${at}`);
 
 @Component({
-  imports: [NearRowDirective],
+  imports: [NearRowDirective, NearRowDrawnDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div data-near-rows style="overflow-y: auto">
       @for (key of keys(); track key) {
-        @if (rows.near(key)) {
-          <div class="row" [uiNearRow]="rows" [nearRowKey]="key" nearRowKind="line" [attr.data-at]="$index">
-            <input [attr.aria-label]="key" />
-          </div>
-        } @else {
+        <ng-template #gap>
           <div
             class="gap"
             nearRowGap
@@ -27,7 +24,18 @@ const KEYS = Array.from({ length: 50 }, (_, at) => `k${at}`);
             [attr.data-at]="$index"
             [style.height.px]="rows.heightOf(key, 'line')"
           ></div>
-        }
+        </ng-template>
+        <div
+          *uiNearRowDrawn="rows; key: key; else gap"
+          class="row"
+          [uiNearRow]="rows"
+          [nearRowKey]="key"
+          nearRowKind="line"
+          [attr.data-at]="$index"
+          [attr.data-checked]="checked(key)"
+        >
+          <input [attr.aria-label]="key" />
+        </div>
       }
     </div>
   `,
@@ -35,6 +43,13 @@ const KEYS = Array.from({ length: 50 }, (_, at) => `k${at}`);
 class ListHostComponent {
   readonly keys = signal(KEYS);
   readonly rows = new NearRows(inject(Injector), { guesses: { line: ROW_HEIGHT } });
+  /** How many times each drawn row's bindings were checked. */
+  readonly checks = new Map<string, number>();
+
+  checked(key: string): string {
+    this.checks.set(key, (this.checks.get(key) ?? 0) + 1);
+    return '';
+  }
 }
 
 describe('firstIndex', () => {
@@ -211,6 +226,15 @@ describe('NearRows', () => {
     await idleUntilDone();
     expect(drawn()).toEqual(range(0, 49));
     expect(gaps()).toHaveLength(0);
+  });
+
+  it('draws a row without checking again the rows drawn before', async () => {
+    const before = new Map(fixture.componentInstance.checks);
+
+    await idle();
+
+    expect(drawn()).toEqual(range(0, 7));
+    for (const key of KEYS.slice(0, 6)) expect(fixture.componentInstance.checks.get(key)).toBe(before.get(key));
   });
 
   it('draws the other rows after a short wait where the browser cannot tell when it is idle', async () => {
