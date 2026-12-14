@@ -5,6 +5,8 @@
     "inCall": "통화 중 {{count}}명",
     "count": "{{count}}명",
     "more": "+{{count}}",
+    "return": "통화로 돌아가기",
+    "returnTitle": "다시 불러오기 전에 참여하던 통화로 돌아가기",
     "recording": "{{name}} 님이 음성을 기록 중",
     "open": "통화 패널 열기"
   },

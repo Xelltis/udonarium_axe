@@ -12,7 +12,8 @@ export const VOICE_BADGE_FACES = 4;
 /**
  * The voice call's badge at the top right of the screen, beside the recording's: who is in the call,
  * their faces ringed as they speak, and whose recording keeps the voices. Pressing it opens the
- * voice call's panel, and closes it where it stands in front.
+ * voice call's panel, and closes it where it stands in front. Back in a room whose call the tab was in
+ * before it was loaded again, it offers the call back, and pressing it joins and shows the panel.
  */
 @Component({
   selector: 'voice-badge',
@@ -36,12 +37,18 @@ export class VoiceBadgeComponent {
   );
   /** Whether this reader is in the call, which the badge shows lit. */
   protected readonly inCall = computed(() => this.call.phase() === 'in');
+  protected readonly returnable = this.call.returnable;
 
   protected isSpeaking(member: VoiceMember): boolean {
     return this.call.speaking().has(member.peerId);
   }
 
   protected open(): void {
+    if (this.call.returnable()) {
+      void this.call.join();
+      this.roomPanels.show('voiceCall');
+      return;
+    }
     this.roomPanels.press('voiceCall');
   }
 }

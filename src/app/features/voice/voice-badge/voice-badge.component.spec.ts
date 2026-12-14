@@ -14,6 +14,8 @@ describe('VoiceBadgeComponent', () => {
   let stopWords: () => void;
   const phase = signal<'out' | 'joining' | 'in'>('out');
   const speaking = signal<ReadonlySet<string>>(new Set());
+  const returnable = signal(false);
+  const join = vi.fn(async () => undefined);
 
   const badge = () =>
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="voice-badge"]')!;
@@ -35,8 +37,10 @@ describe('VoiceBadgeComponent', () => {
   beforeEach(() => {
     phase.set('out');
     speaking.set(new Set());
+    returnable.set(false);
+    join.mockClear();
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, { provide: VoiceCallService, useValue: { phase, speaking } }],
+      providers: [...TEST_PROVIDERS, { provide: VoiceCallService, useValue: { phase, speaking, returnable, join } }],
     });
     const transloco = TestBed.inject(TranslocoService);
     transloco.setActiveLang('ja');
@@ -93,5 +97,31 @@ describe('VoiceBadgeComponent', () => {
     badge().click();
 
     expect(press).toHaveBeenCalledWith('voiceCall');
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('offers the call back after the page is loaded again, with the faces of those still in it', async () => {
+    seat('p1', 'ねこ');
+    returnable.set(true);
+    await open();
+
+    expect(badge().querySelector('[data-testid="voice-badge-return"]')!.textContent).toContain('通話に戻る');
+    expect(badge().getAttribute('aria-label')).toBe('読み込み直す前に入っていた通話に戻る');
+    expect(badge().querySelectorAll('voice-face')).toHaveLength(1);
+    expect(badge().textContent).not.toContain('通話中');
+  });
+
+  it('joins the call and shows its panel as it is pressed while offering the call back', async () => {
+    const panels = TestBed.inject(RoomPanelService);
+    const show = vi.spyOn(panels, 'show').mockImplementation(() => undefined);
+    const press = vi.spyOn(panels, 'press').mockImplementation(() => undefined);
+    returnable.set(true);
+    await open();
+
+    badge().click();
+
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith('voiceCall');
+    expect(press).not.toHaveBeenCalled();
   });
 });

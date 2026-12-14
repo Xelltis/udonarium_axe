@@ -5,6 +5,8 @@
     "inCall": "In call: {{count}}",
     "count": "{{count}}",
     "more": "+{{count}}",
+    "return": "Rejoin call",
+    "returnTitle": "Rejoin the call you were in before reloading",
     "recording": "{{name}} is recording voices",
     "open": "Open the voice panel"
   },

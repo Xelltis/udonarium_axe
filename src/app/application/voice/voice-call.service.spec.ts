@@ -1,8 +1,11 @@
+import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VOICE_CALL_DEVICES, type VoiceCallDevices } from '@axe/application/voice/voice-call-devices';
+import { localDispatch } from '@axe/core/network/network-messaging';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { readVoiceCallRoom, writeVoiceCallRoom } from '@axe/core/storage/voice-call-room';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { MicrophoneError, type MicrophoneOptions } from '@axe/core/voice/microphone';
 import type { VoiceMixer } from '@axe/core/voice/voice-mixer';
@@ -10,6 +13,7 @@ import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 class FakeTrack {
@@ -434,6 +438,74 @@ describe('VoiceCallService', () => {
       expect(sentOf(0).stopped).toBe(true);
       expect(transport.sent).toEqual([sentOf(0), sentOf(1)]);
       expect(me().voiceTrack).toBe('ref-2');
+    });
+  });
+
+  describe('offering the call back after the page is loaded again', () => {
+    /** Has this seat's link open in a room, or in none given an empty id, as the network tells it. */
+    function enterRoom(roomId: string): void {
+      const context = beMyself('me');
+      Object.assign(context, { isRoom: roomId !== '', roomId });
+      localDispatch('OPEN_NETWORK', { peerId: context.peerId });
+    }
+
+    /** The call as a page loaded again makes it, in an injector of its own that can be let go. */
+    function loadedAgain(): { call: VoiceCallService; injector: EnvironmentInjector } {
+      const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+      const call = runInInjectionContext(injector, () => new VoiceCallService());
+      call.useTransport(async () => transport);
+      return { call, injector };
+    }
+
+    it('notes the room whose call it joins, and forgets it as the reader leaves', async () => {
+      enterRoom('room-1');
+
+      await service.join();
+      expect(readVoiceCallRoom()).toBe('room-1');
+      expect(service.returnable()).toBe(false);
+
+      await service.leave();
+      expect(readVoiceCallRoom()).toBe('');
+      expect(service.returnable()).toBe(false);
+    });
+
+    it('keeps the room noted as the page goes with the call, for the page loaded after it', async () => {
+      enterRoom('room-1');
+      const { call, injector } = loadedAgain();
+      await call.join();
+
+      injector.destroy();
+      await settle();
+
+      expect(call.phase()).toBe('out');
+      expect(readVoiceCallRoom()).toBe('room-1');
+    });
+
+    it('offers the call back in the room whose call the tab was in, and no more once it joins', async () => {
+      enterRoom('room-1');
+      writeVoiceCallRoom('room-1');
+      const { call, injector } = loadedAgain();
+
+      expect(call.returnable()).toBe(true);
+      await call.join();
+      expect(call.returnable()).toBe(false);
+
+      await call.leave();
+      injector.destroy();
+    });
+
+    it('offers nothing in another room or in none, and offers the call back once the seat is in the room noted', () => {
+      enterRoom('room-2');
+      writeVoiceCallRoom('room-1');
+      const { call, injector } = loadedAgain();
+      expect(call.returnable()).toBe(false);
+
+      enterRoom('room-1');
+      expect(call.returnable()).toBe(true);
+
+      enterRoom('');
+      expect(call.returnable()).toBe(false);
+      injector.destroy();
     });
   });
 

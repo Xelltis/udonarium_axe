@@ -5,6 +5,8 @@
     "inCall": "通話中 {{count}}人",
     "count": "{{count}}人",
     "more": "+{{count}}",
+    "return": "通話に戻る",
+    "returnTitle": "読み込み直す前に入っていた通話に戻る",
     "recording": "{{name}}が声を記録中",
     "open": "通話のパネルを開く"
   },

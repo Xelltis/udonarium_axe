@@ -1,8 +1,11 @@
-import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VOICE_CALL_DEVICES } from '@axe/application/voice/voice-call-devices';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
+import { networkMessage$ } from '@axe/core/network/network-messaging';
+import { getPeerContext, getRoomKey } from '@axe/core/network/peer-context-source';
+import { readVoiceCallRoom, writeVoiceCallRoom } from '@axe/core/storage/voice-call-room';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { MicrophoneError, type MicrophoneTrouble, stopStream } from '@axe/core/voice/microphone';
 import { meterOf, rmsOf, VoiceActivityGate } from '@axe/core/voice/voice-level';
@@ -33,6 +36,8 @@ const TICK_MS = 50;
 const HEARD_THRESHOLD = 12;
 const HEARD_HANGOVER_MS = 300;
 const ANALYSER_SIZE = 1024;
+/** The events this seat tells itself after which the room it is in may be another. */
+const ROOM_EVENTS: ReadonlySet<string> = new Set(['OPEN_NETWORK', 'CLOSE_NETWORK', 'PEER_RECONNECT']);
 
 /** Where this reader stands in the call: out of it, on the way in, or in it. */
 export type VoiceCallPhase = 'out' | 'joining' | 'in';
@@ -91,6 +96,10 @@ interface Session {
  * never sent.
  *
  * The way the voices travel is handed over by what loads the call (see `useTransport`).
+ *
+ * The tab notes the room whose call it is in, and forgets it as the reader leaves the call. Loaded
+ * again into that room, as a reload does, it offers the call back rather than joining by itself
+ * (see `returnable`), the browser letting the page play sound only after a press.
  */
 @Injectable({ providedIn: 'root' })
 export class VoiceCallService {
@@ -113,6 +122,10 @@ export class VoiceCallService {
   private readonly _ownMeter = signal(0);
   private readonly _speaking = signal<ReadonlySet<string>>(new Set(), { equal: sameMembers });
   private readonly _trouble = signal<VoiceCallTrouble | null>(null);
+  /** The room this seat is in, read again as its link opens, closes or comes back; empty in none. */
+  private readonly room = signal(currentRoom());
+  /** The room whose call this tab was last in, as noted before the tab was loaded or since. */
+  private readonly notedRoom = signal(readVoiceCallRoom());
 
   /** Where this reader stands in the call. */
   readonly phase = this._phase.asReadonly();
@@ -130,9 +143,20 @@ export class VoiceCallService {
   readonly speaking = this._speaking.asReadonly();
   /** What last went wrong, or null. */
   readonly trouble = this._trouble.asReadonly();
+  /**
+   * Whether this tab was in the call of the room it is in before it was loaded again, and is out of
+   * it, so the call is offered back.
+   */
+  readonly returnable = computed(
+    () => this._phase() === 'out' && this.notedRoom() !== '' && this.notedRoom() === this.room()
+  );
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => void this.leave());
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => void this.end());
+    networkMessage$.subscribe((message) => {
+      if (ROOM_EVENTS.has(message.eventName)) this.room.set(currentRoom());
+    }, destroyRef);
     effect(() => {
       if (this._phase() !== 'in') return;
       this.chatSpeaker.identifier();
@@ -213,11 +237,18 @@ export class VoiceCallService {
     );
     session.stopTicking = this.devices.startTicking(TICK_MS, () => this.tick());
     this._phase.set('in');
+    this.noteRoom(currentRoom());
     this.follow();
   }
 
-  /** Leaves the call, letting the microphone and every voice go. */
+  /** Leaves the call, letting the microphone and every voice go, and forgets the room's call. */
   async leave(): Promise<void> {
+    this.noteRoom('');
+    await this.end();
+  }
+
+  /** Ends this seat's part in the call, keeping the room noted for the page loaded after this one. */
+  private async end(): Promise<void> {
     const session = this.session;
     this.session = null;
     this.turn++;
@@ -496,6 +527,12 @@ export class VoiceCallService {
     session.transport.stopReceiving(peerId).catch(() => undefined);
   }
 
+  private noteRoom(room: string): void {
+    this.room.set(currentRoom());
+    this.notedRoom.set(room);
+    writeVoiceCallRoom(room);
+  }
+
   private writeSeat(session: Session, seat: VoiceSeat): void {
     session.seat = seat;
     const cursor = PeerCursor.myCursor;
@@ -527,6 +564,12 @@ export class VoiceCallService {
         session.mixer.setGain(cursor.peerId, this.gainOf(userId));
     }
   }
+}
+
+/** The room this seat is in, by the key a room server gives it or else its id; empty in none. */
+function currentRoom(): string {
+  const context = getPeerContext();
+  return context?.isRoom ? (getRoomKey() ?? context.roomId) : '';
 }
 
 function sameMembers(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
