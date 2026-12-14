@@ -17,20 +17,14 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
-import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { capturePointer } from '@axe/core/input/pointer-capture';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { clamp } from '@axe/core/util/clamp';
-import { downloadBlob } from '@axe/core/util/download-blob';
 import { ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
 import { SceneHistory } from '@axe/domain/map-editor/history';
 import {
-  createLayer,
-  ImageLayer,
-  MapLayer,
   MapScene,
   SceneGuideLine,
   sceneHeightPx,
@@ -39,38 +33,20 @@ import {
   TextAlign,
   TextItem,
 } from '@axe/domain/map-editor/scene';
-import {
-  addImage,
-  addLayer,
-  addShape,
-  addText,
-  moveLayer,
-  removeLayer,
-  updateText,
-} from '@axe/domain/map-editor/scene-ops';
+import { addShape, addText, updateText } from '@axe/domain/map-editor/scene-ops';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
-import { AnimatedImageService } from '@axe/features/tabletop/white-board/animated-image.service';
 import { BoardGesture } from '@axe/features/tabletop/white-board/white-board-gesture';
 import { BoardKeeper } from '@axe/features/tabletop/white-board/white-board-keeper';
 import {
   LayerDrawerAction,
   WhiteBoardLayerDrawerComponent,
 } from '@axe/features/tabletop/white-board/white-board-layer-drawer.component';
-import { hangablePictureIds } from '@axe/features/tabletop/white-board/white-board-live-pictures';
-import {
-  drawBand,
-  drawFreehand,
-  drawGuides,
-  drawHold,
-  drawJoints,
-  drawLaying,
-  drawPending,
-  drawTrimWindow,
-  gripAt,
-  Ink,
-} from '@axe/features/tabletop/white-board/white-board-painter';
+import { BoardLayers } from '@axe/features/tabletop/white-board/white-board-layers';
+import { BoardPaint } from '@axe/features/tabletop/white-board/white-board-paint';
+import { gripAt } from '@axe/features/tabletop/white-board/white-board-painter';
+import { BoardPictures } from '@axe/features/tabletop/white-board/white-board-pictures';
 import {
   addJoint,
   AlignEdge,
@@ -80,52 +56,36 @@ import {
   BoardPoint,
   BoardTool,
   boxAround,
-  boxOf,
   centreOnSheet,
-  clearSheet,
   copyMark,
   createBoardScene,
-  cropMark,
   fadeMark,
-  fileUnder,
   flipMark,
   GRAPH_SPACINGS,
-  groupLayers,
-  groupNames,
   guessLineWidth,
-  imageLayer,
   isTypingKey,
   jointedShape,
-  LayerGroup,
-  MarkBox,
   MarkRef,
   MarkStyle,
   MarkStyleChange,
   marksWithin,
   markUnder,
-  NaturalSize,
   newGuide,
   noteAt,
   outlineFor,
-  overlaysWanted,
   pathThrough,
   pictureOf,
   removeMark,
-  renameGroup,
   restack,
   restyleMark,
   ruleBoard,
   shapeLayer,
-  sheetGuides,
   sheetHolding,
-  showGroup,
   SnapGuide,
   snapTo,
   spreadMarks,
-  stickerAt,
   textLayer,
   turnMark,
-  uncropMark,
   useTextMeasurer,
   wordsAt,
   wordsOf,
@@ -137,14 +97,9 @@ import {
   WhiteBoardWordBoxComponent,
   WordBoxLook,
 } from '@axe/features/tabletop/white-board/white-board-word-box.component';
-import { getRasterImage, warmRasterImages } from '@axe/infrastructure/map-editor/raster-image';
-import { renderScene } from '@axe/infrastructure/map-editor/render-scene';
-import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
-/** How big a sticker goes down, in the board's own pixels. */
-const STICKER_SIZE = 120;
 const SELECT_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">' +
   '<path d="M7 2 L7 19 L11.3 15.4 L13.9 21.3 L16.6 20.1 L14 14.3 L19.5 13.8 Z"/></svg>';
@@ -190,9 +145,7 @@ const TURN_STEP = 15;
   ],
 })
 export class WhiteBoardEditorComponent {
-  private readonly modalService = inject(ModalService);
   private readonly imageStorage = inject(ImageStorage);
-  private readonly animatedImage = inject(AnimatedImageService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly tabletopService = inject(TabletopService);
@@ -363,159 +316,30 @@ export class WhiteBoardEditorComponent {
     resized: () => this.resized(),
   });
 
-  /** The sheets the board is made of, topmost first, gathered into their bundles. */
-  protected readonly groups = computed<LayerGroup[]>(() => {
-    this.revision();
-    return groupLayers(this.scene);
+  /** The sheets of the board, as the layer drawer lists them and works on them. */
+  private readonly layers = new BoardLayers({
+    scene: () => this.scene,
+    revision: () => this.revision(),
+    activeLayerId: this.activeLayerId,
+    held: () => this.held(),
+    hold: (marks) => this.hold(marks),
+    touched: () => this.touched(),
+    settingChanged: () => this.settingChanged(),
+    takeOff: (object) => this.takeOff(object),
   });
+
+  /** The sheets the board is made of, topmost first, gathered into their bundles. */
+  protected readonly groups = this.layers.groups;
 
   /** How many sheets the board has, as the layer drawer counts them. */
-  protected readonly layerCount = computed(() => {
-    this.revision();
-    return this.scene.layers.length;
-  });
+  protected readonly layerCount = this.layers.layerCount;
 
   /** The names of the bundles sheets are filed under, offered when filing a sheet in the layer drawer. */
-  protected readonly groupNames = computed<string[]>(() => {
-    this.revision();
-    return groupNames(this.scene);
-  });
+  protected readonly groupNames = this.layers.groupNames;
 
+  /** Does what the layer drawer asked for. */
   protected onLayerAction(action: LayerDrawerAction): void {
-    switch (action.kind) {
-      case 'addSheet':
-        this.addSheet();
-        break;
-      case 'makeGroup':
-        this.makeGroup();
-        break;
-      case 'toggleGroup':
-        this.toggleGroup(action.group);
-        break;
-      case 'renameGroup':
-        this.renameGroup(action.group, action.name);
-        break;
-      case 'chooseLayer':
-        this.chooseLayer(action.layer);
-        break;
-      case 'toggleLayer':
-        this.toggleLayer(action.layer);
-        break;
-      case 'toggleLock':
-        this.toggleLock(action.layer);
-        break;
-      case 'renameLayer':
-        this.renameLayer(action.layer, action.name);
-        break;
-      case 'raiseLayer':
-        this.raiseLayer(action.layer);
-        break;
-      case 'lowerLayer':
-        this.lowerLayer(action.layer);
-        break;
-      case 'setLayerOpacity':
-        this.setLayerOpacity(action.layer, action.opacity);
-        break;
-      case 'fileLayer':
-        this.fileLayer(action.layer, action.group);
-        break;
-      case 'clearSheet':
-        this.clearSheet(action.layer);
-        break;
-      case 'dropLayer':
-        this.dropLayer(action.layer);
-        break;
-      case 'takeOff':
-        this.takeOff(action.object);
-        break;
-    }
-  }
-
-  protected toggleGroup(group: LayerGroup): void {
-    if (group.name.length < 1) {
-      this.toggleLayer(group.layers[0]);
-      return;
-    }
-    showGroup(this.scene, group.name, !group.layers.some((layer) => layer.visible));
-    this.touched();
-  }
-
-  /** Files the sheet being worked on under a bundle of its own, for the rest to join. */
-  protected makeGroup(): void {
-    const layer = this.scene.layers.find((entry) => entry.id === this.activeLayerId()) ?? this.scene.layers.at(-1);
-    if (!layer) return;
-    const taken = new Set(groupNames(this.scene));
-    let name = this.t('feature.whiteBoard.editor.groupName');
-    for (let n = 2; taken.has(name); n++) name = `${this.t('feature.whiteBoard.editor.groupName')} ${n}`;
-    fileUnder(layer, name);
-    this.touched();
-  }
-
-  protected fileLayer(layer: MapLayer, group: string): void {
-    fileUnder(layer, group);
-    this.touched();
-  }
-
-  protected renameGroup(group: LayerGroup, name: string): void {
-    if (group.name.length < 1) return;
-    renameGroup(this.scene, group.name, name);
-    this.touched();
-  }
-
-  /**
-   * Names a sheet.
-   *
-   * A stack of sheets called shape, shape and shape is no better than no stack at all. Cleared
-   * back to nothing, a sheet falls back to being named after what it holds.
-   */
-  protected renameLayer(layer: MapLayer, name: string): void {
-    layer.name = name;
-    this.touched();
-  }
-
-  protected chooseLayer(layer: MapLayer): void {
-    this.activeLayerId.set(layer.id);
-    this.settingChanged();
-  }
-
-  protected addSheet(): void {
-    const sheet = createLayer('freehand', '');
-    addLayer(this.scene, sheet);
-    this.activeLayerId.set(sheet.id);
-    this.touched();
-  }
-
-  protected toggleLayer(layer: MapLayer): void {
-    layer.visible = !layer.visible;
-    this.touched();
-  }
-
-  /** A sheet held shut keeps what is on it out of reach, so the sheet above can be worked on. */
-  protected toggleLock(layer: MapLayer): void {
-    layer.locked = !layer.locked;
-    if (layer.locked) this.hold(this.held().filter((mark) => sheetHolding(this.scene, mark) !== layer));
-    this.touched();
-  }
-
-  protected setLayerOpacity(layer: MapLayer, opacity: number): void {
-    layer.opacity = clamp(opacity, 0, 1);
-    this.touched();
-  }
-
-  protected raiseLayer(layer: MapLayer): void {
-    moveLayer(this.scene, layer.id, 1);
-    this.touched();
-  }
-
-  protected lowerLayer(layer: MapLayer): void {
-    moveLayer(this.scene, layer.id, -1);
-    this.touched();
-  }
-
-  protected dropLayer(layer: MapLayer): void {
-    removeLayer(this.scene, layer.id);
-    if (this.activeLayerId() === layer.id) this.activeLayerId.set(null);
-    this.touched();
+    this.layers.act(action);
   }
 
   /** Ruled like graph paper, which is what anyone drawing a plan on a board wants under it. */
@@ -651,7 +475,7 @@ export class WhiteBoardEditorComponent {
     if (this.tool() === 'path' && tool !== 'path') this.finishPath();
     this.tool.set(tool);
     this.stage.panning.set(tool === 'hand');
-    if (tool === 'sticker') this.pickSticker();
+    if (tool === 'sticker') this.pictures.pickSticker();
   }
 
   /** Fills the panel with what is held, which is how anyone looks closely at one thing. */
@@ -660,54 +484,40 @@ export class WhiteBoardEditorComponent {
     if (box) this.stage.zoomOnto(box);
   }
 
-  /** Sweeps one sheet, which is not the same as sweeping the board and starting again. */
-  protected clearSheet(layer: MapLayer): void {
-    clearSheet(layer);
-    this.hold([]);
-    this.touched();
-  }
+  /** The pictures on the board: stuck on from a file or the clipboard, and trimmed. */
+  private readonly pictures = new BoardPictures({
+    scene: () => this.scene,
+    revision: () => this.revision(),
+    selected: () => this.selected(),
+    activeLayerId: () => this.activeLayerId(),
+    sheetWidth: () => this.sceneWidth(),
+    sheetHeight: () => this.sceneHeight(),
+    hold: (marks) => this.hold(marks),
+    pickSelect: () => this.tool.set('select'),
+    touched: () => this.touched(),
+    redraw: () => void this.redraw(),
+  });
 
   /** The window over the picture being trimmed, in the picture's own drawn pixels. */
-  readonly trimming = signal<MarkBox | null>(null);
+  readonly trimming = this.pictures.trimming;
 
+  /** Opens a window over the one picture held, as big as the picture to start with. */
   protected startTrim(): void {
-    const one = this.selected();
-    const box = one?.kind === 'image' ? boxOf(this.scene, one) : null;
-    if (!box) return;
-    // The window starts as the whole picture, and is pulled inwards from there.
-    this.trimming.set({ x: 0, y: 0, w: box.w, h: box.h });
-    void this.redraw();
+    this.pictures.startTrim();
   }
 
-  protected async finishTrim(keep: boolean): Promise<void> {
-    const window = this.trimming();
-    const one = this.selected();
-    this.trimming.set(null);
-    if (!keep || !window || one?.kind !== 'image') {
-      void this.redraw();
-      return;
-    }
-    const picture = pictureOf(this.scene, one);
-    const whole = picture ? await this.shapeOf(picture.imageIdentifier) : undefined;
-    cropMark(this.scene, one, window, { w: whole?.x ?? 1, h: whole?.y ?? 1 });
-    this.touched();
+  /** Cuts the picture down to the window, or closes the window and leaves the picture as it was. */
+  protected finishTrim(keep: boolean): Promise<void> {
+    return this.pictures.finishTrim(keep);
   }
 
-  protected async untrim(): Promise<void> {
-    const one = this.selected();
-    if (one?.kind !== 'image') return;
-    const picture = pictureOf(this.scene, one);
-    const whole = picture ? await this.shapeOf(picture.imageIdentifier) : undefined;
-    uncropMark(this.scene, one, { w: whole?.x ?? 1, h: whole?.y ?? 1 });
-    this.touched();
+  /** Puts the one picture held back whole. */
+  protected untrim(): Promise<void> {
+    return this.pictures.untrim();
   }
 
   /** Whether the one picture held has been trimmed, which is what offers to put it back whole. */
-  protected readonly isTrimmed = computed(() => {
-    this.revision();
-    const one = this.selected();
-    return one?.kind === 'image' && !!pictureOf(this.scene, one)?.crop;
-  });
+  protected readonly isTrimmed = this.pictures.isTrimmed;
 
   protected flipHeld(way: 'across' | 'down'): void {
     for (const mark of this.held()) flipMark(this.scene, mark, way);
@@ -1062,75 +872,14 @@ export class WhiteBoardEditorComponent {
     this.touched();
   }
 
-  /**
-   * A picture on the clipboard is stuck straight onto the sheet.
-   *
-   * Cropping a screenshot and pressing the two keys is how a picture gets into a deck; going
-   * out to a file, saving it, and coming back through a picker is not.
-   */
-  protected async onPaste(event: ClipboardEvent): Promise<void> {
-    const files = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith('image/'));
-    if (files.length < 1) return;
-    event.preventDefault();
-    const stuck: MarkRef[] = [];
-    for (const file of files) {
-      const image = await this.imageStorage.addAsync(file, { putBack: true });
-      if (!image) continue;
-      const made = stickerAt(
-        { x: this.sceneWidth() / 2, y: this.sceneHeight() / 2 },
-        image.identifier,
-        STICKER_SIZE,
-        await this.shapeOf(image.identifier),
-        this.sheetSize()
-      );
-      addImage(imageLayer(this.scene, this.activeLayerId()), made);
-      stuck.push({ kind: 'image', id: made.id });
-    }
-    // Whatever has just been stuck on is what wants moving next, so it comes up already held.
-    this.tool.set('select');
-    this.hold(stuck);
-    this.touched();
+  /** A picture on the clipboard is stuck straight onto the sheet. */
+  protected onPaste(event: ClipboardEvent): Promise<void> {
+    return this.pictures.paste(event);
   }
 
   /** The board as a picture, for anyone who wants it in a deck rather than on the table. */
-  protected async saveAsPicture(): Promise<void> {
-    const sheet = document.createElement('canvas');
-    sheet.width = this.sceneWidth();
-    sheet.height = this.sceneHeight();
-    const ctx = sheet.getContext('2d');
-    if (!ctx) return;
-    // The sheet under the marks is white, as it is on the board, not the transparency of a canvas.
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, sheet.width, sheet.height);
-    await this.paintMarks(ctx, false);
-    const blob = await new Promise<Blob | null>((keep) => sheet.toBlob(keep, 'image/png'));
-    if (!blob) return;
-    downloadBlob(blob, `${this.board?.name || 'whiteboard'}.png`);
-  }
-
-  private pickSticker(): void {
-    this.modalService.open<string>(FileSelecterComponent, { isAllowedEmpty: true }).then(async (identifier) => {
-      if (!identifier) return;
-      const at = { x: this.sceneWidth() / 2, y: this.sceneHeight() / 2 };
-      const made = stickerAt(at, identifier, STICKER_SIZE, await this.shapeOf(identifier), this.sheetSize());
-      addImage(imageLayer(this.scene, this.activeLayerId()), made);
-      this.tool.set('select');
-      this.hold([{ kind: 'image', id: made.id }]);
-      this.touched();
-    });
-  }
-
-  private sheetSize(): NaturalSize {
-    return { w: this.sceneWidth(), h: this.sceneHeight() };
-  }
-
-  /** How wide and how tall the picture actually is, so it is not stuck up squashed. */
-  private async shapeOf(identifier: string): Promise<BoardPoint | undefined> {
-    const url = this.imageStorage.get(identifier)?.url;
-    if (!url) return undefined;
-    await warmRasterImages([url]);
-    const image = getRasterImage(url);
-    return image ? { x: image.naturalWidth, y: image.naturalHeight } : undefined;
+  protected saveAsPicture(): Promise<void> {
+    return this.paint.savePicture();
   }
 
   /** The guide lines pulled onto the board from its rulers, empty when there are none. */
@@ -1165,104 +914,30 @@ export class WhiteBoardEditorComponent {
     this.touched();
   }
 
-  /**
-   * Everything on the sheet, onto whichever canvas is asked for.
-   *
-   * A picture that moves is left out of the one the board wears, because the board hangs
-   * that one over the top where it can go on moving. Every other canvas - the sheet being
-   * drawn on, a picture saved to a file - takes the lot, standing still.
-   *
-   * What is left out has to be exactly what the board hangs, so the reading of each picture is
-   * waited for rather than asked about at once, where a picture still being read may answer "still".
-   * Words being typed over are shown in the box, so they are not drawn underneath as well, which
-   * would leave the old and the new overlapping.
-   */
-  private async paintMarks(ctx: CanvasRenderingContext2D, ruled: boolean, hangingLeftOut = false): Promise<void> {
-    const items = this.scene.layers
-      .filter((layer): layer is ImageLayer => layer.kind === 'image')
-      .flatMap((layer) => layer.items);
-    const urls = items
-      .map((item) => this.imageStorage.get(item.imageIdentifier)?.url)
-      .filter((url): url is string => !!url);
-    if (urls.length > 0) await warmRasterImages(urls);
+  /** Draws the sheet: onto the canvas here, bare for the picture the board wears, or for a file. */
+  private readonly paint = new BoardPaint({
+    canvas: () => this.canvasRef()?.nativeElement ?? null,
+    scene: () => this.scene,
+    sheetWidth: () => this.sceneWidth(),
+    sheetHeight: () => this.sceneHeight(),
+    zoom: () => this.stage.zoom(),
+    held: () => this.held(),
+    selected: () => this.selected(),
+    trimming: () => this.trimming(),
+    guiding: () => this.guiding(),
+    showing: () => this.showing(),
+    laying: () => this.laying(),
+    hover: () => this.gesture.hover,
+    band: () => this.gesture.band(),
+    pendingMark: () => this.gesture.pendingMark(),
+    ink: () => ({ color: this.color(), width: this.strokeWidth() }),
+    retyping: () => this.retyping,
+    boardName: () => this.board?.name,
+  });
 
-    const moving = new Set<string>();
-    if (hangingLeftOut) {
-      const read = await Promise.all(
-        items.map(async (item) => [item.imageIdentifier, await this.animatedImage.probe(item.imageIdentifier)] as const)
-      );
-      for (const [identifier, animated] of read) if (animated) moving.add(identifier);
-    }
-    const hung = hangablePictureIds(hangingLeftOut ? this.scene : null, (identifier) => moving.has(identifier));
-
-    renderScene(
-      ctx,
-      this.scene,
-      {
-        texturePattern: () => null,
-        stampImage: () => null,
-        rasterImage: (item) => {
-          if (hung.has(item.id)) return null;
-          const url = this.imageStorage.get(item.imageIdentifier)?.url;
-          return url ? getRasterImage(url) : null;
-        },
-      },
-      { drawGrid: ruled, hideTextId: this.retyping?.kind === 'text' ? this.retyping.id : undefined }
-    );
-  }
-
-  /**
-   * Draws the board as it stands, plus the stroke still under the pen.
-   *
-   * The ruling, the guides and the hold are for whoever is drawing, not part of what is
-   * drawn, so a bare pass leaves them all off when the picture the board wears is taken.
-   * Whether the paper is ruled says nothing about whether any of the rest is wanted.
-   */
-  private async redraw(pending?: number[], bare = false, hangingLeftOut = false): Promise<void> {
-    const canvas = this.canvasRef()?.nativeElement;
-    if (!canvas) return;
-    canvas.width = this.sceneWidth();
-    canvas.height = this.sceneHeight();
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const wants = overlaysWanted(bare, this.scene.gridVisible);
-    await this.paintMarks(ctx, wants.grid, hangingLeftOut);
-    if (!wants.helpers) {
-      if (pending && pending.length > 3) drawFreehand(ctx, pending, this.ink());
-      return;
-    }
-
-    const zoom = this.stage.zoom();
-    const bendable = this.selected();
-    const jointed = bendable ? jointedShape(this.scene, bendable) : null;
-    const box = jointed ? null : boxAround(this.scene, this.held());
-    const window = this.trimming();
-    if (box && window) drawTrimWindow(ctx, box, window, zoom);
-    else if (box) drawHold(ctx, box, zoom);
-    if (jointed) drawJoints(ctx, jointed.points, zoom);
-
-    const standing = this.guiding() ? sheetGuides(this.scene) : [];
-    const laid: SnapGuide[] = (this.scene.guides ?? []).map((guide) => ({
-      axis: guide.axis,
-      at: guide.at,
-      from: 0,
-      to: guide.axis === 'x' ? this.sceneHeight() : this.sceneWidth(),
-    }));
-    drawGuides(ctx, [...standing, ...laid], 'rgba(70,130,220,0.35)', zoom);
-    drawGuides(ctx, this.showing(), '#e0457b', zoom);
-
-    const laying = this.laying();
-    if (laying.length > 0) drawLaying(ctx, laying, this.gesture.hover, this.ink());
-    const band = this.gesture.band();
-    if (band) drawBand(ctx, band, zoom);
-    const dragging = this.gesture.pendingMark();
-    if (dragging) drawPending(ctx, dragging, this.ink());
-    if (pending && pending.length > 3) drawFreehand(ctx, pending, this.ink());
-  }
-
-  private ink(): Ink {
-    return { color: this.color(), width: this.strokeWidth() };
+  /** Draws the board as it stands, plus the stroke still under the pen. */
+  private redraw(pending?: number[], bare = false, hangingLeftOut = false): Promise<void> {
+    return this.paint.redraw(pending, bare, hangingLeftOut);
   }
 
   /** Kept once the drawing settles, since a single stroke is a hundred changes on its own. */
