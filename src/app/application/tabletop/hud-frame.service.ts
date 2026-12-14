@@ -1,4 +1,4 @@
-import { effect, EffectRef, inject, Injectable, Injector, untracked } from '@angular/core';
+import { DOCUMENT, effect, EffectRef, inject, Injectable, Injector, untracked } from '@angular/core';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
@@ -14,7 +14,10 @@ import {
   blockPageBoxes,
   drawnRanks,
   KeptPieceBoxes,
+  lyingFarOff,
   PageBox,
+  PagePart,
+  PagePoint,
   partOutlineBox,
   PiecePageBoxes,
   piecePageBoxes,
@@ -109,7 +112,27 @@ interface Placed {
   written: string | null;
   /** What its style against the piece was last worked out from, while it is put against the piece's boxes. */
   styledFrom: StyledFrom | null;
+  /** How large the page last laid it out, read while its piece may lie far off the view. */
+  laidSize: { width: number; height: number } | null;
 }
+
+/** Where on the page the points an element is put on or laid on are drawn; null for one not drawn. */
+interface Aim {
+  readonly point: PagePoint | null;
+  /** How large the table is drawn at the point, for an element drawn at that size. */
+  readonly scale: number | null;
+  readonly end: PagePoint | null;
+  readonly corners: readonly (PagePoint | null)[] | null;
+}
+
+/** What in a root of a piece left out of the page is watched for a change that may make it larger. */
+const WATCHED_CHANGES: MutationObserverInit = {
+  subtree: true,
+  childList: true,
+  characterData: true,
+  attributes: true,
+  attributeFilter: ['class', 'src'],
+};
 
 /** What an element's style against a piece's boxes is worked out from. */
 interface StyledFrom {
@@ -149,6 +172,11 @@ const FOLLOWING_LARGEST_SCALE = 1.25;
  * A piece may have a second root raised over every piece's, for controls no other piece is to cover.
  * An element whose piece or part is not drawn is hidden, as is all of the piece the table's camera
  * follows from behind.
+ *
+ * What lies within the roots of a piece is left out of the page while all of it lies far off the
+ * view and nothing in it has the focus: the page neither lays it out nor paints it, nor looks through
+ * it for what the pointer is over. How far its elements reach past the piece is read while the page
+ * lays them out, and read again once something within them changes or a font comes in.
  */
 @Injectable({ providedIn: 'root' })
 export class HudFrameService {
@@ -161,7 +189,13 @@ export class HudFrameService {
   private readonly standing = inject(StandingGroundService);
   private readonly tabletop = inject(TabletopService);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
   private readonly placed = new Map<HTMLElement, Placed>();
+  /** The roots left out of the page, each with the piece it is of. */
+  private readonly farRoots = new Map<Node, string>();
+  /** The pieces left out of the page that something within has changed in since they were read. */
+  private readonly changedFar = new Set<string>();
+  private watching: MutationObserver | null = null;
   private following: EffectRef | null = null;
   private frame: number | null = null;
   private kept: KeptBoxes | null = null;
@@ -172,17 +206,15 @@ export class HudFrameService {
    */
   place(element: HTMLElement, anchor: HudAnchor): () => void {
     if (!element.style.transform) element.style.visibility = 'hidden';
-    const placed: Placed = { anchor, written: null, styledFrom: null };
+    const placed: Placed = { anchor, written: null, styledFrom: null, laidSize: null };
     this.placed.set(element, placed);
     this.follow();
     this.writeSoon();
     return () => {
       if (this.placed.get(element) !== placed) return;
       this.placed.delete(element);
-      if (this.placed.size === 0) {
-        this.following?.destroy();
-        this.following = null;
-      }
+      if (this.farRoots.delete(element)) element.style.contentVisibility = '';
+      if (this.placed.size === 0) this.stopFollowing();
     };
   }
 
@@ -241,6 +273,45 @@ export class HudFrameService {
     );
   }
 
+  /** Stops writing once nothing is put against a piece, and forgets what was left out of the page. */
+  private stopFollowing(): void {
+    this.following?.destroy();
+    this.following = null;
+    this.watching?.disconnect();
+    this.watching = null;
+    this.document.fonts?.removeEventListener('loadingdone', this.fontsCameIn);
+    this.farRoots.clear();
+    this.changedFar.clear();
+  }
+
+  /** Has every piece left out of the page read again, as a font come in may make its elements larger. */
+  private readonly fontsCameIn = () => {
+    for (const owner of this.farRoots.values()) this.changedFar.add(owner);
+    this.writeSoon();
+  };
+
+  /** Watches the roots left out of the page for a change within them, from the first one left out. */
+  private watcher(): MutationObserver {
+    if (this.watching) return this.watching;
+    this.document.fonts?.addEventListener('loadingdone', this.fontsCameIn);
+    return (this.watching = new MutationObserver((records) => this.noteChanges(records)));
+  }
+
+  /** Has the pieces left out of the page that something within has changed in read again. */
+  private noteChanges(records: readonly MutationRecord[]): void {
+    let noted = false;
+    for (const record of records) {
+      for (let node: Node | null = record.target; node; node = node.parentNode) {
+        const owner = this.farRoots.get(node);
+        if (owner === undefined) continue;
+        this.changedFar.add(owner);
+        noted = true;
+        break;
+      }
+    }
+    if (noted) this.writeSoon();
+  }
+
   private writeSoon(): void {
     if (this.frame !== null) return;
     this.frame = requestAnimationFrame(() => {
@@ -253,15 +324,23 @@ export class HudFrameService {
     const boxes = this.boxesNow();
     if (!boxes) return;
     const ranks = drawnRanks(boxes);
-    const origin = this.camera.layout ?? { left: 0, top: 0 };
+    const layout = this.camera.layout;
+    const origin = layout ?? { left: 0, top: 0 };
     const followed = this.eyes.followed()?.owner;
     const largest = this.camera.view?.perspectivePx ? FOLLOWING_LARGEST_SCALE : Infinity;
+    const aims = new Map<HTMLElement, Aim>();
+    for (const [element, placed] of this.placed) {
+      if (placed.anchor.at || placed.anchor.lay) aims.set(element, this.aimOf(placed.anchor, largest));
+    }
+    const far = layout ? this.farOff(boxes, aims, layout, followed, largest) : new Map<string, HTMLElement[]>();
+    this.leaveOut(far);
     const sizes = new Map<HTMLElement, { width: number; height: number }>();
     for (const [element, placed] of this.placed) {
-      if (placed.anchor.place === 'face')
+      if (placed.anchor.place === 'face' && !leftOut(element, placed.anchor, far))
         sizes.set(element, { width: element.offsetWidth, height: element.offsetHeight });
     }
     for (const [element, placed] of this.placed) {
+      if (leftOut(element, placed.anchor, far)) continue;
       const piece = placed.anchor.owner === followed ? undefined : boxes.get(placed.anchor.owner);
       const at = placed.anchor.at;
       const lay = placed.anchor.lay;
@@ -282,18 +361,15 @@ export class HudFrameService {
         style = styleOf(placed.anchor, piece, from.rank, size, origin, largest);
       } else {
         placed.styledFrom = null;
-        const point = at ? this.surfaces.pageOf(at.surface, at.x, at.y, at.height) : null;
-        const beside = at && placed.anchor.scaled ? this.surfaces.pageOf(at.surface, at.x + 1, at.y, at.height) : null;
-        const scale = point && beside ? Math.min(largest, Math.hypot(beside.x - point.x, beside.y - point.y)) : null;
-        const reach = placed.anchor.reach;
-        const end = point && reach ? this.surfaces.pageOf(reach.surface, reach.x, reach.y, reach.height) : null;
-        style = !piece
-          ? null
-          : lay
-            ? laidOn(lay, (x, y) => this.surfaces.pageOf(lay.surface, x, y, lay.height), piece)
-            : at && reach
-              ? point && end && laidBetween(point, end, piece)
-              : point && centredOn(point, piece, scale);
+        const aim = aims.get(element);
+        style =
+          !piece || !aim
+            ? null
+            : lay
+              ? laidOn(lay, aim.corners ?? [], piece)
+              : at && placed.anchor.reach
+                ? aim.point && aim.end && laidBetween(aim.point, aim.end, piece)
+                : aim.point && centredOn(aim.point, piece, aim.scale);
       }
       const written = style ? JSON.stringify(style) : '';
       if (written === placed.written) continue;
@@ -311,6 +387,160 @@ export class HudFrameService {
       }
     }
   }
+
+  /** Where on the page the points an element put on a point or laid on a rectangle is put by are drawn. */
+  private aimOf(anchor: HudAnchor, largest: number): Aim {
+    const { at, reach, lay } = anchor;
+    if (lay) {
+      const corners = lay.corners.map((corner) => this.surfaces.pageOf(lay.surface, corner.x, corner.y, lay.height));
+      return { point: null, scale: null, end: null, corners };
+    }
+    const point = at ? this.surfaces.pageOf(at.surface, at.x, at.y, at.height) : null;
+    const beside = at && anchor.scaled ? this.surfaces.pageOf(at.surface, at.x + 1, at.y, at.height) : null;
+    const scale = point && beside ? Math.min(largest, Math.hypot(beside.x - point.x, beside.y - point.y)) : null;
+    const end = point && reach ? this.surfaces.pageOf(reach.surface, reach.x, reach.y, reach.height) : null;
+    return { point, scale, end, corners: null };
+  }
+
+  /**
+   * The pieces all of which lies far off the view now, each with its roots: by its box, the points its
+   * elements are put on, and the boxes its elements reaching past it are drawn over, at the sizes they
+   * were last laid out at, read again where the page lays them out now or something within them has
+   * changed since.
+   */
+  private farOff(
+    boxes: ReadonlyMap<string, PiecePageBoxes>,
+    aims: ReadonlyMap<HTMLElement, Aim>,
+    view: PageBox,
+    followed: string | undefined,
+    largest: number
+  ): Map<string, HTMLElement[]> {
+    const groups = new Map<string, { roots: HTMLElement[]; members: [HTMLElement, Placed][] }>();
+    for (const [element, placed] of this.placed) {
+      const owner = placed.anchor.owner;
+      let group = groups.get(owner);
+      if (!group) groups.set(owner, (group = { roots: [], members: [] }));
+      if (isRoot(placed.anchor)) group.roots.push(element);
+      else group.members.push([element, placed]);
+    }
+    const focused = this.document.activeElement;
+    const far = new Map<string, HTMLElement[]>();
+    for (const [owner, { roots, members }] of groups) {
+      const piece = owner === followed ? undefined : boxes.get(owner);
+      if (!piece || roots.length === 0) continue;
+      if (focused && roots.some((root) => root.contains(focused))) continue;
+      const points = members.flatMap(([element]) => pointsOf(aims.get(element)));
+      if (!lyingFarOff(piece.whole, points, view)) continue;
+      const readAgain = this.changedFar.has(owner) || roots.some((root) => !this.farRoots.has(root));
+      for (const [element, placed] of members) {
+        if (!reachesPast(placed.anchor)) continue;
+        if (readAgain || !placed.laidSize)
+          placed.laidSize = { width: element.offsetWidth, height: element.offsetHeight };
+        const box = reachedBox(placed.anchor, piece, aims.get(element), placed.laidSize, largest);
+        if (box) points.push({ x: box.left, y: box.top }, { x: box.left + box.width, y: box.top + box.height });
+      }
+      if (lyingFarOff(piece.whole, points, view)) far.set(owner, roots);
+    }
+    this.changedFar.clear();
+    return far;
+  }
+
+  /** Leaves out of the page what lies within the roots of the pieces far off, and brings back the rest. */
+  private leaveOut(far: ReadonlyMap<string, readonly HTMLElement[]>): void {
+    for (const [root, owner] of this.farRoots) {
+      if (far.get(owner)?.includes(root as HTMLElement)) continue;
+      (root as HTMLElement).style.contentVisibility = '';
+      this.farRoots.delete(root);
+    }
+    for (const [owner, roots] of far) {
+      for (const root of roots) {
+        if (this.farRoots.has(root)) continue;
+        root.style.contentVisibility = 'hidden';
+        this.farRoots.set(root, owner);
+        this.watcher().observe(root, WATCHED_CHANGES);
+      }
+    }
+  }
+}
+
+/** Whether an element is put against a whole piece, as a root of it. */
+function isRoot(anchor: HudAnchor): boolean {
+  return anchor.part === undefined && !anchor.at && !anchor.lay;
+}
+
+/** Whether an element lies within a root of its piece that is left out of the page now. */
+function leftOut(element: HTMLElement, anchor: HudAnchor, far: ReadonlyMap<string, readonly HTMLElement[]>): boolean {
+  const roots = far.get(anchor.owner);
+  return !!roots && !isRoot(anchor) && roots.some((root) => root.contains(element));
+}
+
+/** The points of the page an element is put on or laid on. */
+function pointsOf(aim: Aim | undefined): PagePoint[] {
+  if (!aim) return [];
+  return [aim.point, aim.end, ...(aim.corners ?? [])].filter((point): point is PagePoint => point !== null);
+}
+
+/**
+ * Whether an element may reach past its piece's box by as much as it is large, being put by a point
+ * rather than laid on the piece: hung over or under a part, or put on a point, a corner or an edge.
+ */
+function reachesPast(anchor: HudAnchor): boolean {
+  if (anchor.lay || anchor.reach) return false;
+  if (anchor.at || anchor.corner !== undefined || anchor.edge !== undefined) return true;
+  return anchor.part !== undefined && (anchor.place === 'above' || anchor.place === 'below');
+}
+
+/**
+ * The box of the page an element reaching past its piece's box is drawn over, at a size it is laid
+ * out at, by the point it is put by; null for one not drawn.
+ */
+function reachedBox(
+  anchor: HudAnchor,
+  piece: PiecePageBoxes,
+  aim: Aim | undefined,
+  size: { width: number; height: number },
+  largest: number
+): PageBox | null {
+  if (anchor.at) return aim?.point ? boxCentredOn(aim.point, size, aim.scale ?? 1) : null;
+  const part = anchor.part === undefined ? undefined : piece.parts.get(anchor.part);
+  if (!part) return null;
+  if (anchor.corner !== undefined || anchor.edge !== undefined) {
+    const point = pointOfPart(anchor, part);
+    return point ? boxCentredOn(point, size, 1) : null;
+  }
+  const hung = hangingPoint(anchor, piece, part);
+  const scale = Math.min(largest, part.scale);
+  const width = size.width * scale;
+  const height = size.height * scale;
+  return { left: hung.x - width / 2, top: anchor.place === 'above' ? hung.y - height : hung.y, width, height };
+}
+
+/** The box of the page an element of a size, drawn at a scale, covers with its middle on a point. */
+function boxCentredOn(point: PagePoint, size: { width: number; height: number }, scale: number): PageBox {
+  const width = size.width * scale;
+  const height = size.height * scale;
+  return { left: point.x - width / 2, top: point.y - height / 2, width, height };
+}
+
+/** The point of the page on a corner of a part, or on the middle of an edge of it, an element is put on. */
+function pointOfPart(anchor: HudAnchor, part: PagePart): PagePoint | null {
+  if (anchor.corner !== undefined) return part.corners?.[anchor.corner] ?? null;
+  if (anchor.edge === undefined || !part.corners) return null;
+  const [from, to] = EDGE_CORNERS[anchor.edge].map((corner) => part.corners![corner]);
+  return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+}
+
+/**
+ * The point of the page an element hung over or under a part hangs from by the middle of its edge:
+ * the middle of the part's top, or of its foot, or of the foot of the outline it is to clear where that
+ * reaches lower.
+ */
+function hangingPoint(anchor: HudAnchor, piece: PiecePageBoxes, part: PagePart): PagePoint {
+  const clearsPart = anchor.place === 'below' && anchor.clears ? piece.parts.get(anchor.clears.part) : undefined;
+  const cleared = clearsPart && anchor.clears ? partOutlineBox(clearsPart, anchor.clears.points) : null;
+  const x = cleared ? cleared.left + cleared.width / 2 : part.left + part.width / 2;
+  if (anchor.place === 'above') return { x, y: part.top };
+  return { x, y: Math.max(part.top + part.height, cleared ? cleared.top + cleared.height : -Infinity) };
 }
 
 /** Whether an element's style is worked out from the very same as before. */
@@ -366,13 +596,8 @@ function centredOn(point: { x: number; y: number }, piece: PiecePageBoxes, scale
  * these boxes, its own box drawn onto where the rectangle's corners are drawn; none where a corner is
  * not drawn.
  */
-function laidOn(
-  lay: HudLay,
-  pageOf: (x: number, y: number) => { x: number; y: number } | null,
-  piece: PiecePageBoxes
-): HudStyle | null {
-  const corners = lay.corners.map((corner) => pageOf(corner.x, corner.y));
-  if (corners.some((corner) => corner === null)) return null;
+function laidOn(lay: HudLay, corners: readonly (PagePoint | null)[], piece: PiecePageBoxes): HudStyle | null {
+  if (corners.length !== 4 || corners.some((corner) => corner === null)) return null;
   const [a, b, c, d] = corners.map((corner) => ({ x: corner!.x - piece.whole.left, y: corner!.y - piece.whole.top }));
   const matrix = quadMatrix(lay.width, lay.depth, [a, b, c, d]);
   if (!matrix) return null;
@@ -421,14 +646,9 @@ function styleOf(
   }
   const part = piece.parts.get(anchor.part);
   if (!part) return null;
-  if (anchor.corner !== undefined) {
-    const corner = part.corners?.[anchor.corner];
-    return corner ? centredOn(corner, piece) : null;
-  }
-  if (anchor.edge !== undefined) {
-    if (!part.corners) return null;
-    const [from, to] = EDGE_CORNERS[anchor.edge].map((corner) => part.corners![corner]);
-    return centredOn({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, piece);
+  if (anchor.corner !== undefined || anchor.edge !== undefined) {
+    const point = pointOfPart(anchor, part);
+    return point ? centredOn(point, piece) : null;
   }
   const within: PageBox = { ...part, left: part.left - whole.left, top: part.top - whole.top };
   const place = anchor.place ?? 'box';
@@ -454,16 +674,10 @@ function styleOf(
       zIndex: '',
     };
   }
-  const clearsPart = place === 'below' && anchor.clears ? piece.parts.get(anchor.clears.part) : undefined;
-  const cleared = clearsPart && anchor.clears ? partOutlineBox(clearsPart, anchor.clears.points) : null;
-  const middle = cleared ? cleared.left - whole.left + cleared.width / 2 : within.left + within.width / 2;
-  const edge =
-    place === 'above'
-      ? within.top
-      : Math.max(within.top + within.height, cleared ? cleared.top - whole.top + cleared.height : -Infinity);
+  const hung = hangingPoint(anchor, piece, part);
   const shift = place === 'above' ? '-100%' : '0';
   return {
-    transform: `translate(${px(middle)}, ${px(edge)}) scale(${Math.round(Math.min(largest, part.scale) * 1000) / 1000}) translate(-50%, ${shift})`,
+    transform: `translate(${px(hung.x - whole.left)}, ${px(hung.y - whole.top)}) scale(${Math.round(Math.min(largest, part.scale) * 1000) / 1000}) translate(-50%, ${shift})`,
     width: null,
     height: null,
     zIndex: '',

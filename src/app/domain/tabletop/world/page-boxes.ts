@@ -536,6 +536,36 @@ export function partOutlineBox(part: PagePart, points: readonly PagePoint[]): Pa
   );
 }
 
+/**
+ * How far past all that is known of where a piece is drawn some of it may still reach: as far as the
+ * piece is large, as the handles round its pedestal do, and some pixels more, as a label by a point
+ * an element is put on does.
+ */
+const FAR_OFF = { pieceTimes: 1, pagePx: 160 } as const;
+
+/**
+ * Whether all a piece draws on the page lies so far off the view that nothing of it can be seen: its
+ * box and the points of the page round what else of it is drawn, beyond one side of the view by as
+ * much as the piece is large and some pixels more. Never for a box or a point not worked out to a
+ * number.
+ */
+export function lyingFarOff(whole: PageBox, points: readonly PagePoint[], view: PageBox): boolean {
+  const corners = [
+    { x: whole.left, y: whole.top },
+    { x: whole.left + whole.width, y: whole.top + whole.height },
+  ];
+  const extent = boxRound([...corners, ...points]);
+  const margin = Math.max(whole.width, whole.height) * FAR_OFF.pieceTimes + FAR_OFF.pagePx;
+  const sides = [extent.left, extent.top, extent.width, extent.height, margin];
+  if (!sides.every(Number.isFinite)) return false;
+  return (
+    extent.left > view.left + view.width + margin ||
+    extent.left + extent.width < view.left - margin ||
+    extent.top > view.top + view.height + margin ||
+    extent.top + extent.height < view.top - margin
+  );
+}
+
 /** The middle of four corners. */
 function middleOf(corners: readonly TablePoint[]): TablePoint {
   const sum = corners.reduce((total, point) => ({ x: total.x + point.x, y: total.y + point.y, z: total.z + point.z }), {
