@@ -15,6 +15,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
+import { ShownPictureService } from '@axe/application/character/shown-picture.service';
 import { StealthService } from '@axe/application/character/stealth.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -225,8 +226,17 @@ export class GameObjectInventoryComponent {
   private readonly npcDrag = inject(NpcDragService);
   private readonly pieceGhost = inject(PieceDragGhostService);
   private readonly stealth = inject(StealthService);
+  private readonly shownPictures = inject(ShownPictureService);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+
+  /**
+   * Where the picture a row shows is read from: for a character, the picture it shows on the table,
+   * looked for through its sheet once each time it changes rather than each time the row is drawn.
+   */
+  pictureUrlOf(object: TabletopObject): string {
+    return object instanceof GameCharacter ? this.shownPictures.urlOf(object) : object.imageFile.url;
+  }
   private readonly t = inject(TRANSLATE_FN);
   private readonly confirm = inject(ConfirmService);
 

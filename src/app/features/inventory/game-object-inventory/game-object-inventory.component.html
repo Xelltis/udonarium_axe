@@ -518,10 +518,10 @@
                   <span
                     class="bg-ui-input border-ui-border-panel flex size-4.5 items-center justify-center overflow-hidden rounded-sm border border-solid"
                   >
-                    @if (row.object.imageFile.url) {
+                    @if (pictureUrlOf(row.object)) {
                       <img
                         class="size-full object-cover object-top"
-                        [src]="row.object.imageFile.url | safe: 'resourceUrl'"
+                        [src]="pictureUrlOf(row.object) | safe: 'resourceUrl'"
                         draggable="false"
                         alt=""
                       />
@@ -771,10 +771,10 @@
         class="bg-ui-input border-ui-border-panel narrow:size-7 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-solid"
         [class.size-7!]="folded"
       >
-        @if (gameObject.imageFile.url) {
+        @if (pictureUrlOf(gameObject)) {
           <img
             class="size-full object-cover object-top"
-            [src]="gameObject.imageFile.url | safe: 'resourceUrl'"
+            [src]="pictureUrlOf(gameObject) | safe: 'resourceUrl'"
             draggable="false"
             alt=""
           />
