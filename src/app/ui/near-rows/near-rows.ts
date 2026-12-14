@@ -125,12 +125,30 @@ export interface NearRowsOptions {
 const SETTLES_IN_A_TURN = 3;
 
 /**
- * How the rows out of sight are drawn while the page is idle: rows about this share of the height
- * of the sight at a time, so drawing them never stops the page for long; and the longest the page
- * may stay busy before the next rows are drawn anyway, or are drawn after where the browser cannot
- * tell when it is idle.
+ * How the rows out of sight are drawn, a go each time the page is idle: as many rows as take about
+ * `budgetMs` to draw, at most `growth` times the rows of the last go, and never fewer than fill
+ * `share` of the height of the sight. The rows behind the way the list last scrolled are taken to
+ * stand `behind` times as far from the sight as they do. A go waits at most `waitMs` for the page to
+ * be idle, so the rows are drawn while it is kept busy, as by scrolling; and `fallbackMs` where the
+ * browser cannot tell when it is idle.
  */
-const FILL = { share: 0.25, waitMs: 1000, fallbackMs: 50 };
+const FILL = { budgetMs: 12, growth: 2, share: 0.25, behind: 3, waitMs: 33, fallbackMs: 50 };
+
+/**
+ * How far past the sight, as a share of its height, the rows ahead of the way the list scrolls are
+ * drawn with the rows come into sight. Where the browser scrolls the list before the page has drawn
+ * the frame, the rows it brings into sight are there already.
+ */
+const LEAD = 0.5;
+
+/**
+ * How many rows the next go draws, from the rows the last go drew and how long they took: as many as
+ * take about the budget, and at most the growth times as many.
+ */
+export function nextFillRows(rows: number, elapsedMs: number): number {
+  const fitting = Math.round((rows * FILL.budgetMs) / Math.max(elapsedMs, 1));
+  return Math.min(Math.max(fitting, 1), rows * FILL.growth);
+}
 
 interface PlacedRow {
   readonly row: NearRow;
@@ -141,13 +159,23 @@ interface PlacedRow {
   reviewed: boolean;
 }
 
+/** The first and last of a run of rows, counted from nought; the last before the first for none. */
+interface Span {
+  readonly from: number;
+  readonly to: number;
+}
+
 /** The rows of a list in the order they stand, and where they stand against its sight. */
 interface Places {
   readonly order: readonly HTMLElement[];
+  /** The part of the page in sight, top to bottom. */
+  readonly sight: { readonly top: number; readonly bottom: number };
   /** The height of the sight. */
   readonly height: number;
   /** The first and last of the rows in sight. */
-  readonly seen: { readonly from: number; readonly to: number };
+  readonly seen: Span;
+  /** The first and last of the rows standing in a band of the page, top to bottom. */
+  within(top: number, bottom: number): Span;
 }
 
 interface WatchedList {
@@ -157,14 +185,18 @@ interface WatchedList {
   /** The rows of the list in the order they stand, found again once rows come or go. */
   order: HTMLElement[] | null;
   clips: readonly HTMLElement[];
+  /** How far the clips of the list were last scrolled, all told. */
+  scrolled: number;
+  /** The way the list last scrolled: down the list, up it, or not yet either. */
+  way: 1 | -1 | 0;
   readonly sizes: ResizeObserver | null;
   readonly stop: () => void;
 }
 
 /**
- * Draws the rows of a long list in sight first and the rest while the page is idle. A row not drawn
- * yet is a gap of the height it is taken to stand, so the list is as long as with every row drawn
- * and the bar of whatever scrolls it stands where it would.
+ * Draws the rows of a long list in sight first and the rest a few at a time as the page is idle. A
+ * row not drawn yet is a gap of the height it is taken to stand, so the list is as long as with
+ * every row drawn and the bar of whatever scrolls it stands where it would.
  *
  * The list draws a row in full where {@link near} answers yes, and a gap of {@link heightOf}
  * otherwise; each is put on the list with NearRowDirective, and the element holding them is marked
@@ -173,9 +205,11 @@ interface WatchedList {
  *
  * Rows put on the list are placed after they are made and before they are shown: the gaps in sight
  * are drawn, and the rows drawn are measured so the gaps after them stand at their height. As
- * anything clipping the list scrolls, the gaps come into sight are drawn before that frame is drawn.
- * The other gaps are drawn while the page is idle, nearest the sight first and about a quarter of a
- * sight at a time, until every row is drawn. A row once drawn stays drawn while it is on the list;
+ * anything clipping the list scrolls, the gaps come into sight are drawn before that frame is drawn,
+ * with those half a sight ahead of the way it scrolls. The other gaps are drawn a go each time the
+ * page is idle, and at least every few frames while it is kept busy, nearest the sight first and
+ * those ahead of the way it last scrolled before those behind, as many a go as take about a share of
+ * a frame to draw, until every row is drawn. A row once drawn stays drawn while it is on the list;
  * one taken off the list and put back later starts as a gap again.
  *
  * While the sight cannot be measured, as with a list not laid out, the rows stand as they are and a
@@ -193,6 +227,10 @@ export class NearRows {
   private settleBooked = false;
   private settlesThisTurn = 0;
   private cancelFill: (() => void) | null = null;
+  /** The rows the next go draws at least, once a go has shown how long rows take to draw. */
+  private fillRows = 0;
+  /** The go whose rows are being drawn: when it set them to be drawn, and how many. */
+  private go: { readonly at: number; readonly rows: number } | null = null;
 
   constructor(
     private readonly injector: Injector,
@@ -286,9 +324,14 @@ export class NearRows {
   /**
    * Places the rows put on the list since the last time: finds their list, measures the rows drawn,
    * and draws the gaps in sight, once the gaps stand at the heights just measured. The rest is left
-   * to the page being idle.
+   * to the goes after the frames. The rows of the last go are among those placed, so how long they
+   * took tells how many the next go draws.
    */
   private settle(): void {
+    if (this.go) {
+      this.fillRows = nextFillRows(this.go.rows, performance.now() - this.go.at);
+      this.go = null;
+    }
     if (this.settlesThisTurn === 0) queueMicrotask(() => (this.settlesThisTurn = 0));
     this.settlesThisTurn += 1;
     const inTurn = this.settlesThisTurn <= SETTLES_IN_A_TURN;
@@ -338,7 +381,12 @@ export class NearRows {
     const known = this.lists.get(list);
     if (known) return known;
     const view = list.ownerDocument.defaultView;
-    const onScroll = () => this.drawSight(list);
+    const onScroll = () => {
+      const scrolled = watched.clips.reduce((sum, clip) => sum + clip.scrollTop, 0);
+      if (scrolled !== watched.scrolled) watched.way = scrolled > watched.scrolled ? 1 : -1;
+      watched.scrolled = scrolled;
+      this.drawSight(list, LEAD);
+    };
     let width = list.clientWidth;
     const sizes = view?.ResizeObserver
       ? new view.ResizeObserver((entries) => {
@@ -352,11 +400,14 @@ export class NearRows {
           this.bookFill(list);
         })
       : null;
+    const clips = clipsOf(list);
     const watched: WatchedList = {
       count: 0,
       gaps: 0,
       order: null,
-      clips: clipsOf(list),
+      clips,
+      scrolled: clips.reduce((sum, clip) => sum + clip.scrollTop, 0),
+      way: 0,
       sizes,
       stop: () => {
         for (const clip of watched.clips) clip.removeEventListener('scroll', onScroll);
@@ -382,20 +433,28 @@ export class NearRows {
     if (moved) this.guessesMoved.update((count) => count + 1);
   }
 
-  /** Draws the gaps of a list in sight at once, and leaves the other rows as they are. */
-  private drawSight(list: HTMLElement): void {
-    if ((this.lists.get(list)?.gaps ?? 0) < 1) return;
+  /**
+   * Draws the gaps of a list in sight at once, with those within the lead of a sight past it the way
+   * the list last scrolled, and leaves the other rows as they are.
+   */
+  private drawSight(list: HTMLElement, lead = 0): void {
+    const watched = this.lists.get(list);
+    if (!watched || watched.gaps < 1) return;
     const places = this.placesOf(list);
     if (!places) return;
-    for (let at = places.seen.from; at <= places.seen.to; at += 1) {
+    const ahead = places.height * lead;
+    const { top, bottom } = places.sight;
+    const { from, to } = places.within(top - (watched.way < 0 ? ahead : 0), bottom + (watched.way > 0 ? ahead : 0));
+    for (let at = from; at <= to; at += 1) {
       const placed = this.rows.get(places.order[at]);
       if (placed) this.nearnessOf(placed.key).set(true);
     }
   }
 
   /**
-   * Draws more gaps of a list once the page is idle. The rows drawn are put on the list as they are
-   * made, which asks for the next ones in turn, until no gap is left.
+   * Draws more gaps of a list once the page is idle, or after a short wait while it is not. The rows
+   * drawn are put on the list as they are made, which asks for the next go in turn, until no gap is
+   * left.
    */
   private bookFill(list: HTMLElement): void {
     if ((this.lists.get(list)?.gaps ?? 0) < 1) return;
@@ -405,32 +464,43 @@ export class NearRows {
     if (!view) return;
     this.cancelFill = whenIdle(view, () => {
       this.cancelFill = null;
+      const at = performance.now();
       const lists = [...this.toFill];
       this.toFill.clear();
-      for (const each of lists) this.fill(each);
+      const rows = lists.reduce((sum, each) => sum + this.fill(each), 0);
+      if (rows > 0) this.go = { at, rows };
     });
   }
 
-  /** Draws the gaps of a list nearest its sight, up to rows a share of the sight high. */
-  private fill(list: HTMLElement): void {
-    if ((this.lists.get(list)?.gaps ?? 0) < 1) return;
+  /**
+   * Draws the gaps of a list nearest its sight, those ahead of the way it last scrolled first: as many
+   * as the go draws, and at least rows a share of the sight high. Answers how many it drew.
+   */
+  private fill(list: HTMLElement): number {
+    const watched = this.lists.get(list);
+    if (!watched || watched.gaps < 1) return 0;
     const places = this.placesOf(list);
-    if (!places) return;
+    if (!places) return 0;
     const { from, to } = places.seen;
-    const off = (at: number) => (at < from ? from - at : at - to);
+    const above = watched.way > 0 ? FILL.behind : 1;
+    const below = watched.way < 0 ? FILL.behind : 1;
+    const off = (at: number) => (at < from ? (from - at) * above : (at - to) * below);
     const waiting: number[] = [];
     places.order.forEach((element, at) => {
       const placed = this.rows.get(element);
       if (placed && !placed.row.drawn && !this.nearnessOf(placed.key)()) waiting.push(at);
     });
     waiting.sort((a, b) => off(a) - off(b));
-    let taken = 0;
+    let rows = 0;
+    let height = 0;
     for (const at of waiting) {
-      if (taken >= places.height * FILL.share) return;
+      if (rows >= this.fillRows && height >= places.height * FILL.share) break;
       const placed = this.rows.get(places.order[at])!;
       this.nearnessOf(placed.key).set(true);
-      taken += this.heights.heightOf(placed.key, placed.row.kind());
+      rows += 1;
+      height += this.heights.heightOf(placed.key, placed.row.kind());
     }
+    return rows;
   }
 
   /**
@@ -461,14 +531,11 @@ export class NearRows {
       }
       return box;
     };
-    return {
-      order,
-      height: sight.bottom - sight.top,
-      seen: {
-        from: firstIndex(order.length, (at) => boxAt(at).bottom >= sight.top),
-        to: firstIndex(order.length, (at) => boxAt(at).top > sight.bottom) - 1,
-      },
-    };
+    const within = (top: number, bottom: number): Span => ({
+      from: firstIndex(order.length, (at) => boxAt(at).bottom >= top),
+      to: firstIndex(order.length, (at) => boxAt(at).top > bottom) - 1,
+    });
+    return { order, sight, height: sight.bottom - sight.top, seen: within(sight.top, sight.bottom), within };
   }
 
   private orderOf(list: HTMLElement): HTMLElement[] {
@@ -513,8 +580,8 @@ function sightOf(clips: readonly HTMLElement[], view: Window | null): { top: num
 }
 
 /**
- * Calls back once the page is idle, or after a while however busy it is, or after a short wait where
- * the browser cannot tell when it is idle. Answers how to call it off.
+ * Calls back once the page is idle, or after a short wait however busy it is, or after a short wait
+ * where the browser cannot tell when it is idle. Answers how to call it off.
  */
 function whenIdle(view: Window, callback: () => void): () => void {
   if (typeof view.requestIdleCallback === 'function') {

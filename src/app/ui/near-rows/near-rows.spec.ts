@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, Injector, signal } from '@a
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NearRowDirective } from '@axe/ui/near-rows/near-row.directive';
 import { NearRowDrawnDirective } from '@axe/ui/near-rows/near-row-drawn.directive';
-import { firstIndex, NEAR_ROWS_LIST, NearRows, RowHeights } from '@axe/ui/near-rows/near-rows';
+import { firstIndex, NEAR_ROWS_LIST, NearRows, nextFillRows, RowHeights } from '@axe/ui/near-rows/near-rows';
 
 const ROW_HEIGHT = 20;
 const SIGHT = 100;
@@ -129,6 +129,18 @@ describe('RowHeights', () => {
   });
 });
 
+describe('nextFillRows', () => {
+  it('draws more rows a go while they take little time to draw, up to twice as many', () => {
+    expect(nextFillRows(4, 6)).toBe(8);
+    expect(nextFillRows(4, 1)).toBe(8);
+  });
+
+  it('draws fewer rows a go once they take long, and never none', () => {
+    expect(nextFillRows(8, 24)).toBe(4);
+    expect(nextFillRows(2, 100)).toBe(1);
+  });
+});
+
 describe('NearRows', () => {
   let fixture: ComponentFixture<ListHostComponent>;
   let scroller: HTMLElement;
@@ -180,6 +192,7 @@ describe('NearRows', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     scroller = (fixture.nativeElement as HTMLElement).querySelector(`[${NEAR_ROWS_LIST}]`)!;
+    Object.defineProperty(scroller, 'scrollTop', { get: () => scrollTop, configurable: true });
   }
 
   async function standAgain(): Promise<void> {
@@ -219,7 +232,7 @@ describe('NearRows', () => {
     expect(gaps()[0].style.height).toBe(`${ROW_HEIGHT}px`);
   });
 
-  it('draws the other rows while the page is idle, nearest the sight first, a quarter of the sight at a time', async () => {
+  it('draws the other rows a go each time the page is idle, nearest the sight first, until every row is drawn', async () => {
     await idle();
     expect(drawn()).toEqual(range(0, 7));
 
@@ -235,6 +248,17 @@ describe('NearRows', () => {
 
     expect(drawn()).toEqual(range(0, 7));
     for (const key of KEYS.slice(0, 6)) expect(fixture.componentInstance.checks.get(key)).toBe(before.get(key));
+  });
+
+  it('draws more rows a go as the rows prove quick to draw', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(0);
+
+    await idle();
+    await idle();
+    expect(drawn()).toEqual(range(0, 11));
+
+    await idle();
+    expect(drawn()).toEqual(range(0, 19));
   });
 
   it('draws the other rows after a short wait where the browser cannot tell when it is idle', async () => {
@@ -260,12 +284,21 @@ describe('NearRows', () => {
     expect(gaps()[0].style.height).toBe('30px');
   });
 
-  it('draws the rows come into sight at once as the list scrolls, and then those nearest it', async () => {
+  it('draws the rows come into sight at once as the list scrolls, with those half a sight ahead of the way it scrolls', async () => {
     await scrollTo(400);
-    expect(drawn()).toEqual([...range(0, 5), ...range(19, 25)]);
+    expect(drawn()).toEqual([...range(0, 5), ...range(19, 27)]);
+
+    await scrollTo(300);
+    expect(drawn()).toEqual([...range(0, 5), ...range(12, 27)]);
+  });
+
+  it('draws next the rows ahead of the way the list last scrolled, before those as near behind it', async () => {
+    await scrollTo(400);
+    await scrollTo(420);
+    expect(drawn()).toEqual([...range(0, 5), ...range(19, 28)]);
 
     await idle();
-    expect(drawn()).toEqual([...range(0, 5), ...range(18, 26)]);
+    expect(drawn()).toEqual([...range(0, 5), ...range(19, 30)]);
   });
 
   it('reads the edges of a few rows only as the list scrolls, however long it is', async () => {
