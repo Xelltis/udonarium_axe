@@ -436,8 +436,9 @@ export class SaveDataService {
       images[identifier] = this.imageStorage.get(identifier);
     }
 
-    for (const element of Array.from(xmlElement.ownerDocument.querySelectorAll('*'))) {
-      for (const { name, value } of Array.from(element.attributes)) {
+    for (const element of xmlElement.ownerDocument.querySelectorAll('*')) {
+      for (const name of element.getAttributeNames()) {
+        const value = element.getAttribute(name);
         if (!value) continue;
         if (IMAGE_ATTRIBUTE.test(name)) images[value] = this.imageStorage.get(value);
         // A buff's icon is a mark or the name of a picture; only a picture held here is kept.
@@ -450,7 +451,8 @@ export class SaveDataService {
           if (ref?.kind === 'image') images[ref.imageIdentifier] = this.imageStorage.get(ref.imageIdentifier);
         }
       }
-      const attachmentImageIdentifiers = element.getAttribute(ATTACHMENT_IMAGE_ATTRIBUTE) ?? '';
+      const attachmentImageIdentifiers = element.getAttribute(ATTACHMENT_IMAGE_ATTRIBUTE);
+      if (!attachmentImageIdentifiers) continue;
       for (const attachmentImageIdentifier of this.parseAttachmentImageIdentifiers(attachmentImageIdentifiers)) {
         if (attachmentImageIdentifier) {
           images[attachmentImageIdentifier] = this.imageStorage.get(attachmentImageIdentifier);
