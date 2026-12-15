@@ -1,10 +1,12 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { VOICE_CALL_DEVICES } from '@axe/application/voice/voice-call-devices';
 import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
-import { networkMessage$ } from '@axe/core/network/network-messaging';
+import { networkMessage$, VOICE_CHANGED } from '@axe/core/network/network-messaging';
 import { getPeerContext, getRoomKey } from '@axe/core/network/peer-context-source';
 import { readVoiceCallRoom, writeVoiceCallRoom } from '@axe/core/storage/voice-call-room';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -122,6 +124,9 @@ interface Session {
  * The tab notes the room whose call it is in, and forgets it as the reader leaves the call. Loaded
  * again into that room, as a reload does, it offers the call back rather than joining by itself
  * (see `returnable`), the browser letting the page play sound only after a press.
+ *
+ * Where the room server's admin takes the room's call away, a reader in it leaves it and is told so
+ * once; let back, the call is offered as ever, and not joined by itself.
  */
 @Injectable({ providedIn: 'root' })
 export class VoiceCallService {
@@ -131,6 +136,8 @@ export class VoiceCallService {
   private readonly settingsService = inject(VoiceSettingsService);
   private readonly chatSpeaker = inject(ChatSpeakerService);
   private readonly choice = inject(VoiceChoiceService);
+  private readonly snackbar = inject(SnackbarService);
+  private readonly t = inject(TRANSLATE_FN);
 
   private openTransport: (() => Promise<VoiceTransport> | null) | null = null;
   private session: Session | null = null;
@@ -194,6 +201,9 @@ export class VoiceCallService {
     });
     networkMessage$.subscribe((message) => {
       if (ROOM_EVENTS.has(message.eventName)) this.room.set(currentRoom());
+      else if (message.eventName === VOICE_CHANGED && message.isSendFromSelf && message.data === true) {
+        this.withdraw();
+      }
     }, destroyRef);
     effect(() => {
       if (this._phase() !== 'in') return;
@@ -284,9 +294,20 @@ export class VoiceCallService {
     this.follow();
   }
 
-  /** Leaves the call, letting the microphone and every voice go, and forgets the room's call. */
+  /** Leaves the call the room server's admin took away, telling the reader so where they were in it. */
+  private withdraw(): void {
+    if (this._phase() === 'out') return;
+    void this.leave();
+    this.snackbar.show(this.t('voice.withdrawn'));
+  }
+
+  /**
+   * Leaves the call, letting the microphone and every voice go, and forgets the room's call and what
+   * went wrong in it.
+   */
   async leave(): Promise<void> {
     this.noteRoom('');
+    this._trouble.set(null);
     await this.end();
   }
 

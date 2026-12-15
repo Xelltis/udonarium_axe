@@ -1,10 +1,12 @@
 import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VOICE_CALL_DEVICES, type VoiceCallDevices } from '@axe/application/voice/voice-call-devices';
 import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
-import { localDispatch } from '@axe/core/network/network-messaging';
+import { localDispatch, VOICE_CHANGED } from '@axe/core/network/network-messaging';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { readVoiceCallRoom, writeVoiceCallRoom } from '@axe/core/storage/voice-call-room';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -952,6 +954,16 @@ describe('VoiceCallService', () => {
       expect(service.speaking().size).toBe(0);
     });
 
+    it('forgets what went wrong in the call', async () => {
+      await service.join();
+      microphones[0].end();
+      expect(service.trouble()).toBe('missing');
+
+      await service.leave();
+
+      expect(service.trouble()).toBeNull();
+    });
+
     it('follows the seats no more once out of the call', async () => {
       await service.join();
       await service.leave();
@@ -961,6 +973,27 @@ describe('VoiceCallService', () => {
       await settle();
 
       expect(transport.received).toEqual([]);
+    });
+
+    it('leaves the call the room server’s admin takes away, telling the reader so once', async () => {
+      const snackbar = TestBed.inject(SnackbarService);
+      writeVoiceCallRoom('room-1');
+      await service.join();
+
+      localDispatch(VOICE_CHANGED, false);
+      expect(service.phase()).toBe('in');
+      localDispatch(VOICE_CHANGED, true);
+      await settle();
+
+      expect(service.phase()).toBe('out');
+      expect(transport.closed).toBe(true);
+      expect(me().voice).toBe('');
+      expect(readVoiceCallRoom()).toBe('');
+      expect(snackbar.current()?.message).toBe(TestBed.inject(TRANSLATE_FN)('voice.withdrawn'));
+      snackbar.dismiss();
+
+      localDispatch(VOICE_CHANGED, true);
+      expect(snackbar.current()).toBeNull();
     });
   });
 });

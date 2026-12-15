@@ -371,6 +371,10 @@ describe('VoicePanelComponent', () => {
       transcription.notice.set({ kind: 'refused', reason: 'limit' });
       await settle();
       expect(byTestId('voice-transcription-notice')!.textContent).toContain('使い切りました');
+      transcription.state.set(null);
+      transcription.notice.set({ kind: 'stopped', reason: 'withdrawn' });
+      await settle();
+      expect(byTestId('voice-transcription-notice')!.textContent).toContain('管理者が文字起こしを止めました');
     });
 
     it('lets those who speak choose the name their lines go under, only while it is on', async () => {

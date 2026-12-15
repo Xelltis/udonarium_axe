@@ -1,5 +1,6 @@
 {
   "title": "Voice",
+  "withdrawn": "The room server's administrator stopped this room's voice call.",
   "badge": {
     "idle": "Voice",
     "inCall": "In call: {{count}}",
@@ -88,7 +89,8 @@
     "stopped": {
       "limit": "Transcription stopped: this room has used up today's time. It comes back at midnight UTC.",
       "tab-gone": "Transcription stopped: its tab is gone.",
-      "failed": "Transcription stopped: speech could not be made into text several times running."
+      "failed": "Transcription stopped: speech could not be made into text several times running.",
+      "withdrawn": "Transcription stopped: the room server's administrator turned it off."
     }
   },
   "trouble": {
