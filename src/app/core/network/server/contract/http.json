@@ -1,5 +1,5 @@
 {
-  "description": "HTTP の要求と返事の例。サーバーのテストは、実際の返事が同じ形（キーと値の型）であることを確かめる。値は例",
+  "description": "HTTP の要求と返事の例。サーバーのテストは、実際の返事が同じ形（キーと値の型）であることを確かめる。値は例。voice で始まるものは通話の口（/v1/rooms/:roomKey/voice/…）の例。中継する要求と答えは Realtime SFU のもの",
   "createRoomRequest": {
     "name": "Friday table",
     "password": "s3cret"
@@ -110,5 +110,74 @@
   },
   "reportResponse": {
     "id": "3f2b8c1e-4a5d-4e6f-9a7b-1c2d3e4f5a6b"
+  },
+  "voiceIceServers": {
+    "iceServers": [
+      {
+        "urls": ["stun:stun.cloudflare.com:3478", "stun:stun.cloudflare.com:443"]
+      },
+      {
+        "urls": [
+          "turn:turn.cloudflare.com:3478?transport=udp",
+          "turn:turn.cloudflare.com:3478?transport=tcp",
+          "turns:turn.cloudflare.com:5349?transport=tcp",
+          "turn:turn.cloudflare.com:443?transport=udp",
+          "turn:turn.cloudflare.com:80?transport=tcp",
+          "turns:turn.cloudflare.com:443?transport=tcp"
+        ],
+        "username": "g0f8c1…",
+        "credential": "b3a9e2…"
+      }
+    ]
+  },
+  "voiceIceServersStunOnly": {
+    "iceServers": [
+      {
+        "urls": ["stun:stun.cloudflare.com:3478", "stun:stun.cloudflare.com:443"]
+      }
+    ]
+  },
+  "voiceSessionNew": {
+    "sessionId": "2a45361d5fd7cc14eccc1d3d4c3c4d34"
+  },
+  "voicePush": {
+    "sessionDescription": {
+      "type": "offer",
+      "sdp": "v=0…"
+    },
+    "tracks": [
+      {
+        "location": "local",
+        "mid": "0",
+        "trackName": "9b6e8c2a-1d3f-4e5a-b7c9-0f1e2d3c4b5a"
+      }
+    ]
+  },
+  "voicePushAnswer": {
+    "requiresImmediateRenegotiation": false,
+    "sessionDescription": {
+      "type": "answer",
+      "sdp": "v=0…"
+    },
+    "tracks": [
+      {
+        "mid": "0",
+        "trackName": "9b6e8c2a-1d3f-4e5a-b7c9-0f1e2d3c4b5a"
+      }
+    ]
+  },
+  "voicePull": {
+    "tracks": [
+      {
+        "location": "remote",
+        "sessionId": "7c1e9f0a3b2d4c5e6f708192a3b4c5d6",
+        "trackName": "3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7"
+      }
+    ]
+  },
+  "voiceRefusal": {
+    "error": "not-a-player",
+    "errorCode": "not-a-player",
+    "errorDescription": "A guest cannot push a track"
   }
 }

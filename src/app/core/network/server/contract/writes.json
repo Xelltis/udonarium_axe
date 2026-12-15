@@ -2031,6 +2031,58 @@
         }
       },
       "expect": "accept"
+    },
+    {
+      "name": "a player's new line may not carry the mark of a transcription, which is taken off",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "chat",
+        "identifier": "line9",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "tab1",
+          "value": "hello",
+          "attributes": {
+            "from": "u-pl",
+            "to": "",
+            "tag": "",
+            "transcription": "QkSSnrXyZq9W8e7r6-"
+          }
+        }
+      },
+      "expect": "corrected",
+      "correctedTo": {
+        "aliasName": "chat",
+        "identifier": "line9",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "tab1",
+          "value": "hello",
+          "attributes": {
+            "from": "u-pl",
+            "to": "",
+            "tag": ""
+          }
+        }
+      }
     }
   ]
 }

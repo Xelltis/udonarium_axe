@@ -1,5 +1,5 @@
 {
-  "description": "サーバーとのあいだだけで使うイベントの data の例。rollRequests はサーバーが振るもの（alike は同じ出目で相手ごとの式も振るもの）、invalidRollRequests は ROLL_REJECTED の invalid で断るもの（alike の1行でも形が違えば、全体を断る）。reasons は断る理由のすべて。authorityOnly はサーバーだけが送り、クライアントから来ても届けないもの",
+  "description": "サーバーとのあいだだけで使うイベントの data の例。rollRequests はサーバーが振るもの（alike は同じ出目で相手ごとの式も振るもの）、invalidRollRequests は ROLL_REJECTED の invalid で断るもの（alike の1行でも形が違えば、全体を断る）。reasons は断る理由のすべて。authorityOnly はサーバーだけが送り、クライアントから来ても届けないもの。transcriptionLine はサーバーが文字起こしから書く発言の例（attributes.transcription は話した席のピアID）。transcriptionRefusals と transcriptionStops は、文字起こしを変えなかった理由と、サーバーが自分で切った理由のすべて",
   "authorityOnly": ["AUTHORITATIVE_OBJECT", "WITHDRAW_GAME_OBJECT", "ROLE_REJECTED", "ROLL_REJECTED"],
   "roleRequest": {
     "peerId": "Zz9Yy8XyZq9W8e7r6-",
@@ -220,5 +220,29 @@
   "rollRejectReasons": ["invalid", "not-allowed", "rate-limited", "busy", "not-a-command", "failed"],
   "withdraw": {
     "identifier": "front_card-1"
-  }
+  },
+  "transcriptionLine": {
+    "aliasName": "chat",
+    "identifier": "5d0e3c1a-7b2f-4e9a-8c6d-1f2e3a4b5c6d",
+    "majorVersion": 1,
+    "minorVersion": 0.4142135623,
+    "syncData": {
+      "parentIdentifier": "VoiceTab",
+      "majorIndex": 0,
+      "minorIndex": 0.7320508075,
+      "value": "じゃあ、扉を開けてみます",
+      "attributes": {
+        "from": "acct_8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
+        "to": "",
+        "name": "Kai",
+        "imageIdentifier": "",
+        "tag": "",
+        "timestamp": 1792000012000,
+        "senderRole": "pl",
+        "transcription": "QkSSnrXyZq9W8e7r6-"
+      }
+    }
+  },
+  "transcriptionRefusals": ["not-game-master", "invalid", "unavailable", "limit"],
+  "transcriptionStops": ["limit", "tab-gone", "failed"]
 }

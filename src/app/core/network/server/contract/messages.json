@@ -1,15 +1,15 @@
 {
-  "description": "封筒の例。client はサーバーが受け付けるもの、invalid はサーバーが bad-message で断るもの、server はサーバーが送る形（serverTime などの値は例）",
+  "description": "封筒の例。client はサーバーが受け付けるもの、invalid はサーバーが bad-message で断るもの、server はサーバーが送る形（serverTime などの値は例。welcomeWithVoice は通話と文字起こしのある部屋のサーバー、welcomeWithVoiceOnly は通話だけのもの）",
   "client": {
     "hello": {
       "type": "hello",
-      "protocolVersion": 8,
+      "protocolVersion": 9,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "userId": "8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b"
     },
     "helloWithPassword": {
       "type": "hello",
-      "protocolVersion": 8,
+      "protocolVersion": 9,
       "peerId": "v35gKhXy7q9W8e7r6-Pa55w0r",
       "userId": "8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
       "password": "secret"
@@ -76,7 +76,7 @@
     },
     "helloLoggedIn": {
       "type": "hello",
-      "protocolVersion": 8,
+      "protocolVersion": 9,
       "peerId": "QkSSnrXyZq9W8e7r6-",
       "userId": "acct_8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
       "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
@@ -112,10 +112,20 @@
     },
     "helloLeftAlone": {
       "type": "hello",
-      "protocolVersion": 8,
+      "protocolVersion": 9,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "userId": "8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
       "idleMs": 1200000
+    },
+    "transcriptionOn": {
+      "type": "transcription",
+      "on": true,
+      "tab": "VoiceTab",
+      "language": "ja"
+    },
+    "transcriptionOff": {
+      "type": "transcription",
+      "on": false
     }
   },
   "invalid": [
@@ -150,7 +160,7 @@
     },
     {
       "type": "hello",
-      "protocolVersion": 8,
+      "protocolVersion": 9,
       "peerId": "a",
       "userId": "u",
       "accessToken": 1
@@ -160,16 +170,33 @@
     },
     {
       "type": "hello",
-      "protocolVersion": 8,
+      "protocolVersion": 9,
       "peerId": "a",
       "userId": "u",
       "idleMs": -1
+    },
+    {
+      "type": "transcription"
+    },
+    {
+      "type": "transcription",
+      "on": "yes"
+    },
+    {
+      "type": "transcription",
+      "on": true,
+      "language": "Japanese"
+    },
+    {
+      "type": "transcription",
+      "on": true,
+      "tab": ""
     }
   ],
   "server": {
     "welcome": {
       "type": "welcome",
-      "protocolVersion": 8,
+      "protocolVersion": 9,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "authorityPeerId": "@authority",
       "role": "pl",
@@ -187,7 +214,7 @@
     },
     "welcomeWithUpload": {
       "type": "welcome",
-      "protocolVersion": 8,
+      "protocolVersion": 9,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "authorityPeerId": "@authority",
       "role": "pl",
@@ -205,6 +232,55 @@
       "assetUpload": {
         "maxPutBytes": 4000000,
         "directUpload": true
+      }
+    },
+    "welcomeWithVoice": {
+      "type": "welcome",
+      "protocolVersion": 9,
+      "peerId": "v35gKhXyZq9W8e7r6-",
+      "authorityPeerId": "@authority",
+      "role": "pl",
+      "keptRole": "pl",
+      "members": [
+        {
+          "peerId": "wB0fSVXyZq9W8e7r6-",
+          "userId": "acct_0f9e8d7c-6b5a-4938-2716-0504f3e2d1c0",
+          "role": "gm"
+        }
+      ],
+      "serverTime": 1792000000000,
+      "assetToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+      "assetTokenExpiresAt": 1792000900000,
+      "voice": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+        "expiresAt": 1792000900000,
+        "transcription": {
+          "on": true,
+          "tab": "VoiceTab",
+          "language": "ja"
+        }
+      }
+    },
+    "welcomeWithVoiceOnly": {
+      "type": "welcome",
+      "protocolVersion": 9,
+      "peerId": "v35gKhXyZq9W8e7r6-",
+      "authorityPeerId": "@authority",
+      "role": "pl",
+      "keptRole": "pl",
+      "members": [
+        {
+          "peerId": "wB0fSVXyZq9W8e7r6-",
+          "userId": "acct_0f9e8d7c-6b5a-4938-2716-0504f3e2d1c0",
+          "role": "gm"
+        }
+      ],
+      "serverTime": 1792000000000,
+      "assetToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+      "assetTokenExpiresAt": 1792000900000,
+      "voice": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+        "expiresAt": 1792000900000
       }
     },
     "join": {
@@ -247,7 +323,7 @@
     "error": {
       "type": "error",
       "code": "protocol-mismatch",
-      "protocolVersion": 8
+      "protocolVersion": 9
     },
     "invite": {
       "type": "invite",
@@ -274,6 +350,17 @@
       "expiresAt": 1792000900000,
       "role": "guest",
       "keptRole": "pl"
+    },
+    "assetTokenWithVoice": {
+      "type": "asset-token",
+      "assetToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+      "expiresAt": 1792000900000,
+      "role": "pl",
+      "keptRole": "pl",
+      "voice": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+        "expiresAt": 1792000900000
+      }
     },
     "authoritative": {
       "type": "data",
@@ -322,6 +409,27 @@
           "sendFrom": "@authority"
         }
       ]
+    },
+    "transcription": {
+      "type": "transcription",
+      "on": true,
+      "tab": "VoiceTab",
+      "language": "ja",
+      "by": "wB0fSVXyZq9W8e7r6-"
+    },
+    "transcriptionStopped": {
+      "type": "transcription",
+      "on": false,
+      "tab": "VoiceTab",
+      "language": "ja",
+      "stopped": "limit"
+    },
+    "transcriptionRefused": {
+      "type": "transcription",
+      "on": false,
+      "tab": "",
+      "language": "ja",
+      "refused": "not-game-master"
     }
   }
 }
