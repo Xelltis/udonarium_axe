@@ -22,6 +22,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DataElement } from '@axe/domain/data/data-element';
+import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -47,6 +48,7 @@ import { TextNote } from '@axe/domain/tabletop/text-note';
 import { SwitchChoiceService } from '@axe/features/tabletop/board-switch/switch-choice.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SWITCH_COOLDOWN_MS, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
+import { SwitchRoomActionsService } from '@axe/features/tabletop/board-switch/switch-room-actions.service';
 import {
   SwitchTableActionsService,
   SwitchTablePress,
@@ -1169,6 +1171,67 @@ describe('SwitchPressService', () => {
       expect(table.imageIdentifier).toBe(picture.identifier);
       expect(stop).toHaveBeenCalled();
       expect(play).toHaveBeenCalledWith('bgm-1', true);
+    });
+
+    it('puts on the ambient sounds it names, found by their names, stopping the others where it says so', async () => {
+      const audios = TestBed.inject(AudioStorage);
+      const rain = { identifier: 'rain-1', name: 'rain.mp3' };
+      const fire = { identifier: 'fire-1', name: 'fire.mp3' };
+      vi.spyOn(audios, 'get').mockImplementation(
+        (identifier: string) => ([rain, fire].find((file) => file.identifier === identifier) ?? null) as never
+      );
+      vi.spyOn(audios, 'audios', 'get').mockReturnValue([rain, fire] as never);
+      const putOn = vi.spyOn(BackgroundSound, 'putOn').mockImplementation(() => {});
+      const setting = (bgs: { identifier: string; name: string }[], bgsStop: boolean) => ({
+        kind: 'tableSetting' as const,
+        darkness: 'keep' as const,
+        fog: 'keep' as const,
+        image: { identifier: '', name: '' },
+        bgm: { identifier: '', name: '' },
+        bgmStop: false,
+        bgs,
+        bgsStop,
+        delayMs: 0,
+        extra: {},
+      });
+
+      await presses.press(
+        switchWith({
+          actions: [
+            setting(
+              [
+                { identifier: 'rain-1', name: '' },
+                { identifier: 'from-another-room', name: 'fire.mp3' },
+                { identifier: 'gone', name: 'nothing.mp3' },
+              ],
+              true
+            ),
+          ],
+        })
+      );
+      expect(putOn).toHaveBeenLastCalledWith(['rain-1', 'fire-1'], true);
+
+      await presses.press(switchWith({ actions: [setting([{ identifier: 'fire-1', name: 'fire.mp3' }], false)] }));
+      expect(putOn).toHaveBeenLastCalledWith(['fire-1'], false);
+    });
+  });
+
+  describe('what works on the room as a whole', () => {
+    it("moves the story's clock as the switch says", async () => {
+      const setClock = vi.spyOn(TestBed.inject(SwitchRoomActionsService), 'setClock').mockImplementation(() => {});
+      const clock = {
+        kind: 'clock' as const,
+        move: 'advance' as const,
+        steps: 2,
+        period: 0,
+        minutes: 0,
+        delayMs: 0,
+        extra: {},
+      };
+
+      expect(await presses.press(switchWith({ actions: [clock] }))).toBe('pressed');
+
+      expect(setClock).toHaveBeenCalledWith(clock);
     });
   });
 

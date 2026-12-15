@@ -29,6 +29,7 @@ import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
+import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { BoardScene, sceneBgmOf } from '@axe/domain/scene/board-scene';
@@ -72,6 +73,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { SwitchChoiceService } from '@axe/features/tabletop/board-switch/switch-choice.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
+import { SwitchRoomActionsService } from '@axe/features/tabletop/board-switch/switch-room-actions.service';
 import {
   SwitchTableActionsService,
   SwitchTablePress,
@@ -178,6 +180,7 @@ export class SwitchPressService {
   private readonly rolls = inject(RollAnswerService);
   private readonly choices = inject(SwitchChoiceService);
   private readonly tableActions = inject(SwitchTableActionsService);
+  private readonly roomActions = inject(SwitchRoomActionsService);
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly running = new Set<string>();
@@ -585,6 +588,9 @@ export class SwitchPressService {
       case 'handout':
         this.tableActions.showHandout(action, this.tablePress(context));
         return;
+      case 'clock':
+        this.roomActions.setClock(action);
+        return;
       case 'unknown':
         return;
     }
@@ -648,10 +654,12 @@ export class SwitchPressService {
   }
 
   /**
-   * Changes the table being looked at: its darkness and fog, the picture laid on it, and the music.
+   * Changes the table being looked at: its darkness and fog, the picture laid on it, the music and the
+   * ambient sounds.
    *
-   * The music is stopped before anything is put on, so a switch can end one piece and start another.
-   * A picture or a track named by something the room no longer has is left as it was.
+   * The music is stopped before anything is put on, so a switch can end one piece and start another,
+   * and the ambient sounds it does not name are stopped where it says so (`BackgroundSound.putOn`). A
+   * picture, a track or a sound named by something the room no longer has is left as it was.
    */
   private changeTable(action: SwitchTableSetting): void {
     const table = this.tableSelecter.viewTable;
@@ -659,6 +667,13 @@ export class SwitchPressService {
     if (table && action.fog !== 'keep') table.fogEnabled = action.fog === 'on';
     const image = this.fileNamed(action.image, this.images.images, (identifier) => this.images.get(identifier));
     if (table && image) table.imageIdentifier = image.identifier;
+    const sounds = action.bgs.flatMap(
+      (ref) => this.fileNamed(ref, this.audios.audios, (identifier) => this.audios.get(identifier)) ?? []
+    );
+    BackgroundSound.putOn(
+      sounds.map((sound) => sound.identifier),
+      action.bgsStop
+    );
     const jukebox = this.objectStore.get<Jukebox>('Jukebox');
     if (!jukebox) return;
     if (action.bgmStop) jukebox.stop();

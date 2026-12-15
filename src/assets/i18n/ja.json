@@ -7310,7 +7310,8 @@
         "area": "範囲",
         "move": "物を動かす",
         "deal": "カードを配る",
-        "handout": "資料"
+        "handout": "資料",
+        "clock": "ゲーム内時間"
       },
       "delay": "待ち（秒）",
       "moveUp": "上へ",
@@ -7403,7 +7404,10 @@
         "fog": "戦場の霧",
         "image": "テーブル画像",
         "bgm": "BGM",
-        "bgmStop": "先に BGM を止める"
+        "bgmStop": "先に BGM を止める",
+        "bgs": "環境音",
+        "bgsNone": "（なし）",
+        "bgsStop": "選んでいない環境音を止める"
       },
       "toggle": {
         "keep": "そのまま",
@@ -7573,7 +7577,14 @@
       "handoutTitlePlaceholder": "資料の題（空ならスイッチの名前）",
       "handoutNoImage": "画像なし",
       "handoutTextPlaceholder": "資料の文",
-      "handoutHint": "押した人の画面にだけ資料の小窓を出します。画像は押すと拡大します。GMには秘密の行で、だれが見たかを知らせます。"
+      "handoutHint": "押した人の画面にだけ資料の小窓を出します。画像は押すと拡大します。GMには秘密の行で、だれが見たかを知らせます。",
+      "clockMove": {
+        "advance": "区切りを進める",
+        "period": "時間帯にする",
+        "minutes": "時刻にする"
+      },
+      "clockSteps": "進める区切り（マイナスで戻す）",
+      "clockHint": "部屋の時計の設定どおりに動かし、進めたことを知らせる設定ならチャットに出します。空が「ゲーム内時間で移る空」の卓では空も変わります。時刻で数える時計では時間帯を、時間帯で数える時計では時刻を変えません。"
     },
     "soundSettings": {
       "ownHeading": "自分の音量",

@@ -1,0 +1,43 @@
+<select
+  switchChoice
+  data-testid="switch-action-clock-move"
+  [keys]="moves"
+  keyLabelPrefix="feature.boardSwitch.clockMove."
+  [value]="action().move"
+  (picked)="setMove($event)"
+></select>
+@switch (action().move) {
+  @case ('advance') {
+    <label class="text-ui-muted flex items-center gap-1 text-[12px]">
+      {{ 'feature.boardSwitch.clockSteps' | transloco }}
+      <input
+        type="number"
+        [min]="-maxSteps"
+        [max]="maxSteps"
+        class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+        data-testid="switch-action-clock-steps"
+        [value]="action().steps"
+        (change)="setSteps($any($event.target).value)"
+      />
+    </label>
+  }
+  @case ('period') {
+    <select
+      switchChoice
+      data-testid="switch-action-clock-period"
+      [choices]="periods()"
+      [value]="'' + action().period"
+      (picked)="setPeriod($event)"
+    ></select>
+  }
+  @case ('minutes') {
+    <input
+      type="time"
+      class="border-ui-border-panel bg-ui-elevated text-ui-text w-28 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+      data-testid="switch-action-clock-time"
+      [value]="time()"
+      (change)="setTime($any($event.target).value)"
+    />
+  }
+}
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.clockHint' | transloco }}</p>

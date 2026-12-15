@@ -7310,7 +7310,8 @@
         "area": "Area",
         "move": "Move a thing",
         "deal": "Deal cards",
-        "handout": "Handout"
+        "handout": "Handout",
+        "clock": "Story time"
       },
       "delay": "Wait (s)",
       "moveUp": "Move up",
@@ -7403,7 +7404,10 @@
         "fog": "Fog of war",
         "image": "Table image",
         "bgm": "BGM",
-        "bgmStop": "Stop the BGM first"
+        "bgmStop": "Stop the BGM first",
+        "bgs": "Ambient sound",
+        "bgsNone": "(none)",
+        "bgsStop": "Stop the ambient sounds not chosen"
       },
       "toggle": {
         "keep": "Leave as is",
@@ -7573,7 +7577,14 @@
       "handoutTitlePlaceholder": "Handout title (the switch's name if empty)",
       "handoutNoImage": "No picture",
       "handoutTextPlaceholder": "Handout text",
-      "handoutHint": "Shows the handout in a box on the presser's screen only. Clicking the picture enlarges it. The GM is told in a secret line who read it."
+      "handoutHint": "Shows the handout in a box on the presser's screen only. Clicking the picture enlarges it. The GM is told in a secret line who read it.",
+      "clockMove": {
+        "advance": "Move on",
+        "period": "Set the part of the day",
+        "minutes": "Set the time"
+      },
+      "clockSteps": "Steps (negative goes back)",
+      "clockHint": "Moves the room's clock as it is set up, and says so in the chat where the clock is set to. On a table whose sky follows the story time, the sky changes too. A clock told by the hour keeps its part of the day, and one told by parts keeps its time."
     },
     "soundSettings": {
       "ownHeading": "Your volume",

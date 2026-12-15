@@ -7735,7 +7735,8 @@
         "area": "범위",
         "move": "물건 옮기기",
         "deal": "카드 나눠주기",
-        "handout": "자료"
+        "handout": "자료",
+        "clock": "게임 내 시간"
       },
       "delay": "대기 (초)",
       "moveUp": "위로",
@@ -7828,7 +7829,10 @@
         "fog": "전장의 안개",
         "image": "테이블 이미지",
         "bgm": "BGM",
-        "bgmStop": "먼저 BGM 멈추기"
+        "bgmStop": "먼저 BGM 멈추기",
+        "bgs": "환경음",
+        "bgsNone": "(없음)",
+        "bgsStop": "고르지 않은 환경음 멈추기"
       },
       "toggle": {
         "keep": "그대로",
@@ -7998,7 +8002,14 @@
       "handoutTitlePlaceholder": "자료 제목(비우면 스위치 이름)",
       "handoutNoImage": "이미지 없음",
       "handoutTextPlaceholder": "자료 본문",
-      "handoutHint": "누른 사람의 화면에만 자료 창을 띄웁니다. 이미지는 누르면 확대됩니다. GM에게는 비밀 줄로 누가 봤는지 알립니다."
+      "handoutHint": "누른 사람의 화면에만 자료 창을 띄웁니다. 이미지는 누르면 확대됩니다. GM에게는 비밀 줄로 누가 봤는지 알립니다.",
+      "clockMove": {
+        "advance": "구간 진행",
+        "period": "시간대로 설정",
+        "minutes": "시각으로 설정"
+      },
+      "clockSteps": "진행할 구간(음수는 되돌리기)",
+      "clockHint": "방의 시계 설정대로 움직이고, 알리는 설정이면 채팅에 표시합니다. 하늘이 「게임 내 시간으로 바뀌는 하늘」인 테이블에서는 하늘도 바뀝니다. 시각으로 세는 시계에서는 시간대를, 시간대로 세는 시계에서는 시각을 바꾸지 않습니다."
     },
     "soundSettings": {
       "ownHeading": "내 음량",

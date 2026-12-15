@@ -247,11 +247,7 @@ export class BoardSceneService {
 
   /** Stops the background sounds the scene does not name, and starts those it names that are not on. */
   private putOnBackgroundSounds(bgs: SceneBgs): void {
-    const kept = new Set(bgs.mode === 'replace' ? bgs.identifiers : []);
-    for (const sound of BackgroundSound.playing()) {
-      if (!kept.has(sound.audioIdentifier)) sound.stop();
-    }
-    for (const identifier of kept) BackgroundSound.keepPlaying(identifier);
+    BackgroundSound.putOn(bgs.mode === 'replace' ? bgs.identifiers : [], true);
   }
 
   /**

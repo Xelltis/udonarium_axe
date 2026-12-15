@@ -52,10 +52,12 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { listedThingLabel } from '@axe/features/disclosure/concealment-context-menu';
 import { SWITCH_LEAF_KINDS, switchActionGroupsAt } from '@axe/features/tabletop/board-switch/switch-action-groups';
 import { SwitchAreaFieldsComponent } from '@axe/features/tabletop/board-switch/switch-area-fields.component';
+import { SwitchBgsFieldsComponent } from '@axe/features/tabletop/board-switch/switch-bgs-fields.component';
 import {
   SwitchChoice,
   SwitchChoiceSelectComponent,
 } from '@axe/features/tabletop/board-switch/switch-choice-select.component';
+import { SwitchClockFieldsComponent } from '@axe/features/tabletop/board-switch/switch-clock-fields.component';
 import { SwitchDealFieldsComponent } from '@axe/features/tabletop/board-switch/switch-deal-fields.component';
 import { SwitchFlagFieldsComponent } from '@axe/features/tabletop/board-switch/switch-flag-fields.component';
 import { SwitchHandoutFieldsComponent } from '@axe/features/tabletop/board-switch/switch-handout-fields.component';
@@ -80,7 +82,9 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SwitchAreaFieldsComponent,
+    SwitchBgsFieldsComponent,
     SwitchChoiceSelectComponent,
+    SwitchClockFieldsComponent,
     SwitchDealFieldsComponent,
     SwitchFlagFieldsComponent,
     SwitchHandoutFieldsComponent,
@@ -218,7 +222,7 @@ export class SwitchActionListComponent {
       .map((image) => ({ value: image.identifier, name: image.name }));
   });
 
-  /** The music the room has, which a switch can put on. */
+  /** The music and the sounds the room has, which a switch can put on. */
   protected readonly tracks = computed<SwitchChoice[]>(() => {
     this.objectChange.fileVersion();
     return [...this.audioStorage.audios]

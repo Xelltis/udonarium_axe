@@ -13,7 +13,14 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { switchesOf, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
-import { MAX_SWITCH_AREA_RADIUS, MAX_SWITCH_DEAL } from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import { MAX_SWITCH_BGS } from '@axe/domain/tabletop/board-switch/switch-definition';
+import {
+  LAST_SWITCH_MINUTE,
+  MAX_SWITCH_AREA_RADIUS,
+  MAX_SWITCH_CLOCK_STEPS,
+  MAX_SWITCH_DEAL,
+  MAX_SWITCH_PERIOD,
+} from '@axe/domain/tabletop/board-switch/switch-effect-action';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellColRow, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -683,6 +690,60 @@ describe('AgentMapKinds', () => {
       ]);
     });
 
+    it("writes the story's clock and the ambient sounds a table setting puts on, keeping each within a switch's reach", () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const setting = {
+        kind: 'tableSetting',
+        darkness: 'keep',
+        fog: 'keep',
+        image: { identifier: '', name: '' },
+        bgm: { identifier: '', name: '' },
+        bgmStop: false,
+        bgs: [
+          { identifier: '', name: '雨.mp3' },
+          { identifier: '', name: '焚き火.mp3' },
+        ],
+        bgsStop: true,
+        delayMs: 0,
+      };
+      const actions = [
+        setting,
+        { kind: 'clock', move: 'advance', steps: -2, period: 0, minutes: 0, delayMs: 0 },
+        { kind: 'clock', move: 'minutes', steps: 1, period: 0, minutes: 22 * 60 + 30, delayMs: 0 },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const tooMany = Array.from({ length: MAX_SWITCH_BGS + 2 }, (_, index) => ({
+        identifier: '',
+        name: `${index}.mp3`,
+      }));
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: {
+          actions: [
+            { kind: 'tableSetting', bgs: tooMany },
+            { kind: 'clock', steps: 5000 },
+            { kind: 'clock', move: 'period', period: 99 },
+            { kind: 'clock', move: 'minutes', minutes: 99999 },
+          ],
+        },
+      }) as { actions: Record<string, unknown>[] };
+      expect((changed.actions[0]['bgs'] as unknown[]).length).toBe(MAX_SWITCH_BGS);
+      expect(changed.actions.slice(1).map((action) => [action['steps'], action['period'], action['minutes']])).toEqual([
+        [MAX_SWITCH_CLOCK_STEPS, 0, 0],
+        [1, MAX_SWITCH_PERIOD, 0],
+        [1, 0, LAST_SWITCH_MINUTE],
+      ]);
+    });
+
     it('refuses an action a press does not do, a fork written too deep, and more actions than a switch does, writing nothing', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');
       table.appendChild(lever);
@@ -693,9 +754,9 @@ describe('AgentMapKinds', () => {
       const lines = (count: number) => Array.from({ length: count }, () => ({ kind: 'say', text: 'x' }));
       const fork = (inside: unknown[]) => ({ kind: 'branch', test: { kind: 'roll', formula: '1d6' }, then: inside });
 
-      expect(() => change({ actions: [{ kind: 'timer' }] })).toThrow(/must be one of/);
-      expect(() => change({ actions: [fork([{ kind: 'clock' }, { kind: 'dance' }])] })).toThrow(
-        /does not do clock, dance in this version/
+      expect(() => change({ actions: [{ kind: 'juggle' }] })).toThrow(/must be one of/);
+      expect(() => change({ actions: [fork([{ kind: 'sing' }, { kind: 'dance' }])] })).toThrow(
+        /does not do sing, dance in this version/
       );
       expect(() => change({ actions: [fork([fork([fork([fork([])])])])] })).toThrow(/and none deeper/);
       expect(() => change({ actions: [fork([fork([fork(lines(1))])])] })).not.toThrow();

@@ -282,6 +282,7 @@
           />
           <span>{{ 'feature.boardSwitch.setting.bgmStop' | transloco }}</span>
         </label>
+        <switch-bgs-fields [action]="action" [tracks]="tracks()" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'removeSelf') {
         <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.removeSelfHint' | transloco }}</p>
       } @else if (action.kind === 'battle') {
@@ -298,6 +299,8 @@
         <switch-deal-fields [action]="action" [decks]="decks()" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'handout') {
         <switch-handout-fields [action]="action" [images]="images()" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'clock') {
+        <switch-clock-fields [action]="action" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'branch') {
         <switch-test-fields [test]="action.test" (testChange)="setTest(index, $event)" />
         <div

@@ -37,6 +37,7 @@ describe('the headings actions are added under', () => {
     expect(SWITCH_LEAF_KINDS).toContain('flag');
     expect(SWITCH_LEAF_KINDS).toContain('move');
     expect(SWITCH_LEAF_KINDS).not.toContain('branch');
-    expect(SWITCH_LEAF_KINDS).not.toContain('clock');
+    expect(SWITCH_LEAF_KINDS).toContain('clock');
+    expect(SWITCH_LEAF_KINDS).not.toContain('timer');
   });
 });

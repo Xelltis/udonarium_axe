@@ -1,0 +1,25 @@
+<div class="text-ui-muted flex items-start gap-2 text-[12px]">
+  <span class="w-20 shrink-0 py-0.5">{{ 'feature.boardSwitch.setting.bgs' | transloco }}</span>
+  <div class="flex min-w-0 flex-1 flex-col gap-1">
+    @for (slot of slots(); track $index) {
+      <select
+        switchChoice
+        data-testid="switch-action-bgs"
+        [choices]="tracks()"
+        [missingName]="slot.name"
+        [blankLabel]="'feature.boardSwitch.setting.bgsNone' | transloco"
+        [value]="slot.identifier"
+        (picked)="setSound($index, $event)"
+      ></select>
+    }
+  </div>
+</div>
+<label class="flex items-center gap-2 text-[12px]">
+  <input
+    type="checkbox"
+    data-testid="switch-action-bgs-stop"
+    [checked]="action().bgsStop"
+    (change)="setStop($any($event.target).checked)"
+  />
+  <span>{{ 'feature.boardSwitch.setting.bgsStop' | transloco }}</span>
+</label>

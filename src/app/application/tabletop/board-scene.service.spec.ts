@@ -258,6 +258,17 @@ describe('BoardSceneService', () => {
       expect(start.mock.calls).toEqual([['fire']]);
     });
 
+    it('stops every background sound playing for a scene that stops them, starting none', () => {
+      const rain = { audioIdentifier: 'rain', stop: vi.fn() } as unknown as BackgroundSound;
+      vi.spyOn(BackgroundSound, 'playing').mockReturnValue([rain]);
+      const start = vi.spyOn(BackgroundSound, 'start').mockReturnValue(null);
+
+      service.apply(scene({ bgs: 'stop', bgsIdentifiers: 'rain,fire' }));
+
+      expect(rain.stop).toHaveBeenCalled();
+      expect(start).not.toHaveBeenCalled();
+    });
+
     it('has the voices of the call ring in the space the scene names, none among them, and leaves it where it names none', () => {
       service.apply(scene({ voiceSpace: 'cave' }));
       expect(Config.instance.voiceRoomSpace).toBe('cave');

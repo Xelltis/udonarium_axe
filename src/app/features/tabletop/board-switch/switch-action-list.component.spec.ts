@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
+import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { CardStack } from '@axe/domain/card/card-stack';
@@ -139,6 +140,31 @@ describe('SwitchActionListComponent', () => {
       deck: { identifier: deck.identifier, name: '宝の山（山札）' },
     });
     expect(seen[0][0]).toEqual(newSwitchAction('move'));
+  });
+
+  it("offers the ambient sounds of a table setting from the room's sounds, and writes the story's clock", () => {
+    vi.spyOn(TestBed.inject(AudioStorage), 'audios', 'get').mockReturnValue([
+      { identifier: 'rain-1', name: '雨.mp3' },
+    ] as never);
+    const setting = newSwitchAction('tableSetting');
+    const clock = newSwitchAction('clock');
+    render([setting, clock]);
+    const seen: SwitchAction[][] = [];
+    fixture.componentInstance.actionsChange.subscribe((actions) => seen.push(actions));
+    const field = <T extends HTMLElement>(testId: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as T;
+
+    const sound = field<HTMLSelectElement>('switch-action-bgs');
+    sound.value = 'rain-1';
+    sound.dispatchEvent(new Event('change'));
+    const steps = field<HTMLInputElement>('switch-action-clock-steps');
+    steps.value = '3';
+    steps.dispatchEvent(new Event('change'));
+
+    expect(seen).toEqual([
+      [{ ...setting, bgs: [{ identifier: 'rain-1', name: '雨' }] }, clock],
+      [setting, { ...clock, steps: 3 }],
+    ]);
   });
 
   describe('a door action', () => {
@@ -364,8 +390,8 @@ describe('SwitchActionListComponent', () => {
     });
 
     it('keeps an action this panel cannot write yet as it came, saying so', () => {
-      const clock = newSwitchAction('clock');
-      render([clock]);
+      const later: SwitchAction = { kind: 'unknown', raw: { kind: 'dance', steps: 3 }, delayMs: 0, extra: {} };
+      render([later]);
       const seen = emitted();
 
       expect(fixture.nativeElement.textContent).toContain('この版では扱えない動作');
@@ -375,7 +401,7 @@ describe('SwitchActionListComponent', () => {
       fixture.detectChanges();
       first<HTMLButtonElement>('switch-action-add-say').click();
 
-      expect(seen).toEqual([[clock, newSwitchAction('say')]]);
+      expect(seen).toEqual([[later, newSwitchAction('say')]]);
     });
 
     it("writes what a fork asks, and adds to the list for where it passes inside the fork's own frame", () => {

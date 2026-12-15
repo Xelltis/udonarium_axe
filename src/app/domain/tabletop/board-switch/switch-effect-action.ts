@@ -1,3 +1,4 @@
+import { MAX_GAME_CLOCK_PERIODS } from '@axe/domain/game-clock/game-clock';
 import type { SwitchActionBase, SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
 import {
   namesSwitchTarget,
@@ -137,6 +138,12 @@ export const SWITCH_CLOCK_MOVES = ['advance', 'period', 'minutes'] as const;
 
 export type SwitchClockMove = (typeof SWITCH_CLOCK_MOVES)[number];
 
+/** As many steps as a switch moves the story's clock on or back at once. */
+export const MAX_SWITCH_CLOCK_STEPS = 999;
+
+/** The last part of the day a switch may set the story's clock to, counted from nought: the clock's last. */
+export const MAX_SWITCH_PERIOD = MAX_GAME_CLOCK_PERIODS - 1;
+
 /** The story's clock moved on, or set to a part or a time of the day. */
 export interface SwitchClock extends SwitchActionBase {
   kind: 'clock';
@@ -236,8 +243,8 @@ const KEYS: Record<SwitchEffectKind, readonly string[]> = {
   timerStop: ['kind', 'delayMs', 'title'],
 };
 
-/** The minutes of a day, less one, which is the latest a clock can be set to. */
-const LAST_MINUTE = 24 * 60 - 1;
+/** The minutes of a day, less one, which is the latest a switch can set the clock to. */
+export const LAST_SWITCH_MINUTE = 24 * 60 - 1;
 
 function readHost(value: unknown): SwitchHostRef {
   const target = readSwitchTarget(value);
@@ -317,9 +324,9 @@ export function readEffectAction(raw: Record<string, unknown>, delayMs: number):
         delayMs,
         extra,
         move: readSwitchWord(raw['move'], SWITCH_CLOCK_MOVES),
-        steps: readSwitchCount(raw['steps'], -999, 999, 1),
-        period: readSwitchCount(raw['period'], 0, 23, 0),
-        minutes: readSwitchCount(raw['minutes'], 0, LAST_MINUTE, 0),
+        steps: readSwitchCount(raw['steps'], -MAX_SWITCH_CLOCK_STEPS, MAX_SWITCH_CLOCK_STEPS, 1),
+        period: readSwitchCount(raw['period'], 0, MAX_SWITCH_PERIOD, 0),
+        minutes: readSwitchCount(raw['minutes'], 0, LAST_SWITCH_MINUTE, 0),
       };
     case 'focus':
       return {
