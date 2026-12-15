@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
@@ -7,6 +8,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { switchesOf, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { defaultSwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -67,6 +69,35 @@ describe('BoardSwitchService', () => {
 
     master.set(false);
     expect(switches.ensure(Terrain.create('壁', 1, 1, 1, '', ''))).toBeNull();
+  });
+
+  it('names a switch by its label, telling the master alone whether one going on and off by turns is on', () => {
+    const lever = switches.ensure(Terrain.create('レバー', 1, 1, 1, '', ''))!;
+    lever.write({ ...defaultSwitchDefinition(), label: ' 跳ね橋 ', flow: 'toggle' });
+    const t = TestBed.inject(TRANSLATE_FN);
+    const withState = (state: 'on' | 'off') =>
+      t('feature.boardSwitch.withState', { label: '跳ね橋', state: t(`feature.boardSwitch.state.${state}`) });
+
+    expect(switches.labelOf(lever)).toBe(withState('off'));
+    lever.on = true;
+    expect(switches.labelOf(lever)).toBe(withState('on'));
+    master.set(false);
+    expect(switches.labelOf(lever)).toBe('跳ね橋');
+    lever.write({ ...lever.def, label: '' });
+    expect(switches.labelOf(lever)).toBe(t('feature.boardSwitch.unlabeled'));
+  });
+
+  it('stops a switch working and lets it work again for the master alone', () => {
+    const held = switches.ensure(Terrain.create('扉', 1, 1, 1, '', ''))!;
+
+    switches.setDisabled(held, true);
+    expect(held.isDisabled).toBe(true);
+    master.set(false);
+    switches.setDisabled(held, false);
+    expect(held.isDisabled).toBe(true);
+    master.set(true);
+    switches.setDisabled(held, false);
+    expect(held.isDisabled).toBe(false);
   });
 
   it('takes one switch off and leaves the others where they are', () => {

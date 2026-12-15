@@ -9,6 +9,10 @@ import {
   readSwitchTest,
   requirementAsksSomething,
   SWITCH_NUMBER_LIMIT,
+  SwitchRequirement,
+  SwitchWeighing,
+  weighSwitchRequirements,
+  weighSwitchTest,
   writeSwitchRequirements,
   writeSwitchTest,
 } from '@axe/domain/tabletop/board-switch/switch-requirement';
@@ -90,5 +94,56 @@ describe('what a switch asks for', () => {
     expect(requirementAsksSomething({ kind: 'flag', name: '  ', compare: 'ge', value: 1, extra: {} })).toBe(false);
     expect(requirementAsksSomething({ kind: 'flag', name: 'レバー', compare: 'ge', value: 1, extra: {} })).toBe(true);
     expect(requirementAsksSomething({ kind: 'unknown', raw: { kind: 'password' } })).toBe(true);
+  });
+
+  describe('weighed against the room and the presser', () => {
+    const flags: Record<string, number> = { レバー: 3 };
+    const sheet: Record<string, number> = { 鍵: 1 };
+    const weighing: SwitchWeighing = {
+      flag: (name) => flags[name] ?? 0,
+      sheet: (name) => sheet[name] ?? null,
+    };
+    const flagAtLeast = (value: number): SwitchRequirement => ({
+      kind: 'flag',
+      name: 'レバー',
+      compare: 'ge',
+      value,
+      extra: {},
+    });
+    const keys = (value: number, name = '鍵'): SwitchRequirement => ({
+      kind: 'sheet',
+      name,
+      compare: 'ge',
+      value,
+      consume: 1,
+      extra: {},
+    });
+
+    it('holds a flag or a value on the sheet that passes, and not one that fails', () => {
+      expect(weighSwitchTest(flagAtLeast(3), weighing)).toBe('met');
+      expect(weighSwitchTest(flagAtLeast(4), weighing)).toBe('unmet');
+      expect(weighSwitchTest(keys(1), weighing)).toBe('met');
+      expect(weighSwitchTest(keys(2), weighing)).toBe('unmet');
+    });
+
+    it('reads a flag the room does not have as nought, and an item the sheet lacks as not held', () => {
+      expect(weighSwitchTest({ ...flagAtLeast(0), name: '無い' } as never, weighing)).toBe('met');
+      expect(weighSwitchTest({ ...flagAtLeast(1), name: '無い' } as never, weighing)).toBe('unmet');
+      expect(weighSwitchTest(keys(0, '無い'), weighing)).toBe('unmet');
+    });
+
+    it('asks a sheet of nobody pressing as a piece for a piece, and never holds what it cannot read', () => {
+      expect(weighSwitchTest(keys(1), { ...weighing, sheet: null })).toBe('noPiece');
+      expect(weighSwitchTest({ ...flagAtLeast(3) }, { ...weighing, sheet: null })).toBe('met');
+      expect(weighSwitchTest({ kind: 'unknown', raw: { kind: 'stars' } }, weighing)).toBe('unmet');
+    });
+
+    it('answers with the first thing not held, in the order written, and passes over what names nothing', () => {
+      expect(weighSwitchRequirements([], weighing)).toBe('met');
+      expect(weighSwitchRequirements([flagAtLeast(3), keys(1)], weighing)).toBe('met');
+      expect(weighSwitchRequirements([keys(1), flagAtLeast(9)], { ...weighing, sheet: null })).toBe('noPiece');
+      expect(weighSwitchRequirements([flagAtLeast(9), keys(1)], { ...weighing, sheet: null })).toBe('unmet');
+      expect(weighSwitchRequirements([keys(9, '  '), flagAtLeast(3)], weighing)).toBe('met');
+    });
   });
 });

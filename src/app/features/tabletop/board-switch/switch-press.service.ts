@@ -9,6 +9,7 @@ import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { BoardSceneLoader } from '@axe/application/tabletop/board-scene-loader';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
+import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -20,6 +21,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { delay } from '@axe/core/util/delay';
+import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -27,20 +29,28 @@ import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { BoardScene, sceneBgmOf } from '@axe/domain/scene/board-scene';
-import { BoardSwitch, spendSwitch, switchHasGoFor } from '@axe/domain/tabletop/board-switch/board-switch';
+import { BoardSwitch, resetSwitch, spendSwitch, switchHasGoFor } from '@axe/domain/tabletop/board-switch/board-switch';
+import { chainMayGoOn, switchNamedBy } from '@axe/domain/tabletop/board-switch/switch-chain';
 import {
   clampSwitchSpawn,
   everySwitchAction,
   SwitchAction,
   SwitchDefinition,
+  switchDoesAnything,
   SwitchDoor,
   SwitchSpawn,
   SwitchTableSetting,
   SwitchTargetRef,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SwitchOther } from '@axe/domain/tabletop/board-switch/switch-effect-action';
 import { switchHostRect, switchHostSaidNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
 import { pressRefusal, SwitchReach, SwitchRefusal } from '@axe/domain/tabletop/board-switch/switch-press-rules';
 import { cellsOfRect, stepsToReach } from '@axe/domain/tabletop/board-switch/switch-reach';
+import {
+  SwitchRequirementVerdict,
+  weighSwitchRequirements,
+} from '@axe/domain/tabletop/board-switch/switch-requirement';
+import { switchSheetValueOf } from '@axe/domain/tabletop/board-switch/switch-sheet';
 import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { cellColRow, CellGrid, cellGridOf, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -73,6 +83,12 @@ export interface SwitchPressOptions {
   presser?: GameCharacter;
 }
 
+/** How a press of a switch found somewhere turned out, and which switch it was. */
+export interface SwitchPressAnswer {
+  readonly outcome: SwitchPressOutcome;
+  readonly target: BoardSwitch;
+}
+
 /** What the switch sits on, as far as pressing it needs to know. */
 export interface SwitchHost {
   /** The name it speaks under where it speaks for itself. */
@@ -92,6 +108,8 @@ interface PressContext {
   tab: ChatTab | null;
   /** The piece the presser is speaking as, or null where they speak as themselves. */
   character: GameCharacter | null;
+  /** The switches this press has set going so far, the one pressed first, in the order they went. */
+  chain: readonly string[];
 }
 
 /**
@@ -105,7 +123,12 @@ interface PressContext {
  * sent before the next thing starts so the room reads them in the order they were written. While
  * a switch is still going, and for a moment after it was pressed, pressing it again does nothing.
  * A switch that counts its presses writes the press down before doing anything, so a second seat
- * pressing it a moment later finds it already spent.
+ * pressing it a moment later finds it already spent. One going on and off by turns turns over
+ * before doing anything for the same reason, and does what it does as it goes on or as it goes off;
+ * going on and then off again is one press of its count, written down as it goes off.
+ *
+ * A switch may set other switches going in turn, each done as the presser pressing it, five deep
+ * at most past the one pressed, and none twice in one press.
  */
 @Injectable({ providedIn: 'root' })
 export class SwitchPressService {
@@ -128,6 +151,7 @@ export class SwitchPressService {
   private readonly boardScenes = inject(BoardSceneLoader);
   private readonly battle = inject(BattleLaunchLoaderService);
   private readonly notices = inject(SwitchNoticeService);
+  private readonly flags = inject(SwitchFlagService);
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly running = new Set<string>();
@@ -164,6 +188,8 @@ export class SwitchPressService {
       hasGo: switchHasGoFor(target, this.presserKey(character), this.round()),
       reach: definition.range > 0 ? this.reachOf(character, host, definition.range) : undefined,
       inSight: definition.needsSight ? this.sees(host) : undefined,
+      requirement: this.requirementFor(definition, character),
+      disabled: target.isDisabled,
       trial: options.trial,
       guestsKeptOut: Network.authorityPeerId !== null,
     });
@@ -177,9 +203,23 @@ export class SwitchPressService {
    * Where two stretches overlap, the one laid last is pressed, which is the one drawn on top.
    * Ground that gives itself away is shown to the room by being pressed, as a trap is by going off.
    */
-  async pressGroundAt(x: number, y: number, options: SwitchPressOptions = {}): Promise<SwitchPressOutcome | null> {
+  async pressGroundAt(x: number, y: number, options: SwitchPressOptions = {}): Promise<SwitchPressAnswer | null> {
     const held = this.groundSwitchAt(x, y);
-    return held ? this.press(held, options) : null;
+    return held ? this.pressAnswering(held, options) : null;
+  }
+
+  /** Presses the switch, and answers how it went along with the switch itself, as {@link press} does. */
+  async pressAnswering(target: BoardSwitch, options: SwitchPressOptions = {}): Promise<SwitchPressAnswer> {
+    return { outcome: await this.press(target, options), target };
+  }
+
+  /**
+   * The words a press turned away is told in: the switch's own, where the master wrote some for what
+   * it asks for and that is why, and the usual words for the reason otherwise.
+   */
+  refusalWords(refusal: Exclude<SwitchPressOutcome, 'pressed'>, target: BoardSwitch | null): string {
+    const own = refusal === 'unmet' ? (target?.def.refusal.trim() ?? '') : '';
+    return own || this.t(`feature.boardSwitch.refused.${refusal}`);
   }
 
   /**
@@ -212,22 +252,46 @@ export class SwitchPressService {
     const refusal = this.refusalFor(target, options);
     if (refusal) return refusal;
 
-    this.running.add(key);
     this.pressedAt.set(key, now);
-    const definition = target.def;
     const character = this.presserOf(options);
-    if (!options.trial) spendSwitch(target, this.presserKey(character), this.round());
+    if (!options.trial) this.useUp(target.def, character);
+    await this.goThrough(target, options.trial === true, character, []);
+    const ground = target.parent;
+    if (!options.trial && ground instanceof TableTrigger && ground.reveals && !ground.found) ground.found = true;
+    return 'pressed';
+  }
+
+  /**
+   * Does what a switch does, as pressed by the piece given, a press already let through: writes it
+   * down and turns it over first, then does what it does as it stands, and takes away what it sits
+   * on last where it was asked to.
+   */
+  private async goThrough(
+    target: BoardSwitch,
+    trial: boolean,
+    character: GameCharacter | null,
+    chain: readonly string[]
+  ): Promise<void> {
+    const key = target.identifier;
+    this.running.add(key);
+    const definition = target.def;
+    const goingOff = definition.flow === 'toggle' && target.isOn;
+    if (!trial && (definition.flow !== 'toggle' || goingOff)) {
+      spendSwitch(target, this.presserKey(character), this.round());
+    }
+    if (definition.flow === 'toggle') target.on = !goingOff;
     const context: PressContext = {
       target,
       definition,
-      trial: options.trial === true,
+      trial,
       removesSelf: false,
       host: this.hostOf(target),
       tab: this.macro.currentTab(definition.tab),
       character,
+      chain: [...chain, key],
     };
     try {
-      for (const [order, action] of definition.actions.entries()) {
+      for (const [order, action] of (goingOff ? definition.offActions : definition.actions).entries()) {
         if (order > 0 && action.delayMs > 0) await delay(action.delayMs);
         try {
           await this.run(action, context);
@@ -242,9 +306,67 @@ export class SwitchPressService {
     } finally {
       this.running.delete(key);
     }
-    const ground = target.parent;
-    if (!options.trial && ground instanceof TableTrigger && ground.reveals && !ground.found) ground.found = true;
-    return 'pressed';
+  }
+
+  /**
+   * How what a switch asks of the room's flags and of the presser's sheet stands, or nothing to ask
+   * where it asks nothing.
+   */
+  private requirementFor(
+    definition: SwitchDefinition,
+    character: GameCharacter | null
+  ): SwitchRequirementVerdict | undefined {
+    if (definition.requires.length < 1) return undefined;
+    return weighSwitchRequirements(definition.requires, {
+      flag: (name) => this.flags.valueOf(name),
+      sheet: character ? (name) => switchSheetValueOf(character, name)?.amount ?? null : null,
+    });
+  }
+
+  /** Takes from the presser's sheet what a press of the switch uses up, as a lock takes a key. */
+  private useUp(definition: SwitchDefinition, character: GameCharacter | null): void {
+    if (!character) return;
+    for (const requirement of definition.requires) {
+      if (requirement.kind !== 'sheet' || requirement.consume < 1) continue;
+      const held = switchSheetValueOf(character, requirement.name);
+      if (!held) continue;
+      const field = held.element.isNumberResource ? 'currentValue' : 'value';
+      writeElementField(held.element, field, held.amount - requirement.consume);
+    }
+  }
+
+  /**
+   * Does to another switch what one says: presses it as the presser pressing this one, stops it
+   * working, lets it work again, or forgets its presses.
+   *
+   * A switch pressed this way is held to whether it works and to its count, and to nothing about
+   * where the presser stands or what they can see. One already going, one this press has set going
+   * already, and one past the most a press may set going are left alone without a word, as is a
+   * switch nothing answers to.
+   */
+  private async workOther(action: SwitchOther, context: PressContext): Promise<void> {
+    const other = switchNamedBy(this.objectStore.getObjects<BoardSwitch>(BoardSwitch), action.target);
+    if (!other) return;
+    switch (action.move) {
+      case 'disable':
+      case 'enable': {
+        const disabled = action.move === 'disable';
+        if (other.isDisabled !== disabled) other.disabled = disabled;
+        return;
+      }
+      case 'reset':
+        resetSwitch(other);
+        return;
+      case 'press': {
+        if (!chainMayGoOn(context.chain, other.identifier) || this.running.has(other.identifier)) return;
+        const definition = other.def;
+        const presser = this.presserKey(context.character);
+        if (other.retired || (!context.trial && other.isDisabled) || !switchDoesAnything(definition)) return;
+        if (!context.trial && !switchHasGoFor(other, presser, this.round())) return;
+        await this.goThrough(other, context.trial, context.character, context.chain);
+        return;
+      }
+    }
   }
 
   /**
@@ -329,6 +451,12 @@ export class SwitchPressService {
         return;
       case 'battle':
         (await this.battle.load())?.playLineup(context.character, 'everywhere');
+        return;
+      case 'switch':
+        await this.workOther(action, context);
+        return;
+      case 'flag':
+        this.flags.change(action.name, action.move, action.value);
         return;
       case 'unknown':
         return;

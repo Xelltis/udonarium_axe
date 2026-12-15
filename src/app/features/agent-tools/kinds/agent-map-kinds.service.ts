@@ -10,6 +10,7 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { guardPressedGround } from '@axe/application/tabletop/functional-paint.service';
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
+import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
@@ -45,7 +46,9 @@ import {
   SWITCH_FACES,
   WHOLE_SWITCH_FACE,
 } from '@axe/domain/tabletop/board-switch/switch-face';
+import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { canCarrySwitch, hostStandsOn, switchHostNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
+import { clampSwitchNumber, SWITCH_NUMBER_LIMIT } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, FogMemory, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -323,6 +326,7 @@ export class AgentMapKinds {
   private readonly objectStore = inject(ObjectStore);
   private readonly triggers = inject(TableTriggerService);
   private readonly switches = inject(BoardSwitchService);
+  private readonly flags = inject(SwitchFlagService);
   private readonly concealment = inject(ConcealmentService);
   private readonly zones = inject(EngagementZoneService);
   private readonly topDownLook = inject(TopDownLookService);
@@ -333,6 +337,7 @@ export class AgentMapKinds {
     anyKind(this.tableTrigger()),
     anyKind(this.moveCost()),
     anyKind(this.boardSwitch()),
+    anyKind(this.switchFlag()),
     anyKind(this.boardStash()),
     anyKind(this.fogMemory()),
     anyKind(this.engagementZone()),
@@ -1621,6 +1626,60 @@ export class AgentMapKinds {
           },
         },
       ],
+    };
+  }
+
+  private switchFlag(): AgentKind<SwitchFlag> {
+    return {
+      kind: SwitchFlag.aliasName,
+      description:
+        "A flag of the room: a whole number under a name, which switches add to, take from and set, and ask about before they let themselves be pressed. One a switch names is made the first time a switch changes it, holding nought until then. The game master's alone: other seats are shown none.",
+      list: () => (this.permission.isGameMaster() ? [...this.flags.flags()] : []),
+      idOf: (flag) => flag.identifier,
+      nameOf: (flag) => flag.name,
+      fields: [
+        {
+          ...textField<SwitchFlag>(
+            'name',
+            'The name the switches know it by, which no other flag of the room goes by.',
+            'gm',
+            (flag) => flag.name,
+            (flag, value) => {
+              flag.name = value.trim();
+            },
+            100
+          ),
+          refuse: (flag, value) => {
+            const name = `${value}`.trim();
+            if (name.length < 1) return 'A flag needs a name.';
+            const other = this.flags.flags().find((held) => held !== flag && held.name.trim() === name);
+            return other ? `Another flag is already named ${name}.` : null;
+          },
+        },
+        numberField<SwitchFlag>(
+          'value',
+          'What it holds now.',
+          'gm',
+          { minimum: -SWITCH_NUMBER_LIMIT, maximum: SWITCH_NUMBER_LIMIT, integer: true },
+          (flag) => flag.amount,
+          (flag, value) => {
+            flag.value = clampSwitchNumber(value);
+          }
+        ),
+      ],
+      create: {
+        access: 'gm',
+        description: 'Makes a flag holding nought, under a numbered name unless a name is written.',
+        input: objectInput(),
+        make: () => {
+          const made = this.flags.create(
+            this.flags.freeName((index) => this.t('feature.boardSwitch.flagName', { index }))
+          );
+          if (!made) throw new AgentToolError('not_allowed', "Flags are the game master's to make.");
+          return made;
+        },
+      },
+      remove: { access: 'gm', take: (flag) => flag.destroy() },
     };
   }
 

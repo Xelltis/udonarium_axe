@@ -17,7 +17,7 @@ import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
-import { SwitchPressOutcome, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
+import { SwitchPressAnswer, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 
 /**
  * How far past the face a line of sight meets the press is taken to land, in table pixels, so that
@@ -74,10 +74,10 @@ export class FirstPersonSwitchService {
   });
 
   /** Presses the switch the hand reaches ({@link ahead}), and answers how it went; null where there is none. */
-  async pressAhead(): Promise<SwitchPressOutcome | null> {
+  async pressAhead(): Promise<SwitchPressAnswer | null> {
     const piece = this.firstPerson.piece();
     const held = this.ahead();
-    return piece && held ? this.presses.press(held, { presser: piece }) : null;
+    return piece && held ? this.presses.pressAnswering(held, { presser: piece }) : null;
   }
 
   /**
@@ -87,7 +87,7 @@ export class FirstPersonSwitchService {
    * floor, presses the ground painted where the line meets it. A block not locked is not pressed
    * through. Anything else laid on the table that carries a switch is pressed itself.
    */
-  async pressAlong(ray: TableRay): Promise<SwitchPressOutcome | null> {
+  async pressAlong(ray: TableRay): Promise<SwitchPressAnswer | null> {
     const piece = this.firstPerson.piece();
     const table = this.firstPerson.table();
     if (!piece || !table || !this.firstPerson.canWalk()) return null;
@@ -97,11 +97,11 @@ export class FirstPersonSwitchService {
     if (hit.target.layer === TERRAIN_PICK_LAYER && struck instanceof Terrain) {
       const face = blockFaceOf(struck, table.gridSize, table.gridType, hit.face);
       const held = struck.pressedSwitchOn(face);
-      if (held && this.pieces.isBlockShown(struck)) return this.presses.press(held, { presser: piece });
+      if (held && this.pieces.isBlockShown(struck)) return this.presses.pressAnswering(held, { presser: piece });
       if (!struck.isLocked) return null;
     } else if (struck instanceof TabletopObject && !(struck instanceof Terrain)) {
       const held = switchPressedOn(struck, WHOLE_SWITCH_FACE);
-      if (held && this.pieces.isShown(struck)) return this.presses.press(held, { presser: piece });
+      if (held && this.pieces.isShown(struck)) return this.presses.pressAnswering(held, { presser: piece });
     }
     const x = hit.point.x + ray.direction.x * INTO_FACE_PX;
     const y = hit.point.y + ray.direction.y * INTO_FACE_PX;

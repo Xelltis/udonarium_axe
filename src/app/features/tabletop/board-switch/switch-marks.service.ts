@@ -1,5 +1,4 @@
 import { computed, inject, Injectable } from '@angular/core';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
@@ -64,7 +63,6 @@ export class SwitchMarksService {
   private readonly pick = inject(TablePickService);
   private readonly ground = inject(StandingGroundService);
   private readonly blockFaces = inject(BlockFaceService);
-  private readonly t = inject(TRANSLATE_FN);
 
   readonly marks = computed<readonly HostMarks[]>(() => {
     if (!this.switches.marksShown()) return [];
@@ -97,7 +95,7 @@ export class SwitchMarksService {
     const faces: FaceMark[] = [];
     for (const [name, face] of planes ?? []) {
       for (const each of onFaces.filter((held) => held.faceName === name))
-        faces.push({ ...this.markOf(each), label: this.blockFaces.withFace(this.labelOf(each), name), face });
+        faces.push({ ...this.markOf(each), label: this.blockFaces.withFace(this.switches.labelOf(each), name), face });
     }
     const boxless = host instanceof EffectField || host instanceof TableAmbience;
     return {
@@ -110,11 +108,7 @@ export class SwitchMarksService {
 
   private markOf(held: BoardSwitch): SwitchMark {
     const spent = held.def.repeat === 'once' && Boolean(held.spent);
-    return { id: held.identifier, label: this.labelOf(held), faded: spent || held.isDisabled };
-  }
-
-  private labelOf(held: BoardSwitch): string {
-    return held.def.label.trim() || this.t('feature.boardSwitch.unlabeled');
+    return { id: held.identifier, label: this.switches.labelOf(held), faded: spent || held.isDisabled };
   }
 
   /** The solid a block makes where it stands now, as the table picks it; none for one it does not pick. */

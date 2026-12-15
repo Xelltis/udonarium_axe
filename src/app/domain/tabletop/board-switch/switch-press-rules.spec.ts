@@ -74,6 +74,44 @@ describe('pressRefusal', () => {
     expect(pressRefusal(state({ definition: seen, inSight: false, role: PeerRole.GameMaster }))).toBeNull();
   });
 
+  it('turns away a switch stopped from working, bar the master trying it out', () => {
+    expect(pressRefusal(state({ disabled: true }))).toBe('disabled');
+    expect(pressRefusal(state({ disabled: true, role: PeerRole.GameMaster }))).toBe('disabled');
+    expect(pressRefusal(state({ disabled: true, role: PeerRole.GameMaster, trial: true }))).toBeNull();
+    expect(pressRefusal(state({ disabled: true, retired: true }))).toBe('retired');
+  });
+
+  it('turns away a switch asking for what is not held, the master too, bar a trial', () => {
+    expect(pressRefusal(state({ requirement: 'unmet' }))).toBe('unmet');
+    expect(pressRefusal(state({ requirement: 'noPiece' }))).toBe('noPiece');
+    expect(pressRefusal(state({ requirement: 'unmet', role: PeerRole.GameMaster }))).toBe('unmet');
+    expect(pressRefusal(state({ requirement: 'unmet', trial: true }))).toBeNull();
+    expect(pressRefusal(state({ requirement: 'met' }))).toBeNull();
+    expect(pressRefusal(state({ requirement: 'unmet', hasGo: false }))).toBe('spent');
+  });
+
+  it('holds a switch to the tab where it speaks only as it goes off, or inside what it holds', () => {
+    const silentTab = { ...openTab, plCanSpeak: false };
+    const say = { kind: 'say' as const, text: 'creak', delayMs: 0, extra: {} };
+    const offSpeaks: SwitchDefinition = { ...plays, flow: 'toggle', offActions: [say] };
+    const nestedSpeaks: SwitchDefinition = {
+      ...defaultSwitchDefinition(),
+      actions: [
+        {
+          kind: 'random',
+          lots: [{ weight: 1, actions: [say], extra: {} }],
+          announce: false,
+          delayMs: 0,
+          extra: {},
+        },
+      ],
+    };
+
+    expect(pressRefusal(state({ definition: offSpeaks, tab: silentTab }))).toBe('cannotSpeak');
+    expect(pressRefusal(state({ definition: nestedSpeaks, tab: silentTab }))).toBe('cannotSpeak');
+    expect(pressRefusal(state({ definition: plays, tab: silentTab }))).toBeNull();
+  });
+
   it('asks nothing of the tab for a switch that only plays something', () => {
     expect(pressRefusal(state({ definition: plays, tab: null }))).toBeNull();
   });

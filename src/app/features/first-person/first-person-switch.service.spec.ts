@@ -149,7 +149,7 @@ describe('FirstPersonSwitchService', () => {
       lookOutOf(5, 5, 90);
 
       expect(service().ahead()).toBe(chest);
-      expect(await service().pressAhead()).toBe('pressed');
+      expect((await service().pressAhead())?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:opened']);
     });
 
@@ -182,7 +182,7 @@ describe('FirstPersonSwitchService', () => {
       piece.rotate = 90;
       touch(piece.identifier);
       expect(service().ahead()).toBe(ground.pressSwitch);
-      expect(await service().pressAhead()).toBe('pressed');
+      expect((await service().pressAhead())?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:clicked']);
 
       const chest = chestAt(6, 5, 'opened');
@@ -222,7 +222,7 @@ describe('FirstPersonSwitchService', () => {
       TestBed.inject(ChatSpeakerService).set(elsewhere.identifier);
       lookOutOf(5, 5, 90);
 
-      expect(await service().pressAhead()).toBe('pressed');
+      expect((await service().pressAhead())?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:opened']);
     });
     it('is that on the side of the block turned towards the piece, else that on the whole block', async () => {
@@ -237,7 +237,7 @@ describe('FirstPersonSwitchService', () => {
       piece.rotate = 180;
       touch(piece.identifier);
       expect(service().ahead()).toBe(chest);
-      expect(await service().pressAhead()).toBe('pressed');
+      expect((await service().pressAhead())?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:whole']);
     });
 
@@ -261,7 +261,7 @@ describe('FirstPersonSwitchService', () => {
       lookOutOf(5, 5, 90);
 
       expect(service().ahead()).toBe(greeting);
-      expect(await service().pressAhead()).toBe('pressed');
+      expect((await service().pressAhead())?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:hello']);
     });
   });
@@ -271,7 +271,7 @@ describe('FirstPersonSwitchService', () => {
       chestAt(7, 5, 'opened');
       lookOutOf(5, 5, 90);
 
-      expect(await service().pressAlong(sightFrom(5, 5, 1, 0, 0))).toBe('pressed');
+      expect((await service().pressAlong(sightFrom(5, 5, 1, 0, 0)))?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:opened']);
     });
 
@@ -280,7 +280,7 @@ describe('FirstPersonSwitchService', () => {
       onFace(chest.parent as Terrain, 'w', 'west side');
       lookOutOf(5, 5, 90);
 
-      expect(await service().pressAlong(sightFrom(5, 5, 1, 0, 0))).toBe('pressed');
+      expect((await service().pressAlong(sightFrom(5, 5, 1, 0, 0)))?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:west side']);
     });
 
@@ -289,7 +289,7 @@ describe('FirstPersonSwitchService', () => {
       onFace(chest.parent as Terrain, 'e', 'east side');
       lookOutOf(5, 5, 90);
 
-      expect(await service().pressAlong(sightFrom(5, 5, 1, 0, 0))).toBe('pressed');
+      expect((await service().pressAlong(sightFrom(5, 5, 1, 0, 0)))?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:whole']);
     });
 
@@ -297,7 +297,7 @@ describe('FirstPersonSwitchService', () => {
       groundAt(7, 5, 1, 'clicked');
       lookOutOf(5, 5, 90);
 
-      expect(await service().pressAlong(sightFrom(5, 5, 85, 0, -EYE_Z))).toBe('pressed');
+      expect((await service().pressAlong(sightFrom(5, 5, 85, 0, -EYE_Z)))?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:clicked']);
     });
 

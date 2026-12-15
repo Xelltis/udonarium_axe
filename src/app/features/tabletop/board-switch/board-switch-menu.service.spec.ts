@@ -50,12 +50,14 @@ describe('BoardSwitchMenuService', () => {
       ],
     });
     TestBed.overrideProvider(BoardSwitchService, {
-      useValue: { canEdit: master, reset: vi.fn(), remove: vi.fn() },
+      useValue: { canEdit: master, reset: vi.fn(), remove: vi.fn(), labelOf: (held: BoardSwitch) => held.def.label },
     });
     TestBed.overrideProvider(BoardSwitchPanelService, {
       useValue: { open, openSwitch: vi.fn(), tryOut: vi.fn(async () => 'pressed') },
     });
-    TestBed.overrideProvider(SwitchPressService, { useValue: { press } });
+    TestBed.overrideProvider(SwitchPressService, {
+      useValue: { press, refusalWords: (refusal: string) => `feature.boardSwitch.refused.${refusal}` },
+    });
     TestBed.overrideProvider(SwitchNoticeService, { useValue: { showAtPointer } });
     menus = TestBed.inject(BoardSwitchMenuService);
   });

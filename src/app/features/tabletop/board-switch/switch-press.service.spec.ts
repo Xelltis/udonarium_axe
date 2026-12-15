@@ -8,6 +8,7 @@ import { NamedCueService } from '@axe/application/media/named-cue.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { BoardSceneService } from '@axe/application/tabletop/board-scene.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Network } from '@axe/core/network/network';
@@ -18,6 +19,7 @@ import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { DataElement } from '@axe/domain/data/data-element';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -30,6 +32,8 @@ import {
   SwitchDefinition,
   SwitchDoorMove,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SwitchOtherMove } from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import { SwitchRequirement } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -315,6 +319,250 @@ describe('SwitchPressService', () => {
 
       expect(await presses.press(chest, { trial: true })).toBe('pressed');
       expect(chest.spent).toBe(true);
+    });
+  });
+
+  describe('going on and off by turns', () => {
+    const lever = (change: Partial<SwitchDefinition> = {}) =>
+      switchWith({ flow: 'toggle', actions: [say('on')], offActions: [say('off')], ...change });
+
+    it('does what it does as it goes on, then as it goes off, turning over before it does anything', async () => {
+      vi.useFakeTimers();
+      const held = lever();
+
+      const pressing = presses.press(held);
+      expect(held.isOn).toBe(true);
+      await pressing;
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(held);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(held);
+
+      expect(said).toEqual(['self:on', 'self:off', 'self:on']);
+      expect(held.isOn).toBe(true);
+    });
+
+    it('counts going on and then off as one press, written down as it goes off', async () => {
+      vi.useFakeTimers();
+      const held = lever({ repeat: 'once' });
+
+      expect(await presses.press(held)).toBe('pressed');
+      expect(held.spent).toBe(false);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      expect(await presses.press(held)).toBe('pressed');
+      expect(held.spent).toBe(true);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+
+      expect(await presses.press(held)).toBe('spent');
+      expect(said).toEqual(['self:on', 'self:off']);
+    });
+
+    it('turns over for the master trying it out, without counting it', async () => {
+      vi.useFakeTimers();
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const held = lever({ repeat: 'once' });
+
+      await presses.press(held, { trial: true });
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(held, { trial: true });
+
+      expect(said).toEqual(['self:on', 'self:off']);
+      expect([held.isOn, held.spent]).toEqual([false, false]);
+    });
+  });
+
+  describe('what it asks of the room and of the presser', () => {
+    const flagAtLeast = (name: string, value: number): SwitchRequirement => ({
+      kind: 'flag',
+      name,
+      compare: 'ge',
+      value,
+      extra: {},
+    });
+    const keys = (value: number, consume: number): SwitchRequirement => ({
+      kind: 'sheet',
+      name: '鍵',
+      compare: 'ge',
+      value,
+      consume,
+      extra: {},
+    });
+
+    function keyring(hero: GameCharacter, count: number): DataElement {
+      const held = DataElement.create('鍵', count, {});
+      hero.detailDataElement!.appendChild(held);
+      return held;
+    }
+
+    it('adds to, takes from and sets a flag of the room, making it the first time it is changed', async () => {
+      vi.useFakeTimers();
+      const flags = TestBed.inject(SwitchFlagService);
+      const flag = (move: 'add' | 'subtract' | 'set', value: number): SwitchAction =>
+        ({ kind: 'flag', name: 'レバー', move, value, delayMs: 0, extra: {} }) as SwitchAction;
+      const add = switchWith({ actions: [flag('add', 2)] });
+      const take = switchWith({ actions: [flag('subtract', 5)] });
+      const set = switchWith({ actions: [flag('set', 9)] });
+
+      expect(flags.flags()).toEqual([]);
+      await presses.press(add);
+      expect(flags.valueOf('レバー')).toBe(2);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(add);
+      await presses.press(take);
+      expect(flags.valueOf('レバー')).toBe(-1);
+      await presses.press(set);
+
+      expect(flags.valueOf('レバー')).toBe(9);
+      expect(flags.flags()).toHaveLength(1);
+    });
+
+    it('opens only once the flag reaches what it asks for, the master held to it too', async () => {
+      vi.useFakeTimers();
+      const flags = TestBed.inject(SwitchFlagService);
+      const door = switchWith({ requires: [flagAtLeast('レバー', 3)], actions: [say('open')] });
+
+      expect(await presses.press(door)).toBe('unmet');
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      expect(await presses.press(door)).toBe('unmet');
+      flags.change('レバー', 'set', 3);
+
+      expect(await presses.press(door)).toBe('pressed');
+      expect(said).toEqual(['self:open']);
+    });
+
+    it('takes a key from the presser’s piece as the lock opens, and turns away a piece with none', async () => {
+      vi.useFakeTimers();
+      const chest = switchWith({ requires: [keys(1, 1)], actions: [say('opened')] });
+      const hero = speakAs(0, 0);
+      const ring = keyring(hero, 2);
+
+      expect(await presses.press(chest)).toBe('pressed');
+      expect(Number(ring.value)).toBe(1);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      expect(await presses.press(chest)).toBe('pressed');
+      expect(Number(ring.value)).toBe(0);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+
+      expect(await presses.press(chest)).toBe('unmet');
+      expect(Number(ring.value)).toBe(0);
+      expect(said).toEqual(['勇者:opened', '勇者:opened']);
+    });
+
+    it('asks for a piece where it asks something of the sheet, and takes nothing on the master’s trial', async () => {
+      const chest = switchWith({ requires: [keys(1, 1)], actions: [say('opened')] });
+
+      expect(await presses.press(chest)).toBe('noPiece');
+
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const ring = keyring(speakAs(0, 0), 1);
+      expect(await presses.press(chest, { trial: true })).toBe('pressed');
+      expect(Number(ring.value)).toBe(1);
+    });
+
+    it('tells a press turned away for what it asks in the master’s words, where written, and the usual ones otherwise', () => {
+      const own = switchWith({ refusal: ' 鍵がかかっている ', requires: [keys(1, 1)] });
+      const plain = switchWith({ requires: [keys(1, 1)] });
+      const t = (key: string) => presses.refusalWords(key as never, plain);
+
+      expect(presses.refusalWords('unmet', own)).toBe('鍵がかかっている');
+      expect(presses.refusalWords('unmet', plain)).toBe(t('unmet'));
+      expect(presses.refusalWords('unmet', null)).toBe(t('unmet'));
+      expect(presses.refusalWords('spent', own)).toBe(t('spent'));
+      expect(t('unmet')).not.toBe(t('spent'));
+    });
+
+    it('turns away a switch stopped from working, until it is let work again', async () => {
+      const held = switchWith({ actions: [say('creak')] });
+      held.disabled = true;
+
+      expect(await presses.press(held)).toBe('disabled');
+      held.disabled = false;
+      expect(await presses.press(held)).toBe('pressed');
+    });
+  });
+
+  describe('setting other switches going', () => {
+    function other(target: BoardSwitch, move: SwitchOtherMove, delayMs = 0): SwitchAction {
+      const host = target.parent!;
+      return {
+        kind: 'switch',
+        target: { identifier: host.identifier, name: '', face: target.face },
+        move,
+        delayMs,
+        extra: {},
+      } as SwitchAction;
+    }
+
+    it('presses another switch as the presser, without asking where they stand, but held to its count', async () => {
+      vi.useFakeTimers();
+      speakAs(0, 0);
+      const door = chestAt(9, 9, { range: 1, repeat: 'once', actions: [say('door opens')] });
+      const lever = chestAt(0, 1, { actions: [other(door, 'press')] });
+
+      await presses.press(lever);
+      expect(said).toEqual(['勇者:door opens']);
+      expect(door.spent).toBe(true);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(lever);
+
+      expect(said).toEqual(['勇者:door opens']);
+    });
+
+    it('stops another switch working, lets it work again, and forgets its presses', async () => {
+      const door = chestAt(5, 5, { repeat: 'once', actions: [say('door')] });
+      door.spent = true;
+      door.on = true;
+      const stop = chestAt(1, 1, { actions: [other(door, 'disable')] });
+      const start = chestAt(2, 1, { actions: [other(door, 'enable')] });
+      const reset = chestAt(3, 1, { actions: [other(door, 'reset')] });
+
+      await presses.press(stop);
+      expect(door.isDisabled).toBe(true);
+      await presses.press(start);
+      expect(door.isDisabled).toBe(false);
+      await presses.press(reset);
+
+      expect([door.spent, door.isOn]).toEqual([false, false]);
+    });
+
+    it('leaves a switch stopped from working alone, and passes over one nothing answers to', async () => {
+      const door = chestAt(5, 5, { actions: [say('door')] });
+      door.disabled = true;
+      const lever = chestAt(1, 1, {
+        actions: [
+          other(door, 'press'),
+          {
+            kind: 'switch',
+            target: { identifier: 'gone', name: '無い', face: '' },
+            move: 'press',
+            delayMs: 0,
+            extra: {},
+          },
+          say('lever'),
+        ] as SwitchAction[],
+      });
+
+      expect(await presses.press(lever)).toBe('pressed');
+      expect(said).toEqual(['self:lever']);
+    });
+
+    it('stops where two switches press each other, and goes five deep at most past the one pressed', async () => {
+      const ping = chestAt(1, 1, { actions: [say('ping')] });
+      const pong = chestAt(2, 1, { actions: [say('pong'), other(ping, 'press')] });
+      ping.write({ ...ping.def, actions: [say('ping'), other(pong, 'press')] });
+
+      await presses.press(ping);
+      expect(said).toEqual(['self:ping', 'self:pong']);
+
+      said.length = 0;
+      const links = Array.from({ length: 8 }, (_, index) => chestAt(index, 6, { actions: [say(`link${index}`)] }));
+      links.forEach((link, index) => {
+        if (index + 1 < links.length)
+          link.write({ ...link.def, actions: [say(`link${index}`), other(links[index + 1], 'press')] });
+      });
+      await presses.press(links[0]);
+
+      expect(said).toEqual(['self:link0', 'self:link1', 'self:link2', 'self:link3', 'self:link4', 'self:link5']);
     });
   });
 

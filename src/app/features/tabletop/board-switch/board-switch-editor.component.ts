@@ -41,14 +41,32 @@ export class BoardSwitchEditorComponent {
     return target.def;
   });
 
+  /** Whether the switch has been stopped from working, by the master or by another switch. */
+  protected readonly disabled = computed(() => {
+    const target = this.target();
+    if (!target) return false;
+    this.objectChange.versionOf(target.identifier)();
+    this.written();
+    return target.isDisabled;
+  });
+
+  /** Why the last try came to nothing, in the words a press turned away is told in; empty where it did something. */
   protected readonly tried = signal<string>('');
+
+  /** Lets the switch work, or stops it working until it is let work again. */
+  protected setEnabled(enabled: boolean): void {
+    const target = this.target();
+    if (!target || !this.canEdit()) return;
+    this.switches.setDisabled(target, !enabled);
+    this.written.update((count) => count + 1);
+  }
 
   /** Tries the switch out from the panel without counting it as a press, and says how it went. */
   protected async tryIt(): Promise<void> {
     const target = this.target();
     if (!target) return;
     const outcome = await this.presses.press(target, { trial: true });
-    this.tried.set(outcome);
+    this.tried.set(outcome === 'pressed' ? '' : this.presses.refusalWords(outcome, target));
   }
 
   /**

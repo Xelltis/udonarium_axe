@@ -223,7 +223,7 @@ export class TerrainComponent {
   protected readonly switchLabel = computed(() => {
     const held = this.activeSwitches()[0];
     if (!held || this.switches.marksShown() || (!this.pressable() && !this.switches.canEdit())) return '';
-    return held.def.label.trim() || this.t('feature.boardSwitch.unlabeled');
+    return this.switches.labelOf(held);
   });
 
   /** Why the last press on the block came to nothing, shown over it for a moment. */
@@ -260,7 +260,7 @@ export class TerrainComponent {
   private async pressSwitch(held: BoardSwitch): Promise<void> {
     const outcome = await this.switchPresses.press(held);
     if (outcome === 'pressed' || outcome === 'busy') return;
-    this.switchNotice.show(this.t(`feature.boardSwitch.refused.${outcome}`));
+    this.switchNotice.show(this.switchPresses.refusalWords(outcome, held));
   }
 
   /**

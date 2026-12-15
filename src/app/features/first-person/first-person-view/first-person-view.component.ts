@@ -113,6 +113,7 @@ import {
   pieceInSight,
 } from '@axe/features/first-person/first-person-view/first-person-view-scene';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
+import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { paintMinimap } from '@axe/infrastructure/first-person/minimap-painter';
 import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
@@ -286,6 +287,7 @@ export class FirstPersonViewComponent {
   private readonly notices = inject(SwitchNoticeService);
   private readonly t = inject(TRANSLATE_FN);
   protected readonly switches = inject(FirstPersonSwitchService);
+  private readonly presses = inject(SwitchPressService);
 
   /** The ceilings over the rooms the eye stands under, for the canvas, unchanged while the roof and the eye's height are. */
   private readonly ceilings = computed<readonly TableWorldCap[]>(
@@ -872,9 +874,9 @@ export class FirstPersonViewComponent {
 
   /** Presses the switch the hand reaches; one that will not go says why beside the pointer for a moment. */
   protected async pressSwitch(): Promise<void> {
-    const outcome = await this.switches.pressAhead();
-    if (!outcome || outcome === 'pressed' || outcome === 'busy') return;
-    this.notices.showAtPointer(this.t(`feature.boardSwitch.refused.${outcome}`));
+    const answer = await this.switches.pressAhead();
+    if (!answer || answer.outcome === 'pressed' || answer.outcome === 'busy') return;
+    this.notices.showAtPointer(this.presses.refusalWords(answer.outcome, answer.target));
   }
 
   /**
@@ -889,9 +891,9 @@ export class FirstPersonViewComponent {
       (event.clientX - box.left) * (box.width > 0 ? this.width() / box.width : 1),
       (event.clientY - box.top) * (box.height > 0 ? this.height() / box.height : 1)
     );
-    const outcome = ray ? await this.switches.pressAlong(ray) : null;
-    if (!outcome || outcome === 'pressed' || outcome === 'busy') return;
-    this.notices.show(this.t(`feature.boardSwitch.refused.${outcome}`), event.clientX, event.clientY);
+    const answer = ray ? await this.switches.pressAlong(ray) : null;
+    if (!answer || answer.outcome === 'pressed' || answer.outcome === 'busy') return;
+    this.notices.show(this.presses.refusalWords(answer.outcome, answer.target), event.clientX, event.clientY);
   }
 
   protected torch(): void {

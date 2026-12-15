@@ -7301,7 +7301,12 @@
         "carry": "Carry the presser's piece",
         "tableSetting": "Change table settings",
         "battle": "Battle cut-in",
-        "scene": "Apply a scene"
+        "scene": "Apply a scene",
+        "switch": "Another switch",
+        "flag": "Flag",
+        "branch": "Branch",
+        "choice": "Choice",
+        "random": "Random"
       },
       "delay": "Wait (s)",
       "moveUp": "Move up",
@@ -7323,7 +7328,9 @@
         "spent": "It can no longer be pressed (no uses left)",
         "noPiece": "You have no character on the table",
         "tooFar": "Get closer to press it",
-        "unseen": "You cannot see it"
+        "unseen": "You cannot see it",
+        "disabled": "It does not work just now",
+        "unmet": "Its conditions are not met"
       },
       "menu": {
         "edit": "Set up switch…",
@@ -7407,7 +7414,14 @@
       },
       "doorHint": "Opens or shuts the chosen door. A locked door moves too, and stays locked. A hidden door does not move, so reveal it first with \"Reveal a hidden object\".",
       "doorUnaware": "{{count}} people in the room run a version that knows nothing of switches that work doors. When they press this switch, the door does not move.",
-      "doorAt": "{{where}}, col {{col}}, row {{row}}"
+      "doorAt": "{{where}}, col {{col}}, row {{row}}",
+      "withState": "{{label}} [{{state}}]",
+      "state": {
+        "on": "on",
+        "off": "off"
+      },
+      "enabled": "Works",
+      "flagName": "Flag {{index}}"
     },
     "soundSettings": {
       "ownHeading": "Your volume",

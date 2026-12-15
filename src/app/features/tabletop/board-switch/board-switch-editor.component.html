@@ -11,10 +11,17 @@
       >
         <i class="material-icons text-[16px]!">touch_app</i>{{ 'feature.boardSwitch.try' | transloco }}
       </button>
-      @if (tried() && tried() !== 'pressed') {
-        <span class="text-ui-muted text-[11px]" data-testid="board-switch-tried">{{
-          'feature.boardSwitch.refused.' + tried() | transloco
-        }}</span>
+      <label class="flex items-center gap-1 text-[12px]">
+        <input
+          type="checkbox"
+          data-testid="board-switch-enabled"
+          [checked]="!disabled()"
+          (change)="setEnabled($any($event.target).checked)"
+        />
+        <span>{{ 'feature.boardSwitch.enabled' | transloco }}</span>
+      </label>
+      @if (tried()) {
+        <span class="text-ui-muted text-[11px]" data-testid="board-switch-tried">{{ tried() }}</span>
       }
     </div>
   </div>

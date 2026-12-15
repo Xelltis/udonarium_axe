@@ -14,7 +14,7 @@ import {
 } from '@axe/features/tabletop/board-switch/board-switch-context-menu';
 import { BoardSwitchPanelService } from '@axe/features/tabletop/board-switch/board-switch-panel.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
-import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
+import { SwitchPressOutcome, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 
 /**
  * The entries the menu of anything on the table offers for its switches, for every kind of thing a
@@ -60,24 +60,25 @@ export class BoardSwitchMenuService implements BoardSwitchMenu {
 
   /** Presses a switch by hand from a menu, saying why where it was turned away. */
   async pressFromMenu(target: BoardSwitch): Promise<void> {
-    this.tell(await this.presses.press(target));
+    this.tell(await this.presses.press(target), target);
   }
 
   private entryOf(target: BoardSwitch): SwitchMenuEntry {
-    const label = target.def.label.trim() || this.t('feature.boardSwitch.unlabeled');
+    const label = this.switches.labelOf(target);
     return {
       label: this.blockFaces.withFace(label, target.faceName),
       pressable: !target.retired,
       pressed: switchWasPressed(target),
       press: () => void this.pressFromMenu(target),
       edit: () => this.panels.openSwitch(target),
-      tryOut: () => void this.panels.tryOut(target).then((outcome) => this.tell(outcome)),
+      tryOut: () => void this.panels.tryOut(target).then((outcome) => this.tell(outcome, target)),
       reset: () => this.switches.reset(target),
       remove: () => this.switches.remove(target),
     };
   }
 
-  private tell(outcome: string): void {
-    if (outcome !== 'pressed') this.notices.showAtPointer(this.t(`feature.boardSwitch.refused.${outcome}`));
+  private tell(outcome: SwitchPressOutcome, target: BoardSwitch): void {
+    if (outcome !== 'pressed' && outcome !== 'busy')
+      this.notices.showAtPointer(this.presses.refusalWords(outcome, target));
   }
 }

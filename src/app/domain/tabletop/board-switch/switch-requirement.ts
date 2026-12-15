@@ -223,3 +223,54 @@ export function writeSwitchRequirements(requirements: readonly SwitchRequirement
 export function requirementAsksSomething(requirement: SwitchRequirement): boolean {
   return requirement.kind === 'unknown' || requirement.name.trim().length > 0;
 }
+
+/**
+ * How what a switch asks for stands: all of it held, something not held, or something asked of the
+ * presser's sheet with no piece pressing.
+ */
+export type SwitchRequirementVerdict = 'met' | 'unmet' | 'noPiece';
+
+/**
+ * Where a switch reads what it weighs: a flag of the room by its name, nought where the room has
+ * none of that name; and the sheet of the presser's piece by an item's name, null where the sheet
+ * holds no number under it. No sheet at all where nobody presses as a piece.
+ */
+export interface SwitchWeighing {
+  flag(name: string): number;
+  sheet: ((name: string) => number | null) | null;
+}
+
+/**
+ * How a flag or a value on a sheet stands against the number it is weighed against. A sheet with no
+ * number under the name does not hold it, and a test this version cannot read never holds.
+ */
+export function weighSwitchTest(
+  test: SwitchFlagTest | SwitchSheetTest | SwitchUnknownTest,
+  weighing: SwitchWeighing
+): SwitchRequirementVerdict {
+  if (test.kind === 'flag') {
+    return passesSwitchCompare(weighing.flag(test.name), test.compare, test.value) ? 'met' : 'unmet';
+  }
+  if (test.kind === 'sheet') {
+    if (!weighing.sheet) return 'noPiece';
+    const held = weighing.sheet(test.name);
+    return held !== null && passesSwitchCompare(held, test.compare, test.value) ? 'met' : 'unmet';
+  }
+  return 'unmet';
+}
+
+/**
+ * How everything a switch asks for stands, weighed in the order written: the first thing not held
+ * answers for all. What names nothing asks for nothing.
+ */
+export function weighSwitchRequirements(
+  requirements: readonly SwitchRequirement[],
+  weighing: SwitchWeighing
+): SwitchRequirementVerdict {
+  for (const requirement of requirements) {
+    if (!requirementAsksSomething(requirement)) continue;
+    const verdict = weighSwitchTest(requirement, weighing);
+    if (verdict !== 'met') return verdict;
+  }
+  return 'met';
+}

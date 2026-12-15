@@ -63,6 +63,36 @@ describe('BoardSwitchEditorComponent', () => {
     expect(field('board-switch-tried').textContent?.trim()).toBe('何もしないスイッチです');
   });
 
+  it('stops the switch working from its box, and lets it work again', () => {
+    const box = field<HTMLInputElement>('board-switch-enabled');
+    expect(box.checked).toBe(true);
+
+    box.checked = false;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    expect(target.isDisabled).toBe(true);
+    expect(field<HTMLInputElement>('board-switch-enabled').checked).toBe(false);
+
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    expect(target.isDisabled).toBe(false);
+  });
+
+  it('says nothing after a try that did something, and asks for a moment after one tried too soon', async () => {
+    const press = vi.spyOn(TestBed.inject(SwitchPressService), 'press').mockResolvedValue('busy');
+    field<HTMLButtonElement>('board-switch-try').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(field('board-switch-tried').textContent?.trim()).toBe('少し待ってから押してください');
+
+    press.mockResolvedValue('pressed');
+    field<HTMLButtonElement>('board-switch-try').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(field('board-switch-tried')).toBeNull();
+  });
+
   it('tells the master that a room server keeps watchers off every switch', () => {
     expect(field('board-switch-guests-on-server')).toBeNull();
 

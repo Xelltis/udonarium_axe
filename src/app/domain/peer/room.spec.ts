@@ -22,6 +22,7 @@ import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
+import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
@@ -106,6 +107,21 @@ describe('Room', () => {
       const xml = new Room().innerXml();
 
       expect(xml.split('<table-ruler').length - 1).toBe(1);
+    });
+
+    it('writes the flags the switches keep, and reads them back in place of those in play', () => {
+      const kept = new SwitchFlag();
+      kept.name = 'レバー';
+      kept.value = 3;
+      kept.initialize();
+      const xml = new Room().innerXml();
+      expect(xml.split('<switch-flag').length - 1).toBe(1);
+      kept.value = 9;
+
+      loadRoom(xml);
+
+      const flags = store.getObjects(SwitchFlag);
+      expect(flags.map((flag) => [flag.name, flag.amount])).toEqual([['レバー', 3]]);
     });
 
     it('writes a light nobody put on a table, which would otherwise be lost', () => {

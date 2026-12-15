@@ -135,7 +135,7 @@ describe('pressed ground', () => {
     PeerCursor.myCursor.role = PeerRole.GameMaster;
     const presses = TestBed.inject(SwitchPressService);
 
-    expect(await presses.pressGroundAt(6.5 * GRID, 5.5 * GRID)).toBe('pressed');
+    expect((await presses.pressGroundAt(6.5 * GRID, 5.5 * GRID))?.outcome).toBe('pressed');
     expect(said).toEqual(['ガコン']);
     expect(ground.found).toBe(true);
     expect(await presses.pressGroundAt(8.5 * GRID, 5.5 * GRID)).toBeNull();
@@ -180,7 +180,7 @@ describe('pressed ground', () => {
 
     expect(await presses.pressGroundAt(6.5 * GRID, 5.5 * GRID)).toBeNull();
     expect(said).toEqual([]);
-    expect(await presses.pressGroundAt(5.5 * GRID, 5.5 * GRID)).toBe('pressed');
+    expect((await presses.pressGroundAt(5.5 * GRID, 5.5 * GRID))?.outcome).toBe('pressed');
   });
 
   it('is listed for the master once pressed, and set back as it was painted when its presses are cleared', async () => {

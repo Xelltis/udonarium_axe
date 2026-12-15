@@ -363,6 +363,27 @@ describe('AgentMapKinds', () => {
     });
   });
 
+  describe('switch-flag', () => {
+    it('makes, names, sets and takes away a flag for the game master, refusing a name another has', () => {
+      const made = call('create_object', { kind: 'switch-flag', fields: { name: 'レバー', value: 3 } }) as {
+        id: string;
+      };
+      expect(made).toMatchObject({ name: 'レバー', value: 3 });
+      const other = call('create_object', { kind: 'switch-flag' }) as { id: string; name: string };
+      expect(other.name).not.toBe('レバー');
+      expect(() => call('change_object', { kind: 'switch-flag', id: other.id, fields: { name: ' レバー ' } })).toThrow(
+        /already named レバー/
+      );
+
+      expect(call('list_objects', { kind: 'switch-flag' })).toHaveLength(2);
+      call('remove_object', { kind: 'switch-flag', id: made.id });
+      expect(call('list_objects', { kind: 'switch-flag' })).toHaveLength(1);
+
+      seat(PeerRole.Player);
+      expect(call('list_objects', { kind: 'switch-flag' })).toEqual([]);
+    });
+  });
+
   describe('board-switch', () => {
     it('makes a terrain block into a switch for the game master, writes what it does, and resets and takes it off', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');

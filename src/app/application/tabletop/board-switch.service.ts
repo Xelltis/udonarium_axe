@@ -1,4 +1,5 @@
 import { computed, inject, Injectable } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
@@ -28,6 +29,7 @@ export class BoardSwitchService {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly triggers = inject(TableTriggerService);
   private readonly overlay = inject(PieceOverlayPreferenceService);
+  private readonly t = inject(TRANSLATE_FN);
 
   /** Whether this seat writes and reads switches, which only the master does. */
   readonly canEdit = computed(() => this.rolePermission.isGameMaster());
@@ -37,6 +39,19 @@ export class BoardSwitchService {
    * carrying one: the master's, unless the master hid them.
    */
   readonly marksShown = computed(() => this.canEdit() && this.overlay.switchMarks());
+
+  /**
+   * What a switch is called where it is written beside what carries it: its label, or the words for
+   * one with none. The master reads beside it whether it is on or off, where it goes on and off by
+   * turns; the players read the label alone, which gives nothing of the mechanism away.
+   */
+  labelOf(held: BoardSwitch): string {
+    const definition = held.def;
+    const label = definition.label.trim() || this.t('feature.boardSwitch.unlabeled');
+    if (definition.flow !== 'toggle' || !this.canEdit()) return label;
+    const state = this.t(`feature.boardSwitch.state.${held.isOn ? 'on' : 'off'}`);
+    return this.t('feature.boardSwitch.withState', { label, state });
+  }
 
   /**
    * The switch on something, on the face given or on the whole of it, making one first where it
@@ -55,6 +70,11 @@ export class BoardSwitchService {
     if (face === WHOLE_SWITCH_FACE && first) host.insertBefore(made, first);
     else host.appendChild(made);
     return made;
+  }
+
+  /** Lets a switch work, or stops it working until it is let work again, where this seat may. */
+  setDisabled(held: BoardSwitch, disabled: boolean): void {
+    if (this.canEdit() && held.isDisabled !== disabled) held.disabled = disabled;
   }
 
   /** Writes what a switch does, where this seat may. */
