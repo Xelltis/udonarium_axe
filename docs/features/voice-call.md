@@ -91,7 +91,7 @@ GMが選ぶ、通話の全員の声にかける響き。聞く席がそれぞれ
 
 記録しているあいだ通話に入っている席は、通話の声を一人ずつ録り、記録と一緒にこのブラウザに置く。声は盤面の再生で鳴り、動画と書き出した記録にも入れられる。
 
-- **録る** — `VoiceReplayRecorderService`（`application/voice`）。記録中（`ReplayStateService.recordingLogId`が`null`でない）で、通話に入っていて、ブラウザが録れて置けるあいだだけ録る（`isTaking`）。自分の声は送っている声（`VoiceOutlet`のトラック）を録るので、声の効果がかかり、送っていないあいだは無音になる。ほかの席の声は届いたまま（`VoiceCallService.sources`）を録り、自分で決めた音量と消音はかからない。席ごとに`VoiceTake`（`core/voice/voice-take`）を1つ持ち、通話の刻みごとに、話しているかと時刻を渡す
+- **録る** — `VoiceReplayRecorderService`（`application/voice`）。記録中（`ReplayStateService.recordingLogId`が`null`でない）で、通話に入っていて、ブラウザが録れて置けるあいだだけ録る（`isTaking`）。自分の声は送っている声（`VoiceOutlet`のトラック）を録るので、声の効果がかかり、送っていないあいだは無音になる。ほかの席の声は届いたまま（`VoiceCallService.sources`）を録り、自分で決めた音量と消音はかからない。席ごとに`VoiceTake`（`core/voice/voice-take`）を1つ持ち、通話の刻みごとに、話しているかと時刻を渡す。声は人をユーザーidで見分けるので、ユーザーidのない席は録らない
 - **切れ** — 話している印が立つと切れを始め、印が消えてから遅らせた分を待って閉じる。声は`DelayNode`で300ms（`VOICE_TAKE_LEAD_MS`）遅らせてから`MediaRecorder`に入れるので、話し始めの前の300msも切れに入る。1つの切れは30秒（`VOICE_TAKE_LONGEST_MS`）で切り、話し続けていれば次の切れを始める。形式は、WebMのOpus、OggのOpus、MP4（Safari）のうちブラウザが録れる最初の物で（`voiceTakeMimeType`）、32kbpsで録る。切れはそれだけで読めるファイルなので、再生と動画は1つずつ復号する。時刻は記録の出来事と同じ`Date.now()`で、切れの始まりは話し始めの300ms前になる。盤面の再生と動画は、声を出来事の`at`と比べて並べ、記録の始まりから数える`t`とは比べない
 - **録っている印** — 録っているあいだは、自分の`PeerCursor.voiceRecording`を真にする。右上の札と通話のパネルに「◯◯が声を記録中」と出る。札は通話に入っていない人の画面にも出る。この欄はリプレイに記録しない
 - **置き場** — `ReplayVoiceStore`（`core/voice/replay-voice-store`）。IndexedDBの`axe-replay-voices`に置き、記録のデータベース（`axe-replay-logs`）の版は上げない。前の版のAxeも記録をそのまま読める。行は記録のid・ユーザーid・名前・始まりと終わり・録り始めの場の響き・形式で、ファイルは別のストアに置く。一覧は行だけを読み、ファイルは鳴らすときに1つずつ読む

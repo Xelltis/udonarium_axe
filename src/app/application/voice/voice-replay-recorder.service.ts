@@ -165,7 +165,11 @@ export class VoiceReplayRecorderService {
   }
 }
 
+/**
+ * Who the seat of `peerId` is, by the user id the voices of a recording are told apart by; null for
+ * a seat without one, whose voice is not taken down, as no list of the voices would take it in.
+ */
 function speakerOf(peerId: string): Speaker | null {
   const cursor = PeerCursor.findByPeerId(peerId);
-  return cursor ? { userId: cursor.userId, name: cursor.name } : null;
+  return cursor && cursor.userId.length > 0 ? { userId: cursor.userId, name: cursor.name } : null;
 }

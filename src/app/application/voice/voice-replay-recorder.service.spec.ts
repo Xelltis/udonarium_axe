@@ -287,6 +287,21 @@ describe('VoiceReplayRecorderService', () => {
     expect(added[0].recordingId).toBe(7);
   });
 
+  it('takes down no voice of a seat without a user id, which the voices are told apart by', () => {
+    const voiceA = { kind: 'a' } as unknown as AudioNode;
+    const voiceB = { kind: 'b' } as unknown as AudioNode;
+    heard.set('peer-a', voiceA);
+    heard.set('peer-b', voiceB);
+    seat('peer-a', '', 'ねこ');
+    seat('peer-b', 'user-b', 'たぬき');
+    startRecording(7);
+
+    tick(1_000, ['peer-a', 'peer-b']);
+
+    expect(takes).toHaveLength(1);
+    expect(takeOf(voiceB).updates).toEqual([[true, 1_000]]);
+  });
+
   it('lets go of a seat whose voice is no longer heard', () => {
     const voiceA = { kind: 'a' } as unknown as AudioNode;
     heard.set('peer-a', voiceA);
