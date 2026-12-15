@@ -123,6 +123,7 @@ describe('SwitchPressService', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    ImageStorage.instance.delete('lit-map');
     PeerCursor.myCursor = null!;
   });
 

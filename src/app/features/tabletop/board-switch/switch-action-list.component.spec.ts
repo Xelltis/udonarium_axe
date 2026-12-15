@@ -67,6 +67,7 @@ describe('SwitchActionListComponent', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    ImageStorage.instance.delete('action-list-handout-map');
   });
 
   it('looks the room over once for every picker, however often the panel is drawn', () => {

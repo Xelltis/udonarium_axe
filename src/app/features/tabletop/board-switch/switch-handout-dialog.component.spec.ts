@@ -39,6 +39,8 @@ describe('SwitchHandoutDialogComponent', () => {
 
   afterEach(() => {
     for (const host of document.body.querySelectorAll('switch-handout-dialog')) host.remove();
+    ImageStorage.instance.delete('handout-dialog-map');
+    ImageStorage.instance.delete('handout-dialog-late.png');
   });
 
   it('is titled with the note, keeps the lines of its words, and has no picture where it names none', () => {
