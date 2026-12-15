@@ -28,6 +28,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { AmbienceService } from '@axe/application/tabletop/ambience.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
@@ -241,6 +242,7 @@ export class GameTableComponent {
   protected readonly table3d = inject(Table3dService);
   private readonly tabletopOverlap = inject(TabletopOverlapService);
   private readonly faintPresses = inject(FaintPressService);
+  private readonly faintConcealed = inject(FaintConcealedService);
   private readonly ruler = inject(RulerService);
   private readonly hudFrame = inject(HudFrameService);
   private readonly pieceMotions = inject(PieceMotionsService);
@@ -725,8 +727,13 @@ export class GameTableComponent {
     this.objectChangeService.collectionOf('range')();
     return this.tabletopService.ranges;
   });
-  /** Whether this seat draws the master's marks over what carries a switch; they are not loaded before. */
-  protected readonly marksSwitches = computed(() => this.boardSwitches.marksShown());
+  /**
+   * Whether this seat draws the master's marks over what carries a switch, or the faint marks of what
+   * is put out of sight; they are not loaded before.
+   */
+  protected readonly marksSwitches = computed(
+    () => this.boardSwitches.marksShown() || this.faintConcealed.things().length > 0
+  );
 
   /**
    * Whether any ruler is to be read on the table: this seat's own in hand, one another seat is laying,

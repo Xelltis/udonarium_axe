@@ -9,16 +9,20 @@ import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
+import { EffectField } from '@axe/domain/effect/effect-field';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { RangeArea } from '@axe/domain/tabletop/range';
+import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 /** A kind of thing, as its class names it. */
 type KindOf<T> = abstract new (...args: never[]) => T;
@@ -66,17 +70,36 @@ export class FaintConcealedService {
     { equal: sameThings }
   );
 
+  /** The blocks this seat draws faint now. */
   readonly terrains = this.ofKind(Terrain);
+  /** The pictures laid on the floor this seat draws faint now. */
   readonly floorPictures = this.ofKind(FloorPicture);
+  /** The map masks this seat draws faint now. */
   readonly masks = this.ofKind(GameTableMask);
+  /** The light sources this seat draws faint now. */
   readonly lights = this.ofKind(LightSource);
+  /** The characters this seat draws faint now. */
   readonly characters = this.ofKind(GameCharacter);
+  /** The notes this seat draws faint now. */
   readonly notes = this.ofKind(TextNote);
+  /** The dice this seat draws faint now. */
   readonly dice = this.ofKind(DiceSymbol);
+  /** The coins this seat draws faint now. */
   readonly coins = this.ofKind(Coin);
+  /** The stacks of cards this seat draws faint now. */
   readonly stacks = this.ofKind(CardStack);
+  /** The cards this seat draws faint now. */
   readonly cards = this.ofKind(Card);
+  /** The ranges this seat draws faint now. */
   readonly ranges = this.ofKind(RangeArea);
+  /** The white boards this seat draws faint now. */
+  readonly whiteBoards = this.ofKind(WhiteBoard);
+  /** The rulers left lying on the table this seat shows faint now, by a mark at the middle of each. */
+  readonly rulers = this.ofKind(TableRuler);
+  /** The effects left standing this seat shows faint now, by a mark at the middle of each. */
+  readonly effects = this.ofKind(EffectField);
+  /** The stretches of the air over the table this seat shows faint now, by a mark at the middle of each. */
+  readonly ambiences = this.ofKind(TableAmbience);
 
   /** Whether a thing is one this seat draws faint now. */
   isFaint(identifier: string): boolean {

@@ -36,7 +36,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
-import { FAINT_OPACITY } from '@axe/domain/tabletop/world/faint-parts';
+import { FAINT_OPACITY, FAINT_PLATE_COLOURS } from '@axe/domain/tabletop/world/faint-parts';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -969,6 +969,39 @@ describe('TablePiecesService', () => {
       expect(faint[0].centre).toEqual({ x: 100 + gridSize / 2, y: 200 + gridSize / 2, z: 1 });
       expect(faint.every((sprite) => sprite.opacity === FAINT_OPACITY && sprite.throwsNoShadow)).toBe(true);
       expect(pieces.faintCoins()).toMatchObject([{ id: coin.identifier, faint: true }]);
+    });
+
+    it('is drawn as a plate of one colour as big as it, where the page takes the picture of its kind', async () => {
+      vi.mocked(TestBed.inject(ImageService).getEmptyOr).mockReturnValue(ImageFile.Empty);
+      const table = TableSelecter.instance.viewTable!;
+      const note = TextNote.create('メモ', '', 16, 2, 1);
+      note.location = { name: 'table', x: 100, y: 200 };
+      const mask = GameTableMask.create('霧', 3, 2, 100);
+      mask.location = { name: 'table', x: 300, y: 200 };
+      const light = LightSource.create('L');
+      light.location = { name: 'table', x: 500, y: 200 };
+      const board = WhiteBoard.create('板', 4, 2, 1);
+      board.location = { name: 'table', x: 100, y: 500 };
+      const range = RangeArea.create('射程', 1, 2, 0.5);
+      range.type = 'CIRCLE';
+      range.location = { name: 'table', x: 600, y: 600 };
+      for (const stashed of [mask, light, board]) table.appendChild(stashed);
+      for (const thing of [note, mask, light, board, range]) concealment.conceal(thing);
+      await Promise.resolve();
+
+      const plates = new Map(
+        pieces
+          .faintSprites()
+          .filter((sprite) => sprite.look.kind === 'colour' && !sprite.id.endsWith('#back'))
+          .map((sprite) => [sprite.owner, sprite])
+      );
+
+      expect(plates.get(note.identifier)).toMatchObject({ look: { colour: FAINT_PLATE_COLOURS.note }, widthPx: 100 });
+      expect(plates.get(mask.identifier)).toMatchObject({ widthPx: 150, heightPx: 100 });
+      expect(plates.get(light.identifier)).toMatchObject({ widthPx: gridSize, heightPx: gridSize });
+      expect(plates.get(board.identifier)).toMatchObject({ widthPx: 200, heightPx: 100 });
+      expect(plates.get(range.identifier)).toMatchObject({ look: { colour: FAINT_PLATE_COLOURS.range } });
+      expect([...plates.values()].every((plate) => plate.opacity === FAINT_OPACITY)).toBe(true);
     });
 
     it('is drawn faint for a player only where it is theirs', () => {

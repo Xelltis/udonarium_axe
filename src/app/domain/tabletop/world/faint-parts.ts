@@ -1,7 +1,8 @@
+import { type FootprintInput, rangeFootprint } from '@axe/domain/tabletop/solid/range-footprint';
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
 import type { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
-import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
+import type { PagePicture, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import type { TableWorldCap, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
 
 /**
@@ -42,4 +43,54 @@ export function faintFaces(faces: {
     walls: faces.walls.map((wall) => ({ ...wall, faint: true })),
     caps: faces.caps.map((cap) => ({ ...cap, faint: true })),
   };
+}
+
+/**
+ * The colours the kinds the table draws from a picture the page takes of them are drawn in as plates
+ * where they were put out of sight, as there is then nothing on the page to take a picture of: a
+ * note, a map mask, a range lying flat, a light with no picture of its own, and a white board.
+ */
+export const FAINT_PLATE_COLOURS = {
+  note: '#e6cf7a',
+  mask: '#4b5563',
+  range: '#3b82f6',
+  light: '#f59e0b',
+  board: '#e5e7eb',
+} as const;
+
+/**
+ * A plate of one colour as wide and as deep as given, in table pixels, drawn in place of the picture
+ * the page takes of a thing put out of sight, its corner as far off the thing's as given.
+ */
+export function faintPlate(
+  widthPx: number,
+  heightPx: number,
+  colour: string,
+  offset: { readonly x: number; readonly y: number } = { x: 0, y: 0 }
+): PagePicture {
+  return { url: '', colour, widthPx, heightPx, offsetX: offset.x, offsetY: offset.y };
+}
+
+/**
+ * The plate a range lying flat is drawn as where it was put out of sight: as wide and as deep as the
+ * ground it covers (`rangeFootprint`), its corner as far off where the range stands as that ground's,
+ * as the page lays the picture of a range off its corner.
+ */
+export function faintRangePlate(range: FootprintInput): PagePicture {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const take = (x: number, y: number, reach = 0) => {
+    minX = Math.min(minX, x - reach - range.origin.x);
+    minY = Math.min(minY, y - reach - range.origin.y);
+    maxX = Math.max(maxX, x + reach - range.origin.x);
+    maxY = Math.max(maxY, y + reach - range.origin.y);
+  };
+  for (const part of rangeFootprint(range)) {
+    if (part.kind === 'circle') take(part.centre.x, part.centre.y, part.radius);
+    else for (const corner of part.corners) take(corner.x, corner.y);
+  }
+  if (!(maxX > minX) || !(maxY > minY)) return faintPlate(range.squarePx, range.squarePx, FAINT_PLATE_COLOURS.range);
+  return faintPlate(maxX - minX, maxY - minY, FAINT_PLATE_COLOURS.range, { x: minX, y: minY });
 }

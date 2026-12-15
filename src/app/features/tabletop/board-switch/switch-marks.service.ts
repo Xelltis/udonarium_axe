@@ -1,17 +1,26 @@
 import { computed, inject, Injectable } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
+import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { BlockFacePlane, blockFacePlanes } from '@axe/domain/tabletop/board-switch/block-face';
-import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { BoardSwitch, switchPressedOn } from '@axe/domain/tabletop/board-switch/board-switch';
 import { WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
-import { hostStandsOn, switchHostMiddleOf } from '@axe/domain/tabletop/board-switch/switch-host';
+import {
+  concealedMarkMiddleOf,
+  hostStandsOn,
+  switchHostMiddleOf,
+  switchHostNameOf,
+} from '@axe/domain/tabletop/board-switch/switch-host';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { PickPrism } from '@axe/domain/tabletop/pick/pick-geometry';
+import { RangeArea } from '@axe/domain/tabletop/range';
 import type { Vec3 } from '@axe/domain/tabletop/surface-space';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -48,6 +57,22 @@ export interface HostMarks {
 }
 
 /**
+ * The mark of a thing put out of sight that is drawn by no shape of its own, as a range standing up
+ * off the table, a ruler, an effect left standing or a stretch of the air over the table is: shown
+ * faint at its middle to a seat that draws what is out of sight faint (`FaintConcealedService`).
+ */
+export interface FaintMark {
+  /** The thing put out of sight. */
+  readonly owner: string;
+  /** The mark of the switch on the whole of it, or one that names it where it carries none. */
+  readonly mark: SwitchMark;
+  /** Whether it carries a switch on the whole of it, which a click on the mark presses. */
+  readonly pressable: boolean;
+  /** Where the mark hangs, in table pixels. */
+  readonly middle: Vec3;
+}
+
+/**
  * The marks the master is shown over everything on the table in view carrying a switch, and over
  * each face of a block carrying one, unless the master hid them (`BoardSwitchService.marksShown`).
  *
@@ -63,6 +88,9 @@ export class SwitchMarksService {
   private readonly pick = inject(TablePickService);
   private readonly ground = inject(StandingGroundService);
   private readonly blockFaces = inject(BlockFaceService);
+  private readonly faint = inject(FaintConcealedService);
+  private readonly pieces = inject(TablePiecesService);
+  private readonly t = inject(TRANSLATE_FN);
 
   readonly marks = computed<readonly HostMarks[]>(() => {
     if (!this.switches.marksShown()) return [];
@@ -81,6 +109,38 @@ export class SwitchMarksService {
     this.ground.surface();
     return [...held].map(([host, switches]) => this.marksOf(host, switches, table.gridSize, table.gridType));
   });
+
+  /**
+   * The marks of the things put out of sight that this seat shows faint and that are drawn by no shape
+   * of their own (see {@link FaintMark}), whether or not the master hid the marks of switches.
+   */
+  readonly faintMarks = computed<readonly FaintMark[]>(() => {
+    const things = [
+      ...this.faint.ranges().filter((range) => this.standsUp(range)),
+      ...this.faint.rulers(),
+      ...this.faint.effects(),
+      ...this.faint.ambiences(),
+    ];
+    if (things.length < 1) return [];
+    this.objectChange.collectionOf(BoardSwitch.aliasName)();
+    const { gridSize } = this.tabletop.currentTableFields();
+    return things.map((thing) => {
+      this.objectChange.versionOf(thing.identifier)();
+      const whole = switchPressedOn(thing, WHOLE_SWITCH_FACE);
+      const named = switchHostNameOf(thing).trim() || this.t('feature.boardSwitch.faintMark');
+      return {
+        owner: thing.identifier,
+        mark: whole ? this.markOf(whole) : { id: `${thing.identifier}#faint`, label: named, faded: false },
+        pressable: whole !== null,
+        middle: concealedMarkMiddleOf(thing, gridSize),
+      };
+    });
+  });
+
+  /** Whether a range stands up off the table where it stands, drawn as a solid rather than flat. */
+  private standsUp(range: RangeArea): boolean {
+    return range.isSolid && this.pieces.footOf(range).surface === 'floor';
+  }
 
   private marksOf(
     host: TabletopObject,

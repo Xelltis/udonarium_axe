@@ -1,14 +1,18 @@
+import { GridType } from '@axe/domain/tabletop/grid-type';
 import { surfaceFrame } from '@axe/domain/tabletop/surface-space';
 import {
   FAINT_OPACITY,
+  FAINT_PLATE_COLOURS,
   faintCoin,
   faintFaces,
   faintFloorPicture,
   faintModel,
+  faintPlate,
+  faintRangePlate,
   faintSprite,
 } from '@axe/domain/tabletop/world/faint-parts';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
-import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
+import { lyingPicture, type TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 
 const FLOOR = surfaceFrame('floor', { widthPx: 1000, depthPx: 1000, wallHeightPx: 500 });
 
@@ -69,5 +73,27 @@ describe('the parts of a thing put out of sight', () => {
     expect(coin.faint).toBe(true);
     expect([...faces.walls, ...faces.caps].every((face) => face.faint)).toBe(true);
     expect(picture.opacity).toBeCloseTo(0.8 * FAINT_OPACITY, 6);
+  });
+
+  it('draws a plate in place of a picture the page takes, of one colour as big as given', () => {
+    const plate = faintPlate(100, 50, FAINT_PLATE_COLOURS.note, { x: -10, y: 5 });
+
+    const sprite = lyingPicture({ id: 'note', kind: 'text-note', frame: FLOOR, x: 200, y: 300 }, 1, plate);
+
+    expect(sprite.look).toEqual({ kind: 'colour', colour: FAINT_PLATE_COLOURS.note });
+    expect([sprite.widthPx, sprite.heightPx]).toEqual([100, 50]);
+    expect(sprite.centre.x).toBeCloseTo(200 - 10 + 50, 6);
+    expect(sprite.centre.y).toBeCloseTo(300 + 5 + 25, 6);
+  });
+
+  it('makes the plate of a range lying flat as big as the ground it covers, round where it stands', () => {
+    const range = { length: 2, width: 1, rotate: 0, cellPattern: '', gridType: GridType.SQUARE, squarePx: 50 };
+
+    const circle = faintRangePlate({ ...range, type: 'CIRCLE', origin: { x: 500, y: 500 } });
+    const line = faintRangePlate({ ...range, type: 'LINE', origin: { x: 500, y: 500 } });
+
+    expect(circle).toMatchObject({ widthPx: 200, heightPx: 200, offsetX: -100, offsetY: -100 });
+    expect(circle.colour).toBe(FAINT_PLATE_COLOURS.range);
+    expect(line.widthPx * line.heightPx).toBeCloseTo(100 * 50, 6);
   });
 });

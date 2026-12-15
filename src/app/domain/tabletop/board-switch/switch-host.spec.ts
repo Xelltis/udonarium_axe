@@ -10,6 +10,7 @@ import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import {
   canCarrySwitch,
+  concealedMarkMiddleOf,
   hostStandsOn,
   middleCellOf,
   switchHostCells,
@@ -21,6 +22,8 @@ import { cellCenterOf, CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tab
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { GridType } from '@axe/domain/tabletop/grid-type';
+import { RangeArea } from '@axe/domain/tabletop/range';
+import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
@@ -121,6 +124,19 @@ describe('what a switch may hang under', () => {
 
     expect(switchHostMiddleOf(mask, 50)).toEqual({ x: 175, y: 100, z: 25 });
     expect(switchHostMiddleOf(piece, 50)).toEqual({ x: 200, y: 250, z: 0 });
+  });
+
+  it('hangs the mark of a thing put out of sight at the middle of a ruler, where a range stands, and at the middle of the rest', () => {
+    const ruler = TableRuler.create('物差し', { from: { x: 100, y: 100, z: 0 }, to: { x: 300, y: 200, z: 40 } });
+    const range = RangeArea.create('射程', 1, 3, 0.5);
+    range.location = { name: 'table', x: 250, y: 150 };
+    range.altitude = 2;
+    const mask = GameTableMask.create('霧', 3, 2, 100);
+    mask.location = { name: 'table', x: 100, y: 50 };
+
+    expect(concealedMarkMiddleOf(ruler, 50)).toEqual({ x: 200, y: 150, z: 20 });
+    expect(concealedMarkMiddleOf(range, 50)).toEqual({ x: 250, y: 150, z: 100 });
+    expect(concealedMarkMiddleOf(mask, 50)).toEqual(switchHostMiddleOf(mask, 50));
   });
 
   it('stands a thing off the edge of the table over no cell', () => {

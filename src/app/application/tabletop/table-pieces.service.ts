@@ -78,13 +78,21 @@ import { type TerrainBox, terrainBoxOf } from '@axe/domain/tabletop/terrain-box'
 import { SurfaceLean } from '@axe/domain/tabletop/terrain-slope-surface';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
+import { whiteBoardFrame } from '@axe/domain/tabletop/white-board-frame';
 import { CHARACTER_KIND, characterRollPivot } from '@axe/domain/tabletop/world/character-sprites';
 import { DICE_FRAME_COLOUR } from '@axe/domain/tabletop/world/dice-symbol-sprites';
-import { faintCoin, faintModel, faintSprite } from '@axe/domain/tabletop/world/faint-parts';
+import {
+  FAINT_PLATE_COLOURS,
+  faintCoin,
+  faintModel,
+  faintPlate,
+  faintRangePlate,
+  faintSprite,
+} from '@axe/domain/tabletop/world/faint-parts';
 import { MotionPivot, movedSprite } from '@axe/domain/tabletop/world/piece-motions';
 import { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import { type TableWorldModel } from '@axe/domain/tabletop/world/table-models';
-import { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
+import { PagePicture, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import { whiteBoardSprites } from '@axe/domain/tabletop/world/white-board-sprites';
 
 /** The theme's colour a frame takes for a piece that is somebody's, as the page names it. */
@@ -96,11 +104,12 @@ const STACK_PLATE_COLOUR = '#21262d';
 
 /**
  * How the pieces of a kind are drawn where each stands (see `TablePiecesService.drawingOf`), with how
- * to make another drawing of the same kind that keeps the pieces it draws apart from this one's.
+ * to make another drawing of the same kind that keeps the pieces it draws apart from this one's, and
+ * draws each in its own way where given one.
  */
-interface KindDrawing<P, T> {
+interface KindDrawing<P extends TabletopObject, T, L> {
   (pieces: readonly P[]): StandingParts<T>;
-  apart(): KindDrawing<P, T>;
+  apart(draw?: PieceDrawing<P, T, L>['draw']): KindDrawing<P, T, L>;
 }
 
 /** No sprites, the same list every time, as a table holding nothing out of sight draws faint. */
@@ -278,6 +287,41 @@ export class TablePiecesService {
     urlOf: (image) => this.images.getEmptyOr(image).url,
     urlOrSkeletonOf: (image) => this.images.getSkeletonOr(image).url,
   };
+
+  /**
+   * The pictures a thing put out of sight is drawn from: as on the table, but for a kind drawn from a
+   * picture the page takes of it, which has no part on the page to take one of while it is out of
+   * sight, a plate of one colour as big as it (`FAINT_PLATE_COLOURS`) in place of the picture.
+   */
+  private readonly faintPictures: PiecePictures = {
+    ...this.pictures,
+    pageOf: (identifier) => this.pagePictures.pictureOf(identifier) ?? this.plateOf(identifier),
+  };
+
+  private plateOf(identifier: string): PagePicture | null {
+    const thing = this.objectStore.get(identifier);
+    const { gridSize, gridType } = this.tableShape();
+    if (thing instanceof TextNote)
+      return faintPlate(thing.width * gridSize, thing.height * gridSize, FAINT_PLATE_COLOURS.note);
+    if (thing instanceof GameTableMask) {
+      return faintPlate(thing.width * gridSize, thing.height * gridSize, FAINT_PLATE_COLOURS.mask);
+    }
+    if (thing instanceof WhiteBoard) {
+      return faintPlate(thing.width * gridSize, thing.height * gridSize, FAINT_PLATE_COLOURS.board);
+    }
+    if (thing instanceof LightSource) return faintPlate(gridSize, gridSize, FAINT_PLATE_COLOURS.light);
+    if (!(thing instanceof RangeArea)) return null;
+    return faintRangePlate({
+      type: thing.type,
+      length: thing.length,
+      width: thing.width,
+      rotate: thing.rotate,
+      origin: { x: thing.location.x, y: thing.location.y },
+      cellPattern: thing.cellPattern,
+      gridType,
+      squarePx: this.tabletop.squarePx(),
+    });
+  }
 
   /** How big a cell of the table in view is, which most kinds of piece are drawn with alike. */
   private readonly gridLook = computed<GridLook>(() => ({ gridSize: this.tableShape().gridSize }), {
@@ -767,9 +811,17 @@ export class TablePiecesService {
   private readonly rangeDrawing = this.drawingOf<RangeArea, TableWorldSprite, GridLook>({
     look: () => this.gridLook(),
     shown: () => true,
-    draw: (range, place, _moving, { gridSize }) =>
-      range.isSolid && place.onFloor ? [] : drawRange(range, place, gridSize, this.pictures),
+    draw: this.rangeDrawnFrom(this.pictures),
   });
+
+  /**
+   * How a range is drawn from the pictures given: lying flat, as a range standing up off the floor is
+   * drawn as the solid it stands up as instead (`SolidRangeService`).
+   */
+  private rangeDrawnFrom(pictures: PiecePictures): PieceDrawing<RangeArea, TableWorldSprite, GridLook>['draw'] {
+    return (range, place, _moving, { gridSize }) =>
+      range.isSolid && place.onFloor ? [] : drawRange(range, place, gridSize, pictures);
+  }
 
   /** The notes, drawn from the pictures the page takes of their panels. */
   private readonly noteSprites = computed(() => this.drawnNow(this.standingNotes()));
@@ -877,10 +929,16 @@ export class TablePiecesService {
 
   /** The drawings of the things put out of sight, of each kind as it is drawn on the table, kept apart. */
   private readonly faintDrawings = {
-    lights: this.lightDrawing.apart(),
-    masks: this.maskDrawing.apart(),
-    ranges: this.rangeDrawing.apart(),
-    notes: this.noteDrawing.apart(),
+    lights: this.lightDrawing.apart((light, place, _moving, { gridSize }) =>
+      drawLight(light, place, gridSize, this.faintPictures)
+    ),
+    masks: this.maskDrawing.apart((mask, place, _moving, { gridSize }) =>
+      drawMask(mask, place, gridSize, this.faintPictures)
+    ),
+    ranges: this.rangeDrawing.apart(this.rangeDrawnFrom(this.faintPictures)),
+    notes: this.noteDrawing.apart((note, place, _moving, { gridSize }) =>
+      drawTextNote(note, place, gridSize, this.faintPictures)
+    ),
     cards: this.cardDrawing.apart(),
     stacks: this.stackDrawing.apart(),
     dice: this.diceDrawing.apart(),
@@ -907,7 +965,23 @@ export class TablePiecesService {
       ...drawings.stacks(this.faint.stacks()).all,
       ...drawings.dice(this.faint.dice()).all,
       ...drawings.characters(this.faint.characters()).all,
+      ...this.faintBoardSprites(),
     ].map(faintSprite);
+  });
+
+  /** The white boards put out of sight, drawn on their faces as they stood; see {@link faintSprites}. */
+  private readonly faintBoardSprites = computed(() => {
+    const { gridSize } = this.tableShape();
+    return this.faint.whiteBoards().flatMap((board) => {
+      this.objectChange.versionOf(board.identifier)();
+      return whiteBoardSprites({
+        id: board.identifier,
+        frame: whiteBoardFrame(board, gridSize),
+        picture: this.faintPictures.pageOf(board.identifier),
+        colour: board.color,
+        opacity: board.opacity,
+      });
+    });
   });
 
   /** The coins put out of sight this seat draws faint where they lay; see {@link faintSprites}. */
@@ -934,7 +1008,7 @@ export class TablePiecesService {
    * what it reads changes, so that a piece another seat drags is drawn again alone. Nothing here
    * reads what this seat is moving, so its own drags draw none of it again.
    */
-  private drawingOf<P extends TabletopObject, T, L>(drawing: PieceDrawing<P, T, L>): KindDrawing<P, T> {
+  private drawingOf<P extends TabletopObject, T, L>(drawing: PieceDrawing<P, T, L>): KindDrawing<P, T, L> {
     let drawn = new Map<P, Signal<StandingPiece<T> | null>>();
     const draw = (pieces: readonly P[]): StandingParts<T> => {
       const kept = new Map<P, Signal<StandingPiece<T> | null>>();
@@ -958,7 +1032,9 @@ export class TablePiecesService {
       drawn = kept;
       return { owners, pieces: standing, riders, all };
     };
-    return Object.assign(draw, { apart: () => this.drawingOf(drawing) });
+    return Object.assign(draw, {
+      apart: (own?: PieceDrawing<P, T, L>['draw']) => this.drawingOf(own ? { ...drawing, draw: own } : drawing),
+    });
   }
 
   /**

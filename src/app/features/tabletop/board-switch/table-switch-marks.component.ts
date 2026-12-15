@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, inject } from
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { markFitsInside } from '@axe/domain/tabletop/board-switch/mark-on-face';
 import { drawnScaleAt, pageOfTablePoint, tableRayOfPage } from '@axe/domain/tabletop/camera/table-camera';
+import { FaintPressService } from '@axe/features/tabletop/board-switch/faint-press.service';
 import { FaceMark, SwitchMark, SwitchMarksService } from '@axe/features/tabletop/board-switch/switch-marks.service';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 
@@ -29,6 +30,13 @@ interface MarkOnScreen {
   readonly top: number;
 }
 
+/** The faint mark of a thing put out of sight, where it is drawn on the screen. */
+interface FaintMarkOnScreen extends MarkOnScreen {
+  readonly owner: string;
+  /** The icon before its label: a pointing hand where a click presses its switch, else a closed eye. */
+  readonly icon: string;
+}
+
 /**
  * The master's marks over everything on the table carrying a switch (`SwitchMarksService`), listed
  * under where the thing is drawn: the switch on the whole thing first, then those on its faces.
@@ -49,6 +57,7 @@ interface MarkOnScreen {
 })
 export class TableSwitchMarksComponent {
   private readonly marks = inject(SwitchMarksService);
+  private readonly faintPresses = inject(FaintPressService);
   private readonly camera = inject(TableCameraService);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private measure: CanvasRenderingContext2D | null | undefined;
@@ -63,6 +72,46 @@ export class TableSwitchMarksComponent {
       return { owner: host.owner, listed: host.whole ? [host.whole, ...elsewhere] : elsewhere, onFaces };
     });
   });
+
+  /**
+   * The faint marks of the things put out of sight drawn by no shape of their own, at their middles
+   * (`SwitchMarksService.faintMarks`): a click on one presses the switch on the whole thing, and a
+   * right click opens its menu, as on any thing drawn faint.
+   */
+  protected readonly faintOnScreen = computed<readonly FaintMarkOnScreen[]>(() => {
+    const faint = this.marks.faintMarks();
+    if (faint.length < 1) return [];
+    this.camera.version();
+    const scene = this.camera.sceneMatrix();
+    const layout = this.camera.layout;
+    if (!scene || !layout) return [];
+    const shown: FaintMarkOnScreen[] = [];
+    for (const { owner, mark, pressable, middle } of faint) {
+      if (drawnScaleAt(scene, middle.x, middle.y, middle.z) <= 0) continue;
+      const page = pageOfTablePoint(scene, middle.x, middle.y, middle.z);
+      shown.push({
+        owner,
+        mark,
+        icon: pressable ? 'touch_app' : 'visibility_off',
+        left: page.x - layout.left,
+        top: page.y - layout.top,
+      });
+    }
+    return shown;
+  });
+
+  /** Presses the switch of the thing a faint mark stands for. */
+  protected pressFaint(owner: string, event: MouseEvent): void {
+    event.stopPropagation();
+    this.faintPresses.entryOf(owner)?.press(event);
+  }
+
+  /** Opens the menu of the thing a faint mark stands for. */
+  protected openFaintMenu(owner: string, event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.faintPresses.entryOf(owner)?.openMenu();
+  }
 
   protected readonly onScreen = computed<readonly MarkOnScreen[]>(() => {
     const unboxed = this.marks.marks().filter((host) => host.middle !== null && host.whole !== null);

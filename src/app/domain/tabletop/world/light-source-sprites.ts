@@ -1,5 +1,5 @@
 import { SurfaceFrame } from '@axe/domain/tabletop/surface-space';
-import { PagePicture, pointOnFace, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
+import { PagePicture, pictureLook, pointOnFace, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 
 /** The alias a light source is known by. */
 export const LIGHT_SOURCE_KIND = 'light-source';
@@ -46,7 +46,7 @@ export function lightSourceSprites(light: LightSourceLayout): TableWorldSprite[]
       widthPx: picture.widthPx,
       heightPx: picture.heightPx,
       facing: 'eye',
-      look: { kind: 'picture', url: picture.url },
+      look: pictureLook(picture),
       brightness: 1,
       ...(light.lit ? {} : { opacity: PUT_OUT_OPACITY }),
       twoSided: true,

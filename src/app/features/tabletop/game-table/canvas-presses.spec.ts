@@ -377,6 +377,13 @@ describe('handing presses on the canvas to the blocks drawn there', () => {
       expect(pressOn(button).reached).toEqual(['root:mousedown']);
     });
 
+    it('keeps a press on a control on the screen that hangs on no piece, wherever picking says it lands', () => {
+      const button = document.createElement('button');
+      hud.appendChild(button);
+      expect(pressOn(button).reached).toEqual(['root:mousedown']);
+      expect(pressOn(button, 'click').reached).toEqual(['root:click']);
+    });
+
     describe('as a sheet laid on the floor, under what is drawn over it', () => {
       const openMenu = vi.fn();
 

@@ -5,23 +5,38 @@ import { TableCameraService } from '@axe/application/tabletop/table-camera.servi
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
 import { BlockFacePlane } from '@axe/domain/tabletop/board-switch/block-face';
 import { tableSceneMatrix } from '@axe/domain/tabletop/camera/table-camera';
-import { FaceMark, HostMarks, SwitchMarksService } from '@axe/features/tabletop/board-switch/switch-marks.service';
+import { FaintPressService } from '@axe/features/tabletop/board-switch/faint-press.service';
+import {
+  FaceMark,
+  FaintMark,
+  HostMarks,
+  SwitchMarksService,
+} from '@axe/features/tabletop/board-switch/switch-marks.service';
 import { TableSwitchMarksComponent } from '@axe/features/tabletop/board-switch/table-switch-marks.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('TableSwitchMarksComponent', () => {
   const marks = signal<readonly HostMarks[]>([]);
+  const faintMarks = signal<readonly FaintMark[]>([]);
+  let press: ReturnType<typeof vi.fn>;
+  let openMenu: ReturnType<typeof vi.fn>;
+  let entryOf: ReturnType<typeof vi.fn>;
   const scene = signal<Matrix3D | null>(new Matrix3D());
   let placed: [HTMLElement, HudAnchor][];
 
   beforeEach(() => {
     marks.set([]);
+    faintMarks.set([]);
+    press = vi.fn();
+    openMenu = vi.fn();
+    entryOf = vi.fn(() => ({ element: null, press, openMenu }));
     scene.set(new Matrix3D());
     placed = [];
     TestBed.configureTestingModule({
       providers: [
         ...TEST_PROVIDERS,
-        { provide: SwitchMarksService, useValue: { marks } },
+        { provide: SwitchMarksService, useValue: { marks, faintMarks } },
+        { provide: FaintPressService, useValue: { entryOf } },
         {
           provide: TableCameraService,
           useValue: {
@@ -199,5 +214,50 @@ describe('TableSwitchMarksComponent', () => {
     ]);
 
     expect(chips(render())).toEqual([]);
+  });
+
+  describe('the faint mark of a thing put out of sight', () => {
+    function faintAt(pressable: boolean): FaintMark {
+      return {
+        owner: 'ruler',
+        mark: { id: 'lever', label: '目盛りのレバー', faded: false },
+        pressable,
+        middle: { x: 150, y: 90, z: 0 },
+      };
+    }
+
+    it('is a button at the middle of the thing, which presses its switch on a click and opens its menu on a right click', () => {
+      faintMarks.set([faintAt(true)]);
+
+      const root = render();
+      const button = root.querySelector<HTMLButtonElement>('[data-testid="faint-mark"]')!;
+      const click = new MouseEvent('click', { bubbles: true });
+      button.dispatchEvent(click);
+      const right = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      button.dispatchEvent(right);
+
+      expect(button.textContent).toContain('touch_app');
+      expect(button.textContent).toContain('目盛りのレバー');
+      expect([button.style.left, button.style.top]).toEqual(['140px', '70px']);
+      expect(entryOf).toHaveBeenCalledWith('ruler');
+      expect(press).toHaveBeenCalledWith(click);
+      expect(openMenu).toHaveBeenCalledTimes(1);
+      expect(right.defaultPrevented).toBe(true);
+    });
+
+    it('shows a closed eye where the thing carries no switch to press', () => {
+      faintMarks.set([faintAt(false)]);
+
+      expect(render().querySelector('[data-testid="faint-mark"]')!.textContent).toContain('visibility_off');
+    });
+
+    it('is drawn for none behind the eye', () => {
+      const behind = new Matrix3D();
+      behind.m44 = -1;
+      scene.set(behind);
+      faintMarks.set([faintAt(true)]);
+
+      expect(render().querySelector('[data-testid="faint-mark"]')).toBeNull();
+    });
   });
 });

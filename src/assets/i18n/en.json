@@ -7260,6 +7260,7 @@
     "boardSwitch": {
       "panelTitle": "Switch - {{name}}",
       "unlabeled": "Switch",
+      "faintMark": "Hidden thing",
       "onFace": "{{label}} ({{face}})",
       "face": {
         "top": "top face",

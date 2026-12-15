@@ -10,7 +10,9 @@ import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { cellsOfRect } from '@axe/domain/tabletop/board-switch/switch-reach';
 import { cellColRow, CellGrid, cellIndexAt, cellIndexOf, forEachCellInBox } from '@axe/domain/tabletop/fog/cell-grid';
 import { placedCentreOf, PlacedThing } from '@axe/domain/tabletop/move/piece-on-grid';
+import { RangeArea } from '@axe/domain/tabletop/range';
 import { Vec3 } from '@axe/domain/tabletop/surface-space';
+import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -125,6 +127,22 @@ export function middleCellOf(grid: CellGrid, cells: ReadonlySet<number>): number
 export function switchHostMiddleOf(thing: SwitchHostPlace & { readonly posZ?: number }, gridSize: number): Vec3 {
   const middle = placedCentreOf(thing, gridSize);
   return { x: middle.x, y: middle.y, z: Number(thing.posZ) || 0 };
+}
+
+/**
+ * Where the mark of a thing put out of sight that is drawn by no shape of its own hangs for a seat
+ * shown it faint: a ruler's halfway between its ends, a range's where it stands as high as it floats,
+ * and anything else's at its middle ({@link switchHostMiddleOf}).
+ */
+export function concealedMarkMiddleOf(thing: TabletopObject, gridSize: number): Vec3 {
+  const line = thing instanceof TableRuler ? thing.rulerLine : null;
+  if (line) {
+    return { x: (line.from.x + line.to.x) / 2, y: (line.from.y + line.to.y) / 2, z: (line.from.z + line.to.z) / 2 };
+  }
+  if (thing instanceof RangeArea) {
+    return { x: thing.location.x, y: thing.location.y, z: (Number(thing.posZ) || 0) + thing.altitude * gridSize };
+  }
+  return switchHostMiddleOf(thing, gridSize);
 }
 
 /**

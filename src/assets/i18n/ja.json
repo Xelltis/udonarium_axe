@@ -7260,6 +7260,7 @@
     "boardSwitch": {
       "panelTitle": "スイッチ - {{name}}",
       "unlabeled": "スイッチ",
+      "faintMark": "伏せた物",
       "onFace": "{{label}}（{{face}}）",
       "face": {
         "top": "上の面",

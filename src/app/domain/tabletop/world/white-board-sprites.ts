@@ -1,6 +1,6 @@
 import { clamp01 } from '@axe/core/util/clamp';
 import { SurfaceFrame } from '@axe/domain/tabletop/surface-space';
-import { PagePicture, pointOnFace, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
+import { PagePicture, pictureLook, pointOnFace, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 
 /** The alias a white board is known by. */
 export const WHITE_BOARD_KIND = 'white-board';
@@ -48,7 +48,7 @@ export function whiteBoardSprites(board: WhiteBoardLayout): TableWorldSprite[] {
     ...side,
     id: `${board.id}#face`,
     facing: { across: board.frame.u, down: board.frame.v },
-    look: { kind: 'picture', url: picture.url },
+    look: pictureLook(picture),
   };
   const opacity = clamp01(board.opacity);
   if (!(opacity > 0)) return [face];

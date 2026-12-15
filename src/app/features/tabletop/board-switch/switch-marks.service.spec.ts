@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -11,6 +12,8 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { defaultSwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { RangeArea } from '@axe/domain/tabletop/range';
+import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -174,5 +177,63 @@ describe('SwitchMarksService', () => {
     PeerCursor.myCursor.role = PeerRole.Player;
     touch(PeerCursor.myCursor.identifier);
     expect(marks()).toEqual([]);
+  });
+
+  describe('the faint marks of what is put out of sight', () => {
+    function faintMarks() {
+      return TestBed.inject(SwitchMarksService).faintMarks();
+    }
+
+    function rangeAt(x: number, y: number, solid: boolean): RangeArea {
+      const range = RangeArea.create('射程', 1, 2, 0.5);
+      range.type = 'CIRCLE';
+      range.solidKind = solid ? 'sphere' : '';
+      range.location = { name: 'table', x, y };
+      return range;
+    }
+
+    it('marks a ruler, an effect and a range standing up at their middles, and a flat range not', async () => {
+      const ruler = TableRuler.create('物差し', { from: { x: 100, y: 100, z: 0 }, to: { x: 300, y: 100, z: 0 } });
+      const lever = hang(ruler, '目盛りのレバー');
+      const field = new EffectField();
+      field.initialize();
+      field.location = { name: 'table', x: 400, y: 400 };
+      const standing = rangeAt(200, 300, true);
+      const flat = rangeAt(500, 300, false);
+      const concealment = TestBed.inject(ConcealmentService);
+      for (const thing of [ruler, field, standing, flat]) concealment.conceal(thing);
+      await Promise.resolve();
+
+      const marked = new Map(faintMarks().map((mark) => [mark.owner, mark]));
+
+      expect(marked.get(ruler.identifier)).toEqual({
+        owner: ruler.identifier,
+        mark: { id: lever.identifier, label: '目盛りのレバー', faded: false },
+        pressable: true,
+        middle: { x: 200, y: 100, z: 0 },
+      });
+      expect(marked.get(field.identifier)).toMatchObject({
+        mark: { label: 'feature.boardSwitch.faintMark' },
+        pressable: false,
+      });
+      expect(marked.get(standing.identifier)).toMatchObject({ mark: { label: '射程' }, middle: { x: 200, y: 300 } });
+      expect(marked.has(flat.identifier)).toBe(false);
+      expect(marks()).toEqual([]);
+    });
+
+    it('shows none to a player it is not drawn for, nor while the seat hides what is out of sight', async () => {
+      const ruler = TableRuler.create('物差し', { from: { x: 100, y: 100, z: 0 }, to: { x: 300, y: 100, z: 0 } });
+      TestBed.inject(ConcealmentService).conceal(ruler);
+      await Promise.resolve();
+      expect(faintMarks()).toHaveLength(1);
+
+      TestBed.inject(PieceOverlayPreferenceService).toggleFaintConcealed();
+      expect(faintMarks()).toEqual([]);
+      TestBed.inject(PieceOverlayPreferenceService).toggleFaintConcealed();
+
+      PeerCursor.myCursor.role = PeerRole.Player;
+      touch(PeerCursor.myCursor.identifier);
+      expect(faintMarks()).toEqual([]);
+    });
   });
 });

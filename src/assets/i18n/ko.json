@@ -7685,6 +7685,7 @@
     "boardSwitch": {
       "panelTitle": "스위치 - {{name}}",
       "unlabeled": "스위치",
+      "faintMark": "숨긴 것",
       "onFace": "{{label}}（{{face}}）",
       "face": {
         "top": "윗면",

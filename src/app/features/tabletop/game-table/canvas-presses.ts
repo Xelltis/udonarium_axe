@@ -67,9 +67,10 @@ export interface CanvasPressRoutes {
  * boxes of its parts take in more than the piece: a press on one is picked too, and handed to what
  * it lands on, or to the table where it lands on nothing. A press on a label of the piece that lands
  * on something else drawn, as a name hanging over the piece behind, is handed to that; one that lands
- * on nothing is the piece's own, as is a press on a control of it and one a script sends to it, which
- * is aimed at it rather than at a point. A press on the box of a sheet laid on the floor that lands on
- * a block drawn with others is handed to the table too (see {@link SHEET_BOX}).
+ * on nothing is the piece's own, as is one a script sends to it, which is aimed at it rather than at a
+ * point. A press on a control on the screen is the control's own, whether or not it hangs on a piece,
+ * as the faint mark of a thing put out of sight is. A press on the box of a sheet laid on the floor
+ * that lands on a block drawn with others is handed to the table too (see {@link SHEET_BOX}).
  */
 export function handCanvasPressesOn(root: HTMLElement, routes: CanvasPressRoutes): () => void {
   const handed = new WeakSet<Event>();
@@ -82,7 +83,7 @@ export function handCanvasPressesOn(root: HTMLElement, routes: CanvasPressRoutes
     const onScreen = !aimed && target?.closest(HUD) ? target : null;
     const boxed = onScreen?.matches('[data-part], [data-hud-box]') ? onScreen : null;
     const label = !boxed && onScreen && !onScreen.closest(HUD_CONTROLS) ? onScreen : null;
-    if (!boxed && !label && target?.closest('[data-object-id], white-board')) return;
+    if (!boxed && !label && (onScreen || target?.closest('[data-object-id], white-board'))) return;
     const point = samePress(pointOf(event as MouseEvent | TouchEvent), event.type, pressedAt);
     if (!point) return;
     const picked = routes.pickAt(point.x, point.y);
