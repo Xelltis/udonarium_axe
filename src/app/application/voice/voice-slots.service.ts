@@ -25,4 +25,9 @@ export class VoiceSlotsService {
   readonly chatTabMark = signal<Type<unknown> | null>(null);
   /** Drawn under the replay's player: how loud the board's playback sounds, the call's voices in it among the rest. */
   readonly replaySound = signal<Type<unknown> | null>(null);
+  /**
+   * Drawn in the replay video's panel, given the recording (`recordingId`) and whether the video keeps
+   * the day's own pace (`recorded`): whether the voices of the call go into the video, and whose.
+   */
+  readonly replayVideoVoices = signal<Type<unknown> | null>(null);
 }

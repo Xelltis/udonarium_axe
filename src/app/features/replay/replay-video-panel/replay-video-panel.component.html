@@ -142,6 +142,11 @@
         <input type="checkbox" [checked]="settings.withMusic()" (change)="toggleMusic()" />
         {{ 'feature.replay.video.withMusic' | transloco }}
       </label>
+      @if (voiceSlots.replayVideoVoices(); as videoVoices) {
+        @if (recordingId(); as id) {
+          <ng-container *ngComponentOutlet="videoVoices; inputs: { recordingId: id, recorded: isRecordedPace() }" />
+        }
+      }
 
       @if (failure(); as reason) {
         <span class="rounded-ui-sm bg-ui-danger-soft text-ui-danger px-1.5 py-1 text-[0.7rem] leading-normal">

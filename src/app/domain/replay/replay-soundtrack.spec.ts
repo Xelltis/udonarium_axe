@@ -1,6 +1,7 @@
 import { PUBLIC_VISIBILITY, type ReplayEvent, ReplayEventKind } from '@axe/domain/replay/replay-event';
 import {
   buildReplaySoundtrack,
+  clipReplaySoundtrack,
   collectSoundtrackAssetIds,
   EMPTY_REPLAY_SOUNDTRACK,
   hasReplaySound,
@@ -291,5 +292,46 @@ describe('collectSoundtrackAssetIds() / hasReplaySound()', () => {
   it('says whether there is anything to sound', () => {
     expect(hasReplaySound(track)).toBe(true);
     expect(hasReplaySound(EMPTY_REPLAY_SOUNDTRACK)).toBe(false);
+  });
+
+  it('counts the voices of the call as sound, though they are none of the room’s sounds', () => {
+    const voices = {
+      ...EMPTY_REPLAY_SOUNDTRACK,
+      voices: [{ pieceId: 1, startMs: 0, offsetMs: 0, durationMs: 1_000, gain: 1, space: '' }],
+      totalMs: 5_000,
+    };
+
+    expect(hasReplaySound(voices)).toBe(true);
+    expect(collectSoundtrackAssetIds(voices)).toEqual([]);
+  });
+});
+
+describe('clipReplaySoundtrack()', () => {
+  it('ends the voices at the shorter length, dropping those that start after it', () => {
+    const voice = (startMs: number) => ({
+      pieceId: startMs,
+      startMs,
+      offsetMs: 0,
+      durationMs: 2_000,
+      gain: 1,
+      space: '',
+    });
+    const clipped = clipReplaySoundtrack(
+      { effects: [], music: [], voices: [voice(0), voice(3_000), voice(5_000)], totalMs: 10_000 },
+      4_000
+    );
+
+    expect(clipped.voices?.map((cue) => [cue.startMs, cue.durationMs])).toEqual([
+      [0, 2_000],
+      [3_000, 1_000],
+    ]);
+  });
+
+  it('leaves a soundtrack without voices without them', () => {
+    expect(clipReplaySoundtrack({ effects: [], music: [], totalMs: 10_000 }, 4_000)).toEqual({
+      effects: [],
+      music: [],
+      totalMs: 4_000,
+    });
   });
 });

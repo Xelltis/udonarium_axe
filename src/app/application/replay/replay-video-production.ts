@@ -69,6 +69,8 @@ export interface ReplayVideoProductionInput {
   measureWith: (font: string) => ReplayTextMeasure;
   /** Told whenever a picture becomes ready, so a preview can draw again. */
   onImageLoaded?: () => void;
+  /** At the day's own pace, how long the voices that go in take between two moments of the day. */
+  heardMsOf?: (fromT: number, toT: number) => number;
   /** The timeline already laid out, as a worker is handed it; laid out afresh when absent. */
   timeline?: ReplayVideoTimeline;
   /**
@@ -143,6 +145,7 @@ export class ReplayVideoProduction {
         readingSpeed: input.readingSpeed,
         tabs: input.tabs,
         opening: input.opening,
+        heardMsOf: input.heardMsOf,
         ...lookupsOf(input.manifest, input.base),
       });
     this.boards.set(0, input.base);

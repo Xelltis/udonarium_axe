@@ -6,6 +6,7 @@ import {
   type ReplayVideoSettings,
   ReplayVideoStudioService,
 } from '@axe/application/replay/replay-video-studio.service';
+import type { ReplayVideoVoices } from '@axe/application/replay/replay-video-voices';
 import { encodeReplayVideoInWorker } from '@axe/application/replay/replay-video-worker-client';
 import { Logger } from '@axe/core/logging/logger';
 import type { VideoSoundSource } from '@axe/core/media/video-encoder';
@@ -32,6 +33,8 @@ export interface ReplayVideoJob {
   settings: ReplayVideoSettings;
   fps: number;
   sound: ReplaySoundChoice;
+  /** The voices of the call that go in, those of the recording alone; none when absent. */
+  voices?: ReplayVideoVoices | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -112,7 +115,8 @@ export class ReplayVideoService {
 
       const frameCount = Math.max(1, Math.round((made.durationMs / 1000) * job.fps));
       this._total.set(frameCount);
-      const audio = await this.soundOf(job.recording.events, made.timeline, job.sound);
+      const voices = job.voices?.recordingId === job.recording.id ? job.voices : null;
+      const audio = await this.soundOf(job.recording.events, made.timeline, job.sound, voices);
       if (audio === false) {
         this._failure.set('sound');
         return false;
@@ -188,28 +192,37 @@ export class ReplayVideoService {
   }
 
   /**
-   * The mixed sound of a video: null for a silent one, whether chosen or with nothing to play, and
-   * false when there was sound to mix and it could not be.
+   * The mixed sound of a video, the voices of the call placed by the moments of the day the timeline
+   * held them for: null for a silent one, whether chosen or with nothing to play, and false when
+   * there was sound to mix and it could not be.
    */
   private async soundOf(
     events: readonly ReplayEvent[],
     timeline: ReplayVideoTimeline,
-    choice: ReplaySoundChoice = DEFAULT_REPLAY_SOUND_CHOICE
+    choice: ReplaySoundChoice = DEFAULT_REPLAY_SOUND_CHOICE,
+    voices: ReplayVideoVoices | null = null
   ): Promise<VideoSoundSource | null | false> {
-    const soundtrack = clipReplaySoundtrack(buildReplaySoundtrack(events, timeline, choice), timeline.totalMs);
+    const built = buildReplaySoundtrack(events, timeline, choice);
+    const voiceCues = voices?.cuesOf(timeline.heard ?? []) ?? [];
+    const withVoices = voiceCues.length > 0 ? { ...built, voices: voiceCues, totalMs: timeline.totalMs } : built;
+    const soundtrack = clipReplaySoundtrack(withVoices, timeline.totalMs);
     if (!hasReplaySound(soundtrack)) return null;
     try {
-      return await this.mixer.mix(soundtrack, async (identifier) => {
-        const audio = this.audioStorage.get(identifier);
-        if (!audio) {
-          Logger.warn('[ReplayVideo] この音はこのブラウザに残っていません', identifier);
+      return await this.mixer.mix(
+        soundtrack,
+        async (identifier) => {
+          const audio = this.audioStorage.get(identifier);
+          if (!audio) {
+            Logger.warn('[ReplayVideo] この音はこのブラウザに残っていません', identifier);
+            return null;
+          }
+          if (audio.blob) return await audio.blob.arrayBuffer();
+          if (audio.url.length > 0) return await (await fetch(audio.url)).arrayBuffer();
+          Logger.warn('[ReplayVideo] 音の中身がありません', identifier);
           return null;
-        }
-        if (audio.blob) return await audio.blob.arrayBuffer();
-        if (audio.url.length > 0) return await (await fetch(audio.url)).arrayBuffer();
-        Logger.warn('[ReplayVideo] 音の中身がありません', identifier);
-        return null;
-      });
+        },
+        voices?.mixing ?? null
+      );
     } catch (reason) {
       Logger.warn('[ReplayVideo] 音を作れませんでした', reason);
       return false;

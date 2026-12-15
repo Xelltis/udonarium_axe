@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import type { SupportedLang } from '@axe/application/i18n/transloco.config';
 import { ReplayVideoAudience, type ReplayVideoSettings } from '@axe/application/replay/replay-video-studio.service';
+import { ReplayVideoVoicesService } from '@axe/application/replay/replay-video-voices';
 import { ReplayVideoPacing, ReplayVideoStyle } from '@axe/domain/replay/video/replay-video-timeline';
 
 /** The sizes a video can be made at, as YouTube lists them. */
@@ -21,11 +22,13 @@ export const REPLAY_PREVIEW_SIZE = { width: 1280, height: 720 } as const;
  * The choices a replay video is made with, shared by the preview and the export so the preview
  * shows the video that will be written.
  *
- * A video is made for the public by default, in the language the interface is in.
+ * A video is made for the public by default, in the language the interface is in. The voices of the
+ * call go in as the call's part of the panel chooses them, at the day's own pace alone.
  */
 @Injectable({ providedIn: 'root' })
 export class ReplayVideoSettingsService {
   private readonly language = inject(LanguageService);
+  private readonly chosenVoices = inject(ReplayVideoVoicesService).chosen;
 
   readonly style = signal<ReplayVideoStyle>(ReplayVideoStyle.Novel);
   readonly audience = signal<ReplayVideoAudience>(ReplayVideoAudience.Public);
@@ -38,6 +41,8 @@ export class ReplayVideoSettingsService {
   readonly withOpening = signal(true);
   readonly withEffects = signal(true);
   readonly withMusic = signal(true);
+  /** The voices of the call that go into the video, which they do only at the day's own pace. */
+  readonly voices = computed(() => (this.pacing() === ReplayVideoPacing.Recorded ? this.chosenVoices() : null));
 
   /** Chooses the language of the video. */
   setLang(lang: SupportedLang): void {
@@ -46,6 +51,7 @@ export class ReplayVideoSettingsService {
 
   /** The settings a video is made with at a size. */
   settingsAt(size: { width: number; height: number }): ReplayVideoSettings {
+    const voices = this.voices();
     return {
       style: this.style(),
       audience: this.audience(),
@@ -56,6 +62,7 @@ export class ReplayVideoSettingsService {
       readingSpeed: this.readingSpeed(),
       tabs: null,
       withOpening: this.withOpening(),
+      ...(voices ? { heardMsOf: (fromT: number, toT: number) => voices.heardMsOf(fromT, toT) } : {}),
     };
   }
 }

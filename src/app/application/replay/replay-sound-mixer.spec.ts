@@ -1,9 +1,11 @@
 import {
   isSoundMixingSupported,
   mixReplaySoundtrack,
+  REPLAY_DECODED_SOUND_BUDGET_BYTES,
   REPLAY_LIMIT_DB,
+  type ReplayVoiceMixing,
 } from '@axe/application/replay/replay-sound-mixer';
-import type { ReplaySoundtrack } from '@axe/domain/replay/replay-soundtrack';
+import type { ReplaySoundtrack, ReplayVoiceCue } from '@axe/domain/replay/replay-soundtrack';
 import { BorrowedGlobals } from '@axe/testing/borrowed-globals';
 
 const globals = globalThis as unknown as Record<string, unknown>;
@@ -327,3 +329,81 @@ function ase(startMs = 0) {
 function abgm(startMs: number, endMs: number, offsetMs: number) {
   return { audioIdentifier: 'bgm-1', startMs, endMs, offsetMs, gain: 0.45, fadeMs: 600 };
 }
+
+describe('mixing the voices of the call', () => {
+  const borrowed = new BorrowedGlobals();
+  let spaced: string[];
+
+  function voice(pieceId: number, startMs: number, durationMs: number, offsetMs = 0, space = ''): ReplayVoiceCue {
+    return { pieceId, startMs, offsetMs, durationMs, gain: 1, space };
+  }
+
+  function mixing(tails: Record<string, number> = {}): ReplayVoiceMixing {
+    return {
+      read: async (pieceId) => new TextEncoder().encode(`voice-${pieceId}`).buffer as ArrayBuffer,
+      tailOf: (space) => tails[space] ?? 0,
+      spaceOf: async (_context, space, output) => {
+        spaced.push(space);
+        return output;
+      },
+    };
+  }
+
+  function mixVoices(soundtrack: ReplaySoundtrack, voices: ReplayVoiceMixing | null) {
+    return mixReplaySoundtrack(soundtrack, read, REPLAY_DECODED_SOUND_BUDGET_BYTES, voices);
+  }
+
+  beforeEach(() => {
+    started = [];
+    decoded = [];
+    decodeFails = [];
+    spaced = [];
+    lastGain = 1;
+    limiter = null;
+    compressor = null;
+    borrowed.lend('OfflineAudioContext', FakeOfflineAudioContext);
+  });
+
+  afterEach(() => {
+    borrowed.giveBack();
+  });
+
+  it('plays none of the voices without the means to read them', async () => {
+    expect(await mixVoices(track({ voices: [voice(3, 0, 1_000)] }), null)).toBeNull();
+  });
+
+  it('reads a voice only as a stretch of the mix wants it, and places it from where it starts', async () => {
+    const mixed = await mixVoices(track({ voices: [voice(3, 2_500, 1_000, 400)] }), mixing());
+    expect(decoded).toEqual([]);
+
+    await mixed!.read(0, 48_000);
+    expect(decoded).toEqual([]);
+
+    await mixed!.read(2 * 48_000, 48_000);
+    expect(decoded).toEqual(['voice-3']);
+    expect(started).toEqual([{ buffer: 'voice-3', startedAt: 1.5, offset: 0.4, duration: 1, loop: false, gain: 1 }]);
+  });
+
+  it('picks a voice up in a later stretch from where it had got to', async () => {
+    const mixed = await mixVoices(track({ voices: [voice(3, 2_500, 1_000, 400)] }), mixing());
+
+    await mixed!.read(4 * 48_000, 48_000);
+
+    expect(started).toEqual([{ buffer: 'voice-3', startedAt: 0, offset: 0.9, duration: 0.5, loop: false, gain: 1 }]);
+  });
+
+  it('rings each voice in its space, rendering as much before a stretch as the longest space rings on', async () => {
+    const mixed = await mixVoices(
+      track({ totalMs: 20_000, voices: [voice(1, 8_000, 1_000, 0, 'chapel'), voice(2, 8_500, 500)] }),
+      mixing({ chapel: 4.5 })
+    );
+
+    await mixed!.read(10 * 48_000, 48_000);
+
+    expect(spaced).toEqual(['chapel', '']);
+    expect(started.map((source) => [source.buffer, source.startedAt])).toEqual([
+      ['voice-1', 2.5],
+      ['voice-2', 3],
+    ]);
+  });
+});

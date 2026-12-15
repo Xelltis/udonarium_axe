@@ -1,3 +1,6 @@
+import type { ReplayVoiceCue } from '@axe/domain/replay/replay-soundtrack';
+import type { ReplayHeardSpan } from '@axe/domain/replay/video/replay-video-timeline';
+
 /** What the plan of a recording's voices reads of each piece of them. */
 export interface ReplayVoiceSpan {
   readonly id: number;
@@ -83,6 +86,29 @@ export function planReplayVoices(
     durationMs: end - start,
   }));
   return { lengthMs, parts };
+}
+
+/**
+ * The voices of a video placed on its clock: in each stretch of it, those heard between the moments
+ * of the day it carries, found by `piecesOf` and laid out as `planReplayVoices` lays them, from where
+ * the stretch starts.
+ */
+export function replayVoiceCuesOf(
+  spans: readonly ReplayHeardSpan[],
+  piecesOf: (fromT: number, toT: number) => readonly ReplayVoiceSpan[],
+  pauseMs: number,
+  gain: number
+): ReplayVoiceCue[] {
+  return spans.flatMap((span) =>
+    planReplayVoices(piecesOf(span.fromT, span.toT), span.fromT, span.toT, pauseMs).parts.map((part) => ({
+      pieceId: part.pieceId,
+      startMs: span.startMs + part.atMs,
+      offsetMs: part.offsetMs,
+      durationMs: part.durationMs,
+      gain,
+      space: part.space,
+    }))
+  );
 }
 
 /** What the list of people a recording's voices hold reads of each piece. */

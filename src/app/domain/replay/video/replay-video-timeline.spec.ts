@@ -605,6 +605,39 @@ describe('laying a recording out as a video', () => {
       expect(timeline.segments[0].durationMs).toBe(3_000);
     });
 
+    it('holds each stretch as long as the voices of the moments of the day it carries, at the day’s own pace', () => {
+      const first = { ...say('やあ'), t: 1_000 };
+      const second = { ...say('どうも'), t: 61_000 };
+      const asked: [number, number][] = [];
+      const heardMsOf = (fromT: number, toT: number) => {
+        asked.push([fromT, toT]);
+        return fromT === 1_000 ? 20_000 : 12_000;
+      };
+      const timeline = buildReplayVideoTimeline(
+        [first, second],
+        options({ pacing: ReplayVideoPacing.Recorded, heardMsOf })
+      );
+
+      expect(asked).toEqual([
+        [1_000, 61_000],
+        [61_000, Number.POSITIVE_INFINITY],
+      ]);
+      expect(timeline.segments.map((segment) => segment.durationMs)).toEqual([20_000, 12_000]);
+      expect(timeline.heard).toEqual([
+        { startMs: 0, fromT: 1_000, toT: 61_000 },
+        { startMs: 20_000, fromT: 61_000, toT: Number.POSITIVE_INFINITY },
+      ]);
+    });
+
+    it('holds nothing for the voices at the reading pace', () => {
+      const heardMsOf = vi.fn(() => 20_000);
+      const timeline = buildReplayVideoTimeline([say('やあ'), say('どうも')], options({ heardMsOf }));
+
+      expect(heardMsOf).not.toHaveBeenCalled();
+      expect(timeline.heard).toBeUndefined();
+      expect(timeline.segments[0].durationMs).toBeLessThan(20_000);
+    });
+
     it('gives every event the moment it falls at, for the sound', () => {
       const events = [say('やあ'), event(ReplayEventKind.MediaBgm, { isPlaying: true }), say('どうも')];
       const timeline = buildReplayVideoTimeline(events, options());

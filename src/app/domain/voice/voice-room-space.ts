@@ -33,3 +33,14 @@ export function voiceRoomChainOf(space: VoiceRoomSpace): VoiceChainPlan {
       return { ...PLAIN_CHAIN, reverb: SPACE_REVERBS[space] };
   }
 }
+
+/** How far down an echo has died once it is no longer heard: 60 dB, as a reverb's length is told. */
+const ECHO_GONE = 0.001;
+
+/** How long a space goes on ringing after a voice in it ends, in seconds; 0 for none. */
+export function voiceRoomTailOf(space: VoiceRoomSpace): number {
+  const plan = voiceRoomChainOf(space);
+  const reverb = plan.reverb?.seconds ?? 0;
+  const echo = plan.echo ? plan.echo.delay * Math.ceil(Math.log(ECHO_GONE) / Math.log(plan.echo.feedback)) : 0;
+  return Math.max(reverb, echo);
+}

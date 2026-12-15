@@ -5,6 +5,7 @@ import { VoiceReplayRecorderService } from '@axe/application/voice/voice-replay-
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { VoiceTranscriptionService } from '@axe/application/voice/voice-transcription.service';
 import { Network } from '@axe/core/network/network';
+import { ReplayVideoVoicesComponent } from '@axe/features/voice/replay-video-voices/replay-video-voices.component';
 import { ReplayVoiceSoundComponent } from '@axe/features/voice/replay-voice-sound/replay-voice-sound.component';
 import { VoiceBadgeComponent } from '@axe/features/voice/voice-badge/voice-badge.component';
 import { VoiceChatChipComponent } from '@axe/features/voice/voice-chat-chip/voice-chat-chip.component';
@@ -20,7 +21,7 @@ import { TranslocoService } from '@jsverse/transloco';
  * Starts the voice call beside the room, in a build that carries it: its words, the way its voices
  * travel in whichever room the page is in, the key held to talk, the panel closed in a room that
  * carries no call, the speech sent to a room server's transcription, the voices taken down with a
- * recording, thrown away with it and played back along with its board, and its marks in the screens every build has (see
+ * recording, thrown away with it, played back along with its board and put into its videos, and its marks in the screens every build has (see
  * `VoiceSlotsService`). Hands back the badge to draw at the top right of the screen, from which the
  * rest of the call is reached.
  */
@@ -38,5 +39,6 @@ export function startVoiceCall(injector: Injector): Type<unknown> {
   slots.chatVoice.set(VoiceChatChipComponent);
   slots.chatTabMark.set(VoiceTabMarkComponent);
   slots.replaySound.set(ReplayVoiceSoundComponent);
+  slots.replayVideoVoices.set(ReplayVideoVoicesComponent);
   return VoiceBadgeComponent;
 }
