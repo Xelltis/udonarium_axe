@@ -15,7 +15,7 @@
  * hello at another version is refused with protocol-mismatch. Each time it is raised, whether the
  * version before it goes on SPOKEN_PROTOCOL_VERSIONS is decided by hand.
  */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 
 /**
  * The versions this client says hello at, newest first: PROTOCOL_VERSION, then the older ones it may
@@ -28,8 +28,11 @@ export const PROTOCOL_VERSION = 9;
  * at is in SERVER_FEATURE_VERSIONS (`protocol-versions`), and is kept from the reader there.
  *
  * None is on: version 9 added envelopes (the voice call in the welcome and the asset token, and the
- * room's transcription asked for and told of), so a server of 8 or older is met by no version here,
- * and this client goes out together with the room server of 9.
+ * room's transcription asked for and told of), so a server of 8 or older is met by no version here.
+ * Version 10 changed only what the server shows, but a server of 9 hands a light, a white board, an
+ * ambience, a range, a ruler, an effect left standing or a loose card the master put out of sight to
+ * every seat whole, so 9 is not on either, and this client goes out together with the room server
+ * of 10.
  */
 export const SPOKEN_PROTOCOL_VERSIONS: readonly number[] = [PROTOCOL_VERSION];
 
