@@ -1,3 +1,4 @@
+import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger } from '@axe/core/logging/logger';
 import { readBackendUrl } from '@axe/core/network/backend-url';
 import {
@@ -57,9 +58,12 @@ import {
   ServerMessage,
   ServerRole,
   SPOKEN_PROTOCOL_VERSIONS,
+  VOICE_PATH,
+  VoiceToken,
   WelcomeMessage,
 } from '@axe/core/network/server/server-protocol';
 import {
+  apiUrl,
   createRoom,
   deleteRoom,
   fetchOperatorContact,
@@ -72,6 +76,7 @@ import {
 } from '@axe/core/network/server/server-room-api';
 import { AccessTokenRenewal, AssetTokenRenewal } from '@axe/core/network/server/token-renewal';
 import { WrittenDeletions } from '@axe/core/network/server/written-deletions';
+import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 
 /**
  * How long a member missing from the welcome on getting back in is kept for, before it is taken to
@@ -218,6 +223,18 @@ export class ServerConnection implements Connection {
   private readonly heard = new Map<string, number>();
   /** When the room server last answered seen, by this clock, or null before it has. */
   private heardAnsweredAt: number | null = null;
+  /**
+   * What every request to the room's voice routes carries: the seat's key to them, swapped in as each
+   * fresh one comes with the asset token.
+   */
+  private readonly voiceHeaders = new Headers();
+  /** Whether the room server carries the voice call, as its last welcome said. */
+  private voiceCarried = false;
+  /**
+   * Said each time the seat comes back into the room after it left for good, as after a link that
+   * dropped, the room server having closed whatever its voice pushed and pulled as it left.
+   */
+  private readonly seatRenewed = new EventChannel<void>();
 
   private socket: WebSocket | null = null;
   private welcomed = false;
@@ -701,6 +718,7 @@ export class ServerConnection implements Connection {
         return;
       case 'asset-token':
         this.assetTokenRenewal.take(message.assetToken, message.expiresAt);
+        this.takeVoiceKey(message.voice);
         this.takeRole(message.role, message.keptRole);
         return;
       case 'seen':
@@ -740,6 +758,9 @@ export class ServerConnection implements Connection {
     // pictures and sounds already.
     this.assetTokenRenewal.take(message.assetToken, message.assetTokenExpiresAt);
     this.assetTokenRenewal.start();
+    this.voiceCarried = message.voice != null;
+    if (message.voice) this.takeVoiceKey(message.voice);
+    else this.voiceHeaders.delete('Authorization');
     // A guest's invitation waits for a login; only an account's first visit takes it. A seat
     // watching is welcomed as a guest, but the role the room keeps for it tells it is an account.
     if (message.role !== 'guest' || message.keptRole) this.invite = '';
@@ -755,6 +776,7 @@ export class ServerConnection implements Connection {
     this.me.isOpen = true;
     if (this.everWelcomed) {
       this.callback.onReconnect?.(this.me, cameBack ? 'resumed' : 'recovered');
+      if (!cameBack) this.seatRenewed.emit();
     } else {
       this.everWelcomed = true;
       this.callback.onOpen?.(this.me);
@@ -782,6 +804,30 @@ export class ServerConnection implements Connection {
    */
   private linkMayBeBack(): void {
     if (!this.reconnectScheduler.runNow(SOCKET_KEY)) this.heartbeat.confirm();
+  }
+
+  /** Takes a fresh key to the room's voice routes, for every request to them from now on. */
+  private takeVoiceKey(voice: VoiceToken | undefined): void {
+    if (voice) this.voiceHeaders.set('Authorization', `Bearer ${voice.token}`);
+  }
+
+  /**
+   * The room's voices, carried by the media relay the room server passes the seat's requests on to;
+   * loaded only by builds made with the voice call, and null where the room server carries no call or
+   * the seat is in no room.
+   */
+  openVoice(): Promise<VoiceTransport> | null {
+    if (AXE_EXPERIMENTAL_VOICE) {
+      const room = this.room;
+      if (!room || !this.welcomed || !this.voiceCarried) return null;
+      const voiceRoom = {
+        prefix: apiUrl(this.baseUrl, `/v1/rooms/${encodeURIComponent(room.roomKey)}/${VOICE_PATH}`),
+        headers: this.voiceHeaders,
+        seatRenewed: this.seatRenewed,
+      };
+      return import('@axe/core/network/server/server-voice').then(({ openServerVoice }) => openServerVoice(voiceRoom));
+    }
+    return null;
   }
 
   /**

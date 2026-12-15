@@ -2568,4 +2568,101 @@ describe('ServerConnection', () => {
     expect(FakeWebSocket.instances.length).toBe(0);
     expect(connection.peer.isRoom).toBe(false);
   });
+
+  describe('the voice call', () => {
+    const welcomeWithVoice = (socket: FakeWebSocket, token = 'voice-1') => {
+      socket.accept();
+      socket.deliver({
+        type: 'welcome',
+        protocolVersion: PROTOCOL_VERSION,
+        peerId: connection.peerId,
+        authorityPeerId: AUTHORITY_PEER_ID,
+        role: 'pl',
+        members: [OTHER],
+        serverTime: Date.now(),
+        assetToken: 'asset-1',
+        assetTokenExpiresAt: Date.now() + 15 * 60_000,
+        voice: { token, expiresAt: Date.now() + 15 * 60_000 },
+      });
+    };
+
+    function seatRenewals(): string[] {
+      const renewals: string[] = [];
+      const channel = (connection as unknown as { seatRenewed: { subscribe(listener: () => void): void } }).seatRenewed;
+      channel.subscribe(() => renewals.push('renewed'));
+      return renewals;
+    }
+
+    it('opens no call where the room server carries none', async () => {
+      await enterRoom([OTHER]);
+
+      expect(connection.openVoice()).toBeNull();
+    });
+
+    it('opens the call on the room’s voice routes with the seat’s key, and swaps in each fresh key', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ iceServers: [] }));
+      const socket = await openRoom();
+      welcomeWithVoice(socket);
+      await vi.waitFor(() => expect(calls).toContain('open'));
+
+      const transport = await connection.openVoice();
+
+      expect(transport).not.toBeNull();
+      const [url, init] = fetchSpy.mock.calls[0];
+      expect(url).toBe(`${BASE_URL}/v1/rooms/${ROOM_KEY}/voice/generate-ice-servers`);
+      const headers = init!.headers as Headers;
+      expect(headers.get('Authorization')).toBe('Bearer voice-1');
+      socket.deliver({
+        type: 'asset-token',
+        assetToken: 'asset-2',
+        expiresAt: Date.now() + 15 * 60_000,
+        voice: { token: 'voice-2', expiresAt: Date.now() + 15 * 60_000 },
+      });
+      await vi.waitFor(() => expect(headers.get('Authorization')).toBe('Bearer voice-2'));
+      await transport!.close();
+    });
+
+    it('tells the call the seat came back anew after a link that dropped, and not after one the server asked back', async () => {
+      const socket = await openRoom();
+      welcomeWithVoice(socket);
+      await vi.waitFor(() => expect(calls).toContain('open'));
+      const renewals = seatRenewals();
+
+      socket.close(1012, 'rotate');
+      welcomeWithVoice(latest());
+      await vi.waitFor(() => expect(calls).toContain('reconnect resumed'));
+      expect(renewals).toEqual([]);
+
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      latest().close(1006);
+      vi.advanceTimersByTime(1000);
+      welcomeWithVoice(latest(), 'voice-3');
+      await vi.waitFor(() => expect(calls).toContain('reconnect recovered'));
+
+      expect(renewals).toEqual(['renewed']);
+    });
+
+    it('opens no call once a room server welcomes the seat back without one', async () => {
+      const socket = await openRoom();
+      welcomeWithVoice(socket);
+      await vi.waitFor(() => expect(calls).toContain('open'));
+      socket.close(1012, 'moved');
+
+      latest().accept();
+      latest().deliver({
+        type: 'welcome',
+        protocolVersion: PROTOCOL_VERSION,
+        peerId: connection.peerId,
+        authorityPeerId: AUTHORITY_PEER_ID,
+        role: 'pl',
+        members: [OTHER],
+        serverTime: Date.now(),
+        assetToken: 'asset-1',
+        assetTokenExpiresAt: Date.now() + 15 * 60_000,
+      });
+      await vi.waitFor(() => expect(calls).toContain('reconnect resumed'));
+
+      expect(connection.openVoice()).toBeNull();
+    });
+  });
 });

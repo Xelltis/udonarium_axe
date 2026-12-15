@@ -156,7 +156,8 @@ export interface Connection {
   readonly seenAnsweredAt?: number | null;
   /**
    * Opens the way the voice call's voices travel in the room this seat is in. Only builds made with
-   * the voice call have it; it fails where the seat is in no room.
+   * the voice call have it; it is null where what holds the room carries no call, and fails where the
+   * seat is in no room.
    */
-  openVoice?(): Promise<VoiceTransport>;
+  openVoice?(): Promise<VoiceTransport> | null;
 }
