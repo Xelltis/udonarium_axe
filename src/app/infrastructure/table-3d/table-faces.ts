@@ -236,7 +236,7 @@ export class TableFaces {
     const meshes = new Group();
     for (const [look, { face, shapes }] of byLook) {
       const mesh = new Mesh(mergedFaces(shapes), this.sharedLook(look, face));
-      mesh.castShadow = !face.glass && !face.colour && !face.laidOver;
+      mesh.castShadow = !face.glass && !face.colour && !face.laidOver && !face.faint;
       mesh.receiveShadow = true;
       mesh.renderOrder = BLOCKS_ORDER;
       meshes.add(mesh);

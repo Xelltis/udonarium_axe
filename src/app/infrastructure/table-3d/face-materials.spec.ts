@@ -1,3 +1,4 @@
+import { FAINT_OPACITY } from '@axe/domain/tabletop/world/faint-parts';
 import { type FaceLook, faceMaterialOf, lookOf, pictureOfLook } from '@axe/infrastructure/table-3d/face-materials';
 import { LAYERS_OVER_BOARD } from '@axe/infrastructure/table-3d/floor-order';
 import { BackSide, DoubleSide, FrontSide, type Material, Texture } from 'three/webgpu';
@@ -183,6 +184,28 @@ describe('the materials the faces of a block with no thickness are drawn with', 
     const grid: FaceLook = { pictureUrl: 'grid.png', tilePx: 0, glass: false, laidOver: true };
 
     expect(lookOf({ ...grid, sheet: 'outside' })).toBe(lookOf(grid));
+  });
+});
+
+describe('the materials the faces of a block put out of sight are drawn with', () => {
+  it('draws such a face as faint as a thing put out of sight is drawn, hiding nothing behind it, whatever it wears', () => {
+    for (const face of WEARS) {
+      const whole = made(face);
+      const faint = made({ ...face, faint: true });
+
+      expect(faint.transparent, JSON.stringify(face)).toBe(true);
+      expect(faint.opacity, JSON.stringify(face)).toBeCloseTo(whole.opacity * FAINT_OPACITY, 6);
+      expect(faint.depthWrite, JSON.stringify(face)).toBe(false);
+      expect(faint.side, JSON.stringify(face)).toBe(whole.side);
+      expect(pullOf(faint), JSON.stringify(face)).toEqual(pullOf(whole));
+    }
+  });
+
+  it('shares no material between a faint face and one drawn whole, and keeps the picture it wears', () => {
+    for (const face of WEARS) {
+      expect(lookOf({ ...face, faint: true }), JSON.stringify(face)).not.toBe(lookOf(face));
+      expect(pictureOfLook(lookOf({ ...face, faint: true })), JSON.stringify(face)).toBe(pictureOfLook(lookOf(face)));
+    }
   });
 });
 

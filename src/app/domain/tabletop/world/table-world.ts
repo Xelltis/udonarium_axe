@@ -112,6 +112,8 @@ export interface TableWorldWall {
   readonly gridUvs?: readonly [TableWorldPoint, TableWorldPoint, TableWorldPoint, TableWorldPoint];
   /** How the face is drawn where its block has no thickness; see {@link TableWorldSheet}. */
   readonly sheet?: TableWorldSheet;
+  /** Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see `faintFaces`. */
+  readonly faint?: boolean;
 }
 
 /**
@@ -148,6 +150,8 @@ export interface TableWorldCap {
    * the floor up to its top does, for a renderer to draw it over the floor there.
    */
   readonly onFloor?: boolean;
+  /** Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see `faintFaces`. */
+  readonly faint?: boolean;
 }
 
 /**
@@ -316,6 +320,37 @@ function facesOf(
   coverOf: (terrain: Terrain) => TerrainFogCover | null,
   ground: GroundSurface
 ): Pick<TableWorld, 'walls' | 'caps'> {
+  const blocks = blockFacesOn(table, terrains, pictureOf, coverOf, ground);
+  const tableWalls = firstPersonWorldOf(table, [])
+    .walls.map((wall): TableWorldWall => ({
+      id: wall.id,
+      ax: wall.ax,
+      ay: wall.ay,
+      bx: wall.bx,
+      by: wall.by,
+      basePx: wall.basePx,
+      topPx: wall.topPx,
+      pictureUrl: wall.image ? pictureOf(wall.image) : '',
+      tilePx: wall.tilePx,
+      glass: wall.glass,
+    }))
+    .filter((wall) => wall.pictureUrl !== '');
+  return { walls: [...blocks.walls, ...tableWalls], caps: blocks.caps };
+}
+
+/**
+ * The faces of blocks standing on a table, those on its floor and those put on its own walls, without
+ * the walls: as the blocks are drawn among the faces of the table, or apart, as the blocks put out of
+ * sight are drawn faint where they stood. A block put on a wall the table draws no picture on is not
+ * drawn, as the page does not draw it.
+ */
+export function blockFacesOn(
+  table: GameTable,
+  terrains: readonly Terrain[],
+  pictureOf: (identifier: string) => string,
+  coverOf: (terrain: Terrain) => TerrainFogCover | null,
+  ground: GroundSurface
+): Pick<TableWorld, 'walls' | 'caps'> {
   const gridSize = table.gridSize > 0 ? table.gridSize : 50;
   const blocks = blockFacesOf(terrains, gridSize, table.gridType, pictureOf, coverOf, (terrain) =>
     groundLiftOfBlock(ground, gridSize, terrain)
@@ -332,21 +367,7 @@ function facesOf(
     (surface) => drawnWalls.has(surface),
     pictureOf
   );
-  const tableWalls = firstPersonWorldOf(table, [])
-    .walls.map((wall): TableWorldWall => ({
-      id: wall.id,
-      ax: wall.ax,
-      ay: wall.ay,
-      bx: wall.bx,
-      by: wall.by,
-      basePx: wall.basePx,
-      topPx: wall.topPx,
-      pictureUrl: wall.image ? pictureOf(wall.image) : '',
-      tilePx: wall.tilePx,
-      glass: wall.glass,
-    }))
-    .filter((wall) => wall.pictureUrl !== '');
-  return { walls: [...blocks.walls, ...beams.walls, ...tableWalls], caps: [...blocks.caps, ...beams.caps] };
+  return { walls: [...blocks.walls, ...beams.walls], caps: [...blocks.caps, ...beams.caps] };
 }
 
 /** The box a board's picture is stretched over, and the hexes it is cut to where its cells are hexes. */
