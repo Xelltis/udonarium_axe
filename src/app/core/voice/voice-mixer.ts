@@ -72,6 +72,11 @@ export class VoiceMixer {
     });
   }
 
+  /** The node a voice comes in on, before the volume chosen for it, to take it from as it is; null for none mixed. */
+  sourceOf(key: string): AudioNode | null {
+    return this.voices.get(key)?.source ?? null;
+  }
+
   /** Takes a voice out of the mix and lets its element go. */
   remove(key: string): void {
     const voice = this.voices.get(key);

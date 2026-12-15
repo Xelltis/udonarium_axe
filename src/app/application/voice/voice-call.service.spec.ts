@@ -94,6 +94,10 @@ class FakeMixer {
     return this.voices.has(key) ? (this.meters.get(key) ?? 0) : 0;
   }
 
+  sourceOf(key: string): AudioNode | null {
+    return this.voices.has(key) ? ({ key } as unknown as AudioNode) : null;
+  }
+
   dispose(): void {
     this.voices.clear();
     this.disposed = true;
@@ -924,6 +928,39 @@ describe('VoiceCallService', () => {
       expect(service.speaking().has('peer-a')).toBe(true);
       runFor(50);
       expect(service.speaking().has('peer-a')).toBe(false);
+    });
+
+    it('hands out where each voice can be taken from, the others as they come in and this reader as they go out', async () => {
+      transport.streams.set('peer-a', fakeStream().stream);
+      seat('peer-a', 'user-a', 'on');
+      expect(service.sources()).toBeNull();
+      await service.join();
+      await settle();
+
+      const sources = service.sources();
+
+      expect(sources?.context).toBe(context);
+      expect(sources?.own).toEqual({ peerId: 'me-peer', track: sentOf(0) });
+      expect(sources?.heardOf('peer-a')).toEqual({ key: 'peer-a' });
+      expect(sources?.heardOf('peer-x')).toBeNull();
+      await service.leave();
+      expect(service.sources()).toBeNull();
+    });
+
+    it('calls back on each tick once who is speaking is read, until told to stop', async () => {
+      transport.streams.set('peer-a', fakeStream().stream);
+      seat('peer-a', 'user-a', 'on');
+      await service.join();
+      await settle();
+      const heard: string[][] = [];
+      const stop = service.onTick(() => heard.push([...service.speaking()]));
+
+      mixer.meters.set('peer-a', 40);
+      runFor(50);
+      stop();
+      runFor(50);
+
+      expect(heard).toEqual([['peer-a']]);
     });
 
     it('turns one user up, down or off for this reader alone, and remembers it', async () => {

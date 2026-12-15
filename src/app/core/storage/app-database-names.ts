@@ -4,6 +4,9 @@ export const ROOM_SNAPSHOT_DATABASE = 'axe-room-snapshots';
 /** The name of the database recorded replays are kept in. */
 export const REPLAY_LOG_DATABASE = 'axe-replay-logs';
 
+/** The name of the database the voices of a recording's call are kept in, apart from the recording. */
+export const REPLAY_VOICE_DATABASE = 'axe-replay-voices';
+
 /** The name of the database the skin pictures are kept in. */
 export const SKIN_IMAGE_DATABASE = 'axe-skin-images';
 
@@ -17,6 +20,7 @@ export const START_ROOM_DATABASE = 'axe-start-room';
 export const APP_DATABASES = [
   ROOM_SNAPSHOT_DATABASE,
   REPLAY_LOG_DATABASE,
+  REPLAY_VOICE_DATABASE,
   SKIN_IMAGE_DATABASE,
   DICE_IMAGE_DATABASE,
   START_ROOM_DATABASE,

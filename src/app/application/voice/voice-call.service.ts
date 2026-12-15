@@ -62,6 +62,19 @@ export interface VoiceMicrophoneTap {
   readonly source: AudioNode;
 }
 
+/**
+ * Where the voices of the call can be taken from just now, each as the others hear it: this reader's
+ * as it goes out, the voice chosen done to it and silent while it does not go out, and each other's as
+ * it comes in, before the volume this reader chose for it.
+ */
+export interface VoiceCallSources {
+  readonly context: AudioContext;
+  /** This reader's peer id and the track their voice goes out on, while they hold a microphone. */
+  readonly own: { readonly peerId: string; readonly track: MediaStreamTrack } | null;
+  /** The node another seat's voice comes in on, by its peer id; null for one not heard. */
+  heardOf(peerId: string): AudioNode | null;
+}
+
 /** The microphone settings that take a new microphone to change. */
 export type VoiceMicrophoneSettings = Pick<
   VoiceSettings,
@@ -154,6 +167,7 @@ export class VoiceCallService {
   private rehearsalTurn = 0;
   /** Counts each join and leave, so a join overtaken by a leave, or by a leave and a join, gives up. */
   private turn = 0;
+  private readonly tickListeners = new Set<() => void>();
 
   private readonly _phase = signal<VoiceCallPhase>('out');
   private readonly _microphoneOn = signal(false);
@@ -441,6 +455,29 @@ export class VoiceCallService {
     if (this.session === session) this.applySending(session);
   }
 
+  /**
+   * Calls back on every tick of the call, once who is speaking has been read anew, until the stop
+   * handed back is called. The ticks keep time where the page's own timers are held back, as in a
+   * tab out of sight.
+   */
+  onTick(listener: () => void): () => void {
+    this.tickListeners.add(listener);
+    return () => this.tickListeners.delete(listener);
+  }
+
+  /** Where the voices of the call can be taken from just now; null while this reader is not in it. */
+  sources(): VoiceCallSources | null {
+    const session = this.session;
+    if (!session || this._phase() !== 'in') return null;
+    const cursor = PeerCursor.myCursor;
+    const microphone = session.microphone;
+    return {
+      context: session.context,
+      own: microphone && cursor ? { peerId: cursor.peerId, track: microphone.outlet.track } : null,
+      heardOf: (peerId) => session.mixer.sourceOf(peerId),
+    };
+  }
+
   /** Changes how loud a person sounds to this reader, in percent, remembered by their user id. */
   setPersonVolume(userId: string, volume: number): void {
     this.settingsService.update((settings) => withVoicePerson(settings, userId, { volume }));
@@ -558,6 +595,7 @@ export class VoiceCallService {
     }
     this._ownMeter.set(Math.round(meter));
     this._speaking.set(speaking);
+    for (const listener of [...this.tickListeners]) listener();
   }
 
   /** Turns the track on or off as the microphone, the way of talking and the voice heard say. */

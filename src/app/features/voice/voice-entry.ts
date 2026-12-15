@@ -1,5 +1,7 @@
 import { Injector, Type } from '@angular/core';
+import { ReplayVoiceLibraryService } from '@axe/application/voice/replay-voice-library.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
+import { VoiceReplayRecorderService } from '@axe/application/voice/voice-replay-recorder.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { VoiceTranscriptionService } from '@axe/application/voice/voice-transcription.service';
 import { Network } from '@axe/core/network/network';
@@ -16,9 +18,10 @@ import { TranslocoService } from '@jsverse/transloco';
 /**
  * Starts the voice call beside the room, in a build that carries it: its words, the way its voices
  * travel in whichever room the page is in, the key held to talk, the panel closed in a room that
- * carries no call, the speech sent to a room server's transcription, and its marks in the screens
- * every build has (see `VoiceSlotsService`). Hands back the badge to draw at the top right of the
- * screen, from which the rest of the call is reached.
+ * carries no call, the speech sent to a room server's transcription, the voices taken down with a
+ * recording and thrown away with it, and its marks in the screens every build has (see
+ * `VoiceSlotsService`). Hands back the badge to draw at the top right of the screen, from which the
+ * rest of the call is reached.
  */
 export function startVoiceCall(injector: Injector): Type<unknown> {
   installVoiceWords(injector.get(TranslocoService));
@@ -26,6 +29,8 @@ export function startVoiceCall(injector: Injector): Type<unknown> {
   injector.get(VoicePushKeyEventHandlerService);
   injector.get(VoiceRoomEventHandlerService);
   injector.get(VoiceTranscriptionService);
+  injector.get(VoiceReplayRecorderService);
+  injector.get(ReplayVoiceLibraryService);
   const slots = injector.get(VoiceSlotsService);
   slots.seatMark.set(VoiceSeatMarkComponent);
   slots.tableRings.set(VoiceTableRingsComponent);

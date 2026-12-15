@@ -108,6 +108,17 @@ describe('the mix of the voices heard', () => {
     expect(gain.connect).toHaveBeenCalledWith(bus);
   });
 
+  it('hands out the node a voice comes in on, before its volume, and none for a voice not mixed', () => {
+    const { mixer, audio } = setUp();
+
+    mixer.add('peer-a', streamA, 0.5);
+
+    expect(mixer.sourceOf('peer-a')).toBe(audio.of('source')[0]);
+    expect(mixer.sourceOf('peer-b')).toBeNull();
+    mixer.remove('peer-a');
+    expect(mixer.sourceOf('peer-a')).toBeNull();
+  });
+
   it('mixes one voice under a key, the new stream in place of the old', () => {
     const { mixer, elements, audio } = setUp();
     mixer.add('peer-a', streamA, 1);
