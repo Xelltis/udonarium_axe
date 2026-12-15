@@ -22,7 +22,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
-import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_COMPONENT } from '@axe/application/ui/overlay-components';
+import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_LOADER } from '@axe/application/ui/overlay-components';
 import {
   PANEL_LEAST_HEIGHT_PX,
   PanelBox,
@@ -908,6 +908,14 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       },
     });
     this.destroyRef.onDestroy(this.dock.register(this));
+    effect(() => {
+      const load = this.loadChatPortrait;
+      if (!load || !this.activePanel().chatTab || this.chatPortraitComponent()) return;
+      load().then(
+        (portrait) => this.chatPortraitComponent.set(portrait),
+        () => undefined
+      );
+    });
     effect(() => this.dock.driver()?.follow(this));
     effect(() => this.restack());
     effect((onCleanup) => {
@@ -1099,7 +1107,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   protected readonly portraitDispByMouse = signal(true);
 
-  protected readonly chatPortraitComponent = inject(CHAT_PORTRAIT_COMPONENT);
+  private readonly loadChatPortrait = inject(CHAT_PORTRAIT_LOADER);
+  /** The portraits a chat panel shows over its log, once fetched; null until then. */
+  protected readonly chatPortraitComponent = signal<Type<unknown> | null>(null);
   protected readonly cardStackListComponent = inject(CARD_STACK_LIST_COMPONENT);
 
   /** Whether something is being dragged anywhere, during which the panel lets the pointer through. */

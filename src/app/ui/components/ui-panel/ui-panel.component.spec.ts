@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, signal, viewChild, ViewContainerRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal, Type, viewChild, ViewContainerRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
+import { CHAT_PORTRAIT_LOADER } from '@axe/application/ui/overlay-components';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { PANEL_FRAME_ATTRIBUTE } from '@axe/infrastructure/ui/screen-boxes';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
@@ -20,14 +22,27 @@ class PanelTitleTestHostComponent {
   readonly layer = viewChild.required('layer', { read: ViewContainerRef });
 }
 
+@Component({
+  selector: 'portrait-stand-in',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<span data-testid="portrait-stand-in">{{ chatTabidentifier() }}</span>',
+})
+class PortraitStandInComponent {
+  readonly chatTabidentifier = input('');
+  readonly isTilteTop = input(false);
+  readonly dispByMouse = input(false);
+}
+
 describe('UIPanelComponent', () => {
   let component: UIPanelComponent;
   let fixture: ComponentFixture<UIPanelComponent>;
+  let loadPortrait: ReturnType<typeof vi.fn<() => Promise<Type<unknown>>>>;
 
   beforeEach(async () => {
+    loadPortrait = vi.fn(() => Promise.resolve<Type<unknown>>(PortraitStandInComponent));
     TestBed.configureTestingModule({
       imports: [UIPanelComponent],
-      providers: [...TEST_PROVIDERS],
+      providers: [...TEST_PROVIDERS, { provide: CHAT_PORTRAIT_LOADER, useValue: () => loadPortrait() }],
     }).compileComponents();
   });
 
@@ -109,6 +124,41 @@ describe('UIPanelComponent', () => {
 
       expect(frame.contains(controls()[0])).toBe(false);
       expect(frame.contains(opener)).toBe(true);
+    });
+  });
+
+  describe('the portraits over a chat', () => {
+    function drawn(): HTMLElement | null {
+      return fixture.nativeElement.querySelector('[data-testid="portrait-stand-in"]');
+    }
+
+    it('fetches nothing for a panel that holds no chat', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(loadPortrait).not.toHaveBeenCalled();
+      expect(drawn()).toBeNull();
+    });
+
+    it('fetches them once a chat is in front, and draws them over it for that chat', async () => {
+      component.panelService.chatTab = new ChatTab('portrait-tab');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(loadPortrait).toHaveBeenCalledTimes(1);
+      expect(drawn()?.textContent).toBe('portrait-tab');
+    });
+
+    it('draws nothing when they cannot be fetched', async () => {
+      loadPortrait.mockImplementation(() => Promise.reject(new Error('offline')));
+      component.panelService.chatTab = new ChatTab('portrait-tab');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(loadPortrait).toHaveBeenCalledTimes(1);
+      expect(drawn()).toBeNull();
     });
   });
 
