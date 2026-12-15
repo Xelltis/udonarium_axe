@@ -1,4 +1,3 @@
-import type { TabletopOverlapRegistryEntry } from '@axe/application/ui/tabletop-overlap.service';
 import { isElementNode, isPointerEvent } from '@axe/core/util/dom-node';
 import { HUD_CONTROLS } from '@axe/ui/tabletop/hud-controls';
 
@@ -20,12 +19,29 @@ const SHEET_BOX = '[data-hud-sheet]';
  */
 const HANDED_ON = ['pointerdown', 'mousedown', 'touchstart', 'click', 'contextmenu', 'dblclick'] as const;
 
+/**
+ * How the table hands presses on to a thing it draws on the canvas: to the element the thing listens
+ * for presses on, or, for a thing with none of its own, by opening its menu on a right click and taking
+ * a click where it takes one, as a thing drawn faint does.
+ */
+export interface CanvasPressEntry {
+  readonly element: HTMLElement | null;
+  readonly openMenu?: () => void;
+  readonly press?: (event: MouseEvent) => void;
+}
+
+/**
+ * How far a click may land from where the pointer went down and still be taken as a click on a thing
+ * with no element of its own, rather than as the end of turning the table, in pixels.
+ */
+const PRESS_SLOP_PX = 6;
+
 /** What handing presses on needs of the table. */
 export interface CanvasPressRoutes {
   /** The identifier of what a point of the page lands on first, or null. */
   pickAt(pageX: number, pageY: number): string | null;
-  /** What the table knows of a piece: the element it listens for presses on, or how to open its menu. */
-  entryOf(identifier: string): TabletopOverlapRegistryEntry | undefined;
+  /** What the table knows of a thing: the element it listens for presses on, or how to open its menu. */
+  entryOf(identifier: string): CanvasPressEntry | undefined;
   /**
    * Whether a press is aimed at the element it is sent to rather than at a point, as one a script
    * sends is: where not given, any press not made by the user.
@@ -39,8 +55,10 @@ export interface CanvasPressRoutes {
  * A block drawn on the canvas still has its element, hidden, which is where its drag, its menu and
  * the rest listen. A press there lands on the table itself, so it is caught on the way down,
  * picked against what the canvas draws, and handed to the block it lands on as the same press. A
- * block drawn together with others has no element and is handed only its right click, as its menu.
- * A press on something the page still draws itself, a piece or a white board, is its own.
+ * block drawn together with others has no element and is handed only its right click, as its menu;
+ * a thing drawn faint, which has none either, is handed its right click and a click let go of where
+ * the pointer went down, and nothing else, so it is never taken hold of. A press on something the
+ * page still draws itself, a piece or a white board, is its own.
  *
  * A press the block cancels is cancelled on its way down too, so the presses are listened for as
  * ones that may be.
@@ -77,6 +95,13 @@ export function handCanvasPressesOn(root: HTMLElement, routes: CanvasPressRoutes
       return;
     }
     if (!entry.element) {
+      if (event.type === 'click' && entry.press) {
+        if (pressedAt && Math.hypot(point.x - pressedAt.x, point.y - pressedAt.y) > PRESS_SLOP_PX) return;
+        event.stopPropagation();
+        event.preventDefault();
+        entry.press(event as MouseEvent);
+        return;
+      }
       if (event.type !== 'contextmenu' || !entry.openMenu) {
         if (boxed?.closest(SHEET_BOX)) handTo(event, root);
         return;

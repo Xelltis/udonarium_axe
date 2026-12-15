@@ -13,14 +13,18 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 describe('BlockFaceService', () => {
   const flat = signal(false);
   let hit: Partial<PickHit> | null;
+  let faintHit: Partial<PickHit> | null;
   let pickAt: ReturnType<typeof vi.fn>;
+  let faintAt: ReturnType<typeof vi.fn>;
   let faces: BlockFaceService;
   let wall: Terrain;
 
   beforeEach(() => {
     flat.set(false);
     hit = null;
+    faintHit = null;
     pickAt = vi.fn(() => hit);
+    faintAt = vi.fn(() => faintHit);
     TestBed.configureTestingModule({
       providers: [
         ...TEST_PROVIDERS,
@@ -31,7 +35,7 @@ describe('BlockFaceService', () => {
         },
       ],
     });
-    TestBed.overrideProvider(TablePickService, { useValue: { pickAt } });
+    TestBed.overrideProvider(TablePickService, { useValue: { pickAt, faintAt } });
     TestBed.overrideProvider(TabletopService, {
       useValue: { mode2d: flat, currentTable: { gridSize: 50, gridType: GridType.SQUARE } },
     });
@@ -50,6 +54,16 @@ describe('BlockFaceService', () => {
 
     expect(faces.faceAt(wall, 300, 200)).toBe('s');
     const [x, y, accepts] = pickAt.mock.calls[0];
+    expect([x, y]).toEqual([300, 200]);
+    expect(accepts({ id: wall.identifier })).toBe(true);
+    expect(accepts({ id: 'another' })).toBe(false);
+  });
+
+  it('names the face of a block drawn faint a press lands on, where it lands on none on the table', () => {
+    faintHit = { face: 2 };
+
+    expect(faces.faceAt(wall, 300, 200)).toBe('s');
+    const [x, y, accepts] = faintAt.mock.calls[0];
     expect([x, y]).toEqual([300, 200]);
     expect(accepts({ id: wall.identifier })).toBe(true);
     expect(accepts({ id: 'another' })).toBe(false);

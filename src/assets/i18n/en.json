@@ -7349,6 +7349,7 @@
         "try": "Try the switch",
         "remove": "Remove switch",
         "reset": "Clear the record of presses",
+        "reveal": "Show",
         "conceal": "Hide (to reveal with a switch)",
         "concealed": "Reveal a hidden object",
         "flags": "Flags…"

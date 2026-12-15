@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
@@ -184,6 +185,44 @@ describe('TablePickService', () => {
     const top = onPage(5, 5, 2 * GRID);
     expect(service.pickAt(top.x, top.y)).toBeNull();
     expect(block.identifier).toBeTruthy();
+  });
+
+  describe('a block the master put out of sight, drawn faint where it stood', () => {
+    beforeEach(() => {
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+    });
+
+    async function concealed(block: Terrain): Promise<Terrain> {
+      TestBed.inject(ConcealmentService).conceal(block);
+      await settled();
+      return block;
+    }
+
+    it('takes a press of the table alone, and not what anything else asks of the table', async () => {
+      const block = await concealed(blockAt(5, 5));
+      const top = onPage(5, 5, 2 * GRID);
+
+      expect(service.pickAt(top.x, top.y)).toBeNull();
+      expect(service.pressedAt(top.x, top.y)).toBeNull();
+      expect(service.pressedOrFaintAt(top.x, top.y)?.target.id).toBe(block.identifier);
+    });
+
+    it('gives way to a block on the table standing in front of it', async () => {
+      const near = blockAt(5, 6, 6);
+      const far = await concealed(blockAt(5, 5, 1));
+      const hidden = onPage(5, 5, GRID);
+
+      expect(service.faintAt(hidden.x, hidden.y)?.target.id).toBe(far.identifier);
+      expect(service.pressedOrFaintAt(hidden.x, hidden.y)?.target.id).toBe(near.identifier);
+    });
+
+    it('takes no press from a player it is not drawn for', async () => {
+      await concealed(blockAt(5, 5));
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const top = onPage(5, 5, 2 * GRID);
+
+      expect(service.pressedOrFaintAt(top.x, top.y)).toBeNull();
+    });
   });
 
   it('has nothing to say before the table has a camera', () => {

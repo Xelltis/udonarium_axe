@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -31,9 +32,11 @@ const INTO_FACE_PX = 0.5;
  * Its hand reaches what lies just ahead of it and what it stands on (`FirstPersonService.handPoints`):
  * of a block there, the switch on the side turned towards the piece, or on the top of the block it
  * stands on, else the one on the whole block; else the switch of anything else laid on the table
- * there; else that of the ground painted there. A press on the view presses what the line of sight
- * through it meets first, on the face it meets. Whichever way, the switch is pressed as it is on the
- * table, held to its reach and its sight, with the piece looked out of as the one pressing it.
+ * there; else that of a thing put out of sight that this seat draws faint there
+ * (`FaintConcealedService`); else that of the ground painted there. A press on the view presses what
+ * the line of sight through it meets first, on the face it meets, a thing drawn faint among them.
+ * Whichever way, the switch is pressed as it is on the table, held to its reach and its sight, with
+ * the piece looked out of as the one pressing it.
  */
 @Injectable({ providedIn: 'root' })
 export class FirstPersonSwitchService {
@@ -43,6 +46,7 @@ export class FirstPersonSwitchService {
   private readonly pieces = inject(TablePiecesService);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly faint = inject(FaintConcealedService);
 
   /**
    * The switch the hand of the piece looked out of reaches, where this seat walks it: at the nearest
@@ -64,9 +68,11 @@ export class FirstPersonSwitchService {
     const standing = points[points.length - 1];
     const things = grid ? this.thingsWithSwitches(table) : [];
     for (const point of points) {
+      const facing = point === standing ? TOP_SWITCH_FACE : look;
       const found =
-        this.blockSwitchAt(table, point, point === standing ? TOP_SWITCH_FACE : look) ??
+        this.blockSwitchAt(table, point, facing) ??
         (grid ? this.thingSwitchAt(things, grid, point) : null) ??
+        this.faintSwitchAt(table, grid, point, facing) ??
         this.groundSwitchAt(point);
       if (found) return found;
     }
@@ -85,13 +91,25 @@ export class FirstPersonSwitchService {
    * went; null where it is none, or this seat does not walk the piece looked out of. A locked block
    * with a switch is pressed itself, on the face the line meets, and any other locked block, as the
    * floor, presses the ground painted where the line meets it. A block not locked is not pressed
-   * through. Anything else laid on the table that carries a switch is pressed itself.
+   * through. Anything else laid on the table that carries a switch is pressed itself. A thing put out
+   * of sight drawn faint nearer the eye than what the line meets on the table is pressed first, on the
+   * face the line meets, where it carries a switch, and passed through where it carries none.
    */
   async pressAlong(ray: TableRay): Promise<SwitchPressAnswer | null> {
     const piece = this.firstPerson.piece();
     const table = this.firstPerson.table();
     if (!piece || !table || !this.firstPerson.canWalk()) return null;
     const hit = this.pick.landingAlong(ray);
+    const faint = this.pick.faintAlong(ray);
+    if (faint && (!hit || faint.t < hit.t)) {
+      const struck = this.objectStore.get(faint.target.id);
+      const face =
+        struck instanceof Terrain && faint.target.layer === TERRAIN_PICK_LAYER
+          ? blockFaceOf(struck, table.gridSize, table.gridType, faint.face)
+          : WHOLE_SWITCH_FACE;
+      const held = struck instanceof TabletopObject ? switchPressedOn(struck, face) : null;
+      if (held) return this.presses.pressAnswering(held, { presser: piece });
+    }
     if (!hit) return null;
     const struck = this.objectStore.get(hit.target.id);
     if (hit.target.layer === TERRAIN_PICK_LAYER && struck instanceof Terrain) {
@@ -129,6 +147,35 @@ export class FirstPersonSwitchService {
       if (held) return held;
     }
     return null;
+  }
+
+  /**
+   * The switch of a thing put out of sight that this seat draws faint at a point: of a block there on
+   * the floor, the switch on the face given or turned towards one looking along the way given, else the
+   * one on the whole block, whether the block is locked or not, as nothing takes hold of a thing drawn
+   * faint; else that of anything else drawn faint whose cells take in the point.
+   */
+  private faintSwitchAt(
+    table: GameTable,
+    grid: CellGrid | null,
+    point: CellPoint,
+    facing: SwitchFace | { readonly x: number; readonly y: number }
+  ): BoardSwitch | null {
+    const things = this.faint.things();
+    if (things.length === 0) return null;
+    for (const block of this.faint.terrains()) {
+      if (surfaceOf(block) !== 'floor' || !this.pieces.isBlockShown(block)) continue;
+      const box = terrainBoxOf(block, table.gridSize);
+      if (point.x < box.minX || point.x > box.maxX || point.y < box.minY || point.y > box.maxY) continue;
+      const face = typeof facing === 'string' ? facing : blockSideFacing(block, table.gridSize, table.gridType, facing);
+      const held = switchPressedOn(block, face);
+      if (held) return held;
+    }
+    if (!grid) return null;
+    const others = things.filter(
+      (thing) => !(thing instanceof Terrain) && this.pieces.isShown(thing) && switchPressedOn(thing, WHOLE_SWITCH_FACE)
+    );
+    return this.thingSwitchAt(others, grid, point);
   }
 
   /**

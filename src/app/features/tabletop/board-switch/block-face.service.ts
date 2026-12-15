@@ -7,6 +7,7 @@ import { blockFaceOf, switchFaceCompass } from '@axe/domain/tabletop/board-switc
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { SwitchFace, WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
 import { switchHostNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
+import type { PickTarget } from '@axe/domain/tabletop/pick/pick-index';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 /**
@@ -24,10 +25,14 @@ export class BlockFaceService {
   private readonly pointers = inject(PointerDeviceService);
   private readonly t = inject(TRANSLATE_FN);
 
-  /** The face of the block a press at a point of the page lands on. */
+  /**
+   * The face of the block a press at a point of the page lands on, as the block is drawn: on the table,
+   * or faint where it stood, for one put out of sight.
+   */
   faceAt(terrain: Terrain, pageX: number, pageY: number): SwitchFace {
     if (this.tabletop.mode2d()) return WHOLE_SWITCH_FACE;
-    const hit = this.pick.pickAt(pageX, pageY, (target) => target.id === terrain.identifier);
+    const accepts = (target: PickTarget) => target.id === terrain.identifier;
+    const hit = this.pick.pickAt(pageX, pageY, accepts) ?? this.pick.faintAt(pageX, pageY, accepts);
     if (!hit) return WHOLE_SWITCH_FACE;
     const table = this.tabletop.currentTable;
     return blockFaceOf(terrain, table.gridSize, table.gridType, hit.face);

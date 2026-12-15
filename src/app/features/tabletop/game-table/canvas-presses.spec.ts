@@ -1,13 +1,11 @@
-import type { TabletopOverlapRegistryEntry } from '@axe/application/ui/tabletop-overlap.service';
-import type { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
-import { handCanvasPressesOn } from '@axe/features/tabletop/game-table/canvas-presses';
+import { type CanvasPressEntry, handCanvasPressesOn } from '@axe/features/tabletop/game-table/canvas-presses';
 
 describe('handing presses on the canvas to the blocks drawn there', () => {
   let root: HTMLElement;
   let block: HTMLElement;
   let piece: HTMLElement;
   let picked: string | null;
-  let entries: Record<string, TabletopOverlapRegistryEntry>;
+  let entries: Record<string, CanvasPressEntry>;
   let aimed: boolean;
   let remove: () => void;
 
@@ -20,7 +18,7 @@ describe('handing presses on the canvas to the blocks drawn there', () => {
     document.body.appendChild(root);
     picked = 'a-block';
     aimed = false;
-    entries = { 'a-block': { object: {} as TabletopObject, element: block } };
+    entries = { 'a-block': { element: block } };
     remove = handCanvasPressesOn(root, {
       pickAt: () => picked,
       entryOf: (identifier) => entries[identifier],
@@ -88,7 +86,7 @@ describe('handing presses on the canvas to the blocks drawn there', () => {
       at = [];
       const neighbour = document.createElement('div');
       root.append(neighbour);
-      entries['a-neighbour'] = { object: {} as TabletopObject, element: neighbour };
+      entries['a-neighbour'] = { element: neighbour };
       remove();
       remove = handCanvasPressesOn(root, {
         pickAt: (x, y) => {
@@ -160,7 +158,7 @@ describe('handing presses on the canvas to the blocks drawn there', () => {
       at = [];
       const neighbour = document.createElement('div');
       root.append(neighbour);
-      entries['a-neighbour'] = { object: {} as TabletopObject, element: neighbour };
+      entries['a-neighbour'] = { element: neighbour };
       remove();
       remove = handCanvasPressesOn(root, {
         pickAt: (x, y) => {
@@ -255,10 +253,56 @@ describe('handing presses on the canvas to the blocks drawn there', () => {
 
   it('opens the menu of a block drawn with others, which has no element, on a right click alone', () => {
     const openMenu = vi.fn();
-    entries['a-block'] = { object: {} as TabletopObject, element: null, openMenu };
+    entries['a-block'] = { element: null, openMenu };
     expect(pressOn(root).reached).toEqual(['root:mousedown']);
     expect(pressOn(root, 'contextmenu').reached).toEqual([]);
     expect(openMenu).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a thing drawn faint, which has no element but takes a click', () => {
+    let pressed: MouseEvent[];
+    let openMenu: ReturnType<typeof vi.fn<() => void>>;
+    const placedAt = (event: MouseEvent, x: number, y: number) =>
+      Object.defineProperties(event, { pageX: { value: x }, pageY: { value: y } });
+
+    /** Draws a faint thing where the block was, taking its clicks and opening its menu. */
+    beforeEach(() => {
+      pressed = [];
+      openMenu = vi.fn<() => void>();
+      entries['a-block'] = { element: null, openMenu, press: (event) => pressed.push(event) };
+    });
+
+    it('takes a click let go of where the pointer went down, and stops it there', () => {
+      const reached: string[] = [];
+      root.addEventListener('click', () => reached.push('root'));
+
+      root.dispatchEvent(placedAt(new PointerEvent('pointerdown', { bubbles: true }), 30.4, 40.6));
+      const click = placedAt(new MouseEvent('click', { bubbles: true, cancelable: true }), 30, 40);
+      root.dispatchEvent(click);
+
+      expect(pressed).toEqual([click]);
+      expect(click.defaultPrevented).toBe(true);
+      expect(reached).toEqual([]);
+    });
+
+    it('leaves the pointer going down and the mouse press to the table, so it is never dragged', () => {
+      expect(pressOn(root, 'pointerdown').reached).toEqual(['root:pointerdown']);
+      expect(pressOn(root).reached).toEqual(['root:mousedown']);
+      expect(pressed).toEqual([]);
+    });
+
+    it('leaves a click let go of far from where the pointer went down to the table, as the end of turning it', () => {
+      root.dispatchEvent(placedAt(new PointerEvent('pointerdown', { bubbles: true }), 30, 40));
+      root.dispatchEvent(placedAt(new MouseEvent('click', { bubbles: true }), 40, 40));
+
+      expect(pressed).toEqual([]);
+    });
+
+    it('opens its menu on a right click', () => {
+      expect(pressOn(root, 'contextmenu').reached).toEqual([]);
+      expect(openMenu).toHaveBeenCalledTimes(1);
+      expect(pressed).toEqual([]);
+    });
   });
 
   describe('a piece laid over the canvas, boxed on the screen', () => {
@@ -338,7 +382,7 @@ describe('handing presses on the canvas to the blocks drawn there', () => {
 
       beforeEach(() => {
         part.setAttribute('data-hud-sheet', '');
-        entries['a-block'] = { object: {} as TabletopObject, element: null, openMenu };
+        entries['a-block'] = { element: null, openMenu };
       });
 
       /** The elements a press dispatched on the part reached the table's root at. */
@@ -368,7 +412,7 @@ describe('handing presses on the canvas to the blocks drawn there', () => {
     });
 
     it('leaves a press on any other box that lands on a block drawn with others to that box', () => {
-      entries['a-block'] = { object: {} as TabletopObject, element: null };
+      entries['a-block'] = { element: null };
       const reached: EventTarget[] = [];
       const onRoot = (event: Event) => reached.push(event.target!);
       root.addEventListener('mousedown', onRoot);

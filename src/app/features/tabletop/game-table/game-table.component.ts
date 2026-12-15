@@ -93,6 +93,7 @@ import { PeerCursorComponent } from '@axe/features/lobby/peer-cursor/peer-cursor
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ReplayRouteOverlayComponent } from '@axe/features/replay/replay-route-overlay/replay-route-overlay.component';
 import { ArrangePiecesMenuService } from '@axe/features/tabletop/arrange/arrange-pieces-menu.service';
+import { FaintPressService } from '@axe/features/tabletop/board-switch/faint-press.service';
 import { SwitchFlagPanelService } from '@axe/features/tabletop/board-switch/switch-flag-panel.service';
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TableSwitchMarksComponent } from '@axe/features/tabletop/board-switch/table-switch-marks.component';
@@ -239,6 +240,7 @@ export class GameTableComponent {
   private readonly tableSurfaces = inject(TableSurfaceService);
   protected readonly table3d = inject(Table3dService);
   private readonly tabletopOverlap = inject(TabletopOverlapService);
+  private readonly faintPresses = inject(FaintPressService);
   private readonly ruler = inject(RulerService);
   private readonly hudFrame = inject(HudFrameService);
   private readonly pieceMotions = inject(PieceMotionsService);
@@ -409,8 +411,8 @@ export class GameTableComponent {
     this.destroyRef.onDestroy(handRulerPressesOn(root, this.ruler));
     this.destroyRef.onDestroy(
       handCanvasPressesOn(root, {
-        pickAt: (x, y) => this.tablePick.pressedAt(x, y)?.target.id ?? null,
-        entryOf: (identifier) => this.tabletopOverlap.get(identifier),
+        pickAt: (x, y) => this.tablePick.pressedOrFaintAt(x, y)?.target.id ?? null,
+        entryOf: (identifier) => this.tabletopOverlap.get(identifier) ?? this.faintPresses.entryOf(identifier),
       })
     );
     this.destroyRef.onDestroy(

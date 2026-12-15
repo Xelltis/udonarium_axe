@@ -2,8 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { FunctionalPaintService } from '@axe/application/tabletop/functional-paint.service';
+import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -318,6 +320,66 @@ describe('FirstPersonSwitchService', () => {
       expect(await service().pressAlong(sightFrom(5, 5, 0, 1, 0))).toBeNull();
       expect(await service().pressAlong(sightFrom(5, 5, 0, -1, 1))).toBeNull();
       expect(said).toEqual([]);
+    });
+  });
+
+  describe('what the master put out of sight, drawn faint where it stood', () => {
+    beforeEach(() => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+    });
+
+    async function concealed<T extends Terrain>(block: T): Promise<T> {
+      TestBed.inject(ConcealmentService).conceal(block);
+      await Promise.resolve();
+      return block;
+    }
+
+    /** A chest not locked in place, with a switch, put out of sight at a cell of the table. */
+    async function concealedChestAt(col: number, row: number, line: string): Promise<BoardSwitch> {
+      const chest = chestAt(col, row, line, false);
+      await concealed(chest.parent as Terrain);
+      return chest;
+    }
+
+    it('is reached by the master’s hand just ahead, locked in place or not, and pressed', async () => {
+      const chest = await concealedChestAt(6, 5, 'opened');
+      lookOutOf(5, 5, 90);
+
+      expect(service().ahead()).toBe(chest);
+      expect((await service().pressAhead())?.outcome).toBe('pressed');
+      expect(said).toEqual(['歩き手:opened']);
+    });
+
+    it('is reached by the hand of no player it is not drawn for', async () => {
+      await concealedChestAt(6, 5, 'opened');
+      PeerCursor.myCursor.role = PeerRole.Player;
+      lookOutOf(5, 5, 90);
+
+      expect(service().ahead()).toBeNull();
+    });
+
+    it('is pressed where the line of sight meets it before what lies behind it on the table', async () => {
+      groundAt(8, 5, 1, 'clicked');
+      await concealedChestAt(7, 5, 'opened');
+      lookOutOf(5, 5, 90);
+
+      expect((await service().pressAlong(sightFrom(5, 5, 1, 0, 0)))?.outcome).toBe('pressed');
+      expect(said).toEqual(['歩き手:opened']);
+    });
+
+    it('lets the line of sight through where it carries no switch', async () => {
+      groundAt(7, 5, 1, 'clicked');
+      const wall = Terrain.create('壁', 1, 1, 2, 'stone', 'slab');
+      wall.location = { name: 'table', x: 6 * GRID, y: 5 * GRID };
+      table.appendChild(wall);
+      await concealed(wall);
+      lookOutOf(5, 5, 90);
+
+      expect(TestBed.inject(TablePickService).faintAlong(sightFrom(5, 5, 85, 0, -EYE_Z))?.target.id).toBe(
+        wall.identifier
+      );
+      expect((await service().pressAlong(sightFrom(5, 5, 85, 0, -EYE_Z)))?.outcome).toBe('pressed');
+      expect(said).toEqual(['歩き手:clicked']);
     });
   });
 });
