@@ -45,6 +45,7 @@ import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.s
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
+import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
@@ -94,7 +95,7 @@ import { PeerCursorComponent } from '@axe/features/lobby/peer-cursor/peer-cursor
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ReplayRouteOverlayComponent } from '@axe/features/replay/replay-route-overlay/replay-route-overlay.component';
 import { ArrangePiecesMenuService } from '@axe/features/tabletop/arrange/arrange-pieces-menu.service';
-import { FaintPressService } from '@axe/features/tabletop/board-switch/faint-press.service';
+import { faintPressEntryOf, fetchFaintPressAhead } from '@axe/features/tabletop/board-switch/faint-press-entry';
 import { SwitchFlagPanelService } from '@axe/features/tabletop/board-switch/switch-flag-panel.service';
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TableSwitchMarksComponent } from '@axe/features/tabletop/board-switch/table-switch-marks.component';
@@ -241,7 +242,6 @@ export class GameTableComponent {
   private readonly tableSurfaces = inject(TableSurfaceService);
   protected readonly table3d = inject(Table3dService);
   private readonly tabletopOverlap = inject(TabletopOverlapService);
-  private readonly faintPresses = inject(FaintPressService);
   private readonly faintConcealed = inject(FaintConcealedService);
   private readonly ruler = inject(RulerService);
   private readonly hudFrame = inject(HudFrameService);
@@ -306,6 +306,7 @@ export class GameTableComponent {
   readonly gestureService = inject(GameTableGestureService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly boardSwitches = inject(BoardSwitchService);
+  private readonly tableTriggers = inject(TableTriggerService);
   private readonly concealment = inject(ConcealmentService);
   private readonly switchFlags = inject(SwitchFlagPanelService);
 
@@ -414,7 +415,7 @@ export class GameTableComponent {
     this.destroyRef.onDestroy(
       handCanvasPressesOn(root, {
         pickAt: (x, y) => this.tablePick.pressedOrFaintAt(x, y)?.target.id ?? null,
-        entryOf: (identifier) => this.tabletopOverlap.get(identifier) ?? this.faintPresses.entryOf(identifier),
+        entryOf: (identifier) => this.tabletopOverlap.get(identifier) ?? faintPressEntryOf(identifier, this.injector),
       })
     );
     this.destroyRef.onDestroy(
@@ -597,6 +598,12 @@ export class GameTableComponent {
           import('@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component')
         ).catch(() => undefined);
         void trackLazyLoad(import('@axe/features/tabletop/range/range.component')).catch(() => undefined);
+        void trackLazyLoad(
+          import('@axe/features/tabletop/table-altitude-guide-overlay/table-altitude-guide-overlay.component')
+        ).catch(() => undefined);
+        void trackLazyLoad(
+          import('@axe/features/tabletop/table-trigger-overlay/table-trigger-overlay.component')
+        ).catch(() => undefined);
         void trackLazyLoad(import('@axe/features/tabletop/game-table-mask/game-table-mask.component')).catch(
           () => undefined
         );
@@ -607,6 +614,7 @@ export class GameTableComponent {
         ).catch(() => undefined);
         void trackLazyLoad(this.contextMenus.fetchPlainMenuAhead());
         void trackLazyLoad(this.switchPresses.fetchRunAhead());
+        void trackLazyLoad(fetchFaintPressAhead());
       });
     });
   }
@@ -734,6 +742,8 @@ export class GameTableComponent {
   protected readonly marksSwitches = computed(
     () => this.boardSwitches.marksShown() || this.faintConcealed.things().length > 0
   );
+  /** Whether the table in view has any ground that goes off; the overlay that draws it is not loaded before. */
+  protected readonly laysTriggers = computed(() => this.tableTriggers.all().length > 0);
 
   /**
    * Whether any ruler is to be read on the table: this seat's own in hand, one another seat is laying,
@@ -901,6 +911,8 @@ export class GameTableComponent {
   readonly isPlanningMove = this.movePlan.isPlanning;
 
   private readonly heldPiece = inject(HeldPieceService);
+  /** Whether a piece in hand may be lifted off the ground, as its guide is drawn for; that is not loaded before. */
+  protected readonly holdsLiftable = computed(() => this.heldPiece.held()?.liftable === true);
 
   /**
    * What more a drag can be turned into, said while there is a piece in hand to turn.
