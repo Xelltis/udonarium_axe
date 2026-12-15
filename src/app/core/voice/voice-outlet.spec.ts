@@ -57,7 +57,7 @@ function fakeChain() {
   } satisfies VoiceChain;
 }
 
-function setUp(load?: () => Promise<VoiceChainMaker>) {
+function setUp(load?: () => Promise<VoiceChainMaker>, speakers?: AudioNode) {
   const audio = fakeContext();
   const microphone = new FakeTrack();
   const chains: ReturnType<typeof fakeChain>[] = [];
@@ -71,7 +71,8 @@ function setUp(load?: () => Promise<VoiceChainMaker>) {
     audio.context as unknown as AudioContext,
     { kind: 'source' } as unknown as AudioNode,
     microphone as unknown as MediaStreamTrack,
-    loadChain
+    loadChain,
+    speakers
   );
   const copy = microphone.copies[0];
   const monitor = () => audio.gains.find((gain) => gain.edges.includes(audio.context.destination));
@@ -180,6 +181,17 @@ describe('a microphone’s voice on its way out', () => {
     expect(monitor()?.gain.value).toBe(1);
     expect(outlet.track).toBe(copy);
     expect(audio.sent[0].stopped).toBe(false);
+  });
+
+  it('lets the reader hear the voice where the speakers are given in another node’s place', async () => {
+    const space = { kind: 'space' } as unknown as AudioNode;
+    const { audio, outlet } = setUp(undefined, space);
+
+    await outlet.hear(true);
+
+    const heard = audio.gains.find((gain) => gain.edges.includes(space));
+    expect(heard?.gain.value).toBe(1);
+    expect(audio.gains.some((gain) => gain.edges.includes(audio.context.destination))).toBe(false);
   });
 
   it('lets the chain go as the reader stops hearing the voice as it is', async () => {

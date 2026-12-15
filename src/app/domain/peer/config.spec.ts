@@ -994,6 +994,26 @@ describe('Config', () => {
     });
   });
 
+  describe('the space the voice call rings in', () => {
+    it('rings in no space until the game master chooses one', () => {
+      expect(Config.instance.voiceRoomSpace).toBe('none');
+    });
+
+    it('keeps the space chosen, and writes none as empty, the same as a room that never chose', () => {
+      Config.instance.voiceRoomSpace = 'chapel';
+      expect(Config.instance.voiceRoomSpace).toBe('chapel');
+      expect(Config.instance.getAttribute('_voiceSpace')).toBe('chapel');
+
+      Config.instance.voiceRoomSpace = 'none';
+      expect(Config.instance.getAttribute('_voiceSpace')).toBe('');
+    });
+
+    it('reads a space it does not know, as a later version may write, as none', () => {
+      Config.instance.setAttribute('_voiceSpace', 'stadium');
+      expect(Config.instance.voiceRoomSpace).toBe('none');
+    });
+  });
+
   describe('system avatar', () => {
     it('starts with no picture of its own', () => {
       expect(Config.instance.systemAvatarIdentifier).toBe('');

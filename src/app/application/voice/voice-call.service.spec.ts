@@ -14,11 +14,14 @@ import { MicrophoneError, type MicrophoneOptions } from '@axe/core/voice/microph
 import type { VoiceChainPlan } from '@axe/core/voice/voice-chain-plan';
 import type { VoiceMixer } from '@axe/core/voice/voice-mixer';
 import { type VoiceChainMaker, VoiceOutlet } from '@axe/core/voice/voice-outlet';
+import type { VoiceRoomStage } from '@axe/core/voice/voice-room-stage';
 import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 import type { GameCharacter } from '@axe/domain/character/game-character';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { presetVoice } from '@axe/domain/voice/voice-effect';
+import { voiceRoomChainOf } from '@axe/domain/voice/voice-room-space';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -56,6 +59,8 @@ function fakeStream(track = new FakeTrack()): { stream: MediaStream; track: Fake
 class FakeMixer {
   readonly voices = new Map<string, { stream: MediaStream; gain: number }>();
   readonly meters = new Map<string, number>();
+  /** Where the voices mixed go on their way to the speakers. */
+  speakers: AudioNode | null = null;
   deafened = false;
   disposed = false;
 
@@ -138,17 +143,33 @@ interface FakeGain {
   disconnect(): void;
 }
 
+/** The space the voices heard ring in, as the call hands it each plan. */
+class FakeRoomStage {
+  readonly input = { kind: 'room stage' };
+  readonly plans: VoiceChainPlan[] = [];
+  disposed = false;
+
+  async apply(plan: VoiceChainPlan): Promise<void> {
+    this.plans.push(plan);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+  }
+}
+
 function fakeContext() {
   const gains: FakeGain[] = [];
   const processed: FakeTrack[] = [];
-  const destination = { kind: 'speakers' };
+  const stage = new FakeRoomStage();
   return {
     gains,
     /** The tracks the chain of effects has sent out, one for each time it was built. */
     processed,
-    destination,
+    /** The space every voice heard in this context rings in on its way to the speakers. */
+    stage,
     /** Whether this reader's own voice is heard on the speakers just now. */
-    heardBack: () => gains.some((gain) => gain.edges.includes(destination) && gain.gain.value > 0),
+    heardBack: () => gains.some((gain) => gain.edges.includes(stage.input) && gain.gain.value > 0),
     createGain: vi.fn(() => {
       const gain: FakeGain = {
         edges: [],
@@ -257,8 +278,13 @@ describe('VoiceCallService', () => {
         return made as unknown as AudioContext;
       },
       openMicrophone,
-      makeMixer: () => mixer as unknown as VoiceMixer,
-      makeOutlet: (made, source, track) => new VoiceOutlet(made, source, track, async () => makeChain),
+      makeRoomStage: (made) => (made as unknown as ReturnType<typeof fakeContext>).stage as unknown as VoiceRoomStage,
+      makeMixer: (made, speakers) => {
+        mixer.speakers = speakers;
+        return mixer as unknown as VoiceMixer;
+      },
+      makeOutlet: (made, source, track, speakers) =>
+        new VoiceOutlet(made, source, track, async () => makeChain, speakers),
       startTicking: (intervalMs, onTick) => {
         expect(intervalMs).toBe(50);
         tick = onTick;
@@ -636,6 +662,56 @@ describe('VoiceCallService', () => {
       expect(microphones[0].stopped).toBe(true);
       expect(openMicrophone).toHaveBeenLastCalledWith(expect.objectContaining({ deviceId: 'usb' }));
       expect(contexts[1].heardBack()).toBe(true);
+    });
+  });
+
+  describe('the space the voices ring in', () => {
+    async function chooseSpace(space: Parameters<typeof voiceRoomChainOf>[0]): Promise<void> {
+      Config.instance.voiceRoomSpace = space;
+      await settle();
+      TestBed.tick();
+    }
+
+    it('sends the others’ voices and the reader’s own heard back through the space, plain at first', async () => {
+      await service.join();
+      await service.setHearingSelf(true);
+      await settle();
+
+      expect(mixer.speakers).toBe(context.stage.input);
+      expect(context.heardBack()).toBe(true);
+      expect(context.stage.plans).toEqual([voiceRoomChainOf('none')]);
+    });
+
+    it('rings every voice in the space the GM chooses, in the call and as it is joined', async () => {
+      await chooseSpace('cave');
+      await service.join();
+
+      await chooseSpace('chapel');
+
+      expect(context.stage.plans).toEqual([voiceRoomChainOf('cave'), voiceRoomChainOf('chapel')]);
+    });
+
+    it('rings the reader’s own voice heard out of the call in the space too', async () => {
+      await chooseSpace('hall');
+      await service.setHearingSelf(true);
+      await settle();
+
+      await chooseSpace('echo');
+
+      expect(contexts[0].heardBack()).toBe(true);
+      expect(contexts[0].stage.plans).toEqual([voiceRoomChainOf('hall'), voiceRoomChainOf('echo')]);
+    });
+
+    it('lets the space go with the call, and with the microphone opened out of it', async () => {
+      await service.setHearingSelf(true);
+      await settle();
+      await service.join();
+      await settle();
+
+      await service.leave();
+
+      expect(contexts[0].stage.disposed).toBe(true);
+      expect(contexts[1].stage.disposed).toBe(true);
     });
   });
 

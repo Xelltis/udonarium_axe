@@ -33,7 +33,7 @@ interface Processed {
  * than it comes. Any other voice goes out of the chain of effects as a track of its own, which takes
  * the copy's place only once it sounds, so the voice is never cut off on the way; the caller sends
  * the track again where it changes. Heard back, the voice comes through the same chain as it goes
- * out, even as it is.
+ * out, even as it is, to the speakers or to the node given in their place.
  */
 export class VoiceOutlet {
   private readonly direct: MediaStreamTrack;
@@ -50,7 +50,8 @@ export class VoiceOutlet {
     private readonly context: AudioContext,
     private readonly source: AudioNode,
     microphone: MediaStreamTrack,
-    private readonly loadChain: () => Promise<VoiceChainMaker> = loadVoiceChain
+    private readonly loadChain: () => Promise<VoiceChainMaker> = loadVoiceChain,
+    private readonly speakers: AudioNode = context.destination
   ) {
     this.direct = microphone.clone();
     this.direct.enabled = false;
@@ -144,7 +145,7 @@ export class VoiceOutlet {
     const monitor = context.createGain();
     monitor.gain.value = 0;
     tail.connect(monitor);
-    monitor.connect(context.destination);
+    monitor.connect(this.speakers);
     const track = destination.stream.getAudioTracks()[0];
     track.enabled = this.sending;
     return { chain: makeChain(context, this.source, tail), tail, monitor, track };

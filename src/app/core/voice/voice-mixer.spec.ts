@@ -49,14 +49,18 @@ function fakeElement(): FakeElement {
   return { muted: false, srcObject: null, play: vi.fn(async () => undefined), pause: vi.fn() };
 }
 
-function setUp() {
+function setUp(speakers?: AudioNode) {
   const audio = fakeContext();
   const elements: FakeElement[] = [];
-  const mixer = new VoiceMixer(audio.context as unknown as AudioContext, () => {
-    const element = fakeElement();
-    elements.push(element);
-    return element as unknown as HTMLAudioElement;
-  });
+  const mixer = new VoiceMixer(
+    audio.context as unknown as AudioContext,
+    () => {
+      const element = fakeElement();
+      elements.push(element);
+      return element as unknown as HTMLAudioElement;
+    },
+    speakers
+  );
   const bus = audio.of('gain')[0];
   return { audio, elements, mixer, bus };
 }
@@ -69,6 +73,14 @@ describe('the mix of the voices heard', () => {
     const { bus, audio } = setUp();
 
     expect(bus.connect).toHaveBeenCalledWith(audio.context.destination);
+  });
+
+  it('sends the bus to the node given in the speakers’ place', () => {
+    const space = { kind: 'space' } as unknown as AudioNode;
+    const { bus, audio } = setUp(space);
+
+    expect(bus.connect).toHaveBeenCalledWith(space);
+    expect(bus.connect).not.toHaveBeenCalledWith(audio.context.destination);
   });
 
   it('plays each voice through a muted element, which Chrome needs to pass its sound on', () => {

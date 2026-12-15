@@ -5,6 +5,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { VOICE_CALL_DEVICES } from '@axe/application/voice/voice-call-devices';
 import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
+import { VoiceRoomSpaceService } from '@axe/application/voice/voice-room-space.service';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
 import { networkMessage$, VOICE_CHANGED } from '@axe/core/network/network-messaging';
 import { getPeerContext, getRoomKey } from '@axe/core/network/peer-context-source';
@@ -14,10 +15,12 @@ import { MicrophoneError, type MicrophoneTrouble, stopStream } from '@axe/core/v
 import { meterOf, rmsOf, VoiceActivityGate } from '@axe/core/voice/voice-level';
 import type { VoiceMixer } from '@axe/core/voice/voice-mixer';
 import type { VoiceOutlet } from '@axe/core/voice/voice-outlet';
+import type { VoiceRoomStage } from '@axe/core/voice/voice-room-stage';
 import type { StopTicking } from '@axe/core/voice/voice-ticker';
 import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { voiceChainOf } from '@axe/domain/voice/voice-effect';
+import { voiceRoomChainOf } from '@axe/domain/voice/voice-room-space';
 import {
   mayVoiceSpeak,
   type VoiceSeat,
@@ -79,6 +82,7 @@ interface Microphone {
 /** The microphone opened out of the call only for this reader to hear their own voice, as it would go out. */
 interface Rehearsal {
   readonly context: AudioContext;
+  readonly stage: VoiceRoomStage;
   readonly stream: MediaStream;
   readonly source: MediaStreamAudioSourceNode;
   readonly outlet: VoiceOutlet;
@@ -87,6 +91,8 @@ interface Rehearsal {
 interface Session {
   readonly transport: VoiceTransport;
   readonly context: AudioContext;
+  /** The space every voice heard rings in, the others' and this reader's own heard back. */
+  readonly stage: VoiceRoomStage;
   readonly mixer: VoiceMixer;
   /** Whether this reader's own voice is heard by its microphone, against the threshold chosen. */
   readonly gate: VoiceActivityGate;
@@ -136,6 +142,8 @@ export class VoiceCallService {
   private readonly settingsService = inject(VoiceSettingsService);
   private readonly chatSpeaker = inject(ChatSpeakerService);
   private readonly choice = inject(VoiceChoiceService);
+  /** The space the GM chose for every voice of the room's call to ring in. */
+  private readonly roomSpace = inject(VoiceRoomSpaceService).space;
   private readonly snackbar = inject(SnackbarService);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -215,6 +223,10 @@ export class VoiceCallService {
       this.choice.voice();
       untracked(() => this.applyVoice());
     });
+    effect(() => {
+      this.roomSpace();
+      untracked(() => this.applyRoomSpace());
+    });
   }
 
   /**
@@ -258,10 +270,12 @@ export class VoiceCallService {
       context.close().catch(() => undefined);
       return;
     }
+    const stage = this.devices.makeRoomStage(context);
     const session: Session = {
       transport,
       context,
-      mixer: this.devices.makeMixer(context),
+      stage,
+      mixer: this.devices.makeMixer(context, stage.input),
       gate: new VoiceActivityGate(),
       heard: new Map(),
       receiving: new Map(),
@@ -272,6 +286,7 @@ export class VoiceCallService {
       unlisten: [],
     };
     this.session = session;
+    void stage.apply(voiceRoomChainOf(untracked(this.roomSpace)));
     transport.onRenewed = () => this.renew(session);
     if (mayVoiceSpeak(cursor.role)) {
       await this.inTurn(session, async () => {
@@ -333,6 +348,7 @@ export class VoiceCallService {
     for (const unlisten of session.unlisten) unlisten();
     this.closeMicrophone(session);
     session.mixer.dispose();
+    session.stage.dispose();
     await session.transport.close().catch(() => undefined);
     await session.context.close().catch(() => undefined);
   }
@@ -468,7 +484,7 @@ export class VoiceCallService {
     const analyser = session.context.createAnalyser();
     analyser.fftSize = ANALYSER_SIZE;
     source.connect(analyser);
-    const outlet = this.devices.makeOutlet(session.context, source, track);
+    const outlet = this.devices.makeOutlet(session.context, source, track, session.stage.input);
     await outlet.apply(voiceChainOf(untracked(this.choice.voice)));
     if (this.session !== session) {
       outlet.dispose();
@@ -569,6 +585,13 @@ export class VoiceCallService {
     void this.rehearsal?.outlet.apply(voiceChainOf(untracked(this.choice.voice)));
   }
 
+  /** Has every voice heard ring in the space the GM chose, in the call and in the rehearsal alike. */
+  private applyRoomSpace(): void {
+    const plan = voiceRoomChainOf(untracked(this.roomSpace));
+    void this.session?.stage.apply(plan);
+    void this.rehearsal?.stage.apply(plan);
+  }
+
   /** Opens the microphone out of the call for this reader to hear their own voice as it would go out. */
   private async startRehearsal(): Promise<void> {
     if (this.rehearsal || this.session) return;
@@ -597,8 +620,10 @@ export class VoiceCallService {
       return;
     }
     const source = context.createMediaStreamSource(stream);
-    const outlet = this.devices.makeOutlet(context, source, track);
-    const rehearsal: Rehearsal = { context, stream, source, outlet };
+    const stage = this.devices.makeRoomStage(context);
+    void stage.apply(voiceRoomChainOf(untracked(this.roomSpace)));
+    const outlet = this.devices.makeOutlet(context, source, track, stage.input);
+    const rehearsal: Rehearsal = { context, stage, stream, source, outlet };
     this.rehearsal = rehearsal;
     this._trouble.set(null);
     track.addEventListener('ended', () => {
@@ -621,6 +646,7 @@ export class VoiceCallService {
     this.rehearsal = null;
     if (!rehearsal) return;
     rehearsal.outlet.dispose();
+    rehearsal.stage.dispose();
     rehearsal.source.disconnect();
     stopStream(rehearsal.stream);
     rehearsal.context.close().catch(() => undefined);

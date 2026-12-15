@@ -15,7 +15,7 @@ interface MixedVoice {
 
 /**
  * The voices of the others as this reader hears them, each at its own volume, all through one bus
- * that can be silenced at once.
+ * that can be silenced at once, on its way to the speakers or to the node given in their place.
  *
  * Each voice plays through a muted audio element as well, since Chrome passes the sound of a WebRTC
  * stream on to Web Audio only while an element plays it. The level of each voice is read before
@@ -28,10 +28,11 @@ export class VoiceMixer {
 
   constructor(
     private readonly context: AudioContext,
-    private readonly makeElement: () => HTMLAudioElement = () => new Audio()
+    private readonly makeElement: () => HTMLAudioElement = () => new Audio(),
+    speakers: AudioNode = context.destination
   ) {
     this.bus = context.createGain();
-    this.bus.connect(context.destination);
+    this.bus.connect(speakers);
   }
 
   /** The keys of the voices mixed just now. */

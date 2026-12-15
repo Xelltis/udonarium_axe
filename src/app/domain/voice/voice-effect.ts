@@ -113,7 +113,7 @@ export function sameVoice(a: VoiceEffect, b: VoiceEffect): boolean {
 }
 
 /** How each space rings: how long it takes to die away and how much of it is heard. */
-const SPACE_REVERBS: Readonly<Record<Exclude<VoiceSpace, 'none'>, VoiceChainReverb>> = {
+export const SPACE_REVERBS: Readonly<Record<Exclude<VoiceSpace, 'none'>, VoiceChainReverb>> = {
   room: { seconds: 0.6, wet: 0.22 },
   hall: { seconds: 1.8, wet: 0.3 },
   cave: { seconds: 3.2, wet: 0.42 },
