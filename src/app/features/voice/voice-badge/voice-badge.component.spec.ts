@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VoiceTranscriptionService } from '@axe/application/voice/voice-transcription.service';
 import type { TranscriptionState } from '@axe/core/network/server/server-protocol';
@@ -19,6 +20,7 @@ describe('VoiceBadgeComponent', () => {
   const returnable = signal(false);
   const join = vi.fn(async () => undefined);
   const transcription = signal<TranscriptionState | null>(null);
+  const carriesVoice = signal(true);
 
   const badge = () =>
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="voice-badge"]')!;
@@ -43,11 +45,13 @@ describe('VoiceBadgeComponent', () => {
     returnable.set(false);
     join.mockClear();
     transcription.set(null);
+    carriesVoice.set(true);
     TestBed.configureTestingModule({
       providers: [
         ...TEST_PROVIDERS,
         { provide: VoiceCallService, useValue: { phase, speaking, returnable, join } },
         { provide: VoiceTranscriptionService, useValue: { state: transcription } },
+        { provide: ServerFeaturesService, useValue: { carriesVoice } },
       ],
     });
     const transloco = TestBed.inject(TranslocoService);
@@ -67,6 +71,18 @@ describe('VoiceBadgeComponent', () => {
 
     expect(badge().textContent).toContain('通話');
     expect(badge().querySelector('voice-face')).toBeNull();
+  });
+
+  it('draws nothing while the room carries no call, and comes back as it is let back', async () => {
+    carriesVoice.set(false);
+    await open();
+    expect(badge()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).childElementCount).toBe(0);
+
+    carriesVoice.set(true);
+    await fixture.whenStable();
+
+    expect(badge().textContent).toContain('通話');
   });
 
   it('tells everyone while the room server transcribes the call', async () => {

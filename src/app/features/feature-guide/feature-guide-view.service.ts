@@ -108,6 +108,7 @@ const AUDIENCE_KEYS: Readonly<Record<MenuAudience, string | null>> = {
   gameMaster: 'feature.featureGuide.audience.gameMaster',
   boardEditor: 'feature.featureGuide.audience.playing',
   maker: 'feature.featureGuide.audience.playing',
+  caller: null,
 };
 
 /** The translation key of what a menu is called, which is what the editor of the menus calls it. */

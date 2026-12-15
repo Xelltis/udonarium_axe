@@ -83,9 +83,9 @@ export function menuSurfaceTakesGroups(surface: MenuSurface): boolean {
  * things a master has their own of; `boardEditor` is whoever may change the board, which is everyone
  * playing but a player where the room keeps the board to the game master; `maker` is whoever may make
  * things on the table, which is everyone playing but a player where the room offers players nothing to
- * make.
+ * make; `caller` is everyone, watching or not, in a room that carries the voice call.
  */
-export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster' | 'boardEditor' | 'maker';
+export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster' | 'boardEditor' | 'maker' | 'caller';
 
 /**
  * The seat a menu is offered to: the role it holds, and what the room lets it do past what the role
@@ -97,6 +97,8 @@ export interface MenuSeat {
   readonly editsBoard: boolean;
   /** Whether the room lets the seat make anything on the table (`RolePermissionService.canMakeAnything`). */
   readonly makes: boolean;
+  /** Whether the room carries the voice call, which every seat may join (`ServerFeaturesService.carriesVoice`). */
+  readonly calls: boolean;
 }
 
 /** The things switched on and off, each named by what it switches. */
@@ -368,7 +370,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('skin', 'palette', 'skin', 'app.fab.skin', { testId: 'seat-skin' }),
   panel('soundSettings', 'volume_up', 'soundSettings', 'app.fab.soundSettings', { testId: 'seat-sound-settings' }),
   ...(AXE_EXPERIMENTAL_VOICE
-    ? [panel('voiceCall', 'headset_mic', 'voiceCall', 'voice.title', { testId: 'fab-voice-call' })]
+    ? [panel('voiceCall', 'headset_mic', 'voiceCall', 'voice.title', { testId: 'fab-voice-call', audience: 'caller' })]
     : []),
   panel('objectList', 'category', 'objectList', 'app.fab.objectList', { audience: 'gameMaster' }),
   panel('partyList', 'group_work', 'partyList', 'feature.gmTools.party.title', { audience: 'gameMaster' }),
@@ -568,6 +570,8 @@ export function isAudienceOffered(audience: MenuAudience, seat: MenuSeat): boole
       return seat.editsBoard;
     case 'maker':
       return seat.makes;
+    case 'caller':
+      return seat.calls;
   }
 }
 

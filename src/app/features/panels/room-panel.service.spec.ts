@@ -91,6 +91,16 @@ describe('RoomPanelService', () => {
     expect(view.tab()).toBe('link');
   });
 
+  it('closes a panel that stands one at a time by its name, and never one that may stand several', () => {
+    const closeSingle = vi.fn((single: string) => single === 'ai-link');
+    (TestBed.inject(PanelService) as unknown as { closeSingle: typeof closeSingle }).closeSingle = closeSingle;
+
+    expect(service.close('aiGm')).toBe(true);
+    expect(closeSingle).toHaveBeenCalledWith('ai-link');
+    expect(service.close('soundSettings')).toBe(false);
+    expect(closeSingle).toHaveBeenCalledTimes(1);
+  });
+
   it('turns the AI link panel to the game master’s half too when it is opened by that name among the panels opened in turn', () => {
     const view = TestBed.inject(AiLinkViewService);
     const panelOf = vi

@@ -324,6 +324,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   ...(AXE_EXPERIMENTAL_VOICE
     ? [
         entry('chat', 'voiceCall', 'headset_mic', {
+          audience: 'caller',
           commands: ['voiceCall'],
           manual: 'voice-call',
           way: true,

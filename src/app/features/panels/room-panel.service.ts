@@ -485,6 +485,15 @@ export class RoomPanelService {
   }
 
   /**
+   * Closes the panel of the room that stands one at a time by this name, standing or on its way, and
+   * says whether there was one; one that may stand several at a time is never closed by it.
+   */
+  close(name: RoomPanelName): boolean {
+    const single = this.panelOf(roomPanelNamed(name).panel).option.single;
+    return single !== undefined && this.panelService.closeSingle(single);
+  }
+
+  /**
    * Opens several of the room's panels together, each standing over those before it in the list.
    *
    * A panel stands over every panel opened before it, and the code of each arrives when it will.
