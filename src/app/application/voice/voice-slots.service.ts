@@ -21,4 +21,6 @@ export class VoiceSlotsService {
    * in the call, which opens what is done to it.
    */
   readonly chatVoice = signal<Type<unknown> | null>(null);
+  /** Drawn on each chat tab, given its identifier (`tab`): whether the call's transcription goes in it just now. */
+  readonly chatTabMark = signal<Type<unknown> | null>(null);
 }

@@ -1,20 +1,24 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
+import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
 import { type VoiceMember, VoiceRosterService } from '@axe/application/voice/voice-roster.service';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
+import { VoiceTranscriptionService } from '@axe/application/voice/voice-transcription.service';
 import { listMicrophones, type MicrophoneDevice } from '@axe/core/voice/microphone';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { presetOf } from '@axe/domain/voice/voice-effect';
-import { mayVoiceSpeak } from '@axe/domain/voice/voice-seat';
+import { mayVoiceSpeak, type VoiceSpeakAs } from '@axe/domain/voice/voice-seat';
 import { voicePersonOf, type VoicePersonSetting, type VoiceTalkMode } from '@axe/domain/voice/voice-settings';
 import { VoiceEffectsComponent } from '@axe/features/voice/voice-effects/voice-effects.component';
 import { voiceLabelKey } from '@axe/features/voice/voice-effects/voice-label';
 import { VoiceFaceComponent } from '@axe/features/voice/voice-face/voice-face.component';
 import { keyCapLabel } from '@axe/features/voice/voice-keys';
 import { VoicePanelPageService } from '@axe/features/voice/voice-panel-page.service';
+import { VoiceTranscriptionSettingsComponent } from '@axe/features/voice/voice-transcription/voice-transcription-settings.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The cleaning the browser can do to the microphone's sound, each switched on or off here. */
@@ -29,12 +33,22 @@ type Cleaning = 'echoCancellation' | 'noiseSuppression' | 'autoGainControl';
  * in the call only listens; a player or the game master has the microphone and the ways of talking,
  * and opens what is done to their voice (see `VoiceEffectsComponent`) in the panel's place, in the
  * call or before joining it.
+ *
+ * Where the room server transcribes the call, everyone is told while it is on, and into which tab;
+ * those who speak choose the name their lines go under, and the game master turns it on and off (see
+ * `VoiceTranscriptionSettingsComponent`).
  */
 @Component({
   selector: 'voice-panel',
   templateUrl: './voice-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, TranslocoModule, VoiceEffectsComponent, VoiceFaceComponent],
+  imports: [
+    NgTemplateOutlet,
+    TranslocoModule,
+    VoiceEffectsComponent,
+    VoiceFaceComponent,
+    VoiceTranscriptionSettingsComponent,
+  ],
   host: { class: 'block h-full' },
 })
 export class VoicePanelComponent {
@@ -43,6 +57,9 @@ export class VoicePanelComponent {
   private readonly settingsService = inject(VoiceSettingsService);
   private readonly choice = inject(VoiceChoiceService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly transcription = inject(VoiceTranscriptionService);
+  private readonly visibleTabs = inject(VisibleChatTabsService);
+  private readonly tabNames = inject(ChatTabNameService);
 
   protected readonly settings = this.settingsService.settings;
   protected readonly members = computed(() => this.roster.members());
@@ -65,6 +82,15 @@ export class VoicePanelComponent {
   /** Whether the next key pressed becomes the key to talk. */
   protected readonly choosingKey = signal(false);
   protected readonly pushKeyLabel = computed(() => keyCapLabel(this.settings().pushKey));
+  /** Whether the room server transcribes the call just now. */
+  protected readonly transcribing = computed(() => this.transcription.state()?.on === true);
+  /** The name of the tab the transcription goes in, where this reader may read it; empty otherwise. */
+  protected readonly transcriptionTab = computed(() => {
+    const identifier = this.transcription.state()?.tab ?? '';
+    const tab = this.visibleTabs.tabs().find((each) => each.identifier === identifier);
+    return tab ? this.tabNames.nameOf(tab) : '';
+  });
+  protected readonly transcriptionNotice = this.transcription.notice;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.effectsOpen.set(false));
@@ -121,6 +147,10 @@ export class VoicePanelComponent {
     event.stopPropagation();
     if (event.code && event.code !== 'Escape' && event.code !== 'Tab') this.call.setPushKey(event.code);
     this.choosingKey.set(false);
+  }
+
+  protected setSpeakAs(speakAs: VoiceSpeakAs): void {
+    this.call.setSpeakAs(speakAs);
   }
 
   protected push(pushing: boolean): void {

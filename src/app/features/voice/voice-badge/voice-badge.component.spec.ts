@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
+import { VoiceTranscriptionService } from '@axe/application/voice/voice-transcription.service';
+import type { TranscriptionState } from '@axe/core/network/server/server-protocol';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -16,6 +18,7 @@ describe('VoiceBadgeComponent', () => {
   const speaking = signal<ReadonlySet<string>>(new Set());
   const returnable = signal(false);
   const join = vi.fn(async () => undefined);
+  const transcription = signal<TranscriptionState | null>(null);
 
   const badge = () =>
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="voice-badge"]')!;
@@ -39,8 +42,13 @@ describe('VoiceBadgeComponent', () => {
     speaking.set(new Set());
     returnable.set(false);
     join.mockClear();
+    transcription.set(null);
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, { provide: VoiceCallService, useValue: { phase, speaking, returnable, join } }],
+      providers: [
+        ...TEST_PROVIDERS,
+        { provide: VoiceCallService, useValue: { phase, speaking, returnable, join } },
+        { provide: VoiceTranscriptionService, useValue: { state: transcription } },
+      ],
     });
     const transloco = TestBed.inject(TranslocoService);
     transloco.setActiveLang('ja');
@@ -59,6 +67,21 @@ describe('VoiceBadgeComponent', () => {
 
     expect(badge().textContent).toContain('通話');
     expect(badge().querySelector('voice-face')).toBeNull();
+  });
+
+  it('tells everyone while the room server transcribes the call', async () => {
+    await open();
+    expect(badge().querySelector('[data-testid="voice-badge-transcribing"]')).toBeNull();
+
+    transcription.set({ on: true, tab: 'voice-tab', language: 'ja' });
+    await fixture.whenStable();
+
+    expect(badge().querySelector('[data-testid="voice-badge-transcribing"]')!.getAttribute('title')).toBe(
+      '文字起こし中'
+    );
+    transcription.set({ on: false, tab: 'voice-tab', language: 'ja' });
+    await fixture.whenStable();
+    expect(badge().querySelector('[data-testid="voice-badge-transcribing"]')).toBeNull();
   });
 
   it('counts who is in the call and shows four faces, the rest counted after them', async () => {

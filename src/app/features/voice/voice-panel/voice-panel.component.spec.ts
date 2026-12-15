@@ -3,8 +3,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
+import {
+  type TranscriptionNotice,
+  VoiceTranscriptionService,
+} from '@axe/application/voice/voice-transcription.service';
+import type { TranscriptionState } from '@axe/core/network/server/server-protocol';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { presetVoice } from '@axe/domain/voice/voice-effect';
@@ -38,12 +44,24 @@ function fakeCall() {
     setPersonVolume: vi.fn(),
     setPersonMuted: vi.fn(),
     setHearingSelf: vi.fn(async () => undefined),
+    setSpeakAs: vi.fn(),
+  };
+}
+
+/** A stand-in for the room's transcription, its state set by each test and its asks recorded. */
+function fakeTranscription() {
+  return {
+    state: signal<TranscriptionState | null>(null),
+    notice: signal<TranscriptionNotice | null>(null),
+    request: vi.fn(),
+    requestAfterSends: vi.fn(async () => undefined),
   };
 }
 
 describe('VoicePanelComponent', () => {
   let fixture: ComponentFixture<VoicePanelComponent>;
   let call: ReturnType<typeof fakeCall>;
+  let transcription: ReturnType<typeof fakeTranscription>;
   let stopWords: () => void;
 
   const root = () => fixture.nativeElement as HTMLElement;
@@ -64,9 +82,14 @@ describe('VoicePanelComponent', () => {
   async function open(role: PeerRole = PeerRole.Player, voice = ''): Promise<void> {
     localStorage.removeItem(STORAGE_KEYS.voiceCall);
     call = fakeCall();
+    transcription = fakeTranscription();
     TestBed.configureTestingModule({
       imports: [VoicePanelComponent],
-      providers: [...TEST_PROVIDERS, { provide: VoiceCallService, useValue: call }],
+      providers: [
+        ...TEST_PROVIDERS,
+        { provide: VoiceCallService, useValue: call },
+        { provide: VoiceTranscriptionService, useValue: transcription },
+      ],
     });
     const transloco = TestBed.inject(TranslocoService);
     transloco.setActiveLang('ja');
@@ -318,6 +341,59 @@ describe('VoicePanelComponent', () => {
 
       fixture.destroy();
       expect(page.effectsOpen()).toBe(false);
+    });
+  });
+
+  describe('the transcription', () => {
+    function tab(name: string) {
+      return ChatTabList.instance.addChatTab(name);
+    }
+
+    it('tells everyone while it is on, and into which tab', async () => {
+      const voiceTab = tab('通話');
+      await open(PeerRole.Guest);
+      expect(byTestId('voice-transcribing')).toBeNull();
+
+      transcription.state.set({ on: true, tab: voiceTab.identifier, language: 'ja' });
+      await settle();
+
+      expect(byTestId('voice-transcribing')!.textContent).toContain('文字起こし中（「通話」タブ）');
+      expect(byTestId('voice-transcription-settings')).toBeNull();
+    });
+
+    it('says why the room server stopped it, or turned down the game master’s ask', async () => {
+      await open(PeerRole.GameMaster);
+      transcription.state.set({ on: false, tab: '', language: 'ja' });
+      transcription.notice.set({ kind: 'stopped', reason: 'tab-gone' });
+      await settle();
+
+      expect(byTestId('voice-transcription-notice')!.textContent).toContain('出すタブがなくなった');
+      transcription.notice.set({ kind: 'refused', reason: 'limit' });
+      await settle();
+      expect(byTestId('voice-transcription-notice')!.textContent).toContain('使い切りました');
+    });
+
+    it('lets those who speak choose the name their lines go under, only while it is on', async () => {
+      await open(PeerRole.Player, 'on');
+      call.phase.set('in');
+      await settle();
+      expect(byTestId('voice-speak-as-character')).toBeNull();
+
+      transcription.state.set({ on: true, tab: '', language: 'ja' });
+      await settle();
+      byTestId<HTMLButtonElement>('voice-speak-as-character')!.click();
+
+      expect(call.setSpeakAs).toHaveBeenCalledWith('character');
+    });
+
+    it('offers the game master its settings where the room server carries one, and nobody else', async () => {
+      await open(PeerRole.GameMaster);
+      expect(byTestId('voice-transcription-settings')).toBeNull();
+
+      transcription.state.set({ on: false, tab: '', language: 'ja' });
+      await settle();
+
+      expect(byTestId('voice-transcription-settings')).not.toBeNull();
     });
   });
 });

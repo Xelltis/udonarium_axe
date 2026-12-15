@@ -16,6 +16,16 @@
     </span>
     <span class="bg-ui-border-panel h-3 w-px shrink-0" aria-hidden="true"></span>
   }
+  @if (transcribing()) {
+    <i
+      class="material-icons text-ui-accent text-[15px]! leading-none"
+      [title]="'voice.transcription.onShort' | transloco"
+      [attr.aria-label]="'voice.transcription.onShort' | transloco"
+      role="img"
+      data-testid="voice-badge-transcribing"
+      >subtitles</i
+    >
+  }
   <i
     class="material-icons text-[15px]! leading-none"
     [class.text-ui-success]="inCall()"

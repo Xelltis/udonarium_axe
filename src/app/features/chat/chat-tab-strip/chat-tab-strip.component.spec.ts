@@ -1,10 +1,18 @@
+import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TranslocoService } from '@jsverse/transloco';
+
+/** Stands in for what the voice call draws on a tab, saying which tab it was given. */
+@Component({ selector: 'voice-tab-stub', template: '<i data-testid="voice-tab-stub">{{ tab() }}</i>' })
+class VoiceTabStubComponent {
+  readonly tab = input.required<string>();
+}
 
 describe('ChatTabStripComponent', () => {
   let fixture: ComponentFixture<ChatTabStripComponent>;
@@ -27,6 +35,22 @@ describe('ChatTabStripComponent', () => {
     fixture.componentRef.setInput('selected', '');
     strip = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('draws on each tab what the voice call puts there, given the tab, and nothing in a build without it', () => {
+    const tabs = [ChatTabList.instance.addChatTab('メイン'), ChatTabList.instance.addChatTab('通話')];
+    showTabs(tabs);
+    const marks = () =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="voice-tab-stub"]')].map(
+        (mark) => mark.textContent
+      );
+    expect(marks()).toEqual([]);
+
+    TestBed.inject(VoiceSlotsService).chatTabMark.set(VoiceTabStubComponent);
+    fixture.detectChanges();
+
+    expect(marks()).toEqual(tabs.map((tab) => tab.identifier));
+    tabs.forEach((tab) => tab.destroy());
   });
 
   describe('moving between tabs by wheel', () => {

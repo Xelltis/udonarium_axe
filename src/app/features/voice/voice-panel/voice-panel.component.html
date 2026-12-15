@@ -14,6 +14,30 @@
     </div>
   }
 
+  @if (transcribing()) {
+    <div
+      class="bg-ui-accent-soft text-ui-accent rounded-ui-sm flex items-center gap-1.5 px-2 py-1 text-[11px]"
+      [title]="transcriptionTab() ? ('voice.transcription.onHint' | transloco: { tab: transcriptionTab() }) : ''"
+      data-testid="voice-transcribing"
+    >
+      <i class="material-icons text-[14px]!" aria-hidden="true">subtitles</i>
+      {{
+        transcriptionTab()
+          ? ('voice.transcription.on' | transloco: { tab: transcriptionTab() })
+          : ('voice.transcription.onShort' | transloco)
+      }}
+    </div>
+  }
+
+  @if (transcriptionNotice(); as notice) {
+    <p
+      class="bg-ui-danger-bg text-ui-danger rounded-ui-sm m-0 px-2 py-1 text-[11px]"
+      data-testid="voice-transcription-notice"
+    >
+      {{ 'voice.transcription.' + notice.kind + '.' + notice.reason | transloco }}
+    </p>
+  }
+
   @if (call.trouble(); as trouble) {
     <p class="bg-ui-danger-bg text-ui-danger rounded-ui-sm m-0 px-2 py-1 text-[11px]" data-testid="voice-trouble">
       {{ 'voice.trouble.' + trouble | transloco }}
@@ -153,6 +177,32 @@
           <p class="text-ui-dim m-0 text-[11px]">{{ 'voice.pushKey.hint' | transloco }}</p>
         }
         <ng-container [ngTemplateOutlet]="effectsRow" />
+        @if (transcribing()) {
+          <div class="flex items-center gap-2">
+            <span class="text-ui-dim flex-1 text-[11px]">{{ 'voice.speakAs.label' | transloco }}</span>
+            <div
+              class="border-ui-border-panel rounded-ui-sm flex w-32 shrink-0 overflow-hidden border border-solid"
+              role="radiogroup"
+              [attr.aria-label]="'voice.speakAs.label' | transloco"
+            >
+              @for (speakAs of ['name', 'character']; track speakAs) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="flex-1 cursor-pointer border-none p-1 text-[11px]"
+                  [class]="
+                    settings().speakAs === speakAs ? 'bg-ui-accent-solid text-white' : 'text-ui-text bg-transparent'
+                  "
+                  [attr.aria-checked]="settings().speakAs === speakAs"
+                  [attr.data-testid]="'voice-speak-as-' + speakAs"
+                  (click)="setSpeakAs($any(speakAs))"
+                >
+                  {{ 'voice.speakAs.' + speakAs | transloco }}
+                </button>
+              }
+            </div>
+          </div>
+        }
       } @else {
         <p class="text-ui-dim m-0 text-[11px]" data-testid="voice-guest-only">{{ 'voice.guestOnly' | transloco }}</p>
       }
@@ -247,6 +297,8 @@
         <ng-container [ngTemplateOutlet]="effectsRow" />
       }
     }
+
+    <voice-transcription-settings />
 
     <div class="border-ui-border-panel border-t border-solid pt-2">
       <button

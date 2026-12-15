@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -16,6 +17,7 @@ import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service'
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { isHtmlElement } from '@axe/core/util/dom-node';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
@@ -98,7 +100,7 @@ const PILL_TONES: Record<ChatTabStripTone, string> = {
   selector: 'chat-tab-strip',
   templateUrl: './chat-tab-strip.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BadgeComponent, TranslocoModule],
+  imports: [BadgeComponent, NgComponentOutlet, TranslocoModule],
   host: { class: 'contents' },
 })
 export class ChatTabStripComponent {
@@ -108,6 +110,7 @@ export class ChatTabStripComponent {
   private readonly injector = inject(Injector);
   private readonly t = inject(TRANSLATE_FN);
   protected readonly tabNames = inject(ChatTabNameService);
+  protected readonly voiceSlots = inject(VoiceSlotsService);
 
   readonly tabs = input.required<readonly ChatTab[]>();
   readonly selected = model.required<string>();

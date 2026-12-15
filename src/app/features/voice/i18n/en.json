@@ -68,6 +68,29 @@
     "name": "Name",
     "character": "Character"
   },
+  "transcription": {
+    "on": "Transcribing (into “{{tab}}”)",
+    "onShort": "Transcribing",
+    "onHint": "The room server writes what is said in the call as lines in the “{{tab}}” tab.",
+    "gm": "GM settings",
+    "toggle": "Transcription",
+    "tab": "Tab",
+    "newTab": "Make a new “{{name}}” tab",
+    "defaultTab": "Voice",
+    "language": "Language",
+    "hint": "The transcription hears everyone's own voice, even where it is changed (nobody else hears it).",
+    "refused": {
+      "not-game-master": "Only the GM can turn transcription on or off.",
+      "invalid": "Transcription cannot go in that tab. Choose another tab.",
+      "unavailable": "The room server cannot transcribe just now.",
+      "limit": "This room has used up today's transcription time. It comes back at midnight UTC."
+    },
+    "stopped": {
+      "limit": "Transcription stopped: this room has used up today's time. It comes back at midnight UTC.",
+      "tab-gone": "Transcription stopped: its tab is gone.",
+      "failed": "Transcription stopped: speech could not be made into text several times running."
+    }
+  },
   "trouble": {
     "denied": "The microphone is blocked. Allow this page to use it in the browser's settings.",
     "missing": "No microphone was found.",
