@@ -658,10 +658,24 @@ export async function waitMobileReady(page: Page): Promise<void> {
 }
 
 /**
+ * Waits for the page to draw what was last asked of it. The app draws on the frame after an input,
+ * so a menu an entry closes stays on the page until then, and a helper that goes by what it sees
+ * would take it as open and reach for a button that is about to go.
+ */
+async function drawnSoFar(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+  );
+}
+
+/**
  * Opens the hamburger menu of the top-left FAB, clicking only while it is closed. The data-label
- * items are `pointer-events-none`, so they cannot be chosen until it opens.
+ * items are `pointer-events-none`, so they cannot be chosen until it opens. It goes by the menu as
+ * the page has drawn it after what came before (see `drawnSoFar`), as does every helper that opens a
+ * small menu of it.
  */
 export async function openFabMenu(page: Page) {
+  await drawnSoFar(page);
   const fabBtn = page.getByRole('button', { name: /メニューを(開く|閉じる)/ });
   const expanded = await fabBtn.getAttribute('aria-expanded');
   if (expanded !== 'true') {
@@ -684,6 +698,7 @@ export async function openFirstPersonView(page: Page): Promise<Locator> {
  * pointer from reaching the panels on the left of the screen.
  */
 export async function closeFabMenu(page: Page) {
+  await drawnSoFar(page);
   const fabBtn = page.getByRole('button', { name: /メニューを(開く|閉じる)/ });
   if ((await fabBtn.getAttribute('aria-expanded')) === 'true') {
     await fabBtn.click();
