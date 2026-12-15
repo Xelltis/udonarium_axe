@@ -154,6 +154,16 @@ describe('SwitchPressService', () => {
     await expect(pressing).resolves.toBe('pressed');
   });
 
+  it('starts what the switch does as it is pressed, once the code for it has been fetched', async () => {
+    await presses.fetchRunAhead();
+    const lever = switchWith({ actions: [say('one')] });
+
+    const pressing = presses.press(lever);
+
+    expect(said).toEqual(['self:one']);
+    await expect(pressing).resolves.toBe('pressed');
+  });
+
   it('ignores a press while the switch is still going, however long it goes on for', async () => {
     vi.useFakeTimers();
     const lever = switchWith({ actions: [say('one'), say('two', SWITCH_COOLDOWN_MS * 2)] });

@@ -94,6 +94,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ReplayRouteOverlayComponent } from '@axe/features/replay/replay-route-overlay/replay-route-overlay.component';
 import { ArrangePiecesMenuService } from '@axe/features/tabletop/arrange/arrange-pieces-menu.service';
 import { SwitchFlagPanelService } from '@axe/features/tabletop/board-switch/switch-flag-panel.service';
+import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TableSwitchMarksComponent } from '@axe/features/tabletop/board-switch/table-switch-marks.component';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { FloorPictureComponent } from '@axe/features/tabletop/floor-picture/floor-picture.component';
@@ -231,6 +232,7 @@ export class GameTableComponent {
   private readonly floorPictureMenus = inject(FloorPictureMenuService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly contextMenus = inject(ContextMenuService);
+  private readonly switchPresses = inject(SwitchPressService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly tableCamera = inject(TableCameraService);
   private readonly tablePick = inject(TablePickService);
@@ -600,6 +602,7 @@ export class GameTableComponent {
           import('@axe/features/character/game-data-element-buff/game-data-element-buff.component')
         ).catch(() => undefined);
         void trackLazyLoad(this.contextMenus.fetchPlainMenuAhead());
+        void trackLazyLoad(this.switchPresses.fetchRunAhead());
       });
     });
   }
