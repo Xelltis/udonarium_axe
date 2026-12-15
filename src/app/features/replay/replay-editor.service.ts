@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { ReplayEditedVoicesService } from '@axe/application/replay/replay-edited-voices';
 import { REPLAY_KEYFRAME_INTERVAL_MS } from '@axe/application/replay/replay-recorder.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ReplayLogStore } from '@axe/core/storage/replay-log-store';
@@ -36,6 +37,7 @@ export const REPLAY_DERIVED_CHUNK_SIZE = 500;
 @Injectable({ providedIn: 'root' })
 export class ReplayEditorService {
   private readonly store = inject(ReplayLogStore);
+  private readonly editedVoices = inject(ReplayEditedVoicesService);
 
   private readonly _original = signal<readonly ReplayEvent[]>([]);
   private readonly _edited = signal<readonly ReplayEvent[]>([]);
@@ -172,13 +174,16 @@ export class ReplayEditorService {
    * The events are renumbered, and boards are rebuilt from `base` along the way so the new
    * recording can be played from any point; given as a way to read it, it is read once the save is
    * under way, so that the save counts as begun from the moment it is asked for. The rows hold still
-   * meanwhile, as the saved recording opening would drop what changed in them. Answers the new
-   * recording's id and ends editing, or null when a save is already running, nothing is left to
-   * save, or the storage refuses.
+   * meanwhile, as the saved recording opening would drop what changed in them. Given the id of the
+   * recording edited, the voices of its call that the rows kept hold go along with the new one (see
+   * `ReplayEditedVoices`), before it is answered; one whose voices could not be copied is saved
+   * all the same. Answers the new recording's id and ends editing, or null when a save is already
+   * running, nothing is left to save, or the storage refuses.
    */
   async saveAsDerived(
     source: ReplayManifest,
-    base: readonly ReplayObjectSnapshot[] | (() => Promise<readonly ReplayObjectSnapshot[]>)
+    base: readonly ReplayObjectSnapshot[] | (() => Promise<readonly ReplayObjectSnapshot[]>),
+    sourceId: number | null = null
   ): Promise<number | null> {
     if (this._isSaving()) return null;
     this._isSaving.set(true);
@@ -210,6 +215,7 @@ export class ReplayEditorService {
         chunks,
       };
       await this.store.updateRecording(id, { endedAt: manifest.endedAt, manifest: encodeReplayManifest(manifest) });
+      await this.carryVoices(sourceId, id, edited);
 
       this.release();
       return id;
@@ -218,6 +224,17 @@ export class ReplayEditorService {
       return null;
     } finally {
       this._isSaving.set(false);
+    }
+  }
+
+  /** Copies to the new recording the voices the rows kept hold, warning of a copy that fails rather than failing the save. */
+  private async carryVoices(fromId: number | null, toId: number, edited: readonly ReplayEvent[]): Promise<void> {
+    const voices = this.editedVoices.voices();
+    if (fromId == null || !voices) return;
+    try {
+      await voices.carry(fromId, toId, this._original(), new Set(edited.map((event) => event.seq)));
+    } catch (reason) {
+      Logger.warn('[ReplayEditor] 編集した記録に通話の声を写せませんでした', reason);
     }
   }
 

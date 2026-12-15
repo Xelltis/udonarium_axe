@@ -161,8 +161,10 @@ export class ReplayWorkspaceComponent {
     if (id == null || !manifest || edited.length < 1) return;
 
     const events = this.playback.events();
-    const derived = await this.editor.saveAsDerived(manifest, () =>
-      this.library.boardBefore(id, earliestReplaySeq(this.editor.edited()), events)
+    const derived = await this.editor.saveAsDerived(
+      manifest,
+      () => this.library.boardBefore(id, earliestReplaySeq(this.editor.edited()), events),
+      id
     );
     if (derived == null) return;
     await this.recorder.refresh();

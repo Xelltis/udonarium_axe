@@ -4,6 +4,7 @@ import { ReplayRecorderService } from '@axe/application/replay/replay-recorder.s
 import { REPLAY_VOICE_STORE } from '@axe/application/voice/replay-voice-devices';
 import { ReplayVoiceLibraryService } from '@axe/application/voice/replay-voice-library.service';
 import type { ReplayRecordingMeta } from '@axe/core/storage/replay-log-store';
+import type { ReplayVoicePiece, ReplayVoicePieceInput } from '@axe/core/voice/replay-voice-store';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 function meta(id: number): ReplayRecordingMeta {
@@ -14,6 +15,9 @@ describe('ReplayVoiceLibraryService', () => {
   let recordings: ReturnType<typeof signal<readonly ReplayRecordingMeta[]>>;
   let kept: Set<number>;
   let removed: number[];
+  let pieces: ReplayVoicePiece[];
+  let files: Map<number, Blob>;
+  let added: ReplayVoicePieceInput[];
   let service: ReplayVoiceLibraryService;
 
   function list(...ids: number[]): void {
@@ -25,6 +29,9 @@ describe('ReplayVoiceLibraryService', () => {
     recordings = signal<readonly ReplayRecordingMeta[]>([]);
     kept = new Set();
     removed = [];
+    pieces = [];
+    files = new Map();
+    added = [];
     const store = {
       isAvailable: () => true,
       recordingIds: async () => [...kept].sort((a, b) => a - b),
@@ -32,8 +39,12 @@ describe('ReplayVoiceLibraryService', () => {
         removed.push(id);
         kept.delete(id);
       },
-      list: vi.fn(async () => []),
-      read: vi.fn(async () => null),
+      list: vi.fn(async (id: number) => pieces.filter((piece) => piece.recordingId === id)),
+      read: vi.fn(async (id: number) => files.get(id) ?? null),
+      add: vi.fn(async (input: ReplayVoicePieceInput) => {
+        added.push(input);
+        return 100 + added.length;
+      }),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -88,5 +99,44 @@ describe('ReplayVoiceLibraryService', () => {
 
     expect(removed).toEqual([]);
     expect([...kept]).toEqual([1, 2]);
+  });
+
+  describe('carry', () => {
+    const rows = [
+      { seq: 1, at: 1_000 },
+      { seq: 2, at: 5_000 },
+      { seq: 3, at: 9_000 },
+    ];
+
+    function keep(id: number, startedAt: number, endedAt: number, recordingId = 7): void {
+      const piece = { id, recordingId, userId: `u${id}`, name: `name${id}`, startedAt, endedAt, space: 'cave' };
+      pieces.push({ ...piece, type: 'audio/webm', byteSize: 3 });
+      files.set(id, new Blob([`voice${id}`], { type: 'audio/webm' }));
+    }
+
+    it('copies the voices the rows kept hold to the recording saved from the edits, each as it was heard', async () => {
+      keep(1, 2_000, 3_000);
+      keep(2, 5_500, 8_500);
+      keep(3, 9_500, 10_000);
+      keep(4, 2_000, 3_000, 8);
+
+      const carried = await service.carry(7, 12, rows, new Set([1, 3]));
+
+      expect(carried).toBe(2);
+      expect(added.map(({ blob: _blob, ...rest }) => rest)).toEqual([
+        { recordingId: 12, userId: 'u1', name: 'name1', startedAt: 2_000, endedAt: 3_000, space: 'cave' },
+        { recordingId: 12, userId: 'u3', name: 'name3', startedAt: 9_500, endedAt: 10_000, space: 'cave' },
+      ]);
+      expect(added[0].blob).toBe(files.get(1));
+    });
+
+    it('leaves behind a piece whose file could not be read', async () => {
+      keep(1, 2_000, 3_000);
+      keep(3, 9_500, 10_000);
+      files.delete(1);
+
+      expect(await service.carry(7, 12, rows, new Set([1, 2, 3]))).toBe(1);
+      expect(added.map((input) => input.userId)).toEqual(['u3']);
+    });
   });
 });

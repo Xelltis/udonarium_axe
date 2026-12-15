@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { type ReplayEditedVoices, ReplayEditedVoicesService } from '@axe/application/replay/replay-edited-voices';
 import { readKeyframeBytes } from '@axe/application/replay/replay-keyframe-bytes';
+import { Logger } from '@axe/core/logging/logger';
 import {
   type ReplayChunkInput,
   type ReplayChunkRecord,
@@ -25,6 +27,7 @@ import { REPLAY_CAUGHT_UP_FLAG } from '@axe/domain/replay/replay-event-category'
 import { decodeReplayKeyframe, type ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { ReplayEditorService } from '@axe/features/replay/replay-editor.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import type { Mock } from 'vitest';
 
 class FakeStore extends ReplayLogStore {
   private nextId = 1;
@@ -443,5 +446,53 @@ describe('ReplayEditorService', () => {
     await service.saveAsDerived(manifest, base);
     expect(service.isDirty()).toBe(false);
     expect(service.isEditing()).toBe(false);
+  });
+
+  describe('the voices of the call', () => {
+    let carry: Mock<ReplayEditedVoices['carry']>;
+
+    beforeEach(() => {
+      carry = vi.fn<ReplayEditedVoices['carry']>(async () => 0);
+      TestBed.inject(ReplayEditedVoicesService).voices.set({ carry });
+    });
+
+    it('carries over to the saved recording the voices the rows kept hold, judged by the rows as recorded', async () => {
+      service.remove(3);
+      service.move(4, -1);
+      let carriedBeforeAnswer = false;
+      carry.mockImplementation(async () => {
+        carriedBeforeAnswer = service.isSaving();
+        return 0;
+      });
+
+      const id = await service.saveAsDerived(manifest, base, 7);
+
+      expect(carry).toHaveBeenCalledTimes(1);
+      const [fromId, toId, rows, kept] = carry.mock.calls[0];
+      expect([fromId, toId]).toEqual([7, id]);
+      expect(rows).toEqual(events);
+      expect([...kept].sort()).toEqual([1, 2, 4]);
+      expect(carriedBeforeAnswer).toBe(true);
+    });
+
+    it('carries nothing without the recording edited named', async () => {
+      service.remove(3);
+      await service.saveAsDerived(manifest, base);
+
+      expect(carry).not.toHaveBeenCalled();
+    });
+
+    it('saves the recording all the same when its voices cannot be copied', async () => {
+      const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+      carry.mockRejectedValue(new Error('quota'));
+      service.remove(3);
+
+      const id = await service.saveAsDerived(manifest, base, 7);
+
+      expect(id).not.toBeNull();
+      expect(service.isEditing()).toBe(false);
+      expect(warn).toHaveBeenCalledWith('[ReplayEditor] 編集した記録に通話の声を写せませんでした', expect.any(Error));
+      warn.mockRestore();
+    });
   });
 });
