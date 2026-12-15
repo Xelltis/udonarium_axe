@@ -249,7 +249,10 @@ export interface WelcomeMessage {
    * it, a single PUT takes each kind up to its limit.
    */
   assetUpload?: AssetUploadPolicy;
-  /** The key to the room's voice routes, and its transcription; missing where the room server carries no call. */
+  /**
+   * The key to the room's voice routes, and its transcription; missing where the room server carries no
+   * call, or its admin stopped the room's call.
+   */
   voice?: VoiceWelcome;
 }
 
@@ -318,7 +321,10 @@ export interface AssetTokenMessage {
   role?: ServerRole;
   /** The role the room keeps for a seat logged in, as the welcome tells it. */
   keptRole?: ServerRole;
-  /** A fresh key to the room's voice routes, to take the old one's place; missing where there is no call. */
+  /**
+   * A fresh key to the room's voice routes, to take the old one's place; missing where there is no call.
+   * Its missing never says the call was stopped: only the welcome and a VoiceMessage say that.
+   */
   voice?: VoiceToken;
 }
 
@@ -337,8 +343,24 @@ export interface VoiceToken {
 
 /** The voice call as the welcome tells of it. */
 export interface VoiceWelcome extends VoiceToken {
-  /** The room's transcription; missing where the room server cannot transcribe, which then shows none. */
+  /**
+   * The room's transcription; missing where the room server cannot transcribe, or its admin stopped the
+   * room's transcription, which then shows none.
+   */
   transcription?: TranscriptionState;
+}
+
+/**
+ * The room's voice call as the room server's admin changed it, to every seat in the room with a key of
+ * its own: the call and its transcription as a welcome would tell them now. Without `voice`, the admin
+ * stopped the room's call, its transcription with it, and the room server has already closed every
+ * seat's voices at the media relay: a seat in the call leaves it. With `voice` and no `transcription`,
+ * the admin stopped the transcription alone, which the room server has turned off. With both, the admin
+ * let the call back, its transcription off. It comes only after the welcome.
+ */
+export interface VoiceMessage {
+  type: 'voice';
+  voice?: VoiceWelcome;
 }
 
 /**
@@ -362,7 +384,8 @@ export const TRANSCRIPTION_LANGUAGE = /^[a-z]{2,3}$/;
 /**
  * Why a TranscriptionRequest was not done, told to the one who asked alone: not a game master; turning
  * it on, a tab that is not right under the tab list, or none chosen (`invalid`); a room server that
- * cannot transcribe; and the room's minutes of transcription used up for the day (UTC).
+ * cannot transcribe, or whose admin stopped the room's transcription; and the room's minutes of
+ * transcription used up for the day (UTC).
  */
 export const TRANSCRIPTION_REFUSALS = ['not-game-master', 'invalid', 'unavailable', 'limit'] as const;
 export type TranscriptionRefusal = (typeof TRANSCRIPTION_REFUSALS)[number];
@@ -403,7 +426,8 @@ export const SPEAK_AS_NAME = 'name';
 /**
  * The room's voice routes under /v1/rooms/:roomKey/: the media relay's own routes, which the room
  * server passes on after checking them. A seat's session there is its own; a guest pushes nothing,
- * and a pull reaches only the call sessions of seats in the room now.
+ * and a pull reaches only the call sessions of seats in the room now. While the room server's admin
+ * has stopped the room's call, they answer 503 voice-unavailable.
  */
 export const VOICE_PATH = 'voice';
 
@@ -444,7 +468,8 @@ export const SPEECH_REFUSALS_FOR_THE_SEAT = ['not-seated', 'not-a-player'] as co
 
 /**
  * The refusals of SPEECH_PATH after which the seat holds its clips back until a TranscriptionMessage
- * says transcription is on: it is off, the room's minutes are used up, or the server cannot transcribe.
+ * says transcription is on: it is off, the room's minutes are used up, or the server cannot transcribe,
+ * as while its admin has stopped the room's transcription.
  */
 export const SPEECH_REFUSALS_UNTIL_ON = [
   'transcription-off',
@@ -529,6 +554,7 @@ export type ServerMessage =
   | AssetTokenMessage
   | SeenMessage
   | TranscriptionMessage
+  | VoiceMessage
   | ErrorMessage;
 
 // ---- events with the server ----
@@ -865,7 +891,9 @@ const isOptionalVoiceWelcome = (value: unknown): boolean =>
   value === null ||
   (isVoiceToken(value) &&
     isRecord(value) &&
-    (value['transcription'] === undefined || isTranscriptionState(value['transcription'])));
+    (value['transcription'] === undefined ||
+      value['transcription'] === null ||
+      isTranscriptionState(value['transcription'])));
 
 const isOptionalVoiceToken = (value: unknown): boolean => value === undefined || value === null || isVoiceToken(value);
 
@@ -924,6 +952,8 @@ export function readServerMessage(value: unknown): ServerMessage | null {
         isOptionalOneOf(value['refused'], TRANSCRIPTION_REFUSALS)
         ? (value as unknown as TranscriptionMessage)
         : null;
+    case 'voice':
+      return isOptionalVoiceWelcome(value['voice']) ? (value as unknown as VoiceMessage) : null;
     case 'seen':
       return typeof value['serverTime'] === 'number' &&
         Array.isArray(value['members']) &&

@@ -81,11 +81,11 @@ describe('VoiceTranscriptionService', () => {
     localStorage.removeItem(STORAGE_KEYS.voiceCall);
   });
 
-  function transcription(message: Partial<TranscriptionMessage> | null): void {
-    localDispatch(
-      TRANSCRIPTION_CHANGED,
-      message ? { type: 'transcription', on: false, tab: '', language: 'ja', ...message } : null
-    );
+  function transcription(message: Partial<TranscriptionMessage> | null, withdrawn = false): void {
+    localDispatch(TRANSCRIPTION_CHANGED, {
+      message: message ? { type: 'transcription', on: false, tab: '', language: 'ja', ...message } : null,
+      withdrawn,
+    });
     TestBed.tick();
   }
 
@@ -125,6 +125,21 @@ describe('VoiceTranscriptionService', () => {
 
     transcription(null);
     expect(service.state()).toBeNull();
+  });
+
+  it('says the room server’s admin took the transcription away where it was on, until it is let back', async () => {
+    const service = await started();
+    transcription({ on: true, tab: 'voice-tab', by: 'gm-peer' });
+
+    transcription(null, true);
+    expect(service.state()).toBeNull();
+    expect(service.notice()).toEqual({ kind: 'stopped', reason: 'withdrawn' });
+
+    transcription({ on: false, tab: 'voice-tab' });
+    expect(service.state()).toEqual({ on: false, tab: 'voice-tab', language: 'ja' });
+    expect(service.notice()).toBeNull();
+    transcription(null, true);
+    expect(service.notice()).toBeNull();
   });
 
   it('asks the room server for a change, leaving out what is empty', async () => {

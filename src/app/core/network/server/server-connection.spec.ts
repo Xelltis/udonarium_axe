@@ -2663,11 +2663,128 @@ describe('ServerConnection', () => {
       await vi.waitFor(() => expect(calls).toContain('reconnect resumed'));
 
       expect(connection.openVoice()).toBeNull();
+      expect(connection.carriesVoice).toBe(false);
+    });
+
+    it('tells the call was taken away where a room server welcomes the seat back without it', async () => {
+      const changes: boolean[] = [];
+      connection.callback.onVoiceChange = (withdrawn) => changes.push(withdrawn);
+      const socket = await openRoom();
+      welcomeWithVoice(socket);
+      await vi.waitFor(() => expect(calls).toContain('open'));
+      expect(changes).toEqual([]);
+      socket.close(1012, 'moved');
+      welcomeWithVoice(latest(), 'voice-2');
+      await vi.waitFor(() => expect(calls).toContain('reconnect resumed'));
+      expect(changes).toEqual([]);
+      latest().close(1012, 'moved');
+
+      latest().accept();
+      latest().deliver({
+        type: 'welcome',
+        protocolVersion: PROTOCOL_VERSION,
+        peerId: connection.peerId,
+        authorityPeerId: AUTHORITY_PEER_ID,
+        role: 'pl',
+        members: [OTHER],
+        serverTime: Date.now(),
+        assetToken: 'asset-1',
+        assetTokenExpiresAt: Date.now() + 15 * 60_000,
+      });
+
+      await vi.waitFor(() => expect(changes).toEqual([true]));
+    });
+
+    it('takes the call and its transcription away and back as the room server’s admin changes them', async () => {
+      const told: unknown[] = [];
+      const changes: boolean[] = [];
+      connection.callback.onTranscription = (news) => told.push(news);
+      connection.callback.onVoiceChange = (withdrawn) => changes.push(withdrawn);
+      const socket = await openRoom();
+      socket.deliver({ type: 'voice' });
+      socket.accept();
+      socket.deliver({
+        type: 'welcome',
+        protocolVersion: PROTOCOL_VERSION,
+        peerId: connection.peerId,
+        authorityPeerId: AUTHORITY_PEER_ID,
+        role: 'gm',
+        members: [],
+        serverTime: Date.now(),
+        assetToken: 'asset-1',
+        assetTokenExpiresAt: Date.now() + 15 * 60_000,
+        voice: {
+          token: 'voice-1',
+          expiresAt: Date.now() + 15 * 60_000,
+          transcription: { on: true, tab: 'voice-tab', language: 'ja' },
+        },
+      });
+      await vi.waitFor(() => expect(told).toHaveLength(1));
+      expect(changes).toEqual([]);
+      expect(connection.carriesVoice).toBe(true);
+
+      socket.deliver({ type: 'voice', voice: { token: 'voice-2', expiresAt: Date.now() + 15 * 60_000 } });
+      await vi.waitFor(() => expect(changes).toEqual([false]));
+      expect(told[1]).toEqual({ message: null, withdrawn: true });
+      expect(connection.transcription).toBeNull();
+      expect(connection.carriesVoice).toBe(true);
+
+      socket.deliver({ type: 'voice' });
+      await vi.waitFor(() => expect(changes).toEqual([false, true]));
+      expect(told[2]).toEqual({ message: null, withdrawn: false });
+      expect(connection.carriesVoice).toBe(false);
+      expect(connection.openVoice()).toBeNull();
+      await expect(connection.speak(new Blob(['clip']), Date.now())).resolves.toBe('refused');
+
+      socket.deliver({
+        type: 'voice',
+        voice: {
+          token: 'voice-3',
+          expiresAt: Date.now() + 15 * 60_000,
+          transcription: { on: false, tab: 'voice-tab', language: 'ja' },
+        },
+      });
+      await vi.waitFor(() => expect(changes).toEqual([false, true, false]));
+      expect(told[3]).toEqual({
+        message: { type: 'transcription', on: false, tab: 'voice-tab', language: 'ja' },
+        withdrawn: false,
+      });
+      expect(connection.carriesVoice).toBe(true);
+      connection.close();
+      expect(connection.carriesVoice).toBe(false);
+    });
+
+    it('tells the transcription was taken away where a room server welcomes the seat back without it', async () => {
+      const told: unknown[] = [];
+      connection.callback.onTranscription = (news) => told.push(news);
+      const voiceWith = (transcription?: object) => ({
+        type: 'welcome',
+        protocolVersion: PROTOCOL_VERSION,
+        peerId: connection.peerId,
+        authorityPeerId: AUTHORITY_PEER_ID,
+        role: 'gm',
+        members: [],
+        serverTime: Date.now(),
+        assetToken: 'asset-1',
+        assetTokenExpiresAt: Date.now() + 15 * 60_000,
+        voice: { token: 'voice-1', expiresAt: Date.now() + 15 * 60_000, transcription },
+      });
+      const socket = await openRoom();
+      socket.accept();
+      socket.deliver(voiceWith({ on: true, tab: 'voice-tab', language: 'ja' }));
+      await vi.waitFor(() => expect(told).toHaveLength(1));
+      socket.close(1012, 'moved');
+
+      latest().accept();
+      latest().deliver(voiceWith());
+
+      await vi.waitFor(() => expect(told).toHaveLength(2));
+      expect(told[1]).toEqual({ message: null, withdrawn: true });
     });
 
     it('keeps the room’s transcription as the welcome and the server tell of it, and forgets it on leaving', async () => {
       const told: unknown[] = [];
-      connection.callback.onTranscription = (message) => told.push(message);
+      connection.callback.onTranscription = (news) => told.push(news);
       const socket = await openRoom();
       socket.accept();
       socket.deliver({
@@ -2692,7 +2809,10 @@ describe('ServerConnection', () => {
       socket.deliver({ type: 'transcription', on: true, tab: 'voice-tab', language: 'en', by: 'gm-peer' });
       await vi.waitFor(() => expect(told).toHaveLength(2));
 
-      expect(told[1]).toEqual({ type: 'transcription', on: true, tab: 'voice-tab', language: 'en', by: 'gm-peer' });
+      expect(told[1]).toEqual({
+        message: { type: 'transcription', on: true, tab: 'voice-tab', language: 'en', by: 'gm-peer' },
+        withdrawn: false,
+      });
       expect(connection.transcription).toEqual({ on: true, tab: 'voice-tab', language: 'en' });
       connection.close();
       expect(connection.transcription).toBeNull();
@@ -2700,10 +2820,10 @@ describe('ServerConnection', () => {
 
     it('tells of no transcription where the welcome carries none', async () => {
       const told: unknown[] = [];
-      connection.callback.onTranscription = (message) => told.push(message);
+      connection.callback.onTranscription = (news) => told.push(news);
       const socket = await openRoom();
       welcomeWithVoice(socket);
-      await vi.waitFor(() => expect(told).toEqual([null]));
+      await vi.waitFor(() => expect(told).toEqual([{ message: null, withdrawn: false }]));
 
       expect(connection.transcription).toBeNull();
     });

@@ -1,5 +1,5 @@
 {
-  "description": "封筒の例。client はサーバーが受け付けるもの、invalid はサーバーが bad-message で断るもの、server はサーバーが送る形（serverTime などの値は例。welcomeWithVoice は通話と文字起こしのある部屋のサーバー、welcomeWithVoiceOnly は通話だけのもの）",
+  "description": "封筒の例。client はサーバーが受け付けるもの、invalid はサーバーが bad-message で断るもの、server はサーバーが送る形（serverTime などの値は例。welcomeWithVoice は通話と文字起こしのある部屋のサーバー、welcomeWithVoiceOnly は通話だけのもの。voice・voiceWithoutTranscription・voiceStopped は、管理者が通話と文字起こしを許したとき、文字起こしだけを止めたとき、通話を止めたとき）",
   "client": {
     "hello": {
       "type": "hello",
@@ -430,6 +430,28 @@
       "tab": "",
       "language": "ja",
       "refused": "not-game-master"
+    },
+    "voice": {
+      "type": "voice",
+      "voice": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+        "expiresAt": 1792000900000,
+        "transcription": {
+          "on": false,
+          "tab": "VoiceTab",
+          "language": "ja"
+        }
+      }
+    },
+    "voiceWithoutTranscription": {
+      "type": "voice",
+      "voice": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+        "expiresAt": 1792000900000
+      }
+    },
+    "voiceStopped": {
+      "type": "voice"
     }
   }
 }

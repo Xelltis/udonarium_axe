@@ -65,6 +65,7 @@ import {
   TranscriptionState,
   VOICE_PATH,
   VoiceToken,
+  VoiceWelcome,
   WelcomeMessage,
 } from '@axe/core/network/server/server-protocol';
 import {
@@ -119,6 +120,12 @@ const BANNED = 'banned';
 const PROTOCOL_MISMATCH = 'protocol-mismatch';
 
 const SOCKET_KEY = 'room-server';
+
+/** What the room server's admin took away from the room's voice call: the call, or its transcription alone. */
+interface VoiceWithdrawal {
+  readonly call: boolean;
+  readonly transcription: boolean;
+}
 
 interface InviteWaiter {
   role: ServerRole;
@@ -425,6 +432,7 @@ export class ServerConnection implements Connection {
     this.heard.clear();
     this.heardAnsweredAt = null;
     this.transcribing = null;
+    this.voiceCarried = false;
     this.authority = null;
     this.welcomedVersion = null;
     this.rejectInviteWaiters('the connection closed');
@@ -735,6 +743,9 @@ export class ServerConnection implements Connection {
       case 'transcription':
         this.takeTranscription(message);
         return;
+      case 'voice':
+        if (this.welcomed) this.tellVoiceCall(this.takeVoiceCall(message.voice, true), true);
+        return;
       case 'error':
         this.refusal = message.code;
         this.refusalVersion = message.protocolVersion ?? null;
@@ -769,13 +780,7 @@ export class ServerConnection implements Connection {
     // pictures and sounds already.
     this.assetTokenRenewal.take(message.assetToken, message.assetTokenExpiresAt);
     this.assetTokenRenewal.start();
-    this.voiceCarried = message.voice != null;
-    if (message.voice) this.takeVoiceKey(message.voice);
-    else this.voiceHeaders.delete('Authorization');
-    const transcription = message.voice?.transcription;
-    this.transcribing = transcription
-      ? { on: transcription.on, tab: transcription.tab, language: transcription.language }
-      : null;
+    const withdrawn = this.takeVoiceCall(message.voice, this.everWelcomed);
     // A guest's invitation waits for a login; only an account's first visit takes it. A seat
     // watching is welcomed as a guest, but the role the room keeps for it tells it is an account.
     if (message.role !== 'guest' || message.keptRole) this.invite = '';
@@ -798,7 +803,7 @@ export class ServerConnection implements Connection {
     }
     this.callback.onConnect?.(authority);
     if (roleBefore !== message.role) this.callback.onRoleChange?.(message.role);
-    this.callback.onTranscription?.(this.transcribing ? { type: 'transcription', ...this.transcribing } : null);
+    this.tellVoiceCall(withdrawn, withdrawn.call);
     const present = new Set(message.members.map((member) => member.peerId));
     for (const peerId of [...this.members.keys()]) {
       if (present.has(peerId) || this.missing.has(peerId)) continue;
@@ -826,7 +831,43 @@ export class ServerConnection implements Connection {
   private takeTranscription(message: TranscriptionMessage): void {
     if (!this.welcomed) return;
     this.transcribing = { on: message.on, tab: message.tab, language: message.language };
-    this.callback.onTranscription?.(message);
+    this.callback.onTranscription?.({ message, withdrawn: false });
+  }
+
+  /**
+   * Takes the room's voice call as a welcome or a VoiceMessage tells of it now: whether the room carries
+   * it, the seat's key to it, and its transcription. Says what the room server's admin has taken away
+   * since the room server last told of them, where it told of them before (`toldBefore`): the call, or
+   * the transcription of a call that goes on.
+   */
+  private takeVoiceCall(voice: VoiceWelcome | undefined, toldBefore: boolean): VoiceWithdrawal {
+    const carriedBefore = toldBefore && this.voiceCarried;
+    const transcribedBefore = toldBefore && this.transcribing !== null;
+    this.voiceCarried = voice != null;
+    if (voice) this.takeVoiceKey(voice);
+    else this.voiceHeaders.delete('Authorization');
+    const transcription = voice?.transcription;
+    this.transcribing = transcription
+      ? { on: transcription.on, tab: transcription.tab, language: transcription.language }
+      : null;
+    return { call: carriedBefore && !voice, transcription: transcribedBefore && voice != null && !transcription };
+  }
+
+  /**
+   * Tells of the room's transcription as it stands now and whether it was taken away, and, where asked
+   * (`toldCall`), of the call: whether it was taken away.
+   */
+  private tellVoiceCall(withdrawn: VoiceWithdrawal, toldCall: boolean): void {
+    const message: TranscriptionMessage | null = this.transcribing
+      ? { type: 'transcription', ...this.transcribing }
+      : null;
+    this.callback.onTranscription?.({ message, withdrawn: withdrawn.transcription });
+    if (toldCall) this.callback.onVoiceChange?.(withdrawn.call);
+  }
+
+  /** Whether the room carries the voice call, as the room server last said; false outside a room. */
+  get carriesVoice(): boolean {
+    return this.voiceCarried;
   }
 
   /** The room's transcription as the server last told of it; null where it transcribes none, or outside a room. */

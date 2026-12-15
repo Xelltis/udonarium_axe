@@ -30,6 +30,16 @@ export type IdleState = 'soon' | 'back' | 'left';
  */
 export type SpeechAnswer = 'heard' | 'dropped' | 'paused' | 'refused';
 
+/**
+ * The room's transcription as a connection tells of it: the room server's word on it now, null where
+ * the room server transcribes none, and whether the room server's admin has just taken it away from a
+ * call that goes on.
+ */
+export interface TranscriptionNews {
+  readonly message: TranscriptionMessage | null;
+  readonly withdrawn: boolean;
+}
+
 export class ConnectionCallback {
   onOpen!: (peer: IPeerContext) => void;
   onClose!: (peer: IPeerContext) => void;
@@ -53,9 +63,15 @@ export class ConnectionCallback {
   onLobbyAdrift?: () => void;
   /**
    * The room's transcription as the room server tells of it now: as the seat is let in, as it changes,
-   * and as it answers this seat's own ask; null where the room server transcribes none.
+   * as it answers this seat's own ask, and as the room server's admin takes it away or lets it back.
    */
-  onTranscription?: (message: TranscriptionMessage | null) => void;
+  onTranscription?: (news: TranscriptionNews) => void;
+  /**
+   * The room server's admin took the room's voice call away (`withdrawn`), or let it back; whether the
+   * room carries the call is read from `carriesVoice`. Told also when a seat let back into its room
+   * finds the call it was carried gone.
+   */
+  onVoiceChange?: (withdrawn: boolean) => void;
 }
 
 /** How a seat reaches its room's pictures and sounds on the room server: the room and its token. */
@@ -174,6 +190,12 @@ export interface Connection {
    * seat is in no room.
    */
   openVoice?(): Promise<VoiceTransport> | null;
+  /**
+   * Whether the room this seat is in carries the voice call, as the room server last said; missing
+   * where every room does, as among peers. Only `onVoiceChange` and the link opening, closing or coming
+   * back change it.
+   */
+  readonly carriesVoice?: boolean;
   /** The room's transcription as the room server last told of it; null where it transcribes none, or outside a room. */
   readonly transcription?: TranscriptionState | null;
   /** Asks the room server to turn the room's transcription on or off, as only a game master may. */

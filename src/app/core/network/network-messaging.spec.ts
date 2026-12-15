@@ -79,6 +79,7 @@ describe('receiveEvents', () => {
         'SEAT_IDLE',
         'SERVER_ROLE_CHANGED',
         'TRANSCRIPTION_CHANGED',
+        'VOICE_CHANGED',
         'UPDATE_AUDIO_RESOURE',
         'UPDATE_FILE_RESOURE',
         'UPDATE_MODEL_RESOURE',

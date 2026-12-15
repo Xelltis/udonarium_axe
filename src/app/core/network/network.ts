@@ -181,6 +181,13 @@ export class Network {
   static openVoice(): Promise<VoiceTransport> | null {
     return Network.instance.openVoice();
   }
+  /**
+   * Whether the room this seat is in carries the voice call: always among peers, on a room server as
+   * it last said, and never without a connection.
+   */
+  static get carriesVoice(): boolean {
+    return Network.instance.carriesVoice;
+  }
   /** The room's transcription as the room server last told of it; null with SkyWay, outside a room, or where it transcribes none. */
   static get transcription(): TranscriptionState | null {
     return Network.instance.transcription;
@@ -404,6 +411,10 @@ export class Network {
 
   openVoice(): Promise<VoiceTransport> | null {
     return this.connection?.openVoice?.() ?? null;
+  }
+
+  get carriesVoice(): boolean {
+    return this.connection ? (this.connection.carriesVoice ?? true) : false;
   }
 
   get transcription(): TranscriptionState | null {
@@ -666,7 +677,8 @@ export class Network {
     connection.callback.onRoleChange = (role) => this.callback.onRoleChange?.(role);
     connection.callback.onIdle = (state) => this.callback.onIdle?.(state);
     connection.callback.onLobbyAdrift = () => this.callback.onLobbyAdrift?.();
-    connection.callback.onTranscription = (message) => this.callback.onTranscription?.(message);
+    connection.callback.onTranscription = (news) => this.callback.onTranscription?.(news);
+    connection.callback.onVoiceChange = (withdrawn) => this.callback.onVoiceChange?.(withdrawn);
 
     if (this.queue.size > 0 && this.sendInterval === null) this.sendInterval = setZeroTimeout(this.sendCallback);
 

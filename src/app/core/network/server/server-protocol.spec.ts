@@ -278,9 +278,11 @@ describe('the room server protocol, held to the server’s fixtures', () => {
   });
 
   it('turns away a voice call without its key, and a transcription it cannot read', () => {
-    const { welcomeWithVoice, assetTokenWithVoice, transcription } = messages.server;
+    const { welcomeWithVoice, assetTokenWithVoice, transcription, voice } = messages.server;
     for (const value of [
       { ...welcomeWithVoice, voice: { expiresAt: 1 } },
+      { ...voice, voice: { expiresAt: 1 } },
+      { ...voice, voice: { ...voice.voice, transcription: { on: false, tab: 1, language: 'ja' } } },
       {
         ...welcomeWithVoice,
         voice: { ...welcomeWithVoice.voice, transcription: { on: 'yes', tab: '', language: 'ja' } },

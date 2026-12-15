@@ -1,13 +1,12 @@
 import { computed, DestroyRef, effect, inject, Injectable, InjectionToken, signal, untracked } from '@angular/core';
 import { VoiceCallService, type VoiceMicrophoneTap } from '@axe/application/voice/voice-call.service';
 import { VoiceSettingsService } from '@axe/application/voice/voice-settings.service';
-import type { SpeechAnswer } from '@axe/core/network/connection';
+import type { SpeechAnswer, TranscriptionNews } from '@axe/core/network/connection';
 import { Network } from '@axe/core/network/network';
 import { networkMessage$, TRANSCRIPTION_CHANGED } from '@axe/core/network/network-messaging';
 import {
   MIN_SPEECH_CLIP_MS,
   SPEECH_SAMPLE_RATE,
-  type TranscriptionMessage,
   type TranscriptionRefusal,
   type TranscriptionState,
   type TranscriptionStop,
@@ -60,10 +59,13 @@ export const VOICE_SPEECH_DEVICES = new InjectionToken<VoiceSpeechDevices>('voic
   }),
 });
 
-/** Why the room's transcription is not as a game master asked, or not on any more, as last told. */
+/**
+ * Why the room's transcription is not as a game master asked, or not on any more, as last told: the
+ * room server turned it off by itself, or its admin took it away while it was on (`withdrawn`).
+ */
 export type TranscriptionNotice =
   | { readonly kind: 'refused'; readonly reason: TranscriptionRefusal }
-  | { readonly kind: 'stopped'; readonly reason: TranscriptionStop };
+  | { readonly kind: 'stopped'; readonly reason: TranscriptionStop | 'withdrawn' };
 
 interface Listening {
   readonly tap: VoiceMicrophoneTap;
@@ -117,7 +119,7 @@ export class VoiceTranscriptionService {
     destroyRef.onDestroy(() => this.stopListening());
     networkMessage$.subscribe((message) => {
       if (!message.isSendFromSelf) return;
-      if (message.eventName === TRANSCRIPTION_CHANGED) this.take(message.data as TranscriptionMessage | null);
+      if (message.eventName === TRANSCRIPTION_CHANGED) this.take(message.data as TranscriptionNews);
       else if (ROOM_EVENTS.has(message.eventName)) this.reread();
     }, destroyRef);
     effect(() => {
@@ -147,11 +149,13 @@ export class VoiceTranscriptionService {
     this.request(on, tab, language);
   }
 
-  private take(message: TranscriptionMessage | null): void {
+  private take({ message, withdrawn }: TranscriptionNews): void {
+    const before = this._state();
     this._state.set(message ? { on: message.on, tab: message.tab, language: message.language } : null);
     if (message?.refused) this._notice.set({ kind: 'refused', reason: message.refused });
     else if (message?.stopped) this._notice.set({ kind: 'stopped', reason: message.stopped });
-    else if (message?.by !== undefined || !message) this._notice.set(null);
+    else if (withdrawn && before?.on) this._notice.set({ kind: 'stopped', reason: 'withdrawn' });
+    else if (message?.by !== undefined || !message || !before) this._notice.set(null);
     if (message?.on) this.held.set(false);
   }
 
