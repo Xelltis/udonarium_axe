@@ -178,7 +178,7 @@
   "voiceRefusal": {
     "error": "not-a-player",
     "errorCode": "not-a-player",
-    "errorDescription": "A guest cannot push a track"
+    "errorDescription": "A guest cannot speak in the call"
   },
   "speechRefusal": {
     "error": "transcription-off",

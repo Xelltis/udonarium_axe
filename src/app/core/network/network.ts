@@ -1,9 +1,20 @@
 import { Logger } from '@axe/core/logging/logger';
-import { AssetAccess, Connection, ConnectionCallback, ServerCredentialSource } from '@axe/core/network/connection';
+import {
+  AssetAccess,
+  Connection,
+  ConnectionCallback,
+  ServerCredentialSource,
+  SpeechAnswer,
+} from '@axe/core/network/connection';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import { PeerLink } from '@axe/core/network/peer-link';
 import { IRoomInfo } from '@axe/core/network/room-info';
-import { CreateRoomResponse, InviteMessage, ServerRole } from '@axe/core/network/server/server-protocol';
+import {
+  CreateRoomResponse,
+  InviteMessage,
+  ServerRole,
+  TranscriptionState,
+} from '@axe/core/network/server/server-protocol';
 import { Transport, transportOf } from '@axe/core/network/transport';
 import { setZeroTimeout } from '@axe/core/util/zero-timeout';
 import type { VoiceTransport } from '@axe/core/voice/voice-transport';
@@ -169,6 +180,21 @@ export class Network {
    */
   static openVoice(): Promise<VoiceTransport> | null {
     return Network.instance.openVoice();
+  }
+  /** The room's transcription as the room server last told of it; null with SkyWay, outside a room, or where it transcribes none. */
+  static get transcription(): TranscriptionState | null {
+    return Network.instance.transcription;
+  }
+  /** Asks the room server to turn the room's transcription on or off; nothing with SkyWay. */
+  static requestTranscription(on: boolean, tab?: string, language?: string): void {
+    Network.instance.requestTranscription(on, tab, language);
+  }
+  /**
+   * Sends a clip of this seat's speech, a WAV file, for the room's transcription, the speech having
+   * ended at `endedAt` by this clock; refused with SkyWay and in builds made without the voice call.
+   */
+  static speak(clip: Blob, endedAt: number): Promise<SpeechAnswer> {
+    return Network.instance.speak(clip, endedAt);
   }
   /** When the room server last heard from that member, by this clock; null with SkyWay or before it has said. */
   static heardAt(peerId: string): number | null {
@@ -378,6 +404,18 @@ export class Network {
 
   openVoice(): Promise<VoiceTransport> | null {
     return this.connection?.openVoice?.() ?? null;
+  }
+
+  get transcription(): TranscriptionState | null {
+    return this.connection?.transcription ?? null;
+  }
+
+  requestTranscription(on: boolean, tab?: string, language?: string): void {
+    this.connection?.requestTranscription?.(on, tab, language);
+  }
+
+  speak(clip: Blob, endedAt: number): Promise<SpeechAnswer> {
+    return this.connection?.speak?.(clip, endedAt) ?? Promise.resolve('refused');
   }
 
   askSeen(): void {
@@ -628,6 +666,7 @@ export class Network {
     connection.callback.onRoleChange = (role) => this.callback.onRoleChange?.(role);
     connection.callback.onIdle = (state) => this.callback.onIdle?.(state);
     connection.callback.onLobbyAdrift = () => this.callback.onLobbyAdrift?.();
+    connection.callback.onTranscription = (message) => this.callback.onTranscription?.(message);
 
     if (this.queue.size > 0 && this.sendInterval === null) this.sendInterval = setZeroTimeout(this.sendCallback);
 

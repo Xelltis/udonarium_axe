@@ -2664,5 +2664,110 @@ describe('ServerConnection', () => {
 
       expect(connection.openVoice()).toBeNull();
     });
+
+    it('keeps the room’s transcription as the welcome and the server tell of it, and forgets it on leaving', async () => {
+      const told: unknown[] = [];
+      connection.callback.onTranscription = (message) => told.push(message);
+      const socket = await openRoom();
+      socket.accept();
+      socket.deliver({
+        type: 'welcome',
+        protocolVersion: PROTOCOL_VERSION,
+        peerId: connection.peerId,
+        authorityPeerId: AUTHORITY_PEER_ID,
+        role: 'gm',
+        members: [],
+        serverTime: Date.now(),
+        assetToken: 'asset-1',
+        assetTokenExpiresAt: Date.now() + 15 * 60_000,
+        voice: {
+          token: 'voice-1',
+          expiresAt: Date.now() + 15 * 60_000,
+          transcription: { on: false, tab: '', language: 'ja' },
+        },
+      });
+      await vi.waitFor(() => expect(told).toHaveLength(1));
+      expect(connection.transcription).toEqual({ on: false, tab: '', language: 'ja' });
+
+      socket.deliver({ type: 'transcription', on: true, tab: 'voice-tab', language: 'en', by: 'gm-peer' });
+      await vi.waitFor(() => expect(told).toHaveLength(2));
+
+      expect(told[1]).toEqual({ type: 'transcription', on: true, tab: 'voice-tab', language: 'en', by: 'gm-peer' });
+      expect(connection.transcription).toEqual({ on: true, tab: 'voice-tab', language: 'en' });
+      connection.close();
+      expect(connection.transcription).toBeNull();
+    });
+
+    it('tells of no transcription where the welcome carries none', async () => {
+      const told: unknown[] = [];
+      connection.callback.onTranscription = (message) => told.push(message);
+      const socket = await openRoom();
+      welcomeWithVoice(socket);
+      await vi.waitFor(() => expect(told).toEqual([null]));
+
+      expect(connection.transcription).toBeNull();
+    });
+
+    it('asks for the transcription only once in the room, leaving out what is not given', async () => {
+      const opening = await openRoom();
+      opening.accept();
+      connection.requestTranscription(true, 'too-early');
+      welcomeWithVoice(opening);
+      await vi.waitFor(() => expect(calls).toContain('open'));
+      const socket = opening;
+
+      connection.requestTranscription(true, 'voice-tab');
+      connection.requestTranscription(false);
+
+      await vi.waitFor(async () =>
+        expect((await socket.frames()).filter((frame) => frame['type'] === 'transcription')).toEqual([
+          { type: 'transcription', on: true, tab: 'voice-tab' },
+          { type: 'transcription', on: false },
+        ])
+      );
+    });
+
+    it('sends speech to the room’s route with the seat’s key, the end by the server’s clock', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async () => new Response(null, { status: 204 }));
+      const socket = await openRoom();
+      socket.accept();
+      const serverAhead = 5_000;
+      socket.deliver({
+        type: 'welcome',
+        protocolVersion: PROTOCOL_VERSION,
+        peerId: connection.peerId,
+        authorityPeerId: AUTHORITY_PEER_ID,
+        role: 'pl',
+        members: [],
+        serverTime: Date.now() + serverAhead,
+        assetToken: 'asset-1',
+        assetTokenExpiresAt: Date.now() + 15 * 60_000,
+        voice: { token: 'voice-1', expiresAt: Date.now() + 15 * 60_000 },
+      });
+      await vi.waitFor(() => expect(calls).toContain('open'));
+      const endedAt = Date.now() - 1_000;
+
+      const answer = await connection.speak(new Blob(['wav']), endedAt);
+
+      expect(answer).toBe('heard');
+      const [url, init] = fetchSpy.mock.calls[0];
+      const sentAt = Number(new URL(String(url)).searchParams.get('endedAt'));
+      expect(String(url).startsWith(`${BASE_URL}/v1/rooms/${ROOM_KEY}/voice/speech?`)).toBe(true);
+      expect(sentAt - endedAt).toBeGreaterThanOrEqual(serverAhead - 50);
+      expect(sentAt - endedAt).toBeLessThanOrEqual(serverAhead + 50);
+      expect((init!.headers as Headers).get('Authorization')).toBe('Bearer voice-1');
+      expect((init!.headers as Headers).get('Content-Type')).toBe('audio/wav');
+    });
+
+    it('sends no speech where the room server carries no call, and loses it outside a room', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      expect(await connection.speak(new Blob(['wav']), Date.now())).toBe('dropped');
+      await enterRoom([OTHER]);
+
+      expect(await connection.speak(new Blob(['wav']), Date.now())).toBe('refused');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
   });
 });

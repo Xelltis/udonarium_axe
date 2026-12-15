@@ -437,6 +437,22 @@ export const MAX_SPEECH_CLIP_MS = 30_000;
 export const MAX_SPEECH_BODY_BYTES = 1024 * 1024;
 
 /**
+ * The refusals of SPEECH_PATH after which the seat sends no more clips while it stays as it is: it
+ * holds no seat in the room, or only watches.
+ */
+export const SPEECH_REFUSALS_FOR_THE_SEAT = ['not-seated', 'not-a-player'] as const;
+
+/**
+ * The refusals of SPEECH_PATH after which the seat holds its clips back until a TranscriptionMessage
+ * says transcription is on: it is off, the room's minutes are used up, or the server cannot transcribe.
+ */
+export const SPEECH_REFUSALS_UNTIL_ON = [
+  'transcription-off',
+  'transcription-limit',
+  'transcription-unavailable',
+] as const;
+
+/**
  * How the voice routes refuse a request: with `errorCode` and `errorDescription`, as the media relay
  * answers, and `error`, as the room server's other routes do.
  */

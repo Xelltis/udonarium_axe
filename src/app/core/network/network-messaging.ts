@@ -109,12 +109,19 @@ export const FIRST_SYNC_SETTLED = 'FIRST_SYNC_SETTLED';
 export const LOBBY_ADRIFT = 'LOBBY_ADRIFT';
 
 /**
+ * The event a seat tells itself as the room server tells of the room's transcription, with the
+ * `TranscriptionMessage` as its data, or null where the room server transcribes none.
+ */
+export const TRANSCRIPTION_CHANGED = 'TRANSCRIPTION_CHANGED';
+
+/**
  * The events this device tells only itself, which no peer may send it. A peer's OPEN_NETWORK or
  * PEER_RECONNECT would pass for this device's own network; its UPDATE_FILE_RESOURE,
  * UPDATE_AUDIO_RESOURE or UPDATE_MODEL_RESOURE would hand in bytes under a picture's, sound's or
  * model's name that no transfer brought; its VN_MODE would turn this screen to novel mode; its
  * FIRST_SYNC_SETTLED would pass for this device's own objects having synced; its LOBBY_ADRIFT would
- * say this seat is out of the lobby when it is not; its SEAT_IDLE would show this seat as let out of its room.
+ * say this seat is out of the lobby when it is not; its SEAT_IDLE would show this seat as let out of its room;
+ * its TRANSCRIPTION_CHANGED would tell of a transcription the room server never turned on or off.
  */
 export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   'OPEN_NETWORK',
@@ -126,6 +133,7 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   LOBBY_ADRIFT,
   'SERVER_ROLE_CHANGED',
   'SEAT_IDLE',
+  TRANSCRIPTION_CHANGED,
   'UPDATE_FILE_RESOURE',
   'UPDATE_AUDIO_RESOURE',
   'UPDATE_MODEL_RESOURE',
@@ -221,6 +229,10 @@ export function initializeNetworkMessaging(): void {
 
   callback.onLobbyAdrift = () => {
     localDispatch(LOBBY_ADRIFT, null);
+  };
+
+  callback.onTranscription = (message) => {
+    localDispatch(TRANSCRIPTION_CHANGED, message);
   };
 
   callback.onReconnect = (peer, state) => {

@@ -7,6 +7,7 @@ import {
   ConnectionCallback,
   ServerCredentials,
   ServerCredentialSource,
+  SpeechAnswer,
 } from '@axe/core/network/connection';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import { PEER_RECONNECT_BACKOFF_MS, PeerReconnectScheduler } from '@axe/core/network/peer-reconnect-scheduler';
@@ -57,7 +58,11 @@ import {
   seenRequest,
   ServerMessage,
   ServerRole,
+  SPEECH_PATH,
   SPOKEN_PROTOCOL_VERSIONS,
+  TranscriptionMessage,
+  transcriptionRequest,
+  TranscriptionState,
   VOICE_PATH,
   VoiceToken,
   WelcomeMessage,
@@ -235,6 +240,8 @@ export class ServerConnection implements Connection {
    * dropped, the room server having closed whatever its voice pushed and pulled as it left.
    */
   private readonly seatRenewed = new EventChannel<void>();
+  /** The room's transcription as the server last told of it; null where it transcribes none, or outside a room. */
+  private transcribing: TranscriptionState | null = null;
 
   private socket: WebSocket | null = null;
   private welcomed = false;
@@ -417,6 +424,7 @@ export class ServerConnection implements Connection {
     this.members.clear();
     this.heard.clear();
     this.heardAnsweredAt = null;
+    this.transcribing = null;
     this.authority = null;
     this.welcomedVersion = null;
     this.rejectInviteWaiters('the connection closed');
@@ -724,6 +732,9 @@ export class ServerConnection implements Connection {
       case 'seen':
         this.takeSeen(message);
         return;
+      case 'transcription':
+        this.takeTranscription(message);
+        return;
       case 'error':
         this.refusal = message.code;
         this.refusalVersion = message.protocolVersion ?? null;
@@ -761,6 +772,10 @@ export class ServerConnection implements Connection {
     this.voiceCarried = message.voice != null;
     if (message.voice) this.takeVoiceKey(message.voice);
     else this.voiceHeaders.delete('Authorization');
+    const transcription = message.voice?.transcription;
+    this.transcribing = transcription
+      ? { on: transcription.on, tab: transcription.tab, language: transcription.language }
+      : null;
     // A guest's invitation waits for a login; only an account's first visit takes it. A seat
     // watching is welcomed as a guest, but the role the room keeps for it tells it is an account.
     if (message.role !== 'guest' || message.keptRole) this.invite = '';
@@ -783,6 +798,7 @@ export class ServerConnection implements Connection {
     }
     this.callback.onConnect?.(authority);
     if (roleBefore !== message.role) this.callback.onRoleChange?.(message.role);
+    this.callback.onTranscription?.(this.transcribing ? { type: 'transcription', ...this.transcribing } : null);
     const present = new Set(message.members.map((member) => member.peerId));
     for (const peerId of [...this.members.keys()]) {
       if (present.has(peerId) || this.missing.has(peerId)) continue;
@@ -804,6 +820,47 @@ export class ServerConnection implements Connection {
    */
   private linkMayBeBack(): void {
     if (!this.reconnectScheduler.runNow(SOCKET_KEY)) this.heartbeat.confirm();
+  }
+
+  /** Takes the room's transcription as it stands now, and tells of it. */
+  private takeTranscription(message: TranscriptionMessage): void {
+    if (!this.welcomed) return;
+    this.transcribing = { on: message.on, tab: message.tab, language: message.language };
+    this.callback.onTranscription?.(message);
+  }
+
+  /** The room's transcription as the server last told of it; null where it transcribes none, or outside a room. */
+  get transcription(): TranscriptionState | null {
+    return this.transcribing;
+  }
+
+  /** Asks the server to turn the room's transcription on or off, once the seat is in the room. */
+  requestTranscription(on: boolean, tab?: string, language?: string): void {
+    if (this.welcomed) this.post(transcriptionRequest(on, tab, language));
+  }
+
+  /**
+   * Sends a clip of this seat's speech for the room's transcription, the speech having ended at
+   * `endedAt` by this clock, which the server is told by its own. Only builds made with the voice call
+   * send any; a clip made while the seat is between links is lost, and one where the server carries
+   * no call is refused.
+   */
+  speak(clip: Blob, endedAt: number): Promise<SpeechAnswer> {
+    if (AXE_EXPERIMENTAL_VOICE) {
+      const room = this.room;
+      if (!room || !this.welcomed) return Promise.resolve('dropped');
+      if (!this.voiceCarried) return Promise.resolve('refused');
+      const route = {
+        url: apiUrl(this.baseUrl, `/v1/rooms/${encodeURIComponent(room.roomKey)}/${SPEECH_PATH}`),
+        headers: this.voiceHeaders,
+        renewKey: async () => (await this.refreshAssetAccess()) !== null,
+      };
+      const serverEndedAt = endedAt + this.clockOffset;
+      return import('@axe/core/network/server/server-speech').then(({ sendSpeech }) =>
+        sendSpeech(route, clip, serverEndedAt)
+      );
+    }
+    return Promise.resolve('refused');
   }
 
   /** Takes a fresh key to the room's voice routes, for every request to them from now on. */

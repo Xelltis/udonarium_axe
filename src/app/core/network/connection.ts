@@ -6,6 +6,8 @@ import {
   CreateRoomResponse,
   InviteMessage,
   ServerRole,
+  TranscriptionMessage,
+  TranscriptionState,
 } from '@axe/core/network/server/server-protocol';
 import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 
@@ -20,6 +22,13 @@ export type PeerReconnectState = 'retrying' | 'recovered' | 'failed' | 'resumed'
  * before that, or let out, to come back only when its reader asks.
  */
 export type IdleState = 'soon' | 'back' | 'left';
+
+/**
+ * How a room server took a clip of speech sent for its transcription: heard; lost, the next one sent
+ * as ever; not taken while transcription is off, so none is sent until it is on again; or refused for
+ * the seat as it stands, which sends no more.
+ */
+export type SpeechAnswer = 'heard' | 'dropped' | 'paused' | 'refused';
 
 export class ConnectionCallback {
   onOpen!: (peer: IPeerContext) => void;
@@ -42,6 +51,11 @@ export class ConnectionCallback {
    * plays in its room: others may meanwhile not find its room in the list.
    */
   onLobbyAdrift?: () => void;
+  /**
+   * The room's transcription as the room server tells of it now: as the seat is let in, as it changes,
+   * and as it answers this seat's own ask; null where the room server transcribes none.
+   */
+  onTranscription?: (message: TranscriptionMessage | null) => void;
 }
 
 /** How a seat reaches its room's pictures and sounds on the room server: the room and its token. */
@@ -160,4 +174,13 @@ export interface Connection {
    * seat is in no room.
    */
   openVoice?(): Promise<VoiceTransport> | null;
+  /** The room's transcription as the room server last told of it; null where it transcribes none, or outside a room. */
+  readonly transcription?: TranscriptionState | null;
+  /** Asks the room server to turn the room's transcription on or off, as only a game master may. */
+  requestTranscription?(on: boolean, tab?: string, language?: string): void;
+  /**
+   * Sends a clip of this seat's speech, a WAV file, for the room's transcription, the speech having
+   * ended at `endedAt` by this clock. Only builds made with the voice call send any.
+   */
+  speak?(clip: Blob, endedAt: number): Promise<SpeechAnswer>;
 }
