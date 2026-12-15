@@ -30,4 +30,6 @@ export class VoiceSlotsService {
    * the day's own pace (`recorded`): whether the voices of the call go into the video, and whose.
    */
   readonly replayVideoVoices = signal<Type<unknown> | null>(null);
+  /** Drawn under the recordings' list's choices for writing a recording out: whether its archive takes the call's voices. */
+  readonly replayArchiveVoices = signal<Type<unknown> | null>(null);
 }

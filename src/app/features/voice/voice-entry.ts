@@ -1,10 +1,13 @@
 import { Injector, Type } from '@angular/core';
+import { ReplayArchiveVoicesService } from '@axe/application/replay/replay-archive-voices';
+import { ReplayVoiceArchiveService } from '@axe/application/voice/replay-voice-archive.service';
 import { ReplayVoiceLibraryService } from '@axe/application/voice/replay-voice-library.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VoiceReplayRecorderService } from '@axe/application/voice/voice-replay-recorder.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { VoiceTranscriptionService } from '@axe/application/voice/voice-transcription.service';
 import { Network } from '@axe/core/network/network';
+import { ReplayArchiveVoicesComponent } from '@axe/features/voice/replay-archive-voices/replay-archive-voices.component';
 import { ReplayVideoVoicesComponent } from '@axe/features/voice/replay-video-voices/replay-video-voices.component';
 import { ReplayVoiceSoundComponent } from '@axe/features/voice/replay-voice-sound/replay-voice-sound.component';
 import { VoiceBadgeComponent } from '@axe/features/voice/voice-badge/voice-badge.component';
@@ -21,7 +24,7 @@ import { TranslocoService } from '@jsverse/transloco';
  * Starts the voice call beside the room, in a build that carries it: its words, the way its voices
  * travel in whichever room the page is in, the key held to talk, the panel closed in a room that
  * carries no call, the speech sent to a room server's transcription, the voices taken down with a
- * recording, thrown away with it, played back along with its board and put into its videos, and its marks in the screens every build has (see
+ * recording, thrown away with it, played back along with its board and put into its videos and archive, and its marks in the screens every build has (see
  * `VoiceSlotsService`). Hands back the badge to draw at the top right of the screen, from which the
  * rest of the call is reached.
  */
@@ -33,6 +36,7 @@ export function startVoiceCall(injector: Injector): Type<unknown> {
   injector.get(VoiceTranscriptionService);
   injector.get(VoiceReplayRecorderService);
   injector.get(ReplayVoiceLibraryService);
+  injector.get(ReplayArchiveVoicesService).voices.set(injector.get(ReplayVoiceArchiveService));
   const slots = injector.get(VoiceSlotsService);
   slots.seatMark.set(VoiceSeatMarkComponent);
   slots.tableRings.set(VoiceTableRingsComponent);
@@ -40,5 +44,6 @@ export function startVoiceCall(injector: Injector): Type<unknown> {
   slots.chatTabMark.set(VoiceTabMarkComponent);
   slots.replaySound.set(ReplayVoiceSoundComponent);
   slots.replayVideoVoices.set(ReplayVideoVoicesComponent);
+  slots.replayArchiveVoices.set(ReplayArchiveVoicesComponent);
   return VoiceBadgeComponent;
 }

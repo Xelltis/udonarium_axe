@@ -120,6 +120,34 @@ describe('parseReplayArchive()', () => {
     expect(content?.assets.map((a) => a.name)).toEqual(['image-1.png']);
   });
 
+  it('packs extras where their names say, and hands back what it does not read itself, named from the manifest', async () => {
+    const files = buildReplayArchiveFiles({
+      manifest,
+      chunks: [{ index: 0, events: [event(1)] }],
+      keyframes: [{ seq: 0, blob: new Blob(['<a/>']) }],
+      assets: [new File(['png'], 'image-1.png', { type: 'image/png' })],
+      extras: [new File(['[]'], 'voices.json'), new File(['opus'], 'voices/000000.webm')],
+    });
+    expect(files.slice(-2).map((file) => file.name)).toEqual(['voices.json', 'voices/000000.webm']);
+
+    const wrapped = (await toEntries(files)).map((entry) => ({ ...entry, name: `replay_20260102/${entry.name}` }));
+    const content = await parseReplayArchive([...wrapped, { name: 'elsewhere/voices.json', blob: new Blob(['x']) }]);
+
+    expect(content?.others.map((entry) => entry.name)).toEqual(['voices.json', 'voices/000000.webm']);
+    expect(await content?.others[1].blob.text()).toBe('opus');
+  });
+
+  it('hands back nothing else for an archive of what it reads alone', async () => {
+    const files = buildReplayArchiveFiles({
+      manifest,
+      chunks: [{ index: 0, events: [event(1)] }],
+      keyframes: [],
+      assets: [],
+    });
+
+    expect((await parseReplayArchive(await toEntries(files)))?.others).toEqual([]);
+  });
+
   it('puts the chunks back in order however they arrive', async () => {
     const files = buildReplayArchiveFiles({
       manifest,

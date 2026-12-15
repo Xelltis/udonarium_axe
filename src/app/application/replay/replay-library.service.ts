@@ -1,5 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { SaveDataService } from '@axe/application/file/save-data.service';
+import { ReplayArchiveVoicesService } from '@axe/application/replay/replay-archive-voices';
 import { readKeyframeBytes } from '@axe/application/replay/replay-keyframe-bytes';
 import { Logger } from '@axe/core/logging/logger';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -65,6 +66,7 @@ export class ReplayLibraryService {
   private readonly fileArchiver = inject(FileArchiver);
   private readonly imageStorage = inject(ImageStorage);
   private readonly audioStorage = inject(AudioStorage);
+  private readonly archiveVoices = inject(ReplayArchiveVoicesService);
 
   private readonly _isBusy = signal(false);
   readonly isBusy = this._isBusy.asReadonly();
@@ -157,8 +159,9 @@ export class ReplayLibraryService {
   /**
    * Packs a recording into an archive and hands it to the browser to download.
    *
-   * With assets, the images and sounds it uses go in as well. Answers false when another export or
-   * import is running, the recording has no manifest, or packing fails.
+   * With assets, the images and sounds it uses go in as well, and the voices of its call where the
+   * call packs them and they are chosen to go in. Answers false when another export or import is
+   * running, the recording has no manifest, or packing fails.
    */
   async export(meta: ReplayRecordingMeta, withAssets: boolean): Promise<boolean> {
     if (this._isBusy()) return false;
@@ -174,6 +177,7 @@ export class ReplayLibraryService {
       }
 
       const chunked = chunks.map((chunk) => ({ index: chunk.index, events: decodeReplayEvents(chunk.bytes) }));
+      const voices = this.archiveVoices.included() ? this.archiveVoices.voices() : null;
       const files = buildReplayArchiveFiles({
         manifest,
         chunks: chunked,
@@ -184,6 +188,7 @@ export class ReplayLibraryService {
               chunked.flatMap((chunk) => chunk.events)
             )
           : [],
+        extras: voices ? await voices.filesFor(meta.id) : [],
       });
 
       const blob = await this.fileArchiver.createZipBlobAsync(files);
@@ -211,7 +216,7 @@ export class ReplayLibraryService {
 
   /**
    * Reads a replay archive into this browser as a new recording, along with any images and sounds
-   * packed in it.
+   * packed in it, and the voices of its call where the call reads them.
    *
    * Answers the new recording's id, or null when another export or import is running or the file is
    * not a replay.
@@ -247,6 +252,16 @@ export class ReplayLibraryService {
     Logger.warn('[ReplayLibrary] 画像でも音でもない添付は取り込みません', asset.name);
   }
 
+  private async restoreVoices(id: number, others: ReplayArchiveContent['others']): Promise<void> {
+    const voices = this.archiveVoices.voices();
+    if (!voices || others.length < 1) return;
+    try {
+      await voices.restore(id, others);
+    } catch (reason) {
+      Logger.warn('[ReplayLibrary] 通話の声を取り込めませんでした', reason);
+    }
+  }
+
   private async saveImported(content: ReplayArchiveContent): Promise<number | null> {
     const id = await this.store.createRecording({
       roomName: content.manifest.roomName,
@@ -278,6 +293,7 @@ export class ReplayLibraryService {
     }
 
     for (const asset of content.assets) await this.storeAsset(asset);
+    await this.restoreVoices(id, content.others);
 
     await this.store.updateRecording(id, {
       endedAt: content.manifest.endedAt,
