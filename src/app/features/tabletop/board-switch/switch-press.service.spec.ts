@@ -37,6 +37,7 @@ import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
+import { TextNote } from '@axe/domain/tabletop/text-note';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SWITCH_COOLDOWN_MS, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -172,6 +173,23 @@ describe('SwitchPressService', () => {
     await presses.press(switchWith({ speaker: 'host', label: 'lever', actions: [say('creak')] }));
 
     expect(said).toEqual(['named 宝箱:creak', 'named lever:creak']);
+  });
+
+  it('speaks under a mark alone for what keeps its name from some seat, and under a note by its title', async () => {
+    const villain = GameCharacter.create('黒幕', 1, '');
+    villain.location = { name: 'table', x: GRID, y: GRID } as never;
+    villain.hideName = true;
+    const whisper = switchWith({ speaker: 'host', label: 'lever', actions: [say('ふふふ')] });
+    villain.appendChild(whisper);
+    const note = TextNote.create('立て札', '北へ');
+    note.location = { name: 'table', x: GRID, y: GRID } as never;
+    const sign = switchWith({ speaker: 'host', actions: [say('読んだ')] });
+    note.appendChild(sign);
+
+    await presses.press(whisper);
+    await presses.press(sign);
+
+    expect(said).toEqual(['named ？？？:ふふふ', 'named 立て札:読んだ']);
   });
 
   it('writes a system line in the tab where it speaks as the room', async () => {

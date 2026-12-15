@@ -1,3 +1,4 @@
+import { ContextMenuSeparator } from '@axe/application/ui/context-menu.service';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
@@ -285,5 +286,30 @@ describe('buildCardStackContextMenu', () => {
       vi.restoreAllMocks();
       cardStack.destroy();
     }
+  });
+
+  it('offers the entries for its switches just before copying its sheet, set apart by a line', () => {
+    const press = { name: 'スイッチを押す', action: vi.fn() };
+    const menu = buildCardStackContextMenu(
+      CardStack.create('test stack'),
+      50,
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      2,
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      t,
+      [press]
+    );
+
+    const at = menu.indexOf(press);
+    expect(menu[at - 1]).toBe(ContextMenuSeparator);
+    expect(menu[at + 1]).toBe(ContextMenuSeparator);
+    expect(menu[at + 2].name).toBe(t('feature.cardStack.contextMenu.copySchema'));
   });
 });

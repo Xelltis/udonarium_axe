@@ -14,6 +14,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { AppInitializationService } from '@axe/composition/app-initialization.service';
 import { BEFORE_BOARD_MODE_PROVIDER } from '@axe/composition/before-board-mode.provider';
 import { BEFORE_RELOAD_PROVIDER } from '@axe/composition/before-reload.provider';
+import { BOARD_SWITCH_MENU_PROVIDER } from '@axe/composition/board-switch-menu.provider';
 import { CLASS_SINGLETON_PROVIDERS } from '@axe/composition/class-provider';
 import { OVERLAY_PROVIDERS } from '@axe/composition/overlay-providers';
 import { provideTransloco } from '@jsverse/transloco';
@@ -32,6 +33,7 @@ export const APP_PROVIDERS: (Provider | EnvironmentProviders)[] = [
   ...OVERLAY_PROVIDERS,
   BEFORE_BOARD_MODE_PROVIDER,
   BEFORE_RELOAD_PROVIDER,
+  BOARD_SWITCH_MENU_PROVIDER,
   PanelService,
 ];
 

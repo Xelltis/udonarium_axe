@@ -24,15 +24,20 @@ export interface FloorPictureMenuHands {
 }
 
 /**
- * The menu of a picture laid on the floor: opening its sheet and changing its picture, locking it,
- * putting it over or under the other pictures, copying it, deleting it and, for the master, putting it
- * out of sight; then what lies over it at the point and what can be made there. The rotating menu shows
- * the same entries in groups.
+ * The menu of a picture laid on the floor: opening its sheet and changing its picture, its switches,
+ * locking it, putting it over or under the other pictures, copying it, deleting it and, for the master,
+ * putting it out of sight; then what lies over it at the point and what can be made there. The
+ * rotating menu shows the same entries in groups.
  */
 export function buildFloorPictureContextMenu(
   picture: FloorPicture,
   hands: FloorPictureMenuHands,
-  around: { readonly overlap: readonly ContextMenuAction[]; readonly create: readonly ContextMenuAction[] },
+  around: {
+    readonly overlap: readonly ContextMenuAction[];
+    readonly create: readonly ContextMenuAction[];
+    /** The entries for the switches on it. Left out for none. */
+    readonly switches?: readonly ContextMenuAction[];
+  },
   t: TranslateFn
 ): PieceMenuModel {
   const look: ContextMenuAction[] = [
@@ -42,6 +47,7 @@ export function buildFloorPictureContextMenu(
     { name: t('feature.tabletop.contextMenu.moveToBottommost'), action: () => hands.sendToBack() },
   ];
   const object: ContextMenuAction[] = [
+    ...(around.switches ?? []),
     buildLockToggleAction(picture.isLock, (locked) => hands.setLocked(locked), t),
     { name: t('feature.tabletop.contextMenu.copy'), makes: 'thing', action: () => hands.copy() },
     buildDeleteAction(picture, t),

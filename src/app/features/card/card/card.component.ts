@@ -19,6 +19,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { cardPeekPictureId } from '@axe/application/tabletop/piece-drawings/card-drawings';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -95,6 +96,7 @@ export class CardComponent {
   private readonly visionService = inject(VisionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly flipCutIn = inject(CardFlipCutInService);
   private readonly cardTarget = inject(CardTargetService);
 
@@ -384,6 +386,7 @@ export class CardComponent {
         onAssignCutIn: (cutInIdentifier: string) => this.flipCutIn.assign(this.card(), cutInIdentifier),
         onPickTarget: () => this.cardTarget.beginPicking(this.card()),
         onClearTarget: () => this.cardTarget.clearTarget(this.card()),
+        switchEntries: this.switchMenus.entriesFor(this.card()),
       },
       this.flipCutIn.cutIns(),
       this.translateFn,

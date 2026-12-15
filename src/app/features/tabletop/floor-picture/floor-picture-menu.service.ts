@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
@@ -40,6 +41,7 @@ export class FloorPictureMenuService {
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly picker = inject(FloorPicturePickerService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
 
   /**
    * Opens a picture's menu at the pointer, or the menu of the whole selection when it is part of one.
@@ -57,7 +59,11 @@ export class FloorPictureMenuService {
     const menu = buildFloorPictureContextMenu(
       picture,
       this.handsFor(picture),
-      { overlap, create: this.createMenu.menuAt(this.tablePick.landingAtPointer()) },
+      {
+        overlap,
+        create: this.createMenu.menuAt(this.tablePick.landingAtPointer()),
+        switches: this.switchMenus.entriesFor(picture),
+      },
       this.t
     );
     this.pieceContextMenu.openPieceMenu(at, menu, picture.name);

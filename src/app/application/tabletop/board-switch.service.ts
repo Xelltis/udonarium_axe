@@ -2,8 +2,16 @@ import { computed, inject, Injectable } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { ObjectNode } from '@axe/core/sync/object-node';
-import { BoardSwitch, resetSwitch, switchOf, switchWasPressed } from '@axe/domain/tabletop/board-switch/board-switch';
+import {
+  BoardSwitch,
+  faceSwitchOf,
+  resetSwitch,
+  switchesOf,
+  switchWasPressed,
+} from '@axe/domain/tabletop/board-switch/board-switch';
 import { SwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SwitchFace, WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
+import { canCarrySwitch } from '@axe/domain/tabletop/board-switch/switch-host';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 
 /**
@@ -22,13 +30,22 @@ export class BoardSwitchService {
   /** Whether this seat writes and reads switches, which only the master does. */
   readonly canEdit = computed(() => this.rolePermission.isGameMaster());
 
-  /** The switch on something, making one first where it has none. Only the master makes one. */
-  ensure(host: ObjectNode): BoardSwitch | null {
-    const held = switchOf(host);
-    if (held || !this.canEdit()) return held;
+  /**
+   * The switch on something, on the face given or on the whole of it, making one first where it
+   * has none there. Only the master makes one, and only on what may carry one.
+   *
+   * The one on the whole of a thing goes before those on its faces: an older version knows no faces
+   * and presses the first switch it finds, which should be the one that was there all along.
+   */
+  ensure(host: ObjectNode, face: SwitchFace = WHOLE_SWITCH_FACE): BoardSwitch | null {
+    const held = faceSwitchOf(host, face);
+    if (held || !this.canEdit() || !canCarrySwitch(host)) return held;
     const made = new BoardSwitch();
     made.initialize();
-    host.appendChild(made);
+    made.face = face;
+    const first = switchesOf(host)[0];
+    if (face === WHOLE_SWITCH_FACE && first) host.insertBefore(made, first);
+    else host.appendChild(made);
     return made;
   }
 
@@ -39,16 +56,15 @@ export class BoardSwitchService {
   }
 
   /**
-   * Forgets that the switch on something was ever pressed, so it can be pressed again.
+   * Forgets that a switch was ever pressed, so it can be pressed again.
    *
    * Painted ground goes back to how it was painted: set back out where a press put it away, and
    * hidden again where a press gave it away.
    */
-  reset(host: ObjectNode): void {
+  reset(target: BoardSwitch): void {
     if (!this.canEdit()) return;
-    const held = switchOf(host);
-    if (!held) return;
-    resetSwitch(held);
+    resetSwitch(target);
+    const host = target.parent;
     if (host instanceof TableTrigger && host.found) host.found = false;
   }
 
@@ -64,9 +80,9 @@ export class BoardSwitchService {
     });
   }
 
-  /** Takes the switch off something, leaving it the plain thing it was. */
-  remove(host: ObjectNode): void {
+  /** Takes a switch off what it hangs under, leaving the others there. */
+  remove(target: BoardSwitch): void {
     if (!this.canEdit()) return;
-    switchOf(host)?.destroy();
+    target.destroy();
   }
 }

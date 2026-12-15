@@ -124,4 +124,15 @@ describe('buildTableAmbienceContextMenuModel', () => {
     (findByName(menu, 'delete') as { action: () => void }).action();
     expect(store.get(ambience.identifier)).toBeNull();
   });
+
+  it('offers the entries for its switches before copying, leaving them to say who may press them', () => {
+    const press = { name: 'press', action: vi.fn() };
+    const model = buildTableAmbienceContextMenuModel(makeAmbience(), 50, () => undefined, t, [press]);
+
+    const at = model.actions.indexOf(press);
+    expect(model.actions[at + 2].name).toBe('feature.tabletop.contextMenu.copy');
+    expect(model.radialGroups.at(-1)!.actions[0]).toBe(press);
+    expect(press).not.toHaveProperty('writes');
+    expect(model.actions.find((action) => action.name === 'feature.tabletop.contextMenu.copy')!.writes).toBeTruthy();
+  });
 });

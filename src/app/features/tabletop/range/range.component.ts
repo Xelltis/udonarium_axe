@@ -15,6 +15,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
@@ -103,6 +104,7 @@ export class RangeComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly pieceTarget = inject(PieceTargetService);
   private readonly solidRanges = inject(SolidRangeService);
 
@@ -431,7 +433,8 @@ export class RangeComponent {
       this.translateFn,
       this.piecePlace,
       (r) => this.openCellEditor(r),
-      (r) => this.targetInside(r)
+      (r) => this.targetInside(r),
+      this.switchMenus.entriesFor(this.range())
     );
     this.pieceContextMenu.openPieceMenu(menuPosition, menu, this.name());
   }

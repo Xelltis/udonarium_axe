@@ -3,6 +3,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { PlacedRulerService } from '@axe/application/tabletop/placed-ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -40,6 +41,7 @@ export class TableRulerComponent {
   private readonly pointer = inject(PointerDeviceService);
   private readonly tabletop = inject(TabletopService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
 
   /** The ruler as this seat sees it now, or null where it may not see it. */
   protected readonly shown = computed(() => this.placed.placedOf(this.ruler().identifier));
@@ -82,7 +84,13 @@ export class TableRulerComponent {
     e.preventDefault();
     const shown = this.shown();
     if (!shown || !this.permission.canEditTabletop() || !this.pointer.isAllowedToOpenContextMenu) return;
-    const menu = buildTableRulerContextMenu(this.ruler(), shown, this.tabletop.gridSize(), this.t);
+    const menu = buildTableRulerContextMenu(
+      this.ruler(),
+      shown,
+      this.tabletop.gridSize(),
+      this.t,
+      this.switchMenus.entriesFor(this.ruler())
+    );
     this.contextMenu.open(this.pointer.pointers[0], menu, this.ruler().name);
   }
 

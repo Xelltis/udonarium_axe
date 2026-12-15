@@ -5,6 +5,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
+import { SwitchHostNode } from '@axe/application/tabletop/board-switch-menu';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { guardPressedGround } from '@axe/application/tabletop/functional-paint.service';
@@ -27,7 +28,7 @@ import { CutIn } from '@axe/domain/media/cut-in';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { tableBgmModeOf } from '@axe/domain/media/table-bgm';
 import { encodeCutInIdentifiers, parseCutInIdentifiers } from '@axe/domain/media/table-cut-in';
-import { BoardSwitch, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { BoardSwitch, switchesOf, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import {
   MAX_SWITCH_ACTIONS,
@@ -38,6 +39,7 @@ import {
   type SwitchDefinition,
   writeSwitchActionList,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { canCarrySwitch, hostStandsOn, switchHostNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
 import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, FogMemory, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -59,7 +61,7 @@ import { MOST_MOVE_COST_EXTRA, moveCostsOn, TableMoveCost } from '@axe/domain/ta
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
 import { TableTrigger, triggerEffectLine, triggersOn } from '@axe/domain/tabletop/table-trigger';
-import { Terrain } from '@axe/domain/tabletop/terrain';
+import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import {
   PLAIN_TOP_DOWN_LOOK,
   TOP_DOWN_LOOK_KEYS,
@@ -942,7 +944,7 @@ export class AgentMapKinds {
       this.switches.ensure(trigger);
     }
     if (!pressed && wasPressed) {
-      this.switches.remove(trigger);
+      for (const held of switchesOf(trigger)) this.switches.remove(held);
       trigger.once = false;
       trigger.repeat = '';
       trigger.spent = false;
@@ -1353,9 +1355,24 @@ export class AgentMapKinds {
   }
 
   /** What a switch hangs under, or null where it hangs under nothing a switch belongs to. */
-  private hostOf(target: BoardSwitch): Terrain | TableTrigger | null {
+  private hostOf(target: BoardSwitch): SwitchHostNode | null {
     const host = target.parent;
-    return host instanceof Terrain || host instanceof TableTrigger ? host : null;
+    return host && canCarrySwitch(host) ? (host as SwitchHostNode) : null;
+  }
+
+  /**
+   * What on the table in view a switch may be made on: everything laid on it but pressed ground,
+   * which gets its switch from the moment it fires at.
+   */
+  private switchHostsInView(): TabletopObject[] {
+    const table = this.viewTable();
+    const placed = this.objectStore
+      .getObjects()
+      .filter((object): object is TabletopObject => object instanceof TabletopObject && object.parent === null);
+    return [...table.children, ...placed].filter(
+      (host): host is TabletopObject =>
+        host instanceof TabletopObject && !(host instanceof TableTrigger) && hostStandsOn(host, table)
+    );
   }
 
   /** A field of what a switch is and does, written through the master's own hand onto what it says now. */
@@ -1376,24 +1393,28 @@ export class AgentMapKinds {
     return {
       kind: BoardSwitch.aliasName,
       description:
-        'What happens when somebody presses a terrain block or a stretch of pressed ground on the table in view: lines said, sounds and effects played, things shown or hidden, doors opened or shut, tables shown, pieces carried. The game master writes and reads it; no other seat lists it.',
+        'What happens when somebody presses something on the table in view: a terrain block or a stretch of pressed ground, which a click presses, or anything else laid on the table (a piece, a card, a note, a die, a picture, a light...), which the press entry of its menu presses. Lines said, sounds and effects played, things shown or hidden, doors opened or shut, tables shown, pieces carried. The game master writes and reads it; no other seat lists it.',
       list: () => {
         const table = TableSelecter.instance.viewTable;
         if (!table || !this.permission.isGameMaster()) return [];
-        const hosts = [...table.terrains, ...triggersOn(table).filter((trigger) => trigger.pressSwitch !== null)];
-        return hosts.map((host) => switchOf(host)).filter((target): target is BoardSwitch => target !== null);
+        const ground = triggersOn(table).filter((trigger) => trigger.pressSwitch !== null);
+        return [...this.switchHostsInView(), ...ground].flatMap((host) => switchesOf(host));
       },
       idOf: (target) => target.identifier,
-      nameOf: (target) => target.def.label.trim() || this.hostOf(target)?.name.trim() || '',
+      nameOf: (target) => {
+        const host = this.hostOf(target);
+        return target.def.label.trim() || (host ? switchHostNameOf(host).trim() : '');
+      },
       fields: [
         {
           name: 'on',
-          description: 'What it hangs under: its id, its kind (terrain or table-trigger) and its name.',
+          description:
+            'What it hangs under: its id, its kind (terrain, table-trigger, character, card, text-note...) and its name.',
           schema: { type: 'object', properties: {}, additionalProperties: true },
           access: null,
           read: (target) => {
             const host = this.hostOf(target);
-            return host ? { id: host.identifier, kind: host.aliasName, name: host.name } : null;
+            return host ? { id: host.identifier, kind: host.aliasName, name: switchHostNameOf(host) } : null;
           },
         },
         this.definitionField<string>(
@@ -1515,18 +1536,18 @@ export class AgentMapKinds {
       create: {
         access: 'gm',
         description:
-          'Makes a terrain block on the table in view into a switch that does nothing yet, as its menu does. Ground that is pressed gets its switch when its moment is set to press.',
-        input: namedInput('on', 'The id or name of the terrain block on the table in view.'),
+          'Makes something on the table in view into a switch that does nothing yet, as its menu does: a terrain block, or anything else laid on the table. Ground that is pressed gets its switch when its moment is set to press.',
+        input: namedInput('on', 'The id or name of what it goes on, on the table in view.'),
         make: (args) => {
-          const terrain = findOne(
-            this.viewTable().terrains,
+          const host = findOne(
+            this.switchHostsInView(),
             String(args['on']),
             (each) => each.identifier,
-            (each) => each.name,
-            'terrain'
+            (each) => switchHostNameOf(each),
+            'thing'
           );
-          if (switchOf(terrain)) throw new AgentToolError('not_allowed', `${terrain.name} is a switch already.`);
-          const made = this.switches.ensure(terrain);
+          if (switchOf(host)) throw new AgentToolError('not_allowed', `${switchHostNameOf(host)} is a switch already.`);
+          const made = this.switches.ensure(host);
           if (!made) throw new AgentToolError('not_allowed', 'Only the game master makes a switch.');
           return made;
         },
@@ -1541,7 +1562,7 @@ export class AgentMapKinds {
               'Ground that is pressed needs its switch; change the moment of the table-trigger, or take it away.'
             );
           }
-          if (host) this.switches.remove(host);
+          if (host) this.switches.remove(target);
         },
       },
       actions: [
@@ -1552,8 +1573,7 @@ export class AgentMapKinds {
           access: 'gm',
           input: objectInput(),
           run: (target) => {
-            const host = this.hostOf(target);
-            if (host) this.switches.reset(host);
+            this.switches.reset(target);
             return { reset: target.identifier };
           },
         },

@@ -205,4 +205,21 @@ describe('buildTextNoteContextMenuModel()', () => {
     expect(onPutAwayTutorial).toHaveBeenCalled();
     expect(onClearToBlankTable).toHaveBeenCalled();
   });
+
+  it('offers the entries for its switches just before locking, and with the object entries of the 2D menu', () => {
+    const press = { name: 'スイッチを押す', action: vi.fn() };
+    const model = buildTextNoteContextMenuModel(
+      makeTextNote() as unknown as TextNote,
+      50,
+      makeService(),
+      { disclosure, onSetUpright: vi.fn(), onShowDetail: vi.fn() },
+      t,
+      [],
+      [press]
+    );
+
+    const offered = model.actions.filter((action) => action.type !== ContextMenuType.SEPARATOR);
+    expect(offered[offered.indexOf(press) + 1].name).toBe('固定する');
+    expect(model.radialGroups.find((group) => group.name === '移動・操作')!.actions).toContain(press);
+  });
 });

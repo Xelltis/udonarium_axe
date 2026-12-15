@@ -131,4 +131,12 @@ describe('buildWhiteBoardContextMenu()', () => {
       ObjectStore.instance.remove(tutorial);
     }
   });
+
+  it('offers the entries for its switches before saving, set apart by a line', () => {
+    const press: ContextMenuAction = { name: 'press', action: () => undefined };
+    const menu = names(buildWhiteBoardContextMenu(board, { ...BARE, switchEntries: [press] }, t, handlers()));
+
+    const at = menu.indexOf('press');
+    expect(menu.slice(at - 1, at + 3)).toEqual(['', 'press', '', 'feature.whiteBoard.contextMenu.save']);
+  });
 });

@@ -7315,6 +7315,7 @@
       },
       "menu": {
         "edit": "Set up switch…",
+        "press": "Press the switch",
         "try": "Try the switch",
         "remove": "Remove switch",
         "reset": "Clear the record of presses",

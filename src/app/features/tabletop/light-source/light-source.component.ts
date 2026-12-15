@@ -14,6 +14,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -71,6 +72,7 @@ export class LightSourceComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly viewport = inject(ViewportService);
 
   /** Whether the pointer is over the light or has only just left it. */
@@ -254,7 +256,8 @@ export class LightSourceComponent {
       characters,
       (target) => this.openSettings(target),
       this.translateFn,
-      (skin) => this.applySkin(light, skin)
+      (skin) => this.applySkin(light, skin),
+      this.switchMenus.entriesFor(light)
     );
     this.pieceContextMenu.openPieceMenu(menuPosition, menu, light.name);
   }

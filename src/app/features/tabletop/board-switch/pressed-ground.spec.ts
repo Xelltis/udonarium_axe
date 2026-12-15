@@ -198,7 +198,7 @@ describe('pressed ground', () => {
     expect(ground.found).toBe(true);
     expect(switches.pressedGround()).toEqual([ground]);
 
-    switches.reset(ground);
+    switches.reset(ground.pressSwitch!);
 
     expect(ground.pressSwitch!.retired).toBe(false);
     expect(ground.found).toBe(false);
@@ -212,7 +212,7 @@ describe('pressed ground', () => {
     const switches = TestBed.inject(BoardSwitchService);
 
     expect(switches.pressedGround()).toEqual([]);
-    switches.reset(ground);
+    switches.reset(ground.pressSwitch!);
     expect(ground.pressSwitch!.retired).toBe(true);
   });
 });

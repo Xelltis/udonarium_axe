@@ -12,13 +12,11 @@ import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
-import { switchWasPressed } from '@axe/domain/tabletop/board-switch/board-switch';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { gridSlopeSides } from '@axe/domain/tabletop/terrain-slope';
 import { buildConcealMenu } from '@axe/features/disclosure/concealment-context-menu';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
-import { buildBoardSwitchMenu } from '@axe/features/tabletop/board-switch/board-switch-context-menu';
-import { BoardSwitchPanelService } from '@axe/features/tabletop/board-switch/board-switch-panel.service';
+import { BoardSwitchMenuService } from '@axe/features/tabletop/board-switch/board-switch-menu.service';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { buildTerrainContextMenuModel } from '@axe/features/tabletop/terrain/terrain-context-menu';
 
@@ -40,7 +38,7 @@ export class TerrainMenuService {
   private readonly tabletopOverlap = inject(TabletopOverlapService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly switches = inject(BoardSwitchService);
-  private readonly switchPanels = inject(BoardSwitchPanelService);
+  private readonly switchMenus = inject(BoardSwitchMenuService);
   private readonly concealment = inject(ConcealmentService);
   private readonly doors = inject(DoorService);
 
@@ -66,21 +64,7 @@ export class TerrainMenuService {
     );
     const surfaceEntries = buildSurfaceSwitchContextMenu(terrain, this.tabletopService.currentTable, this.t);
     const switchEntries = [
-      ...buildBoardSwitchMenu(
-        {
-          canEdit: this.switches.canEdit(),
-          hasSwitch: terrain.boardSwitch !== null,
-          isDoor: terrain.isDoor,
-          pressed: terrain.boardSwitch !== null && switchWasPressed(terrain.boardSwitch),
-        },
-        {
-          edit: () => this.switchPanels.open(terrain),
-          press: () => void this.switchPanels.tryOut(terrain),
-          reset: () => this.switches.reset(terrain),
-          remove: () => this.switches.remove(terrain),
-        },
-        this.t
-      ),
+      ...this.switchMenus.entriesFor(terrain, { isDoor: terrain.isDoor }),
       ...buildConcealMenu(this.switches.canEdit(), () => this.concealment.conceal(terrain), this.t),
     ];
     const menu = buildTerrainContextMenuModel(

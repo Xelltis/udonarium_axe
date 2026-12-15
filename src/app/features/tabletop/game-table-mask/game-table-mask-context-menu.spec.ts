@@ -1,4 +1,5 @@
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { ContextMenuType } from '@axe/application/ui/context-menu.service';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { CreateObjectMenu } from '@axe/features/tabletop/create-menu/create-object-context-menu';
 import { buildGameTableMaskContextMenu } from '@axe/features/tabletop/game-table-mask/game-table-mask-context-menu';
@@ -120,5 +121,15 @@ describe('buildGameTableMaskContextMenu()', () => {
     const create = menu.find((m) => m.name === 'オブジェクト作成');
     expect(create?.subActions?.length).toBe(1);
     expect(create?.subActions?.[0].name).toBe('カード作成');
+  });
+
+  it('offers the entries for its switches after its own, leaving them to say who may press them', () => {
+    const press = { name: 'スイッチを押す', action: vi.fn() };
+    const menu = buildGameTableMaskContextMenu({ ...defaultParams(makeMask()), switchEntries: [press] });
+
+    const at = menu.indexOf(press);
+    expect(at).toBeGreaterThan(0);
+    expect(menu[at - 1].type).toBe(ContextMenuType.SEPARATOR);
+    expect(menu[at + 2].name).toBe('オブジェクト作成');
   });
 });

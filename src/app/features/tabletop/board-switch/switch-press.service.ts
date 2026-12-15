@@ -38,6 +38,7 @@ import {
   SwitchTableSetting,
   SwitchTargetRef,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { switchHostRect, switchHostSaidNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
 import { pressRefusal, SwitchReach, SwitchRefusal } from '@axe/domain/tabletop/board-switch/switch-press-rules';
 import { cellsOfRect, stepsToReach } from '@axe/domain/tabletop/board-switch/switch-reach';
 import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
@@ -50,6 +51,7 @@ import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
+import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
@@ -131,16 +133,22 @@ export class SwitchPressService {
   private readonly running = new Set<string>();
   private readonly pressedAt = new Map<string, number>();
 
-  /** What the switch sits on: its name, and the cells it stands over on the table being looked at. */
+  /**
+   * What the switch sits on: its name as a line said as it gives it (`switchHostSaidNameOf`), and the
+   * cells it stands over on the table being looked at.
+   */
   hostOf(target: BoardSwitch): SwitchHost {
     const host: ObjectNode | null = target.parent;
     const grid = this.grid();
+    if (!host) return { name: '', rect: null };
+    const name = switchHostSaidNameOf(host);
     if (host instanceof Terrain) {
       const rect = grid ? (paintedBlockFootprintOf(host, host.width, host.depth, grid)?.rect ?? null) : null;
-      return { name: host.name, rect };
+      return { name, rect };
     }
-    if (host instanceof TableTrigger) return { name: host.name, rect: host.rect };
-    return { name: '', rect: null };
+    if (host instanceof TableTrigger) return { name, rect: host.rect };
+    if (host instanceof TabletopObject) return { name, rect: grid ? switchHostRect(host, grid) : null };
+    return { name, rect: null };
   }
 
   /** Why this seat may not press the switch just now, or null where it may. */
@@ -242,13 +250,15 @@ export class SwitchPressService {
   /**
    * Takes away the thing the switch sits on, last of all.
    *
-   * A block goes from the table, switch and all. Painted ground belongs to the master's map, so it
-   * is put away instead, out of sight of all but the master, where the map editor can find it again.
+   * Painted ground belongs to the master's map, so it is put away instead, out of sight of all but
+   * the master, where the map editor can find it again. A piece goes to the graveyard, as taking it
+   * off the table from its menu sends it. Anything else goes from the table, switch and all.
    */
   private removeHost(target: BoardSwitch): void {
     const host = target.parent;
-    if (host instanceof Terrain) host.destroy();
-    else target.retired = true;
+    if (host instanceof TableTrigger) target.retired = true;
+    else if (host instanceof GameCharacter) host.setLocation('graveyard');
+    else if (host instanceof TabletopObject) host.destroy();
   }
 
   private async run(action: SwitchAction, context: PressContext): Promise<void> {

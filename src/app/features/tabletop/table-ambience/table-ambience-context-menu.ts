@@ -35,13 +35,15 @@ export interface TableAmbienceContextMenuModel {
  * It offers the settings panel, the kind, three densities and a set of square sizes, then lock, copy
  * and delete. Resizing keeps the ambience's centre where it was; a copy is unlocked. Every entry
  * changes the ambience and is marked with it, so that the menu offers them only to a reader who may
- * change the board (`ContextMenuAction.writes`).
+ * change the board (`ContextMenuAction.writes`); the entries for its switches, which hold their own
+ * say over who is offered what, come before copying.
  */
 export function buildTableAmbienceContextMenuModel(
   ambience: TableAmbience,
   gridSize: number,
   onEdit: () => void,
-  t: TranslateFn
+  t: TranslateFn,
+  switchEntries: readonly ContextMenuAction[] = []
 ): TableAmbienceContextMenuModel {
   const settingsAction: ContextMenuAction = {
     name: t('feature.ambience.contextMenu.settings'),
@@ -136,7 +138,13 @@ export function buildTableAmbienceContextMenuModel(
   ]);
   const objectActions = writing([lockAction, copyAction, deleteAction]);
   return {
-    actions: [...appearanceActions, ...writing([lockAction, ContextMenuSeparator, copyAction, deleteAction])],
+    actions: [
+      ...appearanceActions,
+      ...writing([lockAction]),
+      ContextMenuSeparator,
+      ...(switchEntries.length > 0 ? [...switchEntries, ContextMenuSeparator] : []),
+      ...writing([copyAction, deleteAction]),
+    ],
     radialGroups: [
       {
         name: t('feature.ambience.contextMenu.radialAppearance'),
@@ -146,7 +154,7 @@ export function buildTableAmbienceContextMenuModel(
       {
         name: t('feature.ambience.contextMenu.radialObject'),
         icon: 'settings',
-        actions: objectActions,
+        actions: [...switchEntries, ...objectActions],
       },
     ],
   };

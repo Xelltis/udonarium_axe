@@ -106,6 +106,17 @@ describe('the menu of a picture laid on the floor', () => {
 
     expect(menu.radialGroups.flatMap((group) => names(group.actions)).sort()).toEqual([...listed].sort());
   });
+
+  it('offers the entries for its switches with its own, before locking it', () => {
+    const press: ContextMenuAction = { name: 'press', action: () => undefined };
+    const menu = buildFloorPictureContextMenu(picture, hands, { overlap: [], create: [], switches: [press] }, t);
+
+    const offered = names(menu.actions);
+    expect(offered.slice(offered.indexOf('press'), offered.indexOf('press') + 2)).toEqual([
+      'press',
+      'feature.tabletop.contextMenu.lock',
+    ]);
+  });
 });
 
 describe('the entries the table’s menu adds for the locked pictures at a point', () => {

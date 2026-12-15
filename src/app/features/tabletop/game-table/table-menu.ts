@@ -71,7 +71,9 @@ export class TableMenu {
             t(ground.pressSwitch?.retired ? 'feature.boardSwitch.groundRetired' : 'feature.boardSwitch.groundPressed'),
             t
           ),
-          reset: () => from.boardSwitches.reset(ground),
+          reset: () => {
+            if (ground.pressSwitch) from.boardSwitches.reset(ground.pressSwitch);
+          },
         })),
         mobile: from.mobileLayout.isActive(),
         mode2d: from.tabletop.mode2d(),

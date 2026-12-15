@@ -43,7 +43,8 @@ export interface LightSourceContextMenuModel {
  * `onEdit`, and the skin entry is offered only when `onSkin` is given. The follow list ticks the
  * character the light follows. Every entry changes the light and is marked with it, so that the menu
  * offers them only to a reader who may handle it (`ContextMenuAction.writes`): a light laid on the
- * board as one who may change the board, one following a piece as one who may handle the piece.
+ * board as one who may change the board, one following a piece as one who may handle the piece. The
+ * entries for its switches, which hold their own say over who is offered what, come before copying.
  */
 export function buildLightSourceContextMenuModel(
   light: LightSource,
@@ -51,7 +52,8 @@ export function buildLightSourceContextMenuModel(
   characters: readonly { identifier: string; name: string }[],
   onEdit: (light: LightSource) => void,
   t: TranslateFn,
-  onSkin?: (skin: LightSkinId | 'library' | 'none') => void
+  onSkin?: (skin: LightSkinId | 'library' | 'none') => void,
+  switchEntries: readonly ContextMenuAction[] = []
 ): LightSourceContextMenuModel {
   const settingsAction: ContextMenuAction = {
     name: t('feature.light.contextMenu.settings'),
@@ -126,18 +128,20 @@ export function buildLightSourceContextMenuModel(
   const positionActions = writing([followAction, altitudeAction]);
   const objectActions = writing([lockAction, copyAction, deleteAction]);
   return {
-    actions: writing([
-      settingsAction,
-      ...(skinAction ? [skinAction] : []),
-      followAction,
-      toggleAction,
-      presetAction,
-      altitudeAction,
-      lockAction,
+    actions: [
+      ...writing([
+        settingsAction,
+        ...(skinAction ? [skinAction] : []),
+        followAction,
+        toggleAction,
+        presetAction,
+        altitudeAction,
+        lockAction,
+      ]),
       ContextMenuSeparator,
-      copyAction,
-      deleteAction,
-    ]),
+      ...(switchEntries.length > 0 ? [...switchEntries, ContextMenuSeparator] : []),
+      ...writing([copyAction, deleteAction]),
+    ],
     radialGroups: [
       {
         name: t('feature.light.contextMenu.radialAppearance'),
@@ -152,7 +156,7 @@ export function buildLightSourceContextMenuModel(
       {
         name: t('feature.light.contextMenu.radialObject'),
         icon: 'settings',
-        actions: objectActions,
+        actions: [...switchEntries, ...objectActions],
       },
     ],
   };

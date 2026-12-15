@@ -25,6 +25,7 @@ import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { TextNote } from '@axe/domain/tabletop/text-note';
 import { PLAIN_TOP_DOWN_LOOK, TOP_DOWN_ADVICE_ATTRIBUTE, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { zonesOn } from '@axe/domain/tabletop/zone/engagement-zone';
@@ -432,6 +433,28 @@ describe('AgentMapKinds', () => {
 
       expect(JSON.parse(switchOf(lever)!.definition)).toMatchObject({ actions: [], steps: lines });
       expect(call('get_object', { kind: 'board-switch', id: made.id })).toMatchObject({ actions: lines });
+    });
+
+    it('hangs a switch under a piece or a note laid on the table, found by its name, and lists it', () => {
+      const villager = GameCharacter.create('村人', 1, '');
+      const note = TextNote.create('立て札', '北へ');
+
+      const spoken = call('create_object', { kind: 'board-switch', options: { on: '村人' } }) as { id: string };
+      const read = call('create_object', { kind: 'board-switch', options: { on: '立て札' } }) as { id: string };
+
+      expect(spoken).toMatchObject({ id: switchOf(villager)!.identifier, on: { kind: 'character', name: '村人' } });
+      expect(read).toMatchObject({ id: switchOf(note)!.identifier, on: { kind: 'text-note', name: '立て札' } });
+      expect(call('list_objects', { kind: 'board-switch' })).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: spoken.id }), expect.objectContaining({ id: read.id })])
+      );
+    });
+
+    it('lists no switch under a piece put away off the table', () => {
+      const fallen = GameCharacter.create('倒れた兵', 1, '');
+      call('create_object', { kind: 'board-switch', options: { on: '倒れた兵' } });
+      fallen.setLocation('graveyard');
+
+      expect(call('list_objects', { kind: 'board-switch' })).toEqual([]);
     });
 
     it('shows a seat that is not the master no switch and lets it make none', () => {

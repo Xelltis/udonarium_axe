@@ -56,4 +56,18 @@ describe('buildReadOnlyCharacterContextMenu', () => {
     ]);
     expect(onToggleTarget).toHaveBeenCalledOnce();
   });
+
+  it('offers the entries for its switches last, which anybody may press', () => {
+    const press = { name: 'press' };
+
+    const menu = buildReadOnlyCharacterContextMenu(
+      piece,
+      { onShowDetail: vi.fn(), onToggleTarget: vi.fn() },
+      t,
+      [],
+      [press]
+    );
+
+    expect(menu.slice(-2)).toEqual([ContextMenuSeparator, press]);
+  });
 });

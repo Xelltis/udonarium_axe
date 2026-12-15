@@ -16,6 +16,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -113,6 +114,7 @@ export class GameTableMaskComponent {
   private readonly tabletopService = inject(TabletopService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly permission = inject(RolePermissionService);
 
   /**
@@ -739,6 +741,7 @@ export class GameTableMaskComponent {
       },
       onEdit: (m) => this.showDetail(m),
       t: this.translateFn,
+      switchEntries: this.switchMenus.entriesFor(mask),
     });
     this.contextMenuService.open(menuPosition, menuArray, this.name());
   }

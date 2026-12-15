@@ -19,11 +19,13 @@ export interface MaskMenuParams {
   onCancelScratch(): void;
   onEdit(mask: GameTableMask): void;
   t: TranslateFn;
+  /** The entries for the switches on it, which hold their own say over who is offered what. */
+  switchEntries?: readonly ContextMenuAction[];
 }
 
 /**
  * The right-click menu for a mask: altitude, lock and lock mark, scratching, edit, copy, delete,
- * and creating an object where the menu was opened.
+ * the entries for its switches, and creating an object where the menu was opened.
  *
  * A user who is not scratching this mask is offered to start; the one who is gets finish and
  * cancel, which the callbacks carry out. A copy is placed one cell down and to the right, unlocked.
@@ -44,6 +46,7 @@ export function buildGameTableMaskContextMenu(params: MaskMenuParams): ContextMe
     onCancelScratch,
     onEdit,
     t,
+    switchEntries = [],
   } = params;
 
   const menuArray: ContextMenuAction[] = [];
@@ -139,6 +142,7 @@ export function buildGameTableMaskContextMenu(params: MaskMenuParams): ContextMe
   });
   return [
     ...menuArray.map((entry) => (entry === ContextMenuSeparator ? entry : { ...entry, writes: mask })),
+    ...(switchEntries.length > 0 ? [ContextMenuSeparator, ...switchEntries] : []),
     ContextMenuSeparator,
     {
       name: t('feature.tabletop.contextMenu.createObject'),
