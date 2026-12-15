@@ -2,12 +2,16 @@ import {
   clampSwitchDelay,
   defaultSwitchDefinition,
   encodeSwitchDefinition,
+  isWorkingSwitchKind,
   MAX_SWITCH_ACTIONS,
   MAX_SWITCH_DELAY_MS,
+  MAX_SWITCH_DEPTH,
   newSwitchAction,
   parseSwitchDefinition,
+  readSwitchActionList,
   readSwitchDoorMove,
   switchDoesAnything,
+  switchKindFitsAt,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 
 describe('switch definitions', () => {
@@ -323,5 +327,30 @@ describe('a switch that puts a scene on', () => {
     );
 
     expect(read.actions[0]).toMatchObject({ kind: 'scene', keepBgm: false, extra: { later: 1 } });
+  });
+});
+
+describe('the kinds a switch is written with', () => {
+  it('does the kinds a press works, and keeps the rest without doing them', () => {
+    expect(isWorkingSwitchKind('say')).toBe(true);
+    expect(isWorkingSwitchKind('flag')).toBe(true);
+    expect(isWorkingSwitchKind('random')).toBe(true);
+    expect(isWorkingSwitchKind('timer')).toBe(false);
+    expect(isWorkingSwitchKind('area')).toBe(false);
+    expect(isWorkingSwitchKind('unknown')).toBe(false);
+  });
+
+  it('writes a kind that holds lists only where what it holds is still read back', () => {
+    expect(switchKindFitsAt('branch', MAX_SWITCH_DEPTH - 1)).toBe(true);
+    expect(switchKindFitsAt('branch', MAX_SWITCH_DEPTH)).toBe(false);
+    expect(switchKindFitsAt('say', MAX_SWITCH_DEPTH)).toBe(true);
+    expect(switchKindFitsAt('timer', 0)).toBe(false);
+  });
+
+  it('reads a list handed over up to the most given, so one past the most tells a list too long', () => {
+    const lines = Array.from({ length: MAX_SWITCH_ACTIONS + 5 }, () => ({ kind: 'say', text: 'x' }));
+
+    expect(readSwitchActionList(lines)).toHaveLength(MAX_SWITCH_ACTIONS);
+    expect(readSwitchActionList(lines, MAX_SWITCH_ACTIONS + 1)).toHaveLength(MAX_SWITCH_ACTIONS + 1);
   });
 });

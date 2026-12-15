@@ -31,15 +31,23 @@ import { tableBgmModeOf } from '@axe/domain/media/table-bgm';
 import { encodeCutInIdentifiers, parseCutInIdentifiers } from '@axe/domain/media/table-cut-in';
 import { BoardSwitch, faceSwitchOf, switchesOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
+import { MAX_SWITCH_CHAIN } from '@axe/domain/tabletop/board-switch/switch-chain';
 import {
+  everySwitchAction,
   MAX_SWITCH_ACTIONS,
+  MAX_SWITCH_DELAY_MS,
+  MAX_SWITCH_DEPTH,
   MAX_SWITCH_RANGE,
   readSwitchActionList,
-  SWITCH_ACTION_KINDS,
+  SWITCH_FLOWS,
   SWITCH_SPEAKERS,
+  type SwitchAction,
   type SwitchDefinition,
+  switchKindFitsAt,
+  WORKING_SWITCH_KINDS,
   writeSwitchActionList,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SWITCH_FLAG_MOVES, SWITCH_OTHER_MOVES } from '@axe/domain/tabletop/board-switch/switch-effect-action';
 import {
   facesOfBlock,
   readSwitchFace,
@@ -48,7 +56,24 @@ import {
 } from '@axe/domain/tabletop/board-switch/switch-face';
 import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { canCarrySwitch, hostStandsOn, switchHostNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
-import { clampSwitchNumber, SWITCH_NUMBER_LIMIT } from '@axe/domain/tabletop/board-switch/switch-requirement';
+import {
+  isSwitchNestedKind,
+  listsInside,
+  MAX_SWITCH_CHOICES,
+  MAX_SWITCH_LOTS,
+  MAX_SWITCH_WEIGHT,
+  MIN_SWITCH_CHOICES,
+  type SwitchNestedAction,
+} from '@axe/domain/tabletop/board-switch/switch-nested-action';
+import {
+  clampSwitchNumber,
+  MAX_SWITCH_CONSUME,
+  MAX_SWITCH_REQUIREMENTS,
+  readSwitchRequirements,
+  SWITCH_COMPARES,
+  SWITCH_NUMBER_LIMIT,
+  writeSwitchRequirements,
+} from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, FogMemory, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -199,6 +224,38 @@ const WALLS = [
 
 /** What the master has put out of sight, as the one thing of its kind the AI acts on. */
 const STASH = { identifier: 'board-stash' } as const;
+
+/** The shape of a list of actions a switch does, its kinds those a press does. */
+const SWITCH_ACTION_LIST_SCHEMA: AgentSchema = {
+  type: 'array',
+  maxItems: MAX_SWITCH_ACTIONS,
+  items: {
+    type: 'object',
+    properties: { kind: { type: 'string', enum: WORKING_SWITCH_KINDS } },
+    required: ['kind'],
+    additionalProperties: true,
+  },
+};
+
+/** What the actions of a switch are written as, told beside both its lists. */
+const SWITCH_ACTIONS_TOLD = `Each waits delayMs (up to ${MAX_SWITCH_DELAY_MS}) after the one before, and is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal or conceal {target}; door {target, move: toggle|open|close, toggle where left out}, which works a door on the table in view even when it is locked, leaving the lock as it is; spawn {target, count 1-10, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm}; carry {col, row counted from 0, table}; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop}; switch {target, move: ${SWITCH_OTHER_MOVES.join('|')}}, which works another switch, a press going on through at most ${MAX_SWITCH_CHAIN} switches past the one pressed; flag {name, move: ${SWITCH_FLAG_MOVES.join('|')}, value}, which changes a flag of the room; branch {test, then, otherwise}, which goes on with the actions of then where the test passes and of otherwise where it fails, the test being {kind: roll, formula, secret}, a roll made as the presser's piece that passes where the dice system calls it a success (one with no target, or one the system does not roll, fails), or a flag or sheet test written as one of requires is, without consume; choice {prompt, options, announce}, which asks the presser alone to choose one of ${MIN_SWITCH_CHOICES} to ${MAX_SWITCH_CHOICES} options {label, actions} and goes on with the actions of the one chosen, telling the room which where announce is true; random {lots, announce}, which draws one of up to ${MAX_SWITCH_LOTS} lots {weight 1-${MAX_SWITCH_WEIGHT}, actions}, the heavier the likelier, and goes on with its actions, telling the room which where announce is true and the game master alone otherwise. A branch, choice or random may be written in actions and in lists inside others up to ${MAX_SWITCH_DEPTH - 1} deep, and none in a list ${MAX_SWITCH_DEPTH} deep. A target, table, scene, image or bgm is {identifier, name}; the target of switch names what the other switch hangs under, {identifier, name, face}. A switch does at most ${MAX_SWITCH_ACTIONS} actions in all, counting those of actions and off_actions and every one held inside another.`;
+
+/**
+ * The kinds of the actions in a list, and in every list held inside those, that may not be written
+ * where they are (`switchKindFitsAt`): a kind a press does not do, by the name it was written under,
+ * and a kind that holds lists written too deep for what it holds to be read back.
+ */
+function strayKindsIn(actions: readonly SwitchAction[], depth: number): string[] {
+  return actions.flatMap((action) => {
+    const own = switchKindFitsAt(action.kind, depth)
+      ? []
+      : [action.kind === 'unknown' ? String(action.raw['kind']) : action.kind];
+    const inside = isSwitchNestedKind(action.kind)
+      ? listsInside(action as SwitchNestedAction).flatMap((list) => strayKindsIn(list, depth + 1))
+      : [];
+    return [...own, ...inside];
+  });
+}
 
 /** What a table's music is told to do on being switched to, besides putting a track on. */
 const MUSIC_LEFT_OR_STOPPED: readonly string[] = ['', 'leave', 'stop'];
@@ -1388,6 +1445,30 @@ export class AgentMapKinds {
     );
   }
 
+  /**
+   * Why a list of actions handed over is not one a switch does as written: a kind a press does not do,
+   * or one that holds lists written where what it holds is not read back, or more actions than a switch
+   * does, counted with its other list: the one given in the same call, else the one it holds. Null
+   * where it is.
+   */
+  private switchListRefusal(value: unknown, otherGiven: unknown, otherHeld: readonly SwitchAction[]): string | null {
+    const actions = readSwitchActionList(value, MAX_SWITCH_ACTIONS + 1);
+    const stray = strayKindsIn(actions, 0);
+    const notDone = [...new Set(stray.filter((kind) => !(WORKING_SWITCH_KINDS as readonly string[]).includes(kind)))];
+    if (notDone.length > 0) {
+      return `A switch does not do ${notDone.join(', ')} in this version; it does ${WORKING_SWITCH_KINDS.join(', ')}.`;
+    }
+    if (stray.length > 0) {
+      return `A branch, choice or random may be written in actions and in lists up to ${MAX_SWITCH_DEPTH - 1} deep inside them, and none deeper, where what it held would not be read back.`;
+    }
+    const other = otherGiven === undefined ? otherHeld : readSwitchActionList(otherGiven, MAX_SWITCH_ACTIONS + 1);
+    const count = everySwitchAction(actions).length + everySwitchAction(other).length;
+    if (count > MAX_SWITCH_ACTIONS) {
+      return `A switch does at most ${MAX_SWITCH_ACTIONS} actions in all, those of actions and off_actions and every one held inside another counted; this would be more.`;
+    }
+    return null;
+  }
+
   /** A field of what a switch is and does, written through the master's own hand onto what it says now. */
   private definitionField<C>(
     field: Omit<AgentKindField<BoardSwitch>, 'read' | 'put' | 'access'>,
@@ -1511,24 +1592,87 @@ export class AgentMapKinds {
           (definition) => definition.repeat,
           (repeat) => ({ repeat })
         ),
+        this.definitionField<(typeof SWITCH_FLOWS)[number]>(
+          {
+            name: 'flow',
+            description:
+              'How it goes: same does its actions at every press; toggle goes on and off by turns, doing its actions as it goes on and its off_actions as it goes off. It starts off.',
+            schema: { type: 'string', enum: SWITCH_FLOWS },
+          },
+          (definition) => definition.flow,
+          (flow) => ({ flow })
+        ),
         this.definitionField<unknown[]>(
           {
-            name: 'actions',
-            description:
-              'What pressing it does, in order, each waiting delayMs (up to 10000) after the one before. Each is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal or conceal {target}; door {target, move: toggle|open|close, toggle where left out}, which works a door on the table in view even when it is locked, leaving the lock as it is; spawn {target, count 1-10, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm}; carry {col, row counted from 0, table}; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop}. A target, table, scene, image or bgm is {identifier, name}.',
+            name: 'requires',
+            description: `What has to hold before it can be pressed, weighed in order, at most ${MAX_SWITCH_REQUIREMENTS}. {kind: flag, name, compare, value} weighs a flag of the room (see switch-flag), which holds nought until something changes it; {kind: sheet, name, compare, value, consume} weighs the number under a name on the sheet of the piece the presser presses as, and a press takes consume (0 to ${MAX_SWITCH_CONSUME}) from it. compare is eq, ne, ge, le, gt or lt, ge where left out. Where one does not hold, the press does nothing and the presser is shown the refusal.`,
             schema: {
               type: 'array',
-              maxItems: MAX_SWITCH_ACTIONS,
+              maxItems: MAX_SWITCH_REQUIREMENTS,
               items: {
                 type: 'object',
-                properties: { kind: { type: 'string', enum: SWITCH_ACTION_KINDS } },
-                required: ['kind'],
+                properties: {
+                  kind: { type: 'string', enum: ['flag', 'sheet'] },
+                  name: { type: 'string', maxLength: 100 },
+                  compare: { type: 'string', enum: SWITCH_COMPARES },
+                  value: { type: 'integer', minimum: -SWITCH_NUMBER_LIMIT, maximum: SWITCH_NUMBER_LIMIT },
+                  consume: { type: 'integer', minimum: 0, maximum: MAX_SWITCH_CONSUME },
+                },
+                required: ['kind', 'name'],
                 additionalProperties: true,
               },
             },
           },
-          (definition) => writeSwitchActionList(definition.actions),
-          (actions) => ({ actions: readSwitchActionList(actions) })
+          (definition) => writeSwitchRequirements(definition.requires),
+          (requires) => ({ requires: readSwitchRequirements(requires) })
+        ),
+        this.definitionField<string>(
+          {
+            name: 'refusal',
+            description:
+              'The words the presser is shown where what it requires does not hold; empty for the usual words.',
+            schema: { type: 'string', maxLength: 200 },
+          },
+          (definition) => definition.refusal,
+          (refusal) => ({ refusal })
+        ),
+        {
+          ...this.definitionField<unknown[]>(
+            {
+              name: 'actions',
+              description: `What pressing it does, in order; for a switch whose flow is toggle, what it does as it goes on. ${SWITCH_ACTIONS_TOLD}`,
+              schema: SWITCH_ACTION_LIST_SCHEMA,
+            },
+            (definition) => writeSwitchActionList(definition.actions),
+            (actions) => ({ actions: readSwitchActionList(actions) })
+          ),
+          refuse: (target, value, given) => this.switchListRefusal(value, given['off_actions'], target.def.offActions),
+        },
+        {
+          ...this.definitionField<unknown[]>(
+            {
+              name: 'off_actions',
+              description:
+                'What it does as it goes off, written as actions are; done only where its flow is toggle, and kept where it is not.',
+              schema: SWITCH_ACTION_LIST_SCHEMA,
+            },
+            (definition) => writeSwitchActionList(definition.offActions),
+            (offActions) => ({ offActions: readSwitchActionList(offActions) })
+          ),
+          refuse: (target, value, given) => this.switchListRefusal(value, given['actions'], target.def.actions),
+        },
+        flagField<BoardSwitch>(
+          'disabled',
+          'Whether it is stopped from working, so that a press does nothing until it is let work again; another switch may stop it or let it work too.',
+          'gm',
+          (target) => target.isDisabled,
+          (target, disabled) => this.switches.setDisabled(target, disabled)
+        ),
+        flagField<BoardSwitch>(
+          'is_on',
+          'Whether it is on now, where its flow is toggle; a reset sets it off.',
+          null,
+          (target) => target.isOn
         ),
         flagField<BoardSwitch>('spent', 'Whether it has been used up, where it may be pressed once.', null, (target) =>
           Boolean(target.spent)

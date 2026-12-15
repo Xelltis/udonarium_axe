@@ -271,7 +271,7 @@ describe('AgentKindTools', () => {
     expect([middle.location.x, middle.location.y]).toEqual([2.5 * GRID, 1.5 * GRID]);
     expect(squares.field<TextNote>().read(corner)).toEqual({ col: 3, row: 2 });
     expect(squares.field<TextNote>(undefined, 'middle').read(middle)).toEqual({ col: 3, row: 2 });
-    expect(squares.field<TextNote>().refuse!(corner, { col: 99, row: 2 })).toMatch(/off the table/);
+    expect(squares.field<TextNote>().refuse!(corner, { col: 99, row: 2 }, {})).toMatch(/off the table/);
   });
 
   it('holds a field kept for the game master to the master’s seat', () => {

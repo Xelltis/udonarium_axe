@@ -2,7 +2,6 @@ import { MAX_SWITCH_DEPTH, SWITCH_ACTION_KINDS } from '@axe/domain/tabletop/boar
 import { SWITCH_EFFECT_KINDS } from '@axe/domain/tabletop/board-switch/switch-effect-action';
 import { SWITCH_NESTED_KINDS } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import {
-  isEditableSwitchKind,
   SWITCH_ACTION_GROUPS,
   SWITCH_LEAF_KINDS,
   switchActionGroupsAt,
@@ -35,7 +34,6 @@ describe('the headings actions are added under', () => {
     expect(SWITCH_LEAF_KINDS.slice(0, 3)).toEqual(['say', 'secret', 'reveal']);
     expect(SWITCH_LEAF_KINDS).toContain('flag');
     expect(SWITCH_LEAF_KINDS).not.toContain('branch');
-    expect(isEditableSwitchKind('choice')).toBe(true);
-    expect(isEditableSwitchKind('move')).toBe(false);
+    expect(SWITCH_LEAF_KINDS).not.toContain('move');
   });
 });

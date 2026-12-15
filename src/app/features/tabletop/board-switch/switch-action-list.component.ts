@@ -20,6 +20,7 @@ import {
   clampSwitchDelay,
   clampSwitchSpawn,
   everySwitchAction,
+  isWorkingSwitchKind,
   MAX_SWITCH_ACTIONS,
   newSwitchAction,
   readSwitchDoorMove,
@@ -48,11 +49,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { listedThingLabel } from '@axe/features/disclosure/concealment-context-menu';
-import {
-  isEditableSwitchKind,
-  SWITCH_LEAF_KINDS,
-  switchActionGroupsAt,
-} from '@axe/features/tabletop/board-switch/switch-action-groups';
+import { SWITCH_LEAF_KINDS, switchActionGroupsAt } from '@axe/features/tabletop/board-switch/switch-action-groups';
 import {
   SwitchChoice,
   SwitchChoiceSelectComponent,
@@ -126,7 +123,7 @@ export class SwitchActionListComponent {
 
   /** Whether the panel can write an action of this kind, rather than only keep it as it came. */
   protected editable(action: SwitchAction): boolean {
-    return action.kind !== 'unknown' && isEditableSwitchKind(action.kind);
+    return isWorkingSwitchKind(action.kind);
   }
 
   /** Whether an action holds lists of its own, and so cannot be turned into another kind. */

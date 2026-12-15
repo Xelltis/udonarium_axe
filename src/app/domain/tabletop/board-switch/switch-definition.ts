@@ -89,6 +89,32 @@ export const LEGACY_SWITCH_ACTIONS = 20;
 /** How many lists deep actions may sit inside other actions. A list deeper still is read as empty. */
 export const MAX_SWITCH_DEPTH = 3;
 
+/**
+ * The kinds of action a press does in this version, which the master's panel and the AI link write.
+ * An action of another kind is read and kept as it came, and does nothing yet.
+ */
+export const WORKING_SWITCH_KINDS: readonly SwitchActionKind[] = [
+  ...SWITCH_ACTION_KINDS,
+  'switch',
+  'flag',
+  'branch',
+  'choice',
+  'random',
+];
+
+/** Whether a press does an action of a kind in this version. */
+export function isWorkingSwitchKind(kind: unknown): kind is SwitchActionKind {
+  return (WORKING_SWITCH_KINDS as readonly unknown[]).includes(kind);
+}
+
+/**
+ * Whether an action of a kind may be written in a list at a depth: a kind a press does, and one that
+ * holds lists of its own only where a list put inside it is still read back.
+ */
+export function switchKindFitsAt(kind: unknown, depth: number): kind is SwitchActionKind {
+  return isWorkingSwitchKind(kind) && (!isSwitchNestedKind(kind) || depth < MAX_SWITCH_DEPTH);
+}
+
 /** As far away as a switch can ask the presser's piece to stand, in cells. */
 export const MAX_SWITCH_RANGE = 99;
 
@@ -841,9 +867,13 @@ export function writeSwitchActionList(actions: readonly SwitchAction[]): Record<
   return writeActions(actions, 0, { left: MAX_SWITCH_ACTIONS });
 }
 
-/** One list of actions read back from what a tool handed over, as forgivingly as a stored switch. */
-export function readSwitchActionList(raw: unknown): SwitchAction[] {
-  return readActions(raw, 0, { left: MAX_SWITCH_ACTIONS });
+/**
+ * One list of actions read back from what a tool handed over, as forgivingly as a stored switch: as
+ * many as a switch holds, or as many as given, so that a list holding more can be told by reading one
+ * past the most.
+ */
+export function readSwitchActionList(raw: unknown, most = MAX_SWITCH_ACTIONS): SwitchAction[] {
+  return readActions(raw, 0, { left: most });
 }
 
 /** A fresh action of a kind, with nothing written in it yet. */
