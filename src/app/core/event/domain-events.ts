@@ -242,6 +242,13 @@ export interface GatherViewsEvent {
   identifier: string;
 }
 
+/**
+ * Where a switch brings every screen's view: to a piece, or to a point on a table, across, down and
+ * up from its top left corner in table pixels.
+ */
+export type FocusViewsEvent =
+  { readonly piece: string } | { readonly table: string; readonly x: number; readonly y: number; readonly z: number };
+
 export const sendMessage$ = new EventChannel<SendMessageEvent>();
 export const diceTableMessage$ = new EventChannel<DiceTableMessageEvent>();
 export const resourceEditMessage$ = new EventChannel<ResourceEditMessageEvent>();
@@ -273,6 +280,8 @@ export const revealSealedDice$ = new EventChannel<SentEvent<{ asking: string }>>
  * the game master may ask, which each screen checks on arrival.
  */
 export const gatherViews$ = new EventChannel<SentEvent<GatherViewsEvent>>();
+/** Every screen is asked by a switch the master set up, whoever pressed it, to bring its view somewhere. */
+export const focusViews$ = new EventChannel<FocusViewsEvent>();
 export const diceRolled$ = new EventChannel<DiceRolledEvent>();
 export const diceThrow$ = new EventChannel<DiceThrowEvent>();
 export const diceBotCatalog$ = new EventChannel<void>();
@@ -511,6 +520,14 @@ export function callGatherViews(identifier: string) {
   networkSend('GATHER_VIEWS', { identifier });
 }
 
+/**
+ * Asks every screen, this one included, to bring its view to a piece or to a point on a table, as a
+ * switch does. Nothing of it is kept.
+ */
+export function callFocusViews(event: FocusViewsEvent) {
+  networkSend('FOCUS_VIEWS', event);
+}
+
 /** Darkens every screen for a moment, this one included, while a scene is put on under the dark. */
 export function callSceneFade() {
   networkSend('SCENE_FADE', null);
@@ -618,6 +635,11 @@ networkMessage$.subscribe((msg) => {
       gatherViews$.emit({ identifier, from: msg.sendFrom });
       break;
     }
+    case 'FOCUS_VIEWS': {
+      const event = readFocusViews(msg.data);
+      if (event) focusViews$.emit(event);
+      break;
+    }
     case 'RESOURCE_CHANGE':
       resourceChange$.emit(msg.data as ResourceChangeEvent);
       break;
@@ -630,6 +652,15 @@ networkMessage$.subscribe((msg) => {
     }
   }
 });
+
+/** Where a switch brings the views, as another peer sent it, or null for anything else. */
+function readFocusViews(data: unknown): FocusViewsEvent | null {
+  const { piece, table, x, y, z } = (data ?? {}) as Record<string, unknown>;
+  if (typeof piece === 'string' && piece.length > 0) return { piece };
+  if (typeof table !== 'string' || table.length < 1) return null;
+  if (typeof x !== 'number' || !Number.isFinite(x) || typeof y !== 'number' || !Number.isFinite(y)) return null;
+  return { table, x, y, z: typeof z === 'number' && Number.isFinite(z) ? z : 0 };
+}
 
 /** Announces that the list of dice bots has loaded, so pickers can show it. */
 export function emitDiceBotCatalogLoaded(): void {

@@ -4,6 +4,8 @@ import { CharacterMacroService, MacroSendOptions } from '@axe/application/chat/c
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
+import { Network } from '@axe/core/network/network';
+import type { EventContext } from '@axe/core/network/network-messaging';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
@@ -16,10 +18,11 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import type {
   SwitchArea,
   SwitchDeal,
+  SwitchFocus,
   SwitchHandout,
   SwitchMove,
 } from '@axe/domain/tabletop/board-switch/switch-effect-action';
-import { CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -56,6 +59,7 @@ describe('SwitchTableActionsService', () => {
   function press(change: Partial<SwitchTablePress> = {}): SwitchTablePress {
     return {
       presser: null,
+      host: null,
       hostCells: cellsOf([5, 5]),
       grid,
       tab,
@@ -423,6 +427,84 @@ describe('SwitchTableActionsService', () => {
 
       expect(shown.map((page) => page.title)).toEqual(['落とし穴']);
       expect(keptBack).toEqual(['勇者が『落とし穴』を見た']);
+    });
+  });
+
+  describe('a focus', () => {
+    let sent: unknown[];
+
+    beforeEach(() => {
+      sent = [];
+      vi.spyOn(Network.instance, 'send').mockImplementation((context: unknown) => {
+        const { eventName, data } = context as EventContext;
+        if (eventName === 'FOCUS_VIEWS') sent.push(data);
+      });
+    });
+
+    function focusing(change: Partial<SwitchFocus> = {}): SwitchFocus {
+      return {
+        kind: 'focus',
+        on: 'host',
+        col: 0,
+        row: 0,
+        target: { identifier: '', name: '' },
+        delayMs: 0,
+        extra: {},
+        ...change,
+      };
+    }
+
+    function pointAt(col: number, row: number, on = grid): { table: string; x: number; y: number; z: number } {
+      const { x, y } = cellCenterOf(on, cellIndexOf(on, col, row));
+      return { table: table.identifier, x, y, z: 0 };
+    }
+
+    it("brings every view to the middle of the switch's thing, to a cell, or to a thing named", () => {
+      const note = TextNote.create('貼り紙', '', 16, 2, 2);
+      note.location = { name: 'table', x: 0, y: 0 } as never;
+      blockAt(3, 4);
+
+      actions.focus(focusing(), press({ host: note }));
+      actions.focus(focusing({ on: 'cell', col: 7, row: 2 }), press());
+      actions.focus(focusing({ on: 'thing', target: { identifier: '', name: '隠し壁' } }), press());
+
+      expect(sent).toEqual([pointAt(1, 1), pointAt(7, 2), pointAt(3, 4)]);
+    });
+
+    it('brings every view to the middle of a hex on a hex table', () => {
+      table.gridType = GridType.HEX_VERTICAL;
+      const hexes = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+
+      actions.focus(focusing({ on: 'cell', col: 3, row: 2 }), press({ grid: hexes }));
+
+      expect(sent).toEqual([pointAt(3, 2, hexes)]);
+      expect(sent).not.toEqual([pointAt(3, 2)]);
+    });
+
+    it("brings every view to a piece as a piece: the presser's, the one the switch sits on, or one named", () => {
+      const hero = pieceAt('勇者', 2, 2);
+      const goblin = pieceAt('ゴブリン', 8, 8, true);
+
+      actions.focus(focusing({ on: 'presser' }), press({ presser: hero }));
+      actions.focus(focusing(), press({ host: goblin }));
+      actions.focus(focusing({ on: 'thing', target: { identifier: goblin.identifier, name: '' } }), press());
+
+      expect(sent).toEqual([{ piece: hero.identifier }, { piece: goblin.identifier }, { piece: goblin.identifier }]);
+    });
+
+    it('brings no view to a thing out of sight or gone, nor off the board, nor without a piece or cells to go to', () => {
+      const hidden = blockAt(6, 6);
+      TestBed.inject(ConcealmentService).conceal(hidden);
+
+      actions.focus(focusing(), press({ host: hidden }));
+      actions.focus(focusing({ on: 'thing', target: { identifier: hidden.identifier, name: '' } }), press());
+      actions.focus(focusing({ on: 'thing', target: { identifier: 'gone', name: '' } }), press());
+      actions.focus(focusing({ on: 'cell', col: 12, row: 0 }), press());
+      actions.focus(focusing({ on: 'presser' }), press());
+      actions.focus(focusing(), press());
+      actions.focus(focusing({ on: 'cell', col: 1, row: 1 }), press({ grid: null }));
+
+      expect(sent).toEqual([]);
     });
   });
 });

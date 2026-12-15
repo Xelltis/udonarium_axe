@@ -1,0 +1,45 @@
+<select
+  switchChoice
+  data-testid="switch-action-focus-on"
+  [keys]="places"
+  keyLabelPrefix="feature.boardSwitch.focusOn."
+  [value]="action().on"
+  (picked)="setOn($event)"
+></select>
+@if (action().on === 'cell') {
+  <div class="flex items-center gap-2 text-[12px]">
+    <label class="text-ui-muted flex items-center gap-1">
+      {{ 'feature.boardSwitch.carryCol' | transloco }}
+      <input
+        type="number"
+        min="0"
+        class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+        data-testid="switch-action-col"
+        [value]="action().col"
+        (change)="setCell('col', $any($event.target).value)"
+      />
+    </label>
+    <label class="text-ui-muted flex items-center gap-1">
+      {{ 'feature.boardSwitch.carryRow' | transloco }}
+      <input
+        type="number"
+        min="0"
+        class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+        data-testid="switch-action-row"
+        [value]="action().row"
+        (change)="setCell('row', $any($event.target).value)"
+      />
+    </label>
+  </div>
+} @else if (action().on === 'thing') {
+  <select
+    switchChoice
+    data-testid="switch-action-target"
+    [choices]="targets()"
+    [missingName]="action().target.name"
+    [blankLabel]="'feature.boardSwitch.unchosen' | transloco"
+    [value]="action().target.identifier"
+    (picked)="setTarget($event)"
+  ></select>
+}
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.focusHint' | transloco }}</p>

@@ -1474,6 +1474,7 @@ describe('SwitchPressService', () => {
       vi.spyOn(onTable, 'move').mockImplementation((_action, press) => handed.push(['move', press]));
       vi.spyOn(onTable, 'deal').mockImplementation((_action, press) => handed.push(['deal', press]));
       vi.spyOn(onTable, 'showHandout').mockImplementation((_action, press) => handed.push(['handout', press]));
+      vi.spyOn(onTable, 'focus').mockImplementation((_action, press) => handed.push(['focus', press]));
       const hero = speakAs(3, 3);
       const chest = chestAt(3, 4, {
         gameType: 'SwordWorld2.5',
@@ -1503,16 +1504,26 @@ describe('SwitchPressService', () => {
           },
           { kind: 'deal', deck: { identifier: '', name: '' }, count: 1, to: 'piece', delayMs: 0, extra: {} },
           { kind: 'handout', title: '', image: { identifier: '', name: '' }, text: '', delayMs: 0, extra: {} },
+          {
+            kind: 'focus',
+            on: 'host',
+            col: 0,
+            row: 0,
+            target: { identifier: '', name: '' },
+            delayMs: 0,
+            extra: {},
+          },
         ],
       });
 
       expect(await presses.press(chest)).toBe('pressed');
 
       const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
-      expect(handed.map(([kind]) => kind)).toEqual(['area', 'move', 'deal', 'handout']);
+      expect(handed.map(([kind]) => kind)).toEqual(['area', 'move', 'deal', 'handout', 'focus']);
       for (const [, press] of handed) {
         expect(press).toEqual({
           presser: hero,
+          host: chest.parent,
           hostCells: new Set([cellIndexOf(grid, 3, 4)]),
           grid,
           tab,

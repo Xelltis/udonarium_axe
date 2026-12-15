@@ -8,6 +8,7 @@ import { PartyService } from '@axe/application/party/party.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
+import { callFocusViews } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { CardStack } from '@axe/domain/card/card-stack';
@@ -19,6 +20,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type {
   SwitchArea,
   SwitchDeal,
+  SwitchFocus,
   SwitchHandout,
   SwitchMove,
 } from '@axe/domain/tabletop/board-switch/switch-effect-action';
@@ -31,9 +33,10 @@ import {
   switchTurnStep,
   wholeTurn,
 } from '@axe/domain/tabletop/board-switch/switch-table-action';
-import { cellCenterOf, cellColRow, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, cellColRow, CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { sideOfPiece } from '@axe/domain/tabletop/zone/zone-sides';
 import { SwitchHandoutService } from '@axe/features/tabletop/board-switch/switch-handout.service';
@@ -42,6 +45,8 @@ import { SwitchHandoutService } from '@axe/features/tabletop/board-switch/switch
 export interface SwitchTablePress {
   /** The piece the presser is speaking as, or null where they speak as themselves. */
   presser: GameCharacter | null;
+  /** The thing the switch sits on, where it is one laid on the table or ground painted on it. */
+  host: TabletopObject | TableTrigger | null;
   /** The cells of the table being looked at that the switch's thing stands over. */
   hostCells: ReadonlySet<number>;
   /** The cells of the table being looked at, or null where it has none to count. */
@@ -57,8 +62,8 @@ export interface SwitchTablePress {
 
 /**
  * Carries out what a switch does to the table and the pieces on it, on the seat that pressed it:
- * strikes every piece within an area, moves a thing, deals cards from a deck, and shows the presser a
- * note.
+ * strikes every piece within an area, moves a thing, deals cards from a deck, shows the presser a
+ * note, and brings every screen's view to a place on the table.
  */
 @Injectable({ providedIn: 'root' })
 export class SwitchTableActionsService {
@@ -172,6 +177,46 @@ export class SwitchTableActionsService {
     if (!press.tab) return;
     const line = this.t('feature.boardSwitch.handoutSeen', { name: press.presserName, title });
     this.chat.sendSecretSystemMessageToTab(press.tab, line);
+  }
+
+  /**
+   * Brings every screen's view to where a switch says, as the master's call to look does: to the
+   * presser's piece, to the switch's thing or another it names, or to a cell of the table in view. A
+   * piece is gone to as a piece, so a screen that cannot see it stays where it is; anything else by
+   * the middle of the cells it stands over (`middleCellOf`). Something put out of sight or gone, or a
+   * cell off the board, is not gone to, so that the call tells nobody where a hidden thing stands.
+   */
+  focus(action: SwitchFocus, press: SwitchTablePress): void {
+    const thing = this.focusedThing(action, press);
+    if (thing instanceof GameCharacter) {
+      callFocusViews({ piece: thing.identifier });
+      return;
+    }
+    const grid = press.grid;
+    if (!grid) return;
+    const cell =
+      action.on === 'cell'
+        ? cellIndexOf(grid, action.col, action.row)
+        : thing
+          ? middleCellOf(grid, switchHostCells(thing, grid))
+          : -1;
+    if (cell < 0) return;
+    const { x, y } = cellCenterOf(grid, cell);
+    callFocusViews({ table: TableSelecter.instance.viewTableIdentifier, x, y, z: 0 });
+  }
+
+  /** The thing a switch brings the views to, null for a cell, or for one out of sight or gone. */
+  private focusedThing(action: SwitchFocus, press: SwitchTablePress): TabletopObject | TableTrigger | null {
+    switch (action.on) {
+      case 'presser':
+        return press.presser;
+      case 'host':
+        return press.host instanceof TabletopObject && this.concealment.isConcealed(press.host) ? null : press.host;
+      case 'thing':
+        return this.concealment.find(action.target, this.concealment.concealable());
+      case 'cell':
+        return null;
+    }
   }
 
   /** The hand a deal goes into, empty for none: the presser's piece's where it may hold one, else the seat's. */

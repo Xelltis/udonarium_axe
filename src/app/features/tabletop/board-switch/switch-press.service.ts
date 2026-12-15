@@ -591,6 +591,9 @@ export class SwitchPressService {
       case 'clock':
         this.roomActions.setClock(action);
         return;
+      case 'focus':
+        this.tableActions.focus(action, this.tablePress(context));
+        return;
       case 'unknown':
         return;
     }
@@ -598,8 +601,10 @@ export class SwitchPressService {
 
   /** What the actions that work on the table and its pieces are told of a press. */
   private tablePress(context: PressContext): SwitchTablePress {
+    const host = context.target.parent;
     return {
       presser: context.character,
+      host: host instanceof TabletopObject || host instanceof TableTrigger ? host : null,
       hostCells: context.host.cells,
       grid: this.grid(),
       tab: context.tab,

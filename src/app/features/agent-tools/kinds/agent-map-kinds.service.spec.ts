@@ -21,6 +21,7 @@ import {
   MAX_SWITCH_DEAL,
   MAX_SWITCH_PERIOD,
 } from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import { MAX_SWITCH_CELL } from '@axe/domain/tabletop/board-switch/switch-read';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellColRow, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -741,6 +742,44 @@ describe('AgentMapKinds', () => {
         [MAX_SWITCH_CLOCK_STEPS, 0, 0],
         [1, MAX_SWITCH_PERIOD, 0],
         [1, 0, LAST_SWITCH_MINUTE],
+      ]);
+    });
+
+    it('writes where a switch brings every view, keeping a cell within what a switch names', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const actions = [
+        { kind: 'focus', on: 'cell', col: 3, row: 4, target: { identifier: '', name: '' }, delayMs: 0 },
+        {
+          kind: 'focus',
+          on: 'thing',
+          col: 0,
+          row: 0,
+          target: { identifier: lever.identifier, name: 'レバー' },
+          delayMs: 0,
+        },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: {
+          actions: [
+            { kind: 'focus', on: 'cell', col: 5000, row: -3 },
+            { kind: 'focus', on: 'sky' },
+          ],
+        },
+      }) as { actions: Record<string, unknown>[] };
+      expect(changed.actions.map((action) => [action['on'], action['col'], action['row']])).toEqual([
+        ['cell', MAX_SWITCH_CELL, 0],
+        ['host', 0, 0],
       ]);
     });
 

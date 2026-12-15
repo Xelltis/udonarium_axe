@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -9,6 +10,8 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { ViewGatherEventHandlerService } from '@axe/features/tabletop/view-gather/view-gather-event-handler.service';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -115,5 +118,65 @@ describe('ViewGatherEventHandlerService', () => {
 
     expect(focused).not.toHaveBeenCalled();
     expect(flashed).not.toHaveBeenCalled();
+  });
+
+  describe('a switch bringing every view somewhere', () => {
+    let glided: MockInstance<SelectionSignalService['focusToCoordinate']>;
+    let viewed: GameTable;
+
+    beforeEach(() => {
+      glided = vi.spyOn(TestBed.inject(SelectionSignalService), 'focusToCoordinate');
+      viewed = new GameTable();
+      viewed.initialize();
+      TableSelecter.instance.viewTableIdentifier = viewed.identifier;
+    });
+
+    afterEach(() => viewed.destroy());
+
+    function bring(event: unknown, from = 'player-peer'): void {
+      localDispatch('FOCUS_VIEWS', event, from);
+    }
+
+    it('goes to a piece and makes it flash, or to a point on the table in view, whoever pressed it', () => {
+      const piece = pieceOnTable();
+
+      bring({ piece: piece.identifier });
+      bring({ table: viewed.identifier, x: 125, y: 75, z: 50 }, 'nobody-peer');
+
+      expect(focused).toHaveBeenCalledExactlyOnceWith(piece);
+      expect(flashed).toHaveBeenCalledExactlyOnceWith(piece.identifier);
+      expect(glided).toHaveBeenCalledExactlyOnceWith(125, 75, 50);
+    });
+
+    it('goes to no point on another table than the one in view, nor to a piece the reader cannot see', () => {
+      const hidden = pieceOnTable();
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockReturnValue(false);
+
+      bring({ piece: hidden.identifier });
+      bring({ table: 'another-table', x: 125, y: 75, z: 0 });
+
+      expect(focused).not.toHaveBeenCalled();
+      expect(glided).not.toHaveBeenCalled();
+    });
+
+    it('stays where the reader has said their view stays', () => {
+      TestBed.inject(TurnFocusPreferenceService).setFollowsGathering(false);
+
+      bring({ piece: pieceOnTable().identifier });
+      bring({ table: viewed.identifier, x: 125, y: 75, z: 0 });
+
+      expect(focused).not.toHaveBeenCalled();
+      expect(glided).not.toHaveBeenCalled();
+    });
+
+    it('stays while the reader is in the middle of something, looking out of a piece among it', () => {
+      vi.spyOn(TestBed.inject(FirstPersonService), 'showing').mockReturnValue(true);
+
+      bring({ piece: pieceOnTable().identifier });
+      bring({ table: viewed.identifier, x: 125, y: 75, z: 0 });
+
+      expect(focused).not.toHaveBeenCalled();
+      expect(glided).not.toHaveBeenCalled();
+    });
   });
 });

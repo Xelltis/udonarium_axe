@@ -35,12 +35,19 @@ export class ViewCarryService {
 
   /** The piece by this identifier, where this screen's view may be carried off to it now; null where it may not. */
   pieceToCarryTo(identifier: string): GameCharacter | null {
-    if (isNetworkIsolated() || this.overlay.active()) return null;
+    if (!this.mayCarryOff()) return null;
     const piece = this.objectStore.get<GameCharacter>(identifier);
     if (!(piece instanceof GameCharacter) || piece.location.name !== 'table') return null;
     if (!this.vision.mayBeListed(piece)) return null;
-    if (this.busy()) return null;
     return piece;
+  }
+
+  /**
+   * Whether this screen's view may be carried off just now, anywhere on the table: not in a recording
+   * played back here, nor on an overlay, nor while the reader is in the middle of something.
+   */
+  mayCarryOff(): boolean {
+    return !isNetworkIsolated() && !this.overlay.active() && !this.busy();
   }
 
   /** Whether the reader is in the middle of something on the table a gliding view would spoil. */

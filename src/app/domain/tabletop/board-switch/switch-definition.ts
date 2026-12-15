@@ -106,6 +106,7 @@ export const WORKING_SWITCH_KINDS: readonly SwitchActionKind[] = [
   'deal',
   'handout',
   'clock',
+  'focus',
 ];
 
 /** Whether a press does an action of a kind in this version. */

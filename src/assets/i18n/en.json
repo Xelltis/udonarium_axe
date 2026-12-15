@@ -7311,7 +7311,8 @@
         "move": "Move a thing",
         "deal": "Deal cards",
         "handout": "Handout",
-        "clock": "Story time"
+        "clock": "Story time",
+        "focus": "Bring the view"
       },
       "delay": "Wait (s)",
       "moveUp": "Move up",
@@ -7584,7 +7585,14 @@
         "minutes": "Set the time"
       },
       "clockSteps": "Steps (negative goes back)",
-      "clockHint": "Moves the room's clock as it is set up, and says so in the chat where the clock is set to. On a table whose sky follows the story time, the sky changes too. A clock told by the hour keeps its part of the day, and one told by parts keeps its time."
+      "clockHint": "Moves the room's clock as it is set up, and says so in the chat where the clock is set to. On a table whose sky follows the story time, the sky changes too. A clock told by the hour keeps its part of the day, and one told by parts keeps its time.",
+      "focusOn": {
+        "host": "To the switch",
+        "presser": "To the presser's piece",
+        "cell": "To a cell",
+        "thing": "To a chosen thing"
+      },
+      "focusHint": "Moves the whole room's view there, and makes a piece flash for a moment. The view stays put for anyone who turned off “Move the view when the GM calls” under “Display” in the menu, anyone in first-person view, and anyone in the middle of something. A piece someone cannot see, or a thing put out of sight, is not gone to."
     },
     "soundSettings": {
       "ownHeading": "Your volume",

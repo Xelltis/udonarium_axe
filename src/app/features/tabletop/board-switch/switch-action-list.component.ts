@@ -60,6 +60,7 @@ import {
 import { SwitchClockFieldsComponent } from '@axe/features/tabletop/board-switch/switch-clock-fields.component';
 import { SwitchDealFieldsComponent } from '@axe/features/tabletop/board-switch/switch-deal-fields.component';
 import { SwitchFlagFieldsComponent } from '@axe/features/tabletop/board-switch/switch-flag-fields.component';
+import { SwitchFocusFieldsComponent } from '@axe/features/tabletop/board-switch/switch-focus-fields.component';
 import { SwitchHandoutFieldsComponent } from '@axe/features/tabletop/board-switch/switch-handout-fields.component';
 import { SwitchMoveFieldsComponent } from '@axe/features/tabletop/board-switch/switch-move-fields.component';
 import { SwitchOtherFieldsComponent } from '@axe/features/tabletop/board-switch/switch-other-fields.component';
@@ -85,6 +86,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     SwitchBgsFieldsComponent,
     SwitchChoiceSelectComponent,
     SwitchClockFieldsComponent,
+    SwitchFocusFieldsComponent,
     SwitchDealFieldsComponent,
     SwitchFlagFieldsComponent,
     SwitchHandoutFieldsComponent,
@@ -169,11 +171,11 @@ export class SwitchActionListComponent {
   }
 
   /**
-   * What a reveal, a conceal or a move, a door or a spawn can name: what the master has put out of
-   * sight, what stands on the table being looked at, the doors there, or the pieces of the room, each
-   * with the kind of thing it is or where it is.
+   * What a reveal, a conceal, a move or a focus, a door or a spawn can name: what the master has put
+   * out of sight, what stands on the table being looked at, the doors there, or the pieces of the room,
+   * each with the kind of thing it is or where it is.
    */
-  protected targetsFor(kind: 'reveal' | 'conceal' | 'move' | 'door' | 'spawn'): readonly SwitchChoice[] {
+  protected targetsFor(kind: 'reveal' | 'conceal' | 'move' | 'focus' | 'door' | 'spawn'): readonly SwitchChoice[] {
     if (kind === 'spawn') return this.templateChoices();
     if (kind === 'door') return this.doorChoices();
     return kind === 'reveal' ? this.concealedChoices() : this.concealableChoices();

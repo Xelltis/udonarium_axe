@@ -301,6 +301,12 @@
         <switch-handout-fields [action]="action" [images]="images()" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'clock') {
         <switch-clock-fields [action]="action" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'focus') {
+        <switch-focus-fields
+          [action]="action"
+          [targets]="targetsFor('focus')"
+          (actionChange)="replace(index, $event)"
+        />
       } @else if (action.kind === 'branch') {
         <switch-test-fields [test]="action.test" (testChange)="setTest(index, $event)" />
         <div

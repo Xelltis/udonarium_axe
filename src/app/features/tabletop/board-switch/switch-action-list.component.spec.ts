@@ -109,14 +109,20 @@ describe('SwitchActionListComponent', () => {
     expect(picked(target)?.textContent).toContain('消えたコマ');
   });
 
-  it('offers a move what stands on the table, a deal the decks there, and a handout the pictures, and writes them', () => {
+  it('offers a move and a focus what stands on the table, a deal the decks there, and a handout the pictures', () => {
     goblinAt('table');
     const deck = CardStack.create('宝の山');
     const hidden = CardStack.create('隠し札');
     hidden.setLocation(CONCEALED_LOCATION);
     const map = TestBed.inject(ImageStorage).add('action-list-handout-map');
     map.context.name = '地図';
-    render([newSwitchAction('move'), newSwitchAction('deal'), newSwitchAction('handout'), newSwitchAction('area')]);
+    render([
+      newSwitchAction('move'),
+      newSwitchAction('deal'),
+      newSwitchAction('handout'),
+      newSwitchAction('area'),
+      { ...newSwitchAction('focus'), on: 'thing' },
+    ]);
     const seen: SwitchAction[][] = [];
     fixture.componentInstance.actionsChange.subscribe((actions) => seen.push(actions));
     const options = (testId: string) =>
@@ -129,6 +135,11 @@ describe('SwitchActionListComponent', () => {
     expect(options('switch-action-deck').slice(1)).toEqual(['宝の山（山札）']);
     expect(options('switch-action-image')).toContain('地図');
     expect(fixture.nativeElement.querySelector('[data-testid="switch-action-area-line"]')).not.toBeNull();
+    const targetPickers = fixture.nativeElement.querySelectorAll('[data-testid="switch-action-target"]');
+    expect(targetPickers).toHaveLength(2);
+    expect(
+      Array.from((targetPickers[1] as HTMLSelectElement).options).map((option) => option.textContent?.trim())
+    ).toContain('ゴブリン（キャラクター）');
 
     const pick = fixture.nativeElement.querySelector('[data-testid="switch-action-deck"]') as HTMLSelectElement;
     pick.value = deck.identifier;
