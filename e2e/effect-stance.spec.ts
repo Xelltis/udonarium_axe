@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { createCharacter, idle, openPanel, waitAppReady } from './helpers';
+import { createCharacter, effectPreviewPlays, idle, openPanel, waitAppReady } from './helpers';
 import { idsOf } from './piece-helpers';
 
 /**
@@ -109,6 +109,7 @@ test.describe('holding an effect ready', () => {
     await expect(page.getByTestId('target-band-fire')).toBeDisabled();
     await expect(panel.locator('canvas')).toHaveCount(1);
     await expect(panel.getByTestId('effect-library-preview').locator('canvas')).toHaveCount(1);
+    await effectPreviewPlays(panel);
     expect(await boxesOf(panel, REGIONS)).toEqual(regions);
     expect(await boxesOf(panel, STANCE_PARTS)).toEqual(parts);
     const bandBox = await band.boundingBox();
@@ -159,6 +160,7 @@ test.describe('holding an effect ready', () => {
     const band = page.getByTestId('target-band');
 
     await tile.click();
+    await effectPreviewPlays(panel);
     await press(page, first);
     await expect(page.getByTestId('target-band-count')).toHaveText('1/2');
     await page.getByTestId('target-band-cancel').click();
@@ -191,6 +193,7 @@ test.describe('holding an effect ready', () => {
     const chips = panel.getByTestId('effect-library-target-chips');
 
     await tile.click();
+    await effectPreviewPlays(panel);
     const empty = (await row.boundingBox())!;
     const regions = await boxesOf(panel, REGIONS);
 

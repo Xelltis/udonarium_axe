@@ -262,6 +262,24 @@ describe('EffectPreviewComponent', () => {
     expect(effectPreviewFrameAt(preset, 200)).not.toEqual(effectPreviewFrameAt(preset, 100));
   });
 
+  it('marks the stage playing once the effect is seen to run, and not again until another is readied', () => {
+    const playing = () =>
+      fixture.nativeElement.querySelector('[data-testid="effect-preview-stage"]')?.getAttribute('data-playing');
+    show(presetOf('burst', 1000));
+    expect(playing()).toBe('false');
+
+    runFramesAt(100);
+    expect(playing()).toBe('true');
+
+    waiting = true;
+    show(presetOf('burst', 2000));
+    runFramesAt(300);
+    expect(playing()).toBe('false');
+    waiting = false;
+    runFramesAt(400);
+    expect(playing()).toBe('true');
+  });
+
   it('holds one still halfway through while motion is turned off', () => {
     motion.setting.set('off');
     show(presetOf('burst', 1000));

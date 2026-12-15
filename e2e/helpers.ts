@@ -462,6 +462,18 @@ export async function idle(page: Page): Promise<void> {
   await whenTableIdle(page);
 }
 
+/**
+ * Waits for the preview of an effect inside the scope to be seen playing what it was given.
+ *
+ * Making its small stage, and readying the graphics card for an effect it has not drawn before,
+ * holds the whole page in a browser that draws in software until the card is ready, the longer the
+ * more browsers run beside it: a press or a measure that follows at once can run out of time
+ * meanwhile, so an effect held ready is let come into sight in the preview before going on.
+ */
+export async function effectPreviewPlays(scope: Locator): Promise<void> {
+  await expect(scope.getByTestId('effect-preview-stage')).toHaveAttribute('data-playing', 'true', { timeout: 30000 });
+}
+
 /** As `idle`, on a table that draws on a canvas, once the canvas draws at all. */
 export async function idleOnCanvas(page: Page): Promise<void> {
   await whenCanvasDraws(page);
