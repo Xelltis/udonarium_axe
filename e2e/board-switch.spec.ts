@@ -2,12 +2,14 @@ import { expect, Page, test } from '@playwright/test';
 
 import {
   cellSpot,
+  dragAndLeave,
   openSeatDisplay,
   openTableContextMenu,
   pointerOff,
   putAwayTutorial,
   revealMenuEntry,
   rightClickPiece,
+  spotOnShape,
   takeSeat,
   waitAppReady,
 } from './helpers';
@@ -37,9 +39,10 @@ test.describe('switches', () => {
 
   /**
    * A crate two cells across the master locks and makes a switch of, made centred on the corner of a
-   * cell of the board where one is given, else on any bare ground.
+   * cell of the board where one is given, else on any bare ground, going off besides when pressed at
+   * the moment given.
    */
-  async function setUpChest(page: Page, corner?: { col: number; row: number }) {
+  async function setUpChest(page: Page, corner?: { col: number; row: number }, when?: 'stop' | 'enter' | 'adjacent') {
     await waitAppReady(page);
     await putAwayTutorial(page);
     await becomeRole(page, 'GM');
@@ -58,6 +61,10 @@ test.describe('switches', () => {
     await editor.getByTestId('switch-action-add').click();
     await editor.getByTestId('switch-action-add-say').click();
     await editor.getByTestId('switch-action-text').fill('ギィ…と蓋が開いた');
+    if (when) {
+      await editor.getByTestId(`board-switch-when-${when}`).check();
+      await expect(editor.getByTestId('board-switch-approach-hint')).toBeVisible();
+    }
     await closePanel(page, 'スイッチ - ');
   }
 
@@ -134,6 +141,25 @@ test.describe('switches', () => {
       await expect(chat.getByText('ギィ…と蓋が開いた')).toHaveCount(1, { timeout: 1000 });
     }).toPass({ timeout: 10000 });
     await expect(chat.getByText('横板がずれた')).toHaveCount(1);
+  });
+
+  test('goes off as a piece is put down on a block set to go off as a walk ends on it', async ({ page }) => {
+    await setUpChest(page, { col: 26, row: 10 }, 'stop');
+    const pieces = page.locator('game-character');
+    const before = await pieces.evaluateAll((all) => all.map((piece) => piece.getAttribute('data-object-id')));
+    const menu = await openTableContextMenu(page, await cellSpot(page, 22, 10));
+    await menu.getByText('キャラクターを作成').click();
+    await expect(pieces).toHaveCount(before.length + 1, { timeout: 10000 });
+    const made = await pieces.evaluateAll(
+      (all, known) => all.map((piece) => piece.getAttribute('data-object-id')).find((id) => !known.includes(id)),
+      before
+    );
+    const hero = page.locator(`game-character[data-object-id="${made}"]`);
+    const middleOf = (col: number, row: number) =>
+      page.evaluate(([x, y]) => window.__axeTable.project(x * 50, y * 50, 0)!, [col + 0.5, row + 0.5]);
+
+    await dragAndLeave(page, await spotOnShape(hero), await middleOf(26, 10));
+    await expect(page.locator('chat-window')).toContainText('ギィ…と蓋が開いた');
   });
 
   test('lets a piece walking the dungeon press the switch ahead, by looking into it with Space and by a click on it in the view', async ({

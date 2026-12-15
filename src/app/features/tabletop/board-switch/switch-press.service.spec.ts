@@ -619,6 +619,28 @@ describe('SwitchPressService', () => {
     });
   });
 
+  describe('set off by a piece coming near', () => {
+    it('asks neither how near the piece stands nor whether the switch is seen, but still what it asks for', async () => {
+      vi.useFakeTimers();
+      const grid = cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
+      vi.spyOn(TestBed.inject(VisionService), 'overlayVision').mockReturnValue({
+        visible: new CellBits(cellCount(grid)),
+      } as never);
+      const walker = GameCharacter.create('歩き手', 1, '');
+      walker.location = { name: 'table', x: 9 * GRID, y: 9 * GRID } as never;
+      const chest = chestAt(5, 5, { range: 1, needsSight: true, actions: [say('opened')] });
+      const locked = chestAt(6, 6, {
+        requires: [{ kind: 'flag', name: '鍵', compare: 'ge', value: 1, extra: {} }],
+        actions: [say('unlocked')],
+      });
+
+      expect(await presses.press(chest, { presser: walker })).toBe('tooFar');
+      expect(await presses.press(chest, { presser: walker, approach: true })).toBe('pressed');
+      expect(await presses.press(locked, { presser: walker, approach: true })).toBe('unmet');
+      expect(said).toEqual(['歩き手:opened']);
+    });
+  });
+
   describe('what it does to the table', () => {
     it('brings back what the master put out of sight, and puts out of sight what it names', async () => {
       const concealment = TestBed.inject(ConcealmentService);

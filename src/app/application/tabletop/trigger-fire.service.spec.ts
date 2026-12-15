@@ -8,6 +8,7 @@ import { TRANSLATE_FN, TranslateFn } from '@axe/application/i18n/translate.token
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
+import { pieceStepped$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { newStatusAilment } from '@axe/domain/character/status-ailment';
@@ -479,6 +480,23 @@ describe('TriggerFireService', () => {
 
     expect(service.walked(hero, grid(), [at(5, 5)])).toEqual([]);
     expect(hpOf(hero)).toBe(20);
+  });
+
+  it('tells this device of each step of a walk, from the cell before it, once the ground has gone off', () => {
+    trapAt(5, 5, { moment: 'enter' });
+    const hero = heroWith(20);
+    const heard: unknown[] = [];
+    const stop = pieceStepped$.subscribe((event) => heard.push({ ...event, hp: hpOf(hero) }));
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5), at(6, 5)]);
+    service.stepped(hero, grid(), at(7, 5), true);
+    stop();
+
+    expect(heard).toEqual([
+      { piece: hero.identifier, from: at(4, 5), cell: at(5, 5), ending: false, hp: 17 },
+      { piece: hero.identifier, from: at(5, 5), cell: at(6, 5), ending: true, hp: 17 },
+      { piece: hero.identifier, from: -1, cell: at(7, 5), ending: true, hp: 17 },
+    ]);
   });
 
   it('waits for the walk to end where that is what it waits for', () => {

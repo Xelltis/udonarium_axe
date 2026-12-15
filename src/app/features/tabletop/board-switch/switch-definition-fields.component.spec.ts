@@ -64,6 +64,39 @@ describe('SwitchDefinitionFieldsComponent', () => {
       fixture.componentInstance.changed.subscribe((change) => seen.push(change));
     });
 
+    it('goes off when pressed until a piece coming near is chosen as well, keeping one moment at least', () => {
+      expect(field<HTMLInputElement>('board-switch-when-press').checked).toBe(true);
+      expect(field<HTMLInputElement>('board-switch-when-press').disabled).toBe(true);
+      expect(field('board-switch-approach-hint')).toBeNull();
+
+      const press = field<HTMLInputElement>('board-switch-when-press');
+      press.checked = false;
+      press.dispatchEvent(new Event('change'));
+      press.checked = true;
+      field<HTMLInputElement>('board-switch-when-adjacent').click();
+      show({ when: ['press', 'adjacent'] });
+      field<HTMLInputElement>('board-switch-when-stop').click();
+      show({ when: ['press', 'stop'] });
+      field<HTMLInputElement>('board-switch-when-press').click();
+
+      expect(seen).toEqual([
+        { when: ['press', 'adjacent'] },
+        { when: ['press', 'stop', 'adjacent'] },
+        { when: ['stop'] },
+      ]);
+      expect(field<HTMLInputElement>('board-switch-when-press').disabled).toBe(false);
+      expect(field('board-switch-approach-hint')).not.toBeNull();
+    });
+
+    it('offers no moment but a press for a switch on a face of a block', () => {
+      fixture.componentRef.setInput('approachable', false);
+      fixture.detectChanges();
+
+      expect(field('board-switch-when-press')).toBeNull();
+      expect(field('board-switch-when-stop')).toBeNull();
+      expect(field('board-switch-flow-same')).not.toBeNull();
+    });
+
     it('goes the same way each time until it is set to go on and off by turns', () => {
       expect(field<HTMLInputElement>('board-switch-flow-same').checked).toBe(true);
       expect(field('board-switch-list-on')).toBeNull();

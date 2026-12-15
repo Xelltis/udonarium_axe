@@ -31,6 +31,7 @@ import { tableBgmModeOf } from '@axe/domain/media/table-bgm';
 import { encodeCutInIdentifiers, parseCutInIdentifiers } from '@axe/domain/media/table-cut-in';
 import { BoardSwitch, faceSwitchOf, switchesOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
+import { answersApproach } from '@axe/domain/tabletop/board-switch/switch-approach';
 import { MAX_SWITCH_CHAIN } from '@axe/domain/tabletop/board-switch/switch-chain';
 import {
   everySwitchAction,
@@ -39,7 +40,9 @@ import {
   MAX_SWITCH_DEPTH,
   MAX_SWITCH_RANGE,
   readSwitchActionList,
+  readSwitchMoments,
   SWITCH_FLOWS,
+  SWITCH_MOMENTS,
   SWITCH_SPEAKERS,
   type SwitchAction,
   type SwitchDefinition,
@@ -1592,6 +1595,27 @@ export class AgentMapKinds {
           (definition) => definition.repeat,
           (repeat) => ({ repeat })
         ),
+        {
+          ...this.definitionField<unknown[]>(
+            {
+              name: 'when',
+              description:
+                'When it goes off, one or more of: press, pressed by a click or the press entry of a menu; stop, as a walk a hand on this device takes a piece ends on what it hangs over; enter, as such a walk steps onto it from off it; adjacent, as such a walk ends beside it, eight ways round on squares and six on hexes. The piece moved presses it, how near it stands and whether it is seen not asked; a piece carried or called there does not, and nothing presses the switch of the piece it hangs under by moving that piece. A switch on a face of a block goes off only when pressed.',
+              schema: {
+                type: 'array',
+                minItems: 1,
+                maxItems: SWITCH_MOMENTS.length,
+                items: { type: 'string', enum: SWITCH_MOMENTS },
+              },
+            },
+            (definition) => definition.when,
+            (when) => ({ when: readSwitchMoments(when) })
+          ),
+          refuse: (target, value) =>
+            target.faceName !== WHOLE_SWITCH_FACE && answersApproach(readSwitchMoments(value))
+              ? 'A switch on a face of a block goes off only when pressed.'
+              : null,
+        },
         this.definitionField<(typeof SWITCH_FLOWS)[number]>(
           {
             name: 'flow',

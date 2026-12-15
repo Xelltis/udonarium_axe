@@ -220,6 +220,22 @@ export interface BattleCutInEvent {
   scene: unknown;
 }
 
+/**
+ * A step a hand took a piece on this device, dragged, walked along a way or stepped by a key: the cell
+ * it came from and the cell it arrived on, counted on the move grid of the table on view, and whether
+ * the walk ends there. A piece carried by what the table does takes no step.
+ */
+export interface PieceSteppedEvent {
+  /** The piece, by identifier. */
+  piece: string;
+  /** The cell it came from, or -1 where it stood on none. */
+  from: number;
+  /** The cell it arrived on. */
+  cell: number;
+  /** Whether the walk ends on the cell. */
+  ending: boolean;
+}
+
 /** A piece the game master calls every screen's view to at once, as a cue to look at it. */
 export interface GatherViewsEvent {
   /** The piece the views are called to. */
@@ -268,6 +284,8 @@ export const statusAilmentPlanted$ = new EventChannel<StatusAilmentPlantedEvent>
 export const resetCarriedOut$ = new EventChannel<ResetCarriedOutEvent>();
 /** Resource commands sent from this device brought pieces down. Only the device that sent them hears of it. */
 export const piecesDefeated$ = new EventChannel<PiecesDefeatedEvent>();
+/** A hand on this device took a piece a step. Only the device that moved it hears of it. */
+export const pieceStepped$ = new EventChannel<PieceSteppedEvent>();
 
 export const selectGameTable$ = new EventChannel<SelectGameTableEvent>();
 export const updateAudioResource$ = new EventChannel<void>();
@@ -325,6 +343,13 @@ export function emitStatusAilmentPlanted(event: StatusAilmentPlantedEvent) {
  */
 export function emitPiecesDefeated(event: PiecesDefeatedEvent) {
   piecesDefeated$.emit(event);
+}
+/**
+ * Announces on this device that a hand took a piece a step. Nothing is sent to the room: the piece is
+ * synced as it moves, and whatever answers this does so once, from the device that moved it.
+ */
+export function emitPieceStepped(event: PieceSteppedEvent) {
+  pieceStepped$.emit(event);
 }
 /**
  * Announces on this device that it cleared pieces of their buffs or put their values back to their

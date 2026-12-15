@@ -90,6 +90,11 @@ export interface SwitchPressOptions {
    * switch's lines, as the chat's speaker does on the table.
    */
   presser?: GameCharacter;
+  /**
+   * Set off by the presser's piece coming near as a hand moved it, rather than pressed: how near it
+   * stands and whether the switch is seen are not asked, as the piece is there.
+   */
+  approach?: boolean;
 }
 
 /** How a press of a switch found somewhere turned out, and which switch it was. */
@@ -197,8 +202,8 @@ export class SwitchPressService {
       tab: this.macro.currentTab(definition.tab),
       retired: target.retired,
       hasGo: switchHasGoFor(target, this.presserKey(character), this.round()),
-      reach: definition.range > 0 ? this.reachOf(character, host, definition.range) : undefined,
-      inSight: definition.needsSight ? this.sees(host) : undefined,
+      reach: definition.range > 0 && !options.approach ? this.reachOf(character, host, definition.range) : undefined,
+      inSight: definition.needsSight && !options.approach ? this.sees(host) : undefined,
       requirement: this.requirementFor(definition, character),
       disabled: target.isDisabled,
       trial: options.trial,

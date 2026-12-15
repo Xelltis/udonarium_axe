@@ -127,6 +127,7 @@ import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handle
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
+import { SwitchApproachEventHandlerService } from '@axe/features/tabletop/board-switch/switch-approach-event-handler.service';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
 import { FogMemoryEventHandlerService } from '@axe/features/tabletop/fog-of-war/fog-memory-event-handler.service';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
@@ -358,6 +359,7 @@ export class AppComponent {
     inject(TurnFocusEventHandlerService);
     inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
+    inject(SwitchApproachEventHandlerService);
     inject(TopDownLookEventHandlerService);
     inject(EffectChatEventHandlerService);
     inject(PictureEffectChatEventHandlerService);

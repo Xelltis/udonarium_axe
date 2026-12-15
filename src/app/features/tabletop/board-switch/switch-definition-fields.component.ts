@@ -7,13 +7,16 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { Network } from '@axe/core/network/network';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
+import { answersApproach } from '@axe/domain/tabletop/board-switch/switch-approach';
 import {
   clampSwitchRange,
   everySwitchAction,
   MAX_SWITCH_ACTIONS,
   SWITCH_FLOWS,
+  SWITCH_MOMENTS,
   SWITCH_SPEAKERS,
   SwitchDefinition,
+  SwitchMoment,
   SwitchSpeaker,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { asTriggerRepeat, TRIGGER_REPEATS } from '@axe/domain/tabletop/trigger-event';
@@ -64,11 +67,17 @@ export class SwitchDefinitionFieldsComponent {
    * where there is no one switch to ask, as for the map editor's brush.
    */
   readonly state = input<ShownList | null>(null);
+  /**
+   * Whether the switch may go off as a piece comes near besides when it is pressed: one on the whole
+   * of what it hangs under, never one on a face of a block, which only a press sets off.
+   */
+  readonly approachable = input(true);
   readonly changed = output<Partial<SwitchDefinition>>();
 
   protected readonly speakers = SWITCH_SPEAKERS;
   protected readonly repeats = TRIGGER_REPEATS;
   protected readonly flows = SWITCH_FLOWS;
+  protected readonly moments = SWITCH_MOMENTS;
   /** What ties the radio buttons of this form together, apart from those of any other form open. */
   protected readonly formName = `switch-flow-${++forms}`;
   protected readonly searchDiceBot = matchesDiceBotSearch;
@@ -101,6 +110,16 @@ export class SwitchDefinitionFieldsComponent {
 
   protected showList(list: ShownList): void {
     this.chosenList.set(list);
+  }
+
+  /** Whether the switch goes off as a piece comes near, which the panel says how it is set off. */
+  protected readonly nearing = computed(() => answersApproach(this.definition().when));
+
+  /** Has the switch go off at a moment or not, leaving it at least one. */
+  protected setMoment(moment: SwitchMoment, on: boolean): void {
+    const held = this.definition().when;
+    const next = SWITCH_MOMENTS.filter((each) => (each === moment ? on : held.includes(each)));
+    if (next.length > 0) this.emit('when', next);
   }
 
   protected setFlow(flow: string): void {

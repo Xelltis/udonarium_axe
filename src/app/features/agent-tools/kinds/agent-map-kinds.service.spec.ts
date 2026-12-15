@@ -550,6 +550,29 @@ describe('AgentMapKinds', () => {
       ).toThrow(/must be one of flag, sheet/);
     });
 
+    it('writes when a switch goes off, a piece coming near among them, but only a press for one on a face of a block', () => {
+      const wall = Terrain.create('壁', 1, 1, 2, '', '');
+      table.appendChild(wall);
+      const whole = call('create_object', { kind: 'board-switch', options: { on: '壁' } }) as { id: string };
+      const north = call('create_object', { kind: 'board-switch', options: { on: '壁', face: 'n' } }) as { id: string };
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: whole.id,
+        fields: { when: ['adjacent', 'press'] },
+      });
+
+      expect(changed).toMatchObject({ when: ['press', 'adjacent'] });
+      expect(switchOf(wall)!.def.when).toEqual(['press', 'adjacent']);
+      expect(() => call('change_object', { kind: 'board-switch', id: whole.id, fields: { when: [] } })).toThrow(
+        /at least 1/
+      );
+      expect(() => call('change_object', { kind: 'board-switch', id: north.id, fields: { when: ['stop'] } })).toThrow(
+        /goes off only when pressed/
+      );
+      call('change_object', { kind: 'board-switch', id: north.id, fields: { when: ['press'] } });
+    });
+
     it('stops a switch working and lets it work again, and reads whether it is on without writing it', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');
       table.appendChild(lever);

@@ -118,6 +118,19 @@ describe('BoardSwitchEditorComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('GM だけ');
   });
 
+  it('writes when a switch on the whole of a thing goes off, and offers a switch on a face no moment but a press', () => {
+    field<HTMLInputElement>('board-switch-when-stop').click();
+    expect(target.def.when).toEqual(['press', 'stop']);
+
+    const onFace = new BoardSwitch();
+    onFace.initialize();
+    onFace.face = 'n';
+    fixture.componentInstance.target.set(onFace);
+    fixture.detectChanges();
+
+    expect(field('board-switch-when-stop')).toBeNull();
+  });
+
   it('shows whether a switch going by turns is on or off now, as the room hears it change', async () => {
     target.write({ ...target.def, flow: 'toggle' });
     await fixture.whenStable();

@@ -7,6 +7,7 @@ import { hopHeightAt, hopLiftFor, isWalkableStep, landingHeightAt } from '@axe/d
 import { isSquareGrid, moveGridOf } from '@axe/domain/tabletop/move/move-grid';
 import {
   cellsCoveredAt,
+  pieceCellOf,
   pieceCornerOn,
   pieceCornersNearest,
   pieceWidthPx,
@@ -112,6 +113,7 @@ export class PieceStepService {
 
   private async arrive(character: GameCharacter, table: GameTable, arrival: Arrival): Promise<number> {
     const { centre, corner, grid, cell, ending, standingZ } = arrival;
+    const before = pieceCellOf(grid, character, table.gridSize);
     const landing = landingHeightAt(table.terrains, table.gridSize, centre.x, centre.y, table.gridType);
     const from = { x: character.location.x, y: character.location.y, z: standingZ };
     const to = { x: corner.x, y: corner.y, z: landing };
@@ -129,7 +131,7 @@ export class PieceStepService {
     }
     // Sprung on arrival rather than once the walking is over, so what the ground does
     // happens where the piece is standing when it does it.
-    if (cell >= 0) this.triggerFire.stepped(character, grid, cell, ending);
+    if (cell >= 0) this.triggerFire.stepped(character, grid, cell, ending, before);
     return landing;
   }
 

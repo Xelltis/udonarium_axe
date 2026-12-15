@@ -10,6 +10,7 @@ import {
   parseSwitchDefinition,
   readSwitchActionList,
   readSwitchDoorMove,
+  readSwitchMoments,
   switchDoesAnything,
   switchKindFitsAt,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
@@ -352,5 +353,13 @@ describe('the kinds a switch is written with', () => {
 
     expect(readSwitchActionList(lines)).toHaveLength(MAX_SWITCH_ACTIONS);
     expect(readSwitchActionList(lines, MAX_SWITCH_ACTIONS + 1)).toHaveLength(MAX_SWITCH_ACTIONS + 1);
+  });
+});
+
+describe('when a switch goes off', () => {
+  it('reads the moments named in their own order and each once, and a press where none is named', () => {
+    expect(readSwitchMoments(['adjacent', 'press', 'adjacent', 'fly'])).toEqual(['press', 'adjacent']);
+    expect(readSwitchMoments([])).toEqual(['press']);
+    expect(readSwitchMoments('stop')).toEqual(['press']);
   });
 });

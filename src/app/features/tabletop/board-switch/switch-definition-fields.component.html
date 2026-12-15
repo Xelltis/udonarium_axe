@@ -60,8 +60,38 @@
   <fieldset
     class="border-ui-border-separator rounded-ui-sm m-0 flex flex-col gap-1.5 border border-solid px-2 pt-0.5 pb-2"
   >
-    <legend class="px-1 text-[12px] font-bold">{{ 'feature.boardSwitch.flow' | transloco }}</legend>
+    <legend class="px-1 text-[12px] font-bold">
+      {{ (approachable() ? 'feature.boardSwitch.timing' : 'feature.boardSwitch.flow') | transloco }}
+    </legend>
+    @if (approachable()) {
+      <div class="flex items-start gap-2">
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.when' | transloco }}</span>
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          @for (moment of moments; track moment) {
+            <label class="flex cursor-pointer items-center gap-1">
+              <input
+                type="checkbox"
+                class="m-0 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-default"
+                [attr.data-testid]="'board-switch-when-' + moment"
+                [checked]="definition().when.includes(moment)"
+                [disabled]="definition().when.length === 1 && definition().when[0] === moment"
+                (change)="setMoment(moment, $any($event.target).checked)"
+              />
+              <span>{{ 'feature.boardSwitch.whenOption.' + moment | transloco }}</span>
+            </label>
+          }
+        </div>
+      </div>
+      @if (nearing()) {
+        <p class="text-ui-muted m-0 text-[11px]/snug" data-testid="board-switch-approach-hint">
+          {{ 'feature.boardSwitch.approachHint' | transloco }}
+        </p>
+      }
+    }
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      @if (approachable()) {
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.flow' | transloco }}</span>
+      }
       @for (flow of flows; track flow) {
         <label class="flex cursor-pointer items-center gap-1">
           <input

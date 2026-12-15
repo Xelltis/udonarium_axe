@@ -477,8 +477,11 @@ function readSpeaker(value: unknown): SwitchSpeaker {
     : DEFAULT_SWITCH_SPEAKER;
 }
 
-/** When a switch goes off, read from what was stored: the moments it names, else when it is pressed. */
-function readMoments(value: unknown): SwitchMoment[] {
+/**
+ * When a switch goes off, read from what was stored or handed over: the moments named, in the order
+ * of `SWITCH_MOMENTS` and each once, and a press where none is named.
+ */
+export function readSwitchMoments(value: unknown): SwitchMoment[] {
   const named = Array.isArray(value) ? value : [];
   const moments = SWITCH_MOMENTS.filter((moment) => named.includes(moment));
   return moments.length > 0 ? moments : ['press'];
@@ -640,7 +643,7 @@ export function parseSwitchDefinition(stored: string | null | undefined): Switch
     range: clampSwitchRange(held['range']),
     needsSight: readSwitchFlag(held['needsSight']),
     repeat: asTriggerRepeat(held['repeat']),
-    when: readMoments(held['when']),
+    when: readSwitchMoments(held['when']),
     flow: readSwitchWord(held['flow'], SWITCH_FLOWS),
     requires: readSwitchRequirements(held['requires']),
     refusal: readSwitchText(held['refusal']),
@@ -852,7 +855,7 @@ export function encodeSwitchDefinition(definition: SwitchDefinition): string {
     actions: [],
     steps: writeActions(definition.actions, 0, budget),
     offSteps: writeActions(definition.offActions, 0, budget),
-    when: readMoments(definition.when),
+    when: readSwitchMoments(definition.when),
     flow: definition.flow,
     requires: writeSwitchRequirements(definition.requires),
     refusal: definition.refusal,
