@@ -16,7 +16,7 @@ import {
   TranscriptionState,
 } from '@axe/core/network/server/server-protocol';
 import { Transport, transportOf } from '@axe/core/network/transport';
-import { setZeroTimeout } from '@axe/core/util/zero-timeout';
+import { clearZeroTimeout, setZeroTimeout } from '@axe/core/util/zero-timeout';
 import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 
 type QueueItem = { data: unknown; sendTo: string | undefined; turn: number };
@@ -237,6 +237,13 @@ export class Network {
   static playAlone(userId: string | null): void {
     Network.instance.playAlone(userId);
   }
+  /**
+   * Lets go of what is queued to go out and has not gone yet, as a page just opened has nothing
+   * queued: none of it is sent, and none of it comes back to this device.
+   */
+  static forgetPendingSends(): void {
+    Network.instance.forgetPendingSends();
+  }
 
   get isOpen(): boolean {
     return this.connection ? this.connection.peer.isOpen : false;
@@ -377,6 +384,13 @@ export class Network {
     const peer = PeerContext.parse(unknownPeer.peerId);
     peer.userId = userId;
     this.alone = peer;
+  }
+
+  forgetPendingSends(): void {
+    if (this.sendInterval !== null) clearZeroTimeout(this.sendInterval);
+    this.sendInterval = null;
+    this.queue.clear();
+    this.lastTurnByPeer.clear();
   }
 
   letPageGo(): void {
