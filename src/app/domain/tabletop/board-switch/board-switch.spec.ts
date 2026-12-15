@@ -4,8 +4,10 @@ import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import {
   BoardSwitch,
+  faceSwitchOf,
   resetSwitch,
   spendSwitch,
+  switchesOf,
   switchHasGoFor,
   switchOf,
   switchWasPressed,
@@ -21,9 +23,10 @@ describe('BoardSwitch', () => {
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
   });
 
-  function switchOn(terrain: Terrain): BoardSwitch {
+  function switchOn(terrain: Terrain, face = ''): BoardSwitch {
     const made = new BoardSwitch();
     made.initialize();
+    made.face = face;
     terrain.appendChild(made);
     return made;
   }
@@ -126,6 +129,101 @@ describe('BoardSwitch', () => {
     made.write(made.def);
 
     expect(made.majorVersion).toBe(version);
+  });
+
+  describe('the faces it sits on', () => {
+    it('finds the switch on the whole block apart from those on its faces, whichever was hung first', () => {
+      const terrain = Terrain.create('壁', 1, 1, 1, '', '');
+      const north = switchOn(terrain, 'n');
+      const whole = switchOn(terrain);
+      const top = switchOn(terrain, 'top');
+
+      expect(switchesOf(terrain)).toEqual([north, whole, top]);
+      expect(switchOf(terrain)).toBe(whole);
+      expect(terrain.boardSwitch).toBe(whole);
+      expect(faceSwitchOf(terrain, 'n')).toBe(north);
+      expect(faceSwitchOf(terrain, 'top')).toBe(top);
+      expect(faceSwitchOf(terrain, 'e')).toBeNull();
+    });
+
+    it('has no switch on the whole block where only its faces carry one', () => {
+      const terrain = Terrain.create('壁', 1, 1, 1, '', '');
+      switchOn(terrain, 'h2');
+
+      expect(switchOf(terrain)).toBeNull();
+      expect(terrain.pressedSwitch).toBeNull();
+      expect(switchesOf(null)).toEqual([]);
+    });
+
+    it('reads a face this version does not know as the whole block', () => {
+      const made = new BoardSwitch();
+      made.initialize();
+
+      made.parseAttributes(savedAttributes({ face: 'h9' }));
+      expect(made.faceName).toBe('');
+
+      made.parseAttributes(savedAttributes({ face: 'w' }));
+      expect(made.faceName).toBe('w');
+    });
+  });
+
+  describe('going on and off, and being stopped', () => {
+    it('reads a switch saved before either as off and working', () => {
+      const made = new BoardSwitch();
+      made.initialize();
+
+      made.parseAttributes(savedAttributes({}));
+
+      expect(made.faceName).toBe('');
+      expect(made.isOn).toBe(false);
+      expect(made.isDisabled).toBe(false);
+    });
+
+    it('reads empty text, nought or false as off, rather than as on', () => {
+      const made = new BoardSwitch();
+      made.initialize();
+
+      for (const written of ['', '0', 'false', ' FALSE ']) {
+        made.on = written as unknown as boolean;
+        made.disabled = written as unknown as boolean;
+        expect(made.isOn, JSON.stringify(written)).toBe(false);
+        expect(made.isDisabled, JSON.stringify(written)).toBe(false);
+      }
+
+      made.on = 'true' as unknown as boolean;
+      made.disabled = 1 as unknown as boolean;
+      expect(made.isOn).toBe(true);
+      expect(made.isDisabled).toBe(true);
+    });
+
+    it('writes its face, whether it is on and whether it is stopped into the saved room, and reads them back', () => {
+      const made = new BoardSwitch();
+      made.initialize();
+      made.face = 'e';
+      made.on = true;
+      made.disabled = true;
+
+      const read = ObjectSerializer.instance.parseXml(ObjectSerializer.instance.toXml(made)) as BoardSwitch;
+
+      expect(read).toBeInstanceOf(BoardSwitch);
+      expect(read.faceName).toBe('e');
+      expect(read.isOn).toBe(true);
+      expect(read.isDisabled).toBe(true);
+    });
+
+    it('counts one a press left on as pressed, and sets it back off without starting it again', () => {
+      const made = new BoardSwitch();
+      made.initialize();
+      made.on = true;
+      made.disabled = true;
+      expect(switchWasPressed(made)).toBe(true);
+
+      resetSwitch(made);
+
+      expect(made.isOn).toBe(false);
+      expect(made.isDisabled).toBe(true);
+      expect(switchWasPressed(made)).toBe(false);
+    });
   });
 
   describe('counting its presses', () => {

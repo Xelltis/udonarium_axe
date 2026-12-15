@@ -34,7 +34,15 @@ describe('switch definitions', () => {
         { kind: 'sound' as const, name: 'chest.mp3', delayMs: 500, extra: {} },
         { kind: 'effect' as const, name: 'sparkle', delayMs: 0, extra: {} },
         { kind: 'cutIn' as const, name: 'found', delayMs: 1200, extra: {} },
-        { kind: 'reveal' as const, target: { identifier: 'door-1', name: '隠し扉' }, delayMs: 0, extra: {} },
+        {
+          kind: 'reveal' as const,
+          target: { identifier: 'door-1', name: '隠し扉' },
+          copy: false,
+          count: 1,
+          place: 'origin' as const,
+          delayMs: 0,
+          extra: {},
+        },
         { kind: 'conceal' as const, target: { identifier: 'wall-1', name: '壁' }, delayMs: 0, extra: {} },
         {
           kind: 'door' as const,
@@ -61,6 +69,8 @@ describe('switch definitions', () => {
           image: { identifier: 'img', name: 'map.png' },
           bgm: { identifier: '', name: '' },
           bgmStop: true,
+          bgs: [],
+          bgsStop: false,
           delayMs: 0,
           extra: {},
         },
@@ -257,7 +267,7 @@ describe('a switch that works a door', () => {
     });
 
     expect(parseSwitchDefinition(older).actions).toEqual([
-      { kind: 'reveal', target: gate, delayMs: 0, extra: {} },
+      { kind: 'reveal', target: gate, copy: false, count: 1, place: 'origin', delayMs: 0, extra: {} },
       { kind: 'say', text: 'ガコン', delayMs: 500, extra: {} },
     ]);
   });

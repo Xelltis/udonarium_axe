@@ -30,6 +30,7 @@ import { BoardScene, sceneBgmOf } from '@axe/domain/scene/board-scene';
 import { BoardSwitch, spendSwitch, switchHasGoFor } from '@axe/domain/tabletop/board-switch/board-switch';
 import {
   clampSwitchSpawn,
+  everySwitchAction,
   SwitchAction,
   SwitchDefinition,
   SwitchDoor,
@@ -503,7 +504,7 @@ export class SwitchPressService {
 
 /** Whether a switch puts music on or stops it itself, which a table it shows then leaves to it. */
 function setsMusic(definition: SwitchDefinition): boolean {
-  return definition.actions.some((action) => {
+  return everySwitchAction([...definition.actions, ...definition.offActions]).some((action) => {
     if (action.kind === 'tableSetting') {
       return action.bgmStop || action.bgm.identifier.length > 0 || action.bgm.name.trim().length > 0;
     }

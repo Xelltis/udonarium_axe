@@ -15,6 +15,7 @@ import {
   SwitchShowHide,
   SwitchTargetRef,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SwitchBranch } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -223,6 +224,33 @@ describe('ConcealmentService', () => {
       concealment.relinkSwitchesOf(new Room());
 
       expect(targetsOf(one)).toEqual(['saved-goblin', 'saved-orc']);
+    });
+
+    it('points those held inside other actions, and those done when it is switched off, as well', () => {
+      const lever = wallOnTable();
+      const ambush = goblinOnTable();
+      concealment.conceal(ambush);
+      const saved = { identifier: 'saved-goblin', name: 'ゴブリン' };
+      const one = new BoardSwitch();
+      one.initialize();
+      lever.appendChild(one);
+      one.write({
+        ...defaultSwitchDefinition(),
+        flow: 'toggle',
+        actions: [
+          {
+            ...(newSwitchAction('branch') as SwitchBranch),
+            then: [{ ...newSwitchAction('reveal'), target: saved }],
+          },
+        ],
+        offActions: [{ ...newSwitchAction('reveal'), target: saved }],
+      });
+
+      concealment.relinkSwitchesOf(new Room());
+
+      const read = one.def;
+      expect(((read.actions[0] as SwitchBranch).then[0] as SwitchShowHide).target.identifier).toBe(ambush.identifier);
+      expect((read.offActions[0] as SwitchShowHide).target.identifier).toBe(ambush.identifier);
     });
 
     it('touches only the switches under what was read, where less than a room was', () => {

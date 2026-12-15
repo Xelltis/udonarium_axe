@@ -362,7 +362,15 @@ describe('SwitchPressService', () => {
       await presses.press(
         switchWith({
           actions: [
-            { kind: 'reveal', target: { identifier: door.identifier, name: '隠し扉' }, delayMs: 0, extra: {} },
+            {
+              kind: 'reveal',
+              target: { identifier: door.identifier, name: '隠し扉' },
+              copy: false,
+              count: 1,
+              place: 'origin',
+              delayMs: 0,
+              extra: {},
+            },
             { kind: 'conceal', target: { identifier: 'elsewhere', name: 'ゴブリン' }, delayMs: 0, extra: {} },
           ],
         })
@@ -383,7 +391,15 @@ describe('SwitchPressService', () => {
       await presses.press(
         switchWith({
           actions: [
-            { kind: 'reveal', target: { identifier: map.identifier, name: '隠し部屋' }, delayMs: 0, extra: {} },
+            {
+              kind: 'reveal',
+              target: { identifier: map.identifier, name: '隠し部屋' },
+              copy: false,
+              count: 1,
+              place: 'origin',
+              delayMs: 0,
+              extra: {},
+            },
           ],
         })
       );
@@ -536,7 +552,7 @@ describe('SwitchPressService', () => {
       await presses.press(
         switchWith({
           actions: [
-            { kind: 'reveal', target: ref, delayMs: 0, extra: {} },
+            { kind: 'reveal', target: ref, copy: false, count: 1, place: 'origin', delayMs: 0, extra: {} },
             { kind: 'door', target: ref, move: 'open', delayMs: 0, extra: {} },
           ],
         })
@@ -757,6 +773,8 @@ describe('SwitchPressService', () => {
               image: { identifier: '', name: '' },
               bgm: { identifier: '', name: '' },
               bgmStop: true,
+              bgs: [],
+              bgsStop: false,
               delayMs: 0,
               extra: {},
             },
@@ -842,6 +860,8 @@ describe('SwitchPressService', () => {
               image: { identifier: 'from-another-room', name: '明るい部屋' },
               bgm: { identifier: 'bgm-1', name: 'battle.mp3' },
               bgmStop: true,
+              bgs: [],
+              bgsStop: false,
               delayMs: 0,
               extra: {},
             },

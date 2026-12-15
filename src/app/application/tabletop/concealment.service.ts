@@ -14,7 +14,7 @@ import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION, isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
-import { SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { mapSwitchActions, SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { FloorPicture, hasRoomToBringBackFloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -118,7 +118,7 @@ export class ConcealmentService {
       const definition = one.def;
       const table = tableOf(one);
       let changed = false;
-      const actions = definition.actions.map((action) => {
+      const relinked = mapSwitchActions(definition, (action) => {
         if (action.kind !== 'reveal' && action.kind !== 'conceal') return action;
         const away = () => this.concealed();
         const here = () => this.concealableOn(table);
@@ -128,7 +128,7 @@ export class ConcealmentService {
         changed = true;
         return { ...action, target: { ...action.target, identifier: found.identifier } };
       });
-      if (changed) one.write({ ...definition, actions });
+      if (changed) one.write(relinked);
     }
   }
 

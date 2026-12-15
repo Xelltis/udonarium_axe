@@ -422,6 +422,18 @@ describe('AgentMapKinds', () => {
       ]);
     });
 
+    it('shows what a switch does where it is written in steps an older version does not read', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const made = call('create_object', { kind: 'board-switch', options: { on: lever.identifier } }) as { id: string };
+      const lines = Array.from({ length: 21 }, (_, at) => ({ kind: 'say', text: `${at}`, delayMs: 0 }));
+
+      call('change_object', { kind: 'board-switch', id: made.id, fields: { actions: lines } });
+
+      expect(JSON.parse(switchOf(lever)!.definition)).toMatchObject({ actions: [], steps: lines });
+      expect(call('get_object', { kind: 'board-switch', id: made.id })).toMatchObject({ actions: lines });
+    });
+
     it('shows a seat that is not the master no switch and lets it make none', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');
       table.appendChild(lever);

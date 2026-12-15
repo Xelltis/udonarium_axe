@@ -30,13 +30,13 @@ import { encodeCutInIdentifiers, parseCutInIdentifiers } from '@axe/domain/media
 import { BoardSwitch, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import {
-  encodeSwitchDefinition,
   MAX_SWITCH_ACTIONS,
   MAX_SWITCH_RANGE,
-  parseSwitchDefinition,
+  readSwitchActionList,
   SWITCH_ACTION_KINDS,
   SWITCH_SPEAKERS,
   type SwitchDefinition,
+  writeSwitchActionList,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -1485,8 +1485,8 @@ export class AgentMapKinds {
               },
             },
           },
-          (definition) => (JSON.parse(encodeSwitchDefinition(definition)) as { actions: unknown[] }).actions,
-          (actions) => ({ actions: parseSwitchDefinition(JSON.stringify({ actions })).actions })
+          (definition) => writeSwitchActionList(definition.actions),
+          (actions) => ({ actions: readSwitchActionList(actions) })
         ),
         flagField<BoardSwitch>('spent', 'Whether it has been used up, where it may be pressed once.', null, (target) =>
           Boolean(target.spent)
