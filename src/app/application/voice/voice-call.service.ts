@@ -51,6 +51,12 @@ export type VoiceCallPhase = 'out' | 'joining' | 'in';
  */
 export type VoiceCallTrouble = MicrophoneTrouble | 'unavailable' | 'transport';
 
+/** The microphone's own sound as it comes into the call's audio context, before anything is done to it. */
+export interface VoiceMicrophoneTap {
+  readonly context: AudioContext;
+  readonly source: AudioNode;
+}
+
 /** The microphone settings that take a new microphone to change. */
 export type VoiceMicrophoneSettings = Pick<
   VoiceSettings,
@@ -143,6 +149,7 @@ export class VoiceCallService {
   private readonly _speaking = signal<ReadonlySet<string>>(new Set(), { equal: sameMembers });
   private readonly _trouble = signal<VoiceCallTrouble | null>(null);
   private readonly _hearingSelf = signal(false);
+  private readonly _microphoneTap = signal<VoiceMicrophoneTap | null>(null);
   /** The room this seat is in, read again as its link opens, closes or comes back; empty in none. */
   private readonly room = signal(currentRoom());
   /** The room whose call this tab was last in, as noted before the tab was loaded or since. */
@@ -166,6 +173,11 @@ export class VoiceCallService {
   readonly trouble = this._trouble.asReadonly();
   /** Whether this reader hears their own voice as it goes out. */
   readonly hearingSelf = this._hearingSelf.asReadonly();
+  /**
+   * The microphone held in the call, its sound as it is, whatever is done to the voice going out; a
+   * new one each time the microphone is opened anew, and null while none is held.
+   */
+  readonly microphoneTap = this._microphoneTap.asReadonly();
   /**
    * Whether this tab was in the call of the room it is in before it was loaded again, and is out of
    * it, so the call is offered back.
@@ -446,6 +458,7 @@ export class VoiceCallService {
     if (this._hearingSelf()) void outlet.hear(true);
     this.closeMicrophone(session);
     session.microphone = { stream, track, outlet, source, analyser, samples: new Float32Array(ANALYSER_SIZE) };
+    this._microphoneTap.set({ context: session.context, source });
     track.addEventListener('ended', () => this.onMicrophoneEnded(session, track));
     this._trouble.set(null);
     return true;
@@ -467,6 +480,7 @@ export class VoiceCallService {
     const microphone = session.microphone;
     session.microphone = null;
     if (!microphone) return;
+    this._microphoneTap.set(null);
     microphone.outlet.dispose();
     microphone.source.disconnect();
     stopStream(microphone.stream);
