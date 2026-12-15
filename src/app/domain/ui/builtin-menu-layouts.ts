@@ -102,6 +102,7 @@ const FAB: MenuLayout = {
       'viewGather',
       'pieceActions',
       'switchMarks',
+      'faintConcealed',
       'toolbarFollowsTurn',
       'renderLite',
       'tableQuality',

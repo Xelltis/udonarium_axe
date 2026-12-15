@@ -520,6 +520,30 @@ describe('MenuCommandService', () => {
       localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
     });
 
+    it('switches whether what is out of sight is drawn faint, offered to the master alone, after the marks among the display settings', () => {
+      seatAs(PeerRole.GameMaster);
+      const overlay = TestBed.inject(PieceOverlayPreferenceService);
+      const faint = commandOf('faintConcealed');
+      const seat = { editsBoard: true, makes: true, calls: false };
+      const display = defaultMenuLayout('fab').nodes.find((node) => node.id === 'display');
+      const listed = menuItemsOf({ nodes: [display!] }).map((held) => held.command);
+
+      expect(isMenuCommandOffered(faint, { ...seat, role: PeerRole.GameMaster })).toBe(true);
+      expect(isMenuCommandOffered(faint, { ...seat, role: PeerRole.Player })).toBe(false);
+      expect(listed.indexOf('faintConcealed')).toBe(listed.indexOf('switchMarks') + 1);
+      expect(commands.labelKeyOf(faint)).toBe('app.fab.faintConcealedShown');
+      expect(commands.iconOf(faint)).toBe('visibility');
+
+      commands.run(faint);
+
+      expect(overlay.faintConcealed()).toBe(false);
+      expect(commands.litOf(faint)).toBe(false);
+      expect(commands.labelKeyOf(faint)).toBe('app.fab.faintConcealedHidden');
+      expect(commands.iconOf(faint)).toBe('visibility_off');
+      commands.run(faint);
+      localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
+    });
+
     it('switches whether the view goes where the game master calls it, for anybody, beside the turn’s, writing it down', () => {
       localStorage.removeItem(STORAGE_KEYS.viewGather);
       seatAs(PeerRole.Guest);

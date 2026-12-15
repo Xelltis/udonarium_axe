@@ -115,6 +115,7 @@ export const MENU_TOGGLES = [
   'speechBubbles',
   'pieceActions',
   'switchMarks',
+  'faintConcealed',
   'toolbarFollowsTurn',
   'viewGather',
   'npcBar',
@@ -416,6 +417,11 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   toggle('switchMarks', 'touch_app', 'app.fab.switchMarksShown', {
     audience: 'gameMaster',
     testId: 'seat-switch-marks',
+    dims: true,
+  }),
+  toggle('faintConcealed', 'visibility', 'app.fab.faintConcealedShown', {
+    audience: 'gameMaster',
+    testId: 'seat-faint-concealed',
     dims: true,
   }),
   toggle('toolbarFollowsTurn', 'swap_horiz', 'app.fab.sceneFollowsOn', {

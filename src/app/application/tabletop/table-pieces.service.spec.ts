@@ -4,6 +4,7 @@ import { EffectReactionService } from '@axe/application/effect/effect-reaction.s
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
@@ -35,6 +36,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
+import { FAINT_OPACITY } from '@axe/domain/tabletop/world/faint-parts';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -937,6 +939,48 @@ describe('TablePiecesService', () => {
       knight.pictureEffects = '';
       await Promise.resolve();
       expect(pieces.models()[0]).not.toHaveProperty('pictureEffects');
+    });
+  });
+
+  describe('what the master put out of sight', () => {
+    let concealment: ConcealmentService;
+
+    beforeEach(() => {
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+      concealment = TestBed.inject(ConcealmentService);
+    });
+
+    afterEach(() => {
+      PeerCursor.myCursor = null!;
+    });
+
+    it('is drawn faint for the master where it stood, throwing no shadow, and not with what stands on the table', () => {
+      const die = dieAt(100, 200);
+      const coin = Coin.create('coin');
+      coin.location = { name: 'table', x: 300, y: 200 };
+      concealment.conceal(die);
+      concealment.conceal(coin);
+
+      const faint = pieces.faintSprites();
+
+      expect(pieces.sprites()).toEqual([]);
+      expect(pieces.coins()).toEqual([]);
+      expect(faint.map((sprite) => sprite.id)).toEqual([`${die.identifier}#frame`, `${die.identifier}#picture`]);
+      expect(faint[0].centre).toEqual({ x: 100 + gridSize / 2, y: 200 + gridSize / 2, z: 1 });
+      expect(faint.every((sprite) => sprite.opacity === FAINT_OPACITY && sprite.throwsNoShadow)).toBe(true);
+      expect(pieces.faintCoins()).toMatchObject([{ id: coin.identifier, faint: true }]);
+    });
+
+    it('is drawn faint for a player only where it is theirs', () => {
+      const own = dieAt(100, 200);
+      own.owner = 'player';
+      const others = dieAt(300, 200);
+      concealment.conceal(own);
+      concealment.conceal(others);
+      PeerCursor.myCursor.role = PeerRole.Player;
+      PeerCursor.myCursor.userId = 'player';
+
+      expect(pieces.faintSprites().map((sprite) => sprite.owner)).toEqual([own.identifier, own.identifier]);
     });
   });
 });

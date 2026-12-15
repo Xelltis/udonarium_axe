@@ -6,6 +6,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
 import { ModelMotionFilesService } from '@axe/application/tabletop/model-motion-files.service';
 import {
@@ -79,6 +80,7 @@ import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { CHARACTER_KIND, characterRollPivot } from '@axe/domain/tabletop/world/character-sprites';
 import { DICE_FRAME_COLOUR } from '@axe/domain/tabletop/world/dice-symbol-sprites';
+import { faintCoin, faintModel, faintSprite } from '@axe/domain/tabletop/world/faint-parts';
 import { MotionPivot, movedSprite } from '@axe/domain/tabletop/world/piece-motions';
 import { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import { type TableWorldModel } from '@axe/domain/tabletop/world/table-models';
@@ -91,6 +93,18 @@ const OWNED_FRAME_COLOUR_PROPERTY = '--ui-panel-border';
 const STACK_PLATE_COLOUR_PROPERTY = '--ui-elevated';
 /** The plate's colour where the theme cannot be read. */
 const STACK_PLATE_COLOUR = '#21262d';
+
+/**
+ * How the pieces of a kind are drawn where each stands (see `TablePiecesService.drawingOf`), with how
+ * to make another drawing of the same kind that keeps the pieces it draws apart from this one's.
+ */
+interface KindDrawing<P, T> {
+  (pieces: readonly P[]): StandingParts<T>;
+  apart(): KindDrawing<P, T>;
+}
+
+/** No sprites, the same list every time, as a table holding nothing out of sight draws faint. */
+const NO_SPRITES: readonly TableWorldSprite[] = [];
 
 /** A piece drawn where it stands, on the face it stands on, with how to draw it again elsewhere. */
 interface StandingPiece<T> {
@@ -186,6 +200,7 @@ export class TablePiecesService {
   private readonly modelActs = inject(ModelActsService);
   private readonly motionFiles = inject(ModelMotionFilesService);
   private readonly modelStorage = inject(ModelStorage);
+  private readonly faint = inject(FaintConcealedService);
 
   /**
    * The characters this seat may see that are drawn as 3D models, held here in full, standing on the
@@ -860,6 +875,51 @@ export class TablePiecesService {
     draw: (die, place, _moving, look) => drawDie(die, place, look, this.pictures),
   });
 
+  /** The drawings of the things put out of sight, of each kind as it is drawn on the table, kept apart. */
+  private readonly faintDrawings = {
+    lights: this.lightDrawing.apart(),
+    masks: this.maskDrawing.apart(),
+    ranges: this.rangeDrawing.apart(),
+    notes: this.noteDrawing.apart(),
+    cards: this.cardDrawing.apart(),
+    stacks: this.stackDrawing.apart(),
+    dice: this.diceDrawing.apart(),
+    characters: this.characterDrawing.apart(),
+    models: this.modelDrawing.apart(),
+    coins: this.coinDrawing.apart(),
+  };
+
+  /**
+   * The sprites of the things put out of sight on the table in view that this seat draws faint where
+   * they stood (see `FaintConcealedService`): each drawn as it would be on the table, as faint as such
+   * a thing is drawn, throwing no shadow. Not among {@link sprites}, so nothing picks them as pieces.
+   */
+  readonly faintSprites = computed<readonly TableWorldSprite[]>(() => {
+    if (this.faint.things().length === 0) return NO_SPRITES;
+    this.tableInView();
+    const drawings = this.faintDrawings;
+    return [
+      ...drawings.lights(this.faint.lights()).all,
+      ...drawings.masks(this.faint.masks()).all,
+      ...drawings.ranges(this.faint.ranges()).all,
+      ...drawings.notes(this.faint.notes()).all,
+      ...drawings.cards(this.faint.cards()).all,
+      ...drawings.stacks(this.faint.stacks()).all,
+      ...drawings.dice(this.faint.dice()).all,
+      ...drawings.characters(this.faint.characters()).all,
+    ].map(faintSprite);
+  });
+
+  /** The coins put out of sight this seat draws faint where they lay; see {@link faintSprites}. */
+  readonly faintCoins = computed<readonly TableWorldCoin[]>(() =>
+    this.faintDrawings.coins(this.faint.coins()).all.map(faintCoin)
+  );
+
+  /** The models of the characters put out of sight this seat draws faint where they stood; see {@link faintSprites}. */
+  readonly faintModels = computed<readonly TableWorldModel[]>(() =>
+    this.faintDrawings.models(this.faint.characters()).all.map(faintModel)
+  );
+
   /**
    * Whether a character is drawn as itself: not as one of the parts of another, which is drawn as its
    * body alone. Follows the body, so a part is drawn again once the body leaves the table.
@@ -874,11 +934,9 @@ export class TablePiecesService {
    * what it reads changes, so that a piece another seat drags is drawn again alone. Nothing here
    * reads what this seat is moving, so its own drags draw none of it again.
    */
-  private drawingOf<P extends TabletopObject, T, L>(
-    drawing: PieceDrawing<P, T, L>
-  ): (pieces: readonly P[]) => StandingParts<T> {
+  private drawingOf<P extends TabletopObject, T, L>(drawing: PieceDrawing<P, T, L>): KindDrawing<P, T> {
     let drawn = new Map<P, Signal<StandingPiece<T> | null>>();
-    return (pieces) => {
+    const draw = (pieces: readonly P[]): StandingParts<T> => {
       const kept = new Map<P, Signal<StandingPiece<T> | null>>();
       const owners: string[] = [];
       const standing = new Map<string, StandingPiece<T>>();
@@ -900,6 +958,7 @@ export class TablePiecesService {
       drawn = kept;
       return { owners, pieces: standing, riders, all };
     };
+    return Object.assign(draw, { apart: () => this.drawingOf(drawing) });
   }
 
   /**

@@ -286,7 +286,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['widgetGameClock'],
     manual: 'screen#ゲーム内時間',
   }),
-  entry('environment', 'switch', 'toggle_on', { commands: ['switchMarks'], manual: 'switch', way: true }),
+  entry('environment', 'switch', 'toggle_on', {
+    commands: ['switchMarks', 'faintConcealed'],
+    manual: 'switch',
+    way: true,
+  }),
 
   entry('movement', 'moveRange', 'directions_walk', { manual: 'move-range', way: true }),
   entry('movement', 'engagementZone', 'adjust', { manual: 'engagement-zone', way: true }),

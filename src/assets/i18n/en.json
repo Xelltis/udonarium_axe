@@ -8827,6 +8827,8 @@
       "pieceActionsHidden": "Buttons on a piece's detail: hidden (click to show)",
       "switchMarksShown": "Switch marks: shown (click to hide)",
       "switchMarksHidden": "Switch marks: hidden (click to show)",
+      "faintConcealedShown": "Faint hidden things: shown (click to hide)",
+      "faintConcealedHidden": "Faint hidden things: hidden (click to show)",
       "viewFlat": "Flat view (click for depth)",
       "viewPerspective": "Table in depth (click to flatten)",
       "viewAutoFlat": "View: auto (2D)",

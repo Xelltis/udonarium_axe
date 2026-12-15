@@ -9252,6 +9252,8 @@
       "pieceActionsHidden": "말 상세의 조작 버튼: 숨김(클릭하여 표시)",
       "switchMarksShown": "스위치 마크: 표시 중 (클릭하면 숨김)",
       "switchMarksHidden": "스위치 마크: 숨김 (클릭하면 표시)",
+      "faintConcealedShown": "숨긴 것을 흐리게 보기: 표시 중 (클릭하면 숨김)",
+      "faintConcealedHidden": "숨긴 것을 흐리게 보기: 숨김 (클릭하면 표시)",
       "viewFlat": "2D 표시(클릭하면 3D)",
       "viewPerspective": "3D 표시(클릭하면 2D)",
       "viewAutoFlat": "시점: 자동 (2D)",

@@ -4,6 +4,7 @@ import { EffectPlaybackService } from '@axe/application/effect/effect-playback.s
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { LightSlotsService } from '@axe/application/tabletop/light-slots.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { TABLE_3D_ENGINES, TABLE_GRAPHICS, Table3dService } from '@axe/application/tabletop/table-3d.service';
@@ -31,6 +32,8 @@ import type { EffectFrame } from '@axe/domain/effect/scene/effect-scene';
 import { DEFAULT_GAME_CLOCK } from '@axe/domain/game-clock/game-clock';
 import { ModelTag } from '@axe/domain/media/model-tag';
 import { Config } from '@axe/domain/peer/config';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import { DEFAULT_TABLE_CAMERA_VIEW } from '@axe/domain/tabletop/camera/table-camera';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { cellCenterOf, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -915,6 +918,39 @@ describe('Table3dService', () => {
       storage.delete('blob:elsewhere');
       storage.delete('blob:wall-face');
       wall.destroy();
+      table.destroy();
+    }
+  });
+
+  it('draws a block the master put out of sight faint where it stood, as the block it was', async () => {
+    const scene = service();
+    PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+    const table = new GameTable();
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    const wall = Terrain.create('隠し扉', 1, 1, 2, 'blob:wall-face', 'blob:floor-face');
+    wall.location = { name: 'table', x: 100, y: 150 } as never;
+    table.appendChild(wall);
+    vi.spyOn(TestBed.inject(TablePiecesService), 'isBlockShown').mockReturnValue(true);
+    const faces = () => {
+      const world = scene.world();
+      return [...world.walls, ...world.caps].filter((face) => face.id.startsWith(wall.identifier));
+    };
+
+    try {
+      const shown = faces();
+      expect(shown.length).toBeGreaterThan(0);
+      expect(shown.some((face) => face.faint)).toBe(false);
+
+      TestBed.inject(ConcealmentService).conceal(wall);
+      await Promise.resolve();
+
+      const faint = faces();
+      expect(faint.map((face) => face.id)).toEqual(shown.map((face) => face.id));
+      expect(faint.every((face) => face.faint)).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+      PeerCursor.myCursor = null!;
       table.destroy();
     }
   });

@@ -12,6 +12,8 @@ interface PieceOverlay {
   readonly actions: boolean;
   /** The marks over the things and the faces of blocks carrying a switch, which only the master is shown. */
   readonly switchMarks: boolean;
+  /** The things put out of sight, drawn faint where they stood for the master and for their owners. */
+  readonly faintConcealed: boolean;
 }
 
 const SHOW_ALL: PieceOverlay = {
@@ -21,11 +23,13 @@ const SHOW_ALL: PieceOverlay = {
   speech: true,
   actions: true,
   switchMarks: true,
+  faintConcealed: true,
 };
 
 /**
  * Whether this seat draws the names, the resource bars, the buffs and what the characters say over
- * the pieces on the table, and the master's marks over what carries a switch.
+ * the pieces on the table, the master's marks over what carries a switch, and the things put out of
+ * sight faint where they stood.
  *
  * A switch for this screen alone, flipped from the toolbar whenever the table is too busy to read,
  * and kept in this browser. Nothing on the pieces changes, so every other seat still sees what it
@@ -41,6 +45,7 @@ export class PieceOverlayPreferenceService {
   readonly speech = () => this.held().speech;
   readonly actions = () => this.held().actions;
   readonly switchMarks = () => this.held().switchMarks;
+  readonly faintConcealed = () => this.held().faintConcealed;
 
   /** Shows the names over the pieces if they are hidden, or hides them. */
   toggleNames(): void {
@@ -72,6 +77,11 @@ export class PieceOverlayPreferenceService {
     this.write({ ...this.held(), switchMarks: !this.held().switchMarks });
   }
 
+  /** Draws the things put out of sight faint where they stood if they are hidden, or hides them. */
+  toggleFaintConcealed(): void {
+    this.write({ ...this.held(), faintConcealed: !this.held().faintConcealed });
+  }
+
   private write(next: PieceOverlay): void {
     this.held.set(next);
     writeLocal(STORAGE_KEYS.pieceOverlay, JSON.stringify(next));
@@ -92,6 +102,7 @@ function storedOverlay(): PieceOverlay {
       speech: held['speech'] !== false,
       actions: held['actions'] !== false,
       switchMarks: held['switchMarks'] !== false,
+      faintConcealed: held['faintConcealed'] !== false,
     };
   } catch {
     return SHOW_ALL;
