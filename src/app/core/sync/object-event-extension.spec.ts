@@ -31,9 +31,16 @@ function reachedFrom(module: string): Set<string> {
   return reached;
 }
 
-describe('object-event-extension', () => {
-  beforeEach(() => {});
+/**
+ * What a channel told of the nodes given alone, in the order it told it: the channels are the whole
+ * app's, and a change another file made may still be waiting to be told when a test listens.
+ */
+function toldOf<T extends { identifier: string }>(calls: unknown[][], nodes: readonly ObjectNode[]): T[] {
+  const mine = new Set(nodes.map((node) => node.identifier));
+  return calls.map(([event]) => event as T).filter((event) => mine.has(event.identifier));
+}
 
+describe('object-event-extension', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -49,8 +56,7 @@ describe('object-event-extension', () => {
       markForChanged(obj);
 
       await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(callback).toHaveBeenCalled();
-      expect(callback.mock.calls[0][0]).toEqual(expect.objectContaining({ identifier: obj.identifier }));
+      expect(toldOf(callback.mock.calls, [obj])).toEqual([expect.objectContaining({ identifier: obj.identifier })]);
       sub();
     });
 
@@ -61,12 +67,14 @@ describe('object-event-extension', () => {
       const callback = vi.fn();
       const sub = objectChanged$.subscribe(callback);
 
+      const other = new ObjectNode();
       markForChanged(obj);
-      markForChanged(new ObjectNode(), 'another-seat');
+      markForChanged(other, 'another-seat');
       peer.mockReturnValue('???');
 
       await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(callback.mock.calls.map(([event]) => event.isSendFromSelf)).toEqual([true, false]);
+      const told = toldOf<{ identifier: string; isSendFromSelf: boolean }>(callback.mock.calls, [obj, other]);
+      expect(told.map((event) => event.isSendFromSelf)).toEqual([true, false]);
       sub();
     });
   });
@@ -85,29 +93,37 @@ describe('object-event-extension', () => {
       markForChildrenChanged(parent);
 
       await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(callback).toHaveBeenCalled();
-      expect(callback.mock.calls[0][0]).toEqual(expect.objectContaining({ identifier: parent.identifier }));
+      expect(toldOf(callback.mock.calls, [parent])).toEqual([
+        expect.objectContaining({ identifier: parent.identifier }),
+      ]);
       sub();
     });
   });
 
   describe('membershipChanged$', () => {
+    let made: ObjectNode[];
+
+    beforeEach(() => {
+      made = [];
+    });
+
     /** A node made and put in the store, under the given parent where one is given. */
     function nodeUnder(parent?: ObjectNode): ObjectNode {
       const node = new ObjectNode();
       node.initialize();
       parent?.appendChild(node);
+      made.push(node);
       return node;
     }
 
-    /** The nodes told of a change to their own children over the next batch. */
+    /** The nodes this test made told of a change to their own children over the next batch. */
     async function toldOver(change: () => void): Promise<string[]> {
-      const told: string[] = [];
-      const off = membershipChanged$.subscribe(({ identifier }) => told.push(identifier));
+      const calls: unknown[][] = [];
+      const off = membershipChanged$.subscribe((event) => calls.push([event]));
       change();
       await new Promise((resolve) => setTimeout(resolve, 10));
       off();
-      return told;
+      return toldOf(calls, made).map(({ identifier }) => identifier);
     }
 
     it('tells the node a child is put under or taken from, and not the nodes above it', async () => {
