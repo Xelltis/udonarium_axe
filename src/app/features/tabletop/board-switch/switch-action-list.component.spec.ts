@@ -334,6 +334,38 @@ describe('SwitchActionListComponent', () => {
     });
   });
 
+  it('shows how many copies a reveal sets out and where once it shows copies, and writes each down', () => {
+    render([newSwitchAction('reveal')]);
+    const seen: SwitchAction[][] = [];
+    fixture.componentInstance.actionsChange.subscribe((actions) => seen.push(actions));
+    const element = fixture.nativeElement as HTMLElement;
+    const field = <T extends HTMLElement>(testId: string) => element.querySelector(`[data-testid="${testId}"]`) as T;
+    expect(field('switch-action-copy-count')).toBeNull();
+
+    const copy = field<HTMLInputElement>('switch-action-copy');
+    copy.checked = true;
+    copy.dispatchEvent(new Event('change'));
+    fixture.componentRef.setInput('actions', seen[0]);
+    fixture.detectChanges();
+    const count = field<HTMLInputElement>('switch-action-copy-count');
+    count.value = '30';
+    count.dispatchEvent(new Event('change'));
+    const place = field<HTMLSelectElement>('switch-action-copy-place');
+    expect(Array.from(place.options).map((option) => option.textContent?.trim())).toEqual([
+      '元の場所に出す',
+      'スイッチのそばに出す',
+      '押した人のコマのそばに出す',
+    ]);
+    place.value = 'presser';
+    place.dispatchEvent(new Event('change'));
+
+    expect(seen).toEqual([
+      [{ ...newSwitchAction('reveal'), copy: true }],
+      [{ ...newSwitchAction('reveal'), copy: true, count: 10 }],
+      [{ ...newSwitchAction('reveal'), copy: true, place: 'presser' }],
+    ]);
+  });
+
   it('says where a template is kept as it moves', async () => {
     const goblin = goblinAt('table');
     render([newSwitchAction('spawn')]);

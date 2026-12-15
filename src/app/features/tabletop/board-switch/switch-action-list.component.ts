@@ -25,6 +25,7 @@ import {
   MAX_SWITCH_ACTIONS,
   newSwitchAction,
   readSwitchDoorMove,
+  SWITCH_COPY_PLACES,
   SWITCH_DOOR_MOVES,
   SWITCH_SECRET_READERS,
   SWITCH_SPAWN_PLACES,
@@ -234,6 +235,7 @@ export class SwitchActionListComponent {
   }
 
   protected readonly spawnPlaces = SWITCH_SPAWN_PLACES;
+  protected readonly copyPlaces = SWITCH_COPY_PLACES;
   protected readonly toggles = SWITCH_TOGGLES;
   protected readonly doorMoves = SWITCH_DOOR_MOVES;
 
@@ -326,6 +328,22 @@ export class SwitchActionListComponent {
   protected setSpawnPlace(index: number, place: string): void {
     const held = this.actions()[index];
     if (held?.kind === 'spawn') this.replace(index, { ...held, place: place === 'presser' ? 'presser' : 'host' });
+  }
+
+  protected setRevealCopy(index: number, copy: boolean): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'reveal') this.replace(index, { ...held, copy });
+  }
+
+  protected setCopyCount(index: number, count: string): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'reveal') this.replace(index, { ...held, count: clampSwitchSpawn(count) });
+  }
+
+  protected setCopyPlace(index: number, place: string): void {
+    const held = this.actions()[index];
+    const known = SWITCH_COPY_PLACES.find((one) => one === place);
+    if (held?.kind === 'reveal' && known) this.replace(index, { ...held, place: known });
   }
 
   /** What the master has put out of sight, each with the kind of thing it is. */

@@ -30,6 +30,7 @@ import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -50,6 +51,7 @@ describe('ConcealmentService', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
   });
 
@@ -228,6 +230,79 @@ describe('ConcealmentService', () => {
     expect(concealment.hasRoomToReveal(kept)).toBe(true);
     expect(concealment.reveal(kept)).toBe(true);
     expect(table.floorPictures).toContain(kept);
+  });
+
+  describe('setting out copies of what is out of sight', () => {
+    /** A switch hung under a thing. */
+    function switchUnder(thing: Card | Terrain): BoardSwitch {
+      const one = new BoardSwitch();
+      one.initialize();
+      one.write(defaultSwitchDefinition());
+      thing.appendChild(one);
+      return one;
+    }
+
+    /**
+     * Has a thing copied as writing it out and reading it back copies it, the switches under it and
+     * all, since a saved thing cannot be read back in this test runner.
+     */
+    function copiedAsSaved<T extends Card | Terrain>(thing: T, make: () => T): void {
+      vi.spyOn(thing as TabletopObject, 'clone').mockImplementation(() => {
+        const copy = make();
+        copy.location = { ...thing.location };
+        for (const child of thing.children) if (child instanceof BoardSwitch) switchUnder(copy);
+        return copy;
+      });
+    }
+
+    it('lays a copy of a loose card where it lay, on top, carrying none of its switches, the card staying hidden', () => {
+      const card = standingOnTable(Card.create('宝の地図', 'front', 'back'));
+      switchUnder(card);
+      concealment.conceal(card);
+      copiedAsSaved(card, () => Card.create('宝の地図', 'front', 'back'));
+      const lying = standingOnTable(Card.create('落ち葉', 'front', 'back'));
+      lying.zindex = 3;
+
+      const copy = concealment.copyOut(card);
+
+      expect(copy).toBeInstanceOf(Card);
+      expect(copy).not.toBe(card);
+      expect(copy!.location).toMatchObject({ name: 'table', x: 300, y: 350 });
+      expect(copy!.children.some((child) => child instanceof BoardSwitch)).toBe(false);
+      expect((copy as Card).zindex).toBeGreaterThan(lying.zindex);
+      expect(card.location.name).toBe(CONCEALED_LOCATION);
+      expect(concealment.concealed()).toEqual([card]);
+    });
+
+    it('hangs a copy of a block under the table it was put away from, where it stood, the block staying away', () => {
+      const wall = wallOnTable();
+      switchUnder(wall);
+      concealment.conceal(wall);
+      copiedAsSaved(wall, () => Terrain.create('隠し扉', 1, 1, 2, '', ''));
+
+      const copy = concealment.copyOut(wall);
+
+      expect(copy).toBeInstanceOf(Terrain);
+      expect(copy!.parent).toBe(table);
+      expect(copy!.location).toMatchObject({ x: 100, y: 150 });
+      expect(copy!.children.some((child) => child instanceof BoardSwitch)).toBe(false);
+      expect(table.terrains).toEqual([copy]);
+      expect(wall.parent).toBeInstanceOf(BoardStash);
+    });
+
+    it('sets out nothing of what is not out of sight, nor of a picture laid on the floor where there is no room for it', () => {
+      const snackbar = TestBed.inject(SnackbarService);
+      const kept = FloorPicture.create('伏せた地図', 'map', 4, 3);
+      table.appendChild(kept);
+      concealment.conceal(kept);
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+
+      expect(concealment.copyOut(wallOnTable())).toBeNull();
+      expect(concealment.copyOut(kept)).toBeNull();
+      expect(snackbar.current()?.message).toContain(String(MAX_FLOOR_PICTURES));
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+    });
   });
 
   it('moves a piece to the concealed place where it stands, and back onto the table', () => {

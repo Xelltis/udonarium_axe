@@ -6,6 +6,7 @@ import { RollAnswerService } from '@axe/application/dice/roll-answer.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { NamedCueService } from '@axe/application/media/named-cue.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { BoardSceneLoader } from '@axe/application/tabletop/board-scene-loader';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
@@ -30,19 +31,23 @@ import { Jukebox } from '@axe/domain/media/jukebox';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { BoardScene, sceneBgmOf } from '@axe/domain/scene/board-scene';
 import { BoardSwitch, resetSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { holdsOnlyShell } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { switchNamedBy } from '@axe/domain/tabletop/board-switch/switch-chain';
+import { copyCellsAround, shiftBetweenCells, shiftThing } from '@axe/domain/tabletop/board-switch/switch-copy';
 import {
   clampSwitchSpawn,
   everySwitchAction,
   SwitchAction,
   SwitchDefinition,
   SwitchDoor,
+  SwitchReveal,
   SwitchSpawn,
+  SwitchSpawnPlace,
   SwitchTableSetting,
   SwitchTargetRef,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { SwitchOther } from '@axe/domain/tabletop/board-switch/switch-effect-action';
-import { middleCellOf } from '@axe/domain/tabletop/board-switch/switch-host';
+import { middleCellOf, switchHostCells } from '@axe/domain/tabletop/board-switch/switch-host';
 import {
   drawSwitchLot,
   SwitchChoice,
@@ -106,6 +111,7 @@ export class SwitchActionRunService {
   }
   private readonly objectStore = inject(ObjectStore);
   private readonly concealment = inject(ConcealmentService);
+  private readonly objectChange = inject(ObjectChangeService);
   private readonly doors = inject(DoorService);
   private readonly fire = inject(TriggerFireService);
   private readonly images = inject(ImageStorage);
@@ -281,6 +287,10 @@ export class SwitchActionRunService {
         this.cues.launchCutIn(action.name);
         return;
       case 'reveal': {
+        if (action.copy) {
+          await this.revealCopies(action, context);
+          return;
+        }
         const found = this.concealment.find(action.target, this.concealment.concealed());
         if (found) this.concealment.revealByHand(found);
         return;
@@ -548,7 +558,7 @@ export class SwitchActionRunService {
     const characters = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     const template = findByReference(characters, action.target.identifier, action.target.name.trim())?.thing;
     if (!grid || !table || !template) return;
-    const start = this.spawnStart(grid, action, context);
+    const start = this.gatherStart(grid, action.place, context);
     if (start < 0) return;
     const copies = Array.from({ length: clampSwitchSpawn(action.count) }, () => {
       const copy = template.clone();
@@ -567,13 +577,115 @@ export class SwitchActionRunService {
   }
 
   /** The cell copies gather round: the middle of what the switch sits on, or the presser's piece. */
-  private spawnStart(grid: CellGrid, action: SwitchSpawn, context: SwitchPressContext): number {
+  private gatherStart(grid: CellGrid, place: SwitchSpawnPlace, context: SwitchPressContext): number {
     const piece = context.character;
-    if (action.place === 'presser' && piece && piece.location.name === 'table') {
+    if (place === 'presser' && piece && piece.location.name === 'table') {
       const cell = pieceCellOf(grid, piece, grid.sizePx);
       if (cell >= 0) return cell;
     }
     return middleCellOf(grid, context.host.cells);
+  }
+
+  /**
+   * Sets out copies of something put out of sight, as many as the switch says, the thing itself left
+   * out of sight (see {@link copyOut}). A seat holding no more than the shell of it (`holdsOnlyShell`),
+   * as a player's on a room server does, brings it back to be handed the whole of it, puts it away
+   * again and copies what it was handed; where the whole of it has not come in time, it puts it away
+   * again all the same, sets out nothing and tells the master alone, by the switch's name.
+   */
+  private async revealCopies(action: SwitchReveal, context: SwitchPressContext): Promise<void> {
+    const found = this.concealment.find(action.target, this.concealment.concealed());
+    if (!found) return;
+    if (!holdsOnlyShell(found)) {
+      this.copyOut(found, action, context);
+      return;
+    }
+    if (!this.concealment.revealByHand(found)) return;
+    const whole = await this.wholeOf(found);
+    this.concealment.conceal(found);
+    if (whole) {
+      this.copyOut(found, action, context);
+      return;
+    }
+    this.keepBack(this.t('feature.boardSwitch.copyLate', { name: this.hostName(context) }), 'master', context);
+  }
+
+  /**
+   * Sets out copies of something put out of sight (`ConcealmentService.copyOut`), each where the
+   * switch says. Where it stood, a piece's copies stand on the nearest cells round its own that
+   * nothing stands on, and anything else's lie just where it lay, one on another. Round the switch
+   * or the presser's piece, pieces gather as copies set down by a switch do (see {@link spawn}) and
+   * anything else is set on a cell apiece, nearest first, keeping where it lies on its cell. A copy
+   * that finds no room is not made. The pieces set out are kept with the press, as those set down are.
+   */
+  private copyOut(thing: TabletopObject, action: SwitchReveal, context: SwitchPressContext): void {
+    const grid = this.presses.grid();
+    const count = clampSwitchSpawn(action.count);
+    if (thing instanceof GameCharacter) {
+      if (grid) this.copyPieceOut(thing, grid, count, action, context);
+      return;
+    }
+    if (action.place === 'origin') {
+      for (let made = 0; made < count; made++) if (!this.concealment.copyOut(thing)) return;
+      return;
+    }
+    if (!grid) return;
+    const from = middleCellOf(grid, switchHostCells(thing, grid));
+    for (const cell of copyCellsAround(grid, this.gatherStart(grid, action.place, context), count)) {
+      const copy = this.concealment.copyOut(thing);
+      if (!copy) return;
+      shiftThing(copy, shiftBetweenCells(grid, from, cell));
+    }
+  }
+
+  private copyPieceOut(
+    piece: GameCharacter,
+    grid: CellGrid,
+    count: number,
+    action: SwitchReveal,
+    context: SwitchPressContext
+  ): void {
+    const characters = this.objectStore.getObjects<GameCharacter>(GameCharacter);
+    const start =
+      action.place === 'origin' ? pieceCellOf(grid, piece, grid.sizePx) : this.gatherStart(grid, action.place, context);
+    if (start < 0) return;
+    const copies: GameCharacter[] = [];
+    for (let made = 0; made < count; made++) {
+      const copy = this.concealment.copyOut(piece);
+      if (copy instanceof GameCharacter) copies.push(copy);
+    }
+    const spots = gatherSpotsAround(grid, grid.sizePx, start, copies, occupiedCells(grid, characters, ''));
+    const placed = new Set<GameCharacter>();
+    for (const spot of spots) {
+      spot.character.location = { name: 'table', x: spot.x, y: spot.y };
+      placed.add(spot.character);
+      copyPartsAlong(piece, spot.character);
+    }
+    for (const copy of copies) if (!placed.has(copy)) copy.destroy();
+    context.made.push(...placed);
+  }
+
+  /**
+   * Waits for the whole of something this seat held only the shell of to come in once it has been
+   * brought back, answering whether it came within {@link WHOLE_WAIT_MS}. It waits a turn past it,
+   * by when what is held under it has come too, as a room server hands over all a write brings
+   * about together.
+   */
+  private wholeOf(thing: TabletopObject): Promise<boolean> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const settle = (whole: boolean): void => {
+        if (settled) return;
+        settled = true;
+        off();
+        clearTimeout(late);
+        resolve(whole);
+      };
+      const off = this.objectChange.onObjectChangedForIdentifier(thing.identifier, () => {
+        if (!holdsOnlyShell(thing)) setTimeout(() => settle(true));
+      });
+      const late = setTimeout(() => settle(false), WHOLE_WAIT_MS);
+    });
   }
 
   /**
@@ -599,6 +711,9 @@ export class SwitchActionRunService {
     return context.character ? saidNameOf(context.character) : (PeerCursor.myCursor?.name ?? '');
   }
 }
+
+/** How long a seat holding only the shell of something waits for the whole of it to come in. */
+const WHOLE_WAIT_MS = 5000;
 
 /** Whether a switch puts music on or stops it itself, which a table it shows then leaves to it. */
 function setsMusic(definition: SwitchDefinition): boolean {

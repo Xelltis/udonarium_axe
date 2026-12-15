@@ -1,12 +1,42 @@
 import { cellCenterOf, cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
+import { forEachMoveNeighbour } from '@axe/domain/tabletop/move/move-neighbours';
 import type { RulerEnd } from '@axe/domain/tabletop/ruler/ruler-line';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+
+/** How many cells the search for room for copies may look at before it gives up on a heavy table. */
+const MOST_CELLS_LOOKED_AT = 4096;
 
 /** How far a thing is moved across the table, in table pixels. */
 export interface TableShift {
   readonly x: number;
   readonly y: number;
+}
+
+/**
+ * The cells copies of a thing that is not a piece are set on round a cell, one apiece: the cell
+ * itself first and the rest nearest first, as steps across the board are counted on its squares or
+ * hexes. Fewer than asked for where the board runs out first; none for a cell off the board.
+ */
+export function copyCellsAround(grid: CellGrid, start: number, count: number): number[] {
+  const total = cellCount(grid);
+  if (start < 0 || start >= total || count < 1) return [];
+  const cells: number[] = [];
+  const seen = new Set<number>([start]);
+  let frontier = [start];
+  while (frontier.length > 0 && cells.length < count && seen.size <= MOST_CELLS_LOOKED_AT) {
+    const next: number[] = [];
+    for (const cell of frontier) {
+      if (cells.length < count) cells.push(cell);
+      forEachMoveNeighbour(grid, cell, (neighbour) => {
+        if (seen.has(neighbour)) return;
+        seen.add(neighbour);
+        next.push(neighbour);
+      });
+    }
+    frontier = next;
+  }
+  return cells;
 }
 
 /**

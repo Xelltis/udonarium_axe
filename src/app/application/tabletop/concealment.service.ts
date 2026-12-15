@@ -224,6 +224,31 @@ export class ConcealmentService {
     return false;
   }
 
+  /**
+   * Sets out a copy of something put out of sight where it was put away, on the table it was put
+   * away from, the thing itself staying out of sight, and answers the copy. The copy carries none of
+   * the switches of the thing, so that a press setting out copies does not set out more switches to
+   * press, and lies on top of what it lies among. Null for something not out of sight, and where
+   * there is no room for it (see {@link hasRoomToReveal}), telling this seat why.
+   */
+  copyOut(object: TabletopObject): TabletopObject | null {
+    const stash = object.parent;
+    const table = stash instanceof BoardStash ? stash.parent : null;
+    if (stash instanceof BoardStash ? !(table instanceof GameTable) : object.location.name !== CONCEALED_LOCATION) {
+      return null;
+    }
+    if (!this.hasRoomToReveal(object)) {
+      this.floorPictures.tellTableFull();
+      return null;
+    }
+    const copy = object.clone();
+    for (const one of switchesUnder(copy)) one.destroy();
+    if (table) table.appendChild(copy);
+    else copy.location = { name: 'table', x: copy.location.x, y: copy.location.y };
+    if (liesInLayers(copy)) copy.toTopmost();
+    return copy;
+  }
+
   private makeStash(table: GameTable): BoardStash {
     const stash = new BoardStash();
     stash.initialize();
@@ -287,6 +312,11 @@ function tableOf(one: BoardSwitch): GameTable | null {
     at = at.parent;
   }
   return null;
+}
+
+/** Whether a thing lies in layers with others of its kind, one brought on top of the rest by `toTopmost`. */
+function liesInLayers(thing: TabletopObject): thing is TabletopObject & { toTopmost(): void } {
+  return typeof (thing as { toTopmost?: unknown }).toTopmost === 'function';
 }
 
 /** Whether a thing is of a kind put out of sight into its table's stash. */

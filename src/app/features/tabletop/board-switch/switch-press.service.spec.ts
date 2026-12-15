@@ -16,9 +16,11 @@ import { Network } from '@axe/core/network/network';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { markForChanged } from '@axe/core/sync/object-event-extension';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Alarm } from '@axe/domain/alarm/alarm';
+import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -28,12 +30,16 @@ import { Jukebox } from '@axe/domain/media/jukebox';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { forgetWithheldTable, markSeatWithheld } from '@axe/domain/peer/withheld-table';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import {
   defaultSwitchDefinition,
   newSwitchAction,
   SwitchAction,
+  SwitchCopyPlace,
   SwitchDefinition,
   SwitchDoorMove,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
@@ -47,6 +53,7 @@ import { cellCount, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cel
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
+import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { SwitchChoiceService } from '@axe/features/tabletop/board-switch/switch-choice.service';
@@ -1076,6 +1083,188 @@ describe('SwitchPressService', () => {
       expect(called.map((piece) => piece.noTurn)).toEqual([false, false, false]);
       expect(waiting.noTurn).toBe(true);
       expect(goblin.noTurn).toBe(true);
+    });
+  });
+
+  describe('showing copies of what is out of sight', () => {
+    let concealment: ConcealmentService;
+
+    beforeEach(() => {
+      concealment = TestBed.inject(ConcealmentService);
+    });
+
+    afterEach(() => {
+      forgetWithheldTable();
+    });
+
+    function showCopies(
+      thing: { identifier: string; name: string },
+      count: number,
+      place: SwitchCopyPlace
+    ): SwitchAction {
+      const target = { identifier: thing.identifier, name: thing.name };
+      return { kind: 'reveal', target, copy: true, count, place, delayMs: 0, extra: {} };
+    }
+
+    /**
+     * Has a thing copied as writing it out and reading it back copies it, where it is and the
+     * switches under it and all, since a saved thing cannot be read back in this test runner.
+     */
+    function copiedAsSaved<T extends GameCharacter | Card | Terrain>(thing: T, make: () => T): T[] {
+      const made: T[] = [];
+      vi.spyOn(thing as TabletopObject, 'clone').mockImplementation(() => {
+        const copy = make();
+        copy.location = { ...thing.location };
+        for (const child of thing.children) if (child instanceof BoardSwitch) copy.appendChild(switchWith({}));
+        made.push(copy);
+        return copy;
+      });
+      return made;
+    }
+
+    function hiddenGoblinAt(col: number, row: number): GameCharacter {
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      goblin.location = { name: 'table', x: col * GRID, y: row * GRID } as never;
+      goblin.appendChild(switchWith({ actions: [say('ギャア')] }));
+      concealment.conceal(goblin);
+      return goblin;
+    }
+
+    function cellsOf(things: readonly { location: { x: number; y: number } }[]): string[] {
+      return things.map((thing) => `${thing.location.x / GRID},${thing.location.y / GRID}`);
+    }
+
+    it('sets out a copy of a hidden piece each press where it stood, on free ground, the piece staying hidden', async () => {
+      vi.useFakeTimers();
+      const goblin = hiddenGoblinAt(3, 3);
+      const made = copiedAsSaved(goblin, () => GameCharacter.create('ゴブリン', 1, ''));
+      const lever = switchWith({ actions: [showCopies(goblin, 1, 'origin')] });
+
+      for (let press = 0; press < 3; press++) {
+        expect(await presses.press(lever)).toBe('pressed');
+        await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      }
+
+      expect(made.map((copy) => copy.location.name)).toEqual(['table', 'table', 'table']);
+      expect(cellsOf(made)[0]).toBe('3,3');
+      expect(new Set(cellsOf(made)).size).toBe(3);
+      expect(made.every((copy) => !copy.children.some((child) => child instanceof BoardSwitch))).toBe(true);
+      expect(goblin.location.name).toBe(CONCEALED_LOCATION);
+      expect(concealment.concealed()).toEqual([goblin]);
+    });
+
+    it('lays a copy of a hidden card each press just where it lay, one on another', async () => {
+      vi.useFakeTimers();
+      const card = Card.create('宝の地図', 'front', 'back');
+      card.location = { name: 'table', x: 120, y: 80 } as never;
+      concealment.conceal(card);
+      const made = copiedAsSaved(card, () => Card.create('宝の地図', 'front', 'back'));
+      const lever = switchWith({ actions: [showCopies(card, 1, 'origin')] });
+
+      for (let press = 0; press < 2; press++) {
+        expect(await presses.press(lever)).toBe('pressed');
+        await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      }
+
+      expect(made.map((copy) => copy.location)).toEqual([
+        { name: 'table', x: 120, y: 80 },
+        { name: 'table', x: 120, y: 80 },
+      ]);
+      expect(card.location.name).toBe(CONCEALED_LOCATION);
+    });
+
+    it('sets copies of a hidden block on the table a cell apiece round the switch, the block staying put away', async () => {
+      const block = Terrain.create('岩', 1, 1, 1, '', '');
+      block.location = { name: 'table', x: 9 * GRID, y: 9 * GRID } as never;
+      table.appendChild(block);
+      concealment.conceal(block);
+      const made = copiedAsSaved(block, () => Terrain.create('岩', 1, 1, 1, '', ''));
+
+      await presses.press(chestAt(3, 3, { actions: [showCopies(block, 3, 'host')] }));
+
+      expect(made.map((copy) => copy.parent)).toEqual([table, table, table]);
+      expect(cellsOf(made)[0]).toBe('3,3');
+      expect(new Set(cellsOf(made)).size).toBe(3);
+      for (const [col, row] of cellsOf(made).map((cell) => cell.split(',').map(Number))) {
+        expect(Math.max(Math.abs(col - 3), Math.abs(row - 3))).toBe(col === 3 && row === 3 ? 0 : 1);
+      }
+      expect(block.parent).toBeInstanceOf(BoardStash);
+    });
+
+    it('sets copies of a hidden piece round the presser’s piece, and puts them in the turn order', async () => {
+      const goblin = hiddenGoblinAt(9, 9);
+      goblin.noTurn = true;
+      const made = copiedAsSaved(goblin, () => {
+        const copy = GameCharacter.create('ゴブリン', 1, '');
+        copy.noTurn = true;
+        return copy;
+      });
+      speakAs(2, 2);
+
+      await presses.press(
+        switchWith({ actions: [showCopies(goblin, 2, 'presser'), { ...newSwitchAction('turn'), who: 'made' }] })
+      );
+
+      expect(made).toHaveLength(2);
+      for (const [col, row] of cellsOf(made).map((cell) => cell.split(',').map(Number))) {
+        expect(Math.max(Math.abs(col - 2), Math.abs(row - 2))).toBe(1);
+      }
+      expect(made.map((copy) => copy.noTurn)).toEqual([false, false]);
+      expect(goblin.noTurn).toBe(true);
+    });
+
+    describe('for a seat a room server hands only the shell of it', () => {
+      /** The piece as a room server hands its shell: where it is kept, and nothing of what it is. */
+      function heldAsShell(piece: GameCharacter): void {
+        piece.apply({
+          aliasName: piece.aliasName,
+          identifier: piece.identifier,
+          majorVersion: piece.majorVersion + 1,
+          minorVersion: 0.5,
+          syncData: { value: '', attributes: { location: { name: CONCEALED_LOCATION, x: 0, y: 0 } } },
+        });
+      }
+
+      it('brings it back, copies the whole of it once it comes, and puts it away again', async () => {
+        const goblin = GameCharacter.create('ゴブリン', 1, '');
+        goblin.location = { name: 'table', x: 4 * GRID, y: 6 * GRID } as never;
+        const whole = goblin.toContext();
+        concealment.conceal(goblin);
+        markSeatWithheld(true, 'room');
+        heldAsShell(goblin);
+        const made = copiedAsSaved(goblin, () => GameCharacter.create('ゴブリン', 1, ''));
+
+        const pressing = presses.press(switchWith({ actions: [showCopies(goblin, 1, 'origin')] }));
+        await vi.waitFor(() => expect(goblin.location.name).toBe('table'));
+        expect(made).toEqual([]);
+        goblin.apply({ ...whole, majorVersion: goblin.majorVersion + 1 });
+        markForChanged(goblin, 'the-server');
+        await pressing;
+
+        expect(made.map((copy) => copy.location)).toEqual([{ name: 'table', x: 4 * GRID, y: 6 * GRID }]);
+        expect(goblin.location.name).toBe(CONCEALED_LOCATION);
+      });
+
+      it('sets out nothing where the whole of it does not come in time, puts it away again and tells the master alone', async () => {
+        vi.useFakeTimers();
+        const secret = vi
+          .spyOn(TestBed.inject(ChatMessageService), 'sendSecretSystemMessageToTab')
+          .mockReturnValue(null!);
+        const goblin = hiddenGoblinAt(4, 6);
+        markSeatWithheld(true, 'room');
+        heldAsShell(goblin);
+        const made = copiedAsSaved(goblin, () => GameCharacter.create('ゴブリン', 1, ''));
+
+        const pressing = presses.press(chestAt(1, 1, { actions: [showCopies(goblin, 1, 'origin')] }));
+        await vi.advanceTimersByTimeAsync(4900);
+        expect(goblin.location.name).toBe('table');
+        await vi.advanceTimersByTimeAsync(200);
+        await pressing;
+
+        expect(made).toEqual([]);
+        expect(goblin.location.name).toBe(CONCEALED_LOCATION);
+        expect(secret).toHaveBeenCalledWith(tab, expect.stringContaining('宝箱'), undefined);
+      });
     });
   });
 

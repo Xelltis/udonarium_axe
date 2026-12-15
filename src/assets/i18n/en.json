@@ -7372,6 +7372,13 @@
       "secretPlaceholder": "Text kept back from the room. {HP} and other references work too",
       "pressHere": "Click to press",
       "revealHint": "Puts an object the GM hid back where it was, for everyone to see.",
+      "revealCopy": "Show copies (the original stays hidden)",
+      "copyPlace": {
+        "origin": "Where it was",
+        "host": "Beside the switch",
+        "presser": "Beside the presser's piece"
+      },
+      "revealCopyHint": "Each press sets out the chosen number of copies of the hidden object, which stays hidden. Copies of a character go on the nearest free cells; other copies lie on top of one another where it was, or one per cell beside the switch or the piece. Copies carry no switch.",
       "concealHint": "Hides an object on the table where it stands. Hidden terrain can be walked and seen through.",
       "removeSelfHint": "After everything else, removes the switch's terrain from the table. Painted ground is put away so only the GM sees it. Trying it out does not remove it.",
       "unnamedThing": "Unnamed",
@@ -7400,7 +7407,7 @@
         "host": "Next to the switch",
         "presser": "Next to the presser's piece"
       },
-      "spawnHint": "Places copies of the chosen character on the nearest free cells. Keep the original in the graveyard or hidden.",
+      "spawnHint": "Places copies of the chosen character on the nearest free cells. Keep the original in the graveyard or hidden. For copies of other objects, use \"Show copies\" on \"Reveal a hidden object\".",
       "where": {
         "table": "on the table",
         "graveyard": "graveyard",
@@ -7553,6 +7560,7 @@
       },
       "approachHint": "It also goes off when a piece is moved near it by hand, pressed by that piece; how far away and whether it is seen are not asked. A piece carried or called there does not set it off.",
       "dealShort": "{{deck}} ran short: dealt {{dealt}} of {{count}}",
+      "copyLate": "Could not set out copies for \"{{name}}\": the hidden object never arrived",
       "handoutSeen": "{{name}} read “{{title}}”",
       "handoutEnlarge": "Enlarge the picture",
       "handoutShrink": "Bring the picture back to its size",
