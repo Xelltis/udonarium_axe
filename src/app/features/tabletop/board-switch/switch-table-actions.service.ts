@@ -17,6 +17,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { shiftBetweenCells, shiftThing } from '@axe/domain/tabletop/board-switch/switch-copy';
 import type {
   SwitchArea,
   SwitchDeal,
@@ -235,13 +236,7 @@ export class SwitchTableActionsService {
       return;
     }
     if (from < 0) return;
-    const start = cellCenterOf(grid, from);
-    const end = cellCenterOf(grid, to);
-    thing.location = {
-      name: thing.location.name,
-      x: thing.location.x + end.x - start.x,
-      y: thing.location.y + end.y - start.y,
-    };
+    shiftThing(thing, shiftBetweenCells(grid, from, to));
     thing.update();
   }
 

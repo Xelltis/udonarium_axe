@@ -25,6 +25,7 @@ import type {
 import { cellCenterOf, CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
+import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
@@ -271,6 +272,18 @@ describe('SwitchTableActionsService', () => {
       actions.move(moving(note, { place: 'to', col: 6, row: 7 }), press());
 
       expect(note.location).toEqual({ name: 'table', x: 5 * GRID, y: 6 * GRID });
+    });
+
+    it('shifts a ruler by its ends, an end held to a piece going on measuring from it', () => {
+      const ruler = TableRuler.create('物差し', {
+        from: { x: 2 * GRID, y: 2 * GRID, z: 0 },
+        to: { x: 0, y: 0, z: 0, piece: 'hero' },
+      });
+
+      actions.move(moving(ruler, { place: 'by', dx: 2, dy: 1 }), press());
+
+      expect(ruler.rulerLine).toMatchObject({ from: { x: 4 * GRID, y: 3 * GRID }, to: { x: 0, y: 0, piece: 'hero' } });
+      expect(ruler.location).toMatchObject({ x: 4 * GRID, y: 3 * GRID });
     });
 
     it("carries a piece as a carry would, onto the table's cell", () => {
