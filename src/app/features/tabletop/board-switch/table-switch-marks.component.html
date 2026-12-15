@@ -43,11 +43,7 @@
   </div>
 }
 @for (shown of onScreen(); track shown.mark.id) {
-  <div
-    class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
-    [style.left.px]="shown.left"
-    [style.top.px]="shown.top"
-  >
+  <div class="pointer-events-none absolute -translate-1/2" [style.left.px]="shown.left" [style.top.px]="shown.top">
     <ng-container [ngTemplateOutlet]="chip" [ngTemplateOutletContext]="{ $implicit: shown.mark }" />
   </div>
 }
