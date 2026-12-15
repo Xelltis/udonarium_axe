@@ -85,7 +85,7 @@ describe('ReplayVideoSettingsService', () => {
   it('puts the voices chosen in at the day’s own pace alone, holding the video for them', () => {
     const voices: ReplayVideoVoices = {
       recordingId: 7,
-      heardMsOf: (fromT, toT) => toT - fromT,
+      heardMsOf: (fromAt, toAt) => toAt - fromAt,
       cuesOf: () => [],
       mixing: { read: async () => null, spaceOf: async (_context, _space, output) => output, tailOf: () => 0 },
     };

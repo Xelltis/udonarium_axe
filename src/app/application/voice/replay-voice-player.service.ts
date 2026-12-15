@@ -179,10 +179,10 @@ export class ReplayVoicePlayerService {
     if (!at || pieces.length < 1) return { plan: EMPTY_REPLAY_VOICE_PLAN, until: Number.NEGATIVE_INFINITY };
     const next = this.playback.nextStopAfter(index);
     const lastHeard = Math.max(...pieces.map((piece) => piece.endedAt));
-    const until = next > index && events[next] ? events[next].t : lastHeard;
+    const until = next > index && events[next] ? events[next].at : lastHeard;
     const mix = untracked(this._mix);
     const heard = pieces.filter((piece) => isReplayVoiceHeard(mix, piece.userId));
-    const from = Math.max(at.t, this.heardUntil);
+    const from = Math.max(at.at, this.heardUntil);
     return { plan: planReplayVoices(heard, from, until, REPLAY_VOICE_PAUSE_MS), until };
   }
 
@@ -224,8 +224,8 @@ export class ReplayVoicePlayerService {
     const next = this.playback.nextStopAfter(index);
     const after = this.playback.nextStopAfter(next);
     if (next <= index || !events[next]) return;
-    const from = events[next].t;
-    const to = after > next && events[after] ? events[after].t : Number.POSITIVE_INFINITY;
+    const from = events[next].at;
+    const to = after > next && events[after] ? events[after].at : Number.POSITIVE_INFINITY;
     const mix = untracked(this._mix);
     for (const piece of untracked(this._pieces)) {
       if (turn !== this.turn) return;

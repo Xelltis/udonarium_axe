@@ -52,7 +52,7 @@ export interface ReplayVideoSettings {
    * At the day's own pace, how long the voices of the call that go in take between two moments of
    * the day, so the video holds them; none go in when absent.
    */
-  heardMsOf?: ((fromT: number, toT: number) => number) | null;
+  heardMsOf?: ((fromAt: number, toAt: number) => number) | null;
 }
 
 /** What is known of the recording a video is made from. */

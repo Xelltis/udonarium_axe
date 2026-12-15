@@ -5,7 +5,10 @@ import type { ReplayHeardSpan } from '@axe/domain/replay/video/replay-video-time
 export interface ReplayVoiceSpan {
   readonly id: number;
   readonly userId: string;
-  /** When its sound began and ended, in milliseconds on the recording's clock. */
+  /**
+   * When its sound began and ended, in milliseconds on the clock the recording's events are stamped
+   * `at` with, never the `t` counted from the recording's start.
+   */
   readonly startedAt: number;
   readonly endedAt: number;
   /** The space the room's call rang in as it was taken down, empty for none. */
@@ -36,7 +39,7 @@ export const EMPTY_REPLAY_VOICE_PLAN: ReplayVoicePlan = { lengthMs: 0, parts: []
 
 /**
  * Lays out the voices heard from one moment of a recording up to the next, as they fell, each piece
- * cut to the moments given, with every pause in which no one speaks held to `pauseMs` at most, the
+ * cut to the moments given, which are on the clock its events are stamped `at` with, with every pause in which no one speaks held to `pauseMs` at most, the
  * one before the first voice too. Voices heard together play together. The plan ends with the last
  * voice, so a quiet stretch after it adds nothing; one with no voice in it is empty.
  */
@@ -95,12 +98,12 @@ export function planReplayVoices(
  */
 export function replayVoiceCuesOf(
   spans: readonly ReplayHeardSpan[],
-  piecesOf: (fromT: number, toT: number) => readonly ReplayVoiceSpan[],
+  piecesOf: (fromAt: number, toAt: number) => readonly ReplayVoiceSpan[],
   pauseMs: number,
   gain: number
 ): ReplayVoiceCue[] {
   return spans.flatMap((span) =>
-    planReplayVoices(piecesOf(span.fromT, span.toT), span.fromT, span.toT, pauseMs).parts.map((part) => ({
+    planReplayVoices(piecesOf(span.fromAt, span.toAt), span.fromAt, span.toAt, pauseMs).parts.map((part) => ({
       pieceId: part.pieceId,
       startMs: span.startMs + part.atMs,
       offsetMs: part.offsetMs,

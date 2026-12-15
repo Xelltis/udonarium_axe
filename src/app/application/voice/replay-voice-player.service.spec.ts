@@ -56,6 +56,12 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/**
+ * The day the recordings here were made, as `Date.now()` gives it: events are stamped `at` with it,
+ * and the voices are timed on it, while an event's `t` counts from the recording's start.
+ */
+const DAY = 1_765_000_000_000;
+
 /** Rounds what a source was started with, so sums of seconds compare as written. */
 function rounded(values: [number, number, number]): [number, number, number] {
   return values.map((value) => Math.round(value * 1_000_000) / 1_000_000) as [number, number, number];
@@ -63,7 +69,7 @@ function rounded(values: [number, number, number]): [number, number, number] {
 
 describe('ReplayVoicePlayerService', () => {
   let recordingId: ReturnType<typeof signal<number | null>>;
-  let events: ReturnType<typeof signal<{ t: number }[]>>;
+  let events: ReturnType<typeof signal<{ at: number; t: number }[]>>;
   let cursor: ReturnType<typeof signal<number>>;
   let board: ReturnType<typeof signal<boolean>>;
   let hidden: Set<number>;
@@ -84,11 +90,21 @@ describe('ReplayVoicePlayerService', () => {
   let service: ReplayVoicePlayerService;
 
   function piece(id: number, userId: string, startedAt: number, endedAt: number, space = ''): ReplayVoicePiece {
-    return { id, recordingId: 7, userId, name: userId, startedAt, endedAt, space, type: 'audio/webm', byteSize: 1 };
+    return {
+      id,
+      recordingId: 7,
+      userId,
+      name: userId,
+      startedAt: DAY + startedAt,
+      endedAt: DAY + endedAt,
+      space,
+      type: 'audio/webm',
+      byteSize: 1,
+    };
   }
 
   async function open(id: number, stops: number[]): Promise<void> {
-    events.set(stops.map((t) => ({ t })));
+    events.set(stops.map((t) => ({ at: DAY + t, t })));
     cursor.set(0);
     recordingId.set(id);
     TestBed.tick();
@@ -112,7 +128,7 @@ describe('ReplayVoicePlayerService', () => {
   beforeEach(() => {
     localStorage.removeItem(STORAGE_KEYS.replayVoiceMix);
     recordingId = signal<number | null>(null);
-    events = signal<{ t: number }[]>([]);
+    events = signal<{ at: number; t: number }[]>([]);
     cursor = signal(-1);
     board = signal(true);
     hidden = new Set();

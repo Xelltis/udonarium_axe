@@ -62,7 +62,7 @@ export class ReplayVideoSettingsService {
       readingSpeed: this.readingSpeed(),
       tabs: null,
       withOpening: this.withOpening(),
-      ...(voices ? { heardMsOf: (fromT: number, toT: number) => voices.heardMsOf(fromT, toT) } : {}),
+      ...(voices ? { heardMsOf: (fromAt: number, toAt: number) => voices.heardMsOf(fromAt, toAt) } : {}),
     };
   }
 }

@@ -23,14 +23,14 @@ export function makeReplayVideoVoices(
 ): ReplayVideoVoices {
   const sorted = [...pieces].sort((a, b) => a.startedAt - b.startedAt || a.id - b.id);
   const longest = Math.max(0, ...sorted.map((piece) => piece.endedAt - piece.startedAt));
-  const between = (fromT: number, toT: number): readonly ReplayVoicePiece[] => {
-    const first = firstStartingFrom(sorted, fromT - longest);
-    const last = firstStartingFrom(sorted, toT);
+  const between = (fromAt: number, toAt: number): readonly ReplayVoicePiece[] => {
+    const first = firstStartingFrom(sorted, fromAt - longest);
+    const last = firstStartingFrom(sorted, toAt);
     return sorted.slice(first, last);
   };
   return {
     recordingId,
-    heardMsOf: (fromT, toT) => planReplayVoices(between(fromT, toT), fromT, toT, REPLAY_QUIET_CAP_MS).lengthMs,
+    heardMsOf: (fromAt, toAt) => planReplayVoices(between(fromAt, toAt), fromAt, toAt, REPLAY_QUIET_CAP_MS).lengthMs,
     cuesOf: (spans) => replayVoiceCuesOf(spans, between, REPLAY_QUIET_CAP_MS, REPLAY_VIDEO_VOICE_GAIN),
     mixing: {
       read: async (pieceId) => {

@@ -70,7 +70,7 @@ export interface ReplayVideoProductionInput {
   /** Told whenever a picture becomes ready, so a preview can draw again. */
   onImageLoaded?: () => void;
   /** At the day's own pace, how long the voices that go in take between two moments of the day. */
-  heardMsOf?: (fromT: number, toT: number) => number;
+  heardMsOf?: (fromAt: number, toAt: number) => number;
   /** The timeline already laid out, as a worker is handed it; laid out afresh when absent. */
   timeline?: ReplayVideoTimeline;
   /**

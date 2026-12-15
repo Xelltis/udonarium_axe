@@ -95,9 +95,10 @@ export interface ReplayVideoTimelineOptions {
   /**
    * In the recorded pacing, how long the voices heard between two moments of the day take as they
    * are laid out, in milliseconds: a stretch of the video is held at least as long as the voices of
-   * the moments it carries. No voice is held for when absent.
+   * the moments it carries. The moments are given as events are stamped `at` with. No voice is held
+   * for when absent.
    */
-  heardMsOf?: (fromT: number, toT: number) => number;
+  heardMsOf?: (fromAt: number, toAt: number) => number;
   /** The chat tabs whose lines are shown. Every tab when absent. */
   tabs?: ReadonlySet<string> | null;
   /** A card to open the video with, such as the name of the room and the day. */
@@ -271,14 +272,15 @@ export type ReplayVideoSegment =
   | ReplayBoardSegment;
 
 /**
- * The moments of the day whose voices a stretch of the video carries, from where it starts: the
- * stretches follow one another without a gap, the first from the first event and the last to the
- * end, so each voice is heard in one of them.
+ * The moments of the day whose voices a stretch of the video carries, from where it starts, as
+ * events are stamped `at` with: the clock the voices are timed on. The stretches follow one another
+ * without a gap, the first from the first event and the last to the end, so each voice is heard in
+ * one of them.
  */
 export interface ReplayHeardSpan {
   readonly startMs: number;
-  readonly fromT: number;
-  readonly toT: number;
+  readonly fromAt: number;
+  readonly toAt: number;
 }
 
 export interface ReplayVideoTimeline {
@@ -380,7 +382,7 @@ class TimelineBuilder {
     this.pacing = options.pacing ?? ReplayVideoPacing.Reading;
     this.speed = options.readingSpeed ?? 1;
     this.quietCapMs = options.quietCapMs ?? REPLAY_QUIET_CAP_MS;
-    this.heardUntil = events[0]?.t ?? 0;
+    this.heardUntil = events[0]?.at ?? 0;
   }
 
   build(): ReplayVideoTimeline {
@@ -858,12 +860,12 @@ class TimelineBuilder {
   private holdHeard(next: ReplayEvent | undefined): number {
     const heardMsOf = this.options.heardMsOf;
     if (!heardMsOf || this.pacing !== ReplayVideoPacing.Recorded) return 0;
-    const fromT = this.heardUntil;
-    const toT = next ? next.t : Number.POSITIVE_INFINITY;
-    if (!(toT > fromT)) return 0;
-    this.heard.push({ startMs: this.cursorMs, fromT, toT });
-    this.heardUntil = toT;
-    return heardMsOf(fromT, toT);
+    const fromAt = this.heardUntil;
+    const toAt = next ? next.at : Number.POSITIVE_INFINITY;
+    if (!(toAt > fromAt)) return 0;
+    this.heard.push({ startMs: this.cursorMs, fromAt, toAt });
+    this.heardUntil = toAt;
+    return heardMsOf(fromAt, toAt);
   }
 }
 

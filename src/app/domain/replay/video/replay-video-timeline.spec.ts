@@ -606,12 +606,13 @@ describe('laying a recording out as a video', () => {
     });
 
     it('holds each stretch as long as the voices of the moments of the day it carries, at the day’s own pace', () => {
-      const first = { ...say('やあ'), t: 1_000 };
-      const second = { ...say('どうも'), t: 61_000 };
+      const day = 1_765_000_000_000;
+      const first = { ...say('やあ'), at: day + 1_000, t: 1_000 };
+      const second = { ...say('どうも'), at: day + 61_000, t: 61_000 };
       const asked: [number, number][] = [];
-      const heardMsOf = (fromT: number, toT: number) => {
-        asked.push([fromT, toT]);
-        return fromT === 1_000 ? 20_000 : 12_000;
+      const heardMsOf = (fromAt: number, toAt: number) => {
+        asked.push([fromAt, toAt]);
+        return fromAt === day + 1_000 ? 20_000 : 12_000;
       };
       const timeline = buildReplayVideoTimeline(
         [first, second],
@@ -619,13 +620,13 @@ describe('laying a recording out as a video', () => {
       );
 
       expect(asked).toEqual([
-        [1_000, 61_000],
-        [61_000, Number.POSITIVE_INFINITY],
+        [day + 1_000, day + 61_000],
+        [day + 61_000, Number.POSITIVE_INFINITY],
       ]);
       expect(timeline.segments.map((segment) => segment.durationMs)).toEqual([20_000, 12_000]);
       expect(timeline.heard).toEqual([
-        { startMs: 0, fromT: 1_000, toT: 61_000 },
-        { startMs: 20_000, fromT: 61_000, toT: Number.POSITIVE_INFINITY },
+        { startMs: 0, fromAt: day + 1_000, toAt: day + 61_000 },
+        { startMs: 20_000, fromAt: day + 61_000, toAt: Number.POSITIVE_INFINITY },
       ]);
     });
 

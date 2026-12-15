@@ -11,8 +11,11 @@ import type { ReplayHeardSpan } from '@axe/domain/replay/video/replay-video-time
 export interface ReplayVideoVoices {
   /** The recording the voices are of. */
   readonly recordingId: number;
-  /** How long the voices heard between two moments of the day take as they are laid out, in milliseconds. */
-  heardMsOf(fromT: number, toT: number): number;
+  /**
+   * How long the voices heard between two moments of the day take as they are laid out, in
+   * milliseconds; the moments are given as the recording's events are stamped `at` with.
+   */
+  heardMsOf(fromAt: number, toAt: number): number;
   /** The voices placed on the video's clock, given the moments of the day each stretch of it carries. */
   cuesOf(spans: readonly ReplayHeardSpan[]): ReplayVoiceCue[];
   readonly mixing: ReplayVoiceMixing;

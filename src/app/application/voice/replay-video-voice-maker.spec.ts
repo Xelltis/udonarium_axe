@@ -39,8 +39,8 @@ describe('makeReplayVideoVoices', () => {
     );
 
     const cues = voices.cuesOf([
-      { startMs: 0, fromT: 0, toT: 2_000 },
-      { startMs: 5_000, fromT: 2_000, toT: 20_000 },
+      { startMs: 0, fromAt: 0, toAt: 2_000 },
+      { startMs: 5_000, fromAt: 2_000, toAt: 20_000 },
     ]);
 
     expect(cues).toEqual([

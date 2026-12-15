@@ -15,7 +15,10 @@ export interface ReplayVoicePieceInput {
   readonly userId: string;
   /** The name the speaker went by as the piece was taken down. */
   readonly name: string;
-  /** When its sound began and ended, in milliseconds on the clock the recording's events are timed by. */
+  /**
+   * When its sound began and ended, in milliseconds on the clock the recording's events are stamped
+   * `at` with, never the `t` counted from the recording's start.
+   */
   readonly startedAt: number;
   readonly endedAt: number;
   /** The space the room's call rang in as the piece was taken down, empty for none. */

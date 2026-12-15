@@ -68,15 +68,15 @@ describe('replayVoiceCuesOf', () => {
   it('places the voices of each stretch of a video from where it starts, in the space they rang in', () => {
     const spans = [span(1, 1_000, 3_000, 'a', 'cave'), span(2, 12_000, 13_000, 'b')];
     const asked: [number, number][] = [];
-    const piecesOf = (fromT: number, toT: number) => {
-      asked.push([fromT, toT]);
+    const piecesOf = (fromAt: number, toAt: number) => {
+      asked.push([fromAt, toAt]);
       return spans;
     };
 
     const cues = replayVoiceCuesOf(
       [
-        { startMs: 0, fromT: 0, toT: 2_000 },
-        { startMs: 5_000, fromT: 2_000, toT: 20_000 },
+        { startMs: 0, fromAt: 0, toAt: 2_000 },
+        { startMs: 5_000, fromAt: 2_000, toAt: 20_000 },
       ],
       piecesOf,
       1_000,
