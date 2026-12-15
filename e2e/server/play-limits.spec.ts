@@ -8,6 +8,7 @@ import {
   openPanel,
   openTableContextMenu,
   pointerOff,
+  revealMenuEntry,
   rightClickAt,
   rightClickPiece,
   spotOnPiece,
@@ -55,6 +56,19 @@ async function seesOn(page: Page, limits: readonly Limit[]): Promise<void> {
   await closePanels(page);
 }
 
+/**
+ * As the game master, shows a piece to everyone from its menu, as one the master makes starts kept from
+ * the players.
+ */
+async function showToEveryone(page: Page, identifier: string): Promise<void> {
+  await settled(page, identifier);
+  await rightClickPiece(page.locator(`game-character[data-object-id="${identifier}"]`));
+  const menu = page.locator('context-menu');
+  await (await revealMenuEntry(page, menu, '公開範囲', true)).hover();
+  await menu.getByText('全員', { exact: true }).click();
+  await pointerOff(page);
+}
+
 test.describe('the limits a game master puts on the players of a room', () => {
   let seats: Seat[] = [];
 
@@ -77,6 +91,7 @@ test.describe('the limits a game master puts on the players of a room', () => {
     const before = await idsOf(gm.page, 'game-character');
     await createCharacter(gm.page);
     const made = await madeSince(gm.page, 'game-character', before);
+    await showToEveryone(gm.page, made);
     await turnOn(gm.page, ['plOwnPiecesOnly']);
     await seesOn(pl.page, ['plOwnPiecesOnly']);
 
@@ -89,8 +104,9 @@ test.describe('the limits a game master puts on the players of a room', () => {
     await expect(menu.getByText('詳細を表示', { exact: true })).toBeVisible({ timeout: 7000 });
     await expect(menu.getByText('表示と扱い', { exact: true })).toHaveCount(0);
     await expect(menu.getByText('バフ・演出', { exact: true })).toHaveCount(0);
-    await pointerOff(pl.page);
+    await pl.page.mouse.click(5, 400);
     await expect(menu).toHaveCount(0, { timeout: 5000 });
+    await pointerOff(pl.page);
 
     const at = await boxesOf(pl.page, made);
     const from = await spotOnPiece(piece);
