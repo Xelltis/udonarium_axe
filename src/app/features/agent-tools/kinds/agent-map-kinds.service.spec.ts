@@ -783,6 +783,30 @@ describe('AgentMapKinds', () => {
       ]);
     });
 
+    it('writes how a switch changes the turn order, reading a word it does not know as the first', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const actions = [
+        { kind: 'turn', move: 'add', who: 'made', target: { identifier: '', name: '' }, delayMs: 0 },
+        { kind: 'turn', move: 'add', who: 'target', target: { identifier: 'goblin-1', name: 'ゴブリン' }, delayMs: 0 },
+        { kind: 'turn', move: 'round', who: 'made', target: { identifier: '', name: '' }, delayMs: 0 },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: { actions: [{ kind: 'turn', move: 'skip', who: 'everyone' }] },
+      }) as { actions: Record<string, unknown>[] };
+      expect(changed.actions.map((action) => [action['move'], action['who']])).toEqual([['add', 'made']]);
+    });
+
     it('refuses an action a press does not do, a fork written too deep, and more actions than a switch does, writing nothing', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');
       table.appendChild(lever);

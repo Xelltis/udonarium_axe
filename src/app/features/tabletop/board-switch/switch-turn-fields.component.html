@@ -1,0 +1,30 @@
+<select
+  switchChoice
+  data-testid="switch-action-turn-move"
+  [keys]="moves"
+  keyLabelPrefix="feature.boardSwitch.turnMove."
+  [value]="action().move"
+  (picked)="setMove($event)"
+></select>
+@if (action().move === 'add') {
+  <select
+    switchChoice
+    data-testid="switch-action-turn-who"
+    [keys]="whos"
+    keyLabelPrefix="feature.boardSwitch.turnWho."
+    [value]="action().who"
+    (picked)="setWho($event)"
+  ></select>
+  @if (action().who === 'target') {
+    <select
+      switchChoice
+      data-testid="switch-action-target"
+      [choices]="pieces()"
+      [missingName]="action().target.name"
+      [blankLabel]="'feature.boardSwitch.unchosen' | transloco"
+      [value]="action().target.identifier"
+      (picked)="setTarget($event)"
+    ></select>
+  }
+}
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.turnHint' | transloco }}</p>

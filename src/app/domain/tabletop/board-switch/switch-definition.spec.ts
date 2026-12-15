@@ -341,6 +341,7 @@ describe('the kinds a switch is written with', () => {
     expect(isWorkingSwitchKind('timer')).toBe(false);
     expect(isWorkingSwitchKind('clock')).toBe(true);
     expect(isWorkingSwitchKind('focus')).toBe(true);
+    expect(isWorkingSwitchKind('turn')).toBe(true);
     expect(isWorkingSwitchKind('unknown')).toBe(false);
   });
 

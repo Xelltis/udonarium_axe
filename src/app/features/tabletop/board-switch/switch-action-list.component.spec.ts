@@ -179,6 +179,24 @@ describe('SwitchActionListComponent', () => {
     ]);
   });
 
+  it('offers a turn action only the pieces standing on the table, and writes the one picked', () => {
+    goblinAt('table');
+    CardStack.create('宝の山');
+    const turn = { ...newSwitchAction('turn'), move: 'add', who: 'target' } as SwitchAction;
+    render([turn]);
+    const seen: SwitchAction[][] = [];
+    fixture.componentInstance.actionsChange.subscribe((actions) => seen.push(actions));
+
+    expect(offered().slice(1)).toEqual(['ゴブリン（キャラクター）']);
+
+    const target = fixture.nativeElement.querySelector('[data-testid="switch-action-target"]') as HTMLSelectElement;
+    const goblin = Array.from(target.options).find((option) => option.textContent?.includes('ゴブリン'))!;
+    target.value = goblin.value;
+    target.dispatchEvent(new Event('change'));
+
+    expect(seen).toEqual([[{ ...turn, target: { identifier: goblin.value, name: 'ゴブリン（キャラクター）' } }]]);
+  });
+
   describe('a door action', () => {
     function doorOn(parent: GameTable, col: number, row: number, name: string): Terrain {
       const door = Terrain.create(name, 1, 1, 2, 'wall.png', 'floor.png');

@@ -121,6 +121,19 @@ describe('TurnOrderService', () => {
       expect(askedToLeaveBehind).not.toHaveBeenCalled();
     });
 
+    it('moves the round all the same for a switch the master set up, asking nothing of the presser', async () => {
+      beSeat(PeerRole.Guest);
+
+      service.next({ trusted: true });
+      service.next({ trusted: true });
+      expect(turnState.round).toBe(1);
+      expect(turnState.currentIdentifier).toBe(chars[0].identifier);
+
+      await service.advanceRound({ ask: false, trusted: true });
+      expect(turnState.round).toBe(2);
+      expect(askedToLeaveBehind).not.toHaveBeenCalled();
+    });
+
     it('says nothing to the table in its name', () => {
       beSeat(PeerRole.Player);
       service.next();

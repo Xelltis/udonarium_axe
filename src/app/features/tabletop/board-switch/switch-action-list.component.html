@@ -307,6 +307,8 @@
           [targets]="targetsFor('focus')"
           (actionChange)="replace(index, $event)"
         />
+      } @else if (action.kind === 'turn') {
+        <switch-turn-fields [action]="action" [pieces]="tablePieces()" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'branch') {
         <switch-test-fields [test]="action.test" (testChange)="setTest(index, $event)" />
         <div

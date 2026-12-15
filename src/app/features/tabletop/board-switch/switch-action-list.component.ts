@@ -65,6 +65,7 @@ import { SwitchHandoutFieldsComponent } from '@axe/features/tabletop/board-switc
 import { SwitchMoveFieldsComponent } from '@axe/features/tabletop/board-switch/switch-move-fields.component';
 import { SwitchOtherFieldsComponent } from '@axe/features/tabletop/board-switch/switch-other-fields.component';
 import { SwitchTestFieldsComponent } from '@axe/features/tabletop/board-switch/switch-test-fields.component';
+import { SwitchTurnFieldsComponent } from '@axe/features/tabletop/board-switch/switch-turn-fields.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -87,6 +88,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     SwitchChoiceSelectComponent,
     SwitchClockFieldsComponent,
     SwitchFocusFieldsComponent,
+    SwitchTurnFieldsComponent,
     SwitchDealFieldsComponent,
     SwitchFlagFieldsComponent,
     SwitchHandoutFieldsComponent,
@@ -180,6 +182,14 @@ export class SwitchActionListComponent {
     if (kind === 'door') return this.doorChoices();
     return kind === 'reveal' ? this.concealedChoices() : this.concealableChoices();
   }
+
+  /** The pieces standing on the table being looked at, which a switch can put in the turn order. */
+  protected readonly tablePieces = computed<SwitchChoice[]>(() =>
+    this.concealment
+      .concealable()
+      .filter((object) => object instanceof GameCharacter)
+      .map((piece) => ({ value: piece.identifier, name: this.labelOf(piece) }))
+  );
 
   /** The decks standing on the table being looked at, which a switch can deal from. */
   protected readonly decks = computed<SwitchChoice[]>(() =>

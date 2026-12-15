@@ -437,10 +437,11 @@ export class TurnOrderService {
    *
    * Once nobody is waiting the round ends. With buff countdown on, buffs run out at each turn's
    * start and end and at the round's end. Each step is announced in the first chat tab, and each is
-   * recorded so it can be undone. Does nothing for a reader who may not take turns.
+   * recorded so it can be undone. Does nothing for a reader who may not take turns, but for a switch
+   * the master set up, which does it for whoever pressed it, `trusted`.
    */
-  next(): void {
-    if (!this.canTakeTurns) return;
+  next(options: { readonly trusted?: boolean } = {}): void {
+    if (!this.canTakeTurns && !options.trusted) return;
     this.press(roundNext);
   }
 
@@ -492,10 +493,11 @@ export class TurnOrderService {
    * A round pressed on while pieces are still waiting takes their turn away without ever
    * showing it happening, so the ones being left behind are named and the press has to be
    * made a second time. Asked not to ask, as by an AI that has weighed the waiting pieces itself
-   * and has nobody at the screen to answer, it moves the round on at once.
+   * and has nobody at the screen to answer, it moves the round on at once. A switch the master set up
+   * does so for whoever pressed it, `trusted`.
    */
-  async advanceRound(options: { readonly ask?: boolean } = {}): Promise<void> {
-    if (!this.canTakeTurns) return;
+  async advanceRound(options: { readonly ask?: boolean; readonly trusted?: boolean } = {}): Promise<void> {
+    if (!this.canTakeTurns && !options.trusted) return;
     if (options.ask !== false && !(await this.mayLeaveTheseBehind())) return;
     this.press(roundAdvance);
   }

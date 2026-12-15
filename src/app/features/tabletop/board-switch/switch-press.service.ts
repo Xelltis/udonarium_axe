@@ -130,6 +130,8 @@ interface PressContext {
   character: GameCharacter | null;
   /** The switches this press has set going so far, the one pressed first, in the order they went. */
   chain: readonly string[];
+  /** The pieces this press has set down so far, which a later action may put in the turn order. */
+  made: GameCharacter[];
 }
 
 /**
@@ -313,6 +315,7 @@ export class SwitchPressService {
       tab: this.macro.currentTab(definition.tab),
       character,
       chain: [...chain, key],
+      made: [],
     };
     try {
       await this.runList(goingOff ? definition.offActions : definition.actions, context);
@@ -594,6 +597,9 @@ export class SwitchPressService {
       case 'focus':
         this.tableActions.focus(action, this.tablePress(context));
         return;
+      case 'turn':
+        await this.roomActions.turn(action, context.character, context.made);
+        return;
       case 'unknown':
         return;
     }
@@ -705,7 +711,8 @@ export class SwitchPressService {
    * Sets down copies of a piece round the switch, or round the presser's piece, nearest first.
    *
    * Ground something is already standing on is passed over, and a copy that finds no room within
-   * reach is not made at all rather than piled onto somebody. The piece copied stays where it is.
+   * reach is not made at all rather than piled onto somebody. The piece copied stays where it is. The
+   * copies set down are kept with the press, for a later action of it to put in the turn order.
    *
    * Each copy is stood on the table as soon as it is made. A copy starts wherever the template is,
    * which is usually the graveyard, and the numbering a copy is named by passes over the graveyard,
@@ -732,6 +739,7 @@ export class SwitchPressService {
       copyPartsAlong(template, spot.character);
     }
     for (const copy of copies) if (!placed.has(copy)) copy.destroy();
+    context.made.push(...placed);
   }
 
   /** The cell copies gather round: the middle of what the switch sits on, or the presser's piece. */

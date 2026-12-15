@@ -23,7 +23,7 @@ describe('the headings actions are added under', () => {
     expect(top).toEqual(
       expect.arrayContaining(['say', 'handout', 'move', 'deal', 'area', 'switch', 'flag', 'branch', 'choice', 'random'])
     );
-    expect(top).not.toContain('turn');
+    expect(top).toContain('turn');
     expect(top).not.toContain('timer');
     expect(switchActionGroupsAt(MAX_SWITCH_DEPTH - 1).flatMap((group) => group.kinds)).toContain('branch');
     expect(deepest.map((group) => group.key)).not.toContain('fork');

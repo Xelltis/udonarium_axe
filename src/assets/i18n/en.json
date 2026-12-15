@@ -7312,7 +7312,8 @@
         "deal": "Deal cards",
         "handout": "Handout",
         "clock": "Story time",
-        "focus": "Bring the view"
+        "focus": "Bring the view",
+        "turn": "Turns"
       },
       "delay": "Wait (s)",
       "moveUp": "Move up",
@@ -7592,7 +7593,18 @@
         "cell": "To a cell",
         "thing": "To a chosen thing"
       },
-      "focusHint": "Moves the whole room's view there, and makes a piece flash for a moment. The view stays put for anyone who turned off “Move the view when the GM calls” under “Display” in the menu, anyone in first-person view, and anyone in the middle of something. A piece someone cannot see, or a thing put out of sight, is not gone to."
+      "focusHint": "Moves the whole room's view there, and makes a piece flash for a moment. The view stays put for anyone who turned off “Move the view when the GM calls” under “Display” in the menu, anyone in first-person view, and anyone in the middle of something. A piece someone cannot see, or a thing put out of sight, is not gone to.",
+      "turnMove": {
+        "add": "Put in the turn order",
+        "round": "Move the round on",
+        "next": "Pass the turn on"
+      },
+      "turnWho": {
+        "made": "Pieces this press set down",
+        "presser": "The presser's piece",
+        "target": "A chosen piece"
+      },
+      "turnHint": "Clears “Takes no turn” to put pieces in the turn order, where the order's sorting puts them. The pieces this press set down are those an earlier “Call up pieces” in the same list set down. Moving the round on asks the presser nothing, even with pieces yet to move. A piece out of sight or off the table is not put in."
     },
     "soundSettings": {
       "ownHeading": "Your volume",

@@ -31,6 +31,7 @@ import { BoardScene } from '@axe/domain/scene/board-scene';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import {
   defaultSwitchDefinition,
+  newSwitchAction,
   SwitchAction,
   SwitchDefinition,
   SwitchDoorMove,
@@ -1026,6 +1027,41 @@ describe('SwitchPressService', () => {
       expect(Math.abs(called.location.x / GRID - 1)).toBeLessThanOrEqual(1);
       expect(Math.abs(called.location.y / GRID - 1)).toBeLessThanOrEqual(1);
     });
+
+    it('puts the copies the same press called up in the turn order, and no other piece of the name', async () => {
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      goblin.location = { name: 'graveyard', x: 0, y: 0 } as never;
+      goblin.noTurn = true;
+      vi.spyOn(goblin, 'clone').mockImplementation(() => {
+        const copy = GameCharacter.create(goblin.name, goblin.size, '');
+        copy.noTurn = goblin.noTurn;
+        return copy;
+      });
+      const waiting = GameCharacter.create('ゴブリン', 1, '');
+      waiting.location = { name: 'table', x: 0, y: 0 } as never;
+      waiting.noTurn = true;
+
+      await presses.press(
+        chestAt(5, 5, {
+          actions: [
+            {
+              kind: 'spawn',
+              target: { identifier: goblin.identifier, name: 'ゴブリン' },
+              count: 3,
+              place: 'host',
+              delayMs: 0,
+              extra: {},
+            },
+            { ...newSwitchAction('turn'), who: 'made' },
+          ],
+        })
+      );
+
+      const called = onTable('ゴブリン').filter((piece) => piece !== waiting);
+      expect(called.map((piece) => piece.noTurn)).toEqual([false, false, false]);
+      expect(waiting.noTurn).toBe(true);
+      expect(goblin.noTurn).toBe(true);
+    });
   });
 
   describe('turning the table', () => {
@@ -1233,6 +1269,16 @@ describe('SwitchPressService', () => {
       expect(await presses.press(switchWith({ actions: [clock] }))).toBe('pressed');
 
       expect(setClock).toHaveBeenCalledWith(clock);
+    });
+
+    it("changes the turn order as the switch says, knowing the presser's piece and that nothing was called up", async () => {
+      const turn = vi.spyOn(TestBed.inject(SwitchRoomActionsService), 'turn').mockResolvedValue();
+      const hero = speakAs(1, 1);
+      const round = { ...newSwitchAction('turn'), move: 'round' as const };
+
+      expect(await presses.press(switchWith({ actions: [round] }))).toBe('pressed');
+
+      expect(turn).toHaveBeenCalledWith(round, hero, []);
     });
   });
 
