@@ -184,6 +184,51 @@ test.describe('switches', () => {
     await expect.poll(takenAt).toBe(id);
   });
 
+  test('sets out copies of a piece put out of sight each time a player presses, the piece itself staying hidden', async ({
+    page,
+  }) => {
+    await waitAppReady(page);
+    await putAwayTutorial(page);
+    await becomeRole(page, 'GM');
+    const pieces = page.locator('game-character');
+    const before = await pieces.evaluateAll((all) => all.map((piece) => piece.getAttribute('data-object-id')));
+    await (await openTableContextMenu(page, await cellSpot(page, 24.5, 10.5))).getByText('キャラクターを作成').click();
+    await expect(pieces).toHaveCount(before.length + 1, { timeout: 10000 });
+    const hidden = await pieces.evaluateAll(
+      (all, known) => all.map((piece) => piece.getAttribute('data-object-id')).find((id) => !known.includes(id))!,
+      before
+    );
+    await rightClickPiece(page.locator(`game-character[data-object-id="${hidden}"]`));
+    await (await revealMenuEntry(page, page.locator('context-menu'), '伏せる（スイッチで見せる）', true)).click();
+    await expect(pieces).toHaveCount(before.length);
+
+    await (
+      await revealMenuEntry(page, await openTableContextMenu(page, await cellSpot(page, 26, 10)), '地形を作成')
+    ).click();
+    await expect(page.locator('terrain')).toHaveCount(1, { timeout: 10000 });
+    await terrainMenu(page, '固定する');
+    await terrainMenu(page, '地形全体にスイッチを設定');
+    const editor = page.getByTestId('board-switch-editor');
+    await editor.getByTestId('board-switch-label').fill('召喚の箱');
+    await editor.getByTestId('switch-action-add').click();
+    await editor.getByTestId('switch-action-add-reveal').click();
+    await editor.getByTestId('switch-action-target').selectOption(hidden);
+    await editor.getByTestId('switch-action-copy').check();
+    await editor.getByTestId('switch-action-copy-count').fill('2');
+    await editor.getByTestId('switch-action-copy-count').dispatchEvent('change');
+    await expect(editor.getByTestId('switch-action-copy-place')).toHaveValue('origin');
+    await closePanel(page, 'スイッチ - ');
+
+    await becomeRole(page, 'PL');
+    await press(page);
+    await expect(pieces).toHaveCount(before.length + 2, { timeout: 10000 });
+    await expect(async () => {
+      if ((await pieces.count()) === before.length + 2) await press(page);
+      await expect(pieces).toHaveCount(before.length + 4, { timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+    await expect(page.locator(`game-character[data-object-id="${hidden}"]`)).toHaveCount(0);
+  });
+
   test('goes off as a piece is put down on a block set to go off as a walk ends on it', async ({ page }) => {
     await setUpChest(page, { col: 26, row: 10 }, 'stop');
     const pieces = page.locator('game-character');

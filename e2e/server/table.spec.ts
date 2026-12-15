@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { markTarget, openTableContextMenu, revealMenuEntry, sendMenuEvent, speakAs } from '../helpers';
+import { markTarget, openTableContextMenu, revealMenuEntry, rightClickPiece, sendMenuEvent, speakAs } from '../helpers';
 import { chatTabText, createRoom, expect, joinRoom, leaveAll, openSeat, say, test, uniqueName } from './room-server';
 
 // What happens on the table of a room on the room server: dice the server rolls, and what it keeps
@@ -159,6 +159,66 @@ test.describe('the table on the room server', () => {
 
     await expect(gm.page.locator('card')).toHaveCount(1, { timeout: 10_000 });
     await expect(pl.page.locator('card')).toHaveCount(1, { timeout: 15_000 });
+    await leaveAll(gm, pl);
+  });
+
+  test('a player pressing a switch sets out copies of a piece the GM put out of sight, the piece staying hidden', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const room = uniqueName('写しの卓');
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+    const gmPieces = gm.page.locator('game-character');
+    const plPieces = pl.page.locator('game-character');
+    const before = await gmPieces.evaluateAll((all) => all.map((piece) => piece.getAttribute('data-object-id')));
+    await expect(plPieces).toHaveCount(before.length, { timeout: 15_000 });
+
+    await (await openTableContextMenu(gm.page)).getByText('キャラクターを作成').click();
+    await expect(gmPieces).toHaveCount(before.length + 1, { timeout: 10_000 });
+    const hidden = await gmPieces.evaluateAll(
+      (all, known) => all.map((piece) => piece.getAttribute('data-object-id')).find((id) => !known.includes(id))!,
+      before
+    );
+    await rightClickPiece(gm.page.locator(`game-character[data-object-id="${hidden}"]`));
+    await (await revealMenuEntry(gm.page, gm.page.locator('context-menu'), '伏せる（スイッチで見せる）', true)).click();
+    await expect(gmPieces).toHaveCount(before.length);
+    await expect(plPieces).toHaveCount(before.length, { timeout: 15_000 });
+
+    const terrainMenu = async (item: string) => {
+      await rightClickPiece(gm.page.locator('terrain').last());
+      await gm.page.locator('context-menu li').filter({ hasText: item }).first().click();
+    };
+    const tableMenu = await openTableContextMenu(gm.page);
+    await (await revealMenuEntry(gm.page, tableMenu, '地形を作成')).click();
+    await expect(gm.page.locator('terrain')).toHaveCount(1, { timeout: 10_000 });
+    await terrainMenu('固定する');
+    await terrainMenu('地形全体にスイッチを設定');
+    const editor = gm.page.getByTestId('board-switch-editor');
+    await editor.getByTestId('board-switch-label').fill('召喚の箱');
+    await editor.getByTestId('switch-action-add').click();
+    await editor.getByTestId('switch-action-add-reveal').click();
+    await editor.getByTestId('switch-action-target').selectOption(hidden);
+    await editor.getByTestId('switch-action-copy').check();
+    await editor.getByTestId('switch-action-copy-count').fill('2');
+    await editor.getByTestId('switch-action-copy-count').dispatchEvent('change');
+    await expect(pl.page.locator('[data-switch-host]')).toHaveCount(1, { timeout: 15_000 });
+
+    const host = pl.page.locator('[data-switch-host]');
+    await expect(async () => {
+      if ((await plPieces.count()) === before.length) {
+        await host.dispatchEvent('pointerdown', { clientX: 10, clientY: 10 });
+        await host.dispatchEvent('click', { clientX: 10, clientY: 10 });
+      }
+      await expect(plPieces).toHaveCount(before.length + 2, { timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
+
+    await expect(gmPieces).toHaveCount(before.length + 2, { timeout: 15_000 });
+    await expect(plPieces).toHaveCount(before.length + 2);
+    await expect(pl.page.locator(`game-character[data-object-id="${hidden}"]`)).toHaveCount(0);
+    await expect(gm.page.locator(`game-character[data-object-id="${hidden}"]`)).toHaveCount(0);
     await leaveAll(gm, pl);
   });
 });
