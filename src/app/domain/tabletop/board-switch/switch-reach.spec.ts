@@ -1,4 +1,4 @@
-import { cellsOfRect, stepsToReach } from '@axe/domain/tabletop/board-switch/switch-reach';
+import { cellsOfRect, stepsToReach, stepsWithin } from '@axe/domain/tabletop/board-switch/switch-reach';
 import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 
@@ -34,5 +34,22 @@ describe('how far a switch is', () => {
   it('reaches nothing from off the board, or where there is nothing to reach', () => {
     expect(stepsToReach(square, -1, new Set([3]), 5)).toBeNull();
     expect(stepsToReach(square, 3, new Set(), 5)).toBeNull();
+  });
+
+  it('counts the steps out from some cells as far as asked, each from the nearest of them', () => {
+    const steps = stepsWithin(square, [cellIndexOf(square, 4, 4), cellIndexOf(square, 5, 4)], 2);
+
+    expect(steps.get(cellIndexOf(square, 4, 4))).toBe(0);
+    expect(steps.get(cellIndexOf(square, 6, 5))).toBe(1);
+    expect(steps.get(cellIndexOf(square, 7, 6))).toBe(2);
+    expect(steps.get(cellIndexOf(square, 2, 4))).toBe(2);
+    expect(steps.has(cellIndexOf(square, 8, 4))).toBe(false);
+    expect(stepsWithin(square, [cellIndexOf(square, 4, 4)], 0).size).toBe(1);
+    expect(stepsWithin(square, [-1], 3).size).toBe(0);
+  });
+
+  it('counts a step to each of the six cells round a hex, and to each of the eight round a square', () => {
+    expect(stepsWithin(hex, [cellIndexOf(hex, 5, 5)], 1).size).toBe(7);
+    expect(stepsWithin(square, [cellIndexOf(square, 5, 5)], 1).size).toBe(9);
   });
 });

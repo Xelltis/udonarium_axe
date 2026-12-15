@@ -72,6 +72,10 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { SwitchChoiceService } from '@axe/features/tabletop/board-switch/switch-choice.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
+import {
+  SwitchTableActionsService,
+  SwitchTablePress,
+} from '@axe/features/tabletop/board-switch/switch-table-actions.service';
 
 /** How long a switch stays down after a press, so a double click or an eager finger presses once. */
 export const SWITCH_COOLDOWN_MS = 1500;
@@ -173,6 +177,7 @@ export class SwitchPressService {
   private readonly flags = inject(SwitchFlagService);
   private readonly rolls = inject(RollAnswerService);
   private readonly choices = inject(SwitchChoiceService);
+  private readonly tableActions = inject(SwitchTableActionsService);
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly running = new Set<string>();
@@ -568,9 +573,34 @@ export class SwitchPressService {
       case 'choice':
         await this.ask(action, context);
         return;
+      case 'area':
+        await this.tableActions.strike(action, this.tablePress(context));
+        return;
+      case 'move':
+        this.tableActions.move(action, this.tablePress(context));
+        return;
+      case 'deal':
+        this.tableActions.deal(action, this.tablePress(context));
+        return;
+      case 'handout':
+        this.tableActions.showHandout(action, this.tablePress(context));
+        return;
       case 'unknown':
         return;
     }
+  }
+
+  /** What the actions that work on the table and its pieces are told of a press. */
+  private tablePress(context: PressContext): SwitchTablePress {
+    return {
+      presser: context.character,
+      hostCells: context.host.cells,
+      grid: this.grid(),
+      tab: context.tab,
+      gameType: context.definition.gameType,
+      presserName: this.presserName(context),
+      switchName: this.hostName(context),
+    };
   }
 
   private async say(text: string, context: PressContext): Promise<void> {

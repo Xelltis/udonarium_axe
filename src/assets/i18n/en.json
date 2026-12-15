@@ -7306,7 +7306,11 @@
         "flag": "Flag",
         "branch": "Branch",
         "choice": "Choice",
-        "random": "Random"
+        "random": "Random",
+        "area": "Area",
+        "move": "Move a thing",
+        "deal": "Deal cards",
+        "handout": "Handout"
       },
       "delay": "Wait (s)",
       "moveUp": "Move up",
@@ -7530,7 +7534,11 @@
         "enter": "When it is stepped on",
         "adjacent": "When a walk ends beside it"
       },
-      "approachHint": "It also goes off when a piece is moved near it by hand, pressed by that piece; how far away and whether it is seen are not asked. A piece carried or called there does not set it off."
+      "approachHint": "It also goes off when a piece is moved near it by hand, pressed by that piece; how far away and whether it is seen are not asked. A piece carried or called there does not set it off.",
+      "dealShort": "{{deck}} ran short: dealt {{dealt}} of {{count}}",
+      "handoutSeen": "{{name}} read “{{title}}”",
+      "handoutEnlarge": "Enlarge the picture",
+      "handoutShrink": "Bring the picture back to its size"
     },
     "soundSettings": {
       "ownHeading": "Your volume",

@@ -55,3 +55,30 @@ export function stepsToReach(
   }
   return null;
 }
+
+/**
+ * How many steps each cell within `limit` steps of some cells lies from the nearest of them, those
+ * cells themselves at nought: counted as {@link stepsToReach} counts them, one cell to a neighbour,
+ * six ways on hexes and eight on squares, with nothing in the way asked about.
+ */
+export function stepsWithin(grid: CellGrid, from: Iterable<number>, limit: number): Map<number, number> {
+  const steps = new Map<number, number>();
+  let edge: number[] = [];
+  for (const cell of from) {
+    if (cell < 0 || steps.has(cell)) continue;
+    steps.set(cell, 0);
+    edge.push(cell);
+  }
+  for (let step = 1; step <= limit && edge.length > 0; step++) {
+    const next: number[] = [];
+    for (const cell of edge) {
+      forEachMoveNeighbour(grid, cell, (neighbour) => {
+        if (steps.has(neighbour)) return;
+        steps.set(neighbour, step);
+        next.push(neighbour);
+      });
+    }
+    edge = next;
+  }
+  return steps;
+}

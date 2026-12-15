@@ -7731,7 +7731,11 @@
         "flag": "플래그",
         "branch": "분기",
         "choice": "선택지",
-        "random": "랜덤"
+        "random": "랜덤",
+        "area": "범위",
+        "move": "물건 옮기기",
+        "deal": "카드 나눠주기",
+        "handout": "자료"
       },
       "delay": "대기 (초)",
       "moveUp": "위로",
@@ -7955,7 +7959,11 @@
         "enter": "밟았을 때",
         "adjacent": "옆에 멈췄을 때"
       },
-      "approachHint": "말을 손으로 움직여 가까이 가져갔을 때도 작동합니다. 누른 사람은 그 말이며, 거리와 시야 조건은 보지 않습니다. 운반·불러오기로 도착했을 때는 작동하지 않습니다."
+      "approachHint": "말을 손으로 움직여 가까이 가져갔을 때도 작동합니다. 누른 사람은 그 말이며, 거리와 시야 조건은 보지 않습니다. 운반·불러오기로 도착했을 때는 작동하지 않습니다.",
+      "dealShort": "{{deck}}의 카드가 모자라 {{count}}장 중 {{dealt}}장만 나눠주었다",
+      "handoutSeen": "{{name}}이(가) 『{{title}}』을(를) 봤다",
+      "handoutEnlarge": "이미지 확대",
+      "handoutShrink": "이미지를 원래 크기로"
     },
     "soundSettings": {
       "ownHeading": "내 음량",

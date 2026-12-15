@@ -52,6 +52,8 @@ const MADE_ONCE: Record<string, string> = {
   'features/room-settings/room-settings-access.service.ts': 'fits the table to the size of the screen',
   'features/tabletop/board-switch/switch-choice.service.ts':
     "puts a switch's question to the presser, whose answer goes only to what the switch does",
+  'features/tabletop/board-switch/switch-handout.service.ts':
+    "shows a switch's note to the presser, which holds nothing a window shows",
   'features/tabletop/create-menu/create-object-menu.service.ts': 'asks what to make, about nothing made yet',
   'features/tabletop/floor-picture/floor-picture-picker.service.ts':
     'asks about the laid picture it changes, going as the picture does, and about nothing for a new one',

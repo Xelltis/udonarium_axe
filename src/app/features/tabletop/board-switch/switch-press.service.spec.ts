@@ -47,6 +47,10 @@ import { TextNote } from '@axe/domain/tabletop/text-note';
 import { SwitchChoiceService } from '@axe/features/tabletop/board-switch/switch-choice.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SWITCH_COOLDOWN_MS, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
+import {
+  SwitchTableActionsService,
+  SwitchTablePress,
+} from '@axe/features/tabletop/board-switch/switch-table-actions.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import type { MockInstance } from 'vitest';
 
@@ -1394,6 +1398,66 @@ describe('SwitchPressService', () => {
       expect(await pressing).toBe('pressed');
       expect(said).toEqual([]);
       expect(open).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('what works on the table and its pieces', () => {
+    it("is handed the presser's piece, the cells under the switch, the table's cells and what to call them", async () => {
+      const onTable = TestBed.inject(SwitchTableActionsService);
+      const handed: [string, SwitchTablePress][] = [];
+      vi.spyOn(onTable, 'strike').mockImplementation(async (_action, press) => {
+        handed.push(['area', press]);
+      });
+      vi.spyOn(onTable, 'move').mockImplementation((_action, press) => handed.push(['move', press]));
+      vi.spyOn(onTable, 'deal').mockImplementation((_action, press) => handed.push(['deal', press]));
+      vi.spyOn(onTable, 'showHandout').mockImplementation((_action, press) => handed.push(['handout', press]));
+      const hero = speakAs(3, 3);
+      const chest = chestAt(3, 4, {
+        gameType: 'SwordWorld2.5',
+        actions: [
+          {
+            kind: 'area',
+            centre: 'host',
+            radius: 1,
+            side: 'all',
+            line: ':HP-1',
+            sharedRoll: false,
+            delayMs: 0,
+            extra: {},
+          },
+          {
+            kind: 'move',
+            target: { identifier: '', name: '' },
+            place: 'keep',
+            col: 0,
+            row: 0,
+            dx: 0,
+            dy: 0,
+            lift: 0,
+            turn: 0,
+            delayMs: 0,
+            extra: {},
+          },
+          { kind: 'deal', deck: { identifier: '', name: '' }, count: 1, to: 'piece', delayMs: 0, extra: {} },
+          { kind: 'handout', title: '', image: { identifier: '', name: '' }, text: '', delayMs: 0, extra: {} },
+        ],
+      });
+
+      expect(await presses.press(chest)).toBe('pressed');
+
+      const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+      expect(handed.map(([kind]) => kind)).toEqual(['area', 'move', 'deal', 'handout']);
+      for (const [, press] of handed) {
+        expect(press).toEqual({
+          presser: hero,
+          hostCells: new Set([cellIndexOf(grid, 3, 4)]),
+          grid,
+          tab,
+          gameType: 'SwordWorld2.5',
+          presserName: '勇者',
+          switchName: '宝箱',
+        });
+      }
     });
   });
 });

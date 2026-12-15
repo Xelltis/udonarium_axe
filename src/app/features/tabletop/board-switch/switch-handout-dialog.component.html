@@ -1,0 +1,32 @@
+<div
+  #sheet
+  tabindex="-1"
+  data-testid="switch-handout-dialog"
+  class="box-border flex max-w-full flex-col gap-3 p-3.5 outline-none"
+  [class]="enlarged() ? 'w-[min(92vw,960px)]' : 'w-100'"
+>
+  @if (imageUrl(); as url) {
+    <button
+      type="button"
+      data-testid="switch-handout-image"
+      class="m-0 block w-full border-0 bg-transparent p-0 hover:shadow-none"
+      [class]="enlarged() ? 'cursor-zoom-out' : 'cursor-zoom-in'"
+      [attr.aria-label]="
+        (enlarged() ? 'feature.boardSwitch.handoutShrink' : 'feature.boardSwitch.handoutEnlarge') | transloco
+      "
+      [attr.aria-pressed]="enlarged()"
+      (click)="toggleSize()"
+    >
+      <img
+        [src]="url"
+        alt=""
+        decoding="sync"
+        class="block w-full object-contain"
+        [class]="enlarged() ? 'max-h-[75vh]' : 'max-h-60'"
+      />
+    </button>
+  }
+  @if (page.text) {
+    <p data-testid="switch-handout-text" class="m-0 text-[14px] break-words whitespace-pre-line">{{ page.text }}</p>
+  }
+</div>

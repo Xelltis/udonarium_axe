@@ -7306,7 +7306,11 @@
         "flag": "フラグ",
         "branch": "分岐",
         "choice": "選択肢",
-        "random": "ランダム"
+        "random": "ランダム",
+        "area": "範囲",
+        "move": "物を動かす",
+        "deal": "カードを配る",
+        "handout": "資料"
       },
       "delay": "待ち（秒）",
       "moveUp": "上へ",
@@ -7530,7 +7534,11 @@
         "enter": "踏んだとき",
         "adjacent": "隣に止まったとき"
       },
-      "approachHint": "コマを手で動かして近づけたときにも動きます。押した人はそのコマで、距離と視界の条件は見ません。運ぶ・呼び出しで着いたときは動きません。"
+      "approachHint": "コマを手で動かして近づけたときにも動きます。押した人はそのコマで、距離と視界の条件は見ません。運ぶ・呼び出しで着いたときは動きません。",
+      "dealShort": "{{deck}}の札が足りず、{{count}}枚のうち{{dealt}}枚だけ配った",
+      "handoutSeen": "{{name}}が『{{title}}』を見た",
+      "handoutEnlarge": "画像を拡大する",
+      "handoutShrink": "画像を元の大きさに戻す"
     },
     "soundSettings": {
       "ownHeading": "自分の音量",
