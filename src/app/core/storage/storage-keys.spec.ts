@@ -67,6 +67,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       recentStamps: 'ui-stamp-recent',
       renderLite: 'ui-render-lite',
       replayPreference: 'axe-replay-preference',
+      replayVoiceMix: 'axe.replay-voice-mix',
       roomSnapshotStopped: 'room-snapshot-stopped',
       serverLogin: 'udonarium-axe.server-login',
       sheetFolded: 'ui-sheet-folded',

@@ -71,7 +71,7 @@ export function readVoiceSettings(text: string | null): VoiceSettings {
     autoGainControl: booleanOr(raw['autoGainControl'], d.autoGainControl),
     speakAs: voiceSpeakAsOf(raw['speakAs']),
     voice: readVoiceEffect(raw['voice']),
-    people: peopleOf(raw['people']),
+    people: readVoicePeople(raw['people']),
   };
 }
 
@@ -80,24 +80,29 @@ export function readVoiceSettings(text: string | null): VoiceSettings {
  * everyone does at first.
  */
 export function writeVoiceSettings(settings: VoiceSettings): string {
-  const people: Record<string, VoicePersonSetting> = {};
-  for (const [userId, person] of Object.entries(settings.people)) {
-    if (!isDefaultPerson(person)) people[userId] = person;
-  }
-  return JSON.stringify({ ...settings, voice: writeVoiceEffect(settings.voice), people });
+  return JSON.stringify({
+    ...settings,
+    voice: writeVoiceEffect(settings.voice),
+    people: writtenVoicePeople(settings.people),
+  });
+}
+
+/** Anything that says how each person sounds, by user id, as the call's settings and the replay's mix do. */
+export interface VoicePeopleHolder {
+  readonly people: Readonly<Record<string, VoicePersonSetting>>;
 }
 
 /** How a person sounds to this reader. */
-export function voicePersonOf(settings: VoiceSettings, userId: string): VoicePersonSetting {
+export function voicePersonOf(settings: VoicePeopleHolder, userId: string): VoicePersonSetting {
   return Object.hasOwn(settings.people, userId) ? settings.people[userId] : DEFAULT_VOICE_PERSON;
 }
 
 /** The settings with one person made to sound another way, the volume kept within its range. */
-export function withVoicePerson(
-  settings: VoiceSettings,
+export function withVoicePerson<T extends VoicePeopleHolder>(
+  settings: T,
   userId: string,
   change: Partial<VoicePersonSetting>
-): VoiceSettings {
+): T {
   const before = voicePersonOf(settings, userId);
   const person: VoicePersonSetting = {
     volume: numberIn(change.volume ?? before.volume, 0, MAX_PERSON_VOLUME, before.volume),
@@ -115,7 +120,19 @@ function isDefaultPerson(person: VoicePersonSetting): boolean {
   return person.volume === DEFAULT_VOICE_PERSON.volume && person.muted === DEFAULT_VOICE_PERSON.muted;
 }
 
-function peopleOf(value: unknown): Record<string, VoicePersonSetting> {
+/** How each person sounds as written down, leaving out each who sounds as everyone does at first. */
+export function writtenVoicePeople(
+  people: Readonly<Record<string, VoicePersonSetting>>
+): Record<string, VoicePersonSetting> {
+  const written: Record<string, VoicePersonSetting> = {};
+  for (const [userId, person] of Object.entries(people)) {
+    if (!isDefaultPerson(person)) written[userId] = person;
+  }
+  return written;
+}
+
+/** How each person sounds as read back: a person written wrongly sounds as everyone does at first. */
+export function readVoicePeople(value: unknown): Record<string, VoicePersonSetting> {
   if (!isPlainObject(value)) return {};
   const people: Record<string, VoicePersonSetting> = {};
   for (const [userId, raw] of Object.entries(value)) {

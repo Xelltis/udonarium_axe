@@ -23,4 +23,6 @@ export class VoiceSlotsService {
   readonly chatVoice = signal<Type<unknown> | null>(null);
   /** Drawn on each chat tab, given its identifier (`tab`): whether the call's transcription goes in it just now. */
   readonly chatTabMark = signal<Type<unknown> | null>(null);
+  /** Drawn under the replay's player: how loud the board's playback sounds, the call's voices in it among the rest. */
+  readonly replaySound = signal<Type<unknown> | null>(null);
 }

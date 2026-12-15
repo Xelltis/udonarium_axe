@@ -5,6 +5,7 @@ import {
   readVoiceSettings,
   voiceGainOf,
   voicePersonOf,
+  type VoiceSettings,
   withVoicePerson,
   writeVoiceSettings,
 } from '@axe/domain/voice/voice-settings';
@@ -31,7 +32,7 @@ describe('the voice settings kept in this browser', () => {
   });
 
   it('reads back what it wrote', () => {
-    const settings = withVoicePerson(
+    const settings = withVoicePerson<VoiceSettings>(
       {
         ...DEFAULT_VOICE_SETTINGS,
         talkMode: 'push',

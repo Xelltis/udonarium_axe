@@ -105,6 +105,13 @@
       "echo": "Echo"
     }
   },
+  "replaySound": {
+    "title": "Playback sound",
+    "music": "BGM & ambience",
+    "effects": "Sound effects",
+    "voices": "Call voices",
+    "hint": "The call's voices play while the recording plays on the board."
+  },
   "trouble": {
     "denied": "The microphone is blocked. Allow this page to use it in the browser's settings.",
     "missing": "No microphone was found.",

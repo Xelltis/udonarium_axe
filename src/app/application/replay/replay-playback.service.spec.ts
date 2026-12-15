@@ -1011,6 +1011,42 @@ describe('ReplayPlaybackService', () => {
     }
   });
 
+  it('keeps each step going as long as what plays along with the recording holds it, where it stands', async () => {
+    const asked: number[] = [];
+    service.holdAutoPlay((index) => {
+      asked.push(index);
+      return index === 0 ? 20_000 : 0;
+    });
+
+    vi.useFakeTimers();
+    try {
+      await service.open(1);
+      service.toggleAutoPlay();
+
+      await vi.advanceTimersByTimeAsync(REPLAY_AUTO_PLAY_MAX_MS + 500);
+      expect(service.cursor()).toBe(0);
+
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(service.cursor()).toBeGreaterThan(0);
+      expect(asked.slice(0, 2)).toEqual([0, 1]);
+
+      service.holdAutoPlay(null);
+    } finally {
+      service.stopAutoPlay();
+      vi.useRealTimers();
+    }
+  });
+
+  it('says where a step forward lands, passing over what this reader is not shown', async () => {
+    const hidden = { ...moveEvent(2, 20, 10), visibility: GM_ONLY_VISIBILITY };
+    library.load.mockResolvedValue({ manifest: null, events: [moveEvent(1, 10, 0), hidden, moveEvent(3, 30, 20)] });
+
+    await service.open(1);
+
+    expect(service.nextStopAfter(0)).toBe(2);
+    expect(service.nextStopAfter(2)).toBe(2);
+  });
+
   it('paces the narration by the length of each line', async () => {
     const playhead: ReplayEvent = {
       seq: 2,

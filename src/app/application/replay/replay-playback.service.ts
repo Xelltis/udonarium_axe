@@ -124,6 +124,8 @@ export class ReplayPlaybackService {
    */
   private appliedBoard: { index: number; snapshots: readonly ReplayObjectSnapshot[] } | null = null;
   private autoPlayTimer: ReturnType<typeof setTimeout> | null = null;
+  /** How long something playing along with the recording keeps a step going, by where it stands. */
+  private hold: ((index: number) => number) | null = null;
   private seekToken = 0;
   private slideFrame: number | null = null;
   private slideEndsAt = 0;
@@ -353,6 +355,20 @@ export class ReplayPlaybackService {
     this.scheduleAutoPlay();
   }
 
+  /**
+   * Lets something that plays along with the recording keep each step of the automatic play going
+   * until it is done: a step waits at least as many milliseconds as `hold` answers for where the
+   * recording stands as the step begins. Null lets go of it.
+   */
+  holdAutoPlay(hold: ((index: number) => number) | null): void {
+    this.hold = hold;
+  }
+
+  /** The event a step forward from `index` lands on: the next this reader is shown, or the last. */
+  nextStopAfter(index: number): number {
+    return this.shownFrom(index + 1, 1);
+  }
+
   /** Stops stepping on its own, leaving the recording where it is. */
   stopAutoPlay(): void {
     this._autoPlay.set(false);
@@ -461,6 +477,11 @@ export class ReplayPlaybackService {
   }
 
   private autoPlayWaitFor(event: ReplayEvent | null): number {
+    const held = this.hold ? Math.max(0, this.hold(this._cursor())) : 0;
+    return Math.max(this.stepWaitFor(event), Number.isFinite(held) ? held : 0);
+  }
+
+  private stepWaitFor(event: ReplayEvent | null): number {
     const reading = this.readingWaitFor(String(event?.detail['text'] ?? ''));
     if (!event || !this._isBoardMode()) return reading;
 

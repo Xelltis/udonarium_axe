@@ -28,6 +28,7 @@ export const VOICE_MARKS = [
   'voice-transcription-settings',
   'voice-room-space',
   'axe-speech-capture',
+  'replay-voice-sound',
 ];
 
 const SCANNED = /\.(m?js|html|json)$/;

@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -5,6 +6,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
 import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { capturePointer } from '@axe/core/input/pointer-capture';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isShownReplayEvent } from '@axe/domain/replay/replay-event-category';
@@ -28,7 +30,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'replay-stage',
   templateUrl: './replay-stage.component.html',
-  imports: [TranslocoModule, UiEmptyStateComponent],
+  imports: [NgComponentOutlet, TranslocoModule, UiEmptyStateComponent],
 })
 export class ReplayStageComponent {
   private readonly playback = inject(ReplayPlaybackService);
@@ -46,6 +48,7 @@ export class ReplayStageComponent {
    * by taking the scene in or throwing it away.
    */
   protected readonly isStaging = inject(ReplayStagingService).isStaging;
+  protected readonly voiceSlots = inject(VoiceSlotsService);
   protected readonly autoPlay = this.playback.autoPlay;
   protected readonly isAtStart = this.playback.isAtStart;
   protected readonly isAtEnd = this.playback.isAtEnd;

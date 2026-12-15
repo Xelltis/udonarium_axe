@@ -1,0 +1,109 @@
+@if (speakers().length > 0) {
+  <div
+    class="border-ui-border-panel rounded-ui flex flex-col gap-1.5 border border-solid px-2 py-1.5"
+    data-testid="replay-voice-sound"
+  >
+    <button
+      type="button"
+      class="hover:text-ui-accent text-ui-text flex cursor-pointer items-center gap-1 border-none bg-transparent p-0 text-[0.76rem]"
+      [attr.aria-expanded]="isOpen()"
+      data-testid="replay-voice-sound-toggle"
+      (click)="isOpen.set(!isOpen())"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">volume_up</i>
+      {{ 'voice.replaySound.title' | transloco }}
+      <i class="material-icons text-ui-dim ml-auto text-[16px]!" aria-hidden="true">{{
+        isOpen() ? 'expand_less' : 'expand_more'
+      }}</i>
+    </button>
+
+    @if (isOpen()) {
+      <div class="flex flex-col gap-1 text-[12px]">
+        <label class="flex items-center gap-1.5">
+          <span class="w-20 min-w-0 shrink-0 truncate">{{ 'voice.replaySound.music' | transloco }}</span>
+          <input
+            type="range"
+            class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
+            min="0"
+            max="1"
+            step="0.01"
+            name="replay-sound-music"
+            [value]="music()"
+            data-testid="replay-sound-music"
+            (input)="onMusic($event)"
+          />
+        </label>
+        <label class="flex items-center gap-1.5">
+          <span class="w-20 min-w-0 shrink-0 truncate">{{ 'voice.replaySound.effects' | transloco }}</span>
+          <input
+            type="range"
+            class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
+            min="0"
+            max="1"
+            step="0.01"
+            name="replay-sound-effects"
+            [value]="effects()"
+            data-testid="replay-sound-effects"
+            (input)="onEffects($event)"
+          />
+        </label>
+        <label class="flex items-center gap-1.5">
+          <span class="w-20 min-w-0 shrink-0 truncate">{{ 'voice.replaySound.voices' | transloco }}</span>
+          <input
+            type="range"
+            class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
+            min="0"
+            max="1"
+            step="0.01"
+            name="replay-sound-voices"
+            [value]="level() / 100"
+            data-testid="replay-sound-voices"
+            (input)="onLevel($event)"
+          />
+        </label>
+      </div>
+
+      <ul class="border-ui-border-panel m-0 flex list-none flex-col gap-1 border-0 border-t border-solid p-0 pt-1.5">
+        @for (speaker of speakers(); track speaker.userId) {
+          <li class="flex items-center gap-1.5 text-[12px]">
+            <span class="w-20 min-w-0 shrink-0 truncate" [title]="speaker.name">{{ speaker.name }}</span>
+            <input
+              type="range"
+              class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
+              [class.opacity-35]="personOf(speaker.userId).muted"
+              min="0"
+              max="2"
+              step="0.01"
+              [name]="'replay-voice-volume-' + speaker.userId"
+              [value]="personOf(speaker.userId).volume / 100"
+              [attr.aria-label]="'voice.person.volume' | transloco: { name: speaker.name }"
+              (input)="onPersonVolume(speaker.userId, $event)"
+            />
+            <button
+              type="button"
+              class="hover:bg-ui-hover rounded-ui-sm inline-flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0"
+              [class.text-ui-danger]="personOf(speaker.userId).muted"
+              [class.text-ui-dim]="!personOf(speaker.userId).muted"
+              [attr.aria-pressed]="personOf(speaker.userId).muted"
+              [attr.aria-label]="
+                (personOf(speaker.userId).muted ? 'voice.person.unmute' : 'voice.person.mute')
+                  | transloco: { name: speaker.name }
+              "
+              [title]="
+                (personOf(speaker.userId).muted ? 'voice.person.unmute' : 'voice.person.mute')
+                  | transloco: { name: speaker.name }
+              "
+              [attr.data-testid]="'replay-voice-mute-' + speaker.userId"
+              (click)="setMuted(speaker.userId, !personOf(speaker.userId).muted)"
+            >
+              <i class="material-icons text-[15px]!" aria-hidden="true">{{
+                personOf(speaker.userId).muted ? 'volume_off' : 'volume_up'
+              }}</i>
+            </button>
+          </li>
+        }
+      </ul>
+      <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'voice.replaySound.hint' | transloco }}</p>
+    }
+  </div>
+}
