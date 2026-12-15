@@ -195,6 +195,14 @@ export class ChatMessageComponent {
     return !!message.isServerRoll && message.isDicebot && Network.transport === 'server';
   }
 
+  /**
+   * Whether the line wears the mark of one a room server wrote from the voice call. Only on a room
+   * server, which takes the mark off whatever a device sends; with SkyWay any device could put it on.
+   */
+  get showsTranscribed(): boolean {
+    return this.chatMessage.isTranscribed && Network.transport === 'server';
+  }
+
   /** Whether the line was posted by the app itself, whose name and text are translation keys to decode. */
   get isSystemMessage(): boolean {
     return !!this.chatMessage.isSystemMessage;

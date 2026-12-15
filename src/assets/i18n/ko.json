@@ -5176,6 +5176,8 @@
         "edit": "편집",
         "serverRoll": "방 서버가 굴린 주사위입니다. 굴린 사람은 눈을 바꿀 수 없습니다.",
         "byAi": "AI가 보낸 발언",
+        "transcribed": "받아쓰기",
+        "transcribedHint": "통화에서 말한 목소리로 방 서버가 쓴 발언입니다.",
         "pinTargetNumber": "이 결과를 목표값으로 하기",
         "pinPresentedTargetNumber": "이 목표값을 고정",
         "unpinTargetNumber": "목표값 고정 해제",

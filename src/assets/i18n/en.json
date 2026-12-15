@@ -5176,6 +5176,8 @@
         "edit": "Edit",
         "serverRoll": "The room server rolled these dice, so the roller could not change them.",
         "byAi": "Sent by an AI",
+        "transcribed": "Transcribed",
+        "transcribedHint": "The room server wrote this line from what was said in the voice call.",
         "pinTargetNumber": "Use this result as the target number",
         "pinPresentedTargetNumber": "Use this as the target number",
         "unpinTargetNumber": "Stop using it as the target number",

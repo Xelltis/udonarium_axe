@@ -222,6 +222,12 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
    */
   @SyncVar() serverRoll: boolean | string;
   /**
+   * Set by a room server on a line it wrote from what a seat said in the voice call: the peer id of
+   * that seat; read with `isTranscribed`. Left without an initialiser: no line a client writes carries
+   * it, and the server takes it off any that does.
+   */
+  @SyncVar() transcription: string;
+  /**
    * When the one who said the line made it an after-the-fact whisper (あとから秘話), in epoch
    * milliseconds; read with `isAfterWhisper`.
    *
@@ -482,6 +488,11 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
   /** Whether a room server rolled the line's dice, read the same from a saved room, where it is text. */
   get isServerRoll(): boolean {
     return this.serverRoll === true || this.serverRoll === 'true';
+  }
+
+  /** Whether a room server wrote the line from what a seat said in the voice call. */
+  get isTranscribed(): boolean {
+    return typeof this.transcription === 'string' && this.transcription.length > 0;
   }
 
   /** What was rolled and whether it succeeded. Anything rolled before this was recorded has neither. */

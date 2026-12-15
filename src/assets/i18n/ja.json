@@ -5176,6 +5176,8 @@
         "edit": "編集",
         "serverRoll": "部屋のサーバーが振ったダイスです。振った人には出目を変えられません",
         "byAi": "AIが送った発言",
+        "transcribed": "文字起こし",
+        "transcribedHint": "通話で話した声から部屋のサーバーが書いた行です",
         "pinTargetNumber": "この結果を目標値にする",
         "pinPresentedTargetNumber": "この目標値を固定する",
         "unpinTargetNumber": "目標値の固定を外す",
