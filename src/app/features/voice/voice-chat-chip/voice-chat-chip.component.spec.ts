@@ -19,7 +19,7 @@ import { TranslocoService } from '@jsverse/transloco';
 describe('VoiceChatChipComponent', () => {
   let fixture: ComponentFixture<VoiceChatChipComponent>;
   let phase: ReturnType<typeof signal<'out' | 'joining' | 'in'>>;
-  let show: ReturnType<typeof vi.fn>;
+  let show: ReturnType<typeof vi.fn<RoomPanelService['show']>>;
   let stopWords: () => void;
 
   const root = () => fixture.nativeElement as HTMLElement;
@@ -40,7 +40,7 @@ describe('VoiceChatChipComponent', () => {
     const transloco = TestBed.inject(TranslocoService);
     transloco.setActiveLang('ja');
     stopWords = installVoiceWords(transloco);
-    show = vi.fn();
+    show = vi.fn<RoomPanelService['show']>();
     vi.spyOn(TestBed.inject(RoomPanelService), 'show').mockImplementation(show);
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = role;

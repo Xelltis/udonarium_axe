@@ -63,6 +63,7 @@ const ROLE_OF: Record<Exclude<MenuAudience, 'anyone' | 'playing'>, PeerRole> = {
   gameMaster: PeerRole.GameMaster,
   boardEditor: PeerRole.Player,
   maker: PeerRole.Player,
+  caller: PeerRole.Guest,
 };
 
 describe('the catalog of features', () => {
