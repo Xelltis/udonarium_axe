@@ -143,6 +143,47 @@ test.describe('switches', () => {
     await expect(chat.getByText('横板がずれた')).toHaveCount(1);
   });
 
+  test('shows the master a block put out of sight faint where it stood, which a click presses and its menu shows again', async ({
+    page,
+  }) => {
+    await setUpChest(page, { col: 26, row: 10 });
+    const chest = page.locator('[data-switch-host]');
+    const id = await chest.evaluate((box) => box.closest('[data-object-id]')!.getAttribute('data-object-id')!);
+    const top = (await page.locator(`terrain[data-object-id="${id}"] [data-part="top"]`).boundingBox())!;
+    const onTop = { x: top.x + top.width / 2, y: top.y + top.height / 2 };
+    const pressedAt = () => page.evaluate(({ x, y }) => window.__axeTable.pressedOrFaintAt(x, y), onTop);
+    const takenAt = () => page.evaluate(({ x, y }) => window.__axeTable.pickAt(x, y), onTop);
+
+    await terrainMenu(page, '伏せる（スイッチで見せる）');
+    await expect(page.locator('terrain')).toHaveCount(0);
+    await expect.poll(pressedAt, { message: 'a press on where the crate stood lands on it, faint' }).toBe(id);
+    expect(await takenAt()).toBeNull();
+
+    await pointerOff(page);
+    const said = page.locator('chat-window').getByText('ギィ…と蓋が開いた');
+    await expect(async () => {
+      await page.mouse.click(onTop.x, onTop.y);
+      await expect(said).toHaveCount(1, { timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+    await expect(page.locator('terrain')).toHaveCount(0);
+
+    await (await openSeatDisplay(page)).getByTestId('seat-faint-concealed').click();
+    await expect.poll(pressedAt).toBeNull();
+    await (await openSeatDisplay(page)).getByTestId('seat-faint-concealed').click();
+    await expect.poll(pressedAt).toBe(id);
+
+    await becomeRole(page, 'PL');
+    await expect.poll(pressedAt, { message: 'a player is not shown the crate, faint or not' }).toBeNull();
+    await becomeRole(page, 'GM');
+    await expect.poll(pressedAt).toBe(id);
+
+    await pointerOff(page);
+    await page.mouse.click(onTop.x, onTop.y, { button: 'right' });
+    await page.locator('context-menu').getByText('見せる', { exact: true }).click();
+    await expect(page.locator('terrain')).toHaveCount(1);
+    await expect.poll(takenAt).toBe(id);
+  });
+
   test('goes off as a piece is put down on a block set to go off as a walk ends on it', async ({ page }) => {
     await setUpChest(page, { col: 26, row: 10 }, 'stop');
     const pieces = page.locator('game-character');
