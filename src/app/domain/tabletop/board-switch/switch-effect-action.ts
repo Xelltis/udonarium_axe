@@ -1,6 +1,7 @@
 import type { SwitchActionBase, SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
 import {
   namesSwitchTarget,
+  readSwitchCell,
   readSwitchCount,
   readSwitchFlag,
   readSwitchTarget,
@@ -244,10 +245,6 @@ function readHost(value: unknown): SwitchHostRef {
   return { ...target, face: readSwitchText(face) };
 }
 
-function readCell(value: unknown): number {
-  return readSwitchCount(value, 0, 999, 0);
-}
-
 /** An action that works on the room, read from what was stored, or null where it is of another kind. */
 export function readEffectAction(raw: Record<string, unknown>, delayMs: number): SwitchEffectAction | null {
   const kind = raw['kind'];
@@ -289,8 +286,8 @@ export function readEffectAction(raw: Record<string, unknown>, delayMs: number):
         extra,
         target: readSwitchTarget(raw['target']),
         place: readSwitchWord(raw['place'], SWITCH_MOVE_PLACES),
-        col: readCell(raw['col']),
-        row: readCell(raw['row']),
+        col: readSwitchCell(raw['col']),
+        row: readSwitchCell(raw['row']),
         dx: readSwitchCount(raw['dx'], -MAX_SWITCH_SHIFT, MAX_SWITCH_SHIFT, 0),
         dy: readSwitchCount(raw['dy'], -MAX_SWITCH_SHIFT, MAX_SWITCH_SHIFT, 0),
         lift: readSwitchCount(raw['lift'], -MAX_SWITCH_LIFT, MAX_SWITCH_LIFT, 0),
@@ -330,8 +327,8 @@ export function readEffectAction(raw: Record<string, unknown>, delayMs: number):
         delayMs,
         extra,
         on: readSwitchWord(raw['on'], SWITCH_FOCUS_ON),
-        col: readCell(raw['col']),
-        row: readCell(raw['row']),
+        col: readSwitchCell(raw['col']),
+        row: readSwitchCell(raw['row']),
         target: readSwitchTarget(raw['target']),
       };
     case 'turn':
@@ -399,7 +396,13 @@ export function effectDoesAnything(action: SwitchEffectAction): boolean {
     case 'area':
       return action.line.trim().length > 0;
     case 'move':
-      return namesSwitchTarget(action.target) && (action.place !== 'keep' || action.lift !== 0 || action.turn !== 0);
+      return (
+        namesSwitchTarget(action.target) &&
+        (action.place === 'to' ||
+          (action.place === 'by' && (action.dx !== 0 || action.dy !== 0)) ||
+          action.lift !== 0 ||
+          action.turn !== 0)
+      );
     case 'deal':
       return namesSwitchTarget(action.deck);
     case 'handout':

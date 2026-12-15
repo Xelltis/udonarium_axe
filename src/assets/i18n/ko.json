@@ -7963,7 +7963,42 @@
       "dealShort": "{{deck}}의 카드가 모자라 {{count}}장 중 {{dealt}}장만 나눠주었다",
       "handoutSeen": "{{name}}이(가) 『{{title}}』을(를) 봤다",
       "handoutEnlarge": "이미지 확대",
-      "handoutShrink": "이미지를 원래 크기로"
+      "handoutShrink": "이미지를 원래 크기로",
+      "areaCentre": {
+        "host": "스위치에서",
+        "presser": "누른 사람의 말에서"
+      },
+      "areaRadius": "반경(칸)",
+      "areaSide": {
+        "all": "전원",
+        "allies": "누른 사람의 진영과 아군",
+        "others": "누른 사람의 진영과 아군이 아닌 말",
+        "npc": "NPC만",
+        "pc": "NPC가 아닌 말만"
+      },
+      "areaLinePlaceholder": "말마다 보내는 한 줄(:HP-2d6, &독+3 등)",
+      "areaSharedRoll": "주사위는 한 번만 굴리고 전원에게 같은 값을 쓴다",
+      "areaHint": "범위 안의 말마다 그 말로서 한 줄을 보냅니다(가까운 순). 숨긴 말과 묘지의 말은 들어가지 않습니다. 주사위를 한 번만 굴릴 때는 누른 사람의 말이 범위 안의 전원에게 한 줄을 보내고, 상대마다 결과가 나옵니다. 누른 사람의 말이 없을 때는 말마다 굴립니다.",
+      "movePlace": {
+        "keep": "위치는 그대로",
+        "to": "정한 칸으로",
+        "by": "지금 위치에서 옮기기"
+      },
+      "moveDx": "가로(칸)",
+      "moveDy": "세로(칸)",
+      "moveLift": "높이(칸)",
+      "moveTurn": "돌리기(횟수)",
+      "moveHint": "한 번 돌리면 사각 테이블에서 90도, 헥스 테이블에서 60도입니다. 음수는 반대로 돌리고 높이는 낮춥니다. 정한 칸으로 옮길 때는 물건의 가운데 칸을 그 칸에 맞춥니다. 숨긴 물건은 움직이지 않습니다.",
+      "dealCount": "장수",
+      "dealTo": {
+        "piece": "누른 사람의 말의 손패",
+        "seat": "누른 사람 자리의 손패"
+      },
+      "dealHint": "덱 맨 위부터 나눠줍니다. 모자라면 있는 만큼만 나눠주고 GM에게 비밀 줄로 알립니다. 누른 사람의 말이 없을 때는 자리의 손패로 나눠줍니다.",
+      "handoutTitlePlaceholder": "자료 제목(비우면 스위치 이름)",
+      "handoutNoImage": "이미지 없음",
+      "handoutTextPlaceholder": "자료 본문",
+      "handoutHint": "누른 사람의 화면에만 자료 창을 띄웁니다. 이미지는 누르면 확대됩니다. GM에게는 비밀 줄로 누가 봤는지 알립니다."
     },
     "soundSettings": {
       "ownHeading": "내 음량",

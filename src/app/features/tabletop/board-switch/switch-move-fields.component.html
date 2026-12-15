@@ -1,0 +1,97 @@
+<select
+  switchChoice
+  data-testid="switch-action-target"
+  [choices]="targets()"
+  [missingName]="action().target.name"
+  [blankLabel]="'feature.boardSwitch.unchosen' | transloco"
+  [value]="action().target.identifier"
+  (picked)="setTarget($event)"
+></select>
+<select
+  switchChoice
+  data-testid="switch-action-move-place"
+  [keys]="places"
+  keyLabelPrefix="feature.boardSwitch.movePlace."
+  [value]="action().place"
+  (picked)="setPlace($event)"
+></select>
+@if (action().place === 'to') {
+  <div class="flex items-center gap-2 text-[12px]">
+    <label class="text-ui-muted flex items-center gap-1">
+      {{ 'feature.boardSwitch.carryCol' | transloco }}
+      <input
+        type="number"
+        min="0"
+        class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+        data-testid="switch-action-col"
+        [value]="action().col"
+        (change)="setCell('col', $any($event.target).value)"
+      />
+    </label>
+    <label class="text-ui-muted flex items-center gap-1">
+      {{ 'feature.boardSwitch.carryRow' | transloco }}
+      <input
+        type="number"
+        min="0"
+        class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+        data-testid="switch-action-row"
+        [value]="action().row"
+        (change)="setCell('row', $any($event.target).value)"
+      />
+    </label>
+  </div>
+} @else if (action().place === 'by') {
+  <div class="flex items-center gap-2 text-[12px]">
+    <label class="text-ui-muted flex items-center gap-1">
+      {{ 'feature.boardSwitch.moveDx' | transloco }}
+      <input
+        type="number"
+        [min]="-maxShift"
+        [max]="maxShift"
+        class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+        data-testid="switch-action-move-dx"
+        [value]="action().dx"
+        (change)="setShift('dx', $any($event.target).value)"
+      />
+    </label>
+    <label class="text-ui-muted flex items-center gap-1">
+      {{ 'feature.boardSwitch.moveDy' | transloco }}
+      <input
+        type="number"
+        [min]="-maxShift"
+        [max]="maxShift"
+        class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+        data-testid="switch-action-move-dy"
+        [value]="action().dy"
+        (change)="setShift('dy', $any($event.target).value)"
+      />
+    </label>
+  </div>
+}
+<div class="flex items-center gap-2 text-[12px]">
+  <label class="text-ui-muted flex items-center gap-1">
+    {{ 'feature.boardSwitch.moveLift' | transloco }}
+    <input
+      type="number"
+      [min]="-maxLift"
+      [max]="maxLift"
+      class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+      data-testid="switch-action-move-lift"
+      [value]="action().lift"
+      (change)="setLift($any($event.target).value)"
+    />
+  </label>
+  <label class="text-ui-muted flex items-center gap-1">
+    {{ 'feature.boardSwitch.moveTurn' | transloco }}
+    <input
+      type="number"
+      [min]="-maxTurn"
+      [max]="maxTurn"
+      class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+      data-testid="switch-action-move-turn"
+      [value]="action().turn"
+      (change)="setTurn($any($event.target).value)"
+    />
+  </label>
+</div>
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.moveHint' | transloco }}</p>

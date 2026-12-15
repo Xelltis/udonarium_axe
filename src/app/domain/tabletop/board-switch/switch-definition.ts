@@ -20,6 +20,7 @@ import {
 import {
   isSwitchRecord,
   namesSwitchTarget,
+  readSwitchCell,
   readSwitchFlag,
   readSwitchTarget,
   readSwitchText,
@@ -100,6 +101,10 @@ export const WORKING_SWITCH_KINDS: readonly SwitchActionKind[] = [
   'branch',
   'choice',
   'random',
+  'area',
+  'move',
+  'deal',
+  'handout',
 ];
 
 /** Whether a press does an action of a kind in this version. */
@@ -434,11 +439,6 @@ function readToggle(value: unknown): SwitchToggle {
   return value === 'on' || value === 'off' ? value : 'keep';
 }
 
-function readCell(value: unknown): number {
-  const held = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(held) && held > 0 ? Math.min(999, Math.round(held)) : 0;
-}
-
 /** A wait read from what was stored, as a whole number of milliseconds from none to the longest. */
 export function clampSwitchDelay(value: unknown): number {
   const held = typeof value === 'number' ? value : Number(value);
@@ -556,8 +556,8 @@ function readAction(raw: unknown, depth: number, budget: SwitchBudget): SwitchAc
   if (kind === 'carry') {
     return {
       kind,
-      col: readCell(raw['col']),
-      row: readCell(raw['row']),
+      col: readSwitchCell(raw['col']),
+      row: readSwitchCell(raw['row']),
       table: readSwitchTarget(raw['table']),
       delayMs,
       extra: switchLeftOver(raw, CARRY_KEYS),

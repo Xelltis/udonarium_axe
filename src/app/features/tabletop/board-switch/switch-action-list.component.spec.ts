@@ -3,7 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
@@ -104,6 +106,39 @@ describe('SwitchActionListComponent', () => {
     expect(picked(name)?.textContent).toContain('消えた音');
     expect(picked(target)?.value).toBe('gone-piece');
     expect(picked(target)?.textContent).toContain('消えたコマ');
+  });
+
+  it('offers a move what stands on the table, a deal the decks there, and a handout the pictures, and writes them', () => {
+    goblinAt('table');
+    const deck = CardStack.create('宝の山');
+    const hidden = CardStack.create('隠し札');
+    hidden.setLocation(CONCEALED_LOCATION);
+    const map = TestBed.inject(ImageStorage).add('action-list-handout-map');
+    map.context.name = '地図';
+    render([newSwitchAction('move'), newSwitchAction('deal'), newSwitchAction('handout'), newSwitchAction('area')]);
+    const seen: SwitchAction[][] = [];
+    fixture.componentInstance.actionsChange.subscribe((actions) => seen.push(actions));
+    const options = (testId: string) =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll(`[data-testid="${testId}"] option`) as NodeListOf<HTMLOptionElement>
+      ).map((option) => option.textContent?.trim() ?? '');
+
+    expect(options('switch-action-target')).toContain('ゴブリン（キャラクター）');
+    expect(options('switch-action-target')).toContain('宝の山（山札）');
+    expect(options('switch-action-deck').slice(1)).toEqual(['宝の山（山札）']);
+    expect(options('switch-action-image')).toContain('地図');
+    expect(fixture.nativeElement.querySelector('[data-testid="switch-action-area-line"]')).not.toBeNull();
+
+    const pick = fixture.nativeElement.querySelector('[data-testid="switch-action-deck"]') as HTMLSelectElement;
+    pick.value = deck.identifier;
+    pick.dispatchEvent(new Event('change'));
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0][1]).toEqual({
+      ...newSwitchAction('deal'),
+      deck: { identifier: deck.identifier, name: '宝の山（山札）' },
+    });
+    expect(seen[0][0]).toEqual(newSwitchAction('move'));
   });
 
   describe('a door action', () => {
@@ -261,7 +296,16 @@ describe('SwitchActionListComponent', () => {
       expect(all('switch-action-menu')).toHaveLength(0);
 
       openMenu();
-      expect(headings()).toEqual(['話す', '見せる・隠す', '動かす', '分ける', 'つなぐ', '演出', '卓と時間']);
+      expect(headings()).toEqual([
+        '話す',
+        '見せる・隠す',
+        '動かす',
+        'コマに効く',
+        '分ける',
+        'つなぐ',
+        '演出',
+        '卓と時間',
+      ]);
       first<HTMLButtonElement>('switch-action-add-flag').click();
       fixture.detectChanges();
 
@@ -320,8 +364,8 @@ describe('SwitchActionListComponent', () => {
     });
 
     it('keeps an action this panel cannot write yet as it came, saying so', () => {
-      const area = newSwitchAction('area');
-      render([area]);
+      const clock = newSwitchAction('clock');
+      render([clock]);
       const seen = emitted();
 
       expect(fixture.nativeElement.textContent).toContain('この版では扱えない動作');
@@ -331,7 +375,7 @@ describe('SwitchActionListComponent', () => {
       fixture.detectChanges();
       first<HTMLButtonElement>('switch-action-add-say').click();
 
-      expect(seen).toEqual([[area, newSwitchAction('say')]]);
+      expect(seen).toEqual([[clock, newSwitchAction('say')]]);
     });
 
     it("writes what a fork asks, and adds to the list for where it passes inside the fork's own frame", () => {

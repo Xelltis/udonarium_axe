@@ -265,6 +265,21 @@ describe('a switch written in steps', () => {
     expect(switchDoesAnything({ ...defaultSwitchDefinition(), actions: [empty] })).toBe(false);
     expect(switchDoesAnything({ ...defaultSwitchDefinition(), actions: [branchHolding([say('yes')])] })).toBe(true);
   });
+
+  it('says a move does something only where it names a thing and shifts, sets, raises or turns it', () => {
+    const wall = { ...newSwitchAction('move'), target: { identifier: 'wall', name: '隠し壁' } };
+    const does = (change: Partial<typeof wall>) =>
+      switchDoesAnything({ ...defaultSwitchDefinition(), actions: [{ ...wall, ...change }] });
+
+    expect(does({ place: 'by' })).toBe(false);
+    expect(does({ place: 'keep' })).toBe(false);
+    expect(does({ place: 'by', dy: -1 })).toBe(true);
+    expect(does({ place: 'by', dx: 2 })).toBe(true);
+    expect(does({ place: 'to' })).toBe(true);
+    expect(does({ place: 'keep', lift: 1 })).toBe(true);
+    expect(does({ place: 'keep', turn: -1 })).toBe(true);
+    expect(does({ place: 'to', target: { identifier: '', name: '' } })).toBe(false);
+  });
 });
 
 describe('drawing one of the lots', () => {

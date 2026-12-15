@@ -649,8 +649,8 @@ describe('AgentMapKinds', () => {
       const fork = (inside: unknown[]) => ({ kind: 'branch', test: { kind: 'roll', formula: '1d6' }, then: inside });
 
       expect(() => change({ actions: [{ kind: 'timer' }] })).toThrow(/must be one of/);
-      expect(() => change({ actions: [fork([{ kind: 'area' }, { kind: 'dance' }])] })).toThrow(
-        /does not do area, dance in this version/
+      expect(() => change({ actions: [fork([{ kind: 'clock' }, { kind: 'dance' }])] })).toThrow(
+        /does not do clock, dance in this version/
       );
       expect(() => change({ actions: [fork([fork([fork([fork([])])])])] })).toThrow(/and none deeper/);
       expect(() => change({ actions: [fork([fork([fork(lines(1))])])] })).not.toThrow();

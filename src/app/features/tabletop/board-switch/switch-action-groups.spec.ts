@@ -20,8 +20,10 @@ describe('the headings actions are added under', () => {
     const top = switchActionGroupsAt(0).flatMap((group) => group.kinds);
     const deepest = switchActionGroupsAt(MAX_SWITCH_DEPTH);
 
-    expect(top).toEqual(expect.arrayContaining(['say', 'switch', 'flag', 'branch', 'choice', 'random']));
-    expect(top).not.toContain('area');
+    expect(top).toEqual(
+      expect.arrayContaining(['say', 'handout', 'move', 'deal', 'area', 'switch', 'flag', 'branch', 'choice', 'random'])
+    );
+    expect(top).not.toContain('turn');
     expect(top).not.toContain('timer');
     expect(switchActionGroupsAt(MAX_SWITCH_DEPTH - 1).flatMap((group) => group.kinds)).toContain('branch');
     expect(deepest.map((group) => group.key)).not.toContain('fork');
@@ -31,9 +33,10 @@ describe('the headings actions are added under', () => {
   });
 
   it('lets an action be turned only into a kind that holds no list, in the order of the menu', () => {
-    expect(SWITCH_LEAF_KINDS.slice(0, 3)).toEqual(['say', 'secret', 'reveal']);
+    expect(SWITCH_LEAF_KINDS.slice(0, 4)).toEqual(['say', 'secret', 'handout', 'reveal']);
     expect(SWITCH_LEAF_KINDS).toContain('flag');
+    expect(SWITCH_LEAF_KINDS).toContain('move');
     expect(SWITCH_LEAF_KINDS).not.toContain('branch');
-    expect(SWITCH_LEAF_KINDS).not.toContain('move');
+    expect(SWITCH_LEAF_KINDS).not.toContain('clock');
   });
 });

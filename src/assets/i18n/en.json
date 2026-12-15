@@ -7538,7 +7538,42 @@
       "dealShort": "{{deck}} ran short: dealt {{dealt}} of {{count}}",
       "handoutSeen": "{{name}} read “{{title}}”",
       "handoutEnlarge": "Enlarge the picture",
-      "handoutShrink": "Bring the picture back to its size"
+      "handoutShrink": "Bring the picture back to its size",
+      "areaCentre": {
+        "host": "From the switch",
+        "presser": "From the presser's piece"
+      },
+      "areaRadius": "Radius (cells)",
+      "areaSide": {
+        "all": "Everyone",
+        "allies": "The presser's side and allies",
+        "others": "Pieces not on the presser's side",
+        "npc": "NPCs only",
+        "pc": "Non-NPC pieces only"
+      },
+      "areaLinePlaceholder": "One line each piece sends (:HP-2d6, &Poison+3 and so on)",
+      "areaSharedRoll": "Roll the dice once and use the same values for everyone",
+      "areaHint": "Each piece within the area sends the line as itself, nearest first. Hidden pieces and pieces in the graveyard are left out. When the dice are rolled once, the presser's piece sends one line aimed at everyone in the area, with a result for each. Without a presser's piece, each piece rolls.",
+      "movePlace": {
+        "keep": "Keep its place",
+        "to": "To a cell",
+        "by": "Shift from where it is"
+      },
+      "moveDx": "Across (cells)",
+      "moveDy": "Down (cells)",
+      "moveLift": "Height (cells)",
+      "moveTurn": "Turn (steps)",
+      "moveHint": "One step turns 90° on a square table and 60° on a hex table. A negative number turns the other way, or lowers it. Moving to a cell puts the middle cell of the thing on that cell. Hidden things do not move.",
+      "dealCount": "Cards",
+      "dealTo": {
+        "piece": "The presser's piece's hand",
+        "seat": "The presser's own hand"
+      },
+      "dealHint": "Deals from the top of the deck. If it runs short, it deals what it has and tells the GM in a secret line. Without a presser's piece, the cards go to the presser's own hand.",
+      "handoutTitlePlaceholder": "Handout title (the switch's name if empty)",
+      "handoutNoImage": "No picture",
+      "handoutTextPlaceholder": "Handout text",
+      "handoutHint": "Shows the handout in a box on the presser's screen only. Clicking the picture enlarges it. The GM is told in a secret line who read it."
     },
     "soundSettings": {
       "ownHeading": "Your volume",

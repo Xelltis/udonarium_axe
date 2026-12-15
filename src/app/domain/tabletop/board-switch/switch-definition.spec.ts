@@ -336,8 +336,10 @@ describe('the kinds a switch is written with', () => {
     expect(isWorkingSwitchKind('say')).toBe(true);
     expect(isWorkingSwitchKind('flag')).toBe(true);
     expect(isWorkingSwitchKind('random')).toBe(true);
+    expect(isWorkingSwitchKind('area')).toBe(true);
+    expect(isWorkingSwitchKind('handout')).toBe(true);
     expect(isWorkingSwitchKind('timer')).toBe(false);
-    expect(isWorkingSwitchKind('area')).toBe(false);
+    expect(isWorkingSwitchKind('clock')).toBe(false);
     expect(isWorkingSwitchKind('unknown')).toBe(false);
   });
 

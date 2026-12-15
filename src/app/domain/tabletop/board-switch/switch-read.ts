@@ -53,3 +53,11 @@ export function readSwitchCount(value: unknown, least: number, most: number, fal
   if (!Number.isFinite(held)) return fallback;
   return Math.max(least, Math.min(most, Math.round(held)));
 }
+
+/** As far across or down as a cell a switch names may lie, counted from nought. */
+export const MAX_SWITCH_CELL = 999;
+
+/** A cell's column or row read from what was stored: a whole number from nought to the most, else nought. */
+export function readSwitchCell(value: unknown): number {
+  return readSwitchCount(value, 0, MAX_SWITCH_CELL, 0);
+}

@@ -290,6 +290,14 @@
         <switch-other-fields [action]="action" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'flag') {
         <switch-flag-fields [action]="action" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'area') {
+        <switch-area-fields [action]="action" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'move') {
+        <switch-move-fields [action]="action" [targets]="targetsFor('move')" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'deal') {
+        <switch-deal-fields [action]="action" [decks]="decks()" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'handout') {
+        <switch-handout-fields [action]="action" [images]="images()" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'branch') {
         <switch-test-fields [test]="action.test" (testChange)="setTest(index, $event)" />
         <div

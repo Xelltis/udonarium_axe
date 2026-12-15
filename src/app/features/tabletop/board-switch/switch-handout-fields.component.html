@@ -1,0 +1,24 @@
+<input
+  class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 rounded-[3px] border border-solid px-1.5 py-0.5 text-[12px]"
+  data-testid="switch-action-handout-title"
+  [placeholder]="'feature.boardSwitch.handoutTitlePlaceholder' | transloco"
+  [value]="action().title"
+  (input)="setTitle($any($event.target).value)"
+/>
+<select
+  switchChoice
+  data-testid="switch-action-image"
+  [choices]="images()"
+  [missingName]="action().image.name"
+  [blankLabel]="'feature.boardSwitch.handoutNoImage' | transloco"
+  [value]="action().image.identifier"
+  (picked)="setImage($event)"
+></select>
+<textarea
+  class="border-ui-border-panel bg-ui-elevated text-ui-text min-h-12 w-full resize-y rounded-[3px] border border-solid px-1.5 py-1 font-sans text-[12px]"
+  data-testid="switch-action-text"
+  [placeholder]="'feature.boardSwitch.handoutTextPlaceholder' | transloco"
+  [value]="action().text"
+  (input)="setText($any($event.target).value)"
+></textarea>
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.handoutHint' | transloco }}</p>

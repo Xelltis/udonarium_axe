@@ -8,7 +8,7 @@ import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { clamp } from '@axe/core/util/clamp';
+import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sound-labels';
@@ -41,6 +41,7 @@ import {
   SwitchChoice as SwitchChoiceAction,
   SwitchRandom,
 } from '@axe/domain/tabletop/board-switch/switch-nested-action';
+import { readSwitchCell } from '@axe/domain/tabletop/board-switch/switch-read';
 import { SwitchTest } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -50,11 +51,15 @@ import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { listedThingLabel } from '@axe/features/disclosure/concealment-context-menu';
 import { SWITCH_LEAF_KINDS, switchActionGroupsAt } from '@axe/features/tabletop/board-switch/switch-action-groups';
+import { SwitchAreaFieldsComponent } from '@axe/features/tabletop/board-switch/switch-area-fields.component';
 import {
   SwitchChoice,
   SwitchChoiceSelectComponent,
 } from '@axe/features/tabletop/board-switch/switch-choice-select.component';
+import { SwitchDealFieldsComponent } from '@axe/features/tabletop/board-switch/switch-deal-fields.component';
 import { SwitchFlagFieldsComponent } from '@axe/features/tabletop/board-switch/switch-flag-fields.component';
+import { SwitchHandoutFieldsComponent } from '@axe/features/tabletop/board-switch/switch-handout-fields.component';
+import { SwitchMoveFieldsComponent } from '@axe/features/tabletop/board-switch/switch-move-fields.component';
 import { SwitchOtherFieldsComponent } from '@axe/features/tabletop/board-switch/switch-other-fields.component';
 import { SwitchTestFieldsComponent } from '@axe/features/tabletop/board-switch/switch-test-fields.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
@@ -74,8 +79,12 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './switch-action-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SwitchAreaFieldsComponent,
     SwitchChoiceSelectComponent,
+    SwitchDealFieldsComponent,
     SwitchFlagFieldsComponent,
+    SwitchHandoutFieldsComponent,
+    SwitchMoveFieldsComponent,
     SwitchOtherFieldsComponent,
     SwitchTestFieldsComponent,
     TranslocoModule,
@@ -156,15 +165,23 @@ export class SwitchActionListComponent {
   }
 
   /**
-   * What a reveal, a conceal, a door or a spawn can name: what the master has put out of sight, what
-   * stands on the table being looked at, the doors there, or the pieces of the room, each with the kind
-   * of thing it is or where it is.
+   * What a reveal, a conceal or a move, a door or a spawn can name: what the master has put out of
+   * sight, what stands on the table being looked at, the doors there, or the pieces of the room, each
+   * with the kind of thing it is or where it is.
    */
-  protected targetsFor(kind: 'reveal' | 'conceal' | 'door' | 'spawn'): readonly SwitchChoice[] {
+  protected targetsFor(kind: 'reveal' | 'conceal' | 'move' | 'door' | 'spawn'): readonly SwitchChoice[] {
     if (kind === 'spawn') return this.templateChoices();
     if (kind === 'door') return this.doorChoices();
     return kind === 'reveal' ? this.concealedChoices() : this.concealableChoices();
   }
+
+  /** The decks standing on the table being looked at, which a switch can deal from. */
+  protected readonly decks = computed<SwitchChoice[]>(() =>
+    this.concealment
+      .concealable()
+      .filter((object) => object instanceof CardStack)
+      .map((deck) => ({ value: deck.identifier, name: this.labelOf(deck) }))
+  );
 
   protected setTarget(index: number, identifier: string): void {
     const held = this.actions()[index];
@@ -246,7 +263,7 @@ export class SwitchActionListComponent {
 
   protected setCell(index: number, key: 'col' | 'row', value: string): void {
     const held = this.actions()[index];
-    const cell = clamp(Math.round(Number(value) || 0), 0, 999);
+    const cell = readSwitchCell(value);
     if (held?.kind === 'carry') this.replace(index, { ...held, [key]: cell });
   }
 
