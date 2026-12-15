@@ -55,13 +55,23 @@
 - **キャラに結びつける** — `VoiceChoiceService`（`application/voice`）。結びつけた声は`GameCharacter.voiceEffect`に`writeBoundVoice`で書き、そのままの声も`plain`と書いて、結びつけていないキャラと分ける。部屋の保存に入る。今の声は、チャット欄で話しているキャラ（`speakingCharacter`）に結びつけた声、なければ設定の`voice`。声を変えると、今の声の持ち主（結びつけたキャラか、このブラウザ）の声が変わる。結びつけられるのは、チャット欄で選べて発言できるキャラ（`nonTalkFlag`が偽）だけ
 - **チャット欄の声の札** — `VoiceChatChipComponent`。通話に入っていて話せる席で、入力欄の発言者が今の声の持ち主と同じときだけ出す。押すと通話のパネルを声の効果の画面で開く
 
+## 場の響き
+
+GMが選ぶ、通話の全員の声にかける響き。聞く席がそれぞれスピーカーの手前でかけるので、送る声と文字起こしには入らない。
+
+- **形** — `VoiceRoomSpace`（`domain/voice/voice-room-space`）。`none`・`room`・`hall`・`cave`・`chapel`・`echo`の6つで、`voiceRoomChainOf`が効果の組の計画にする。`room`・`hall`・`cave`は声の効果の響きと同じ長さ（`SPACE_REVERBS`。0.6秒・1.8秒・3.2秒）、`chapel`は4.5秒の響き、`echo`は0.45秒遅れて返る山びこ
+- **持つ所** — 部屋の設定（`Config`）の`_voiceSpace`。`voiceRoomSpace`で読み、知らない値は`none`にし、`none`は空で書く。新しい種類のオブジェクトを作らないので、部屋のサーバーは知らない欄として受け渡す。`VoiceRoomSpaceService`（`application/voice`）が読み、GMのときだけ書く
+- **かけ方** — `VoiceRoomStage`（`core/voice/voice-room-stage`）。ほかの席の声のバス（`VoiceMixer`）と、自分の声を聞く出口（`VoiceOutlet`）は、スピーカーの代わりにこの段の入り口へ出す。段は初め素通しで、`none`以外を選んだときに効果の組（`VoiceEffectChain`）を読み込み、組が鳴り始めてから素通しを絞る。組を作ったあとは、`none`に戻しても組を通す。段は通話のセッションごとと、通話の外で自分の声を聞くときに1つずつ作り、抜けたときと聞くのをやめたときに外す
+- **画面** — `VoiceRoomSpaceComponent`。通話のパネルの「GMの設定」（GMだけに出す）に並べる。SkyWayの部屋でも部屋のサーバーの部屋でも出る
+- **シーン** — シーンの部分`voiceSpace`（`BoardScene.voiceSpace`）。反映すると`Config.voiceRoomSpace`を書く。今の盤面から作るときは`none`以外のときだけ入れ、上書きでは今の響きを`none`も含めて書く。`sceneVoiceSpaceOf`は通話のないビルドではいつも`null`を返すので、そのビルドでは一覧にも編集にも出ず、反映しても変えない。部分の名前は通話の文言（`voice.roomSpace.label`）で出し、通話のないビルドの文言に通話の語を入れない
+
 ## 文字起こし
 
 部屋のサーバーの部屋だけにある。GMが入れたり切ったりし、入っているあいだは、各席が自分のマイクの声を区切って部屋のサーバーへ送り、部屋のサーバーが文字にしてタブに書く。部屋のサーバーは声を残さない。
 
 - **状態** — `TranscriptionState`（`on`・`tab`・`language`。`core/network/server/server-protocol`）。welcomeの`voice.transcription`で受け、変わるたびに`TranscriptionMessage`で全員に届く。GMは`TranscriptionRequest`で頼み、断られたときは頼んだ人にだけ`refused`が届く。部屋のサーバーが自分で切ったときは`stopped`が付く（時間を使い切った`limit`、タブがなくなった`tab-gone`、文字にできないことが続いた`failed`）
 - **持つ所** — `VoiceTranscriptionService`（`application/voice`）。状態、パネルの上に出す知らせ（断られた理由・止まった理由）、GMの頼みを持つ。届いた状態は`TRANSCRIPTION_CHANGED`（ローカルだけのイベント）で受ける
-- **GMの設定** — `VoiceTranscriptionSettingsComponent`。GMで、部屋のサーバーが文字起こしを運ぶときだけ出す。出すタブの初めは、前に出したタブ、なければ「通話」という名前のタブ、なければ新しく作る「通話」タブ。新しく作るときは、タブを作って送り終えるのを待ってから（5秒まで）頼む。言語はja・en・ko・zh・es・fr・deを`Intl.DisplayNames`で読み手の言葉の名前にして並べる。入っているあいだにタブか言語を変えると、すぐ頼み直す
+- **GMの設定** — `VoiceTranscriptionSettingsComponent`。通話のパネルの「GMの設定」（GMだけに出す）に、部屋のサーバーが文字起こしを運ぶときだけ出す。出すタブの初めは、前に出したタブ、なければ「通話」という名前のタブ、なければ新しく作る「通話」タブ。新しく作るときは、タブを作って送り終えるのを待ってから（5秒まで）頼む。言語はja・en・ko・zh・es・fr・deを`Intl.DisplayNames`で読み手の言葉の名前にして並べる。入っているあいだにタブか言語を変えると、すぐ頼み直す
 - **声の区切り方** — `SpeechCapture`（`core/voice/speech-capture`、worklet `axe-speech-capture`）がマイクの音を効果の前で受け、`SpeechClipper`（`core/voice/speech-clip`）が区切る。話し始めの前の300msを含め、800msの間で区切り、区切りのあとに300msを残す。声が300msに足りない区切りは送らず、20秒で切る。区切りは16kHzのモノラルのWAVにする。区切りに入れるのは、ほかの席に声が届いているあいだの音だけで、マイクがオフのあいだと、押している間だけの話し方でキーを離しているあいだは入れない。押している間だけの話し方では、話し声とみなすレベルを低く（12）する
 - **送り方** — `sendSpeech`（`core/network/server/server-speech`）が`voice/speech`（`SPEECH_PATH`）に、話し終えた時刻を部屋のサーバーの時計で`endedAt`に付けて送る。トークンが切れていたら、新しいトークンでもう一度送る。席に対する断り（`SPEECH_REFUSALS_FOR_THE_SEAT`）のあとは、マイクを開き直すまで送らない。文字起こしが入っていないという断り（`SPEECH_REFUSALS_UNTIL_ON`）のあとは、入るまで送るのを止める。ほかの失敗ではその区切りだけを捨てる
 - **行の名前** — 席は`voiceSpeakAs`に、`name`か話しているキャラの識別子を書く（`voiceSpeakAsOnSeat`）。部屋のサーバーはその名前で行を書き、行の`ChatMessage.transcription`に話した席のpeerIdを入れる。チャットの行は`isTranscribed`で「文字起こし」の印を付ける
@@ -75,12 +85,12 @@
 - **知らせ** — welcomeのあとに`VoiceMessage`が届く。`voice`がなければ通話を止めた（文字起こしも止まる）、`voice`があって`transcription`がなければ文字起こしだけを止めた、両方あれば戻した（文字起こしは切れている）。`ServerConnection.takeVoiceCall`が運ぶかどうかとトークンを書き換え、止めたかどうかを返す。つなぎ直したときのwelcomeに`voice`がなく、前は運んでいたときも、止めたとみなす
 - **ローカルのイベント** — 文字起こしの変化は`TRANSCRIPTION_CHANGED`（`TranscriptionNews`の`withdrawn`）、通話の変化は`VOICE_CHANGED`（止めたかどうか）で流す。どちらも`network-messaging`の`LOCAL_ONLY_EVENTS`で、ほかの席へは送らない
 - **通話を消す** — `ServerFeaturesService.carriesVoice`（`Network.carriesVoice`。SkyWayの部屋ではつながっていれば真）が偽になると、メニューの**通話**と機能ガイドの項目（`MenuAudience`の`caller`。`MenuSeat.calls`）、右上の札が消え、`VoiceRoomEventHandlerService`が通話のパネルを閉じる。通話に入っていた席は抜け、画面の下に「管理者がこの部屋の通話を止めました。」を1回出す。戻しても自分では入り直さない
-- **文字起こしだけを消す** — GMの設定と文字起こしの印は状態がないと出ない。入っていたときだけ、パネルの上に「管理者が文字起こしを止めました。」を出す
+- **文字起こしだけを消す** — GMの設定の文字起こしの項目と文字起こしの印は、状態がないと出ない。入っていたときだけ、パネルの上に「管理者が文字起こしを止めました。」を出す
 
 ## 記録と保存
 
 - **リプレイ** — 席の通話の欄（`voice`・`voiceTrack`・`voiceSpeakAs`・`voiceCharacter`）は記録しない（`domain/replay/replay-unrecorded`）。通話の声もリプレイには入らない。文字起こしで書いた行はチャットの行として記録する
-- **部屋の保存** — `GameCharacter.voiceEffect`だけが入る。結びつけていないキャラは空で書く。前の版は知らない欄として読み飛ばす
+- **部屋の保存** — `GameCharacter.voiceEffect`と、場の響き（`Config`の`_voiceSpace`、シーンの`voiceSpace`）が入る。結びつけていないキャラと、場の響きのない部屋は空で書く。前の版は知らない欄として読み飛ばす
 
 ## 部屋のサーバーとのやりとりの版と互換
 
