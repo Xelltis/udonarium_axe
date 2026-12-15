@@ -310,6 +310,10 @@ export class TablePiecesService {
       return faintPlate(thing.width * gridSize, thing.height * gridSize, FAINT_PLATE_COLOURS.board);
     }
     if (thing instanceof LightSource) return faintPlate(gridSize, gridSize, FAINT_PLATE_COLOURS.light);
+    if (thing instanceof GameCharacter) {
+      const sizePx = Math.max(0, thing.size) * gridSize;
+      return faintPlate(sizePx, sizePx, FAINT_PLATE_COLOURS.pedestal);
+    }
     if (!(thing instanceof RangeArea)) return null;
     return faintRangePlate({
       type: thing.type,
@@ -714,18 +718,28 @@ export class TablePiecesService {
       return this.characterLook();
     },
     shown: (character) => this.characterShown(character),
-    draw: (character, place, _moving, look) => {
+    draw: this.characterDrawnFrom(this.pictures),
+  });
+
+  /**
+   * How a character is drawn from the pictures given, its pedestal the picture they hand over of it
+   * and its own picture as the table shows it.
+   */
+  private characterDrawnFrom(
+    pictures: PiecePictures
+  ): PieceDrawing<GameCharacter, TableWorldSprite, CharacterLook>['draw'] {
+    return (character, place, _moving, look) => {
       const model = pieceModelOf(character);
       return drawCharacter(character, place, look, {
-        pedestal: this.pictures.pageOf(character.identifier),
-        picture: this.partPictures.pictureOf(character) ?? this.pictures.sized(this.shownPicture.urlOf(character)),
+        pedestal: pictures.pageOf(character.identifier),
+        picture: this.partPictures.pictureOf(character) ?? pictures.sized(this.shownPicture.urlOf(character)),
         lean: look.mode2d || !place.onFloor ? null : this.leanUnder(character, look.gridSize, place),
         modelled: !!model && place.onFloor && this.modelUrlOf(model.identifier) !== '',
         pictureLook: this.pictureLookShown(character),
         seenAs: this.links.seenAs(character),
       });
-    },
-  });
+    };
+  }
 
   /**
    * The effects a character's picture shows this seat on the table, as a code `readPictureEffects`
@@ -942,7 +956,7 @@ export class TablePiecesService {
     cards: this.cardDrawing.apart(),
     stacks: this.stackDrawing.apart(),
     dice: this.diceDrawing.apart(),
-    characters: this.characterDrawing.apart(),
+    characters: this.characterDrawing.apart(this.characterDrawnFrom(this.faintPictures)),
     models: this.modelDrawing.apart(),
     coins: this.coinDrawing.apart(),
   };

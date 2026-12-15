@@ -1004,6 +1004,26 @@ describe('TablePiecesService', () => {
       expect([...plates.values()].every((plate) => plate.opacity === FAINT_OPACITY)).toBe(true);
     });
 
+    it('is drawn faint standing on a plate as big as it, as there is no pedestal on the page to take', () => {
+      const character = GameCharacter.create('騎士', 2, '');
+      character.location = { name: 'table', x: 100, y: 200 };
+      concealment.conceal(character);
+
+      const drawn = pieces.faintSprites().filter((sprite) => sprite.owner === character.identifier);
+
+      expect(drawn.map((sprite) => sprite.id)).toEqual([
+        `${character.identifier}#pedestal`,
+        `${character.identifier}#picture`,
+      ]);
+      expect(drawn[0]).toMatchObject({
+        look: { kind: 'colour', colour: FAINT_PLATE_COLOURS.pedestal },
+        widthPx: 2 * gridSize,
+        heightPx: 2 * gridSize,
+      });
+      expect(drawn[1].look).toEqual({ kind: 'picture', url: 'blob:face' });
+      expect(drawn.every((sprite) => sprite.opacity === FAINT_OPACITY && sprite.throwsNoShadow)).toBe(true);
+    });
+
     it('is drawn faint for a player only where it is theirs', () => {
       const own = dieAt(100, 200);
       own.owner = 'player';

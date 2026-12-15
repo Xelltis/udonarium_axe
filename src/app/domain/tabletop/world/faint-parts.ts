@@ -48,7 +48,8 @@ export function faintFaces(faces: {
 /**
  * The colours the kinds the table draws from a picture the page takes of them are drawn in as plates
  * where they were put out of sight, as there is then nothing on the page to take a picture of: a
- * note, a map mask, a range lying flat, a light with no picture of its own, and a white board.
+ * note, a map mask, a range lying flat, a light with no picture of its own, a white board, and the
+ * pedestal a character stands on.
  */
 export const FAINT_PLATE_COLOURS = {
   note: '#e6cf7a',
@@ -56,6 +57,7 @@ export const FAINT_PLATE_COLOURS = {
   range: '#3b82f6',
   light: '#f59e0b',
   board: '#e5e7eb',
+  pedestal: '#8b5cf6',
 } as const;
 
 /**
