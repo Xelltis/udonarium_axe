@@ -654,11 +654,11 @@ export class GameTableSettingComponent {
     return this.objectStore.get<GameTable>(this.selectedTable.identifier) == null;
   }
   /**
-   * Whether the picked table can be changed from this panel: a table is viewed and the picked one
-   * still exists.
+   * Whether the picked table can be changed from this panel: a table is viewed, the picked one still
+   * exists, and this reader may change the board (`isReadOnly`). Every field is shut while it cannot.
    */
   get isEditable(): boolean {
-    return !this.isEmpty && !this.isDeleted;
+    return !this.isEmpty && !this.isDeleted && !this.isReadOnly();
   }
 
   private readonly saveProgress = new SaveProgress();
