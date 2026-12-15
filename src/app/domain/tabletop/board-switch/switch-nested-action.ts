@@ -75,6 +75,23 @@ export interface SwitchRandom extends SwitchActionBase {
   announce: boolean;
 }
 
+/**
+ * Which lot a draw lands on, the heavier the likelier: the lots are laid end to end by weight and
+ * the point given, from nought up to one, finds the one it falls in. Minus one where there is no lot
+ * to draw.
+ */
+export function drawSwitchLot(lots: readonly Pick<SwitchLot, 'weight'>[], point: number): number {
+  const weights = lots.map((lot) => clampSwitchWeight(lot.weight));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (total <= 0) return -1;
+  let left = Math.min(Math.max(point, 0), 1) * total;
+  for (const [index, weight] of weights.entries()) {
+    if (left < weight) return index;
+    left -= weight;
+  }
+  return weights.length - 1;
+}
+
 /** Who sees a switch's countdown: the whole room, or the presser and the master. */
 export const SWITCH_TIMER_AUDIENCES = ['all', 'presser'] as const;
 

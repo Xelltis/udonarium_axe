@@ -220,6 +220,16 @@ describe('CharacterMacroService', () => {
       expect(from).toBe(me.identifier);
     });
 
+    it("rolls under the system asked for over the room's, as the system found for nobody is", async () => {
+      PeerCursor.createMyCursor();
+      Config.instance.defaultDiceBot = 'SwordWorld2.5';
+
+      await service.sendAsSelf('2d6', { tab, gameType: 'Cthulhu7th' });
+
+      expect((sendMessage.mock.calls[0][2] as { ID: string }).ID).toBe('Cthulhu7th');
+      expect(((await service.gameSystemFor(null)) as unknown as { ID: string }).ID).toBe('SwordWorld2.5');
+    });
+
     it('speaks under a name of its own, filling references in from the piece it is handed', async () => {
       const named = vi.spyOn(chatMessageService, 'sendAsNamed').mockReturnValue(null as never);
       const hero = character('勇者');

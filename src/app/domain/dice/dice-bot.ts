@@ -34,6 +34,7 @@ import {
   looksLikeDiceCommand,
   readRollLine,
   rollableText,
+  rollsLine,
   secretRollMatch,
 } from '@axe/domain/dice/dice-roll-line';
 import { DiceTable } from '@axe/domain/dice/dice-table';
@@ -370,6 +371,16 @@ export class DiceBot extends GameObject {
     return DiceBot.unreachableSystems.has(gameSystem);
   }
 
+  /**
+   * Whether a line said under the system is one the dice bot answers with a roll: the system's code
+   * is here, and the line holds a command it rolls.
+   */
+  static rollsUnder(gameSystem: GameSystemClass, text: string): boolean {
+    return (
+      !DiceBot.isUnreachable(gameSystem) && rollsLine(readRollLine(rollableText(text)), gameSystem.COMMAND_PATTERN)
+    );
+  }
+
   private static get loadingQueue(): PromiseQueue {
     if (!DiceBot.queue) DiceBot.queue = DiceBot.initializeDiceBotQueue();
     return DiceBot.queue;
@@ -528,12 +539,7 @@ export class DiceBot extends GameObject {
         }
         return;
       }
-      if (gameSystem.COMMAND_PATTERN) {
-        if (!gameSystem.COMMAND_PATTERN.test(rollText)) {
-          return;
-        }
-      }
-      if (!rollText || repeat < 1) {
+      if (!rollsLine(line, gameSystem.COMMAND_PATTERN)) {
         return;
       }
 
@@ -577,8 +583,7 @@ export class DiceBot extends GameObject {
       const lines = alike.flatMap((target): AlikeLine[] => {
         const text = rollableText(target.text);
         const line = readRollLine(text);
-        if (!line.rollText || line.repeat < 1) return [];
-        if (gameSystem.COMMAND_PATTERN && !gameSystem.COMMAND_PATTERN.test(line.rollText)) return [];
+        if (!rollsLine(line, gameSystem.COMMAND_PATTERN)) return [];
         const rollText = line.repeat > 1 ? `x${line.repeat} ${line.rollText}` : line.rollText;
         return [
           { text, rollText, suffix: rollTargetSuffix(saidNameOf(target.object)), at: target.object.identifier ?? '' },

@@ -7846,7 +7846,10 @@
         "off": "끔"
       },
       "enabled": "사용 가능",
-      "flagName": "플래그{{index}}"
+      "flagName": "플래그{{index}}",
+      "drawn": "{{name}}: {{count}}개 중 {{index}}번째가 뽑혔다",
+      "chose": "{{name}}은(는) 『{{label}}』을(를) 골랐다",
+      "choiceNumbered": "선택지 {{index}}"
     },
     "soundSettings": {
       "ownHeading": "내 음량",

@@ -7421,7 +7421,10 @@
         "off": "切"
       },
       "enabled": "使える",
-      "flagName": "フラグ{{index}}"
+      "flagName": "フラグ{{index}}",
+      "drawn": "{{name}}：ランダムで{{index}}番目が選ばれた（{{count}}個のうち）",
+      "chose": "{{name}}は『{{label}}』を選んだ",
+      "choiceNumbered": "選択肢{{index}}"
     },
     "soundSettings": {
       "ownHeading": "自分の音量",

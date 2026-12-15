@@ -3,6 +3,7 @@ import { BattleLaunchLoaderService } from '@axe/application/battle/battle-launch
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { RollAnswerService } from '@axe/application/dice/roll-answer.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { NamedCueService } from '@axe/application/media/named-cue.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
@@ -23,8 +24,10 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { delay } from '@axe/core/util/delay';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -44,11 +47,16 @@ import {
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { SwitchOther } from '@axe/domain/tabletop/board-switch/switch-effect-action';
 import { switchHostRect, switchHostSaidNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
+import { drawSwitchLot, SwitchChoice, SwitchRandom } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import { pressRefusal, SwitchReach, SwitchRefusal } from '@axe/domain/tabletop/board-switch/switch-press-rules';
 import { cellsOfRect, stepsToReach } from '@axe/domain/tabletop/board-switch/switch-reach';
 import {
   SwitchRequirementVerdict,
+  SwitchRollTest,
+  SwitchTest,
+  SwitchWeighing,
   weighSwitchRequirements,
+  weighSwitchTest,
 } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { switchSheetValueOf } from '@axe/domain/tabletop/board-switch/switch-sheet';
 import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
@@ -64,6 +72,7 @@ import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
+import { SwitchChoiceService } from '@axe/features/tabletop/board-switch/switch-choice.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 
 /** How long a switch stays down after a press, so a double click or an eager finger presses once. */
@@ -129,6 +138,11 @@ interface PressContext {
  *
  * A switch may set other switches going in turn, each done as the presser pressing it, five deep
  * at most past the one pressed, and none twice in one press.
+ *
+ * A switch may go one of several ways: by a roll made as the presser's piece, by a flag or a value
+ * on the presser's sheet, by a lot drawn, or by a button the presser chooses in a box on their own
+ * screen. It does what the way it went holds, in order, as it does what it holds itself, and waits
+ * for the dice or the button before it goes on; it counts as still going while it waits.
  */
 @Injectable({ providedIn: 'root' })
 export class SwitchPressService {
@@ -152,6 +166,8 @@ export class SwitchPressService {
   private readonly battle = inject(BattleLaunchLoaderService);
   private readonly notices = inject(SwitchNoticeService);
   private readonly flags = inject(SwitchFlagService);
+  private readonly rolls = inject(RollAnswerService);
+  private readonly choices = inject(SwitchChoiceService);
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly running = new Set<string>();
@@ -291,20 +307,25 @@ export class SwitchPressService {
       chain: [...chain, key],
     };
     try {
-      for (const [order, action] of (goingOff ? definition.offActions : definition.actions).entries()) {
-        if (order > 0 && action.delayMs > 0) await delay(action.delayMs);
-        try {
-          await this.run(action, context);
-        } catch {
-          // One thing going wrong is no reason to leave the rest of the switch undone.
-          this.notices.showAtPointer(
-            this.t('feature.boardSwitch.actionFailed', { kind: this.t(`feature.boardSwitch.kind.${action.kind}`) })
-          );
-        }
-      }
+      await this.runList(goingOff ? definition.offActions : definition.actions, context);
       if (context.removesSelf && !context.trial) this.removeHost(target);
     } finally {
       this.running.delete(key);
+    }
+  }
+
+  /** Does a list of actions in order, each after the wait written on it but the first. */
+  private async runList(actions: readonly SwitchAction[], context: PressContext): Promise<void> {
+    for (const [order, action] of actions.entries()) {
+      if (order > 0 && action.delayMs > 0) await delay(action.delayMs);
+      try {
+        await this.run(action, context);
+      } catch {
+        // One thing going wrong is no reason to leave the rest of the switch undone.
+        this.notices.showAtPointer(
+          this.t('feature.boardSwitch.actionFailed', { kind: this.t(`feature.boardSwitch.kind.${action.kind}`) })
+        );
+      }
     }
   }
 
@@ -317,10 +338,90 @@ export class SwitchPressService {
     character: GameCharacter | null
   ): SwitchRequirementVerdict | undefined {
     if (definition.requires.length < 1) return undefined;
-    return weighSwitchRequirements(definition.requires, {
+    return weighSwitchRequirements(definition.requires, this.weighingFor(character));
+  }
+
+  /** Where a switch reads the room's flags, and the sheet of the piece pressing it. */
+  private weighingFor(character: GameCharacter | null): SwitchWeighing {
+    return {
       flag: (name) => this.flags.valueOf(name),
       sheet: character ? (name) => switchSheetValueOf(character, name)?.amount ?? null : null,
+    };
+  }
+
+  /**
+   * Whether what a branch asks holds: a roll the dice bot calls a success, or a flag or a value on
+   * the presser's sheet that stands as asked against its number.
+   */
+  private async passes(test: SwitchTest, context: PressContext): Promise<boolean> {
+    if (test.kind === 'roll') return this.rollPasses(test, context);
+    return weighSwitchTest(test, this.weighingFor(context.character)) === 'met';
+  }
+
+  /**
+   * Rolls what a branch asks as the presser's piece, or as the presser where they press as nobody,
+   * into the switch's tab and under its dice bot, and waits for the dice. It passes where the dice
+   * bot calls the roll a success or better. A roll that names no target, a line the dice bot does
+   * not roll, and a roll nothing answers fail; what does not roll is not said.
+   */
+  private async rollPasses(test: SwitchRollTest, context: PressContext): Promise<boolean> {
+    const formula = test.formula.trim();
+    const { tab, character, definition } = context;
+    if (formula.length < 1 || !tab) return false;
+    const line = test.secret ? `S${formula}` : formula;
+    const gameType = definition.gameType || undefined;
+    const gameSystem = await this.macro.gameSystemFor(character, gameType);
+    if (!DiceBot.rollsUnder(gameSystem, line)) return false;
+    const answer = await this.rolls.sendAndHear(() =>
+      character
+        ? this.macro.sendAsCharacter(character, line, { tab, gameSystem, mastersWords: true })
+        : this.macro.sendAsSelf(line, { tab, gameType, mastersWords: true })
+    );
+    const outcome = answer?.rollDetail?.outcome;
+    return outcome === 'success' || outcome === 'critical';
+  }
+
+  /**
+   * Draws one of the lots, the heavier the likelier, tells the master which it was, or the room
+   * where the switch says so, and does what it holds.
+   */
+  private async draw(action: SwitchRandom, context: PressContext): Promise<void> {
+    const drawn = drawSwitchLot(action.lots, Math.random());
+    if (drawn < 0) return;
+    const line = this.t('feature.boardSwitch.drawn', {
+      name: this.hostName(context) || this.t('feature.boardSwitch.unlabeled'),
+      index: drawn + 1,
+      count: action.lots.length,
     });
+    if (context.tab) {
+      const tab = context.tab;
+      if (action.announce) this.chat.asMastersWords(() => this.chat.sendSystemMessageToTab(tab, line));
+      else this.chat.sendSecretSystemMessageToTab(tab, line);
+    }
+    await this.runList(action.lots[drawn].actions, context);
+  }
+
+  /**
+   * Puts the question to the presser on their own screen and does what the button they choose
+   * holds, telling the room which they chose where the switch says so. Closing the box does nothing.
+   */
+  private async ask(action: SwitchChoice, context: PressContext): Promise<void> {
+    if (action.options.length < 1) return;
+    const labels = action.options.map(
+      (option, index) => option.label.trim() || this.t('feature.boardSwitch.choiceNumbered', { index: index + 1 })
+    );
+    const chosen = await this.choices.ask({
+      title: this.hostName(context) || this.t('feature.boardSwitch.unlabeled'),
+      prompt: action.prompt.trim(),
+      labels,
+    });
+    if (chosen === null) return;
+    if (action.announce && context.tab) {
+      const tab = context.tab;
+      const line = this.t('feature.boardSwitch.chose', { name: this.presserName(context), label: labels[chosen] });
+      this.chat.asMastersWords(() => this.chat.sendSystemMessageToTab(tab, line));
+    }
+    await this.runList(action.options[chosen].actions, context);
   }
 
   /** Takes from the presser's sheet what a press of the switch uses up, as a lock takes a key. */
@@ -457,6 +558,15 @@ export class SwitchPressService {
         return;
       case 'flag':
         this.flags.change(action.name, action.move, action.value);
+        return;
+      case 'branch':
+        await this.runList((await this.passes(action.test, context)) ? action.then : action.otherwise, context);
+        return;
+      case 'random':
+        await this.draw(action, context);
+        return;
+      case 'choice':
+        await this.ask(action, context);
         return;
       case 'unknown':
         return;
@@ -602,6 +712,11 @@ export class SwitchPressService {
 
   private hostName(context: PressContext): string {
     return context.host.name.trim() || context.definition.label.trim();
+  }
+
+  /** The name the presser goes by in the chat: their piece's, as the room is shown it, else their own. */
+  private presserName(context: PressContext): string {
+    return context.character ? saidNameOf(context.character) : (PeerCursor.myCursor?.name ?? '');
   }
 
   /** The piece pressing a switch: the one named, else the one the chat speaks as, else none. */

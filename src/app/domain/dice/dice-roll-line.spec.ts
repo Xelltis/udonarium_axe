@@ -7,6 +7,7 @@ import {
   readRollLine,
   type RollCheckSystem,
   rollLimitBreaches,
+  rollsLine,
 } from '@axe/domain/dice/dice-roll-line';
 
 describe('dice-roll-line', () => {
@@ -161,6 +162,20 @@ describe('dice-roll-line', () => {
 
     it('finds nothing in a roll within the limits', () => {
       expect(rollLimitBreaches('100 200d6+1d10000')).toEqual([]);
+    });
+  });
+
+  describe('rollsLine', () => {
+    it('rolls a command the system takes, any command where the system says nothing of the shape', () => {
+      expect(rollsLine(readRollLine('2d6>=7'), /^S?\d+D\d+/i)).toBe(true);
+      expect(rollsLine(readRollLine('S2d6>=7'), /^S?\d+D\d+/i)).toBe(true);
+      expect(rollsLine(readRollLine('扉を開ける'), null)).toBe(true);
+    });
+
+    it('rolls nothing the system does not take, nothing empty, and nothing repeated no times', () => {
+      expect(rollsLine(readRollLine('扉を開ける'), /^S?\d+D\d+/i)).toBe(false);
+      expect(rollsLine(readRollLine(''), null)).toBe(false);
+      expect(rollsLine(readRollLine('0 2d6'), null)).toBe(false);
     });
   });
 

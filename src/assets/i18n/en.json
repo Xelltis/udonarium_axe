@@ -7421,7 +7421,10 @@
         "off": "off"
       },
       "enabled": "Works",
-      "flagName": "Flag {{index}}"
+      "flagName": "Flag {{index}}",
+      "drawn": "{{name}}: lot {{index}} of {{count}} was drawn",
+      "chose": "{{name}} chose “{{label}}”",
+      "choiceNumbered": "Choice {{index}}"
     },
     "soundSettings": {
       "ownHeading": "Your volume",

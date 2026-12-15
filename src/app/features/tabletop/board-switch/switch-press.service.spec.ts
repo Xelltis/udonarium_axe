@@ -4,6 +4,7 @@ import { BattleLaunchLoaderService } from '@axe/application/battle/battle-launch
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { RollAnswerService } from '@axe/application/dice/roll-answer.service';
 import { NamedCueService } from '@axe/application/media/named-cue.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { BoardSceneService } from '@axe/application/tabletop/board-scene.service';
@@ -18,6 +19,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DataElement } from '@axe/domain/data/data-element';
 import { Jukebox } from '@axe/domain/media/jukebox';
@@ -33,7 +35,7 @@ import {
   SwitchDoorMove,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { SwitchOtherMove } from '@axe/domain/tabletop/board-switch/switch-effect-action';
-import { SwitchRequirement } from '@axe/domain/tabletop/board-switch/switch-requirement';
+import { SwitchRequirement, SwitchTest } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -42,6 +44,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { SwitchChoiceService } from '@axe/features/tabletop/board-switch/switch-choice.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SWITCH_COOLDOWN_MS, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -1172,6 +1175,203 @@ describe('SwitchPressService', () => {
       );
 
       expect(secret).toHaveBeenCalledWith(tab, 'the wire is crossed', undefined);
+    });
+  });
+
+  describe('going one of several ways', () => {
+    function branch(test: SwitchTest): SwitchAction {
+      return { kind: 'branch', test, then: [say('then')], otherwise: [say('otherwise')], delayMs: 0, extra: {} };
+    }
+
+    function rollsTo(outcome: string): MockInstance {
+      vi.spyOn(macro, 'gameSystemFor').mockResolvedValue({ COMMAND_PATTERN: /^S?\d+D\d+/i } as never);
+      return vi.spyOn(TestBed.inject(RollAnswerService), 'sendAndHear').mockImplementation(async (send) => {
+        await send();
+        return { rollDetail: { system: 'DiceBot', faces: [], outcome } } as unknown as ChatMessage;
+      });
+    }
+
+    it('goes the way a flag of the room stands', async () => {
+      vi.useFakeTimers();
+      const lever = switchWith({
+        actions: [branch({ kind: 'flag', name: 'レバー', compare: 'eq', value: 1, extra: {} })],
+      });
+
+      await presses.press(lever);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      TestBed.inject(SwitchFlagService).change('レバー', 'set', 1);
+      await presses.press(lever);
+
+      expect(said).toEqual(['self:otherwise', 'self:then']);
+    });
+
+    it('goes the other way where nobody presses as a piece whose sheet it could read', async () => {
+      await presses.press(
+        switchWith({ actions: [branch({ kind: 'sheet', name: '鍵', compare: 'ge', value: 0, extra: {} })] })
+      );
+
+      expect(said).toEqual(['self:otherwise']);
+    });
+
+    it("rolls as the presser's piece, kept back where it says so, and goes by what the dice bot calls the roll", async () => {
+      vi.useFakeTimers();
+      speakAs(0, 0);
+      const heard = rollsTo('success');
+      const roll = (secret: boolean): SwitchAction => branch({ kind: 'roll', formula: ' 2d6>=10 ', secret, extra: {} });
+
+      await presses.press(switchWith({ actions: [roll(false)] }));
+      heard.mockImplementation(async (send) => {
+        await send();
+        return { rollDetail: { system: 'DiceBot', faces: [], outcome: 'failure' } } as unknown as ChatMessage;
+      });
+      await presses.press(switchWith({ actions: [roll(true)] }));
+
+      expect(said).toEqual(['勇者:2d6>=10', '勇者:then', '勇者:S2d6>=10', '勇者:otherwise']);
+    });
+
+    it('takes a critical as a pass, and a roll nothing answers as a failure', async () => {
+      vi.useFakeTimers();
+      const heard = rollsTo('critical');
+      const pit = switchWith({ actions: [branch({ kind: 'roll', formula: '1d100<=5', secret: false, extra: {} })] });
+
+      await presses.press(pit);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      heard.mockResolvedValue(null);
+      await presses.press(pit);
+
+      expect(said).toEqual(['self:1d100<=5', 'self:then', 'self:otherwise']);
+    });
+
+    it('neither says nor waits on a line the dice bot does not roll, and goes the other way', async () => {
+      const heard = rollsTo('success');
+
+      await presses.press(
+        switchWith({ actions: [branch({ kind: 'roll', formula: '扉を開ける', secret: false, extra: {} })] })
+      );
+
+      expect(heard).not.toHaveBeenCalled();
+      expect(said).toEqual(['self:otherwise']);
+    });
+
+    it('draws a lot by its weight, tells the master alone which it was, and does what it holds', async () => {
+      const secret = vi
+        .spyOn(TestBed.inject(ChatMessageService), 'sendSecretSystemMessageToTab')
+        .mockReturnValue(null!);
+      const open = vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemMessageToTab').mockReturnValue(null!);
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const random = (announce: boolean): SwitchAction => ({
+        kind: 'random',
+        lots: [
+          { weight: 1, actions: [say('light')], extra: {} },
+          { weight: 3, actions: [say('heavy')], extra: {} },
+        ],
+        announce,
+        delayMs: 0,
+        extra: {},
+      });
+
+      await presses.press(switchWith({ label: '宝箱', actions: [random(false)] }));
+
+      expect(said).toEqual(['self:heavy']);
+      expect(secret).toHaveBeenCalledWith(tab, '宝箱：ランダムで2番目が選ばれた（2個のうち）');
+      expect(open).not.toHaveBeenCalled();
+
+      await presses.press(switchWith({ label: '宝箱', actions: [random(true)] }));
+
+      expect(open).toHaveBeenCalledWith(tab, '宝箱：ランダムで2番目が選ばれた（2個のうち）');
+      expect(secret).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks the presser, tells the room which they chose, and does what that button holds', async () => {
+      const open = vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemMessageToTab').mockReturnValue(null!);
+      const ask = vi.spyOn(TestBed.inject(SwitchChoiceService), 'ask').mockResolvedValue(1);
+      speakAs(0, 0);
+
+      await presses.press(
+        switchWith({
+          label: '宝箱',
+          actions: [
+            {
+              kind: 'choice',
+              prompt: ' 古びた宝箱がある。どうする？ ',
+              options: [
+                { label: '開ける', actions: [say('open')], extra: {} },
+                { label: ' ', actions: [say('look')], extra: {} },
+              ],
+              announce: true,
+              delayMs: 0,
+              extra: {},
+            },
+          ],
+        })
+      );
+
+      expect(ask).toHaveBeenCalledWith({
+        title: '宝箱',
+        prompt: '古びた宝箱がある。どうする？',
+        labels: ['開ける', '選択肢2'],
+      });
+      expect(open).toHaveBeenCalledWith(tab, '勇者は『選択肢2』を選んだ');
+      expect(said).toEqual(['勇者:look']);
+    });
+
+    it('keeps the choice from the room where the switch says so', async () => {
+      const open = vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemMessageToTab').mockReturnValue(null!);
+      vi.spyOn(TestBed.inject(SwitchChoiceService), 'ask').mockResolvedValue(0);
+
+      await presses.press(
+        switchWith({
+          actions: [
+            {
+              kind: 'choice',
+              prompt: '',
+              options: [
+                { label: '開ける', actions: [say('open')], extra: {} },
+                { label: 'やめる', actions: [], extra: {} },
+              ],
+              announce: false,
+              delayMs: 0,
+              extra: {},
+            },
+          ],
+        })
+      );
+
+      expect(open).not.toHaveBeenCalled();
+      expect(said).toEqual(['self:open']);
+    });
+
+    it('does nothing more where the box is closed, and is still going while it waits for a button', async () => {
+      vi.useFakeTimers();
+      const open = vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemMessageToTab').mockReturnValue(null!);
+      let close: (chosen: number | null) => void = () => undefined;
+      vi.spyOn(TestBed.inject(SwitchChoiceService), 'ask').mockImplementation(
+        () => new Promise((resolve) => (close = resolve))
+      );
+      const chest = switchWith({
+        actions: [
+          {
+            kind: 'choice',
+            prompt: '',
+            options: [
+              { label: '開ける', actions: [say('open')], extra: {} },
+              { label: 'やめる', actions: [], extra: {} },
+            ],
+            announce: true,
+            delayMs: 0,
+            extra: {},
+          },
+        ],
+      });
+
+      const pressing = presses.press(chest);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      expect(await presses.press(chest)).toBe('busy');
+      close(null);
+
+      expect(await pressing).toBe('pressed');
+      expect(said).toEqual([]);
+      expect(open).not.toHaveBeenCalled();
     });
   });
 });

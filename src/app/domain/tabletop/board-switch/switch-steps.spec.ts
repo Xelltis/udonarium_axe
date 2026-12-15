@@ -13,7 +13,11 @@ import {
   switchNeedsSteps,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { SWITCH_EFFECT_KINDS } from '@axe/domain/tabletop/board-switch/switch-effect-action';
-import { SWITCH_NESTED_KINDS, SwitchBranch } from '@axe/domain/tabletop/board-switch/switch-nested-action';
+import {
+  drawSwitchLot,
+  SWITCH_NESTED_KINDS,
+  SwitchBranch,
+} from '@axe/domain/tabletop/board-switch/switch-nested-action';
 
 function say(text: string): SwitchAction {
   return { ...newSwitchAction('say'), text };
@@ -260,5 +264,29 @@ describe('a switch written in steps', () => {
 
     expect(switchDoesAnything({ ...defaultSwitchDefinition(), actions: [empty] })).toBe(false);
     expect(switchDoesAnything({ ...defaultSwitchDefinition(), actions: [branchHolding([say('yes')])] })).toBe(true);
+  });
+});
+
+describe('drawing one of the lots', () => {
+  const lots = [{ weight: 1 }, { weight: 3 }, { weight: 6 }];
+
+  it('lands on each lot over as much of the way as its weight', () => {
+    expect(drawSwitchLot(lots, 0)).toBe(0);
+    expect(drawSwitchLot(lots, 0.099)).toBe(0);
+    expect(drawSwitchLot(lots, 0.1)).toBe(1);
+    expect(drawSwitchLot(lots, 0.399)).toBe(1);
+    expect(drawSwitchLot(lots, 0.4)).toBe(2);
+    expect(drawSwitchLot(lots, 0.999)).toBe(2);
+  });
+
+  it('keeps a point past either end on the lot at that end, and draws nothing from no lots', () => {
+    expect(drawSwitchLot(lots, 1)).toBe(2);
+    expect(drawSwitchLot(lots, -0.5)).toBe(0);
+    expect(drawSwitchLot([], 0.5)).toBe(-1);
+  });
+
+  it('weighs a lot stored with no weight as the lightest', () => {
+    expect(drawSwitchLot([{ weight: 0 }, { weight: 1 }], 0.49)).toBe(0);
+    expect(drawSwitchLot([{ weight: 0 }, { weight: 1 }], 0.5)).toBe(1);
   });
 });
