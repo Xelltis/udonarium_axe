@@ -51,6 +51,16 @@ describe('which blocks may be drawn together with others', () => {
     expect(isBatchable(lever, flat)).toBe(false);
   });
 
+  it('draws alone a block with a switch on one face alone', () => {
+    const lever = wall();
+    const made = new BoardSwitch();
+    made.initialize();
+    made.face = 'n';
+    lever.appendChild(made);
+
+    expect(isBatchable(lever, square)).toBe(false);
+  });
+
   it('draws alone a block off the ground, one carrying a grid, and one with its top left open', () => {
     const raised = wall();
     raised.altitude = 1;

@@ -28,7 +28,7 @@ import { CutIn } from '@axe/domain/media/cut-in';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { tableBgmModeOf } from '@axe/domain/media/table-bgm';
 import { encodeCutInIdentifiers, parseCutInIdentifiers } from '@axe/domain/media/table-cut-in';
-import { BoardSwitch, switchesOf, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { BoardSwitch, faceSwitchOf, switchesOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import {
   MAX_SWITCH_ACTIONS,
@@ -39,6 +39,12 @@ import {
   type SwitchDefinition,
   writeSwitchActionList,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import {
+  facesOfBlock,
+  readSwitchFace,
+  SWITCH_FACES,
+  WHOLE_SWITCH_FACE,
+} from '@axe/domain/tabletop/board-switch/switch-face';
 import { canCarrySwitch, hostStandsOn, switchHostNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
 import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -52,6 +58,7 @@ import {
   GROUND_SAMPLES_PER_CELL,
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { GroundChunk, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { MoveBlockMap, moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { MAX_SQUARE_SPAN, squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
 import { MAX_CELL_PX, MIN_CELL_PX } from '@axe/domain/tabletop/rescale-table-contents';
@@ -62,6 +69,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
 import { TableTrigger, triggerEffectLine, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import {
   PLAIN_TOP_DOWN_LOOK,
   TOP_DOWN_LOOK_KEYS,
@@ -1417,6 +1425,14 @@ export class AgentMapKinds {
             return host ? { id: host.identifier, kind: host.aliasName, name: switchHostNameOf(host) } : null;
           },
         },
+        {
+          name: 'face',
+          description:
+            'The face of the block it sits on, named as the block itself faces so that it turns with the block: empty for the whole of what it hangs under, top, n, e, s or w on a square table, h0 to h5 on a hex one. A click on a face presses the switch on it, else the one on the whole block.',
+          schema: { type: 'string', enum: SWITCH_FACES },
+          access: null,
+          read: (target) => target.faceName,
+        },
         this.definitionField<string>(
           {
             name: 'label',
@@ -1536,8 +1552,23 @@ export class AgentMapKinds {
       create: {
         access: 'gm',
         description:
-          'Makes something on the table in view into a switch that does nothing yet, as its menu does: a terrain block, or anything else laid on the table. Ground that is pressed gets its switch when its moment is set to press.',
-        input: namedInput('on', 'The id or name of what it goes on, on the table in view.'),
+          'Makes something on the table in view into a switch that does nothing yet, as its menu does: a terrain block, or anything else laid on the table, on the whole of it or on one face of a block. Ground that is pressed gets its switch when its moment is set to press.',
+        input: objectInput(
+          {
+            on: {
+              type: 'string',
+              maxLength: 200,
+              description: 'The id or name of what it goes on, on the table in view.',
+            },
+            face: {
+              type: 'string',
+              enum: SWITCH_FACES,
+              description:
+                'The face of a terrain block it goes on, as the face field names it; left out for the whole of what it goes on.',
+            },
+          },
+          ['on']
+        ),
         make: (args) => {
           const host = findOne(
             this.switchHostsInView(),
@@ -1546,8 +1577,20 @@ export class AgentMapKinds {
             (each) => switchHostNameOf(each),
             'thing'
           );
-          if (switchOf(host)) throw new AgentToolError('not_allowed', `${switchHostNameOf(host)} is a switch already.`);
-          const made = this.switches.ensure(host);
+          const face = readSwitchFace(args['face']);
+          if (face !== WHOLE_SWITCH_FACE) {
+            const hex = isHexGrid(this.viewTable().gridType);
+            if (!(host instanceof Terrain) || !facesOfBlock(hex).includes(face)) {
+              throw new AgentToolError(
+                'invalid_input',
+                `Only a terrain block has faces: top and ${hex ? 'h0 to h5' : 'n, e, s and w'} on this table.`
+              );
+            }
+          }
+          if (faceSwitchOf(host, face)) {
+            throw new AgentToolError('not_allowed', `${switchHostNameOf(host)} has a switch there already.`);
+          }
+          const made = this.switches.ensure(host, face);
           if (!made) throw new AgentToolError('not_allowed', 'Only the game master makes a switch.');
           return made;
         },

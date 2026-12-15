@@ -7260,6 +7260,18 @@
     "boardSwitch": {
       "panelTitle": "Switch - {{name}}",
       "unlabeled": "Switch",
+      "onFace": "{{label}} ({{face}})",
+      "face": {
+        "top": "top face",
+        "n": "north face",
+        "ne": "north-east face",
+        "e": "east face",
+        "se": "south-east face",
+        "s": "south face",
+        "sw": "south-west face",
+        "w": "west face",
+        "nw": "north-west face"
+      },
       "masterOnly": "Only the GM can see what a switch does",
       "label": "Name",
       "labelPlaceholder": "Name shown on the table (e.g. Open the chest)",
@@ -7315,6 +7327,8 @@
       },
       "menu": {
         "edit": "Set up switch…",
+        "editFace": "Set up switch on this face… ({{face}})",
+        "editWhole": "Set up switch on the whole terrain…",
         "press": "Press the switch",
         "try": "Try the switch",
         "remove": "Remove switch",

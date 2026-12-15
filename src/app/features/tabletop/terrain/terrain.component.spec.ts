@@ -15,6 +15,7 @@ import { defaultSwitchDefinition, newSwitchAction } from '@axe/domain/tabletop/b
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { BlockFaceService } from '@axe/features/tabletop/board-switch/block-face.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TerrainComponent } from '@axe/features/tabletop/terrain/terrain.component';
@@ -389,6 +390,35 @@ describe('TerrainComponent', () => {
 
       expect(press).toHaveBeenCalledWith(made);
       expect(box().hasAttribute('data-switch-host')).toBe(true);
+    });
+
+    it('presses the switch on the face the click lands on, else the one on the whole block', () => {
+      const terrain = lever();
+      const whole = makeSwitch(terrain);
+      const north = makeSwitch(terrain);
+      north.face = 'n';
+      const faceAt = vi.spyOn(TestBed.inject(BlockFaceService), 'faceAt').mockReturnValue('n');
+      show(terrain);
+
+      click({ x: 10, y: 10 }, { x: 10, y: 10 });
+      faceAt.mockReturnValue('e');
+      click({ x: 10, y: 10 }, { x: 10, y: 10 });
+
+      expect(press.mock.calls.map((call: unknown[]) => call[0])).toEqual([north, whole]);
+    });
+
+    it('is pressed with a switch on a face alone, and writes that switch’s name over the block', () => {
+      const terrain = lever();
+      const north = makeSwitch(terrain);
+      north.face = 'n';
+      vi.spyOn(TestBed.inject(BlockFaceService), 'faceAt').mockReturnValue('n');
+      show(terrain);
+
+      click({ x: 10, y: 10 }, { x: 10, y: 10 });
+
+      expect(press).toHaveBeenCalledWith(north);
+      expect(box().hasAttribute('data-switch-host')).toBe(true);
+      expect(label()?.textContent?.trim()).toBe('開ける');
     });
 
     it('takes a click that ends away from where it began for the end of turning the table', () => {

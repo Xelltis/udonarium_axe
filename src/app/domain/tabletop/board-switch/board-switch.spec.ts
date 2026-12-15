@@ -10,6 +10,7 @@ import {
   switchesOf,
   switchHasGoFor,
   switchOf,
+  switchPressedOn,
   switchWasPressed,
 } from '@axe/domain/tabletop/board-switch/board-switch';
 import { defaultSwitchDefinition, newSwitchAction } from '@axe/domain/tabletop/board-switch/switch-definition';
@@ -148,11 +149,39 @@ describe('BoardSwitch', () => {
 
     it('has no switch on the whole block where only its faces carry one', () => {
       const terrain = Terrain.create('壁', 1, 1, 1, '', '');
-      switchOn(terrain, 'h2');
+      terrain.isLocked = true;
+      const side = switchOn(terrain, 'h2');
 
       expect(switchOf(terrain)).toBeNull();
-      expect(terrain.pressedSwitch).toBeNull();
+      expect(terrain.pressedSwitchOn()).toBeNull();
+      expect(terrain.pressedSwitchOn('h2')).toBe(side);
+      expect(terrain.isPressable).toBe(true);
       expect(switchesOf(null)).toEqual([]);
+    });
+
+    it('presses the switch on the face pressed, else the one on the whole block, and none put away', () => {
+      const terrain = Terrain.create('壁', 1, 1, 1, '', '');
+      terrain.isLocked = true;
+      const whole = switchOn(terrain);
+      const north = switchOn(terrain, 'n');
+
+      expect(switchPressedOn(terrain, 'n')).toBe(north);
+      expect(switchPressedOn(terrain, 'e')).toBe(whole);
+      expect(switchPressedOn(terrain, '')).toBe(whole);
+      north.retired = true;
+      expect(switchPressedOn(terrain, 'n')).toBe(whole);
+      whole.retired = true;
+      expect(switchPressedOn(terrain, 'n')).toBeNull();
+      expect(terrain.isPressable).toBe(false);
+      expect(terrain.hasSwitch).toBe(true);
+    });
+
+    it('presses nothing on a block not locked in place, which a press takes up instead', () => {
+      const terrain = Terrain.create('壁', 1, 1, 1, '', '');
+      switchOn(terrain);
+
+      expect(terrain.pressedSwitchOn()).toBeNull();
+      expect(terrain.isPressable).toBe(false);
     });
 
     it('reads a face this version does not know as the whole block', () => {

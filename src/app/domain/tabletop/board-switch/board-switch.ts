@@ -157,3 +157,14 @@ export function faceSwitchOf(host: ObjectNode | null | undefined, face: SwitchFa
 export function switchOf(host: ObjectNode | null | undefined): BoardSwitch | null {
   return faceSwitchOf(host, WHOLE_SWITCH_FACE);
 }
+
+/**
+ * The switch a press on one face of something presses: the one on that face, else the one on the
+ * whole of it, leaving out those put away for good. Null where neither is there to press.
+ */
+export function switchPressedOn(host: ObjectNode | null | undefined, face: SwitchFace): BoardSwitch | null {
+  const onFace = face === WHOLE_SWITCH_FACE ? null : faceSwitchOf(host, face);
+  if (onFace && !onFace.retired) return onFace;
+  const whole = switchOf(host);
+  return whole && !whole.retired ? whole : null;
+}

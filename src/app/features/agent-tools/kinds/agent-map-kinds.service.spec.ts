@@ -11,7 +11,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { switchesOf, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
@@ -384,7 +384,7 @@ describe('AgentMapKinds', () => {
       });
       expect(target.def.actions).toEqual([{ kind: 'say', text: 'ガコン', delayMs: 0, extra: {} }]);
       expect(() => call('create_object', { kind: 'board-switch', options: { on: lever.identifier } })).toThrow(
-        /a switch already/
+        /a switch there already/
       );
 
       target.spent = true;
@@ -455,6 +455,28 @@ describe('AgentMapKinds', () => {
       fallen.setLocation('graveyard');
 
       expect(call('list_objects', { kind: 'board-switch' })).toEqual([]);
+    });
+
+    it('hangs a switch on one face of a block, apart from the one on the whole of it, and on no face of anything else', () => {
+      const wall = Terrain.create('壁', 2, 1, 2, '', '');
+      table.appendChild(wall);
+      GameCharacter.create('村人', 1, '');
+
+      const north = call('create_object', { kind: 'board-switch', options: { on: '壁', face: 'n' } }) as { id: string };
+      const whole = call('create_object', { kind: 'board-switch', options: { on: '壁' } }) as { id: string };
+
+      expect(north).toMatchObject({ face: 'n', on: { name: '壁' } });
+      expect(whole).toMatchObject({ face: '' });
+      expect(switchesOf(wall).map((held) => held.identifier)).toEqual([whole.id, north.id]);
+      expect(() => call('create_object', { kind: 'board-switch', options: { on: '壁', face: 'n' } })).toThrow(
+        /a switch there already/
+      );
+      expect(() => call('create_object', { kind: 'board-switch', options: { on: '壁', face: 'h2' } })).toThrow(
+        /n, e, s and w on this table/
+      );
+      expect(() => call('create_object', { kind: 'board-switch', options: { on: '村人', face: 'top' } })).toThrow(
+        /Only a terrain block has faces/
+      );
     });
 
     it('shows a seat that is not the master no switch and lets it make none', () => {

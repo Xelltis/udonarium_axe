@@ -7,6 +7,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { SwitchFace, WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
 import { switchHostNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
+import { BlockFaceService } from '@axe/features/tabletop/board-switch/block-face.service';
 import { SwitchPressOutcome, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 
 /**
@@ -22,6 +23,7 @@ export class BoardSwitchPanelService {
   private readonly pointers = inject(PointerDeviceService);
   private readonly switches = inject(BoardSwitchService);
   private readonly presses = inject(SwitchPressService);
+  private readonly blockFaces = inject(BlockFaceService);
   private readonly t = inject(TRANSLATE_FN);
 
   /**
@@ -43,7 +45,9 @@ export class BoardSwitchPanelService {
           (m) => m.BoardSwitchEditorComponent
         ),
       {
-        title: this.t('feature.boardSwitch.panelTitle', { name: host ? switchHostNameOf(host) : '' }),
+        title: this.t('feature.boardSwitch.panelTitle', {
+          name: this.blockFaces.withFace(host ? switchHostNameOf(host) : '', target.faceName),
+        }),
         left: at.x - 230,
         top: at.y - 150,
         width: 460,

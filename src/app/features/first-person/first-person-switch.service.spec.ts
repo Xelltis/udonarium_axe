@@ -100,6 +100,16 @@ describe('FirstPersonSwitchService', () => {
     return made;
   }
 
+  /** A switch on one face of what it hangs under, saying a line. */
+  function onFace(host: Terrain | GameCharacter, face: string, line: string): BoardSwitch {
+    const made = new BoardSwitch();
+    made.initialize();
+    made.face = face;
+    made.write(definition(line));
+    host.appendChild(made);
+    return made;
+  }
+
   /** Ground pressed rather than walked on, painted over cells of the table for the room to see. */
   function groundAt(col: number, row: number, width: number, line: string): TableTrigger {
     const trigger = sanitizeFunctionSpec({
@@ -215,6 +225,45 @@ describe('FirstPersonSwitchService', () => {
       expect(await service().pressAhead()).toBe('pressed');
       expect(said).toEqual(['歩き手:opened']);
     });
+    it('is that on the side of the block turned towards the piece, else that on the whole block', async () => {
+      const chest = chestAt(6, 5, 'whole');
+      const block = chest.parent as Terrain;
+      const west = onFace(block, 'w', 'west side');
+      onFace(block, 'e', 'east side');
+      const piece = lookOutOf(5, 5, 90);
+      expect(service().ahead()).toBe(west);
+
+      piece.location = { name: 'table', x: 6 * GRID, y: 4 * GRID };
+      piece.rotate = 180;
+      touch(piece.identifier);
+      expect(service().ahead()).toBe(chest);
+      expect(await service().pressAhead()).toBe('pressed');
+      expect(said).toEqual(['歩き手:whole']);
+    });
+
+    it('is that on the top of the block the piece stands on, where nothing ahead has one', () => {
+      const floor = Terrain.create('床石', 1, 1, 0.1, 'stone', 'slab');
+      floor.location = { name: 'table', x: 5 * GRID, y: 5 * GRID };
+      floor.isLocked = true;
+      table.appendChild(floor);
+      const top = onFace(floor, 'top', 'pressure plate');
+      onFace(floor, 'n', 'north side');
+      lookOutOf(5, 5, 0);
+
+      expect(service().ahead()).toBe(top);
+    });
+
+    it('is that of anything else laid on the table just ahead, after a block there', async () => {
+      const villager = GameCharacter.create('村人', 1, '');
+      villager.location = { name: 'table', x: 6 * GRID, y: 5 * GRID };
+      const greeting = onFace(villager, '', 'hello');
+      vi.spyOn(TestBed.inject(TablePiecesService), 'isShown').mockReturnValue(true);
+      lookOutOf(5, 5, 90);
+
+      expect(service().ahead()).toBe(greeting);
+      expect(await service().pressAhead()).toBe('pressed');
+      expect(said).toEqual(['歩き手:hello']);
+    });
   });
 
   describe('a press on the view', () => {
@@ -224,6 +273,24 @@ describe('FirstPersonSwitchService', () => {
 
       expect(await service().pressAlong(sightFrom(5, 5, 1, 0, 0))).toBe('pressed');
       expect(said).toEqual(['歩き手:opened']);
+    });
+
+    it('presses the switch on the face of the block the line of sight meets', async () => {
+      const chest = chestAt(7, 5, 'whole');
+      onFace(chest.parent as Terrain, 'w', 'west side');
+      lookOutOf(5, 5, 90);
+
+      expect(await service().pressAlong(sightFrom(5, 5, 1, 0, 0))).toBe('pressed');
+      expect(said).toEqual(['歩き手:west side']);
+    });
+
+    it('presses the switch on the whole block where the face the line of sight meets has none', async () => {
+      const chest = chestAt(7, 5, 'whole');
+      onFace(chest.parent as Terrain, 'e', 'east side');
+      lookOutOf(5, 5, 90);
+
+      expect(await service().pressAlong(sightFrom(5, 5, 1, 0, 0))).toBe('pressed');
+      expect(said).toEqual(['歩き手:whole']);
     });
 
     it('presses the ground painted where the line of sight meets the floor, or the top of a locked block', async () => {

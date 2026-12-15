@@ -57,6 +57,19 @@ describe('pick geometry', () => {
     expect(hitShape(eastwardAt(60, 70), block)).toBeNull();
   });
 
+  it('says which face of a block it meets: a side by the corner it runs from, the top or the base', () => {
+    const block = { kind: 'prism', outline: square, base: 0, top: 50 } as const;
+    const ramp = { ...block, roofAt: (x: number) => x / 2 };
+    const fromBelow: TableRay = { origin: { x: 40, y: 60, z: -1000 }, direction: { x: 0, y: 0, z: 1 } };
+    const westward: TableRay = { origin: { x: 1000, y: 60, z: 20 }, direction: { x: -1, y: 0, z: 0 } };
+
+    expect(hitShape(downOnto(40, 60), block)!.face).toBe('top');
+    expect(hitShape(fromBelow, block)!.face).toBe('base');
+    expect(hitShape(eastwardAt(60, 20), block)!.face).toBe(3);
+    expect(hitShape(westward, block)!.face).toBe(1);
+    expect(hitShape(downOnto(40, 50), ramp)!.face).toBe('top');
+  });
+
   it('lets the eye pass down through the notch of a block whose outline has one', () => {
     const block = { kind: 'prism', outline: ell, base: 0, top: 50 } as const;
     expect(hitShape(downOnto(75, 25), block)).toBeNull();

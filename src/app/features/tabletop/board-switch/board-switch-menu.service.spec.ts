@@ -40,7 +40,14 @@ describe('BoardSwitchMenuService', () => {
     press = vi.fn(async () => 'pressed');
     showAtPointer = vi.fn();
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, { provide: TRANSLATE_FN, useValue: (key: string) => key }],
+      providers: [
+        ...TEST_PROVIDERS,
+        {
+          provide: TRANSLATE_FN,
+          useValue: (key: string, params?: Record<string, unknown>) =>
+            params ? `${key} ${JSON.stringify(params)}` : key,
+        },
+      ],
     });
     TestBed.overrideProvider(BoardSwitchService, {
       useValue: { canEdit: master, reset: vi.fn(), remove: vi.fn() },
@@ -95,6 +102,40 @@ describe('BoardSwitchMenuService', () => {
 
     named(menus.entriesFor(piece), 'feature.boardSwitch.menu.press')?.action?.();
     await vi.waitFor(() => expect(showAtPointer).toHaveBeenCalledWith('feature.boardSwitch.refused.spent'));
+  });
+
+  it('offers the master a switch on the face of a block the menu was opened on, and on the whole block', () => {
+    const wall = Terrain.create('壁', 1, 1, 2, '', '');
+
+    const entries = menus.entriesFor(wall, { face: 'n' });
+    named(entries, 'feature.boardSwitch.menu.editFace {"face":"feature.boardSwitch.face.n"}')?.action?.();
+    named(entries, 'feature.boardSwitch.menu.editWhole')?.action?.();
+
+    expect(open.mock.calls).toEqual([[wall, 'n'], [wall]]);
+  });
+
+  it('offers no new switch on a face that has one, and names each switch on a face with its face', () => {
+    const wall = Terrain.create('壁', 1, 1, 2, '', '');
+    const north = hang(wall, '北の仕掛け');
+    north.face = 'n';
+    master.set(false);
+
+    const press = named(menus.entriesFor(wall, { face: 'n' }), 'feature.boardSwitch.menu.press')!;
+    master.set(true);
+    const offered = menus.entriesFor(wall, { face: 'n' }).map((entry) => entry.name);
+
+    expect(press.action).toBeDefined();
+    expect(offered).not.toContain('feature.boardSwitch.menu.editFace {"face":"feature.boardSwitch.face.n"}');
+    expect(offered).toContain('feature.boardSwitch.onFace {"label":"北の仕掛け","face":"feature.boardSwitch.face.n"}');
+  });
+
+  it('offers only the whole block where the menu was opened on no face of it, as in the flat view', () => {
+    const wall = Terrain.create('壁', 1, 1, 2, '', '');
+
+    const offered = menus.entriesFor(wall, { face: '' }).map((entry) => entry.name);
+
+    expect(offered).toContain('feature.boardSwitch.menu.editWhole');
+    expect(offered.filter((name) => name.startsWith('feature.boardSwitch.menu.editFace'))).toEqual([]);
   });
 
   it('offers nothing under what may carry no switch', () => {

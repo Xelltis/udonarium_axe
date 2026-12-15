@@ -16,6 +16,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { gridSlopeSides } from '@axe/domain/tabletop/terrain-slope';
 import { buildConcealMenu } from '@axe/features/disclosure/concealment-context-menu';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { BlockFaceService } from '@axe/features/tabletop/board-switch/block-face.service';
 import { BoardSwitchMenuService } from '@axe/features/tabletop/board-switch/board-switch-menu.service';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { buildTerrainContextMenuModel } from '@axe/features/tabletop/terrain/terrain-context-menu';
@@ -39,6 +40,7 @@ export class TerrainMenuService {
   private readonly t = inject(TRANSLATE_FN);
   private readonly switches = inject(BoardSwitchService);
   private readonly switchMenus = inject(BoardSwitchMenuService);
+  private readonly blockFaces = inject(BlockFaceService);
   private readonly concealment = inject(ConcealmentService);
   private readonly doors = inject(DoorService);
 
@@ -64,7 +66,7 @@ export class TerrainMenuService {
     );
     const surfaceEntries = buildSurfaceSwitchContextMenu(terrain, this.tabletopService.currentTable, this.t);
     const switchEntries = [
-      ...this.switchMenus.entriesFor(terrain, { isDoor: terrain.isDoor }),
+      ...this.switchMenus.entriesFor(terrain, { isDoor: terrain.isDoor, face: this.blockFaces.faceAtPointer(terrain) }),
       ...buildConcealMenu(this.switches.canEdit(), () => this.concealment.conceal(terrain), this.t),
     ];
     const menu = buildTerrainContextMenuModel(

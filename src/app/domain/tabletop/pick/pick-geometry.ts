@@ -82,6 +82,12 @@ export interface PickSolid {
 
 export type PickShape = PickPrism | PickQuad | PickCylinder | PickFloor | PickOnFace | PickDraped | PickSolid;
 
+/**
+ * The face of a prism a line meets: one of its sides, by the corner of its outline the side runs
+ * from, its top, sloping or not, or its base.
+ */
+export type PrismFace = number | 'top' | 'base';
+
 /** Where a line of sight meets a shape. */
 export interface PickShapeHit {
   /** How far along the line, from its origin; nearer the eye is less. */
@@ -90,6 +96,8 @@ export interface PickShapeHit {
   /** For a quad: how far across and down it the point lies, each from 0 to 1. */
   readonly u?: number;
   readonly v?: number;
+  /** For a prism: the face of it the point lies on. */
+  readonly face?: PrismFace;
 }
 
 /** How finely a sloping top is walked before the crossing is narrowed down. */
@@ -237,23 +245,29 @@ function hitSide(
 
 function hitPrism(ray: TableRay, shape: PickPrism): PickShapeHit | null {
   const topAt = shape.roofAt ?? (() => shape.top);
-  const candidates: number[] = [];
+  const met: { t: number; face: PrismFace }[] = [];
+  const meet = (t: number | null, face: PrismFace) => {
+    if (t !== null) met.push({ t, face });
+  };
   for (let i = 0; i < shape.outline.length; i++) {
-    const t = hitSide(ray, shape.outline[i], shape.outline[(i + 1) % shape.outline.length], shape.base, topAt);
-    if (t !== null) candidates.push(t);
+    meet(hitSide(ray, shape.outline[i], shape.outline[(i + 1) % shape.outline.length], shape.base, topAt), i);
   }
-  const levels = shape.roofAt ? [shape.base] : [shape.base, shape.top];
-  for (const z of levels) {
+  const levels: [number, PrismFace][] = shape.roofAt
+    ? [[shape.base, 'base']]
+    : [
+        [shape.base, 'base'],
+        [shape.top, 'top'],
+      ];
+  for (const [z, face] of levels) {
     const t = crossingLevel(ray, z);
     if (t === null) continue;
     const point = at(ray, t);
-    if (insideOutline(shape.outline, point.x, point.y)) candidates.push(t);
+    if (insideOutline(shape.outline, point.x, point.y)) meet(t, face);
   }
-  if (shape.roofAt) {
-    const t = hitRoof(ray, shape);
-    if (t !== null) candidates.push(t);
-  }
-  return nearest(ray, candidates);
+  if (shape.roofAt) meet(hitRoof(ray, shape), 'top');
+  if (met.length < 1) return null;
+  const first = met.reduce((nearer, each) => (each.t < nearer.t ? each : nearer));
+  return { t: first.t, point: at(ray, first.t), face: first.face };
 }
 
 /**

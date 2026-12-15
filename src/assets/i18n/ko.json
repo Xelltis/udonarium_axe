@@ -7685,6 +7685,18 @@
     "boardSwitch": {
       "panelTitle": "스위치 - {{name}}",
       "unlabeled": "스위치",
+      "onFace": "{{label}}（{{face}}）",
+      "face": {
+        "top": "윗면",
+        "n": "북쪽 면",
+        "ne": "북동쪽 면",
+        "e": "동쪽 면",
+        "se": "남동쪽 면",
+        "s": "남쪽 면",
+        "sw": "남서쪽 면",
+        "w": "서쪽 면",
+        "nw": "북서쪽 면"
+      },
       "masterOnly": "스위치의 내용은 GM만 볼 수 있습니다",
       "label": "이름",
       "labelPlaceholder": "테이블에 표시할 이름 (예: 상자를 연다)",
@@ -7740,6 +7752,8 @@
       },
       "menu": {
         "edit": "스위치 설정…",
+        "editFace": "이 면에 스위치 설정…（{{face}}）",
+        "editWhole": "지형 전체에 스위치 설정…",
         "press": "스위치 누르기",
         "try": "스위치 시험 누르기",
         "remove": "스위치 제거",

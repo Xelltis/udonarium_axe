@@ -175,7 +175,7 @@ export class TablePickService {
     if (target.layer !== TERRAIN_PICK_LAYER) return false;
     const block = this.objectStore.get(target.id);
     if (!(block instanceof Terrain) || !block.isLocked || block.doorStyle !== DoorStyle.NONE) return false;
-    return block.pressedSwitch === null;
+    return !block.isPressable;
   }
 
   /**

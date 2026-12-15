@@ -6,6 +6,7 @@ import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { BoardSwitch, switchesOf, switchWasPressed } from '@axe/domain/tabletop/board-switch/board-switch';
 import { WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
 import { canCarrySwitch } from '@axe/domain/tabletop/board-switch/switch-host';
+import { BlockFaceService } from '@axe/features/tabletop/board-switch/block-face.service';
 import {
   buildBoardSwitchMenu,
   SwitchMenuEntry,
@@ -27,15 +28,29 @@ export class BoardSwitchMenuService implements BoardSwitchMenu {
   private readonly panels = inject(BoardSwitchPanelService);
   private readonly presses = inject(SwitchPressService);
   private readonly notices = inject(SwitchNoticeService);
+  private readonly blockFaces = inject(BlockFaceService);
   private readonly t = inject(TRANSLATE_FN);
 
-  /** The entries for the switches on something, or none where it may carry none. */
+  /**
+   * The entries for the switches on something, or none where it may carry none.
+   *
+   * A thing with faces, as a block is, is offered a new switch on the face the menu was opened on as
+   * well as on the whole of it, and each switch on a face is named with the face it sits on.
+   */
   entriesFor(host: SwitchHostNode, options: BoardSwitchMenuOptions = {}): ContextMenuAction[] {
     if (!canCarrySwitch(host)) return [];
     const held = switchesOf(host);
     const places: SwitchMenuPlace[] = [];
+    const face = options.face;
+    if (face !== undefined && face !== WHOLE_SWITCH_FACE && !held.some((target) => target.faceName === face)) {
+      places.push({
+        label: this.t('feature.boardSwitch.menu.editFace', { face: this.blockFaces.labelOf(face) }),
+        add: () => this.panels.open(host, face),
+      });
+    }
     if (!options.isDoor && !held.some((target) => target.faceName === WHOLE_SWITCH_FACE)) {
-      places.push({ label: this.t('feature.boardSwitch.menu.edit'), add: () => this.panels.open(host) });
+      const whole = face === undefined ? 'feature.boardSwitch.menu.edit' : 'feature.boardSwitch.menu.editWhole';
+      places.push({ label: this.t(whole), add: () => this.panels.open(host) });
     }
     return buildBoardSwitchMenu(
       { canEdit: this.switches.canEdit(), switches: held.map((target) => this.entryOf(target)), places },
@@ -49,8 +64,9 @@ export class BoardSwitchMenuService implements BoardSwitchMenu {
   }
 
   private entryOf(target: BoardSwitch): SwitchMenuEntry {
+    const label = target.def.label.trim() || this.t('feature.boardSwitch.unlabeled');
     return {
-      label: target.def.label.trim() || this.t('feature.boardSwitch.unlabeled'),
+      label: this.blockFaces.withFace(label, target.faceName),
       pressable: !target.retired,
       pressed: switchWasPressed(target),
       press: () => void this.pressFromMenu(target),

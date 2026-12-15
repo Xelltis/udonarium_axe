@@ -20,10 +20,12 @@ import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
 import { imageFileEqual } from '@axe/core/storage/image-file';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
-import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { BoardSwitch, switchesOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
+import { BlockFaceService } from '@axe/features/tabletop/board-switch/block-face.service';
 import { SWITCH_NOTICE_MS, SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
@@ -76,6 +78,7 @@ export class TerrainComponent {
   private readonly switchPresses = inject(SwitchPressService);
   private readonly switches = inject(BoardSwitchService);
   private readonly notices = inject(SwitchNoticeService);
+  private readonly blockFaces = inject(BlockFaceService);
   private readonly t = inject(TRANSLATE_FN);
   /** Whether every button on the screen is saying what it is, switches on the table among them. */
   protected readonly guide = inject(ButtonGuideService);
@@ -180,38 +183,44 @@ export class TerrainComponent {
   });
 
   /**
-   * The switch hung under the block, where the master made it one and has not retired it.
+   * The switches hung under the block that the master has not retired, the one on the whole block
+   * first and then those on its faces.
    *
-   * Handed on afresh whenever the switch changes, although it is the same switch: what is written
-   * over the block reads what the switch says, and would otherwise go on reading what it said first.
+   * Handed on afresh whenever a switch changes, although they are the same switches: what is written
+   * over the block reads what a switch says, and would otherwise go on reading what it said first.
    */
-  private readonly activeSwitch = computed(
+  private readonly activeSwitches = computed(
     () => {
       this.terrainVersion();
       this.objectChange.collectionOf(BoardSwitch.aliasName)();
-      const held = this.terrain().boardSwitch;
-      if (!held) return null;
-      this.objectChange.versionOf(held.identifier)();
-      return held.retired ? null : held;
+      const held = switchesOf(this.terrain()).filter((each) => {
+        this.objectChange.versionOf(each.identifier)();
+        return !each.retired;
+      });
+      return [
+        ...held.filter((each) => each.faceName === WHOLE_SWITCH_FACE),
+        ...held.filter((each) => each.faceName !== WHOLE_SWITCH_FACE),
+      ];
     },
     { equal: () => false }
   );
 
-  /** Whether a click on the block presses its switch, which only a block locked in place does. */
+  /** Whether a click on the block presses a switch, which only a block locked in place does. */
   protected readonly pressable = computed(() => {
-    this.activeSwitch();
+    this.activeSwitches();
     this.isLocked();
-    return this.terrain().pressedSwitch !== null;
+    return this.terrain().isPressable;
   });
 
   /**
-   * What is written over the block for its switch, or nothing.
+   * What is written over the block for its switch, or nothing: the one on the whole block, else the
+   * first on a face.
    *
    * Shown to the master whether the block is locked or not, since the master is the one setting
    * it up, and to everyone else only once it can be pressed.
    */
   protected readonly switchLabel = computed(() => {
-    const held = this.activeSwitch();
+    const held = this.activeSwitches()[0];
     if (!held || (!this.pressable() && !this.switches.canEdit())) return '';
     return held.def.label.trim() || this.t('feature.boardSwitch.unlabeled');
   });
@@ -226,25 +235,28 @@ export class TerrainComponent {
   }
 
   /**
-   * A click on the block: its switch where it has one it can be pressed by, else its door.
+   * A click on the block: the switch on the face it lands on, else the one on the whole block, where
+   * it has one it can be pressed by, else its door.
    *
    * A click that ends somewhere other than where the press began is the end of turning the table
    * rather than a press, since a locked block hands a drag on to the table.
    */
   protected onBlockClick(event: MouseEvent): void {
-    if (!this.pressable()) {
+    const terrain = this.terrain();
+    const held = this.pressable()
+      ? terrain.pressedSwitchOn(this.blockFaces.faceAt(terrain, event.pageX, event.pageY))
+      : null;
+    if (!held) {
       this.onDoorClick(event);
       return;
     }
     const from = this.pressedFrom;
     this.pressedFrom = null;
     if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > PRESS_SLOP_PX) return;
-    void this.pressSwitch();
+    void this.pressSwitch(held);
   }
 
-  private async pressSwitch(): Promise<void> {
-    const held = this.activeSwitch();
-    if (!held) return;
+  private async pressSwitch(held: BoardSwitch): Promise<void> {
     const outcome = await this.switchPresses.press(held);
     if (outcome === 'pressed' || outcome === 'busy') return;
     this.switchNotice.show(this.t(`feature.boardSwitch.refused.${outcome}`));
