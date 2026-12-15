@@ -495,7 +495,6 @@ describe('every way a thing is made on the table, where the room offers players 
               bringToFront: nothing,
               sendToBack: nothing,
               copy: () => TestBed.inject(FloorPictureService).copy(l.picture),
-              conceal: null,
             },
             { overlap: [], create: notesOnly.menuAt() },
             t
