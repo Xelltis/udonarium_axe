@@ -26,6 +26,7 @@ function hands() {
   return {
     openCharacterGenerator: vi.fn<() => void>(),
     openTableSetting: vi.fn<() => void>(),
+    openSwitchFlags: vi.fn<() => void>(),
     setViewLocked: vi.fn<(locked: boolean) => void>(),
     snapToRealSize: vi.fn<() => void>(),
   };
@@ -80,6 +81,8 @@ describe('the table’s right-click menu', () => {
       '---',
       'feature.boardSwitch.menu.reset',
       '---',
+      'feature.boardSwitch.menu.flags',
+      '---',
       'feature.tabletop.tableSetting.title',
     ]);
     expect(menu.rotatingGroups.map((group) => group.icon)).toEqual([
@@ -88,8 +91,21 @@ describe('the table’s right-click menu', () => {
       'group',
       'visibility',
       'restart_alt',
+      'flag',
       'tune',
     ]);
+  });
+
+  it("offers the room's flags to the master alone, and opens their list", () => {
+    const doing = hands();
+    const master = buildGameTableContextMenu(state({ canEditSwitches: true }), doing, t);
+    const player = buildGameTableContextMenu(state({ canEditSwitches: false }), hands(), t);
+
+    named(master.actions, 'feature.boardSwitch.menu.flags').action!();
+
+    expect(doing.openSwitchFlags).toHaveBeenCalledOnce();
+    expect(names(player.actions)).not.toContain('feature.boardSwitch.menu.flags');
+    expect(player.rotatingGroups.map((group) => group.icon)).not.toContain('flag');
   });
 
   it('offers lining pieces up as one entry beside the party, and the same entry in a group of its own on the rotating menu', () => {

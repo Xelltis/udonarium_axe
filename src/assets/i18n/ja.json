@@ -7341,7 +7341,8 @@
         "remove": "スイッチを外す",
         "reset": "押された記録を消す",
         "conceal": "伏せる（スイッチで見せる）",
-        "concealed": "伏せた物を見せる"
+        "concealed": "伏せた物を見せる",
+        "flags": "フラグ…"
       },
       "range": "押せる距離",
       "rangeHint": "マス以内（0 はどこからでも）",
@@ -7424,7 +7425,103 @@
       "flagName": "フラグ{{index}}",
       "drawn": "{{name}}：ランダムで{{index}}番目が選ばれた（{{count}}個のうち）",
       "chose": "{{name}}は『{{label}}』を選んだ",
-      "choiceNumbered": "選択肢{{index}}"
+      "choiceNumbered": "選択肢{{index}}",
+      "gameType": "ダイスボット",
+      "gameTypeDefault": "発言者や部屋の設定のまま",
+      "flow": "動き方",
+      "flowOption": {
+        "same": "毎回同じ",
+        "toggle": "交互（入れる・切る）"
+      },
+      "currentState": "今の状態：{{state}}",
+      "requirements": "押せる条件",
+      "requirementAdd": {
+        "flag": "フラグの条件",
+        "sheet": "シートの値の条件"
+      },
+      "requirementKind": {
+        "flag": "フラグ",
+        "sheet": "シートの値"
+      },
+      "namePlaceholder": {
+        "flag": "フラグの名前",
+        "sheet": "シートの項目（例: 鍵）"
+      },
+      "compare": {
+        "eq": "＝",
+        "ne": "≠",
+        "ge": "≧",
+        "le": "≦",
+        "gt": "＞",
+        "lt": "＜"
+      },
+      "consume": "押したら減らす",
+      "removeRequirement": "この条件を消す",
+      "refusal": "押せないとき",
+      "listOn": "入れたとき（{{count}}）",
+      "listOff": "切ったとき（{{count}}）",
+      "actionCount": "入れ子を含めて{{count}}／{{max}}",
+      "testKind": {
+        "roll": "判定",
+        "flag": "フラグ",
+        "sheet": "シートの値"
+      },
+      "formula": "式",
+      "formulaPlaceholder": "例: 2d6>=10、CC<=50",
+      "secretRoll": "シークレットで振る",
+      "rollHint": "押した人のコマとして振ります。ダイスボットが成功と答えたら「満たしたとき」に進みます。",
+      "then": "満たしたとき",
+      "otherwise": "満たさないとき",
+      "prompt": "問い",
+      "promptPlaceholder": "例: 古びた宝箱がある。どうする？",
+      "option": "ボタン{{index}}",
+      "optionPlaceholder": "ボタンの言葉（例: 開ける）",
+      "addOption": "ボタンを足す",
+      "removeOption": "このボタンを消す",
+      "announceChoice": "選んだボタンをチャットに出す",
+      "lot": "組{{index}}",
+      "weight": "重み",
+      "addLot": "組を足す",
+      "removeLot": "この組を消す",
+      "announceDraw": "選ばれた組を全員に出す（切るとGMだけ）",
+      "otherMove": {
+        "press": "押す",
+        "disable": "使えなくする",
+        "enable": "使えるようにする",
+        "reset": "押された記録を消す"
+      },
+      "otherHint": "選んだスイッチを、押した人のまま動かします。押すときは距離と視界を見ず、回数と「使える」かを見ます。",
+      "flagMove": {
+        "set": "値を決める",
+        "add": "足す",
+        "subtract": "引く"
+      },
+      "flagValue": "値",
+      "openFlags": "フラグの一覧…",
+      "flags": {
+        "title": "フラグ",
+        "name": "名前",
+        "value": "値",
+        "uses": "使うスイッチ",
+        "add": "足す",
+        "resetAll": "すべて0に戻す",
+        "remove": "このフラグを消す",
+        "empty": "まだフラグはありません。スイッチが初めて変えたときにもできます。",
+        "nameTaken": "その名前のフラグはもうあります"
+      },
+      "addAction": "動作を足す",
+      "unknownTest": "この版では読めない条件（残しておきます）",
+      "group": {
+        "talk": "話す",
+        "showHide": "見せる・隠す",
+        "move": "動かす",
+        "pieces": "コマに効く",
+        "fork": "分ける",
+        "link": "つなぐ",
+        "staging": "演出",
+        "tableTime": "卓と時間"
+      },
+      "flowHint": "交互にすると、押すたびに「入れたとき」と「切ったとき」の一覧を交互に行います。回数は2つを合わせて数えます。"
     },
     "soundSettings": {
       "ownHeading": "自分の音量",

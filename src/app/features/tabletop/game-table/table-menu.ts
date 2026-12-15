@@ -12,6 +12,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { listedThingLabel } from '@axe/features/disclosure/concealment-context-menu';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ArrangePiecesMenuService } from '@axe/features/tabletop/arrange/arrange-pieces-menu.service';
+import { SwitchFlagPanelService } from '@axe/features/tabletop/board-switch/switch-flag-panel.service';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { FloorPictureMenuService } from '@axe/features/tabletop/floor-picture/floor-picture-menu.service';
 import { buildGameTableContextMenu, GameTableMenu } from '@axe/features/tabletop/game-table/game-table-context-menu';
@@ -28,6 +29,7 @@ export interface TableMenuSources {
   readonly pieceContextMenu: PieceContextMenuService;
   readonly boardSwitches: BoardSwitchService;
   readonly concealment: ConcealmentService;
+  readonly switchFlags: SwitchFlagPanelService;
   readonly mobileLayout: MobileLayoutService;
   readonly roomPanels: RoomPanelService;
   readonly modal: ModalService;
@@ -83,6 +85,7 @@ export class TableMenu {
       {
         openCharacterGenerator: () => from.roomPanels.open('characterGenerator', CHARACTER_GENERATOR_PANEL),
         openTableSetting: () => void this.openTableSetting(),
+        openSwitchFlags: () => from.switchFlags.open(),
         setViewLocked: (locked) => {
           from.viewLock.set(locked);
           from.view.syncLock();

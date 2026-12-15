@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -19,10 +19,10 @@ import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import {
   clampSwitchDelay,
   clampSwitchSpawn,
+  everySwitchAction,
   MAX_SWITCH_ACTIONS,
   newSwitchAction,
   readSwitchDoorMove,
-  SWITCH_ACTION_KINDS,
   SWITCH_DOOR_MOVES,
   SWITCH_SECRET_READERS,
   SWITCH_SPAWN_PLACES,
@@ -30,6 +30,17 @@ import {
   SwitchAction,
   SwitchActionKind,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import {
+  clampSwitchWeight,
+  isSwitchNestedKind,
+  MAX_SWITCH_CHOICES,
+  MAX_SWITCH_LOTS,
+  MIN_SWITCH_CHOICES,
+  SwitchBranch,
+  SwitchChoice as SwitchChoiceAction,
+  SwitchRandom,
+} from '@axe/domain/tabletop/board-switch/switch-nested-action';
+import { SwitchTest } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
@@ -38,24 +49,41 @@ import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { listedThingLabel } from '@axe/features/disclosure/concealment-context-menu';
 import {
+  isEditableSwitchKind,
+  SWITCH_LEAF_KINDS,
+  switchActionGroupsAt,
+} from '@axe/features/tabletop/board-switch/switch-action-groups';
+import {
   SwitchChoice,
   SwitchChoiceSelectComponent,
 } from '@axe/features/tabletop/board-switch/switch-choice-select.component';
+import { SwitchFlagFieldsComponent } from '@axe/features/tabletop/board-switch/switch-flag-fields.component';
+import { SwitchOtherFieldsComponent } from '@axe/features/tabletop/board-switch/switch-other-fields.component';
+import { SwitchTestFieldsComponent } from '@axe/features/tabletop/board-switch/switch-test-fields.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
  * The list of things a switch does, in the order it does them, for the master to write.
  *
- * Each thing is a line to say or a sound, effect or cut-in to play by name, with how long to wait
- * after the one before it. Something a newer version wrote and this one cannot do is shown as
- * such and kept where it stands, so writing the list back does not lose it.
+ * Each thing is a line to say, a sound, effect or cut-in to play by name, something on the table to
+ * work and the like, with how long to wait after the one before it. A fork, a question or a draw
+ * holds lists of its own, drawn as this list again one step further in, framed and indented, down to
+ * the deepest a switch keeps. Something a newer version wrote and this one cannot do is shown as such
+ * and kept where it stands, so writing the list back does not lose it.
  */
 @Component({
   selector: 'switch-action-list',
   templateUrl: './switch-action-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SwitchChoiceSelectComponent, TranslocoModule, UiEmptyStateComponent],
+  imports: [
+    SwitchChoiceSelectComponent,
+    SwitchFlagFieldsComponent,
+    SwitchOtherFieldsComponent,
+    SwitchTestFieldsComponent,
+    TranslocoModule,
+    UiEmptyStateComponent,
+  ],
 })
 export class SwitchActionListComponent {
   private readonly effectLibrary = inject(EffectLibraryService);
@@ -69,11 +97,42 @@ export class SwitchActionListComponent {
   protected readonly doorUnawareSeats = inject(DoorService).unawareSeats;
 
   readonly actions = input.required<readonly SwitchAction[]>();
+  /** How far in the list is, nought for a switch's own list and one more for each list it is held in. */
+  readonly depth = input(0);
+  /**
+   * How many more actions the whole switch may hold, counted over every list of it, the lists held
+   * inside actions included. Left null, it is counted from this list alone.
+   */
+  readonly spare = input<number | null>(null);
   readonly actionsChange = output<SwitchAction[]>();
 
-  protected readonly kinds = SWITCH_ACTION_KINDS;
   protected readonly readers = SWITCH_SECRET_READERS;
-  protected readonly full = computed(() => this.actions().length >= MAX_SWITCH_ACTIONS);
+  protected readonly maxActions = MAX_SWITCH_ACTIONS;
+  protected readonly leafKinds = SWITCH_LEAF_KINDS;
+  protected readonly maxChoices = MAX_SWITCH_CHOICES;
+  protected readonly maxLots = MAX_SWITCH_LOTS;
+
+  /** How many more actions the whole switch may hold. */
+  protected readonly spareLeft = computed(
+    () => this.spare() ?? MAX_SWITCH_ACTIONS - everySwitchAction(this.actions()).length
+  );
+  protected readonly full = computed(() => this.spareLeft() <= 0);
+
+  /** The headings of the menu actions are added from, holding what may be added at this depth. */
+  protected readonly groups = computed(() => switchActionGroupsAt(this.depth()));
+
+  /** Whether the menu actions are added from is open. */
+  protected readonly adding = signal(false);
+
+  /** Whether the panel can write an action of this kind, rather than only keep it as it came. */
+  protected editable(action: SwitchAction): boolean {
+    return action.kind !== 'unknown' && isEditableSwitchKind(action.kind);
+  }
+
+  /** Whether an action holds lists of its own, and so cannot be turned into another kind. */
+  protected nested(action: SwitchAction): boolean {
+    return isSwitchNestedKind(action.kind);
+  }
 
   private readonly effectChoices = computed<SwitchChoice[]>(() =>
     this.effectLibrary.presets().map((preset) => ({ value: preset.name, name: preset.name }))
@@ -281,15 +340,95 @@ export class SwitchActionListComponent {
   }
 
   protected add(kind: SwitchActionKind): void {
+    this.adding.set(false);
     if (this.full()) return;
     this.actionsChange.emit([...this.actions(), newSwitchAction(kind)]);
   }
 
+  /** Turns an action into one of another kind that holds no list, keeping how long it waits. */
   protected setKind(index: number, kind: string): void {
     const held = this.actions()[index];
-    if (!held || !(SWITCH_ACTION_KINDS as readonly string[]).includes(kind)) return;
-    const made = newSwitchAction(kind as SwitchActionKind);
-    this.replace(index, { ...made, delayMs: held.delayMs });
+    const found = SWITCH_LEAF_KINDS.find((leaf) => leaf === kind);
+    if (!held || !found || this.nested(held)) return;
+    this.replace(index, { ...newSwitchAction(found), delayMs: held.delayMs });
+  }
+
+  protected setTest(index: number, test: SwitchTest): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'branch') this.replace(index, { ...held, test });
+  }
+
+  /** Puts a fork's list for where its test passes, or for where it fails, in place of the one it held. */
+  protected setBranchList(index: number, which: 'then' | 'otherwise', list: SwitchAction[]): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'branch') this.replace(index, { ...held, [which]: list } as SwitchBranch);
+  }
+
+  protected setPrompt(index: number, prompt: string): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'choice') this.replace(index, { ...held, prompt });
+  }
+
+  /** Whether the room is told which button was chosen, or which lot was drawn. */
+  protected setAnnounce(index: number, announce: boolean): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'choice' || held?.kind === 'random') this.replace(index, { ...held, announce });
+  }
+
+  protected setOptionLabel(index: number, at: number, label: string): void {
+    const held = this.actions()[index];
+    if (held?.kind !== 'choice') return;
+    this.replace(index, this.withOption(held, at, { label }));
+  }
+
+  protected setWeight(index: number, at: number, weight: string): void {
+    const held = this.actions()[index];
+    if (held?.kind !== 'random') return;
+    this.replace(index, this.withLot(held, at, { weight: clampSwitchWeight(weight) }));
+  }
+
+  /** Puts the list a button of a question or a lot of a draw holds in place of the one it held. */
+  protected setArmList(index: number, at: number, list: SwitchAction[]): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'choice') this.replace(index, this.withOption(held, at, { actions: list }));
+    if (held?.kind === 'random') this.replace(index, this.withLot(held, at, { actions: list }));
+  }
+
+  /** Adds a button to a question, or a lot to a draw, holding nothing yet, up to the most there may be. */
+  protected addArm(index: number): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'choice' && held.options.length < MAX_SWITCH_CHOICES) {
+      this.replace(index, { ...held, options: [...held.options, { label: '', actions: [], extra: {} }] });
+    }
+    if (held?.kind === 'random' && held.lots.length < MAX_SWITCH_LOTS) {
+      this.replace(index, { ...held, lots: [...held.lots, { weight: 1, actions: [], extra: {} }] });
+    }
+  }
+
+  /**
+   * Takes a button out of a question, or a lot out of a draw, with what it holds, down to the fewest
+   * there may be: a question of fewer than two buttons is no choice, nor a draw of fewer than two lots.
+   */
+  protected removeArm(index: number, at: number): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'choice' && held.options.length > MIN_SWITCH_CHOICES) {
+      this.replace(index, { ...held, options: held.options.filter((_, kept) => kept !== at) });
+    }
+    if (held?.kind === 'random' && held.lots.length > MIN_SWITCH_CHOICES) {
+      this.replace(index, { ...held, lots: held.lots.filter((_, kept) => kept !== at) });
+    }
+  }
+
+  private withOption(
+    held: SwitchChoiceAction,
+    at: number,
+    change: Partial<SwitchChoiceAction['options'][number]>
+  ): SwitchChoiceAction {
+    return { ...held, options: held.options.map((option, kept) => (kept === at ? { ...option, ...change } : option)) };
+  }
+
+  private withLot(held: SwitchRandom, at: number, change: Partial<SwitchRandom['lots'][number]>): SwitchRandom {
+    return { ...held, lots: held.lots.map((lot, kept) => (kept === at ? { ...lot, ...change } : lot)) };
   }
 
   protected setText(index: number, text: string): void {
@@ -326,7 +465,7 @@ export class SwitchActionListComponent {
     this.actionsChange.emit(this.actions().filter((_, at) => at !== index));
   }
 
-  private replace(index: number, action: SwitchAction): void {
+  protected replace(index: number, action: SwitchAction): void {
     this.actionsChange.emit(this.actions().map((held, at) => (at === index ? action : held)));
   }
 }

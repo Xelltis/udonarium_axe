@@ -93,6 +93,7 @@ import { PeerCursorComponent } from '@axe/features/lobby/peer-cursor/peer-cursor
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ReplayRouteOverlayComponent } from '@axe/features/replay/replay-route-overlay/replay-route-overlay.component';
 import { ArrangePiecesMenuService } from '@axe/features/tabletop/arrange/arrange-pieces-menu.service';
+import { SwitchFlagPanelService } from '@axe/features/tabletop/board-switch/switch-flag-panel.service';
 import { TableSwitchMarksComponent } from '@axe/features/tabletop/board-switch/table-switch-marks.component';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { FloorPictureComponent } from '@axe/features/tabletop/floor-picture/floor-picture.component';
@@ -300,6 +301,7 @@ export class GameTableComponent {
   private readonly firstPerson = inject(FirstPersonService);
   private readonly boardSwitches = inject(BoardSwitchService);
   private readonly concealment = inject(ConcealmentService);
+  private readonly switchFlags = inject(SwitchFlagPanelService);
 
   /** How the table is looked at: tilted or flat, free or locked, and at real size where asked. */
   private readonly viewMode = new TableViewMode({
@@ -331,6 +333,7 @@ export class GameTableComponent {
     pieceContextMenu: this.pieceContextMenu,
     boardSwitches: this.boardSwitches,
     concealment: this.concealment,
+    switchFlags: this.switchFlags,
     mobileLayout: this.mobileLayout,
     roomPanels: this.roomPanels,
     modal: this.modalService,

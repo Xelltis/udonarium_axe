@@ -7766,7 +7766,8 @@
         "remove": "스위치 제거",
         "reset": "누른 기록 지우기",
         "conceal": "숨기기 (스위치로 보이기)",
-        "concealed": "숨긴 물체 보이기"
+        "concealed": "숨긴 물체 보이기",
+        "flags": "플래그…"
       },
       "range": "누를 수 있는 거리",
       "rangeHint": "칸 이내 (0은 어디서나)",
@@ -7849,7 +7850,103 @@
       "flagName": "플래그{{index}}",
       "drawn": "{{name}}: {{count}}개 중 {{index}}번째가 뽑혔다",
       "chose": "{{name}}은(는) 『{{label}}』을(를) 골랐다",
-      "choiceNumbered": "선택지 {{index}}"
+      "choiceNumbered": "선택지 {{index}}",
+      "gameType": "다이스봇",
+      "gameTypeDefault": "발언자나 방 설정 그대로",
+      "flow": "작동 방식",
+      "flowOption": {
+        "same": "매번 같게",
+        "toggle": "번갈아 (켜기·끄기)"
+      },
+      "currentState": "지금 상태: {{state}}",
+      "requirements": "누를 수 있는 조건",
+      "requirementAdd": {
+        "flag": "플래그 조건",
+        "sheet": "시트 값 조건"
+      },
+      "requirementKind": {
+        "flag": "플래그",
+        "sheet": "시트 값"
+      },
+      "namePlaceholder": {
+        "flag": "플래그 이름",
+        "sheet": "시트 항목 (예: 열쇠)"
+      },
+      "compare": {
+        "eq": "＝",
+        "ne": "≠",
+        "ge": "≧",
+        "le": "≦",
+        "gt": "＞",
+        "lt": "＜"
+      },
+      "consume": "누르면 줄이기",
+      "removeRequirement": "이 조건 지우기",
+      "refusal": "누를 수 없을 때",
+      "listOn": "켰을 때 ({{count}})",
+      "listOff": "껐을 때 ({{count}})",
+      "actionCount": "중첩 포함 {{count}} / {{max}}",
+      "testKind": {
+        "roll": "판정",
+        "flag": "플래그",
+        "sheet": "시트 값"
+      },
+      "formula": "식",
+      "formulaPlaceholder": "예: 2d6>=10, CC<=50",
+      "secretRoll": "시크릿으로 굴리기",
+      "rollHint": "누른 사람의 말로 굴립니다. 다이스봇이 성공이라고 답하면 「만족할 때」로 갑니다.",
+      "then": "만족할 때",
+      "otherwise": "만족하지 않을 때",
+      "prompt": "질문",
+      "promptPlaceholder": "예: 낡은 보물상자가 있다. 어떻게 할까?",
+      "option": "버튼 {{index}}",
+      "optionPlaceholder": "버튼의 말 (예: 연다)",
+      "addOption": "버튼 추가",
+      "removeOption": "이 버튼 지우기",
+      "announceChoice": "고른 버튼을 채팅에 내기",
+      "lot": "조 {{index}}",
+      "weight": "가중치",
+      "addLot": "조 추가",
+      "removeLot": "이 조 지우기",
+      "announceDraw": "뽑힌 조를 모두에게 알리기 (끄면 GM만)",
+      "otherMove": {
+        "press": "누르기",
+        "disable": "쓸 수 없게",
+        "enable": "쓸 수 있게",
+        "reset": "눌린 기록 지우기"
+      },
+      "otherHint": "고른 스위치를 누른 사람 그대로 작동시킵니다. 누를 때 거리와 시야는 보지 않고, 횟수와 「쓸 수 있음」은 봅니다.",
+      "flagMove": {
+        "set": "값으로 정하기",
+        "add": "더하기",
+        "subtract": "빼기"
+      },
+      "flagValue": "값",
+      "openFlags": "플래그 목록…",
+      "flags": {
+        "title": "플래그",
+        "name": "이름",
+        "value": "값",
+        "uses": "쓰는 스위치",
+        "add": "추가",
+        "resetAll": "모두 0으로",
+        "remove": "이 플래그 지우기",
+        "empty": "아직 플래그가 없습니다. 스위치가 처음 바꿀 때도 만들어집니다.",
+        "nameTaken": "그 이름의 플래그가 이미 있습니다"
+      },
+      "addAction": "동작 추가",
+      "unknownTest": "이 버전에서는 읽을 수 없는 조건 (남겨 둡니다)",
+      "group": {
+        "talk": "말하기",
+        "showHide": "보이기·숨기기",
+        "move": "움직이기",
+        "pieces": "말에 작용",
+        "fork": "나누기",
+        "link": "잇기",
+        "staging": "연출",
+        "tableTime": "테이블과 시간"
+      },
+      "flowHint": "번갈아로 하면 누를 때마다 「켰을 때」와 「껐을 때」 목록을 번갈아 실행합니다. 횟수는 둘을 합쳐 셉니다."
     },
     "soundSettings": {
       "ownHeading": "내 음량",

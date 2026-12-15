@@ -4,7 +4,9 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { blockFaceOf, switchFaceCompass } from '@axe/domain/tabletop/board-switch/block-face';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { SwitchFace, WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
+import { switchHostNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 /**
@@ -51,5 +53,17 @@ export class BlockFaceService {
     return face === WHOLE_SWITCH_FACE
       ? name
       : this.t('feature.boardSwitch.onFace', { label: name, face: this.labelOf(face) });
+  }
+
+  /**
+   * What a switch is listed as for the master: the name of what it hangs on, with the face it is on,
+   * and what the switch is called where it is called anything.
+   */
+  listedSwitch(held: BoardSwitch): string {
+    const host = held.parent;
+    const hostName = (host ? switchHostNameOf(host) : '').trim() || this.t('feature.boardSwitch.unnamedThing');
+    const name = this.withFace(hostName, held.faceName);
+    const label = held.def.label.trim();
+    return label.length > 0 ? this.t('feature.boardSwitch.listed', { name, note: label }) : name;
   }
 }

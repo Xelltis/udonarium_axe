@@ -50,6 +50,15 @@ export class BoardSwitchEditorComponent {
     return target.isDisabled;
   });
 
+  /** Whether the switch is on or off now, which matters to one that goes on and off by turns. */
+  protected readonly state = computed<'on' | 'off'>(() => {
+    const target = this.target();
+    if (!target) return 'off';
+    this.objectChange.versionOf(target.identifier)();
+    this.written();
+    return target.isOn ? 'on' : 'off';
+  });
+
   /** Why the last try came to nothing, in the words a press turned away is told in; empty where it did something. */
   protected readonly tried = signal<string>('');
 

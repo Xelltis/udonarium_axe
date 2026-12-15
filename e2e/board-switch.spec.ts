@@ -55,6 +55,7 @@ test.describe('switches', () => {
     await expect(editor).toBeVisible();
     await editor.getByTestId('board-switch-label').fill('宝箱を開ける');
     await editor.getByTestId('board-switch-speaker').selectOption('host');
+    await editor.getByTestId('switch-action-add').click();
     await editor.getByTestId('switch-action-add-say').click();
     await editor.getByTestId('switch-action-text').fill('ギィ…と蓋が開いた');
     await closePanel(page, 'スイッチ - ');
@@ -106,6 +107,7 @@ test.describe('switches', () => {
     const editor = page.getByTestId('board-switch-editor');
     await editor.getByTestId('board-switch-label').fill('隠し戸');
     await editor.getByTestId('board-switch-speaker').selectOption('host');
+    await editor.getByTestId('switch-action-add').click();
     await editor.getByTestId('switch-action-add-say').click();
     await editor.getByTestId('switch-action-text').fill('横板がずれた');
     await closePanel(page, 'スイッチ - ');

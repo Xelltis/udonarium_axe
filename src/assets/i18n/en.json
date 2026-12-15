@@ -7341,7 +7341,8 @@
         "remove": "Remove switch",
         "reset": "Clear the record of presses",
         "conceal": "Hide (to reveal with a switch)",
-        "concealed": "Reveal a hidden object"
+        "concealed": "Reveal a hidden object",
+        "flags": "Flags…"
       },
       "range": "Reach",
       "rangeHint": "cells or closer (0 means from anywhere)",
@@ -7424,7 +7425,103 @@
       "flagName": "Flag {{index}}",
       "drawn": "{{name}}: lot {{index}} of {{count}} was drawn",
       "chose": "{{name}} chose “{{label}}”",
-      "choiceNumbered": "Choice {{index}}"
+      "choiceNumbered": "Choice {{index}}",
+      "gameType": "Dice bot",
+      "gameTypeDefault": "As the speaker's or the room's",
+      "flow": "Goes",
+      "flowOption": {
+        "same": "The same each time",
+        "toggle": "On and off by turns"
+      },
+      "currentState": "Now: {{state}}",
+      "requirements": "Can be pressed when",
+      "requirementAdd": {
+        "flag": "Flag condition",
+        "sheet": "Sheet value condition"
+      },
+      "requirementKind": {
+        "flag": "Flag",
+        "sheet": "Sheet value"
+      },
+      "namePlaceholder": {
+        "flag": "Flag name",
+        "sheet": "Sheet item (e.g. Keys)"
+      },
+      "compare": {
+        "eq": "=",
+        "ne": "≠",
+        "ge": "≥",
+        "le": "≤",
+        "gt": ">",
+        "lt": "<"
+      },
+      "consume": "Use up on press",
+      "removeRequirement": "Remove this condition",
+      "refusal": "When it can't be pressed",
+      "listOn": "When turned on ({{count}})",
+      "listOff": "When turned off ({{count}})",
+      "actionCount": "{{count}} / {{max}} including nested",
+      "testKind": {
+        "roll": "Roll",
+        "flag": "Flag",
+        "sheet": "Sheet value"
+      },
+      "formula": "Formula",
+      "formulaPlaceholder": "e.g. 2d6>=10, CC<=50",
+      "secretRoll": "Roll in secret",
+      "rollHint": "Rolled as the presser's piece. Goes to “When met” where the dice bot calls it a success.",
+      "then": "When met",
+      "otherwise": "When not met",
+      "prompt": "Question",
+      "promptPlaceholder": "e.g. An old chest stands here. What do you do?",
+      "option": "Button {{index}}",
+      "optionPlaceholder": "What the button says (e.g. Open)",
+      "addOption": "Add a button",
+      "removeOption": "Remove this button",
+      "announceChoice": "Tell the chat which button was chosen",
+      "lot": "Lot {{index}}",
+      "weight": "Weight",
+      "addLot": "Add a lot",
+      "removeLot": "Remove this lot",
+      "announceDraw": "Tell everyone which lot was drawn (off: the GM only)",
+      "otherMove": {
+        "press": "Press",
+        "disable": "Disable",
+        "enable": "Enable",
+        "reset": "Clear its presses"
+      },
+      "otherHint": "Works the chosen switch as the same presser. A press there ignores distance and sight, but keeps to its count and whether it is enabled.",
+      "flagMove": {
+        "set": "Set to",
+        "add": "Add",
+        "subtract": "Subtract"
+      },
+      "flagValue": "Value",
+      "openFlags": "Flags…",
+      "flags": {
+        "title": "Flags",
+        "name": "Name",
+        "value": "Value",
+        "uses": "Switches using it",
+        "add": "Add",
+        "resetAll": "Reset all to 0",
+        "remove": "Remove this flag",
+        "empty": "No flags yet. A switch also makes one the first time it changes it.",
+        "nameTaken": "Another flag already has that name"
+      },
+      "addAction": "Add an action",
+      "unknownTest": "A condition this version cannot read (kept as it is)",
+      "group": {
+        "talk": "Talk",
+        "showHide": "Show and hide",
+        "move": "Move",
+        "pieces": "Pieces",
+        "fork": "Branch",
+        "link": "Link",
+        "staging": "Staging",
+        "tableTime": "Table and time"
+      },
+      "flowHint": "On and off by turns, each press does the “When turned on” and “When turned off” lists in turn. The count takes the two together."
     },
     "soundSettings": {
       "ownHeading": "Your volume",

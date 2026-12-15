@@ -1,5 +1,6 @@
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { flagNamed, flagValueAfter, SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
+import { defaultSwitchDefinition, SwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { flagNamed, flagValueAfter, SwitchFlag, switchUsesFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { SWITCH_NUMBER_LIMIT } from '@axe/domain/tabletop/board-switch/switch-requirement';
 
 describe('a flag of the room the switches keep', () => {
@@ -40,5 +41,63 @@ describe('a flag of the room the switches keep', () => {
     expect(flagNamed([lever, door], ' 扉')).toBe(door);
     expect(flagNamed([lever, door], '鍵')).toBeNull();
     expect(flagNamed([lever, door], '  ')).toBeNull();
+  });
+});
+
+describe('which switches use a flag', () => {
+  const lever = (name: string): SwitchDefinition => ({
+    ...defaultSwitchDefinition(),
+    actions: [{ kind: 'flag', name, move: 'add', value: 1, delayMs: 0, extra: {} }],
+  });
+
+  it('counts a switch that changes it, asks for it, or weighs it in a branch, in either list at any depth', () => {
+    const asks: SwitchDefinition = {
+      ...defaultSwitchDefinition(),
+      requires: [{ kind: 'flag', name: 'レバー', compare: 'ge', value: 3, extra: {} }],
+    };
+    const weighsDeep: SwitchDefinition = {
+      ...defaultSwitchDefinition(),
+      flow: 'toggle',
+      offActions: [
+        {
+          kind: 'choice',
+          prompt: '',
+          options: [
+            {
+              label: '',
+              actions: [
+                {
+                  kind: 'branch',
+                  test: { kind: 'flag', name: 'レバー', compare: 'eq', value: 1, extra: {} },
+                  then: [],
+                  otherwise: [],
+                  delayMs: 0,
+                  extra: {},
+                },
+              ],
+              extra: {},
+            },
+          ],
+          announce: true,
+          delayMs: 0,
+          extra: {},
+        },
+      ],
+    };
+
+    expect(switchUsesFlag(lever(' レバー '), 'レバー')).toBe(true);
+    expect(switchUsesFlag(asks, ' レバー')).toBe(true);
+    expect(switchUsesFlag(weighsDeep, 'レバー')).toBe(true);
+  });
+
+  it('counts no switch that names another flag or a sheet value of the name, and nothing for no name', () => {
+    const sheet: SwitchDefinition = {
+      ...defaultSwitchDefinition(),
+      requires: [{ kind: 'sheet', name: 'レバー', compare: 'ge', value: 1, consume: 0, extra: {} }],
+    };
+
+    expect(switchUsesFlag(lever('扉'), 'レバー')).toBe(false);
+    expect(switchUsesFlag(sheet, 'レバー')).toBe(false);
+    expect(switchUsesFlag(lever(''), ' ')).toBe(false);
   });
 });

@@ -2,10 +2,19 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
+import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
-import { newSwitchAction, SwitchAction } from '@axe/domain/tabletop/board-switch/switch-definition';
+import {
+  defaultSwitchDefinition,
+  MAX_SWITCH_ACTIONS,
+  MAX_SWITCH_DEPTH,
+  newSwitchAction,
+  SwitchAction,
+} from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SwitchBranch, SwitchChoice, SwitchRandom } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { cellCentre } from '@axe/domain/tabletop/map-grid';
@@ -120,6 +129,8 @@ describe('SwitchActionListComponent', () => {
       render([]);
       const seen = emitted();
 
+      (fixture.nativeElement.querySelector('[data-testid="switch-action-add"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
       (fixture.nativeElement.querySelector('[data-testid="switch-action-add-door"]') as HTMLButtonElement).click();
 
       expect(seen).toEqual([[newSwitchAction('door')]]);
@@ -214,5 +225,320 @@ describe('SwitchActionListComponent', () => {
     await settle();
 
     expect(offered()).toContain('ゴブリン（墓場）');
+  });
+
+  describe('adding and nesting actions', () => {
+    function emitted(): SwitchAction[][] {
+      const seen: SwitchAction[][] = [];
+      fixture.componentInstance.actionsChange.subscribe((actions) => seen.push(actions));
+      return seen;
+    }
+
+    function all(testId: string): HTMLElement[] {
+      return Array.from(fixture.nativeElement.querySelectorAll(`[data-testid="${testId}"]`));
+    }
+
+    function first<T extends HTMLElement>(testId: string, within: ParentNode = fixture.nativeElement): T {
+      return within.querySelector(`[data-testid="${testId}"]`) as T;
+    }
+
+    function openMenu(within: ParentNode = fixture.nativeElement): void {
+      first<HTMLButtonElement>('switch-action-add', within).click();
+      fixture.detectChanges();
+    }
+
+    function headings(): string[] {
+      return all('switch-action-menu')[0]
+        ? Array.from(all('switch-action-menu')[0].querySelectorAll('span')).map(
+            (span) => span.textContent?.trim() ?? ''
+          )
+        : [];
+    }
+
+    it('adds an action from the menu, sorted under headings, and closes the menu', () => {
+      render([]);
+      const seen = emitted();
+      expect(all('switch-action-menu')).toHaveLength(0);
+
+      openMenu();
+      expect(headings()).toEqual(['話す', '見せる・隠す', '動かす', '分ける', 'つなぐ', '演出', '卓と時間']);
+      first<HTMLButtonElement>('switch-action-add-flag').click();
+      fixture.detectChanges();
+
+      expect(seen).toEqual([[newSwitchAction('flag')]]);
+      expect(all('switch-action-menu')).toHaveLength(0);
+    });
+
+    it('offers no fork, question or draw in the deepest list, where what they held would not be kept', () => {
+      fixture = TestBed.createComponent(SwitchActionListComponent);
+      fixture.componentRef.setInput('actions', []);
+      fixture.componentRef.setInput('depth', MAX_SWITCH_DEPTH);
+      fixture.detectChanges();
+
+      openMenu();
+
+      expect(headings()).not.toContain('分ける');
+      expect(all('switch-action-add-branch')).toHaveLength(0);
+      expect(all('switch-action-add-flag')).toHaveLength(1);
+    });
+
+    it('adds nothing once the whole switch holds as many actions as it may, and counts them all', () => {
+      fixture = TestBed.createComponent(SwitchActionListComponent);
+      fixture.componentRef.setInput('actions', [newSwitchAction('say')]);
+      fixture.componentRef.setInput('spare', 0);
+      fixture.detectChanges();
+
+      expect(first<HTMLButtonElement>('switch-action-add').disabled).toBe(true);
+      expect(first('switch-action-count').textContent?.trim()).toBe(
+        `入れ子を含めて${MAX_SWITCH_ACTIONS}／${MAX_SWITCH_ACTIONS}`
+      );
+    });
+
+    it('counts the actions held inside others when it is told nothing of the rest of the switch', () => {
+      render([{ ...newSwitchAction('branch'), then: [newSwitchAction('say'), newSwitchAction('say')] }]);
+
+      expect(first('switch-action-count').textContent?.trim()).toBe(`入れ子を含めて3／${MAX_SWITCH_ACTIONS}`);
+      expect(all('switch-action-count')).toHaveLength(1);
+    });
+
+    it('turns an action into another that holds no list, but never an action that holds lists into another', () => {
+      render([newSwitchAction('say'), newSwitchAction('random')]);
+      const seen = emitted();
+      const kinds = first<HTMLSelectElement>('switch-action-kind');
+      const offered = Array.from(kinds.options).map((option) => option.value);
+
+      expect(offered).toContain('switch');
+      expect(offered).toContain('flag');
+      expect(offered).not.toContain('branch');
+      expect(all('switch-action-kind')).toHaveLength(1);
+      expect(first('switch-action-nested-kind').textContent?.trim()).toBe('ランダム');
+
+      kinds.value = 'flag';
+      kinds.dispatchEvent(new Event('change'));
+
+      expect(seen).toEqual([[newSwitchAction('flag'), newSwitchAction('random')]]);
+    });
+
+    it('keeps an action this panel cannot write yet as it came, saying so', () => {
+      const area = newSwitchAction('area');
+      render([area]);
+      const seen = emitted();
+
+      expect(fixture.nativeElement.textContent).toContain('この版では扱えない動作');
+      expect(all('switch-action-kind')).toHaveLength(0);
+
+      first<HTMLButtonElement>('switch-action-add').click();
+      fixture.detectChanges();
+      first<HTMLButtonElement>('switch-action-add-say').click();
+
+      expect(seen).toEqual([[area, newSwitchAction('say')]]);
+    });
+
+    it("writes what a fork asks, and adds to the list for where it passes inside the fork's own frame", () => {
+      render([newSwitchAction('branch')]);
+      const seen = emitted();
+
+      const formula = first<HTMLInputElement>('switch-test-formula');
+      formula.value = '2d6>=10';
+      formula.dispatchEvent(new Event('input'));
+      const then = first('switch-branch-then');
+      openMenu(then);
+      first<HTMLButtonElement>('switch-action-add-say', then).click();
+
+      const [asked, added] = seen.map((list) => list[0] as SwitchBranch);
+      expect(asked.test).toEqual({ kind: 'roll', formula: '2d6>=10', secret: false, extra: {} });
+      expect(added.then).toEqual([newSwitchAction('say')]);
+      expect(added.otherwise).toEqual([]);
+    });
+
+    it("adds to the fork's list for where it fails without touching the one for where it passes", () => {
+      render([{ ...newSwitchAction('branch'), then: [newSwitchAction('say')] }]);
+      const seen = emitted();
+
+      const otherwise = first('switch-branch-otherwise');
+      openMenu(otherwise);
+      first<HTMLButtonElement>('switch-action-add-flag', otherwise).click();
+
+      const added = seen[0][0] as SwitchBranch;
+      expect(added.then).toEqual([newSwitchAction('say')]);
+      expect(added.otherwise).toEqual([newSwitchAction('flag')]);
+    });
+
+    it('says a list does nothing yet only for the list of the switch itself, the button under a held list saying enough', () => {
+      render([newSwitchAction('branch')]);
+
+      expect(fixture.nativeElement.querySelectorAll('ui-empty-state')).toHaveLength(0);
+
+      fixture.componentRef.setInput('actions', []);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelectorAll('ui-empty-state')).toHaveLength(1);
+    });
+
+    it('hands the lists held inside a fork how deep they are and what the whole switch has left', () => {
+      fixture = TestBed.createComponent(SwitchActionListComponent);
+      fixture.componentRef.setInput('actions', [newSwitchAction('branch')]);
+      fixture.componentRef.setInput('depth', MAX_SWITCH_DEPTH - 1);
+      fixture.componentRef.setInput('spare', 7);
+      fixture.detectChanges();
+
+      const then = first('switch-branch-then');
+      openMenu(then);
+
+      expect(all('switch-action-add-branch')).toHaveLength(0);
+      expect(then.querySelector('[data-testid="switch-action-count"]')).toBeNull();
+    });
+
+    it('lets a question hold from two to six buttons, each with its words and its own list', () => {
+      render([newSwitchAction('choice')]);
+      const seen = emitted();
+      const removes = () => all('switch-arm-remove') as HTMLButtonElement[];
+
+      expect(all('switch-choice-arm')).toHaveLength(2);
+      expect(removes().every((button) => button.disabled)).toBe(true);
+
+      const label = first<HTMLInputElement>('switch-choice-label');
+      label.value = '開ける';
+      label.dispatchEvent(new Event('input'));
+      first<HTMLButtonElement>('switch-arm-add').click();
+
+      const [named, grown] = seen.map((list) => list[0] as SwitchChoice);
+      expect(named.options.map((option) => option.label)).toEqual(['開ける', '']);
+      expect(grown.options).toHaveLength(3);
+
+      const six = {
+        ...newSwitchAction('choice'),
+        options: Array.from({ length: 6 }, () => ({ label: '', actions: [], extra: {} })),
+      };
+      fixture.componentRef.setInput('actions', [six]);
+      fixture.detectChanges();
+      expect(first<HTMLButtonElement>('switch-arm-add').disabled).toBe(true);
+      removes()[5].click();
+      expect((seen.at(-1)![0] as SwitchChoice).options).toHaveLength(5);
+    });
+
+    it('takes out the very button asked for, with what it holds', () => {
+      const button = (label: string) => ({ label, actions: [], extra: {} });
+      render([{ ...newSwitchAction('choice'), options: [button('開ける'), button('調べる'), button('立ち去る')] }]);
+      const seen = emitted();
+
+      (all('switch-arm-remove')[1] as HTMLButtonElement).click();
+
+      expect((seen[0][0] as SwitchChoice).options.map((option) => option.label)).toEqual(['開ける', '立ち去る']);
+    });
+
+    it('asks whether a question tells the room which button was chosen', () => {
+      render([newSwitchAction('choice')]);
+      const seen = emitted();
+      const box = first<HTMLInputElement>('switch-choice-announce');
+      expect(box.checked).toBe(true);
+
+      box.checked = false;
+      box.dispatchEvent(new Event('change'));
+
+      expect((seen[0][0] as SwitchChoice).announce).toBe(false);
+    });
+
+    it('weighs each lot of a draw from one to a hundred, and tells the room which was drawn only when asked', () => {
+      render([newSwitchAction('random')]);
+      const seen = emitted();
+
+      const weight = all('switch-random-weight')[1] as HTMLInputElement;
+      weight.value = '500';
+      weight.dispatchEvent(new Event('change'));
+      const box = first<HTMLInputElement>('switch-random-announce');
+      expect(box.checked).toBe(false);
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+
+      const [weighed, told] = seen.map((list) => list[0] as SwitchRandom);
+      expect(weighed.lots.map((lot) => lot.weight)).toEqual([1, 100]);
+      expect(told.announce).toBe(true);
+    });
+
+    it('offers every switch of the room for another to work, by what it hangs on, its face and its name', () => {
+      const block = Terrain.create('北の壁', 1, 1, 2, 'wall.png', 'floor.png');
+      viewed.appendChild(block);
+      const whole = new BoardSwitch();
+      whole.initialize();
+      whole.write({ ...defaultSwitchDefinition(), label: 'レバー' });
+      block.appendChild(whole);
+      const side = new BoardSwitch();
+      side.face = 'n';
+      side.initialize();
+      block.appendChild(side);
+      render([newSwitchAction('switch')]);
+      const seen = emitted();
+
+      const picker = first<HTMLSelectElement>('switch-action-other');
+      expect(Array.from(picker.options).map((option) => option.textContent?.trim())).toEqual([
+        '（選んでください）',
+        '北の壁（レバー）',
+        '北の壁（北の面）',
+      ]);
+      picker.value = side.identifier;
+      picker.dispatchEvent(new Event('change'));
+      const move = first<HTMLSelectElement>('switch-action-other-move');
+      move.value = 'disable';
+      move.dispatchEvent(new Event('change'));
+
+      expect(seen[0]).toEqual([
+        { ...newSwitchAction('switch'), target: { identifier: block.identifier, name: '北の壁', face: 'n' } },
+      ]);
+      expect(seen[1]).toEqual([{ ...newSwitchAction('switch'), move: 'disable' }]);
+    });
+
+    it('shows the switch an action names picked, found by what it hangs on and its face', () => {
+      const block = Terrain.create('北の壁', 1, 1, 2, 'wall.png', 'floor.png');
+      viewed.appendChild(block);
+      const whole = new BoardSwitch();
+      whole.initialize();
+      block.appendChild(whole);
+      const side = new BoardSwitch();
+      side.face = 'n';
+      side.initialize();
+      block.appendChild(side);
+      render([{ ...newSwitchAction('switch'), target: { identifier: block.identifier, name: '北の壁', face: 'n' } }]);
+
+      const picker = first<HTMLSelectElement>('switch-action-other');
+      const picked = Array.from(picker.options).find((option) => option.selected);
+
+      expect(picked?.value).toBe(side.identifier);
+      expect(picked?.textContent?.trim()).toBe('北の壁（北の面）');
+    });
+
+    it('keeps a switch the room no longer has picked, listed as missing', () => {
+      render([{ ...newSwitchAction('switch'), target: { identifier: 'gone', name: '消えた壁', face: '' } }]);
+
+      const picker = first<HTMLSelectElement>('switch-action-other');
+      const picked = Array.from(picker.options).find((option) => option.selected);
+
+      expect(picked?.value).toBe('gone');
+      expect(picked?.textContent).toContain('消えた壁');
+    });
+
+    it("changes a flag by name, offering the room's flags, by setting, adding or taking away a number", () => {
+      TestBed.inject(SwitchFlagService).create('レバー');
+      render([newSwitchAction('flag')]);
+      const seen = emitted();
+
+      const options = fixture.nativeElement.querySelectorAll('datalist option') as NodeListOf<HTMLOptionElement>;
+      expect(Array.from(options).map((option) => option.value)).toEqual(['レバー']);
+      const name = first<HTMLInputElement>('switch-action-flag-name');
+      name.value = 'レバー';
+      name.dispatchEvent(new Event('input'));
+      const move = first<HTMLSelectElement>('switch-action-flag-move');
+      move.value = 'set';
+      move.dispatchEvent(new Event('change'));
+      const value = first<HTMLInputElement>('switch-action-flag-value');
+      value.value = '3.6';
+      value.dispatchEvent(new Event('change'));
+
+      expect(seen.map((list) => list[0])).toEqual([
+        { ...newSwitchAction('flag'), name: 'レバー' },
+        { ...newSwitchAction('flag'), move: 'set' },
+        { ...newSwitchAction('flag'), value: 4 },
+      ]);
+    });
   });
 });

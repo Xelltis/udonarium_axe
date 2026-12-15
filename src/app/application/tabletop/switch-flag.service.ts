@@ -48,6 +48,35 @@ export class SwitchFlagService {
     return this.make(called);
   }
 
+  /**
+   * Calls a flag by another name. Refused, answering false, for an empty name and for one another flag
+   * of the room goes by, as the switches would then read only one of the two.
+   */
+  rename(flag: SwitchFlag, name: string): boolean {
+    const called = name.trim();
+    if (called.length < 1) return false;
+    const other = flagNamed(this.objectStore.getObjects<SwitchFlag>(SwitchFlag), called);
+    if (other && other !== flag) return false;
+    if (flag.name !== called) flag.name = called;
+    return true;
+  }
+
+  /** Sets what a flag holds, kept within the limit either way. */
+  setValue(flag: SwitchFlag, value: number): void {
+    const next = flagValueAfter(flag.amount, 'set', value);
+    if (flag.value !== next) flag.value = next;
+  }
+
+  /** Sets every flag of the room back to nought, as a dungeon is set up again for the next party. */
+  resetAll(): void {
+    for (const flag of this.objectStore.getObjects<SwitchFlag>(SwitchFlag)) this.setValue(flag, 0);
+  }
+
+  /** Takes a flag out of the room. A switch that names it again makes it afresh, holding nought. */
+  remove(flag: SwitchFlag): void {
+    flag.destroy();
+  }
+
   /** A name no flag of the room goes by, the next of the numbered ones the words given make. */
   freeName(numbered: (index: number) => string): string {
     const flags = this.objectStore.getObjects<SwitchFlag>(SwitchFlag);

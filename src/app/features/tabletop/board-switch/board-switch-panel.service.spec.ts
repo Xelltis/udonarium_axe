@@ -32,7 +32,7 @@ describe('BoardSwitchPanelService', () => {
     service.open(host);
 
     const [load, option, setup] = openLazy.mock.calls[0];
-    expect(option).toEqual(expect.objectContaining({ single: 'board-switch:switch-1', left: 270, top: 250 }));
+    expect(option).toEqual(expect.objectContaining({ single: 'board-switch:switch-1', left: 260, top: 250 }));
     await expect(load()).resolves.toBe(BoardSwitchEditorComponent);
     const editor = { target: { set: vi.fn() } };
     setup(editor);

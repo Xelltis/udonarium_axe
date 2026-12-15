@@ -48,10 +48,10 @@ export class BoardSwitchPanelService {
         title: this.t('feature.boardSwitch.panelTitle', {
           name: this.blockFaces.withFace(host ? switchHostNameOf(host) : '', target.faceName),
         }),
-        left: at.x - 230,
+        left: at.x - 240,
         top: at.y - 150,
-        width: 460,
-        height: 520,
+        width: 480,
+        height: 620,
         single: `board-switch:${target.identifier}`,
         about: target,
       },

@@ -1,0 +1,18 @@
+<select
+  switchChoice
+  data-testid="switch-action-other"
+  [choices]="choices()"
+  [missingName]="missingName()"
+  [blankLabel]="'feature.boardSwitch.unchosen' | transloco"
+  [value]="picked() || (missingName() ? action().target.identifier : '')"
+  (picked)="setTarget($event)"
+></select>
+<select
+  switchChoice
+  data-testid="switch-action-other-move"
+  [keys]="moves"
+  keyLabelPrefix="feature.boardSwitch.otherMove."
+  [value]="action().move"
+  (picked)="setMove($event)"
+></select>
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.otherHint' | transloco }}</p>

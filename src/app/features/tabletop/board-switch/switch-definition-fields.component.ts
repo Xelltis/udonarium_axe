@@ -1,40 +1,120 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
+import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { Network } from '@axe/core/network/network';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
 import {
   clampSwitchRange,
+  everySwitchAction,
+  MAX_SWITCH_ACTIONS,
+  SWITCH_FLOWS,
   SWITCH_SPEAKERS,
   SwitchDefinition,
   SwitchSpeaker,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { asTriggerRepeat, TRIGGER_REPEATS } from '@axe/domain/tabletop/trigger-event';
 import { SwitchActionListComponent } from '@axe/features/tabletop/board-switch/switch-action-list.component';
+import { SwitchFlagPanelService } from '@axe/features/tabletop/board-switch/switch-flag-panel.service';
+import { SwitchRequirementListComponent } from '@axe/features/tabletop/board-switch/switch-requirement-list.component';
+import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TranslocoModule } from '@jsverse/transloco';
+import { NgSelectComponent } from '@ng-select/ng-select';
+
+/** Which of a switch's two lists is shown: what turning it on does, or what turning it off does. */
+type ShownList = 'on' | 'off';
+
+let forms = 0;
 
 /**
- * What a switch is called, who it speaks as, what it asks of whoever presses it, and what it does.
+ * What a switch is called, who it speaks as and with which dice bot, how it goes, what it asks of
+ * whoever presses it, and what it does.
  *
  * Shared by the master's panel for a block's switch and by the map editor's brush for painted
  * ground that is pressed. Each change goes out as the part that changed rather than as the whole,
- * so whoever holds the switch writes it onto what the switch says at that moment.
+ * so whoever holds the switch writes it onto what the switch says at that moment. A switch that goes
+ * on and off by turns shows its two lists one at a time, under a tab for each.
  */
 @Component({
   selector: 'switch-definition-fields',
   templateUrl: './switch-definition-fields.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SwitchActionListComponent, TranslocoModule],
+  imports: [
+    FormsModule,
+    NgSelectComponent,
+    NgSelectWindowDirective,
+    SwitchActionListComponent,
+    SwitchRequirementListComponent,
+    TranslocoModule,
+  ],
 })
 export class SwitchDefinitionFieldsComponent {
   private readonly visibleTabs = inject(VisibleChatTabsService).tabs;
+  private readonly diceBotCatalog = inject(DiceBotCatalogService);
+  private readonly flagPanels = inject(SwitchFlagPanelService);
+  private readonly t = inject(TRANSLATE_FN);
   protected readonly tabNames = inject(ChatTabNameService);
 
   readonly definition = input.required<SwitchDefinition>();
+  /**
+   * Whether the switch being written is on or off now, for one that goes on and off by turns; null
+   * where there is no one switch to ask, as for the map editor's brush.
+   */
+  readonly state = input<ShownList | null>(null);
   readonly changed = output<Partial<SwitchDefinition>>();
 
   protected readonly speakers = SWITCH_SPEAKERS;
   protected readonly repeats = TRIGGER_REPEATS;
+  protected readonly flows = SWITCH_FLOWS;
+  /** What ties the radio buttons of this form together, apart from those of any other form open. */
+  protected readonly formName = `switch-flow-${++forms}`;
+  protected readonly searchDiceBot = matchesDiceBotSearch;
+
+  /** The dice bots a switch may roll with, after the choice of rolling as the speaker or the room does. */
+  protected readonly diceBots = computed(() => [
+    { id: '', name: this.t('feature.boardSwitch.gameTypeDefault') },
+    ...this.diceBotCatalog.infos().map((info) => ({ id: info.id, name: info.name })),
+  ]);
+
+  /** The list the master has chosen to see, of a switch that goes on and off by turns. */
+  private readonly chosenList = signal<ShownList>('on');
+
+  /** The list shown: the one chosen, of a switch that goes on and off by turns, else its only list. */
+  protected readonly shownList = computed<ShownList>(() =>
+    this.definition().flow === 'toggle' ? this.chosenList() : 'on'
+  );
+
+  /** How many actions each list holds, those held inside actions included. */
+  protected readonly counts = computed(() => ({
+    on: everySwitchAction(this.definition().actions).length,
+    off: everySwitchAction(this.definition().offActions).length,
+  }));
+
+  /** How many more actions the switch may hold, over both its lists. */
+  protected readonly spare = computed(() => MAX_SWITCH_ACTIONS - this.counts().on - this.counts().off);
+
+  /** The words a press turned away is told in where the master has written none. */
+  protected readonly usualRefusal = computed(() => this.t('feature.boardSwitch.refused.unmet'));
+
+  protected showList(list: ShownList): void {
+    this.chosenList.set(list);
+  }
+
+  protected setFlow(flow: string): void {
+    const found = SWITCH_FLOWS.find((held) => held === flow);
+    if (found) this.emit('flow', found);
+  }
+
+  protected setGameType(gameType: string | null): void {
+    this.emit('gameType', gameType ?? '');
+  }
+
+  protected openFlags(): void {
+    this.flagPanels.open();
+  }
 
   /**
    * The tabs a switch may be set to speak into: every tab this seat may read but the system's
