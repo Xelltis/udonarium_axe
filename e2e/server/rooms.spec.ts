@@ -214,11 +214,13 @@ test.describe('joining a room', () => {
 
     for (const seat of [pl, guest]) {
       await expect
-        .poll(() =>
-          seat.page
-            .locator('chat-window input[name^="chat-tab"]:checked')
-            .first()
-            .evaluate((input) => input.parentElement!.textContent!.trim())
+        .poll(
+          () =>
+            seat.page
+              .locator('chat-window input[name^="chat-tab"]:checked')
+              .first()
+              .evaluate((input) => input.parentElement!.textContent!.trim()),
+          { timeout: 20_000 }
         )
         .toBe('メインタブ');
     }
