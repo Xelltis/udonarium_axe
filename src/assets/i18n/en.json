@@ -7463,6 +7463,14 @@
       },
       "currentState": "Now: {{state}}",
       "requirements": "Can be pressed when",
+      "requirementsSummary": {
+        "anywhere": "from anywhere",
+        "within": "within {{range}} cells",
+        "sight": "only in sight",
+        "guests": "watchers too",
+        "requires": "{{count}} condition(s)",
+        "separator": ", "
+      },
       "requirementAdd": {
         "flag": "Flag condition",
         "sheet": "Sheet value condition"

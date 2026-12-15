@@ -531,7 +531,7 @@
       data-testid="switch-action-add"
       [attr.aria-expanded]="adding()"
       [disabled]="full()"
-      (click)="adding.set(!adding())"
+      (click)="toggleAdding()"
     >
       <i class="material-icons text-[14px]!">add</i>{{ 'feature.boardSwitch.addAction' | transloco }}
     </button>
@@ -543,13 +543,14 @@
   </div>
   @if (adding() && !full()) {
     <div
+      #addMenu
       class="border-ui-border-panel bg-ui-elevated rounded-ui-sm flex flex-col border border-solid"
       data-testid="switch-action-menu"
       (keydown.escape)="adding.set(false)"
     >
       @for (group of groups(); track group.key; let firstGroup = $first) {
         <div
-          class="border-ui-border-separator flex flex-col gap-1 border-solid px-2 py-1.5"
+          class="border-ui-border-separator flex flex-col gap-1 border-solid px-2 py-1"
           [class.border-t]="!firstGroup"
         >
           <span class="text-ui-muted text-[11px]">{{ 'feature.boardSwitch.group.' + group.key | transloco }}</span>

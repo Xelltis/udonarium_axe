@@ -117,86 +117,113 @@
     }
   </fieldset>
 
-  <fieldset
-    class="border-ui-border-separator rounded-ui-sm m-0 flex flex-col gap-1.5 border border-solid px-2 pt-0.5 pb-2"
-  >
-    <legend class="px-1 text-[12px] font-bold">{{ 'feature.boardSwitch.requirements' | transloco }}</legend>
-    <label class="flex items-center gap-2">
-      <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.repeat' | transloco }}</span>
-      <select
-        class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1.5 py-1"
-        data-testid="board-switch-repeat"
-        (change)="setRepeat($any($event.target).value)"
+  @if (requirementsShown()) {
+    <fieldset
+      class="border-ui-border-separator rounded-ui-sm m-0 flex flex-col gap-1.5 border border-solid px-2 pt-0.5 pb-2"
+    >
+      <legend class="px-1 text-[12px] font-bold">
+        <button
+          type="button"
+          class="text-ui-text hover:text-ui-accent m-0 flex cursor-pointer items-center gap-0.5 border-none bg-transparent p-0 font-bold"
+          data-testid="board-switch-requirements-toggle"
+          aria-expanded="true"
+          (click)="setRequirementsShown(false)"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">expand_more</i
+          >{{ 'feature.boardSwitch.requirements' | transloco }}
+        </button>
+      </legend>
+      <label class="flex items-center gap-2">
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.repeat' | transloco }}</span>
+        <select
+          class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1.5 py-1"
+          data-testid="board-switch-repeat"
+          (change)="setRepeat($any($event.target).value)"
+        >
+          @for (repeat of repeats; track repeat) {
+            <option [value]="repeat" [selected]="repeat === definition().repeat">
+              {{ 'feature.boardSwitch.repeatOption.' + repeat | transloco }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="flex items-center gap-2">
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.range' | transloco }}</span>
+        <input
+          type="number"
+          min="0"
+          max="99"
+          class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 rounded-[3px] border border-solid px-1.5 py-1"
+          data-testid="board-switch-range"
+          [value]="definition().range"
+          (change)="setRange($any($event.target).value)"
+        />
+        <span class="text-ui-muted text-[11px]">{{ 'feature.boardSwitch.rangeHint' | transloco }}</span>
+      </label>
+
+      <label class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          data-testid="board-switch-sight"
+          [checked]="definition().needsSight"
+          (change)="emit('needsSight', $any($event.target).checked)"
+        />
+        <span>{{ 'feature.boardSwitch.needsSight' | transloco }}</span>
+      </label>
+
+      <label class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          data-testid="board-switch-guests"
+          [checked]="definition().guests"
+          (change)="emit('guests', $any($event.target).checked)"
+        />
+        <span>{{ 'feature.boardSwitch.guests' | transloco }}</span>
+      </label>
+      @if (guestsKeptOutByServer) {
+        <span class="text-ui-dim text-[11px]" data-testid="board-switch-guests-on-server">{{
+          'feature.boardSwitch.guestsOnServer' | transloco
+        }}</span>
+      }
+
+      <switch-requirement-list [requires]="definition().requires" (requiresChange)="emit('requires', $event)" />
+
+      <label class="flex items-center gap-2">
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.refusal' | transloco }}</span>
+        <input
+          class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1.5 py-1"
+          data-testid="board-switch-refusal"
+          [placeholder]="usualRefusal()"
+          [value]="definition().refusal"
+          (input)="emit('refusal', $any($event.target).value)"
+        />
+      </label>
+
+      <button
+        type="button"
+        class="text-ui-accent hover:text-ui-accent-hover flex cursor-pointer items-center gap-1 self-start border-none bg-transparent p-0 text-[12px]"
+        data-testid="board-switch-open-flags"
+        (click)="openFlags()"
       >
-        @for (repeat of repeats; track repeat) {
-          <option [value]="repeat" [selected]="repeat === definition().repeat">
-            {{ 'feature.boardSwitch.repeatOption.' + repeat | transloco }}
-          </option>
-        }
-      </select>
-    </label>
-
-    <label class="flex items-center gap-2">
-      <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.range' | transloco }}</span>
-      <input
-        type="number"
-        min="0"
-        max="99"
-        class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 rounded-[3px] border border-solid px-1.5 py-1"
-        data-testid="board-switch-range"
-        [value]="definition().range"
-        (change)="setRange($any($event.target).value)"
-      />
-      <span class="text-ui-muted text-[11px]">{{ 'feature.boardSwitch.rangeHint' | transloco }}</span>
-    </label>
-
-    <label class="flex items-center gap-2">
-      <input
-        type="checkbox"
-        data-testid="board-switch-sight"
-        [checked]="definition().needsSight"
-        (change)="emit('needsSight', $any($event.target).checked)"
-      />
-      <span>{{ 'feature.boardSwitch.needsSight' | transloco }}</span>
-    </label>
-
-    <label class="flex items-center gap-2">
-      <input
-        type="checkbox"
-        data-testid="board-switch-guests"
-        [checked]="definition().guests"
-        (change)="emit('guests', $any($event.target).checked)"
-      />
-      <span>{{ 'feature.boardSwitch.guests' | transloco }}</span>
-    </label>
-    @if (guestsKeptOutByServer) {
-      <span class="text-ui-dim text-[11px]" data-testid="board-switch-guests-on-server">{{
-        'feature.boardSwitch.guestsOnServer' | transloco
-      }}</span>
-    }
-
-    <switch-requirement-list [requires]="definition().requires" (requiresChange)="emit('requires', $event)" />
-
-    <label class="flex items-center gap-2">
-      <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.refusal' | transloco }}</span>
-      <input
-        class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1.5 py-1"
-        data-testid="board-switch-refusal"
-        [placeholder]="usualRefusal()"
-        [value]="definition().refusal"
-        (input)="emit('refusal', $any($event.target).value)"
-      />
-    </label>
-
+        <i class="material-icons text-[14px]!">flag</i>{{ 'feature.boardSwitch.openFlags' | transloco }}
+      </button>
+    </fieldset>
+  } @else {
     <button
       type="button"
-      class="text-ui-accent hover:text-ui-accent-hover flex cursor-pointer items-center gap-1 self-start border-none bg-transparent p-0 text-[12px]"
-      data-testid="board-switch-open-flags"
-      (click)="openFlags()"
+      class="border-ui-border-separator rounded-ui-sm text-ui-text hover:border-ui-accent hover:text-ui-accent m-0 flex min-w-0 cursor-pointer items-center gap-1 border border-solid bg-transparent px-1.5 py-1 text-left"
+      data-testid="board-switch-requirements-toggle"
+      aria-expanded="false"
+      (click)="setRequirementsShown(true)"
     >
-      <i class="material-icons text-[14px]!">flag</i>{{ 'feature.boardSwitch.openFlags' | transloco }}
+      <i class="material-icons text-[16px]!" aria-hidden="true">chevron_right</i>
+      <span class="shrink-0 text-[12px] font-bold">{{ 'feature.boardSwitch.requirements' | transloco }}</span>
+      <span class="text-ui-muted min-w-0 truncate text-[12px]" data-testid="board-switch-requirements-summary">{{
+        requirementsSummary()
+      }}</span>
     </button>
-  </fieldset>
+  }
 
   <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.actionsHint' | transloco }}</p>
   @if (definition().flow === 'toggle') {

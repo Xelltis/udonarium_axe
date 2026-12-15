@@ -428,6 +428,21 @@ describe('SwitchActionListComponent', () => {
       expect(all('switch-action-menu')).toHaveLength(0);
     });
 
+    it('brings the whole menu into view as it opens below its button, and nothing as it closes', async () => {
+      render([]);
+      const brought = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+      openMenu();
+      await fixture.whenStable();
+      expect(brought).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+      expect(brought.mock.contexts[0]).toBe(all('switch-action-menu')[0]);
+
+      openMenu();
+      await fixture.whenStable();
+      expect(all('switch-action-menu')).toHaveLength(0);
+      expect(brought).toHaveBeenCalledOnce();
+    });
+
     it('offers no fork, question or draw in the deepest list, where what they held would not be kept', () => {
       fixture = TestBed.createComponent(SwitchActionListComponent);
       fixture.componentRef.setInput('actions', []);

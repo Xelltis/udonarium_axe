@@ -12,6 +12,7 @@ import {
   readSwitchDoorMove,
   readSwitchMoments,
   SWITCH_ACTION_KINDS,
+  switchAsksOfPresser,
   switchDoesAnything,
   switchKindFitsAt,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
@@ -189,6 +190,17 @@ describe('switch definitions', () => {
     expect(switchDoesAnything({ ...blank, actions: [{ kind: 'sound', name: 'bell', delayMs: 0, extra: {} }] })).toBe(
       true
     );
+  });
+  it('says a switch asks something of its presser once anything past what every switch starts with is set', () => {
+    const blank = defaultSwitchDefinition();
+    expect(switchAsksOfPresser(blank)).toBe(false);
+    expect(switchAsksOfPresser({ ...blank, label: 'chest', flow: 'toggle', when: ['press', 'stop'] })).toBe(false);
+    expect(switchAsksOfPresser({ ...blank, repeat: 'once' })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, range: 2 })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, needsSight: true })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, guests: true })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, refusal: 'Locked.' })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, requires: [{ kind: 'unknown', raw: { kind: 'weather' } }] })).toBe(true);
   });
 });
 

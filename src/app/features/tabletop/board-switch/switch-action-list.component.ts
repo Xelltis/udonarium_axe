@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -144,6 +156,21 @@ export class SwitchActionListComponent {
 
   /** Whether the menu actions are added from is open. */
   protected readonly adding = signal(false);
+  private readonly addMenu = viewChild<ElementRef<HTMLElement>>('addMenu');
+  private readonly injector = inject(Injector);
+
+  /**
+   * Opens or closes the menu actions are added from. As it opens below the button, at the foot of a
+   * long panel, it is brought whole into view, so that every heading of it is seen without scrolling.
+   */
+  protected toggleAdding(): void {
+    const opening = !this.adding();
+    this.adding.set(opening);
+    if (!opening) return;
+    afterNextRender(() => this.addMenu()?.nativeElement.scrollIntoView?.({ block: 'nearest' }), {
+      injector: this.injector,
+    });
+  }
 
   /** Whether the panel can write an action of this kind, rather than only keep it as it came. */
   protected editable(action: SwitchAction): boolean {

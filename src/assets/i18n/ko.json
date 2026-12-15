@@ -7888,6 +7888,14 @@
       },
       "currentState": "지금 상태: {{state}}",
       "requirements": "누를 수 있는 조건",
+      "requirementsSummary": {
+        "anywhere": "어디서든",
+        "within": "{{range}}칸 이내",
+        "sight": "보일 때만",
+        "guests": "관전자도",
+        "requires": "조건 {{count}}개",
+        "separator": " · "
+      },
       "requirementAdd": {
         "flag": "플래그 조건",
         "sheet": "시트 값 조건"

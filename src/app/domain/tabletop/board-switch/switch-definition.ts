@@ -400,6 +400,24 @@ export function defaultSwitchDefinition(): SwitchDefinition {
   };
 }
 
+/**
+ * Whether a switch asks anything of whoever presses it past what every switch starts with: a limit
+ * on how often, a distance, sight of it, watchers let in, something that has to hold, or words of
+ * its own for a press turned away. The panel opens with what a switch asks shown where it asks
+ * anything, and folded away where it asks nothing.
+ */
+export function switchAsksOfPresser(definition: SwitchDefinition): boolean {
+  const usual = defaultSwitchDefinition();
+  return (
+    definition.repeat !== usual.repeat ||
+    definition.range !== usual.range ||
+    definition.needsSight !== usual.needsSight ||
+    definition.guests !== usual.guests ||
+    definition.requires.length > 0 ||
+    definition.refusal !== usual.refusal
+  );
+}
+
 const DEFINITION_KEYS = [
   'v',
   'label',

@@ -15,6 +15,7 @@ import {
   SWITCH_FLOWS,
   SWITCH_MOMENTS,
   SWITCH_SPEAKERS,
+  switchAsksOfPresser,
   SwitchDefinition,
   SwitchMoment,
   SwitchSpeaker,
@@ -104,6 +105,38 @@ export class SwitchDefinitionFieldsComponent {
 
   /** How many more actions the switch may hold, over both its lists. */
   protected readonly spare = computed(() => MAX_SWITCH_ACTIONS - this.counts().on - this.counts().off);
+
+  /** Whether the master has opened what the switch asks of its presser, or folded it; null for neither yet. */
+  private readonly requirementsOpened = signal<boolean | null>(null);
+
+  /**
+   * Whether what the switch asks of its presser is shown: as the master last left it, else where the
+   * switch asks anything, so that a switch asking nothing opens on what it does.
+   */
+  protected readonly requirementsShown = computed(
+    () => this.requirementsOpened() ?? switchAsksOfPresser(this.definition())
+  );
+
+  /** What the switch asks of its presser, in a few words, for the line it is folded into. */
+  protected readonly requirementsSummary = computed(() => {
+    const definition = this.definition();
+    const parts = [
+      this.t(`feature.boardSwitch.repeatOption.${definition.repeat}`),
+      definition.range === 0
+        ? this.t('feature.boardSwitch.requirementsSummary.anywhere')
+        : this.t('feature.boardSwitch.requirementsSummary.within', { range: definition.range }),
+    ];
+    if (definition.needsSight) parts.push(this.t('feature.boardSwitch.requirementsSummary.sight'));
+    if (definition.guests) parts.push(this.t('feature.boardSwitch.requirementsSummary.guests'));
+    if (definition.requires.length > 0) {
+      parts.push(this.t('feature.boardSwitch.requirementsSummary.requires', { count: definition.requires.length }));
+    }
+    return parts.join(this.t('feature.boardSwitch.requirementsSummary.separator'));
+  });
+
+  protected setRequirementsShown(shown: boolean): void {
+    this.requirementsOpened.set(shown);
+  }
 
   /** The words a press turned away is told in where the master has written none. */
   protected readonly usualRefusal = computed(() => this.t('feature.boardSwitch.refused.unmet'));

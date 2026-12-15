@@ -150,7 +150,46 @@ describe('SwitchDefinitionFieldsComponent', () => {
       expect(field<HTMLSelectElement>('switch-action-kind').value).toBe('say');
     });
 
+    function openRequirements(): void {
+      field<HTMLButtonElement>('board-switch-requirements-toggle').click();
+      fixture.detectChanges();
+    }
+
+    it('folds what a switch asking nothing asks of its presser into a line saying so, opened and folded by a click', () => {
+      const toggle = () => field<HTMLButtonElement>('board-switch-requirements-toggle');
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(field('board-switch-requirements-summary').textContent?.trim()).toBe('何度でも・どこからでも');
+      expect(field('board-switch-repeat')).toBeNull();
+
+      openRequirements();
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(field('board-switch-repeat')).not.toBeNull();
+      expect(field('board-switch-requirements-summary')).toBeNull();
+
+      openRequirements();
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(field('board-switch-repeat')).toBeNull();
+      expect(seen).toEqual([]);
+    });
+
+    it('opens on what a switch asks of its presser where it asks anything, and stays as the master leaves it', () => {
+      show({ range: 3, needsSight: true, requires: [{ kind: 'unknown', raw: { kind: 'weather' } }] });
+      expect(field('board-switch-repeat')).not.toBeNull();
+
+      openRequirements();
+      expect(field('board-switch-requirements-summary').textContent?.trim()).toBe(
+        '何度でも・3 マス以内・見えているときだけ・条件 1 つ'
+      );
+
+      show({ range: 3, needsSight: true, guests: true, requires: [] });
+      expect(field('board-switch-repeat')).toBeNull();
+      expect(field('board-switch-requirements-summary').textContent?.trim()).toBe(
+        '何度でも・3 マス以内・見えているときだけ・見学者も'
+      );
+    });
+
     it('writes what it asks of the presser, and the words a press turned away is told, the usual ones shown till then', () => {
+      openRequirements();
       field<HTMLButtonElement>('switch-requirement-add-sheet').click();
       const refusal = field<HTMLInputElement>('board-switch-refusal');
       expect(refusal.placeholder).toBe('条件を満たしていません');
@@ -166,6 +205,7 @@ describe('SwitchDefinitionFieldsComponent', () => {
     it("opens the room's flags from the switch", () => {
       const open = vi.spyOn(TestBed.inject(SwitchFlagPanelService), 'open').mockImplementation(() => {});
 
+      openRequirements();
       field<HTMLButtonElement>('board-switch-open-flags').click();
 
       expect(open).toHaveBeenCalledOnce();

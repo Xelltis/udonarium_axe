@@ -96,12 +96,19 @@ describe('BoardSwitchEditorComponent', () => {
   });
 
   it('tells the master that a room server keeps watchers off every switch', () => {
+    const openRequirements = () => {
+      field<HTMLButtonElement>('board-switch-requirements-toggle').click();
+      fixture.detectChanges();
+    };
+    openRequirements();
+    expect(field('board-switch-guests')).not.toBeNull();
     expect(field('board-switch-guests-on-server')).toBeNull();
 
     vi.spyOn(Network.instance, 'authorityPeerId', 'get').mockReturnValue('@authority');
     fixture = TestBed.createComponent(BoardSwitchEditorComponent);
     fixture.componentInstance.target.set(target);
     fixture.detectChanges();
+    openRequirements();
 
     expect(field('board-switch-guests-on-server').textContent?.trim()).toBe(
       '部屋のサーバーでは、見学者はスイッチを押せません'

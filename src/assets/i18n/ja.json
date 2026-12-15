@@ -7463,6 +7463,14 @@
       },
       "currentState": "今の状態：{{state}}",
       "requirements": "押せる条件",
+      "requirementsSummary": {
+        "anywhere": "どこからでも",
+        "within": "{{range}} マス以内",
+        "sight": "見えているときだけ",
+        "guests": "見学者も",
+        "requires": "条件 {{count}} つ",
+        "separator": "・"
+      },
       "requirementAdd": {
         "flag": "フラグの条件",
         "sheet": "シートの値の条件"
