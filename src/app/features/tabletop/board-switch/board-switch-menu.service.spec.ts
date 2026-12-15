@@ -6,8 +6,11 @@ import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import { defaultSwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { LightSource } from '@axe/domain/tabletop/light-source';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { BoardSwitchMenuService } from '@axe/features/tabletop/board-switch/board-switch-menu.service';
 import { BoardSwitchPanelService } from '@axe/features/tabletop/board-switch/board-switch-panel.service';
@@ -79,7 +82,9 @@ describe('BoardSwitchMenuService', () => {
   it('offers no new switch on a door, whose switch is the door itself', () => {
     const door = Terrain.create('扉', 1, 1, 1, '', '');
 
-    expect(menus.entriesFor(door, { isDoor: true })).toEqual([]);
+    const entries = menus.entriesFor(door, { isDoor: true });
+
+    expect(entries.map((entry) => entry.name)).toEqual(['feature.boardSwitch.menu.conceal']);
   });
 
   it('lets a player press the switch on a piece, and nothing more', async () => {
@@ -138,6 +143,37 @@ describe('BoardSwitchMenuService', () => {
 
     expect(offered).toContain('feature.boardSwitch.menu.editWhole');
     expect(offered.filter((name) => name.startsWith('feature.boardSwitch.menu.editFace'))).toEqual([]);
+  });
+
+  it('offers the master putting a piece or a light out of sight, after its switches, which puts it away', () => {
+    const piece = GameCharacter.create('村人', 1, '');
+    piece.location = { name: 'table', x: 0, y: 0 } as never;
+    hang(piece, '話しかける');
+    const table = new GameTable();
+    table.initialize();
+    const light = LightSource.create('松明');
+    light.location = { name: 'table', x: 0, y: 0 } as never;
+    table.appendChild(light);
+
+    const pieceEntries = menus.entriesFor(piece);
+    const lightEntries = menus.entriesFor(light);
+    pieceEntries.at(-1)?.action?.();
+    named(lightEntries, 'feature.boardSwitch.menu.conceal')?.action?.();
+
+    expect(pieceEntries.at(-1)?.name).toBe('feature.boardSwitch.menu.conceal');
+    expect(piece.location.name).toBe(CONCEALED_LOCATION);
+    expect(light.parent).toBeInstanceOf(BoardStash);
+  });
+
+  it('offers a player no putting out of sight, nor the master something out of sight already', () => {
+    const piece = GameCharacter.create('村人', 1, '');
+    piece.location = { name: 'table', x: 0, y: 0 } as never;
+    master.set(false);
+    expect(named(menus.entriesFor(piece), 'feature.boardSwitch.menu.conceal')).toBeUndefined();
+
+    master.set(true);
+    piece.location = { name: CONCEALED_LOCATION, x: 0, y: 0 } as never;
+    expect(named(menus.entriesFor(piece), 'feature.boardSwitch.menu.conceal')).toBeUndefined();
   });
 
   it('offers nothing under what may carry no switch', () => {

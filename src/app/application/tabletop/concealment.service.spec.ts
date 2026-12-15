@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import { EffectFieldService } from '@axe/application/effect/effect-field.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
+import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { EffectField } from '@axe/domain/effect/effect-field';
 import { Room } from '@axe/domain/peer/room';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
@@ -19,8 +24,14 @@ import { SwitchBranch } from '@axe/domain/tabletop/board-switch/switch-nested-ac
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
+import { LightSource } from '@axe/domain/tabletop/light-source';
+import { RangeArea } from '@axe/domain/tabletop/range';
+import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
+import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ConcealmentService', () => {
@@ -54,6 +65,111 @@ describe('ConcealmentService', () => {
     goblin.location = { name: 'table', x: 200, y: 250 } as never;
     return goblin;
   }
+
+  /** A thing hung under the table being looked at, standing on it. */
+  function hungOnTable<T extends LightSource | WhiteBoard | TableAmbience>(thing: T): T {
+    thing.location = { name: 'table', x: 100, y: 150 } as never;
+    table.appendChild(thing);
+    return thing;
+  }
+
+  /** A thing standing on the table where it stands. */
+  function standingOnTable<T extends Card | RangeArea | TableRuler | EffectField>(thing: T): T {
+    thing.location = { name: 'table', x: 300, y: 350 } as never;
+    return thing;
+  }
+
+  function effectField(): EffectField {
+    const field = new EffectField();
+    field.initialize();
+    return field;
+  }
+
+  it('puts a light, a white board and an ambience into their table’s stash, and back under the table', () => {
+    const light = hungOnTable(LightSource.create('松明'));
+    const board = hungOnTable(WhiteBoard.create('地図', 4, 3, 1));
+    const ambience = hungOnTable(TableAmbience.create('霧', 'fog', 4, 4));
+
+    for (const thing of [light, board, ambience]) expect(concealment.conceal(thing), thing.name).toBe(true);
+
+    expect([table.lightSources, table.whiteBoards, table.ambiences]).toEqual([[], [], []]);
+    expect(stashOf(table)?.children).toEqual([light, board, ambience]);
+    expect(concealment.concealed()).toEqual(expect.arrayContaining([light, board, ambience]));
+
+    for (const thing of [light, board, ambience]) expect(concealment.reveal(thing), thing.name).toBe(true);
+    expect([table.lightSources, table.whiteBoards, table.ambiences]).toEqual([[light], [board], [ambience]]);
+  });
+
+  it('puts a loose card, a range, a ruler and an effect left standing out of sight where they stand, and back', () => {
+    const things = [
+      standingOnTable(Card.create('切り札', 'front.png', 'back.png')),
+      standingOnTable(RangeArea.create('炎の範囲', 3, 3, 1)),
+      standingOnTable(TableRuler.create('物差し', { from: { x: 0, y: 0, z: 0 }, to: { x: 50, y: 0, z: 0 } })),
+      standingOnTable(effectField()),
+    ];
+    expect(concealment.concealable()).toEqual(expect.arrayContaining(things));
+
+    for (const thing of things) expect(concealment.conceal(thing), thing.aliasName).toBe(true);
+
+    expect(things.map((thing) => thing.location.name)).toEqual(Array(4).fill(CONCEALED_LOCATION));
+    expect(concealment.concealed()).toEqual(expect.arrayContaining(things));
+    for (const thing of things) expect(concealment.reveal(thing), thing.aliasName).toBe(true);
+    expect(things.map((thing) => [thing.location.name, thing.location.x])).toEqual(Array(4).fill(['table', 300]));
+  });
+
+  it('leaves a card in a deck alone, as it does not lie on the table', () => {
+    const deck = CardStack.create('山札');
+    deck.location = { name: 'table', x: 300, y: 350 } as never;
+    const card = standingOnTable(Card.create('切り札', 'front.png', 'back.png'));
+    deck.putOnTop(card);
+
+    expect(concealment.canConceal(card)).toBe(false);
+    expect(concealment.conceal(card)).toBe(false);
+    expect(concealment.concealable()).not.toContain(card);
+    expect(card.location.name).not.toBe(CONCEALED_LOCATION);
+  });
+
+  it('no longer lights a light or shows an effect left standing put out of sight', () => {
+    const light = hungOnTable(LightSource.create('松明'));
+    const field = standingOnTable(effectField());
+    const fields = TestBed.inject(EffectFieldService);
+    expect([lightSourcesOn(table), fields.isShown(field)]).toEqual([[light], true]);
+
+    concealment.conceal(light);
+    concealment.conceal(field);
+
+    expect([lightSourcesOn(table), lightSourcesOn(null), fields.isShown(field)]).toEqual([[], [], false]);
+  });
+
+  describe('as a white board is put out of sight', () => {
+    let board: WhiteBoard;
+    let piece: GameCharacter;
+
+    beforeEach(() => {
+      board = hungOnTable(WhiteBoard.create('地図', 4, 3, 1));
+      piece = GameCharacter.create('斥候', 1, '');
+      piece.location = { name: 'table', x: 10, y: 20, surface: board.identifier } as never;
+    });
+
+    it('puts what stands on it back on the table where it appeared to be first', () => {
+      expect(concealment.conceal(board)).toBe(true);
+
+      expect([piece.location.surface, piece.location.x, piece.location.y]).toEqual([undefined, 110, 170]);
+    });
+
+    it('stays on the table where something on it is not this seat’s to take off', () => {
+      const permission = TestBed.inject(RolePermissionService);
+      vi.spyOn(permission, 'canHandle').mockImplementation((object) => object !== piece);
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+
+      expect(concealment.canConceal(board)).toBe(false);
+      expect(concealment.conceal(board)).toBe(false);
+      expect(table.whiteBoards).toEqual([board]);
+      expect(piece.location.surface).toBe(board.identifier);
+    });
+  });
 
   it('puts a block into its table’s stash, gone from the table, and back where it stood', () => {
     const wall = wallOnTable();

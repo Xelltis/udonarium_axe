@@ -2,8 +2,6 @@ import { inject, Injectable } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
-import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
-import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -14,7 +12,6 @@ import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switc
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { gridSlopeSides } from '@axe/domain/tabletop/terrain-slope';
-import { buildConcealMenu } from '@axe/features/disclosure/concealment-context-menu';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { BlockFaceService } from '@axe/features/tabletop/board-switch/block-face.service';
 import { BoardSwitchMenuService } from '@axe/features/tabletop/board-switch/board-switch-menu.service';
@@ -38,10 +35,8 @@ export class TerrainMenuService {
   private readonly inventoryService = inject(GameObjectInventoryService);
   private readonly tabletopOverlap = inject(TabletopOverlapService);
   private readonly t = inject(TRANSLATE_FN);
-  private readonly switches = inject(BoardSwitchService);
   private readonly switchMenus = inject(BoardSwitchMenuService);
   private readonly blockFaces = inject(BlockFaceService);
-  private readonly concealment = inject(ConcealmentService);
   private readonly doors = inject(DoorService);
 
   /**
@@ -65,10 +60,10 @@ export class TerrainMenuService {
       this.t
     );
     const surfaceEntries = buildSurfaceSwitchContextMenu(terrain, this.tabletopService.currentTable, this.t);
-    const switchEntries = [
-      ...this.switchMenus.entriesFor(terrain, { isDoor: terrain.isDoor, face: this.blockFaces.faceAtPointer(terrain) }),
-      ...buildConcealMenu(this.switches.canEdit(), () => this.concealment.conceal(terrain), this.t),
-    ];
+    const switchEntries = this.switchMenus.entriesFor(terrain, {
+      isDoor: terrain.isDoor,
+      face: this.blockFaces.faceAtPointer(terrain),
+    });
     const menu = buildTerrainContextMenuModel(
       terrain,
       gridSize,

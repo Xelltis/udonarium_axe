@@ -34,7 +34,6 @@ describe('the menu of a picture laid on the floor', () => {
       bringToFront: vi.fn(),
       sendToBack: vi.fn(),
       copy: vi.fn(),
-      conceal: vi.fn(),
     };
   });
 
@@ -43,7 +42,7 @@ describe('the menu of a picture laid on the floor', () => {
     vi.restoreAllMocks();
   });
 
-  it('offers editing, its picture, its lock, its order, copying, deleting, putting out of sight and making things', () => {
+  it('offers editing, its picture, its lock, its order, copying, deleting and making things', () => {
     const menu = buildFloorPictureContextMenu(picture, hands, { overlap: [], create: [] }, t);
 
     expect(names(menu.actions)).toEqual([
@@ -55,23 +54,16 @@ describe('the menu of a picture laid on the floor', () => {
       'feature.tabletop.contextMenu.lock',
       'feature.tabletop.contextMenu.copy',
       'feature.tabletop.contextMenu.delete',
-      'feature.boardSwitch.menu.conceal',
       '---',
       'feature.tabletop.contextMenu.createObject',
     ]);
   });
 
-  it('leaves putting it out of sight to the seat that may, and puts what lies over it first', () => {
+  it('puts what lies over it first', () => {
     const overlap: ContextMenuAction = { name: 'overlap', action: () => undefined };
 
-    const menu = buildFloorPictureContextMenu(
-      picture,
-      { ...hands, conceal: null },
-      { overlap: [overlap], create: [] },
-      t
-    );
+    const menu = buildFloorPictureContextMenu(picture, hands, { overlap: [overlap], create: [] }, t);
 
-    expect(names(menu.actions)).not.toContain('feature.boardSwitch.menu.conceal');
     expect(names(menu.actions).slice(0, 2)).toEqual(['overlap', '---']);
   });
 
@@ -84,9 +76,8 @@ describe('the menu of a picture laid on the floor', () => {
     choose(menu.actions, 'feature.tabletop.contextMenu.moveToTopmost');
     choose(menu.actions, 'feature.tabletop.contextMenu.moveToBottommost');
     choose(menu.actions, 'feature.tabletop.contextMenu.copy');
-    choose(menu.actions, 'feature.boardSwitch.menu.conceal');
 
-    for (const hand of ['edit', 'changePicture', 'bringToFront', 'sendToBack', 'copy', 'conceal']) {
+    for (const hand of ['edit', 'changePicture', 'bringToFront', 'sendToBack', 'copy']) {
       expect(hands[hand], hand).toHaveBeenCalledOnce();
     }
     expect(hands.setLocked).toHaveBeenCalledWith(true);

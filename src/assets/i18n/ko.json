@@ -7809,7 +7809,14 @@
         "dice-symbol": "주사위",
         "coin": "코인",
         "card-stack": "덱",
-        "floor-picture": "바닥 그림"
+        "floor-picture": "바닥 그림",
+        "card": "카드",
+        "range": "사거리 범위",
+        "table-ruler": "자",
+        "effect-field": "놓인 연출",
+        "light-source": "광원",
+        "white-board": "화이트보드",
+        "table-ambience": "환경 효과"
       },
       "spawnCount": "수",
       "spawnPlace": {

@@ -1883,7 +1883,7 @@ export class AgentMapKinds {
     return {
       kind: BoardStash.aliasName,
       description:
-        'What the game master has put out of sight on the tables: terrain blocks, masks and pictures laid on the floor, and pieces, notes, dice, coins and decks, each kept where it stood until it is brought back. One thing of its kind, which only the game master comes across.',
+        'What the game master has put out of sight on the tables: terrain blocks, masks, pictures laid on the floor, lights, white boards and ambiences, and pieces, notes, dice, coins, decks, loose cards, ranges, rulers and effects left standing, each kept where it stood until it is brought back. One thing of its kind, which only the game master comes across.',
       list: () => (this.permission.isGameMaster() ? [STASH] : []),
       idOf: (stash) => stash.identifier,
       nameOf: () => 'out of sight',
@@ -1900,7 +1900,7 @@ export class AgentMapKinds {
         {
           name: 'conceal',
           description:
-            'Puts a terrain block, mask or picture laid on the floor of the table in view, or a piece, note, die, coin or deck lying on the table, out of sight where it stands.',
+            "Puts a terrain block, mask, picture laid on the floor, light, white board or ambience of the table in view, or a piece, note, die, coin, deck, card lying loose, range, ruler or effect left standing on the table, out of sight where it stands. A white board first puts what stands on it back on the table where it appeared to be, and stays where something on it is not the game master's to take off.",
           access: 'gm',
           input: namedInput('id', 'The id or name of the thing to put out of sight.'),
           run: (_stash, args) => {

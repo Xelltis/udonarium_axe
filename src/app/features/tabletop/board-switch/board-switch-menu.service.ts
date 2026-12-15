@@ -2,10 +2,13 @@ import { inject, Injectable } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { BoardSwitchMenu, BoardSwitchMenuOptions, SwitchHostNode } from '@axe/application/tabletop/board-switch-menu';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { BoardSwitch, switchesOf, switchWasPressed } from '@axe/domain/tabletop/board-switch/board-switch';
 import { WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
 import { canCarrySwitch } from '@axe/domain/tabletop/board-switch/switch-host';
+import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { buildConcealMenu } from '@axe/features/disclosure/concealment-context-menu';
 import { BlockFaceService } from '@axe/features/tabletop/board-switch/block-face.service';
 import {
   buildBoardSwitchMenu,
@@ -19,8 +22,9 @@ import { SwitchPressOutcome, SwitchPressService } from '@axe/features/tabletop/b
 /**
  * The entries the menu of anything on the table offers for its switches, for every kind of thing a
  * switch may hang under: pressing them for anybody, and writing, trying, setting again and taking
- * off for the master (`buildBoardSwitchMenu`). The composition root hands it to every menu as
- * `BOARD_SWITCH_MENU`.
+ * off for the master (`buildBoardSwitchMenu`), and after them the master's entry for putting the
+ * thing out of sight until a switch brings it back, where it can go (`ConcealmentService.canConceal`).
+ * The composition root hands it to every menu as `BOARD_SWITCH_MENU`.
  */
 @Injectable({ providedIn: 'root' })
 export class BoardSwitchMenuService implements BoardSwitchMenu {
@@ -29,10 +33,12 @@ export class BoardSwitchMenuService implements BoardSwitchMenu {
   private readonly presses = inject(SwitchPressService);
   private readonly notices = inject(SwitchNoticeService);
   private readonly blockFaces = inject(BlockFaceService);
+  private readonly concealment = inject(ConcealmentService);
   private readonly t = inject(TRANSLATE_FN);
 
   /**
-   * The entries for the switches on something, or none where it may carry none.
+   * The entries for the switches on something, and the master's entry for putting it out of sight
+   * where it can go; none where it may carry no switch.
    *
    * A thing with faces, as a block is, is offered a new switch on the face the menu was opened on as
    * well as on the whole of it, and each switch on a face is named with the face it sits on.
@@ -52,10 +58,20 @@ export class BoardSwitchMenuService implements BoardSwitchMenu {
       const whole = face === undefined ? 'feature.boardSwitch.menu.edit' : 'feature.boardSwitch.menu.editWhole';
       places.push({ label: this.t(whole), add: () => this.panels.open(host) });
     }
-    return buildBoardSwitchMenu(
-      { canEdit: this.switches.canEdit(), switches: held.map((target) => this.entryOf(target)), places },
-      this.t
-    );
+    const canEdit = this.switches.canEdit();
+    return [
+      ...buildBoardSwitchMenu({ canEdit, switches: held.map((target) => this.entryOf(target)), places }, this.t),
+      ...buildConcealMenu(canEdit && this.mayConceal(host), () => this.conceal(host), this.t),
+    ];
+  }
+
+  /** Whether the master may put something out of sight from its menu (see `ConcealmentService.canConceal`). */
+  private mayConceal(host: SwitchHostNode): boolean {
+    return host instanceof TabletopObject && this.concealment.canConceal(host);
+  }
+
+  private conceal(host: SwitchHostNode): void {
+    if (host instanceof TabletopObject) this.concealment.conceal(host);
   }
 
   /** Presses a switch by hand from a menu, saying why where it was turned away. */

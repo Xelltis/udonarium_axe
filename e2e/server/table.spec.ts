@@ -130,4 +130,35 @@ test.describe('the table on the room server', () => {
     await expect.poll(() => cardPicture(pl.page), { timeout: 15_000 }).toMatch(FRONT);
     await leaveAll(gm, pl);
   });
+
+  test('a card the GM puts out of sight leaves the others’ table, and comes back as the GM shows it', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const room = uniqueName('伏せる卓');
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+
+    const tableMenu = await openTableContextMenu(gm.page);
+    await (await revealMenuEntry(gm.page, tableMenu, 'トランプの山札を作成')).click();
+    await sendMenuEvent(gm.page.locator('card-stack').first());
+    await gm.page.locator('context-menu').getByText('１枚引く').click();
+    await expect(pl.page.locator('card')).toHaveCount(1, { timeout: 15_000 });
+
+    const cardMenu = await openCardMenu(gm.page);
+    await (await revealMenuEntry(gm.page, cardMenu, '伏せる（スイッチで見せる）', true)).click();
+
+    await expect(gm.page.locator('card')).toHaveCount(0, { timeout: 10_000 });
+    await expect(pl.page.locator('card')).toHaveCount(0, { timeout: 15_000 });
+
+    const shownMenu = await openTableContextMenu(gm.page);
+    await (await revealMenuEntry(gm.page, shownMenu, '伏せた物を見せる', true)).hover();
+    await shownMenu.getByText(/（カード）$/).click();
+
+    await expect(gm.page.locator('card')).toHaveCount(1, { timeout: 10_000 });
+    await expect(pl.page.locator('card')).toHaveCount(1, { timeout: 15_000 });
+    await leaveAll(gm, pl);
+  });
 });

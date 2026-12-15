@@ -7,11 +7,13 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { switchesOf, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import { MAX_SWITCH_BGS } from '@axe/domain/tabletop/board-switch/switch-definition';
 import {
@@ -30,6 +32,7 @@ import { ensureFogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { ensureGroundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { LightSource } from '@axe/domain/tabletop/light-source';
 import { ensureMoveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -907,6 +910,26 @@ describe('AgentMapKinds', () => {
 
       call('act_on_object', { kind: 'board-stash', action: 'reveal', args: { id: door.identifier } });
       expect(door.parent).toBe(table);
+    });
+
+    it('puts a light under the table and a card lying loose on it out of sight for the game master', () => {
+      const light = LightSource.create('松明');
+      light.location = { name: 'table', x: 0, y: 0 } as never;
+      table.appendChild(light);
+      const card = Card.create('切り札', 'front.png', 'back.png');
+      card.location = { name: 'table', x: 50, y: 50 } as never;
+
+      call('act_on_object', { kind: 'board-stash', action: 'conceal', args: { id: '松明' } });
+      call('act_on_object', { kind: 'board-stash', action: 'conceal', args: { id: card.identifier } });
+
+      expect(light.parent).toBe(stashOf(table));
+      expect(card.location.name).toBe(CONCEALED_LOCATION);
+      expect(call('get_object', { kind: 'board-stash' })).toMatchObject({
+        things: expect.arrayContaining([
+          { id: light.identifier, kind: 'light-source', name: '松明' },
+          { id: card.identifier, kind: 'card', name: '切り札' },
+        ]),
+      });
     });
 
     it('tells a seat that is not the master nothing of what is out of sight', () => {

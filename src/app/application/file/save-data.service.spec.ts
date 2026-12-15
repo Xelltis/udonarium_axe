@@ -35,6 +35,7 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { markLoadedWithheld, markSeatWithheld } from '@axe/domain/peer/withheld-table';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -979,6 +980,49 @@ describe('SaveDataService', () => {
       board.scene = JSON.stringify({ layers: [{ kind: 'image', items: [{ imageIdentifier: 'both-ways' }] }] });
 
       expect(privateApi.withCarried([already], [board])).toHaveLength(1);
+    });
+
+    it('carries nothing drawn on a board the master put out of sight but for the master', () => {
+      const shown = 'b'.repeat(64);
+      const hidden = 'c'.repeat(64);
+      for (const identifier of [shown, hidden]) {
+        ImageStorage.instance.add({
+          identifier,
+          name: 'drawn.webp',
+          type: 'image/webp',
+          blob: new Blob(['picture'], { type: 'image/webp' }),
+          url: `blob:${identifier}`,
+          thumbnail: { type: '', blob: null, url: '' },
+        });
+      }
+      const table = new GameTable();
+      table.initialize();
+      const stash = new BoardStash();
+      stash.initialize();
+      table.appendChild(stash);
+      const open = WhiteBoard.create('open', 6, 4, 1);
+      open.scene = JSON.stringify({ layers: [{ kind: 'image', items: [{ imageIdentifier: shown }] }] });
+      const kept = WhiteBoard.create('kept', 6, 4, 1);
+      kept.scene = JSON.stringify({ layers: [{ kind: 'image', items: [{ imageIdentifier: hidden }] }] });
+      stash.appendChild(kept);
+      const privateApi = TestBed.inject(SaveDataService) as unknown as {
+        buildRoomFiles: (pretty: boolean) => File[];
+      };
+      const before = PeerCursor.myCursor;
+      try {
+        const saved = privateApi.buildRoomFiles(false).map((file) => file.name);
+        expect(saved).toContain(`${shown}.webp`);
+        expect(saved).not.toContain(`${hidden}.webp`);
+
+        PeerCursor.myCursor = { userId: 'master', isGameMaster: true } as PeerCursor;
+        expect(privateApi.buildRoomFiles(false).map((file) => file.name)).toContain(`${hidden}.webp`);
+      } finally {
+        PeerCursor.myCursor = before;
+        open.destroy();
+        table.destroy();
+        ImageStorage.instance.delete(shown);
+        ImageStorage.instance.delete(hidden);
+      }
     });
 
     it('passes over a picture the board names that the room has never held', () => {

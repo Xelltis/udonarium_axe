@@ -19,8 +19,6 @@ export interface FloorPictureMenuHands {
   sendToBack(): void;
   /** Lays a copy of it beside it. */
   copy(): void;
-  /** Puts it out of sight until a switch or the table's menu brings it back; null for a seat that may not. */
-  readonly conceal: (() => void) | null;
 }
 
 /**
@@ -51,7 +49,6 @@ export function buildFloorPictureContextMenu(
     buildLockToggleAction(picture.isLock, (locked) => hands.setLocked(locked), t),
     { name: t('feature.tabletop.contextMenu.copy'), makes: 'thing', action: () => hands.copy() },
     buildDeleteAction(picture, t),
-    ...(hands.conceal ? [{ name: t('feature.boardSwitch.menu.conceal'), action: hands.conceal }] : []),
   ];
   const create: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.createObject'),
