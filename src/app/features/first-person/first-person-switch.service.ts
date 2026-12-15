@@ -7,10 +7,10 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { blockFaceOf, blockSideFacing } from '@axe/domain/tabletop/board-switch/block-face';
 import { BoardSwitch, switchesOf, switchPressedOn } from '@axe/domain/tabletop/board-switch/board-switch';
 import { SwitchFace, TOP_SWITCH_FACE, WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
-import { hostStandsOn, switchHostRect } from '@axe/domain/tabletop/board-switch/switch-host';
+import { hostStandsOn, switchHostCells } from '@axe/domain/tabletop/board-switch/switch-host';
 import { TableRay } from '@axe/domain/tabletop/camera/table-camera';
 import { headingVector } from '@axe/domain/tabletop/first-person/first-person-lattice';
-import { cellColRow, CellGrid, cellIndexAt, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
+import { CellGrid, cellIndexAt, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TERRAIN_PICK_LAYER } from '@axe/domain/tabletop/pick/terrain-pick';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
@@ -152,12 +152,8 @@ export class FirstPersonSwitchService {
   private thingSwitchAt(things: readonly TabletopObject[], grid: CellGrid, point: CellPoint): BoardSwitch | null {
     const cell = cellIndexAt(grid, point.x, point.y);
     if (cell < 0) return null;
-    const { col, row } = cellColRow(grid, cell);
     for (const thing of things) {
-      const rect = switchHostRect(thing, grid);
-      if (!rect || col < rect.col || col >= rect.col + rect.width || row < rect.row || row >= rect.row + rect.height) {
-        continue;
-      }
+      if (!switchHostCells(thing, grid).has(cell)) continue;
       const held = switchPressedOn(thing, WHOLE_SWITCH_FACE);
       if (held) return held;
     }

@@ -11,12 +11,13 @@ import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import {
   canCarrySwitch,
   hostStandsOn,
+  middleCellOf,
+  switchHostCells,
   switchHostMiddleOf,
   switchHostNameOf,
-  switchHostRect,
   switchHostSaidNameOf,
 } from '@axe/domain/tabletop/board-switch/switch-host';
-import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { GridType } from '@axe/domain/tabletop/grid-type';
@@ -50,19 +51,65 @@ describe('what a switch may hang under', () => {
     expect(canCarrySwitch(null)).toBe(false);
   });
 
-  it('measures a thing that is so many cells across and deep from its corner', () => {
+  const at = (grid: CellGrid, ...cells: [number, number][]) => cells.map(([col, row]) => cellIndexOf(grid, col, row));
+
+  it('stands a thing that is so many cells across and deep over them from its corner', () => {
     const mask = GameTableMask.create('霧', 3, 2, 100);
     mask.location = { name: 'table', x: 100, y: 50 };
 
-    expect(switchHostRect(mask, square)).toEqual({ col: 2, row: 1, width: 3, height: 2 });
+    expect([...switchHostCells(mask, square)]).toEqual(at(square, [2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2]));
+    expect([...switchHostCells({ location: { x: 100, y: 100 }, width: 3, height: 1, rotate: 90 }, square)]).toEqual(
+      at(square, [3, 1], [3, 2], [3, 3])
+    );
   });
 
-  it('measures a piece by its size, and a thing with no size by the cell it stands on', () => {
+  it('stands a piece over its size, and a thing with no size over the cell it stands on', () => {
     const piece = GameCharacter.create('オーガ', 2, '');
     piece.location = { name: 'table', x: 150, y: 200 };
 
-    expect(switchHostRect(piece, square)).toEqual({ col: 3, row: 4, width: 2, height: 2 });
-    expect(switchHostRect({ location: { x: 260, y: 310 } }, square)).toEqual({ col: 5, row: 6, width: 1, height: 1 });
+    expect([...switchHostCells(piece, square)]).toEqual(at(square, [3, 4], [4, 4], [3, 5], [4, 5]));
+    expect([...switchHostCells({ location: { x: 260, y: 310 } }, square)]).toEqual(at(square, [5, 6]));
+  });
+
+  it('stands a block over the cells it is seen over, set down off the lines or turned', () => {
+    const block = Terrain.create('宝箱', 2, 2, 2, '', '');
+    block.location = { name: 'table', x: 99, y: 149 };
+    const bridge = Terrain.create('橋', 3, 1, 4, '', '');
+    bridge.location = { name: 'table', x: 100, y: 100 };
+    bridge.rotate = 90;
+
+    expect([...switchHostCells(block, square)]).toEqual(at(square, [2, 3], [3, 3], [2, 4], [3, 4]));
+    expect([...switchHostCells(bridge, square)]).toEqual(at(square, [3, 1], [3, 2], [3, 3]));
+  });
+
+  it('stands painted ground over the cells it was painted on', () => {
+    const ground = new TableTrigger();
+    ground.col = 4;
+    ground.row = 2;
+    ground.width = 2;
+    ground.height = 1;
+
+    expect([...switchHostCells(ground, square)]).toEqual(at(square, [4, 2], [5, 2]));
+  });
+
+  it('stands a thing too small to take in the middle of a cell over the cell its middle is on', () => {
+    const mask = GameTableMask.create('霧', 0.4, 0.4, 100);
+    mask.location = { name: 'table', x: 145, y: 145 };
+
+    expect([...switchHostCells(mask, square)]).toEqual(at(square, [3, 3]));
+  });
+
+  it('stands a block on a board of hexes over every hex whose middle it covers', () => {
+    const hexes = cellGridOf(10, 10, 50, GridType.HEX_VERTICAL);
+    const middle = cellCenterOf(hexes, cellIndexOf(hexes, 4, 4));
+    const block = Terrain.create('柱', 1, 1, 1, '', '');
+    block.location = { name: 'table', x: middle.x - 25, y: middle.y - 25 };
+    const hall = Terrain.create('広間', 3, 3, 1, '', '');
+    hall.location = { name: 'table', x: middle.x - 75, y: middle.y - 75 };
+
+    expect([...switchHostCells(block, hexes)]).toEqual(at(hexes, [4, 4]));
+    expect(switchHostCells(hall, hexes).size).toBeGreaterThan(4);
+    expect(switchHostCells(hall, hexes).has(cellIndexOf(hexes, 4, 4))).toBe(true);
   });
 
   it('finds the middle of a thing over the cells it covers, as far up as it is raised', () => {
@@ -76,8 +123,14 @@ describe('what a switch may hang under', () => {
     expect(switchHostMiddleOf(piece, 50)).toEqual({ x: 200, y: 250, z: 0 });
   });
 
-  it('measures nothing for a thing off the edge of the table', () => {
-    expect(switchHostRect({ location: { x: -500, y: -500 } }, square)).toBeNull();
+  it('stands a thing off the edge of the table over no cell', () => {
+    expect(switchHostCells({ location: { x: -500, y: -500 } }, square).size).toBe(0);
+  });
+
+  it('gathers round the cell in the middle of some, the later of the two middle ones of an even run', () => {
+    expect(middleCellOf(square, new Set(at(square, [2, 3], [3, 3], [2, 4], [3, 4])))).toBe(cellIndexOf(square, 3, 4));
+    expect(middleCellOf(square, new Set(at(square, [3, 1], [3, 2], [3, 3])))).toBe(cellIndexOf(square, 3, 2));
+    expect(middleCellOf(square, new Set())).toBe(-1);
   });
 
   it('stands a thing on the table it hangs under, and one nothing holds on whichever table is looked at', () => {

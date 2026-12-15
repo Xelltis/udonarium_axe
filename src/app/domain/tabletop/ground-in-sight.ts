@@ -22,3 +22,15 @@ export function groundInSight(grid: CellGrid, rect: CellRect, seen: CellBits | n
   }
   return false;
 }
+
+/**
+ * Whether something standing over some cells has been come upon, as {@link groundInSight} has it
+ * for a stretch of ground: any one of them within sight, and all of them where nothing is hidden.
+ */
+export function cellsInSight(cells: Iterable<number>, seen: CellBits | null): boolean {
+  if (!seen) return true;
+  for (const cell of cells) {
+    if (seen.get(cell)) return true;
+  }
+  return false;
+}

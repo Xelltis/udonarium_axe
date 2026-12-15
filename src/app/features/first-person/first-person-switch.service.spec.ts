@@ -258,8 +258,11 @@ describe('FirstPersonSwitchService', () => {
       villager.location = { name: 'table', x: 6 * GRID, y: 5 * GRID };
       const greeting = onFace(villager, '', 'hello');
       vi.spyOn(TestBed.inject(TablePiecesService), 'isShown').mockReturnValue(true);
-      lookOutOf(5, 5, 90);
+      const piece = lookOutOf(5, 5, 0);
+      expect(service().ahead()).toBeNull();
 
+      piece.rotate = 90;
+      touch(piece.identifier);
       expect(service().ahead()).toBe(greeting);
       expect((await service().pressAhead())?.outcome).toBe('pressed');
       expect(said).toEqual(['歩き手:hello']);

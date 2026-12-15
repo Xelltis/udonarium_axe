@@ -46,10 +46,10 @@ import {
   SwitchTargetRef,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { SwitchOther } from '@axe/domain/tabletop/board-switch/switch-effect-action';
-import { switchHostRect, switchHostSaidNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
+import { middleCellOf, switchHostCells, switchHostSaidNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
 import { drawSwitchLot, SwitchChoice, SwitchRandom } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import { pressRefusal, SwitchReach, SwitchRefusal } from '@axe/domain/tabletop/board-switch/switch-press-rules';
-import { cellsOfRect, stepsToReach } from '@axe/domain/tabletop/board-switch/switch-reach';
+import { stepsToReach } from '@axe/domain/tabletop/board-switch/switch-reach';
 import {
   SwitchRequirementVerdict,
   SwitchRollTest,
@@ -59,14 +59,12 @@ import {
   weighSwitchTest,
 } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { switchSheetValueOf } from '@axe/domain/tabletop/board-switch/switch-sheet';
-import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
-import { cellColRow, CellGrid, cellGridOf, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellColRow, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
-import { groundInSight } from '@axe/domain/tabletop/ground-in-sight';
+import { cellsInSight } from '@axe/domain/tabletop/ground-in-sight';
 import { gatherSpotsAround } from '@axe/domain/tabletop/move/gather-cells';
 import { occupiedCells } from '@axe/domain/tabletop/move/occupied-cells';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
-import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -77,6 +75,8 @@ import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-
 
 /** How long a switch stays down after a press, so a double click or an eager finger presses once. */
 export const SWITCH_COOLDOWN_MS = 1500;
+
+const NO_CELLS: ReadonlySet<number> = new Set();
 
 /** How a press turned out: done, turned away for a reason, or ignored as a switch still going. */
 export type SwitchPressOutcome = 'pressed' | 'busy' | SwitchRefusal;
@@ -102,8 +102,8 @@ export interface SwitchPressAnswer {
 export interface SwitchHost {
   /** The name it speaks under where it speaks for itself. */
   name: string;
-  /** The cells it stands over on the table being looked at, or null where it stands over none. */
-  rect: CellRect | null;
+  /** The cells it stands over on the table being looked at (see `switchHostCells`), none where it stands off it. */
+  cells: ReadonlySet<number>;
 }
 
 interface PressContext {
@@ -180,15 +180,10 @@ export class SwitchPressService {
   hostOf(target: BoardSwitch): SwitchHost {
     const host: ObjectNode | null = target.parent;
     const grid = this.grid();
-    if (!host) return { name: '', rect: null };
+    if (!host) return { name: '', cells: NO_CELLS };
     const name = switchHostSaidNameOf(host);
-    if (host instanceof Terrain) {
-      const rect = grid ? (paintedBlockFootprintOf(host, host.width, host.depth, grid)?.rect ?? null) : null;
-      return { name, rect };
-    }
-    if (host instanceof TableTrigger) return { name, rect: host.rect };
-    if (host instanceof TabletopObject) return { name, rect: grid ? switchHostRect(host, grid) : null };
-    return { name, rect: null };
+    const placed = host instanceof TableTrigger || host instanceof TabletopObject;
+    return { name, cells: grid && placed ? switchHostCells(host, grid) : NO_CELLS };
   }
 
   /** Why this seat may not press the switch just now, or null where it may. */
@@ -691,9 +686,7 @@ export class SwitchPressService {
       const cell = pieceCellOf(grid, piece, grid.sizePx);
       if (cell >= 0) return cell;
     }
-    const rect = context.host.rect;
-    if (!rect) return -1;
-    return cellIndexOf(grid, rect.col + Math.floor(rect.width / 2), rect.row + Math.floor(rect.height / 2));
+    return middleCellOf(grid, context.host.cells);
   }
 
   /**
@@ -731,16 +724,16 @@ export class SwitchPressService {
 
   private reachOf(character: GameCharacter | null, host: SwitchHost, range: number): SwitchReach {
     const grid = this.grid();
-    if (!character || character.location.name !== 'table' || !grid || !host.rect) return 'noPiece';
+    if (!character || character.location.name !== 'table' || !grid || host.cells.size < 1) return 'noPiece';
     const from = pieceCellOf(grid, character, grid.sizePx);
     if (from < 0) return 'noPiece';
-    return stepsToReach(grid, from, cellsOfRect(grid, host.rect), range) === null ? 'tooFar' : 'near';
+    return stepsToReach(grid, from, host.cells, range) === null ? 'tooFar' : 'near';
   }
 
   private sees(host: SwitchHost): boolean {
     const grid = this.grid();
-    if (!grid || !host.rect) return true;
-    return groundInSight(grid, host.rect, this.vision.overlayVision()?.visible ?? null);
+    if (!grid || host.cells.size < 1) return true;
+    return cellsInSight(host.cells, this.vision.overlayVision()?.visible ?? null);
   }
 
   private grid(): CellGrid | null {

@@ -7,13 +7,14 @@ import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { isKeptFromAnyone } from '@axe/domain/disclosure/disclosure';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
-import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
-import { cellColRow, CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellsOfRect } from '@axe/domain/tabletop/board-switch/switch-reach';
+import { cellColRow, CellGrid, cellIndexAt, cellIndexOf, forEachCellInBox } from '@axe/domain/tabletop/fog/cell-grid';
 import { placedCentreOf, PlacedThing } from '@axe/domain/tabletop/move/piece-on-grid';
-import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
 import { Vec3 } from '@axe/domain/tabletop/surface-space';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { Terrain } from '@axe/domain/tabletop/terrain';
+import { TerrainBox, terrainBoxOf, turnedBoxBounds } from '@axe/domain/tabletop/terrain-box';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 
 /**
@@ -53,26 +54,67 @@ export interface SwitchHostPlace extends PlacedThing {
 }
 
 /**
- * The cells a thing laid on the table stands over, on the grid given, for how far a switch on it is
- * from the presser and whether the presser sees it; null where it stands off the table.
+ * The cells of the grid given that a thing carrying a switch stands over, for how far a switch on it
+ * is from a piece, whether the presser sees it and what a piece comes near: those whose middles lie
+ * under it, as a block's cells are counted where it stands in a piece's way, so a thing set down off
+ * the lines stands over the cells it is seen over.
  *
- * A thing that measures a width and a height in cells, as a board or a picture does, stands over
- * them from its corner, turned as it is turned; one of a single size, as a piece or a card is, over
- * that many cells each way; and anything else over the one cell its middle is on.
+ * Painted ground stands over the cells it was painted on; a block over its width and depth from its
+ * corner, turned as it is turned; a thing that measures a width and a height in cells, as a board or
+ * a picture does, the same; one of a single size, as a piece or a card is, over that many cells each
+ * way. A thing too small to take in the middle of any cell, and anything else, stands over the one
+ * cell its middle is on. Empty where it stands off the table.
  */
-export function switchHostRect(thing: SwitchHostPlace, grid: CellGrid): CellRect | null {
-  const across = typeof thing.width === 'number' && typeof thing.height === 'number';
-  const size = typeof thing.size === 'number' && thing.size > 0 ? thing.size : null;
-  if (across || size !== null) {
-    const width = across ? Math.max(thing.width as number, 0) : (size as number);
-    const depth = across ? Math.max(thing.height as number, 0) : (size as number);
-    if (width > 0 && depth > 0) return paintedBlockFootprintOf(thing, width, depth, grid)?.rect ?? null;
-  }
-  const middle = placedCentreOf({ location: thing.location }, grid.sizePx);
+export function switchHostCells(thing: SwitchHostPlace | Terrain | TableTrigger, grid: CellGrid): Set<number> {
+  if (thing instanceof TableTrigger) return cellsOfRect(grid, thing.rect);
+  const box = switchHostBoxOf(thing, grid.sizePx);
+  const cells = new Set<number>();
+  if (box) forEachCellInBox(grid, box.minX, box.minY, box.maxX, box.maxY, (index) => cells.add(index));
+  if (cells.size > 0) return cells;
+  const middle = box
+    ? { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }
+    : placedCentreOf({ location: thing.location }, grid.sizePx);
   const cell = cellIndexAt(grid, middle.x, middle.y);
-  if (cell < 0) return null;
-  const { col, row } = cellColRow(grid, cell);
-  return { col, row, width: 1, height: 1 };
+  if (cell >= 0) cells.add(cell);
+  return cells;
+}
+
+/** The box a thing carrying a switch covers on the table, in table pixels, or null for one with no size. */
+function switchHostBoxOf(thing: SwitchHostPlace | Terrain, cellPx: number): TerrainBox | null {
+  if (thing instanceof Terrain) return terrainBoxOf(thing, cellPx);
+  const { x, y } = thing.location;
+  if (typeof thing.width === 'number' && typeof thing.height === 'number') {
+    const width = Math.max(thing.width, 0) * cellPx;
+    const depth = Math.max(thing.height, 0) * cellPx;
+    return width > 0 && depth > 0 ? turnedBoxBounds(x, y, width, depth, Number(thing.rotate) || 0) : null;
+  }
+  const size = typeof thing.size === 'number' && thing.size > 0 ? thing.size * cellPx : 0;
+  return size > 0 ? { minX: x, minY: y, maxX: x + size, maxY: y + size } : null;
+}
+
+/**
+ * The cell in the middle of some cells, where what a switch sets down gathers round it: across and
+ * down from the first of them by half as many as they run, so of an even number the later of the
+ * two in the middle. -1 for none.
+ */
+export function middleCellOf(grid: CellGrid, cells: ReadonlySet<number>): number {
+  let fromCol = Infinity;
+  let toCol = -Infinity;
+  let fromRow = Infinity;
+  let toRow = -Infinity;
+  for (const cell of cells) {
+    const { col, row } = cellColRow(grid, cell);
+    fromCol = Math.min(fromCol, col);
+    toCol = Math.max(toCol, col);
+    fromRow = Math.min(fromRow, row);
+    toRow = Math.max(toRow, row);
+  }
+  if (fromCol > toCol) return -1;
+  return cellIndexOf(
+    grid,
+    fromCol + Math.floor((toCol - fromCol + 1) / 2),
+    fromRow + Math.floor((toRow - fromRow + 1) / 2)
+  );
 }
 
 /**
