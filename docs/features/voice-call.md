@@ -7,7 +7,7 @@
 - **入れるかの印** — `AXE_EXPERIMENTAL_VOICE`（型は`src/build-flags.d.ts`）。`angular.json`の`voice`構成が`define`で`true`にし、ほかの構成では偽になり、偽のビルドからは通話のコードを読む枝ごと除かれる。`npm run build:experimental`（`production,voice`）と`npm run start:voice`は通話を入れ、`ng test`も`development,voice`で通話を入れて回す
 - **入っているかを確かめる** — `scripts/check-experimental-voice.mjs`が`dist/`を読み、通話だけが持つ語（`VOICE_MARKS`。SkyWayのmetadata、部屋のサーバーの通話の経路、workletの名前、`partytracks`、画面の部品のセレクタ）を探す。`npm run build`は`absent`で回し、1つでもあれば落ちる。`build:experimental`は`present`で回し、1つもなければ落ちる。zipは`axe_{版}_experimental-voice.zip`（`scripts/zip-dist.mjs`）
 - **入り口** — `AppComponent`は`AXE_EXPERIMENTAL_VOICE`のときだけ`features/voice/voice-entry`を動的importする。`startVoiceCall`が通話の文言を足し、`VoiceCallService`に回線の開き方（`Network.openVoice`）を渡し、押して話すキー・部屋のイベント・文字起こしのサービスを起こし、画面の枠に部品を入れて、右上の札（`VoiceBadgeComponent`）を返す。初期バンドルには入らない
-- **画面の枠** — どのビルドにもある画面は、`VoiceSlotsService`（`application/voice`）の枠を読んで通話の部品を描く。枠は接続パネルの行の印（`seatMark`）、卓のコマの足元の輪（`tableRings`）、チャット欄の声の札（`chatVoice`）、チャットのタブの印（`chatTabMark`）の4つ。通話のないビルドでは枠が空のままで、何も描かず通話のコードも持たない
+- **画面の枠** — どのビルドにもある画面は、`VoiceSlotsService`（`application/voice`）の枠を読んで通話の部品を描く。枠は接続パネルの行の印（`seatMark`）、卓のコマの足元の輪（`tableRings`）、チャット欄の声の札（`chatVoice`）、チャットのタブの印（`chatTabMark`）、リプレイの再生の音（`replaySound`）、動画の声（`replayVideoVoices`）、書き出しの声（`replayArchiveVoices`）の7つ。通話のないビルドでは枠が空のままで、何も描かず通話のコードも持たない
 - **どのビルドにもある欄** — `PeerCursor`の通話の欄と`GameCharacter.voiceEffect`は、通話のないビルドにもある。ほかの席が書いた値を受け渡し、声を結びつけたキャラを保存しても結びつけが残る
 
 ## 席と回線
@@ -87,9 +87,24 @@ GMが選ぶ、通話の全員の声にかける響き。聞く席がそれぞれ
 - **通話を消す** — `ServerFeaturesService.carriesVoice`（`Network.carriesVoice`。SkyWayの部屋ではつながっていれば真）が偽になると、メニューの**通話**と機能ガイドの項目（`MenuAudience`の`caller`。`MenuSeat.calls`）、右上の札が消え、`VoiceRoomEventHandlerService`が通話のパネルを閉じる。通話に入っていた席は抜け、画面の下に「管理者がこの部屋の通話を止めました。」を1回出す。戻しても自分では入り直さない
 - **文字起こしだけを消す** — GMの設定の文字起こしの項目と文字起こしの印は、状態がないと出ない。入っていたときだけ、パネルの上に「管理者が文字起こしを止めました。」を出す
 
+## リプレイの声
+
+記録しているあいだ通話に入っている席は、通話の声を一人ずつ録り、記録と一緒にこのブラウザに置く。声は盤面の再生で鳴り、動画と書き出した記録にも入れられる。
+
+- **録る** — `VoiceReplayRecorderService`（`application/voice`）。記録中（`ReplayStateService.recordingLogId`が`null`でない）で、通話に入っていて、ブラウザが録れて置けるあいだだけ録る（`isTaking`）。自分の声は送っている声（`VoiceOutlet`のトラック）を録るので、声の効果がかかり、送っていないあいだは無音になる。ほかの席の声は届いたまま（`VoiceCallService.sources`）を録り、自分で決めた音量と消音はかからない。席ごとに`VoiceTake`（`core/voice/voice-take`）を1つ持ち、通話の刻みごとに、話しているかと時刻を渡す
+- **切れ** — 話している印が立つと切れを始め、印が消えてから遅らせた分を待って閉じる。声は`DelayNode`で300ms（`VOICE_TAKE_LEAD_MS`）遅らせてから`MediaRecorder`に入れるので、話し始めの前の300msも切れに入る。1つの切れは30秒（`VOICE_TAKE_LONGEST_MS`）で切り、話し続けていれば次の切れを始める。形式は、WebMのOpus、OggのOpus、MP4（Safari）のうちブラウザが録れる最初の物で（`voiceTakeMimeType`）、32kbpsで録る。切れはそれだけで読めるファイルなので、再生と動画は1つずつ復号する。時刻は記録の出来事と同じ`Date.now()`で、切れの始まりは話し始めの300ms前になる
+- **録っている印** — 録っているあいだは、自分の`PeerCursor.voiceRecording`を真にする。右上の札と通話のパネルに「◯◯が声を記録中」と出る。札は通話に入っていない人の画面にも出る。この欄はリプレイに記録しない
+- **置き場** — `ReplayVoiceStore`（`core/voice/replay-voice-store`）。IndexedDBの`axe-replay-voices`に置き、記録のデータベース（`axe-replay-logs`）の版は上げない。前の版のAxeも記録をそのまま読める。行は記録のid・ユーザーid・名前・始まりと終わり・録り始めの場の響き・形式で、ファイルは別のストアに置く。一覧は行だけを読み、ファイルは鳴らすときに1つずつ読む
+- **片付け** — `ReplayVoiceLibraryService`（`application/voice`）。記録の一覧から消えた記録の声を消す。手で消したときも、残す本数で消えたときも消す。通話のないビルドで消した記録の声は、通話の入ったビルドで一覧を読んだときに消す。消すのは、一覧のいちばん新しい記録より古く、一覧にない記録の声。一覧が空のとき（読めなかったときを含む）は何も消さない
+- **盤面で鳴らす** — `ReplayVoicePlayerService`（`application/voice`）。盤面を再生しているあいだ、記録が出来事に来ると、そこから1つ送った先（`ReplayPlaybackService.nextStopAfter`）の出来事までの当日の間に録った声を鳴らす。誰も話していない間は1秒（`REPLAY_VOICE_PAUSE_MS`）に詰め、同じときに話した声は重ねる（`planReplayVoices`、`domain/voice/replay-voice-plan`）。声には録り始めの場の響きを`VoiceRoomStage`でかける。自動再生は、`holdAutoPlay`でその声が鳴り終わるまで次へ進まない。1つ送ったときは鳴っている声を最後まで鳴らし、次の声をそのあとに続ける。戻る・飛ぶなど、ほかの動きでは止める。復号した声は64MBまで持ち、最後に鳴らしたのが古い物から手放す。次の出来事の声は先に読んでおく。読み物として送るだけのときは鳴らさない
+- **再生の音** — `ReplayVoiceSoundComponent`。声のある記録で、リプレイの舞台の「盤面を映す」の下に出す欄で、開くと音量が並ぶ。BGM・環境音と効果音のスライダーは個人の音の設定（`PersonalVolumeService`）を書き、BGM・環境音は1つのスライダーで`bgm`と`background`を同じ値にする。通話の声の全体の音量（0〜100%）と、一人ずつの音量（0〜200%）と消音は、このブラウザのlocalStorage（`axe.replay-voice-mix`、`domain/voice/replay-voice-mix`）に、記録をまたいで持つ。消音にした人の声は鳴らさず、自動再生もその声を待たない
+- **動画** — 間の取り方が「当日と同じ間」のときだけ入れる。`ReplayVideoVoicesComponent`が動画のパネルに「通話の声を入れる」（既定でオン）と一人ずつのチェックを出し、選んだ人の切れから`makeReplayVideoVoices`で作った声を`ReplayVideoVoicesService.chosen`に置く。時間割（`replay-video-timeline`の`heardMsOf`）は、各場面を、その場面が受け持つ当日の間の声の長さより短くしない。声の長さは、誰も話していない間を8秒（`REPLAY_QUIET_CAP_MS`）に詰めて数える。声は場面の頭から並べる（`replayVoiceCuesOf`）。音を混ぜるとき（`mixReplaySoundtrack`）は、`ReplayVoiceMixing`で切れを1つずつ読んで復号し、録り始めの場の響きをかけ、端を10msでフェードする。数秒ずつ混ぜるので、区切りの頭では、前から鳴っている響きが切れないよう、響きの尾の長さ（`voiceRoomTailOf`）だけ前から混ぜて捨てる
+- **書き出した記録** — `.axe-replay.zip`の目録と同じフォルダの`voices/`に切れを`000000.webm`のような番号の名前で入れ、`voices.json`（版1）に行の情報を書く（`domain/voice/replay-voice-archive`）。入れるかは記録一覧の「通話の声を入れる」（既定でオン。`ReplayArchiveVoicesService.included`）で選ぶ。読み込むときは、`parseReplayArchive`が目録・出来事・画像・キーフレームのほかの項目を`others`で返し、`ReplayVoiceArchiveService`が新しい記録のidで声を置き直す。`voices.json`の読めない行と、見つからない切れは飛ばす。声を置き直せなくても記録は読み込む
+- **通話のないビルド** — 再生の音・動画の声・書き出しの声は、`startVoiceCall`が`VoiceSlotsService`の`replaySound`・`replayVideoVoices`・`replayArchiveVoices`の枠に入れる。通話のないビルドでは枠が空で、声を録らず、鳴らさず、動画にも書き出しにも入れない。声の入ったzipを読み込むと、記録だけを読み、声は読み飛ばす
+
 ## 記録と保存
 
-- **リプレイ** — 席の通話の欄（`voice`・`voiceTrack`・`voiceSpeakAs`・`voiceCharacter`）は記録しない（`domain/replay/replay-unrecorded`）。通話の声もリプレイには入らない。文字起こしで書いた行はチャットの行として記録する
+- **リプレイ** — 席の通話の欄（`voice`・`voiceTrack`・`voiceSpeakAs`・`voiceCharacter`・`voiceRecording`）は記録しない（`domain/replay/replay-unrecorded`）。通話の声は記録の出来事に入れず、別のデータベースに置く（→ [リプレイの声](#リプレイの声)）。文字起こしで書いた行はチャットの行として記録する
 - **部屋の保存** — `GameCharacter.voiceEffect`と、場の響き（`Config`の`_voiceSpace`、シーンの`voiceSpace`）が入る。結びつけていないキャラと、場の響きのない部屋は空で書く。前の版は知らない欄として読み飛ばす
 
 ## 部屋のサーバーとのやりとりの版と互換
