@@ -24,11 +24,11 @@ describe('the headings actions are added under', () => {
       expect.arrayContaining(['say', 'handout', 'move', 'deal', 'area', 'switch', 'flag', 'branch', 'choice', 'random'])
     );
     expect(top).toContain('turn');
-    expect(top).not.toContain('timer');
+    expect(top).toEqual(expect.arrayContaining(['timer', 'timerStop']));
     expect(switchActionGroupsAt(MAX_SWITCH_DEPTH - 1).flatMap((group) => group.kinds)).toContain('branch');
     expect(deepest.map((group) => group.key)).not.toContain('fork');
     expect(deepest.flatMap((group) => group.kinds)).toEqual(
-      top.filter((kind) => !['branch', 'choice', 'random'].includes(kind))
+      top.filter((kind) => !['branch', 'choice', 'random', 'timer'].includes(kind))
     );
   });
 

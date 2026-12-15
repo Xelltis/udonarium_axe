@@ -197,6 +197,33 @@ describe('SwitchActionListComponent', () => {
     expect(seen).toEqual([[{ ...turn, target: { identifier: goblin.value, name: 'ゴブリン（キャラクター）' } }]]);
   });
 
+  it("writes what a countdown does once it runs out in a list of its own, and offers a stop the titles the room's countdowns go by", () => {
+    const door = new BoardSwitch();
+    door.initialize();
+    door.write({
+      ...defaultSwitchDefinition(),
+      actions: [{ ...newSwitchAction('handout'), title: '地図' }],
+      offActions: [{ ...newSwitchAction('timer'), title: '扉' }],
+    });
+    const timer = { ...newSwitchAction('timer'), title: '鐘', actions: [newSwitchAction('say')] } as SwitchAction;
+    const stop = newSwitchAction('timerStop');
+    render([timer, stop]);
+    const seen: SwitchAction[][] = [];
+    fixture.componentInstance.actionsChange.subscribe((actions) => seen.push(actions));
+
+    const runsOut = fixture.nativeElement.querySelector('[data-testid="switch-timer-runs-out"]') as HTMLElement;
+    const line = runsOut.querySelector('[data-testid="switch-action-text"]') as HTMLTextAreaElement;
+    const titles = Array.from(
+      fixture.nativeElement.querySelectorAll('datalist option') as NodeListOf<HTMLOptionElement>
+    );
+    expect(titles.map((option) => option.value)).toEqual(['扉', '鐘']);
+
+    line.value = '天井が崩れた';
+    line.dispatchEvent(new Event('input'));
+
+    expect(seen).toEqual([[{ ...timer, actions: [{ ...newSwitchAction('say'), text: '天井が崩れた' }] }, stop]]);
+  });
+
   describe('a door action', () => {
     function doorOn(parent: GameTable, col: number, row: number, name: string): Terrain {
       const door = Terrain.create(name, 1, 1, 2, 'wall.png', 'floor.png');

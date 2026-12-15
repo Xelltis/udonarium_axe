@@ -309,6 +309,24 @@
         />
       } @else if (action.kind === 'turn') {
         <switch-turn-fields [action]="action" [pieces]="tablePieces()" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'timerStop') {
+        <switch-timer-stop-fields [action]="action" [titles]="timerTitles()" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'timer') {
+        <switch-timer-fields [action]="action" (actionChange)="replace(index, $event)" />
+        <div
+          class="border-ui-warning ml-1 flex flex-col gap-1 border-l-[3px] border-solid pl-2"
+          data-testid="switch-timer-runs-out"
+        >
+          <span class="text-ui-warning text-[12px] font-bold">{{
+            'feature.boardSwitch.timerRunsOut' | transloco
+          }}</span>
+          <switch-action-list
+            [actions]="action.actions"
+            [depth]="depth() + 1"
+            [spare]="spareLeft()"
+            (actionsChange)="setTimerList(index, $event)"
+          />
+        </div>
       } @else if (action.kind === 'branch') {
         <switch-test-fields [test]="action.test" (testChange)="setTest(index, $event)" />
         <div

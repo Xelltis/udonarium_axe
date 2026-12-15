@@ -22,6 +22,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { delay } from '@axe/core/util/delay';
+import { Alarm } from '@axe/domain/alarm/alarm';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
@@ -48,7 +49,12 @@ import {
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { SwitchOther } from '@axe/domain/tabletop/board-switch/switch-effect-action';
 import { middleCellOf, switchHostCells, switchHostSaidNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
-import { drawSwitchLot, SwitchChoice, SwitchRandom } from '@axe/domain/tabletop/board-switch/switch-nested-action';
+import {
+  drawSwitchLot,
+  SwitchChoice,
+  SwitchRandom,
+  SwitchTimer,
+} from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import { pressRefusal, SwitchReach, SwitchRefusal } from '@axe/domain/tabletop/board-switch/switch-press-rules';
 import { stepsToReach } from '@axe/domain/tabletop/board-switch/switch-reach';
 import {
@@ -60,6 +66,7 @@ import {
   weighSwitchTest,
 } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { switchSheetValueOf } from '@axe/domain/tabletop/board-switch/switch-sheet';
+import { MAX_SWITCH_TIMERS, switchActionAt, switchActionPath } from '@axe/domain/tabletop/board-switch/switch-timer';
 import { cellColRow, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { cellsInSight } from '@axe/domain/tabletop/ground-in-sight';
@@ -78,6 +85,7 @@ import {
   SwitchTableActionsService,
   SwitchTablePress,
 } from '@axe/features/tabletop/board-switch/switch-table-actions.service';
+import { SwitchTimerService } from '@axe/features/tabletop/board-switch/switch-timer.service';
 
 /** How long a switch stays down after a press, so a double click or an eager finger presses once. */
 export const SWITCH_COOLDOWN_MS = 1500;
@@ -183,6 +191,7 @@ export class SwitchPressService {
   private readonly choices = inject(SwitchChoiceService);
   private readonly tableActions = inject(SwitchTableActionsService);
   private readonly roomActions = inject(SwitchRoomActionsService);
+  private readonly timers = inject(SwitchTimerService);
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly running = new Set<string>();
@@ -600,9 +609,66 @@ export class SwitchPressService {
       case 'turn':
         await this.roomActions.turn(action, context.character, context.made);
         return;
+      case 'timer':
+        this.startTimer(action, context);
+        return;
+      case 'timerStop':
+        this.timers.stop(action.title);
+        return;
       case 'unknown':
         return;
     }
+  }
+
+  /**
+   * Starts a countdown, kept with where it stands in the switch, the piece that pressed and whether the
+   * master was trying it out, so the seat that does what it holds when it runs out does it as this
+   * press would have. The presser is told where the room already runs as many as it may.
+   */
+  private startTimer(action: SwitchTimer, context: PressContext): void {
+    const path = switchActionPath(context.definition, action);
+    if (!path) return;
+    const started = this.timers.start(action, this.timerTitle(action, context), {
+      switchIdentifier: context.target.identifier,
+      path,
+      presser: context.character?.identifier ?? '',
+      trial: context.trial,
+    });
+    if (!started) this.notices.showAtPointer(this.t('feature.boardSwitch.timersFull', { max: MAX_SWITCH_TIMERS }));
+  }
+
+  /** The title a countdown goes by: its own, else the name the switch goes by. */
+  private timerTitle(action: SwitchTimer, context: PressContext): string {
+    return action.title.trim() || this.hostName(context);
+  }
+
+  /**
+   * Does what a switch's countdown holds now it has run out, as the press that started it would have:
+   * as the piece that pressed it where it is still in the room, trying the switch out where the master
+   * was, and taking away what the switch sits on last where it is asked to. Nothing is done where the
+   * switch is gone, or no longer holds that countdown where it stood.
+   */
+  async runOut(alarm: Alarm): Promise<void> {
+    const target = this.objectStore.get(alarm.switchIdentifier);
+    if (!(target instanceof BoardSwitch)) return;
+    const definition = target.def;
+    const timer = switchActionAt(definition, alarm.switchPath);
+    if (timer?.kind !== 'timer') return;
+    const presser = this.objectStore.get(alarm.switchPresser);
+    const context: PressContext = {
+      target,
+      definition,
+      trial: alarm.switchTrial === true,
+      removesSelf: false,
+      host: this.hostOf(target),
+      tab: this.macro.currentTab(definition.tab),
+      character: presser instanceof GameCharacter ? presser : null,
+      chain: [target.identifier],
+      made: [],
+    };
+    if (this.timerTitle(timer, context) !== alarm.alarmTitle) return;
+    await this.runList(timer.actions, context);
+    if (context.removesSelf && !context.trial) this.removeHost(target);
   }
 
   /** What the actions that work on the table and its pieces are told of a press. */

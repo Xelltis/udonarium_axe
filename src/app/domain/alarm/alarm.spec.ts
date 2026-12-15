@@ -62,6 +62,16 @@ describe('Alarm', () => {
     it('starts without a pop-up', () => {
       expect(alarm.isPopUp).toBe(false);
     });
+
+    it("starts as the room's alarm rather than a switch's countdown", () => {
+      expect(alarm.switchIdentifier).toBe('');
+      expect(alarm.isSwitchTimer).toBe(false);
+    });
+
+    it("reads a switch's mark that is not text as no switch's", () => {
+      alarm.switchIdentifier = null as never;
+      expect(alarm.isSwitchTimer).toBe(false);
+    });
   });
 
   describe('myPeer', () => {
@@ -155,6 +165,26 @@ describe('Alarm', () => {
 
       expect(timeUpEvents).toHaveLength(0);
       expect(popEvents).toHaveLength(0);
+      cleanups.forEach((off) => off());
+    });
+
+    it("leaves a switch's countdown to what shows and runs it, ringing and popping nothing up", () => {
+      alarm.targetPeerId = ['my-peer-id'];
+      alarm.alarmTime = 5;
+      alarm.isSound = true;
+      alarm.isPopUp = true;
+      alarm.switchIdentifier = 'lever';
+      const events: unknown[] = [];
+      const cleanups = [
+        domainEvents.alarmTimeUp$.subscribe((e) => events.push(e)),
+        domainEvents.alarmPop$.subscribe((e) => events.push(e)),
+      ];
+
+      expect(alarm.isSwitchTimer).toBe(true);
+      alarm.startAlarm();
+      vi.advanceTimersByTime(10000);
+
+      expect(events).toEqual([]);
       cleanups.forEach((off) => off());
     });
 

@@ -21,6 +21,7 @@ import {
   MAX_SWITCH_DEAL,
   MAX_SWITCH_PERIOD,
 } from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import { MAX_SWITCH_TIMER_SECONDS } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import { MAX_SWITCH_CELL } from '@axe/domain/tabletop/board-switch/switch-read';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
@@ -805,6 +806,30 @@ describe('AgentMapKinds', () => {
         fields: { actions: [{ kind: 'turn', move: 'skip', who: 'everyone' }] },
       }) as { actions: Record<string, unknown>[] };
       expect(changed.actions.map((action) => [action['move'], action['who']])).toEqual([['add', 'made']]);
+    });
+
+    it('writes a countdown with what it does once it runs out, and a stop by title, keeping seconds within an hour', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const say = { kind: 'say', text: '天井が崩れた', delayMs: 0 };
+      const actions = [
+        { kind: 'timer', title: '天井', seconds: 60, audience: 'presser', actions: [say], delayMs: 0 },
+        { kind: 'timerStop', title: '天井', delayMs: 0 },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: { actions: [{ kind: 'timer', seconds: 99999, audience: 'everyone', actions: [say] }] },
+      }) as { actions: Record<string, unknown>[] };
+      expect(changed.actions[0]).toMatchObject({ seconds: MAX_SWITCH_TIMER_SECONDS, audience: 'all', actions: [say] });
     });
 
     it('refuses an action a press does not do, a fork written too deep, and more actions than a switch does, writing nothing', () => {

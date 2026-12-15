@@ -3,6 +3,7 @@ import {
   isSwitchEffectKind,
   newEffectAction,
   readEffectAction,
+  SWITCH_EFFECT_KINDS,
   SwitchEffectAction,
   SwitchEffectKind,
   writeEffectAction,
@@ -12,6 +13,7 @@ import {
   listsInside,
   newNestedAction,
   readNestedAction,
+  SWITCH_NESTED_KINDS,
   SwitchNestedAction,
   SwitchNestedKind,
   withListsInside,
@@ -91,23 +93,14 @@ export const LEGACY_SWITCH_ACTIONS = 20;
 export const MAX_SWITCH_DEPTH = 3;
 
 /**
- * The kinds of action a press does in this version, which the master's panel and the AI link write.
- * An action of another kind is read and kept as it came, and does nothing yet.
+ * The kinds of action a press does in this version, which the master's panel and the AI link write:
+ * every kind this version knows. An action of a kind a newer version wrote is read and kept as it
+ * came, and does nothing.
  */
 export const WORKING_SWITCH_KINDS: readonly SwitchActionKind[] = [
   ...SWITCH_ACTION_KINDS,
-  'switch',
-  'flag',
-  'branch',
-  'choice',
-  'random',
-  'area',
-  'move',
-  'deal',
-  'handout',
-  'clock',
-  'focus',
-  'turn',
+  ...SWITCH_NESTED_KINDS,
+  ...SWITCH_EFFECT_KINDS,
 ];
 
 /** Whether a press does an action of a kind in this version. */

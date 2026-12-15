@@ -18,6 +18,7 @@ import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Alarm } from '@axe/domain/alarm/alarm';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -37,7 +38,9 @@ import {
   SwitchDoorMove,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { SwitchOtherMove } from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import { SwitchTimer } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import { SwitchRequirement, SwitchTest } from '@axe/domain/tabletop/board-switch/switch-requirement';
+import { MAX_SWITCH_TIMERS } from '@axe/domain/tabletop/board-switch/switch-timer';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -54,6 +57,7 @@ import {
   SwitchTableActionsService,
   SwitchTablePress,
 } from '@axe/features/tabletop/board-switch/switch-table-actions.service';
+import { SwitchTimerService } from '@axe/features/tabletop/board-switch/switch-timer.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import type { MockInstance } from 'vitest';
 
@@ -1279,6 +1283,104 @@ describe('SwitchPressService', () => {
       expect(await presses.press(switchWith({ actions: [round] }))).toBe('pressed');
 
       expect(turn).toHaveBeenCalledWith(round, hero, []);
+    });
+  });
+
+  describe('countdowns', () => {
+    const timer = (fields: Partial<SwitchTimer> = {}): SwitchTimer => ({
+      ...newSwitchAction('timer'),
+      actions: [say('崩れた')],
+      ...fields,
+    });
+
+    function countdownOf(target: BoardSwitch, fields: Partial<Alarm> = {}): Alarm {
+      return Object.assign(new Alarm(), {
+        alarmTitle: '宝箱',
+        switchIdentifier: target.identifier,
+        switchPath: 'actions:0',
+        switchPresser: '',
+        switchTrial: false,
+        ...fields,
+      });
+    }
+
+    it('starts one kept with where it stands, the piece that pressed and a trial, titled by the switch where it has none', async () => {
+      const start = vi.spyOn(TestBed.inject(SwitchTimerService), 'start').mockReturnValue(true);
+      const hero = speakAs(1, 1);
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const chest = chestAt(3, 3, { actions: [say('カチリ'), timer({ title: ' 天井 ' }), timer()] });
+
+      await presses.press(chest, { trial: true });
+
+      expect(start.mock.calls).toEqual([
+        [
+          timer({ title: ' 天井 ' }),
+          '天井',
+          { switchIdentifier: chest.identifier, path: 'actions:1', presser: hero.identifier, trial: true },
+        ],
+        [
+          timer(),
+          '宝箱',
+          { switchIdentifier: chest.identifier, path: 'actions:2', presser: hero.identifier, trial: true },
+        ],
+      ]);
+    });
+
+    it('tells the presser where the room already runs as many as it may, and goes on with the rest', async () => {
+      vi.spyOn(TestBed.inject(SwitchTimerService), 'start').mockReturnValue(false);
+      const told = vi.spyOn(TestBed.inject(SwitchNoticeService), 'showAtPointer');
+
+      await presses.press(switchWith({ actions: [timer(), say('after')] }));
+
+      expect(told).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(String(MAX_SWITCH_TIMERS)));
+      expect(said).toEqual(['self:after']);
+    });
+
+    it('stops those going under a title', async () => {
+      const stop = vi.spyOn(TestBed.inject(SwitchTimerService), 'stop').mockImplementation(() => {});
+
+      await presses.press(switchWith({ actions: [{ ...newSwitchAction('timerStop'), title: '天井' }] }));
+
+      expect(stop).toHaveBeenCalledExactlyOnceWith('天井');
+    });
+
+    it('does what one holds once it runs out as the piece that pressed it, taking away what the switch sits on last', async () => {
+      const hero = speakAs(1, 1);
+      const chest = chestAt(3, 3, {
+        actions: [timer({ actions: [{ ...newSwitchAction('removeSelf') }, say('崩れた')] })],
+      });
+      const block = chest.parent as Terrain;
+      TestBed.inject(ChatSpeakerService).set('');
+
+      await presses.runOut(countdownOf(chest, { switchPresser: hero.identifier }));
+
+      expect(said).toEqual(['勇者:崩れた']);
+      expect(ObjectStore.instance.get(block.identifier)).toBeFalsy();
+    });
+
+    it('leaves what the switch sits on standing where the master was trying it out, and speaks for nobody gone', async () => {
+      const chest = chestAt(3, 3, {
+        actions: [timer({ actions: [{ ...newSwitchAction('removeSelf') }, say('崩れた')] })],
+      });
+      const block = chest.parent as Terrain;
+
+      await presses.runOut(countdownOf(chest, { switchTrial: true, switchPresser: 'gone-piece' }));
+
+      expect(said).toEqual(['self:崩れた']);
+      expect(ObjectStore.instance.get(block.identifier)).toBe(block);
+    });
+
+    it('does nothing where the switch is gone, or no longer holds that countdown where it stood', async () => {
+      const chest = chestAt(3, 3, { actions: [timer()] });
+
+      await presses.runOut(countdownOf(chest, { switchIdentifier: 'gone-switch' }));
+      await presses.runOut(countdownOf(chest, { switchIdentifier: chest.parent!.identifier }));
+      await presses.runOut(countdownOf(chest, { switchPath: 'actions:1' }));
+      await presses.runOut(countdownOf(chest, { alarmTitle: '別の題' }));
+      chest.write({ ...chest.def, actions: [say('入れ替えた')] });
+      await presses.runOut(countdownOf(chest));
+
+      expect(said).toEqual([]);
     });
   });
 

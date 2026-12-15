@@ -7313,7 +7313,9 @@
         "handout": "Handout",
         "clock": "Story time",
         "focus": "Bring the view",
-        "turn": "Turns"
+        "turn": "Turns",
+        "timer": "Timer",
+        "timerStop": "Stop a timer"
       },
       "delay": "Wait (s)",
       "moveUp": "Move up",
@@ -7604,7 +7606,20 @@
         "presser": "The presser's piece",
         "target": "A chosen piece"
       },
-      "turnHint": "Clears “Takes no turn” to put pieces in the turn order, where the order's sorting puts them. The pieces this press set down are those an earlier “Call up pieces” in the same list set down. Moving the round on asks the presser nothing, even with pieces yet to move. A piece out of sight or off the table is not put in."
+      "turnHint": "Clears “Takes no turn” to put pieces in the turn order, where the order's sorting puts them. The pieces this press set down are those an earlier “Call up pieces” in the same list set down. Moving the round on asks the presser nothing, even with pieces yet to move. A piece out of sight or off the table is not put in.",
+      "timerTitle": "Timer title",
+      "timerTitlePlaceholder": "Title (the switch's name if left blank)",
+      "timerSeconds": "Seconds",
+      "timerAudience": {
+        "all": "Show everyone",
+        "presser": "Show the presser and the GM"
+      },
+      "timerHint": "Shows the time left in a small window, and does the actions under “When it runs out” once it runs out. They are done on the screen of whoever started it, or on the GM's if that person has left the room. Stopped by “Stop a timer” with the same title, it does none of them. A room runs up to {{max}} timers at once.",
+      "timerRunsOut": "When it runs out",
+      "timerStopPlaceholder": "Title of the timer to stop",
+      "timerStopHint": "Stops every timer running under this title. A stopped timer does none of its “When it runs out” actions.",
+      "timersFull": "A room runs up to {{max}} timers at once",
+      "timerPanel": "Timers"
     },
     "soundSettings": {
       "ownHeading": "Your volume",

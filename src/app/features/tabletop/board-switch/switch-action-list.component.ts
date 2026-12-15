@@ -14,6 +14,7 @@ import { CutIn } from '@axe/domain/media/cut-in';
 import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sound-labels';
 import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import {
@@ -40,6 +41,7 @@ import {
   SwitchBranch,
   SwitchChoice as SwitchChoiceAction,
   SwitchRandom,
+  SwitchTimer,
 } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import { readSwitchCell } from '@axe/domain/tabletop/board-switch/switch-read';
 import { SwitchTest } from '@axe/domain/tabletop/board-switch/switch-requirement';
@@ -65,6 +67,8 @@ import { SwitchHandoutFieldsComponent } from '@axe/features/tabletop/board-switc
 import { SwitchMoveFieldsComponent } from '@axe/features/tabletop/board-switch/switch-move-fields.component';
 import { SwitchOtherFieldsComponent } from '@axe/features/tabletop/board-switch/switch-other-fields.component';
 import { SwitchTestFieldsComponent } from '@axe/features/tabletop/board-switch/switch-test-fields.component';
+import { SwitchTimerFieldsComponent } from '@axe/features/tabletop/board-switch/switch-timer-fields.component';
+import { SwitchTimerStopFieldsComponent } from '@axe/features/tabletop/board-switch/switch-timer-stop-fields.component';
 import { SwitchTurnFieldsComponent } from '@axe/features/tabletop/board-switch/switch-turn-fields.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -73,8 +77,8 @@ import { TranslocoModule } from '@jsverse/transloco';
  * The list of things a switch does, in the order it does them, for the master to write.
  *
  * Each thing is a line to say, a sound, effect or cut-in to play by name, something on the table to
- * work and the like, with how long to wait after the one before it. A fork, a question or a draw
- * holds lists of its own, drawn as this list again one step further in, framed and indented, down to
+ * work and the like, with how long to wait after the one before it. A fork, a question, a draw or a
+ * countdown holds lists of its own, drawn as this list again one step further in, framed and indented, down to
  * the deepest a switch keeps. Something a newer version wrote and this one cannot do is shown as such
  * and kept where it stands, so writing the list back does not lose it.
  */
@@ -95,6 +99,8 @@ import { TranslocoModule } from '@jsverse/transloco';
     SwitchMoveFieldsComponent,
     SwitchOtherFieldsComponent,
     SwitchTestFieldsComponent,
+    SwitchTimerFieldsComponent,
+    SwitchTimerStopFieldsComponent,
     TranslocoModule,
     UiEmptyStateComponent,
   ],
@@ -190,6 +196,24 @@ export class SwitchActionListComponent {
       .filter((object) => object instanceof GameCharacter)
       .map((piece) => ({ value: piece.identifier, name: this.labelOf(piece) }))
   );
+
+  /**
+   * The titles the countdowns of the room's switches and of this list go by, which a switch that stops
+   * one is offered.
+   */
+  protected readonly timerTitles = computed<string[]>(() => {
+    this.objectChange.collectionOf(BoardSwitch.aliasName)();
+    const lists: (readonly SwitchAction[])[] = [this.actions()];
+    for (const one of this.objectStore.getObjects<BoardSwitch>(BoardSwitch)) {
+      this.objectChange.versionOf(one.identifier)();
+      lists.push(one.def.actions, one.def.offActions);
+    }
+    const titles = new Set<string>();
+    for (const action of everySwitchAction(lists.flat())) {
+      if (action.kind === 'timer' && action.title.trim().length > 0) titles.add(action.title.trim());
+    }
+    return [...titles].sort();
+  });
 
   /** The decks standing on the table being looked at, which a switch can deal from. */
   protected readonly decks = computed<SwitchChoice[]>(() =>
@@ -392,6 +416,12 @@ export class SwitchActionListComponent {
   protected setBranchList(index: number, which: 'then' | 'otherwise', list: SwitchAction[]): void {
     const held = this.actions()[index];
     if (held?.kind === 'branch') this.replace(index, { ...held, [which]: list } as SwitchBranch);
+  }
+
+  /** Sets what a countdown does when it runs out. */
+  protected setTimerList(index: number, list: SwitchAction[]): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'timer') this.replace(index, { ...held, actions: list } as SwitchTimer);
   }
 
   protected setPrompt(index: number, prompt: string): void {

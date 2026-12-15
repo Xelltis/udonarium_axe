@@ -11,9 +11,12 @@ import {
   readSwitchActionList,
   readSwitchDoorMove,
   readSwitchMoments,
+  SWITCH_ACTION_KINDS,
   switchDoesAnything,
   switchKindFitsAt,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SWITCH_EFFECT_KINDS } from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import { SWITCH_NESTED_KINDS } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 
 describe('switch definitions', () => {
   it('reads nothing, or anything unreadable, as a switch that speaks for its presser and does nothing', () => {
@@ -332,24 +335,22 @@ describe('a switch that puts a scene on', () => {
 });
 
 describe('the kinds a switch is written with', () => {
-  it('does the kinds a press works, and keeps the rest without doing them', () => {
-    expect(isWorkingSwitchKind('say')).toBe(true);
-    expect(isWorkingSwitchKind('flag')).toBe(true);
-    expect(isWorkingSwitchKind('random')).toBe(true);
-    expect(isWorkingSwitchKind('area')).toBe(true);
-    expect(isWorkingSwitchKind('handout')).toBe(true);
-    expect(isWorkingSwitchKind('timer')).toBe(false);
-    expect(isWorkingSwitchKind('clock')).toBe(true);
-    expect(isWorkingSwitchKind('focus')).toBe(true);
-    expect(isWorkingSwitchKind('turn')).toBe(true);
+  it('does every kind this version knows, and keeps one a newer version wrote without doing it', () => {
+    for (const kind of [...SWITCH_ACTION_KINDS, ...SWITCH_NESTED_KINDS, ...SWITCH_EFFECT_KINDS]) {
+      expect(isWorkingSwitchKind(kind)).toBe(true);
+    }
     expect(isWorkingSwitchKind('unknown')).toBe(false);
+    expect(isWorkingSwitchKind('dance')).toBe(false);
   });
 
   it('writes a kind that holds lists only where what it holds is still read back', () => {
     expect(switchKindFitsAt('branch', MAX_SWITCH_DEPTH - 1)).toBe(true);
     expect(switchKindFitsAt('branch', MAX_SWITCH_DEPTH)).toBe(false);
     expect(switchKindFitsAt('say', MAX_SWITCH_DEPTH)).toBe(true);
-    expect(switchKindFitsAt('timer', 0)).toBe(false);
+    expect(switchKindFitsAt('timer', MAX_SWITCH_DEPTH - 1)).toBe(true);
+    expect(switchKindFitsAt('timer', MAX_SWITCH_DEPTH)).toBe(false);
+    expect(switchKindFitsAt('timerStop', MAX_SWITCH_DEPTH)).toBe(true);
+    expect(switchKindFitsAt('dance', 0)).toBe(false);
   });
 
   it('reads a list handed over up to the most given, so one past the most tells a list too long', () => {
