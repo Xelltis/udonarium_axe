@@ -26,6 +26,7 @@ export const VOICE_MARKS = [
   'voice-chat-chip',
   'voice-tab-mark',
   'voice-transcription-settings',
+  'voice-room-space',
   'axe-speech-capture',
 ];
 

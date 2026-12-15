@@ -344,6 +344,32 @@ describe('VoicePanelComponent', () => {
     });
   });
 
+  describe('the game master’s settings', () => {
+    it('are drawn for the game master alone, with the space the voices ring in where nothing is transcribed', async () => {
+      await open(PeerRole.Player);
+      expect(byTestId('voice-gm-settings')).toBeNull();
+      fixture.destroy();
+      TestBed.resetTestingModule();
+
+      await open(PeerRole.GameMaster);
+
+      expect(byTestId('voice-gm-settings')!.textContent).toContain('GMの設定');
+      expect(byTestId('voice-room-space')).not.toBeNull();
+      expect(byTestId('voice-transcription-settings')).toBeNull();
+    });
+
+    it('hold the transcription beside the space where the room server carries one', async () => {
+      await open(PeerRole.GameMaster);
+      transcription.state.set({ on: false, tab: '', language: 'ja' });
+      await settle();
+
+      const settings = byTestId('voice-gm-settings')!;
+      expect(settings.querySelector('[data-testid="voice-transcription-settings"]')).not.toBeNull();
+      expect(settings.querySelector('[data-testid="voice-room-space"]')).not.toBeNull();
+      expect(settings.textContent!.match(/GMの設定/g)).toHaveLength(1);
+    });
+  });
+
   describe('the transcription', () => {
     function tab(name: string) {
       return ChatTabList.instance.addChatTab(name);

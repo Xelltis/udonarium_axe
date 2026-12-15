@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VoiceCallService } from '@axe/application/voice/voice-call.service';
 import { VoiceChoiceService } from '@axe/application/voice/voice-choice.service';
@@ -18,6 +19,7 @@ import { voiceLabelKey } from '@axe/features/voice/voice-effects/voice-label';
 import { VoiceFaceComponent } from '@axe/features/voice/voice-face/voice-face.component';
 import { keyCapLabel } from '@axe/features/voice/voice-keys';
 import { VoicePanelPageService } from '@axe/features/voice/voice-panel-page.service';
+import { VoiceRoomSpaceComponent } from '@axe/features/voice/voice-room-space/voice-room-space.component';
 import { VoiceTranscriptionSettingsComponent } from '@axe/features/voice/voice-transcription/voice-transcription-settings.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -36,7 +38,8 @@ type Cleaning = 'echoCancellation' | 'noiseSuppression' | 'autoGainControl';
  *
  * Where the room server transcribes the call, everyone is told while it is on, and into which tab;
  * those who speak choose the name their lines go under, and the game master turns it on and off (see
- * `VoiceTranscriptionSettingsComponent`).
+ * `VoiceTranscriptionSettingsComponent`). The game master's settings also hold the space every voice
+ * rings in (see `VoiceRoomSpaceComponent`).
  */
 @Component({
   selector: 'voice-panel',
@@ -47,6 +50,7 @@ type Cleaning = 'echoCancellation' | 'noiseSuppression' | 'autoGainControl';
     TranslocoModule,
     VoiceEffectsComponent,
     VoiceFaceComponent,
+    VoiceRoomSpaceComponent,
     VoiceTranscriptionSettingsComponent,
   ],
   host: { class: 'block h-full' },
@@ -60,6 +64,7 @@ export class VoicePanelComponent {
   private readonly transcription = inject(VoiceTranscriptionService);
   private readonly visibleTabs = inject(VisibleChatTabsService);
   private readonly tabNames = inject(ChatTabNameService);
+  private readonly permission = inject(RolePermissionService);
 
   protected readonly settings = this.settingsService.settings;
   protected readonly members = computed(() => this.roster.members());
@@ -72,6 +77,8 @@ export class VoicePanelComponent {
     const cursor = PeerCursor.myCursor;
     return cursor ? mayVoiceSpeak(cursor.role) : false;
   });
+  /** Whether this reader runs the game, and so has the game master's settings drawn. */
+  protected readonly isGameMaster = computed(() => this.permission.isGameMaster());
   protected readonly settingsOpen = signal(false);
   /** Whether the panel shows what is done to the voice in place of the call. */
   protected readonly effectsOpen = inject(VoicePanelPageService).effectsOpen;

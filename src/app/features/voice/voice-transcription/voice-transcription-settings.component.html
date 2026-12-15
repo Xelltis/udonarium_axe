@@ -1,9 +1,5 @@
 @if (shown()) {
-  <div
-    class="border-ui-border-panel flex flex-col gap-2 border-t border-solid pt-2"
-    data-testid="voice-transcription-settings"
-  >
-    <span class="text-[12px] font-bold">{{ 'voice.transcription.gm' | transloco }}</span>
+  <div class="flex flex-col gap-2" data-testid="voice-transcription-settings">
     <button
       type="button"
       class="text-ui-text flex cursor-pointer items-center gap-2 border-none bg-transparent p-0 text-left text-[12px] disabled:cursor-wait disabled:opacity-60"

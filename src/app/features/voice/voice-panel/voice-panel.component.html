@@ -298,7 +298,16 @@
       }
     }
 
-    <voice-transcription-settings />
+    @if (isGameMaster()) {
+      <div
+        class="border-ui-border-panel flex flex-col gap-3 border-t border-solid pt-2"
+        data-testid="voice-gm-settings"
+      >
+        <span class="text-[12px] font-bold">{{ 'voice.gmSettings' | transloco }}</span>
+        <voice-transcription-settings />
+        <voice-room-space />
+      </div>
+    }
 
     <div class="border-ui-border-panel border-t border-solid pt-2">
       <button
