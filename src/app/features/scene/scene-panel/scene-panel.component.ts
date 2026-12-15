@@ -17,6 +17,7 @@ import { BoardScene } from '@axe/domain/scene/board-scene';
 import { type BoardScenePart, scenePartsOf, scenePictureIn } from '@axe/domain/scene/board-scene-parts';
 import { buildSceneContextMenu } from '@axe/features/scene/scene-context-menu';
 import { SceneEditorComponent } from '@axe/features/scene/scene-editor/scene-editor.component';
+import { scenePartLabelKey } from '@axe/features/scene/scene-part-label';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { RowReorder } from '@axe/ui/dragging/row-reorder';
@@ -38,6 +39,7 @@ export const SCENE_PART_ICONS: Readonly<Record<BoardScenePart, string>> = {
   fog: 'blur_on',
   bgm: 'music_note',
   bgs: 'graphic_eq',
+  voiceSpace: 'surround_sound',
   cutIn: 'slideshow',
   clock: 'schedule',
   text: 'chat',
@@ -87,6 +89,7 @@ export class ScenePanelComponent {
   private readonly t = inject(TRANSLATE_FN);
 
   protected readonly partIcons = SCENE_PART_ICONS;
+  protected readonly partLabel = scenePartLabelKey;
   protected readonly canEdit = computed(() => this.permission.isGameMaster());
 
   /** The scene picked for putting together, by identifier. */

@@ -34,6 +34,7 @@ import {
   scenePartsOf,
   scenePeriodOf,
   sceneTableWrites,
+  sceneVoiceSpaceOf,
 } from '@axe/domain/scene/board-scene-parts';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -113,6 +114,7 @@ export class BoardSceneService {
     const mayWrite = this.canUse() || options.trusted === true;
     const bgm = options.bgm === false ? null : sceneBgmOf(scene);
     const bgs = sceneBgsOf(scene);
+    const voiceSpace = sceneVoiceSpaceOf(scene.voiceSpace);
     const cutIn = this.cutInOf(scene);
     const period = scenePeriodOf(scene.clockPeriod);
 
@@ -121,6 +123,8 @@ export class BoardSceneService {
       if (shows) emitSelectGameTable({ identifier: named.identifier });
       if (bgs) this.putOnBackgroundSounds(bgs);
       if (bgm) this.putOnMusic(bgm);
+      if (voiceSpace !== null && Config.instance.voiceRoomSpace !== voiceSpace)
+        Config.instance.voiceRoomSpace = voiceSpace;
       if (cutIn) this.cutIns.launch(cutIn);
       if (period !== null) this.clock.setPeriod(period, { trusted: options.trusted });
       if (named && this.canUse()) this.settleTable(scene, named);
@@ -144,7 +148,7 @@ export class BoardSceneService {
   /**
    * Writes the table as it stands, and what the room hears, over the parts the scene changes,
    * keeping its name, its words, its cut-ins and the rest. Music or sounds the room is not playing
-   * now leave the scene's own as they were.
+   * now leave the scene's own as they were; a room whose voices ring in no space writes none.
    */
   overwrite(scene: BoardScene): void {
     if (!this.canUse()) return;
@@ -157,6 +161,11 @@ export class BoardSceneService {
       for (const part of parts) {
         if (part === 'bgm' && !now.bgm) continue;
         if (part === 'bgs' && !now.bgs) continue;
+        if (part === 'voiceSpace') {
+          const space = now.voiceSpace ?? 'none';
+          if (scene.voiceSpace !== space) scene.voiceSpace = space;
+          continue;
+        }
         take(BOARD_SCENE_PART_FIELDS[part]);
       }
     });
@@ -180,8 +189,9 @@ export class BoardSceneService {
 
   /**
    * The table as it stands and what the room hears, as the fields of a scene: the table shown and
-   * every part of its look, and the music and background sounds only where the room plays any, a
-   * track held under a jingle that gives it back counted as playing.
+   * every part of its look, the music and background sounds only where the room plays any, a track
+   * held under a jingle that gives it back counted as playing, and the space the voices of the call
+   * ring in only where they ring in one, in a build that carries the call.
    */
   capture(): Partial<BoardSceneFields> {
     const table = TableSelecter.instance.viewTable;
@@ -209,6 +219,8 @@ export class BoardSceneService {
     }
     const sounds = BackgroundSound.playing().map((sound) => sound.audioIdentifier);
     if (sounds.length > 0) Object.assign(fields, { bgs: 'replace', bgsIdentifiers: sounds.join(',') });
+    const space = this.objectStore.get<Config>('Config')?.voiceRoomSpace ?? 'none';
+    if (AXE_EXPERIMENTAL_VOICE && space !== 'none') fields.voiceSpace = space;
     return fields;
   }
 

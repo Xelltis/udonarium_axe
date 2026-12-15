@@ -38,6 +38,7 @@ import {
   scenePictureIn,
   sceneSkyKindOf,
   sceneToggleOf,
+  sceneVoiceSpaceOf,
   type SceneWallSide,
   sceneWallsShownOf,
   sceneWeatherOf,
@@ -45,7 +46,9 @@ import {
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { foregroundFitOf, foregroundOpacityOf, TABLE_FOREGROUND_FITS } from '@axe/domain/tabletop/table-foreground';
 import { TABLE_SKY_KINDS, tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
+import { VOICE_ROOM_SPACES, type VoiceRoomSpace } from '@axe/domain/voice/voice-room-space';
 import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/chat-line-editor.component';
+import { scenePartLabelKey } from '@axe/features/scene/scene-part-label';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -88,6 +91,7 @@ const SWITCHED_PARTS: readonly BoardScenePart[] = [
   'fog',
   'bgm',
   'bgs',
+  ...(AXE_EXPERIMENTAL_VOICE ? (['voiceSpace'] as const) : []),
   'clock',
   'fade',
 ];
@@ -138,6 +142,7 @@ export class SceneEditorComponent {
   }
 
   protected readonly switchedParts = SWITCHED_PARTS;
+  protected readonly partLabel = scenePartLabelKey;
   protected readonly wallSides = SCENE_WALL_SIDES;
   protected readonly wallPictureField = WALL_PICTURE_FIELD;
   protected readonly foregroundFits = TABLE_FOREGROUND_FITS;
@@ -249,6 +254,7 @@ export class SceneEditorComponent {
     for (const field of fields) if (now[field] !== undefined) taken[field] = now[field];
     if (part === 'bgm' && !now.bgm) taken.bgm = 'stop';
     if (part === 'bgs' && !now.bgs) taken.bgs = 'stop';
+    if (part === 'voiceSpace' && !now.voiceSpace) taken.voiceSpace = 'none';
     if (part === 'clock') taken.clockPeriod = `${this.clock.clock().period}`;
     if (part === 'fade') taken.fade = 'true';
     if (part === 'table' && !now.tableIdentifier) return;
@@ -346,6 +352,17 @@ export class SceneEditorComponent {
     const bgs = sceneBgsOf(this.current());
     return bgs?.mode === 'replace' ? [...bgs.identifiers] : [];
   });
+
+  protected readonly voiceSpaces = VOICE_ROOM_SPACES;
+
+  /** The space the scene has the voices of the call ring in, none where it names none. */
+  protected readonly voiceSpace = computed<VoiceRoomSpace>(
+    () => sceneVoiceSpaceOf(this.current().voiceSpace) ?? 'none'
+  );
+
+  protected setVoiceSpace(space: VoiceRoomSpace): void {
+    this.write({ voiceSpace: space });
+  }
 
   protected setBgsChoice(identifiers: readonly string[]): void {
     this.write(

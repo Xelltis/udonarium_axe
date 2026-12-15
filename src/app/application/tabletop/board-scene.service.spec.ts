@@ -57,6 +57,7 @@ describe('BoardSceneService', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     Config.instance.boardScene = '';
+    Config.instance.voiceRoomSpace = 'none';
   });
 
   describe('putting one on', () => {
@@ -256,6 +257,17 @@ describe('BoardSceneService', () => {
       expect(crowd.stop).toHaveBeenCalled();
       expect(start.mock.calls).toEqual([['fire']]);
     });
+
+    it('has the voices of the call ring in the space the scene names, none among them, and leaves it where it names none', () => {
+      service.apply(scene({ voiceSpace: 'cave' }));
+      expect(Config.instance.voiceRoomSpace).toBe('cave');
+
+      service.apply(scene({ floorImageIdentifier: 'day' }));
+      expect(Config.instance.voiceRoomSpace).toBe('cave');
+
+      service.apply(scene({ voiceSpace: 'none' }));
+      expect(Config.instance.voiceRoomSpace).toBe('none');
+    });
   });
 
   describe('a scene that fades', () => {
@@ -339,7 +351,29 @@ describe('BoardSceneService', () => {
       expect(made.foregroundImageIdentifier).toBe('none');
       expect([made.bgm, made.bgmIdentifier]).toEqual(['track', 'theme']);
       expect(made.bgs).toBe('');
+      expect(made.voiceSpace).toBe('');
       expect(BoardScene.all()).toContain(made);
+    });
+
+    it('catches the space the voices of the call ring in, where they ring in one', () => {
+      Config.instance.voiceRoomSpace = 'hall';
+
+      expect(service.create('広間')!.voiceSpace).toBe('hall');
+    });
+
+    it('writes the space the voices ring in now over a scene that names one, none among them', () => {
+      const made = scene({ name: '洞窟', voiceSpace: 'cave' });
+      const other = scene({ name: '村', floorImageIdentifier: 'day' });
+
+      Config.instance.voiceRoomSpace = 'chapel';
+      service.overwrite(made);
+      service.overwrite(other);
+      expect(made.voiceSpace).toBe('chapel');
+      expect(other.voiceSpace).toBe('');
+
+      Config.instance.voiceRoomSpace = 'none';
+      service.overwrite(made);
+      expect(made.voiceSpace).toBe('none');
     });
 
     it('writes over only the parts the scene changes, keeping its words', () => {

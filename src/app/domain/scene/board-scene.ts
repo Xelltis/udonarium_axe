@@ -66,6 +66,11 @@ export class BoardScene extends GameObject {
   @SyncVar() bgs = '';
   /** The background sounds, by identifier, separated by commas. */
   @SyncVar() bgsIdentifiers = '';
+  /**
+   * The space every voice of the call rings in, by its name (see `VoiceRoomSpace`), `none` for none;
+   * read only by a build that carries the voice call.
+   */
+  @SyncVar() voiceSpace = '';
   /** Cut-ins to play, separated by commas; one of several is drawn. */
   @SyncVar() cutInIdentifiers = '';
   /** Which part of the day the story's clock goes to, by its place among the parts, written as text. */
