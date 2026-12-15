@@ -389,8 +389,8 @@ export interface TranscriptionMessage extends TranscriptionState {
 
 /**
  * The field in the attributes of a line the room server wrote from the call: the peer id of the seat
- * that said it. Only the server sets it. Lines go out in the order the speech was cut into stretches,
- * which may differ a little from the order it ended; each one's timestamp is when it ended.
+ * that said it. Only the server sets it. Lines go out as their clips are heard, which may differ a
+ * little from the order the speech ended; each one's timestamp is when it ended, which they sort by.
  */
 export const TRANSCRIPTION_FIELD = 'transcription';
 
@@ -406,6 +406,45 @@ export const SPEAK_AS_NAME = 'name';
  * and a pull reaches only the call sessions of seats in the room now.
  */
 export const VOICE_PATH = 'voice';
+
+/**
+ * The route a game master's or player's page sends what it says to while the room's transcription is
+ * on: POST, with the voice key, Content-Type audio/wav and one clip as the body. A clip is one stretch
+ * of speech from the seat's own microphone, unchanged by any voice effect: a WAV file of PCM, mono,
+ * SPEECH_SAMPLE_RATE Hz, 16-bit little-endian, MIN_SPEECH_CLIP_MS to MAX_SPEECH_CLIP_MS long and at most
+ * MAX_SPEECH_BODY_BYTES in all. SPEECH_ENDED_AT, in the query, says when the speech ended by the
+ * server's clock, which the line written from it takes as its time. The answer is 204 once the clip is
+ * heard, a line written or not; a refusal is a VoiceRefusal.
+ */
+export const SPEECH_PATH = 'voice/speech';
+
+/** The query parameter of SPEECH_PATH that says when the speech ended (Unix milliseconds, the server's clock). */
+export const SPEECH_ENDED_AT = 'endedAt';
+
+/** How long before a clip came its speech may say it ended, in milliseconds. */
+export const SPEECH_ENDED_AT_SLACK_MS = 60_000;
+
+/** The rate of a clip's samples, in Hz. */
+export const SPEECH_SAMPLE_RATE = 16_000;
+
+/** The shortest clip SPEECH_PATH takes, in milliseconds. */
+export const MIN_SPEECH_CLIP_MS = 500;
+
+/** The longest clip SPEECH_PATH takes, in milliseconds. */
+export const MAX_SPEECH_CLIP_MS = 30_000;
+
+/** The largest body SPEECH_PATH takes, in bytes. */
+export const MAX_SPEECH_BODY_BYTES = 1024 * 1024;
+
+/**
+ * How the voice routes refuse a request: with `errorCode` and `errorDescription`, as the media relay
+ * answers, and `error`, as the room server's other routes do.
+ */
+export interface VoiceRefusal {
+  error: string;
+  errorCode: string;
+  errorDescription: string;
+}
 
 /** An ICE server, as RTCPeerConnection takes one. */
 export interface IceServer {
@@ -808,7 +847,9 @@ const isTranscriptionState = (value: unknown): value is TranscriptionState =>
 const isOptionalVoiceWelcome = (value: unknown): boolean =>
   value === undefined ||
   value === null ||
-  (isVoiceToken(value) && (value['transcription'] === undefined || isTranscriptionState(value['transcription'])));
+  (isVoiceToken(value) &&
+    isRecord(value) &&
+    (value['transcription'] === undefined || isTranscriptionState(value['transcription'])));
 
 const isOptionalVoiceToken = (value: unknown): boolean => value === undefined || value === null || isVoiceToken(value);
 
@@ -880,6 +921,11 @@ export function readServerMessage(value: unknown): ServerMessage | null {
     default:
       return null;
   }
+}
+
+/** The code a voice route refused with, or null where the answer is not a refusal. */
+export function readVoiceRefusal(value: unknown): string | null {
+  return isRecord(value) && typeof value['errorCode'] === 'string' ? value['errorCode'] : null;
 }
 
 /** The ICE servers the voice routes answered with, or null when the answer is not a list of them. */

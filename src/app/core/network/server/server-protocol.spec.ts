@@ -29,6 +29,7 @@ import {
   readRoomList,
   readServerMessage,
   readUploadTicket,
+  readVoiceRefusal,
   REPORT_TARGETS,
   ReportRequest,
   ReportTarget,
@@ -267,6 +268,13 @@ describe('the room server protocol, held to the server’s fixtures', () => {
     expect(readIceServers({ iceServers: [{ urls: 'stun:stun.example' }] })).toBeNull();
     expect(readIceServers({ iceServers: [{ urls: ['turn:turn.example'], credential: 1 }] })).toBeNull();
     expect(readIceServers(http.voiceRefusal)).toBeNull();
+  });
+
+  it('reads the code a voice route refused with, and nothing from an answer that is no refusal', () => {
+    expect(readVoiceRefusal(http.voiceRefusal)).toBe('not-a-player');
+    expect(readVoiceRefusal(http.speechRefusal)).toBe('transcription-off');
+    expect(readVoiceRefusal(http.voiceSessionNew)).toBeNull();
+    expect(readVoiceRefusal(null)).toBeNull();
   });
 
   it('turns away a voice call without its key, and a transcription it cannot read', () => {

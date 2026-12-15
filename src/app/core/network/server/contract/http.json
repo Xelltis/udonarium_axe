@@ -1,5 +1,5 @@
 {
-  "description": "HTTP の要求と返事の例。サーバーのテストは、実際の返事が同じ形（キーと値の型）であることを確かめる。値は例。voice で始まるものは通話の口（/v1/rooms/:roomKey/voice/…）の例。中継する要求と答えは Realtime SFU のもの",
+  "description": "HTTP の要求と返事の例。サーバーのテストは、実際の返事が同じ形（キーと値の型）であることを確かめる。値は例。voice で始まるものは通話の口（/v1/rooms/:roomKey/voice/…）の例。中継する要求と答えは Realtime SFU のもの。speechRefusal は文字起こしに声を送る口（voice/speech）の断りかたの例",
   "createRoomRequest": {
     "name": "Friday table",
     "password": "s3cret"
@@ -179,5 +179,10 @@
     "error": "not-a-player",
     "errorCode": "not-a-player",
     "errorDescription": "A guest cannot push a track"
+  },
+  "speechRefusal": {
+    "error": "transcription-off",
+    "errorCode": "transcription-off",
+    "errorDescription": "Transcription is off"
   }
 }
