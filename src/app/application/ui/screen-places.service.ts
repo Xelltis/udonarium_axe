@@ -41,12 +41,14 @@ export class ScreenPlacesService {
 
   /**
    * Where a panel of a size opens nearest a corner wished for, in the table's part of the screen:
-   * clear of the panels standing there and of the tools over the table, with a gap round them, or
-   * over as little of them as may be where no place is clear (see `roomiestPlace`).
+   * clear of the panels standing there and of the tools over the table, with a gap round them. Where
+   * no place is clear, it opens under as little of the tools as may be, as they stand over the panels
+   * and would hide what it shows, and of those places over as little of the panels as may be, which it
+   * opens in front of (see `roomiestPlace`).
    */
   openingPlace(size: PlaceSize, wish: PlaceCorner): PlaceCorner {
     const range = this.dock.tableRange();
-    const taken = [...panelFrameBoxes(this.document), ...screenEdgeBoxes(this.document, true)];
+    const taken = { under: panelFrameBoxes(this.document), over: screenEdgeBoxes(this.document, true) };
     return roomiestPlace(size, range, taken, wish, OPENING_GAP_PX);
   }
 

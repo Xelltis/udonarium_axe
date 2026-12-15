@@ -55,6 +55,15 @@ describe('ScreenPlacesService', () => {
         TestBed.inject(ScreenPlacesService).openingPlace({ width: 400, height: 300 }, { left: 105, top: 64 })
       ).toEqual({ left: 624, top: 80 });
     });
+
+    it('opens over a panel rather than under a tool over the table, where no place is clear', () => {
+      mark(SCREEN_EDGE_ATTRIBUTE, new DOMRect(0, 0, 360, 800));
+      mark(PANEL_FRAME_ATTRIBUTE, new DOMRect(400, 0, 880, 800));
+
+      expect(
+        TestBed.inject(ScreenPlacesService).openingPlace({ width: 400, height: 300 }, { left: 105, top: 64 })
+      ).toEqual({ left: 368, top: 64 });
+    });
   });
 
   describe('where a panel opened by its name was left', () => {
