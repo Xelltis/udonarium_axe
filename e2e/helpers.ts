@@ -831,10 +831,11 @@ export function chatTabPill(page: Page, name: string): Locator {
  * Where a right click on the table lands on the bare board, as an offset into the table's layer: the
  * first cell, from two cells in from the board's south-east corner and on west and north, that is on
  * the screen with room below it and to its right for what is made there, that picking finds nothing
- * at, that the page draws nothing over, neither a piece's marks nor a panel, and that lies clear of
- * the ring round any piece's feet, which takes a press as the piece's own though picking finds the
- * piece standing and not its ring lying on the floor. The sample room's pieces stand in the middle
- * of the board, so on its first table this is the open ground south-east of them.
+ * at, nor a thing put out of sight that the master is shown faint there and whose menu a right
+ * click on it opens, that the page draws nothing over, neither a piece's marks nor a panel, and that
+ * lies clear of the ring round any piece's feet, which takes a press as the piece's own though
+ * picking finds the piece standing and not its ring lying on the floor. The sample room's pieces
+ * stand in the middle of the board, so on its first table this is the open ground south-east of them.
  */
 export async function tableMenuSpot(page: Page): Promise<{ x: number; y: number }> {
   await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: APP_START_MS });
@@ -870,7 +871,8 @@ export async function tableMenuSpot(page: Page): Promise<{ x: number; y: number 
               !!front &&
               layer.contains(front) &&
               !front.closest('[data-object-id], ui-panel') &&
-              hooks.pickAt(at.x + dx, at.y + dy) === null
+              hooks.pickAt(at.x + dx, at.y + dy) === null &&
+              hooks.pressedOrFaintAt(at.x + dx, at.y + dy) === null
             );
           })
         );
