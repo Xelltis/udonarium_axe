@@ -13,6 +13,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { switchesOf, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import { MAX_SWITCH_AREA_RADIUS, MAX_SWITCH_DEAL } from '@axe/domain/tabletop/board-switch/switch-effect-action';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellColRow, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -636,6 +637,50 @@ describe('AgentMapKinds', () => {
 
       expect(made.actions).toEqual(actions);
       expect(switchOf(lever)!.def.actions[2]).toMatchObject({ kind: 'branch', test: { kind: 'roll' } });
+    });
+
+    it("writes an area, a move, a deal and a handout, reading back what each holds and keeping each within a switch's reach", () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const actions = [
+        { kind: 'area', centre: 'presser', radius: 2, side: 'npc', line: ':HP-2d6', sharedRoll: true, delayMs: 0 },
+        {
+          kind: 'move',
+          target: { identifier: lever.identifier, name: 'レバー' },
+          place: 'by',
+          col: 0,
+          row: 0,
+          dx: 2,
+          dy: -1,
+          lift: 1,
+          turn: -1,
+          delayMs: 0,
+        },
+        { kind: 'deal', deck: { identifier: '', name: '宝の山' }, count: 3, to: 'seat', delayMs: 0 },
+        { kind: 'handout', title: '古い地図', image: { identifier: '', name: '地図' }, text: '北の塔', delayMs: 0 },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: {
+          actions: [
+            { kind: 'area', radius: 50, line: '&毒+3' },
+            { kind: 'deal', count: 99 },
+          ],
+        },
+      }) as { actions: Record<string, unknown>[] };
+      expect(changed.actions.map((action) => action['radius'] ?? action['count'])).toEqual([
+        MAX_SWITCH_AREA_RADIUS,
+        MAX_SWITCH_DEAL,
+      ]);
     });
 
     it('refuses an action a press does not do, a fork written too deep, and more actions than a switch does, writing nothing', () => {
