@@ -45,7 +45,7 @@ import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { keptTabOf, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
+import { type HeldTab, keptTabOf, NOTHING_HELD, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -205,13 +205,13 @@ export class ChatWindowComponent {
 
   /**
    * The tab this window shows, moved off one gone away or out of view and back onto it once it is
-   * back; see {@link keptTabOf}.
+   * back, and off the system tab it fell back on once a tab to talk in comes; see {@link keptTabOf}.
    */
   private readonly _chatTabidentifier = linkedSignal<ChatTab[], string>({
     source: () => this.visibleChatTabs(),
     computation: (visible, previous) => {
-      const kept = keptTabOf(visible, previous?.value ?? '', this.lostTab);
-      this.lostTab = kept.lost;
+      const kept = keptTabOf(visible, previous?.value ?? '', this.heldTab);
+      this.heldTab = kept.held;
       return kept.tab;
     },
   });
@@ -227,16 +227,18 @@ export class ChatWindowComponent {
     return this._chatTabidentifier();
   }
   set chatTabidentifier(chatTabidentifier: string) {
-    this.lostTab = '';
+    this.heldTab = NOTHING_HELD;
     this.show(chatTabidentifier);
   }
 
   /**
-   * The tab this window was showing when it went away or out of view, gone back to once it is back,
-   * as a tab a join sets aside comes back once the room hands it over. Forgotten once the reader picks
-   * a tab.
+   * What this window keeps in mind of the tabs it was moved off (`HeldTab`): the tab it was showing
+   * when that went away or out of view, gone back to once it is back, as a tab a join sets aside comes
+   * back once the room hands it over, and whether it fell back on the system tab, left for a tab to
+   * talk in once one comes, as the room's tabs come after a window opened on a join. Forgotten once
+   * the reader picks a tab.
    */
-  private lostTab = '';
+  private heldTab: HeldTab = NOTHING_HELD;
 
   /** Shows a tab, as the reader picking it does, but for forgetting a tab lost. */
   private show(chatTabidentifier: string): void {

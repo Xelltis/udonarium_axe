@@ -544,6 +544,22 @@ describe('ChatWindowComponent', () => {
       for (const identifier of ['coming-back-tab', 'other-tab']) ObjectStore.instance.get(identifier)?.destroy();
     });
 
+    it('moves on from the system tab it opened on to the room’s tab once that comes, as on a join', () => {
+      const system = ChatTabList.instance.ensureSystemTab();
+      try {
+        fixture.detectChanges();
+        expect(component.chatTabidentifier).toBe(system.identifier);
+
+        ChatTabList.instance.addChatTab('メインタブ', 'joined-main-tab');
+        fixture.detectChanges();
+
+        expect(component.chatTabidentifier).toBe('joined-main-tab');
+      } finally {
+        ObjectStore.instance.get('joined-main-tab')?.destroy();
+        system.destroy();
+      }
+    });
+
     it('stays on a tab the reader picked meanwhile when the one it lost comes back', () => {
       const list = ChatTabList.instance;
       list.addChatTab('戻るタブ', 'coming-back-tab');
