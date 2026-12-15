@@ -217,11 +217,12 @@ export class TerrainComponent {
    * first on a face.
    *
    * Shown to the master whether the block is locked or not, since the master is the one setting
-   * it up, and to everyone else only once it can be pressed.
+   * it up, and to everyone else only once it can be pressed. Not to a master shown the marks of the
+   * switches, which say the same of the whole block and of every face.
    */
   protected readonly switchLabel = computed(() => {
     const held = this.activeSwitches()[0];
-    if (!held || (!this.pressable() && !this.switches.canEdit())) return '';
+    if (!held || this.switches.marksShown() || (!this.pressable() && !this.switches.canEdit())) return '';
     return held.def.label.trim() || this.t('feature.boardSwitch.unlabeled');
   });
 

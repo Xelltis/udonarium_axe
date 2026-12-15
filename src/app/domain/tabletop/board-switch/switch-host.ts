@@ -11,6 +11,7 @@ import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { cellColRow, CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { placedCentreOf, PlacedThing } from '@axe/domain/tabletop/move/piece-on-grid';
 import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
+import { Vec3 } from '@axe/domain/tabletop/surface-space';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { TextNote } from '@axe/domain/tabletop/text-note';
@@ -72,6 +73,16 @@ export function switchHostRect(thing: SwitchHostPlace, grid: CellGrid): CellRect
   if (cell < 0) return null;
   const { col, row } = cellColRow(grid, cell);
   return { col, row, width: 1, height: 1 };
+}
+
+/**
+ * The middle of a thing laid on the table, in table pixels: over the middle of the cells it covers,
+ * as far up as it is raised off the floor. Where the master's mark of a switch on it is hung, for a
+ * thing the table draws no box round, as an effect left standing or the air over the table.
+ */
+export function switchHostMiddleOf(thing: SwitchHostPlace & { readonly posZ?: number }, gridSize: number): Vec3 {
+  const middle = placedCentreOf(thing, gridSize);
+  return { x: middle.x, y: middle.y, z: Number(thing.posZ) || 0 };
 }
 
 /**

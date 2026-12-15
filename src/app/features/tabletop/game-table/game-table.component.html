@@ -203,6 +203,11 @@
     } @error {
       <ng-container appReloadNotice />
     }
+    @defer (when marksSwitches()) {
+      <table-switch-marks class="contents"></table-switch-marks>
+    } @error {
+      <ng-container appReloadNotice />
+    }
   </div>
 </div>
 @defer (when hasWeather()) {

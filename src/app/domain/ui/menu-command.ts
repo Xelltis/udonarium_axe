@@ -114,6 +114,7 @@ export const MENU_TOGGLES = [
   'buffs',
   'speechBubbles',
   'pieceActions',
+  'switchMarks',
   'toolbarFollowsTurn',
   'viewGather',
   'npcBar',
@@ -410,6 +411,11 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   toggle('pieceActions', 'touch_app', 'app.fab.pieceActionsShown', {
     audience: 'playing',
     testId: 'seat-piece-actions',
+    dims: true,
+  }),
+  toggle('switchMarks', 'touch_app', 'app.fab.switchMarksShown', {
+    audience: 'gameMaster',
+    testId: 'seat-switch-marks',
     dims: true,
   }),
   toggle('toolbarFollowsTurn', 'swap_horiz', 'app.fab.sceneFollowsOn', {

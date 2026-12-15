@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
+import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import {
   BoardSwitch,
@@ -26,9 +27,16 @@ import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 export class BoardSwitchService {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly triggers = inject(TableTriggerService);
+  private readonly overlay = inject(PieceOverlayPreferenceService);
 
   /** Whether this seat writes and reads switches, which only the master does. */
   readonly canEdit = computed(() => this.rolePermission.isGameMaster());
+
+  /**
+   * Whether this seat draws a mark over everything carrying a switch and over each face of a block
+   * carrying one: the master's, unless the master hid them.
+   */
+  readonly marksShown = computed(() => this.canEdit() && this.overlay.switchMarks());
 
   /**
    * The switch on something, on the face given or on the whole of it, making one first where it

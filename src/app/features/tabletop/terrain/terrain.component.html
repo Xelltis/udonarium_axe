@@ -43,7 +43,7 @@
         <ng-container appReloadNotice />
       }
     }
-    @if (switchLabel(); as label) {
+    @if (switchLabel() || switchNotice(); as label) {
       <div
         class="pointer-events-none"
         data-testid="terrain-switch-label"

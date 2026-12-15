@@ -7,7 +7,8 @@ import {
 } from '@axe/domain/tabletop/board-switch/switch-face';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { PickPoint2, PrismFace } from '@axe/domain/tabletop/pick/pick-geometry';
+import { PickPoint2, PickPrism, PrismFace } from '@axe/domain/tabletop/pick/pick-geometry';
+import { Vec3 } from '@axe/domain/tabletop/surface-space';
 import { isOffTheFloor } from '@axe/domain/tabletop/table-surface';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainTopOutline } from '@axe/domain/tabletop/terrain-slope-surface';
@@ -65,6 +66,63 @@ export function blockSideFacing(
     if (best === null || off < best.off) best = { angle, off };
   }
   return best ? sideAt(best.angle, gridType) : WHOLE_SWITCH_FACE;
+}
+
+/** One face of a block where the block stands, in table pixels. */
+export interface BlockFacePlane {
+  /** The middle of the face: the middle of the top, or of a side half way up it. */
+  readonly middle: Vec3;
+  /** The way the face looks out, a unit long. */
+  readonly outward: Vec3;
+  /** The corners of the face, in order round it. */
+  readonly corners: readonly Vec3[];
+}
+
+/**
+ * Each face of a block where the block stands now, read off the solid it makes there (see
+ * `terrainPickShape`), each named as {@link blockFaceOf} names it: its top, then its sides. A side
+ * runs up to the roof over it, which may rise to a ridge half way along. None for a block standing
+ * anywhere but on the floor, which has no faces.
+ */
+export function blockFacePlanes(
+  terrain: Terrain,
+  gridSize: number,
+  gridType: GridType,
+  solid: PickPrism
+): ReadonlyMap<SwitchFace, BlockFacePlane> {
+  const planes = new Map<SwitchFace, BlockFacePlane>();
+  const outline = solid.outline;
+  if (isOffTheFloor(terrain) || outline.length < 3) return planes;
+  const topAt = (x: number, y: number) => solid.roofAt?.(x, y) ?? solid.top;
+  const x = outline.reduce((sum, point) => sum + point.x, 0) / outline.length;
+  const y = outline.reduce((sum, point) => sum + point.y, 0) / outline.length;
+  planes.set(TOP_SWITCH_FACE, {
+    middle: { x, y, z: topAt(x, y) },
+    outward: { x: 0, y: 0, z: 1 },
+    corners: outline.map((point) => ({ x: point.x, y: point.y, z: topAt(point.x, point.y) })),
+  });
+  const turn = signedAreaOf(outline) > 0 ? 1 : -1;
+  for (let side = 0; side < outline.length; side++) {
+    const face = blockFaceOf(terrain, gridSize, gridType, side);
+    if (face === WHOLE_SWITCH_FACE || planes.has(face)) continue;
+    const a = outline[side];
+    const b = outline[(side + 1) % outline.length];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const ridge = solid.roofAt ? [{ ...mid, z: topAt(mid.x, mid.y) }] : [];
+    planes.set(face, {
+      middle: { ...mid, z: (solid.base + topAt(mid.x, mid.y)) / 2 },
+      outward: { x: (turn * (b.y - a.y)) / length, y: (-turn * (b.x - a.x)) / length, z: 0 },
+      corners: [
+        { x: a.x, y: a.y, z: solid.base },
+        { x: b.x, y: b.y, z: solid.base },
+        { x: b.x, y: b.y, z: topAt(b.x, b.y) },
+        ...ridge,
+        { x: a.x, y: a.y, z: topAt(a.x, a.y) },
+      ],
+    });
+  }
+  return planes;
 }
 
 /**

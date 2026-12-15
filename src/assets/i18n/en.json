@@ -8606,6 +8606,8 @@
       "speechHidden": "Speech bubbles: hidden (click to show)",
       "pieceActionsShown": "Buttons on a piece's detail: shown (click to hide)",
       "pieceActionsHidden": "Buttons on a piece's detail: hidden (click to show)",
+      "switchMarksShown": "Switch marks: shown (click to hide)",
+      "switchMarksHidden": "Switch marks: hidden (click to show)",
       "viewFlat": "Flat view (click for depth)",
       "viewPerspective": "Table in depth (click to flatten)",
       "viewAutoFlat": "View: auto (2D)",

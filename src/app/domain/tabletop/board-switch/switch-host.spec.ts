@@ -11,6 +11,7 @@ import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import {
   canCarrySwitch,
   hostStandsOn,
+  switchHostMiddleOf,
   switchHostNameOf,
   switchHostRect,
   switchHostSaidNameOf,
@@ -62,6 +63,17 @@ describe('what a switch may hang under', () => {
 
     expect(switchHostRect(piece, square)).toEqual({ col: 3, row: 4, width: 2, height: 2 });
     expect(switchHostRect({ location: { x: 260, y: 310 } }, square)).toEqual({ col: 5, row: 6, width: 1, height: 1 });
+  });
+
+  it('finds the middle of a thing over the cells it covers, as far up as it is raised', () => {
+    const mask = GameTableMask.create('霧', 3, 2, 100);
+    mask.location = { name: 'table', x: 100, y: 50 };
+    mask.posZ = 25;
+    const piece = GameCharacter.create('オーガ', 2, '');
+    piece.location = { name: 'table', x: 150, y: 200 };
+
+    expect(switchHostMiddleOf(mask, 50)).toEqual({ x: 175, y: 100, z: 25 });
+    expect(switchHostMiddleOf(piece, 50)).toEqual({ x: 200, y: 250, z: 0 });
   });
 
   it('measures nothing for a thing off the edge of the table', () => {

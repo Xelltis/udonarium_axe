@@ -2,7 +2,9 @@ import { expect, Page, test } from '@playwright/test';
 
 import {
   cellSpot,
+  openSeatDisplay,
   openTableContextMenu,
+  pointerOff,
   putAwayTutorial,
   revealMenuEntry,
   rightClickPiece,
@@ -47,7 +49,7 @@ test.describe('switches', () => {
     await (await revealMenuEntry(page, menu, '地形を作成')).click();
     await expect(page.locator('terrain')).toHaveCount(1, { timeout: 10000 });
     await terrainMenu(page, '固定する');
-    await terrainMenu(page, 'スイッチを設定');
+    await terrainMenu(page, '地形全体にスイッチを設定');
 
     const editor = page.getByTestId('board-switch-editor');
     await expect(editor).toBeVisible();
@@ -82,6 +84,54 @@ test.describe('switches', () => {
     await press(page);
 
     await expect(page.locator('chat-window')).toContainText('ギィ…と蓋が開いた', { timeout: 10000 });
+  });
+
+  test('presses the switch on the face of a block a click lands on, marked for the master alone, and the whole block’s elsewhere', async ({
+    page,
+  }) => {
+    await setUpChest(page, { col: 26, row: 10 });
+    const chest = page.locator('[data-switch-host]');
+    const id = await chest.evaluate((box) => box.closest('[data-object-id]')!.getAttribute('data-object-id')!);
+    const top = (await page.locator(`terrain[data-object-id="${id}"] [data-part="top"]`).boundingBox())!;
+    const onTop = { x: top.x + top.width / 2, y: top.y + top.height / 2 };
+    const onSide = { x: onTop.x, y: top.y + top.height + 6 };
+    await expect
+      .poll(() => page.evaluate(({ x, y }) => window.__axeTable.pickAt(x, y), onSide), {
+        message: 'a point of the page under the crate’s top that lands on its side',
+      })
+      .toBe(id);
+
+    await page.mouse.click(onSide.x, onSide.y, { button: 'right' });
+    await page.locator('context-menu li').filter({ hasText: 'この面にスイッチを設定' }).first().click();
+    const editor = page.getByTestId('board-switch-editor');
+    await editor.getByTestId('board-switch-label').fill('隠し戸');
+    await editor.getByTestId('board-switch-speaker').selectOption('host');
+    await editor.getByTestId('switch-action-add-say').click();
+    await editor.getByTestId('switch-action-text').fill('横板がずれた');
+    await closePanel(page, 'スイッチ - ');
+
+    const marks = page.getByTestId('switch-mark');
+    await expect(marks.filter({ hasText: '宝箱を開ける' })).toBeVisible();
+    await expect(marks.filter({ hasText: /隠し戸（.+の面）/ })).toBeVisible();
+    await (await openSeatDisplay(page)).getByTestId('seat-switch-marks').click();
+    await expect(marks).toHaveCount(0);
+    await (await openSeatDisplay(page)).getByTestId('seat-switch-marks').click();
+    await expect(marks).toHaveCount(2);
+
+    await becomeRole(page, 'PL');
+    await expect(marks).toHaveCount(0);
+    await pointerOff(page);
+    const chat = page.locator('chat-window');
+    await expect(async () => {
+      await page.mouse.click(onSide.x, onSide.y);
+      await expect(chat.getByText('横板がずれた')).toHaveCount(1, { timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+    await expect(chat.getByText('ギィ…と蓋が開いた')).toHaveCount(0);
+    await expect(async () => {
+      await page.mouse.click(onTop.x, onTop.y);
+      await expect(chat.getByText('ギィ…と蓋が開いた')).toHaveCount(1, { timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+    await expect(chat.getByText('横板がずれた')).toHaveCount(1);
   });
 
   test('lets a piece walking the dungeon press the switch ahead, by looking into it with Space and by a click on it in the view', async ({

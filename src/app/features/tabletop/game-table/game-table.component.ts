@@ -93,6 +93,7 @@ import { PeerCursorComponent } from '@axe/features/lobby/peer-cursor/peer-cursor
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ReplayRouteOverlayComponent } from '@axe/features/replay/replay-route-overlay/replay-route-overlay.component';
 import { ArrangePiecesMenuService } from '@axe/features/tabletop/arrange/arrange-pieces-menu.service';
+import { TableSwitchMarksComponent } from '@axe/features/tabletop/board-switch/table-switch-marks.component';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { FloorPictureComponent } from '@axe/features/tabletop/floor-picture/floor-picture.component';
 import { FloorPictureMenuService } from '@axe/features/tabletop/floor-picture/floor-picture-menu.service';
@@ -186,6 +187,7 @@ const GLIDE_DELAY_MS = 50;
     TableAltitudeGuideOverlayComponent,
     TableRulerOverlayComponent,
     TableRulerComponent,
+    TableSwitchMarksComponent,
     TableDropPreviewComponent,
     TableMoveRangeOverlayComponent,
     TableMoveBlockOverlayComponent,
@@ -715,6 +717,9 @@ export class GameTableComponent {
     this.objectChangeService.collectionOf('range')();
     return this.tabletopService.ranges;
   });
+  /** Whether this seat draws the master's marks over what carries a switch; they are not loaded before. */
+  protected readonly marksSwitches = computed(() => this.boardSwitches.marksShown());
+
   /**
    * Whether any ruler is to be read on the table: this seat's own in hand, one another seat is laying,
    * or one left lying on it. The overlay that says what they measure is not loaded before.

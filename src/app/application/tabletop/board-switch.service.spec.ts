@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
+import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { switchesOf, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
@@ -22,6 +24,7 @@ describe('BoardSwitchService', () => {
   });
 
   afterEach(() => {
+    localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
     TestBed.resetTestingModule();
   });
@@ -100,5 +103,17 @@ describe('BoardSwitchService', () => {
 
     expect(held.spent).toBe(true);
     expect(switchOf(wall)).toBe(held);
+  });
+
+  it('marks what carries a switch for the master until the master hides the marks, and never for a player', () => {
+    const overlay = TestBed.inject(PieceOverlayPreferenceService);
+    expect(switches.marksShown()).toBe(true);
+
+    overlay.toggleSwitchMarks();
+    expect(switches.marksShown()).toBe(false);
+
+    overlay.toggleSwitchMarks();
+    master.set(false);
+    expect(switches.marksShown()).toBe(false);
   });
 });

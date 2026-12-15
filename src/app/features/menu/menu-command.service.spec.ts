@@ -20,7 +20,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { FirstPersonSeat } from '@axe/domain/tabletop/first-person/first-person-seats';
 import { defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
-import { MenuCommand, menuCommandOf } from '@axe/domain/ui/menu-command';
+import { isMenuCommandOffered, MenuCommand, menuCommandOf } from '@axe/domain/ui/menu-command';
 import { menuItemsOf, type MenuLayout } from '@axe/domain/ui/menu-layout';
 import { MenuCommandService, MenuGroupView } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -496,6 +496,28 @@ describe('MenuCommandService', () => {
       expect(commands.litOf(names)).toBe(!shown);
       expect(commands.iconOf(names)).toBe(shown ? 'label_off' : 'label');
       commands.run(names);
+    });
+
+    it('switches the master’s marks over what carries a switch, offered to the master alone, among the display settings', () => {
+      seatAs(PeerRole.GameMaster);
+      const overlay = TestBed.inject(PieceOverlayPreferenceService);
+      const marks = commandOf('switchMarks');
+      const seat = { editsBoard: true, makes: true, calls: false };
+
+      expect(isMenuCommandOffered(marks, { ...seat, role: PeerRole.GameMaster })).toBe(true);
+      expect(isMenuCommandOffered(marks, { ...seat, role: PeerRole.Player })).toBe(false);
+      expect(menuItemsOf(defaultMenuLayout('fab')).map((held) => held.command)).toContain('switchMarks');
+      expect(commands.labelKeyOf(marks)).toBe('app.fab.switchMarksShown');
+      expect(commands.iconOf(marks)).toBe('touch_app');
+
+      commands.run(marks);
+
+      expect(overlay.switchMarks()).toBe(false);
+      expect(commands.litOf(marks)).toBe(false);
+      expect(commands.labelKeyOf(marks)).toBe('app.fab.switchMarksHidden');
+      expect(commands.iconOf(marks)).toBe('do_not_touch');
+      commands.run(marks);
+      localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
     });
 
     it('switches whether the view goes where the game master calls it, for anybody, beside the turn’s, writing it down', () => {

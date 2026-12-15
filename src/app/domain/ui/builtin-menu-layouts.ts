@@ -101,6 +101,7 @@ const FAB: MenuLayout = {
       'turnFocus',
       'viewGather',
       'pieceActions',
+      'switchMarks',
       'toolbarFollowsTurn',
       'renderLite',
       'tableQuality',
