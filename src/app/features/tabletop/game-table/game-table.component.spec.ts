@@ -29,7 +29,10 @@ import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { PLAIN_TOP_DOWN_LOOK } from '@axe/domain/tabletop/top-down-look';
 import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
@@ -110,6 +113,51 @@ describe('GameTableComponent', () => {
       expect(overlay()).not.toBeNull();
     } finally {
       targeting.cancel();
+    }
+  });
+
+  it('leaves the overlay of ground that goes off out until the table in view has some, and puts it in when it does', async () => {
+    const table = new GameTable();
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    fixture.detectChanges();
+    const overlay = () => (fixture.nativeElement as HTMLElement).querySelector('table-trigger-overlay');
+    try {
+      await fixture.whenStable();
+      expect(overlay()).toBeNull();
+
+      const trigger = new TableTrigger();
+      trigger.initialize();
+      table.appendChild(trigger);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(overlay()).not.toBeNull();
+    } finally {
+      table.destroy();
+    }
+  });
+
+  it('leaves the guide of a piece held off the ground out until one that may be lifted is in hand, and puts it in then', async () => {
+    fixture.detectChanges();
+    const overlay = () => (fixture.nativeElement as HTMLElement).querySelector('table-altitude-guide-overlay');
+    const held = TestBed.inject(HeldPieceService);
+    const piece = { identifier: 'piece', x: 0, y: 0, widthPx: 50, heightPx: 50, altitude: 0, gridSize: 50 };
+    try {
+      held.take({ ...piece, liftable: false });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(overlay()).toBeNull();
+
+      held.take({ ...piece, liftable: true });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(overlay()).not.toBeNull();
+    } finally {
+      held.letGo();
     }
   });
 
