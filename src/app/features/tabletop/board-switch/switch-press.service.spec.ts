@@ -97,7 +97,7 @@ describe('SwitchPressService', () => {
     return hero;
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     PeerCursor.createMyCursor().role = PeerRole.Player;
     table = new GameTable();
@@ -107,6 +107,7 @@ describe('SwitchPressService', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     presses = TestBed.inject(SwitchPressService);
+    await presses.fetchRunAhead();
     macro = TestBed.inject(CharacterMacroService);
     said = [];
     vi.spyOn(macro, 'currentTab').mockReturnValue(tab);
