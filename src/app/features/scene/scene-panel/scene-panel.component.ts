@@ -37,6 +37,7 @@ export const SCENE_PART_ICONS: Readonly<Record<BoardScenePart, string>> = {
   weather: 'cloud',
   darkness: 'bedtime',
   fog: 'blur_on',
+  cast: 'groups',
   bgm: 'music_note',
   bgs: 'graphic_eq',
   voiceSpace: 'surround_sound',

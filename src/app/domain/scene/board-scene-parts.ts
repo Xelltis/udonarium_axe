@@ -2,6 +2,7 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ambienceDensityOf } from '@axe/domain/effect/ambience/ambience-kind';
 import { parseCutInIdentifiers } from '@axe/domain/media/table-cut-in';
 import { type BoardScene } from '@axe/domain/scene/board-scene';
+import { sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { FilterType, type GameTable } from '@axe/domain/tabletop/game-table';
 import { foregroundFitOf, foregroundOpacityOf } from '@axe/domain/tabletop/table-foreground';
 import { TableSkyKind, tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
@@ -24,6 +25,7 @@ export const BOARD_SCENE_PARTS = [
   'weather',
   'darkness',
   'fog',
+  'cast',
   'bgm',
   'bgs',
   'voiceSpace',
@@ -56,6 +58,8 @@ export const BOARD_SCENE_FIELDS = [
   'weather',
   'darkness',
   'fog',
+  'castMembers',
+  'castKeeps',
   'bgm',
   'bgmIdentifier',
   'bgmPlaylistIdentifier',
@@ -91,6 +95,7 @@ export const BOARD_SCENE_PART_FIELDS: Readonly<Record<BoardScenePart, readonly (
   weather: ['weather'],
   darkness: ['darkness'],
   fog: ['fog'],
+  cast: ['castMembers', 'castKeeps'],
   bgm: ['bgm', 'bgmIdentifier', 'bgmPlaylistIdentifier', 'bgmPlaylistName'],
   bgs: ['bgs', 'bgsIdentifiers'],
   voiceSpace: ['voiceSpace'],
@@ -289,6 +294,7 @@ export function scenePartsOf(scene: BoardSceneFields): BoardScenePart[] {
     weather: sceneWeatherOf(scene.weather) !== null,
     darkness: sceneToggleOf(scene.darkness) !== undefined,
     fog: sceneToggleOf(scene.fog) !== undefined,
+    cast: sceneCastOf(scene.castMembers) !== null,
     bgm: SCENE_BGM_MODES.includes(text(scene.bgm)),
     bgs: sceneBgsOf(scene) !== null,
     voiceSpace: sceneVoiceSpaceOf(scene.voiceSpace) !== null,

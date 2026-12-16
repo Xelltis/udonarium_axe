@@ -49,6 +49,9 @@ import { Config } from '@axe/domain/peer/config';
 import { CONFIG_RULE_ANSWERS } from '@axe/domain/peer/config-rule-answers';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { Room } from '@axe/domain/peer/room';
+import { BoardScene } from '@axe/domain/scene/board-scene';
+import { piecesByKey, sceneCastOf } from '@axe/domain/scene/scene-cast';
+import { castPlaceOf, isMastersBench } from '@axe/domain/tabletop/cast-place/cast-place';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -67,6 +70,7 @@ import {
   TOP_DOWN_ADVICE_ATTRIBUTE,
   topDownAdviceOf,
 } from '@axe/domain/tabletop/top-down-look';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
 import { PLAIN_VOICE, readBoundVoice, writeBoundVoice } from '@axe/domain/voice/voice-effect';
 import { savedAttributes } from '@axe/testing/saved-attributes';
@@ -434,6 +438,144 @@ describe('save and load round trip', () => {
       piece.apply({ ...context, syncData: { ...context.syncData, attributes: withoutMark } });
 
       expect(piece.holdsHand).toBe(false);
+    });
+  });
+
+  describe('a place for characters and the scenes that name them', () => {
+    afterEach(() => {
+      for (const scene of BoardScene.all()) scene.destroy();
+      for (const table of store.getObjects<GameTable>(GameTable)) table.destroy();
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    function loadRoom(inner: string): void {
+      const reloadCheck = new ReloadCheck('ReloadCheck');
+      reloadCheck.initialize();
+      reloadCheck.reloadCheckStart(false);
+      serializer.parseXml(`<room>${inner}</room>`);
+    }
+
+    function saved(): string {
+      return new Room().innerXml();
+    }
+
+    function goblin(x: number, key: string): GameCharacter {
+      const piece = GameCharacter.create('ゴブリン', 1, '');
+      piece.location = { name: 'table', x, y: 0 };
+      piece.sceneKey = key;
+      return piece;
+    }
+
+    function tableWithBench(): { table: GameTable; bench: WhiteBoard } {
+      const table = new GameTable();
+      table.name = '村';
+      table.initialize();
+      const bench = WhiteBoard.create('控え', 12, 1, 1);
+      bench.place = 'bench';
+      bench.benchSeenBy = 'gm';
+      bench.benchRows = '2';
+      table.appendChild(bench);
+      return { table, bench };
+    }
+
+    it('brings a piece on a board back still standing on it, the room read in twice alike', () => {
+      const { bench } = tableWithBench();
+      goblin(0, 'a').location = { name: 'table', x: 50, y: 0, surface: bench.identifier };
+
+      for (let read = 0; read < 2; read++) {
+        loadRoom(saved());
+
+        const [back] = store.getObjects<WhiteBoard>(WhiteBoard);
+        const [piece] = store.getObjects<GameCharacter>(GameCharacter);
+        expect(back.identifier).toBe(bench.identifier);
+        expect([back.place, back.benchSeenBy, back.benchRows]).toEqual(['bench', 'gm', '2']);
+        expect(piece.location.surface).toBe(back.identifier);
+      }
+    });
+
+    it('names three goblins of one name apart after the room is read back', () => {
+      goblin(0, 'first');
+      goblin(50, 'second');
+      goblin(100, 'third');
+      const scene = new BoardScene('raid');
+      scene.castMembers = '[{"k":"first","x":4,"y":4},{"k":"third","x":6,"y":4}]';
+      scene.castKeeps = 'true';
+      scene.initialize();
+
+      loadRoom(saved());
+
+      const named = piecesByKey(store.getObjects<GameCharacter>(GameCharacter));
+      const [back] = BoardScene.all();
+      expect(back.castKeeps).toBe('true');
+      expect(sceneCastOf(back.castMembers)!.map(({ key }) => named.get(key)!.location.x)).toEqual([0, 100]);
+      expect(named.get('second')!.location.x).toBe(50);
+    });
+
+    it('has a copy of a piece go by no mark, and a copy of a board by an identifier of its own', () => {
+      const original = goblin(0, 'mark');
+      const { bench } = tableWithBench();
+      const pieceCopy = new GameCharacter();
+      const boardCopy = new WhiteBoard();
+
+      pieceCopy.parseAttributes(savedAttributes(original.toAttributes()));
+      boardCopy.parseAttributes(savedAttributes(bench.toAttributes()));
+
+      expect([pieceCopy.sceneKey, original.sceneKey]).toEqual(['', 'mark']);
+      expect(boardCopy.identifier).not.toBe(bench.identifier);
+      expect(castPlaceOf(boardCopy)).toBe('bench');
+    });
+
+    it('keeps the mark of a piece brought back after it was taken away, for the scenes to find it by again', () => {
+      const gone = goblin(0, 'mark');
+      const attributes = gone.toAttributes();
+      gone.destroy();
+      const back = new GameCharacter();
+
+      back.parseAttributes(savedAttributes(attributes));
+
+      expect(back.sceneKey).toBe('mark');
+    });
+
+    it('reads a room saved before there were such places as boards like any other, pieces no scene names and scenes that move nobody', () => {
+      loadRoom(
+        '<game-table name="村"><white-board isLock="false" rotate="0" pitch="90"></white-board></game-table>' +
+          '<character isNpc="true"></character><board-scene identifier="day" name="昼"></board-scene>'
+      );
+
+      const [board] = store.getObjects<WhiteBoard>(WhiteBoard);
+      const [piece] = store.getObjects<GameCharacter>(GameCharacter);
+      const [scene] = BoardScene.all();
+      expect([castPlaceOf(board), board.pitch]).toEqual([null, 90]);
+      expect(piece.sceneKey).toBe('');
+      expect(sceneCastOf(scene.castMembers)).toBeNull();
+    });
+
+    it('keeps what a later version wrote of a scene, a board and a piece, for a version that knows nothing of it to write back', () => {
+      loadRoom(
+        '<game-table name="村"><white-board laterField="kept"></white-board></game-table>' +
+          '<character laterField="kept"></character><board-scene identifier="day" laterField="kept"></board-scene>'
+      );
+
+      const written = saved();
+
+      for (const kind of ['white-board', 'character', 'board-scene']) {
+        expect(written).toMatch(new RegExp(`<${kind} [^>]*laterField="kept"`));
+      }
+    });
+
+    it('reads the fields an older seat sends without them as saying nothing', () => {
+      const { bench } = tableWithBench();
+      const context = bench.toContext();
+      const {
+        place: _place,
+        benchSeenBy: _seenBy,
+        ...older
+      } = context.syncData['attributes'] as Record<string, unknown>;
+
+      bench.apply({ ...context, syncData: { ...context.syncData, attributes: older } });
+
+      expect([castPlaceOf(bench), isMastersBench(bench)]).toEqual([null, false]);
     });
   });
 

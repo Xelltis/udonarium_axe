@@ -42,6 +42,17 @@ export class WhiteBoard extends TabletopObject {
    * on it a week ago can be rubbed out rather than painted over.
    */
   @SyncVar() scene: string = '';
+  /**
+   * What the board is set out for, as `castPlaceOf` reads it: `bench` where the characters not in the
+   * scene wait, `stage` where those in it stand, or empty for a board like any other.
+   */
+  @SyncVar() place: string = '';
+  /** On a bench, whom it takes in, as `benchTakesOf` reads it: `pc`, `npc`, or empty for anybody. */
+  @SyncVar() benchTakes: string = '';
+  /** On a bench, `gm` where only the game master sees it and who waits on it; empty for everybody. */
+  @SyncVar() benchSeenBy: string = '';
+  /** On a bench, how many rows deep it is while nobody stands past them, written as text; empty for one. */
+  @SyncVar() benchRows: string = '';
 
   /**
    * The pictures stuck onto the board, which have to travel with it when it is saved.

@@ -57,6 +57,11 @@ export class BoardScene extends GameObject {
   /** `on` or `off`. */
   @SyncVar() fog = '';
 
+  /** The characters in the scene and where each stands, as `sceneCastOf` reads them; `[]` for nobody. */
+  @SyncVar() castMembers = '';
+  /** `true` to have the scene take its characters down again as another scene is put on after it. */
+  @SyncVar() castKeeps = '';
+
   /** `stop`, `track` (playing {@link bgmIdentifier}) or `playlist` (playing the playlist named below). */
   @SyncVar() bgm = '';
   @SyncVar() bgmIdentifier = '';

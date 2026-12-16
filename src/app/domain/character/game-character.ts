@@ -73,6 +73,11 @@ function middleOffsetPx(piece: GameCharacter, cellPx: number): number {
   return ((size > 0 ? size : 0) * cellPx) / 2;
 }
 
+/** Whether a piece in the room goes by a mark scenes name one by. */
+function isSceneKeyTaken(key: string): boolean {
+  return ObjectStore.instance.getObjects(GameCharacter).some((piece) => piece.sceneKey === key);
+}
+
 /** Stands a part on its body, middle on middle, as a move of the body stands its parts. */
 function standOnBody(part: GameCharacter, body: GameCharacter): void {
   const cellPx = viewedCellPx();
@@ -134,6 +139,11 @@ export class GameCharacter extends OwnedTabletopObject {
    * (`hand:@<identifier>`); empty otherwise, as on a piece saved before there were such hands.
    */
   @SyncVar() handHeld: string = '';
+  /**
+   * The mark the scenes name the piece by, given it as a scene first takes it down; empty before that.
+   * It goes with the piece through a save, as its identifier does not, and no copy of the piece has it.
+   */
+  @SyncVar() sceneKey: string = '';
   /** `1` while the piece is down and cannot act, which keeps it out of every zone; empty otherwise. */
   @SyncVar() downed: string = '';
   /** `1` while the piece is held fast where it stands and cannot move; empty otherwise. */
@@ -573,11 +583,13 @@ export class GameCharacter extends OwnedTabletopObject {
    * Reads the piece back from a file. One saved holding a hand takes up the identifier written with
    * it, as a room read back brings it, unless something here goes by it already or it was taken away
    * here: then it is a piece of its own, a copy or one brought in again beside itself, and holds no
-   * hand. The identifier of a piece that holds none is not read.
+   * hand. The identifier of a piece that holds none is not read. Nor does a piece keep the mark scenes
+   * name one by where another here has it, as the one it is a copy of does.
    */
   override parseAttributes(attributes: SavedAttributes): void {
     super.parseAttributes(attributes);
     const persisted = takePersistedIdentifierOut(this.attributes);
+    if (this.sceneKey && isSceneKeyTaken(this.sceneKey)) this.attributes['sceneKey'] = '';
     if (!this.holdsHand) return;
     if (!takeUpPersistedIdentifier(this, persisted, { whenTaken: 'copy' })) this.attributes['handHeld'] = '';
   }
