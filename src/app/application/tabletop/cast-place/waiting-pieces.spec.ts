@@ -1,10 +1,16 @@
 import { TestBed } from '@angular/core/testing';
+import { BattleLaunchService } from '@axe/application/battle/battle-launch.service';
+import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
+import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
+import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CONCEALED_LOCATION, waitsOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -78,6 +84,51 @@ describe('a piece waiting on a bench', () => {
 
     expect(waits.location).toEqual({ name: 'table', x: CAST_CELL, y: 21 * CAST_CELL });
     expect(hidden.location).toEqual({ name: CONCEALED_LOCATION, x: 0, y: 21 * CAST_CELL });
+  });
+
+  it('takes no turn, and takes its place in the round again as it comes into the scene', () => {
+    const bench = room.place('bench', 0, 21, 6);
+    const [stands, waits] = [room.piece('stands', 3, 3), room.piece('waits', 0, 21, 1, bench)];
+    const taking = () => {
+      TestBed.tick();
+      return new Set(TestBed.inject(TurnOrderService).orderedCharacters());
+    };
+    expect(taking()).toEqual(new Set([stands]));
+
+    waits.location = { name: 'table', x: 4 * CAST_CELL, y: 3 * CAST_CELL };
+    TestBed.inject(ObjectChangeService).notifyChanged(waits.identifier);
+
+    expect(taking()).toEqual(new Set([stands, waits]));
+  });
+
+  it('stands in no lineup of the fight', () => {
+    const bench = room.place('bench', 0, 21, 6);
+    const [stands, waits] = [room.piece('stands', 3, 3), room.piece('waits', 0, 21, 1, bench)];
+    stands.battleSide = 'left';
+    waits.battleSide = 'right';
+
+    const lineup = TestBed.inject(BattleLaunchService).lineup();
+
+    expect(lineup.map(({ identifier }) => identifier)).toEqual([stands.identifier]);
+  });
+
+  it('takes no aim and no effect', () => {
+    const bench = room.place('bench', 0, 21, 6);
+    const [stands, waits] = [room.piece('stands', 3, 3), room.piece('waits', 0, 21, 1, bench)];
+    const targets = TestBed.inject(PieceTargetService);
+    targets.toggle(stands);
+    targets.toggle(waits);
+    expect([stands.targeted, waits.targeted]).toEqual([true, false]);
+
+    const preset = new EffectPreset();
+    preset.initialize();
+    const casting = TestBed.inject(EffectTargetingService);
+    casting.begin(preset);
+    const picks = [casting.canPick(stands.identifier), casting.canPick(waits.identifier)];
+    casting.cancel();
+    preset.destroy();
+
+    expect(picks).toEqual([true, false]);
   });
 
   describe('on a bench only the master sees', () => {

@@ -17,7 +17,6 @@ import { effectAreaTargets } from '@axe/domain/effect/effect-area';
 import { EffectCast } from '@axe/domain/effect/effect-cast';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { effectPickOrder, toggleEffectPick } from '@axe/domain/effect/effect-target-picks';
-import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 
 /** No piece picked. */
 const NO_PICKS: ReadonlyMap<string, number> = new Map();
@@ -513,10 +512,7 @@ export class EffectTargetingService {
     const candidates = this.tabletopService.characters
       .filter(
         (character) =>
-          character.isVisibleOnTable &&
-          benchIdOf(character) === '' &&
-          character.offField !== '1' &&
-          !this.isCasterKeptOut(character.identifier)
+          character.isOutInPlay && character.offField !== '1' && !this.isCasterKeptOut(character.identifier)
       )
       .map((character) => ({
         identifier: character.identifier,
@@ -560,7 +556,7 @@ export class EffectTargetingService {
   private characterOf(identifier: string): GameCharacter | null {
     if (identifier.length < 1) return null;
     const character = this.objectStore.get<GameCharacter>(identifier);
-    if (!(character instanceof GameCharacter) || !character.isVisibleOnTable) return null;
+    if (!(character instanceof GameCharacter) || !character.isOutInPlay) return null;
     return character;
   }
 }

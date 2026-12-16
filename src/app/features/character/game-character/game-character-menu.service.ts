@@ -54,6 +54,7 @@ import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { ASKED_ROLES } from '@axe/domain/tabletop/model-asked-roles';
 import { multiAngleFontScaleFactor } from '@axe/domain/tabletop/multi-angle-font-scale';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
+import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 import { buildConditionContextMenu } from '@axe/features/character/game-character/condition-context-menu';
 import {
   buildGameCharacterContextMenuModel,
@@ -233,7 +234,7 @@ export class GameCharacterMenuService {
           ? (shown) => this.resourceSliders.setAll(char, shown)
           : undefined,
         onPlanMove: this.mayPlanMove(char) ? () => void this.movePlan.begin(char) : undefined,
-        onToggleTarget: () => this.pieceTarget.toggle(char),
+        onToggleTarget: this.aimOf(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
         onViewFirstPerson: this.firstPerson.canLookOutOf(char)
           ? () => this.firstPerson.enterSeat(char.identifier)
@@ -358,7 +359,7 @@ export class GameCharacterMenuService {
       {
         onShowDetail: () => this.showDetail(char),
         onShowMemo: () => this.showMemo(char),
-        onToggleTarget: () => this.pieceTarget.toggle(char),
+        onToggleTarget: this.aimOf(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
         onViewFirstPerson: this.firstPerson.canLookOutOf(char)
           ? () => this.firstPerson.enterSeat(char.identifier)
@@ -381,12 +382,17 @@ export class GameCharacterMenuService {
     return buildUnviewableCharacterContextMenuModel(
       char,
       {
-        onToggleTarget: () => this.pieceTarget.toggle(char),
+        onToggleTarget: this.aimOf(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
       },
       this.translateFn,
       this.switchMenus.entriesFor(char)
     );
+  }
+
+  /** What aims at a piece or takes the aim off it, or undefined for one waiting on a bench, which takes none. */
+  private aimOf(char: GameCharacter): (() => void) | undefined {
+    return benchIdOf(char) === '' ? () => this.pieceTarget.toggle(char) : undefined;
   }
 
   /** A piece's name as the reader may be told it: one whose name is kept from them goes unnamed. */

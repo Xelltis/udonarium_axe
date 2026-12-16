@@ -206,11 +206,11 @@ export function buildUnviewableCharacterContextMenu(
   callbacks: Pick<GameCharacterContextMenuCallbacks, 'onToggleTarget' | 'onClearTargets'>,
   t: TranslateFn
 ): ContextMenuAction[] {
+  const aim = callbacks.onToggleTarget;
   return [
-    {
-      name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'),
-      action: () => callbacks.onToggleTarget?.(),
-    },
+    ...(aim
+      ? [{ name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'), action: () => aim() }]
+      : []),
     ...(callbacks.onClearTargets
       ? [{ name: t('feature.character.contextMenu.clearTargets'), action: () => callbacks.onClearTargets?.() }]
       : []),

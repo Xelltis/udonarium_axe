@@ -13,8 +13,8 @@ export interface ReadOnlyCharacterContextMenuCallbacks {
   readonly onShowDetail: () => void;
   /** Opens the memo kept with the piece, to be read. Left out where it is not offered. */
   readonly onShowMemo?: () => void;
-  /** Aims at the piece, or stops aiming at it. */
-  readonly onToggleTarget: () => void;
+  /** Aims at the piece, or stops aiming at it. Left out where it takes no aim. */
+  readonly onToggleTarget?: () => void;
   /** Stops aiming at everything. Left out where nothing is aimed at. */
   readonly onClearTargets?: () => void;
   /** Looks out of the piece in first person. Left out where it may not be looked out of. */
@@ -69,11 +69,11 @@ export function buildReadOnlyCharacterContextMenuModel(
     ...entry('stopFollowing', callbacks.onStopFollowing),
     ...entry('measureFrom', callbacks.onMeasureFrom),
   ];
+  const aim = callbacks.onToggleTarget;
   const aiming: ContextMenuAction[] = [
-    {
-      name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'),
-      action: () => callbacks.onToggleTarget(),
-    },
+    ...(aim
+      ? [{ name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'), action: () => aim() }]
+      : []),
     ...entry('clearTargets', callbacks.onClearTargets),
   ];
   const radialGroups: ContextMenuRadialGroup[] = [

@@ -133,14 +133,15 @@ export class BattleCutInPanelComponent {
   readonly noBout = signal(false);
 
   /**
-   * The pieces out on the table. Every piece is followed rather than those out now, since one
-   * brought back from the graveyard changes where it stands but not how many pieces there are.
+   * The pieces out on the table, not waiting on a bench. Every piece is followed rather than those out
+   * now, since one brought back from the graveyard changes where it stands but not how many pieces there
+   * are.
    */
   private readonly pieces = computed<GameCharacter[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     return this.objectStore.getObjects<GameCharacter>(GameCharacter).filter((character) => {
       this.objectChange.versionOf(character.identifier)();
-      return character.isVisibleOnTable;
+      return character.isOutInPlay;
     });
   });
 

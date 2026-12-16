@@ -28,6 +28,7 @@ import { knowsOfOutOfSight, waitsOutOfSight } from '@axe/domain/tabletop/board-s
 import { mySightSeat } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
 import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
+import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 import { moveToBottommost, moveToTopmost } from '@axe/domain/tabletop/tabletop-object-util';
 import {
   asVisionShape,
@@ -520,6 +521,11 @@ export class GameCharacter extends OwnedTabletopObject {
    */
   get isSetOut(): boolean {
     return this.isVisibleOnTable || waitsOutOfSight(this);
+  }
+
+  /** Whether the piece is out on the table to be played with, neither put away nor waiting on a bench beside it. */
+  get isOutInPlay(): boolean {
+    return this.isVisibleOnTable && benchIdOf(this) === '';
   }
 
   /**

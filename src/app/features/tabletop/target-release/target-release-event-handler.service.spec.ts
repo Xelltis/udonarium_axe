@@ -110,6 +110,22 @@ describe('TargetReleaseEventHandlerService', () => {
     expect(enemy.targeted).toBe(false);
   });
 
+  it('takes the aim off a piece sent back to a bench, the game master’s as well', async () => {
+    makeMyCursor('gm', PeerRole.GameMaster);
+    await start();
+    targets.toggle(enemy);
+    await settle();
+    expect(enemy.targeted).toBe(true);
+
+    enemy.location = { name: 'table', x: 0, y: 1050, bench: 'bench-1' };
+    await changed(enemy);
+    expect(enemy.targeted).toBe(false);
+
+    enemy.location = { name: 'table', x: 250, y: 500 };
+    await changed(enemy);
+    expect(enemy.targeted).toBe(false);
+  });
+
   it('says the aim was taken off, so the marks and the lists are read again', async () => {
     makeMyCursor('p1', PeerRole.Player);
     await start();
