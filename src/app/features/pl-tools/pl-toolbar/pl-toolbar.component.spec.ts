@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
@@ -101,11 +103,36 @@ describe('PlToolbarComponent', () => {
 
     fixture.nativeElement.querySelector('[data-testid="toolbar-scene-prepare"]').click();
     fixture.detectChanges();
-    expect(names()).toEqual(['所有キャラクター一覧', 'コマを作る', 'キャラ取り込み', 'マイダイス', '画像']);
+    expect(names()).toEqual([
+      '所有キャラクター一覧',
+      'コマを作る',
+      'キャラ取り込み',
+      'マイダイス',
+      '画像',
+      '元に戻す',
+      'やり直す',
+    ]);
 
     scenes.choose('all');
     fixture.detectChanges();
     expect(names()).toEqual([]);
+  });
+
+  it('lets nothing be taken back while nothing was done, and takes it back once something was', () => {
+    const next = signal<string | null>(null);
+    const undo = vi.fn();
+    Object.assign(TestBed.inject(TableHistoryService), { nextUndo: next, undo });
+    setRole(PeerRole.Player);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('[data-testid="table-undo"]') as HTMLButtonElement;
+
+    button.click();
+    expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual(['true', 0]);
+
+    next.set('「ゴブリン」の移動');
+    fixture.detectChanges();
+    button.click();
+    expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual([null, 1]);
   });
 
   it('opens the list of the characters you own', async () => {

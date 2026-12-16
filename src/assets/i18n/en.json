@@ -2662,7 +2662,9 @@
           "disclosure": "Switch who the picked pieces are disclosed to (GM only ⇔ everyone)",
           "ruler": "Take up or put away the ruler",
           "enter": "Confirm the targets picked for an effect",
-          "escape": "Stop picking targets, or drop the selection"
+          "escape": "Stop picking targets, or drop the selection",
+          "undo": "Undo what you did",
+          "redo": "Redo what you undid"
         },
         "selection": {
           "add": "Add a piece to the selection, or take it out",
@@ -4510,7 +4512,9 @@
         "kind_bgm": "BGM playback settings",
         "kindHint_bgm": "Turning shuffle and repeat on and off",
         "kind_room": "Connection and room upkeep",
-        "kindHint_room": "Reconnecting, a role change refused, a full sync, a room imported"
+        "kindHint_room": "Reconnecting, a role change refused, a full sync, a room imported",
+        "kind_undo": "Undone actions",
+        "kindHint_undo": "Putting values on a sheet back, and redoing them"
       },
       "stampUse_line": "Stamps as lines",
       "stampUse_reaction": "Reactions",
@@ -7417,7 +7421,10 @@
         "effect-field": "Placed field",
         "light-source": "Light",
         "white-board": "Whiteboard",
-        "table-ambience": "Ambience"
+        "table-ambience": "Ambience",
+        "table-scratch-mask": "Scratch mask",
+        "party": "Party",
+        "game-table": "Table"
       },
       "spawnCount": "Count",
       "spawnPlace": {
@@ -8818,6 +8825,11 @@
           "summary": "Loads the zip of a room written out from Ccfolia and sets its board up again.",
           "way": "Drop the zip on the table, or choose it with “Load ZIP” under “Save & load”.",
           "keywords": "ccfolia import migrate room"
+        },
+        "undo": {
+          "name": "Undo and redo",
+          "summary": "Takes back what you did on the table, newest first, up to 50 steps.",
+          "keywords": "undo redo take back mistake revert"
         }
       }
     },
@@ -8856,6 +8868,46 @@
       "seenBy": {
         "everyone": "Everyone",
         "master": "GM only"
+      }
+    },
+    "history": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "undoWhat": "Undo: {{what}}",
+      "redoWhat": "Redo: {{what}}",
+      "nothingTo_undo": "Nothing to undo",
+      "nothingTo_redo": "Nothing to redo",
+      "deleted": "Deleted {{target}}",
+      "done_undo": "Undid {{what}}",
+      "done_redo": "Redid {{what}}",
+      "partly_undo": "Undid {{what}} ({{left}} changed since then left as is)",
+      "partly_redo": "Redid {{what}} ({{left}} changed since then left as is)",
+      "left_undo": "Did not undo {{what}}: it has changed since",
+      "left_redo": "Did not redo {{what}}: it has changed since",
+      "withheld": "Cannot undo {{what}}: its hidden contents never reached this screen",
+      "target": {
+        "one": "“{{name}}”",
+        "several": "“{{name}}” and {{others}} more",
+        "table": "the table"
+      },
+      "what": {
+        "move": "moving {{target}}",
+        "turn": "turning {{target}}",
+        "place": "adding {{target}}",
+        "stow": "putting {{target}} away",
+        "delete": "deleting {{target}}",
+        "card": "handling {{target}}",
+        "value": "the values of {{target}}",
+        "number": "{{name}} of {{target}} ({{before}} → {{after}})",
+        "buff": "the buffs of {{target}}",
+        "change": "the settings of {{target}}",
+        "ground": "the ground of {{target}}"
+      },
+      "notice": {
+        "number_undo": "{{who}} undid a change to {{element}} of {{name}} ({{before}} → {{after}})",
+        "number_redo": "{{who}} redid a change to {{element}} of {{name}} ({{before}} → {{after}})",
+        "values_undo": "{{who}} undid changes to the values of {{name}}",
+        "values_redo": "{{who}} redid changes to the values of {{name}}"
       }
     }
   },

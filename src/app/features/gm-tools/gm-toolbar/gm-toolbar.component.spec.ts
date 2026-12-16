@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
@@ -126,6 +128,23 @@ describe('GmToolbarComponent', () => {
       TestBed.inject(RulerService).inHand.set(false);
       vi.restoreAllMocks();
     }
+  });
+
+  it('lets nothing be taken back while nothing was done, and takes it back once something was', () => {
+    PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+    const next = signal<string | null>(null);
+    const undo = vi.fn();
+    Object.assign(TestBed.inject(TableHistoryService), { nextUndo: next, undo });
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('[data-testid="table-undo"]') as HTMLButtonElement;
+
+    button.click();
+    expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual(['true', 0]);
+
+    next.set('「ゴブリン」の移動');
+    fixture.detectChanges();
+    button.click();
+    expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual([null, 1]);
   });
 
   it('draws what a small menu holds rather than falling over it', async () => {

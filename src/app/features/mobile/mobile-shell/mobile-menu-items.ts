@@ -41,7 +41,8 @@ export const MOBILE_FOOTER_COMMANDS: readonly string[] = [
 /**
  * What the small screen's menu offered before it was drawn from the menus of the wide screen, by
  * command. Whatever of it this seat's menus do not hold is still offered, under a heading of its
- * own, so that arranging a menu on a wide screen never takes anything out of reach on a small one.
+ * own, so that arranging a menu on a wide screen never takes anything out of reach on a small one; and
+ * so are the steps back and forward through what was done, which have keys on a wide screen alone.
  */
 export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'featureGuide',
@@ -69,6 +70,8 @@ export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'replay',
   'visualNovel',
   'handRail',
+  'undo',
+  'redo',
   'zipLoad',
   'save',
 ];

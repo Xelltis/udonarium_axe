@@ -1,4 +1,5 @@
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { GameObject } from '@axe/core/sync/game-object';
 import { debounce } from '@axe/core/util/debounce';
 import { MapScene } from '@axe/domain/map-editor/scene';
 import { serializeScene } from '@axe/domain/map-editor/serialize';
@@ -47,8 +48,10 @@ export class BoardKeeper {
   writeScene(): void {
     const board = this.host.board();
     if (!board) return;
-    board.scene = serializeScene(this.host.scene());
-    board.update();
+    GameObject.unwatched(() => {
+      board.scene = serializeScene(this.host.scene());
+      board.update();
+    });
   }
 
   /**
@@ -63,7 +66,7 @@ export class BoardKeeper {
     const board = this.host.board();
     const canvas = this.host.canvas();
     if (!board || !canvas) return;
-    board.scene = serializeScene(this.host.scene());
+    GameObject.unwatched(() => (board.scene = serializeScene(this.host.scene())));
 
     await this.host.drawBare();
     const blob = await new Promise<Blob | null>((resolve) => {
@@ -84,8 +87,10 @@ export class BoardKeeper {
     }
     const element = board.imageDataElement?.getFirstElementByName('imageIdentifier');
     const worn = element?.value;
-    if (element) element.value = file.identifier;
-    board.update();
+    GameObject.unwatched(() => {
+      if (element) element.value = file.identifier;
+      board.update();
+    });
     if (typeof worn === 'string' && worn && worn !== file.identifier) this.images.delete(worn);
     this.host.redraw();
   }

@@ -341,22 +341,27 @@ export class FunctionalPaintService {
     return TableSelecter.instance;
   }
 
-  /** Lays what was painted on the table, making and unmaking only the blocks the plan names. */
+  /**
+   * Lays what was painted on the table, making and unmaking only the blocks the plan names. It is not
+   * taken back as a hand's doing is: the editor lays it again as it was painted before.
+   */
   apply(plan: FunctionPaintPlan): boolean {
     const table = this.tableSelecter.viewTable;
     if (!table) return false;
     if (table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return false;
     const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
 
-    GameObject.batch(() => {
-      this.closeCells(table, grid, plan.blocked);
-      this.layTerrain(table, grid, plan);
-      this.layMasks(table, grid, plan);
-      this.layTriggers(table, plan);
-      this.layMoveCosts(table, plan);
-      this.layAmbiences(table, grid, plan);
-      this.layGround(table, plan);
-    });
+    GameObject.unwatched(() =>
+      GameObject.batch(() => {
+        this.closeCells(table, grid, plan.blocked);
+        this.layTerrain(table, grid, plan);
+        this.layMasks(table, grid, plan);
+        this.layTriggers(table, plan);
+        this.layMoveCosts(table, plan);
+        this.layAmbiences(table, grid, plan);
+        this.layGround(table, plan);
+      })
+    );
     return true;
   }
 

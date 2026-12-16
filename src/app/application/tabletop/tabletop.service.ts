@@ -4,10 +4,12 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
+import type { XmlLoadedEvent } from '@axe/core/event/domain-events';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { generateUuid } from '@axe/core/util/uuid';
@@ -367,34 +369,40 @@ export class TabletopService {
       if (xmlElement.tagName === 'chat-tab') this.takeUpSavedNames(xmlElement);
       if (!this.mayBringIn(xmlElement)) return;
 
-      const gameObject = this.objectSerializer.parseXml(xmlElement);
-
-      if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
-        gameObject.destroy();
-      } else if (gameObject instanceof TabletopObject) {
-        const pick = this.injector.get(TablePickService);
-        const pointer = event.dropPoint
-          ? pick.landingAt(event.dropPoint.x, event.dropPoint.y)
-          : pick.landingAtPointer();
-        const saved = { x: gameObject.location.x, y: gameObject.location.y, z: gameObject.posZ };
-        gameObject.location = {
-          ...locationOnBench(gameObject.location, ''),
-          x: pointer.x - this.gridSize() / 2,
-          y: pointer.y - this.gridSize() / 2,
-        };
-        gameObject.posZ = pointer.z;
-        claimBroughtInPiece(gameObject, PeerCursor.myCursor?.userId ?? '');
-        if (gameObject instanceof GameCharacter) gameObject.partyIdentifier = '';
-        this.placeToTabletop(gameObject);
-        if (gameObject instanceof GameCharacter && event.along) this.placePartsOf(gameObject, event.along, saved);
-        SoundEffect.play(PresetSound.piecePut);
-      } else if (gameObject instanceof ChatTab) {
-        this.chatTabList.addChatTab(gameObject);
-      }
-
-      this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
-      this.addWhatRoomArchiveLacks();
+      this.injector.get(TableHistoryService).recordApart(() => this.bringIn(xmlElement, event));
     }, this.destroyRef);
+  }
+
+  /**
+   * Makes in the room what a file holds, and lays a thing that goes on the table where it was dropped, or
+   * under the pointer where it was dropped nowhere.
+   */
+  private bringIn(xmlElement: Element, event: XmlLoadedEvent): void {
+    const gameObject = this.objectSerializer.parseXml(xmlElement);
+
+    if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
+      gameObject.destroy();
+    } else if (gameObject instanceof TabletopObject) {
+      const pick = this.injector.get(TablePickService);
+      const pointer = event.dropPoint ? pick.landingAt(event.dropPoint.x, event.dropPoint.y) : pick.landingAtPointer();
+      const saved = { x: gameObject.location.x, y: gameObject.location.y, z: gameObject.posZ };
+      gameObject.location = {
+        ...locationOnBench(gameObject.location, ''),
+        x: pointer.x - this.gridSize() / 2,
+        y: pointer.y - this.gridSize() / 2,
+      };
+      gameObject.posZ = pointer.z;
+      claimBroughtInPiece(gameObject, PeerCursor.myCursor?.userId ?? '');
+      if (gameObject instanceof GameCharacter) gameObject.partyIdentifier = '';
+      this.placeToTabletop(gameObject);
+      if (gameObject instanceof GameCharacter && event.along) this.placePartsOf(gameObject, event.along, saved);
+      SoundEffect.play(PresetSound.piecePut);
+    } else if (gameObject instanceof ChatTab) {
+      this.chatTabList.addChatTab(gameObject);
+    }
+
+    this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
+    this.addWhatRoomArchiveLacks();
   }
 
   /**

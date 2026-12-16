@@ -1,5 +1,6 @@
 import { ImageFile } from '@axe/core/storage/image-file';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
+import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { Card } from '@axe/domain/card/card';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -63,11 +64,13 @@ export class CardStack extends OwnedTabletopObject {
     const cardRoot = this.cardRoot;
     if (!cardRoot) return [];
     const length = cardRoot.children.length;
-    for (const card of this.cards) {
-      card.index = Math.random() * length;
-      card.rotate = Math.floor(Math.random() * 2) * 180;
-      this.setSamePositionFor(card);
-    }
+    GameObject.unwatched(() => {
+      for (const card of this.cards) {
+        card.index = Math.random() * length;
+        card.rotate = Math.floor(Math.random() * 2) * 180;
+        this.setSamePositionFor(card);
+      }
+    });
     return this.cards;
   }
 

@@ -2,6 +2,7 @@ import { inject, Injectable, Injector } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { ArrangeablePiecesService } from '@axe/application/tabletop/arrangeable-pieces.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import type { ArrangeOutcome, PieceArrangeService } from '@axe/application/tabletop/piece-arrange.service';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
@@ -21,6 +22,7 @@ export const ARRANGE_NOTICE_MS = 8000;
 @Injectable({ providedIn: 'root' })
 export class ArrangePiecesMenuService {
   private readonly arrangeable = inject(ArrangeablePiecesService);
+  private readonly history = inject(TableHistoryService);
   private readonly injector = inject(Injector);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
   private readonly selection = inject(SelectionSignalService);
@@ -62,16 +64,16 @@ export class ArrangePiecesMenuService {
     } catch {
       return this.loadFailureNotice();
     }
-    this.tell(arrange, act(arrange), done);
+    this.history.record(() => this.tell(act(arrange), done));
   }
 
-  private tell(arrange: PieceArrangeService, outcome: ArrangeOutcome, done: 'arranged' | 'shifted'): void {
+  private tell(outcome: ArrangeOutcome, done: 'arranged' | 'shifted'): void {
     const lines: string[] = [];
     if (outcome.moved > 0) lines.push(this.t(`feature.tabletop.arrange.${done}`, { count: outcome.moved }));
     if (outcome.left > 0) lines.push(this.t('feature.tabletop.arrange.noRoom', { count: outcome.left }));
     if (lines.length === 0) return;
-    const action =
-      outcome.moved > 0 ? { label: this.t('feature.tabletop.arrange.undo'), run: () => arrange.putBack() } : undefined;
+    const takeBack = outcome.moved > 0 ? this.history.takingBack() : null;
+    const action = takeBack ? { label: this.t('feature.tabletop.arrange.undo'), run: takeBack } : undefined;
     this.snackbar.show(lines.join(this.t('feature.tabletop.arrange.separator')), { action, ms: ARRANGE_NOTICE_MS });
   }
 }

@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
+import { type FollowedAction, TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { InterruptOutcome, MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import {
   kindToChangeTo,
@@ -23,7 +24,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Config } from '@axe/domain/peer/config';
-import { GridType } from '@axe/domain/tabletop/game-table';
+import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { MoveBlock, MovePoint } from '@axe/domain/tabletop/move/blocked-path';
 import { clipToLength, LegLimits, stepsAlong, terrainMoveBlocks, walkLeg } from '@axe/domain/tabletop/move/free-path';
 import { exactMoveCellsOf } from '@axe/domain/tabletop/move/move-cells';
@@ -87,6 +88,7 @@ export class FreeMovePlanService {
   private readonly roomRules = inject(RoomRulesService);
   private readonly objectStore = inject(ObjectStore);
   private readonly pieceStep = inject(PieceStepService);
+  private readonly history = inject(TableHistoryService);
   private readonly zones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
   private readonly interrupts = inject(MoveInterruptService);
@@ -290,6 +292,22 @@ export class FreeMovePlanService {
       return false;
     }
 
+    const followed = this.history.follow(character);
+    try {
+      return await this.walk(plan, character, table, way, followed);
+    } finally {
+      followed.end();
+    }
+  }
+
+  /** Walks the piece as {@link run} has it, and settles what the walk did once it has come to rest. */
+  private async walk(
+    plan: FreePlan,
+    character: GameCharacter,
+    table: GameTable,
+    way: MovePoint[],
+    followed: FollowedAction
+  ): Promise<boolean> {
     this.walking = true;
     let stopped: InterruptOutcome | null;
     let walked = way;
@@ -313,15 +331,17 @@ export class FreeMovePlanService {
     SoundEffect.play(PresetSound.piecePut);
     const start = this.zoneStart;
     this.close();
-    this.links.carryBound(character);
-    this.ride.dropLeftBehind(character);
-    if (start) this.zones.afterMove(character, start);
-    if (stopped) {
-      this.interrupts.settle(character, stopped, walked[walked.length - 1]);
-    } else {
-      this.zones.offerFight(character);
-      this.ride.offerRide(character);
-    }
+    followed.include(() => {
+      this.links.carryBound(character);
+      this.ride.dropLeftBehind(character);
+      if (start) this.zones.afterMove(character, start);
+      if (stopped) {
+        this.interrupts.settle(character, stopped, walked[walked.length - 1]);
+      } else {
+        this.zones.offerFight(character);
+        this.ride.offerRide(character);
+      }
+    });
     return true;
   }
 

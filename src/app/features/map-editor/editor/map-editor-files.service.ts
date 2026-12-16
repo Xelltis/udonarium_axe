@@ -6,6 +6,7 @@ import { FunctionalPaintService } from '@axe/application/tabletop/functional-pai
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { GameObject } from '@axe/core/sync/game-object';
 import { downloadBlob } from '@axe/core/util/download-blob';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
@@ -113,11 +114,13 @@ export class MapEditorFilesService {
     const file = await this.bake(scale);
     const table = this.tabletopService.currentTable;
     const scene = this.state.current;
-    table.imageIdentifier = file.identifier;
-    table.width = scene.cols;
-    table.height = scene.rows;
-    table.gridSize = scene.cellPx;
-    table.gridType = scene.gridType;
+    GameObject.unwatched(() => {
+      table.imageIdentifier = file.identifier;
+      table.width = scene.cols;
+      table.height = scene.rows;
+      table.gridSize = scene.cellPx;
+      table.gridType = scene.gridType;
+    });
     // Only where the scene has something to say about the cells. A scene drawn from scratch
     // says nothing, and a plan built from nothing is a plan to take away every wall, mask and
     // no-entry cell the table already had.

@@ -43,6 +43,8 @@ const FAB: MenuLayout = {
       'groundBrush',
       'objectList',
       'partyList',
+      'undo',
+      'redo',
     ]),
     group('gameResources', 'backpack', 'app.fab.gameResources', [
       'inventory',
@@ -145,6 +147,8 @@ const GM_TOOLBAR: MenuLayout = {
     item('buffs'),
     item('speechBubbles'),
     item('releaseOwnership'),
+    item('undo'),
+    item('redo'),
     item('turnIndicator'),
     item('persona'),
     item('npcBarShelf'),
@@ -166,6 +170,8 @@ const PL_TOOLBAR: MenuLayout = {
     item('speechBubbles'),
     item('buffView'),
     item('buffIconSize'),
+    item('undo'),
+    item('redo'),
     item('turnIndicator'),
     item('activeCharacter'),
   ],
@@ -207,6 +213,8 @@ const GM_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
     'images',
     'models',
     'importCharacter',
+    'undo',
+    'redo',
     'turnIndicator'
   ),
   play: lineup(
@@ -219,6 +227,8 @@ const GM_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
     'fog',
     'scenarioText',
     'releaseOwnership',
+    'undo',
+    'redo',
     'turnIndicator',
     'persona',
     'npcBarShelf'
@@ -235,6 +245,8 @@ const GM_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
     'resourceBars',
     'buffs',
     'speechBubbles',
+    'undo',
+    'redo',
     'turnIndicator'
   ),
   stage: lineup(
@@ -251,8 +263,27 @@ const GM_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
 
 /** A player's bar turned to each scene of play, holding between them everything the bar itself holds. */
 const PL_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
-  prepare: lineup('ownedCharacters', 'characterGenerator', 'importCharacter', 'myDice', 'images', 'turnIndicator'),
-  play: lineup('ownedCharacters', 'inventory', 'ruler', 'handRail', 'firstPerson', 'turnIndicator', 'activeCharacter'),
+  prepare: lineup(
+    'ownedCharacters',
+    'characterGenerator',
+    'importCharacter',
+    'myDice',
+    'images',
+    'undo',
+    'redo',
+    'turnIndicator'
+  ),
+  play: lineup(
+    'ownedCharacters',
+    'inventory',
+    'ruler',
+    'handRail',
+    'firstPerson',
+    'undo',
+    'redo',
+    'turnIndicator',
+    'activeCharacter'
+  ),
   battle: lineup(
     'rangeShortcut',
     'targetList',
@@ -265,6 +296,8 @@ const PL_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
     'speechBubbles',
     'buffView',
     'buffIconSize',
+    'undo',
+    'redo',
     'turnIndicator',
     'activeCharacter'
   ),

@@ -34,6 +34,7 @@ import { FirstPersonService } from '@axe/application/tabletop/first-person.servi
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
@@ -236,6 +237,7 @@ export class GameTableComponent {
   private readonly floorPictureMenus = inject(FloorPictureMenuService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly contextMenus = inject(ContextMenuService);
+  private readonly tableHistory = inject(TableHistoryService);
   private readonly switchPresses = inject(SwitchPressService);
   /** The playing of replays, whose routes are drawn on the floor, and fetched, only while one is played on the table. */
   protected readonly replay = inject(ReplayStateService);
@@ -623,6 +625,7 @@ export class GameTableComponent {
         ).catch(() => undefined);
         void trackLazyLoad(import('@axe/application/tabletop/piece-arrange.service')).catch(() => undefined);
         void trackLazyLoad(this.contextMenus.fetchPlainMenuAhead());
+        void this.tableHistory.start();
         void trackLazyLoad(this.switchPresses.fetchRunAhead());
         void trackLazyLoad(fetchFaintPressAhead());
       });

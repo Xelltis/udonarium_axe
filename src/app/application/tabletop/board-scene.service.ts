@@ -6,6 +6,7 @@ import { CutInService } from '@axe/application/media/cut-in.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { type SceneCastOutcome, SceneCastService } from '@axe/application/tabletop/cast-place/scene-cast.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { SceneAskService } from '@axe/application/tabletop/scene-ask.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { callSceneFade, emitSelectGameTable, type SceneAskedEvent } from '@axe/core/event/domain-events';
@@ -89,6 +90,7 @@ export class BoardSceneService {
   private readonly clock = inject(GameClockService);
   private readonly chat = inject(ChatMessageService);
   private readonly cast = inject(SceneCastService);
+  private readonly history = inject(TableHistoryService);
   private readonly castPlaces = inject(CastPlaceService);
   private readonly asks = inject(SceneAskService);
   private readonly snackbar = inject(SnackbarService);
@@ -121,7 +123,7 @@ export class BoardSceneService {
    */
   apply(scene: BoardScene, options: BoardSceneApplyOptions = {}): boolean {
     if (options.trusted ? PeerCursor.isMyselfKeptOffTable : !this.canUse()) return false;
-    void this.start(scene, options);
+    void this.start(scene, options, !options.trusted);
     return true;
   }
 
@@ -137,15 +139,15 @@ export class BoardSceneService {
   }
 
   /** Puts a scene on, under the dark for one that fades; answers once it is on. */
-  private start(scene: BoardScene, options: BoardSceneApplyOptions): Promise<void> {
+  private start(scene: BoardScene, options: BoardSceneApplyOptions, byHand = false): Promise<void> {
     if (`${scene.fade ?? ''}` !== 'true') {
-      this.putOn(scene, options);
+      this.putOn(scene, options, byHand);
       return Promise.resolve();
     }
     callSceneFade();
     return new Promise((resolve) => {
       setTimeout(() => {
-        if (isInStore(scene)) this.putOn(scene, options);
+        if (isInStore(scene)) this.putOn(scene, options, byHand);
         resolve();
       }, SCENE_FADE.inMs);
     });
@@ -164,8 +166,12 @@ export class BoardSceneService {
     this.apply(scene, { ...options, trusted: true });
   }
 
-  /** Puts a scene on at once, as {@link apply} describes. */
-  private putOn(scene: BoardScene, options: BoardSceneApplyOptions): void {
+  /**
+   * Puts a scene on at once, as {@link apply} describes. Put on by this seat's own hand, where it moved
+   * the characters is taken back with the rest of what it did to the table; the look of the table and
+   * the rest of a scene are not, as putting on the scene before brings them back.
+   */
+  private putOn(scene: BoardScene, options: BoardSceneApplyOptions, byHand: boolean): void {
     const selecter = TableSelecter.instance;
     const named = this.tableOf(scene);
     const namesTable = `${scene.tableIdentifier ?? ''}`.trim() !== '' || `${scene.tableName ?? ''}`.trim() !== '';
@@ -179,13 +185,21 @@ export class BoardSceneService {
     const period = scenePeriodOf(scene.clockPeriod);
     const members = options.cast === false ? null : sceneCastOf(scene.castMembers);
     let moved: SceneCastOutcome | null = null;
+    let putBack: (() => void) | null = null;
 
     GameObject.batch(() => {
       this.keepCast(scene);
       const before = members && this.cast.look();
-      if (table) Object.assign(table, sceneTableWrites(scene, table));
+      if (table) GameObject.unwatched(() => Object.assign(table, sceneTableWrites(scene, table)));
       if (shows) emitSelectGameTable({ identifier: named.identifier });
-      if (members && before && table) moved = this.cast.putOn(members, table, before);
+      if (members && before && table) {
+        const stand = () => {
+          moved = this.cast.putOn(members, table, before);
+          putBack = byHand ? this.history.takingBack() : null;
+        };
+        if (byHand) this.history.recordApart(stand);
+        else this.history.quietly(stand);
+      }
       if (bgs) this.putOnBackgroundSounds(bgs);
       if (bgm) this.putOnMusic(bgm);
       if (voiceSpace !== null && Config.instance.voiceRoomSpace !== voiceSpace)
@@ -196,7 +210,7 @@ export class BoardSceneService {
       if (mayWrite) Config.instance.boardScene = scene.identifier;
     });
     if (options.text !== false) this.say(scene);
-    if (moved && this.canUse()) this.tellCast(scene, moved);
+    if (moved && this.canUse()) this.tellCast(scene, moved, putBack);
   }
 
   /** Makes a scene of the table as it stands and what the room hears, under a name, last in the list. */
@@ -331,7 +345,11 @@ export class BoardSceneService {
   }
 
   /** Says on this screen what became of the characters, with a way to put them back where they were. */
-  private tellCast(scene: BoardScene, { came, benched, stored }: SceneCastOutcome): void {
+  private tellCast(
+    scene: BoardScene,
+    { came, benched, stored }: SceneCastOutcome,
+    takeBack: (() => void) | null
+  ): void {
     const counts = [
       this.t('feature.scene.cast.came', { count: came }),
       ...(benched > 0 ? [this.t('feature.scene.cast.benched', { count: benched })] : []),
@@ -341,7 +359,12 @@ export class BoardSceneService {
     this.snackbar.show(this.t('feature.scene.cast.applied', { name, counts: counts.join('・') }), {
       ms: CAST_NOTICE_MS,
       ...(this.cast.canPutBack()
-        ? { action: { label: this.t('feature.scene.cast.putBack'), run: () => this.cast.putBack() } }
+        ? {
+            action: {
+              label: this.t('feature.scene.cast.putBack'),
+              run: takeBack ?? (() => this.history.quietly(() => this.cast.putBack())),
+            },
+          }
         : {}),
     });
   }

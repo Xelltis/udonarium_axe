@@ -7,6 +7,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { callRevealSealedDice, callRollDiceSymbol } from '@axe/core/event/domain-events';
 import { refreshSealedFaces } from '@axe/core/storage/sealed-faces';
+import { GameObject } from '@axe/core/sync/game-object';
 import { diceRollLog, RolledDie } from '@axe/domain/dice/dice-roll-log';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -23,6 +24,8 @@ interface SecretRoll {
  * A throw of several open dice is one throw, so it sounds once and reads as one line. The
  * line goes to the tab the thrower is reading, as a coin does: a die on the table is a die
  * like any other, and its result is of no use in a tab nobody is looking at.
+ *
+ * What is done to a sealed die is not taken back, as the face it had is held by one browser alone.
  */
 @Injectable({ providedIn: 'root' })
 export class DiceRollService {
@@ -116,7 +119,8 @@ export class DiceRollService {
   /** Turns a die to one of its faces without rolling it. False, with nothing done, where this seat may not turn it. */
   setFace(die: DiceSymbol, face: string): boolean {
     if (!this.canTurn(die) || !die.faces.includes(face)) return false;
-    die.face = face;
+    if (die.isSealed) GameObject.unwatched(() => (die.face = face));
+    else die.face = face;
     return true;
   }
 
@@ -150,8 +154,10 @@ export class DiceRollService {
   private open(die: DiceSymbol): { readonly told: boolean } | null {
     if (!this.canReveal(die)) return null;
     if (die.isSealed) {
-      die.unseal();
-      die.owner = '';
+      GameObject.unwatched(() => {
+        die.unseal();
+        die.owner = '';
+      });
       return { told: false };
     }
     die.owner = '';
@@ -174,8 +180,10 @@ export class DiceRollService {
    */
   seal(die: DiceSymbol): boolean {
     if (!this.canSeal(die)) return false;
-    die.owner = PeerCursor.myUserId;
-    die.sealUnseen();
+    GameObject.unwatched(() => {
+      die.owner = PeerCursor.myUserId;
+      die.sealUnseen();
+    });
     callRollDiceSymbol(die.identifier);
     this.objectChange.notifyDiceRolled(die.identifier);
     SoundEffect.play(PresetSound.lock);
@@ -199,7 +207,9 @@ export class DiceRollService {
    */
   giveUpSeal(die: DiceSymbol): boolean {
     if (!this.canGiveUpSeal(die)) return false;
-    die.owner = '';
+    GameObject.unwatched(() => {
+      die.owner = '';
+    });
     SoundEffect.play(PresetSound.unlock);
     return true;
   }

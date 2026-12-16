@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { parseImportedCharacterJson } from '@axe/domain/character/import/character-import-format';
@@ -43,6 +44,7 @@ let jsonpCounter = 0;
 @Injectable({ providedIn: 'root' })
 export class CharacterImportService {
   private readonly imageStorage = inject(ImageStorage);
+  private readonly history = inject(TableHistoryService);
 
   /**
    * Builds a character from pasted sheet JSON or a character sheet URL, fetching the sheet and its
@@ -50,9 +52,10 @@ export class CharacterImportService {
    *
    * The piece is owned by you, and starts disclosed to game masters only when you are one. A
    * failure comes back as an error kind rather than a thrown error. A portrait that cannot be
-   * fetched still leaves the character built, with `imageResolved` false.
+   * fetched still leaves the character built, with `imageResolved` false. One not asked for by hand,
+   * as the AI's, is not this seat's to take back (`TableHistoryService`).
    */
-  async importFromText(text: string): Promise<CharacterImportResult> {
+  async importFromText(text: string, byHand = true): Promise<CharacterImportResult> {
     const plan = detectImportFetchPlan(text);
     if (plan.kind === 'unsupported') {
       return {
@@ -91,10 +94,13 @@ export class CharacterImportService {
 
     try {
       const imageIdentifier = await this.resolveImageIdentifier(imported);
-      const character = ImportedCharacterFactory.create(imported, imageIdentifier);
-      character.owner = PeerCursor.myCursor?.userId ?? '';
-      if (PeerCursor.isMyselfGameMaster) character.disclosureMode = DisclosureMode.GameMaster;
-      character.update();
+      const character = this.history[byHand ? 'recordApart' : 'quietly'](() => {
+        const made = ImportedCharacterFactory.create(imported, imageIdentifier);
+        made.owner = PeerCursor.myCursor?.userId ?? '';
+        if (PeerCursor.isMyselfGameMaster) made.disclosureMode = DisclosureMode.GameMaster;
+        made.update();
+        return made;
+      });
       return {
         character,
         error: null,

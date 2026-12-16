@@ -193,7 +193,7 @@ export class AgentFileTools {
     const url = textArg(args, 'url').trim();
     const text = textArg(args, 'text').trim();
     if (!url === !text) throw new AgentToolError('invalid_input', 'Give exactly one of url or text.');
-    const result = await this.characters.importFromText(url || text);
+    const result = await this.characters.importFromText(url || text, false);
     if (!result.character) {
       throw new AgentToolError('failed', IMPORT_FAILURES[result.error ?? 'failed'] ?? IMPORT_FAILURES['failed']);
     }

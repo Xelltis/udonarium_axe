@@ -2662,7 +2662,9 @@
           "disclosure": "選んだコマの公開範囲を切り替える（GMのみ⇔全員）",
           "ruler": "物差しを持つ・しまう",
           "enter": "エフェクトの対象選びを決める",
-          "escape": "対象選びをやめる・選択を外す"
+          "escape": "対象選びをやめる・選択を外す",
+          "undo": "自分がした操作を元に戻す",
+          "redo": "元に戻した操作をやり直す"
         },
         "selection": {
           "add": "コマを選択に足す・外す",
@@ -4510,7 +4512,9 @@
         "kind_bgm": "BGMの再生設定",
         "kindHint_bgm": "シャッフルとリピートの切り替え",
         "kind_room": "接続・部屋の管理",
-        "kindHint_room": "再接続、役割の変更の却下、全体同期、部屋データの取り込み"
+        "kindHint_room": "再接続、役割の変更の却下、全体同期、部屋データの取り込み",
+        "kind_undo": "操作の取り消し",
+        "kindHint_undo": "シートの値を元に戻したとき、やり直したとき"
       },
       "stampUse_line": "スタンプの発言",
       "stampUse_reaction": "リアクション",
@@ -7417,7 +7421,10 @@
         "effect-field": "置いた演出",
         "light-source": "光源",
         "white-board": "ホワイトボード",
-        "table-ambience": "環境エフェクト"
+        "table-ambience": "環境エフェクト",
+        "table-scratch-mask": "スクラッチマスク",
+        "party": "パーティ",
+        "game-table": "テーブル"
       },
       "spawnCount": "数",
       "spawnPlace": {
@@ -8818,6 +8825,11 @@
           "summary": "ココフォリアで書き出したルームデータのzipを読み込み、盤面ごと再現します。",
           "way": "zipを卓にドラッグ＆ドロップするか、「セーブ&ロード」の「ZIP読込」から選びます。",
           "keywords": "ここふぉりあ ccfolia インポート いんぽーと 移行 いこう 取り込み とりこみ"
+        },
+        "undo": {
+          "name": "元に戻す・やり直す",
+          "summary": "自分が卓でした操作を、新しい順に50回まで元に戻します。",
+          "keywords": "取り消し とりけし もとにもどす やりなおし アンドゥ リドゥ 間違えた まちがえた 消した"
         }
       }
     },
@@ -8856,6 +8868,46 @@
       "seenBy": {
         "everyone": "全員",
         "master": "GMだけ"
+      }
+    },
+    "history": {
+      "undo": "元に戻す",
+      "redo": "やり直す",
+      "undoWhat": "元に戻す：{{what}}",
+      "redoWhat": "やり直す：{{what}}",
+      "nothingTo_undo": "元に戻せる操作はありません",
+      "nothingTo_redo": "やり直せる操作はありません",
+      "deleted": "{{target}}を消しました",
+      "done_undo": "{{what}}を元に戻しました",
+      "done_redo": "{{what}}をやり直しました",
+      "partly_undo": "{{what}}を元に戻しました（あとから変わった{{left}}件はそのまま）",
+      "partly_redo": "{{what}}をやり直しました（あとから変わった{{left}}件はそのまま）",
+      "left_undo": "{{what}}は、あとから変わったので元に戻しませんでした",
+      "left_redo": "{{what}}は、あとから変わったのでやり直しませんでした",
+      "withheld": "{{what}}は元に戻せません。伏せられた中身がこの画面に届いていません",
+      "target": {
+        "one": "「{{name}}」",
+        "several": "「{{name}}」ほか{{others}}件",
+        "table": "テーブル"
+      },
+      "what": {
+        "move": "{{target}}の移動",
+        "turn": "{{target}}の向き",
+        "place": "{{target}}の追加",
+        "stow": "{{target}}の片付け",
+        "delete": "{{target}}の削除",
+        "card": "{{target}}の操作",
+        "value": "{{target}}の値",
+        "number": "{{target}}の{{name}}（{{before}}→{{after}}）",
+        "buff": "{{target}}のバフ",
+        "change": "{{target}}の設定",
+        "ground": "{{target}}の地面"
+      },
+      "notice": {
+        "number_undo": "{{who}}が{{name}}の{{element}}を元に戻しました（{{before}}→{{after}}）",
+        "number_redo": "{{who}}が{{name}}の{{element}}の変更をやり直しました（{{before}}→{{after}}）",
+        "values_undo": "{{who}}が{{name}}の値を元に戻しました",
+        "values_redo": "{{who}}が{{name}}の値の変更をやり直しました"
       }
     }
   },

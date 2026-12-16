@@ -7,6 +7,7 @@ import { GameObjectInventoryService } from '@axe/application/inventory/game-obje
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ProtocolMarksService } from '@axe/application/sync/protocol-marks.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnHooksService } from '@axe/application/turn/turn-hooks.service';
@@ -99,6 +100,7 @@ export class TurnOrderService {
   private readonly names = inject(PieceNameService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly hooks = inject(TurnHooksService);
+  private readonly history = inject(TableHistoryService);
   private readonly t = inject(TRANSLATE_FN);
   /** Made here so this seat's mark of the turns it runs is said before any round is pressed. */
   private readonly protocolMarks = inject(ProtocolMarksService);
@@ -466,7 +468,7 @@ export class TurnOrderService {
    * while no turn is being taken, or for a piece that has had its turn already.
    */
   closeTurnsInPassing(identifiers: readonly string[]): void {
-    roundCloseInPassing(this.snapshot(), this.turnTable(), identifiers, this.live);
+    this.history.quietly(() => roundCloseInPassing(this.snapshot(), this.turnTable(), identifiers, this.live));
   }
 
   /**
@@ -531,12 +533,14 @@ export class TurnOrderService {
     const steps = parseTurnHistory(this.turnState.history);
     if (steps.length < 1) return;
 
-    while (steps.length > 0) {
-      const step = steps.pop();
-      if (!step) break;
-      this.applyStep(step);
-      if (step.round < startedAt) break;
-    }
+    this.history.quietly(() => {
+      while (steps.length > 0) {
+        const step = steps.pop();
+        if (!step) break;
+        this.applyStep(step);
+        if (step.round < startedAt) break;
+      }
+    });
     this.turnState.history = stringifyTurnHistory(steps);
     this.chat.sendSystemNotice(
       'round',
@@ -557,7 +561,7 @@ export class TurnOrderService {
     const last = steps.pop();
     if (!last) return;
 
-    this.applyStep(last);
+    this.history.quietly(() => this.applyStep(last));
     this.turnState.history = stringifyTurnHistory(steps);
     this.chat.sendSystemNotice('round', encodeI18nMessage('feature.turnOrder.undoAnnounce'));
   }
@@ -585,11 +589,14 @@ export class TurnOrderService {
   /**
    * Carries a press of the round out from where it stands, as one step of the record. Ground that
    * carries a piece off carries it once the press is done, so ground under a rider, its mount and its
-   * parts all goes off where they stood before any of them is carried.
+   * parts all goes off where they stood before any of them is carried. What it did to the pieces is
+   * taken back with the round ({@link prev}), not with what was done to the table.
    */
   private press(work: (state: TurnSnapshot, table: TurnTable, live: TurnLive) => TurnOutcome | null): void {
     this.opening = null;
-    this.triggerFire.carryingAfter(() => this.step(() => work(this.snapshot(), this.turnTable(), this.live) !== null));
+    this.history.quietly(() =>
+      this.triggerFire.carryingAfter(() => this.step(() => work(this.snapshot(), this.turnTable(), this.live) !== null))
+    );
   }
 
   /**

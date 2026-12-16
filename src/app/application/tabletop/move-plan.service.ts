@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
+import { type FollowedAction, TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { InterruptOutcome, MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import {
   kindToChangeTo,
@@ -138,6 +139,7 @@ export class MovePlanService {
   private readonly moveRange = inject(MoveRangeService);
   private readonly roomRules = inject(RoomRulesService);
   private readonly pieceStep = inject(PieceStepService);
+  private readonly history = inject(TableHistoryService);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
@@ -658,6 +660,24 @@ export class MovePlanService {
     const chosen = this.stillStanding(plan, table, character, way);
     if (inPlace && !chosen) return false;
 
+    const followed = this.history.follow(character);
+    try {
+      return await this.walk(plan, character, table, way, chosen, followed);
+    } finally {
+      followed.end();
+    }
+  }
+
+  /** Walks the piece as {@link run} has it, and settles what the walk did once it has come to rest. */
+  private async walk(
+    plan: MovePlan,
+    character: GameCharacter,
+    table: GameTable,
+    way: readonly number[],
+    chosen: MoveLanding | null,
+    followed: FollowedAction
+  ): Promise<boolean> {
+    const inPlace = way.length < 2;
     this.walking = true;
     let stopped: { outcome: InterruptOutcome; point: CellPoint } | null = null;
     try {
@@ -698,17 +718,19 @@ export class MovePlanService {
     SoundEffect.play(PresetSound.piecePut);
     const start = this.zoneStart;
     this.close();
-    this.links.carryBound(character);
-    this.ride.dropLeftBehind(character);
-    // A shift within the square a piece stands on goes nowhere the move counts, so it neither
-    // leaves a zone nor enters one, and offers nothing where it stands.
-    if (start && !inPlace) this.zones.afterMove(character, start);
-    if (stopped) {
-      this.interrupts.settle(character, stopped.outcome, stopped.point);
-    } else if (!inPlace) {
-      this.zones.offerFight(character);
-      this.ride.offerRide(character);
-    }
+    followed.include(() => {
+      this.links.carryBound(character);
+      this.ride.dropLeftBehind(character);
+      // A shift within the square a piece stands on goes nowhere the move counts, so it neither
+      // leaves a zone nor enters one, and offers nothing where it stands.
+      if (start && !inPlace) this.zones.afterMove(character, start);
+      if (stopped) {
+        this.interrupts.settle(character, stopped.outcome, stopped.point);
+      } else if (!inPlace) {
+        this.zones.offerFight(character);
+        this.ride.offerRide(character);
+      }
+    });
     return true;
   }
 

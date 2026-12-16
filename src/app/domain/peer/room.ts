@@ -1,3 +1,4 @@
+import { roomReplaced$ } from '@axe/core/event/domain-events';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { getAuthorityPeerId } from '@axe/core/network/peer-context-source';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -167,6 +168,7 @@ export class Room extends GameObject implements InnerXml {
       if (!isNetworkIsolated()) {
         markLoadedWithheld(withheld, getAuthorityPeerId() !== null && !PeerCursor.isMyselfGameMaster);
       }
+      roomReplaced$.emit();
       for (const object of objects) {
         object.destroy();
       }

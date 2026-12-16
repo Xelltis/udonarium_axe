@@ -10,6 +10,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -145,6 +146,11 @@ export function isMenuGroupView(node: MenuNodeView): node is MenuGroupView {
   return Array.isArray((node as MenuGroupView).entries);
 }
 
+/** Which way a command steps through what was done on the table, or null for any other command. */
+function historyStepOf({ action }: MenuCommand): 'undo' | 'redo' | null {
+  return action.kind === 'act' && (action.act === 'undo' || action.act === 'redo') ? action.act : null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MenuCommandService {
   private readonly roomPanels = inject(RoomPanelService);
@@ -153,6 +159,7 @@ export class MenuCommandService {
   private readonly objectStore = inject(ObjectStore);
   private readonly tabletop = inject(TabletopService);
   private readonly turnOrder = inject(TurnOrderService);
+  private readonly history = inject(TableHistoryService);
   private readonly confirm = inject(ConfirmService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
@@ -431,9 +438,13 @@ export class MenuCommandService {
   /**
    * What an entry is told by, on every menu: a name somebody gave it, or the command's own with a
    * word in front where the name alone would not say what it is, and a tool in hand said to be in use
-   * after it (see `MenuMark`).
+   * after it (see `MenuMark`). The steps back and forward through what was done say what the next one
+   * would take back or make again.
    */
   entryLabel(entry: MenuEntryView): string {
+    const step = historyStepOf(entry.command);
+    const what = step && this.history[step === 'undo' ? 'nextUndo' : 'nextRedo']();
+    if (what) return this.t(`feature.history.${step}What`, { what });
     const name = entry.label ?? this.t(entry.labelKey);
     return this.saidInUse(!entry.label && entry.prefixKey ? `${this.t(entry.prefixKey)}: ${name}` : name, entry);
   }
@@ -569,6 +580,8 @@ export class MenuCommandService {
     if (action.act === 'save') return this.roomFiles.isSaving();
     if (action.act === 'zipLoad' || action.act === 'importCharacter') return !this.canEditTabletop();
     if (action.act === 'startRoomForget') return !this.startRoom.isKept();
+    if (action.act === 'undo') return !this.canEditTabletop() || this.history.nextUndo() === null;
+    if (action.act === 'redo') return !this.canEditTabletop() || this.history.nextRedo() === null;
     if (action.act === 'firstPersonView') {
       return this.firstPerson.forced() || (!this.firstPerson.showing() && this.firstPerson.seats().length < 1);
     }
@@ -820,6 +833,12 @@ export class MenuCommandService {
         return 'done';
       case 'firstPersonView':
         this.toggleFirstPerson();
+        return 'done';
+      case 'undo':
+        this.history.undo();
+        return 'done';
+      case 'redo':
+        this.history.redo();
         return 'done';
     }
   }

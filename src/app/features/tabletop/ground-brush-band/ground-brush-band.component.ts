@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { GroundBrushService, GroundBrushSettings } from '@axe/application/tabletop/ground-brush.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -59,6 +60,7 @@ const GROUND_REFINEMENTS = 4;
 })
 export class GroundBrushBandComponent {
   private readonly brush = inject(GroundBrushService);
+  private readonly history = inject(TableHistoryService);
   private readonly ground = inject(GroundService);
   private readonly surfaces = inject(TableSurfaceService);
   private readonly tabletop = inject(TabletopService);
@@ -67,7 +69,8 @@ export class GroundBrushBandComponent {
 
   protected readonly zIndex = Z_TABLE_BANDS;
   protected readonly settings = this.brush.settings;
-  protected readonly undoable = this.brush.undoable;
+  /** What the undo button takes back, the last stroke while the brush is all that is used; null for nothing. */
+  protected readonly undoes = this.history.nextUndo;
   /** How many in the room see the table flat, their version knowing nothing of the ground. */
   protected readonly unaware = computed(() => this.ground.unawarePeers().length);
   protected readonly kinds: readonly GroundBrushKind[] = ['raise', 'lower', 'smooth', 'flatten', 'paint', 'erase'];
@@ -130,7 +133,7 @@ export class GroundBrushBandComponent {
   }
 
   protected undo(): void {
-    this.brush.undo();
+    this.history.undo();
   }
 
   protected close(): void {

@@ -16,6 +16,7 @@ export const SYSTEM_NOTICE_KINDS = [
   'cast',
   'card',
   'bgm',
+  'undo',
   'room',
 ] as const;
 export type SystemNoticeKind = (typeof SYSTEM_NOTICE_KINDS)[number];
@@ -30,6 +31,7 @@ export const DEFAULT_NOTICE_PLACE: Readonly<Record<SystemNoticeKind, 'main' | 's
   cast: 'main',
   card: 'system',
   bgm: 'system',
+  undo: 'system',
   room: 'system',
 };
 

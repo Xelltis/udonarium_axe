@@ -2662,7 +2662,9 @@
           "disclosure": "선택한 말의 공개 범위 전환(GM만 ⇔ 전원)",
           "ruler": "자를 들기・넣기",
           "enter": "이펙트 대상 선택 확정",
-          "escape": "대상 선택 중지·선택 해제"
+          "escape": "대상 선택 중지·선택 해제",
+          "undo": "내가 한 조작 되돌리기",
+          "redo": "되돌린 조작 다시 실행"
         },
         "selection": {
           "add": "말을 선택에 추가하거나 빼기",
@@ -4510,7 +4512,9 @@
         "kind_bgm": "BGM 재생 설정",
         "kindHint_bgm": "셔플과 반복 전환",
         "kind_room": "접속·방 관리",
-        "kindHint_room": "재접속, 역할 변경 거부, 전체 동기화, 방 데이터 가져오기"
+        "kindHint_room": "재접속, 역할 변경 거부, 전체 동기화, 방 데이터 가져오기",
+        "kind_undo": "조작 되돌리기",
+        "kindHint_undo": "시트의 값을 되돌리거나 다시 실행했을 때"
       },
       "stampUse_line": "스탬프 발언",
       "stampUse_reaction": "리액션",
@@ -7842,7 +7846,10 @@
         "effect-field": "놓인 연출",
         "light-source": "광원",
         "white-board": "화이트보드",
-        "table-ambience": "환경 효과"
+        "table-ambience": "환경 효과",
+        "table-scratch-mask": "스크래치 마스크",
+        "party": "파티",
+        "game-table": "테이블"
       },
       "spawnCount": "수",
       "spawnPlace": {
@@ -9243,6 +9250,11 @@
           "summary": "코코포리아에서 내보낸 룸 데이터 zip을 불러와 판 전체를 재현합니다.",
           "way": "zip을 테이블에 드래그 앤 드롭하거나 「저장 & 불러오기」의 「ZIP 불러오기」에서 고릅니다.",
           "keywords": "코코포리아 ccfolia 임포트 이전 가져오기"
+        },
+        "undo": {
+          "name": "되돌리기・다시 실행",
+          "summary": "내가 테이블에서 한 조작을 최근 순으로 50번까지 되돌립니다.",
+          "keywords": "취소 되돌리기 실행 취소 다시 실수"
         }
       }
     },
@@ -9281,6 +9293,46 @@
       "seenBy": {
         "everyone": "모두",
         "master": "GM만"
+      }
+    },
+    "history": {
+      "undo": "되돌리기",
+      "redo": "다시 실행",
+      "undoWhat": "되돌리기: {{what}}",
+      "redoWhat": "다시 실행: {{what}}",
+      "nothingTo_undo": "되돌릴 수 있는 조작이 없습니다",
+      "nothingTo_redo": "다시 실행할 수 있는 조작이 없습니다",
+      "deleted": "{{target}} 삭제함",
+      "done_undo": "{{what}} 되돌림",
+      "done_redo": "{{what}} 다시 실행함",
+      "partly_undo": "{{what}} 되돌림 (그 뒤에 바뀐 {{left}}개는 그대로)",
+      "partly_redo": "{{what}} 다시 실행함 (그 뒤에 바뀐 {{left}}개는 그대로)",
+      "left_undo": "{{what}}: 그 뒤에 바뀌어서 되돌리지 않았습니다",
+      "left_redo": "{{what}}: 그 뒤에 바뀌어서 다시 실행하지 않았습니다",
+      "withheld": "{{what}}: 숨겨진 내용이 이 화면에 오지 않아 되돌릴 수 없습니다",
+      "target": {
+        "one": "“{{name}}”",
+        "several": "“{{name}}” 외 {{others}}개",
+        "table": "테이블"
+      },
+      "what": {
+        "move": "{{target}} 이동",
+        "turn": "{{target}} 방향",
+        "place": "{{target}} 추가",
+        "stow": "{{target}} 치우기",
+        "delete": "{{target}} 삭제",
+        "card": "{{target}} 조작",
+        "value": "{{target}} 값",
+        "number": "{{target}}의 {{name}} ({{before}}→{{after}})",
+        "buff": "{{target}} 버프",
+        "change": "{{target}} 설정",
+        "ground": "{{target}} 지면"
+      },
+      "notice": {
+        "number_undo": "{{who}}: {{name}}의 {{element}} 되돌림 ({{before}}→{{after}})",
+        "number_redo": "{{who}}: {{name}}의 {{element}} 변경을 다시 실행함 ({{before}}→{{after}})",
+        "values_undo": "{{who}}: {{name}}의 값을 되돌림",
+        "values_redo": "{{who}}: {{name}}의 값 변경을 다시 실행함"
       }
     }
   },

@@ -10,6 +10,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { BoardSceneLoader } from '@axe/application/tabletop/board-scene-loader';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { copyPartsAlong } from '@axe/application/ui/tabletop-context-menu-actions';
@@ -102,6 +103,7 @@ export interface SwitchPressContext {
  */
 @Injectable({ providedIn: 'root' })
 export class SwitchActionRunService {
+  private readonly history = inject(TableHistoryService);
   private readonly presses = inject(SwitchPressService);
   private readonly macro = inject(CharacterMacroService);
   private readonly chat = inject(ChatMessageService);
@@ -137,12 +139,15 @@ export class SwitchActionRunService {
     if (context.removesSelf && !context.trial) this.removeHost(context.target);
   }
 
-  /** Does a list of actions in order, each after the wait written on it but the first. */
+  /**
+   * Does a list of actions in order, each after the wait written on it but the first. What a switch does
+   * is not taken back with what the hand that pressed it did.
+   */
   private async runList(actions: readonly SwitchAction[], context: SwitchPressContext): Promise<void> {
     for (const [order, action] of actions.entries()) {
       if (order > 0 && action.delayMs > 0) await delay(action.delayMs);
       try {
-        await this.run(action, context);
+        await this.history.quietly(() => this.run(action, context));
       } catch {
         // One thing going wrong is no reason to leave the rest of the switch undone.
         this.notices.showAtPointer(
@@ -602,11 +607,11 @@ export class SwitchActionRunService {
     }
     if (!this.concealment.revealByHand(found)) return;
     const whole = await this.wholeOf(found);
-    this.concealment.conceal(found);
-    if (whole) {
-      this.copyOut(found, action, context);
-      return;
-    }
+    this.history.quietly(() => {
+      this.concealment.conceal(found);
+      if (whole) this.copyOut(found, action, context);
+    });
+    if (whole) return;
     this.keepBack(this.t('feature.boardSwitch.copyLate', { name: this.hostName(context) }), 'master', context);
   }
 

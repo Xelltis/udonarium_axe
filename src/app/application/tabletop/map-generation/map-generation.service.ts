@@ -18,6 +18,7 @@ import {
 } from '@axe/application/tabletop/map-generation/map-settings';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { GameObject } from '@axe/core/sync/game-object';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import type { DungeonPoint } from '@axe/domain/tabletop/dungeon/dungeon-layout';
@@ -121,7 +122,7 @@ export class MapGenerationService {
    */
   discard(map: GeneratedMap | null): boolean {
     if (!map) return false;
-    const removed = this.tables.remove(map.table);
+    const removed = GameObject.unwatched(() => this.tables.remove(map.table));
     if (map.floorImage && this.assetRemoval.countUses([map.floorImage]) === 0) this.imageStorage.delete(map.floorImage);
     return removed;
   }
