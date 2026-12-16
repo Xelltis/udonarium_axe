@@ -1,5 +1,6 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { CastNoticeService } from '@axe/application/tabletop/cast-place/cast-notice.service';
 import {
   CastPlaceKeeperService,
   type CastPlaceRecord,
@@ -44,6 +45,7 @@ export class CastPlaceWatchService {
   private readonly objectStore = inject(ObjectStore);
   private readonly keeper = inject(CastPlaceKeeperService);
   private readonly transient = inject(TransientPlacementService);
+  private readonly notice = inject(CastNoticeService);
 
   private readonly records = new Map<string, CastPlaceRecord>();
   private readonly marks = new Map<string, BenchMark>();
@@ -132,7 +134,7 @@ export class CastPlaceWatchService {
     }, OTHERS_MS);
     this.straysTimer = setTimeout(() => {
       this.straysTimer = null;
-      if (this.seesToOthers()) this.keeper.clearStrays();
+      if (this.seesToOthers()) this.notice.quietly(() => this.keeper.clearStrays());
     }, STRAYS_MS);
   }
 
@@ -140,10 +142,12 @@ export class CastPlaceWatchService {
   private putOwnInOrder(): void {
     const places = this.own;
     this.own = new Set();
-    for (const identifier of places) {
-      if (this.isHeld(identifier)) this.own.add(identifier);
-      else this.tend(identifier);
-    }
+    this.notice.quietly(() => {
+      for (const identifier of places) {
+        if (this.isHeld(identifier)) this.own.add(identifier);
+        else this.tend(identifier);
+      }
+    });
     if (this.own.size > 0) this.waitForOwn();
   }
 
@@ -151,8 +155,10 @@ export class CastPlaceWatchService {
     const places = this.others;
     this.others = new Set();
     if (this.seesToOthers()) {
-      this.keeper.takeInFromOlder();
-      for (const identifier of places) if (!this.isHeld(identifier)) this.tend(identifier);
+      this.notice.quietly(() => {
+        this.keeper.takeInFromOlder();
+        for (const identifier of places) if (!this.isHeld(identifier)) this.tend(identifier);
+      });
     }
     this.lookOver();
   }

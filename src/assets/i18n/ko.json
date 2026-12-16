@@ -4501,6 +4501,8 @@
         "kindHint_trigger": "칸에 설치한 트리거가 작동했을 때. 숨긴 트리거는 시크릿 그대로",
         "kind_movement": "이동·교전 구역·탑승",
         "kindHint_movement": "교전 구역 출입, 끼어들기, 전투 배치, 타고 내리기",
+        "kind_cast": "등장·퇴장",
+        "kindHint_cast": "캐릭터 자리가 있는 테이블에서 말이 등장하거나 퇴장했을 때",
         "kind_card": "카드",
         "kindHint_card": "나누기, 뽑기, 건네기, 페어 버리기",
         "kind_bgm": "BGM 재생 설정",
@@ -9213,6 +9215,10 @@
         "leave": "대기로 돌아가기",
         "enterAll": "{{count}}명을 등장시키기",
         "leaveAll": "{{count}}명을 대기로 돌려보내기"
+      },
+      "chat": {
+        "entered": "{{names}}이(가) 등장했습니다",
+        "left": "{{names}}이(가) 퇴장했습니다"
       },
       "settings": {
         "name": "이름",

@@ -4501,6 +4501,8 @@
         "kindHint_trigger": "マスに仕掛けたトリガーが作動したとき。隠したトリガーはシークレットのまま",
         "kind_movement": "移動・交戦エリア・騎乗",
         "kindHint_movement": "交戦エリアへの出入り、割り込み、戦闘配置、乗り降り",
+        "kind_cast": "登場・退場",
+        "kindHint_cast": "キャラクター置き場のあるテーブルで、コマが登場したとき・退場したとき",
         "kind_card": "カード",
         "kindHint_card": "配る、引く、渡す、ペアを捨てる",
         "kind_bgm": "BGMの再生設定",
@@ -8788,6 +8790,10 @@
         "leave": "控えに戻る",
         "enterAll": "{{count}}体を登場させる",
         "leaveAll": "{{count}}体を控えに戻す"
+      },
+      "chat": {
+        "entered": "{{names}}が登場しました",
+        "left": "{{names}}が退場しました"
       },
       "settings": {
         "name": "名前",

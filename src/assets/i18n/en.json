@@ -4501,6 +4501,8 @@
         "kindHint_trigger": "A trigger set on a cell going off. A hidden trigger stays secret",
         "kind_movement": "Movement, engagement zones and riding",
         "kindHint_movement": "Entering and leaving engagement zones, interrupts, battle placement, mounting and dismounting",
+        "kind_cast": "Entrances and exits",
+        "kindHint_cast": "Pieces coming into the scene and leaving it, on a table with character areas",
         "kind_card": "Cards",
         "kindHint_card": "Dealing, drawing, handing over and discarding pairs",
         "kind_bgm": "BGM playback settings",
@@ -8788,6 +8790,10 @@
         "leave": "Back to the bench",
         "enterAll": "Bring {{count}} into the scene",
         "leaveAll": "Send {{count}} back to the bench"
+      },
+      "chat": {
+        "entered": "{{names}} entered the scene",
+        "left": "{{names}} left the scene"
       },
       "settings": {
         "name": "Name",

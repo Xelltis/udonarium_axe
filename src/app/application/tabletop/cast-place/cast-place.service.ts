@@ -11,6 +11,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { locationFor } from '@axe/domain/tabletop/cast-place/bench-standing';
 import {
   benchFor,
+  castPlaceOf,
   isBench,
   isInScene,
   isMastersBench,
@@ -160,6 +161,11 @@ export class CastPlaceService implements CastMover {
       import('@axe/application/tabletop/cast-place/cast-place-keeper.service')
     );
     return this.gone ? null : this.injector.get(CastPlaceKeeperService);
+  }
+
+  /** The places for characters on the table in view that this seat is shown, which are none on most tables. */
+  places(): WhiteBoard[] {
+    return this.boardsSeen().filter((board) => castPlaceOf(board) !== null);
   }
 
   /** The boards of the table in view this seat is shown, which leaves a bench only the master sees to the master. */
