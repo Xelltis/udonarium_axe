@@ -268,9 +268,11 @@ body {
 }
 
 /* Stands a fixed box so far up from the foot of the table's part of the screen, over the band docked at the
-   bottom where there is one: table-bottom-28 stands it as high as bottom-28 does with nothing docked. */
+   bottom where there is one: table-bottom-28 stands it as high as bottom-28 does with nothing docked. On a phone,
+   whose chat covers the foot of the screen, it stands over the chat, which says in --axe-chat-lift how far up
+   that takes it. */
 @utility table-bottom-* {
-  bottom: calc(var(--axe-table-bottom, 0px) + --spacing(--value(integer)));
+  bottom: calc(max(var(--axe-table-bottom, 0px), var(--axe-chat-lift, 0px)) + --spacing(--value(integer)));
 }
 
 /* Stands a fixed box so far down from the top of the table's part of the screen, under the band docked at the

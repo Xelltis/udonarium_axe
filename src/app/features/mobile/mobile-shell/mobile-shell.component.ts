@@ -1,8 +1,10 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   signal,
@@ -46,6 +48,9 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
+/** The style property that says how far up the chat of a phone takes what stands at the foot of the table. */
+export const CHAT_LIFT_PROPERTY = '--axe-chat-lift';
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'mobile-shell',
@@ -86,12 +91,25 @@ export class MobileShellComponent {
   constructor() {
     const takeBack = this.menuCommands.registerFilePicker(() => this.roomFilePicker()?.nativeElement.click());
     this.destroyRef.onDestroy(takeBack);
+    const { style } = inject(DOCUMENT).documentElement;
+    effect(() => style.setProperty(CHAT_LIFT_PROPERTY, this.chatLift()));
+    this.destroyRef.onDestroy(() => style.removeProperty(CHAT_LIFT_PROPERTY));
   }
 
   protected readonly paneTop = computed(() => {
     const ratio = this.layout.tableRatio() * 100;
     const inset = this.keyboardInset();
     return inset > 0 ? `max(0px, calc(${ratio}% - ${inset}px))` : `${ratio}%`;
+  });
+
+  /**
+   * How far up the chat takes what stands at the foot of the table, for `table-bottom-*` to read: up to
+   * the top of the chat, less what such a thing keeps clear at the foot of a wide screen and need not
+   * here, and never so far that it leaves the screen while the keyboard is up.
+   */
+  private readonly chatLift = computed(() => {
+    const covered = 100 - this.layout.tableRatio() * 100;
+    return `calc(min(${covered}% + ${this.keyboardInset()}px, 100% - 7rem) - 3rem)`;
   });
 
   protected readonly themeLabel = computed(() => {
