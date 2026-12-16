@@ -6,6 +6,7 @@ import {
   setBoardHeightKeepingFoot,
   WhiteBoard,
 } from '@axe/domain/tabletop/white-board';
+import { savedAttributes } from '@axe/testing/saved-attributes';
 
 describe('WhiteBoard', () => {
   let board: WhiteBoard;
@@ -37,6 +38,27 @@ describe('WhiteBoard', () => {
     board.opacity = 0.25;
 
     expect(board.opacity).toBe(0.25);
+  });
+
+  it('goes by its own identifier read back from a save, which what stands on it names it by', () => {
+    const saved = savedAttributes(board.toAttributes());
+    const identifier = board.identifier;
+    ObjectStore.instance.remove(board);
+
+    board = new WhiteBoard();
+    board.parseAttributes(saved);
+
+    expect(board.identifier).toBe(identifier);
+    expect(board.toAttributes()['identifier']).toBe(identifier);
+  });
+
+  it('goes by an identifier of its own as a copy, beside the board it was copied from', () => {
+    const copy = new WhiteBoard();
+    const fresh = copy.identifier;
+
+    copy.parseAttributes(savedAttributes(board.toAttributes()));
+
+    expect(copy.identifier).toBe(fresh);
   });
 
   it('holds to angles a board can actually be at', () => {

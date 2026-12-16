@@ -1,4 +1,7 @@
+import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
+import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
 import { clamp } from '@axe/core/util/clamp';
 import { appendPieceDataElements } from '@axe/domain/tabletop/piece-data-elements';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -84,6 +87,23 @@ export class WhiteBoard extends TabletopObject {
   /** Whatever is standing on this board rather than on the table itself. */
   get isStanding(): boolean {
     return this.pitch > 0;
+  }
+
+  /**
+   * What a save writes of the board, with its identifier, which whatever stands on the board names the
+   * face it stands on by, so that the room read back finds it still standing there.
+   */
+  override toAttributes(): Attributes {
+    return { ...super.toAttributes(), identifier: this.identifier };
+  }
+
+  /**
+   * Reads the board back from a file, taking up the identifier written with it unless something here
+   * goes by it already or it was taken away here: then it is a board of its own, with nothing on it.
+   */
+  override parseAttributes(attributes: SavedAttributes): void {
+    super.parseAttributes(attributes);
+    takeUpPersistedIdentifier(this, takePersistedIdentifierOut(this.attributes), { whenTaken: 'copy' });
   }
 
   /** Makes a board with its name, size and opacity data, and registers it for sync. */
