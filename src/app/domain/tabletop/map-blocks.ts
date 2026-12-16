@@ -2,6 +2,7 @@ import { DungeonPropId } from '@axe/domain/media/texture-catalog';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
 import { TrapKind } from '@axe/domain/tabletop/trap-presets';
 import type { TriggerMoment } from '@axe/domain/tabletop/trigger-event';
+import type { WallLook } from '@axe/domain/tabletop/wall-look';
 
 /** What a thing is made of: one of the bundled pictures, or one out of the image storage. */
 export type MapMaterial = { kind: 'texture'; id: string } | { kind: 'library'; identifier: string };
@@ -95,6 +96,8 @@ export interface MapBlock {
   model?: string;
   /** How far its model is turned from the way it was made, in degrees clockwise: a quarter for one lying north to south. */
   modelTurn?: number;
+  /** Which look of its model it wears, where its model is a wall made of parts. Left out, the plain wall. */
+  look?: WallLook;
   /**
    * Whether it is built as its top alone, ground a piece walks onto and on over rather than a thing
    * standing in its way, as a field's crop is: its model drawn over a floor with no walls.

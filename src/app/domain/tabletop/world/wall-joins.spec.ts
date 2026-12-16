@@ -1,5 +1,6 @@
 import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/grid-type';
+import type { WallLook } from '@axe/domain/tabletop/wall-look';
 import { type JoinableBlock, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
 
 describe('wallJoinsOf()', () => {
@@ -66,5 +67,44 @@ describe('wallJoinsOf()', () => {
       expect(turns.slice(1).map((deg, index) => Math.round(deg - turns[index]))).toEqual([60, 60, 60, 60, 60]);
       expect(new Set(arms.map((arm) => Math.round(arm.lengthPx))).size).toBe(1);
     }
+  });
+
+  it('tells which of its arms reach out to a door or an arch rather than to wall', () => {
+    const arch: JoinableBlock = { owner: 'arch', model: 'wall_cathedral', door: true, cells: [at(2, 1)], look: 'arch' };
+    const joins = wallJoinsOf(grid, [
+      wall('left', [at(0, 1), at(1, 1)], 'wall_cathedral'),
+      arch,
+      wall('right', [at(3, 1)], 'wall_cathedral'),
+    ]);
+
+    expect(joins.get('left')![1].arms).toEqual([
+      { deg: 0, lengthPx: 25, gap: true },
+      { deg: 180, lengthPx: 25 },
+    ]);
+    expect(joins.get('right')![0].arms).toEqual([{ deg: 180, lengthPx: 25, gap: true }]);
+  });
+
+  it('gives a stretch the look of the cell at either end, the same from both where both wear one', () => {
+    const dressed = (owner: string, cell: number, look?: WallLook) => ({ ...wall(owner, [cell]), look });
+    const joins = wallJoinsOf(grid, [
+      dressed('plain', at(0, 1)),
+      dressed('grate', at(1, 1), 'grate'),
+      dressed('window', at(2, 1), 'window'),
+    ]);
+    const looks = (owner: string) => joins.get(owner)![0].arms.map((arm) => arm.look);
+
+    expect(looks('plain')).toEqual(['grate']);
+    expect(looks('grate')).toEqual(['grate', 'grate']);
+    expect(looks('window')).toEqual(['grate']);
+  });
+
+  it('stands a pier alone, reaching out to nothing and reached by nothing', () => {
+    const joins = wallJoinsOf(grid, [
+      { ...wall('pier', [at(1, 1)]), look: 'pier' as const },
+      wall('beside', [at(2, 1), at(3, 1)]),
+    ]);
+
+    expect(joins.get('pier')).toEqual([{ x: 75, y: 75, arms: [] }]);
+    expect(joins.get('beside')![0].arms.map((arm) => arm.deg)).toEqual([0]);
   });
 });

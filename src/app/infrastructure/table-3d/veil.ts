@@ -55,10 +55,11 @@ const MOONLIT_FROM = 0.18;
 const MOONLIT_TO = 0.55;
 
 /**
- * How a material takes the darkness: in the light it is lit by, on the colour it is drawn in, or not at
- * all, as light it gives off itself, as the glow round a picture is.
+ * How a material takes the darkness: in the light it is lit by, as light as the board is drawn where it
+ * stands; lit by the lamps and the sky alone, as dark as they leave it wherever it stands; on the colour
+ * it is drawn in; or not at all, as light it gives off itself, as the glow round a picture is.
  */
-export type DarknessTaking = 'lit' | 'unlit' | 'glow';
+export type DarknessTaking = 'lit' | 'lamps' | 'unlit' | 'glow';
 
 /**
  * What the page draws over the scene a canvas draws, read from the canvases it draws them on: the fog
@@ -183,14 +184,15 @@ export class SceneVeil {
   cover(material: Material, taking: DarknessTaking, moonlit: boolean, mirrors = false): void {
     const node = material as NodeMaterial;
     const night = (colour: Node<'vec3'>) => (moonlit ? this.byMoonlight(colour) : colour);
-    if (taking === 'lit') {
+    if (taking === 'lit' || taking === 'lamps') {
       litByLamps(material);
       if (
         material instanceof MeshLambertNodeMaterial ||
         material instanceof MeshStandardNodeMaterial ||
         material instanceof MeshToonNodeMaterial
       ) {
-        const lifted = diffuseColor.rgb.mul(this.lifted.sub(this.ambientNode()));
+        const lifted =
+          taking === 'lit' ? diffuseColor.rgb.mul(this.lifted.sub(this.ambientNode())) : colourNode(vec3(0));
         const own = material.emissive.getHex() === 0 ? lifted : lifted.add(materialEmissive);
         material.emissiveNode = mirrors && material instanceof MeshStandardNodeMaterial ? own.add(this.mirrored) : own;
       }

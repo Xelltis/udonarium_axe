@@ -132,6 +132,18 @@ Comment: 村と砦と城下町の3Dモデル。蛮族の砦の丸太の柵（先
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
+Files: models/dungeon/*
+Copyright: 2026 SavageChieftain / Xelltis（形・石積みと彫りの絵）
+ ambientCG (ambientcg.com)（岩・板・鉄の写真）
+License: MIT and CC0-1.0
+Comment: 地下の迷宮の壁の3Dモデル。大聖堂の壁（wall_cathedral.glb）は、石積みの柱と、そこから隣の
+ マスへ伸ばす壁、尖頭アーチの窓・鉄格子・崩れた壁、1〜3マスの広いアーチ、扉の枠と板の扉の組。
+ 形は本プロジェクトで作成し、Blenderで陰と細かな凹凸を絵に焼き込んだ（MIT）。石・板・鉄の絵は、
+ ambientCGの素材の色と高さの画像を縮めて色を寄せ、石の形に切り分けて目地を描き足したもの（CC0）。
+ Rock023・Rock030・Rock048・Planks037A・Metal063から。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
 Files: models/town/*
 Copyright: 2026 SavageChieftain / Xelltis（形・外壁と屋上の絵）
  ambientCG (ambientcg.com)（金属・木・コンクリートの写真）

@@ -194,6 +194,7 @@ const BUNDLED_MAP_MODELS: Readonly<Record<string, readonly string[]>> = {
   tree_snowSpruce: ['1cbe3a206fc4b0b4'],
   tree_spruce: ['0ed811a8b30d0403', '7bb5107fff26bbfe'],
   tree_willow: ['f82b83ff8c9e7f2f', '8315de8904f0f76b'],
+  wall_cathedral: ['1eb145d93d1ca9e2'],
   watchtower_wood: ['a9c6e0e09e84467a', 'c14fadb4be9596d1'],
   watermill: ['c2861bc1a6e12113'],
   well: ['cc10f1eb64ae1dfa'],

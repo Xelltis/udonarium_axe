@@ -58,6 +58,7 @@ import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { blockFootprintOf } from '@axe/domain/tabletop/terrain-footprint';
 import { flickers } from '@axe/domain/tabletop/vision-scene/light-flicker';
+import { wallLookOf } from '@axe/domain/tabletop/wall-look';
 import type { WaterCell } from '@axe/domain/tabletop/water/water-cells';
 import { currentOf, type WaterCurrent } from '@axe/domain/tabletop/water/water-current';
 import {
@@ -73,7 +74,7 @@ import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
 import { skyDomeAt } from '@axe/domain/tabletop/world/sky-dome';
 import { skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import { tableBackdropsOf, tableLayersOf } from '@axe/domain/tabletop/world/table-layers';
-import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import type { TableWorldModel, TableWorldModelGap } from '@axe/domain/tabletop/world/table-models';
 import { eyeAxesOf } from '@axe/domain/tabletop/world/table-sprites';
 import { tableWaterOf } from '@axe/domain/tabletop/world/table-water';
 import {
@@ -347,28 +348,42 @@ export class Table3dService {
   );
 
   /**
+   * The walls on the table drawn as models made to be joined, and the doors and the arches they are
+   * joined to, each with the cells it stands on, on the cells of the table; null where there are no
+   * such walls.
+   */
+  private readonly joinedWalls = computed<{ grid: CellGrid; blocks: readonly JoinableBlock[] } | null>(() => {
+    const table = this.tabletop.currentTableMembers();
+    const walls = this.terrainsDrawnAsModels()
+      .filter(({ url }) => this.modelFits.isJoined(url))
+      .map(({ terrain }) => terrain);
+    if (walls.length < 1) return null;
+    const gaps = this.tabletop.terrains.filter((terrain) => {
+      this.objectChange.versionOf(terrain.identifier)();
+      return fillsGap(terrain) && !this.vision.isTerrainHiddenByFog(terrain);
+    });
+    const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+    return { grid, blocks: joinableBlocksOf([...walls.filter((wall) => !fillsGap(wall)), ...gaps], grid) };
+  });
+
+  /**
    * The blocks this seat may see that are drawn as 3D models held here in full: each stood on the
    * middle of its box, at the foot of the block, as wide as the box is wide or deep, and a block drawn
-   * as a model made as a joined wall with the arms it reaches out to the walls and doors beside it with.
+   * as a model made as a joined wall with the arms it reaches out to the walls and doors beside it with,
+   * or, for a door or an arch drawn out of such a wall's parts, with the gap it fills.
    */
   private readonly terrainModels = computed<readonly TableWorldModel[]>(() => {
     const table = this.tabletop.currentTableMembers();
     const gridSize = table.gridSize;
     const ground = this.standing.surface();
     const drawn = this.terrainsDrawnAsModels();
-    const walls = drawn.filter(({ url }) => this.modelFits.isJoined(url)).map(({ terrain }) => terrain);
-    let joins = new Map<string, WallJoinCell[]>();
-    if (walls.length > 0) {
-      const doors = this.tabletop.terrains.filter((terrain) => {
-        this.objectChange.versionOf(terrain.identifier)();
-        return terrain.isDoor && !this.vision.isTerrainHiddenByFog(terrain);
-      });
-      const grid = cellGridOf(table.width, table.height, gridSize, table.gridType);
-      joins = wallJoinsOf(grid, joinableBlocksOf([...walls, ...doors], grid));
-    }
-    return drawn.map(({ terrain, model, url }) =>
-      this.terrainModelOf(terrain, model, url, gridSize, ground, joins.get(terrain.identifier))
-    );
+    const walls = this.joinedWalls();
+    const joins = walls ? wallJoinsOf(walls.grid, walls.blocks) : new Map<string, WallJoinCell[]>();
+    return drawn.map(({ terrain, model, url }) => {
+      const gap = fillsGap(terrain) && this.modelFits.isJoined(url) ? wallGapOf(terrain, model) : undefined;
+      const placed = this.terrainModelOf(terrain, model, url, gridSize, ground, joins.get(terrain.identifier));
+      return gap ? { ...placed, gap } : placed;
+    });
   });
 
   /**
@@ -1213,6 +1228,24 @@ function isRenderer(value: string | null): value is TableRenderer {
  */
 const ON_CELLS_PX = 1;
 
+/** Whether a block fills a gap left in a wall, as a door and an arch walked under do, rather than being wall. */
+function fillsGap(terrain: Terrain): boolean {
+  return terrain.isDoor || wallLookOf(terrain.wallLook) === 'arch';
+}
+
+/**
+ * The gap a door or an arch drawn out of a wall's parts fills: which way it runs, along the longer side
+ * of its block, or for a block as deep as it is wide the way its model is turned, and over how many cells.
+ */
+function wallGapOf(terrain: Terrain, model: PieceModel): TableWorldModelGap {
+  const { width, depth } = terrain;
+  return {
+    look: terrain.isDoor ? 'door' : 'arch',
+    cells: Math.max(1, Math.round(Math.max(width, depth))),
+    deg: terrain.rotate + (depth > width ? 90 : depth < width ? 0 : model.turnDeg),
+  };
+}
+
 /**
  * The blocks a wall may be joined to, with the cells each stands on: the walls drawn as a joined
  * model, and the doors whether drawn as one or not. A wall is drawn on the middles of its cells, so
@@ -1228,11 +1261,13 @@ function joinableBlocksOf(terrains: readonly Terrain[], grid: CellGrid): Joinabl
     const flower = !isHexGrid(grid.type) || terrain.width === terrain.depth;
     const cells = (flower ? blockFootprintOf(terrain, grid) : null) ?? narrowCellsOf(terrain, grid);
     if (cells.length < 1) continue;
+    const look = wallLookOf(terrain.wallLook);
     blocks.push({
       owner: terrain.identifier,
       model: pieceModelOf(terrain)?.identifier ?? '',
-      door: terrain.isDoor,
+      door: fillsGap(terrain),
       cells,
+      ...(look ? { look } : {}),
     });
   }
   return blocks;

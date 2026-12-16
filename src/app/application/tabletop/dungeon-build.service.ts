@@ -249,6 +249,7 @@ export class DungeonBuildService {
         const model = block.model ? models.get(block.model) : '';
         if (model) terrain.modelIdentifier = model;
         if (block.modelTurn) terrain.modelTurn = String(block.modelTurn);
+        if (block.look) terrain.wallLook = block.look;
       });
       done++;
       if (done % CHUNK_SIZE === 0) {

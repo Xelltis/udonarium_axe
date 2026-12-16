@@ -718,6 +718,54 @@ describe('ModelLayer', () => {
     });
   });
 
+  describe('a wall drawn out of a kit of many parts', () => {
+    /** A layer holding a wall's kit of a hub and a plain stretch, read, and a row of three cells of it laid. */
+    async function walled(fields: Partial<TableWorldModel> = {}) {
+      const scene = new Group();
+      scene.userData = { fit: 'joined', bays: 1 };
+      const part = (userData: object) =>
+        scene.add(Object.assign(new Mesh(new BoxGeometry(), new MeshStandardMaterial()), { userData }));
+      part({ part: 'hub' });
+      part({ look: '' });
+      part({ look: 'door' });
+      const dress = vi.fn();
+      const layer = new ModelLayer(
+        dress,
+        () => undefined,
+        () => ({}) as WebGPURenderer
+      );
+      const internals = layer as unknown as {
+        reader: { read: (url: string) => Promise<unknown> };
+        loaded: Map<string, unknown>;
+      };
+      vi.spyOn(internals.reader, 'read').mockResolvedValue({ scene, animations: [] });
+      const arm = (deg: number) => ({ deg, lengthPx: 25 });
+      layer.set([
+        knight({
+          owner: 'wall',
+          kind: 'terrain',
+          boxPx: { widthPx: 150, depthPx: 50, cellPx: 50 },
+          joins: [
+            { x: 25, y: 25, arms: [arm(0)] },
+            { x: 75, y: 25, arms: [arm(0), arm(180)] },
+            { x: 125, y: 25, arms: [arm(180)] },
+          ],
+          ...fields,
+        }),
+      ]);
+      await vi.waitFor(() => expect(internals.loaded.size).toBe(1));
+      const counts = () => layer.group.children.map((mesh) => (mesh as InstancedMesh).count);
+      return { layer, dress, counts };
+    }
+
+    it('has such a kit lit by the lamps alone', async () => {
+      const { layer, dress } = await walled();
+
+      expect(dress.mock.calls.map(([, , byLamps]) => byLamps)).toEqual([true, true, true]);
+      layer.dispose();
+    });
+  });
+
   describe('a piece drawn throwing no shadow', () => {
     /** A model of one mesh that throws its shadow, read at once in place of a file, playing a motion or none. */
     function readFor(layer: ModelLayer, model: TableWorldModel, animated: boolean): void {

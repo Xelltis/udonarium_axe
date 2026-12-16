@@ -1393,6 +1393,64 @@ describe('Table3dService', () => {
     table.destroy();
   });
 
+  describe('with a room walled with a kit of many parts', () => {
+    /** A room of open ground three cells across and two deep, walled all round, a door in its east wall and an arch in its south one. */
+    function room() {
+      vi.spyOn(TestBed.inject(ModelFitService), 'isJoined').mockReturnValue(true);
+      vi.spyOn(TestBed.inject(ModelStorage), 'get').mockImplementation(
+        (identifier: string) => ({ isReady: true, url: `blob:${identifier}` }) as never
+      );
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      const block = (x: number, y: number, width: number, depth: number, fields: Partial<Terrain> = {}) => {
+        const terrain = Terrain.create('壁', width, depth, 2, '', '');
+        terrain.location = { name: 'table', x: x * 50, y: y * 50 };
+        terrain.modelIdentifier = 'wall_cathedral';
+        Object.assign(terrain, fields);
+        table.appendChild(terrain);
+        return terrain;
+      };
+      block(0, 0, 5, 1);
+      block(0, 1, 1, 3);
+      block(4, 1, 1, 1);
+      block(1, 3, 1, 1);
+      block(4, 3, 1, 1);
+      const door = block(4.375, 2, 0.25, 1, { doorStyle: DoorStyle.SWING });
+      const arch = block(2, 3, 2, 1, { wallLook: 'arch', altitude: 1.1, height: 0.9 });
+      return { table, door, arch };
+    }
+
+    it('tells a door and an arch the gap each fills, and the walls beside them that they reach out to one', async () => {
+      const scene = service();
+      const { table, door, arch } = room();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      const models = scene.world().models;
+      const gapOf = (terrain: Terrain) => models.find((model) => model.owner === terrain.identifier)!.gap;
+
+      expect(gapOf(door)).toEqual({ look: 'door', cells: 1, deg: 90 });
+      expect(gapOf(arch)).toEqual({ look: 'arch', cells: 2, deg: 0 });
+      const gaps = models.flatMap((model) => model.joins ?? []).flatMap((cell) => cell.arms.filter((arm) => arm.gap));
+      expect(gaps.map((arm) => arm.deg).sort((a, b) => a - b)).toEqual([0, 90, 180, 270]);
+      table.destroy();
+    });
+
+    it('tells a door no gap where its model is one whole door', async () => {
+      const scene = service();
+      const { table, door } = room();
+      door.modelIdentifier = 'door_wood';
+      vi.mocked(TestBed.inject(ModelFitService).isJoined).mockImplementation((url) => !url?.includes('door'));
+      TestBed.inject(ObjectChangeService).notifyChanged(door.identifier);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      const model = scene.world().models.find(({ owner }) => owner === door.identifier)!;
+      expect(model.url).toContain('door');
+      expect(model.gap).toBeUndefined();
+      table.destroy();
+    });
+  });
+
   it('joins walls once their model is read to be a joined wall, and is not idle until it has read', async () => {
     const scene = service();
     scene.attach(document.createElement('canvas'));

@@ -46,6 +46,7 @@ import {
 import type { PictureGlowDetail } from '@axe/infrastructure/table-3d/picture-effect-nodes';
 import { FIRST_LYING, STANDING_ORDER } from '@axe/infrastructure/table-3d/sprite-layer';
 import { UnusedSince } from '@axe/infrastructure/table-3d/unused-since';
+import { isWallKit } from '@axe/infrastructure/table-3d/wall-placement';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
 import { HeldModelReader } from '@axe/infrastructure/three-kit/held-model-reader';
 import { cutGeometry, meshesOf, releaseCutShapes } from '@axe/infrastructure/three-kit/model-faces';
@@ -207,7 +208,7 @@ export class ModelLayer {
   private readonly effectPlace = new Matrix4();
 
   constructor(
-    private readonly dress: (material: ModelSceneMaterial, moonlit: boolean) => void,
+    private readonly dress: (material: ModelSceneMaterial, moonlit: boolean, byLamps: boolean) => void,
     private readonly arrived: () => void,
     private readonly renderer: () => WebGPURenderer,
     private readonly spoutsMoved: (spouts: readonly WaterSpout[]) => void = () => undefined
@@ -878,6 +879,7 @@ export class ModelLayer {
    * Gives the meshes of a model's scene the scene's own materials, made of what theirs were made of as
    * the model's piece has them drawn: lit as the board is, veiled and darkened with it, throwing
    * shadows, and drawn with the effects on the piece's picture where it is drawn with any (`effects`).
+   * A wall's kit of many parts is lit by the lamps alone (see `isWallKit`).
    * Meshes made of the same material share the one made for it, and a mesh whose one material is left
    * undrawn is not drawn at all. Answers, for a model that may be drawn less than whole, the material
    * each mesh wearing each of them is first drawn with (see `wearPictureEffects`), or null.
@@ -891,13 +893,14 @@ export class ModelLayer {
     detail: ModelDetail,
     effects: ModelEffectNodes | null = null
   ): ReadonlyMap<Material, Material> | null {
+    const byLamps = isWallKit(scene);
     const dressed = new Map<MadeMaterial, ModelSceneMaterial>();
     const depths = new Map<Material, Material>();
     const wornFor = (one: MadeMaterial) => {
       let material = dressed.get(one);
       if (!material) {
         material = sceneMaterialFor(one, materialLookIn(look, one.key), look.finish, detail, ownGlow);
-        this.dress(material, moonlit);
+        this.dress(material, moonlit, byLamps);
         const depth = effects ? wearPictureEffects(material, effects) : null;
         if (depth) depths.set(material, depth);
         dressed.set(one, material);

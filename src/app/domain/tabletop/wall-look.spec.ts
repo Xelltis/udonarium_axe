@@ -1,0 +1,12 @@
+import { WALL_LOOKS, WALL_LOOKS_SEEN_THROUGH, wallLookOf } from '@axe/domain/tabletop/wall-look';
+
+describe('wallLookOf()', () => {
+  it('reads each look it knows, and the plain wall for an empty or an unknown one', () => {
+    for (const look of WALL_LOOKS) expect(wallLookOf(look)).toBe(look);
+    for (const other of ['', 'lattice', undefined, null, 3]) expect(wallLookOf(other)).toBe('');
+  });
+
+  it('sees through every look but a pier', () => {
+    expect(WALL_LOOKS.filter((look) => !WALL_LOOKS_SEEN_THROUGH.includes(look))).toEqual(['pier']);
+  });
+});

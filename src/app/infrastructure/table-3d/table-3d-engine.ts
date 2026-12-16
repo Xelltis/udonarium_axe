@@ -235,7 +235,7 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly weather = new WeatherLayer();
   private readonly effects = new EffectLayer();
   private readonly models = new ModelLayer(
-    (material, moonlit) => this.veil.cover(material, 'lit', moonlit, true),
+    (material, moonlit, byLamps) => this.veil.cover(material, byLamps ? 'lamps' : 'lit', moonlit, true),
     () => {
       this.lights.piecesMoved();
       this.needsFrame();

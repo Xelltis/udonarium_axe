@@ -424,7 +424,7 @@ describe('placementOf', () => {
     const wall = {
       size: new Vector3(1, 1, 1),
       joined: true,
-      parts: [{ within: new Matrix4() }, { within: new Matrix4(), hub: true }],
+      parts: [{ within: new Matrix4() }, { within: new Matrix4(), kit: { hub: true } }],
     };
     const where = (matrix: Matrix4, x: number, y: number, z: number) => {
       const point = new Vector3(x, y, z).applyMatrix4(matrix);
