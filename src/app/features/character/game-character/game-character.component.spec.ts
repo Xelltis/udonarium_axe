@@ -40,6 +40,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { markForChanged } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_HEX_PEDESTAL_OUTLINE, perfCounters } from '@axe/core/util/perf-counters';
+import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { BUFF_BADGES_PER_ROW } from '@axe/domain/character/buff-badge';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { HIDDEN_GAUGE_COLOR } from '@axe/domain/character/piece-gauge';
@@ -55,6 +56,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { PLAIN_TOP_DOWN_LOOK, type TopDownLook } from '@axe/domain/tabletop/top-down-look';
+import { TurnState } from '@axe/domain/tabletop/turn-state';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
 import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
@@ -2500,6 +2502,62 @@ describe('GameCharacterComponent', () => {
       } finally {
         character.destroy();
       }
+    });
+  });
+
+  describe('the labels in a fight of the adventure, where the pieces stand shoulder to shoulder', () => {
+    let character: GameCharacter;
+    let run: DungeonRun;
+
+    beforeEach(() => {
+      character = GameCharacter.create('グール', 1, '');
+      character.location = { name: 'table', x: 0, y: 0 };
+      run = new DungeonRun();
+      run.initialize();
+      fixture.componentRef.setInput('gameCharacter', character);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      for (const object of [character, run, TurnState.instance]) ObjectStore.instance.remove(object);
+    });
+
+    const labels = () => {
+      const element = fixture.nativeElement as HTMLElement;
+      const bar = element.querySelector('[data-testid="piece-gauge"]') as HTMLElement;
+      return [!!element.querySelector('[data-testid="piece-name"]'), /\d/.test(bar.textContent!)];
+    };
+    const inTurn = (identifier: string) => {
+      TurnState.instance.currentIdentifier = identifier;
+      TestBed.inject(ObjectChangeService).notifyChanged('TurnState');
+      fixture.detectChanges();
+    };
+
+    it('are a short bar alone but for the one whose turn it is, and whole again with the fight over', () => {
+      inTurn('somebody');
+      expect(labels()).toEqual([true, true]);
+      run.fight = '{"order":[]}';
+      TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+      fixture.detectChanges();
+      expect(labels()).toEqual([false, false]);
+      inTurn(character.identifier);
+      expect(labels()).toEqual([true, true]);
+      inTurn('somebody');
+      expect(labels()).toEqual([false, false]);
+      run.fight = '';
+      TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+      fixture.detectChanges();
+      expect(labels()).toEqual([true, true]);
+    });
+
+    it('are whole for the one the pointer is over', () => {
+      run.fight = '{"order":[]}';
+      TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+      inTurn('somebody');
+      expect(labels()).toEqual([false, false]);
+      component['pointerOver'](true);
+      fixture.detectChanges();
+      expect(labels()).toEqual([true, true]);
     });
   });
 

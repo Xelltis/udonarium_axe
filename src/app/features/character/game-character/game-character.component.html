@@ -891,14 +891,17 @@
 <ng-template #gaugeRowView let-row>
   @let gauge = row.gauge;
   <div
-    class="flex w-[14em] items-center gap-[0.3em] whitespace-nowrap"
+    class="flex items-center gap-[0.3em] whitespace-nowrap"
     data-testid="piece-gauge"
+    [class]="labelledInBrief() ? 'w-[5em]' : 'w-[14em]'"
     [attr.title]="gauge.name"
   >
-    <span
-      class="w-[0.85em] shrink-0 text-center text-[0.9em] leading-none text-white/80 [text-shadow:0_0.1em_0.2em_#000]"
-      >{{ gauge.initial }}</span
-    >
+    @if (!labelledInBrief()) {
+      <span
+        class="w-[0.85em] shrink-0 text-center text-[0.9em] leading-none text-white/80 [text-shadow:0_0.1em_0.2em_#000]"
+        >{{ gauge.initial }}</span
+      >
+    }
     <span
       class="relative block h-[0.6em] min-w-0 flex-1 overflow-hidden rounded-full bg-black/55 ring-[0.1em] ring-black/40"
     >
@@ -908,9 +911,11 @@
         [ngStyle]="{ width: gauge.ratio * 100 + '%', background: row.kept ? keptStripes : gauge.color }"
       ></span>
     </span>
-    <span class="shrink-0 text-[0.9em] leading-none text-white/85 [text-shadow:0_0.1em_0.2em_#000]">{{
-      row.numbers
-    }}</span>
+    @if (!labelledInBrief()) {
+      <span class="shrink-0 text-[0.9em] leading-none text-white/85 [text-shadow:0_0.1em_0.2em_#000]">{{
+        row.numbers
+      }}</span>
+    }
   </div>
 </ng-template>
 

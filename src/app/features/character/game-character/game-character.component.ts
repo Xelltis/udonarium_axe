@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { CardTargetService } from '@axe/application/card/card-target.service';
 import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
@@ -170,6 +171,7 @@ export class GameCharacterComponent {
   private readonly effectAutoPlay = inject(EffectAutoPlayService);
   private readonly effectPlayback = inject(EffectPlaybackService);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly adventure = inject(AdventureRunService);
   private readonly aim = inject(TableAimService);
   private readonly engagementZones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
@@ -511,11 +513,21 @@ export class GameCharacterComponent {
    * as on a table this seat looks at from straight above so; what runs round it goes on running round.
    */
   protected readonly labelsBelow = computed(() => this.topDownLook.labelsBelow());
+  /**
+   * Whether the piece is one among a fight of the adventure and neither the one whose turn it is nor the one
+   * the pointer is over. They stand shoulder to shoulder then, where whole labels would cover one another
+   * and the pieces under them, so that its bars are drawn short and bare, and its name not at all.
+   */
+  protected readonly labelledInBrief = computed(() => {
+    const inTurn = this.adventure.inTurn();
+    return inTurn !== null && inTurn !== this.gameCharacter()?.identifier && !this.hovered();
+  });
   /** Whether the piece's own name is drawn as a label rather than round it or in a card. */
   protected readonly nameShown = computed(
     () =>
       !!this.name() &&
       !this.hideName() &&
+      !this.labelledInBrief() &&
       !this.multiAngleNameOrbitEnabled() &&
       !this.ridingMount() &&
       !this.labelsInRidingCard()
