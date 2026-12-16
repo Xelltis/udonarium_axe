@@ -1,6 +1,14 @@
 import { Page } from '@playwright/test';
 
-import { markTarget, openTableContextMenu, revealMenuEntry, rightClickPiece, sendMenuEvent, speakAs } from '../helpers';
+import {
+  markTarget,
+  openPanel,
+  openTableContextMenu,
+  revealMenuEntry,
+  rightClickPiece,
+  sendMenuEvent,
+  speakAs,
+} from '../helpers';
 import { chatTabText, createRoom, expect, joinRoom, leaveAll, openSeat, say, test, uniqueName } from './room-server';
 
 // What happens on the table of a room on the room server: dice the server rolls, and what it keeps
@@ -160,6 +168,44 @@ test.describe('the table on the room server', () => {
     await expect(gm.page.locator('card')).toHaveCount(1, { timeout: 10_000 });
     await expect(pl.page.locator('card')).toHaveCount(1, { timeout: 15_000 });
     await leaveAll(gm, pl);
+  });
+
+  test('the GM sees the fronts of the cards a player left holding, and draws one of them into the GM’s own hand', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const room = uniqueName('手札の卓');
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+
+    const tableMenu = await openTableContextMenu(gm.page);
+    await (await revealMenuEntry(gm.page, tableMenu, 'トランプの山札を作成')).click();
+    await sendMenuEvent(gm.page.locator('card-stack').first());
+    await (await revealMenuEntry(gm.page, gm.page.locator('context-menu'), '全員に配り切る', true)).click();
+    await openPanel(gm.page, '全員の手札');
+    const theirs = gm.page.getByTestId('hand-overview-section').filter({ hasText: 'PLさん' });
+    await expect.poll(() => theirs.getByTestId('hand-overview-card').count(), { timeout: 15_000 }).toBeGreaterThan(20);
+    const held = await theirs.getByTestId('hand-overview-card').count();
+    await pl.context.close();
+
+    const left = gm.page.getByTestId('absent-hand');
+    await expect(left).toHaveCount(1, { timeout: 20_000 });
+    await expect(theirs).toHaveCount(0);
+    await expect(left.getByTestId('absent-hand-name')).toHaveText(/^(PLさん|退室した人（.+）)$/);
+    await expect(left.getByTestId('absent-hand-badge')).toHaveText('退室');
+    const tiles = left.getByTestId('hand-overview-card');
+    await expect(tiles).toHaveCount(held);
+    await expect(left.locator('[data-testid="hand-overview-card"][data-side="front"]')).toHaveCount(held);
+
+    const own = gm.page.getByTestId('hand-overview-section').filter({ hasText: 'GMさん' });
+    const owned = await own.getByTestId('hand-overview-card').count();
+    await tiles.first().click();
+
+    await expect(tiles).toHaveCount(held - 1, { timeout: 10_000 });
+    await expect(own.getByTestId('hand-overview-card')).toHaveCount(owned + 1);
+    await leaveAll(gm);
   });
 
   test('a player pressing a switch sets out copies of a piece the GM put out of sight, the piece staying hidden', async ({
