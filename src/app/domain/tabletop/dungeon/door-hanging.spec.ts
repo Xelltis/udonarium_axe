@@ -3,6 +3,7 @@ import {
   clampDoubleDoorPercent,
   DEFAULT_DOUBLE_DOOR_PERCENT,
   doorWidthsFor,
+  hangDoors,
   MAX_DOOR_WIDTH,
   MIN_DOOR_WIDTH,
 } from '@axe/domain/tabletop/dungeon/door-hanging';
@@ -168,6 +169,42 @@ describe('hangDoors()', () => {
       for (let y = 0; y < layout.height; y++) {
         expect(cellAt(layout, 0, y)).toBe(DungeonCell.Rock);
         expect(cellAt(layout, layout.width - 1, y)).toBe(DungeonCell.Rock);
+      }
+    }
+  });
+
+  it('hangs a row of doors shut across a wide opening all one way', () => {
+    for (const [width, height, across] of [
+      [5, 3, 'y'],
+      [3, 5, 'x'],
+    ] as const) {
+      const cells = new Uint8Array(width * height).fill(DungeonCell.Corridor);
+      const layout = { width, height, cells, rooms: [], doors: [] } as unknown as DungeonLayout;
+      for (let at = 0; at < 5; at++) {
+        const [x, y] = across === 'y' ? [at, 1] : [1, at];
+        const open = at > 0 && at < 4;
+        cells[y * width + x] = open ? DungeonCell.Door : DungeonCell.Rock;
+        if (open) layout.doors.push({ x, y, rooms: [0], locked: true });
+      }
+
+      hangDoors(layout, {}, () => 0.9);
+
+      expect(layout.doorLeaves.map((leaf) => leaf.across)).toEqual([across, across, across]);
+    }
+  });
+
+  it('never opens one door against the side of another', () => {
+    for (const atmosphere of ['stoneDungeon', 'crypt', 'ruins'] as const) {
+      for (const seed of SEEDS) {
+        const layout = build({ atmosphere, seed, roomCount: 12, doorWidth: { least: 4, most: 4 } });
+        for (const leaf of layout.doorLeaves) {
+          for (let at = 0; at < spanOf(leaf); at++) {
+            const [x, y] = leaf.across === 'x' ? [leaf.x, leaf.y + at] : [leaf.x + at, leaf.y];
+            const [dx, dy] = leaf.across === 'x' ? [1, 0] : [0, 1];
+            expect(cellAt(layout, x + dx, y + dy)).not.toBe(DungeonCell.Door);
+            expect(cellAt(layout, x - dx, y - dy)).not.toBe(DungeonCell.Door);
+          }
+        }
       }
     }
   });

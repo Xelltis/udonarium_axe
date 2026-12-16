@@ -58,14 +58,20 @@ export function clampDoubleDoorPercent(percent: number | undefined): number {
   return clamp(Math.round(percent), MIN_DOUBLE_DOOR_PERCENT, MAX_DOUBLE_DOOR_PERCENT);
 }
 
-/** Which way the passage runs where a door stands, so the slab can be set across it. */
+/**
+ * Which way the passage runs where a door stands, so the slab can be set across it. In the middle of a
+ * wide opening, with nothing but open ground and more doors round it, the row of doors says which.
+ */
 export function doorAxis(layout: DungeonLayout, x: number, y: number): 'x' | 'y' {
   const open = (cx: number, cy: number) => cellAt(layout, cx, cy) !== DungeonCell.Rock;
+  const barred = (cx: number, cy: number) => cellAt(layout, cx, cy) === DungeonCell.Door;
   const eastWest = open(x + 1, y) && open(x - 1, y);
   const northSouth = open(x, y + 1) && open(x, y - 1);
   if (eastWest && !northSouth) return 'x';
   if (northSouth && !eastWest) return 'y';
-  // A corner or a wide opening: bar the way the neighbouring stone leaves free.
+  if (barred(x + 1, y) || barred(x - 1, y)) return 'y';
+  if (barred(x, y + 1) || barred(x, y - 1)) return 'x';
+  // A corner, or a door with nothing to either side: bar the way the neighbouring stone leaves free.
   return open(x + 1, y) || open(x - 1, y) ? 'x' : 'y';
 }
 
@@ -256,8 +262,9 @@ function cutOpen(layout: DungeonLayout, doorway: Doorway, cut: Cut, ahead: boole
 /**
  * Whether one more cell of this opening can be cut, and what has to be cut in front of it.
  *
- * A door stands between two open cells. Where the way beyond the stone is narrower than the
- * door, the cell it would open onto is cut as well and becomes the threshold.
+ * A door stands between two open cells, neither of them a door itself, which would have one door open
+ * against the side of another. Where the way beyond the stone is narrower than the door, the cell it
+ * would open onto is cut as well and becomes the threshold.
  */
 function hangable(
   layout: DungeonLayout,
@@ -280,7 +287,10 @@ function hangable(
           { x: cell.x, y: cell.y - 1 },
           { x: cell.x, y: cell.y + 1 },
         ];
-  const open = sides.map((side) => isOpenCell(cellAt(layout, side.x, side.y)));
+  const open = sides.map((side) => {
+    const ground = cellAt(layout, side.x, side.y);
+    return isOpenCell(ground) && ground !== DungeonCell.Door;
+  });
   if (open[0] && open[1]) return { threshold: null };
   if (value === DungeonCell.Corridor || (!open[0] && !open[1])) return null;
 
