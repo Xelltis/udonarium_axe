@@ -9,3 +9,6 @@ website/.vitepress/cache
 
 # Working files of the yomiyasu skill (git-ignored)
 .yomiyasu
+
+# The rules' data, one creature or spell a line, written by a script
+src/assets/rules
