@@ -237,8 +237,11 @@ export interface MapBlocks {
    * under them, in cells and parts of them: what of that ground lies past the outer walls, which is left
    * black, and where the walls stand, which it is darkened round. Left out, the ground is as painted.
    */
-  wallGround?: { readonly past: readonly MapRect[]; readonly feet: readonly MapRect[] };
+  wallGround?: { readonly past: readonly GroundPatch[]; readonly feet: readonly GroundPatch[] };
 }
+
+/** A patch of the ground in cells and parts of them, as a rectangle or by its corners in order round it. */
+export type GroundPatch = MapRect | { readonly corners: readonly MapPoint[] };
 
 /**
  * How many pieces one table will carry.

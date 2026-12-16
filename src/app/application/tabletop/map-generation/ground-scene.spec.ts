@@ -1,4 +1,5 @@
 import { buildGroundScene } from '@axe/application/tabletop/map-generation/ground-scene';
+import { cellOriginOffset } from '@axe/domain/map-editor/grid-cells';
 import { cellKey, CellLayer, type ShapeLayer } from '@axe/domain/map-editor/scene';
 import { IMAGE_TEXTURE_PREFIX } from '@axe/domain/map-editor/textures';
 import { DungeonAtmosphereId } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
@@ -83,6 +84,28 @@ describe('buildGroundScene()', () => {
     for (const layer of shaded) expect(layer.items.map((item) => item.points)).toEqual([[25, 12.5, 200, 25]]);
     expect(plain.map((layer) => layer.items.map((item) => item.points))).toEqual([[[0, 0, 25, 200]]]);
     expect(built.layers.at(-1)).toBe(plain[0]);
+  });
+
+  it('lays what is given by its corners as that shape, on hexes from where their first cell begins', () => {
+    const corners = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0.5 },
+      { x: 0, y: 1 },
+    ];
+    const build = (gridType: GridType) =>
+      (
+        buildGroundScene({ width: 5, height: 4 }, [], { floor: stone, hazard: stone }, 50, gridType, {
+          past: [{ corners }],
+          feet: [],
+        }).layers.at(-1) as ShapeLayer
+      ).items[0];
+    const offset = cellOriginOffset(GridType.HEX_VERTICAL, 50);
+
+    expect(build(GridType.SQUARE)).toMatchObject({ shape: 'polygon', points: [0, 0, 50, 25, 0, 50] });
+    expect(offset.x).toBeGreaterThan(0);
+    expect(build(GridType.HEX_VERTICAL).points).toEqual(
+      [0, 0, 50, 25, 0, 50].map((value, at) => value + (at % 2 === 0 ? offset.x : offset.y))
+    );
   });
 
   it('leaves the ground as painted under walls as thick as their cells', () => {

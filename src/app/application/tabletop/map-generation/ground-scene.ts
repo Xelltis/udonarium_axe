@@ -1,4 +1,5 @@
 import { DungeonMaterial } from '@axe/application/tabletop/dungeon-build.service';
+import { cellOriginOffset } from '@axe/domain/map-editor/grid-cells';
 import {
   cellKey,
   CellLayer,
@@ -13,7 +14,7 @@ import {
 } from '@axe/domain/map-editor/scene';
 import { IMAGE_TEXTURE_PREFIX } from '@axe/domain/map-editor/textures';
 import { GridType } from '@axe/domain/tabletop/game-table';
-import { type MapBlocks, MapPaint, type MapRect, MapSize } from '@axe/domain/tabletop/map-blocks';
+import { type GroundPatch, type MapBlocks, MapPaint, type MapPoint, MapSize } from '@axe/domain/tabletop/map-blocks';
 
 /** What lies past the walls of a place whose walls say where it ends. */
 const PAST_WALLS = '#000000';
@@ -80,22 +81,32 @@ export function buildGroundScene(
 
   if (wallGround) {
     scene.background = PAST_WALLS;
+    const origin = cellOriginOffset(gridType, cellPx);
     for (const { name, cells, colour } of FOOT_SHADES) {
       const shade = { color: colour, blur: cells * cellPx, offsetX: 0, offsetY: 0 };
-      scene.layers.push(blackLayer(name, wallGround.feet, cellPx, shade));
+      scene.layers.push(blackLayer(name, wallGround.feet, cellPx, origin, shade));
     }
-    scene.layers.push(blackLayer('past', wallGround.past, cellPx));
+    scene.layers.push(blackLayer('past', wallGround.past, cellPx, origin));
   }
 
   return scene;
 }
 
-function blackLayer(name: string, rects: readonly MapRect[], cellPx: number, shadow?: ShapeShadow): ShapeLayer {
+/** A layer of black patches given in cells, laid on a picture whose first cell begins at an origin. */
+function blackLayer(
+  name: string,
+  patches: readonly GroundPatch[],
+  cellPx: number,
+  origin: MapPoint,
+  shadow?: ShapeShadow
+): ShapeLayer {
+  const at = ({ x, y }: MapPoint) => [origin.x + x * cellPx, origin.y + y * cellPx];
   const layer = createLayer('shape', name) as ShapeLayer;
-  layer.items = rects.map(({ x, y, w, h }): ShapeItem => ({
+  layer.items = patches.map((patch): ShapeItem => ({
     id: newId(),
-    shape: 'rect',
-    points: [x * cellPx, y * cellPx, w * cellPx, h * cellPx],
+    ...('corners' in patch
+      ? { shape: 'polygon', points: patch.corners.flatMap(at) }
+      : { shape: 'rect', points: [...at(patch), patch.w * cellPx, patch.h * cellPx] }),
     fill: { type: 'solid', color: PAST_WALLS },
     stroke: null,
     rotation: 0,

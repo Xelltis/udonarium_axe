@@ -7,14 +7,49 @@ const UNDER_FLOOR_PX = 2;
 /** Drawn after the sky and before all else, so that only what is drawn under the floor later is hidden. */
 const SKIRT_ORDER = -50;
 
+type Point = { readonly x: number; readonly y: number };
+
+/** A board as what it covers of the floor: its box in table pixels and, on hexes, the corners of each of its cells. */
+export interface SkirtedBoard {
+  readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly hexes: readonly (readonly Point[])[] | null;
+}
+
+/**
+ * The hexes there would be beside a board of hexes if it went on, each by its corners: they fill the
+ * notches its edge leaves inside its box.
+ */
+function hexesBeside(hexes: readonly (readonly Point[])[]): Point[][] {
+  const middleOf = (corners: readonly Point[]): Point => ({
+    x: corners.reduce((sum, { x }) => sum + x, 0) / corners.length,
+    y: corners.reduce((sum, { y }) => sum + y, 0) / corners.length,
+  });
+  const key = ({ x, y }: Point) => `${Math.round(x)},${Math.round(y)}`;
+  const there = new Set(hexes.map((corners) => key(middleOf(corners))));
+  const beside: Point[][] = [];
+  for (const corners of hexes) {
+    const middle = middleOf(corners);
+    corners.forEach((from, side) => {
+      const to = corners[(side + 1) % corners.length];
+      const step = { x: from.x + to.x - middle.x * 2, y: from.y + to.y - middle.y * 2 };
+      const name = key({ x: middle.x + step.x, y: middle.y + step.y });
+      if (there.has(name)) return;
+      there.add(name);
+      beside.push(corners.map(({ x, y }) => ({ x: x + step.x, y: y + step.y })));
+    });
+  }
+  return beside;
+}
+
 /**
  * Hides what has gone under the floor where the board does not: an unseen sheet round the board, which
  * draws nothing of its own but says how near it lies, so that a wall at the board's edge, sunk into the
- * floor to be drawn low, is not seen hanging under the board past its edge.
+ * floor to be drawn low, is not seen hanging under the board past its edge, nor in the notches along the
+ * edge of a board of hexes.
  */
 export class BoardSkirt {
   readonly mesh: Mesh;
-  private laid = '';
+  private laid: SkirtedBoard | null = null;
 
   constructor() {
     const material = new MeshBasicNodeMaterial({ colorWrite: false });
@@ -25,13 +60,12 @@ export class BoardSkirt {
     this.mesh.matrixAutoUpdate = false;
   }
 
-  /** Lays it round a board's box, in table pixels, where anything has sunk, or takes it away. */
-  lay(box: { x: number; y: number; width: number; height: number }, sunk: boolean): void {
-    this.mesh.visible = sunk;
-    const key = JSON.stringify(box);
-    if (!sunk || key === this.laid) return;
-    this.laid = key;
-    const { x, y, width, height } = box;
+  /** Lays it round a board where anything has sunk, or takes it away. */
+  lay(board: SkirtedBoard | null, sunk: boolean): void {
+    this.mesh.visible = sunk && board !== null;
+    if (!sunk || !board || board === this.laid) return;
+    this.laid = board;
+    const { x, y, width, height } = board.box;
     const [west, east, north, south] = [x, x + width, y, y + height];
     const far = SKIRT_PX;
     const sheets = [
@@ -48,6 +82,11 @@ export class BoardSkirt {
       [x2, y2],
       [x2, y1],
     ]);
+    for (const [first, ...rest] of board.hexes ? hexesBeside(board.hexes) : []) {
+      for (let at = 0; at + 1 < rest.length; at++) {
+        points.push([first.x, first.y], [rest[at + 1].x, rest[at + 1].y], [rest[at].x, rest[at].y]);
+      }
+    }
     this.mesh.geometry.dispose();
     this.mesh.geometry = new BufferGeometry().setAttribute(
       'position',

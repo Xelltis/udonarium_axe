@@ -14,7 +14,7 @@ import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light'
 import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
-import { BoardSkirt } from '@axe/infrastructure/table-3d/board-skirt';
+import { BoardSkirt, type SkirtedBoard } from '@axe/infrastructure/table-3d/board-skirt';
 import { takeInReadPicture, wearFittedFrame } from '@axe/infrastructure/table-3d/canvas-picture';
 import { CoinLayer } from '@axe/infrastructure/table-3d/coin-layer';
 import { DrawnKinds } from '@axe/infrastructure/table-3d/drawn-kinds';
@@ -218,6 +218,8 @@ class ThreeTableEngine implements Table3dEngine {
   private drawCalls = 0;
   private laidSprites: TableWorld['sprites'] = [];
   private boardBox = { x: 0, y: 0, width: 0, height: 0 };
+  /** What the board last placed covers of the floor, which is a new one only where its shape is. */
+  private boardEdge: SkirtedBoard | null = null;
   private readonly sprites = new SpriteLayer(
     (url) => this.spritePicture(url),
     (material, taking) => this.veil.cover(material, taking, false)
@@ -563,7 +565,7 @@ class ThreeTableEngine implements Table3dEngine {
     const hanging = this.fogAir.advance(timeMs);
     const passing = this.backdrops.advance(timeMs);
     const modelled = this.models.advance(timeMs);
-    this.skirt.lay(this.boardBox, this.models.hasSunk);
+    this.skirt.lay(this.boardEdge, this.models.hasSunk);
     const falling = this.weather.advance(timeMs, this.camera);
     const pictureDue = this.movingPictures.advance(timeMs);
     const posed = this.sprites.advance(timeMs);
@@ -835,6 +837,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.board = new Mesh(board.ground ? groundGeometry(board.ground) : boardGeometry(board), material);
     this.board.receiveShadow = true;
     this.boardBox = board.shape.box;
+    this.boardEdge = board.shape;
     this.lights.standSunOver(this.boardBox);
     this.board.renderOrder = BOARD_ORDER;
     this.scene.add(this.board);

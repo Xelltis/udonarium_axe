@@ -121,7 +121,8 @@ describe('building a place of halls', () => {
     expect(ofKind(blocks, 'wall').every((block) => block.model === 'wall_cathedral')).toBe(true);
     expect(ofKind(blocks, 'door').some((block) => block.model === 'wall_cathedral')).toBe(false);
     expect(blocks.some((block) => block.look === 'arch')).toBe(false);
-    expect(wallGround).toBeUndefined();
+    expect(wallGround!.past.length).toBeGreaterThan(0);
+    expect(wallGround!.feet.length).toBeGreaterThan(0);
   });
 
   it('stands the stair up as steps run down into the room, and the stair down as a well in the floor', () => {

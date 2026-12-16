@@ -643,6 +643,6 @@ export function layoutToBlocks(
     torchRooms: lights.map((light) => light.room),
     torchSpots: lights.map((light) => ({ x: light.x, y: light.y })),
     lights,
-    ...(kit && !isHexGrid(gridType) ? { wallGround: groundAlongWalls(layout) } : {}),
+    ...(kit ? { wallGround: groundAlongWalls(layout, gridType) } : {}),
   };
 }

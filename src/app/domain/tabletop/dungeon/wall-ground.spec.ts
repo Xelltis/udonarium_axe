@@ -1,7 +1,11 @@
+import { hexSideStepsAt } from '@axe/domain/tabletop/cell-steps';
 import { DungeonCell, type DungeonLayout, type DungeonStone } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { buriedRock } from '@axe/domain/tabletop/dungeon/halls';
 import { groundAlongWalls } from '@axe/domain/tabletop/dungeon/wall-ground';
-import type { MapRect } from '@axe/domain/tabletop/map-blocks';
+import { GridType } from '@axe/domain/tabletop/grid-type';
+import { isFlatTopGrid } from '@axe/domain/tabletop/hex-geometry';
+import type { GroundPatch, MapPoint, MapRect } from '@axe/domain/tabletop/map-blocks';
+import { cellCentre } from '@axe/domain/tabletop/map-grid';
 
 /** A place drawn as rows of text: `#` is stone, `.` open floor, `D` a door. */
 function place(rows: string[], stones: DungeonStone[] = []): DungeonLayout {
@@ -13,7 +17,8 @@ function place(rows: string[], stones: DungeonStone[] = []): DungeonLayout {
 }
 
 /** How much of each cell the rectangles cover, in quarters of it. */
-function quartersOver(rects: readonly MapRect[], width: number, height: number): number[][] {
+function quartersOver(patches: readonly GroundPatch[], width: number, height: number): number[][] {
+  const rects = patches as readonly MapRect[];
   return Array.from({ length: height }, (_, y) =>
     Array.from({ length: width }, (_, x) => {
       let covered = 0;
@@ -58,7 +63,7 @@ describe('groundAlongWalls()', () => {
   });
 
   it('runs the foot of each stretch of wall along its middle line, thinner than its cells', () => {
-    const { feet } = groundAlongWalls(place(room));
+    const feet = groundAlongWalls(place(room)).feet as readonly MapRect[];
 
     expect(feet).toHaveLength(4);
     for (const [index, foot] of [
@@ -75,9 +80,9 @@ describe('groundAlongWalls()', () => {
   });
 
   it.each(['pier', 'stump'] as const)('breaks the foot of a wall at a door, and gives a %s one of its own', (look) => {
-    const { feet } = groundAlongWalls(
+    const feet = groundAlongWalls(
       place(['#######', '#.....#', '#..#..#', '#.....#', '##D####'], [{ x: 3, y: 2, look }])
-    );
+    ).feet as readonly MapRect[];
 
     expect(feet[0]).toEqual({ x: 3.25, y: 2.25, w: 0.5, h: 0.5 });
     const below = feet.filter((foot) => foot.y > 4).sort((one, two) => one.x - two.x);
@@ -85,5 +90,69 @@ describe('groundAlongWalls()', () => {
       [0, 2],
       [3, 7],
     ]);
+  });
+});
+
+describe('groundAlongWalls() on hexes', () => {
+  /** Whether a point lies in any of the patches. */
+  function covered(patches: readonly GroundPatch[], { x, y }: MapPoint): boolean {
+    return patches.some((patch) => {
+      if (!('corners' in patch)) return x > patch.x && x < patch.x + patch.w && y > patch.y && y < patch.y + patch.h;
+      let inside = false;
+      patch.corners.forEach((one, at) => {
+        const other = patch.corners[(at + patch.corners.length - 1) % patch.corners.length];
+        if (one.y > y !== other.y > y && x < ((other.x - one.x) * (y - one.y)) / (other.y - one.y) + one.x) {
+          inside = !inside;
+        }
+      });
+      return inside;
+    });
+  }
+
+  const rows = ['########', '#...#..#', '#......#', '#...#..#', '########', '########'];
+
+  it.each([GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
+    'is black from the line of an outer wall outwards, and dark round the foot of every wall, on grid %i',
+    (gridType) => {
+      const layout = place(rows);
+      const { past, feet } = groundAlongWalls(layout, gridType);
+      const grid = { type: gridType, sizePx: 1 };
+      const cellOf = (x: number, y: number) => rows[y]?.[x] ?? ' ';
+      const isOut = (x: number, y: number) => cellOf(x, y) === ' ' || layout.outside![y * layout.width + x] === 1;
+      const seen = { out: 0, floor: 0, wall: 0 };
+      for (let y = 0; y < layout.height; y++) {
+        for (let x = 0; x < layout.width; x++) {
+          const from = cellCentre({ x, y }, grid);
+          expect(covered(feet, { x: from.x + 0.01, y: from.y + 0.02 }), `${x},${y}`).toBe(
+            cellOf(x, y) === '#' && !isOut(x, y)
+          );
+          if (cellOf(x, y) !== '#' || isOut(x, y)) continue;
+          for (const [dx, dy] of hexSideStepsAt(isFlatTopGrid(gridType), x, y)) {
+            const to = cellCentre({ x: x + dx, y: y + dy }, grid);
+            const towards = { x: from.x * 0.7 + to.x * 0.3 + 0.002, y: from.y * 0.7 + to.y * 0.3 + 0.003 };
+            if (isOut(x + dx, y + dy)) {
+              seen.out++;
+              expect(covered(past, towards), `${x},${y} out ${dx},${dy}`).toBe(true);
+            } else if (cellOf(x + dx, y + dy) === '.') {
+              seen.floor++;
+              expect(covered(past, towards), `${x},${y} in ${dx},${dy}`).toBe(false);
+            } else {
+              seen.wall++;
+              expect(covered(feet, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }), `${x},${y} along`).toBe(true);
+            }
+          }
+        }
+      }
+      expect(Math.min(seen.out, seen.floor, seen.wall)).toBeGreaterThan(10);
+    }
+  );
+
+  it('keeps the floor on the room’s side of a wall that runs along the edge of the place', () => {
+    const { past } = groundAlongWalls(place(['#####', '#...#', '#...#', '#####']), GridType.HEX_HORIZONTAL);
+    const grid = { type: GridType.HEX_HORIZONTAL, sizePx: 1 };
+    const middle = cellCentre({ x: 2, y: 0 }, grid);
+
+    expect(covered(past, { x: middle.x + 0.3, y: middle.y - 0.08 })).toBe(true);
+    expect(covered(past, { x: middle.x + 0.3, y: middle.y + 0.08 })).toBe(false);
   });
 });
