@@ -7,11 +7,8 @@
 }
 
 <ng-template #balloonRows>
-  <div class="text-ui-muted mb-1 flex items-baseline justify-between gap-2 text-[11px] font-semibold">
-    <span>{{ 'feature.visualNovel.emote.shape' | transloco }}</span>
-    @if (balloonNote()) {
-      <span class="text-ui-dim text-[10px] font-normal">{{ balloonNote() }}</span>
-    }
+  <div class="text-ui-muted mb-1 text-[11px] font-semibold">
+    {{ 'feature.visualNovel.emote.shape' | transloco }}
   </div>
   <div class="mb-2 grid grid-cols-4 gap-1" data-testid="staging-shapes">
     @for (option of shapes; track option) {
@@ -26,8 +23,11 @@
       </button>
     }
   </div>
-  <div class="text-ui-muted mb-1 text-[11px] font-semibold">
-    {{ 'feature.visualNovel.emote.bubbleAnim' | transloco }}
+  <div class="text-ui-muted mb-1 flex items-baseline justify-between gap-2 text-[11px] font-semibold">
+    <span>{{ 'feature.visualNovel.emote.bubbleAnim' | transloco }}</span>
+    @if (movesNote()) {
+      <span class="text-ui-dim text-[10px] font-normal">{{ movesNote() }}</span>
+    }
   </div>
   <div class="mb-2 grid grid-cols-4 gap-1" data-testid="staging-bubble-animations">
     @for (option of bubbleAnimations; track option) {

@@ -34,8 +34,8 @@ export class StagingChoicesComponent {
   readonly emotionMark = model<VnEmotionMark>('none');
   /** Whether the rows for the speaker come before those for the balloon, as where the speaker matters most. */
   readonly portraitFirst = input(false);
-  /** A word beside the balloon's rows on where a balloon is shown; none where that goes without saying. */
-  readonly balloonNote = input('');
+  /** A word beside the row for how the balloon moves on where it does; none where that goes without saying. */
+  readonly movesNote = input('');
 
   protected readonly shapes = VN_BUBBLE_SHAPES;
   protected readonly bubbleAnimations = VN_BUBBLE_ANIMATIONS;

@@ -93,10 +93,11 @@ function clamp(value: number, lowest: number, highest: number): number {
 /**
  * A popover that hangs off something on the page, and knows when to let go.
  *
- * It opens where it fits, closes on a press outside it, on Escape and on nothing else, and stops
- * listening once whatever owns it goes away. It listens on the page its anchor stands in, so it
- * works in a panel moved into a window of its own. A browser without the popover API opens nothing and
- * says so, which leaves the caller's own markup shut rather than half drawn.
+ * It opens where it fits, what is in it one under another, closes on a press outside it, on Escape
+ * and on nothing else, and stops listening once whatever owns it goes away. It listens on the page
+ * its anchor stands in, so it works in a panel moved into a window of its own. A browser without the
+ * popover API opens nothing and says so, which leaves the caller's own markup shut rather than half
+ * drawn.
  */
 export class AnchoredPopover {
   private readonly opened = signal(false);
@@ -128,6 +129,7 @@ export class AnchoredPopover {
     if (!popover || typeof popover.showPopover !== 'function') return false;
     popover.showPopover();
     popover.style.display = 'flex';
+    popover.style.flexDirection = 'column';
     this.opened.set(true);
     this.place();
     this.watched = this.anchor().ownerDocument;

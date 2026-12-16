@@ -92,6 +92,12 @@ describe('a popover that hangs off something on the page', () => {
     expect(popover.style.display).toBe('');
   });
 
+  it('stacks what is in it, whatever the one who wrote it left unsaid', () => {
+    held.show();
+
+    expect(popover.style.flexDirection).toBe('column');
+  });
+
   it('shuts on a press outside it', () => {
     held.show();
 

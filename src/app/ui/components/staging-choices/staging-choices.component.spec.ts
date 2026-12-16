@@ -18,7 +18,7 @@ import { StagingChoicesComponent } from '@axe/ui/components/staging-choices/stag
     [(portraitEmote)]="portraitEmote"
     [(emotionMark)]="emotionMark"
     [portraitFirst]="portraitFirst()"
-    [balloonNote]="note()"
+    [movesNote]="note()"
   />`,
 })
 class HostComponent {
@@ -79,7 +79,7 @@ describe('StagingChoicesComponent', () => {
     expect(marks.map((button) => button.textContent?.trim()).slice(1)).toEqual(['！', '？', '💢', '💧', '♥', '♪', '…']);
   });
 
-  it('puts the balloon’s rows first, or the speaker’s where asked, with a word on where a balloon is shown', () => {
+  it('puts the balloon’s rows first, or the speaker’s where asked', () => {
     const fixture = make();
     const root: HTMLElement = fixture.nativeElement;
     expect(rows(root)).toEqual([
@@ -90,7 +90,6 @@ describe('StagingChoicesComponent', () => {
     ]);
 
     fixture.componentInstance.portraitFirst.set(true);
-    fixture.componentInstance.note.set('卓の下端とノベルモードで出ます');
     fixture.detectChanges();
     expect(rows(root)).toEqual([
       'staging-portrait-emotes',
@@ -98,6 +97,17 @@ describe('StagingChoicesComponent', () => {
       'staging-shapes',
       'staging-bubble-animations',
     ]);
-    expect(root.textContent).toContain('卓の下端とノベルモードで出ます');
+  });
+
+  it('says where the balloon moves beside the row for how, and not beside the one for its shape', () => {
+    const fixture = make();
+    const root: HTMLElement = fixture.nativeElement;
+    fixture.componentInstance.note.set('卓の下端とノベルモードで出ます');
+    fixture.detectChanges();
+
+    const headOf = (row: string) =>
+      root.querySelector(`[data-testid="${row}"]`)?.previousElementSibling?.textContent ?? '';
+    expect(headOf('staging-bubble-animations')).toContain('卓の下端とノベルモードで出ます');
+    expect(headOf('staging-shapes')).not.toContain('卓の下端とノベルモードで出ます');
   });
 });
