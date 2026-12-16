@@ -973,7 +973,8 @@ export async function sizeTable(page: Page, width: number, height: number): Prom
 }
 
 /**
- * Right-clicks the table to bring up context-menu.
+ * Right-clicks the table to bring up context-menu. The pointer is taken off the table first (see
+ * `pointerOff`), as the detail of a piece it was left resting on may stand over the point pressed.
  *
  * At start-up PeerMenu and ChatWindow open on their own over the left of the screen, and a click
  * there is taken by a ui-panel; the default, {@link tableMenuSpot}, is a point of the bare board clear
@@ -981,6 +982,7 @@ export async function sizeTable(page: Page, width: number, height: number): Prom
  * through mousedown, so a real `.click()` is used rather than dispatchEvent.
  */
 export async function openTableContextMenu(page: Page, position?: { x: number; y: number }) {
+  await pointerOff(page);
   const table = page.locator('#app-table-layer');
   await table.click({ button: 'right', position: position ?? (await tableMenuSpot(page)) });
   // context-menu is made with createComponent by ContextMenuService.open() and destroyed by
