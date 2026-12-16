@@ -4349,7 +4349,7 @@
       "turnTickHint": "When another player's character or an NPC begins its turn, a quiet single note plays on everyone else's screen.",
       "speechBubblesHint": "A public line said as a character on the table shows over its piece for a few seconds, only the words in 「」 where there are any. Whispers, secret lines, and dice or command lines do not show. Each person can hide them on their own screen from the toolbar",
       "balloonShapes": "Shape speech bubbles after the words (emotion sync)",
-      "balloonShapesHint": "The way a line is written picks its shape: “Come at me!” is shouted, “...Huh” hesitates. It shows in the bubbles over pieces, over portraits and in novel mode. A shape picked by hand for a line stays as it is",
+      "balloonShapesHint": "The way a line is written picks its shape: “Come at me!” is shouted, “But...” hesitates. It shows in the bubbles over pieces, over portraits and in novel mode. A shape picked by hand for a line stays as it is",
       "sectionHandReveal": "Showing hands",
       "handReveal": "How hands are shown",
       "handReveal_each": "Each player chooses",
@@ -8560,6 +8560,12 @@
           "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create a whiteboard”.",
           "keywords": "draw sketch diagram pen board"
         },
+        "castPlace": {
+          "name": "Character areas",
+          "summary": "Sets out a bench for the pieces not in the scene, and a stage for those who are.",
+          "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create character area”. You can also place one from the Place dock.",
+          "keywords": "bench stage waiting enter leave scene cast pieces off stage"
+        },
         "tableSetting": {
           "name": "Table settings",
           "summary": "Makes, switches and removes tables, and settles the grid, the size, the background and the weather of each.",
@@ -8662,6 +8668,12 @@
           "way": "Press the face button along the top of the chat box.",
           "keywords": "sticker emoji picture reaction"
         },
+        "balloonShapes": {
+          "name": "Emotion sync (bubble shapes)",
+          "summary": "Speech bubbles take their shape from how a line is written: ending on “!” shouts, ending on “...” hesitates.",
+          "way": "End a line on “!”, “?”, “...” or “♪”, or put all of it in parentheses. “Speech bubbles” in the room settings turns this off.",
+          "keywords": "speech bubble balloon shape shout thought whisper spiky emotion"
+        },
         "streamChat": {
           "name": "Stream chat widget",
           "summary": "A small window of the chat that lets one tab’s lines flow past. Whatever the chat window does, it does too.",
@@ -8747,8 +8759,8 @@
         },
         "scene": {
           "name": "Scenes",
-          "summary": "Keeps how the table looks and what the room hears as one thing, switched to with one button.",
-          "keywords": "scene switch background BGM foreground"
+          "summary": "Keeps how the table looks, who is in the scene and where they stand, and what the room hears as one thing, switched to with one button.",
+          "keywords": "scene switch background BGM foreground characters positions cast"
         },
         "scenarioText": {
           "name": "Scenario texts",
