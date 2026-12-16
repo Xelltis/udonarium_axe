@@ -65,11 +65,17 @@ export interface AbsentHand {
   /** Whether it was a seat's or a character's. */
   readonly kind: 'seat' | 'character';
   /**
-   * The name a seat last spoke under in chat, or the start of its user id where nothing of theirs is
-   * shown; for a character, the words for one taken away.
+   * The name a seat goes by: that of its cursor while one is in the room, a guest's or one a room
+   * server keeps after they leave, else the name it last spoke under in chat, else the words for
+   * somebody who has left with the start of its user id; for a character, the words for one taken away.
    */
   readonly name: string;
   readonly count: number;
+  /**
+   * Whether a seat's hand is held for somebody still here as a guest, who holds no cards on a room
+   * server, rather than for somebody who has left.
+   */
+  readonly watching: boolean;
 }
 
 function sameHolder(a: HandHolder, b: HandHolder): boolean {
@@ -337,9 +343,26 @@ export class CardHandsService {
     };
   }
 
-  /** The name a hand goes by, or the start of whose it is for a hand the room does not list. */
+  /**
+   * The name a hand goes by: as the room lists it, else as a seat's hand left behind is named (see
+   * `absentHands`), else the start of whose it is for a character's hand the room does not list.
+   */
   nameOf(holder: string): string {
-    return this.listed(holder)?.name ?? holder.slice(0, 6);
+    const listed = this.listed(holder);
+    if (listed) return listed.name;
+    return isCharacterHolder(holder) ? holder.slice(0, 6) : this.absentSeatName(holder);
+  }
+
+  /**
+   * The hands whose cards this seat comes across, to draw them from or, as the game master, to move
+   * them out of: every hand the room lists to it, and for the game master the hands left behind by
+   * those gone and by characters taken away (`absentHands`), whose cards it is shown as it is shown
+   * those of every hand.
+   */
+  handsReached(): Set<string> {
+    const reached = new Set(this.holders().map((held) => held.holder));
+    if (canRoleEditShared(PeerCursor.myRole)) for (const hand of this.absentHands()) reached.add(hand.holder);
+    return reached;
   }
 
   /** The hands a card held in `from` may go to: every hand offered to this seat but that one. */
@@ -368,10 +391,13 @@ export class CardHandsService {
   /**
    * Draws a card from another hand into one this seat works, the rail's unless another is named, and
    * says so in chat. False, with nothing moved, where this seat may not work that hand, the card has
-   * left the hand it was in or is gone, or that hand is the same or no longer one the room lists.
+   * left the hand it was in or is gone, or that hand is the same or no longer one this seat reaches
+   * (`handsReached`).
    */
   draw(card: Card, from: string, into: string = this.railHolder()): boolean {
-    if (from === into || !this.canHoldFor(into) || !this.isHeldIn(card, from) || !this.listed(from)) return false;
+    if (from === into || !this.canHoldFor(into) || !this.isHeldIn(card, from) || !this.handsReached().has(from)) {
+      return false;
+    }
     this.cardGame.enterHand([card], into);
     SoundEffect.play(PresetSound.cardDraw);
     this.tell([from, into], 'feature.card.message.drewFromHand', {
@@ -385,10 +411,13 @@ export class CardHandsService {
    * Moves a card from one hand to another that are neither this seat's to give from nor to draw into,
    * as the game master may, and says in chat who moved a card from whose hand to whose without saying
    * which. False, with nothing moved, where this seat is not the game master, the card has left that
-   * hand or is gone, that hand is no longer one the room lists, or the other no longer one offered.
+   * hand or is gone, that hand is no longer one this seat reaches (`handsReached`), or the other no
+   * longer one offered.
    */
   move(card: Card, from: string, to: string): boolean {
-    if (!this.movesBetweenHands() || from === to || !this.isHeldIn(card, from) || !this.listed(from)) return false;
+    if (!this.movesBetweenHands() || from === to || !this.isHeldIn(card, from) || !this.handsReached().has(from)) {
+      return false;
+    }
     const receiver = this.offered(to);
     if (!receiver) return false;
     this.cardGame.enterHand([card], receiver.holder);
@@ -558,11 +587,9 @@ export class CardHandsService {
    */
   absentHands(): AbsentHand[] {
     const mayHold = Network.transport === 'server' ? (cursor: PeerCursor) => canRoleEdit(cursor.role) : () => true;
-    const present = new Set(
-      PeerCursor.linkedCursors()
-        .filter(mayHold)
-        .map((cursor) => cursor.userId)
-    );
+    const cursors = PeerCursor.linkedCursors();
+    const present = new Set(cursors.filter(mayHold).map((cursor) => cursor.userId));
+    const here = new Set(cursors.map((cursor) => cursor.userId));
     present.add(this.myHolder());
     const counts = new Map<string, number>();
     for (const card of this.objectStore.getObjects<Card>(Card)) {
@@ -574,11 +601,29 @@ export class CardHandsService {
     return [...counts]
       .map(([holder, count]): AbsentHand => {
         if (isCharacterHolder(holder)) {
-          return { holder, kind: 'character', name: this.t('feature.card.overview.goneCharacter'), count };
+          return {
+            holder,
+            kind: 'character',
+            name: this.t('feature.card.overview.goneCharacter'),
+            count,
+            watching: false,
+          };
         }
-        return { holder, kind: 'seat', name: this.lastSpokenNames().get(holder) ?? holder.slice(0, 6), count };
+        return { holder, kind: 'seat', name: this.absentSeatName(holder), count, watching: here.has(holder) };
       })
       .sort((a, b) => b.count - a.count);
+  }
+
+  /**
+   * The name a seat's hand no longer listed goes by: that of their cursor while one is in the room, a
+   * guest's or one a room server keeps after they leave, else the name they last spoke under in chat,
+   * else the words for somebody who has left, with the start of their user id to tell one such hand
+   * from another.
+   */
+  private absentSeatName(holder: string): string {
+    const guest = this.objectStore.getObjects<PeerCursor>(PeerCursor).find((cursor) => cursor.userId === holder);
+    const named = guest?.name || this.lastSpokenNames().get(holder);
+    return named || this.t('feature.card.overview.leftSeat', { id: holder.slice(0, 6) });
   }
 
   /**

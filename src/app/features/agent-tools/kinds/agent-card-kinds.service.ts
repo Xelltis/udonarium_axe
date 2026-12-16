@@ -298,9 +298,10 @@ export class AgentCardKinds {
 
   /**
    * The hands left by people who have gone and by characters taken away, as the list of everyone's
-   * hands shows them to the game master alone, to be handed over with the card kind's hand_over: whose
-   * each was, the name it goes by there and how many cards it holds. Empty for any other seat, and
-   * while none is left.
+   * hands shows them to the game master alone: whose each was, the name it goes by there, whether it
+   * is held for a guest still here, and its cards, each to be drawn or given out of it as the cards of
+   * a hand here are, or the whole handed over with the card kind's hand_over. Empty for any other
+   * seat, and while none is left.
    */
   absentHands(): Record<string, unknown>[] {
     if (!this.permission.canEditShared()) return [];
@@ -308,7 +309,10 @@ export class AgentCardKinds {
       id: hand.holder,
       name: hand.name,
       kind: hand.kind,
-      cards: hand.count,
+      ...(hand.watching ? { watching: true } : {}),
+      cards: this.cardHands
+        .handOf(hand.holder)()
+        .map((card) => ({ id: this.cardIdOf(card), name: this.cardKind.nameOf(card), face_up: card.isFront })),
     }));
   }
 
@@ -488,16 +492,17 @@ export class AgentCardKinds {
   }
 
   /**
-   * Every card this seat comes across: loose on the table in sight, in its own hand, or in a hand the
-   * room lists to it, as the list of everyone's hands shows the cards of each.
+   * Every card this seat comes across: loose on the table in sight, in its own hand, or in a hand it
+   * reaches (`CardHandsService.handsReached`), as the list of everyone's hands shows the cards of each,
+   * those left behind included for the game master.
    */
   private cards(): Card[] {
-    const listed = new Set(this.cardHands.holders().map((held) => held.holder));
+    const reached = this.cardHands.handsReached();
     return this.objectStore.getObjects<Card>(Card).filter((card) => {
       if (!card.isLoose) return false;
       const holder = handHolderOf(card.location.name);
       if (holder === null) return this.placedFor(card, Math.max(0, card.size));
-      return card.isInMyHand || listed.has(holder);
+      return card.isInMyHand || reached.has(holder);
     });
   }
 
@@ -531,7 +536,7 @@ export class AgentCardKinds {
     return {
       kind: Card.aliasName,
       description:
-        "A card lying loose on the table, or held in a hand: this seat's own, or another the room lists to this seat (get_room lists the hands, a character's included, with their cards). Where its face is not shown to this seat it goes by a plain title and by an id that holds only until the card next changes (moves, turns, goes into a hand or a stack), and its name, the words on its front and how they are drawn are left out, while the words on its back are read all the same; the game master is shown every face. A card face down in a hand shows its face only to the one keeping the hand (and the game master); one shown from a hand lies face up there for everyone. A seat works its own hand and those of the characters it owns, the game master's seat every character's: it plays, gives, shows, hides and arranges the cards of those, and draws cards out of the others into them. The game master hands the hands left behind by those who have gone (get_room's absent_hands) over to a hand still here with hand_over. A card another seat connected now peeks at is theirs: it is not turned over, peeked at or taken into a hand. Cards inside a stack are not listed here: reach them through the card-stack's actions.",
+        "A card lying loose on the table, or held in a hand: this seat's own, or another the room lists to this seat (get_room lists the hands, a character's included, with their cards). Where its face is not shown to this seat it goes by a plain title and by an id that holds only until the card next changes (moves, turns, goes into a hand or a stack), and its name, the words on its front and how they are drawn are left out, while the words on its back are read all the same; the game master is shown every face. A card face down in a hand shows its face only to the one keeping the hand (and the game master); one shown from a hand lies face up there for everyone. A seat works its own hand and those of the characters it owns, the game master's seat every character's: it plays, gives, shows, hides and arranges the cards of those, and draws cards out of the others into them. The game master is shown the cards of the hands left behind by those who have gone and by characters taken away (get_room's absent_hands), draws or gives them out of those one at a time as out of any hand, and hands a whole one over to a hand still here with hand_over. A card another seat connected now peeks at is theirs: it is not turned over, peeked at or taken into a hand. Cards inside a stack are not listed here: reach them through the card-stack's actions.",
       list: () => this.cards(),
       idOf: (card) => this.cardIdOf(card),
       nameOf: (card) => (shown(card) ? card.name : this.t('feature.card.title')),

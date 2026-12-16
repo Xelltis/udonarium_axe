@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, type Signal, untracked } from '@angular/core';
 import { CardGameService } from '@axe/application/card/card-game.service';
 import { type AbsentHand, CardHandsService, type HandHolder } from '@axe/application/card/card-hands.service';
@@ -48,6 +49,12 @@ export interface HandSection {
   readonly tiles: readonly HandTile[];
 }
 
+/** A hand left behind as the list draws it: whose it was and its cards as this seat is shown them. */
+export interface AbsentHandSection {
+  readonly hand: AbsentHand;
+  readonly tiles: readonly HandTile[];
+}
+
 /** The width and height a card is drawn at in the list, in pixels. */
 const TILE_WIDTH_PX = 44;
 const TILE_HEIGHT_PX = 62;
@@ -78,7 +85,14 @@ const TILE_HEIGHT_PX = 62;
   selector: 'hand-overview-panel',
   templateUrl: './hand-overview-panel.component.html',
   host: { class: 'text-ui-text block h-full overflow-y-auto p-3', 'data-hand-overview': '' },
-  imports: [CardFacePreviewComponent, UiEmptyStateComponent, TextTooltipDirective, SafePipe, TranslocoModule],
+  imports: [
+    CardFacePreviewComponent,
+    NgTemplateOutlet,
+    UiEmptyStateComponent,
+    TextTooltipDirective,
+    SafePipe,
+    TranslocoModule,
+  ],
 })
 export class HandOverviewPanelComponent {
   private readonly objectStore = inject(ObjectStore);
@@ -169,6 +183,25 @@ export class HandOverviewPanelComponent {
       this.objectChange.versionOf(cursor.identifier)();
     }
     return this.cardHands.absentHands();
+  });
+
+  /** The tiles of each hand left behind the list draws, kept as `hands` keeps those of the hands here. */
+  private absentTiles = new Map<string, Signal<readonly HandTile[]>>();
+
+  /**
+   * The hands left behind with their cards, faced as the game master is shown every hand, for each to
+   * be drawn or moved out of one card at a time as the cards of a hand here are, or handed over whole.
+   * None takes a card: a hand left behind is no hand to put one into.
+   */
+  readonly absentSections = computed<readonly AbsentHandSection[]>(() => {
+    const kept = new Map<string, Signal<readonly HandTile[]>>();
+    const sections = this.absentHands().map((hand) => {
+      const tiles = this.absentTiles.get(hand.holder) ?? this.tilesOfHand(hand.holder, false);
+      kept.set(hand.holder, tiles);
+      return { hand, tiles: tiles() };
+    });
+    this.absentTiles = kept;
+    return sections;
   });
 
   /**

@@ -123,7 +123,14 @@ describe('AgentReadTools', () => {
     left.toHand('gone-user');
 
     expect(call('get_room')).toMatchObject({
-      absent_hands: [{ id: 'gone-user', name: 'gone-u', kind: 'seat', cards: 1 }],
+      absent_hands: [
+        {
+          id: 'gone-user',
+          name: '退室した人（gone-u）',
+          kind: 'seat',
+          cards: [expect.objectContaining({ name: '盾' })],
+        },
+      ],
     });
     PeerCursor.myCursor.role = PeerRole.Player;
     TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
