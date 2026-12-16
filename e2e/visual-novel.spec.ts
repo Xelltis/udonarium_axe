@@ -128,7 +128,7 @@ test.describe('visual novel mode', () => {
     await row.getByRole('button', { name: '保存' }).click();
 
     await expect(row).toContainText('編集後の発言');
-    await expect(row).toContainText('〔もやもや〕');
+    await expect(row).toContainText('〔心の声〕');
     await expect(page.locator('chat-message').last()).toContainText('編集後の発言');
     await expect(page.locator('chat-message').last()).not.toContainText('〔');
   });
