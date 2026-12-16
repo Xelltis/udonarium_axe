@@ -123,7 +123,7 @@ export class AdventureFightService {
     const order = orderOf({ fighters: [...(going ? battle.fighters : []), ...fighters] }).map(({ id }) => id);
     const fight: RunFight = going
       ? { ...going, bands: [...going.bands, ...bands], order }
-      : { bands, order, standing: [], who: '', round: 0 };
+      : { bands, order, standing: [], who: '', round: 0, nth: 0, busy: false };
     keepBattle(run, { ...battle, fighters }, fight);
     this.tell(board, rolls, going === null);
   }

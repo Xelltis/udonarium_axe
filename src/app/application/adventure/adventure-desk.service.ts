@@ -15,7 +15,9 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
+import { handOrder$ } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
+import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { readMarks, readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
@@ -100,6 +102,11 @@ export class AdventureDeskService {
     });
     this.objectChange.objectChanged$.subscribe((event) => {
       if (LOOKED_FOR.includes(event.aliasName)) this.stir();
+    }, destroyRef);
+    handOrder$.subscribe(({ run: id, from, ...order }) => {
+      const run = DungeonRun.current();
+      const seat = from === getMyPeerId() ? PeerCursor.myCursor : PeerCursor.findByPeerId(from);
+      if (run?.identifier === id && seat && this.seat.runs()) void this.turn.obey(run, order, seat);
     }, destroyRef);
     destroyRef.onDestroy(() => {
       for (const timer of [this.lookTimer, this.openingTimer]) if (timer !== null) clearTimeout(timer);

@@ -3,6 +3,7 @@ import {
   alarmPop$,
   alarmTimeUp$,
   callDiceThrow,
+  callHandOrder,
   diceThrow$,
   emitAlarmPop,
   emitAlarmTimeUp,
@@ -16,6 +17,7 @@ import {
   finishVote$,
   focusViews$,
   gatherViews$,
+  handOrder$,
   messageAdded$,
   modelMotion$,
   pieceWord$,
@@ -26,6 +28,7 @@ import {
   startCutIn$,
   stopCutInByBgm$,
 } from '@axe/core/event/domain-events';
+import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 
 describe('domain-events emit→subscribe wiring', () => {
@@ -203,6 +206,43 @@ describe('domain-events emit→subscribe wiring', () => {
       { by: 'piece-1', at: ['piece-2'], ms: 900 },
       { by: 'piece-1', at: Array(40).fill('piece-2'), ms: 10_000 },
     ]);
+  });
+
+  it('tells of what a hand asks for in its turn and of whose seat it was, and of nothing it cannot read', () => {
+    const asked: unknown[] = [];
+    const unsub = handOrder$.subscribe((event) => asked.push(event));
+    const order = { run: 'run', who: 'hero', nth: 3, key: 'walk' };
+
+    localDispatch('HAND_ORDER', { ...order, to: 12, at: 4, targets: ['foe', 7, ''] }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, to: -1, at: 'here', targets: 'foe' }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, targets: Array(99).fill('foe') }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, nth: 1.5 }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, key: 'a'.repeat(201) }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, who: undefined }, 'peer-a');
+    localDispatch('HAND_ORDER', null, 'peer-a');
+    unsub();
+
+    expect(asked).toEqual([
+      { ...order, to: 12, at: 4, targets: ['foe'], from: 'peer-a' },
+      { ...order, from: 'peer-a' },
+      { ...order, targets: Array(40).fill('foe'), from: 'peer-a' },
+    ]);
+  });
+
+  it('asks the seat that runs an adventure alone, which may be this one', () => {
+    const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
+    const asked: unknown[] = [];
+    const unsub = handOrder$.subscribe((event) => asked.push(event));
+    const order = { run: 'run', who: 'hero', nth: 3, key: 'walk', to: 2 };
+
+    callHandOrder(order, null);
+    expect([asked.length, send.mock.calls.length]).toEqual([1, 0]);
+    callHandOrder(order, 'peer-b');
+    unsub();
+
+    expect(asked).toHaveLength(1);
+    expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'HAND_ORDER', data: order }), 'peer-b']]);
+    send.mockRestore();
   });
 
   it('has a word shown over a piece, meant as it says or neither way, and none too long to be one', () => {

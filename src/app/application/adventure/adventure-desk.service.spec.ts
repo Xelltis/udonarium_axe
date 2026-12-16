@@ -14,6 +14,8 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
+import { callHandOrder } from '@axe/core/event/domain-events';
+import { localDispatch } from '@axe/core/network/network-messaging';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
@@ -92,6 +94,20 @@ describe('AdventureDeskService', () => {
     expect(seat.runs()).toBe(true);
     expect(run.claim).toMatch(/^1:/);
     expect(run.fight).toBe('');
+  });
+
+  it('has what a hand asks for done, on the seat that runs the adventure and of that adventure alone', async () => {
+    const run = await went();
+    const obey = vi.spyOn(TestBed.inject(AdventureTurnService), 'obey').mockResolvedValue();
+    const order = { who: 'hero', nth: 2, key: 'walk', to: 4 };
+    callHandOrder({ run: run.identifier, ...order }, null);
+    expect(obey.mock.calls).toEqual([[run, order, PeerCursor.myCursor]]);
+
+    callHandOrder({ run: 'another', ...order }, null);
+    localDispatch('HAND_ORDER', { run: run.identifier, ...order }, 'nobody-here');
+    vi.spyOn(seat, 'runs').mockReturnValue(false);
+    callHandOrder({ run: run.identifier, ...order }, null);
+    expect(obey).toHaveBeenCalledTimes(1);
   });
 
   it('begins a fight as somebody is made out, everybody in it rolling at once, and only once', async () => {

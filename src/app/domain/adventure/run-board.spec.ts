@@ -89,7 +89,7 @@ describe('run-board', () => {
     const foe = piece('屍鬼', 7, 4);
     const run = runOf([hero], [foe]);
     const order = [foe.sceneKey, hero.sceneKey];
-    const fight: RunFight = { bands: ['0'], order, standing: [], who: foe.sceneKey, round: 3 };
+    const fight: RunFight = { bands: ['0'], order, standing: [], who: foe.sceneKey, round: 3, nth: 7, busy: false };
     run.fight = JSON.stringify(fight);
 
     const read = () => battleOf(run, castOf(run, everybody(), ground.grid, rules), ground, rules, 2);

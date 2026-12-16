@@ -102,11 +102,11 @@ describe('AdventureRunService', () => {
     expect(adventure.leadsFight()).toBe(false);
     run.fight = '{"order":[]}';
     TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
-    expect(adventure.leadsFight()).toBe(true);
+    expect([adventure.isFighting(), adventure.leadsFight()]).toEqual([true, true]);
     vi.restoreAllMocks();
     sitAs(PeerRole.Player, PeerRole.GameMaster);
     TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
-    expect(adventure.leadsFight()).toBe(false);
+    expect([adventure.isFighting(), adventure.leadsFight()]).toEqual([true, false]);
   });
 
   describe('who plays the turns of a piece', () => {
@@ -148,6 +148,34 @@ describe('AdventureRunService', () => {
       expect(adventure.handOn(GameCharacter.create('guest', 1, ''))).toBeNull();
       run.destroy();
       expect(adventure.handOn(hero)).toBeNull();
+    });
+
+    it('is for a game master, and for a player only of the party where there is one', () => {
+      sitAs(PeerRole.GameMaster);
+      expect([adventure.mayPlay(hero), adventure.mayPlay(foe)]).toEqual([true, true]);
+      expect(adventure.mayPlay(GameCharacter.create('guest', 1, ''))).toBe(false);
+      vi.restoreAllMocks();
+      sitAs(PeerRole.Player, PeerRole.GameMaster);
+      expect([adventure.mayPlay(hero), adventure.mayPlay(foe)]).toEqual([true, false]);
+      vi.restoreAllMocks();
+      sitAs(PeerRole.Player, PeerRole.Player);
+      expect([adventure.mayPlay(hero), adventure.mayPlay(foe)]).toEqual([true, true]);
+      vi.restoreAllMocks();
+      sitAs(PeerRole.Guest, PeerRole.Player);
+      expect(adventure.mayPlay(foe)).toBe(false);
+    });
+
+    it('is for whoever holds the piece while they are here, and for anybody once they are not', () => {
+      sitAs(PeerRole.Player, PeerRole.Player);
+      const [me, other] = PeerCursor.linkedCursors();
+      [me.userId, other.userId] = ['me', 'other'];
+      hero.owner = 'other';
+      expect([adventure.mayPlay(hero), adventure.mayPlay(hero, other)]).toEqual([false, true]);
+      other.role = PeerRole.GameMaster;
+      hero.owner = 'me';
+      expect([adventure.mayPlay(hero), adventure.mayPlay(hero, other)]).toEqual([true, true]);
+      hero.owner = 'gone';
+      expect(adventure.mayPlay(hero)).toBe(true);
     });
   });
 });

@@ -275,6 +275,27 @@ export interface PieceWordEvent {
 }
 
 /**
+ * What a hand has somebody of an adventure do in their turn, asked of the seat that runs it, which alone
+ * works out what comes of it.
+ */
+export interface HandOrderEvent {
+  /** The adventure, by its identifier. */
+  readonly run: string;
+  /** Whose turn it is, by the mark of their piece. */
+  readonly who: string;
+  /** How many things had been done in the fight as it was asked for. */
+  readonly nth: number;
+  /** What to do, by the name it goes by among all they can do. */
+  readonly key: string;
+  /** Whom it is turned on, by their marks. */
+  readonly targets?: readonly string[];
+  /** The cell it is turned on. */
+  readonly at?: number;
+  /** The cell to walk to first. */
+  readonly to?: number;
+}
+
+/**
  * Where a switch brings every screen's view: to a piece, or to a point on a table, across, down and
  * up from its top left corner in table pixels.
  */
@@ -299,12 +320,17 @@ const MAX_MOTION_WORD = 120;
 const MAX_AIM_MS = 10_000;
 /** How many pieces one aim another peer tells of may be at. */
 const MAX_AIMED_AT = 40;
+/** The most one thing a hand asks for may be turned on, and the longest name anything in it goes by. */
+const MAX_HAND_TARGETS = 40;
+const MAX_HAND_NAME = 200;
 /** The longest message another peer may have shown over a piece. */
 const MAX_PIECE_WORD = 400;
 
 export const effectCast$ = new EventChannel<EffectCastEvent>();
 /** A piece's model is asked to play a motion once, on every screen. */
 export const modelMotion$ = new EventChannel<SentEvent<ModelMotionEvent>>();
+/** The seat that runs an adventure is asked to have somebody do something in their turn. */
+export const handOrder$ = new EventChannel<SentEvent<HandOrderEvent>>();
 export const battleCutIn$ = new EventChannel<BattleCutInEvent>();
 /** Every screen darkens for a moment, as a scene changes under the dark. */
 export const sceneFade$ = new EventChannel<void>();
@@ -586,6 +612,12 @@ export function callPieceWord(event: PieceWordEvent) {
   networkSend('PIECE_WORD', event);
 }
 
+/** Asks the seat that runs an adventure to have somebody do something in their turn; null where that is this one. */
+export function callHandOrder(event: HandOrderEvent, seat: string | null) {
+  if (seat === null) localDispatch('HAND_ORDER', event);
+  else networkSend('HAND_ORDER', event, seat);
+}
+
 /** Darkens every screen for a moment, this one included, while a scene is put on under the dark. */
 export function callSceneFade() {
   networkSend('SCENE_FADE', null);
@@ -733,6 +765,11 @@ networkMessage$.subscribe((msg) => {
       if (word.length <= MAX_PIECE_WORD) pieceWord$.emit({ identifier, word, tone: meant });
       break;
     }
+    case 'HAND_ORDER': {
+      const order = readHandOrder(msg.data);
+      if (order) handOrder$.emit({ ...order, from: msg.sendFrom });
+      break;
+    }
     case 'RESOURCE_CHANGE':
       resourceChange$.emit(msg.data as ResourceChangeEvent);
       break;
@@ -745,6 +782,24 @@ networkMessage$.subscribe((msg) => {
     }
   }
 });
+
+/** What a hand asks for, as another peer sent it, or null for anything else. */
+function readHandOrder(data: unknown): HandOrderEvent | null {
+  const { run, who, nth, key, targets, at, to } = (data ?? {}) as Record<string, unknown>;
+  const isName = (one: unknown): one is string =>
+    typeof one === 'string' && one.length > 0 && one.length <= MAX_HAND_NAME;
+  const isCell = (one: unknown): one is number => Number.isInteger(one) && (one as number) >= 0;
+  if (!isName(run) || !isName(who) || !isName(key) || !isCell(nth)) return null;
+  return {
+    run,
+    who,
+    nth,
+    key,
+    ...(Array.isArray(targets) ? { targets: targets.filter(isName).slice(0, MAX_HAND_TARGETS) } : {}),
+    ...(isCell(at) ? { at } : {}),
+    ...(isCell(to) ? { to } : {}),
+  };
+}
 
 /** Where a switch brings the views, as another peer sent it, or null for anything else. */
 function readFocusViews(data: unknown): FocusViewsEvent | null {

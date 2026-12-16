@@ -68,6 +68,10 @@ export interface RunFight {
   /** Whose turn is being played, or nothing before the first, and the round it is in, so that none is played twice. */
   readonly who: string;
   readonly round: number;
+  /** How many things have been done in it, which tells what a hand asks for now from what it asked for before the last. */
+  readonly nth: number;
+  /** Whether the last thing done is still being shown, for which the next one waits. */
+  readonly busy: boolean;
 }
 
 /** What is kept of a fighter besides what its piece and its sheet say. */
@@ -155,6 +159,8 @@ export function readRunFight(raw: unknown): RunFight | null {
     ),
     who: typeof read['who'] === 'string' ? read['who'] : '',
     round: whole(read['round'], 0, Number.MAX_SAFE_INTEGER, 0),
+    nth: whole(read['nth'], 0, Number.MAX_SAFE_INTEGER, 0),
+    busy: read['busy'] === true,
   };
 }
 

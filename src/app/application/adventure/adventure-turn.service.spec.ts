@@ -3,7 +3,7 @@ import { AdventureBoardService } from '@axe/application/adventure/adventure-boar
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
-import { AdventureTurnService, MOST_STEPS } from '@axe/application/adventure/adventure-turn.service';
+import { AdventureTurnService, HAND_END, MOST_STEPS } from '@axe/application/adventure/adventure-turn.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -272,5 +272,95 @@ describe('AdventureTurnService', () => {
     vi.spyOn(DungeonRun, 'current').mockReturnValue(null);
     await turn.play(floor.run);
     expect(shown).toEqual([]);
+  });
+
+  describe('a turn played by a hand', () => {
+    const LONGSWORD = 'action/blow/Longsword';
+    let floor: LittleFloor;
+
+    beforeEach(async () => {
+      floor = await fought(['a.G...']);
+      first(floor, 'a');
+      fights.startRounds();
+      await turn.play(floor.run);
+    });
+
+    const mark = (letter: string) => floor.piece(letter).sceneKey;
+    const now = () => readRunFight(floor.run.fight)!;
+    const asks = (over: object = {}) => ({
+      who: mark('a'),
+      nth: now().nth,
+      key: LONGSWORD,
+      targets: [mark('G')],
+      ...over,
+    });
+    const obey = (over: object = {}) => turn.obey(floor.run, asks(over), PeerCursor.myCursor);
+
+    it('does what it asks for, walking up to whom it is turned on, and waits for more', async () => {
+      const { nth } = now();
+      fights.draw = () => 0.3;
+      shown.length = 0;
+      await obey({ to: 1 });
+      expect(shown.flat().map(({ is }) => is)).toEqual(['walk', 'attack']);
+      expect(floor.standing(floor.piece('a'))).toEqual([1, 0]);
+      expect(now()).toMatchObject({ who: mark('a'), nth: nth + 1, busy: false });
+      expect(turns.currentIdentifier).toBe(floor.piece('a').identifier);
+    });
+
+    it('is over as it says so, and the next begins', async () => {
+      floor.piece('G').autoPlay = '0';
+      await obey({ key: HAND_END });
+      expect(now().who).toBe(mark('G'));
+      expect(turns.currentIdentifier).toBe(floor.piece('G').identifier);
+    });
+
+    it('is not moved by what was asked before the last thing done, or of somebody whose turn it is not', async () => {
+      shown.length = 0;
+      await obey({ to: 1, nth: now().nth - 1 });
+      await obey({ who: mark('G') });
+      await obey({ targets: [mark('a')] });
+      floor.run.fight = JSON.stringify({ ...now(), busy: true });
+      await obey({ to: 1 });
+      expect(shown).toEqual([]);
+    });
+
+    it('is not over for one whose turn has yet to begin', async () => {
+      floor.piece('G').autoPlay = '0';
+      turns.next();
+      await obey({ who: mark('G'), key: HAND_END });
+      expect(turns.currentIdentifier).toBe(floor.piece('G').identifier);
+      expect(now().who).toBe(mark('a'));
+    });
+
+    it('is not moved while the fight is held, by a seat that may not, or once it goes by itself', async () => {
+      shown.length = 0;
+      floor.run.paused = '1';
+      await obey({ to: 1 });
+      floor.run.paused = '';
+      const other = new PeerCursor('other');
+      other.role = PeerRole.Guest;
+      await turn.obey(floor.run, asks({ to: 1 }), other);
+      expect(shown).toEqual([]);
+      floor.piece('a').autoPlay = '1';
+      await obey({ to: 1 });
+      expect(shown).toEqual([]);
+    });
+
+    it('holds whatever is asked for while the last thing is still being shown', async () => {
+      const seen: boolean[] = [];
+      vi.spyOn(TestBed.inject(AdventureStageService), 'show').mockImplementation(async () => {
+        seen.push(now().busy);
+        await turn.obey(floor.run, asks({ key: HAND_END }), PeerCursor.myCursor);
+      });
+      await obey({ to: 1 });
+      expect(seen).toEqual([true]);
+      expect([now().busy, turns.currentIdentifier]).toEqual([false, floor.piece('a').identifier]);
+    });
+
+    it('is taken up again where a seat left in the middle of showing something', async () => {
+      floor.run.fight = JSON.stringify({ ...now(), busy: true });
+      await turn.play(floor.run);
+      expect(now().busy).toBe(false);
+    });
   });
 });

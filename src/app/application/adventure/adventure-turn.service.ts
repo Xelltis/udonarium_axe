@@ -2,9 +2,11 @@ import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import type { HandOrderEvent } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -13,8 +15,10 @@ import { keepBattle, type RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
 import { actsByItself } from '@axe/domain/adventure/turn-hand';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import type { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { type Beat, isUp, winnerOf } from '@axe/domain/rules5e/battle';
 import { takeLegendary, takeStep } from '@axe/domain/rules5e/choose';
+import { doByHand } from '@axe/domain/rules5e/hand';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 
 /** How many things somebody does by itself in one turn at the most, so that no turn can go on for ever. */
@@ -22,16 +26,21 @@ export const MOST_STEPS = 40;
 /** How many presses of the round it takes at the most to come to somebody's turn, past the ends of two rounds. */
 const MOST_PRESSES = 8;
 
+/** What a hand asks for to have a turn done with. */
+export const HAND_END = 'end';
+
 /**
  * Plays the turns of a fight on the seat that runs the adventure: what happens as each begins and ends,
  * whatever those who act by themselves do in theirs, and the round pressed on as they are done. The turn
- * of one a hand plays is begun and left to it.
+ * of one a hand plays is begun and left to it, and whatever the hand asks for is done here as well, so that
+ * one seat alone writes what comes of anything.
  *
  * Everything is worked out anew from the table before each thing done, so a piece moved or healed by hand
  * meanwhile is taken as it stands, and another seat may take over between any two.
  */
 @Injectable({ providedIn: 'root' })
 export class AdventureTurnService {
+  private readonly adventure = inject(AdventureRunService);
   private readonly boards = inject(AdventureBoardService);
   private readonly fights = inject(AdventureFightService);
   private readonly lookout = inject(AdventureLookoutService);
@@ -47,11 +56,27 @@ export class AdventureTurnService {
   private presses = 0;
 
   /** Plays the fight of an adventure on until it is over, stopped, or somebody's whose turn is played by hand. */
-  async play(run: DungeonRun): Promise<void> {
+  play(run: DungeonRun): Promise<void> {
+    return this.playing(async () => {
+      while (await this.goOn(run));
+    });
+  }
+
+  /**
+   * Does what a seat's hand asks of whoever's turn it is, and plays the fight on from there. What was asked
+   * before the last thing was done, or of somebody that seat may not play, comes to nothing.
+   */
+  obey(run: DungeonRun, order: Omit<HandOrderEvent, 'run'>, seat: PeerCursor): Promise<void> {
+    return this.playing(async () => {
+      if (await this.carryOut(run, order, seat)) while (await this.goOn(run));
+    });
+  }
+
+  private async playing(work: () => Promise<void>): Promise<void> {
     if (this.isPlaying) return;
     this.isPlaying = true;
     try {
-      while (await this.goOn(run));
+      await work();
     } catch (error) {
       Logger.warn('[Adventure] a turn could not be played', error);
     } finally {
@@ -59,10 +84,34 @@ export class AdventureTurnService {
     }
   }
 
+  /** Whether this seat may play an adventure's fight on now. */
+  private mayGoOn(run: DungeonRun): boolean {
+    return DungeonRun.current() === run && !run.isPaused && this.seat.runs() && this.turns.phase !== 'idle';
+  }
+
+  /** Does what a hand asks for, and answers whether anything came of it. */
+  private async carryOut(
+    run: DungeonRun,
+    { who, nth, ...order }: Omit<HandOrderEvent, 'run'>,
+    seat: PeerCursor
+  ): Promise<boolean> {
+    const fight = readRunFight(run.fight);
+    const board = this.mayGoOn(run) && fight && this.boards.read(run);
+    if (!board || fight.who !== who || fight.nth !== nth || fight.busy) return false;
+    const current = board.cast.find(({ piece }) => piece.identifier === this.turns.currentIdentifier);
+    if (current?.mark !== who || actsByItself(current) || !this.adventure.mayPlay(current.piece, seat)) return false;
+    if (order.key === HAND_END) return this.press();
+    const beats = doByHand(board.battle, current.fighter, order, this.fights.draw);
+    if (!beats) return false;
+    await this.show(board, fight, beats);
+    return true;
+  }
+
   /** Does the next thing there is to do, and answers whether there may be more. */
   private async goOn(run: DungeonRun): Promise<boolean> {
     if (this.turns.phase === 'idle') this.presses = 0;
-    if (DungeonRun.current() !== run || run.isPaused || !this.seat.runs() || this.turns.phase === 'idle') return false;
+    if (!this.mayGoOn(run)) return false;
+    if (readRunFight(run.fight)?.busy) this.settle(run);
     const fight = readRunFight(run.fight);
     const board = fight && this.boards.read(run);
     if (!fight || !board) return false;
@@ -115,8 +164,16 @@ export class AdventureTurnService {
   }
 
   private async show(board: AdventureBoard, fight: RunFight, beats: readonly Beat[]): Promise<void> {
-    GameObject.unwatched(() => GameObject.batch(() => keepBattle(board.run, board.battle, fight)));
+    const going = { ...fight, nth: fight.nth + 1, busy: true };
+    GameObject.unwatched(() => GameObject.batch(() => keepBattle(board.run, board.battle, going)));
     await this.stage.show(board, beats);
+    this.settle(board.run);
+  }
+
+  /** Says that what was done last has been shown, as is so of whatever a seat that has left was showing. */
+  private settle(run: DungeonRun): void {
+    const fight = readRunFight(run.fight);
+    if (fight?.busy) GameObject.unwatched(() => (run.fight = JSON.stringify({ ...fight, busy: false })));
   }
 
   private press(): boolean {
