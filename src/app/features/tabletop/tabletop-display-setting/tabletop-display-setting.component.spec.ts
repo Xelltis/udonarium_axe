@@ -104,6 +104,21 @@ describe('TabletopDisplaySettingComponent', () => {
     expect(panel.textContent).toContain('いまは アイソメ（斜め上から・遠近なし）で見ています');
   });
 
+  it('tells the view this seat is on apart from the others, by a tick and by its ground', () => {
+    fixture.detectChanges();
+    const panel: HTMLElement = fixture.nativeElement;
+    const buttons = () => [...panel.querySelectorAll<HTMLButtonElement>('[data-testid^="view-mode-"]')];
+
+    panel.querySelector<HTMLButtonElement>('[data-testid="view-mode-isometric"]')!.click();
+    fixture.detectChanges();
+
+    const ticked = buttons().filter((button) => button.querySelector('i')?.textContent?.trim() === 'check');
+    const lit = buttons().filter((button) => button.classList.contains('bg-ui-accent-bg'));
+    expect(ticked.map((button) => button.dataset['testid'])).toEqual(['view-mode-isometric']);
+    expect(lit).toEqual(ticked);
+    expect(lit[0].classList.contains('border-ui-border-panel')).toBe(false);
+  });
+
   it('carries every setting a table seen from above has, so none is left in another menu', () => {
     expect(Object.keys(CONTROLS).sort()).toEqual(Object.keys(DEFAULT_TABLETOP_DISPLAY_SETTINGS).sort());
 
