@@ -1,3 +1,14 @@
+## [1.89.1](https://github.com/Xelltis/udonarium_axe/compare/v1.89.0...v1.89.1) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **deps:** bump @jsverse/transloco from 8.4.0 to 8.4.1 ([a97885f](https://github.com/Xelltis/udonarium_axe/commit/a97885f9523338d8dffe49369497ed51dd852791))
+
+### 📝 Documentation
+
+* **release:** add the notes for v1.89.1 ([7523f21](https://github.com/Xelltis/udonarium_axe/commit/7523f21cba958803be4d098b09f53a8aac5b0a9b))
+* **release:** date the notes for v1.89.0 to the day it went out ([c8de23e](https://github.com/Xelltis/udonarium_axe/commit/c8de23e6d253f9fb6d02989cffd78e66a25ea030))
+
 ## [1.89.0](https://github.com/Xelltis/udonarium_axe/compare/v1.88.0...v1.89.0) (2026-12-16)
 
 ### ✨ Features
