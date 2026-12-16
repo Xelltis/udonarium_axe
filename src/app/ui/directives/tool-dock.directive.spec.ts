@@ -65,6 +65,16 @@ class HostComponent {
   readonly fallback = () => FLOATING;
 }
 
+/** A tool whose name is bound, so it is written only as the screen is first drawn and not as it is made. */
+@Component({
+  imports: [DraggableDirective, ToolDockDirective],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<div appDraggable [appToolDock]="name"></div>`,
+})
+class BoundNameHostComponent {
+  readonly name = 'bound';
+}
+
 /** What a docked tool's right click and the menu of its head offer at the left: the other edges, and the way back. */
 const DOCKED_LEFT_ENTRIES = ['ui.panel.dockRight', 'ui.panel.dockTop', 'ui.panel.dockBottom', 'ui.panel.undock'];
 
@@ -155,6 +165,21 @@ describe('ToolDockDirective', () => {
   async function dockedAt(point: { x: number; y: number }): Promise<void> {
     await carry({ x: FLOATING.left + 10, y: FLOATING.top + 10 }, point);
   }
+
+  it('joins the tools that may be docked only once the name it is told by is written', () => {
+    const named = () => dock.tools().map((tool) => tool.toolName());
+    const bound = TestBed.createComponent(BoundNameHostComponent);
+
+    expect(named()).toEqual(['probe']);
+
+    bound.detectChanges();
+
+    expect(named()).toEqual(['probe', 'bound']);
+
+    bound.destroy();
+
+    expect(named()).toEqual(['probe']);
+  });
 
   it('docks the tool in a column of its own as wide as it is, on its island, behind the panels that float', async () => {
     await dockedAt({ x: 4, y: 400 });
