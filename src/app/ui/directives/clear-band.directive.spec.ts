@@ -1,0 +1,60 @@
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
+import { ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
+
+@Component({
+  imports: [ClearBandDirective],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<div appClearBand>{{ said() }}</div>`,
+})
+class HostComponent {
+  readonly said = signal('');
+}
+
+describe('ClearBandDirective', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let clearAcross: ReturnType<typeof vi.fn>;
+  let box: DOMRect;
+
+  beforeEach(async () => {
+    clearAcross = vi.fn(() => 120);
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [{ provide: ScreenPlacesService, useValue: { clearAcross } }],
+    });
+    box = new DOMRect(0, 600, 400, 80);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => box);
+    fixture = TestBed.createComponent(HostComponent);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const left = () => (fixture.nativeElement.querySelector('div') as HTMLElement).style.left;
+
+  it('stands the middle of the band where it is clear at the height it is at', () => {
+    expect(clearAcross).toHaveBeenLastCalledWith({ width: 400, height: 80 }, 600);
+    expect(left()).toBe('320px');
+  });
+
+  it('measures it again as what it says changes, as the window is resized and as a pointer is let go', async () => {
+    clearAcross.mockReturnValue(40);
+    fixture.componentInstance.said.set('longer');
+    await fixture.whenStable();
+    expect(left()).toBe('240px');
+    clearAcross.mockReturnValue(50);
+    window.dispatchEvent(new Event('resize'));
+    expect(left()).toBe('250px');
+    clearAcross.mockReturnValue(60);
+    document.dispatchEvent(new Event('pointerup'));
+    expect(left()).toBe('260px');
+  });
+
+  it('leaves it where it is while it is not drawn', () => {
+    box = new DOMRect(0, 0, 0, 0);
+    clearAcross.mockReturnValue(10);
+    window.dispatchEvent(new Event('resize'));
+    expect(left()).toBe('320px');
+  });
+});

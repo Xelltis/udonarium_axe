@@ -10,6 +10,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService, ObjectDeleteEvent } from '@axe/application/sync/object-change.service';
+import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { ReloadNoticeService } from '@axe/application/ui/reload-notice.service';
@@ -261,6 +262,18 @@ describe('TooltipDirective', () => {
 
     host.secondOff.set(false);
     fixture.detectChanges();
+    await hover('second-piece');
+    expect(panels()).toHaveLength(4);
+  });
+
+  it('opens no detail while something is being aimed over the table, and opens it again after', async () => {
+    const aim = TestBed.inject(TableAimService);
+    aim.set(true);
+    await hover('second-piece');
+    expect(panels()).toHaveLength(0);
+    await unhover('second-piece');
+
+    aim.set(false);
     await hover('second-piece');
     expect(panels()).toHaveLength(4);
   });

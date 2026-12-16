@@ -76,7 +76,7 @@
             [style.background]="healGlowFill"
           ></div>
         }
-        @if (!isLock && canTurn() && canHandle()) {
+        @if (!isLock && canTurn() && showsHandles()) {
           <!-- The ring round the pedestal that turns the piece, pressed anywhere on it or by its knob on the
                side the piece faces; the pedestal itself is cut out of it, so a press on it moves the piece. -->
           <div
@@ -440,7 +440,7 @@
           [src]="imageFile().url | safe: 'resourceUrl'"
           [appHudPlace]="{ owner: id, part: 'picture', place: 'face' }"
         />
-        @if (!isLock && !mode2dEnabled() && canHandle()) {
+        @if (!isLock && !mode2dEnabled() && showsHandles()) {
           <!-- The handle that tips the piece over, beside its picture; held, it shows how far the
                piece leans, and a double click stands it upright again. -->
           <div

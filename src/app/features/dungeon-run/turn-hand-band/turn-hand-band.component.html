@@ -1,0 +1,331 @@
+@if (turn(); as turn) {
+  <div
+    class="text-ui-text table-centre-x table-bottom-28 max-sm:table-bottom-14 bg-ui-panel shadow-ui-md pointer-events-auto fixed flex w-[min(35rem,94vw,var(--axe-table-width))] -translate-x-1/2 flex-col gap-1.5 rounded-2xl px-3 py-2 text-sm opacity-95"
+    data-testid="turn-hand"
+    appTableTool
+    appClearBand
+    role="group"
+    [attr.aria-busy]="hand.isBusy()"
+    [attr.aria-label]="'feature.dungeonRun.hand.label' | transloco: { name: turn.current.piece.name }"
+    [style.zIndex]="zIndex"
+  >
+    @if (armed(); as armed) {
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span class="font-bold">{{ armedName() }}</span>
+        @for (level of armedLevels(); track level.key) {
+          <button
+            type="button"
+            class="inline-flex min-h-8 cursor-pointer items-center rounded-full border border-solid px-2.5 text-[0.86em] whitespace-nowrap"
+            [class]="level.key === armed.key ? on : off"
+            [attr.aria-pressed]="level.key === armed.key"
+            [attr.data-testid]="'turn-hand-level-' + level.slot"
+            (click)="level.key === armed.key ? $event.stopPropagation() : choose(level, $event)"
+          >
+            {{ 'feature.dungeonRun.hand.slot' | transloco: { level: level.slot } }}
+          </button>
+        }
+        <span class="text-ui-muted min-w-0 flex-1 text-[0.86em]" data-testid="turn-hand-hint">
+          @if (caught(); as caught) {
+            <span [class.text-amber-500]="caught.isOfFriends">{{ caught.said }}</span>
+          } @else {
+            {{ hint() | transloco }}
+          }
+        </span>
+        @if (armed.asks === 'foe' && armed.most > 1 && targets().length > 1) {
+          <button
+            type="button"
+            class="inline-flex min-h-8 cursor-pointer items-center rounded-full border border-solid px-3 text-[0.86em] whitespace-nowrap"
+            [class]="hand.isPicking() ? on : off"
+            [attr.aria-pressed]="hand.isPicking()"
+            data-testid="turn-hand-share"
+            (click)="share($event)"
+          >
+            {{ 'feature.dungeonRun.hand.share' | transloco }}
+          </button>
+        }
+        @if (hand.isPicking()) {
+          <button
+            type="button"
+            class="bg-ui-accent-solid inline-flex min-h-8 cursor-pointer items-center justify-center rounded-full border-none px-3.5 text-[0.86em] whitespace-nowrap text-white disabled:cursor-default disabled:opacity-40"
+            data-testid="turn-hand-do"
+            [disabled]="hand.picked().length < 1"
+            (click)="doPicked($event)"
+          >
+            {{ 'feature.dungeonRun.hand.doPicked' | transloco: { count: hand.picked().length } }}
+          </button>
+        } @else if (armed.asks === 'place' || armed.asks === 'around') {
+          <button
+            type="button"
+            class="bg-ui-accent-solid inline-flex min-h-8 cursor-pointer items-center justify-center rounded-full border-none px-3.5 text-[0.86em] whitespace-nowrap text-white disabled:cursor-default disabled:opacity-40"
+            data-testid="turn-hand-do"
+            [disabled]="!hand.taken()"
+            (click)="doHere($event)"
+          >
+            {{ 'feature.dungeonRun.hand.doHere' | transloco }}
+          </button>
+        }
+        <button
+          type="button"
+          class="text-ui-text hover:bg-ui-hover border-ui-border-panel inline-flex min-h-8 cursor-pointer items-center rounded-full border border-solid bg-transparent px-3 text-[0.86em] whitespace-nowrap"
+          data-testid="turn-hand-cancel"
+          (click)="putDown($event)"
+        >
+          {{ 'feature.dungeonRun.hand.cancel' | transloco }}
+        </button>
+      </div>
+      @if (targets().length > 0) {
+        <div
+          class="flex max-h-[26vh] flex-wrap gap-1.5 overflow-y-auto max-sm:grid max-sm:max-h-[18vh] max-sm:grid-cols-2 max-sm:gap-1"
+          data-testid="turn-hand-targets"
+        >
+          @for (target of targets(); track target.who) {
+            @let isPicked = hand.isPicking() && hand.picked().includes(target.who);
+            <button
+              type="button"
+              class="inline-flex min-h-10 cursor-pointer flex-col items-start justify-center rounded-xl border border-solid px-3 py-1 text-left leading-tight transition-[background,color] max-sm:min-w-0 max-sm:px-2.5"
+              [class]="
+                isPicked || hand.pointed().who === target.who
+                  ? 'bg-ui-accent-solid border-transparent text-white'
+                  : 'border-ui-border-panel text-ui-text bg-ui-hover'
+              "
+              [attr.aria-pressed]="hand.isPicking() ? isPicked : null"
+              [attr.data-testid]="'turn-hand-target-' + target.who"
+              (click)="pressTarget(target.who, $event)"
+              (pointerenter)="point(target.who)"
+              (pointerleave)="point(null)"
+            >
+              <span class="max-w-48 truncate font-bold max-sm:max-w-full">{{ target.name }}</span>
+              <span class="text-[0.82em] whitespace-nowrap">
+                {{ target.odds }}
+                @if (target.cells > 0) {
+                  <span class="ml-1 opacity-85 max-sm:hidden">{{
+                    'feature.dungeonRun.hand.walks' | transloco: { cells: target.cells }
+                  }}</span>
+                  <span class="ml-1 opacity-85 sm:hidden">{{
+                    'feature.dungeonRun.hand.far' | transloco: { cells: target.cells }
+                  }}</span>
+                }
+                @if (target.isDaring) {
+                  <i
+                    class="material-icons ml-0.5 align-[-3px] text-[15px]! text-amber-500"
+                    role="img"
+                    [attr.aria-label]="'feature.dungeonRun.hand.daring' | transloco"
+                    >warning</i
+                  >
+                }
+              </span>
+            </button>
+          }
+        </div>
+      }
+    } @else {
+      <div class="flex items-center gap-2.5 max-sm:gap-2">
+        <span class="min-w-0 flex-1 truncate font-bold" data-testid="turn-hand-name">
+          <span class="max-sm:hidden">{{
+            'feature.dungeonRun.move.turn' | transloco: { name: turn.current.piece.name }
+          }}</span>
+          <span class="sm:hidden">{{ turn.current.piece.name }}</span>
+        </span>
+        <span class="flex shrink-0 flex-col gap-0.5" data-testid="turn-hand-feet">
+          <span class="text-[0.82em] leading-none whitespace-nowrap">{{
+            'feature.dungeonRun.hand.left' | transloco: { cells: cellsLeft() }
+          }}</span>
+          <span class="bg-ui-hover block h-1.5 w-full min-w-16 overflow-hidden rounded-full" aria-hidden="true">
+            <span class="bg-ui-accent-solid block h-full rounded-full" [style.width.%]="shareLeft() * 100"></span>
+          </span>
+        </span>
+        @for (one of tokens(); track one.key) {
+          <span
+            class="inline-flex shrink-0 items-center gap-1 text-[0.82em] whitespace-nowrap"
+            [class.opacity-35]="!one.isReady"
+            role="img"
+            [attr.aria-label]="one.said"
+            [attr.data-testid]="'turn-hand-' + one.key"
+          >
+            <span [class]="one.key === 'action' ? 'text-ui-accent' : 'text-amber-500'" aria-hidden="true">{{
+              one.key === 'action' ? '●' : '▲'
+            }}</span>
+            <span class="max-sm:hidden" [class.line-through]="!one.isReady">{{ one.name }}</span>
+          </span>
+        }
+        <button
+          type="button"
+          class="text-ui-text hover:bg-ui-hover border-ui-border-panel inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full border border-solid bg-transparent px-3 text-[0.86em] whitespace-nowrap max-sm:px-2.5"
+          data-testid="turn-hand-auto"
+          [attr.title]="'feature.dungeonRun.hand.byItselfNote' | transloco"
+          (click)="goByItself($event)"
+        >
+          {{ 'feature.dungeonRun.hand.byItself' | transloco }}
+        </button>
+        <button
+          type="button"
+          class="inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full border border-solid px-3.5 text-[0.86em] whitespace-nowrap max-sm:px-2.5"
+          [class]="isDone() ? on : off"
+          data-testid="turn-hand-end"
+          [attr.aria-label]="'feature.dungeonRun.hand.end' | transloco"
+          (click)="end($event)"
+        >
+          <span class="max-sm:hidden">{{ 'feature.dungeonRun.hand.end' | transloco }}</span>
+          <span class="sm:hidden">{{ 'feature.dungeonRun.hand.endShort' | transloco }}</span>
+        </button>
+      </div>
+      <div
+        class="flex max-h-[34vh] flex-wrap gap-1.5 overflow-y-auto max-sm:gap-1"
+        data-testid="turn-hand-uses"
+        [class.opacity-60]="hand.isBusy()"
+      >
+        @if (!listing()) {
+          @if (turn.mayStand) {
+            <button
+              type="button"
+              class="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-solid px-3 text-[0.86em] whitespace-nowrap max-sm:px-2.5"
+              [class]="off"
+              data-testid="turn-hand-stand"
+              (click)="stand($event)"
+            >
+              {{ 'feature.dungeonRun.hand.stand' | transloco }}
+            </button>
+          }
+          @for (chip of deeds(); track chip.use.key) {
+            <ng-container [ngTemplateOutlet]="useChip" [ngTemplateOutletContext]="{ $implicit: chip }" />
+          }
+        }
+        @if (spells().length > 0 && listing() !== 'plain') {
+          <button
+            type="button"
+            class="inline-flex min-h-9 cursor-pointer items-center gap-0.5 rounded-full border border-solid pr-2 pl-3 text-[0.86em] whitespace-nowrap disabled:cursor-default disabled:opacity-40"
+            [class]="listing() === 'spells' ? on : off"
+            [attr.aria-expanded]="listing() === 'spells'"
+            data-testid="turn-hand-spell-list"
+            [disabled]="!hasSpellReady()"
+            (click)="list('spells', $event)"
+          >
+            {{ 'feature.dungeonRun.hand.spells' | transloco }}
+            <i class="material-icons text-[18px]!" aria-hidden="true">{{
+              listing() === 'spells' ? 'expand_more' : 'expand_less'
+            }}</i>
+          </button>
+        }
+        @if (listing() === 'spells') {
+          @for (spell of spells(); track spell.key) {
+            @if (spell.levels.length === 1 && !spell.levels[0].slot) {
+              <button
+                type="button"
+                class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-solid px-3 text-[0.86em] whitespace-nowrap disabled:cursor-default disabled:opacity-40"
+                [class]="off"
+                [attr.data-testid]="'turn-hand-use-' + spell.levels[0].key"
+                [disabled]="!spell.isReady"
+                (click)="choose(spell.levels[0], $event)"
+              >
+                @if (spell.isBonus) {
+                  <span class="text-[0.7em] text-amber-500" aria-hidden="true">▲</span>
+                }
+                {{ spell.name }}
+              </button>
+            } @else {
+              <span
+                class="border-ui-border-panel inline-flex min-h-9 items-center gap-1 rounded-full border border-solid pr-1 pl-3 text-[0.86em] whitespace-nowrap"
+                [class.opacity-40]="!spell.isReady"
+              >
+                @if (spell.isBonus) {
+                  <span class="text-[0.7em] text-amber-500" aria-hidden="true">▲</span>
+                }
+                {{ spell.name }}
+                @for (level of spell.levels; track level.key) {
+                  <button
+                    type="button"
+                    class="bg-ui-hover text-ui-text hover:bg-ui-accent-solid inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border-none px-2 whitespace-nowrap hover:text-white disabled:cursor-default"
+                    [class.opacity-40]="spell.isReady && !level.isReady"
+                    [attr.aria-label]="
+                      spell.name +
+                      ' ' +
+                      ('feature.dungeonRun.hand.slot' | transloco: { level: level.slot }) +
+                      ' ' +
+                      ('feature.dungeonRun.hand.uses' | transloco: { count: level.left })
+                    "
+                    [attr.data-testid]="'turn-hand-use-' + level.key"
+                    [disabled]="!level.isReady"
+                    (click)="choose(level, $event)"
+                  >
+                    {{ 'feature.dungeonRun.hand.slot' | transloco: { level: level.slot } }}
+                    <span class="text-[0.86em] opacity-75">{{
+                      'feature.dungeonRun.hand.uses' | transloco: { count: level.left }
+                    }}</span>
+                  </button>
+                }
+              </span>
+            }
+          }
+        } @else {
+          <button
+            type="button"
+            class="inline-flex min-h-9 cursor-pointer items-center gap-0.5 rounded-full border border-solid pr-1.5 pl-2.5 text-[0.86em] whitespace-nowrap sm:hidden"
+            [class]="listing() === 'plain' ? on : off"
+            [attr.aria-expanded]="listing() === 'plain'"
+            data-testid="turn-hand-plain-list"
+            (click)="list('plain', $event)"
+          >
+            {{ 'feature.dungeonRun.hand.others' | transloco }}
+            <i class="material-icons text-[18px]!" aria-hidden="true">{{
+              listing() === 'plain' ? 'expand_more' : 'expand_less'
+            }}</i>
+          </button>
+          <span [class]="listing() === 'plain' ? 'contents' : 'contents max-sm:hidden'" data-testid="turn-hand-plain">
+            @for (chip of plain(); track chip.use.key) {
+              <ng-container [ngTemplateOutlet]="useChip" [ngTemplateOutletContext]="{ $implicit: chip }" />
+            }
+          </span>
+        }
+      </div>
+    }
+  </div>
+}
+
+<ng-template #useChip let-chip>
+  <button
+    type="button"
+    class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-solid px-3 text-[0.86em] whitespace-nowrap transition-[background,color] disabled:cursor-default disabled:opacity-40 max-sm:px-2.5"
+    [class]="off"
+    [attr.data-testid]="'turn-hand-use-' + chip.use.key"
+    [disabled]="!chip.use.isReady"
+    (click)="choose(chip.use, $event)"
+  >
+    @if (chip.use.as === 'bonus') {
+      <span class="text-[0.7em] text-amber-500" aria-hidden="true">▲</span>
+    }
+    {{ chip.name }}
+    @if (chip.use.times > 1) {
+      <span class="text-[0.9em] opacity-80">×{{ chip.use.times }}</span>
+    }
+    @if (chip.use.left !== undefined) {
+      <span class="text-[0.86em] opacity-75">{{
+        'feature.dungeonRun.hand.uses' | transloco: { count: chip.use.left }
+      }}</span>
+    }
+  </button>
+</ng-template>
+
+@if (tip(); as tip) {
+  <div
+    class="bg-ui-panel text-ui-text shadow-ui-md border-ui-border-panel pointer-events-none fixed flex w-max max-w-58 flex-col gap-0.5 rounded-xl border border-solid px-3 py-2 text-sm/snug"
+    data-testid="turn-hand-tip"
+    role="status"
+    [style.left.px]="tipPlace()?.left"
+    [style.top.px]="tipPlace()?.top"
+    [style.zIndex]="zIndex"
+  >
+    <span class="truncate font-bold">{{ tip.title }}</span>
+    @for (line of tip.lines; track $index) {
+      <span class="text-[0.9em]">{{ line }}</span>
+    }
+    @if (tip.isDaring) {
+      <span class="flex items-center gap-1 text-[0.86em] text-amber-500">
+        <i class="material-icons text-[16px]!" aria-hidden="true">warning</i>
+        {{ 'feature.dungeonRun.hand.daring' | transloco }}
+      </span>
+    }
+    @if (tip.spot.isPressed) {
+      <span class="text-ui-accent text-[0.86em]">{{ 'feature.dungeonRun.hand.again' | transloco }}</span>
+    }
+  </div>
+}

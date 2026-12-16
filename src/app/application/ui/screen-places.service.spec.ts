@@ -64,6 +64,18 @@ describe('ScreenPlacesService', () => {
         TestBed.inject(ScreenPlacesService).openingPlace({ width: 400, height: 300 }, { left: 105, top: 64 })
       ).toEqual({ left: 368, top: 64 });
     });
+
+    it('is the middle of the table for a band keeping its height, and beside a panel standing in its way', () => {
+      const acrossAt = (top: number) =>
+        TestBed.inject(ScreenPlacesService).clearAcross({ width: 400, height: 100 }, top);
+      expect(acrossAt(600)).toBe(440);
+
+      mark(PANEL_FRAME_ATTRIBUTE, new DOMRect(700, 560, 500, 200));
+      expect(acrossAt(600)).toBe(288);
+      expect(acrossAt(400)).toBe(440);
+      mark(SCREEN_EDGE_ATTRIBUTE, new DOMRect(0, 650, 250, 60));
+      expect(acrossAt(600)).toBe(288);
+    });
   });
 
   describe('where a panel opened by its name was left', () => {

@@ -9286,12 +9286,18 @@
         "stays": "残り{{cells}}マス",
         "daring": "離れるときに攻撃を受けます",
         "share": "分けて狙う",
-        "doPicked": "選んだ{{count}}体に使う",
+        "doPicked": "選んだ相手に使う（{{count}}）",
         "caught": "敵{{foes}}体・味方{{friends}}体を巻き込みます",
         "doHere": "ここに使う",
         "again": "もう一度押すと実行します",
         "unheard": "その行動はできませんでした",
-        "takeOver": "自分で動かす"
+        "takeOver": "自分で動かす",
+        "caughtFoes": "敵{{foes}}体を巻き込みます",
+        "caughtNone": "だれも巻き込みません",
+        "far": "{{cells}}マス",
+        "others": "ほか",
+        "averageTimes": "平均{{amount}}×{{times}}",
+        "againDaring": "離れるときに攻撃を受けます。もう一度押すと実行します"
       }
     }
   },

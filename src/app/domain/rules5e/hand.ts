@@ -40,7 +40,7 @@ export interface HandUse {
   readonly left?: number;
   /** The level of the slot a spell takes. */
   readonly slot?: number;
-  /** Whether it can be done now; one whose action is spent is still told of. */
+  /** Whether it can be done now; one whose action is spent, or that is used up, is still told of. */
   readonly isReady: boolean;
 }
 
@@ -72,9 +72,14 @@ export interface Prospect {
   readonly is: 'hit' | 'fails' | 'sure' | 'heals' | 'helps';
   /** How likely it is, from nought to one. */
   readonly chance: number;
-  /** The hit points it comes to on the average, once it does. */
+  /** The hit points it comes to on the average, once it does, each time it does. */
   readonly amount: number;
+  /** How many times over it comes to that with nobody else it is turned on, as rays and darts do. */
+  readonly times: number;
 }
+
+/** What something is likely to come to against somebody, wherever it is done from. */
+type Outlook = Pick<Prospect, 'is' | 'chance' | 'amount' | 'times'>;
 
 /** What a use turned on a cell takes in. */
 export interface Taken {
@@ -110,7 +115,7 @@ const UNASKED = ['counter', 'text', 'dispel'];
  */
 export function handUsesOf(battle: Battle, fighter: Fighter): HandUse[] {
   const now = foundIn(battle, fighter);
-  const whole = foundIn(battle, { ...fighter, spent: freshTurn() });
+  const whole = foundIn(battle, { ...fighter, spent: freshTurn(), used: {} });
   return [...new Map([...whole, ...now])].map(([key, found]) => told(fighter, key, found, now.has(key)));
 }
 
@@ -324,20 +329,15 @@ function reaches(battle: Battle, fighter: Fighter, { use }: Found, target: Fight
 }
 
 /** What a use comes to against somebody in reach of it. */
-function outlook(
-  battle: Battle,
-  fighter: Fighter,
-  { use }: Found,
-  target: Fighter
-): Pick<Prospect, 'is' | 'chance' | 'amount'> {
-  const helps = { is: 'helps', chance: 1, amount: 0 } as const;
+function outlook(battle: Battle, fighter: Fighter, { use }: Found, target: Fighter): Outlook {
+  const helps = { is: 'helps', chance: 1, amount: 0, times: 1 } as const;
   if (!use) return helps;
   const { action, cast, standing } = use;
   const plus = cast?.spell.plusAbility ? cast.plus : 0;
   if (action.kind === 'attack') {
     const far = standing ? { ...action, reach: 1000 } : action;
     const { chance, harm } = outlookOf(battle, fighter, far, target, cast ? { magical: true, plus } : {});
-    return { is: 'hit', chance, amount: harm };
+    return { is: 'hit', chance, amount: harm, times: 1 };
   }
   if (action.kind === 'save') {
     return saved(battle, fighter, action, target, action.dc ?? 10, { name: action.name });
@@ -352,10 +352,10 @@ function outlook(
         magical: true,
         plus,
       });
-      return { is: 'hit', chance, amount: harm };
+      return { is: 'hit', chance, amount: harm, times: size.rays };
     }
     case 'darts':
-      return { is: 'sure', chance: 1, amount: averageOf(spell.damage?.[0].dice ?? '1d4+1') * size.darts };
+      return { is: 'sure', chance: 1, amount: averageOf(spell.damage?.[0].dice ?? '1d4+1'), times: size.darts };
     case 'save': {
       const asked = { ...spell, save: spell.save ?? ('dex' as const), dc: cast.dc, fail: size.fail };
       return saved(battle, fighter, asked, target, cast.dc, { name: spell.id, spell: true, eased: spell.eased }, plus);
@@ -375,14 +375,14 @@ function saved(
   dc: number,
   against: Parameters<typeof saveOutlook>[5],
   plus = 0
-): Pick<Prospect, 'is' | 'chance' | 'amount'> {
+): Outlook {
   const { fails, harm } = saveOutlook(battle, fighter, asked, target, dc, against, plus);
-  return { is: 'fails', chance: fails, amount: harm };
+  return { is: 'fails', chance: fails, amount: harm, times: 1 };
 }
 
-function healed(target: Fighter, amount: number, upToHalf = false): Pick<Prospect, 'is' | 'chance' | 'amount'> {
+function healed(target: Fighter, amount: number, upToHalf = false): Outlook {
   const most = upToHalf ? Math.floor(target.maxHp / 2) : target.maxHp;
-  return { is: 'heals', chance: 1, amount: Math.max(0, Math.min(amount, most - target.hp)) };
+  return { is: 'heals', chance: 1, amount: Math.max(0, Math.min(amount, most - target.hp)), times: 1 };
 }
 
 /** What a use takes in when it is turned on a cell from where the fighter stands, or null where it cannot be. */

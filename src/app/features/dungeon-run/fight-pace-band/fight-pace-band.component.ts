@@ -7,21 +7,31 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { readRunBands, readRunOptions, RUN_PACES, type RunPace } from '@axe/domain/adventure/run-records';
 import { actsByItself } from '@axe/domain/adventure/turn-hand';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
+/** Whoever's turn goes by itself, or anybody's while the fight is held. */
+interface Mover {
+  /** What they are called, or nothing where this reader is not to know of them. */
+  readonly name: string;
+  /** Their piece, where this seat may take its turns in hand. */
+  readonly mayTake: GameCharacter | null;
+}
+
 /**
- * The band at the foot of the table while somebody in a fight moves by themselves: whose turn it is, how
- * fast it goes, and what stops it. It stands where the band of a move does, which is for a turn a hand
- * plays, and goes as that comes round.
+ * The band at the foot of the table while somebody in a fight moves by themselves: whose turn it is, what
+ * takes it in hand, and, for whoever leads, how fast it goes and what stops it. It stands where the band of
+ * a turn a hand plays does, and goes as that comes round, but for a fight held, which is gone on with here
+ * whoever's turn it is.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'fight-pace-band',
   templateUrl: './fight-pace-band.component.html',
   host: { class: 'contents' },
-  imports: [TableToolDirective, TranslocoModule],
+  imports: [ClearBandDirective, TableToolDirective, TranslocoModule],
 })
 export class FightPaceBandComponent {
   private readonly adventure = inject(AdventureRunService);
@@ -33,21 +43,31 @@ export class FightPaceBandComponent {
   protected readonly zIndex = Z_TABLE_BANDS;
   protected readonly paces = RUN_PACES;
 
+  /** Whether this seat says how the fight goes on. */
+  protected readonly leads = this.adventure.leadsFight;
   protected readonly isPaused = computed(() => this.adventure.run()?.isPaused ?? false);
   protected readonly pace = computed(() => readRunOptions(this.adventure.run()?.options ?? '').pace);
 
-  /** Whoever moves by themselves now, their name left out where this reader is not to know of them; null for nobody. */
-  protected readonly mover = computed<{ readonly name: string } | null>(() => {
+  /** Whoever moves by themselves now; null where nobody does, and for a seat with nothing to say about it. */
+  protected readonly mover = computed<Mover | null>(() => {
     const run = this.adventure.run();
     if (!run?.fight) return null;
+    if (run.isPaused) return this.leads() ? { name: '', mayTake: null } : null;
     this.objectChange.versionOf('TurnState')();
     const piece = this.store.get(this.turns.currentIdentifier);
     if (!(piece instanceof GameCharacter)) return null;
     this.objectChange.versionOf(piece.identifier)();
     const band = readRunBands(run.bands).find(({ pieces }) => pieces.includes(piece.sceneKey)) ?? null;
     if (!actsByItself({ piece, band })) return null;
-    return { name: this.vision.mayBeNamed(piece) ? piece.name : '' };
+    const mayTake = this.adventure.handOn(piece) && this.adventure.mayPlay(piece) ? piece : null;
+    if (!this.leads() && !mayTake) return null;
+    return { name: this.vision.mayBeNamed(piece) ? piece.name : '', mayTake };
   });
+
+  protected take(piece: GameCharacter, event: Event): void {
+    event.stopPropagation();
+    this.adventure.setActsByItself(piece, false);
+  }
 
   protected setPace(pace: RunPace, event: Event): void {
     event.stopPropagation();

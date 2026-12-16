@@ -16,6 +16,7 @@ import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePartPickService } from '@axe/application/tabletop/piece-part-pick.service';
+import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
@@ -2658,6 +2659,25 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
         expect(testOf('turn-grab')).toBeNull();
         expect(headOf()).toBeNull();
+      } finally {
+        character.destroy();
+      }
+    });
+
+    it('lays none while something is being aimed over the table', () => {
+      const character = withPicture('roll-grab-aim');
+      const laid = () => [testOf('turn-ring') !== null, headOf() !== null];
+      const aim = TestBed.inject(TableAimService);
+
+      try {
+        choose(character);
+        expect(laid()).toEqual([true, true]);
+        aim.set(true);
+        fixture.detectChanges();
+        expect(laid()).toEqual([false, false]);
+        aim.set(false);
+        fixture.detectChanges();
+        expect(laid()).toEqual([true, true]);
       } finally {
         character.destroy();
       }

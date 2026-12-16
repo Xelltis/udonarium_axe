@@ -471,6 +471,11 @@ export function scaled(fighter: Fighter, { spell, level }: SpellCast): SpellScal
   };
 }
 
+/** How many of some shots go to one of those they are shared out among, told by its place among them. */
+export function shotsFor(shots: number, among: number, index: number): number {
+  return Math.floor(shots / among) + (index < shots % among ? 1 : 0);
+}
+
 /** The feet a spell reaches to what it is turned on. */
 export function rangeOfSpell(spell: Spell): number {
   if (spell.kind === 'step') return spell.distance ?? 30;
@@ -652,8 +657,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       break;
     case 'darts': {
       for (const [index, target] of targets.entries()) {
-        const share = Math.floor(size.darts / targets.length) + (index < size.darts % targets.length ? 1 : 0);
-        const parts = Array.from({ length: share }, () => ({
+        const parts = Array.from({ length: shotsFor(size.darts, targets.length, index) }, () => ({
           type: 'force' as const,
           amount: rollDice(spell.damage?.[0].dice ?? '1d4+1', draw).total,
         }));

@@ -145,15 +145,20 @@ export class HandTurnService {
     return turn.uses.find(({ key, isReady }) => isReady && key === chosen.key) ?? null;
   });
 
-  /** Those what has been chosen may be turned on, each with what there is to look forward to. */
+  /** Whether what has been chosen is being shared out among several, picked out one by one before it is done. */
+  readonly isPicking = computed(() => (this.armed()?.most ?? 1) > 1 && this.sharesOut());
+
+  /**
+   * Those what has been chosen may be turned on, each with what there is to look forward to: only those in
+   * reach already where it is shared out among several, as one walk cannot be up to each of them.
+   */
   readonly prospects = computed<readonly Prospect[]>(() => {
     const turn = this.turn();
     const armed = this.armed();
-    return turn && armed ? prospectsOf(turn.battle, turn.current.fighter, armed.key, turn.reach) : [];
+    if (!turn || !armed) return [];
+    const all = prospectsOf(turn.battle, turn.current.fighter, armed.key, turn.reach);
+    return this.isPicking() ? all.filter(({ feet }) => feet === 0) : all;
   });
-
-  /** Whether what has been chosen is being shared out among several, picked out one by one before it is done. */
-  readonly isPicking = computed(() => (this.armed()?.most ?? 1) > 1 && this.sharesOut());
 
   /** Those picked out so far for something that may be turned on several at once. */
   readonly picked = computed<readonly string[]>(() => {
@@ -225,7 +230,7 @@ export class HandTurnService {
   /** Picks somebody out among those something is to be turned on, or leaves them out again. */
   pick(who: string): void {
     const armed = this.armed();
-    if (!armed || !this.prospects().some((one) => one.who === who && one.feet === 0)) return;
+    if (!armed || !this.isPicking() || !this.prospects().some((one) => one.who === who)) return;
     const picked = this.picked();
     if (picked.includes(who)) this.chosenWho.set(picked.filter((one) => one !== who));
     else this.chosenWho.set([...picked, who].slice(-armed.most));

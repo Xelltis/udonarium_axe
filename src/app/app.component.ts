@@ -93,6 +93,7 @@ import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-ev
 import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon-run-event-handler.service';
 import { FightCallComponent } from '@axe/features/dungeon-run/fight-call/fight-call.component';
 import { FightPaceBandComponent } from '@axe/features/dungeon-run/fight-pace-band/fight-pace-band.component';
+import { TurnHandBandComponent } from '@axe/features/dungeon-run/turn-hand-band/turn-hand-band.component';
 import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-event-handler.service';
 import { FeatureGuideEventHandlerService } from '@axe/features/feature-guide/feature-guide-event-handler.service';
 import { FeatureSearchComponent } from '@axe/features/feature-guide/feature-search/feature-search.component';
@@ -223,6 +224,7 @@ import { version as APP_VERSION } from '@pkg';
     ChohanTableShowComponent,
     FightCallComponent,
     FightPaceBandComponent,
+    TurnHandBandComponent,
     SicboTableShowComponent,
     ReloadNoticeDirective,
     NgComponentOutlet,

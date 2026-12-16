@@ -1,5 +1,5 @@
 import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventurers';
-import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
+import { type Battle, type Beat, type Fighter, freshTurn } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { outlookOf } from '@axe/domain/rules5e/choose';
 import { canAct, feetLeft, hasCondition } from '@axe/domain/rules5e/conditions';
@@ -80,6 +80,9 @@ describe('what a hand may have a fighter do', () => {
     expect(uses().some(({ name }) => name === 'shield' || name === 'counterspell')).toBe(false);
     order({ key: 'action/spell/magic-missile/1', targets: ['foe1'] });
     expect(useOf('action/spell/magic-missile/1')).toMatchObject({ left: 2, isReady: false });
+    mover.spent = freshTurn();
+    mover.used['slot:1'] = 3;
+    expect(useOf('action/spell/magic-missile/1')).toMatchObject({ left: 0, isReady: false });
   });
 
   it('leaves out a spell there is nobody here to turn it on', () => {
@@ -314,8 +317,15 @@ describe('what a hand may have a fighter do', () => {
     expect(flame).toMatchObject({ is: 'fails' });
     expect(flame.chance).toBeGreaterThan(0.3);
     setOut(hero('wizard', 1), [5, 5], [8, 5]);
-    expect(prospects('action/spell/magic-missile/1')[0]).toMatchObject({ is: 'sure', chance: 1, amount: 10.5 });
-    expect(prospects('action/spell/fire-bolt/0')[0]).toMatchObject({ is: 'hit' });
+    expect(prospects('action/spell/magic-missile/1')[0]).toMatchObject({
+      is: 'sure',
+      chance: 1,
+      amount: 3.5,
+      times: 3,
+    });
+    expect(prospects('action/spell/fire-bolt/0')[0]).toMatchObject({ is: 'hit', times: 1 });
+    setOut(hero('wizard', 3), [5, 5], [8, 5]);
+    expect(prospects('action/spell/scorching-ray/2')[0]).toMatchObject({ is: 'hit', times: 3 });
   });
 
   it('steps through the air only onto ground it sees and nobody stands on', () => {

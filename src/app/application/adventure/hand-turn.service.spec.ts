@@ -2,28 +2,20 @@ import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
 import { AdventureTurnService, HAND_END } from '@axe/application/adventure/adventure-turn.service';
 import { HandTurnService, HEARD_MS, NOWHERE } from '@axe/application/adventure/hand-turn.service';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { handOrder$, type HandOrderEvent } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { writeRulesKey } from '@axe/domain/adventure/rules-key';
-import { changeRunOptions, readFightersKept, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
-import { GameCharacter } from '@axe/domain/character/game-character';
-import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
+import { readFightersKept, readRunFight } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { markProtocols } from '@axe/domain/peer/protocol-marks';
-import type { AdventurerRole } from '@axe/domain/rules5e/adventurers';
 import type { HandUse } from '@axe/domain/rules5e/hand';
-import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+import { ADVENTURE_PROVIDERS, floorInFight, type LittleFloor } from '@axe/testing/adventure-room';
 
 describe('HandTurnService', () => {
   const LONGSWORD = 'action/blow/Longsword';
@@ -39,13 +31,11 @@ describe('HandTurnService', () => {
     TestBed.configureTestingModule({ providers: ADVENTURE_PROVIDERS });
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.GameMaster;
-    markProtocols(PeerCursor.myCursor);
     store = TestBed.inject(ObjectStore);
     turn = TestBed.inject(AdventureTurnService);
     turns = TestBed.inject(TurnOrderService);
     fights = TestBed.inject(AdventureFightService);
     hand = TestBed.inject(HandTurnService);
-    fights.draw = () => 0.3;
     asked = [];
     unsub = handOrder$.subscribe(({ from: _from, ...order }) => asked.push(order));
   });
@@ -59,30 +49,6 @@ describe('HandTurnService', () => {
     store.clearDeleteHistory();
   });
 
-  /** Sets a floor out with a fight begun on it, and the turn of one of them come. */
-  async function fought(
-    rows: readonly string[],
-    goes = 'a',
-    { role = 'fighter' }: { role?: AdventurerRole } = {}
-  ): Promise<LittleFloor> {
-    const floor = littleFloor(rows);
-    floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role, level: 1 });
-    floor.run.options = changeRunOptions('', { pace: 'instant' });
-    TestBed.inject(AdventureSeatService).claim(floor.run);
-    TestBed.tick();
-    await TestBed.inject(AdventureBoardService).prepare(floor.run);
-    const summary = DataSummarySetting.instance;
-    summary.sortTag = TestBed.inject(TRANSLATE_FN)('feature.dungeonRun.sheet.initiative');
-    summary.sortOrder = SortOrder.DESC;
-    fights.begin(floor.run, [readRunBands(floor.run.bands)[0].id]);
-    for (const one of store.getObjects(GameCharacter)) rulesFieldOf(one, 'initiative')!.value = 5;
-    rulesFieldOf(floor.piece(goes), 'initiative')!.value = 20;
-    fights.startRounds();
-    await turn.play(floor.run);
-    await settled();
-    return floor;
-  }
-
   const settled = () => new Promise<void>((done) => queueMicrotask(done));
   const now = (floor: LittleFloor) => readRunFight(floor.run.fight)!;
   const useOf = (key: string): HandUse => hand.turn()!.uses.find((use) => use.key === key)!;
@@ -94,7 +60,7 @@ describe('HandTurnService', () => {
   }
 
   it('tells of the turn of one a hand plays, and of no other', async () => {
-    const floor = await fought(['a.G...']);
+    const floor = await floorInFight(['a.G...']);
     const read = hand.turn()!;
     expect(read.current.piece).toBe(floor.piece('a'));
     expect([read.feet, read.mayStand, read.nth]).toEqual([30, false, now(floor).nth]);
@@ -116,7 +82,7 @@ describe('HandTurnService', () => {
   });
 
   it('asks for a blow by the blow and whom it is turned on, walking up to them', async () => {
-    const floor = await fought(['a..G..']);
+    const floor = await floorInFight(['a..G..']);
     const foe = floor.piece('G').sceneKey;
     hand.choose(useOf(LONGSWORD));
     expect(asked).toEqual([]);
@@ -140,14 +106,14 @@ describe('HandTurnService', () => {
   });
 
   it('names no walk where they are in reach already', async () => {
-    const floor = await fought(['aG....']);
+    const floor = await floorInFight(['aG....']);
     hand.choose(useOf(LONGSWORD));
     hand.turnOn(floor.piece('G').sceneKey);
     expect(asked[0]).not.toHaveProperty('to');
   });
 
   it('does at once what there is nothing to point at for, and puts down what is taken up again', async () => {
-    await fought(['a..G..']);
+    await floorInFight(['a..G..']);
     hand.choose(useOf(LONGSWORD));
     hand.choose(useOf(LONGSWORD));
     expect([hand.armed(), asked]).toEqual([null, []]);
@@ -158,7 +124,7 @@ describe('HandTurnService', () => {
   });
 
   it('asks for a walk only to where there is one, for the turn to end, and for getting up', async () => {
-    const floor = await fought(['a.#G', '..#.']);
+    const floor = await floorInFight(['a.#G', '..#.']);
     expect(hand.walkTo(3)).toBe(false);
     expect(asked).toEqual([]);
     expect(hand.walkTo(1)).toBe(true);
@@ -169,7 +135,7 @@ describe('HandTurnService', () => {
   });
 
   it('keeps the turn as it stood while what was done is being shown', async () => {
-    const floor = await fought(['a..G..']);
+    const floor = await floorInFight(['a..G..']);
     let during: unknown[] = [];
     vi.spyOn(TestBed.inject(AdventureStageService), 'show').mockImplementation(async () => {
       await settled();
@@ -182,7 +148,7 @@ describe('HandTurnService', () => {
   });
 
   it('is played by the seat that may, a foe told to wait for a hand among them', async () => {
-    const floor = await fought(['a..G..']);
+    const floor = await floorInFight(['a..G..']);
     floor.piece('G').autoPlay = '0';
     turns.next();
     await turn.play(floor.run);
@@ -195,7 +161,7 @@ describe('HandTurnService', () => {
   });
 
   it('tells one of the party nothing of a foe nobody has seen, nor of ground that is not shown', async () => {
-    const floor = await fought(['a.G..H']);
+    const floor = await floorInFight(['a.G..H']);
     fights.join(floor.run, ['H']);
     const known = vi.spyOn(TestBed.inject(AdventureBoardService), 'isKnown');
     known.mockImplementation((_board, who) => who !== floor.piece('H').sceneKey);
@@ -208,7 +174,7 @@ describe('HandTurnService', () => {
   });
 
   it('says so where nothing comes of what was asked for, and lets something else be asked', async () => {
-    const floor = await fought(['a..G..']);
+    const floor = await floorInFight(['a..G..']);
     const show = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => undefined);
     vi.useFakeTimers();
     hand.walkTo(1);
@@ -224,7 +190,7 @@ describe('HandTurnService', () => {
   });
 
   it('asks the seat that runs the adventure where that is another', async () => {
-    const floor = await fought(['a..G..']);
+    const floor = await floorInFight(['a..G..']);
     const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
     floor.run.claim = '9:peer-b';
     await settled();
@@ -235,7 +201,7 @@ describe('HandTurnService', () => {
   });
 
   it('shares what may be turned on several out only as it is told to, up to as many as it takes', async () => {
-    const floor = await fought(['a..G.H', '......'], 'a', { role: 'wizard' });
+    const floor = await floorInFight(['a..G.H', '......'], 'a', { role: 'wizard' });
     const [foe, other] = ['G', 'H'].map((letter) => floor.piece(letter).sceneKey);
     fights.join(floor.run, ['H']);
     await settled();
@@ -256,8 +222,24 @@ describe('HandTurnService', () => {
     expect(asked[0]).toMatchObject({ key: 'action/spell/magic-missile/1', targets: [other, foe] });
   });
 
+  it('shares out among those in reach already, as one walk is not up to each of them', async () => {
+    const floor = await floorInFight([`a.G${'.'.repeat(26)}H`, '.'.repeat(30)], 'a', { role: 'wizard' });
+    fights.join(floor.run, ['H']);
+    await settled();
+    hand.choose(useOf('action/spell/magic-missile/1'));
+    const [near, far] = ['G', 'H'].map((letter) => floor.piece(letter).sceneKey);
+    const within = () => new Set(hand.prospects().map(({ who }) => who));
+    expect(within()).toEqual(new Set([near, far]));
+    hand.pick(near);
+    expect(hand.picked()).toEqual([]);
+    hand.shareOut(true);
+    expect(within()).toEqual(new Set([near]));
+    hand.pick(far);
+    expect(hand.picked()).toEqual([]);
+  });
+
   it('means a blessing for as many of the party as it takes from the first', async () => {
-    const floor = await fought(['abcd.G'], 'a', { role: 'cleric' });
+    const floor = await floorInFight(['abcd.G'], 'a', { role: 'cleric' });
     hand.choose(useOf('action/spell/bless/1'));
     expect([hand.isPicking(), hand.picked().length]).toEqual([true, 3]);
     const left = ['a', 'b', 'c', 'd'].map((letter) => floor.piece(letter).sceneKey);
@@ -268,7 +250,7 @@ describe('HandTurnService', () => {
   });
 
   it('tells what an area would take in, and turns it on a cell it may be turned on alone', async () => {
-    const floor = await fought(['a.G...', '......'], 'a', { role: 'wizard' });
+    const floor = await floorInFight(['a.G...', '......'], 'a', { role: 'wizard' });
     hand.choose(useOf('action/spell/burning-hands/1'));
     expect(hand.takenAt(1)!.caught).toEqual([{ who: floor.piece('G').sceneKey, isFriend: false }]);
     expect(hand.takenAt(0)).toBeNull();
@@ -280,7 +262,7 @@ describe('HandTurnService', () => {
   });
 
   it('points what is put at a place where it does the most good from the first, and follows the hand from there', async () => {
-    const floor = await fought(['a.G...', '......'], 'a', { role: 'wizard' });
+    const floor = await floorInFight(['a.G...', '......'], 'a', { role: 'wizard' });
     expect(hand.taken()).toBeNull();
     hand.choose(useOf('action/spell/burning-hands/1'));
     expect(hand.pointed().cell).not.toBeNull();
@@ -292,7 +274,7 @@ describe('HandTurnService', () => {
   });
 
   it('keeps nothing of the fighters it reads', async () => {
-    const floor = await fought(['a..G..']);
+    const floor = await floorInFight(['a..G..']);
     const before = readFightersKept(floor.run.fighters);
     hand.choose(useOf(LONGSWORD));
     hand.prospects();

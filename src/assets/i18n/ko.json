@@ -9716,7 +9716,13 @@
         "doHere": "여기에 사용",
         "again": "한 번 더 누르면 실행합니다",
         "unheard": "그 행동은 할 수 없었습니다",
-        "takeOver": "직접 움직이기"
+        "takeOver": "직접 움직이기",
+        "caughtFoes": "적 {{foes}} 포함",
+        "caughtNone": "아무도 포함하지 않습니다",
+        "far": "{{cells}}칸",
+        "others": "기타",
+        "averageTimes": "평균 {{amount}}×{{times}}",
+        "againDaring": "벗어날 때 공격을 받습니다. 한 번 더 누르면 실행합니다"
       }
     }
   },

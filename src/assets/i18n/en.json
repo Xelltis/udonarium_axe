@@ -9291,7 +9291,13 @@
         "doHere": "Use here",
         "again": "Press again to do it",
         "unheard": "That could not be done",
-        "takeOver": "Play by hand"
+        "takeOver": "Play by hand",
+        "caughtFoes": "Catches {{foes}} foes",
+        "caughtNone": "Catches nobody",
+        "far": "{{cells}} away",
+        "others": "Others",
+        "averageTimes": "{{amount}} on average ×{{times}}",
+        "againDaring": "Draws an attack on the way. Press again to do it"
       }
     }
   },

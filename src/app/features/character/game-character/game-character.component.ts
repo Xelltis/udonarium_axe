@@ -42,6 +42,7 @@ import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -169,6 +170,7 @@ export class GameCharacterComponent {
   private readonly effectAutoPlay = inject(EffectAutoPlayService);
   private readonly effectPlayback = inject(EffectPlaybackService);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly aim = inject(TableAimService);
   private readonly engagementZones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
   private readonly castPlaces = inject(CastPlaceService);
@@ -267,6 +269,9 @@ export class GameCharacterComponent {
    * watching may not, nor a player the room keeps from another's piece, and so is shown no handles for it.
    */
   protected readonly canHandle = computed(() => this.rolePermission.canHandle(this.gameCharacter()));
+
+  /** Whether the piece has handles to bring out now: none while something is being aimed over the table. */
+  protected readonly showsHandles = computed(() => this.canHandle() && !this.aim.isAiming());
 
   /**
    * Whether the table's canvas draws the piece, from its picture and a picture of its pedestal taken

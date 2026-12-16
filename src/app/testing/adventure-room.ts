@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import type { RunWish } from '@axe/application/adventure/adventure-begin.service';
+import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
+import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { RulesLibraryService, type RulesShelf } from '@axe/application/adventure/rules-library.service';
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter';
@@ -8,10 +12,14 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import type { RulesKey } from '@axe/domain/adventure/rules-key';
-import { DEFAULT_RUN_OPTIONS, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
+import { changeRunOptions, DEFAULT_RUN_OPTIONS, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { adventurerOf } from '@axe/domain/rules5e/adventurers';
+import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { markProtocols } from '@axe/domain/peer/protocol-marks';
+import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventurers';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { markForScenes } from '@axe/domain/scene/scene-cast';
@@ -145,4 +153,35 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
     piece: (letter) => pieces.get(letter)!,
     standing: ({ location }) => [location.x / 50, location.y / 50],
   };
+}
+
+/**
+ * Sets a floor out as {@link littleFloor} does, with a fight begun on it against the first of its bands
+ * and the turn of one of them come. The seat under test runs the adventure, so it must have its cursor
+ * made and lead the game; every die comes up the same, and nothing waits to be seen.
+ */
+export async function floorInFight(
+  rows: readonly string[],
+  goes = 'a',
+  { role = 'fighter' }: { role?: AdventurerRole } = {}
+): Promise<LittleFloor> {
+  markProtocols(PeerCursor.myCursor);
+  const fights = TestBed.inject(AdventureFightService);
+  fights.draw = () => 0.3;
+  const floor = littleFloor(rows);
+  floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role, level: 1 });
+  floor.run.options = changeRunOptions('', { pace: 'instant' });
+  TestBed.inject(AdventureSeatService).claim(floor.run);
+  TestBed.tick();
+  await TestBed.inject(AdventureBoardService).prepare(floor.run);
+  const summary = DataSummarySetting.instance;
+  summary.sortTag = TestBed.inject(TRANSLATE_FN)('feature.dungeonRun.sheet.initiative');
+  summary.sortOrder = SortOrder.DESC;
+  fights.begin(floor.run, [readRunBands(floor.run.bands)[0].id]);
+  for (const one of ObjectStore.instance.getObjects(GameCharacter)) rulesFieldOf(one, 'initiative')!.value = 5;
+  rulesFieldOf(floor.piece(goes), 'initiative')!.value = 20;
+  fights.startRounds();
+  await TestBed.inject(AdventureTurnService).play(floor.run);
+  await new Promise<void>((done) => queueMicrotask(done));
+  return floor;
 }

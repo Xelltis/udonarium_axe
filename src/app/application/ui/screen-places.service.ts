@@ -52,6 +52,19 @@ export class ScreenPlacesService {
     return roomiestPlace(size, range, taken, wish, OPENING_GAP_PX);
   }
 
+  /**
+   * The left edge something of a size goes by at a height of the screen it is to keep, as near the middle
+   * of the table's part of it as may be without covering a panel or a tool over the table; where it cannot
+   * be clear of them, where it covers the least.
+   */
+  clearAcross(size: PlaceSize, top: number): number {
+    const { left, right } = this.dock.tableRange();
+    const taken = { under: [...panelFrameBoxes(this.document), ...screenEdgeBoxes(this.document)], over: [] };
+    const line = { left, right, top, bottom: top + size.height };
+    const middle = { left: (left + right - size.width) / 2, top };
+    return roomiestPlace(size, line, taken, middle, OPENING_GAP_PX).left;
+  }
+
   /** Where a room's panel opened by its name was left in this browser; null where it never was. */
   recall(name: string): PanelPlace | null {
     return isStandingRoomPanel(name) ? (this.places[name] ?? null) : null;

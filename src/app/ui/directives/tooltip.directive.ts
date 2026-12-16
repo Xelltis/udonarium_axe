@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { type MousePlace, PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
@@ -91,6 +92,7 @@ export class TooltipDirective {
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletopService = inject(TabletopService);
+  private readonly aim = inject(TableAimService);
   private readonly viewport = inject(ViewportService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly overlays = inject(OverlayLayers);
@@ -332,7 +334,7 @@ export class TooltipDirective {
   private open(at: MousePlace, tapped = false) {
     this.closeAll();
     const tabletopObject = this.tabletopObject();
-    if (this.pointerDeviceService.isDragging || this.off() || !tabletopObject) return;
+    if (this.pointerDeviceService.isDragging || this.aim.isAiming() || this.off() || !tabletopObject) return;
     const panelClass = this.panels.panel;
     if (!panelClass) {
       this.fetchPanelThenOpen(at, tapped);
