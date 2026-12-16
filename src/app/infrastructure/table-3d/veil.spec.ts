@@ -57,4 +57,19 @@ describe('SceneVeil', () => {
     expect([liftsOf(lit), liftsOf(lamps)]).toEqual([true, false]);
     expect(lamps.outputNode).not.toBeNull();
   });
+
+  it('lights the side turned from a lamp of what the players tell apart, and of nothing else', () => {
+    const veil = new SceneVeil(1);
+    const { turnedLit } = veil as unknown as { turnedLit: Node };
+    const takesOf = (taking: 'lit' | 'lamps', moonlit: boolean) => {
+      const material = new MeshStandardNodeMaterial();
+      veil.cover(material, taking, moonlit);
+      const found = new Set<Node>();
+      material.emissiveNode?.traverse((node: Node) => found.add(node));
+      return found.has(turnedLit);
+    };
+
+    expect([takesOf('lit', false), takesOf('lamps', false)]).toEqual([true, true]);
+    expect([takesOf('lit', true), takesOf('lamps', true)]).toEqual([false, false]);
+  });
 });
