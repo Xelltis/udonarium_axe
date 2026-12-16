@@ -11,8 +11,16 @@ import {
   type RunFight,
 } from '@axe/domain/adventure/run-records';
 import type { GameCharacter } from '@axe/domain/character/game-character';
-import { type Battle, type BattleSide, type Fighter, fighterFrom, freshTurn } from '@axe/domain/rules5e/battle';
+import {
+  type Battle,
+  type BattleSide,
+  type EffectOn,
+  type Fighter,
+  fighterFrom,
+  freshTurn,
+} from '@axe/domain/rules5e/battle';
 import type { BattleGround } from '@axe/domain/rules5e/battle-ground';
+import { FALLEN } from '@axe/domain/rules5e/harm';
 import { asRulesEdition, CELLS_OF_SIZE, type Creature, type Spell } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -93,12 +101,17 @@ export function battleOf(
 
 /** Writes down what is to be kept of everybody in a fight, and of the fight itself. */
 export function keepBattle(run: DungeonRun, battle: Battle, fight: RunFight): void {
-  const kept = readFightersKept(run.fighters);
-  for (const fighter of battle.fighters) kept[fighter.id] = keptOf(fighter);
-  const fighters = JSON.stringify(kept);
   const text = JSON.stringify({ ...fight, standing: battle.standing } satisfies RunFight);
-  if (run.fighters !== fighters) run.fighters = fighters;
+  keepFighters(run, battle.fighters);
   if (run.fight !== text) run.fight = text;
+}
+
+/** Writes down what is to be kept of some of those an adventure is about. */
+export function keepFighters(run: DungeonRun, fighters: readonly Fighter[]): void {
+  const kept = readFightersKept(run.fighters);
+  for (const fighter of fighters) kept[fighter.id] = keptOf(fighter);
+  const text = JSON.stringify(kept);
+  if (run.fighters !== text) run.fighters = text;
 }
 
 /** What is kept of a fighter: what its piece and its sheet do not say, and nothing that is as it began. */
@@ -146,7 +159,7 @@ function fighterOfPiece(
   const initiative = rulesFieldOf(piece, 'initiative');
   const whole = numberOf(hp?.value, creature.hp);
   const fresh = fighterFrom(mark, side, creature, at, CELLS_OF_SIZE[creature.size]);
-  return {
+  return asTheHandHasIt(piece, {
     ...fresh,
     ...kept,
     effects: Array.isArray(kept.effects) ? structuredClone(kept.effects) : [],
@@ -155,7 +168,28 @@ function fighterOfPiece(
     hp: Math.max(0, numberOf(hp?.currentValue, whole)),
     maxHp: whole,
     initiative: numberOf(initiative?.value, fresh.initiative),
-  };
+  });
+}
+
+/**
+ * A fighter with what was kept of it brought in line with its piece, where somebody has changed that by
+ * hand since: one given hit points is up and no longer dying, one without any has fallen, and one laid
+ * down or stood up on the table is as it stands there.
+ */
+function asTheHandHasIt(piece: GameCharacter, fighter: Fighter): Fighter {
+  const own = (name: string, condition: EffectOn['condition']): EffectOn => ({ name, from: fighter.id, condition });
+  const isProne = piece.prone === '1';
+  if (fighter.hp > 0) {
+    fighter.effects = fighter.effects.filter(({ name }) => name !== FALLEN);
+    for (const key of ['saved', 'failed', 'steady', 'dead'] as const) delete fighter[key];
+  } else if (fighter.side === 'foes') {
+    fighter.dead = true;
+  } else if (!fighter.dead && !fighter.effects.some(({ name }) => name === FALLEN)) {
+    fighter.effects.push(own(FALLEN, 'unconscious'));
+  }
+  if (!isProne) fighter.effects = fighter.effects.filter(({ condition }) => condition !== 'prone');
+  else if (!fighter.effects.some(({ condition }) => condition === 'prone')) fighter.effects.push(own('prone', 'prone'));
+  return fighter;
 }
 
 /** A number off a sheet, or what it stands in for where the sheet says none, an empty item being none and not nought. */

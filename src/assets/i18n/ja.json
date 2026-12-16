@@ -9053,7 +9053,20 @@
           "perDay": "1日{{times}}回",
           "perRest": "休憩ごとに{{times}}回",
           "cost": "{{cost}}回ぶん使う"
-        }
+        },
+        "boon": {
+          "ac": "AC{{by}}",
+          "rolls": "命中とセーヴ{{by}}",
+          "weapon": "武器の命中とダメージ{{by}}",
+          "speed": "移動{{by}}マス",
+          "speedTimes": "移動{{times}}倍",
+          "attacksWell": "攻撃が有利",
+          "attacksBadly": "攻撃が不利",
+          "easyToHit": "攻撃されると有利",
+          "hardToHit": "攻撃されると不利",
+          "resists": "{{kinds}}に抵抗"
+        },
+        "holding": "集中：{{spell}}"
       },
       "sheet": {
         "initiative": "イニシアチブ",
@@ -9101,7 +9114,9 @@
         "entered": "{{zone}}の地下{{floor}}階に降りました",
         "fight": "戦闘開始",
         "joined": "敵が加わりました",
-        "initiative": "{{name}} {{total}}（{{roll}}）"
+        "initiative": "{{name}} {{total}}（{{roll}}）",
+        "partyWon": "戦闘に勝ちました",
+        "foesWon": "冒険者が全員倒れました"
       },
       "noWay": "そこへは歩いて行けません",
       "title": "ダンジョン探索",
@@ -9185,6 +9200,43 @@
         "end": "探索を終える",
         "endAsk": "探索を終えて、元の卓に戻りますか？ダンジョンの卓と、冒険者・敵のコマは消えます。",
         "endAskKept": "探索を終えて、元の卓に戻りますか？ダンジョンの卓は残り、冒険者・敵のコマは消えます。"
+      },
+      "tale": {
+        "comma": "、",
+        "then": "{{begins}}、{{came}}",
+        "attack": "{{who}}の{{what}} → {{target}}：{{total}}（AC{{ac}}）{{result}}",
+        "hit": "命中",
+        "crit": "クリティカル",
+        "miss": "外れ",
+        "use": "{{who}}の{{what}}",
+        "useAt": "{{who}}の{{what}} → {{targets}}",
+        "harm": "{{amount}}ダメージ（{{parts}}）",
+        "part": "{{kind}}{{amount}}{{as}}",
+        "as": {
+          "half": "・半減",
+          "none": "・無効",
+          "twice": "・2倍"
+        },
+        "hurt": "{{who}}に{{harm}}",
+        "heal": "{{who}}のHPが{{amount}}回復",
+        "shielded": "{{who}}に一時HP{{amount}}",
+        "saveMade": "{{who}}は{{ability}}セーヴ{{total}}で成功（難易度{{dc}}）",
+        "saveFailed": "{{who}}は{{ability}}セーヴ{{total}}で失敗（難易度{{dc}}）",
+        "saveChosen": "{{who}}は伝説的抵抗でセーヴに成功",
+        "conditionOn": "{{who}}に「{{condition}}」",
+        "conditionOff": "{{who}}の「{{condition}}」が解けた",
+        "down": "{{who}}が倒れた",
+        "deadHero": "{{who}}が死亡した",
+        "deadFoe": "{{who}}を倒した",
+        "up": "{{who}}が目を覚ました",
+        "steady": "{{who}}の容体が落ち着いた",
+        "gone": "{{who}}の姿が消えた",
+        "back": "{{who}}が戻ってきた",
+        "deathSave": "{{who}}の死亡セーヴ {{face}}（成功{{saved}}・失敗{{failed}}）",
+        "deathSaveStruck": "{{who}}の死亡セーヴに失敗が付いた（成功{{saved}}・失敗{{failed}}）",
+        "recharge": "{{who}}の{{what}}がまた使えるようになった",
+        "hide": "{{who}}が隠れた（隠密{{total}}）",
+        "lose": "{{who}}の{{what}}が途切れた"
       }
     }
   },

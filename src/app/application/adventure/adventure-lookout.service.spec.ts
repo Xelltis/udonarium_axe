@@ -133,7 +133,7 @@ describe('AdventureLookoutService', () => {
 
   it('stops walking as a fight begins, and has no say in a piece put down in one', async () => {
     const floor = await floorOf('a.....', '..#...');
-    const fight = JSON.stringify({ bands: [], order: ['x'], standing: [], turn: 0, who: '' });
+    const fight = JSON.stringify({ bands: [], order: ['x'], standing: [], who: '', round: 0 });
     let steps = 0;
     vi.spyOn(TestBed.inject(PieceStepService), 'step').mockImplementation(() => {
       if (++steps === 2) floor.run.fight = fight;

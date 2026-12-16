@@ -1,7 +1,9 @@
+import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import type {
   Ability,
   AttackAction,
+  BoonGiven,
   ConditionGiven,
   ConditionName,
   Creature,
@@ -16,6 +18,8 @@ import type {
 } from '@axe/domain/rules5e/rules-data';
 
 const GROUP = 'feature.dungeonRun.rules';
+/** What a cell measures in feet, by which a change of speed is told. */
+const FEET_A_CELL = 5;
 
 /**
  * The words the rules of an adventure are told in: the names of the books in the language the screen is
@@ -51,6 +55,20 @@ export class RulesWords {
     return this.names?.spells[id] ?? this.spellNamed(id)?.name ?? id;
   }
 
+  /** The name of whatever a fight tells something came of: a spell by its id, an action or a trait by its English name. */
+  doing(name: string): string {
+    if (this.spellNamed(name)) return this.spell(name);
+    return this.names?.actions[name] ?? this.trait(name);
+  }
+
+  /**
+   * The same words for a line said to the room: the names as this screen has them, and the rest packed,
+   * for each reader to have it in their own language.
+   */
+  said(): RulesWords {
+    return new RulesWords(encodeI18nMessage, this.names, this.spellNamed);
+  }
+
   ability(ability: Ability): string {
     return this.t(`${GROUP}.ability.${ability}`);
   }
@@ -65,6 +83,31 @@ export class RulesWords {
 
   condition(name: ConditionName): string {
     return this.t(`${GROUP}.condition.${name}`);
+  }
+
+  /** The badge of one who keeps a spell going by concentrating. */
+  holding(spell: string): string {
+    return this.t(`${GROUP}.holding`, { spell: this.doing(spell) });
+  }
+
+  /** What a boon or a bane does, as short as a badge has room for, or nothing where its name says it all. */
+  boon(boon: BoonGiven): string {
+    const said = (key: string, params: Record<string, unknown> = {}) => this.t(`${GROUP}.boon.${key}`, params);
+    const speed = boon.speed ?? 0;
+    return this.joined([
+      boon.ac ? said('ac', { by: signed(boon.ac) }) : '',
+      boon.rolls ? said('rolls', { by: boon.rolls }) : '',
+      boon.weapon ? said('weapon', { by: signed(boon.weapon) }) : '',
+      speed !== 0 ? said('speed', { by: signed(Math.trunc(speed / FEET_A_CELL)) }) : '',
+      boon.speedTimes !== undefined ? said('speedTimes', { times: boon.speedTimes }) : '',
+      boon.attacksWell ? said('attacksWell') : '',
+      boon.attacksBadly ? said('attacksBadly') : '',
+      boon.easyToHit ? said('easyToHit') : '',
+      boon.hardToHit ? said('hardToHit') : '',
+      boon.resists?.length
+        ? said('resists', { kinds: boon.resists.map((kind) => this.damage(kind)).join(this.t(`${GROUP}.comma`)) })
+        : '',
+    ]);
   }
 
   /** A roll of harm, as `1d6+2 piercing`; one whose kind is a choice names the first of them. */

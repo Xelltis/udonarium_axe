@@ -61,14 +61,14 @@ describe('what a dungeon run keeps as text', () => {
   });
 
   it('reads a fight with somebody in it, and no other', () => {
-    const fight = { bands: ['a'], order: ['x', 'y'], standing: [{ spell: 'bless' }], turn: 4, who: 'y' };
+    const fight = { bands: ['a'], order: ['x', 'y'], standing: [{ spell: 'bless' }], who: 'y', round: 4 };
     expect(readRunFight(JSON.stringify(fight))).toEqual(fight);
     expect(readRunFight('{"bands":["a"],"order":[]}')).toBeNull();
     expect(readRunFight('{"order":["x"],"standing":[null,{}]}')).toEqual({
       bands: [],
       order: ['x'],
       standing: [],
-      turn: 0,
+      round: 0,
       who: '',
     });
   });

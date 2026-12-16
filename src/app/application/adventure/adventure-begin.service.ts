@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { type CastTools, makeFoes, makeHeroes, type ReadyHero } from '@axe/application/adventure/adventure-cast';
+import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { RulesLibraryService } from '@axe/application/adventure/rules-library.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
@@ -14,7 +15,6 @@ import {
   mapPlanOf,
   type MapSettings,
 } from '@axe/application/tabletop/map-generation/map-settings';
-import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -76,7 +76,7 @@ export class AdventureBeginService {
   private readonly library = inject(RulesLibraryService);
   private readonly maps = inject(MapGenerationService);
   private readonly tables = inject(GameTableService);
-  private readonly turns = inject(TurnOrderService);
+  private readonly fights = inject(AdventureFightService);
   private readonly chat = inject(ChatMessageService);
   private readonly seat = inject(AdventureSeatService);
   private readonly images = inject(ImageStorage);
@@ -139,7 +139,7 @@ export class AdventureBeginService {
         giveRoomBack(readRoomBefore(run.before));
         bringThingsBack();
       });
-      this.stopRounds();
+      this.fights.stopRounds();
       if (home) emitSelectGameTable({ identifier: home.identifier });
       if (floor && home && !readRunOptions(run.options).keepsFloors) {
         this.maps.discard({ table: floor, floorImage: floor.imageIdentifier, summary: '' });
@@ -212,13 +212,8 @@ export class AdventureBeginService {
     );
     run.before = JSON.stringify(takeRoomOver(this.t('feature.dungeonRun.sheet.initiative')));
     run.initialize();
-    this.stopRounds();
+    this.fights.stopRounds();
     return run;
-  }
-
-  /** Puts an end to the rounds going on, saying nothing of it in a room that has none. */
-  private stopRounds(): void {
-    if (this.turns.phase !== 'idle') this.turns.reset();
   }
 
   private playersHere(): string[] {

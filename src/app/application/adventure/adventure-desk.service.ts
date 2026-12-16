@@ -5,6 +5,7 @@ import { AdventureFightService } from '@axe/application/adventure/adventure-figh
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
@@ -23,6 +24,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { TurnState } from '@axe/domain/tabletop/turn-state';
 
 /** How long after something changes the board is looked over for who has noticed whom, with all that changes meanwhile. */
 export const LOOK_MS = 150;
@@ -31,7 +33,7 @@ export const LOOK_MS = 150;
 const PARTY_CELLS = 18;
 
 /** What of the room changing has the board looked over. */
-const LOOKED_FOR = [GameCharacter.aliasName, Terrain.aliasName, PeerCursor.aliasName, DungeonRun.aliasName];
+const LOOKED_FOR = [GameCharacter, Terrain, PeerCursor, DungeonRun, TurnState].map(({ aliasName }) => aliasName);
 
 /**
  * Keeps the adventure the room is on going, from the moment there is one: the rules read, the way pieces
@@ -47,6 +49,7 @@ export class AdventureDeskService {
   private readonly lookout = inject(AdventureLookoutService);
   private readonly fights = inject(AdventureFightService);
   private readonly turns = inject(TurnOrderService);
+  private readonly turn = inject(AdventureTurnService);
   private readonly warden = inject(MoveWardenService);
   private readonly vision = inject(VisionService);
   private readonly tabletop = inject(TabletopService);
@@ -147,7 +150,8 @@ export class AdventureDeskService {
     this.takeInPlayers(run);
     if (run.isPaused) return;
     if (readRunFight(run.fight)) {
-      this.openRounds();
+      if (this.turns.phase === 'idle') this.openRounds();
+      else void this.turn.play(run);
       return;
     }
     const board = this.boards.read(run);
@@ -157,7 +161,7 @@ export class AdventureDeskService {
 
   /** Begins the rounds of a fight once the room has been told of it, unless they have begun. */
   private openRounds(): void {
-    if (this.turns.phase !== 'idle' || this.openingTimer !== null) return;
+    if (this.openingTimer !== null) return;
     this.openingTimer = setTimeout(() => {
       this.openingTimer = null;
       const run = DungeonRun.current();

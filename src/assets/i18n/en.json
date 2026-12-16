@@ -9053,7 +9053,20 @@
           "perDay": "{{times}}/day",
           "perRest": "{{times}} per rest",
           "cost": "costs {{cost}}"
-        }
+        },
+        "boon": {
+          "ac": "AC {{by}}",
+          "rolls": "Attacks and saves {{by}}",
+          "weapon": "Weapon attacks and damage {{by}}",
+          "speed": "Speed {{by}} cells",
+          "speedTimes": "Speed ×{{times}}",
+          "attacksWell": "Advantage on attacks",
+          "attacksBadly": "Disadvantage on attacks",
+          "easyToHit": "Attacked with advantage",
+          "hardToHit": "Attacked with disadvantage",
+          "resists": "Resists {{kinds}}"
+        },
+        "holding": "Concentrating: {{spell}}"
       },
       "sheet": {
         "initiative": "Initiative",
@@ -9101,7 +9114,9 @@
         "entered": "You go down into {{zone}}, floor {{floor}}",
         "fight": "A fight begins",
         "joined": "More foes join the fight",
-        "initiative": "{{name}} {{total}} ({{roll}})"
+        "initiative": "{{name}} {{total}} ({{roll}})",
+        "partyWon": "The fight is won",
+        "foesWon": "Every adventurer is down"
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",
@@ -9185,6 +9200,43 @@
         "end": "End the adventure",
         "endAsk": "End the adventure and go back to the table you were on? The dungeon, the adventurers and the foes will go.",
         "endAskKept": "End the adventure and go back to the table you were on? The dungeon stays; the adventurers and the foes will go."
+      },
+      "tale": {
+        "comma": ", ",
+        "then": "{{begins}}, {{came}}",
+        "attack": "{{who}}, {{what}} → {{target}}: {{total}} against AC {{ac}}, {{result}}",
+        "hit": "hit",
+        "crit": "critical hit",
+        "miss": "miss",
+        "use": "{{who}}, {{what}}",
+        "useAt": "{{who}}, {{what}} → {{targets}}",
+        "harm": "{{amount}} damage ({{parts}})",
+        "part": "{{amount}} {{kind}}{{as}}",
+        "as": {
+          "half": " halved",
+          "none": " immune",
+          "twice": " doubled"
+        },
+        "hurt": "{{who}} takes {{harm}}",
+        "heal": "{{who}} regains {{amount}} HP",
+        "shielded": "{{who}} has {{amount}} temporary HP",
+        "saveMade": "{{who}} makes the {{ability}} save with {{total}} (DC {{dc}})",
+        "saveFailed": "{{who}} fails the {{ability}} save with {{total}} (DC {{dc}})",
+        "saveChosen": "{{who}} chooses to make the save",
+        "conditionOn": "{{who}} is now “{{condition}}”",
+        "conditionOff": "{{who}} is no longer “{{condition}}”",
+        "down": "{{who}} goes down",
+        "deadHero": "{{who}} dies",
+        "deadFoe": "{{who}} is slain",
+        "up": "{{who}} comes to",
+        "steady": "{{who}} is stable",
+        "gone": "{{who}} is gone",
+        "back": "{{who}} is back",
+        "deathSave": "{{who}}, death save: {{face}} ({{saved}} made, {{failed}} failed)",
+        "deathSaveStruck": "{{who}} is struck while down ({{saved}} made, {{failed}} failed)",
+        "recharge": "{{who}} can use {{what}} again",
+        "hide": "{{who}} hides (Stealth {{total}})",
+        "lose": "{{who}} loses {{what}}"
       }
     }
   },

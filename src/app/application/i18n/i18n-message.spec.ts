@@ -38,6 +38,11 @@ describe('i18n messages', () => {
     expect(decodeI18nMessage(packed, t)).toBe('feature.vote.votePrefix() / はい / a.b()');
   });
 
+  it('translates a separator that is packed itself', () => {
+    const packed = encodeI18nList(['はい', 'いいえ'], encodeI18nMessage('a.comma'));
+    expect(decodeI18nMessage(packed, t)).toBe('はいa.comma()いいえ');
+  });
+
   it('leaves text that was never packed, or whose parameters no longer parse, as it is', () => {
     expect(isI18nMessage('hello')).toBe(false);
     expect(decodeI18nMessage('hello', t)).toBe('hello');

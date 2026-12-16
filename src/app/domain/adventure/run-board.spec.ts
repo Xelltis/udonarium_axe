@@ -89,7 +89,7 @@ describe('run-board', () => {
     const foe = piece('屍鬼', 7, 4);
     const run = runOf([hero], [foe]);
     const order = [foe.sceneKey, hero.sceneKey];
-    const fight: RunFight = { bands: ['0'], order, standing: [], turn: 3, who: foe.sceneKey };
+    const fight: RunFight = { bands: ['0'], order, standing: [], who: foe.sceneKey, round: 3 };
     run.fight = JSON.stringify(fight);
 
     const read = () => battleOf(run, castOf(run, everybody(), ground.grid, rules), ground, rules, 2);
@@ -108,7 +108,7 @@ describe('run-board', () => {
       [biter.id]: { spent: biter.spent, used: { Claws: 1 } },
       [bitten.id]: { effects: bitten.effects },
     });
-    expect(readRunFight(run.fight)).toMatchObject({ turn: 3, standing: [{ spell: 'web', turns: 9 }] });
+    expect(readRunFight(run.fight)).toMatchObject({ round: 3, standing: [{ spell: 'web', turns: 9 }] });
     expect(read()).toEqual(battle);
   });
 
@@ -121,6 +121,42 @@ describe('run-board', () => {
     fighter.used['Wind'] = 2;
     fighter.effects.length = 0;
     expect(run.fighters).toBe(before);
+  });
+
+  it('takes the hand’s word for who is up, who has fallen and who lies on the ground', () => {
+    const hero = piece('戦士', 3, 4);
+    const foe = piece('屍鬼', 7, 4);
+    const run = runOf([hero], [foe]);
+    const read = () => castOf(run, everybody(), ground.grid, rules).map(({ fighter }) => fighter);
+    const fallen = { name: 'fallen', from: hero.sceneKey, condition: 'unconscious' };
+    run.fighters = JSON.stringify({ [hero.sceneKey]: { effects: [fallen], saved: 1, failed: 2, steady: true } });
+    expect(read()[0].effects).toEqual([]);
+    expect(read()[0]).not.toMatchObject({ saved: 1 });
+    expect(Object.keys(read()[0])).not.toEqual(expect.arrayContaining(['failed']));
+
+    for (const one of [hero, foe]) rulesFieldOf(one, 'hp')!.currentValue = '0';
+    expect(read().map(({ dead }) => dead)).toEqual([undefined, true]);
+    expect(read()[0]).toMatchObject({ effects: [fallen], saved: 1, failed: 2, steady: true });
+    run.fighters = '';
+    expect(read()[0].effects).toEqual([fallen]);
+
+    foe.prone = '1';
+    expect(read()[1].effects).toEqual([{ name: 'prone', from: foe.sceneKey, condition: 'prone' }]);
+    foe.prone = '';
+    run.fighters = JSON.stringify({ [foe.sceneKey]: { effects: [{ name: 'trip', from: 'x', condition: 'prone' }] } });
+    expect(read()[1].effects).toEqual([]);
+  });
+
+  it('leaves one who died dead while it has no hit points, and has it back once given some', () => {
+    const hero = piece('戦士', 3, 4);
+    const run = runOf([hero], []);
+    run.fighters = JSON.stringify({ [hero.sceneKey]: { dead: true } });
+    const hp = rulesFieldOf(hero, 'hp')!;
+    hp.currentValue = '0';
+    const read = () => castOf(run, everybody(), ground.grid, rules)[0].fighter;
+    expect(read()).toMatchObject({ dead: true, effects: [] });
+    hp.currentValue = '5';
+    expect(read().dead).toBeUndefined();
   });
 
   it('finds the cell a piece is nearest to', () => {

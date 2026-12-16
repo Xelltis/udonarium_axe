@@ -1,0 +1,301 @@
+import { TestBed } from '@angular/core/testing';
+import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
+import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { EffectCastService } from '@axe/application/effect/effect-cast.service';
+import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { GameObject } from '@axe/core/sync/game-object';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { changeRunOptions, type RunPace } from '@axe/domain/adventure/run-records';
+import type { GameCharacter } from '@axe/domain/character/game-character';
+import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-presets';
+import { effectBlowsOf } from '@axe/domain/effect/effect-blows';
+import { EffectPreset } from '@axe/domain/effect/effect-preset';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import type { Beat } from '@axe/domain/rules5e/battle';
+import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+
+describe('AdventureStageService', () => {
+  let stage: AdventureStageService;
+  let store: ObjectStore;
+  let casts: { preset: string; at: string[]; by: string | undefined }[];
+  let said: string[];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: ADVENTURE_PROVIDERS });
+    store = TestBed.inject(ObjectStore);
+    PeerCursor.createMyCursor();
+    createDefaultEffectPresets();
+    stage = TestBed.inject(AdventureStageService);
+    casts = [];
+    said = [];
+    const cast = TestBed.inject(EffectCastService);
+    const names = (pieces: readonly GameCharacter[]) => pieces.map(({ name }) => name);
+    vi.spyOn(cast, 'fire').mockImplementation((preset, targets, by) => {
+      casts.push({ preset: preset.identifier, at: names(targets), by: by?.name });
+      return null;
+    });
+    vi.spyOn(cast, 'fireAt').mockImplementation((preset, { x, y }, by) => {
+      casts.push({ preset: preset.identifier, at: [`${x},${y}`], by: by?.name });
+      return null!;
+    });
+    vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockImplementation((_, text) => {
+      said.push(decodeI18nMessage(text, TestBed.inject(TRANSLATE_FN)));
+      return null;
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    GameObject.watcher = null;
+    PeerCursor.myCursor = null!;
+    for (const object of store.getObjects()) store.remove(object);
+    store.clearDeleteHistory();
+  });
+
+  async function laid(pace: RunPace, ...rows: string[]): Promise<{ floor: LittleFloor; board: AdventureBoard }> {
+    const floor = littleFloor(rows);
+    floor.run.options = changeRunOptions('', { pace });
+    const boards = TestBed.inject(AdventureBoardService);
+    await boards.prepare(floor.run);
+    vi.useFakeTimers();
+    return { floor, board: boards.read(floor.run)! };
+  }
+
+  const idOf = (floor: LittleFloor, letter: string) => floor.piece(letter).sceneKey;
+  const hpOf = (floor: LittleFloor, letter: string) => Number(rulesFieldOf(floor.piece(letter), 'hp')!.currentValue);
+  const fighterOf = (board: AdventureBoard, id: string) => board.cast.find(({ mark }) => mark === id)!.fighter;
+
+  /** A blow of the first of the party at the foe, leaving it so many hit points. */
+  function blowOf(floor: LittleFloor, board: AdventureBoard, hp: number, crit = false): Beat[] {
+    const who = idOf(floor, 'a');
+    const target = idOf(floor, 'G');
+    const struck = fighterOf(board, target);
+    const amount = struck.hp - hp;
+    struck.hp = hp;
+    if (hp <= 0) struck.dead = true;
+    const roll = { faces: [15], mode: 'plain' as const, bonus: 5, total: 20 };
+    const types = ['slashing' as const];
+    return [
+      { is: 'attack', who, target, name: 'Longsword', roll, ac: 15, hit: true, crit, far: false, types },
+      { is: 'hurt', who: target, by: who, name: 'Longsword', amount, parts: [], hp, tempHp: 0 },
+      ...(hp <= 0 ? [{ is: 'dead' as const, who: target }] : []),
+    ];
+  }
+
+  it('writes the harm of a blow only as it lands, after aim was taken and its effect set off', async () => {
+    const { floor, board } = await laid('plain', 'aG....');
+    const whole = hpOf(floor, 'G');
+    let isDone = false;
+    void stage.show(board, blowOf(floor, board, 3)).then(() => (isDone = true));
+
+    await vi.advanceTimersByTimeAsync(200);
+    expect(casts).toEqual([]);
+    await vi.advanceTimersByTimeAsync(30);
+    expect(casts).toEqual([{ preset: 'EffectPreset_slash_1', at: ['G'], by: 'a' }]);
+    expect(hpOf(floor, 'G')).toBe(whole);
+
+    const lands = effectBlowsOf(store.get<EffectPreset>('EffectPreset_slash_1')!)[0].atMs;
+    await vi.advanceTimersByTimeAsync(lands);
+    expect(hpOf(floor, 'G')).toBe(3);
+    expect(isDone).toBe(false);
+    expect(said).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(isDone).toBe(true);
+  });
+
+  it('has a foe go down and off the table as its fall ends, and not before', async () => {
+    const { floor, board } = await laid('quick', 'aG....');
+    void stage.show(board, blowOf(floor, board, 0, true));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(casts.map(({ preset }) => preset)).toEqual(['EffectPreset_slash_1', 'EffectPreset_defeat_bisect']);
+    expect(floor.piece('G').location.name).toBe('table');
+
+    stage.fall(board, board.cast[1]);
+    expect(casts).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(floor.piece('G').location.name).toBe('graveyard');
+    expect(hpOf(floor, 'G')).toBe(0);
+  });
+
+  it('leaves alone a fallen foe that was taken away while it went down', async () => {
+    const { floor, board } = await laid('quick', 'aG....');
+    const piece = floor.piece('G');
+    void stage.show(board, blowOf(floor, board, 0));
+    await vi.advanceTimersByTimeAsync(1000);
+    piece.destroy();
+    const moved = vi.spyOn(piece, 'setLocation');
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(moved).not.toHaveBeenCalled();
+  });
+
+  it('keeps one of the party who dies where they fell', async () => {
+    const { floor, board } = await laid('instant', 'aG....');
+    const hero = fighterOf(board, idOf(floor, 'a'));
+    Object.assign(hero, { hp: 0, dead: true });
+    await stage.show(board, [{ is: 'dead', who: idOf(floor, 'a') }]);
+    expect(floor.piece('a')).toMatchObject({ downed: '1' });
+    expect(floor.piece('a').location.name).toBe('table');
+  });
+
+  it('shows nothing but how it came out where no time is to be taken, or nobody is looking', async () => {
+    for (const isHidden of [false, true]) {
+      const { floor, board } = await laid(isHidden ? 'plain' : 'instant', 'aG....');
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(isHidden);
+      await stage.show(board, blowOf(floor, board, 0));
+      expect(casts).toEqual([]);
+      expect(floor.piece('G').location.name).toBe('graveyard');
+      expect(said.length).toBeGreaterThan(0);
+      vi.useRealTimers();
+    }
+  });
+
+  it('walks a piece a cell at a time in sight, and at once out of it', async () => {
+    const walkOf = (board: AdventureBoard, floor: LittleFloor, way: number[]) => {
+      fighterOf(board, idOf(floor, 'G')).at = way.at(-1)!;
+      return stage.show(board, [{ is: 'walk', who: idOf(floor, 'G'), way, feet: 10, how: 'walk' }]);
+    };
+    const seen = await laid('plain', 'a..G...');
+    void walkOf(seen.board, seen.floor, [3, 4, 5]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen.floor.standing(seen.floor.piece('G'))).toEqual([4, 0]);
+    await vi.advanceTimersByTimeAsync(90);
+    expect(seen.floor.standing(seen.floor.piece('G'))).toEqual([5, 0]);
+    vi.useRealTimers();
+
+    const unseen = await laid('plain', 'a.#.G..');
+    const { piece } = unseen.board.cast[1];
+    const placed: number[] = [];
+    vi.spyOn(TestBed.inject(AdventureBoardService), 'stand').mockImplementation((_, one, cell) => {
+      if (one === piece) placed.push(cell);
+    });
+    void walkOf(unseen.board, unseen.floor, [4, 5, 6]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(placed).toEqual([6]);
+  });
+
+  it('says and shows nothing of what foes do among themselves out of sight, and waits for none of it', async () => {
+    const { floor, board } = await laid('plain', 'a.#.GH.');
+    const guards: Beat = { is: 'use', who: idOf(floor, 'G'), name: 'Dodge', as: 'action', targets: [] };
+    const scared: Beat = {
+      is: 'condition',
+      who: idOf(floor, 'H'),
+      name: 'Fear',
+      condition: 'frightened',
+      on: true,
+    };
+    let isDone = false;
+    void stage.show(board, [guards, scared]).then(() => (isDone = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect([casts, said, isDone]).toEqual([[], [], true]);
+  });
+
+  it('keeps the name of one who strikes out of the dark, and tells it of one who slips away in sight', async () => {
+    const dark = await laid('instant', 'a.#.G..');
+    const blow = blowOf(dark.floor, dark.board, 3)[0];
+    const [hero, foe] = [idOf(dark.floor, 'a'), idOf(dark.floor, 'G')];
+    await stage.show(dark.board, [{ ...blow, who: foe, target: hero } as Beat]);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('？？？');
+    expect(said[0]).not.toContain('G');
+
+    const { floor, board } = await laid('instant', 'a.G....');
+    fighterOf(board, idOf(floor, 'G')).hidden = 18;
+    await stage.show(board, [{ is: 'hide', who: idOf(floor, 'G'), total: 18 }]);
+    expect(said[1]).toContain('G');
+  });
+
+  it('names the foe who brings the last of the party down', async () => {
+    const { floor, board } = await laid('instant', 'a.G....');
+    Object.assign(fighterOf(board, idOf(floor, 'a')), { hp: 0, dead: true });
+    board.cast[0].fighter.effects.push({ name: 'fallen', from: '', condition: 'unconscious' } as never);
+    const blow = { ...blowOf(floor, board, 5)[0], who: idOf(floor, 'G'), target: idOf(floor, 'a') } as Beat;
+    await stage.show(board, [blow]);
+    expect(said[0]).toContain('G');
+  });
+
+  it('shows a foe on its way only where it comes in sight, asking first what light there is along it', async () => {
+    const { floor, board } = await laid('plain', 'a...', '##.#', '##.G');
+    const boards = TestBed.inject(AdventureBoardService);
+    const shaded = vi.spyOn(boards, 'shade');
+    const placed: number[] = [];
+    vi.spyOn(boards, 'stand').mockImplementation((_, __, cell) => void placed.push(cell));
+    const way = [11, 10, 6, 2, 1];
+    fighterOf(board, idOf(floor, 'G')).at = 1;
+    void stage.show(board, [{ is: 'walk', who: idOf(floor, 'G'), way, feet: 20, how: 'walk' }]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(shaded.mock.calls[0]).toEqual([board, way]);
+    expect(placed).not.toContain(10);
+    expect(placed.slice(-2)).toEqual([2, 1]);
+  });
+
+  it('has an effect go off on those in sight alone', async () => {
+    const { floor, board } = await laid('plain', 'a.G.#.H');
+    const targets = [idOf(floor, 'G'), idOf(floor, 'H')];
+    void stage.show(board, [
+      { is: 'use', who: idOf(floor, 'a'), name: 'Magic Missile', as: 'action', targets, types: ['force'] },
+    ]);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(casts.map(({ at }) => at)).toEqual([['G']]);
+  });
+
+  it('takes a foe that dies out of sight away at once, without a show', async () => {
+    const { floor, board } = await laid('plain', 'a.#.G..');
+    stage.fall(board, board.cast[1]);
+    expect(casts).toEqual([]);
+    expect(floor.piece('G').location.name).toBe('graveyard');
+  });
+
+  it('opens the door somebody opens', async () => {
+    const { floor, board } = await laid('instant', 'a.+G...');
+    await stage.show(board, [{ is: 'open', who: idOf(floor, 'G'), cell: 2 }]);
+    expect(floor.doors[0].isDoorOpen).toBe(true);
+  });
+
+  it('sets a burst off on the cell it was aimed at', async () => {
+    const { floor, board } = await laid('plain', 'a...G..');
+    void stage.show(board, [
+      {
+        is: 'use',
+        who: idOf(floor, 'a'),
+        name: 'Fireball',
+        as: 'action',
+        targets: [idOf(floor, 'G')],
+        area: { shape: 'sphere', size: 20 },
+        aim: 4,
+        types: ['fire'],
+      },
+    ]);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(casts).toEqual([{ preset: 'EffectPreset_burst_2', at: ['225,25'], by: 'a' }]);
+  });
+
+  it('keeps what it writes out of what a hand can take back', async () => {
+    const { floor, board } = await laid('instant', 'aG....');
+    const beats = blowOf(floor, board, 0);
+    let depth = 0;
+    const loud: string[] = [];
+    const note = (object: GameObject) => void (depth < 1 && loud.push(object.aliasName));
+    GameObject.watcher = {
+      beforeWrite: note,
+      beforeAttribute: note,
+      touched: note,
+      added: note,
+      beforeDelete: note,
+      unwatched: (work) => {
+        depth++;
+        try {
+          return work();
+        } finally {
+          depth--;
+        }
+      },
+    };
+    await stage.show(board, beats);
+    expect(loud).toEqual([]);
+    expect(floor.piece('G').location.name).toBe('graveyard');
+  });
+});

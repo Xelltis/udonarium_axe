@@ -1,0 +1,114 @@
+import {
+  CONDITION_LOOKS,
+  lookOfAttack,
+  lookOfCondition,
+  lookOfDeath,
+  lookOfUse,
+  scenesOf,
+} from '@axe/domain/adventure/beat-look';
+import { DEFAULT_EFFECT_PRESET_SEEDS } from '@axe/domain/effect/builtin-effect-presets';
+import type { Beat } from '@axe/domain/rules5e/battle';
+import { CONDITION_NAMES, DAMAGE_KINDS, type DamageKind, type EffectArea } from '@axe/domain/rules5e/rules-data';
+
+const use = (over: Partial<Extract<Beat, { is: 'use' }>> = {}): Extract<Beat, { is: 'use' }> => ({
+  is: 'use',
+  who: 'a',
+  name: 'Something',
+  as: 'action',
+  targets: ['b'],
+  ...over,
+});
+const blow = (name: string, ...types: DamageKind[]) => ({ name, far: false, types });
+const attack = (over: Partial<Extract<Beat, { is: 'attack' }>> = {}): Beat => ({
+  is: 'attack',
+  who: 'a',
+  target: 'b',
+  name: 'Club',
+  roll: { faces: [10], mode: 'plain', bonus: 0, total: 10 },
+  ac: 10,
+  hit: true,
+  crit: false,
+  far: false,
+  types: ['bludgeoning'],
+  ...over,
+});
+
+describe('beat-look', () => {
+  it('shows everything by an effect the room has', () => {
+    const areas: (EffectArea | undefined)[] = [
+      undefined,
+      { shape: 'cone', size: 15 },
+      { shape: 'sphere', size: 20 },
+      { shape: 'emanation', size: 10 },
+    ];
+    const asked = [
+      ...DAMAGE_KINDS.flatMap((kind) => [
+        lookOfAttack(blow('Thing', kind)),
+        lookOfAttack({ ...blow('Thing', kind), far: true }),
+        ...areas.map((area) => lookOfUse(use({ types: [kind], area, aim: 3 }), [], false)?.preset),
+      ]),
+      ...['Greataxe', 'Claw', 'Slam', 'Bite'].map((name) => lookOfAttack(blow(name, 'slashing'))),
+      ...CONDITION_NAMES.map(lookOfCondition),
+      lookOfDeath(true),
+      lookOfDeath(false),
+      lookOfUse(use(), [{ is: 'heal', who: 'b', by: 'a', name: '', amount: 1, hp: 1 }], true)?.preset,
+      lookOfUse(use(), [{ is: 'shielded', who: 'b', amount: 1, tempHp: 1 }], true)?.preset,
+      lookOfUse(use(), [{ is: 'boon', who: 'b', name: '', on: true }], true)?.preset,
+    ].filter((one): one is string => typeof one === 'string');
+    const known = new Set(DEFAULT_EFFECT_PRESET_SEEDS.map(({ identifier }) => identifier));
+    expect(asked.length).toBeGreaterThan(80);
+    expect(asked.filter((one) => !known.has(one))).toEqual([]);
+  });
+
+  it('shows a blow by what it is struck with, and by its harm where that says more', () => {
+    expect(lookOfAttack(blow('Claw', 'slashing'))).toBe('EffectPreset_slash_2');
+    expect(lookOfAttack(blow('Longsword', 'slashing'))).toBe('EffectPreset_slash_1');
+    expect(lookOfAttack(blow('Flaming Claw', 'fire', 'slashing'))).toBe('EffectPreset_flame_2');
+    expect(lookOfAttack({ name: 'Claw', far: true, types: ['slashing'] })).toBe('EffectPreset_crescent_wave');
+    expect(lookOfAttack(blow('Odd'))).toBe('EffectPreset_bash_1');
+  });
+
+  it('sends a burst to the cell aimed at, and one about its caster to the caster', () => {
+    const sphere: EffectArea = { shape: 'sphere', size: 20 };
+    expect(lookOfUse(use({ types: ['fire'], area: sphere, aim: 7 }), [], false)).toEqual({
+      preset: 'EffectPreset_burst_2',
+      on: 'aim',
+    });
+    expect(lookOfUse(use({ types: ['fire'], area: sphere }), [], false)?.on).toBe('self');
+    const about: EffectArea = { shape: 'emanation', size: 10 };
+    expect(lookOfUse(use({ types: ['fire'], area: about, aim: 7 }), [], false)?.on).toBe('self');
+    const breath: EffectArea = { shape: 'cone', size: 15 };
+    expect(lookOfUse(use({ types: ['fire'], area: breath, aim: 7 }), [], false)?.on).toBe('targets');
+  });
+
+  it('shows nothing for a bane, for what is done to nobody, or for healing that came of something else', () => {
+    const boon: Beat = { is: 'boon', who: 'b', name: 'bane', on: true };
+    expect(lookOfUse(use(), [boon], false)).toBeNull();
+    expect(lookOfUse(use({ targets: [] }), [], false)).toBeNull();
+    expect(lookOfUse(use({ targets: ['a'], types: ['force'] }), [], false)).toBeNull();
+    expect(lookOfUse(use(), [{ is: 'heal', who: 'b', by: 'b', name: '', amount: 1, hp: 1 }], false)).toBeNull();
+  });
+
+  it('marks every condition but lying down, which the piece shows by itself', () => {
+    expect(CONDITION_NAMES.filter((one) => !CONDITION_LOOKS[one])).toEqual(['prone']);
+  });
+
+  it('parts what happened into what was done and what came of each', () => {
+    const hurt: Beat = { is: 'hurt', who: 'b', name: 'Club', amount: 3, parts: [], hp: 4, tempHp: 0 };
+    const turn: Beat = { is: 'turn', who: 'a', round: 1 };
+    expect(scenesOf([turn, attack(), hurt, { is: 'down', who: 'b' }, attack({ hit: false })])).toEqual([
+      { head: turn, then: [] },
+      { head: attack(), then: [hurt, { is: 'down', who: 'b' }] },
+      { head: attack({ hit: false }), then: [] },
+    ]);
+    expect(scenesOf([hurt])).toEqual([{ head: hurt, then: [] }]);
+  });
+
+  it('shows a spell that is rolled for by its rolls alone', () => {
+    const cast = use({ spell: 'ray-of-frost', name: 'Ray of Frost' });
+    const rolled = attack({ name: 'ray-of-frost' });
+    expect(scenesOf([cast, rolled, rolled]).map(({ head }) => head)).toEqual([rolled, rolled]);
+    expect(scenesOf([cast, attack()]).map(({ head }) => head.is)).toEqual(['use', 'attack']);
+    expect(scenesOf([cast, attack({ name: 'ray-of-frost', who: 'c' })])).toHaveLength(2);
+  });
+});

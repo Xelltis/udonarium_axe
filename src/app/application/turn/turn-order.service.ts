@@ -569,10 +569,11 @@ export class TurnOrderService {
   /**
    * Takes the round back to before the first, announced in chat and recorded so it can be undone.
    *
-   * Does nothing for a reader who may not take turns.
+   * Does nothing for a reader who may not take turns, but for a fight the room plays by itself, which
+   * ends it for whoever runs it, `trusted`.
    */
-  reset(): void {
-    if (!this.canTakeTurns) return;
+  reset(options: { readonly trusted?: boolean } = {}): void {
+    if (!this.canTakeTurns && !options.trusted) return;
     this.press(roundReset);
   }
 

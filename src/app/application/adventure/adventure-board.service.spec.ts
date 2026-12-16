@@ -62,6 +62,24 @@ describe('AdventureBoardService', () => {
     expect(darkAt(floor, 9)).toBe(false);
   });
 
+  it('knows of those the party see, or saw as the board was read, and of no others', async () => {
+    const floor = littleFloor(['aG.#H..']);
+    await boards.prepare(floor.run);
+    const board = boards.read(floor.run)!;
+    const [, near, far] = board.cast;
+    expect([near, far].map(({ mark }) => boards.isKnown(board, mark))).toEqual([true, false]);
+    expect([near, far].map(({ mark }) => boards.saidName(board, mark))).toEqual(['G', '？？？']);
+    [near.fighter.at, far.fighter.at] = [far.fighter.at, near.fighter.at];
+    expect([near, far].map(({ mark }) => boards.isKnown(board, mark))).toEqual([true, true]);
+    expect(boards.isKnown(board, 'nobody')).toBe(false);
+  });
+
+  it('finds nothing dark on a table the room plays without darkness', async () => {
+    const floor = littleFloor(['a........c']);
+    await boards.prepare(floor.run);
+    expect(darkAt(floor, 9)).toBe(false);
+  });
+
   it('lets one of the party by in the dark who carries no light, and not one who does', async () => {
     const floor = await inTheDark(['a.b.......', '..#######.', '..#B......'], 'b');
     floor.run.bands = floor.run.bands.replace('goblin', 'bandit');

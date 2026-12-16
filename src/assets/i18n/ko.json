@@ -9478,7 +9478,20 @@
           "perDay": "1일 {{times}}회",
           "perRest": "휴식마다 {{times}}회",
           "cost": "{{cost}}회분 사용"
-        }
+        },
+        "boon": {
+          "ac": "AC {{by}}",
+          "rolls": "명중·내성 {{by}}",
+          "weapon": "무기 명중·피해 {{by}}",
+          "speed": "이동 {{by}}칸",
+          "speedTimes": "이동 {{times}}배",
+          "attacksWell": "공격이 유리",
+          "attacksBadly": "공격이 불리",
+          "easyToHit": "공격받으면 유리",
+          "hardToHit": "공격받으면 불리",
+          "resists": "{{kinds}}에 저항"
+        },
+        "holding": "집중: {{spell}}"
       },
       "sheet": {
         "initiative": "이니셔티브",
@@ -9526,7 +9539,9 @@
         "entered": "{{zone}} 지하 {{floor}}층에 내려왔습니다",
         "fight": "전투 시작",
         "joined": "적이 합류했습니다",
-        "initiative": "{{name}} {{total}}({{roll}})"
+        "initiative": "{{name}} {{total}}({{roll}})",
+        "partyWon": "전투에서 이겼습니다",
+        "foesWon": "모험가가 모두 쓰러졌습니다"
       },
       "noWay": "그곳으로는 걸어서 갈 수 없습니다",
       "title": "던전 탐험",
@@ -9610,6 +9625,43 @@
         "end": "탐험 마치기",
         "endAsk": "탐험을 마치고 원래 테이블로 돌아갈까요? 던전 테이블과 모험가·적의 말은 사라집니다.",
         "endAskKept": "탐험을 마치고 원래 테이블로 돌아갈까요? 던전 테이블은 남고, 모험가·적의 말은 사라집니다."
+      },
+      "tale": {
+        "comma": ", ",
+        "then": "{{begins}}, {{came}}",
+        "attack": "{{who}}의 {{what}} → {{target}}: {{total}}(AC {{ac}}) {{result}}",
+        "hit": "명중",
+        "crit": "크리티컬",
+        "miss": "빗나감",
+        "use": "{{who}}의 {{what}}",
+        "useAt": "{{who}}의 {{what}} → {{targets}}",
+        "harm": "피해 {{amount}}({{parts}})",
+        "part": "{{kind}} {{amount}}{{as}}",
+        "as": {
+          "half": "·반감",
+          "none": "·무효",
+          "twice": "·2배"
+        },
+        "hurt": "{{who}}에게 {{harm}}",
+        "heal": "{{who}}의 HP {{amount}} 회복",
+        "shielded": "{{who}}에게 임시 HP {{amount}}",
+        "saveMade": "{{who}}은(는) {{ability}} 내성 {{total}}로 성공(난이도 {{dc}})",
+        "saveFailed": "{{who}}은(는) {{ability}} 내성 {{total}}로 실패(난이도 {{dc}})",
+        "saveChosen": "{{who}}은(는) 전설적 저항으로 내성에 성공",
+        "conditionOn": "{{who}}에게 「{{condition}}」",
+        "conditionOff": "{{who}}의 「{{condition}}」 해제",
+        "down": "{{who}} 쓰러짐",
+        "deadHero": "{{who}} 사망",
+        "deadFoe": "{{who}}을(를) 쓰러뜨림",
+        "up": "{{who}} 깨어남",
+        "steady": "{{who}} 안정됨",
+        "gone": "{{who}} 사라짐",
+        "back": "{{who}} 돌아옴",
+        "deathSave": "{{who}}의 사망 내성 {{face}}(성공 {{saved}}·실패 {{failed}})",
+        "deathSaveStruck": "{{who}}의 사망 내성에 실패 추가(성공 {{saved}}·실패 {{failed}})",
+        "recharge": "{{who}}의 {{what}} 다시 사용 가능",
+        "hide": "{{who}} 숨음(은신 {{total}})",
+        "lose": "{{who}}의 {{what}} 끊어짐"
       }
     }
   },

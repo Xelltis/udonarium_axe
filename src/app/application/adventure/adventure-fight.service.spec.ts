@@ -1,0 +1,83 @@
+import { TestBed } from '@angular/core/testing';
+import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+
+describe('AdventureFightService', () => {
+  let fights: AdventureFightService;
+  let store: ObjectStore;
+  let said: string[];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: ADVENTURE_PROVIDERS });
+    PeerCursor.createMyCursor();
+    store = TestBed.inject(ObjectStore);
+    fights = TestBed.inject(AdventureFightService);
+    fights.draw = () => 0.5;
+    said = [];
+    vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockImplementation((_, text) => {
+      said.push(decodeI18nMessage(text, TestBed.inject(TRANSLATE_FN)));
+      return null;
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    PeerCursor.myCursor = null!;
+    for (const object of store.getObjects()) store.remove(object);
+    store.clearDeleteHistory();
+  });
+
+  async function laid(...rows: string[]): Promise<LittleFloor> {
+    const floor = littleFloor(rows);
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    return floor;
+  }
+
+  const rousedOn = ({ run }: LittleFloor) => readRunBands(run.bands).flatMap(({ id, roused }) => (roused ? [id] : []));
+
+  it('brings in those who hear the party, and not those who only hear the foes they fight', async () => {
+    const floor = await laid('H.a......GI');
+    fights.begin(floor.run, ['G']);
+    expect(rousedOn(floor)).toContain('H');
+    expect(rousedOn(floor)).not.toContain('I');
+  });
+
+  it('has only those who have made the party out join a fight going on', async () => {
+    const floor = await laid('aG#####', '..#####', '..#####', '.......', '#####H.', '#####I.');
+    const bands = readRunBands(floor.run.bands).map((band) => ({ ...band, mood: 'asleep' as const }));
+    floor.run.bands = JSON.stringify(bands);
+    fights.begin(floor.run, ['G']);
+    floor.run.bands = JSON.stringify(readRunBands(floor.run.bands).map((band) => ({ ...band, mood: 'guard' })));
+    expect(rousedOn(floor)).toEqual(['G']);
+    fights.join(floor.run, ['H']);
+    expect(rousedOn(floor)).toEqual(['G', 'H']);
+    expect(readRunFight(floor.run.fight)!.order).toHaveLength(3);
+  });
+
+  it('names those who join out of sight by nothing but marks, and those in sight by their names', async () => {
+    const floor = await laid('H+a.G');
+    fights.begin(floor.run, ['G']);
+    const lines = said[0].split('\n');
+    expect(lines.filter((line) => line.startsWith('a') || line.startsWith('G'))).toHaveLength(2);
+    expect(lines.filter((line) => line.startsWith('？？？'))).toHaveLength(1);
+    expect(said[0]).not.toContain('H');
+  });
+
+  it('puts everybody back as they go about once a fight is over', async () => {
+    const floor = await laid('aG');
+    fights.begin(floor.run, ['G']);
+    expect(Number(rulesFieldOf(floor.piece('a'), 'initiative')!.value)).toBeGreaterThan(10);
+    fights.finish(floor.run, 'party');
+    expect(floor.run.fight).toBe('');
+    expect(Number(rulesFieldOf(floor.piece('a'), 'initiative')!.value)).toBeLessThan(10);
+    expect(said.at(-1)).toBe('戦闘に勝ちました');
+  });
+});

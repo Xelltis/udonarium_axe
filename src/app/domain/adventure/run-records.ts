@@ -65,10 +65,9 @@ export interface RunFight {
   /** Those in it, by their marks and in the order they act in. */
   readonly order: readonly string[];
   readonly standing: readonly StandingSpell[];
-  /** The turn being played, as a count from the start of the fight, so that none is played twice. */
-  readonly turn: number;
-  /** Whose turn that is. */
+  /** Whose turn is being played, or nothing before the first, and the round it is in, so that none is played twice. */
   readonly who: string;
+  readonly round: number;
 }
 
 /** What is kept of a fighter besides what its piece and its sheet say. */
@@ -154,8 +153,8 @@ export function readRunFight(raw: unknown): RunFight | null {
     standing: listOf(read['standing']).filter(
       (one): one is StandingSpell => typeof recordOf(one)['spell'] === 'string'
     ),
-    turn: whole(read['turn'], 0, Number.MAX_SAFE_INTEGER, 0),
     who: typeof read['who'] === 'string' ? read['who'] : '',
+    round: whole(read['round'], 0, Number.MAX_SAFE_INTEGER, 0),
   };
 }
 

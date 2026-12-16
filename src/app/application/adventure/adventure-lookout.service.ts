@@ -14,10 +14,7 @@ import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
 import { GROUND, groundIs, reachOf, wayTo } from '@axe/domain/rules5e/battle-ground';
-import { cellColRow, cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
-import { landingHeightAt } from '@axe/domain/tabletop/move/landing-height';
-import { Terrain } from '@axe/domain/tabletop/terrain';
-import { terrainCovers } from '@axe/domain/tabletop/terrain-box';
+import { cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 
 /**
  * The party going about a floor while no fight is on: a piece put down or walked along a way goes as far
@@ -65,7 +62,7 @@ export class AdventureLookoutService implements MoveWarden {
       const way = wayTo(reachOf(board.battle.ground, { at: from, span: one.fighter.span, opens: true }, Infinity), to);
       const steps = way.length > 1 ? this.stepsOf(board, one, way) : 0;
       if (way.length < 2) isStuck = true;
-      if (way.length < 2 || steps < way.length - 1) this.stand(board, one.piece, way[steps] ?? from);
+      if (way.length < 2 || steps < way.length - 1) this.boards.stand(board, one.piece, way[steps] ?? from);
     }
     if (isStuck) this.snackbar.show(this.t('feature.dungeonRun.noWay'));
   }
@@ -115,29 +112,13 @@ export class AdventureLookoutService implements MoveWarden {
       board.cast.filter((one) => one.piece !== piece && !one.fighter.dead).map((one) => one.fighter.at)
     );
     while (steps > 0 && others.has(way[steps])) steps--;
-    if (door > 0 && steps === door - 1) this.openDoorAt(board, way[door]);
+    const shut = door > 0 && steps === door - 1 ? this.boards.doorAt(board, way[door]) : null;
+    if (shut) this.doors.setOpenByMechanism(shut, true);
     return steps;
   }
 
   private watchersOf({ cast }: AdventureBoard): Watcher[] {
     return cast.flatMap(({ band, fighter }) => (band && !band.roused ? [{ fighter, mood: band.mood }] : []));
-  }
-
-  private openDoorAt({ table, grid }: AdventureBoard, cell: number): void {
-    const { col, row } = cellColRow(grid, cell);
-    const x = (col + 0.5) * grid.sizePx;
-    const y = (row + 0.5) * grid.sizePx;
-    const door = table.terrains.find((terrain) => terrain.isDoor && terrainCovers(terrain, grid.sizePx, x, y));
-    if (door instanceof Terrain) this.doors.setOpenByMechanism(door, true);
-  }
-
-  private stand({ table, grid }: AdventureBoard, piece: GameCharacter, cell: number): void {
-    const { col, row } = cellColRow(grid, cell);
-    const x = col * grid.sizePx;
-    const y = row * grid.sizePx;
-    const half = (Math.max(1, piece.size) * grid.sizePx) / 2;
-    piece.location = { ...piece.location, x, y };
-    piece.posZ = landingHeightAt(table.terrains, grid.sizePx, x + half, y + half, grid.type);
   }
 
   /** Whether this seat moves pieces about as it likes: a game master who leads the adventure rather than going on it. */

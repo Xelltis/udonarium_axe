@@ -18,7 +18,7 @@ export function encodeI18nMessage(key: string, params: Record<string, unknown> =
 
 /**
  * Packs several texts, packed or plain, into one that reads as all of them in a row with the
- * separator between, each translated by the reader.
+ * separator between, each translated by the reader, the separator as well where it is packed.
  */
 export function encodeI18nList(parts: readonly string[], separator = ' '): string {
   return encodeI18nMessage(LIST_KEY, { parts, separator });
@@ -51,7 +51,7 @@ export function decodeI18nMessage(text: string | null | undefined, t: TranslateF
   if (key === LIST_KEY) {
     const parts = Array.isArray(params['parts']) ? (params['parts'] as unknown[]) : [];
     const separator = typeof params['separator'] === 'string' ? params['separator'] : ' ';
-    return parts.map((part) => decodeValue(part, t)).join(separator);
+    return parts.map((part) => decodeValue(part, t)).join(decodeI18nMessage(separator, t));
   }
   const decoded: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(params)) decoded[name] = decodeValue(value, t);

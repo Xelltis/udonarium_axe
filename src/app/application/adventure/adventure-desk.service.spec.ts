@@ -4,6 +4,7 @@ import { AdventureBoardService } from '@axe/application/adventure/adventure-boar
 import { AdventureDeskService, LOOK_MS } from '@axe/application/adventure/adventure-desk.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -131,6 +132,29 @@ describe('AdventureDeskService', () => {
     expect(turns.orderedCharacters().map(({ sceneKey }) => sceneKey)).toHaveLength(
       readRunFight(run.fight)!.order.length
     );
+  });
+
+  it('has the turns played once the round is open, and each time the round moves on', async () => {
+    const play = vi.spyOn(TestBed.inject(AdventureTurnService), 'play').mockResolvedValue();
+    const run = await went();
+    bring(heroesIn(run)[0], run, foesIn(run)[0][0]);
+    await settled();
+    expect(readRunFight(run.fight)).not.toBeNull();
+    expect(play).not.toHaveBeenCalled();
+
+    await settled(FIGHT_TOLD_MS + 200);
+    expect(play).toHaveBeenCalledWith(run);
+    await settled();
+    play.mockClear();
+    TestBed.inject(TurnOrderService).next();
+    await settled();
+    expect(play).toHaveBeenCalledWith(run);
+
+    await settled();
+    play.mockClear();
+    run.paused = '1';
+    await settled();
+    expect(play).not.toHaveBeenCalled();
   });
 
   it('calls out a fight this seat saw begin, and none that was going on as it came', async () => {
