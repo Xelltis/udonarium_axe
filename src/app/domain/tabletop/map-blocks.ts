@@ -1,4 +1,5 @@
 import { DungeonPropId } from '@axe/domain/media/texture-catalog';
+import type { Side } from '@axe/domain/tabletop/cell-steps';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
 import { TrapKind } from '@axe/domain/tabletop/trap-presets';
 import type { TriggerMoment } from '@axe/domain/tabletop/trigger-event';
@@ -98,6 +99,8 @@ export interface MapBlock {
   model?: string;
   /** How far its model is turned from the way it was made, in degrees clockwise: a quarter for one lying north to south. */
   modelTurn?: number;
+  /** Which side the steps of a stair run down to. Left out, the north for a way in and the south for a way out. */
+  slopeTo?: Side;
   /** Which look of its model it wears, where its model is a wall made of parts. Left out, the plain wall. */
   look?: WallLook;
   /** Whether it goes up from where it hangs to as high as the walls stand, as an arch carried over a gap in one does. */

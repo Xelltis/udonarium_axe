@@ -1,7 +1,7 @@
 import { clamp } from '@axe/core/util/clamp';
 import { DungeonPropId, TextureId, WallTextureId } from '@axe/domain/media/texture-catalog';
 import type { DungeonRoomRoleValue, FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import type { DungeonModelId } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import type { DungeonKitId, DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import { FurnishingPlan } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { RoomShape } from '@axe/domain/tabletop/dungeon/room-shapes';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
@@ -149,7 +149,7 @@ export interface DungeonAtmosphere {
    * The kit of parts its walls, its arches and its doors are drawn out of on a table that draws models,
    * for walls left as the place has them. Left out, its walls are blocks faced with their material.
    */
-  wallKit?: DungeonModelId;
+  wallKit?: DungeonKitId;
   /** What its table shows past the board. Left out, the table's background picture. */
   skyKind?: TableSkyKind;
   /** What the rooms playing a part are paved with, where not with the floor of the rest of the place. */
@@ -158,6 +158,8 @@ export interface DungeonAtmosphere {
   door?: DungeonPropId;
   /** What the ways up and down are drawn as. Left out, a stair each. */
   stairs?: { up: DungeonPropId; down: DungeonPropId };
+  /** The models its stairs are stood as on a table that draws models. Left out, they are the pictures. */
+  stairModels?: { up: DungeonStairId; down: DungeonStairId };
   /** The water run through it. Left out, it is dry. */
   waterways?: WaterwayPlan;
   /** What it is lit by. Left out, brackets on the walls and fires where there is room for one. */
@@ -652,6 +654,7 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     entrance: 'stair',
     doorStyle: 'swing',
     wallKit: 'wall_cathedral',
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
     skyKind: 'dark',
     roleFloors: { hall: 'flagstone_inlaid', boss: 'flagstone_inlaid' },
     lighting: { wall: ['sconce'], open: ['brazier', 'stand'] },

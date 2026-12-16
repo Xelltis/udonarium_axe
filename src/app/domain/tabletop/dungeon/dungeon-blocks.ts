@@ -1,4 +1,5 @@
 import { DungeonPropId, TextureId } from '@axe/domain/media/texture-catalog';
+import { type Side, TURN_TO_FACE } from '@axe/domain/tabletop/cell-steps';
 import { DungeonAtmosphere, WaterwayPlan } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import {
   cellAt,
@@ -12,6 +13,7 @@ import {
   maskOfKind,
   WaterwayKind,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import type { DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import {
   DOOR_KIND_STYLES,
   DOOR_MODELS,
@@ -53,6 +55,9 @@ const SPOUT_HEIGHT_SHARE = 0.6;
 const SPOUT_DEPTH = 0.4;
 /** How tall the bundled model of a pipe was made, in cells, which its block is made as tall as so that the model fills its cell. */
 const SPOUT_MODEL_HEIGHT = 2.005;
+
+/** How tall the model of each stair stands, in cells: a flight up, and the kerb round a well in the floor. */
+const STAIR_HEIGHTS: Readonly<Record<DungeonStairId, number>> = { stone_stairsUp: 1.12, stone_stairsDown: 0.2 };
 
 /** How high over the floor the foot of an arch hangs, in cells, which leaves what stands on a cell room to pass under. */
 const ARCH_FOOT = 1.1;
@@ -159,6 +164,7 @@ function findLights(
 ): MapLight[] {
   const lights: MapLight[] = [];
   const taken = new Set<number>(furnished);
+  if (layout.stairsFrom) for (const { x, y } of [layout.entrance, layout.exit]) taken.add(y * layout.width + x);
   if (count < 1) return lights;
 
   for (const room of layout.rooms) {
@@ -265,6 +271,15 @@ export function furnishingBlocks(
     altitude += shape.height ?? 0;
   }
   return blocks;
+}
+
+/** How a stair stands as its model: as tall as it was made, its steps run down to the side it is climbed from. */
+function stairAs(
+  model: DungeonStairId,
+  from: Side = 's'
+): Pick<MapBlock, 'model' | 'modelTurn' | 'height' | 'slopeTo'> {
+  const turn = TURN_TO_FACE[from];
+  return { model, height: STAIR_HEIGHTS[model], slopeTo: from, ...(turn ? { modelTurn: turn } : {}) };
 }
 
 /**
@@ -570,6 +585,7 @@ export function layoutToBlocks(
         locked: false,
         rooms: [0],
         prop: atmosphere.stairs?.up ?? 'stair_up',
+        ...(options.models && atmosphere.stairModels ? stairAs(atmosphere.stairModels.up, layout.stairsFrom?.up) : {}),
       });
     }
     const sameSpot = layout.exit.x === layout.entrance.x && layout.exit.y === layout.entrance.y;
@@ -581,6 +597,9 @@ export function layoutToBlocks(
         locked: false,
         rooms: [],
         prop: atmosphere.stairs?.down ?? 'stair_down',
+        ...(options.models && atmosphere.stairModels
+          ? stairAs(atmosphere.stairModels.down, layout.stairsFrom?.down)
+          : {}),
       });
     }
   }

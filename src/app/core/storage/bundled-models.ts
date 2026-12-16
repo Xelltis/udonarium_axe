@@ -162,6 +162,8 @@ const BUNDLED_MAP_MODELS: Readonly<Record<string, readonly string[]>> = {
   sign_smithy: ['8cadb9095345f42e'],
   sign_tavern: ['7b6074078e139834'],
   stone_room_wall: ['59545a82a355865c', 'db9235a1afc8eb5c'],
+  stone_stairsDown: ['5d9024820d99b167'],
+  stone_stairsUp: ['a12bb33691d3726b'],
   stone_tower_round: ['1751b22affb4b6b8'],
   stone_tower_square: ['7388c41bcbd11882'],
   stone_wall_battlement: ['7e67d1be78c8ebfe'],

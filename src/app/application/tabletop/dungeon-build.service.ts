@@ -417,9 +417,9 @@ export class DungeonBuildService {
       }
       default: {
         const image = this.registerAsset(DUNGEON_PROP_ASSET_URLS[block.prop ?? 'stair_up']);
-        const terrain = Terrain.create(name, rect.w, rect.h, STAIR_HEIGHT, image, image);
+        const terrain = Terrain.create(name, rect.w, rect.h, block.height ?? STAIR_HEIGHT, image, image);
         terrain.mode = TerrainViewState.FLOOR;
-        terrain.slopeSides = [block.kind === 'stairUp' ? 'n' : 's'];
+        terrain.slopeSides = [block.slopeTo ?? (block.kind === 'stairUp' ? 'n' : 's')];
         terrain.isDropShadow = false;
         return terrain;
       }

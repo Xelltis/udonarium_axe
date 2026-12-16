@@ -1,4 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
+import type { Side } from '@axe/domain/tabletop/cell-steps';
 import type { GroundRaster } from '@axe/domain/tabletop/ground/ground-raster';
 import { TrapKind } from '@axe/domain/tabletop/trap-presets';
 import type { WallLook } from '@axe/domain/tabletop/wall-look';
@@ -255,6 +256,8 @@ export interface DungeonLayout {
   links: [number, number][];
   entrance: DungeonPoint;
   exit: DungeonPoint;
+  /** Which side the stair at the way in and the one at the way out are climbed from, where each stands with its back to a wall. */
+  stairsFrom?: { up?: Side; down?: Side };
   /**
    * The break in the outer wall, when the dungeon opens onto the world outside.
    *
@@ -296,6 +299,16 @@ export function inBounds(layout: Pick<DungeonLayout, 'width' | 'height'>, x: num
 export function cellAt(layout: DungeonLayout, x: number, y: number): DungeonCellValue {
   if (!inBounds(layout, x, y)) return DungeonCell.Rock;
   return layout.cells[y * layout.width + x] as DungeonCellValue;
+}
+
+/**
+ * Tells whether a cell is wall to stand something against: rock left as it is, no pier standing by itself
+ * on the floor, and nothing that can be seen or stepped through, such as a window, a grating or a wall
+ * fallen in.
+ */
+export function plainWallOf(layout: DungeonLayout): (x: number, y: number) => boolean {
+  const worked = new Set((layout.stones ?? []).map((stone) => stone.y * layout.width + stone.x));
+  return (x, y) => cellAt(layout, x, y) === DungeonCell.Rock && !worked.has(y * layout.width + x);
 }
 
 /** Sets what a cell of the board is; a position off the board is ignored. */

@@ -737,6 +737,24 @@ describe('DungeonBuildService', () => {
     });
   });
 
+  it('runs the steps of a stair that is a model down to the side it is climbed from, as tall as the model', async () => {
+    const plan = planDungeon(
+      { atmosphere: 'cathedral', roomCount: 8, seed: 4 },
+      { placeDoors: true, placeStairs: true, models: true }
+    );
+    const result = await service.build(plan.layout, plan.atmosphere, plan.blocks, options());
+    const stairs = plan.blocks.blocks.flatMap((block, index) =>
+      block.kind === 'stairUp' || block.kind === 'stairDown' ? [{ block, terrain: result.table.terrains[index] }] : []
+    );
+
+    expect(stairs).toHaveLength(2);
+    for (const { block, terrain } of stairs) {
+      expect(terrain.slopeSides).toEqual([block.slopeTo]);
+      expect(terrain.height).toBeCloseTo(block.height!, 5);
+      expect(Number(terrain.modelTurn)).toBe(block.modelTurn ?? 0);
+    }
+  });
+
   it('locks every piece and tiles its texture', async () => {
     const { result } = await build();
 

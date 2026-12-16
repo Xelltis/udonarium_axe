@@ -22,6 +22,7 @@ import { furnishRooms } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { assignRoomRoles, assignRoomSets } from '@axe/domain/tabletop/dungeon/room-roles';
 import { fitBoardTo, generateRoomsAndMazes } from '@axe/domain/tabletop/dungeon/rooms-and-mazes';
 import { cutWaterways, reliefOfWaterways } from '@axe/domain/tabletop/dungeon/sewer-channels';
+import { standStairsByWalls } from '@axe/domain/tabletop/dungeon/stairs-by-walls';
 import { clampTrapCount, placeTraps } from '@axe/domain/tabletop/dungeon/trap-placing';
 import { openTunnelMouth } from '@axe/domain/tabletop/dungeon/tunnel-mouth';
 import { GridType } from '@axe/domain/tabletop/game-table';
@@ -256,7 +257,10 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
     },
     rng
   );
-  if (digging.halls) settleHalls(layout);
+  if (digging.halls) {
+    settleHalls(layout);
+    standStairsByWalls(layout);
+  }
   if (atmosphere.hiddenDoors) hideDoorsOf(layout, 0);
   if (atmosphere.waterways) cutWaterways(layout, atmosphere.waterways);
   if (atmosphere.furnishings) {

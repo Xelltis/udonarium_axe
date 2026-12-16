@@ -1,3 +1,4 @@
+import type { Side } from '@axe/domain/tabletop/cell-steps';
 import { atmosphereById } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import { type DungeonBlockOptions, layoutToBlocks } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import { generateDungeon } from '@axe/domain/tabletop/dungeon/dungeon-generator';
@@ -121,5 +122,41 @@ describe('building a place of halls', () => {
     expect(ofKind(blocks, 'door').some((block) => block.model === 'wall_cathedral')).toBe(false);
     expect(blocks.some((block) => block.look === 'arch')).toBe(false);
     expect(wallGround).toBeUndefined();
+  });
+
+  it('stands the stair up as steps run down into the room, and the stair down as a well in the floor', () => {
+    const { blocks } = build();
+    const [up, down] = [ofKind(blocks, 'stairUp')[0], ofKind(blocks, 'stairDown')[0]];
+
+    expect(up).toMatchObject({ model: 'stone_stairsUp', slopeTo: layout.stairsFrom!.up, height: 1.12 });
+    expect(up.modelTurn ?? 0).toBe({ s: 0, w: 90, n: 180, e: 270 }[layout.stairsFrom!.up!]);
+    expect(down).toMatchObject({ model: 'stone_stairsDown', slopeTo: layout.stairsFrom!.down, height: 0.2 });
+    for (const stair of ofKind(build({ models: false }).blocks, 'stairUp')) {
+      expect([stair.model, stair.height, stair.slopeTo]).toEqual([undefined, undefined, undefined]);
+    }
+  });
+
+  it('turns the steps the way they are climbed, whichever wall they stand against', () => {
+    for (const [from, turn] of Object.entries({ s: undefined, w: 90, n: 180, e: 270 })) {
+      const turned = { ...layout, stairsFrom: { up: from as Side, down: from as Side } };
+      const { blocks } = layoutToBlocks(turned, cathedral, { placeDoors: true, placeStairs: true, models: true });
+      for (const kind of ['stairUp', 'stairDown'] as const) {
+        const [stair] = ofKind(blocks, kind);
+        expect([stair.slopeTo, stair.modelTurn], kind).toEqual([from, turn]);
+      }
+    }
+  });
+
+  it('burns no light on the steps', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const floor = generateDungeon({ atmosphere: 'cathedral', roomCount: 8, seed });
+      const { lights } = layoutToBlocks(floor, cathedral, { placeDoors: true, placeStairs: true, models: true });
+      for (const { x, y } of [floor.entrance, floor.exit]) {
+        expect(
+          lights.some((light) => light.x === x && light.y === y),
+          `${seed}`
+        ).toBe(false);
+      }
+    }
   });
 });

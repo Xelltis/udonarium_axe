@@ -22,12 +22,16 @@ const STEPS: readonly [number, number][] = [
  * standing in one bars the door it stands in, which is nobody's idea of arriving.
  *
  * Ground is counted by the walk rather than by the crow, so a party never lands on the far side
- * of a wall from the door it came through. Nobody is stood on the furniture.
+ * of a wall from the door it came through. Nobody is stood on the furniture, nor on the stairs of a place
+ * that stands them against its walls.
  */
 export function musterCells(layout: DungeonLayout, at: DungeonPoint, count: number): DungeonPoint[] {
   if (count < 1) return [];
   const furnished = furnishedCells(layout);
+  const onStair = (x: number, y: number) =>
+    layout.stairsFrom !== undefined && [layout.entrance, layout.exit].some((stair) => stair.x === x && stair.y === y);
   const standable = (x: number, y: number) => {
+    if (onStair(x, y)) return false;
     if (!inBounds(layout, x, y) || furnished.has(y * layout.width + x)) return false;
     const cell = cellAt(layout, x, y);
     return cell === DungeonCell.Room || cell === DungeonCell.Corridor;
