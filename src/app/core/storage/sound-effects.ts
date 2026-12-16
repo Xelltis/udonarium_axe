@@ -2,6 +2,12 @@ import { AudioCache } from '@axe/core/storage/audio-cache';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioOutput, VolumeType } from '@axe/core/storage/audio-output';
 
+/**
+ * How close together the same sound is heard as one, in ms. Plays of it any closer, as when one blow hurts
+ * several at once, only add to its loudness. Those of a burst that are to be told apart keep further off.
+ */
+export const HEARD_AS_ONE_MS = 40;
+
 type SoundingEffect = { source: AudioBufferSourceNode; gain: GainNode };
 
 /** The page's short sounds, each played from its decoded buffer over whatever else is playing. */
@@ -9,6 +15,8 @@ export class SoundEffects {
   private static readonly sources = new Map<string, Set<SoundingEffect>>();
   private static readonly pending = new Map<string, number>();
   private static readonly listeners = new Set<() => void>();
+  /** When each sound was last played once, by the channel it went through. */
+  private static readonly lastPlayedOnce = new Map<string, number>();
 
   /**
    * Calls the listener whenever what `isPlaying` reports may have changed: a play asked for, one
@@ -28,9 +36,14 @@ export class SoundEffects {
    * and forgets about it.
    *
    * It goes through the sound-effect channel unless given another kind. Nothing is kept to stop it
-   * with or to report it as playing; use `play` for an effect that may need stopping.
+   * with or to report it as playing; use `play` for an effect that may need stopping. Asked for again
+   * within `HEARD_AS_ONE_MS`, it is left at the one play.
    */
   static playOnce(audio: AudioFile, volume: number = 1.0, type: VolumeType = VolumeType.SE): void {
+    const key = `${type}/${audio.identifier}`;
+    const now = performance.now();
+    if (now - (SoundEffects.lastPlayedOnce.get(key) ?? -Infinity) < HEARD_AS_ONE_MS) return;
+    SoundEffects.lastPlayedOnce.set(key, now);
     void SoundEffects.playBufferAsync(audio, volume, type);
   }
 

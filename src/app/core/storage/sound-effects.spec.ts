@@ -2,7 +2,7 @@ import { Logger, LogLevel } from '@axe/core/logging/logger';
 import { AudioCache } from '@axe/core/storage/audio-cache';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioOutput, VolumeType } from '@axe/core/storage/audio-output';
-import { SoundEffects } from '@axe/core/storage/sound-effects';
+import { HEARD_AS_ONE_MS, SoundEffects } from '@axe/core/storage/sound-effects';
 import {
   type AudioBufferSourceNodeMock,
   type AudioContextMock,
@@ -106,6 +106,25 @@ describe('SoundEffects', () => {
         const src = audioCtxMock.createBufferSource.mock.results[0]?.value as AudioBufferSourceNodeMock | undefined;
         expect(src?.start).toHaveBeenCalled();
       });
+    });
+
+    it('is heard as one when asked for several times at once, and again once there is a gap between', async () => {
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(5000);
+      const af = audioFileWith({ blob: new Blob(['x']), identifier: 'sp-at-once' });
+      const other = audioFileWith({ blob: new Blob(['x']), identifier: 'sp-beside' });
+      const played = () => audioCtxMock.createBufferSource.mock.calls.length;
+
+      SoundEffects.playOnce(af);
+      SoundEffects.playOnce(af);
+      SoundEffects.playOnce(other);
+      clock.mockReturnValue(5000 + HEARD_AS_ONE_MS - 1);
+      SoundEffects.playOnce(af);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(played()).toBe(2);
+
+      clock.mockReturnValue(5000 + HEARD_AS_ONE_MS);
+      SoundEffects.playOnce(af);
+      await vi.waitFor(() => expect(played()).toBe(3));
     });
 
     it('starts nothing with neither bytes nor a url', async () => {
