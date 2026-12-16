@@ -82,4 +82,21 @@ describe('TableFocusService', () => {
 
     expect(focused()).toEqual({ x: 120, y: 80 });
   });
+
+  it('glides to the middle of several pieces, as near as shows so many cells about them', () => {
+    lookAtTable(GridType.SQUARE);
+    const giant = standOn('', 300, 200);
+    giant.size = 2;
+
+    service.focusAround([standOn('', 100, 100), giant], 12);
+
+    expect(focused()).toEqual({ x: (125 + 350) / 2, y: (125 + 250) / 2 });
+    expect(TestBed.inject(SelectionSignalService).focusCoordinate()?.acrossPx).toBe(600);
+  });
+
+  it('stays where it is with nobody to glide to', () => {
+    lookAtTable(GridType.SQUARE);
+    service.focusAround([], 12);
+    expect(focused()).toBeNull();
+  });
 });

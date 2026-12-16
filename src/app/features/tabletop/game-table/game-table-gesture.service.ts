@@ -14,7 +14,7 @@ import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/se
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { clamp } from '@axe/core/util/clamp';
 import { isElementNode, isHtmlElement, isMouseEvent } from '@axe/core/util/dom-node';
-import { CAMERA_GLIDE_MS, easeOut } from '@axe/domain/tabletop/camera/camera-glide';
+import { CAMERA_GLIDE_MS, easeOut, standToSee } from '@axe/domain/tabletop/camera/camera-glide';
 import {
   facingAboutMiddle,
   ISOMETRIC_TILT_DEG,
@@ -75,8 +75,7 @@ export function zoomOutLimitZ(
   const usual = ZOOM_MIN_Z * zoomReachFor(gridSize);
   if (!layout) return usual;
   const across = Math.hypot(layout.boardWidth, layout.boardHeight) * WHOLE_BOARD_MARGIN;
-  const screen = Math.max(1, Math.min(layout.width, layout.height));
-  return Math.min(usual, TABLE_PERSPECTIVE_PX - (TABLE_PERSPECTIVE_PX * across) / screen);
+  return Math.min(usual, standToSee(across, layout));
 }
 
 /**

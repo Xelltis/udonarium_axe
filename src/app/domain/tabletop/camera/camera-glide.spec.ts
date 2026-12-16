@@ -1,4 +1,4 @@
-import { glideToCentre } from '@axe/domain/tabletop/camera/camera-glide';
+import { glideToCentre, standToSee } from '@axe/domain/tabletop/camera/camera-glide';
 import {
   DEFAULT_TABLE_CAMERA_VIEW,
   pageOfTablePoint,
@@ -58,5 +58,16 @@ describe('glideToCentre', () => {
 
     expect(landed.x).toBeCloseTo(middle.x, 3);
     expect(landed.y).toBeCloseTo(middle.y, 3);
+  });
+});
+
+describe('standToSee', () => {
+  it('stands just so far off that as much as was asked for fits across the shorter side', () => {
+    for (const layout of [LAYOUT, { ...LAYOUT, width: 390, height: 844 }]) {
+      const view = { ...DEFAULT_TABLE_CAMERA_VIEW, rotateX: 0, rotateZ: 0, positionZ: standToSee(900, layout) };
+      const scene = tableSceneMatrix(view, layout);
+      const [left, right] = [0, 900].map((x) => pageOfTablePoint(scene, x, 0, 0).x);
+      expect(right - left).toBeCloseTo(Math.min(layout.width, layout.height), 3);
+    }
   });
 });

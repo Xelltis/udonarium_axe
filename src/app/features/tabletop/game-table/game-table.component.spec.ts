@@ -29,6 +29,7 @@ import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { standToSee } from '@axe/domain/tabletop/camera/camera-glide';
 import { FilterType, GameTable } from '@axe/domain/tabletop/game-table';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -1253,6 +1254,27 @@ describe('GameTableComponent', () => {
       const atStart = camera.version();
       vi.advanceTimersByTime(16 * 4);
       expect(camera.version()).toBeGreaterThanOrEqual(atStart + 3);
+      vi.useRealTimers();
+    });
+
+    it('draws as near as was asked for, and keeps its distance where nothing was', () => {
+      vi.useFakeTimers({ toFake: [...FRAME_TIMERS] });
+      fixture.detectChanges();
+      const camera = TestBed.inject(TableCameraService);
+      const signals = TestBed.inject(SelectionSignalService);
+      vi.advanceTimersByTime(50);
+      const before = camera.view!.positionZ;
+
+      signals.focusToCoordinate(100, 100);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(500);
+      expect(camera.view!.positionZ).toBeCloseTo(before, 3);
+
+      const across = 3000;
+      signals.focusToCoordinate(100, 100, 0, across);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(500);
+      expect(camera.view!.positionZ).toBeCloseTo(standToSee(across, camera.layout!), 3);
       vi.useRealTimers();
     });
 

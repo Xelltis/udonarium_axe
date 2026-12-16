@@ -16,6 +16,8 @@ export interface TabletopCoordinate {
   y: number;
   /** How high above the floor the spot stands, in table px; the floor where not said. */
   z?: number;
+  /** How much of the table is to fit across the screen's shorter side, in table px; as it stands where not said. */
+  acrossPx?: number;
   timestamp: number;
 }
 
@@ -78,9 +80,12 @@ export class SelectionSignalService {
     this.highlightedObject.set({ identifier, timestamp: Date.now() });
   }
 
-  /** Asks the game table to glide its view over to a point on the table, standing `z` above the floor. */
-  focusToCoordinate(x: number, y: number, z = 0): void {
-    this.focusCoordinate.set({ x, y, z, timestamp: Date.now() });
+  /**
+   * Asks the game table to glide its view over to a point on the table, standing `z` above the floor,
+   * and as near or far as shows `acrossPx` of it across the screen's shorter side, where that is said.
+   */
+  focusToCoordinate(x: number, y: number, z = 0, acrossPx?: number): void {
+    this.focusCoordinate.set({ x, y, z, acrossPx, timestamp: Date.now() });
   }
 
   /** Asks the game table to drop whatever pointer gesture it is in the middle of. */

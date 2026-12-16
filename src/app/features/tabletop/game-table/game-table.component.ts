@@ -78,7 +78,7 @@ import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { observeSize } from '@axe/core/util/observe-size';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { glideToCentre } from '@axe/domain/tabletop/camera/camera-glide';
+import { glideToCentre, standToSee } from '@axe/domain/tabletop/camera/camera-glide';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { FilterType, GameTable } from '@axe/domain/tabletop/game-table';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
@@ -114,7 +114,10 @@ import {
 import { handCanvasPressesOn } from '@axe/features/tabletop/game-table/canvas-presses';
 import { firstTableView } from '@axe/features/tabletop/game-table/first-table-view';
 import { GameTableMenu } from '@axe/features/tabletop/game-table/game-table-context-menu';
-import { GameTableGestureService } from '@axe/features/tabletop/game-table/game-table-gesture.service';
+import {
+  GameTableGestureService,
+  mouseZoomInLimitZ,
+} from '@axe/features/tabletop/game-table/game-table-gesture.service';
 import { GameTableGridFaces } from '@axe/features/tabletop/game-table/game-table-grid-faces';
 import { TableDropPreviewComponent } from '@axe/features/tabletop/game-table/table-drop-preview/table-drop-preview.component';
 import { TableGridCanvas } from '@axe/features/tabletop/game-table/table-grid-canvas';
@@ -519,9 +522,13 @@ export class GameTableComponent {
         const view = this.tableCamera.view;
         const layout = this.tableCamera.layout;
         if (!view || !layout) return;
-        // Brought to the middle of the view as the camera stands, turned and tilted, and no nearer.
-        const moved = glideToCentre(view, layout, focus);
-        this.gestureService.glideBy(moved.x, moved.y, 0);
+        // Brought to the middle of the view as the camera stands, turned and tilted, and no nearer but where asked.
+        const positionZ =
+          focus.acrossPx === undefined
+            ? view.positionZ
+            : Math.min(standToSee(focus.acrossPx, layout), mouseZoomInLimitZ(this.currentTable.gridSize));
+        const moved = glideToCentre({ ...view, positionZ }, layout, focus);
+        this.gestureService.glideBy(moved.x, moved.y, positionZ - view.positionZ);
       }, GLIDE_DELAY_MS);
     });
   }
