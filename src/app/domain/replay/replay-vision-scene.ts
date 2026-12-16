@@ -23,7 +23,7 @@ import {
 import { SegmentIndexes } from '@axe/domain/tabletop/los/segment-index';
 import { rectangleSegments, type TallSegment } from '@axe/domain/tabletop/los/segments';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
-import { surfaceOf } from '@axe/domain/tabletop/table-surface';
+import { benchIdOf, standsInPlay } from '@axe/domain/tabletop/table-surface';
 import {
   computeOverlayPlan,
   eyeHeightPx,
@@ -748,7 +748,7 @@ export function isReplayCarriedAway(follower: ReplayObjectSnapshot, board: Repla
   const carrier = text(follower, 'followingCharacterIdentifier');
   if (carrier.length < 1) return false;
   const found = board.get(carrier);
-  return found !== undefined && !placedOnTable(found);
+  return found !== undefined && (!placedOnTable(found) || isBenched(found));
 }
 
 /** The users in the room as players just then, as the cursors of the recorded board name them. */
@@ -833,7 +833,7 @@ function lightsOf(
   }
 
   for (const character of board.ofKind(CHARACTER_ALIAS)) {
-    if (!placedOnTable(character) || !flag(character, 'lightEnabled')) continue;
+    if (!placedOnTable(character) || isBenched(character) || !flag(character, 'lightEnabled')) continue;
     lights.push(
       keptFor(lightsKept, character, [board.sheetOf(character.identifier), ground, table], () => {
         const centre = centreOffsetOf(character, gridSize, measure);
@@ -1012,14 +1012,22 @@ function shadowCastersOf(
 
 const castersKept = new WeakMap<ReplayObjectSnapshot, { against: readonly unknown[]; value: ShadowCaster | null }>();
 
-function locationOf(snapshot: ReplayObjectSnapshot): { x: number; y: number; name: string; surface: string } {
+function locationOf(snapshot: ReplayObjectSnapshot): {
+  x: number;
+  y: number;
+  name: string;
+  surface: string;
+  bench: string;
+} {
   const location = (syncValueOf(snapshot.syncData, 'location') ?? {}) as Record<string, unknown>;
   const surface = location['surface'];
+  const bench = location['bench'];
   return {
     x: toNumber(location['x']),
     y: toNumber(location['y']),
     name: String(location['name'] ?? ''),
     surface: typeof surface === 'string' ? surface : '',
+    bench: typeof bench === 'string' ? bench : '',
   };
 }
 
@@ -1031,6 +1039,11 @@ function placedOnTable(snapshot: ReplayObjectSnapshot): boolean {
   return locationOf(snapshot).name === TABLE_PLACE;
 }
 
+/** Whether a piece waits on a bench beside the table rather than standing on it (`benchIdOf`). */
+function isBenched(snapshot: ReplayObjectSnapshot): boolean {
+  return benchIdOf({ location: locationOf(snapshot) }) !== '';
+}
+
 /** Whether a piece belongs to the table in view: it is kept under that table, or under none. */
 function belongsTo(snapshot: ReplayObjectSnapshot, tableIdentifier: string, board: ReplayBoard): boolean {
   const parent = String(snapshot.syncData['parentIdentifier'] ?? '');
@@ -1038,10 +1051,10 @@ function belongsTo(snapshot: ReplayObjectSnapshot, tableIdentifier: string, boar
   return board.get(parent)?.aliasName !== TABLE_ALIAS;
 }
 
-/** Whether a piece is out on the table and on its floor, as the table reads a face (`surfaceOf`). */
+/** Whether a piece is out on the table and on its floor, as the table reads it (`standsInPlay`). */
 function onTable(snapshot: ReplayObjectSnapshot): boolean {
   const location = locationOf(snapshot);
-  return location.name === TABLE_PLACE && surfaceOf({ location }) === 'floor';
+  return location.name === TABLE_PLACE && standsInPlay({ location });
 }
 
 /** Reads a measure of a recorded piece: one its sheet keeps, as the size of a piece or of a block, or else one of its own. */

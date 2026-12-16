@@ -72,7 +72,7 @@ import { pieceStandPx } from '@axe/domain/tabletop/first-person/first-person-sta
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellIndexAt, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
-import { boardSurfaceOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { boardSurfaceOf, standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 import { murkShade } from '@axe/domain/tabletop/water/water-depth';
 import { currentSeenFrom, flowCellsPerSecond } from '@axe/domain/tabletop/water/water-flow';
 import { deepWaterColor, underwaterDeepColor } from '@axe/domain/tabletop/water/water-look';
@@ -536,7 +536,7 @@ export class FirstPersonViewComponent {
     for (const piece of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
       if (piece.identifier === viewer.identifier) continue;
       this.objectChange.versionOf(piece.identifier)();
-      if (!piece.isVisibleOnTable || surfaceOf(piece) !== 'floor' || boardSurfaceOf(piece) !== '') continue;
+      if (!piece.isVisibleOnTable || !standsInPlay(piece) || boardSurfaceOf(piece) !== '') continue;
       if (!this.vision.isTokenVisible(piece)) continue;
       // A part is drawn as its body alone.
       if (this.pieceLinks.bodyOf(piece)) continue;

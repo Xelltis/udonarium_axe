@@ -38,7 +38,7 @@ import { cellCenterOf, cellColRow, CellGrid, cellIndexOf } from '@axe/domain/tab
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
-import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { benchIdOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { sideOfPiece } from '@axe/domain/tabletop/zone/zone-sides';
 import { SwitchHandoutService } from '@axe/features/tabletop/board-switch/switch-handout.service';
 
@@ -102,7 +102,7 @@ export class SwitchTableActionsService {
     const presserSide = press.presser ? sideOf(press.presser) : null;
     const struck = this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((piece) => piece.location.name === 'table')
+      .filter((piece) => piece.location.name === 'table' && benchIdOf(piece) === '')
       .map((piece) => ({ piece, step: steps.get(pieceCellOf(grid, piece, grid.sizePx)) }))
       .filter(
         (found): found is { piece: GameCharacter; step: number } =>

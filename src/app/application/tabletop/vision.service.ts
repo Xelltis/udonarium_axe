@@ -18,7 +18,12 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { partyIdsOwnedBy } from '@axe/domain/party/party-membership';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CONCEALED_LOCATION, knowsOfOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import {
+  CONCEALED_LOCATION,
+  knowsOfOutOfSight,
+  waitsOutOfSight,
+} from '@axe/domain/tabletop/board-switch/concealed-place';
+import { isMastersBench } from '@axe/domain/tabletop/cast-place/cast-place';
 import type { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import {
@@ -50,7 +55,7 @@ import { SegmentIndexes } from '@axe/domain/tabletop/los/segment-index';
 import { groundHeightsOn } from '@axe/domain/tabletop/move/landing-height';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { brightestCleared, CoverLighting, terrainCoverOf, TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
@@ -89,6 +94,7 @@ import {
   type PictureUrlOf,
 } from '@axe/domain/tabletop/vision-scene-assembly';
 import { collectBlockingCells } from '@axe/domain/tabletop/vision-scene-standing';
+import type { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 const GEOMETRY_THROTTLE_MS = 40;
 
@@ -592,7 +598,7 @@ export class VisionService {
     if (!cells || !scene) return EMPTY_FOUND;
     const found = new Set<string>();
     for (const character of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
-      if (!character.isVisibleOnTable || surfaceOf(character) !== 'floor') continue;
+      if (!character.isVisibleOnTable || !standsInPlay(character)) continue;
       this.objectChange.versionOf(character.identifier)();
       const centre = pieceCentreOf(character, scene.gridSize);
       const cell = cellIndexAt(cells.grid, centre.x, centre.y);
@@ -1054,6 +1060,14 @@ export class VisionService {
   }
 
   /**
+   * Whether a board on the table is shown to this reader: every one, but for a bench only the master sees
+   * (`isMastersBench`), which the master looking at the table as a player would is not shown either.
+   */
+  isBoardShown(board: WhiteBoard): boolean {
+    return !isMastersBench(board) || this.viewer().isGameMaster;
+  }
+
+  /**
    * Whether this reader can see a piece through the dark and the fog.
    *
    * Always for the game master, for a piece of the reader's own or their party's, for a piece off
@@ -1064,6 +1078,7 @@ export class VisionService {
    */
   isTokenVisible(character: GameCharacter): boolean {
     const viewer = this.viewer();
+    if (waitsOutOfSight(character)) return viewer.isGameMaster;
     const judged = this.links.seenAs(character);
     return tokenVisibleTo(
       {

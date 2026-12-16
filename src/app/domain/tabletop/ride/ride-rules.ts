@@ -28,8 +28,8 @@ export interface PartPiece {
   readonly identifier: string;
   readonly ridingOn: string;
   readonly rideSeat: string;
-  /** Whether the piece is out on the table. */
-  readonly isVisibleOnTable: boolean;
+  /** Whether the piece is out on the table, or waits on a bench only the master sees. */
+  readonly isSetOut: boolean;
 }
 
 /**
@@ -56,7 +56,7 @@ export function standsAsBody<P extends PartPiece>(piece: P, find: (identifier: s
 function writtenBodyOf<P extends PartPiece>(piece: P, find: (identifier: string) => P | null): P | null {
   if (!isPartOf({ id: piece.identifier, ridingOn: piece.ridingOn, rideSeat: piece.rideSeat })) return null;
   const body = find(piece.ridingOn);
-  return body && body.isVisibleOnTable ? body : null;
+  return body && body.isSetOut ? body : null;
 }
 
 /** The seat as it is written down on the piece riding. */

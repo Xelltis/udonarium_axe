@@ -760,7 +760,7 @@ export class TablePiecesService {
     for (const board of this.tabletop.whiteBoards) {
       this.objectChange.versionOf(board.identifier)();
       const frame = this.surfaces.frameOf(board.identifier);
-      if (!frame) continue;
+      if (!frame || !this.vision.isBoardShown(board)) continue;
       sprites.push(
         ...whiteBoardSprites({
           id: board.identifier,

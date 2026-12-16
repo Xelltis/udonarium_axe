@@ -12,7 +12,7 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { effectiveSightRadiusPx } from '@axe/domain/tabletop/fog/sight-radius';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
-import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 import { EYE_HEIGHT_CELLS, eyeHeightPx } from '@axe/domain/tabletop/vision-scene';
 import { visionLobesOf } from '@axe/domain/tabletop/vision-shape';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
@@ -94,7 +94,7 @@ export class TableVisionVolumeOverlayComponent {
     for (const character of this.tabletopService.characters) {
       this.objectChange.versionOf(character.identifier)();
       if (!character.showVisionRange || !character.isVisibleOnTable) continue;
-      if (surfaceOf(character) !== 'floor') continue;
+      if (!standsInPlay(character)) continue;
       if (!this.visionService.isTokenVisible(character)) continue;
       const spec = character.visionSpec;
       const radiusPx = effectiveSightRadiusPx({

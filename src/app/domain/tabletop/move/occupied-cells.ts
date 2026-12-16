@@ -2,7 +2,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { cellPxOf, forEachCellCovered } from '@axe/domain/tabletop/move/move-grid';
-import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 
 /**
  * The ground the pieces already standing on the table take up.
@@ -21,7 +21,7 @@ export function occupiedCells(
 
   for (const character of characters) {
     if (character.identifier === exceptIdentifier) continue;
-    if (!character.isVisibleOnTable || surfaceOf(character) !== 'floor') continue;
+    if (!character.isVisibleOnTable || !standsInPlay(character)) continue;
     const span = Math.max(1, character.size) * cellPxOf(grid);
     const { x, y } = character.location;
     forEachCellCovered(grid, x, y, x + span - 1, y + span - 1, (cell) => bits.set(cell));

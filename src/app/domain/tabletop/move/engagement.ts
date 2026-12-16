@@ -5,7 +5,7 @@ import { cellColRow, cellCount, CellGrid, cellIndexOf } from '@axe/domain/tablet
 import { cellPxOf, forEachCellCovered } from '@axe/domain/tabletop/move/move-grid';
 import { forEachMoveNeighbour } from '@axe/domain/tabletop/move/move-neighbours';
 import { DEFAULT_HOSTILITY_BY, HostilityBy, isHostileTo } from '@axe/domain/tabletop/move/zone-of-control';
-import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 
 /**
  * A knot of pieces standing close enough to be at each other.
@@ -295,7 +295,7 @@ function standingOn(grid: CellGrid, characters: readonly GameCharacter[]): Stand
   if (grid.sizePx <= 0) return [];
   const standing: Standing[] = [];
   for (const piece of characters) {
-    if (!piece.isVisibleOnTable || surfaceOf(piece) !== 'floor') continue;
+    if (!piece.isVisibleOnTable || !standsInPlay(piece)) continue;
     const cells: number[] = [];
     const span = Math.max(1, piece.size) * cellPxOf(grid);
     const { x, y } = piece.location;

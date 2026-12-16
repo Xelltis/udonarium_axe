@@ -18,6 +18,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { pageOfTablePoint, tableEyeMatrix, TableRay, tableRayOfPage } from '@axe/domain/tabletop/camera/table-camera';
+import { castPlaceOf } from '@axe/domain/tabletop/cast-place/cast-place';
 import { FloorPicture, FloorPictureBox, floorPictureBoxOf } from '@axe/domain/tabletop/floor-picture';
 import { groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { ambiencePickTarget } from '@axe/domain/tabletop/pick/ambience-pick';
@@ -733,22 +734,25 @@ export class TablePickService {
 
   /**
    * The faces things are put on: the floor, the walls drawn with a picture, and every white board. A
-   * board laid flat lies over the floor, and of two laid in one place the later is drawn on top.
+   * board laid flat lies over the floor, and of two laid in one place the later is drawn on top. What is
+   * put on a place for characters stands on the floor under it, which reaches as far as the place does.
    */
   faceTargets(): PickTarget[] {
     return untracked(() => {
       const table = this.tabletop.currentTable;
       const faces: PickTarget[] = [];
-      const face = (id: string, order = 0) => {
+      const face = (id: string, order = 0, surface = id) => {
         const frame = this.surfaces.frameOf(id);
         const size = this.surfaces.sizeOf(id);
-        if (frame && size) faces.push(faceTarget(id, frame, size.width, size.height, order));
+        if (frame && size) faces.push({ ...faceTarget(id, frame, size.width, size.height, order), surface });
       };
       face('floor');
       for (const wall of tableWallSettings(table)) {
         if (wall.shown && this.images.getEmptyOr(wall.imageIdentifier).url) face(wall.surface);
       }
-      this.tabletop.whiteBoards.forEach((board, index) => face(board.identifier, index + 1));
+      this.tabletop.whiteBoards.forEach((board, index) =>
+        face(board.identifier, index + 1, castPlaceOf(board) ? 'floor' : board.identifier)
+      );
       return faces;
     });
   }

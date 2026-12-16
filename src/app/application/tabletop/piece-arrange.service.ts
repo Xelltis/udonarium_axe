@@ -23,7 +23,7 @@ import { blockedByTerrain } from '@axe/domain/tabletop/move/blocked-cells';
 import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
 import { occupiedCells } from '@axe/domain/tabletop/move/occupied-cells';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { surfaceOf } from '@axe/domain/tabletop/table-surface';
+import { standsInPlay } from '@axe/domain/tabletop/table-surface';
 import { normalizeFactionOrder, UNASSIGNED_SIDE } from '@axe/domain/tabletop/turn-side';
 
 /** What lining pieces up or shifting them apart did. */
@@ -229,7 +229,7 @@ export class PieceArrangeService {
 
   /** Whether this seat may move a piece: one on the table's floor, not locked in place, that it handles. */
   private mayMove(piece: GameCharacter): boolean {
-    if (!piece.isVisibleOnTable || surfaceOf(piece) !== 'floor' || isLockedInPlace(piece)) return false;
+    if (!piece.isVisibleOnTable || !standsInPlay(piece) || isLockedInPlace(piece)) return false;
     return this.permission.canHandle(piece);
   }
 
@@ -237,7 +237,7 @@ export class PieceArrangeService {
   private floorPieces(): GameCharacter[] {
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((piece) => piece.isVisibleOnTable && surfaceOf(piece) === 'floor');
+      .filter((piece) => piece.isVisibleOnTable && standsInPlay(piece));
   }
 
   private placesOnTable(): Map<string, PiecePlace> {

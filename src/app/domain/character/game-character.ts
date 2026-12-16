@@ -24,7 +24,7 @@ import {
   type DataElementRoleValue,
   DataElementType,
 } from '@axe/domain/data/data-element';
-import { knowsOfOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { knowsOfOutOfSight, waitsOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { mySightSeat } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
 import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
@@ -512,6 +512,14 @@ export class GameCharacter extends OwnedTabletopObject {
   /** The `buff` element in the piece's data that holds its buffs, or null when it has none yet. */
   get buffDataElement(): DataElement | null {
     return this.getElement('buff');
+  }
+
+  /**
+   * Whether the piece is set out, on the table or on a bench beside it, one only the master sees among
+   * them (`waitsOutOfSight`): what goes with it, as what it rides or holds and its parts, goes with it there.
+   */
+  get isSetOut(): boolean {
+    return this.isVisibleOnTable || waitsOutOfSight(this);
   }
 
   /**

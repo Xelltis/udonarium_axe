@@ -130,6 +130,7 @@ import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/strea
 import { SwitchApproachEventHandlerService } from '@axe/features/tabletop/board-switch/switch-approach-event-handler.service';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
 import { SwitchTimerEventHandlerService } from '@axe/features/tabletop/board-switch/switch-timer-event-handler.service';
+import { CastPlaceEventHandlerService } from '@axe/features/tabletop/cast-place/cast-place-event-handler.service';
 import { FogMemoryEventHandlerService } from '@axe/features/tabletop/fog-of-war/fog-memory-event-handler.service';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
 import { GroundBrushBandComponent } from '@axe/features/tabletop/ground-brush-band/ground-brush-band.component';
@@ -361,6 +362,7 @@ export class AppComponent {
     inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
     inject(SwitchApproachEventHandlerService);
+    inject(CastPlaceEventHandlerService);
     inject(SwitchTimerEventHandlerService);
     inject(TopDownLookEventHandlerService);
     inject(EffectChatEventHandlerService);

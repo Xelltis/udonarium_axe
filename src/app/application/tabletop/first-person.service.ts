@@ -54,7 +54,7 @@ import { moveNeighbourToward } from '@axe/domain/tabletop/move/move-neighbours';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { boardSurfaceOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { boardSurfaceOf, standsInPlay, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { SceneVisionSource } from '@axe/domain/tabletop/vision-scene';
@@ -557,7 +557,7 @@ export class FirstPersonService {
     this.objectChange.versionOf(identifier)();
     const piece = this.objectStore.get<GameCharacter>(identifier);
     if (!(piece instanceof GameCharacter)) return null;
-    if (!piece.isVisibleOnTable || surfaceOf(piece) !== 'floor') return null;
+    if (!piece.isVisibleOnTable || !standsInPlay(piece)) return null;
     if (table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return null;
     if (table.gridType !== GridType.NONE) {
       const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
@@ -628,7 +628,7 @@ export class FirstPersonService {
     if (rules.piecesShareCells) return [];
     const others: CellPoint[] = [];
     for (const other of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
-      if (other.identifier === piece.identifier || !other.isVisibleOnTable || surfaceOf(other) !== 'floor') continue;
+      if (other.identifier === piece.identifier || !other.isVisibleOnTable || !standsInPlay(other)) continue;
       if (!this.vision.isTokenVisible(other)) continue;
       others.push(pieceCentreOf(other, table.gridSize));
     }

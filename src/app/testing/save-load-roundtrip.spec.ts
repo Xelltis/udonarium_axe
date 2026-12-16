@@ -494,6 +494,28 @@ describe('save and load round trip', () => {
       }
     });
 
+    it('brings a piece waiting on a bench back waiting on it, and one out of sight there still out of sight', () => {
+      const { bench } = tableWithBench();
+      goblin(0, 'a').location = { name: 'table', x: 50, y: 800, bench: bench.identifier };
+      goblin(0, 'b').location = { name: 'concealed', x: 100, y: 800, bench: bench.identifier };
+
+      loadRoom(saved());
+
+      const named = piecesByKey(store.getObjects<GameCharacter>(GameCharacter));
+      expect(named.get('a')!.location).toEqual({ name: 'table', x: 50, y: 800, bench: bench.identifier });
+      expect(named.get('b')!.location).toEqual({ name: 'concealed', x: 100, y: 800, bench: bench.identifier });
+    });
+
+    it('reads a piece saved before there were benches as waiting on none', () => {
+      goblin(50, 'a');
+      const older = saved();
+      expect(older).not.toContain('bench');
+
+      loadRoom(older);
+
+      expect(store.getObjects<GameCharacter>(GameCharacter)[0].location).toEqual({ name: 'table', x: 50, y: 0 });
+    });
+
     it('names three goblins of one name apart after the room is read back', () => {
       goblin(0, 'first');
       goblin(50, 'second');

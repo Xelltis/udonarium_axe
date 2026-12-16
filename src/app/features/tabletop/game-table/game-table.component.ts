@@ -769,7 +769,7 @@ export class GameTableComponent {
   });
   readonly whiteBoards = computed(() => {
     this.objectChangeService.collectionOf('white-board')();
-    return this.tabletopService.whiteBoards;
+    return this.tabletopService.whiteBoards.filter((board) => this.visionService.isBoardShown(board));
   });
   readonly terrains = computed(() => {
     this.objectChangeService.collectionOf('terrain')();

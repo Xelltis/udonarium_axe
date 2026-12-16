@@ -26,6 +26,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
@@ -168,6 +169,7 @@ export class GameCharacterComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly engagementZones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
+  private readonly castPlaces = inject(CastPlaceService);
   private readonly multiMovable = inject(MultiMovableService);
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
@@ -988,6 +990,7 @@ export class GameCharacterComponent {
     moveRange: this.moveRangeService,
     triggers: this.triggerFire,
     links: this.links,
+    castPlaces: this.castPlaces,
     multiMovable: this.multiMovable,
     snackbar: this.snackbar,
     names: this.names,

@@ -1,3 +1,5 @@
+import { pointOffStage } from '@axe/domain/tabletop/cast-place/stage-ground';
+
 /** A piece waiting on a bench: how many cells across it is, and where its corner is on the bench, in pixels. */
 export interface BenchedPiece {
   readonly id: string;
@@ -36,24 +38,31 @@ const MOST_PASSES = 6;
  *
  * They go in the order they stand in, by row and then along it, so a piece put down between two others
  * is taken in between them and a gap one left is closed. Laid out again where they were put, they stay
- * where they are.
+ * where they are. Those in `staying`, as whoever lays them out may not move, keep the cells they are in,
+ * and the rest go round them.
  */
-export function benchLayout(pieces: readonly BenchedPiece[], widthCells: number, cellPx: number): BenchLayout {
-  if (!(cellPx > 0) || pieces.length < 1) return { spots: [], rows: 0 };
+export function benchLayout(
+  pieces: readonly BenchedPiece[],
+  widthCells: number,
+  cellPx: number,
+  staying: readonly BenchedPiece[] = []
+): BenchLayout {
+  if (!(cellPx > 0)) return { spots: [], rows: 0 };
   const width = Math.max(1, Math.floor(widthCells));
+  const held = staying.map((piece) => seatHeldBy(piece, cellPx));
   let order = inRowOrder(pieces.map((piece) => ({ piece, ...cellOf(piece, cellPx) })));
-  let seats = seated(order, width);
+  let seats = seated(order, width, held);
   for (let pass = 1; pass < MOST_PASSES; pass++) {
     const next = inRowOrder(seats);
     if (next.every((piece, index) => piece === order[index])) break;
     order = next;
-    seats = seated(order, width);
+    seats = seated(order, width, held);
   }
   const spots = seats.map(({ piece, col, row }) => {
     const middling = ((cellsAcross(piece) - Math.max(0, piece.size)) * cellPx) / 2;
     return { id: piece.id, x: col * cellPx + middling, y: row * cellPx + middling };
   });
-  return { spots, rows: Math.max(...seats.map(({ piece, row }) => row + cellsAcross(piece))) };
+  return { spots, rows: Math.max(0, ...[...held, ...seats].map(({ piece, row }) => row + cellsAcross(piece))) };
 }
 
 /** How many cells a piece takes across and down, one at the least. */
@@ -67,12 +76,18 @@ function cellOf(piece: BenchedPiece, cellPx: number): { col: number; row: number
   return { col: (piece.x - middling) / cellPx, row: Math.max(0, Math.round((piece.y - middling) / cellPx)) };
 }
 
+/** The seat of a piece that stays where it is, the cell nearest it. */
+function seatHeldBy(piece: BenchedPiece, cellPx: number): Seat {
+  const { col, row } = cellOf(piece, cellPx);
+  return { piece, col: Math.max(0, Math.round(col)), row };
+}
+
 function inRowOrder(seats: readonly Seat[]): BenchedPiece[] {
   return [...seats].sort((a, b) => a.row - b.row || a.col - b.col).map(({ piece }) => piece);
 }
 
-function seated(pieces: readonly BenchedPiece[], width: number): Seat[] {
-  const taken = new Set<string>();
+function seated(pieces: readonly BenchedPiece[], width: number, held: readonly Seat[]): Seat[] {
+  const taken = new Set(held.flatMap(({ piece, col, row }) => coveredBy(col, row, cellsAcross(piece))));
   return pieces.map((piece) => {
     const cells = cellsAcross(piece);
     const lastCol = Math.max(0, width - cells);
@@ -119,4 +134,59 @@ export function deepenedBench(
     x: bench.location.x + shallower * Math.sin(turn),
     y: bench.location.y + shallower * (1 - Math.cos(turn)),
   };
+}
+
+/** A bench as which others stand behind it is read: how large it is, how it is turned and where its corner is kept. */
+export interface BenchGround {
+  readonly identifier: string;
+  readonly width: number;
+  readonly height: number;
+  readonly rotate: number;
+  readonly location: { readonly x: number; readonly y: number };
+}
+
+/** How far behind a bench, in cells, another is taken to have been set out behind it. */
+const CLOSE_BEHIND = 1.5;
+
+/**
+ * The benches standing close behind a bench, away from the table, and those close behind them in turn,
+ * so that they can be moved along as it deepens over them or draws back from them: those turned as it is
+ * whose first row starts within a cell and a half of where its last one ends, and which lie behind some of it.
+ */
+export function benchesBehind<B extends BenchGround>(bench: BenchGround, others: readonly B[], cellPx: number): B[] {
+  const behind: B[] = [];
+  const followed = new Set([bench.identifier]);
+  const queue: BenchGround[] = [bench];
+  for (let front = queue.shift(); front; front = queue.shift()) {
+    for (const other of others) {
+      if (followed.has(other.identifier) || !isCloseBehind(front, other, cellPx)) continue;
+      followed.add(other.identifier);
+      behind.push(other);
+      queue.push(other);
+    }
+  }
+  return behind;
+}
+
+function isCloseBehind(front: BenchGround, other: BenchGround, cellPx: number): boolean {
+  if ((other.rotate - front.rotate) % 360 !== 0) return false;
+  const turn = (front.rotate * Math.PI) / 180;
+  const first = cornerOf(front, cellPx);
+  const second = cornerOf(other, cellPx);
+  const [dx, dy] = [second.x - first.x, second.y - first.y];
+  const across = dx * Math.cos(turn) + dy * Math.sin(turn);
+  const down = dy * Math.cos(turn) - dx * Math.sin(turn);
+  const gap = down - front.height * cellPx;
+  return (
+    gap > -cellPx / 2 &&
+    gap <= CLOSE_BEHIND * cellPx &&
+    across < front.width * cellPx &&
+    across + other.width * cellPx > 0
+  );
+}
+
+/** Where the first row of a bench starts on the floor, which is not where its corner is kept once it is turned. */
+function cornerOf(bench: BenchGround, cellPx: number): { x: number; y: number } {
+  const { width, height, rotate, location } = bench;
+  return pointOffStage({ width, height, rotate, posZ: 0, location }, { x: 0, y: 0 }, cellPx);
 }

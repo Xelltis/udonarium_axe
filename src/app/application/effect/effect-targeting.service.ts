@@ -17,6 +17,7 @@ import { effectAreaTargets } from '@axe/domain/effect/effect-area';
 import { EffectCast } from '@axe/domain/effect/effect-cast';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { effectPickOrder, toggleEffectPick } from '@axe/domain/effect/effect-target-picks';
+import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 
 /** No piece picked. */
 const NO_PICKS: ReadonlyMap<string, number> = new Map();
@@ -502,8 +503,8 @@ export class EffectTargetingService {
    * Takes everything within the radius of the centre piece, nearest first, each piece read where it
    * puts what is laid on the table for it (see `PiecePlaceService.floorPlaceOf`), a piece on a wall
    * or a board on the floor under its feet. A piece in an engagement zone stands at the zone's centre
-   * for this, so a zone the area reaches is reached whole; a piece taken out of the fight is never
-   * reached, and neither is the caster of an effect that needs somebody else.
+   * for this, so a zone the area reaches is reached whole; a piece waiting on a bench or taken out of the
+   * fight is never reached, and neither is the caster of an effect that needs somebody else.
    */
   private areaPicks(preset: EffectPreset, center: GameCharacter): string[] {
     const gridSize = this.tabletopService.gridSize();
@@ -512,7 +513,10 @@ export class EffectTargetingService {
     const candidates = this.tabletopService.characters
       .filter(
         (character) =>
-          character.isVisibleOnTable && character.offField !== '1' && !this.isCasterKeptOut(character.identifier)
+          character.isVisibleOnTable &&
+          benchIdOf(character) === '' &&
+          character.offField !== '1' &&
+          !this.isCasterKeptOut(character.identifier)
       )
       .map((character) => ({
         identifier: character.identifier,

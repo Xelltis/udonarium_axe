@@ -51,7 +51,7 @@ export class PartySetOutService {
   movingWith(carriers: readonly GameCharacter[], members: readonly GameCharacter[]): Set<GameCharacter> {
     const moving = new Set<GameCharacter>([...carriers, ...members]);
     for (const piece of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
-      if (!piece.isVisibleOnTable || moving.has(piece)) continue;
+      if (!piece.isSetOut || moving.has(piece)) continue;
       if (carriers.includes(this.links.anchorOf(piece))) moving.add(piece);
     }
     return moving;

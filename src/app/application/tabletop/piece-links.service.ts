@@ -7,6 +7,7 @@ import { BondedPiece, bondGroupOf, boundBelow, boundTo } from '@axe/domain/table
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { isPartOf, partBodyOf, standsAsBody } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { benchIdOf, locationOnBench } from '@axe/domain/tabletop/tabletop-object';
 
 /**
  * How the pieces on the table are bound together: one holding on to another, one riding another,
@@ -27,21 +28,21 @@ export class PieceLinksService {
   holderOf(piece: GameCharacter): GameCharacter | null {
     if (piece.grabbedBy === '') return null;
     const holder = this.objectStore.get<GameCharacter>(piece.grabbedBy);
-    return holder instanceof GameCharacter && holder.isVisibleOnTable && holder.offField !== '1' ? holder : null;
+    return holder instanceof GameCharacter && holder.isSetOut && holder.offField !== '1' ? holder : null;
   }
 
   /** The pieces on the table this one holds on to. */
   captivesOf(piece: GameCharacter): GameCharacter[] {
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((one) => one.grabbedBy === piece.identifier && one.isVisibleOnTable);
+      .filter((one) => one.grabbedBy === piece.identifier && one.isSetOut);
   }
 
   /** The mount a piece rides, where it is on the table and still a mount; null otherwise. */
   mountOf(piece: GameCharacter): GameCharacter | null {
     if (piece.ridingOn === '' || piece.ridingOn === piece.identifier || writtenAsPart(piece)) return null;
     const mount = this.objectStore.get<GameCharacter>(piece.ridingOn);
-    return mount instanceof GameCharacter && mount.isVisibleOnTable && mount.mountable === '1' ? mount : null;
+    return mount instanceof GameCharacter && mount.isSetOut && mount.mountable === '1' ? mount : null;
   }
 
   /**
@@ -77,7 +78,7 @@ export class PieceLinksService {
   partsOf(body: GameCharacter): GameCharacter[] {
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((piece) => piece !== body && piece.isVisibleOnTable && this.bodyOf(piece) === body);
+      .filter((piece) => piece !== body && piece.isSetOut && this.bodyOf(piece) === body);
   }
 
   /**
@@ -93,7 +94,7 @@ export class PieceLinksService {
       for (const piece of pieces) this.objectChange.versionOf(piece.identifier)();
       const byBody = new Map<string, GameCharacter[]>();
       for (const piece of pieces) {
-        if (!piece.isVisibleOnTable) continue;
+        if (!piece.isSetOut) continue;
         const body = this.bodyOf(piece);
         if (!body || body === piece) continue;
         const parts = byBody.get(body.identifier);
@@ -134,7 +135,7 @@ export class PieceLinksService {
   withPartners(pieces: readonly GameCharacter[]): GameCharacter[] {
     const onTable = this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((piece) => piece.isVisibleOnTable && piece.offField !== '1');
+      .filter((piece) => piece.isSetOut && piece.offField !== '1');
     const bonded = onTable.map((piece) => this.bondOf(piece));
     const byId = new Map(onTable.map((piece) => [piece.identifier, piece]));
     const group = new Map(pieces.map((piece) => [piece.identifier, piece]));
@@ -156,7 +157,7 @@ export class PieceLinksService {
     const counted = new Set(
       this.objectStore
         .getObjects<GameCharacter>(GameCharacter)
-        .filter((one) => one.isVisibleOnTable)
+        .filter((one) => one.isSetOut)
         .map((one) => one.identifier)
     );
     const seen = new Set<string>();
@@ -195,7 +196,7 @@ export class PieceLinksService {
   boundHolderOf(piece: GameCharacter): GameCharacter | null {
     if (piece.grabbedBy === '' || piece.grabbedBy === piece.identifier) return null;
     const holder = this.objectStore.get<GameCharacter>(piece.grabbedBy);
-    return holder instanceof GameCharacter && holder.isVisibleOnTable ? holder : null;
+    return holder instanceof GameCharacter && holder.isSetOut ? holder : null;
   }
 
   /**
@@ -226,6 +227,7 @@ export class PieceLinksService {
       for (const piece of chain) {
         if (piece === carrier || piece.heldFast !== '1') continue;
         this.standAt(piece, carrier, cellPx);
+        bringOntoBenchOf(piece, carrier);
         if (piece.location.surface !== carrier.location.surface) {
           piece.location = { ...piece.location, surface: carrier.location.surface };
         }
@@ -247,11 +249,12 @@ export class PieceLinksService {
    * Brings along what goes where each of several pieces goes, as {@link carryBound} does for one,
    * the bonds of the room read once for them all and every move told together. Answers the pieces
    * brought along. Stood by the cells of the table in view, or `cellPx` across where given, as for a
-   * table not yet looked at.
+   * table not yet looked at. What goes with a piece waits on the bench it waits on, and is off it as it
+   * is.
    */
   carryBoundAll(anchors: readonly GameCharacter[], cellPx?: number): GameCharacter[] {
     if (anchors.length < 1) return [];
-    const onTable = this.objectStore.getObjects<GameCharacter>(GameCharacter).filter((piece) => piece.isVisibleOnTable);
+    const onTable = this.objectStore.getObjects<GameCharacter>(GameCharacter).filter((piece) => piece.isSetOut);
     const bonds = onTable.map((piece) => this.bondOf(piece));
     const carried = new Set<GameCharacter>();
     GameObject.batch(() => {
@@ -260,6 +263,7 @@ export class PieceLinksService {
         for (const piece of onTable) {
           if (!below.has(piece.identifier) || piece.heldFast === '1') continue;
           this.standAt(piece, anchor, cellPx);
+          bringOntoBenchOf(piece, anchor);
           piece.update();
           carried.add(piece);
         }
@@ -284,6 +288,13 @@ export class PieceLinksService {
     const found = this.objectStore.get(identifier);
     return found instanceof GameCharacter ? found : null;
   }
+}
+
+/** Has a piece wait on the bench the one it goes with waits on, seen by whom that one is, or be off it with it. */
+function bringOntoBenchOf(piece: GameCharacter, anchor: GameCharacter): void {
+  const bench = benchIdOf(anchor);
+  if (benchIdOf(piece) === bench && (bench === '' || piece.location.name === anchor.location.name)) return;
+  piece.location = locationOnBench({ ...piece.location, name: anchor.location.name }, bench);
 }
 
 /** Whether a piece is written down as a part of another; see `isPartOf`. */

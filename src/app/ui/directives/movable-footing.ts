@@ -14,7 +14,7 @@ import {
 } from '@axe/domain/tabletop/contact-support';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { clearRunAlong, MoveBlock } from '@axe/domain/tabletop/move/blocked-path';
-import { surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { benchIdOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import {
   buildClimbBlocks,
   buildContactProbe,
@@ -149,7 +149,8 @@ export class MovableFooting {
    * terrain is being built rather than moved. The master is building either way.
    */
   walksTheTable(): boolean {
-    return this.from.place.piece instanceof GameCharacter && !this.from.rolePermission.isGameMaster();
+    const piece = this.from.place.piece;
+    return piece instanceof GameCharacter && benchIdOf(piece) === '' && !this.from.rolePermission.isGameMaster();
   }
 
   /** Holds the piece at the near face of anything it may not walk over. */

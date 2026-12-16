@@ -41,7 +41,7 @@ import { inTheWayOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { RoomRules } from '@axe/domain/tabletop/room-rules';
 import { moveCostsOn, TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { characterSceneKey } from '@axe/domain/tabletop/vision-scene-assembly';
 import { metresPerCell } from '@axe/domain/tabletop/zone/zone-queries';
@@ -511,7 +511,7 @@ export class MoveRangeService {
     const rules = this.roomRules.rulesFor(table);
     if (!rules.moveRangeEnabled) return null;
     if (table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return null;
-    if (surfaceOf(character) !== 'floor') return null;
+    if (!standsInPlay(character)) return null;
 
     const walk = exactMoveCellsOf(character, rules.moveRangeElementNames, rules.cellDistance, rules.cellDistanceUnit);
     if (walk === null || walk <= 0) return null;

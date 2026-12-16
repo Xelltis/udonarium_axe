@@ -29,6 +29,7 @@ import type { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 function table(identifier: string, overrides: Record<string, unknown> = {}): ReplayObjectSnapshot {
   return {
@@ -428,6 +429,23 @@ describe('built from real pieces', () => {
       expect(drawn()).toEqual([]);
       body.stealth = '';
       expect(drawn().sort()).toEqual([arm.identifier, body.identifier].sort());
+    });
+
+    it('draws a real piece on a bench of the table in view alone, and for nobody on one only the master sees', () => {
+      const waits = onTable(GameCharacter.create('guard', 1, 'img-guard'));
+      const drawnOn = (held: GameTable, name = 'table') => {
+        const bench = keep(WhiteBoard.create('bench', 6, 1, 0.2));
+        bench.place = 'bench';
+        held.appendChild(bench);
+        waits.location = { name, x: 50, y: 50, bench: bench.identifier };
+        return buildReplayBoardScene(snapshotStore(waits), guest)!.pieces.map((one) => one.identifier);
+      };
+      const another = keep(new GameTable('board-view-another'));
+      ObjectStore.instance.add(another, false);
+
+      expect(drawnOn(table)).toEqual([waits.identifier]);
+      expect(drawnOn(another)).toEqual([]);
+      expect(drawnOn(table, 'concealed')).toEqual([]);
     });
 
     it('leaves a real block of glass off the board a guest sees, and draws it for the game master', () => {

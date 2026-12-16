@@ -10,6 +10,12 @@ export interface TabletopLocation {
   y: number;
   /** One of the table's own faces, or the identifier of a board standing on it. */
   surface?: string;
+  /**
+   * The bench a piece waits on (`castPlaceOf`), by the identifier of its board, for one standing on the
+   * floor on the ground the bench marks out; absent for anything else. Kept with the place so that a
+   * piece leaves the bench in the same write that moves it off.
+   */
+  bench?: string;
 }
 
 export type TableSurface = 'floor' | 'north-wall' | 'east-wall' | 'south-wall' | 'west-wall';
@@ -55,6 +61,33 @@ export function isOffTheFloor(object: { location: { surface?: string } }): boole
 export function surfaceOf(object: { location: { surface?: string } }): TableSurface {
   const surface = namedSurface(object) as TableSurface;
   return TABLE_SURFACES.includes(surface) ? surface : 'floor';
+}
+
+/** The bench a thing waits on, by the identifier of its board, or nothing for one that waits on none. */
+export function benchIdOf(object: { location: { bench?: string } }): string {
+  const bench = object.location.bench ?? '';
+  return NOT_A_SURFACE.has(bench) ? '' : bench;
+}
+
+/**
+ * A place with the bench a piece waits on written into it, or with none where `bench` is empty, the piece
+ * standing on the floor.
+ */
+export function locationOnBench(
+  location: { readonly name: string; readonly x: number; readonly y: number },
+  bench: string
+): TabletopLocation {
+  const { name, x, y } = location;
+  return bench === '' ? { name, x, y } : { name, x, y, bench };
+}
+
+/**
+ * Whether a thing stands on the floor to be played with: not on a wall, nor waiting on a bench beside the
+ * table, which is ground no move, light, eye or fight on the table reaches. One on a board is read as
+ * standing on the floor, as {@link surfaceOf} reads it.
+ */
+export function standsInPlay(object: { location: { surface?: string; bench?: string } }): boolean {
+  return surfaceOf(object) === 'floor' && benchIdOf(object) === '';
 }
 
 /**

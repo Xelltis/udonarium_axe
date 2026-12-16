@@ -45,6 +45,7 @@ import {
   writtenSeat,
 } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { standsInPlay } from '@axe/domain/tabletop/table-surface';
 import { metresPerCell } from '@axe/domain/tabletop/zone/zone-queries';
 
 /** Why a piece lying where it fell may not get up just now: it fell in its own turn, which is not over. */
@@ -148,10 +149,7 @@ export class RideService {
       .getObjects<GameCharacter>(GameCharacter)
       .filter(
         (piece) =>
-          piece.ridingOn === mount.identifier &&
-          piece.isVisibleOnTable &&
-          piece !== mount &&
-          seatOf(piece.rideSeat) !== 'part'
+          piece.ridingOn === mount.identifier && piece.isSetOut && piece !== mount && seatOf(piece.rideSeat) !== 'part'
       );
   }
 
@@ -615,18 +613,18 @@ export class RideService {
    * The mounts a piece stands on, with the seats free on each and why it may not take each. A piece
    * down, held where it stands or lying where it fell, or on a mount down, lying where it fell or
    * held, is shown the seats it may not take; one lying where it fell may take a seat once it gets
-   * up. A mount, a piece out of the fight, and a mount out of the fight or riding another, are shown
-   * none.
+   * up. A mount, a piece out of the fight or waiting on a bench, and a mount out of the fight or riding
+   * another, are shown none.
    */
   private offersFor(piece: GameCharacter): RideOffer[] {
-    if (!piece.isVisibleOnTable || piece.offField === '1' || piece.mountable === '1') return [];
+    if (!piece.isVisibleOnTable || piece.offField === '1' || piece.mountable === '1' || !standsInPlay(piece)) return [];
     if (this.links.bodyOf(piece)) return [];
     if (this.aboard(piece).length > 0) return [];
     const own = this.stateRefusal(piece);
     const getsUpFirst = own === 'prone' && this.proneRefusal(piece) === null;
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((mount) => mount !== piece && mount.mountable === '1' && mount.isVisibleOnTable)
+      .filter((mount) => mount !== piece && mount.mountable === '1' && mount.isVisibleOnTable && standsInPlay(mount))
       .filter((mount) => mount.offField !== '1' && !this.mountOf(mount))
       .filter((mount) => this.isOn(piece, mount))
       .map((mount) => {

@@ -1,4 +1,9 @@
-import { type BenchedPiece, benchLayout, deepenedBench } from '@axe/domain/tabletop/cast-place/bench-layout';
+import {
+  type BenchedPiece,
+  benchesBehind,
+  benchLayout,
+  deepenedBench,
+} from '@axe/domain/tabletop/cast-place/bench-layout';
 import { whiteBoardFrame } from '@axe/domain/tabletop/white-board-frame';
 
 const CELL = 50;
@@ -61,6 +66,28 @@ describe('benchLayout()', () => {
     }
   });
 
+  it('goes round those who stay where they are, and counts the rows they stand in', () => {
+    const staying = [at('held', 1, 0), at('giant', 0, 2, 2)];
+    const { spots, rows } = benchLayout([at('a', 0, 0), at('b', 2, 0), at('c', 0, 1)], 3, CELL, staying);
+
+    expect(spots.map(({ id, x, y }) => [id, x / CELL, y / CELL])).toEqual([
+      ['a', 0, 0],
+      ['b', 2, 0],
+      ['c', 0, 1],
+    ]);
+    expect(rows).toBe(4);
+    expect(benchLayout([], 3, CELL, staying).rows).toBe(4);
+  });
+
+  it('leaves the rest where they are, laid out again round those who stay', () => {
+    const staying = [at('held', 2, 0, 2)];
+    const pieces = [1, 2, 1, 3, 1, 1].map((size, index) => at(`p${index}`, index % 4, index >> 2, size));
+    const first = benchLayout(pieces, 5, CELL, staying).spots;
+    const settled = pieces.map((piece) => ({ ...piece, ...first.find((spot) => spot.id === piece.id)! }));
+
+    expect(byId(benchLayout(settled, 5, CELL, staying).spots)).toEqual(byId(first));
+  });
+
   it('stands nobody on a table whose cells have no size', () => {
     expect(benchLayout([at('a', 0, 0)], 4, 0).spots).toEqual([]);
   });
@@ -79,6 +106,34 @@ describe('deepenedBench()', () => {
       expect(after.v.x).toBeCloseTo(before.v.x);
       expect(after.v.y).toBeCloseTo(before.v.y);
     }
+  });
+});
+
+describe('benchesBehind()', () => {
+  function bench(identifier: string, col: number, row: number, height = 1, rotate = 0) {
+    return { identifier, width: 6, height, rotate, location: { x: col * CELL, y: row * CELL } };
+  }
+
+  it('finds the bench a cell behind one, and the one behind that', () => {
+    const others = [bench('second', 0, 12), bench('third', 2, 14, 2), bench('far', 0, 19)];
+
+    expect(benchesBehind(bench('first', 0, 10), others, CELL).map((one) => one.identifier)).toEqual([
+      'second',
+      'third',
+    ]);
+  });
+
+  it('leaves alone one before it, beside it or turned another way', () => {
+    const others = [bench('before', 0, 8), bench('beside', 7, 12), bench('turned', 0, 12, 1, 90)];
+
+    expect(benchesBehind(bench('first', 0, 10), others, CELL)).toEqual([]);
+  });
+
+  it('reads behind as the bench is turned', () => {
+    const first = bench('first', 0, 10, 1, 180);
+    const behind = bench('above', 0, 8, 1, 180);
+
+    expect(benchesBehind(first, [behind, bench('below', 0, 12, 1, 180)], CELL)).toEqual([behind]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { isTableWithheld } from '@axe/domain/peer/withheld-table';
+import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 
 /**
  * Where a piece, a note or a die put out of sight by the master is kept.
@@ -26,6 +27,16 @@ export function isPutOutOfSight(object: {
   return (
     typeof parent === 'object' && parent !== null && 'aliasName' in parent && parent.aliasName === BOARD_STASH_ALIAS
   );
+}
+
+/**
+ * Whether a piece is out of sight for waiting on a bench only the master sees, rather than for having been
+ * put out of sight by hand: the master has it on the table as any other piece, and nobody else has it.
+ */
+export function waitsOutOfSight(piece: {
+  readonly location: { readonly name: string; readonly bench?: string };
+}): boolean {
+  return piece.location.name === CONCEALED_LOCATION && benchIdOf(piece) !== '';
 }
 
 /** Something that may be put out of sight, or held in something that is, read from the names alone. */

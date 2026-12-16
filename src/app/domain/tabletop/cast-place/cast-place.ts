@@ -15,7 +15,7 @@ export type CastBoard = Pick<WhiteBoard, 'identifier' | 'place' | 'benchTakes' |
 
 /** A piece as a place for characters asks about it: where it is, and whether it is a player's. */
 export interface CastPiece {
-  readonly location: { readonly name: string; readonly surface?: string };
+  readonly location: { readonly name: string; readonly surface?: string; readonly bench?: string };
   readonly isNpc: boolean;
 }
 
@@ -73,7 +73,7 @@ export function benchFor(piece: Pick<CastPiece, 'isNpc'>, boards: readonly CastB
 
 /** What is read of the table to say where a piece stands among the places set out for characters. */
 export interface CastGround<B extends CastBoard> {
-  /** The board a piece stands on; null for one on the floor, on a wall or on a board no longer there. */
+  /** The board a piece stands or waits on; null for one on the floor, on a wall or on a board no longer there. */
   boardOf(piece: CastPiece): B | null;
   /** Whether a piece on the floor stands on the ground a stage marks out. */
   isOnStage(piece: CastPiece, stage: B): boolean;
