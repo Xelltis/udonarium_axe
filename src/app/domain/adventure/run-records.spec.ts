@@ -1,0 +1,75 @@
+import {
+  DEFAULT_RUN_OPTIONS,
+  MOST_RUN_TRAPS,
+  readFightersKept,
+  readMarks,
+  readPiecesAway,
+  readRunBands,
+  readRunClaim,
+  readRunFight,
+  readRunGrade,
+  readRunOptions,
+  RUN_ROOMS,
+  writeRunClaim,
+} from '@axe/domain/adventure/run-records';
+import { describe, expect, it } from 'vitest';
+
+describe('what a dungeon run keeps as text', () => {
+  const NOTHING: readonly unknown[] = ['', '{', 'null', '3', '"text"', undefined, null, 7];
+
+  it('takes text that is missing or cannot be read for nothing at all', () => {
+    for (const raw of NOTHING) {
+      expect(readRunOptions(raw)).toEqual(DEFAULT_RUN_OPTIONS);
+      expect(readMarks(raw)).toEqual([]);
+      expect(readRunBands(raw)).toEqual([]);
+      expect(readRunFight(raw)).toBeNull();
+      expect(readFightersKept(raw)).toEqual({});
+      expect(readPiecesAway(raw)).toEqual([]);
+      expect(readRunClaim(raw)).toBeNull();
+      expect(readRunGrade(raw)).toBe('moderate');
+    }
+  });
+
+  it('reads back what was chosen, keeps the numbers within bounds, and takes the rest as it comes', () => {
+    const chosen = { ...DEFAULT_RUN_OPTIONS, masterExplores: false, rooms: 12, treasure: 'much', pace: 'instant' };
+    expect(readRunOptions(JSON.stringify(chosen))).toEqual(chosen);
+    expect(readRunOptions('{"rooms":99,"traps":99}')).toMatchObject({ rooms: RUN_ROOMS.most, traps: MOST_RUN_TRAPS });
+    expect(readRunOptions('{"rooms":1,"traps":-4}')).toMatchObject({ rooms: RUN_ROOMS.least, traps: 0 });
+    expect(readRunOptions('{"rooms":"","traps":null,"pace":"later","surprise":""}')).toEqual(DEFAULT_RUN_OPTIONS);
+    expect(readRunGrade('high')).toBe('high');
+  });
+
+  it('reads the bands, leaving out one with no name or nobody in it', () => {
+    const band = { id: 'a', room: 3, mood: 'patrol', boss: true, pieces: ['x', 'y'], roused: true };
+    const raw = JSON.stringify([band, { id: 'b', pieces: [] }, { pieces: ['z'] }, { id: 'c', pieces: ['z', ''] }, 4]);
+    expect(readRunBands(raw)).toEqual([
+      band,
+      { id: 'c', room: 0, mood: 'guard', boss: false, pieces: ['z'], roused: false },
+    ]);
+  });
+
+  it('reads a fight with somebody in it, and no other', () => {
+    const fight = { bands: ['a'], order: ['x', 'y'], standing: [{ spell: 'bless' }], turn: 4, who: 'y' };
+    expect(readRunFight(JSON.stringify(fight))).toEqual(fight);
+    expect(readRunFight('{"bands":["a"],"order":[]}')).toBeNull();
+    expect(readRunFight('{"order":["x"],"standing":[null,{}]}')).toEqual({
+      bands: [],
+      order: ['x'],
+      standing: [],
+      turn: 0,
+      who: '',
+    });
+  });
+
+  it('reads what is kept of the fighters by their pieces, and where the others stood', () => {
+    expect(readFightersKept('{"x":{"used":{"rage":1}},"y":3,"z":[]}')).toEqual({ x: { used: { rage: 1 } } });
+    const away = { mark: 'x', location: { name: 'table', x: 5, y: 10, surface: 'wall-1' }, posZ: 50 };
+    expect(readPiecesAway(JSON.stringify([away, { mark: 'y' }, { location: { name: 'table' } }]))).toEqual([away]);
+  });
+
+  it('reads the claim of a seat as it was written', () => {
+    const claim = { seat: 'peer:with:colons', count: 12 };
+    expect(readRunClaim(writeRunClaim(claim))).toEqual(claim);
+    expect(readRunClaim('12:')).toBeNull();
+  });
+});

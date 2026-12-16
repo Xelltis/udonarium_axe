@@ -141,8 +141,9 @@ export class GameCharacter extends OwnedTabletopObject {
    */
   @SyncVar() handHeld: string = '';
   /**
-   * The mark the scenes name the piece by, given it as a scene first takes it down; empty before that.
-   * It goes with the piece through a save, as its identifier does not, and no copy of the piece has it.
+   * The mark the scenes and an adventure name the piece by, given it as one of them first takes it
+   * down; empty before that. It goes with the piece through a save, as its identifier does not, and no
+   * copy of the piece has it.
    */
   @SyncVar() sceneKey: string = '';
   /** `1` while the piece is down and cannot act, which keeps it out of every zone; empty otherwise. */

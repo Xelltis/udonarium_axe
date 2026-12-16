@@ -6,6 +6,7 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
 import { identifiersIn, InnerXml, ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -66,7 +67,7 @@ export class Room extends GameObject implements InnerXml {
    * Writes everything on the table into the save file: tables, parties, characters, ranges, rulers, lights, notes,
    * card stacks, loose cards, dice, coins, cut-ins, dice tables, effect presets and effect fields, the room's
    * own sets of stamps with their pictures, the scenes and the scenario texts, the flags the switches
-   * keep, and the stamps put on lines of chat.
+   * keep, the adventure the room is on, and the stamps put on lines of chat.
    *
    * Cards inside a stack are written with their stack. Stamps are written only for lines still in the
    * chat, since those on a line that went with its tab answer nothing. What the master has put out of
@@ -101,6 +102,7 @@ export class Room extends GameObject implements InnerXml {
       ...BoardScene.all(),
       ...ScenarioText.all(),
       ...ObjectStore.instance.getObjects(SwitchFlag),
+      ...ObjectStore.instance.getObjects(DungeonRun),
       ...ObjectStore.instance
         .getObjects(ChatReaction)
         .filter((reaction) => ObjectStore.instance.get(reaction.messageIdentifier) instanceof ChatMessage),
@@ -160,6 +162,7 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(BoardScene),
       ...ObjectStore.instance.getObjects(ScenarioText),
       ...ObjectStore.instance.getObjects(SwitchFlag),
+      ...ObjectStore.instance.getObjects(DungeonRun),
       ...(bringsReactions ? ObjectStore.instance.getObjects(ChatReaction) : []),
     ];
 

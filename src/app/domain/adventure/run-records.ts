@@ -1,0 +1,222 @@
+import { BAND_MOODS, type BandMood } from '@axe/domain/adventure/adventure-bands';
+import type { Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
+import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter';
+import type { TabletopLocation } from '@axe/domain/tabletop/table-surface';
+
+/** How quickly what moves by itself is shown. */
+export const RUN_PACES = ['plain', 'quick', 'instant'] as const;
+export type RunPace = (typeof RUN_PACES)[number];
+
+/** How much treasure a floor holds. */
+export const RUN_TREASURES = ['little', 'plain', 'much'] as const;
+export type RunTreasure = (typeof RUN_TREASURES)[number];
+
+/** What is chosen for an adventure besides its place and its party. */
+export interface RunOptions {
+  /** Whether the game master's seat sees no more than the party does. */
+  readonly masterExplores: boolean;
+  /** How many rooms a floor has. */
+  readonly rooms: number;
+  readonly traps: number;
+  readonly treasure: RunTreasure;
+  readonly pace: RunPace;
+  /** Whether a piece is stopped where somebody first notices it. */
+  readonly stopsAtNotice: boolean;
+  /** Whether those who were not noticed catch the others off their guard. */
+  readonly surprise: boolean;
+  /** Whether a foe strikes at one who is down while others still stand. */
+  readonly strikesTheFallen: boolean;
+  /** Whether the floors gone through are kept. */
+  readonly keepsFloors: boolean;
+}
+
+export const DEFAULT_RUN_OPTIONS: RunOptions = {
+  masterExplores: true,
+  rooms: 8,
+  traps: 2,
+  treasure: 'plain',
+  pace: 'plain',
+  stopsAtNotice: true,
+  surprise: true,
+  strikesTheFallen: false,
+  keepsFloors: false,
+};
+
+/** The fewest and the most rooms a floor may be asked for, and the most traps. */
+export const RUN_ROOMS = { least: 5, most: 14 } as const;
+export const MOST_RUN_TRAPS = 8;
+
+/** A band of foes of the floor, as the run keeps it. */
+export interface RunBand {
+  readonly id: string;
+  /** The room it was set out in, by its place among the rooms of the floor. */
+  readonly room: number;
+  readonly mood: BandMood;
+  readonly boss: boolean;
+  /** Its foes, by their marks. */
+  readonly pieces: readonly string[];
+  /** Whether it has been roused, and fights. */
+  readonly roused: boolean;
+}
+
+/** The fight going on. */
+export interface RunFight {
+  /** The bands in it. */
+  readonly bands: readonly string[];
+  /** Those in it, by their marks and in the order they act in. */
+  readonly order: readonly string[];
+  readonly standing: readonly StandingSpell[];
+  /** The turn being played, as a count from the start of the fight, so that none is played twice. */
+  readonly turn: number;
+  /** Whose turn that is. */
+  readonly who: string;
+}
+
+/** What is kept of a fighter besides what its piece and its sheet say. */
+export type FighterKept = Partial<Omit<Fighter, 'id' | 'side' | 'creature' | 'at' | 'span' | 'hp' | 'maxHp'>>;
+
+/** Where a piece put away for the adventure stood, and the mark it goes by. */
+export interface PieceAway {
+  readonly mark: string;
+  readonly location: TabletopLocation;
+  readonly posZ: number;
+}
+
+/** The seat running an adventure, by its peer id, and which of the claims on it this is. */
+export interface RunClaim {
+  readonly seat: string;
+  readonly count: number;
+}
+
+/** Reads what was chosen for an adventure, each that is missing or makes no sense as it comes. */
+export function readRunOptions(raw: unknown): RunOptions {
+  const read = recordOf(parsed(raw));
+  const flag = (key: keyof RunOptions): boolean =>
+    typeof read[key] === 'boolean' ? (read[key] as boolean) : (DEFAULT_RUN_OPTIONS[key] as boolean);
+  return {
+    masterExplores: flag('masterExplores'),
+    rooms: whole(read['rooms'], RUN_ROOMS.least, RUN_ROOMS.most, DEFAULT_RUN_OPTIONS.rooms),
+    traps: whole(read['traps'], 0, MOST_RUN_TRAPS, DEFAULT_RUN_OPTIONS.traps),
+    treasure: RUN_TREASURES.find((one) => one === read['treasure']) ?? DEFAULT_RUN_OPTIONS.treasure,
+    pace: RUN_PACES.find((one) => one === read['pace']) ?? DEFAULT_RUN_OPTIONS.pace,
+    stopsAtNotice: flag('stopsAtNotice'),
+    surprise: flag('surprise'),
+    strikesTheFallen: flag('strikesTheFallen'),
+    keepsFloors: flag('keepsFloors'),
+  };
+}
+
+/** How hard an adventure is, the middle one for one that says nothing. */
+export function readRunGrade(raw: unknown): EncounterGrade {
+  return ENCOUNTER_GRADES.find((grade) => grade === raw) ?? 'moderate';
+}
+
+/** Reads a list of the marks pieces go by. */
+export function readMarks(raw: unknown): string[] {
+  return strings(parsed(raw));
+}
+
+/** Reads the bands of a floor, one that names no pieces left out. */
+export function readRunBands(raw: unknown): RunBand[] {
+  return listOf(parsed(raw)).flatMap((one) => {
+    const read = recordOf(one);
+    const pieces = strings(read['pieces']);
+    if (typeof read['id'] !== 'string' || pieces.length < 1) return [];
+    return [
+      {
+        id: read['id'],
+        room: whole(read['room'], 0, 999, 0),
+        mood: BAND_MOODS.find((mood) => mood === read['mood']) ?? 'guard',
+        boss: read['boss'] === true,
+        pieces,
+        roused: read['roused'] === true,
+      },
+    ];
+  });
+}
+
+/** Reads the fight going on, or null where there is none. */
+export function readRunFight(raw: unknown): RunFight | null {
+  const read = recordOf(parsed(raw));
+  const order = strings(read['order']);
+  if (order.length < 1) return null;
+  return {
+    bands: strings(read['bands']),
+    order,
+    standing: listOf(read['standing']).filter(
+      (one): one is StandingSpell => typeof recordOf(one)['spell'] === 'string'
+    ),
+    turn: whole(read['turn'], 0, Number.MAX_SAFE_INTEGER, 0),
+    who: typeof read['who'] === 'string' ? read['who'] : '',
+  };
+}
+
+/** Reads what is kept of the fighters, by the marks of their pieces. */
+export function readFightersKept(raw: unknown): Record<string, FighterKept> {
+  const kept: Record<string, FighterKept> = {};
+  for (const [id, one] of Object.entries(recordOf(parsed(raw)))) {
+    if (one && typeof one === 'object' && !Array.isArray(one)) kept[id] = one as FighterKept;
+  }
+  return kept;
+}
+
+/** Reads where the pieces put away for an adventure stood. */
+export function readPiecesAway(raw: unknown): PieceAway[] {
+  return listOf(parsed(raw)).flatMap((one) => {
+    const read = recordOf(one);
+    const place = recordOf(read['location']);
+    if (typeof read['mark'] !== 'string' || typeof place['name'] !== 'string') return [];
+    const text = (key: string) => (typeof place[key] === 'string' ? { [key]: place[key] } : {});
+    return [
+      {
+        mark: read['mark'],
+        location: {
+          name: place['name'],
+          x: Number(place['x']) || 0,
+          y: Number(place['y']) || 0,
+          ...text('surface'),
+          ...text('bench'),
+        },
+        posZ: Number(read['posZ']) || 0,
+      },
+    ];
+  });
+}
+
+/** Writes which seat runs an adventure, and which of the claims on it this is. */
+export function writeRunClaim({ seat, count }: RunClaim): string {
+  return `${count}:${seat}`;
+}
+
+/** Reads which seat runs an adventure, or null where none has claimed it. */
+export function readRunClaim(raw: unknown): RunClaim | null {
+  const found = /^(\d+):(.+)$/.exec(typeof raw === 'string' ? raw : '');
+  return found ? { count: Number(found[1]), seat: found[2] } : null;
+}
+
+function parsed(raw: unknown): unknown {
+  if (typeof raw !== 'string' || raw === '') return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function listOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function strings(value: unknown): string[] {
+  return listOf(value).filter((one): one is string => typeof one === 'string' && one !== '');
+}
+
+function whole(value: unknown, least: number, most: number, otherwise: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(most, Math.max(least, Math.round(value)))
+    : otherwise;
+}
