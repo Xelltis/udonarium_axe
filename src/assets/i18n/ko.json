@@ -8365,6 +8365,7 @@
       "menu": {
         "applyWithoutBgm": "BGM은 그대로 반영",
         "applyWithoutText": "텍스트 없이 반영",
+        "applyWithoutCast": "말을 움직이지 않고 반영",
         "edit": "편집",
         "overwrite": "지금의 판으로 덮어쓰기",
         "overwriteHint": "표시한 항목을 보여 주는 테이블과 흐르는 소리로 다시 씁니다",
@@ -8389,6 +8390,13 @@
         "clock": "게임 내 시간의 시간대",
         "text": "전환 텍스트",
         "fade": "암전"
+      },
+      "cast": {
+        "applied": "「{{name}}」을(를) 반영했습니다 ({{counts}})",
+        "came": "등장 {{count}}",
+        "benched": "대기 {{count}}",
+        "stored": "인벤토리 {{count}}",
+        "putBack": "말을 되돌리기"
       },
       "wall": {
         "north": "북쪽 벽",

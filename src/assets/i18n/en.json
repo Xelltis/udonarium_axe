@@ -7940,6 +7940,7 @@
       "menu": {
         "applyWithoutBgm": "Apply, keeping the music",
         "applyWithoutText": "Apply without the text",
+        "applyWithoutCast": "Apply without moving the pieces",
         "edit": "Edit",
         "overwrite": "Overwrite from the board",
         "overwriteHint": "Write the shown table and the sounds playing over the ticked parts",
@@ -7964,6 +7965,13 @@
         "clock": "Part of the day",
         "text": "Scene text",
         "fade": "Fade to black"
+      },
+      "cast": {
+        "applied": "Applied \"{{name}}\" ({{counts}})",
+        "came": "{{count}} in the scene",
+        "benched": "{{count}} on the bench",
+        "stored": "{{count}} in the inventory",
+        "putBack": "Put the pieces back"
       },
       "wall": {
         "north": "North wall",

@@ -17,12 +17,14 @@ import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { CutInLauncher } from '@axe/domain/media/cut-in-launcher';
 import { SoundEffect } from '@axe/domain/media/sound-effect';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { piecesByKey, sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 import type { RangeArea } from '@axe/domain/tabletop/range';
 import { asSolidKind, solidFitsShape } from '@axe/domain/tabletop/solid/solid-kind';
@@ -222,7 +224,10 @@ export class AgentGmTools {
     const service = await this.scenes.load();
     if (!service) throw new AgentToolError('failed', 'Scenes could not be loaded.');
     if (!service.apply(scene)) throw new AgentToolError('failed', `${scene.name} could not be set.`);
-    return { scene: scene.name };
+    const members = sceneCastOf(scene.castMembers);
+    if (members === null) return { scene: scene.name };
+    const named = piecesByKey(this.objectStore.getObjects<GameCharacter>(GameCharacter));
+    return { scene: scene.name, characters: members.flatMap(({ key }) => named.get(key)?.name ?? []) };
   }
 
   private range(reference: string): RangeArea {

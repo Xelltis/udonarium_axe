@@ -6,6 +6,7 @@ import { folderSegments } from '@axe/domain/folder/folder-path';
 export interface SceneMenuCallbacks {
   applyWithoutBgm: () => void;
   applyWithoutText: () => void;
+  applyWithoutCast: () => void;
   edit: () => void;
   overwrite: () => void;
   duplicate: () => void;
@@ -14,7 +15,8 @@ export interface SceneMenuCallbacks {
 }
 
 /**
- * The menu of a scene in the list: putting it on without its music or its words, then editing it,
+ * The menu of a scene in the list: putting it on without its music or its words, or with every piece
+ * left where it stands, then editing it,
  * writing the table as it stands over it and copying it, then filing it into another folder and
  * moving it up or down the list, and deleting it last.
  *
@@ -22,7 +24,7 @@ export interface SceneMenuCallbacks {
  * other folder to go to, the move is left out.
  */
 export function buildSceneContextMenu(
-  scene: { folderName: string; hasMusic: boolean; hasText: boolean },
+  scene: { folderName: string; hasMusic: boolean; hasText: boolean; hasCast: boolean },
   folders: readonly string[],
   reorder: readonly ContextMenuAction[],
   callbacks: SceneMenuCallbacks,
@@ -33,6 +35,8 @@ export function buildSceneContextMenu(
     actions.push({ name: t('feature.scene.menu.applyWithoutBgm'), action: callbacks.applyWithoutBgm });
   if (scene.hasText)
     actions.push({ name: t('feature.scene.menu.applyWithoutText'), action: callbacks.applyWithoutText });
+  if (scene.hasCast)
+    actions.push({ name: t('feature.scene.menu.applyWithoutCast'), action: callbacks.applyWithoutCast });
   if (actions.length > 0) actions.push(ContextMenuSeparator);
   actions.push(
     { name: t('feature.scene.menu.edit'), action: callbacks.edit },

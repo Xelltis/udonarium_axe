@@ -399,7 +399,7 @@ export class HotbarRunnerService {
   }
 
   /**
-   * Puts a scene on, leaving the music as it is where the slot says so. Only the game master puts
+   * Puts a scene on, leaving the music as it is, or every piece where it stands, where the slot says so. Only the game master puts
    * scenes on, so the slot does nothing for anybody else.
    */
   private runScene(slot: HotbarSlot): HotbarRunResult {
@@ -408,7 +408,9 @@ export class HotbarRunnerService {
     if (!PeerCursor.isMyselfGameMaster) return failed('notAllowed');
     const scene = findByReference(BoardScene.all(), options.scene, options.sceneName)?.thing;
     if (!scene) return failed('notFound');
-    void this.boardScenes.load().then((scenes) => scenes?.apply(scene, { bgm: !options.keepBgm }));
+    void this.boardScenes
+      .load()
+      .then((scenes) => scenes?.apply(scene, { bgm: !options.keepBgm, cast: !options.keepCast }));
     return OK;
   }
 

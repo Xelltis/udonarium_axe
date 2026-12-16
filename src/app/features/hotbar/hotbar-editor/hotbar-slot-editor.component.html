@@ -197,6 +197,18 @@
         />
         <span>{{ 'feature.scene.menu.applyWithoutBgm' | transloco }}</span>
       </label>
+      @if (sceneMovesCast()) {
+        <label class="flex cursor-pointer items-center gap-1.5">
+          <input
+            type="checkbox"
+            data-testid="hotbar-editor-keep-cast"
+            class="m-0 cursor-pointer [accent-color:var(--ui-accent)]"
+            [checked]="sceneOptions()?.keepCast === true"
+            (change)="patchOptions({ keepCast: checkedOf($event) })"
+          />
+          <span>{{ 'feature.scene.menu.applyWithoutCast' | transloco }}</span>
+        </label>
+      }
     }
     @case ('turn') {
       <label class="flex items-center gap-2">

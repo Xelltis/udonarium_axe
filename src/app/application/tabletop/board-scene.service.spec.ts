@@ -3,10 +3,13 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { BoardSceneService } from '@axe/application/tabletop/board-scene.service';
+import { SceneAskService } from '@axe/application/tabletop/scene-ask.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { emitSelectGameTable, sceneFade$, selectGameTable$ } from '@axe/core/event/domain-events';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { BackgroundSound } from '@axe/domain/media/background-sound';
@@ -18,9 +21,13 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { SCENE_FADE } from '@axe/domain/scene/board-scene-parts';
+import { sceneCastOf } from '@axe/domain/scene/scene-cast';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { newSwitchAction, type SwitchScene } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import type { MockInstance } from 'vitest';
 
 describe('BoardSceneService', () => {
   let service: BoardSceneService;
@@ -414,6 +421,183 @@ describe('BoardSceneService', () => {
 
       expect(service.create('昼')).toBeNull();
       expect(ObjectStore.instance.getObjects(BoardScene)).toEqual([]);
+    });
+  });
+
+  describe('the characters', () => {
+    const CELL = 50;
+    const made: GameCharacter[] = [];
+
+    beforeEach(() => {
+      for (const table of [village, cave]) table.gridSize = CELL;
+    });
+    afterEach(() => {
+      for (const piece of made.splice(0)) piece.destroy();
+    });
+
+    function piece(name: string, col: number, row: number): GameCharacter {
+      const character = GameCharacter.create(name, 1, '');
+      character.location = { name: 'table', x: col * CELL, y: row * CELL };
+      made.push(character);
+      return character;
+    }
+    const cellOf = ({ location }: GameCharacter) => [location.name, location.x / CELL, location.y / CELL];
+
+    it('takes down who stands on the table as one is made, and says nothing of pieces where nobody does', () => {
+      expect(service.create('誰もいない村')!.castMembers).toBe('');
+      const hero = piece('hero', 3, 4);
+
+      expect(sceneCastOf(service.create('村')!.castMembers)).toMatchObject([
+        { key: hero.sceneKey, place: { x: 3, y: 4 } },
+      ]);
+    });
+
+    it('leaves every piece where it stands for a scene that says nothing of them, as one saved before did', () => {
+      const hero = piece('hero', 3, 4);
+
+      service.apply(scene({ tableIdentifier: cave.identifier, floorImageIdentifier: 'dark-cave' }));
+
+      expect(cellOf(hero)).toEqual(['table', 3, 4]);
+      expect(TestBed.inject(SnackbarService).current()).toBeNull();
+    });
+
+    it('puts them where they were with the look, all in one go, and offers to put them back', () => {
+      const [hero, elder] = [piece('hero', 3, 4), piece('elder', 5, 4)];
+      const day = service.create('昼')!;
+      hero.location = { name: 'table', x: 9 * CELL, y: 9 * CELL };
+      elder.setLocation('common');
+      piece('stranger', 7, 7);
+
+      service.apply(day);
+
+      expect([hero, elder, made[2]].map(cellOf)).toEqual([
+        ['table', 3, 4],
+        ['table', 5, 4],
+        ['common', 7, 7],
+      ]);
+      const notice = TestBed.inject(SnackbarService).current();
+      expect(notice?.message).toBe('「昼」を反映しました（登場2・インベントリ1）');
+
+      TestBed.inject(SnackbarService).runAction();
+      expect([hero, elder, made[2]].map(cellOf)).toEqual([
+        ['table', 9, 9],
+        ['common', 5, 4],
+        ['table', 7, 7],
+      ]);
+    });
+
+    it('moves nobody where asked not to', () => {
+      const hero = piece('hero', 3, 4);
+      const day = service.create('昼')!;
+      hero.location = { name: 'table', x: 9 * CELL, y: 9 * CELL };
+
+      service.apply(day, { cast: false });
+
+      expect(cellOf(hero)).toEqual(['table', 9, 9]);
+    });
+
+    it('has a scene that keeps them take them down again as another is put on, and one that does not start as it was', () => {
+      const hero = piece('hero', 3, 4);
+      const [kept, plain] = [service.create('覚える')!, service.create('覚えない')!];
+      kept.castKeeps = 'true';
+
+      for (const left of [kept, plain]) {
+        service.apply(left);
+        hero.location = { name: 'table', x: 9 * CELL, y: 9 * CELL };
+        service.apply(scene());
+        hero.location = { name: 'table', x: 1 * CELL, y: 1 * CELL };
+      }
+      service.apply(kept);
+      expect(cellOf(hero)).toEqual(['table', 9, 9]);
+      service.apply(plain);
+      expect(cellOf(hero)).toEqual(['table', 3, 4]);
+    });
+
+    it('takes nothing down for a scene of a table no longer in view', () => {
+      const hero = piece('hero', 3, 4);
+      const kept = service.create('村')!;
+      kept.castKeeps = 'true';
+      service.apply(kept);
+      const held = kept.castMembers;
+
+      emitSelectGameTable({ identifier: cave.identifier });
+      hero.location = { name: 'table', x: 9 * CELL, y: 9 * CELL };
+      service.apply(scene());
+
+      expect(kept.castMembers).toBe(held);
+    });
+
+    it('writes them over only a scene that has them, nobody among them', () => {
+      const hero = piece('hero', 3, 4);
+      const [withCast, without] = [service.create('村')!, scene({ floorImageIdentifier: 'day' })];
+      hero.setLocation('common');
+
+      service.overwrite(withCast);
+      service.overwrite(without);
+
+      expect([withCast.castMembers, without.castMembers]).toEqual(['[]', '']);
+    });
+
+    it('copies them with the scene', () => {
+      piece('hero', 3, 4);
+      const village = Object.assign(service.create('村')!, { castKeeps: 'true' });
+
+      const copy = service.duplicate(village, '村のコピー')!;
+
+      expect([copy.castMembers, copy.castKeeps]).toEqual([village.castMembers, 'true']);
+    });
+
+    describe('by a switch', () => {
+      let asks: MockInstance<SceneAskService['ask']>;
+      beforeEach(() => (asks = vi.spyOn(TestBed.inject(SceneAskService), 'ask').mockResolvedValue(true)));
+
+      it('is left to a master’s seat for a player, and put on here where none answers', async () => {
+        const hero = piece('hero', 3, 4);
+        const day = service.create('昼')!;
+        hero.location = { name: 'table', x: 9 * CELL, y: 9 * CELL };
+        PeerCursor.myCursor.role = PeerRole.Player;
+
+        await service.applyForSwitch(day, { bgm: false });
+        expect(asks).toHaveBeenCalledWith(day, true);
+        expect(cellOf(hero)).toEqual(['table', 9, 9]);
+
+        asks.mockResolvedValue(false);
+        await service.applyForSwitch(day);
+        expect(cellOf(hero)).toEqual(['table', 3, 4]);
+        expect(TestBed.inject(SnackbarService).current()).toBeNull();
+      });
+
+      it('is put on at once by the master, and by anybody where it moves nobody', async () => {
+        piece('hero', 3, 4);
+        const day = service.create('昼')!;
+
+        await service.applyForSwitch(day);
+        PeerCursor.myCursor.role = PeerRole.Player;
+        await service.applyForSwitch(day, { cast: false });
+        await service.applyForSwitch(scene({ floorImageIdentifier: 'night' }));
+
+        expect(asks).not.toHaveBeenCalled();
+        expect(village.imageIdentifier).toBe('night');
+      });
+
+      it('is put on for a seat that asks only where a switch in the room puts it on', async () => {
+        const [on, off] = [scene({ floorImageIdentifier: 'on' }), scene({ floorImageIdentifier: 'off' })];
+        const action = { ...(newSwitchAction('scene') as SwitchScene), scene: { identifier: on.identifier, name: '' } };
+        const host = new BoardSwitch();
+        host.initialize();
+        host.write({ ...host.def, actions: [action] });
+
+        await service.applyAsked({ scene: off.identifier, keepBgm: false });
+        expect(village.imageIdentifier).not.toBe('off');
+        await service.applyAsked({ scene: on.identifier, keepBgm: false });
+        expect(village.imageIdentifier).toBe('on');
+
+        PeerCursor.myCursor.role = PeerRole.Player;
+        village.imageIdentifier = 'day';
+        await service.applyAsked({ scene: on.identifier, keepBgm: false });
+        expect(village.imageIdentifier).toBe('day');
+        host.destroy();
+      });
     });
   });
 

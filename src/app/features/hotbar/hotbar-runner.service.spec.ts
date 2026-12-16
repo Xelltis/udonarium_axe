@@ -33,8 +33,8 @@ import { SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardScene } from '@axe/domain/scene/board-scene';
-import { GameTable } from '@axe/domain/tabletop/game-table';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { menuCommandOf } from '@axe/domain/ui/menu-command';
 import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service';
@@ -550,8 +550,8 @@ describe('HotbarRunnerService', () => {
     });
 
     describe('a scene slot', () => {
-      function sceneSlot(identifier: string, name = '', keepBgm = false): HotbarSlot {
-        return slotOf('scene', '', { kind: 'scene', scene: identifier, sceneName: name, keepBgm });
+      function sceneSlot(identifier: string, name = '', keepBgm = false, keepCast = false): HotbarSlot {
+        return slotOf('scene', '', { kind: 'scene', scene: identifier, sceneName: name, keepBgm, keepCast });
       }
 
       it('puts the scene on for the game master, by name where the identifier came from another room', async () => {
@@ -563,7 +563,7 @@ describe('HotbarRunnerService', () => {
         const apply = vi.spyOn(TestBed.inject(BoardSceneService), 'apply').mockReturnValue(true);
 
         expect(run(sceneSlot('elsewhere', '夜の村', true), null)).toEqual({ ok: true });
-        await vi.waitFor(() => expect(apply).toHaveBeenCalledWith(scene, { bgm: false }));
+        await vi.waitFor(() => expect(apply).toHaveBeenCalledWith(scene, { bgm: false, cast: true }));
       });
 
       it('does nothing for a player, and says so where the scene is gone', () => {

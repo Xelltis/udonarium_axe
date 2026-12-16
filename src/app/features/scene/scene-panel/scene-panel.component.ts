@@ -4,7 +4,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { BoardSceneService } from '@axe/application/tabletop/board-scene.service';
+import { type BoardSceneApplyOptions, BoardSceneService } from '@axe/application/tabletop/board-scene.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -176,7 +176,7 @@ export class ScenePanelComponent {
     this.picked.set(scene.identifier);
   }
 
-  protected apply(scene: BoardScene, options: { bgm?: boolean; text?: boolean } = {}): void {
+  protected apply(scene: BoardScene, options: BoardSceneApplyOptions = {}): void {
     this.editor()?.flushText();
     this.scenes.apply(scene, options);
   }
@@ -216,12 +216,14 @@ export class ScenePanelComponent {
         folderName: normalizeFolderPath(scene.folderName),
         hasMusic: parts.includes('bgm'),
         hasText: parts.includes('text'),
+        hasCast: parts.includes('cast'),
       },
       this.shelf.knownPaths(),
       reorder,
       {
         applyWithoutBgm: () => this.apply(scene, { bgm: false }),
         applyWithoutText: () => this.apply(scene, { text: false }),
+        applyWithoutCast: () => this.apply(scene, { cast: false }),
         edit: () => this.pick(scene),
         overwrite: () => void this.overwrite(scene),
         duplicate: () => this.duplicate(scene),

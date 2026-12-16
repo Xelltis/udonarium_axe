@@ -45,6 +45,7 @@ import {
   sameHotbarStep,
   TURN_ACTIONS,
 } from '@axe/domain/hotbar/hotbar-payload';
+import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { HotbarCell } from '@axe/domain/hotbar/hotbar-size';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
 import {
@@ -57,6 +58,7 @@ import { CutIn } from '@axe/domain/media/cut-in';
 import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sound-labels';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { RANGE_DEFAULT_BORDER_COLOR, RANGE_DEFAULT_FILL_COLOR } from '@axe/domain/tabletop/range';
 import { rangeAimsInside } from '@axe/domain/tabletop/range-coverage';
 import {
@@ -328,6 +330,16 @@ export class HotbarSlotEditorComponent {
   protected readonly sceneOptions = computed(() => {
     const options = this.options();
     return options.kind === 'scene' ? options : null;
+  });
+
+  /** Whether the slot may be told to leave the pieces alone: its scene has characters, or it is told so already. */
+  protected readonly sceneMovesCast = computed(() => {
+    const options = this.sceneOptions();
+    if (!options || options.keepCast) return options !== null;
+    const scene = findByReference(BoardScene.all(), options.scene, options.sceneName)?.thing;
+    if (!scene) return false;
+    this.objectChange.versionOf(scene.identifier)();
+    return sceneCastOf(scene.castMembers) !== null;
   });
 
   /** Points a scene slot at a scene, keeping the name it went by for a bar read in another room. */

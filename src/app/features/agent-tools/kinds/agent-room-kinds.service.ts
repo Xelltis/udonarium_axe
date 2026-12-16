@@ -1324,7 +1324,7 @@ export class AgentRoomKinds {
         ),
         listField<BoardScene>(
           'changes',
-          `What it changes as it is put on: table, floor, background, sky, walls, foreground, weather, darkness, fog, bgm, bgs, ${AXE_EXPERIMENTAL_VOICE ? 'voiceSpace, ' : ''}cutIn, clock, text, fade.`,
+          `What it changes as it is put on: table, floor, background, sky, walls, foreground, weather, darkness, fog, cast (who is in the scene and where they stand), bgm, bgs, ${AXE_EXPERIMENTAL_VOICE ? 'voiceSpace, ' : ''}cutIn, clock, text, fade.`,
           null,
           { type: 'string' },
           (scene) => scenePartsOf(scene)
@@ -1353,16 +1353,19 @@ export class AgentRoomKinds {
       actions: [
         {
           name: 'apply',
-          description: 'Puts the scene on, as apply_scene does, leaving out its music or its words where asked.',
+          description:
+            'Puts the scene on, as apply_scene does, leaving out its music, its words or its characters where asked.',
           access: 'gm',
           input: objectInput({
             music: { type: 'boolean', description: 'False to leave the music as it is.' },
             words: { type: 'boolean', description: 'False to say nothing in chat.' },
+            cast: { type: 'boolean', description: 'False to leave every piece where it stands.' },
           }),
           run: (scene, args) => {
             const options = {
               ...(args['music'] === false ? { bgm: false } : {}),
               ...(args['words'] === false ? { text: false } : {}),
+              ...(args['cast'] === false ? { cast: false } : {}),
             };
             if (!this.scenes.apply(scene, options))
               throw new AgentToolError('failed', `${scene.name} could not be put on.`);

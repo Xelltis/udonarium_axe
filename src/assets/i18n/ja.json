@@ -7940,6 +7940,7 @@
       "menu": {
         "applyWithoutBgm": "BGMを変えずに反映",
         "applyWithoutText": "テキストを送らずに反映",
+        "applyWithoutCast": "コマを動かさずに反映",
         "edit": "編集",
         "overwrite": "今の盤面で上書き",
         "overwriteHint": "印の付いた項目を、見せているテーブルと流れている音で書き直します",
@@ -7964,6 +7965,13 @@
         "clock": "ゲーム内時間の時間帯",
         "text": "切り替えのテキスト",
         "fade": "暗転"
+      },
+      "cast": {
+        "applied": "「{{name}}」を反映しました（{{counts}}）",
+        "came": "登場{{count}}",
+        "benched": "控え{{count}}",
+        "stored": "インベントリ{{count}}",
+        "putBack": "コマを元に戻す"
       },
       "wall": {
         "north": "北壁",

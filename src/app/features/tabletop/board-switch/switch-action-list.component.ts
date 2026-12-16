@@ -26,6 +26,7 @@ import { CutIn } from '@axe/domain/media/cut-in';
 import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sound-labels';
 import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
@@ -44,6 +45,7 @@ import {
   SWITCH_TOGGLES,
   SwitchAction,
   SwitchActionKind,
+  SwitchScene,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import {
   clampSwitchWeight,
@@ -312,6 +314,20 @@ export class SwitchActionListComponent {
   protected setKeepBgm(index: number, keepBgm: boolean): void {
     const held = this.actions()[index];
     if (held?.kind === 'scene') this.replace(index, { ...held, keepBgm });
+  }
+
+  protected setKeepCast(index: number, keepCast: boolean): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'scene') this.replace(index, { ...held, keepCast });
+  }
+
+  /** Whether a scene action may be told to leave the pieces alone: its scene has characters, or it is told so already. */
+  protected movesCast(action: SwitchScene): boolean {
+    if (action.keepCast) return true;
+    const scene = BoardScene.all().find(({ identifier }) => identifier === action.scene.identifier);
+    if (!scene) return false;
+    this.objectChange.versionOf(scene.identifier)();
+    return sceneCastOf(scene.castMembers) !== null;
   }
 
   /** Points a table, a picture or a track an action names at another, by what it is called too. */
