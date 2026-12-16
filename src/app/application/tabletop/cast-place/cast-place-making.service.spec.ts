@@ -62,6 +62,18 @@ describe('CastPlaceMakingService', () => {
     expect(making.makeBench()!.location.y).not.toBe(square);
   });
 
+  it('makes a place deeper with its first row left where it lies, and no deeper than one may be', () => {
+    const bench = making.makeBench()!;
+    const { x, y } = bench.location;
+
+    making.deepen(bench, 3);
+    expect([bench.height, bench.benchRows, bench.location.x, bench.location.y]).toEqual([3, '3', x, y]);
+
+    const stage = making.makeStage({ x: 0, y: 0 })!;
+    making.deepen(stage, 99);
+    expect([stage.height, stage.benchRows]).toEqual([20, '']);
+  });
+
   it('sets nothing out with no table in view', () => {
     table.destroy();
     TableSelecter.instance.viewTableIdentifier = '';

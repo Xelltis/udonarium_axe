@@ -11,6 +11,7 @@ import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Coin } from '@axe/domain/coin/coin';
@@ -580,6 +581,39 @@ describe('AgentBoardKinds', () => {
 
       expect(ObjectStore.instance.get(made.id)).toBe(board);
       expect(goblin.location).toEqual({ name: 'table', x: 50, y: 100, surface: board.identifier });
+    });
+  });
+
+  describe('white-board set out as a place for characters', () => {
+    it('sets out a bench beside the map and a stage on it, and tells each from a board to draw on', () => {
+      const [drawn, bench, stage] = [
+        make('white-board'),
+        make('white-board', { options: { place: 'bench' }, fields: { name: '敵の控え', takes: 'npc' } }),
+        make('white-board', { options: { place: 'stage', at: { col: 3, row: 2 } } }),
+      ];
+
+      expect(drawn).toMatchObject({ place: 'none' });
+      expect(drawn).not.toHaveProperty('takes');
+      expect(bench).toMatchObject({ place: 'bench', name: '敵の控え', takes: 'npc', seen_by: 'everyone', pitch: 0 });
+      expect(stage).toMatchObject({ place: 'stage', square: { col: 3, row: 2 } });
+      expect(stage).not.toHaveProperty('seen_by');
+    });
+
+    it('keeps a bench to the game master, and writes nothing on another board only a bench says', () => {
+      const bench = make('white-board', { options: { place: 'bench' } });
+      const drawn = make('white-board');
+
+      expect(change('white-board', bench.id, { seen_by: 'game_master', height: 2 })).toMatchObject({
+        seen_by: 'game_master',
+        height: 2,
+      });
+      expect(() => change('white-board', drawn.id, { takes: 'pc' })).toThrow(/not one/);
+      expect(() => change('white-board', bench.id, { pitch: 90 })).toThrow(/lies flat/);
+
+      seat(PeerRole.Player);
+      const { identifier, aliasName } = PeerCursor.myCursor;
+      objectChanged$.emit({ identifier, aliasName, isSendFromSelf: true });
+      expect(listed('white-board')).toEqual([drawn.id]);
     });
   });
 

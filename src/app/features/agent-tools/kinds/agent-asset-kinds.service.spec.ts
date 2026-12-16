@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { AssetOwnershipService } from '@axe/application/file/asset-ownership.service';
 import { PartyService } from '@axe/application/party/party.service';
+import { CastPlaceMakingService } from '@axe/application/tabletop/cast-place/cast-place-making.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
@@ -24,6 +25,7 @@ import { ModelTag } from '@axe/domain/media/model-tag';
 import { Playlist } from '@axe/domain/media/playlist';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -491,6 +493,37 @@ describe('AgentAssetKinds', () => {
       expect(change('character', horse.identifier, { mountable: true })).toMatchObject({ mountable: true });
       expect(change('character', horse.identifier, { mount_cargo: 2 })).toMatchObject({ mount_cargo: 2 });
       expect(() => act('character', horse.identifier, 'get_off')).toThrow(/rides nothing/);
+    });
+
+    it('comes into the scene and goes back to the bench, once the table has one', () => {
+      const goblin = pieceAt('ゴブリン', 3, 3);
+      const id = goblin.identifier;
+      expect(get('character', id)).not.toHaveProperty('in_scene');
+      expect(() => act('character', id, 'leave_scene')).toThrow(/no bench or stage/);
+
+      const bench = TestBed.inject(CastPlaceMakingService).makeBench()!;
+      expect(get('character', id)).toMatchObject({ in_scene: true });
+      expect(() => act('character', id, 'enter_scene')).toThrow(/in the scene already/);
+
+      expect(act('character', id, 'leave_scene')).toEqual({ in_scene: false, square: null });
+      expect(goblin.location.bench).toBe(bench.identifier);
+      expect(get('character', id)).toMatchObject({ in_scene: false, location: 'table' });
+      expect(() => act('character', id, 'leave_scene')).toThrow(/not in the scene/);
+
+      expect(act('character', id, 'enter_scene')).toMatchObject({ in_scene: true, square: expect.anything() });
+      expect(goblin.location.bench).toBeUndefined();
+    });
+
+    it('is on the table still while it waits where only the game master sees it, and is told of as hidden', () => {
+      const bench = TestBed.inject(CastPlaceMakingService).makeBench()!;
+      bench.benchSeenBy = 'gm';
+      const goblin = pieceAt('ゴブリン', 3, 3);
+      act('character', goblin.identifier, 'leave_scene');
+
+      expect(get('character', goblin.identifier)).toMatchObject({ location: 'table', square: null });
+      expect(TestBed.inject(AgentViews).piece(goblin)).toMatchObject({ in_scene: false, hidden: true });
+      change('character', goblin.identifier, { location: 'table' });
+      expect(goblin.location.name).toBe(CONCEALED_LOCATION);
     });
   });
 

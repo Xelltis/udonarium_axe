@@ -2,7 +2,14 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { BOARD_SCENE_FIELDS, scenePartsOf } from '@axe/domain/scene/board-scene-parts';
-import { markForScenes, piecesByKey, sceneCastOf, scenePlaceOf, writeSceneCast } from '@axe/domain/scene/scene-cast';
+import {
+  markForScenes,
+  piecesByKey,
+  piecesOfScene,
+  sceneCastOf,
+  scenePlaceOf,
+  writeSceneCast,
+} from '@axe/domain/scene/scene-cast';
 
 describe('sceneCastOf()', () => {
   it('reads back what is written, the defaults left out of it', () => {
@@ -73,6 +80,20 @@ describe('markForScenes()', () => {
     expect(keys[0]).toBe('mark');
     expect(keys[1]).not.toBe('mark');
     expect(piecesByKey([first, second]).get('mark')).toBe(first);
+  });
+
+  it('finds the pieces of a scene in the order it names them, passing over one no longer there', () => {
+    const [mira, kai] = [piece('mira'), piece('kai')];
+    const scene = {
+      castMembers: writeSceneCast([
+        { key: 'kai', place: null },
+        { key: 'gone', place: null },
+        { key: 'mira', place: null },
+      ]),
+    };
+
+    expect(piecesOfScene(scene, [mira, kai])).toEqual([kai, mira]);
+    expect(piecesOfScene({ castMembers: '' }, [mira, kai])).toBeNull();
   });
 });
 

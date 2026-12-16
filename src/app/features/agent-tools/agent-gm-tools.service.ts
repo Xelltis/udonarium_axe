@@ -24,7 +24,7 @@ import { CutInLauncher } from '@axe/domain/media/cut-in-launcher';
 import { SoundEffect } from '@axe/domain/media/sound-effect';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
-import { piecesByKey, sceneCastOf } from '@axe/domain/scene/scene-cast';
+import { piecesOfScene } from '@axe/domain/scene/scene-cast';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 import type { RangeArea } from '@axe/domain/tabletop/range';
 import { asSolidKind, solidFitsShape } from '@axe/domain/tabletop/solid/solid-kind';
@@ -224,10 +224,8 @@ export class AgentGmTools {
     const service = await this.scenes.load();
     if (!service) throw new AgentToolError('failed', 'Scenes could not be loaded.');
     if (!service.apply(scene)) throw new AgentToolError('failed', `${scene.name} could not be set.`);
-    const members = sceneCastOf(scene.castMembers);
-    if (members === null) return { scene: scene.name };
-    const named = piecesByKey(this.objectStore.getObjects<GameCharacter>(GameCharacter));
-    return { scene: scene.name, characters: members.flatMap(({ key }) => named.get(key)?.name ?? []) };
+    const cast = piecesOfScene(scene, this.objectStore.getObjects<GameCharacter>(GameCharacter));
+    return { scene: scene.name, ...(cast ? { characters: cast.map((piece) => piece.name) } : {}) };
   }
 
   private range(reference: string): RangeArea {

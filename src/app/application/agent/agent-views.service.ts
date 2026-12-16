@@ -5,6 +5,7 @@ import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
@@ -18,6 +19,7 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { SYSTEM_CHAT_TAB_IDENTIFIER } from '@axe/domain/chat/constants';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { waitsOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { cellCenterOf, cellColRow, type CellGrid, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
@@ -55,6 +57,8 @@ export interface AgentPiece {
   readonly targeted: boolean;
   readonly resources: readonly AgentResource[];
   readonly buffs: readonly AgentBuff[];
+  /** On a table with places set out for characters: whether it is in the scene rather than waiting beside it. */
+  readonly in_scene?: boolean;
   /** For a game master's seat: whether the players do not see it. */
   readonly hidden?: true;
 }
@@ -116,6 +120,7 @@ export class AgentViews {
   private readonly permission = inject(RolePermissionService);
   private readonly objectStore = inject(ObjectStore);
   private readonly visibleTabs = inject(VisibleChatTabsService);
+  private readonly castPlaces = inject(CastPlaceService);
   private readonly t = inject(TRANSLATE_FN);
 
   /**
@@ -220,7 +225,8 @@ export class AgentViews {
 
   piece(piece: GameCharacter): AgentPiece {
     const sheetOpen = this.sheetOpen(piece);
-    const hidden = this.permission.canSeeHidden() && piece.stealth === '1';
+    const hidden = this.permission.canSeeHidden() && (piece.stealth === '1' || waitsOutOfSight(piece));
+    const inScene = this.inScene(piece);
     return {
       id: piece.identifier,
       name: this.nameOf(piece),
@@ -232,8 +238,17 @@ export class AgentViews {
       targeted: piece.targeted,
       resources: sheetOpen ? this.resourcesOf(piece) : [],
       buffs: this.buffsOpen(piece) ? this.buffsOf(piece) : [],
+      ...(inScene === undefined ? {} : { in_scene: inScene }),
       ...(hidden ? { hidden: true as const } : {}),
     };
+  }
+
+  /**
+   * Whether a piece is in the scene played on the table in view rather than waiting beside it; undefined
+   * for one off the table, or on a table with no places set out for characters.
+   */
+  inScene(piece: GameCharacter): boolean | undefined {
+    return piece.isSetOut && this.castPlaces.keepsCast() ? this.castPlaces.isInScene(piece) : undefined;
   }
 
   /** Whether this seat may open a piece's sheet: the game master and the seat that owns it always may. */

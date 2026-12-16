@@ -6,6 +6,7 @@ import { EffectLibraryService } from '@axe/application/effect/effect-library.ser
 import { ImageTagLockService } from '@axe/application/file/image-tag-lock.service';
 import { PictureSizeService } from '@axe/application/media/picture-size.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { CastPlaceMakingService } from '@axe/application/tabletop/cast-place/cast-place-making.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
@@ -36,6 +37,14 @@ import {
   MAX_BACKGROUND_SCROLL_SPEED,
   MIN_BACKGROUND_LAYER_SCALE,
 } from '@axe/domain/tabletop/background-scroll';
+import {
+  type BenchTakes,
+  benchTakesOf,
+  type CastPlace,
+  castPlaceOf,
+  isBench,
+  isMastersBench,
+} from '@axe/domain/tabletop/cast-place/cast-place';
 import {
   FLOOR_PICTURE_LEAST_CELLS,
   FloorPicture,
@@ -246,6 +255,14 @@ function lockedRefusal(locked: boolean): string | null {
   return locked ? 'It is locked in place: unlock it (locked: false) first.' : null;
 }
 
+/** Who a bench is shown to, in the words the AI writes it in. */
+type BenchSight = 'everyone' | 'game_master';
+
+/** Why what only a bench says may not be written to a board, or null for a bench. */
+function notABench(board: WhiteBoard): string | null {
+  return isBench(board) ? null : 'Only a bench says this, and this board is not one.';
+}
+
 /** A number kept to two places, as the AI is told a length. */
 function twoPlaces(value: number): number {
   return Math.round(value * 100) / 100;
@@ -273,6 +290,7 @@ export class AgentBoardKinds {
   private readonly pieces = inject(TablePiecesService);
   private readonly doors = inject(DoorService);
   private readonly boards = inject(WhiteBoardService);
+  private readonly castPlaceMaking = inject(CastPlaceMakingService);
   private readonly tagLock = inject(ImageTagLockService);
   private readonly names = inject(PieceNameService);
   private readonly standing = inject(StandingGroundService);
@@ -1438,17 +1456,59 @@ export class AgentBoardKinds {
     };
   }
 
+  /** A new board as the AI asks for it: one to draw on, or one set out as a place for characters. */
+  private boardSetOutFor(place: CastPlace | undefined, args: AgentArgs): WhiteBoard {
+    if (!place) return this.actions.createWhiteBoard({ x: 0, y: 0, z: 0 });
+    const made =
+      place === 'bench' ? this.castPlaceMaking.makeBench() : this.castPlaceMaking.makeStage(this.cornerFor(args));
+    if (!made) throw new AgentToolError('not_found', 'No table is in view to lay it on.');
+    return made;
+  }
+
   private whiteBoard(): AgentKind<WhiteBoard> {
     const gridOf = (board: WhiteBoard) => (board.parent instanceof GameTable ? board.parent.gridSize : this.grid());
     return {
       kind: WhiteBoard.aliasName,
       description:
-        'A white board on the table in view: a sheet to draw on, standing up behind the map or laid over it, which anything on the table may be set on; taking it away puts what is on it back on the table where it appeared to be. Its drawing is made on the screen and only read here.',
+        'A white board on the table in view: a sheet to draw on, standing up behind the map or laid over it, which anything on the table may be set on; taking it away puts what is on it back on the table where it appeared to be. Its drawing is made on the screen and only read here. One may be set out as a place for characters instead, lying flat: a bench beside the map, where those not in the scene wait in rows, or a stage, the ground the scene is played on.',
       list: () => this.tabletop.whiteBoards,
       idOf: (board) => board.identifier,
       nameOf: (board) => board.name,
       fields: [
         this.nameField<WhiteBoard>(),
+        choiceField<WhiteBoard, CastPlace | 'none'>(
+          'place',
+          'What it is set out for: a bench, a stage, or none for a board like any other. Chosen as it is made.',
+          null,
+          ['none', 'bench', 'stage'],
+          (board) => castPlaceOf(board) ?? 'none'
+        ),
+        {
+          ...choiceField<WhiteBoard, BenchTakes>(
+            'takes',
+            'Whom a bench takes in as they leave the scene: player characters, characters of the master, or anybody. Whoever is put on it by hand waits there whichever this says.',
+            'write',
+            ['any', 'pc', 'npc'],
+            (board) => (isBench(board) ? benchTakesOf(board) : undefined),
+            (board, value) => {
+              board.benchTakes = value === 'any' ? '' : value;
+            }
+          ),
+          refuse: notABench,
+        },
+        {
+          ...choiceField<WhiteBoard, BenchSight>(
+            'seen_by',
+            'Who sees a bench and whoever waits on it: everyone, or the game master alone.',
+            'gm',
+            ['everyone', 'game_master'],
+            (board) => (isBench(board) ? (isMastersBench(board) ? 'game_master' : 'everyone') : undefined),
+            (board, value) => {
+              board.benchSeenBy = value === 'game_master' ? 'gm' : '';
+            }
+          ),
+          refuse: notABench,
+        },
         this.squareField<WhiteBoard>((board) => board.isLock),
         numberField<WhiteBoard>(
           'width',
@@ -1462,22 +1522,28 @@ export class AgentBoardKinds {
         ),
         numberField<WhiteBoard>(
           'height',
-          'How many squares deep, its foot kept where it stands.',
+          'How many squares deep, its foot kept where it stands. A place for characters keeps its first row where it lies, and a bench grows deeper by itself as it fills.',
           'write',
           { minimum: 1, maximum: 40, integer: true },
           (board) => board.height,
-          (board, value) => setBoardHeightKeepingFoot(board, value, gridOf(board))
-        ),
-        numberField<WhiteBoard>(
-          'pitch',
-          'How far it is tilted up off the table, in degrees: 0 lies flat, 90 stands upright.',
-          'write',
-          { minimum: 0, maximum: MAX_BOARD_PITCH, integer: true },
-          (board) => board.pitch,
           (board, value) => {
-            board.pitch = clampBoardPitch(value);
+            if (castPlaceOf(board) === null) setBoardHeightKeepingFoot(board, value, gridOf(board));
+            else this.castPlaceMaking.deepen(board, value);
           }
         ),
+        {
+          ...numberField<WhiteBoard>(
+            'pitch',
+            'How far it is tilted up off the table, in degrees: 0 lies flat, 90 stands upright.',
+            'write',
+            { minimum: 0, maximum: MAX_BOARD_PITCH, integer: true },
+            (board) => board.pitch,
+            (board, value) => {
+              board.pitch = clampBoardPitch(value);
+            }
+          ),
+          refuse: (board) => (castPlaceOf(board) === null ? null : 'A place for characters lies flat on the table.'),
+        },
         numberField<WhiteBoard>(
           'turn',
           'How far it is turned on the table, in whole degrees.',
@@ -1541,9 +1607,19 @@ export class AgentBoardKinds {
       create: {
         access: 'write',
         description:
-          'Stands a new board as wide and as deep as the table in view a square north of it, beside any board already there.',
-        input: objectInput(),
-        make: () => this.actions.createWhiteBoard({ x: 0, y: 0, z: 0 }),
+          'Stands a new board as wide and as deep as the table in view a square north of it, beside any board already there; or sets out a place for characters, a bench along the south of the map or a stage on it. With a bench set out, the pieces on it are out of play until enter_scene brings them in.',
+        input: objectInput({
+          place: {
+            type: 'string',
+            enum: ['bench', 'stage'],
+            description: 'What to set it out for. Leave out for a board to draw on.',
+          },
+          at: {
+            ...SQUARE_SCHEMA,
+            description: 'For a stage, the square of its north-west corner. Leave out for the middle of the table.',
+          },
+        }),
+        make: (args) => this.boardSetOutFor(args['place'] as CastPlace | undefined, args),
       },
       remove: {
         access: 'write',

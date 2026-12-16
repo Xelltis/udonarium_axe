@@ -28,6 +28,9 @@ export interface CastPlaceRect {
 /** How many cells wide a bench is made at the most, however wide the table, so that it is drawn sharp. */
 export const WIDEST_BENCH = 40;
 
+/** How many cells deep a place for characters may be made by hand; a bench grows deeper as it fills. */
+export const DEEPEST_PLACE = 20;
+
 /** How many cells across and down a stage is made. */
 export const STAGE_SIZE = { width: 6, height: 3 } as const;
 

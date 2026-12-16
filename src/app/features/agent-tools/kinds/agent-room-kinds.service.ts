@@ -76,6 +76,7 @@ import {
 } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { scenePartsOf } from '@axe/domain/scene/board-scene-parts';
+import { piecesOfScene, sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { DIAGONAL_MOVES } from '@axe/domain/tabletop/move/diagonal-move';
 import { MOVE_ROUNDINGS } from '@axe/domain/tabletop/move/move-rounding';
@@ -1330,6 +1331,30 @@ export class AgentRoomKinds {
           (scene) => scenePartsOf(scene)
         ),
         textField<BoardScene>('words', 'What it says in chat as it is put on.', null, (scene) => `${scene.text ?? ''}`),
+        listField<BoardScene>(
+          'characters',
+          'The pieces in it, by id and name, put where it has them as it is put on while whoever else was in the scene leaves it. Left out where it leaves every piece where it stands. take_characters writes them.',
+          null,
+          NAMED,
+          (scene) =>
+            piecesOfScene(scene, this.objectStore.getObjects<GameCharacter>(GameCharacter))?.map((piece) => ({
+              id: piece.identifier,
+              name: piece.name,
+            }))
+        ),
+        {
+          ...flagField<BoardScene>(
+            'keeps_characters',
+            'Whether its characters are taken down again, as they then stand, when another scene is put on after it.',
+            'gm',
+            (scene) => `${scene.castKeeps ?? ''}` === 'true',
+            (scene, value) => {
+              scene.castKeeps = value ? 'true' : '';
+            }
+          ),
+          refuse: (scene) =>
+            sceneCastOf(scene.castMembers) === null ? 'It has no characters of its own: take_characters first.' : null,
+        },
         flagField<BoardScene>(
           'current',
           'Whether it is the scene put on last.',
@@ -1381,6 +1406,28 @@ export class AgentRoomKinds {
           run: (scene) => {
             this.scenes.overwrite(scene);
             return { overwritten: scene.name, changes: scenePartsOf(scene) };
+          },
+        },
+        {
+          name: 'take_characters',
+          description:
+            'Writes who is in the scene on the table in view now, and where each stands, as the characters of this scene.',
+          access: 'gm',
+          input: objectInput(),
+          run: (scene) => {
+            this.scenes.takeCast(scene);
+            return { characters: (sceneCastOf(scene.castMembers) ?? []).length };
+          },
+        },
+        {
+          name: 'drop_characters',
+          description: 'Has the scene leave every piece where it stands from now on.',
+          access: 'gm',
+          input: objectInput(),
+          run: (scene) => {
+            scene.castMembers = '';
+            scene.castKeeps = '';
+            return { changes: scenePartsOf(scene) };
           },
         },
       ],

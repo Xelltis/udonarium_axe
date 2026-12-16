@@ -1,6 +1,15 @@
 import { inject, Injectable } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { benchRect, CastFloor, FloorRect, stageRect } from '@axe/domain/tabletop/cast-place/cast-place-rect';
+import { clamp } from '@axe/core/util/clamp';
+import { deepenedBench } from '@axe/domain/tabletop/cast-place/bench-layout';
+import { isBench } from '@axe/domain/tabletop/cast-place/cast-place';
+import {
+  benchRect,
+  CastFloor,
+  DEEPEST_PLACE,
+  FloorRect,
+  stageRect,
+} from '@axe/domain/tabletop/cast-place/cast-place-rect';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { boardExtentPx } from '@axe/domain/tabletop/map-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -33,6 +42,19 @@ export class CastPlaceMakingService {
     const table = TableSelecter.instance.viewTable;
     if (!table) return null;
     return this.make(table, 'stage', stageRect(floorOf(table), at));
+  }
+
+  /**
+   * Makes a place so many cells deep, between one and `DEEPEST_PLACE`, its first row staying where it lies.
+   * A bench is told as well, being as deep as this at the least however few wait on it.
+   */
+  deepen(place: WhiteBoard, rows: number): void {
+    const height = clamp(Math.round(rows), 1, DEEPEST_PLACE);
+    if (isBench(place)) place.benchRows = `${height}`;
+    const cell = place.parent instanceof GameTable ? place.parent.gridSize : 50;
+    const { x, y } = deepenedBench(place, height, cell);
+    place.height = height;
+    place.location = { ...place.location, x, y };
   }
 
   private make(

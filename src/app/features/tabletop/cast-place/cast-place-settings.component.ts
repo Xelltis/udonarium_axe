@@ -1,17 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { CastPlaceMakingService } from '@axe/application/tabletop/cast-place/cast-place-making.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
 import { clamp } from '@axe/core/util/clamp';
-import { deepenedBench } from '@axe/domain/tabletop/cast-place/bench-layout';
 import { BenchTakes, benchTakesOf, isBench, isMastersBench } from '@axe/domain/tabletop/cast-place/cast-place';
-import { WIDEST_BENCH } from '@axe/domain/tabletop/cast-place/cast-place-rect';
-import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { DEEPEST_PLACE, WIDEST_BENCH } from '@axe/domain/tabletop/cast-place/cast-place-rect';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { TranslocoModule } from '@jsverse/transloco';
-
-/** How deep a place for characters may be made by hand, in cells. */
-const DEEPEST = 20;
 
 /**
  * The settings of a place for characters on the table: what it is called, how large it is and its
@@ -27,11 +23,12 @@ const DEEPEST = 20;
 export class CastPlaceSettingsComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly permission = inject(RolePermissionService);
+  private readonly making = inject(CastPlaceMakingService);
 
   private readonly target = signal<WhiteBoard | null>(null);
 
   protected readonly widest = WIDEST_BENCH;
-  protected readonly deepest = DEEPEST;
+  protected readonly deepest = DEEPEST_PLACE;
   protected readonly takers: readonly BenchTakes[] = ['any', 'pc', 'npc'];
   protected readonly sights = [
     { value: '', name: 'everyone' },
@@ -100,18 +97,9 @@ export class CastPlaceSettingsComponent {
     if (board && Number.isFinite(value)) board.width = clamp(Math.round(value), 1, WIDEST_BENCH);
   }
 
-  /**
-   * Makes the place so many cells deep, its first row staying where it lies. A bench is told as well,
-   * being as deep as this at the least however few wait on it.
-   */
+  /** Makes the place so many cells deep, as `CastPlaceMakingService.deepen` does. */
   protected deepen(value: number): void {
     const board = this.target();
-    if (!board || !Number.isFinite(value)) return;
-    const rows = clamp(Math.round(value), 1, DEEPEST);
-    if (isBench(board)) board.benchRows = `${rows}`;
-    const cell = TableSelecter.instance.viewTable?.gridSize ?? 50;
-    const { height, x, y } = deepenedBench(board, rows, cell);
-    board.height = height;
-    board.location = { ...board.location, x, y };
+    if (board && Number.isFinite(value)) this.making.deepen(board, value);
   }
 }

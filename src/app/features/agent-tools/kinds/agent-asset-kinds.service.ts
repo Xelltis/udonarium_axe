@@ -11,12 +11,15 @@ import { PartyService } from '@axe/application/party/party.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { CastEntranceService } from '@axe/application/tabletop/cast-place/cast-entrance.service';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
+import type { CastMove } from '@axe/application/ui/cast-context-menu';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { AgentSchema } from '@axe/core/agent/agent-schema';
 import { Network } from '@axe/core/network/network';
@@ -178,6 +181,8 @@ export class AgentAssetKinds {
   private readonly parties = inject(PartyService);
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
+  private readonly castPlaces = inject(CastPlaceService);
+  private readonly castEntrance = inject(CastEntranceService);
   private readonly cardHands = inject(CardHandsService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly squares = inject(AgentSquares);
@@ -581,7 +586,8 @@ export class AgentAssetKinds {
   /** Where a piece is kept, as the AI names it. */
   private locationOf(piece: GameCharacter): PieceLocation {
     const name = piece.location.name;
-    if (name === 'table' || name === 'graveyard') return name;
+    if (piece.isSetOut) return 'table';
+    if (name === 'graveyard') return name;
     return name === Network.instance.peerId ? 'personal' : 'common';
   }
 
@@ -697,13 +703,24 @@ export class AgentAssetKinds {
         access: null,
         read: (piece) => (piece.location.name === 'table' ? this.views.squareOf(piece) : null),
       },
+      {
+        name: 'in_scene',
+        description:
+          'On a table with a bench or a stage set out for characters (see white-board), whether it is in the scene played there rather than waiting beside it. enter_scene and leave_scene move it. Left out on any other table.',
+        schema: { type: 'boolean' },
+        access: null,
+        read: (piece) => this.views.inScene(piece),
+      },
       choiceField<GameCharacter, PieceLocation>(
         'location',
         "Where it is kept: on the table, in the shared inventory, in this seat's own, or in the graveyard. Back on the table it stands where it stood.",
         'write',
         LOCATIONS,
         (piece) => this.locationOf(piece),
-        (piece, value) => piece.setLocation(value === 'personal' ? Network.instance.peerId : value)
+        (piece, value) => {
+          if (this.locationOf(piece) === value) return;
+          piece.setLocation(value === 'personal' ? Network.instance.peerId : value);
+        }
       ),
       numberField<GameCharacter>(
         'size',
@@ -1265,9 +1282,43 @@ export class AgentAssetKinds {
     ];
   }
 
-  /** Getting on and off a mount and joining and leaving a body, as a piece's menu does them. */
+  /** Takes a piece into the scene or back to a bench, or refuses saying why it cannot go that way. */
+  private takeAcross(piece: GameCharacter, way: CastMove): unknown {
+    if (!this.castPlaces.keepsCast()) {
+      refused('The table in view has no bench or stage set out for characters: make a white-board as one first.');
+    }
+    if (!piece.isSetOut) refused('It is not on the table: set its location to table first.');
+    const offered = this.castPlaces.moveOf(piece);
+    if (offered !== way) {
+      if (way === 'enter') refused('It is in the scene already.');
+      refused(offered === 'enter' ? 'It is not in the scene.' : 'No bench on the table in view takes it.');
+    }
+    if (this.castEntrance[way]([piece]).length < 1) refused('There is no room for it there.');
+    return { in_scene: way === 'enter', square: piece.location.name === 'table' ? this.views.squareOf(piece) : null };
+  }
+
+  /**
+   * Coming into the scene and going back to a bench, getting on and off a mount and joining and leaving
+   * a body, as a piece's menu does them.
+   */
   private pieceActions(): AgentKindAction<GameCharacter>[] {
     return [
+      {
+        name: 'enter_scene',
+        description:
+          'Brings it into the scene from the bench it waits on, in the nearest free square to those of its side already there, with what it rides and whoever goes with it. Set off by nothing on the way, as it is not walked there.',
+        access: 'write',
+        input: objectInput(),
+        run: (piece) => this.takeAcross(piece, 'enter'),
+      },
+      {
+        name: 'leave_scene',
+        description:
+          'Sends it back from the scene to the end of the bench that takes it, with what it rides and whoever goes with it. It takes no turn and is aimed at by nobody while it waits there.',
+        access: 'write',
+        input: objectInput(),
+        run: (piece) => this.takeAcross(piece, 'leave'),
+      },
       {
         name: 'get_on',
         description:

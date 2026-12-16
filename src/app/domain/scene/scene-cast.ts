@@ -110,6 +110,20 @@ export function piecesByKey(pieces: readonly GameCharacter[]): Map<string, GameC
   return named;
 }
 
+/**
+ * Those of some pieces a scene has in it, in the order it names them, or null where it leaves every piece
+ * where it stands. One it names that is not among them is passed over.
+ */
+export function piecesOfScene(
+  scene: { readonly castMembers: unknown },
+  pieces: readonly GameCharacter[]
+): GameCharacter[] | null {
+  const members = sceneCastOf(scene.castMembers);
+  if (members === null) return null;
+  const named = piecesByKey(pieces);
+  return members.flatMap(({ key }) => named.get(key) ?? []);
+}
+
 const KEY_LENGTH = 8;
 
 function freshKey(taken: ReadonlySet<string>): string {

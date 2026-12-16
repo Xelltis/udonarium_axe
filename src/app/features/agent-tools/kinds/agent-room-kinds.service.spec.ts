@@ -599,6 +599,31 @@ describe('AgentRoomKinds', () => {
       expect(BoardScene.all()).toEqual([]);
     });
 
+    it('takes down who is in the scene on the table, keeps them up as asked, and lets them go', () => {
+      const mira = GameCharacter.create('ミラ', 1, '');
+      mira.location = { name: 'table', x: 100, y: 100 };
+      mira.update();
+      const scene = new BoardScene();
+      scene.name = '再会';
+      scene.initialize();
+      const { identifier } = scene;
+      const changeScene = (fields: Record<string, unknown>) =>
+        call('change_object', { kind: 'board-scene', id: identifier, fields });
+      expect(view('board-scene', identifier)).not.toHaveProperty('characters');
+      expect(() => changeScene({ keeps_characters: true })).toThrow(/take_characters first/);
+
+      expect(act('board-scene', 'take_characters', {}, identifier)).toEqual({ characters: 1 });
+      changeScene({ keeps_characters: true });
+      expect(view('board-scene', identifier)).toMatchObject({
+        characters: [{ id: mira.identifier, name: 'ミラ' }],
+        keeps_characters: true,
+        changes: ['cast'],
+      });
+
+      expect(act('board-scene', 'drop_characters', {}, identifier)).toEqual({ changes: [] });
+      expect(view('board-scene', identifier)).not.toHaveProperty('characters');
+    });
+
     it('shows a seat other than the game master no scene, and lets it make none', () => {
       const scene = new BoardScene();
       scene.name = '決戦';
