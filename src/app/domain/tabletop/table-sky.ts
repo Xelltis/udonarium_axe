@@ -1,8 +1,8 @@
 /**
  * What a table shows over its board where the camera looks past it: the table's background picture,
- * as it always has, or a sky that turns with the story's clock.
+ * as it always has, a sky that turns with the story's clock, or the dark there is under the ground.
  */
-export const TABLE_SKY_KINDS = ['', 'clock'] as const;
+export const TABLE_SKY_KINDS = ['', 'clock', 'dark'] as const;
 
 export type TableSkyKind = (typeof TABLE_SKY_KINDS)[number];
 

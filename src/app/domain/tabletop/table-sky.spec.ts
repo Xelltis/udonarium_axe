@@ -9,6 +9,7 @@ describe('what a table shows past its board', () => {
   it('shows the table’s background picture for a kind of sky it does not know, sent empty or not at all', () => {
     for (const value of ['', 'aurora', undefined, null, 0]) expect(tableSkyKindOf(value)).toBe('');
     expect(tableSkyKindOf('clock')).toBe('clock');
+    expect(tableSkyKindOf('dark')).toBe('dark');
   });
 
   it('shows the background picture on a table saved before there was a sky', () => {
@@ -20,17 +21,19 @@ describe('what a table shows past its board', () => {
   });
 
   it('keeps the sky through the room data, and goes back to the background picture where an older peer sends the table without it', () => {
-    const shown = new GameTable();
-    shown.initialize();
-    shown.skyKind = 'clock';
-    expect(shown.toXml()).toContain('skyKind="clock"');
+    for (const kind of ['clock', 'dark'] as const) {
+      const shown = new GameTable();
+      shown.initialize();
+      shown.skyKind = kind;
+      expect(shown.toXml()).toContain(`skyKind="${kind}"`);
 
-    const older = shown.toContext();
-    delete attributesOf(older)['skyKind'];
-    older.majorVersion += 1;
-    shown.apply(older);
+      const older = shown.toContext();
+      delete attributesOf(older)['skyKind'];
+      older.majorVersion += 1;
+      shown.apply(older);
 
-    expect(tableSkyKindOf(shown.skyKind)).toBe('');
-    shown.destroy();
+      expect(tableSkyKindOf(shown.skyKind)).toBe('');
+      shown.destroy();
+    }
   });
 });

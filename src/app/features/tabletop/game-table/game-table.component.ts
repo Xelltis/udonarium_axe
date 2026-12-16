@@ -85,6 +85,7 @@ import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-laye
 import { tableForegroundOf } from '@axe/domain/tabletop/table-foreground';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
 import { dockInsetsOf, hasDockColumns } from '@axe/domain/ui/panel-dock';
 import { CardComponent } from '@axe/features/card/card/card.component';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
@@ -708,18 +709,22 @@ export class GameTableComponent {
     };
   }
 
-  /** The picture laid behind the table, or the empty image when the table has none. */
+  /** Whether nothing is to be seen past the board, not even the page: a place under the ground. */
+  readonly darkAround = computed(() => tableSkyKindOf(this.tabletopService.currentTableFields().skyKind) === 'dark');
+
+  /** The picture laid behind the table, or the empty image when the table has none or lies in the dark. */
   readonly backgroundImage = computed(
     () => {
       this.objectChangeService.fileVersion();
+      if (this.darkAround()) return this.imageService.getEmptyOr('');
       return this.imageService.getEmptyOr(this.tabletopService.currentTableFields().backgroundImageIdentifier);
     },
     { equal: imageFileEqual() }
   );
 
-  /** The tint the background picture is drawn with: white, black, or empty for none. */
-  readonly backgroundFilterType = computed<FilterType>(
-    () => this.tabletopService.currentTableFields().backgroundFilterType
+  /** The tint the background picture is drawn with: white, black, or empty for none, as where the table lies in the dark. */
+  readonly backgroundFilterType = computed<FilterType>(() =>
+    this.darkAround() ? FilterType.NONE : this.tabletopService.currentTableFields().backgroundFilterType
   );
 
   /** Whether something on the table is being dragged, which turns the cursor into a grabbing hand. */

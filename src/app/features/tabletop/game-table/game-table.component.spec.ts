@@ -29,7 +29,7 @@ import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { GameTable } from '@axe/domain/tabletop/game-table';
+import { FilterType, GameTable } from '@axe/domain/tabletop/game-table';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
@@ -243,6 +243,24 @@ describe('GameTableComponent', () => {
 
     expect(notice()?.textContent?.trim()).toBeTruthy();
     expect(notice()!.parentElement!.querySelector('[data-testid="table-scene"]')).not.toBeNull();
+  });
+
+  it('lies in the dark past its board where the table is under the ground, its background picture unseen', async () => {
+    const behind = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="table-background"]')!;
+    component.currentTable.backgroundImageIdentifier = ImageStorage.instance.add('hills.png').identifier;
+    component.currentTable.backgroundFilterType = FilterType.WHITE;
+    await fixture.whenStable();
+    expect(component.backgroundImage().url).toContain('hills.png');
+    expect([...behind().classList]).toEqual(expect.arrayContaining(['is-filter', 'white']));
+    expect(behind().classList).not.toContain('bg-black');
+
+    component.currentTable.skyKind = 'dark';
+    await fixture.whenStable();
+
+    expect(component.backgroundImage().url).toBe('');
+    expect(behind().classList).toContain('bg-black');
+    expect(behind().classList).not.toContain('is-filter');
   });
 
   describe('what stands behind the table as a backdrop', () => {
