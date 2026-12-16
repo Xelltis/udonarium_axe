@@ -18,7 +18,8 @@ export interface JoinableBlock {
 
 /**
  * One way a cell of wall reaches out from its middle: the way it turns to, in degrees clockwise from
- * east, and how far, in table pixels; which of a door and an arch it reaches out to, where not to wall;
+ * east, and how far, in table pixels; which of a door and an arch drawn as the same model it reaches out
+ * to, where not to wall nor to a door of some other make, which the wall runs right up to;
  * and the look the stretch of wall it is half of wears, which is that of the cell at either end.
  */
 export interface WallArm {
@@ -74,9 +75,10 @@ export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): M
         if (next < 0 || alone) continue;
         const beside = byCell.get(next) ?? [];
         const wall = beside.some((other) => !other.gap && other.model === block.model && other.look !== 'pier');
-        const gap = wall ? null : (beside.find((other) => other.gap)?.gap ?? null);
-        if (!wall && !gap) continue;
-        const look = gap ? block.look : stretchLook(lookAt(index, block.model), lookAt(next, block.model));
+        const filling = wall ? undefined : beside.find((other) => other.gap);
+        if (!wall && !filling) continue;
+        const gap = filling?.model === block.model ? filling.gap : null;
+        const look = filling ? block.look : stretchLook(lookAt(index, block.model), lookAt(next, block.model));
         const to = cellCenterOf(grid, next);
         const deg = (Math.atan2(to.y - middle.y, to.x - middle.x) * 180) / Math.PI;
         arms.push({

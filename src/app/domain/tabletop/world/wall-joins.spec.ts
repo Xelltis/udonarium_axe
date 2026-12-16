@@ -97,6 +97,13 @@ describe('wallJoinsOf()', () => {
     expect(shared.get('left')![0].arms).toEqual([{ deg: 0, lengthPx: 25 }]);
   });
 
+  it('runs a wall right up to a door of some other make, as to more wall', () => {
+    const door: JoinableBlock = { owner: 'door', model: 'door_wood', gap: 'door', cells: [at(2, 1)] };
+    const joins = wallJoinsOf(grid, [wall('left', [at(1, 1)], 'wall_cathedral'), door]);
+
+    expect(joins.get('left')![0].arms).toEqual([{ deg: 0, lengthPx: 25 }]);
+  });
+
   it('gives a stretch the look of the cell at either end, the same from both where both wear one', () => {
     const dressed = (owner: string, cell: number, look?: WallLook) => ({ ...wall(owner, [cell]), look });
     const joins = wallJoinsOf(grid, [
