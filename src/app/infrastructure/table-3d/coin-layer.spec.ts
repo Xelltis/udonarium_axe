@@ -1,7 +1,9 @@
 import { surfaceFrame } from '@axe/domain/tabletop/surface-space';
+import { FAINT_OPACITY } from '@axe/domain/tabletop/world/faint-parts';
 import type { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import { CoinLayer } from '@axe/infrastructure/table-3d/coin-layer';
 import type { PictureWearer } from '@axe/infrastructure/table-3d/moving-pictures';
+import type { Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 
 /** A coin lying on the floor, its front showing the picture at a URL. */
 function coin(pictureUrl: string): TableWorldCoin {
@@ -77,5 +79,22 @@ describe('CoinLayer', () => {
 
     expect(redressed).toHaveLength(1);
     making.mockRestore();
+  });
+
+  it('draws a coin put out of sight faint, sides and rim, sharing nothing with a coin drawn whole', () => {
+    const layer = new CoinLayer(() => undefined);
+
+    layer.set([coin(''), { ...coin(''), id: 'coin-2', faint: true }]);
+
+    const [whole, faint] = layer.group.children.map((body) =>
+      body.children.map((part) => (part as Mesh).material as MeshBasicNodeMaterial)
+    );
+    for (const material of faint) {
+      expect(material.transparent).toBe(true);
+      expect(material.opacity).toBeCloseTo(FAINT_OPACITY, 6);
+      expect(material.depthWrite).toBe(false);
+      expect(whole).not.toContain(material);
+    }
+    for (const material of whole) expect(material.opacity).toBe(1);
   });
 });

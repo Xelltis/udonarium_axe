@@ -2,9 +2,7 @@ import type { MinigameLook } from '@axe/domain/minigame/minigame-look';
 import type { SicboDice, SicboSpot } from '@axe/domain/sicbo/sicbo-rules';
 import { MINIGAME_LIGHTING, type MinigameLighting } from '@axe/infrastructure/minigame-3d/minigame-lighting';
 import {
-  chipsFor,
   dieTurnFor,
-  lerp,
   type MinigamePose,
   type MinigameView,
   turnOf,
@@ -16,30 +14,25 @@ import {
   rushPicture,
   splashPicture,
   stampPicture,
-  tagPicture,
-  type TagTone,
 } from '@axe/infrastructure/minigame-3d/minigame-pictures';
 import {
   drawingWithoutGpu,
   frameGeometry,
-  lampOf,
   litMaterial,
   place,
-  seeThroughCopy,
   spriteOf,
   textureOf,
   tintLit,
 } from '@axe/infrastructure/minigame-3d/minigame-scene-kit';
+import { type Kit, kitOf, partsUrlOf, tableUrlOf } from '@axe/infrastructure/sicbo-3d/sicbo-kit';
 import { BOARD, boxOnCloth, spotAt } from '@axe/infrastructure/sicbo-3d/sicbo-layout';
 import { layoutPicture, SICBO_LAYOUT_LOOKS, wonPicture } from '@axe/infrastructure/sicbo-3d/sicbo-layout-picture';
 import {
   boardView,
   cameraJolt,
-  CHIP_SCALE,
   coverInReveal,
   coverInShake,
   coverStill,
-  DEALER_PILE,
   DICE_IN_DISH,
   DIE_SIZE,
   dieInShake,
@@ -53,14 +46,10 @@ import {
   pillarAt,
   REVEAL_CUES,
   REVEAL_MS,
-  settleAt,
   SHAKE_CUES,
   SHAKE_MS,
-  SLIDE_MS,
   splashAt,
-  stackHop,
   stackSpot,
-  stakeSliding,
   STAMP_POINT,
   stampAt,
   TRIPLE_AT,
@@ -71,12 +60,11 @@ import {
 import type {
   SicboCueKind,
   SicboScene,
-  SicboSceneDraft,
   SicboSceneOptions,
   SicboScenePoint,
-  SicboSceneStake,
   SicboSceneState,
 } from '@axe/infrastructure/sicbo-3d/sicbo-scene-port';
+import { SicboStacks } from '@axe/infrastructure/sicbo-3d/sicbo-stacks';
 import { type BakedLight, bakeLight } from '@axe/infrastructure/three-kit/baked-light';
 import { createCanvasRenderer } from '@axe/infrastructure/three-kit/canvas-renderer';
 import { disposeObject, letGoOfRenderer } from '@axe/infrastructure/three-kit/dispose';
@@ -103,7 +91,6 @@ import {
   MeshStandardMaterial,
   NeutralToneMapping,
   NormalBlending,
-  type Object3D,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
@@ -118,15 +105,6 @@ import {
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
-
-/** Where each look's models are served from, alongside the app: the chō-han table's and sic bo's own parts. */
-function tableUrlOf(look: MinigameLook): string {
-  return `assets/models/chohan/${look}.glb`;
-}
-
-function partsUrlOf(look: MinigameLook): string {
-  return `assets/models/sicbo/${look}.glb`;
-}
 
 /** How many samples each pixel is drawn with through the finishing. */
 const SAMPLES = 4;
@@ -146,51 +124,10 @@ const PILLAR_HEIGHT = 0.9;
 /** The gold a triple is told in. */
 const TRIPLE_GOLD = '#ffd23a';
 
-/** The parts of a look's models: what stands still about the cloth, and what moves on it. */
-interface Kit {
-  readonly look: MinigameLook;
-  /** The room, the table, the rim of the layout and what stands on and by the table, with the look's lamps. */
-  readonly set: Group;
-  /** The room alone, left out where the table floats over the play table. */
-  readonly room: Object3D | null;
-  readonly dish: Object3D;
-  readonly cover: Object3D;
-  readonly die: Object3D;
-  readonly chip: Object3D;
-  readonly chipHeight: number;
-  /** The height the dice lie at in the dish. */
-  readonly floor: number;
-  /**
-   * What is see-through in the models, as they were made, for the lighter way to change and change back,
-   * and whether it is the cover's, which the lighter way draws solid rather than leaving out.
-   */
-  readonly seeThrough: readonly { readonly mesh: Mesh; readonly opacity: number; readonly kept: boolean }[];
-}
-
-/** A bet's stack on a spot as drawn: its chips, the extra ones a win stacks on, and its tag. */
-interface Stack {
-  stake: SicboSceneStake;
-  readonly index: number;
-  readonly group: Group;
-  readonly chips: readonly Object3D[];
-  readonly extra: readonly Object3D[];
-  readonly tag: Sprite;
-}
-
-/** This seat's chips laid on a spot but not yet bet, as drawn see-through: the stack and its tag. */
-interface DraftStack {
-  readonly draft: SicboSceneDraft;
-  readonly index: number;
-  readonly group: Group;
-  readonly tag: Sprite;
-}
-
 /** The cloth's top, where a point of the canvas is looked for on the layout. */
 const CLOTH_TOP = new Plane(new Vector3(0, 1, 0), 0);
 /** How wide the frame lit about a spot under the pointer stands, in the table's units. */
 const LIT_EDGE = 0.022;
-/** How see-through the chips laid out but not yet bet are drawn. */
-const DRAFT_OPACITY = 0.5;
 
 /** What is being played: the shake of a new round or the reveal of its throw, from when. */
 interface Playing {
@@ -224,7 +161,10 @@ class SicboScene3d implements SicboScene {
   private readonly coverHolder = new Group();
   private readonly dice: Group[] = [new Group(), new Group(), new Group()];
   private readonly dieLights: Sprite[] = [];
-  private readonly stacksGroup = new Group();
+  private readonly stacks = new SicboStacks({
+    world: () => this.world,
+    texture: (name, draw) => this.texture(name, draw),
+  });
   private readonly ghosts: Group[] = [];
   private readonly ghostMaterials: Material[] = [];
   private readonly layout: Mesh;
@@ -242,9 +182,6 @@ class SicboScene3d implements SicboScene {
   private readonly litDish: Mesh;
   private litKey = '';
   private dishRadius = 0.5;
-  private draftChip: Object3D | null = null;
-  private readonly draftMaterials: Material[] = [];
-  private readonly drafts = new Map<SicboSpot, DraftStack>();
   private readonly stamp = spriteOf(null);
   private readonly call = spriteOf(null);
   private readonly band = spriteOf(null);
@@ -261,9 +198,7 @@ class SicboScene3d implements SicboScene {
   private kit: Kit | null = null;
   private loading: MinigameLook | null = null;
   private state: SicboSceneState | null = null;
-  private stacks = new Map<string, Stack>();
   private playing: Playing | null = null;
-  private readonly slides = new Map<string, number>();
   private view: MinigameView;
   private pipeline: RenderPipeline | null = null;
   private pipelineKey = '';
@@ -338,7 +273,7 @@ class SicboScene3d implements SicboScene {
       lit.visible = false;
     }
     this.owned.push(flat, this.litDish.geometry, this.litFillMaterial, this.litEdgeMaterial);
-    this.world.add(this.layout, this.won, this.shaker, this.stacksGroup, this.litFill, this.litFrame, this.litDish);
+    this.world.add(this.layout, this.won, this.shaker, this.stacks.group, this.litFill, this.litFrame, this.litDish);
     for (const sprite of [this.stamp, this.call, this.band, this.splash]) this.world.add(sprite);
     this.stamp.renderOrder = 13;
     this.call.renderOrder = 13;
@@ -395,7 +330,7 @@ class SicboScene3d implements SicboScene {
     const now = performance.now();
     if (!state.moving) {
       this.playing = null;
-      this.slides.clear();
+      this.stacks.stopSliding();
     }
     if (before && this.kit) {
       const opened = state.phase === 'open' && (before.phase !== 'open' || before.round !== state.round);
@@ -408,15 +343,15 @@ class SicboScene3d implements SicboScene {
         for (const stake of state.stakes) {
           const was = before.stakes.find((one) => one.key === stake.key);
           if (was && was.amount === stake.amount) continue;
-          if (state.moving) this.slides.set(stake.key, now);
+          if (state.moving) this.stacks.slide(stake.key, now);
           this.tell('slide', `${state.round}|${stake.key}|${stake.amount}`);
         }
       }
     }
     this.lighten(state.lite || drawingWithoutGpu());
     this.layLayout(state);
-    this.layStacks(state);
-    this.layDrafts(state);
+    this.stacks.lay(state, this.kit);
+    this.stacks.layDrafts(state, this.kit);
     this.layLit(state);
     this.layStamp(state);
     this.requestDraw();
@@ -508,7 +443,7 @@ class SicboScene3d implements SicboScene {
     this.dice.forEach((holder) => holder.add(kit.die.clone()));
     const dishSize = new Box3().setFromObject(kit.dish).getSize(new Vector3());
     this.dishRadius = Math.max(dishSize.x, dishSize.z) / 2;
-    this.draftChip = seeThroughCopy(kit.chip, DRAFT_OPACITY, this.draftMaterials);
+    this.stacks.takeChip(kit);
     this.litKey = '';
     for (const { behind, opacity } of GHOSTS) {
       const ghost = this.ghostOf(kit, behind, opacity);
@@ -517,8 +452,7 @@ class SicboScene3d implements SicboScene {
     }
     if (kit.room) kit.room.visible = !this.options.overlay;
     this.light(MINIGAME_LIGHTING[look]);
-    this.stacks.forEach((stack) => this.dropStack(stack));
-    this.stacks.clear();
+    this.stacks.dropStacks();
     const lights = this.texture(`die-light|${look}`, () => puffPicture(SICBO_LAYOUT_LOOKS[look].glow));
     for (const light of this.dieLights) {
       light.material.map = lights;
@@ -530,8 +464,8 @@ class SicboScene3d implements SicboScene {
     if (state) {
       this.lighten(state.lite || drawingWithoutGpu(), true);
       this.layLayout(state);
-      this.layStacks(state);
-      this.layDrafts(state);
+      this.stacks.lay(state, this.kit);
+      this.stacks.layDrafts(state, this.kit);
       this.layLit(state);
       this.layStamp(state);
       if (this.revealOnArrival && state.phase === 'shown') this.begin('reveal', performance.now(), state);
@@ -598,13 +532,7 @@ class SicboScene3d implements SicboScene {
     this.ghosts.length = 0;
     for (const material of this.ghostMaterials) material.dispose();
     this.ghostMaterials.length = 0;
-    for (const stack of this.stacks.values()) this.dropStack(stack);
-    this.stacks.clear();
-    for (const draft of this.drafts.values()) this.dropDraft(draft);
-    this.drafts.clear();
-    this.draftChip = null;
-    for (const material of this.draftMaterials) material.dispose();
-    this.draftMaterials.length = 0;
+    this.stacks.drop();
     disposeObject(kit.set);
     disposeObject(kit.dish);
     disposeObject(kit.cover);
@@ -728,125 +656,6 @@ class SicboScene3d implements SicboScene {
   private dropPillars(): void {
     for (const { mesh } of this.pillars) this.world.remove(mesh);
     this.pillars = [];
-  }
-
-  /** Stands a stack for each bet on a spot, as many chips as it is large, with its tag, and takes away what is no longer bet. */
-  private layStacks(state: SicboSceneState): void {
-    const kit = this.kit;
-    if (!kit) return;
-    const counts = new Map<SicboSpot, number>();
-    const keep = new Set<string>();
-    for (const stake of state.stakes) {
-      const index = counts.get(stake.spot) ?? 0;
-      counts.set(stake.spot, index + 1);
-      keep.add(stake.key);
-      const have = this.stacks.get(stake.key);
-      if (have && have.stake.amount === stake.amount && have.index === index) {
-        this.retag(have, stake);
-        continue;
-      }
-      if (have) this.dropStack(have);
-      this.stacks.set(stake.key, this.stackOf(kit, stake, index));
-    }
-    for (const [key, stack] of this.stacks) {
-      if (!keep.has(key)) {
-        this.dropStack(stack);
-        this.stacks.delete(key);
-        this.slides.delete(key);
-      }
-    }
-  }
-
-  private stackOf(kit: Kit, stake: SicboSceneStake, index: number): Stack {
-    const group = new Group();
-    group.scale.setScalar(CHIP_SCALE);
-    const count = chipsFor(stake.amount);
-    const chips: Object3D[] = [];
-    const extra: Object3D[] = [];
-    for (let i = 0; i < count * 2; i++) {
-      const chip = kit.chip.clone();
-      chip.position.set(Math.sin(i * 2.3 + index) * 0.012, i * kit.chipHeight, Math.cos(i * 1.7 + index) * 0.012);
-      chip.rotation.y = Math.sin(i * 3.1 + index * 1.3) * 0.35;
-      (i < count ? chips : extra).push(chip);
-      group.add(chip);
-    }
-    const tag = spriteOf(null);
-    tag.renderOrder = 11;
-    this.world.add(tag);
-    this.stacksGroup.add(group);
-    const stack = { stake, index, group, chips, extra, tag };
-    this.retag(stack, stake);
-    return stack;
-  }
-
-  private retag(stack: Stack, stake: SicboSceneStake): void {
-    const tone: TagTone =
-      stake.outcome === 'won' ? 'won' : stake.outcome === 'lost' ? 'lost' : stake.outcome === 'void' ? 'void' : 'plain';
-    const name = `tag|${stake.label}|${stake.change ?? ''}|${tone}|${stake.mine}`;
-    stack.tag.material.map = this.texture(name, () => tagPicture(stake.label, stake.change, tone, stake.mine));
-    stack.tag.material.needsUpdate = true;
-    stack.stake = stake;
-  }
-
-  private dropStack(stack: Stack): void {
-    this.stacksGroup.remove(stack.group);
-    this.world.remove(stack.tag);
-    stack.tag.material.dispose();
-  }
-
-  /**
-   * Stands this seat's chips laid out but not yet bet see-through on their spots, beside the bets there,
-   * each with a tag of how much, and takes away those no longer laid.
-   */
-  private layDrafts(state: SicboSceneState): void {
-    const kit = this.kit;
-    const chip = this.draftChip;
-    if (!kit || !chip) return;
-    const keep = new Set<SicboSpot>();
-    for (const draft of state.drafts) {
-      keep.add(draft.spot);
-      const index = state.stakes.filter((stake) => stake.spot === draft.spot).length;
-      const have = this.drafts.get(draft.spot);
-      if (have && have.index === index && sameDraft(have.draft, draft)) {
-        continue;
-      }
-      if (have) this.dropDraft(have);
-      this.drafts.set(draft.spot, this.draftOf(kit, chip, draft, index));
-    }
-    for (const [spot, draft] of this.drafts) {
-      if (keep.has(spot)) continue;
-      this.dropDraft(draft);
-      this.drafts.delete(spot);
-    }
-  }
-
-  private draftOf(kit: Kit, chip: Object3D, draft: SicboSceneDraft, index: number): DraftStack {
-    const at = stackSpot(draft.spot, index);
-    const group = new Group();
-    group.scale.setScalar(CHIP_SCALE);
-    group.position.set(at.x, 0, at.z);
-    const count = chipsFor(draft.amount);
-    for (let i = 0; i < count; i++) {
-      const one = chip.clone();
-      one.position.set(0, i * kit.chipHeight, 0);
-      one.rotation.y = Math.sin(i * 3.1) * 0.35;
-      group.add(one);
-    }
-    const name = `draft|${draft.label}|${draft.change}`;
-    const tag = spriteOf(this.texture(name, () => tagPicture(draft.label, draft.change, 'draft', true)));
-    tag.renderOrder = 11;
-    tag.visible = true;
-    tag.position.set(at.x, count * kit.chipHeight * CHIP_SCALE + 0.17, at.z);
-    tag.scale.set(0.62, 0.62 * (150 / 640), 1);
-    this.stacksGroup.add(group);
-    this.world.add(tag);
-    return { draft, index, group, tag };
-  }
-
-  private dropDraft(draft: DraftStack): void {
-    this.stacksGroup.remove(draft.group);
-    this.world.remove(draft.tag);
-    draft.tag.material.dispose();
   }
 
   /** Lights what the pointer is on that may be pressed: a frame about a spot, or a ring about the dish. */
@@ -975,7 +784,7 @@ class SicboScene3d implements SicboScene {
 
     this.layImpact(shake);
     this.layGlow(state, reveal);
-    if (this.layStacksAt(now, state, shake, reveal, kit)) moving = true;
+    if (this.stacks.standAt(now, state, shake, reveal, kit)) moving = true;
     this.layStampAt(state, reveal);
     this.layTriple(state, reveal);
     return moving;
@@ -1072,50 +881,6 @@ class SicboScene3d implements SicboScene {
     this.pillarMaterial.opacity = reveal === null ? 0.55 : 0.85;
   }
 
-  /** Stands the stacks and their tags where they are at a moment; whether any is still moving. */
-  private layStacksAt(
-    now: number,
-    state: SicboSceneState,
-    shake: number | null,
-    reveal: number | null,
-    kit: Kit
-  ): boolean {
-    let moving = false;
-    const hop = shake !== null ? stackHop(shake) : 0;
-    const settled = reveal !== null ? settleAt(reveal) : state.phase === 'shown' ? 1 : 0;
-    let lost = 0;
-    for (const [key, stack] of this.stacks) {
-      const spot = stackSpot(stack.stake.spot, stack.index);
-      let x = spot.x;
-      let y = hop;
-      let z = spot.z;
-      const slideStart = this.slides.get(key);
-      if (slideStart !== undefined) {
-        const t = now - slideStart;
-        if (t >= SLIDE_MS) this.slides.delete(key);
-        else {
-          ({ x, y, z } = stakeSliding(t, spot));
-          moving = true;
-        }
-      }
-      const outcome = state.phase === 'shown' ? stack.stake.outcome : null;
-      if (outcome === 'lost') {
-        const slot = lost++;
-        x = lerp(spot.x, DEALER_PILE.x + ((slot % 4) - 1.5) * 0.09, settled);
-        z = lerp(spot.z, DEALER_PILE.z + Math.floor(slot / 4) * 0.08, settled);
-      }
-      stack.group.position.set(x, y, z);
-      const extraShown = outcome === 'won' ? Math.round(settled * stack.extra.length) : 0;
-      stack.extra.forEach((chip, i) => (chip.visible = i < extraShown));
-      const height = (stack.chips.length + extraShown) * kit.chipHeight * CHIP_SCALE;
-      const away = outcome === 'lost' && settled > 0.5;
-      stack.tag.visible = !away;
-      stack.tag.position.set(spot.x, height + 0.17, spot.z);
-      stack.tag.scale.set(0.62, 0.62 * (150 / 640), 1);
-    }
-    return moving;
-  }
-
   private layStampAt(state: SicboSceneState, reveal: number | null): void {
     const shown = state.phase === 'shown' && !!state.stamp;
     const drop = !shown ? null : reveal === null ? { scale: 1, opacity: 1 } : stampAt(reveal);
@@ -1162,11 +927,6 @@ class SicboScene3d implements SicboScene {
 /** Where nothing is moved from where it stands. */
 const NO_POSE: MinigamePose = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
 
-/** Whether two drafts stand the same stack under the same tag. */
-function sameDraft(a: SicboSceneDraft, b: SicboSceneDraft): boolean {
-  return a.amount === b.amount && a.label === b.label && a.change === b.change;
-}
-
 /** The middle of a spot on the cloth. */
 function spotMiddle(spot: SicboSpot): { readonly x: number; readonly z: number } {
   return stackSpot(spot, 0);
@@ -1185,63 +945,6 @@ function pillarPicture(): HTMLCanvasElement | null {
   g.fillStyle = fade;
   g.fillRect(0, 0, 8, 128);
   return canvas;
-}
-
-/**
- * Takes a look's models apart into the parts the scene moves and what stands still, its lamps lit: the
- * chō-han table's room, table, props, die and chip, and sic bo's dish, cover and the layout's rim.
- */
-function kitOf(look: MinigameLook, table: Object3D, parts: Object3D): Kit {
-  const set = new Group();
-  let room: Object3D | null = null;
-  let dish: Object3D | null = null;
-  let cover: Object3D | null = null;
-  let die: Object3D | null = null;
-  let chip: Object3D | null = null;
-  let chipHeight = 0.02;
-  let floor = 0.05;
-  const unused: Object3D[] = [];
-  for (const child of [...table.children, ...parts.children]) {
-    const lamp = lampOf(child);
-    if (lamp) {
-      set.add(lamp);
-      continue;
-    }
-    child.removeFromParent();
-    const part = child.userData['part'];
-    if (part === 'dish' || part === 'cover' || part === 'die' || part === 'chip') {
-      child.position.set(0, 0, 0);
-      child.rotation.set(0, 0, 0);
-    }
-    if (part === 'dish') {
-      dish = child;
-      floor = Number(child.userData['floor']) || floor;
-    } else if (part === 'cover') cover = child;
-    else if (part === 'die') die = child;
-    else if (part === 'chip') {
-      chip = child;
-      chipHeight = Number(child.userData['height']) || chipHeight;
-    } else if (part === 'cup') unused.push(child);
-    else {
-      if (part === 'room') room = child;
-      set.add(child);
-    }
-  }
-  for (const thing of unused) disposeObject(thing);
-  if (!dish || !cover || !die || !chip) throw new Error(`the ${look} models lack a part`);
-  const seeThrough: { mesh: Mesh; opacity: number; kept: boolean }[] = [];
-  for (const part of [set, dish, cover, die, chip]) {
-    part.traverse((object) => {
-      const mesh = object as Mesh;
-      if (!mesh.isMesh) return;
-      mesh.castShadow = object.parent !== room;
-      mesh.receiveShadow = true;
-      const material = mesh.material as Material;
-      if (material.transparent) seeThrough.push({ mesh, opacity: material.opacity, kept: part === cover });
-    });
-  }
-  if (room) room.traverse((object) => ((object as Mesh).castShadow = false));
-  return { look, set, room, dish, cover, die, chip, chipHeight, floor, seeThrough };
 }
 
 /**

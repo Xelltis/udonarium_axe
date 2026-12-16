@@ -18,6 +18,7 @@ import {
   buildGameCharacterContextMenu,
   buildGameCharacterContextMenuModel,
   buildUnviewableCharacterContextMenu,
+  buildUnviewableCharacterContextMenuModel,
   collectRegisteredEffects,
   collectRegisteredRangeShapes,
   type ModelMotionEntry,
@@ -938,5 +939,16 @@ describe('the menu of a piece the reader may not view', () => {
     char.targeted = true;
     const aimed = buildUnviewableCharacterContextMenu(char, { onToggleTarget: toggle }, t);
     expect(aimed.map((entry) => entry.name)).toEqual(['✔ ' + t('feature.character.contextMenu.target')]);
+  });
+
+  it('offers the entries for its switches after aiming, which anybody may press', () => {
+    const char = { targeted: false } as GameCharacter;
+    const press = { name: 'スイッチを押す', action: vi.fn() };
+
+    const model = buildUnviewableCharacterContextMenuModel(char, { onToggleTarget: vi.fn() }, t, [press]);
+
+    expect(model.actions.at(-1)).toBe(press);
+    expect(model.actions.at(-2)!.type).toBe(ContextMenuType.SEPARATOR);
+    expect(model.radialGroups.flatMap((group) => group.actions)).toContain(press);
   });
 });

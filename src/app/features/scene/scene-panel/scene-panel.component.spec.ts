@@ -13,7 +13,9 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/chat-line-editor.component';
 import { SceneEditorComponent } from '@axe/features/scene/scene-editor/scene-editor.component';
 import { ScenePanelComponent } from '@axe/features/scene/scene-panel/scene-panel.component';
+import { installVoiceWords } from '@axe/features/voice/voice-words';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('ScenePanelComponent', () => {
   let fixture: ComponentFixture<ScenePanelComponent>;
@@ -90,6 +92,27 @@ describe('ScenePanelComponent', () => {
 
     expect(village.imageIdentifier).toBe('night');
     expect(root.querySelector('[data-testid="scene-current"]')).not.toBeNull();
+  });
+
+  it('marks a scene that has the voices of the call ring in a space by the call’s own words', () => {
+    const transloco = TestBed.inject(TranslocoService);
+    transloco.setActiveLang('ja');
+    const stopWords = installVoiceWords(transloco);
+    try {
+      const scene = new BoardScene();
+      scene.name = '洞窟';
+      scene.voiceSpace = 'cave';
+      scene.initialize();
+      const root = open(PeerRole.GameMaster);
+
+      const marks = [...root.querySelectorAll<HTMLElement>('[data-testid="scene-row"] .material-icons[title]')];
+      expect(marks.map((mark) => [mark.textContent?.trim(), mark.title])).toContainEqual([
+        'surround_sound',
+        '場の響き',
+      ]);
+    } finally {
+      stopWords();
+    }
   });
 
   it('keeps the panel still while a row is carried to a folder or another row', () => {

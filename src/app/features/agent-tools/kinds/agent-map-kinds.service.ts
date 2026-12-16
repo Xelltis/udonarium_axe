@@ -5,10 +5,12 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
+import { SwitchHostNode } from '@axe/application/tabletop/board-switch-menu';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { guardPressedGround } from '@axe/application/tabletop/functional-paint.service';
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
+import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
@@ -27,17 +29,79 @@ import { CutIn } from '@axe/domain/media/cut-in';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { tableBgmModeOf } from '@axe/domain/media/table-bgm';
 import { encodeCutInIdentifiers, parseCutInIdentifiers } from '@axe/domain/media/table-cut-in';
-import { BoardSwitch, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { BoardSwitch, faceSwitchOf, switchesOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
+import { answersApproach } from '@axe/domain/tabletop/board-switch/switch-approach';
+import { MAX_SWITCH_CHAIN } from '@axe/domain/tabletop/board-switch/switch-chain';
 import {
-  encodeSwitchDefinition,
+  everySwitchAction,
   MAX_SWITCH_ACTIONS,
+  MAX_SWITCH_BGS,
+  MAX_SWITCH_DELAY_MS,
+  MAX_SWITCH_DEPTH,
   MAX_SWITCH_RANGE,
-  parseSwitchDefinition,
-  SWITCH_ACTION_KINDS,
+  MAX_SWITCH_SPAWN,
+  readSwitchActionList,
+  readSwitchMoments,
+  SWITCH_COPY_PLACES,
+  SWITCH_FLOWS,
+  SWITCH_MOMENTS,
   SWITCH_SPEAKERS,
+  type SwitchAction,
   type SwitchDefinition,
+  switchKindFitsAt,
+  WORKING_SWITCH_KINDS,
+  writeSwitchActionList,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import {
+  LAST_SWITCH_MINUTE,
+  MAX_SWITCH_AREA_RADIUS,
+  MAX_SWITCH_CLOCK_STEPS,
+  MAX_SWITCH_DEAL,
+  MAX_SWITCH_LIFT,
+  MAX_SWITCH_PERIOD,
+  MAX_SWITCH_SHIFT,
+  MAX_SWITCH_TURN,
+  SWITCH_AREA_CENTRES,
+  SWITCH_AREA_SIDES,
+  SWITCH_CLOCK_MOVES,
+  SWITCH_DEAL_HANDS,
+  SWITCH_FLAG_MOVES,
+  SWITCH_FOCUS_ON,
+  SWITCH_MOVE_PLACES,
+  SWITCH_OTHER_MOVES,
+  SWITCH_TURN_MOVES,
+  SWITCH_TURN_WHO,
+} from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import {
+  facesOfBlock,
+  readSwitchFace,
+  SWITCH_FACES,
+  WHOLE_SWITCH_FACE,
+} from '@axe/domain/tabletop/board-switch/switch-face';
+import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
+import { canCarrySwitch, hostStandsOn, switchHostNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
+import {
+  isSwitchNestedKind,
+  listsInside,
+  MAX_SWITCH_CHOICES,
+  MAX_SWITCH_LOTS,
+  MAX_SWITCH_TIMER_SECONDS,
+  MAX_SWITCH_WEIGHT,
+  MIN_SWITCH_CHOICES,
+  SWITCH_TIMER_AUDIENCES,
+  type SwitchNestedAction,
+} from '@axe/domain/tabletop/board-switch/switch-nested-action';
+import {
+  clampSwitchNumber,
+  MAX_SWITCH_CONSUME,
+  MAX_SWITCH_REQUIREMENTS,
+  readSwitchRequirements,
+  SWITCH_COMPARES,
+  SWITCH_NUMBER_LIMIT,
+  writeSwitchRequirements,
+} from '@axe/domain/tabletop/board-switch/switch-requirement';
+import { MAX_SWITCH_TIMERS } from '@axe/domain/tabletop/board-switch/switch-timer';
 import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, FogMemory, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -50,6 +114,7 @@ import {
   GROUND_SAMPLES_PER_CELL,
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { GroundChunk, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { MoveBlockMap, moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { MAX_SQUARE_SPAN, squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
 import { MAX_CELL_PX, MIN_CELL_PX } from '@axe/domain/tabletop/rescale-table-contents';
@@ -59,6 +124,7 @@ import { MOST_MOVE_COST_EXTRA, moveCostsOn, TableMoveCost } from '@axe/domain/ta
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
 import { TableTrigger, triggerEffectLine, triggersOn } from '@axe/domain/tabletop/table-trigger';
+import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import {
   PLAIN_TOP_DOWN_LOOK,
@@ -187,6 +253,38 @@ const WALLS = [
 /** What the master has put out of sight, as the one thing of its kind the AI acts on. */
 const STASH = { identifier: 'board-stash' } as const;
 
+/** The shape of a list of actions a switch does, its kinds those a press does. */
+const SWITCH_ACTION_LIST_SCHEMA: AgentSchema = {
+  type: 'array',
+  maxItems: MAX_SWITCH_ACTIONS,
+  items: {
+    type: 'object',
+    properties: { kind: { type: 'string', enum: WORKING_SWITCH_KINDS } },
+    required: ['kind'],
+    additionalProperties: true,
+  },
+};
+
+/** What the actions of a switch are written as, told beside both its lists. */
+const SWITCH_ACTIONS_TOLD = `Each waits delayMs (up to ${MAX_SWITCH_DELAY_MS}) after the one before, and is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal {target, copy, count 1-${MAX_SWITCH_SPAWN}, place: ${SWITCH_COPY_PLACES.join('|')}}, which brings back a thing put out of sight where it was, or where copy is true sets out count copies of it each press, the thing itself staying out of sight: origin where it was, a piece's copies on the nearest free cells round its own and anything else's lying there one on another, host round the switch and presser round the presser's piece, a cell apiece nearest first, each copy carrying no switch, and a piece's kept with the press as spawn keeps them; conceal {target}; door {target, move: toggle|open|close, toggle where left out}, which works a door on the table in view even when it is locked, leaving the lock as it is; spawn {target, count 1-${MAX_SWITCH_SPAWN}, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm}; carry {col, row counted from 0, table}; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop, bgs, bgsStop}, bgs being up to ${MAX_SWITCH_BGS} ambient sounds put on for the room, those playing going on, and bgsStop stopping every other one playing; switch {target, move: ${SWITCH_OTHER_MOVES.join('|')}}, which works another switch, a press going on through at most ${MAX_SWITCH_CHAIN} switches past the one pressed; flag {name, move: ${SWITCH_FLAG_MOVES.join('|')}, value}, which changes a flag of the room; area {centre: ${SWITCH_AREA_CENTRES.join('|')}, radius 0-${MAX_SWITCH_AREA_RADIUS}, side: ${SWITCH_AREA_SIDES.join('|')}, line, sharedRoll}, which has every piece on the table within radius steps of the switch, or of the presser's piece, say line as itself, the nearest first, so a line such as :HP-2d6 or &Poison+3 lands on each; side all reaches everyone, allies the presser's side and its allies, others the rest, npc the non-player pieces and pc the others, sides told as the table tells them; where sharedRoll is true and the presser speaks as a piece, that piece says it once aimed at them all, the dice rolled once and a line written for each; move {target, place: ${SWITCH_MOVE_PLACES.join('|')}, col, row counted from 0, dx, dy up to ${MAX_SWITCH_SHIFT} either way, lift in cells up to ${MAX_SWITCH_LIFT} either way, turn up to ${MAX_SWITCH_TURN} steps either way}, which moves a thing on the table in view: to sets the cell under its middle on col and row, by shifts it by dx and dy, then lift raises it, below 0 lowering it, and turn turns it clockwise a step of 90 degrees on squares and 60 on hexes, below 0 the other way; a piece goes as carry takes it, and a thing put out of sight stays; deal {deck, count 1-${MAX_SWITCH_DEAL}, to: ${SWITCH_DEAL_HANDS.join('|')}}, which deals from the top of a deck on the table into the hand of the presser's piece, or of the presser's own seat where they speak as no piece or the room offers pieces no hands, telling the game master alone where the deck runs short; handout {title, image, text}, which shows the presser alone a note with one of the room's pictures, titled with the switch where title is empty, and tells the game master alone who read it; clock {move: ${SWITCH_CLOCK_MOVES.join('|')}, steps up to ${MAX_SWITCH_CLOCK_STEPS} either way, period counted from 0 among the parts of the day up to ${MAX_SWITCH_PERIOD}, minutes past midnight up to ${LAST_SWITCH_MINUTE}}, which moves the story's clock: advance moves it on steps, back below 0, saying so in the chat where the clock is set to; period sets the part of the day on a clock told by parts, and minutes the time on one told by the hour, each left alone on the other kind of clock; focus {on: ${SWITCH_FOCUS_ON.join('|')}, col, row counted from 0, target}, which brings every screen's view to the switch, the presser's piece, the cell at col and row, or target, as the game master's call to look does, a piece flashing; a screen whose reader turned that call off, who looks out of a piece, or who cannot see the piece stays put, and a thing put out of sight is not gone to; turn {move: ${SWITCH_TURN_MOVES.join('|')}, who: ${SWITCH_TURN_WHO.join('|')}, target}, which for add puts pieces in the turn order where its sorting puts them, clearing their no-turn mark: who made the pieces an earlier spawn of the same press set down, presser the presser's piece, target a piece on the table; round moves the round on without asking about pieces yet to move, and next passes the turn on, each for whoever pressed it; branch {test, then, otherwise}, which goes on with the actions of then where the test passes and of otherwise where it fails, the test being {kind: roll, formula, secret}, a roll made as the presser's piece that passes where the dice system calls it a success (one with no target, or one the system does not roll, fails), or a flag or sheet test written as one of requires is, without consume; choice {prompt, options, announce}, which asks the presser alone to choose one of ${MIN_SWITCH_CHOICES} to ${MAX_SWITCH_CHOICES} options {label, actions} and goes on with the actions of the one chosen, telling the room which where announce is true; random {lots, announce}, which draws one of up to ${MAX_SWITCH_LOTS} lots {weight 1-${MAX_SWITCH_WEIGHT}, actions}, the heavier the likelier, and goes on with its actions, telling the room which where announce is true and the game master alone otherwise; timer {title, seconds 1-${MAX_SWITCH_TIMER_SECONDS}, audience: ${SWITCH_TIMER_AUDIENCES.join('|')}, actions}, which starts a countdown shown in a small window to the whole room, or to the presser and the game masters for presser, titled with the switch where title is empty, and goes on with its actions once it runs out, as the presser's piece, on the presser's seat or a game master's where that seat has left the room; a room runs up to ${MAX_SWITCH_TIMERS} at once, and a press starting one past that is told so and starts none; timerStop {title}, which stops every countdown running under the title, its actions left undone. A branch, choice, random or timer may be written in actions and in lists inside others up to ${MAX_SWITCH_DEPTH - 1} deep, and none in a list ${MAX_SWITCH_DEPTH} deep. A target, deck, table, scene, image, bgm or each sound of bgs is {identifier, name}; the target of switch names what the other switch hangs under, {identifier, name, face}. A switch does at most ${MAX_SWITCH_ACTIONS} actions in all, counting those of actions and off_actions and every one held inside another.`;
+
+/**
+ * The kinds of the actions in a list, and in every list held inside those, that may not be written
+ * where they are (`switchKindFitsAt`): a kind a press does not do, by the name it was written under,
+ * and a kind that holds lists written too deep for what it holds to be read back.
+ */
+function strayKindsIn(actions: readonly SwitchAction[], depth: number): string[] {
+  return actions.flatMap((action) => {
+    const own = switchKindFitsAt(action.kind, depth)
+      ? []
+      : [action.kind === 'unknown' ? String(action.raw['kind']) : action.kind];
+    const inside = isSwitchNestedKind(action.kind)
+      ? listsInside(action as SwitchNestedAction).flatMap((list) => strayKindsIn(list, depth + 1))
+      : [];
+    return [...own, ...inside];
+  });
+}
+
 /** What a table's music is told to do on being switched to, besides putting a track on. */
 const MUSIC_LEFT_OR_STOPPED: readonly string[] = ['', 'leave', 'stop'];
 
@@ -313,6 +411,7 @@ export class AgentMapKinds {
   private readonly objectStore = inject(ObjectStore);
   private readonly triggers = inject(TableTriggerService);
   private readonly switches = inject(BoardSwitchService);
+  private readonly flags = inject(SwitchFlagService);
   private readonly concealment = inject(ConcealmentService);
   private readonly zones = inject(EngagementZoneService);
   private readonly topDownLook = inject(TopDownLookService);
@@ -323,6 +422,7 @@ export class AgentMapKinds {
     anyKind(this.tableTrigger()),
     anyKind(this.moveCost()),
     anyKind(this.boardSwitch()),
+    anyKind(this.switchFlag()),
     anyKind(this.boardStash()),
     anyKind(this.fogMemory()),
     anyKind(this.engagementZone()),
@@ -942,7 +1042,7 @@ export class AgentMapKinds {
       this.switches.ensure(trigger);
     }
     if (!pressed && wasPressed) {
-      this.switches.remove(trigger);
+      for (const held of switchesOf(trigger)) this.switches.remove(held);
       trigger.once = false;
       trigger.repeat = '';
       trigger.spent = false;
@@ -1353,9 +1453,48 @@ export class AgentMapKinds {
   }
 
   /** What a switch hangs under, or null where it hangs under nothing a switch belongs to. */
-  private hostOf(target: BoardSwitch): Terrain | TableTrigger | null {
+  private hostOf(target: BoardSwitch): SwitchHostNode | null {
     const host = target.parent;
-    return host instanceof Terrain || host instanceof TableTrigger ? host : null;
+    return host && canCarrySwitch(host) ? (host as SwitchHostNode) : null;
+  }
+
+  /**
+   * What on the table in view a switch may be made on: everything laid on it but pressed ground,
+   * which gets its switch from the moment it fires at.
+   */
+  private switchHostsInView(): TabletopObject[] {
+    const table = this.viewTable();
+    const placed = this.objectStore
+      .getObjects()
+      .filter((object): object is TabletopObject => object instanceof TabletopObject && object.parent === null);
+    return [...table.children, ...placed].filter(
+      (host): host is TabletopObject =>
+        host instanceof TabletopObject && !(host instanceof TableTrigger) && hostStandsOn(host, table)
+    );
+  }
+
+  /**
+   * Why a list of actions handed over is not one a switch does as written: a kind a press does not do,
+   * or one that holds lists written where what it holds is not read back, or more actions than a switch
+   * does, counted with its other list: the one given in the same call, else the one it holds. Null
+   * where it is.
+   */
+  private switchListRefusal(value: unknown, otherGiven: unknown, otherHeld: readonly SwitchAction[]): string | null {
+    const actions = readSwitchActionList(value, MAX_SWITCH_ACTIONS + 1);
+    const stray = strayKindsIn(actions, 0);
+    const notDone = [...new Set(stray.filter((kind) => !(WORKING_SWITCH_KINDS as readonly string[]).includes(kind)))];
+    if (notDone.length > 0) {
+      return `A switch does not do ${notDone.join(', ')} in this version; it does ${WORKING_SWITCH_KINDS.join(', ')}.`;
+    }
+    if (stray.length > 0) {
+      return `A branch, choice or random may be written in actions and in lists up to ${MAX_SWITCH_DEPTH - 1} deep inside them, and none deeper, where what it held would not be read back.`;
+    }
+    const other = otherGiven === undefined ? otherHeld : readSwitchActionList(otherGiven, MAX_SWITCH_ACTIONS + 1);
+    const count = everySwitchAction(actions).length + everySwitchAction(other).length;
+    if (count > MAX_SWITCH_ACTIONS) {
+      return `A switch does at most ${MAX_SWITCH_ACTIONS} actions in all, those of actions and off_actions and every one held inside another counted; this would be more.`;
+    }
+    return null;
   }
 
   /** A field of what a switch is and does, written through the master's own hand onto what it says now. */
@@ -1376,25 +1515,37 @@ export class AgentMapKinds {
     return {
       kind: BoardSwitch.aliasName,
       description:
-        'What happens when somebody presses a terrain block or a stretch of pressed ground on the table in view: lines said, sounds and effects played, things shown or hidden, doors opened or shut, tables shown, pieces carried. The game master writes and reads it; no other seat lists it.',
+        'What happens when somebody presses something on the table in view: a terrain block or a stretch of pressed ground, which a click presses, or anything else laid on the table (a piece, a card, a note, a die, a picture, a light...), which the press entry of its menu presses. Lines said, sounds and effects played, things shown or hidden, doors opened or shut, tables shown, pieces carried. The game master writes and reads it; no other seat lists it.',
       list: () => {
         const table = TableSelecter.instance.viewTable;
         if (!table || !this.permission.isGameMaster()) return [];
-        const hosts = [...table.terrains, ...triggersOn(table).filter((trigger) => trigger.pressSwitch !== null)];
-        return hosts.map((host) => switchOf(host)).filter((target): target is BoardSwitch => target !== null);
+        const ground = triggersOn(table).filter((trigger) => trigger.pressSwitch !== null);
+        return [...this.switchHostsInView(), ...ground].flatMap((host) => switchesOf(host));
       },
       idOf: (target) => target.identifier,
-      nameOf: (target) => target.def.label.trim() || this.hostOf(target)?.name.trim() || '',
+      nameOf: (target) => {
+        const host = this.hostOf(target);
+        return target.def.label.trim() || (host ? switchHostNameOf(host).trim() : '');
+      },
       fields: [
         {
           name: 'on',
-          description: 'What it hangs under: its id, its kind (terrain or table-trigger) and its name.',
+          description:
+            'What it hangs under: its id, its kind (terrain, table-trigger, character, card, text-note...) and its name.',
           schema: { type: 'object', properties: {}, additionalProperties: true },
           access: null,
           read: (target) => {
             const host = this.hostOf(target);
-            return host ? { id: host.identifier, kind: host.aliasName, name: host.name } : null;
+            return host ? { id: host.identifier, kind: host.aliasName, name: switchHostNameOf(host) } : null;
           },
+        },
+        {
+          name: 'face',
+          description:
+            'The face of the block it sits on, named as the block itself faces so that it turns with the block: empty for the whole of what it hangs under, top, n, e, s or w on a square table, h0 to h5 on a hex one. A click on a face presses the switch on it, else the one on the whole block.',
+          schema: { type: 'string', enum: SWITCH_FACES },
+          access: null,
+          read: (target) => target.faceName,
         },
         this.definitionField<string>(
           {
@@ -1469,24 +1620,108 @@ export class AgentMapKinds {
           (definition) => definition.repeat,
           (repeat) => ({ repeat })
         ),
+        {
+          ...this.definitionField<unknown[]>(
+            {
+              name: 'when',
+              description:
+                'When it goes off, one or more of: press, pressed by a click or the press entry of a menu; stop, as a walk a hand on this device takes a piece ends on what it hangs over; enter, as such a walk steps onto it from off it; adjacent, as such a walk ends beside it, eight ways round on squares and six on hexes. The piece moved presses it, how near it stands and whether it is seen not asked; a piece carried or called there does not, and nothing presses the switch of the piece it hangs under by moving that piece. A switch on a face of a block goes off only when pressed.',
+              schema: {
+                type: 'array',
+                minItems: 1,
+                maxItems: SWITCH_MOMENTS.length,
+                items: { type: 'string', enum: SWITCH_MOMENTS },
+              },
+            },
+            (definition) => definition.when,
+            (when) => ({ when: readSwitchMoments(when) })
+          ),
+          refuse: (target, value) =>
+            target.faceName !== WHOLE_SWITCH_FACE && answersApproach(readSwitchMoments(value))
+              ? 'A switch on a face of a block goes off only when pressed.'
+              : null,
+        },
+        this.definitionField<(typeof SWITCH_FLOWS)[number]>(
+          {
+            name: 'flow',
+            description:
+              'How it goes: same does its actions at every press; toggle goes on and off by turns, doing its actions as it goes on and its off_actions as it goes off. It starts off.',
+            schema: { type: 'string', enum: SWITCH_FLOWS },
+          },
+          (definition) => definition.flow,
+          (flow) => ({ flow })
+        ),
         this.definitionField<unknown[]>(
           {
-            name: 'actions',
-            description:
-              'What pressing it does, in order, each waiting delayMs (up to 10000) after the one before. Each is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal or conceal {target}; door {target, move: toggle|open|close, toggle where left out}, which works a door on the table in view even when it is locked, leaving the lock as it is; spawn {target, count 1-10, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm}; carry {col, row counted from 0, table}; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop}. A target, table, scene, image or bgm is {identifier, name}.',
+            name: 'requires',
+            description: `What has to hold before it can be pressed, weighed in order, at most ${MAX_SWITCH_REQUIREMENTS}. {kind: flag, name, compare, value} weighs a flag of the room (see switch-flag), which holds nought until something changes it; {kind: sheet, name, compare, value, consume} weighs the number under a name on the sheet of the piece the presser presses as, and a press takes consume (0 to ${MAX_SWITCH_CONSUME}) from it. compare is eq, ne, ge, le, gt or lt, ge where left out. Where one does not hold, the press does nothing and the presser is shown the refusal.`,
             schema: {
               type: 'array',
-              maxItems: MAX_SWITCH_ACTIONS,
+              maxItems: MAX_SWITCH_REQUIREMENTS,
               items: {
                 type: 'object',
-                properties: { kind: { type: 'string', enum: SWITCH_ACTION_KINDS } },
-                required: ['kind'],
+                properties: {
+                  kind: { type: 'string', enum: ['flag', 'sheet'] },
+                  name: { type: 'string', maxLength: 100 },
+                  compare: { type: 'string', enum: SWITCH_COMPARES },
+                  value: { type: 'integer', minimum: -SWITCH_NUMBER_LIMIT, maximum: SWITCH_NUMBER_LIMIT },
+                  consume: { type: 'integer', minimum: 0, maximum: MAX_SWITCH_CONSUME },
+                },
+                required: ['kind', 'name'],
                 additionalProperties: true,
               },
             },
           },
-          (definition) => (JSON.parse(encodeSwitchDefinition(definition)) as { actions: unknown[] }).actions,
-          (actions) => ({ actions: parseSwitchDefinition(JSON.stringify({ actions })).actions })
+          (definition) => writeSwitchRequirements(definition.requires),
+          (requires) => ({ requires: readSwitchRequirements(requires) })
+        ),
+        this.definitionField<string>(
+          {
+            name: 'refusal',
+            description:
+              'The words the presser is shown where what it requires does not hold; empty for the usual words.',
+            schema: { type: 'string', maxLength: 200 },
+          },
+          (definition) => definition.refusal,
+          (refusal) => ({ refusal })
+        ),
+        {
+          ...this.definitionField<unknown[]>(
+            {
+              name: 'actions',
+              description: `What pressing it does, in order; for a switch whose flow is toggle, what it does as it goes on. ${SWITCH_ACTIONS_TOLD}`,
+              schema: SWITCH_ACTION_LIST_SCHEMA,
+            },
+            (definition) => writeSwitchActionList(definition.actions),
+            (actions) => ({ actions: readSwitchActionList(actions) })
+          ),
+          refuse: (target, value, given) => this.switchListRefusal(value, given['off_actions'], target.def.offActions),
+        },
+        {
+          ...this.definitionField<unknown[]>(
+            {
+              name: 'off_actions',
+              description:
+                'What it does as it goes off, written as actions are; done only where its flow is toggle, and kept where it is not.',
+              schema: SWITCH_ACTION_LIST_SCHEMA,
+            },
+            (definition) => writeSwitchActionList(definition.offActions),
+            (offActions) => ({ offActions: readSwitchActionList(offActions) })
+          ),
+          refuse: (target, value, given) => this.switchListRefusal(value, given['actions'], target.def.actions),
+        },
+        flagField<BoardSwitch>(
+          'disabled',
+          'Whether it is stopped from working, so that a press does nothing until it is let work again; another switch may stop it or let it work too.',
+          'gm',
+          (target) => target.isDisabled,
+          (target, disabled) => this.switches.setDisabled(target, disabled)
+        ),
+        flagField<BoardSwitch>(
+          'is_on',
+          'Whether it is on now, where its flow is toggle; a reset sets it off.',
+          null,
+          (target) => target.isOn
         ),
         flagField<BoardSwitch>('spent', 'Whether it has been used up, where it may be pressed once.', null, (target) =>
           Boolean(target.spent)
@@ -1515,18 +1750,45 @@ export class AgentMapKinds {
       create: {
         access: 'gm',
         description:
-          'Makes a terrain block on the table in view into a switch that does nothing yet, as its menu does. Ground that is pressed gets its switch when its moment is set to press.',
-        input: namedInput('on', 'The id or name of the terrain block on the table in view.'),
+          'Makes something on the table in view into a switch that does nothing yet, as its menu does: a terrain block, or anything else laid on the table, on the whole of it or on one face of a block. Ground that is pressed gets its switch when its moment is set to press.',
+        input: objectInput(
+          {
+            on: {
+              type: 'string',
+              maxLength: 200,
+              description: 'The id or name of what it goes on, on the table in view.',
+            },
+            face: {
+              type: 'string',
+              enum: SWITCH_FACES,
+              description:
+                'The face of a terrain block it goes on, as the face field names it; left out for the whole of what it goes on.',
+            },
+          },
+          ['on']
+        ),
         make: (args) => {
-          const terrain = findOne(
-            this.viewTable().terrains,
+          const host = findOne(
+            this.switchHostsInView(),
             String(args['on']),
             (each) => each.identifier,
-            (each) => each.name,
-            'terrain'
+            (each) => switchHostNameOf(each),
+            'thing'
           );
-          if (switchOf(terrain)) throw new AgentToolError('not_allowed', `${terrain.name} is a switch already.`);
-          const made = this.switches.ensure(terrain);
+          const face = readSwitchFace(args['face']);
+          if (face !== WHOLE_SWITCH_FACE) {
+            const hex = isHexGrid(this.viewTable().gridType);
+            if (!(host instanceof Terrain) || !facesOfBlock(hex).includes(face)) {
+              throw new AgentToolError(
+                'invalid_input',
+                `Only a terrain block has faces: top and ${hex ? 'h0 to h5' : 'n, e, s and w'} on this table.`
+              );
+            }
+          }
+          if (faceSwitchOf(host, face)) {
+            throw new AgentToolError('not_allowed', `${switchHostNameOf(host)} has a switch there already.`);
+          }
+          const made = this.switches.ensure(host, face);
           if (!made) throw new AgentToolError('not_allowed', 'Only the game master makes a switch.');
           return made;
         },
@@ -1541,7 +1803,7 @@ export class AgentMapKinds {
               'Ground that is pressed needs its switch; change the moment of the table-trigger, or take it away.'
             );
           }
-          if (host) this.switches.remove(host);
+          if (host) this.switches.remove(target);
         },
       },
       actions: [
@@ -1552,12 +1814,65 @@ export class AgentMapKinds {
           access: 'gm',
           input: objectInput(),
           run: (target) => {
-            const host = this.hostOf(target);
-            if (host) this.switches.reset(host);
+            this.switches.reset(target);
             return { reset: target.identifier };
           },
         },
       ],
+    };
+  }
+
+  private switchFlag(): AgentKind<SwitchFlag> {
+    return {
+      kind: SwitchFlag.aliasName,
+      description:
+        "A flag of the room: a whole number under a name, which switches add to, take from and set, and ask about before they let themselves be pressed. One a switch names is made the first time a switch changes it, holding nought until then. The game master's alone: other seats are shown none.",
+      list: () => (this.permission.isGameMaster() ? [...this.flags.flags()] : []),
+      idOf: (flag) => flag.identifier,
+      nameOf: (flag) => flag.name,
+      fields: [
+        {
+          ...textField<SwitchFlag>(
+            'name',
+            'The name the switches know it by, which no other flag of the room goes by.',
+            'gm',
+            (flag) => flag.name,
+            (flag, value) => {
+              flag.name = value.trim();
+            },
+            100
+          ),
+          refuse: (flag, value) => {
+            const name = `${value}`.trim();
+            if (name.length < 1) return 'A flag needs a name.';
+            const other = this.flags.flags().find((held) => held !== flag && held.name.trim() === name);
+            return other ? `Another flag is already named ${name}.` : null;
+          },
+        },
+        numberField<SwitchFlag>(
+          'value',
+          'What it holds now.',
+          'gm',
+          { minimum: -SWITCH_NUMBER_LIMIT, maximum: SWITCH_NUMBER_LIMIT, integer: true },
+          (flag) => flag.amount,
+          (flag, value) => {
+            flag.value = clampSwitchNumber(value);
+          }
+        ),
+      ],
+      create: {
+        access: 'gm',
+        description: 'Makes a flag holding nought, under a numbered name unless a name is written.',
+        input: objectInput(),
+        make: () => {
+          const made = this.flags.create(
+            this.flags.freeName((index) => this.t('feature.boardSwitch.flagName', { index }))
+          );
+          if (!made) throw new AgentToolError('not_allowed', "Flags are the game master's to make.");
+          return made;
+        },
+      },
+      remove: { access: 'gm', take: (flag) => flag.destroy() },
     };
   }
 
@@ -1570,7 +1885,7 @@ export class AgentMapKinds {
     return {
       kind: BoardStash.aliasName,
       description:
-        'What the game master has put out of sight on the tables: terrain blocks, masks and pictures laid on the floor, and pieces, notes, dice, coins and decks, each kept where it stood until it is brought back. One thing of its kind, which only the game master comes across.',
+        'What the game master has put out of sight on the tables: terrain blocks, masks, pictures laid on the floor, lights, white boards and ambiences, and pieces, notes, dice, coins, decks, loose cards, ranges, rulers and effects left standing, each kept where it stood until it is brought back. One thing of its kind, which only the game master comes across.',
       list: () => (this.permission.isGameMaster() ? [STASH] : []),
       idOf: (stash) => stash.identifier,
       nameOf: () => 'out of sight',
@@ -1587,7 +1902,7 @@ export class AgentMapKinds {
         {
           name: 'conceal',
           description:
-            'Puts a terrain block, mask or picture laid on the floor of the table in view, or a piece, note, die, coin or deck lying on the table, out of sight where it stands.',
+            "Puts a terrain block, mask, picture laid on the floor, light, white board or ambience of the table in view, or a piece, note, die, coin, deck, card lying loose, range, ruler or effect left standing on the table, out of sight where it stands. A white board first puts what stands on it back on the table where it appeared to be, and stays where something on it is not the game master's to take off.",
           access: 'gm',
           input: namedInput('id', 'The id or name of the thing to put out of sight.'),
           run: (_stash, args) => {

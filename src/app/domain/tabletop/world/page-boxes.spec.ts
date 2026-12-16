@@ -1,9 +1,13 @@
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
+import { PickTarget } from '@axe/domain/tabletop/pick/pick-index';
 import {
   blockPageBoxes,
   COIN_PART,
   convexHull,
   drawnRanks,
+  type KeptPieceBoxes,
+  lyingFarOff,
+  type PiecePageBoxes,
   piecePageBoxes,
   quadMatrix,
   SOLID_PART,
@@ -186,6 +190,43 @@ describe('piecePageBoxes', () => {
       height: 20,
       scale: 0.5,
     });
+  });
+});
+
+describe('piecePageBoxes with the boxes kept from before', () => {
+  const scene = new Matrix3D().identity();
+
+  function card(id: string, y: number, order: number): TableWorldSprite {
+    return sprite(id, {
+      centre: { x: 100, y, z: order },
+      widthPx: 60,
+      heightPx: 90,
+      facing: { across: FLOOR.u, down: FLOOR.v },
+      order,
+    });
+  }
+
+  it('hands a piece drawn with the very same sprites its kept boxes, and boxes one drawn otherwise anew', () => {
+    const kept = new Map<string, KeptPieceBoxes>();
+    const still = card('still#face', 100, 0.15);
+    const first = piecePageBoxes([still, card('moved#face', 200, 0.16)], [], scene, EYE, undefined, kept);
+    const moved = card('moved#face', 260, 0.16);
+    const then = piecePageBoxes([still, moved], [], scene, EYE, undefined, kept);
+
+    expect(then.get('still')).toBe(first.get('still'));
+    expect(then.get('moved')).not.toBe(first.get('moved'));
+    expect(then.get('moved')).toEqual(piecePageBoxes([still, moved], [], scene, EYE).get('moved'));
+  });
+
+  it('boxes anew a piece come to another place among those lying flat, and forgets one no longer drawn', () => {
+    const kept = new Map<string, KeptPieceBoxes>();
+    const under = card('under#face', 100, 0.15);
+    const first = piecePageBoxes([card('gone#face', 100, 0.14), under], [], scene, EYE, undefined, kept);
+    const then = piecePageBoxes([under], [], scene, EYE, undefined, kept);
+
+    expect(first.get('under')!.lyingPlace).toBe(1);
+    expect(then.get('under')!.lyingPlace).toBe(0);
+    expect([...kept.keys()]).toEqual(['under']);
   });
 });
 
@@ -474,6 +515,33 @@ describe('quadMatrix', () => {
 describe('blockPageBoxes', () => {
   const scene = new Matrix3D().identity();
 
+  it('hands a target boxed before the boxes it was given then, and boxes another target anew', () => {
+    const block: PickTarget = {
+      id: 'block',
+      layer: 'terrain',
+      order: 0,
+      shapes: [
+        {
+          kind: 'prism',
+          outline: [
+            { x: 0, y: 0 },
+            { x: 100, y: 0 },
+            { x: 100, y: 50 },
+            { x: 0, y: 50 },
+          ],
+          base: 0,
+          top: 40,
+        },
+      ],
+    };
+    const kept = new WeakMap<PickTarget, PiecePageBoxes | null>();
+    const first = blockPageBoxes([block], scene, EYE, undefined, kept).get('block');
+
+    expect(first).toBeDefined();
+    expect(blockPageBoxes([block], scene, EYE, undefined, kept).get('block')).toBe(first);
+    expect(blockPageBoxes([{ ...block }], scene, EYE, undefined, kept).get('block')).not.toBe(first);
+  });
+
   it('boxes nothing of a range standing up wholly behind the eye', () => {
     const behind = new Matrix3D().identity();
     behind.m44 = -1;
@@ -639,5 +707,30 @@ describe('convexHull', () => {
         { x: 0, y: 10 },
       ])
     );
+  });
+});
+
+describe('lyingFarOff', () => {
+  const VIEW = { left: 0, top: 0, width: 800, height: 600 };
+  const box = (left: number, top: number) => ({ left, top, width: 50, height: 50 });
+
+  it('is far off a piece beyond a side of the view by as much as it is large and some pixels more', () => {
+    expect(lyingFarOff(box(1011, 0), [], VIEW)).toBe(true);
+    expect(lyingFarOff(box(1009, 0), [], VIEW)).toBe(false);
+    expect(lyingFarOff(box(-261, 0), [], VIEW)).toBe(true);
+    expect(lyingFarOff(box(0, 811), [], VIEW)).toBe(true);
+    expect(lyingFarOff(box(0, -259), [], VIEW)).toBe(false);
+  });
+
+  it('keeps a piece near by a point round what else of it is drawn within reach of the view', () => {
+    expect(lyingFarOff(box(2000, 0), [{ x: 700, y: 300 }], VIEW)).toBe(false);
+    expect(lyingFarOff(box(2000, 0), [{ x: 1000, y: 300 }], VIEW)).toBe(false);
+    expect(lyingFarOff(box(2000, 0), [{ x: 1800, y: 300 }], VIEW)).toBe(true);
+  });
+
+  it('is never far off for what is not worked out to a number', () => {
+    expect(lyingFarOff(box(Number.NaN, 0), [], VIEW)).toBe(false);
+    expect(lyingFarOff(box(2000, 0), [{ x: Number.NaN, y: 0 }], VIEW)).toBe(false);
+    expect(lyingFarOff(box(2000, 0), [{ x: Number.POSITIVE_INFINITY, y: 0 }], VIEW)).toBe(false);
   });
 });

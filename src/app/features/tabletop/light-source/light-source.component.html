@@ -7,6 +7,9 @@
 <div
   class="group pointer-events-none size-full select-none"
   [class.cursor-grab]="!isLock()"
+  [attr.data-handles-out]="handleOut() ? '' : null"
+  (pointerenter)="hover.enter()"
+  (pointerleave)="hover.leave()"
   data-hud-box
   appMovable
   [movable.option]="movableOption()"
@@ -32,7 +35,7 @@
   >
     @if (!isLock() && isCone()) {
       <div
-        class="rotate-grab border-ui-border-panel bg-ui-elevated text-ui-muted pointer-events-auto box-border flex size-7 cursor-default items-center justify-center rounded-full border-2 border-solid p-0 opacity-0 group-hover:opacity-90 [&_.material-icons]:text-[18px]!"
+        class="rotate-grab border-ui-border-panel bg-ui-elevated text-ui-muted pointer-events-auto box-border flex size-7 cursor-default items-center justify-center rounded-full border-2 border-solid p-0 opacity-0 group-hover:opacity-90 in-data-handles-out:opacity-90 [&_.material-icons]:text-[18px]!"
         [appHudPlace]="{ owner: id, at: grabPoint() }"
       >
         <i class="material-icons">autorenew</i>

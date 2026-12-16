@@ -85,7 +85,10 @@ export class ContextMenuService {
   /** The four-way menu is only ever wanted on a table seen from above, so it is fetched the first time. */
   private readonly loadFourWayMenu = inject(FOUR_WAY_RADIAL_MENU_LOADER);
   private fourWayMenu: ContextMenuComponentClass | null = null;
-  /** The plain menu is fetched the first time a menu opens; the table fetches it ahead once the app has started. */
+  /**
+   * The plain menu is fetched the first time a menu opens, or ahead of it through
+   * {@link fetchPlainMenuAhead}, as the table has it fetched once the app has started.
+   */
   private readonly loadPlainMenu = inject(CONTEXT_MENU_LOADER);
   private plainMenu: ContextMenuComponentClass | null = null;
   /**
@@ -119,6 +122,22 @@ export class ContextMenuService {
    */
   get isShow(): boolean {
     return this.panelComponentRef !== null;
+  }
+
+  /**
+   * Fetches the plain menu before any menu is asked for and keeps it, so that the first menu opens
+   * as it is asked for, as every later one does, rather than once the fetch has come back. Settles
+   * once the menu is at hand, or as soon as it cannot be fetched, which leaves it to be fetched again
+   * by the first menu asked for.
+   */
+  fetchPlainMenuAhead(): Promise<void> {
+    if (this.plainMenu || !this.loadPlainMenu) return Promise.resolve();
+    return this.loadPlainMenu().then(
+      (loaded) => {
+        this.plainMenu ??= loaded;
+      },
+      () => undefined
+    );
   }
 
   /**

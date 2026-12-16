@@ -1,3 +1,39 @@
+import {
+  effectDoesAnything,
+  isSwitchEffectKind,
+  newEffectAction,
+  readEffectAction,
+  SWITCH_EFFECT_KINDS,
+  SwitchEffectAction,
+  SwitchEffectKind,
+  writeEffectAction,
+} from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import {
+  isSwitchNestedKind,
+  listsInside,
+  newNestedAction,
+  readNestedAction,
+  SWITCH_NESTED_KINDS,
+  SwitchNestedAction,
+  SwitchNestedKind,
+  withListsInside,
+  writeNestedAction,
+} from '@axe/domain/tabletop/board-switch/switch-nested-action';
+import {
+  isSwitchRecord,
+  namesSwitchTarget,
+  readSwitchCell,
+  readSwitchFlag,
+  readSwitchTarget,
+  readSwitchText,
+  readSwitchWord,
+  switchLeftOver,
+} from '@axe/domain/tabletop/board-switch/switch-read';
+import {
+  readSwitchRequirements,
+  SwitchRequirement,
+  writeSwitchRequirements,
+} from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { asTriggerRepeat, DEFAULT_TRIGGER_REPEAT, TriggerRepeat } from '@axe/domain/tabletop/trigger-event';
 
 /**
@@ -13,7 +49,11 @@ export type SwitchSpeaker = (typeof SWITCH_SPEAKERS)[number];
 
 export const DEFAULT_SWITCH_SPEAKER: SwitchSpeaker = 'presser';
 
-/** The kinds of thing a switch can do that this version knows how to do. */
+/**
+ * The kinds of thing a switch can be set to do, as the editor and the AI link offer them. This
+ * version reads and writes the kinds that hold lists and the kinds that work on the room besides
+ * (`SWITCH_NESTED_KINDS`, `SWITCH_EFFECT_KINDS`), and keeps them whole.
+ */
 export const SWITCH_ACTION_KINDS = [
   'say',
   'secret',
@@ -32,13 +72,49 @@ export const SWITCH_ACTION_KINDS = [
   'battle',
 ] as const;
 
-export type SwitchActionKind = (typeof SWITCH_ACTION_KINDS)[number];
+export type SwitchActionKind = (typeof SWITCH_ACTION_KINDS)[number] | SwitchNestedKind | SwitchEffectKind;
 
 /** As long as a switch will wait between one thing and the next, and no longer. */
 export const MAX_SWITCH_DELAY_MS = 10_000;
 
-/** As many things as one switch may do, so a pasted file cannot hold the room up for an hour. */
-export const MAX_SWITCH_ACTIONS = 20;
+/**
+ * As many things as one switch may do, those held inside others and those of both its lists
+ * counted, so a pasted file cannot hold the room up for an hour.
+ */
+export const MAX_SWITCH_ACTIONS = 60;
+
+/**
+ * As many things as an older version reads off a switch. A switch that does more is written so
+ * that an older version reads it as doing nothing, rather than as doing its first twenty.
+ */
+export const LEGACY_SWITCH_ACTIONS = 20;
+
+/** How many lists deep actions may sit inside other actions. A list deeper still is read as empty. */
+export const MAX_SWITCH_DEPTH = 3;
+
+/**
+ * The kinds of action a press does in this version, which the master's panel and the AI link write:
+ * every kind this version knows. An action of a kind a newer version wrote is read and kept as it
+ * came, and does nothing.
+ */
+export const WORKING_SWITCH_KINDS: readonly SwitchActionKind[] = [
+  ...SWITCH_ACTION_KINDS,
+  ...SWITCH_NESTED_KINDS,
+  ...SWITCH_EFFECT_KINDS,
+];
+
+/** Whether a press does an action of a kind in this version. */
+export function isWorkingSwitchKind(kind: unknown): kind is SwitchActionKind {
+  return (WORKING_SWITCH_KINDS as readonly unknown[]).includes(kind);
+}
+
+/**
+ * Whether an action of a kind may be written in a list at a depth: a kind a press does, and one that
+ * holds lists of its own only where a list put inside it is still read back.
+ */
+export function switchKindFitsAt(kind: unknown, depth: number): kind is SwitchActionKind {
+  return isWorkingSwitchKind(kind) && (!isSwitchNestedKind(kind) || depth < MAX_SWITCH_DEPTH);
+}
 
 /** As far away as a switch can ask the presser's piece to stand, in cells. */
 export const MAX_SWITCH_RANGE = 99;
@@ -53,7 +129,8 @@ export const SWITCH_SECRET_READERS = ['presser', 'master'] as const;
 
 export type SwitchSecretReader = (typeof SWITCH_SECRET_READERS)[number];
 
-interface SwitchActionBase {
+/** What every action of a switch has. */
+export interface SwitchActionBase {
   /** How long to wait after the thing before this one. The first runs at once. */
   delayMs: number;
   /** Whatever a newer version wrote on this action and this one cannot read, kept as it came. */
@@ -92,9 +169,21 @@ interface SwitchTargetAction extends SwitchActionBase {
   target: SwitchTargetRef;
 }
 
-/** Something the master put out of sight, brought back to where it was. */
+/** Where the copies a reveal sets out go: where the thing was, round the switch, or round the presser. */
+export const SWITCH_COPY_PLACES = ['origin', 'host', 'presser'] as const;
+
+export type SwitchCopyPlace = (typeof SWITCH_COPY_PLACES)[number];
+
+/**
+ * Something the master put out of sight, brought back to where it was; or, where it shows copies,
+ * as many copies of it set out each time, the thing itself left out of sight.
+ */
 export interface SwitchReveal extends SwitchTargetAction {
   kind: 'reveal';
+  copy: boolean;
+  /** How many copies each press sets out, where it shows copies. */
+  count: number;
+  place: SwitchCopyPlace;
 }
 
 /** Something on the table, put out of sight where it stands. */
@@ -173,7 +262,13 @@ export const SWITCH_TOGGLES = ['keep', 'on', 'off'] as const;
 
 export type SwitchToggle = (typeof SWITCH_TOGGLES)[number];
 
-/** The table being looked at changed: its darkness, its fog, its picture, and the music. */
+/** As many ambient sounds as a switch puts on at once. */
+export const MAX_SWITCH_BGS = 4;
+
+/**
+ * The table being looked at changed: its darkness, its fog, its picture, the music, and the
+ * ambient sounds.
+ */
 export interface SwitchTableSetting extends SwitchActionBase {
   kind: 'tableSetting';
   darkness: SwitchToggle;
@@ -184,6 +279,10 @@ export interface SwitchTableSetting extends SwitchActionBase {
   bgm: SwitchTargetRef;
   /** Whether the music stops, which it does before anything is put on. */
   bgmStop: boolean;
+  /** The ambient sounds to put on. None leaves whatever is playing. */
+  bgs: SwitchTargetRef[];
+  /** Whether the ambient sounds playing stop, which they do before anything is put on. */
+  bgsStop: boolean;
 }
 
 /**
@@ -229,7 +328,22 @@ export type SwitchAction =
   | SwitchCarry
   | SwitchTableSetting
   | SwitchBattle
+  | SwitchNestedAction
+  | SwitchEffectAction
   | SwitchUnknownAction;
+
+/**
+ * When a switch goes off: when it is pressed, when a piece ends its move on it, when a piece steps
+ * on it on the way, or when a piece ends its move beside it.
+ */
+export const SWITCH_MOMENTS = ['press', 'stop', 'enter', 'adjacent'] as const;
+
+export type SwitchMoment = (typeof SWITCH_MOMENTS)[number];
+
+/** How a switch goes: the same each time, or on and off by turns, with a list for each. */
+export const SWITCH_FLOWS = ['same', 'toggle'] as const;
+
+export type SwitchFlow = (typeof SWITCH_FLOWS)[number];
 
 /** What a switch is called and what it does when it is pressed. */
 export interface SwitchDefinition {
@@ -251,7 +365,17 @@ export interface SwitchDefinition {
   needsSight: boolean;
   /** How often it can be pressed, in the words painted ground uses. */
   repeat: TriggerRepeat;
+  /** When it goes off, in the order of `SWITCH_MOMENTS`; never none. */
+  when: SwitchMoment[];
+  flow: SwitchFlow;
+  /** What has to hold before it can be pressed. */
+  requires: SwitchRequirement[];
+  /** The words shown where what it requires does not hold. Empty shows the usual words. */
+  refusal: string;
+  /** What it does; for a switch going on and off by turns, what it does as it goes on. */
   actions: SwitchAction[];
+  /** What a switch going on and off by turns does as it goes off. */
+  offActions: SwitchAction[];
   /** Whatever a newer version wrote on the switch and this one cannot read, kept as it came. */
   extra: Record<string, unknown>;
 }
@@ -266,9 +390,32 @@ export function defaultSwitchDefinition(): SwitchDefinition {
     range: 0,
     needsSight: false,
     repeat: DEFAULT_TRIGGER_REPEAT,
+    when: ['press'],
+    flow: 'same',
+    requires: [],
+    refusal: '',
     actions: [],
+    offActions: [],
     extra: {},
   };
+}
+
+/**
+ * Whether a switch asks anything of whoever presses it past what every switch starts with: a limit
+ * on how often, a distance, sight of it, watchers let in, something that has to hold, or words of
+ * its own for a press turned away. The panel opens with what a switch asks shown where it asks
+ * anything, and folded away where it asks nothing.
+ */
+export function switchAsksOfPresser(definition: SwitchDefinition): boolean {
+  const usual = defaultSwitchDefinition();
+  return (
+    definition.repeat !== usual.repeat ||
+    definition.range !== usual.range ||
+    definition.needsSight !== usual.needsSight ||
+    definition.guests !== usual.guests ||
+    definition.requires.length > 0 ||
+    definition.refusal !== usual.refusal
+  );
 }
 
 const DEFINITION_KEYS = [
@@ -282,48 +429,28 @@ const DEFINITION_KEYS = [
   'needsSight',
   'repeat',
   'actions',
+  'steps',
+  'offSteps',
+  'when',
+  'flow',
+  'requires',
+  'refusal',
 ];
 const SAY_KEYS = ['kind', 'delayMs', 'text'];
 const SECRET_KEYS = ['kind', 'delayMs', 'text', 'to'];
 const TARGET_KEYS = ['kind', 'delayMs', 'target'];
+const REVEAL_KEYS = ['kind', 'delayMs', 'target', 'copy', 'count', 'place'];
 const DOOR_KEYS = ['kind', 'delayMs', 'target', 'move'];
 const BARE_KEYS = ['kind', 'delayMs'];
 const SPAWN_KEYS = ['kind', 'delayMs', 'target', 'count', 'place'];
 const SHOW_TABLE_KEYS = ['kind', 'delayMs', 'table'];
 const SCENE_KEYS = ['kind', 'delayMs', 'scene', 'keepBgm'];
 const CARRY_KEYS = ['kind', 'delayMs', 'col', 'row', 'table'];
-const TABLE_SETTING_KEYS = ['kind', 'delayMs', 'darkness', 'fog', 'image', 'bgm', 'bgmStop'];
+const TABLE_SETTING_KEYS = ['kind', 'delayMs', 'darkness', 'fog', 'image', 'bgm', 'bgmStop', 'bgs', 'bgsStop'];
 const CUE_KEYS = ['kind', 'delayMs', 'name'];
 
 function readToggle(value: unknown): SwitchToggle {
   return value === 'on' || value === 'off' ? value : 'keep';
-}
-
-function readCell(value: unknown): number {
-  const held = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(held) && held > 0 ? Math.min(999, Math.round(held)) : 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readText(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-
-/**
- * Whether a stored answer means yes.
- *
- * A hand-written file or an older peer can hand back text where a boolean was written, so the
- * written forms of no are read as no rather than as a word that happens to have letters in it.
- */
-function readFlag(value: unknown): boolean {
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'number') return value !== 0;
-  if (typeof value !== 'string') return false;
-  const held = value.trim().toLowerCase();
-  return held.length > 0 && held !== '0' && held !== 'false';
 }
 
 /** A wait read from what was stored, as a whole number of milliseconds from none to the longest. */
@@ -331,12 +458,6 @@ export function clampSwitchDelay(value: unknown): number {
   const held = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(held) || held <= 0) return 0;
   return Math.min(MAX_SWITCH_DELAY_MS, Math.round(held));
-}
-
-function leftOver(record: Record<string, unknown>, known: readonly string[]): Record<string, unknown> {
-  const extra: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) if (!known.includes(key)) extra[key] = value;
-  return extra;
 }
 
 /** A reach read from what was stored, as a whole number of cells from none to the farthest. */
@@ -351,11 +472,6 @@ export function clampSwitchSpawn(value: unknown): number {
   const held = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(held) || held < 1) return 1;
   return Math.min(MAX_SWITCH_SPAWN, Math.round(held));
-}
-
-function readTarget(value: unknown): SwitchTargetRef {
-  if (!isRecord(value)) return { identifier: '', name: '' };
-  return { identifier: readText(value['identifier']), name: readText(value['name']) };
 }
 
 function readSecretReader(value: unknown): SwitchSecretReader {
@@ -375,55 +491,90 @@ function readSpeaker(value: unknown): SwitchSpeaker {
     : DEFAULT_SWITCH_SPEAKER;
 }
 
-function readAction(raw: unknown): SwitchAction | null {
-  if (!isRecord(raw)) return null;
+/**
+ * When a switch goes off, read from what was stored or handed over: the moments named, in the order
+ * of `SWITCH_MOMENTS` and each once, and a press where none is named.
+ */
+export function readSwitchMoments(value: unknown): SwitchMoment[] {
+  const named = Array.isArray(value) ? value : [];
+  const moments = SWITCH_MOMENTS.filter((moment) => named.includes(moment));
+  return moments.length > 0 ? moments : ['press'];
+}
+
+function readBgs(value: unknown): SwitchTargetRef[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(readSwitchTarget).filter(namesSwitchTarget).slice(0, MAX_SWITCH_BGS);
+}
+
+/**
+ * How many more actions may still be read or written off one switch, shared by every list it holds
+ * so that the most it does is counted across them all.
+ */
+interface SwitchBudget {
+  left: number;
+}
+
+/** Reads one action, its lists one level further in, or null where it is nothing this version can keep. */
+function readAction(raw: unknown, depth: number, budget: SwitchBudget): SwitchAction | null {
+  if (!isSwitchRecord(raw)) return null;
   const delayMs = clampSwitchDelay(raw['delayMs']);
   const kind = raw['kind'];
-  if (kind === 'say') return { kind, text: readText(raw['text']), delayMs, extra: leftOver(raw, SAY_KEYS) };
+  if (kind === 'say') return { kind, text: readSwitchText(raw['text']), delayMs, extra: switchLeftOver(raw, SAY_KEYS) };
   if (kind === 'secret') {
     return {
       kind,
-      text: readText(raw['text']),
+      text: readSwitchText(raw['text']),
       to: readSecretReader(raw['to']),
       delayMs,
-      extra: leftOver(raw, SECRET_KEYS),
+      extra: switchLeftOver(raw, SECRET_KEYS),
     };
   }
   if (kind === 'sound' || kind === 'effect' || kind === 'cutIn') {
-    return { kind, name: readText(raw['name']), delayMs, extra: leftOver(raw, CUE_KEYS) };
+    return { kind, name: readSwitchText(raw['name']), delayMs, extra: switchLeftOver(raw, CUE_KEYS) };
   }
-  if (kind === 'reveal' || kind === 'conceal') {
-    return { kind, target: readTarget(raw['target']), delayMs, extra: leftOver(raw, TARGET_KEYS) };
+  if (kind === 'reveal') {
+    return {
+      kind,
+      target: readSwitchTarget(raw['target']),
+      copy: readSwitchFlag(raw['copy']),
+      count: clampSwitchSpawn(raw['count']),
+      place: readSwitchWord(raw['place'], SWITCH_COPY_PLACES),
+      delayMs,
+      extra: switchLeftOver(raw, REVEAL_KEYS),
+    };
+  }
+  if (kind === 'conceal') {
+    return { kind, target: readSwitchTarget(raw['target']), delayMs, extra: switchLeftOver(raw, TARGET_KEYS) };
   }
   if (kind === 'door') {
     return {
       kind,
-      target: readTarget(raw['target']),
+      target: readSwitchTarget(raw['target']),
       move: readSwitchDoorMove(raw['move']),
       delayMs,
-      extra: leftOver(raw, DOOR_KEYS),
+      extra: switchLeftOver(raw, DOOR_KEYS),
     };
   }
-  if (kind === 'removeSelf' || kind === 'battle') return { kind, delayMs, extra: leftOver(raw, BARE_KEYS) };
+  if (kind === 'removeSelf' || kind === 'battle') return { kind, delayMs, extra: switchLeftOver(raw, BARE_KEYS) };
   if (kind === 'showTable')
-    return { kind, table: readTarget(raw['table']), delayMs, extra: leftOver(raw, SHOW_TABLE_KEYS) };
+    return { kind, table: readSwitchTarget(raw['table']), delayMs, extra: switchLeftOver(raw, SHOW_TABLE_KEYS) };
   if (kind === 'scene') {
     return {
       kind,
-      scene: readTarget(raw['scene']),
+      scene: readSwitchTarget(raw['scene']),
       keepBgm: raw['keepBgm'] === true,
       delayMs,
-      extra: leftOver(raw, SCENE_KEYS),
+      extra: switchLeftOver(raw, SCENE_KEYS),
     };
   }
   if (kind === 'carry') {
     return {
       kind,
-      col: readCell(raw['col']),
-      row: readCell(raw['row']),
-      table: readTarget(raw['table']),
+      col: readSwitchCell(raw['col']),
+      row: readSwitchCell(raw['row']),
+      table: readSwitchTarget(raw['table']),
       delayMs,
-      extra: leftOver(raw, CARRY_KEYS),
+      extra: switchLeftOver(raw, CARRY_KEYS),
     };
   }
   if (kind === 'tableSetting') {
@@ -431,25 +582,47 @@ function readAction(raw: unknown): SwitchAction | null {
       kind,
       darkness: readToggle(raw['darkness']),
       fog: readToggle(raw['fog']),
-      image: readTarget(raw['image']),
-      bgm: readTarget(raw['bgm']),
-      bgmStop: readFlag(raw['bgmStop']),
+      image: readSwitchTarget(raw['image']),
+      bgm: readSwitchTarget(raw['bgm']),
+      bgmStop: readSwitchFlag(raw['bgmStop']),
+      bgs: readBgs(raw['bgs']),
+      bgsStop: readSwitchFlag(raw['bgsStop']),
       delayMs,
-      extra: leftOver(raw, TABLE_SETTING_KEYS),
+      extra: switchLeftOver(raw, TABLE_SETTING_KEYS),
     };
   }
   if (kind === 'spawn') {
     return {
       kind,
-      target: readTarget(raw['target']),
+      target: readSwitchTarget(raw['target']),
       count: clampSwitchSpawn(raw['count']),
       place: raw['place'] === 'presser' ? 'presser' : 'host',
       delayMs,
-      extra: leftOver(raw, SPAWN_KEYS),
+      extra: switchLeftOver(raw, SPAWN_KEYS),
     };
   }
+  if (isSwitchNestedKind(kind)) return readNestedAction(raw, delayMs, (list) => readActions(list, depth + 1, budget));
+  const effect = readEffectAction(raw, delayMs);
+  if (effect) return effect;
   if (typeof kind !== 'string' || kind.length < 1) return null;
   return { kind: 'unknown', raw: { ...raw }, delayMs, extra: {} };
+}
+
+/**
+ * Reads a list of actions at a depth, each taken from the budget before what it holds is read, so
+ * that the first written are the ones kept. A list deeper than the deepest allowed is read as empty.
+ */
+function readActions(raw: unknown, depth: number, budget: SwitchBudget): SwitchAction[] {
+  if (!Array.isArray(raw) || depth > MAX_SWITCH_DEPTH) return [];
+  const actions: SwitchAction[] = [];
+  for (const item of raw) {
+    if (budget.left <= 0) break;
+    budget.left--;
+    const action = readAction(item, depth, budget);
+    if (action) actions.push(action);
+    else budget.left++;
+  }
+  return actions;
 }
 
 /**
@@ -458,7 +631,8 @@ function readAction(raw: unknown): SwitchAction | null {
  *
  * Forgiving throughout: an action it cannot make sense of is dropped rather than taking the rest
  * with it, and whatever a newer version wrote that this one cannot read is kept so that writing
- * the switch back hands it on unchanged.
+ * the switch back hands it on unchanged. A switch written with steps (`encodeSwitchDefinition`) is
+ * read from them, else from the actions an older version wrote.
  */
 export function parseSwitchDefinition(stored: string | null | undefined): SwitchDefinition {
   const fallback = defaultSwitchDefinition();
@@ -469,26 +643,36 @@ export function parseSwitchDefinition(stored: string | null | undefined): Switch
   } catch {
     return fallback;
   }
-  if (!isRecord(held)) return fallback;
-  const actions = Array.isArray(held['actions']) ? held['actions'] : [];
+  if (!isSwitchRecord(held)) return fallback;
+  const stepped = Array.isArray(held['steps']);
+  const budget: SwitchBudget = { left: MAX_SWITCH_ACTIONS };
+  const actions = readActions(stepped ? held['steps'] : held['actions'], 0, budget);
+  const offActions = stepped ? readActions(held['offSteps'], 0, budget) : [];
   return {
-    label: readText(held['label']),
+    label: readSwitchText(held['label']),
     speaker: readSpeaker(held['speaker']),
-    tab: readText(held['tab']),
-    gameType: readText(held['gameType']),
-    guests: readFlag(held['guests']),
+    tab: readSwitchText(held['tab']),
+    gameType: readSwitchText(held['gameType']),
+    guests: readSwitchFlag(held['guests']),
     range: clampSwitchRange(held['range']),
-    needsSight: readFlag(held['needsSight']),
+    needsSight: readSwitchFlag(held['needsSight']),
     repeat: asTriggerRepeat(held['repeat']),
-    actions: actions
-      .map(readAction)
-      .filter((action): action is SwitchAction => action !== null)
-      .slice(0, MAX_SWITCH_ACTIONS),
-    extra: leftOver(held, DEFINITION_KEYS),
+    when: readSwitchMoments(held['when']),
+    flow: readSwitchWord(held['flow'], SWITCH_FLOWS),
+    requires: readSwitchRequirements(held['requires']),
+    refusal: readSwitchText(held['refusal']),
+    actions,
+    offActions,
+    extra: switchLeftOver(held, DEFINITION_KEYS),
   };
 }
 
-function writeAction(action: SwitchAction): Record<string, unknown> {
+function writeTarget(ref: SwitchTargetRef): SwitchTargetRef {
+  return { identifier: ref.identifier, name: ref.name };
+}
+
+/** Writes one action, its lists one level further in. */
+function writeAction(action: SwitchAction, depth: number, budget: SwitchBudget): Record<string, unknown> {
   switch (action.kind) {
     case 'say':
       return { ...action.extra, kind: action.kind, delayMs: action.delayMs, text: action.text };
@@ -498,28 +682,37 @@ function writeAction(action: SwitchAction): Record<string, unknown> {
     case 'effect':
     case 'cutIn':
       return { ...action.extra, kind: action.kind, delayMs: action.delayMs, name: action.name };
-    case 'reveal':
+    case 'reveal': {
+      const written = {
+        ...action.extra,
+        kind: action.kind,
+        delayMs: action.delayMs,
+        target: writeTarget(action.target),
+      };
+      if (!action.copy) return written;
+      return { ...written, copy: true, count: clampSwitchSpawn(action.count), place: action.place };
+    }
     case 'conceal':
-      return { ...action.extra, kind: action.kind, delayMs: action.delayMs, target: { ...action.target } };
+      return { ...action.extra, kind: action.kind, delayMs: action.delayMs, target: writeTarget(action.target) };
     case 'door':
       return {
         ...action.extra,
         kind: action.kind,
         delayMs: action.delayMs,
-        target: { ...action.target },
+        target: writeTarget(action.target),
         move: action.move,
       };
     case 'removeSelf':
     case 'battle':
       return { ...action.extra, kind: action.kind, delayMs: action.delayMs };
     case 'showTable':
-      return { ...action.extra, kind: action.kind, delayMs: action.delayMs, table: { ...action.table } };
+      return { ...action.extra, kind: action.kind, delayMs: action.delayMs, table: writeTarget(action.table) };
     case 'scene':
       return {
         ...action.extra,
         kind: action.kind,
         delayMs: action.delayMs,
-        scene: { ...action.scene },
+        scene: writeTarget(action.scene),
         keepBgm: action.keepBgm,
       };
     case 'carry':
@@ -529,36 +722,135 @@ function writeAction(action: SwitchAction): Record<string, unknown> {
         delayMs: action.delayMs,
         col: action.col,
         row: action.row,
-        table: { ...action.table },
+        table: writeTarget(action.table),
       };
-    case 'tableSetting':
-      return {
+    case 'tableSetting': {
+      const written = {
         ...action.extra,
         kind: action.kind,
         delayMs: action.delayMs,
         darkness: action.darkness,
         fog: action.fog,
-        image: { ...action.image },
-        bgm: { ...action.bgm },
+        image: writeTarget(action.image),
+        bgm: writeTarget(action.bgm),
         bgmStop: action.bgmStop,
       };
+      if (!usesBgs(action)) return written;
+      return { ...written, bgs: action.bgs.slice(0, MAX_SWITCH_BGS).map(writeTarget), bgsStop: action.bgsStop };
+    }
     case 'spawn':
       return {
         ...action.extra,
         kind: action.kind,
         delayMs: action.delayMs,
-        target: { ...action.target },
+        target: writeTarget(action.target),
         count: clampSwitchSpawn(action.count),
         place: action.place,
       };
+    case 'branch':
+    case 'choice':
+    case 'random':
+    case 'timer':
+      return writeNestedAction(action, (list) => writeActions(list, depth + 1, budget));
     case 'unknown':
       return { ...action.raw, delayMs: action.delayMs };
+    default:
+      return writeEffectAction(action);
   }
 }
 
-/** The switch as text, for the one place it is kept. */
+/** Writes a list of actions at a depth, within the same budget and depth reading keeps to. */
+function writeActions(
+  actions: readonly SwitchAction[],
+  depth: number,
+  budget: SwitchBudget
+): Record<string, unknown>[] {
+  if (depth > MAX_SWITCH_DEPTH) return [];
+  const written: Record<string, unknown>[] = [];
+  for (const action of actions) {
+    if (budget.left <= 0) break;
+    budget.left--;
+    written.push(writeAction(action, depth, budget));
+  }
+  return written;
+}
+
+function usesBgs(action: SwitchTableSetting): boolean {
+  return action.bgsStop || action.bgs.some(namesSwitchTarget);
+}
+
+/** Whether an action, or any held inside it, is one an older version would not do as written. */
+function needsNewer(action: SwitchAction): boolean {
+  if (action.kind === 'reveal') return action.copy;
+  if (action.kind === 'tableSetting') return usesBgs(action);
+  if (isSwitchNestedKind(action.kind) || isSwitchEffectKind(action.kind)) return true;
+  return false;
+}
+
+/** Every action of a list and every action held inside those, in the order they are written. */
+export function everySwitchAction(actions: readonly SwitchAction[]): SwitchAction[] {
+  const every: SwitchAction[] = [];
+  for (const action of actions) {
+    every.push(action);
+    if (isSwitchNestedKind(action.kind)) {
+      for (const list of listsInside(action as SwitchNestedAction)) every.push(...everySwitchAction(list));
+    }
+  }
+  return every;
+}
+
+function mapActions(actions: readonly SwitchAction[], change: (action: SwitchAction) => SwitchAction): SwitchAction[] {
+  return actions.map((action) =>
+    change(
+      isSwitchNestedKind(action.kind)
+        ? withListsInside(action as SwitchNestedAction, (list) => mapActions(list, change))
+        : action
+    )
+  );
+}
+
+/**
+ * The switch with every action put through a change: those of both its lists and every one held
+ * inside those, an action held inside another changed before the one holding it.
+ */
+export function mapSwitchActions(
+  definition: SwitchDefinition,
+  change: (action: SwitchAction) => SwitchAction
+): SwitchDefinition {
+  return {
+    ...definition,
+    actions: mapActions(definition.actions, change),
+    offActions: mapActions(definition.offActions, change),
+  };
+}
+
+/**
+ * Whether a switch has to be written in steps: it uses something an older version would read
+ * wrongly, or does more than an older version reads. Written so, an older version reads it as a
+ * switch that does nothing, so a lock it cannot read is not left open.
+ */
+export function switchNeedsSteps(definition: SwitchDefinition): boolean {
+  const every = everySwitchAction(definition.actions);
+  return (
+    definition.flow !== 'same' ||
+    definition.when.length !== 1 ||
+    definition.when[0] !== 'press' ||
+    definition.requires.length > 0 ||
+    definition.refusal.trim().length > 0 ||
+    definition.offActions.length > 0 ||
+    every.length > LEGACY_SWITCH_ACTIONS ||
+    every.some(needsNewer)
+  );
+}
+
+/**
+ * The switch as text, for the one place it is kept. A switch an older version can do as written
+ * keeps the shape it always had; any other puts what it does in steps and leaves the actions an
+ * older version reads empty.
+ */
 export function encodeSwitchDefinition(definition: SwitchDefinition): string {
-  return JSON.stringify({
+  const budget: SwitchBudget = { left: MAX_SWITCH_ACTIONS };
+  const head = {
     ...definition.extra,
     v: 1,
     label: definition.label,
@@ -569,13 +861,42 @@ export function encodeSwitchDefinition(definition: SwitchDefinition): string {
     range: clampSwitchRange(definition.range),
     needsSight: definition.needsSight,
     repeat: definition.repeat,
-    actions: definition.actions.slice(0, MAX_SWITCH_ACTIONS).map(writeAction),
+  };
+  if (!switchNeedsSteps(definition))
+    return JSON.stringify({ ...head, actions: writeActions(definition.actions, 0, budget) });
+  return JSON.stringify({
+    ...head,
+    actions: [],
+    steps: writeActions(definition.actions, 0, budget),
+    offSteps: writeActions(definition.offActions, 0, budget),
+    when: readSwitchMoments(definition.when),
+    flow: definition.flow,
+    requires: writeSwitchRequirements(definition.requires),
+    refusal: definition.refusal,
   });
+}
+
+/**
+ * One list of actions as a switch stores it, within the most a switch holds, for a tool that hands
+ * over a list on its own rather than the whole switch.
+ */
+export function writeSwitchActionList(actions: readonly SwitchAction[]): Record<string, unknown>[] {
+  return writeActions(actions, 0, { left: MAX_SWITCH_ACTIONS });
+}
+
+/**
+ * One list of actions read back from what a tool handed over, as forgivingly as a stored switch: as
+ * many as a switch holds, or as many as given, so that a list holding more can be told by reading one
+ * past the most.
+ */
+export function readSwitchActionList(raw: unknown, most = MAX_SWITCH_ACTIONS): SwitchAction[] {
+  return readActions(raw, 0, { left: most });
 }
 
 /** A fresh action of a kind, with nothing written in it yet. */
 export function newSwitchAction(kind: 'say'): SwitchSay;
 export function newSwitchAction(kind: 'secret'): SwitchSecret;
+export function newSwitchAction(kind: 'reveal'): SwitchReveal;
 export function newSwitchAction(kind: SwitchShowHide['kind']): SwitchShowHide;
 export function newSwitchAction(kind: 'door'): SwitchDoor;
 export function newSwitchAction(kind: 'removeSelf'): SwitchRemoveSelf;
@@ -586,12 +907,26 @@ export function newSwitchAction(kind: 'scene'): SwitchScene;
 export function newSwitchAction(kind: 'carry'): SwitchCarry;
 export function newSwitchAction(kind: 'tableSetting'): SwitchTableSetting;
 export function newSwitchAction(kind: SwitchCue['kind']): SwitchCue;
+export function newSwitchAction<K extends SwitchNestedKind>(kind: K): Extract<SwitchNestedAction, { kind: K }>;
+export function newSwitchAction<K extends SwitchEffectKind>(kind: K): Extract<SwitchEffectAction, { kind: K }>;
 export function newSwitchAction(kind: SwitchActionKind): SwitchAction;
 export function newSwitchAction(kind: SwitchActionKind): SwitchAction {
+  if (isSwitchNestedKind(kind)) return newNestedAction(kind);
+  if (isSwitchEffectKind(kind)) return newEffectAction(kind);
   if (kind === 'say') return { kind, text: '', delayMs: 0, extra: {} };
   if (kind === 'secret') return { kind, text: '', to: 'presser', delayMs: 0, extra: {} };
-  if (kind === 'reveal' || kind === 'conceal')
-    return { kind, target: { identifier: '', name: '' }, delayMs: 0, extra: {} };
+  if (kind === 'reveal') {
+    return {
+      kind,
+      target: { identifier: '', name: '' },
+      copy: false,
+      count: 1,
+      place: 'origin',
+      delayMs: 0,
+      extra: {},
+    };
+  }
+  if (kind === 'conceal') return { kind, target: { identifier: '', name: '' }, delayMs: 0, extra: {} };
   if (kind === 'door') {
     return { kind, target: { identifier: '', name: '' }, move: DEFAULT_SWITCH_DOOR_MOVE, delayMs: 0, extra: {} };
   }
@@ -610,6 +945,8 @@ export function newSwitchAction(kind: SwitchActionKind): SwitchAction {
       image: { identifier: '', name: '' },
       bgm: { identifier: '', name: '' },
       bgmStop: false,
+      bgs: [],
+      bgsStop: false,
       delayMs: 0,
       extra: {},
     };
@@ -617,30 +954,53 @@ export function newSwitchAction(kind: SwitchActionKind): SwitchAction {
   return { kind, name: '', delayMs: 0, extra: {} };
 }
 
-function names(ref: SwitchTargetRef): boolean {
-  return ref.identifier.length > 0 || ref.name.trim().length > 0;
-}
-
-/** Whether pressing the switch would do anything this version knows how to do. */
-export function switchDoesAnything(definition: SwitchDefinition): boolean {
-  return definition.actions.some((action) => {
-    if (action.kind === 'say' || action.kind === 'secret') return action.text.trim().length > 0;
-    if (action.kind === 'reveal' || action.kind === 'conceal' || action.kind === 'door' || action.kind === 'spawn') {
-      return names(action.target);
-    }
-    if (action.kind === 'removeSelf' || action.kind === 'carry' || action.kind === 'battle') return true;
-    if (action.kind === 'showTable') return names(action.table);
-    if (action.kind === 'scene') return names(action.scene);
-    if (action.kind === 'tableSetting') {
+/** Whether one action would do anything this version knows how to do, those held inside it counted. */
+function actionDoesAnything(action: SwitchAction): boolean {
+  switch (action.kind) {
+    case 'say':
+    case 'secret':
+      return action.text.trim().length > 0;
+    case 'reveal':
+    case 'conceal':
+    case 'door':
+    case 'spawn':
+      return namesSwitchTarget(action.target);
+    case 'removeSelf':
+    case 'carry':
+    case 'battle':
+      return true;
+    case 'showTable':
+      return namesSwitchTarget(action.table);
+    case 'scene':
+      return namesSwitchTarget(action.scene);
+    case 'tableSetting':
       return (
         action.darkness !== 'keep' ||
         action.fog !== 'keep' ||
-        names(action.image) ||
-        names(action.bgm) ||
-        action.bgmStop
+        namesSwitchTarget(action.image) ||
+        namesSwitchTarget(action.bgm) ||
+        action.bgmStop ||
+        usesBgs(action)
       );
-    }
-    if (action.kind === 'unknown') return false;
-    return action.name.trim().length > 0;
-  });
+    case 'sound':
+    case 'effect':
+    case 'cutIn':
+      return action.name.trim().length > 0;
+    case 'choice':
+      return action.options.length > 0;
+    case 'timer':
+      return true;
+    case 'branch':
+    case 'random':
+      return listsInside(action).some((list) => list.some(actionDoesAnything));
+    case 'unknown':
+      return false;
+    default:
+      return effectDoesAnything(action);
+  }
+}
+
+/** Whether pressing the switch would do anything this version knows how to do, either way it goes. */
+export function switchDoesAnything(definition: SwitchDefinition): boolean {
+  return definition.actions.some(actionDoesAnything) || definition.offActions.some(actionDoesAnything);
 }

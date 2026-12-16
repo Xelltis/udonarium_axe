@@ -15,7 +15,7 @@
  * hello at another version is refused with protocol-mismatch. Each time it is raised, whether the
  * version before it goes on SPOKEN_PROTOCOL_VERSIONS is decided by hand.
  */
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 10;
 
 /**
  * The versions this client says hello at, newest first: PROTOCOL_VERSION, then the older ones it may
@@ -27,11 +27,14 @@ export const PROTOCOL_VERSION = 8;
  * steps down to the version before by itself. What needs a newer server than the one the seat got in
  * at is in SERVER_FEATURE_VERSIONS (`protocol-versions`), and is kept from the reader there.
  *
- * Version 7 is on: version 8 changed no envelope or event, only what the server shows each seat and
- * lets through, and added the limits on the stamps a guest puts on lines, which only a server of 8
- * keeps and only one of 8 is offered guest reactions by (`guestReactions`).
+ * None is on: version 9 added envelopes (the voice call in the welcome and the asset token, and the
+ * room's transcription asked for and told of), so a server of 8 or older is met by no version here.
+ * Version 10 changed only what the server shows, but a server of 9 hands a light, a white board, an
+ * ambience, a range, a ruler, an effect left standing or a loose card the master put out of sight to
+ * every seat whole, so 9 is not on either, and this client goes out together with the room server
+ * of 10.
  */
-export const SPOKEN_PROTOCOL_VERSIONS: readonly number[] = [PROTOCOL_VERSION, 7];
+export const SPOKEN_PROTOCOL_VERSIONS: readonly number[] = [PROTOCOL_VERSION];
 
 /** The room server's own peer id, a shape no client id can take. */
 export const AUTHORITY_PEER_ID = '@authority';
@@ -65,6 +68,8 @@ export const CATALOG_BATCH = 2048;
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
 /** How long an asset token lasts, in seconds. */
 export const ASSET_TOKEN_SECONDS = 15 * 60;
+/** How long a key to the room's voice routes lasts, in seconds. */
+export const VOICE_TOKEN_SECONDS = 15 * 60;
 /** How long an invitation lasts, in seconds. */
 export const INVITE_SECONDS = 30 * 24 * 60 * 60;
 /** The most stamps one seat's record of the stamps on one line may hold, as a server keeps a guest to. */
@@ -191,6 +196,20 @@ export interface SeenRequest {
   type: 'seen';
 }
 
+/**
+ * A game master turns the room's transcription on or off, and chooses the tab its lines go in and the
+ * language the speech is heard in (TranscriptionState). Turning it on takes `tab`, a tab right under
+ * the tab list, or the one chosen before; `language` stays as it was where it is left out. A tab is
+ * left out, never sent empty, before one is chosen. Everyone in the room hears of the change as a
+ * TranscriptionMessage; anyone but a game master is refused.
+ */
+export interface TranscriptionRequest {
+  type: 'transcription';
+  on: boolean;
+  tab?: string;
+  language?: string;
+}
+
 export type ClientMessage =
   | HelloMessage
   | SendMessage
@@ -199,7 +218,8 @@ export type ClientMessage =
   | AuthMessage
   | AssetTokenRequest
   | ActiveMessage
-  | SeenRequest;
+  | SeenRequest
+  | TranscriptionRequest;
 
 // ---- server to client ----
 
@@ -232,6 +252,11 @@ export interface WelcomeMessage {
    * it, a single PUT takes each kind up to its limit.
    */
   assetUpload?: AssetUploadPolicy;
+  /**
+   * The key to the room's voice routes, and its transcription; missing where the room server carries no
+   * call, or its admin stopped the room's call.
+   */
+  voice?: VoiceWelcome;
 }
 
 /** How a room server whose requests carry only so much takes the room's pictures and sounds. */
@@ -299,6 +324,182 @@ export interface AssetTokenMessage {
   role?: ServerRole;
   /** The role the room keeps for a seat logged in, as the welcome tells it. */
   keptRole?: ServerRole;
+  /**
+   * A fresh key to the room's voice routes, to take the old one's place; missing where there is no call.
+   * Its missing never says the call was stopped: only the welcome and a VoiceMessage say that.
+   */
+  voice?: VoiceToken;
+}
+
+// ---- the voice call ----
+
+/**
+ * The key to the room's voice routes (VOICE_PATH), sent as a Bearer token on every request to them. It
+ * names the room, the seat and the person in it, and runs out VOICE_TOKEN_SECONDS after it was made; a
+ * fresh one comes with every asset token.
+ */
+export interface VoiceToken {
+  token: string;
+  /** When the key stops working, in Unix milliseconds. */
+  expiresAt: number;
+}
+
+/** The voice call as the welcome tells of it. */
+export interface VoiceWelcome extends VoiceToken {
+  /**
+   * The room's transcription; missing where the room server cannot transcribe, or its admin stopped the
+   * room's transcription, which then shows none.
+   */
+  transcription?: TranscriptionState;
+}
+
+/**
+ * The room's voice call as the room server's admin changed it, to every seat in the room with a key of
+ * its own: the call and its transcription as a welcome would tell them now. Without `voice`, the admin
+ * stopped the room's call, its transcription with it, and the room server has already closed every
+ * seat's voices at the media relay: a seat in the call leaves it. With `voice` and no `transcription`,
+ * the admin stopped the transcription alone, which the room server has turned off. With both, the admin
+ * let the call back, its transcription off. It comes only after the welcome.
+ */
+export interface VoiceMessage {
+  type: 'voice';
+  voice?: VoiceWelcome;
+}
+
+/**
+ * The room's transcription, which only a game master changes: while it is on, the room server hears
+ * each microphone in the call and writes what is said as lines in `tab`.
+ */
+export interface TranscriptionState {
+  on: boolean;
+  /** The tab the lines go in, right under the tab list; empty until a game master first chooses one. */
+  tab: string;
+  /** The language the speech is heard in, as an ISO 639-1 code (TRANSCRIPTION_LANGUAGE). */
+  language: string;
+}
+
+/** The language of a room whose game master has chosen none. */
+export const DEFAULT_TRANSCRIPTION_LANGUAGE = 'ja';
+
+/** The form of a language a TranscriptionRequest may name. */
+export const TRANSCRIPTION_LANGUAGE = /^[a-z]{2,3}$/;
+
+/**
+ * Why a TranscriptionRequest was not done, told to the one who asked alone: not a game master; turning
+ * it on, a tab that is not right under the tab list, or none chosen (`invalid`); a room server that
+ * cannot transcribe, or whose admin stopped the room's transcription; and the room's minutes of
+ * transcription used up for the day (UTC).
+ */
+export const TRANSCRIPTION_REFUSALS = ['not-game-master', 'invalid', 'unavailable', 'limit'] as const;
+export type TranscriptionRefusal = (typeof TRANSCRIPTION_REFUSALS)[number];
+
+/**
+ * Why the room server turned transcription off by itself: the room's minutes used up for the day, the
+ * tab gone or moved from under the tab list, and speech that could not be made text several times
+ * running.
+ */
+export const TRANSCRIPTION_STOPS = ['limit', 'tab-gone', 'failed'] as const;
+export type TranscriptionStop = (typeof TRANSCRIPTION_STOPS)[number];
+
+/**
+ * The room's transcription as it stands now: to everyone as it changes, and to the one who asked alone,
+ * with `refused` and the state left as it was, where a change was not done.
+ */
+export interface TranscriptionMessage extends TranscriptionState {
+  type: 'transcription';
+  /** The peer id of the game master who changed it; missing where the room server did, or refused. */
+  by?: string;
+  stopped?: TranscriptionStop;
+  refused?: TranscriptionRefusal;
+}
+
+/**
+ * The field in the attributes of a line the room server wrote from the call: the peer id of the seat
+ * that said it. Only the server sets it. Lines go out as their clips are heard, which may differ a
+ * little from the order the speech ended; each one's timestamp is when it ended, which they sort by.
+ */
+export const TRANSCRIPTION_FIELD = 'transcription';
+
+/**
+ * The value of a seat's `voiceSpeakAs` under which its lines are written with its own name; any other
+ * is the identifier of the character they are written under.
+ */
+export const SPEAK_AS_NAME = 'name';
+
+/**
+ * The room's voice routes under /v1/rooms/:roomKey/: the media relay's own routes, which the room
+ * server passes on after checking them. A seat's session there is its own; a guest pushes nothing,
+ * and a pull reaches only the call sessions of seats in the room now. While the room server's admin
+ * has stopped the room's call, they answer 503 voice-unavailable.
+ */
+export const VOICE_PATH = 'voice';
+
+/**
+ * The route a game master's or player's page sends what it says to while the room's transcription is
+ * on: POST, with the voice key, Content-Type audio/wav and one clip as the body. A clip is one stretch
+ * of speech from the seat's own microphone, unchanged by any voice effect: a WAV file of PCM, mono,
+ * SPEECH_SAMPLE_RATE Hz, 16-bit little-endian, MIN_SPEECH_CLIP_MS to MAX_SPEECH_CLIP_MS long and at most
+ * MAX_SPEECH_BODY_BYTES in all. SPEECH_ENDED_AT, in the query, says when the speech ended by the
+ * server's clock, which the line written from it takes as its time. The answer is 204 once the clip is
+ * heard, a line written or not; a refusal is a VoiceRefusal.
+ */
+export const SPEECH_PATH = 'voice/speech';
+
+/** The query parameter of SPEECH_PATH that says when the speech ended (Unix milliseconds, the server's clock). */
+export const SPEECH_ENDED_AT = 'endedAt';
+
+/** How long before a clip came its speech may say it ended, in milliseconds. */
+export const SPEECH_ENDED_AT_SLACK_MS = 60_000;
+
+/** The rate of a clip's samples, in Hz. */
+export const SPEECH_SAMPLE_RATE = 16_000;
+
+/** The shortest clip SPEECH_PATH takes, in milliseconds. */
+export const MIN_SPEECH_CLIP_MS = 500;
+
+/** The longest clip SPEECH_PATH takes, in milliseconds. */
+export const MAX_SPEECH_CLIP_MS = 30_000;
+
+/** The largest body SPEECH_PATH takes, in bytes. */
+export const MAX_SPEECH_BODY_BYTES = 1024 * 1024;
+
+/**
+ * The refusals of SPEECH_PATH after which the seat sends no more clips while it stays as it is: it
+ * holds no seat in the room, or only watches.
+ */
+export const SPEECH_REFUSALS_FOR_THE_SEAT = ['not-seated', 'not-a-player'] as const;
+
+/**
+ * The refusals of SPEECH_PATH after which the seat holds its clips back until a TranscriptionMessage
+ * says transcription is on: it is off, the room's minutes are used up, or the server cannot transcribe,
+ * as while its admin has stopped the room's transcription.
+ */
+export const SPEECH_REFUSALS_UNTIL_ON = [
+  'transcription-off',
+  'transcription-limit',
+  'transcription-unavailable',
+] as const;
+
+/**
+ * How the voice routes refuse a request: with `errorCode` and `errorDescription`, as the media relay
+ * answers, and `error`, as the room server's other routes do.
+ */
+export interface VoiceRefusal {
+  error: string;
+  errorCode: string;
+  errorDescription: string;
+}
+
+/** An ICE server, as RTCPeerConnection takes one. */
+export interface IceServer {
+  urls: string[];
+  username?: string;
+  credential?: string;
+}
+
+/** The answer to GET …/voice/generate-ice-servers: STUN, and TURN where the room server has a key for one. */
+export interface IceServersResponse {
+  iceServers: IceServer[];
 }
 
 /**
@@ -355,6 +556,8 @@ export type ServerMessage =
   | InviteMessage
   | AssetTokenMessage
   | SeenMessage
+  | TranscriptionMessage
+  | VoiceMessage
   | ErrorMessage;
 
 // ---- events with the server ----
@@ -649,6 +852,14 @@ export function seenRequest(): SeenRequest {
   return { type: 'seen' };
 }
 
+/** Turns the room's transcription on or off, leaving out a tab not chosen and a language not given. */
+export function transcriptionRequest(on: boolean, tab?: string, language?: string): TranscriptionRequest {
+  const request: TranscriptionRequest = { type: 'transcription', on };
+  if (tab) request.tab = tab;
+  if (language) request.language = language;
+  return request;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -668,6 +879,31 @@ const isEvent = (value: unknown): value is EventContext => isRecord(value) && ty
 const isMemberSeen = (value: unknown): value is MemberSeen =>
   isRecord(value) && typeof value['peerId'] === 'string' && typeof value['heardAt'] === 'number';
 
+const isVoiceToken = (value: unknown): value is VoiceToken =>
+  isRecord(value) && typeof value['token'] === 'string' && typeof value['expiresAt'] === 'number';
+
+const isTranscriptionState = (value: unknown): value is TranscriptionState =>
+  isRecord(value) &&
+  typeof value['on'] === 'boolean' &&
+  typeof value['tab'] === 'string' &&
+  typeof value['language'] === 'string';
+
+/** Whether a value is the voice call of a welcome or nothing, as a field the server may leave out. */
+const isOptionalVoiceWelcome = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (isVoiceToken(value) &&
+    isRecord(value) &&
+    (value['transcription'] === undefined ||
+      value['transcription'] === null ||
+      isTranscriptionState(value['transcription'])));
+
+const isOptionalVoiceToken = (value: unknown): boolean => value === undefined || value === null || isVoiceToken(value);
+
+/** Whether a value is one of the given words or nothing, as a field the server may leave out. */
+const isOptionalOneOf = (value: unknown, words: readonly string[]): boolean =>
+  value === undefined || (typeof value === 'string' && words.includes(value));
+
 /**
  * A decoded frame from the server as a message, or null when it has a shape no message has.
  *
@@ -686,7 +922,8 @@ export function readServerMessage(value: unknown): ServerMessage | null {
         value['members'].every(isMember) &&
         typeof value['serverTime'] === 'number' &&
         typeof value['assetToken'] === 'string' &&
-        typeof value['assetTokenExpiresAt'] === 'number'
+        typeof value['assetTokenExpiresAt'] === 'number' &&
+        isOptionalVoiceWelcome(value['voice'])
         ? (value as unknown as WelcomeMessage)
         : null;
     case 'join':
@@ -707,9 +944,19 @@ export function readServerMessage(value: unknown): ServerMessage | null {
       return typeof value['assetToken'] === 'string' &&
         typeof value['expiresAt'] === 'number' &&
         isOptionalServerRole(value['role']) &&
-        isOptionalServerRole(value['keptRole'])
+        isOptionalServerRole(value['keptRole']) &&
+        isOptionalVoiceToken(value['voice'])
         ? (value as unknown as AssetTokenMessage)
         : null;
+    case 'transcription':
+      return isTranscriptionState(value) &&
+        (value['by'] === undefined || typeof value['by'] === 'string') &&
+        isOptionalOneOf(value['stopped'], TRANSCRIPTION_STOPS) &&
+        isOptionalOneOf(value['refused'], TRANSCRIPTION_REFUSALS)
+        ? (value as unknown as TranscriptionMessage)
+        : null;
+    case 'voice':
+      return isOptionalVoiceWelcome(value['voice']) ? (value as unknown as VoiceMessage) : null;
     case 'seen':
       return typeof value['serverTime'] === 'number' &&
         Array.isArray(value['members']) &&
@@ -723,6 +970,26 @@ export function readServerMessage(value: unknown): ServerMessage | null {
     default:
       return null;
   }
+}
+
+/** The code a voice route refused with, or null where the answer is not a refusal. */
+export function readVoiceRefusal(value: unknown): string | null {
+  return isRecord(value) && typeof value['errorCode'] === 'string' ? value['errorCode'] : null;
+}
+
+/** The ICE servers the voice routes answered with, or null when the answer is not a list of them. */
+export function readIceServers(value: unknown): IceServer[] | null {
+  if (!isRecord(value) || !Array.isArray(value['iceServers'])) return null;
+  const servers = value['iceServers'];
+  const valid = servers.every(
+    (server) =>
+      isRecord(server) &&
+      Array.isArray(server['urls']) &&
+      server['urls'].every((url) => typeof url === 'string') &&
+      (server['username'] === undefined || typeof server['username'] === 'string') &&
+      (server['credential'] === undefined || typeof server['credential'] === 'string')
+  );
+  return valid ? (servers as IceServer[]) : null;
 }
 
 /** The way the welcome says pictures and sounds go up, or null for a single PUT or a shape it has not. */

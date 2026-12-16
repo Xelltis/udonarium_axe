@@ -2,13 +2,22 @@ import {
   clampSwitchDelay,
   defaultSwitchDefinition,
   encodeSwitchDefinition,
+  isWorkingSwitchKind,
   MAX_SWITCH_ACTIONS,
   MAX_SWITCH_DELAY_MS,
+  MAX_SWITCH_DEPTH,
   newSwitchAction,
   parseSwitchDefinition,
+  readSwitchActionList,
   readSwitchDoorMove,
+  readSwitchMoments,
+  SWITCH_ACTION_KINDS,
+  switchAsksOfPresser,
   switchDoesAnything,
+  switchKindFitsAt,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SWITCH_EFFECT_KINDS } from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import { SWITCH_NESTED_KINDS } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 
 describe('switch definitions', () => {
   it('reads nothing, or anything unreadable, as a switch that speaks for its presser and does nothing', () => {
@@ -34,7 +43,15 @@ describe('switch definitions', () => {
         { kind: 'sound' as const, name: 'chest.mp3', delayMs: 500, extra: {} },
         { kind: 'effect' as const, name: 'sparkle', delayMs: 0, extra: {} },
         { kind: 'cutIn' as const, name: 'found', delayMs: 1200, extra: {} },
-        { kind: 'reveal' as const, target: { identifier: 'door-1', name: '隠し扉' }, delayMs: 0, extra: {} },
+        {
+          kind: 'reveal' as const,
+          target: { identifier: 'door-1', name: '隠し扉' },
+          copy: false,
+          count: 1,
+          place: 'origin' as const,
+          delayMs: 0,
+          extra: {},
+        },
         { kind: 'conceal' as const, target: { identifier: 'wall-1', name: '壁' }, delayMs: 0, extra: {} },
         {
           kind: 'door' as const,
@@ -61,6 +78,8 @@ describe('switch definitions', () => {
           image: { identifier: 'img', name: 'map.png' },
           bgm: { identifier: '', name: '' },
           bgmStop: true,
+          bgs: [],
+          bgsStop: false,
           delayMs: 0,
           extra: {},
         },
@@ -172,6 +191,17 @@ describe('switch definitions', () => {
       true
     );
   });
+  it('says a switch asks something of its presser once anything past what every switch starts with is set', () => {
+    const blank = defaultSwitchDefinition();
+    expect(switchAsksOfPresser(blank)).toBe(false);
+    expect(switchAsksOfPresser({ ...blank, label: 'chest', flow: 'toggle', when: ['press', 'stop'] })).toBe(false);
+    expect(switchAsksOfPresser({ ...blank, repeat: 'once' })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, range: 2 })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, needsSight: true })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, guests: true })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, refusal: 'Locked.' })).toBe(true);
+    expect(switchAsksOfPresser({ ...blank, requires: [{ kind: 'unknown', raw: { kind: 'weather' } }] })).toBe(true);
+  });
 });
 
 describe('a switch that works a door', () => {
@@ -257,7 +287,7 @@ describe('a switch that works a door', () => {
     });
 
     expect(parseSwitchDefinition(older).actions).toEqual([
-      { kind: 'reveal', target: gate, delayMs: 0, extra: {} },
+      { kind: 'reveal', target: gate, copy: false, count: 1, place: 'origin', delayMs: 0, extra: {} },
       { kind: 'say', text: 'ガコン', delayMs: 500, extra: {} },
     ]);
   });
@@ -313,5 +343,40 @@ describe('a switch that puts a scene on', () => {
     );
 
     expect(read.actions[0]).toMatchObject({ kind: 'scene', keepBgm: false, extra: { later: 1 } });
+  });
+});
+
+describe('the kinds a switch is written with', () => {
+  it('does every kind this version knows, and keeps one a newer version wrote without doing it', () => {
+    for (const kind of [...SWITCH_ACTION_KINDS, ...SWITCH_NESTED_KINDS, ...SWITCH_EFFECT_KINDS]) {
+      expect(isWorkingSwitchKind(kind)).toBe(true);
+    }
+    expect(isWorkingSwitchKind('unknown')).toBe(false);
+    expect(isWorkingSwitchKind('dance')).toBe(false);
+  });
+
+  it('writes a kind that holds lists only where what it holds is still read back', () => {
+    expect(switchKindFitsAt('branch', MAX_SWITCH_DEPTH - 1)).toBe(true);
+    expect(switchKindFitsAt('branch', MAX_SWITCH_DEPTH)).toBe(false);
+    expect(switchKindFitsAt('say', MAX_SWITCH_DEPTH)).toBe(true);
+    expect(switchKindFitsAt('timer', MAX_SWITCH_DEPTH - 1)).toBe(true);
+    expect(switchKindFitsAt('timer', MAX_SWITCH_DEPTH)).toBe(false);
+    expect(switchKindFitsAt('timerStop', MAX_SWITCH_DEPTH)).toBe(true);
+    expect(switchKindFitsAt('dance', 0)).toBe(false);
+  });
+
+  it('reads a list handed over up to the most given, so one past the most tells a list too long', () => {
+    const lines = Array.from({ length: MAX_SWITCH_ACTIONS + 5 }, () => ({ kind: 'say', text: 'x' }));
+
+    expect(readSwitchActionList(lines)).toHaveLength(MAX_SWITCH_ACTIONS);
+    expect(readSwitchActionList(lines, MAX_SWITCH_ACTIONS + 1)).toHaveLength(MAX_SWITCH_ACTIONS + 1);
+  });
+});
+
+describe('when a switch goes off', () => {
+  it('reads the moments named in their own order and each once, and a press where none is named', () => {
+    expect(readSwitchMoments(['adjacent', 'press', 'adjacent', 'fly'])).toEqual(['press', 'adjacent']);
+    expect(readSwitchMoments([])).toEqual(['press']);
+    expect(readSwitchMoments('stop')).toEqual(['press']);
   });
 });

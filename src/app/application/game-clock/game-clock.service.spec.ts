@@ -137,6 +137,60 @@ describe('GameClockService', () => {
     expect(Config.instance.gameClock.period).toBe(0);
   });
 
+  it('moves on or back so many parts of the day at once for a switch the master set up, saying so once', () => {
+    PeerCursor.myCursor.role = PeerRole.Player;
+
+    service.moveBy(5);
+    expect(service.timeText()).toBe('朝');
+
+    service.moveBy(5, { trusted: true });
+    expect(service.dayText()).toBe('2日目');
+    expect(service.timeText()).toBe('昼');
+    expect(notices).toEqual([{ kind: 'clock', text: '時間を進めました: 2日目 昼' }]);
+
+    service.moveBy(-2, { trusted: true });
+    expect(service.dayText()).toBe('1日目');
+    expect(service.timeText()).toBe('夜');
+    expect(notices).toHaveLength(2);
+    expect(notices.at(-1)?.text).toBe('時間を戻しました: 1日目 夜');
+  });
+
+  it('moves a clock told by the hour on by so many of its steps', () => {
+    service.setMode('hours');
+    service.setMinutes(8 * 60);
+    service.setStep(30);
+
+    service.moveBy(3);
+
+    expect(service.timeText()).toBe('09:30');
+  });
+
+  it('leaves the clock where it is for no steps, part of one, or a step that is not a number', () => {
+    service.moveBy(0, { trusted: true });
+    service.moveBy(0.5, { trusted: true });
+    service.moveBy(Number.NaN, { trusted: true });
+
+    expect(Config.instance.gameClock).toEqual(DEFAULT_GAME_CLOCK);
+    expect(notices).toEqual([]);
+  });
+
+  it('puts a clock told by the hour to a time for a player pressing a switch the master set up', () => {
+    Config.instance.gameClock = { ...DEFAULT_GAME_CLOCK, mode: 'hours', minutes: 8 * 60 };
+    PeerCursor.myCursor.role = PeerRole.Player;
+
+    service.setMinutes(10 * 60);
+    expect(service.timeText()).toBe('08:00');
+
+    service.setMinutes(10 * 60, { trusted: true });
+    expect(service.timeText()).toBe('10:00');
+  });
+
+  it('leaves a clock told by the parts of the day alone for a switch, as it keeps no time', () => {
+    service.setMinutes(10 * 60, { trusted: true });
+
+    expect(Config.instance.gameClock).toEqual(DEFAULT_GAME_CLOCK);
+  });
+
   it('draws each part of the day at the hour the master chose for its sky, or lays it evenly again', () => {
     service.setPeriods('昼,夜');
     service.setSky(0, 12);

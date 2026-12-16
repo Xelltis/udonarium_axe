@@ -1,7 +1,8 @@
 import { ImageFile } from '@axe/core/storage/image-file';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { DataElement } from '@axe/domain/data/data-element';
-import { BoardSwitch, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { BoardSwitch, switchesOf, switchOf, switchPressedOn } from '@axe/domain/tabletop/board-switch/board-switch';
+import { SwitchFace, WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
 import { appendPieceDataElements } from '@axe/domain/tabletop/piece-data-elements';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import {
@@ -147,6 +148,27 @@ export class Terrain extends TabletopObject {
   /** What pressing the block does, where the master has made it a switch. */
   get boardSwitch(): BoardSwitch | null {
     return switchOf(this);
+  }
+
+  /** Whether any switch hangs under the block, on the whole of it or on a face, put away or not. */
+  get hasSwitch(): boolean {
+    return switchesOf(this).length > 0;
+  }
+
+  /**
+   * Whether a press on the block presses a switch: one not put away hangs under it, on the whole of
+   * it or on a face, and the block is locked in place. An unlocked block is taken up by a press.
+   */
+  get isPressable(): boolean {
+    return this.isLocked && switchesOf(this).some((held) => !held.retired);
+  }
+
+  /**
+   * The switch a press on one face of the block presses (`switchPressedOn`): the one on that face,
+   * else the one on the whole block, where the block is locked in place.
+   */
+  pressedSwitchOn(face: SwitchFace = WHOLE_SWITCH_FACE): BoardSwitch | null {
+    return this.isLocked ? switchPressedOn(this, face) : null;
   }
 
   /**

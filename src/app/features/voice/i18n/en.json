@@ -1,0 +1,199 @@
+{
+  "title": "Voice",
+  "withdrawn": "The room server's administrator stopped this room's voice call.",
+  "badge": {
+    "idle": "Voice",
+    "inCall": "In call: {{count}}",
+    "count": "{{count}}",
+    "more": "+{{count}}",
+    "return": "Rejoin call",
+    "returnTitle": "Rejoin the call you were in before reloading",
+    "recording": "{{name}} is recording voices",
+    "open": "Open the voice panel"
+  },
+  "join": "Join the call",
+  "joining": "Joining…",
+  "joinHint": "The first time you join, the browser asks whether this page may use your microphone.",
+  "leave": "Leave",
+  "microphone": {
+    "on": "Mic on",
+    "off": "Mic off",
+    "turnOn": "Turn the microphone on",
+    "turnOff": "Turn the microphone off"
+  },
+  "deafen": {
+    "on": "Stop hearing the others",
+    "off": "Hear the others again"
+  },
+  "talkMode": {
+    "label": "How to talk",
+    "detect": "Send when voice is detected",
+    "push": "Only while held"
+  },
+  "threshold": "Sensitivity (voices above the line are sent)",
+  "pushKey": {
+    "label": "Push-to-talk key",
+    "change": "Change",
+    "waiting": "Press a key",
+    "hold": "Hold to talk",
+    "hint": "While you are in a text field, the key types a letter."
+  },
+  "shortcut": {
+    "pushToTalk": "Talk in the call while held (the key can be changed in the voice panel)"
+  },
+  "guestOnly": "Guests can only listen.",
+  "self": "{{name}} (you)",
+  "selfHint": "Your ring lights as you speak",
+  "person": {
+    "volume": "Volume of {{name}}",
+    "mute": "Mute {{name}} for you only",
+    "unmute": "Unmute {{name}}"
+  },
+  "state": {
+    "speaking": "Speaking",
+    "on": "Mic on",
+    "off": "Mic off",
+    "listen": "Listening only"
+  },
+  "settings": {
+    "title": "Microphone and sound settings",
+    "microphone": "Microphone",
+    "browserDefault": "Browser default",
+    "echoCancellation": "Remove echo",
+    "noiseSuppression": "Remove noise",
+    "autoGainControl": "Even out the loudness of your voice",
+    "earphones": "Listening through speakers can send the others' voices back to them. Earphones prevent this."
+  },
+  "speakAs": {
+    "label": "Name in the transcription",
+    "name": "Name",
+    "character": "Character"
+  },
+  "gmSettings": "GM settings",
+  "transcription": {
+    "on": "Transcribing (into “{{tab}}”)",
+    "onShort": "Transcribing",
+    "onHint": "The room server writes what is said in the call as lines in the “{{tab}}” tab.",
+    "toggle": "Transcription",
+    "tab": "Tab",
+    "newTab": "Make a new “{{name}}” tab",
+    "defaultTab": "Voice",
+    "language": "Language",
+    "hint": "The transcription hears everyone's own voice, even where it is changed (nobody else hears it).",
+    "refused": {
+      "not-game-master": "Only the GM can turn transcription on or off.",
+      "invalid": "Transcription cannot go in that tab. Choose another tab.",
+      "unavailable": "The room server cannot transcribe just now.",
+      "limit": "This room has used up today's transcription time. It comes back at midnight UTC."
+    },
+    "stopped": {
+      "limit": "Transcription stopped: this room has used up today's time. It comes back at midnight UTC.",
+      "tab-gone": "Transcription stopped: its tab is gone.",
+      "failed": "Transcription stopped: speech could not be made into text several times running.",
+      "withdrawn": "Transcription stopped: the room server's administrator turned it off."
+    }
+  },
+  "roomSpace": {
+    "label": "Room acoustics",
+    "hint": "Every voice in the call rings in this space, on each listener's own device.",
+    "spaces": {
+      "none": "None",
+      "room": "Room",
+      "hall": "Hall",
+      "cave": "Cave",
+      "chapel": "Chapel",
+      "echo": "Echo"
+    }
+  },
+  "replaySound": {
+    "title": "Playback sound",
+    "music": "BGM & ambience",
+    "effects": "Sound effects",
+    "voices": "Call voices",
+    "hint": "The call's voices play while the recording plays on the board."
+  },
+  "replayVideo": {
+    "include": "Include the call's voices",
+    "recordedOnly": "Voices are placed at the time they were heard, so they go in only “As it happened”."
+  },
+  "replayArchive": {
+    "include": "Include the call's voices",
+    "size": "Voices take about 14 MB per person per hour."
+  },
+  "trouble": {
+    "denied": "The microphone is blocked. Allow this page to use it in the browser's settings.",
+    "missing": "No microphone was found.",
+    "busy": "Another app is using the microphone.",
+    "unsupported": "This browser cannot use a microphone.",
+    "failed": "The microphone could not be used.",
+    "unavailable": "Voice calls are not available in this room.",
+    "transport": "The voices could not be connected."
+  },
+  "effects": {
+    "title": "Voice effects",
+    "open": "Open the voice effects",
+    "chip": "Your voice now is {{voice}}. Press to open the voice effects",
+    "back": "Back",
+    "presets": "Ready-made voices",
+    "editing": "Changes the voice bound to {{name}}",
+    "preset": {
+      "plain": "As it is",
+      "high": "Higher",
+      "low": "Lower",
+      "giant": "Giant",
+      "fairy": "Fairy",
+      "robot": "Robot",
+      "radio": "Radio",
+      "phone": "Phone",
+      "cave": "Cave",
+      "echo": "Echo"
+    },
+    "custom": "Adjusted",
+    "adjust": "Adjust…",
+    "hear": {
+      "on": "Hear my voice (on)",
+      "off": "Hear my voice (off)"
+    },
+    "hearHint": "Use earphones: through speakers your voice comes back into the microphone. You can try it before joining the call.",
+    "bind": {
+      "label": "Bind to a character",
+      "character": "Character to bind to",
+      "button": "Bind this voice",
+      "remove": "Take the voice off {{name}}",
+      "others": "Characters with none bound, and your name",
+      "othersVoice": "The voice for characters with none bound, and for your name",
+      "none": "No characters",
+      "hint": "Choose a character in the chat to switch to the voice bound to it. Bound voices are kept in the room's save."
+    },
+    "pitch": "Pitch",
+    "semitones": "{{value}} st",
+    "body": "Body",
+    "bodyHint": "Body moves apart from pitch, so a raised voice does not sound sped up.",
+    "robot": "Robot",
+    "band": "Band",
+    "bands": {
+      "none": "None",
+      "phone": "Phone",
+      "radio": "Radio"
+    },
+    "space": "Space",
+    "spaces": {
+      "none": "None",
+      "room": "Room",
+      "hall": "Hall",
+      "cave": "Cave"
+    },
+    "echo": "Echo",
+    "echoNone": "None",
+    "echoDelay": "Delay",
+    "seconds": "{{value}} s",
+    "reset": "Start over",
+    "fromPreset": "Start from a ready-made voice"
+  },
+  "guide": {
+    "name": "Voice call",
+    "summary": "Talk with the people in the room by voice. Guests only listen.",
+    "way": "Press “Voice” at the top right of the screen.",
+    "keywords": "voice call talk microphone mic chat audio"
+  }
+}

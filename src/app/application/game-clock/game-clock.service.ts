@@ -68,14 +68,23 @@ export class GameClockService {
 
   readonly timeText = computed(() => formatGameClockTime(this.clock(), this.periods()));
 
-  /**
-   * Moves the clock on a step, or back one, and says so in the chat where the room wants it said;
-   * back from the very start, where it goes nowhere, it says nothing.
-   */
+  /** Moves the clock on a step, or back one, as {@link moveBy} does. */
   step(direction: 1 | -1): void {
-    if (!this.canEdit()) return;
+    this.moveBy(direction);
+  }
+
+  /**
+   * Moves the clock on so many steps, or back where below nought, and says so in the chat once where
+   * the room wants it said; going nowhere, as back from the very start, it says nothing. A switch the
+   * master set up does so for whoever pressed it, `trusted`.
+   */
+  moveBy(steps: number, options: { trusted?: boolean } = {}): void {
+    if (!this.canEdit() && !options.trusted) return;
+    const count = Number.isFinite(steps) ? Math.abs(Math.trunc(steps)) : 0;
+    const direction = steps > 0 ? 1 : -1;
     const clock = this.clock();
-    const next = stepGameClock(clock, direction, this.periods().length);
+    let next = clock;
+    for (let index = 0; index < count; index++) next = stepGameClock(next, direction, this.periods().length);
     if (writeGameClock(next) === writeGameClock(clock)) return;
     this.write(next);
     if (!next.announce) return;
@@ -100,9 +109,14 @@ export class GameClockService {
     this.write({ ...this.clock(), period: clamp(Math.floor(period), 0, Math.max(0, count - 1)) });
   }
 
-  /** Puts the clock to a time of day, in minutes past midnight. */
-  setMinutes(minutes: number): void {
-    if (!this.canEdit() || !Number.isFinite(minutes)) return;
+  /**
+   * Puts the clock to a time of day, in minutes past midnight. A switch the master set up does so for
+   * whoever pressed it, `trusted`; a clock told by the parts of the day is then left alone, as it
+   * keeps no time.
+   */
+  setMinutes(minutes: number, options: { trusted?: boolean } = {}): void {
+    if ((!this.canEdit() && !options.trusted) || !Number.isFinite(minutes)) return;
+    if (options.trusted && this.clock().mode !== 'hours') return;
     this.write({ ...this.clock(), minutes: clamp(Math.floor(minutes), 0, 24 * 60 - 1) });
   }
 

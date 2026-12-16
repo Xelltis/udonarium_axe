@@ -41,60 +41,222 @@
     </select>
   </label>
 
-  <label class="flex items-center gap-2">
-    <input
-      type="checkbox"
-      data-testid="board-switch-guests"
-      [checked]="definition().guests"
-      (change)="emit('guests', $any($event.target).checked)"
-    />
-    <span>{{ 'feature.boardSwitch.guests' | transloco }}</span>
-  </label>
-  @if (guestsKeptOutByServer) {
-    <span class="text-ui-dim text-[11px]" data-testid="board-switch-guests-on-server">{{
-      'feature.boardSwitch.guestsOnServer' | transloco
-    }}</span>
+  <div class="flex items-center gap-2">
+    <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.gameType' | transloco }}</span>
+    <ng-select
+      class="ud-select sys-select min-w-0 flex-1"
+      data-testid="board-switch-game-type"
+      [ngModel]="definition().gameType"
+      (ngModelChange)="setGameType($event)"
+      [ngModelOptions]="{ standalone: true }"
+      [clearable]="false"
+      [items]="diceBots()"
+      bindLabel="name"
+      bindValue="id"
+      [searchFn]="searchDiceBot"
+    ></ng-select>
+  </div>
+
+  <fieldset
+    class="border-ui-border-separator rounded-ui-sm m-0 flex flex-col gap-1.5 border border-solid px-2 pt-0.5 pb-2"
+  >
+    <legend class="px-1 text-[12px] font-bold">
+      {{ (approachable() ? 'feature.boardSwitch.timing' : 'feature.boardSwitch.flow') | transloco }}
+    </legend>
+    @if (approachable()) {
+      <div class="flex items-start gap-2">
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.when' | transloco }}</span>
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          @for (moment of moments; track moment) {
+            <label class="flex cursor-pointer items-center gap-1">
+              <input
+                type="checkbox"
+                class="m-0 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-default"
+                [attr.data-testid]="'board-switch-when-' + moment"
+                [checked]="definition().when.includes(moment)"
+                [disabled]="definition().when.length === 1 && definition().when[0] === moment"
+                (change)="setMoment(moment, $any($event.target).checked)"
+              />
+              <span>{{ 'feature.boardSwitch.whenOption.' + moment | transloco }}</span>
+            </label>
+          }
+        </div>
+      </div>
+      @if (nearing()) {
+        <p class="text-ui-muted m-0 text-[11px]/snug" data-testid="board-switch-approach-hint">
+          {{ 'feature.boardSwitch.approachHint' | transloco }}
+        </p>
+      }
+    }
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      @if (approachable()) {
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.flow' | transloco }}</span>
+      }
+      @for (flow of flows; track flow) {
+        <label class="flex cursor-pointer items-center gap-1">
+          <input
+            type="radio"
+            class="m-0 cursor-pointer [accent-color:var(--ui-accent)]"
+            [attr.data-testid]="'board-switch-flow-' + flow"
+            [name]="formName"
+            [value]="flow"
+            [checked]="definition().flow === flow"
+            (change)="setFlow(flow)"
+          />
+          <span>{{ 'feature.boardSwitch.flowOption.' + flow | transloco }}</span>
+        </label>
+      }
+      @if (definition().flow === 'toggle' && state(); as now) {
+        <span class="text-ui-muted ml-auto text-[12px]" data-testid="board-switch-state">{{
+          'feature.boardSwitch.currentState' | transloco: { state: ('feature.boardSwitch.state.' + now | transloco) }
+        }}</span>
+      }
+    </div>
+    @if (definition().flow === 'toggle') {
+      <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.flowHint' | transloco }}</p>
+    }
+  </fieldset>
+
+  @if (requirementsShown()) {
+    <fieldset
+      class="border-ui-border-separator rounded-ui-sm m-0 flex flex-col gap-1.5 border border-solid px-2 pt-0.5 pb-2"
+    >
+      <legend class="px-1 text-[12px] font-bold">
+        <button
+          type="button"
+          class="text-ui-text hover:text-ui-accent m-0 flex cursor-pointer items-center gap-0.5 border-none bg-transparent p-0 font-bold"
+          data-testid="board-switch-requirements-toggle"
+          aria-expanded="true"
+          (click)="setRequirementsShown(false)"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">expand_more</i
+          >{{ 'feature.boardSwitch.requirements' | transloco }}
+        </button>
+      </legend>
+      <label class="flex items-center gap-2">
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.repeat' | transloco }}</span>
+        <select
+          class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1.5 py-1"
+          data-testid="board-switch-repeat"
+          (change)="setRepeat($any($event.target).value)"
+        >
+          @for (repeat of repeats; track repeat) {
+            <option [value]="repeat" [selected]="repeat === definition().repeat">
+              {{ 'feature.boardSwitch.repeatOption.' + repeat | transloco }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="flex items-center gap-2">
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.range' | transloco }}</span>
+        <input
+          type="number"
+          min="0"
+          max="99"
+          class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 rounded-[3px] border border-solid px-1.5 py-1"
+          data-testid="board-switch-range"
+          [value]="definition().range"
+          (change)="setRange($any($event.target).value)"
+        />
+        <span class="text-ui-muted text-[11px]">{{ 'feature.boardSwitch.rangeHint' | transloco }}</span>
+      </label>
+
+      <label class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          data-testid="board-switch-sight"
+          [checked]="definition().needsSight"
+          (change)="emit('needsSight', $any($event.target).checked)"
+        />
+        <span>{{ 'feature.boardSwitch.needsSight' | transloco }}</span>
+      </label>
+
+      <label class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          data-testid="board-switch-guests"
+          [checked]="definition().guests"
+          (change)="emit('guests', $any($event.target).checked)"
+        />
+        <span>{{ 'feature.boardSwitch.guests' | transloco }}</span>
+      </label>
+      @if (guestsKeptOutByServer) {
+        <span class="text-ui-dim text-[11px]" data-testid="board-switch-guests-on-server">{{
+          'feature.boardSwitch.guestsOnServer' | transloco
+        }}</span>
+      }
+
+      <switch-requirement-list [requires]="definition().requires" (requiresChange)="emit('requires', $event)" />
+
+      <label class="flex items-center gap-2">
+        <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.refusal' | transloco }}</span>
+        <input
+          class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1.5 py-1"
+          data-testid="board-switch-refusal"
+          [placeholder]="usualRefusal()"
+          [value]="definition().refusal"
+          (input)="emit('refusal', $any($event.target).value)"
+        />
+      </label>
+
+      <button
+        type="button"
+        class="text-ui-accent hover:text-ui-accent-hover flex cursor-pointer items-center gap-1 self-start border-none bg-transparent p-0 text-[12px]"
+        data-testid="board-switch-open-flags"
+        (click)="openFlags()"
+      >
+        <i class="material-icons text-[14px]!">flag</i>{{ 'feature.boardSwitch.openFlags' | transloco }}
+      </button>
+    </fieldset>
+  } @else {
+    <button
+      type="button"
+      class="border-ui-border-separator rounded-ui-sm text-ui-text hover:border-ui-accent hover:text-ui-accent m-0 flex min-w-0 cursor-pointer items-center gap-1 border border-solid bg-transparent px-1.5 py-1 text-left"
+      data-testid="board-switch-requirements-toggle"
+      aria-expanded="false"
+      (click)="setRequirementsShown(true)"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">chevron_right</i>
+      <span class="shrink-0 text-[12px] font-bold">{{ 'feature.boardSwitch.requirements' | transloco }}</span>
+      <span class="text-ui-muted min-w-0 truncate text-[12px]" data-testid="board-switch-requirements-summary">{{
+        requirementsSummary()
+      }}</span>
+    </button>
   }
 
-  <label class="flex items-center gap-2">
-    <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.range' | transloco }}</span>
-    <input
-      type="number"
-      min="0"
-      max="99"
-      class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 rounded-[3px] border border-solid px-1.5 py-1"
-      data-testid="board-switch-range"
-      [value]="definition().range"
-      (change)="setRange($any($event.target).value)"
-    />
-    <span class="text-ui-muted text-[11px]">{{ 'feature.boardSwitch.rangeHint' | transloco }}</span>
-  </label>
-
-  <label class="flex items-center gap-2">
-    <input
-      type="checkbox"
-      data-testid="board-switch-sight"
-      [checked]="definition().needsSight"
-      (change)="emit('needsSight', $any($event.target).checked)"
-    />
-    <span>{{ 'feature.boardSwitch.needsSight' | transloco }}</span>
-  </label>
-
-  <label class="flex items-center gap-2">
-    <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.repeat' | transloco }}</span>
-    <select
-      class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1.5 py-1"
-      data-testid="board-switch-repeat"
-      (change)="setRepeat($any($event.target).value)"
-    >
-      @for (repeat of repeats; track repeat) {
-        <option [value]="repeat" [selected]="repeat === definition().repeat">
-          {{ 'feature.boardSwitch.repeatOption.' + repeat | transloco }}
-        </option>
-      }
-    </select>
-  </label>
-
   <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.actionsHint' | transloco }}</p>
-  <switch-action-list [actions]="definition().actions" (actionsChange)="emit('actions', $event)" />
+  @if (definition().flow === 'toggle') {
+    <div class="border-ui-border-separator flex gap-1 border-0 border-b-2 border-solid" role="tablist">
+      @for (list of ['on', 'off']; track list) {
+        <button
+          type="button"
+          role="tab"
+          class="-mb-0.5 cursor-pointer border-0 border-b-2 border-solid bg-transparent px-3 py-1 text-[12px]"
+          [class]="
+            shownList() === list
+              ? 'border-ui-accent text-ui-accent font-bold'
+              : 'text-ui-muted hover:text-ui-text border-transparent'
+          "
+          [attr.data-testid]="'board-switch-list-' + list"
+          [attr.aria-selected]="shownList() === list"
+          (click)="showList($any(list))"
+        >
+          {{
+            (list === 'on' ? 'feature.boardSwitch.listOn' : 'feature.boardSwitch.listOff')
+              | transloco: { count: list === 'on' ? counts().on : counts().off }
+          }}
+        </button>
+      }
+    </div>
+  }
+  @if (shownList() === 'on') {
+    <switch-action-list [actions]="definition().actions" [spare]="spare()" (actionsChange)="emit('actions', $event)" />
+  } @else {
+    <switch-action-list
+      [actions]="definition().offActions"
+      [spare]="spare()"
+      (actionsChange)="emit('offActions', $event)"
+    />
+  }
 </div>

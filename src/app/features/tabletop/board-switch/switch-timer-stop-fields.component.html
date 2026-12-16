@@ -1,0 +1,15 @@
+<input
+  class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 rounded-[3px] border border-solid px-1.5 py-0.5 text-[12px]"
+  data-testid="switch-action-timer-stop-title"
+  [attr.aria-label]="'feature.boardSwitch.timerTitle' | transloco"
+  [attr.list]="listId"
+  [placeholder]="'feature.boardSwitch.timerStopPlaceholder' | transloco"
+  [value]="action().title"
+  (input)="setTitle($any($event.target).value)"
+/>
+<datalist [id]="listId">
+  @for (title of titles(); track title) {
+    <option [value]="title"></option>
+  }
+</datalist>
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.timerStopHint' | transloco }}</p>

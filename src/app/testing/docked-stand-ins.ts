@@ -37,6 +37,29 @@ export const DOCKING_PROVIDERS: Provider[] = [
   },
 ];
 
+/**
+ * Hands the docking code in only once the spec says it comes, for a spec of what is carried while the
+ * app is still fetching it. `arrive` hands it in and waits until it is at hand.
+ */
+export function lateDocking(): { providers: Provider[]; arrive: () => Promise<void> } {
+  let hand: (() => void) | null = null;
+  return {
+    providers: [
+      {
+        provide: PANEL_DOCK_DRIVER_LOADER,
+        useFactory: () => {
+          const injector = inject(Injector);
+          return () => new Promise<PanelDocker>((ok) => (hand = () => ok(injector.get(PanelDocker))));
+        },
+      },
+    ],
+    arrive: async () => {
+      hand?.();
+      await TestBed.inject(PanelDockService).load();
+    },
+  };
+}
+
 /** Fetches the docking code a spec hands in (see `DOCKING_PROVIDERS`), so that panels may be docked from then on. */
 export async function dockingAtHand(): Promise<PanelDocker> {
   await TestBed.inject(PanelDockService).load();

@@ -27,6 +27,7 @@ import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { ChatWindowComponent } from '@axe/features/chat/chat-window/chat-window.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
+import { beMyself } from '@axe/testing/peer-context-stub';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
@@ -543,6 +544,22 @@ describe('ChatWindowComponent', () => {
       for (const identifier of ['coming-back-tab', 'other-tab']) ObjectStore.instance.get(identifier)?.destroy();
     });
 
+    it('moves on from the system tab it opened on to the room’s tab once that comes, as on a join', () => {
+      const system = ChatTabList.instance.ensureSystemTab();
+      try {
+        fixture.detectChanges();
+        expect(component.chatTabidentifier).toBe(system.identifier);
+
+        ChatTabList.instance.addChatTab('メインタブ', 'joined-main-tab');
+        fixture.detectChanges();
+
+        expect(component.chatTabidentifier).toBe('joined-main-tab');
+      } finally {
+        ObjectStore.instance.get('joined-main-tab')?.destroy();
+        system.destroy();
+      }
+    });
+
     it('stays on a tab the reader picked meanwhile when the one it lost comes back', () => {
       const list = ChatTabList.instance;
       list.addChatTab('戻るタブ', 'coming-back-tab');
@@ -802,6 +819,57 @@ describe('ChatWindowComponent', () => {
       expect(follows()).toBe(false);
     });
 
+    describe('as lines come one after another', () => {
+      let tab: ChatTab;
+
+      beforeEach(() => {
+        beMyself('me');
+        tab = ChatTabList.instance.addChatTab('雑談');
+        fixture.detectChanges();
+        component.chatTabidentifier = tab.identifier;
+        TestBed.tick();
+      });
+
+      afterEach(() => tab.destroy());
+
+      /** Lets the follow waiting a tick be made. */
+      const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+      it('keeps following a line that comes as the one before it pushes the bottom down unfollowed', () => {
+        standAt(500);
+        tab.addMessage({ from: 'p1', text: '一言目' });
+        standAt(440);
+
+        tab.addMessage({ from: 'p1', text: '二言目' });
+
+        expect(follows()).toBe(true);
+      });
+
+      it('follows in turn a line that comes after the follow before it was asked for', async () => {
+        standAt(500);
+        tab.addMessage({ from: 'p1', text: '一言目' });
+        component.scrollToBottom();
+        standAt(440);
+        tab.addMessage({ from: 'p1', text: '二言目' });
+
+        await settled();
+
+        expect(follows()).toBe(true);
+      });
+
+      it('stops following once every line come has been followed, for a reader who scrolls up', async () => {
+        standAt(500);
+        tab.addMessage({ from: 'p1', text: '一言目' });
+        component.scrollToBottom();
+        await settled();
+        standAt(440);
+
+        tab.addMessage({ from: 'p1', text: '二言目' });
+
+        expect(follows()).toBe(false);
+      });
+    });
+
     it('clears the unread badge on returning to the bottom', () => {
       fixture.detectChanges();
       const panelEl = standAt(500);
@@ -850,7 +918,7 @@ describe('ChatWindowComponent', () => {
     });
 
     afterEach(() => {
-      component.stopListeningForSearch();
+      fixture.nativeElement.dispatchEvent(new Event('pointerleave'));
       (fixture.nativeElement as HTMLElement).remove();
     });
 

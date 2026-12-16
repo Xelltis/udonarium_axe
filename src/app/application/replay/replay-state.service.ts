@@ -36,6 +36,7 @@ export class ReplayStateService {
   private readonly trail = signal<ReplayRouteTrail | null>(null);
   private readonly staging = signal(false);
   private readonly recording = signal<string | null>(null);
+  private readonly recordingLog = signal<number | null>(null);
 
   /** Whether a recording is open in the replay. */
   readonly isOpen = computed(() => this.recordingId() !== null);
@@ -50,6 +51,8 @@ export class ReplayStateService {
    * while nothing is recorded.
    */
   readonly recordingRoom = this.recording.asReadonly();
+  /** The id of the recording being made, under which what goes with it is kept, from when it starts until it stops; null while nothing is recorded. */
+  readonly recordingLogId = this.recordingLog.asReadonly();
 
   /** The signals the playing of a recording writes, for `ReplayPlaybackService` alone. */
   playbackSignals(): ReplayPlaybackSignals {
@@ -64,5 +67,10 @@ export class ReplayStateService {
   /** The signal the recording writes, for `ReplayRecorderService` alone. */
   recordingSignal(): WritableSignal<string | null> {
     return this.recording;
+  }
+
+  /** The signal of the id of the recording being made, for `ReplayRecorderService` alone. */
+  recordingLogSignal(): WritableSignal<number | null> {
+    return this.recordingLog;
   }
 }

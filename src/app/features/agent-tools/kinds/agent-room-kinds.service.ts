@@ -1324,7 +1324,7 @@ export class AgentRoomKinds {
         ),
         listField<BoardScene>(
           'changes',
-          'What it changes as it is put on: table, floor, background, sky, walls, foreground, weather, darkness, fog, bgm, bgs, cutIn, clock, text, fade.',
+          `What it changes as it is put on: table, floor, background, sky, walls, foreground, weather, darkness, fog, bgm, bgs, ${AXE_EXPERIMENTAL_VOICE ? 'voiceSpace, ' : ''}cutIn, clock, text, fade.`,
           null,
           { type: 'string' },
           (scene) => scenePartsOf(scene)

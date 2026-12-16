@@ -378,12 +378,14 @@ function stopSynchronizing(): void {
 }
 
 // What the page holds outside any object: whether it is cut off from the room, whether it plays
-// alone as somebody, whether the table it holds came withheld, and the tone the chat's bubbles are
-// measured against. A worker runs file after file in one page, so each starts from a page just
-// opened.
+// alone as somebody, what it has queued to send, whether the table it holds came withheld, and the
+// tone the chat's bubbles are measured against. A worker runs file after file in one page, so each
+// starts from a page just opened. A send left queued by a test before goes out at the next zero
+// timeout, whenever that comes, and is heard back as this page's own.
 function forgetPageState(): void {
   setNetworkIsolated(false);
   Network.playAlone(null);
+  Network.forgetPendingSends();
   forgetWithheldTable();
   resetChatBubbleBaseTone();
 }

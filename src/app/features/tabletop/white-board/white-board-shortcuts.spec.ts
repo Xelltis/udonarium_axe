@@ -44,8 +44,6 @@ describe('boardKeyDown', () => {
     expect(boardKeyDown('9', chord)).toEqual({ command: 'zoomFit' });
     expect(boardKeyDown('a', chord)).toEqual({ command: 'selectAll' });
     expect(boardKeyDown('d', chord)).toEqual({ command: 'duplicate' });
-    expect(boardKeyDown('c', chord)).toEqual({ command: 'copy' });
-    expect(boardKeyDown('v', chord)).toEqual({ command: 'paste' });
     expect(boardKeyDown(']', chord)).toEqual({ command: 'bringForward' });
     expect(boardKeyDown('[', chord)).toEqual({ command: 'sendBackward' });
     expect(boardKeyDown('p', chord)).toBeNull();

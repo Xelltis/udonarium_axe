@@ -192,11 +192,35 @@ export class ChatLintService {
    */
   private readonly pieceNames = computed(
     () => {
-      const pieces = this.trackedPieces().filter((piece) => this.vision.mayBeNamed(piece));
-      return new Set(pieces.map((piece) => piece.name.trim()));
+      this.objectChange.collectionOf(GameCharacter.aliasName)();
+      const kept = new Map<string, Signal<string | null>>();
+      const names = new Set<string>();
+      for (const piece of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
+        const identifier = piece.identifier;
+        const name =
+          kept.get(identifier) ?? this.nameOfPiece.get(identifier) ?? computed(() => this.nameOf(identifier));
+        kept.set(identifier, name);
+        const named = name();
+        if (named !== null) names.add(named);
+      }
+      this.nameOfPiece = kept;
+      return names;
     },
     { equal: sameSet }
   );
+
+  /**
+   * Each piece's name as `pieceNames` last read it, so a piece moving reads its own again and leaves
+   * the rest as they were.
+   */
+  private nameOfPiece = new Map<string, Signal<string | null>>();
+
+  /** The name a piece goes by for a dice token, or null where it is kept from the reader. */
+  private nameOf(identifier: string): string | null {
+    this.objectChange.versionOf(identifier)();
+    const piece = this.objectStore.get<GameCharacter>(identifier);
+    return piece instanceof GameCharacter && this.vision.mayBeNamed(piece) ? piece.name.trim() : null;
+  }
 
   /**
    * The pieces an effect or a battle from a line not aimed at targets plays on: those on the table

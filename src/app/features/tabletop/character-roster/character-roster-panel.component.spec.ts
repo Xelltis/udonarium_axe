@@ -375,9 +375,10 @@ describe('CharacterRosterPanelComponent', () => {
 
   describe('with a hundred pieces', () => {
     let pieces: GameCharacter[];
+    let table: GameTable;
 
     beforeEach(() => {
-      const table = new GameTable();
+      table = new GameTable();
       table.width = 40;
       table.height = 40;
       table.gridSize = 50;
@@ -396,7 +397,9 @@ describe('CharacterRosterPanelComponent', () => {
       expect(counts.get(PERF_CHARACTER_ROSTER_CARD)).toBe(store.getObjects(GameCharacter).length);
     });
 
-    it('works nothing out again for the list while a piece is carried about the table, reading that piece alone', async () => {
+    it('works nothing out again for the list while a piece is carried about a dark table, reading that piece alone', async () => {
+      sitAs('pl1', PeerRole.Player);
+      table.darknessEnabled = true;
       const { fixture } = render();
       const before = fixture.componentInstance.sections();
       perfCounters.enabled = true;

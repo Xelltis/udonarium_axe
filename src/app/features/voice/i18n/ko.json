@@ -1,0 +1,199 @@
+{
+  "title": "통화",
+  "withdrawn": "관리자가 이 방의 통화를 멈췄습니다.",
+  "badge": {
+    "idle": "통화",
+    "inCall": "통화 중 {{count}}명",
+    "count": "{{count}}명",
+    "more": "+{{count}}",
+    "return": "통화로 돌아가기",
+    "returnTitle": "다시 불러오기 전에 참여하던 통화로 돌아가기",
+    "recording": "{{name}} 님이 음성을 기록 중",
+    "open": "통화 패널 열기"
+  },
+  "join": "통화 참가",
+  "joining": "참가하는 중…",
+  "joinHint": "처음 참가할 때 브라우저가 마이크 사용을 허락할지 묻습니다.",
+  "leave": "나가기",
+  "microphone": {
+    "on": "마이크 켬",
+    "off": "마이크 끔",
+    "turnOn": "마이크 켜기",
+    "turnOff": "마이크 끄기"
+  },
+  "deafen": {
+    "on": "다른 사람의 목소리 듣지 않기",
+    "off": "다른 사람의 목소리 다시 듣기"
+  },
+  "talkMode": {
+    "label": "말하는 방법",
+    "detect": "목소리를 감지하면 보내기",
+    "push": "누르는 동안만"
+  },
+  "threshold": "감도 (선보다 큰 목소리를 보냄)",
+  "pushKey": {
+    "label": "눌러서 말하기 키",
+    "change": "바꾸기",
+    "waiting": "키를 누르세요",
+    "hold": "누르는 동안 말하기",
+    "hint": "글자를 쓰는 칸에 있는 동안에는 키가 글자로 입력됩니다."
+  },
+  "shortcut": {
+    "pushToTalk": "누르고 있는 동안만 통화에서 말하기 (키는 통화 패널에서 변경 가능)"
+  },
+  "guestOnly": "관전자는 듣기만 할 수 있습니다.",
+  "self": "{{name}} (나)",
+  "selfHint": "말하면 테두리가 빛납니다",
+  "person": {
+    "volume": "{{name}}의 음량",
+    "mute": "{{name}}을(를) 나에게만 음소거",
+    "unmute": "{{name}}의 음소거 해제"
+  },
+  "state": {
+    "speaking": "말하는 중",
+    "on": "마이크 켬",
+    "off": "마이크 끔",
+    "listen": "듣기만"
+  },
+  "settings": {
+    "title": "마이크와 소리 설정",
+    "microphone": "사용할 마이크",
+    "browserDefault": "브라우저 기본값",
+    "echoCancellation": "에코 제거",
+    "noiseSuppression": "잡음 제거",
+    "autoGainControl": "목소리 크기를 자동으로 조절",
+    "earphones": "스피커로 들으면 상대에게 목소리가 되돌아갈 수 있습니다. 이어폰을 쓰면 막을 수 있습니다."
+  },
+  "speakAs": {
+    "label": "받아쓰기 이름",
+    "name": "이름",
+    "character": "캐릭터"
+  },
+  "gmSettings": "GM 설정",
+  "transcription": {
+    "on": "받아쓰는 중 (「{{tab}}」 탭)",
+    "onShort": "받아쓰는 중",
+    "onHint": "통화에서 말한 목소리를 방 서버가 글로 바꿔 「{{tab}}」 탭에 씁니다.",
+    "toggle": "받아쓰기",
+    "tab": "쓸 탭",
+    "newTab": "「{{name}}」 탭을 새로 만들기",
+    "defaultTab": "통화",
+    "language": "언어",
+    "hint": "목소리를 바꾼 사람도 받아쓰기에는 원래 목소리를 씁니다(다른 사람에게는 전해지지 않습니다).",
+    "refused": {
+      "not-game-master": "받아쓰기는 GM만 켜고 끌 수 있습니다.",
+      "invalid": "그 탭에는 받아쓰기를 쓸 수 없습니다. 탭을 다시 골라 주세요.",
+      "unavailable": "이 방의 서버는 지금 받아쓰기를 쓸 수 없습니다.",
+      "limit": "이 방은 오늘의 받아쓰기 시간을 다 썼습니다. 한국 시간 오전 9시에 돌아옵니다."
+    },
+    "stopped": {
+      "limit": "이 방이 오늘의 받아쓰기 시간을 다 써서 받아쓰기를 멈췄습니다. 한국 시간 오전 9시에 돌아옵니다.",
+      "tab-gone": "쓸 탭이 없어져서 받아쓰기를 멈췄습니다.",
+      "failed": "목소리를 글로 바꾸지 못하는 일이 이어져서 받아쓰기를 멈췄습니다.",
+      "withdrawn": "관리자가 받아쓰기를 멈췄습니다."
+    }
+  },
+  "roomSpace": {
+    "label": "공간의 울림",
+    "hint": "듣는 사람의 기기에서 통화하는 모든 사람의 목소리에 울림이 더해집니다.",
+    "spaces": {
+      "none": "없음",
+      "room": "방",
+      "hall": "홀",
+      "cave": "동굴",
+      "chapel": "성당",
+      "echo": "메아리"
+    }
+  },
+  "replaySound": {
+    "title": "재생 소리",
+    "music": "BGM·환경음",
+    "effects": "효과음",
+    "voices": "통화 음성",
+    "hint": "통화 음성은 보드에서 재생하는 동안 들립니다."
+  },
+  "replayVideo": {
+    "include": "통화 음성 넣기",
+    "recordedOnly": "음성은 그날의 시각에 놓이므로 「그날과 같은 간격」일 때만 넣을 수 있습니다."
+  },
+  "replayArchive": {
+    "include": "통화 음성 넣기",
+    "size": "음성은 1인 1시간에 약 14MB입니다."
+  },
+  "trouble": {
+    "denied": "마이크를 사용할 수 없습니다. 브라우저 설정에서 이 페이지에 마이크를 허용하세요.",
+    "missing": "마이크를 찾을 수 없습니다.",
+    "busy": "다른 앱이 마이크를 사용하고 있습니다.",
+    "unsupported": "이 브라우저에서는 마이크를 사용할 수 없습니다.",
+    "failed": "마이크를 사용할 수 없었습니다.",
+    "unavailable": "이 방에서는 통화를 사용할 수 없습니다.",
+    "transport": "목소리를 연결하지 못했습니다."
+  },
+  "effects": {
+    "title": "목소리 효과",
+    "open": "목소리 효과 열기",
+    "chip": "지금 목소리는 {{voice}}. 누르면 목소리 효과가 열립니다",
+    "back": "돌아가기",
+    "presets": "준비된 목소리",
+    "editing": "{{name}}에 연결한 목소리를 바꿉니다",
+    "preset": {
+      "plain": "그대로",
+      "high": "높게",
+      "low": "낮게",
+      "giant": "거인",
+      "fairy": "요정",
+      "robot": "로봇",
+      "radio": "무전",
+      "phone": "전화",
+      "cave": "동굴",
+      "echo": "메아리"
+    },
+    "custom": "직접 조정",
+    "adjust": "직접 조정…",
+    "hear": {
+      "on": "내 목소리 듣기 (켬)",
+      "off": "내 목소리 듣기 (끔)"
+    },
+    "hearHint": "이어폰으로 들으세요. 스피커로 들으면 목소리가 마이크로 돌아갑니다. 통화에 들어가기 전에도 시험할 수 있습니다.",
+    "bind": {
+      "label": "캐릭터에 연결",
+      "character": "연결할 캐릭터",
+      "button": "지금 목소리를 연결",
+      "remove": "{{name}}에서 목소리 떼기",
+      "others": "연결하지 않은 캐릭터와 이름",
+      "othersVoice": "연결하지 않은 캐릭터와 이름의 목소리",
+      "none": "캐릭터가 없습니다",
+      "hint": "채팅 창에서 캐릭터를 고르면 연결한 목소리로 바뀝니다. 연결한 목소리는 방의 저장에 들어갑니다."
+    },
+    "pitch": "높이",
+    "semitones": "{{value}} 반음",
+    "body": "굵기",
+    "bodyHint": "높이만 올려도 빨리 감은 목소리가 되지 않도록, 굵기는 따로 움직입니다.",
+    "robot": "로봇",
+    "band": "대역",
+    "bands": {
+      "none": "없음",
+      "phone": "전화",
+      "radio": "무전"
+    },
+    "space": "울림",
+    "spaces": {
+      "none": "없음",
+      "room": "방",
+      "hall": "홀",
+      "cave": "동굴"
+    },
+    "echo": "메아리",
+    "echoNone": "없음",
+    "echoDelay": "지연",
+    "seconds": "{{value}}초",
+    "reset": "처음으로",
+    "fromPreset": "준비된 목소리에서 시작"
+  },
+  "guide": {
+    "name": "통화",
+    "summary": "방의 사람들과 목소리로 이야기합니다. 관전자는 듣기만 합니다.",
+    "way": "화면 오른쪽 위의 「통화」를 누릅니다.",
+    "keywords": "통화 목소리 보이스 마이크 대화 voice"
+  }
+}

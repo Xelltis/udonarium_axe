@@ -544,8 +544,8 @@
       "sharedByGm": "GM が共有中",
       "stopSharing": "全員の共有視点を解除",
       "sharedMissing": "共有中のコマが卓にいません（押すと解除）",
-      "keysHint": "WASD・↑↓ で移動　Q/E・←→ で向きを変える　Space で扉　F で明かり　T でターゲット　Shift+T で全部外す　ドラッグで見回す（Esc で正面）",
-      "keysHintHex": "W/S・↑↓ で前後　A/D で斜め前　Z/C で斜め後ろ　Q/E・←→ で向きを変える　Space で扉　F で明かり　T でターゲット　Shift+T で全部外す　ドラッグで見回す（Esc で正面）",
+      "keysHint": "WASD・↑↓ で移動　Q/E・←→ で向きを変える　Space で調べる　R でスイッチ　F で明かり　T でターゲット　Shift+T で全部外す　ドラッグで見回す（Esc で正面）",
+      "keysHintHex": "W/S・↑↓ で前後　A/D で斜め前　Z/C で斜め後ろ　Q/E・←→ で向きを変える　Space で調べる　R でスイッチ　F で明かり　T でターゲット　Shift+T で全部外す　ドラッグで見回す（Esc で正面）",
       "facing": {
         "north": "北",
         "northEast": "北東",
@@ -567,7 +567,10 @@
         "backRight": "右後ろへ",
         "turnLeft": "左を向く",
         "turnRight": "右を向く",
-        "door": "扉を開け閉めする",
+        "examine": "調べる",
+        "examineTitle": "前の扉を開け閉めします。扉がなければ、前か足元のスイッチを押します",
+        "pressSwitch": "スイッチを押す",
+        "pressSwitchTitle": "前か足元にあるスイッチを押します",
         "torchOn": "明かりを灯す",
         "torchOff": "明かりを消す",
         "clearTargets": "ターゲットを外す"
@@ -1470,6 +1473,9 @@
         "absentHands": "退室した人・消えたキャラクターの手札",
         "character": "コマ",
         "goneCharacter": "消えたキャラクター",
+        "leftSeat": "退室した人（{{id}}）",
+        "left": "退室",
+        "watching": "見学中",
         "characterHandsKept": "このサーバーでは、キャラクターの手札の表が持ち主に届きません。表を見られるのはGMだけです。",
         "olderSeats": "古い版のAxeで入っている席があります。古い版の席では、自分のコマの手札が見えず、GMにはキャラクターの手札が退室した人の手札に見えます。",
         "handOver": "引き継がせる",
@@ -2690,7 +2696,8 @@
           "slantFront": "斜め前に動く",
           "slantBack": "斜め後ろに動く",
           "turn": "向きを変える",
-          "door": "扉を開け閉めする",
+          "examine": "調べる（前の扉を開け閉めし、扉がなければスイッチを押す）",
+          "pressSwitch": "前か足元のスイッチを押す",
           "torch": "明かりを点ける・消す",
           "target": "前にいるコマをターゲットにする",
           "clearTargets": "ターゲットを全部外す",
@@ -5172,6 +5179,8 @@
         "edit": "編集",
         "serverRoll": "部屋のサーバーが振ったダイスです。振った人には出目を変えられません",
         "byAi": "AIが送った発言",
+        "transcribed": "文字起こし",
+        "transcribedHint": "通話で話した声から部屋のサーバーが書いた行です",
         "pinTargetNumber": "この結果を目標値にする",
         "pinPresentedTargetNumber": "この目標値を固定する",
         "unpinTargetNumber": "目標値の固定を外す",
@@ -7254,6 +7263,19 @@
     "boardSwitch": {
       "panelTitle": "スイッチ - {{name}}",
       "unlabeled": "スイッチ",
+      "faintMark": "伏せた物",
+      "onFace": "{{label}}（{{face}}）",
+      "face": {
+        "top": "上の面",
+        "n": "北の面",
+        "ne": "北東の面",
+        "e": "東の面",
+        "se": "南東の面",
+        "s": "南の面",
+        "sw": "南西の面",
+        "w": "西の面",
+        "nw": "北西の面"
+      },
       "masterOnly": "スイッチの中身は GM だけが見られます",
       "label": "名前",
       "labelPlaceholder": "盤面に出す名前（例: 宝箱を開ける）",
@@ -7283,7 +7305,21 @@
         "carry": "押した人のコマを運ぶ",
         "tableSetting": "テーブル設定を変える",
         "battle": "戦闘カットイン",
-        "scene": "シーンを反映"
+        "scene": "シーンを反映",
+        "switch": "ほかのスイッチ",
+        "flag": "フラグ",
+        "branch": "分岐",
+        "choice": "選択肢",
+        "random": "ランダム",
+        "area": "範囲",
+        "move": "物を動かす",
+        "deal": "カードを配る",
+        "handout": "資料",
+        "clock": "ゲーム内時間",
+        "focus": "画面を寄せる",
+        "turn": "手番",
+        "timer": "タイマー",
+        "timerStop": "タイマーを止める"
       },
       "delay": "待ち（秒）",
       "moveUp": "上へ",
@@ -7305,15 +7341,22 @@
         "spent": "もう押せません（回数を使い切りました）",
         "noPiece": "卓の上に動かしているキャラがいません",
         "tooFar": "もっと近づかないと押せません",
-        "unseen": "見えていないので押せません"
+        "unseen": "見えていないので押せません",
+        "disabled": "今は動きません",
+        "unmet": "条件を満たしていません"
       },
       "menu": {
         "edit": "スイッチを設定…",
+        "editFace": "この面にスイッチを設定…（{{face}}）",
+        "editWhole": "地形全体にスイッチを設定…",
+        "press": "スイッチを押す",
         "try": "スイッチを試しに押す",
         "remove": "スイッチを外す",
         "reset": "押された記録を消す",
+        "reveal": "見せる",
         "conceal": "伏せる（スイッチで見せる）",
-        "concealed": "伏せた物を見せる"
+        "concealed": "伏せた物を見せる",
+        "flags": "フラグ…"
       },
       "range": "押せる距離",
       "rangeHint": "マス以内（0 はどこからでも）",
@@ -7332,6 +7375,13 @@
       "secretPlaceholder": "伏せて書く文。{HP} などの参照も使えます",
       "pressHere": "クリックで押す",
       "revealHint": "GM が伏せておいた物を、伏せたときの場所に戻して全員に見せます。",
+      "revealCopy": "写しを見せる（元は伏せたまま）",
+      "copyPlace": {
+        "origin": "元の場所に出す",
+        "host": "スイッチのそばに出す",
+        "presser": "押した人のコマのそばに出す"
+      },
+      "revealCopyHint": "押すたびに、伏せた物の写しを決めた数だけ出します。元は伏せたまま残ります。コマの写しは近い空きマスに並び、ほかの物は元の場所なら同じ位置に重なり、そばに出すなら1マスずつ並びます。写しにスイッチは付きません。",
       "concealHint": "卓の上の物を、その場所のまま伏せます。伏せた地形は通れて、見通せます。",
       "removeSelfHint": "ほかの動作を終えてから、スイッチの地形を卓から消します。塗りの場合は片付けて GM だけに見える状態にします。試し押しでは消えません。",
       "unnamedThing": "名前なし",
@@ -7346,14 +7396,21 @@
         "dice-symbol": "ダイス",
         "coin": "コイン",
         "card-stack": "山札",
-        "floor-picture": "敷き絵"
+        "floor-picture": "敷き絵",
+        "card": "カード",
+        "range": "射程範囲",
+        "table-ruler": "物差し",
+        "effect-field": "置いた演出",
+        "light-source": "光源",
+        "white-board": "ホワイトボード",
+        "table-ambience": "環境エフェクト"
       },
       "spawnCount": "数",
       "spawnPlace": {
         "host": "スイッチのそばに置く",
         "presser": "押した人のコマのそばに置く"
       },
-      "spawnHint": "選んだキャラクターの複製を、近い空きマスから順に並べます。ひな形は墓場や伏せた場所に置いておけます。",
+      "spawnHint": "選んだキャラクターの複製を、近い空きマスから順に並べます。ひな形は墓場や伏せた場所に置いておけます。コマ以外の物の写しは「伏せた物を見せる」の「写しを見せる」で出せます。",
       "where": {
         "table": "卓上",
         "graveyard": "墓場",
@@ -7370,7 +7427,10 @@
         "fog": "戦場の霧",
         "image": "テーブル画像",
         "bgm": "BGM",
-        "bgmStop": "先に BGM を止める"
+        "bgmStop": "先に BGM を止める",
+        "bgs": "環境音",
+        "bgsNone": "（なし）",
+        "bgsStop": "選んでいない環境音を止める"
       },
       "toggle": {
         "keep": "そのまま",
@@ -7386,7 +7446,208 @@
       },
       "doorHint": "選んだ扉を開け閉めします。鍵のかかった扉も、鍵をかけたまま動かします。伏せている扉は動かないので、先に「伏せた物を見せる」で戻します。",
       "doorUnaware": "扉を動かすスイッチを知らない版の参加者が{{count}}人います。その人が押しても、扉は動きません。",
-      "doorAt": "{{where}}・列{{col}}・行{{row}}"
+      "doorAt": "{{where}}・列{{col}}・行{{row}}",
+      "withState": "{{label}}［{{state}}］",
+      "state": {
+        "on": "入",
+        "off": "切"
+      },
+      "enabled": "使える",
+      "flagName": "フラグ{{index}}",
+      "drawn": "{{name}}：ランダムで{{index}}番目が選ばれた（{{count}}個のうち）",
+      "chose": "{{name}}は『{{label}}』を選んだ",
+      "choiceNumbered": "選択肢{{index}}",
+      "gameType": "ダイスボット",
+      "gameTypeDefault": "発言者や部屋の設定のまま",
+      "flow": "動き方",
+      "flowOption": {
+        "same": "毎回同じ",
+        "toggle": "交互（入れる・切る）"
+      },
+      "currentState": "今の状態：{{state}}",
+      "requirements": "押せる条件",
+      "requirementsSummary": {
+        "anywhere": "どこからでも",
+        "within": "{{range}} マス以内",
+        "sight": "見えているときだけ",
+        "guests": "見学者も",
+        "requires": "条件 {{count}} つ",
+        "separator": "・"
+      },
+      "requirementAdd": {
+        "flag": "フラグの条件",
+        "sheet": "シートの値の条件"
+      },
+      "requirementKind": {
+        "flag": "フラグ",
+        "sheet": "シートの値"
+      },
+      "namePlaceholder": {
+        "flag": "フラグの名前",
+        "sheet": "シートの項目（例: 鍵）"
+      },
+      "compare": {
+        "eq": "＝",
+        "ne": "≠",
+        "ge": "≧",
+        "le": "≦",
+        "gt": "＞",
+        "lt": "＜"
+      },
+      "consume": "押したら減らす",
+      "removeRequirement": "この条件を消す",
+      "refusal": "押せないとき",
+      "listOn": "入れたとき（{{count}}）",
+      "listOff": "切ったとき（{{count}}）",
+      "actionCount": "入れ子を含めて{{count}}／{{max}}",
+      "testKind": {
+        "roll": "判定",
+        "flag": "フラグ",
+        "sheet": "シートの値"
+      },
+      "formula": "式",
+      "formulaPlaceholder": "例: 2d6>=10、CC<=50",
+      "secretRoll": "シークレットで振る",
+      "rollHint": "押した人のコマとして振ります。ダイスボットが成功と答えたら「満たしたとき」に進みます。",
+      "then": "満たしたとき",
+      "otherwise": "満たさないとき",
+      "prompt": "問い",
+      "promptPlaceholder": "例: 古びた宝箱がある。どうする？",
+      "option": "ボタン{{index}}",
+      "optionPlaceholder": "ボタンの言葉（例: 開ける）",
+      "addOption": "ボタンを足す",
+      "removeOption": "このボタンを消す",
+      "announceChoice": "選んだボタンをチャットに出す",
+      "lot": "組{{index}}",
+      "weight": "重み",
+      "addLot": "組を足す",
+      "removeLot": "この組を消す",
+      "announceDraw": "選ばれた組を全員に出す（切るとGMだけ）",
+      "otherMove": {
+        "press": "押す",
+        "disable": "使えなくする",
+        "enable": "使えるようにする",
+        "reset": "押された記録を消す"
+      },
+      "otherHint": "選んだスイッチを、押した人のまま動かします。押すときは距離と視界を見ず、回数と「使える」かを見ます。",
+      "flagMove": {
+        "set": "値を決める",
+        "add": "足す",
+        "subtract": "引く"
+      },
+      "flagValue": "値",
+      "openFlags": "フラグの一覧…",
+      "flags": {
+        "title": "フラグ",
+        "name": "名前",
+        "value": "値",
+        "uses": "使うスイッチ",
+        "add": "足す",
+        "resetAll": "すべて0に戻す",
+        "remove": "このフラグを消す",
+        "empty": "まだフラグはありません。スイッチが初めて変えたときにもできます。",
+        "nameTaken": "その名前のフラグはもうあります"
+      },
+      "addAction": "動作を足す",
+      "unknownTest": "この版では読めない条件（残しておきます）",
+      "group": {
+        "talk": "話す",
+        "showHide": "見せる・隠す",
+        "move": "動かす",
+        "pieces": "コマに効く",
+        "fork": "分ける",
+        "link": "つなぐ",
+        "staging": "演出",
+        "tableTime": "卓と時間"
+      },
+      "flowHint": "交互にすると、押すたびに「入れたとき」と「切ったとき」の一覧を交互に行います。回数は2つを合わせて数えます。",
+      "timing": "動く時と動き方",
+      "when": "動く時",
+      "whenOption": {
+        "press": "押したとき",
+        "stop": "止まったとき",
+        "enter": "踏んだとき",
+        "adjacent": "隣に止まったとき"
+      },
+      "approachHint": "コマを手で動かして近づけたときにも動きます。押した人はそのコマで、距離と視界の条件は見ません。運ぶ・呼び出しで着いたときは動きません。",
+      "dealShort": "{{deck}}の札が足りず、{{count}}枚のうち{{dealt}}枚だけ配った",
+      "copyLate": "「{{name}}」の写しを出せなかった（伏せた物の中身が届かなかった）",
+      "handoutSeen": "{{name}}が『{{title}}』を見た",
+      "handoutEnlarge": "画像を拡大する",
+      "handoutShrink": "画像を元の大きさに戻す",
+      "areaCentre": {
+        "host": "スイッチから",
+        "presser": "押した人のコマから"
+      },
+      "areaRadius": "半径（マス）",
+      "areaSide": {
+        "all": "全員",
+        "allies": "押した人の陣営と味方",
+        "others": "押した人の陣営と味方でないコマ",
+        "npc": "NPCだけ",
+        "pc": "NPCでないコマだけ"
+      },
+      "areaLinePlaceholder": "コマごとに送る1行（:HP-2d6、&毒+3 など）",
+      "areaSharedRoll": "ダイスは1回だけ振り、全員に同じ値を使う",
+      "areaHint": "範囲の中のコマごとに、そのコマとして行を送ります（近い順）。伏せたコマと墓場のコマは入りません。ダイスを1回だけ振るときは、押した人のコマが範囲の全員に向けて1行を送り、相手ごとに結果が出ます。押した人のコマがないときは、コマごとに振ります。",
+      "movePlace": {
+        "keep": "位置は変えない",
+        "to": "決めたマスへ",
+        "by": "今の位置からずらす"
+      },
+      "moveDx": "横（マス）",
+      "moveDy": "縦（マス）",
+      "moveLift": "高さ（マス）",
+      "moveTurn": "回す（回数）",
+      "moveHint": "回す1回は、四角の卓で90度、ヘクスの卓で60度です。マイナスの数は逆に回し、高さは下げます。決めたマスへ動かすときは、物の真ん中のマスをそのマスに合わせます。伏せている物は動きません。",
+      "dealCount": "枚数",
+      "dealTo": {
+        "piece": "押した人のコマの手札",
+        "seat": "押した人の席の手札"
+      },
+      "dealHint": "山札の上から配ります。足りないときはある分だけ配り、GMに秘密の行で知らせます。押した人のコマがいないときは、席の手札に配ります。",
+      "handoutTitlePlaceholder": "資料の題（空ならスイッチの名前）",
+      "handoutNoImage": "画像なし",
+      "handoutTextPlaceholder": "資料の文",
+      "handoutHint": "押した人の画面にだけ資料の小窓を出します。画像は押すと拡大します。GMには秘密の行で、だれが見たかを知らせます。",
+      "clockMove": {
+        "advance": "区切りを進める",
+        "period": "時間帯にする",
+        "minutes": "時刻にする"
+      },
+      "clockSteps": "進める区切り（マイナスで戻す）",
+      "clockHint": "部屋の時計の設定どおりに動かし、進めたことを知らせる設定ならチャットに出します。空が「ゲーム内時間で移る空」の卓では空も変わります。時刻で数える時計では時間帯を、時間帯で数える時計では時刻を変えません。",
+      "focusOn": {
+        "host": "スイッチへ",
+        "presser": "押した人のコマへ",
+        "cell": "決めたマスへ",
+        "thing": "決めた物へ"
+      },
+      "focusHint": "部屋の全員の画面をそこへ寄せ、コマなら少し光らせます。メニューの「表示」で「GMの合図で画面を移す」を切った人、一人称の画面の人、操作の途中の人の画面は動きません。見えないコマや伏せた物へは寄せません。",
+      "turnMove": {
+        "add": "手番の列に入れる",
+        "round": "ラウンドを進める",
+        "next": "手番を次へ"
+      },
+      "turnWho": {
+        "made": "この押しで出したコマ",
+        "presser": "押した人のコマ",
+        "target": "決めたコマ"
+      },
+      "turnHint": "「手番をもたない」を外して手番の列に入れ、今の並べ方の決まりで並べます。この押しで出したコマは、同じ一覧の前の「コマを呼び出す」で出したコマです。ラウンドを進めるときは、まだ動いていないコマがいても押した人に確かめません。伏せたコマや卓の外のコマは入れません。",
+      "timerTitle": "タイマーの題",
+      "timerTitlePlaceholder": "題（空ならスイッチの名前）",
+      "timerSeconds": "秒数",
+      "timerAudience": {
+        "all": "全員に見せる",
+        "presser": "押した人とGMに見せる"
+      },
+      "timerHint": "残り時間を小窓に出し、切れたら「切れたとき」の動作を行います。行うのは始めた人の端末で、その人が部屋にいなければGMの端末です。同じ題の「タイマーを止める」で止めると、切れたときの動作は行いません。部屋で同時に動くタイマーは{{max}}個までです。",
+      "timerRunsOut": "切れたとき",
+      "timerStopPlaceholder": "止めるタイマーの題",
+      "timerStopHint": "この題で動いているタイマーをすべて止めます。止めたタイマーの「切れたとき」の動作は行いません。",
+      "timersFull": "タイマーは部屋で同時に{{max}}個までです",
+      "timerPanel": "タイマー"
     },
     "soundSettings": {
       "ownHeading": "自分の音量",
@@ -8585,6 +8846,10 @@
       "speechHidden": "吹き出し: 非表示（クリックで表示）",
       "pieceActionsShown": "コマの詳細の操作ボタン: 表示中（クリックで隠す）",
       "pieceActionsHidden": "コマの詳細の操作ボタン: 非表示（クリックで表示）",
+      "switchMarksShown": "スイッチの印: 表示中（クリックで隠す）",
+      "switchMarksHidden": "スイッチの印: 非表示（クリックで表示）",
+      "faintConcealedShown": "伏せた物を薄く見せる: 表示中（クリックで隠す）",
+      "faintConcealedHidden": "伏せた物を薄く見せる: 非表示（クリックで表示）",
       "viewFlat": "2D 表示（クリックで 3D）",
       "viewPerspective": "3D 表示（クリックで 2D）",
       "viewAutoFlat": "視点: 自動（2D）",

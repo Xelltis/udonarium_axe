@@ -1,3 +1,4 @@
+import { FAINT_OPACITY } from '@axe/domain/tabletop/world/faint-parts';
 import type { TableWorldCoin, TableWorldCoinSide } from '@axe/domain/tabletop/world/table-coins';
 import { pointOnFace, turnedAbout, turnedOnFace } from '@axe/domain/tabletop/world/table-sprites';
 import { paintCoinSide } from '@axe/infrastructure/table-3d/coin-sides';
@@ -50,6 +51,14 @@ export class CoinLayer {
   private readonly drawn = new Map<string, DrawnCoin>();
   private readonly sides = new Map<string, PaintedSide>();
   private readonly rim = new MeshBasicNodeMaterial({ vertexColors: true, side: DoubleSide });
+  /** The rim of a coin put out of sight, as faint as such a thing is drawn. */
+  private readonly faintRim = new MeshBasicNodeMaterial({
+    vertexColors: true,
+    side: DoubleSide,
+    transparent: true,
+    opacity: FAINT_OPACITY,
+    depthWrite: false,
+  });
 
   constructor(
     private readonly needsFrame: () => void,
@@ -58,6 +67,7 @@ export class CoinLayer {
     private readonly redress: (texture: CanvasTexture) => void = () => undefined
   ) {
     this.dress(this.rim);
+    this.dress(this.faintRim);
   }
 
   /** Lays out the coins the scene holds now, building again only the ones whose shape or sides changed. */
@@ -65,7 +75,8 @@ export class CoinLayer {
     const wanted = new Set<string>();
     for (const coin of coins) {
       wanted.add(coin.id);
-      const sides = [sideKey(coin.outer, coin.radiusPx), sideKey(coin.inner, coin.radiusPx)];
+      const faint = !!coin.faint;
+      const sides = [sideKey(coin.outer, coin.radiusPx, faint), sideKey(coin.inner, coin.radiusPx, faint)];
       const shape = JSON.stringify([coin.radiusPx, coin.thicknessPx, coin.backUp, sides]);
       let drawn = this.drawn.get(coin.id);
       if (drawn && drawn.shape !== shape) {
@@ -82,10 +93,11 @@ export class CoinLayer {
     for (const [id, drawn] of this.drawn) if (!wanted.has(id)) this.forget(id, drawn);
   }
 
-  /** Lets go of every coin drawn and of the rim they share. */
+  /** Lets go of every coin drawn and of the rims they share. */
   dispose(): void {
     for (const [id, drawn] of this.drawn) this.forget(id, drawn);
     this.rim.dispose();
+    this.faintRim.dispose();
   }
 
   private build(coin: TableWorldCoin): Group {
@@ -97,15 +109,19 @@ export class CoinLayer {
       .rotateY(Math.PI)
       .rotateX(-Math.PI / 2)
       .translate(0, -half, 0);
-    body.add(new Mesh(top, this.side(coin.outer, radius)));
-    body.add(new Mesh(bottom, this.side(coin.inner, radius)));
-    body.add(new Mesh(rimGeometry(radius, coin.thicknessPx, coin.backUp), this.rim));
+    const faint = !!coin.faint;
+    body.add(new Mesh(top, this.side(coin.outer, radius, faint)));
+    body.add(new Mesh(bottom, this.side(coin.inner, radius, faint)));
+    body.add(new Mesh(rimGeometry(radius, coin.thicknessPx, coin.backUp), faint ? this.faintRim : this.rim));
     return body;
   }
 
-  /** The material a side of a coin is drawn with, painted again once its picture has come. */
-  private side(look: TableWorldCoinSide, radius: number): MeshBasicNodeMaterial {
-    const key = sideKey(look, radius);
+  /**
+   * The material a side of a coin is drawn with, painted again once its picture has come: as faint as
+   * a thing put out of sight is drawn, for a coin that is.
+   */
+  private side(look: TableWorldCoinSide, radius: number, faint: boolean): MeshBasicNodeMaterial {
+    const key = sideKey(look, radius, faint);
     let painted = this.sides.get(key);
     if (!painted) {
       const canvas = document.createElement('canvas');
@@ -113,7 +129,12 @@ export class CoinLayer {
       paintCoinSide(canvas, look.side, radius * 2, null);
       const texture = new CanvasTexture(canvas);
       texture.colorSpace = SRGBColorSpace;
-      const material = new MeshBasicNodeMaterial({ map: texture, transparent: true, alphaTest: 0.01 });
+      const material = new MeshBasicNodeMaterial({
+        map: texture,
+        transparent: true,
+        alphaTest: 0.01,
+        ...(faint ? { opacity: FAINT_OPACITY, depthWrite: false } : {}),
+      });
       this.dress(material);
       const callOff = look.pictureUrl ? this.paintPicture(look, radius, canvas, texture) : () => undefined;
       painted = { texture, material, users: 0, callOff };
@@ -169,8 +190,8 @@ export class CoinLayer {
   }
 }
 
-function sideKey(look: TableWorldCoinSide, radius: number): string {
-  return `${look.side}|${look.pictureUrl}|${radius}`;
+function sideKey(look: TableWorldCoinSide, radius: number, faint: boolean): string {
+  return `${look.side}|${look.pictureUrl}|${radius}${faint ? '|faint' : ''}`;
 }
 
 /**

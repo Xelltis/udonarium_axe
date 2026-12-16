@@ -7,9 +7,9 @@ import {
   chatSearchQuery,
   chatSearchText,
   findChatSearchHits,
-  isChatSearchShortcut,
 } from '@axe/features/chat/chat-search/chat-search';
 import { beMyself } from '@axe/testing/peer-context-stub';
+import { isFindShortcut } from '@axe/ui/directives/find-keys.directive';
 
 describe('chat search', () => {
   const translate = (key: string) => `[${key}]`;
@@ -113,27 +113,6 @@ describe('chat search', () => {
       expect(chatSearchOffsets('abc', '')).toEqual([]);
     });
   });
-
-  describe('the key that opens the search', () => {
-    const press = (init: KeyboardEventInit) => isChatSearchShortcut(new KeyboardEvent('keydown', init));
-
-    it('is Ctrl+F, or ⌘F on a Mac', () => {
-      expect(press({ key: 'f', code: 'KeyF', ctrlKey: true })).toBe(true);
-      expect(press({ key: 'F', code: 'KeyF', ctrlKey: true })).toBe(true);
-      expect(press({ key: 'f', code: 'KeyF', metaKey: true })).toBe(true);
-    });
-
-    it('is the F key where it sits on a keyboard that types another letter there', () => {
-      expect(press({ key: 'ㄹ', code: 'KeyF', ctrlKey: true })).toBe(true);
-    });
-
-    it('is not F alone, nor F with Shift or Alt', () => {
-      expect(press({ key: 'f', code: 'KeyF' })).toBe(false);
-      expect(press({ key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true })).toBe(false);
-      expect(press({ key: 'f', code: 'KeyF', ctrlKey: true, altKey: true })).toBe(false);
-      expect(press({ key: 'g', code: 'KeyG', ctrlKey: true })).toBe(false);
-    });
-  });
 });
 
 describe('the chat’s lines on the list of keys', () => {
@@ -146,7 +125,7 @@ describe('the chat’s lines on the list of keys', () => {
         shiftKey: !!probe.shift,
         altKey: !!probe.alt,
       });
-      expect(isChatSearchShortcut(event) ? 'search' : null).toBe(probe.command);
+      expect(isFindShortcut(event) ? 'search' : null).toBe(probe.command);
     });
   }
 });

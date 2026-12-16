@@ -39,6 +39,8 @@ export function buildCardContextMenu(
     onAssignCutIn: (cutInIdentifier: string) => void;
     onPickTarget: () => void;
     onClearTarget: () => void;
+    /** The entries for the switches on it, offered before its sheet. Left out for none. */
+    switchEntries?: readonly ContextMenuAction[];
   },
   cutIns: readonly { identifier: string; name: string }[],
   t: TranslateFn,
@@ -153,6 +155,8 @@ export function buildCardContextMenu(
       },
     });
   }
+  const switchEntries = callbacks.switchEntries ?? [];
+  if (switchEntries.length > 0) menuArray.push(ContextMenuSeparator, ...switchEntries, ContextMenuSeparator);
   menuArray.push({
     name: t('feature.card.contextMenu.editCard'),
     enabled: cards.canOpenSheet(card),

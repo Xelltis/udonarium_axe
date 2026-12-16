@@ -247,7 +247,7 @@ export class HotbarRunnerService {
   private takeAwayField(tag: string): boolean {
     const laid = this.objectStore
       .getObjects<EffectField>(EffectField)
-      .filter((field) => field.laidByHotbarSlot === tag);
+      .filter((field) => field.laidByHotbarSlot === tag && field.isVisibleOnTable);
     if (laid.length < 1) return false;
 
     for (const field of laid) this.effectField.remove(field);
@@ -322,10 +322,13 @@ export class HotbarRunnerService {
    * Takes down the ranges this slot laid, and says whether there were any.
    *
    * The mark is on the ranges themselves, so a slot finds its own again after a reload, in
-   * another window of the same reader, and however many it managed to leave lying about.
+   * another window of the same reader, and however many it managed to leave lying about. One the
+   * master has put out of sight is left as it is, as the reader cannot see it to take it down.
    */
   private takeDownRange(tag: string): boolean {
-    const laid = this.objectStore.getObjects<RangeArea>(RangeArea).filter((range) => range.laidByHotbarSlot === tag);
+    const laid = this.objectStore
+      .getObjects<RangeArea>(RangeArea)
+      .filter((range) => range.laidByHotbarSlot === tag && range.isVisibleOnTable);
     if (laid.length < 1) return false;
 
     for (const range of laid) range.destroy();

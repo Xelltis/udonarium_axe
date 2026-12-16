@@ -17,6 +17,67 @@ describe('GameObjectInventoryService', () => {
     expect(service).toBeTruthy();
   });
 
+  describe('in a room that names its items', () => {
+    const created: GameCharacter[] = [];
+
+    afterEach(() => {
+      for (const character of created.splice(0)) character.destroy();
+      const service = TestBed.inject(GameObjectInventoryService);
+      service.dataTag = '';
+      service.sortTag = '';
+    });
+
+    function piecesOnTable(...names: string[]): GameCharacter[] {
+      return names.map((name) => {
+        const character = GameCharacter.create(name, 1, '');
+        character.setLocation('table');
+        created.push(character);
+        return character;
+      });
+    }
+
+    it('lays out the one character asked for, reading none of the others', async () => {
+      const service = TestBed.inject(GameObjectInventoryService);
+      service.dataTag = 'HP / MP';
+      service.sortTag = 'HP';
+      const [asked, ...others] = piecesOnTable('A', 'B', 'C');
+      await Promise.resolve();
+      const inventory = service.tableInventory;
+      inventory.refreshDataElements();
+      inventory.refreshSort();
+      const sheetsRead = others.map((other) => vi.spyOn(other, 'rootDataElement', 'get'));
+      onTestFinished(() => {
+        for (const read of sheetsRead) read.mockRestore();
+      });
+
+      const elements = inventory.dataElementsOf(asked);
+
+      expect(elements?.map((element) => element?.name)).toEqual(['HP', '/', 'MP']);
+      for (const read of sheetsRead) expect(read).not.toHaveBeenCalled();
+    });
+
+    it('gives each character what the whole layout gives it, and nothing for one it does not hold', async () => {
+      const service = TestBed.inject(GameObjectInventoryService);
+      service.dataTag = 'HP MP';
+      const [first, second] = piecesOnTable('A', 'B');
+      const away = GameCharacter.create('C', 1, '');
+      away.setLocation('graveyard');
+      created.push(away);
+      await Promise.resolve();
+      const inventory = service.tableInventory;
+      inventory.refreshDataElements();
+
+      const one = inventory.dataElementsOf(second);
+      const whole = inventory.dataElementMap;
+
+      expect(whole.get(second.identifier)).toBe(one);
+      expect(inventory.dataElementsOf(first)).toBe(whole.get(first.identifier));
+      expect([...whole.keys()]).toEqual(inventory.tabletopObjects.map((piece) => piece.identifier));
+      expect(inventory.dataElementsOf(away)).toBeUndefined();
+      expect(whole.has(away.identifier)).toBe(false);
+    });
+  });
+
   describe('in a room that names no items', () => {
     const created: GameCharacter[] = [];
 
@@ -42,6 +103,31 @@ describe('GameObjectInventoryService', () => {
 
       expect(inventory.dataTags.slice(0, 3)).toEqual(['体力', 'MP', 'HP']);
       expect(inventory.dataElementMap.get(other.identifier)?.[0]).toBeNull();
+    });
+
+    it('works the columns out once for all the pieces it lays out, not once for each', async () => {
+      const service = TestBed.inject(GameObjectInventoryService);
+      service.dataTag = '';
+      const pieces = ['A', 'B', 'C'].map((name) => {
+        const character = GameCharacter.create(name, 1, '');
+        character.setLocation('table');
+        created.push(character);
+        return character;
+      });
+      await Promise.resolve();
+      const inventory = service.tableInventory;
+      inventory.refreshDataElements();
+      const reads = vi.spyOn(inventory, 'dataTags', 'get');
+      onTestFinished(() => {
+        reads.mockRestore();
+      });
+
+      const laidOut = inventory.dataElementMap;
+
+      expect(reads).toHaveBeenCalledTimes(1);
+      for (const piece of pieces) {
+        expect(laidOut.get(piece.identifier)?.map((element) => element?.name)).toEqual(reads.mock.results[0].value);
+      }
     });
 
     it('lays the columns out again when the room changes the names it shows as bars', async () => {

@@ -1,4 +1,5 @@
 import { computed, effect, inject, Injectable, InjectionToken, type Signal, signal, untracked } from '@angular/core';
+import { ShownPictureService } from '@axe/application/character/shown-picture.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
@@ -78,6 +79,7 @@ export class PiecePartPicturesService {
   private readonly links = inject(PieceLinksService);
   private readonly images = inject(ImageService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly shownPicture = inject(ShownPictureService);
   private readonly objectStore = inject(ObjectStore);
   private readonly draw = inject(PART_PICTURE_DRAWER);
   private readonly drawn = new Map<string, Drawn>();
@@ -218,7 +220,7 @@ export class PiecePartPicturesService {
   /** A piece's own picture, and the looks of the parts that lay anything over or cut anything out of it. */
   private looksOf(body: GameCharacter): { own: string; looks: PartLookWritten[] } {
     return {
-      own: this.images.getEmptyOr(body.imageFile).url,
+      own: this.images.getEmptyOr(this.shownPicture.imageFileOf(body)).url,
       looks: this.links
         .followedPartsOf(body)
         .map((part) => this.lookOf(part))

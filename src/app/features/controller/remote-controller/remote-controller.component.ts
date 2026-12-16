@@ -34,21 +34,17 @@ import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
-import { emitPiecesDefeated } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { watchFalls } from '@axe/domain/battle/battle-falls';
-import { BattleTake } from '@axe/domain/battle/battle-take';
 import { type ElementValueField, writeElementField } from '@axe/domain/character/alias-mate-follow';
-import { BUFF_COLORS, resolveBuffColor } from '@axe/domain/character/buff-appearance';
+import { BUFF_COLORS } from '@axe/domain/character/buff-appearance';
 import { BUFF_KINDS, type BuffKind, buffKindFrom } from '@axe/domain/character/buff-kind';
-import { ControllerResourcePick, controllerShowsResource } from '@axe/domain/character/controller-resource-pick';
+import { controllerShowsResource } from '@axe/domain/character/controller-resource-pick';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { saidNameOf } from '@axe/domain/character/hidden-name';
-import { type ResourceCatalogEntry, resourceCatalogOf } from '@axe/domain/character/resource-catalog';
+import { type ResourceCatalogEntry } from '@axe/domain/character/resource-catalog';
 import { isChangeableElementType } from '@axe/domain/character/status-accessor';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatPalette } from '@axe/domain/chat/chat-palette';
@@ -57,32 +53,23 @@ import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { tellThoseWhoMaySee } from '@axe/domain/chat/game-master-lines';
 import { PaletteRow, paletteRowsOf } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
-import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
-import { RESOURCE_SLOTS, type ResourceSlot } from '@axe/domain/data/resource-slot';
+import { SortOrder } from '@axe/domain/data/data-summary-setting';
+import { type ResourceSlot } from '@axe/domain/data/resource-slot';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
-import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { ControllerInputComponent } from '@axe/features/controller/controller-input/controller-input.component';
-import {
-  addBuffRound,
-  buffRemovalLineOf,
-  chosenKindMark,
-  decreaseBuffRound,
-  deleteZeroRoundBuffs,
-  parseBuffInput,
-  type ParsedBuffInput,
-  pileBuffRound,
-  RemoteControllerSelect,
-} from '@axe/features/controller/remote-controller/remote-controller-buff';
+import { RemoteBuffLine } from '@axe/features/controller/remote-controller/remote-buff-line';
+import { RemoteChanges } from '@axe/features/controller/remote-controller/remote-changes';
+import { parseBuffInput } from '@axe/features/controller/remote-controller/remote-controller-buff';
 import {
   getGameObjects,
   getInventory,
   getInventoryTags,
   getTabTitleKey,
   getTargetCharacters,
-  shownChangeDetail,
 } from '@axe/features/controller/remote-controller/remote-controller-helpers';
+import { RemoteResourcePick } from '@axe/features/controller/remote-controller/remote-resource-pick';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { askPanelNarrowBelow, injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -91,15 +78,6 @@ import { TranslocoModule } from '@jsverse/transloco';
 import GameSystemClass from 'bcdice/lib/game_system';
 
 export type MobileSection = 'targets' | 'buff' | 'resource';
-
-const SLOT_LABEL_KEYS: Record<ResourceSlot, string> = {
-  now: 'feature.controller.remote.slotNow',
-  max: 'feature.controller.remote.slotMax',
-  maxBase: 'feature.controller.remote.slotMaxBase',
-  maxCorrection: 'feature.controller.remote.slotMaxCorrection',
-  minBase: 'feature.controller.remote.slotMinBase',
-  minCorrection: 'feature.controller.remote.slotMinCorrection',
-};
 
 /** How soon a second click on the same palette line counts with the first, sending the line. */
 const PALETTE_DOUBLE_CLICK_MS = 400;
@@ -205,7 +183,7 @@ export class RemoteControllerComponent {
    * buttons.
    */
   slotLabel(slot: ResourceSlot): string {
-    return this.t(SLOT_LABEL_KEYS[slot]);
+    return this.pick.slotLabel(slot);
   }
 
   /**
@@ -412,7 +390,16 @@ export class RemoteControllerComponent {
 
   recoveryLimitFlag = false;
   recoveryLimitFlagMin = false;
-  readonly remoteControllerSelect = signal<RemoteControllerSelect>({ name: '', nowOrMax: 'now', dispName: '' });
+  /** The item the change buttons point at, among those the pieces being operated on carry. */
+  private readonly pick = new RemoteResourcePick({
+    objectChange: this.objectChange,
+    t: this.t,
+    targets: (checkedOnly) => this.getTargetCharacters(checkedOnly),
+    canView: (object) => this.canView(object),
+    listFirst: () => this.dataTags,
+  });
+  /** The item the buttons point at, the part of it they move and the name the chat line calls it by. */
+  readonly remoteControllerSelect = this.pick.chosen;
   readonly isEdit = signal(false);
   editPalette = '';
 
@@ -444,144 +431,57 @@ export class RemoteControllerComponent {
     this.buffColorId.update((current) => (current === id ? '' : id));
   }
 
-  /**
-   * Puts the buff typed into the buff field on every ticked target and announces it in the chat,
-   * from Enter or the add button.
-   *
-   * A colour chosen in the panel is added unless the typed line names one, and so is the kind picked
-   * there, as {@link chosenKindMark} reads it. A `+` in front of the
-   * name adds the line's number to a buff of that name already standing, and `++` lengthens it by
-   * the rounds as well. Empty text does nothing, and with no ticked target an error is shown
-   * instead.
-   */
+  /** The buff field: the buff typed there put on the pieces aimed at, or taken off them. */
+  private readonly buffLine = new RemoteBuffLine({
+    t: this.t,
+    statusAilments: this.statusAilments,
+    characterMacro: this.characterMacro,
+    text: this.text,
+    colorId: () => this.buffColorId(),
+    kindPicked: () => this.buffKindPicked(),
+    targets: (checkedOnly) => this.getTargetCharacters(checkedOnly),
+    input: () => this.controllerInputComponent(),
+    announce: (text, look) => this.announce(text, look),
+    sendableTab: () => this.sendableChatTabs().find((candidate) => candidate.identifier === this.chatTabidentifier()),
+    character: () => this.character(),
+    gameSystem: () => this._gameSystem,
+    speakingAs: () => this.speakingAs(),
+    setError: (message) => (this.errorMessageBuff = message),
+  });
+
+  /** Puts the buff typed into the buff field on every ticked target, from Enter or the add button. */
   sendBuffChat(event: KeyboardEvent | null): void {
-    if (event) event.preventDefault();
-    const typed = this.typedBuffAndTargets();
-    if (!typed) return;
-    const { parsed, targets: gameCharacters } = typed;
-    const ci = this.controllerInputComponent();
-    const parts = gameCharacters.map((o) => `[${saidNameOf(o)}]`).join('');
-    const appearance = { ...parsed.appearance };
-    let bufftext = parsed.bufftext;
-    if (appearance.color === undefined && this.buffColorId().length > 0) {
-      appearance.color = resolveBuffColor(this.buffColorId());
-      bufftext += `/${this.buffColorId()}`;
-    }
-    const kind = chosenKindMark(appearance, this.buffKindPicked(), parsed.buffname, this.statusAilments.ailments());
-    if (kind) {
-      appearance.kind = kind;
-      bufftext += `/${this.t(`feature.character.buff.kind_${kind}`)}`;
-    }
-    if (parsed.piles === 'none') addBuffRound(gameCharacters, parsed.buffname, parsed.sub, parsed.round, appearance);
-    else pileBuffRound(gameCharacters, parsed.piles, parsed.buffname, parsed.sub, parsed.round, appearance);
-    const message =
-      parsed.piles === 'none'
-        ? 'feature.controller.remote.addBuffMessage'
-        : 'feature.controller.remote.stackBuffMessage';
-    this.announce(this.t(message, { buff: bufftext, targets: parts }), {
-      portraitIndex: ci.portraitIndex(),
-      color: ci.selectChatColor,
-    });
-    this.errorMessageBuff = '';
-    this.text.set('');
+    this.buffLine.add(event);
   }
 
-  /**
-   * Takes the buff named in the buff field off every ticked target, from the remove button.
-   *
-   * The panel's character says `t&name-` aimed at the targets, into the panel's tab, through the
-   * same sending a palette line goes through, so the chat's own command takes the buff off, puts
-   * back what it moved and reports it, a name none of them wears included, just as the command typed
-   * into the chat does. The name is the first word of the field, read as the add button reads
-   * it; a name the chat would read as another command (see {@link buffRemovalLineOf}) is refused
-   * with the reason shown. The button may be pressed as the add button may: empty text does
-   * nothing, and with no ticked target an error is shown instead.
-   */
+  /** Takes the buff named in the buff field off every ticked target, from the remove button. */
   removeBuffChat(): void {
-    const typed = this.typedBuffAndTargets();
-    if (!typed) return;
-    const name = typed.parsed.buffname;
-    const line = buffRemovalLineOf(name);
-    if (!line) {
-      this.errorMessageBuff = this.t('feature.controller.remote.removeNotAName', { name });
-      return;
-    }
-    const tab = this.sendableChatTabs().find((candidate) => candidate.identifier === this.chatTabidentifier());
-    const speaker = this.character();
-    if (!tab || !speaker) return;
-    const ci = this.controllerInputComponent();
-    this.characterMacro.send(speaker, line, {
-      tab,
-      gameSystem: this._gameSystem,
-      sendFrom: this.speakingAs(),
-      portraitIndex: ci.portraitIndex(),
-      color: ci.selectChatColor,
-      bubbles: null,
-      targets: typed.targets,
-    });
-    this.errorMessageBuff = '';
-    this.text.set('');
+    this.buffLine.remove();
   }
 
-  /**
-   * The line typed into the buff field, read as a buff, and the ticked targets the add and remove
-   * buttons act on; null where there is nothing to act with, having shown an error where it is the
-   * targets that are missing.
-   */
-  private typedBuffAndTargets(): { parsed: ParsedBuffInput; targets: GameCharacter[] } | null {
-    const parsed = parseBuffInput(this.text().trim());
-    if (!parsed) return null;
-    const targets = this.getTargetCharacters(true);
-    if (targets.length <= 0) {
-      this.errorMessageBuff = this.t('feature.controller.remote.noTarget');
-      return null;
-    }
-    return { parsed, targets };
-  }
-
-  /**
-   * Points the change buttons at a data item and the part of it they move, with the name the chat
-   * line calls it by.
-   */
+  /** Points the change buttons at a data item and the part of it they move. */
   remoteSelect(name: string, nowOrMax: ResourceSlot, dispName: string) {
-    this.remoteControllerSelect.set({ name, nowOrMax, dispName });
+    this.pick.select(name, nowOrMax, dispName);
   }
 
   /** Whether this is the item the buttons are pointing at. */
   isChosenName(name: string): boolean {
-    return this.remoteControllerSelect().name === name;
+    return this.pick.isChosenName(name);
   }
 
   /** Whether this is the part of it they would move. */
   isChosenSlot(slot: ResourceSlot): boolean {
-    return this.remoteControllerSelect().nowOrMax === slot;
+    return this.pick.isChosenSlot(slot);
   }
 
-  /**
-   * Points the buttons at an item.
-   *
-   * The slot stays where it stood, so a table working through a row of pieces keeps moving
-   * the same part of each; an item that has only its value to write to takes that.
-   */
+  /** Points the buttons at an item, keeping the part of it they move where it can. */
   chooseResource(choice: ResourceCatalogEntry): void {
-    const slot = choice.isResource ? this.remoteControllerSelect().nowOrMax : 'now';
-    this.remoteSelect(choice.name, slot, this.displayNameOf(choice, slot));
+    this.pick.chooseResource(choice);
   }
 
-  /**
-   * Switches which part of the chosen item the change buttons move; does nothing before an item is
-   * chosen.
-   */
+  /** Switches which part of the chosen item the change buttons move. */
   chooseSlot(slot: ResourceSlot): void {
-    const choice = this.chosenChoice();
-    if (!choice) return;
-    this.remoteSelect(choice.name, slot, this.displayNameOf(choice, slot));
-  }
-
-  /** How the operation reads in the chat line: the item, and which part of it was moved. */
-  private displayNameOf(choice: ResourceCatalogEntry, slot: ResourceSlot): string {
-    if (!choice.isResource) return choice.name;
-    return this.t('feature.controller.remote.slotName', { name: choice.name, slot: this.slotLabel(slot) });
+    this.pick.chooseSlot(slot);
   }
 
   /**
@@ -704,66 +604,18 @@ export class RemoteControllerComponent {
     return object instanceof GameCharacter ? this.disclosureService.canView(object) : true;
   }
 
-  /**
-   * What the pieces being operated on carry between them.
-   *
-   * The buttons follow those pieces rather than the one the panel belongs to: an item is
-   * operated on by name, so one the reader's own piece happens not to have is still theirs to
-   * move on somebody else's, and one added to a sheet mid-session is there as soon as it is.
-   * With nothing picked out yet, the whole tab stands in, so the buttons are there before the
-   * first target is.
-   */
-  readonly counterChoices = computed<ResourceCatalogEntry[]>(() => {
-    const characters = this.resourceTargets();
-    for (const character of characters) this.objectChange.versionOf(character.identifier)();
-    this.objectChange.versionOf(DataSummarySetting.instance.identifier)();
-    const pick = this.controllerResources();
-    return resourceCatalogOf(characters, { listFirst: this.dataTags }).filter((choice) =>
-      controllerShowsResource(pick, choice.name)
-    );
-  });
+  /** What the pieces being operated on carry between them, as the room lets its remotes show it. */
+  readonly counterChoices = this.pick.counterChoices;
 
-  /**
-   * The items the room lets its remotes show, or null for every one, as picked in the room
-   * settings.
-   */
-  readonly controllerResources = computed<ControllerResourcePick>(() => {
-    this.objectChange.versionOf('Config')();
-    return Config.instance.controllerResources;
-  });
+  /** The items the room lets its remotes show, or null for every one. */
+  readonly controllerResources = this.pick.controllerResources;
 
-  /**
-   * The pieces whose items name the buttons: the ticked ones this user may view, or with none of
-   * those, every one in the tab they may view. A piece whose contents are kept from them is still
-   * operated on, but by the names the others carry, so its own never reach the buttons.
-   */
-  private resourceTargets(): GameCharacter[] {
-    const targeted = this.getTargetCharacters(true).filter((character) => this.canView(character));
-    return targeted.length > 0 ? targeted : this.getTargetCharacters(false);
-  }
-
-  /** The item the buttons point at, as it stands among what the pieces carry. */
-  readonly chosenChoice = computed<ResourceCatalogEntry | null>(() => {
-    const name = this.remoteControllerSelect().name;
-    if (name === '') return null;
-    return this.counterChoices().find((choice) => choice.name === name) ?? null;
-  });
-
-  /**
-   * The parts of the chosen item that can be moved.
-   *
-   * A resource answers to every one of them; anything else has its value alone, and is left
-   * without a row of slots to read past.
-   */
-  readonly chosenSlots = computed<readonly ResourceSlot[]>(() =>
-    this.chosenChoice()?.isResource ? RESOURCE_SLOTS : []
-  );
+  /** The parts of the chosen item that can be moved. */
+  readonly chosenSlots = this.pick.chosenSlots;
 
   /** Lets go of a chosen item the pieces no longer carry, so the buttons and the act agree. */
   dropChosenIfGone(): void {
-    const chosen = this.remoteControllerSelect();
-    if (chosen.name === '') return;
-    if (!this.counterChoices().some((choice) => choice.name === chosen.name)) this.remoteSelect('', 'now', '');
+    this.pick.dropChosenIfGone();
   }
 
   /**
@@ -845,20 +697,28 @@ export class RemoteControllerComponent {
     return getTargetCharacters(objectList, checkedOnly);
   }
 
-  /**
-   * Steps every buff on the characters in the selected tab down a round and announces which
-   * characters it touched.
-   *
-   * With `checkedOnly` only ticked characters are affected. Nothing happens without a chat tab or
-   * without any character to act on.
-   */
+  /** The changes made to the pieces aimed at: their items moved, and their buffs stepped down or cleared. */
+  private readonly changes = new RemoteChanges({
+    t: this.t,
+    battle: this.battle,
+    rolePermission: this.rolePermission,
+    character: () => this.character(),
+    chatTab: () => this.chatTab(),
+    targets: (checkedOnly) => this.getTargetCharacters(checkedOnly),
+    chosen: () => this.remoteControllerSelect(),
+    amount: () => this.remoteNumber,
+    stopsAtMax: () => this.recoveryLimitFlag,
+    stopsAtMin: () => this.recoveryLimitFlagMin,
+    playsBattle: () => this.battleOnChange(),
+    input: () => this.controllerInputComponent(),
+    announce: (text, look) => this.announce(text, look),
+    tellThoseWhoMaySee: (said, text, pieces) => this.tellThoseWhoMaySee(said, text, pieces),
+    setError: (message) => (this.errorMessageController = message),
+  });
+
+  /** Steps every buff on the characters in the selected tab down a round, and says which it touched. */
   remoteDecBuffRound(checkedOnly: boolean) {
-    if (!this.chatTab()) return;
-    const targets = decreaseBuffRound(this.getTargetCharacters(checkedOnly));
-    if (!targets) return;
-    this.announce(this.t('feature.controller.remote.decBuffRoundMessage', { targets }), {
-      portraitIndex: this.controllerInputComponent().portraitIndex(),
-    });
+    this.changes.decBuffRound(checkedOnly);
   }
 
   /**
@@ -875,20 +735,9 @@ export class RemoteControllerComponent {
     this.remoteDecBuffRound(false);
   }
 
-  /**
-   * Clears the buffs that have run out on the characters in the selected tab and announces which
-   * characters it touched.
-   *
-   * With `checkedOnly` only ticked characters are affected. Nothing happens without a chat tab or
-   * without any character to act on.
-   */
+  /** Clears the buffs that have run out on the characters in the selected tab, and says which it touched. */
   remoteBuffDeleteZeroRound(checkedOnly: boolean) {
-    if (!this.chatTab()) return;
-    const targets = deleteZeroRoundBuffs(this.getTargetCharacters(checkedOnly));
-    if (!targets) return;
-    this.announce(this.t('feature.controller.remote.deleteZeroBuffMessage', { targets }), {
-      portraitIndex: this.controllerInputComponent().portraitIndex(),
-    });
+    this.changes.deleteZeroRoundBuffs(checkedOnly);
   }
 
   /** Clears the run-out buffs on the ticked characters, from the button for selected targets. */
@@ -901,81 +750,9 @@ export class RemoteControllerComponent {
     this.remoteBuffDeleteZeroRound(false);
   }
 
-  /**
-   * Adds the panel's amount to the chosen part of the chosen item on every ticked character, and
-   * announces the result in the chat.
-   *
-   * The recovery limit options stop a value at its maximum or minimum. An error is shown instead
-   * when no item is chosen or when no ticked character carries it.
-   */
+  /** Adds the panel's amount to the chosen part of the chosen item on every ticked character, and says so. */
   remoteChangeValue() {
-    const gameCharacters = this.getTargetCharacters(true);
-    const chosen = this.remoteControllerSelect();
-    if (chosen.name === '') {
-      this.errorMessageController = this.t('feature.controller.remote.noChangeTarget');
-      return;
-    }
-    const take = this.takeBattle(gameCharacters);
-    const fallen = watchFalls(gameCharacters);
-    const parts: string[] = [];
-    const shownParts: string[] = [];
-    const name = chosen.name;
-    const nowOrMax = chosen.nowOrMax;
-    const addValue = this.remoteNumber;
-    for (const object of gameCharacters) {
-      const report = object.status.changeValue(
-        name,
-        nowOrMax,
-        addValue,
-        this.recoveryLimitFlagMin,
-        this.recoveryLimitFlag
-      );
-      parts.push(report);
-      shownParts.push(shownChangeDetail(object, report, name, nowOrMax));
-    }
-    const text = parts.join('');
-    if (text !== '') {
-      const sign = this.remoteNumber < 0 ? '' : '+';
-      const messageOf = (detail: string) =>
-        this.t('feature.controller.remote.changeValueMessage', {
-          name: chosen.dispName,
-          sign,
-          value: this.remoteNumber,
-          detail,
-        });
-      const shown = shownParts.join('');
-      const said = this.announce(messageOf(shown), {
-        portraitIndex: this.controllerInputComponent().portraitIndex(),
-        color: this.controllerInputComponent().selectChatColor,
-      });
-      if (said && shown !== text) {
-        const kept = gameCharacters.filter((piece, index) => parts[index] !== shownParts[index]);
-        this.tellThoseWhoMaySee(said, messageOf(text), kept);
-      }
-      if (take) this.battle.finish(take);
-      const brought = fallen();
-      if (brought.length > 0) {
-        emitPiecesDefeated({
-          messageIdentifier: said?.identifier ?? '',
-          tabIdentifier: said?.tabIdentifier ?? '',
-          pieces: brought,
-        });
-      }
-      this.errorMessageController = '';
-    } else {
-      this.errorMessageController = this.t('feature.controller.remote.noTargetCharacter');
-    }
-  }
-
-  /**
-   * The targets read before a change is made to them, for the battle stage, while changes are
-   * played there and there is a character to strike them. Null otherwise.
-   */
-  private takeBattle(targets: readonly GameCharacter[]): BattleTake | null {
-    const attacker = this.character();
-    if (!this.battleOnChange() || !attacker || !this.rolePermission.canEditTabletop()) return null;
-    const defenders = targets.filter((target) => target !== attacker);
-    return defenders.length > 0 ? this.battle.take({ attacker, defenders }) : null;
+    this.changes.changeValue();
   }
 
   /** Opens a character's buff panel at the pointer, from the buff edit button on its row. */

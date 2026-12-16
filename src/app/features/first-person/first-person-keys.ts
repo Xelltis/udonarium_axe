@@ -7,7 +7,8 @@ import {
 export type FirstPersonCommand =
   | { kind: 'move'; move: FirstPersonMove }
   | { kind: 'turn'; turn: 1 | -1 }
-  | { kind: 'door' }
+  | { kind: 'examine' }
+  | { kind: 'pressSwitch' }
   | { kind: 'torch' }
   | { kind: 'exit' }
   | { kind: 'target' }
@@ -69,7 +70,8 @@ export function firstPersonKeyDown(code: string, context: FirstPersonKeyContext)
   if (turn) return { kind: 'turn', turn };
   if (code === 'KeyT') return context.shift ? { kind: 'clearTargets' } : { kind: 'target' };
   if (code === 'Enter' || code === 'NumpadEnter') return context.picking ? { kind: 'castPicks' } : null;
-  if (code === 'Space') return { kind: 'door' };
+  if (code === 'Space') return { kind: 'examine' };
+  if (code === 'KeyR') return { kind: 'pressSwitch' };
   if (code === 'KeyF') return { kind: 'torch' };
   if (code === 'Escape') {
     if (context.looking) return { kind: 'endLook' };

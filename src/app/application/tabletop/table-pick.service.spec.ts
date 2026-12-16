@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
@@ -70,6 +71,17 @@ describe('TablePickService', () => {
     return terrain;
   }
 
+  /** Ground standing as high everywhere on the board, in cells, read sample by sample. */
+  function raisedGround(height: number) {
+    return {
+      isFlat: false,
+      sampleAt: vi.fn((_i: number, _j: number) => height),
+      paintAt: () => null,
+      heightAt: () => height,
+      extent: { i0: 0, j0: 0, i1: 40, j1: 40 },
+    } satisfies GroundSurface;
+  }
+
   /** Where the middle of a cell's top is drawn on the page. */
   function onPage(col: number, row: number, z: number): { x: number; y: number } {
     return pageOfTablePoint(camera.sceneMatrix()!, (col + 0.5) * GRID, (row + 0.5) * GRID, z);
@@ -134,6 +146,37 @@ describe('TablePickService', () => {
     expect(service.pickAt(top.x, top.y)?.target.id).toBe(block.identifier);
   });
 
+  it('measures the ground under a block once, however often its target is asked for, while the ground stays as it is', async () => {
+    blockAt(5, 5);
+    await settled();
+    const raised = raisedGround(1);
+    vi.spyOn(TestBed.inject(StandingGroundService), 'surface').mockReturnValue(raised);
+
+    service.targets();
+    expect(raised.sampleAt).toHaveBeenCalled();
+    raised.sampleAt.mockClear();
+    service.targets();
+    service.targets();
+
+    expect(raised.sampleAt).not.toHaveBeenCalled();
+  });
+
+  it('lifts a block as the ground under it is raised, and keeps its target on other ground as high', async () => {
+    const block = blockAt(5, 5);
+    await settled();
+    const surface = vi.spyOn(TestBed.inject(StandingGroundService), 'surface');
+    surface.mockReturnValue(raisedGround(1));
+    const first = service.targets()[0];
+
+    surface.mockReturnValue(raisedGround(1));
+    expect(service.targets()[0]).toBe(first);
+
+    surface.mockReturnValue(raisedGround(3));
+    expect(service.targets()[0]).not.toBe(first);
+    const top = onPage(5, 5, 5 * GRID);
+    expect(service.pickAt(top.x, top.y)?.target.id).toBe(block.identifier);
+  });
+
   it('leaves out a block the fog lies over entirely', async () => {
     const block = blockAt(5, 5);
     await settled();
@@ -142,6 +185,44 @@ describe('TablePickService', () => {
     const top = onPage(5, 5, 2 * GRID);
     expect(service.pickAt(top.x, top.y)).toBeNull();
     expect(block.identifier).toBeTruthy();
+  });
+
+  describe('a block the master put out of sight, drawn faint where it stood', () => {
+    beforeEach(() => {
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+    });
+
+    async function concealed(block: Terrain): Promise<Terrain> {
+      TestBed.inject(ConcealmentService).conceal(block);
+      await settled();
+      return block;
+    }
+
+    it('takes a press of the table alone, and not what anything else asks of the table', async () => {
+      const block = await concealed(blockAt(5, 5));
+      const top = onPage(5, 5, 2 * GRID);
+
+      expect(service.pickAt(top.x, top.y)).toBeNull();
+      expect(service.pressedAt(top.x, top.y)).toBeNull();
+      expect(service.pressedOrFaintAt(top.x, top.y)?.target.id).toBe(block.identifier);
+    });
+
+    it('gives way to a block on the table standing in front of it', async () => {
+      const near = blockAt(5, 6, 6);
+      const far = await concealed(blockAt(5, 5, 1));
+      const hidden = onPage(5, 5, GRID);
+
+      expect(service.faintAt(hidden.x, hidden.y)?.target.id).toBe(far.identifier);
+      expect(service.pressedOrFaintAt(hidden.x, hidden.y)?.target.id).toBe(near.identifier);
+    });
+
+    it('takes no press from a player it is not drawn for', async () => {
+      await concealed(blockAt(5, 5));
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const top = onPage(5, 5, 2 * GRID);
+
+      expect(service.pressedOrFaintAt(top.x, top.y)).toBeNull();
+    });
   });
 
   it('has nothing to say before the table has a camera', () => {

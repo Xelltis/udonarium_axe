@@ -122,7 +122,7 @@ export class AgentKindTools {
     const fields = this.fieldsToPut(kind, given);
     const made = GameObject.batch(() => making.make(options) as Thing);
     const refused = fields
-      .map(({ field, value }) => field.refuse?.(made, value) ?? null)
+      .map(({ field, value }) => field.refuse?.(made, value, given) ?? null)
       .find((reason) => reason !== null);
     const takeBack = () => {
       if (making.unmake) making.unmake(made);
@@ -169,7 +169,7 @@ export class AgentKindTools {
     const thing = this.changeable(kind, id);
     const fields = this.fieldsToPut(kind, given);
     const refused = fields
-      .map(({ field, value }) => field.refuse?.(thing, value) ?? null)
+      .map(({ field, value }) => field.refuse?.(thing, value, given) ?? null)
       .find((reason) => reason !== null);
     if (refused) throw new AgentToolError('not_allowed', refused);
     const failed = this.putAll(thing, fields);

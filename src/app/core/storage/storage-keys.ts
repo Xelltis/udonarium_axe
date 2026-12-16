@@ -70,6 +70,7 @@ export const STORAGE_KEYS = {
   recentStamps: 'ui-stamp-recent',
   renderLite: 'ui-render-lite',
   replayPreference: 'axe-replay-preference',
+  replayVoiceMix: 'axe.replay-voice-mix',
   roomSnapshotStopped: 'room-snapshot-stopped',
   serverLogin: 'udonarium-axe.server-login',
   sheetFolded: 'ui-sheet-folded',
@@ -97,6 +98,7 @@ export const STORAGE_KEYS = {
   viewGather: 'ui-view-gather',
   viewMode: 'ui-view-mode',
   visualNovelSettings: 'vn-settings',
+  voiceCall: 'axe.voice-call',
   widgetLayout: 'ui-widget-layout',
   widgets: 'ui-widgets',
 } as const;

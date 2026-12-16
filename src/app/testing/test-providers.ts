@@ -1,3 +1,4 @@
+import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { MODEL_VIEWER_LOADER } from '@axe/application/media/model-viewer-loader';
 import { CLASS_SINGLETON_PROVIDERS } from '@axe/composition/class-provider';
 import { CHAT_EDITOR_LOADER } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -14,11 +15,13 @@ class StubCutInWindow {}
  * all it brings could outlast a spec, or time out on a busy worker and fail every cut-in spec. The
  * chat input's editor never arrives either, so lines are typed into the plain box, as the specs
  * expect; drawing the editor needs measurements happy-dom does not make, so it is tried end to end.
- * What draws 3D models on their own never loads either, as happy-dom has nothing to draw them on.
+ * What draws 3D models on their own never loads either, as happy-dom has nothing to draw them on, and
+ * neither does the small stage an effect is previewed on. A spec that plays on one gives its own.
  */
 export const TEST_PROVIDERS = [
   ...CLASS_SINGLETON_PROVIDERS,
   { provide: CUT_IN_WINDOW_LOADER, useValue: () => Promise.resolve(StubCutInWindow as unknown as CutInWindowType) },
   { provide: CHAT_EDITOR_LOADER, useValue: () => Promise.resolve(null) },
   { provide: MODEL_VIEWER_LOADER, useValue: () => Promise.resolve(null) },
+  { provide: EFFECT_STAGE_LOADER, useValue: () => Promise.resolve(null) },
 ];

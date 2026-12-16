@@ -99,16 +99,21 @@ export function elementsReferredTo(root: DataElement, reference: string, aliases
   return element ? [element] : [];
 }
 
-/** The item a reference is read from on a sheet: the first of {@link elementsReferredTo}, or null. */
+/**
+ * The item a reference is read from on a sheet: the first of {@link elementsReferredTo}, or null.
+ * Each name, or each candidate of an alias, is looked for with `find`, which finds it below the root
+ * as `DataElement.findElementByReference` does.
+ */
 export function elementReferredTo(
   root: DataElement,
   reference: string,
-  aliases: ElementAliasTable
+  aliases: ElementAliasTable,
+  find: (reference: string) => DataElement | null = (each) => DataElement.findElementByReference(root, each)
 ): DataElement | null {
   const alias = aliasNamed(aliases, reference);
-  if (!alias) return DataElement.findElementByReference(root, reference);
+  if (!alias) return find(reference);
   for (const candidate of alias.candidates) {
-    const element = DataElement.findElementByReference(root, candidate);
+    const element = find(candidate);
     if (element) return element;
   }
   return null;

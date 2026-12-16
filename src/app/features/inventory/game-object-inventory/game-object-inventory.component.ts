@@ -15,6 +15,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
+import { ShownPictureService } from '@axe/application/character/shown-picture.service';
 import { StealthService } from '@axe/application/character/stealth.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -65,7 +66,7 @@ import { PERSONAL_INVENTORY_TAB } from '@axe/features/inventory/game-object-inve
 import { InventoryMultiSelect } from '@axe/features/inventory/game-object-inventory/inventory-multi-select';
 import { InventoryObjectDrag } from '@axe/features/inventory/game-object-inventory/inventory-object-drag';
 import { InventoryRows, isHiddenFromInventory } from '@axe/features/inventory/game-object-inventory/inventory-rows';
-import { InventoryTableColumn } from '@axe/features/inventory/game-object-inventory/inventory-table';
+import { gapCellsOf, InventoryTableColumn } from '@axe/features/inventory/game-object-inventory/inventory-table';
 import { InventoryTableView } from '@axe/features/inventory/game-object-inventory/inventory-table-view';
 import { InventoryTurns } from '@axe/features/inventory/game-object-inventory/inventory-turns';
 import { InventoryFilterService } from '@axe/features/inventory/inventory-filter.service';
@@ -83,7 +84,11 @@ import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-act
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { AutoFocusDirective } from '@axe/ui/directives/auto-focus.directive';
+import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { NearRowDirective } from '@axe/ui/near-rows/near-row.directive';
+import { NearRowDrawnDirective } from '@axe/ui/near-rows/near-row-drawn.directive';
+import { NearRows } from '@axe/ui/near-rows/near-rows';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -137,7 +142,11 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
     InventoryRoundViewComponent,
     UiEmptyStateComponent,
     UiEmptyActionComponent,
+    NearRowDirective,
+    NearRowDrawnDirective,
   ],
+  // Ctrl+F puts the caret in the list's search, as the browser's find cannot see the rows not drawn.
+  hostDirectives: [FindKeysDirective],
   // A window apiece, so a second inventory can be narrowed and read its own way. What the room
   // decided - the order, the display items - still comes from the one place it is written down.
   providers: [InventoryFilterService, InventoryViewPreferenceService],
@@ -225,8 +234,42 @@ export class GameObjectInventoryComponent {
   private readonly npcDrag = inject(NpcDragService);
   private readonly pieceGhost = inject(PieceDragGhostService);
   private readonly stealth = inject(StealthService);
+  private readonly shownPictures = inject(ShownPictureService);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+
+  /**
+   * Which rows of the list are drawn: those in sight at once, the rest a few at a time as the page
+   * is idle. The guesses are the heights rows stand at before any is drawn: a rich row, one folded
+   * down, and a row of the table.
+   */
+  protected readonly nearRows = new NearRows(this.injector, { guesses: { open: 48, folded: 40, table: 23 } });
+
+  /** How the list is laid out, as the rows are drawn anew in each way. */
+  private readonly listShape = computed(() => {
+    if (this.isTableView()) return this.tableSideBands() ? 'table-bands' : 'table';
+    if (this.folders.showTree()) return 'tree';
+    return this.sideBands() ? 'bands' : 'flat';
+  });
+
+  /**
+   * The key a row is drawn under: its piece in the way the list is laid out, so a list laid out
+   * another way draws the rows in sight first again rather than every row it held at once.
+   */
+  protected nearKeyOf(object: TabletopObject): string {
+    return `${this.listShape()}\n${object.identifier}`;
+  }
+
+  /**
+   * Where the picture a row shows is read from: for a character, the picture it shows on the table,
+   * looked for through its sheet once each time it changes rather than each time the row is drawn.
+   */
+  pictureUrlOf(object: TabletopObject): string {
+    return object instanceof GameCharacter ? this.shownPictures.urlOf(object) : object.imageFile.url;
+  }
+
+  /** The cells of the gap standing in for a row of the table that is not drawn. */
+  protected readonly gapCellsOf = gapCellsOf;
   private readonly t = inject(TRANSLATE_FN);
   private readonly confirm = inject(ConfirmService);
 
@@ -276,6 +319,7 @@ export class GameObjectInventoryComponent {
   });
 
   constructor() {
+    inject(FindKeysDirective).find.subscribe(() => this.openFind());
     effect(() => {
       if (this.viewPreference.foldsOnOpen()) this.folders.foldOnOpen();
     });
@@ -355,6 +399,7 @@ export class GameObjectInventoryComponent {
   /** Empties the inventory search. */
   clearSearch(): void {
     this.filter.clearSearch();
+    this.findOpened.set(false);
   }
 
   /**
@@ -369,6 +414,37 @@ export class GameObjectInventoryComponent {
 
   /** Whether a search box stands above the list, which the reader turns on in the display settings. */
   readonly showsSearchBar = this.viewPreference.searchBar;
+
+  /** Whether Ctrl+F brought the search box up while the display settings put it away. */
+  private readonly findOpened = signal(false);
+
+  /** Whether the search box stands above the list: as the display settings say, or brought up by Ctrl+F. */
+  readonly searchBarShown = computed(() => this.showsSearchBar() || this.findOpened());
+
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+
+  /**
+   * Puts the caret in the search box with what is typed picked out, for Ctrl+F over the list. A
+   * box the display settings put away stands while it is in use and goes once it is left empty.
+   */
+  openFind(): void {
+    const focus = () => {
+      const input = this.searchInput()?.nativeElement;
+      input?.focus();
+      input?.select();
+    };
+    if (this.searchInput()) {
+      focus();
+      return;
+    }
+    this.findOpened.set(true);
+    afterNextRender(focus, { injector: this.injector });
+  }
+
+  /** Puts a search box brought up by Ctrl+F away again once it is left empty. */
+  leaveFind(): void {
+    if (!this.hasQuery()) this.findOpened.set(false);
+  }
 
   /**
    * The thin gauges of every folded row, by piece, worked out again only as the pieces or their
@@ -808,12 +884,11 @@ export class GameObjectInventoryComponent {
 
   /**
    * The data elements shown on a character's row, in display item order, with null where the sheet
-   * has no such item.
+   * has no such item. Found for that character alone, so a list drawing a few rows of a long cast
+   * does not lay out the rest.
    */
   getInventoryTags(gameObject: TabletopObject): (DataElement | null)[] {
-    return (
-      this.getInventory(this.tabOfLocation(gameObject.location.name)).dataElementMap.get(gameObject.identifier) ?? []
-    );
+    return this.getInventory(this.tabOfLocation(gameObject.location.name)).dataElementsOf(gameObject) ?? [];
   }
 
   /**

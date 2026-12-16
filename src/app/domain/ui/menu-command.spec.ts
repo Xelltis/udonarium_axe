@@ -146,6 +146,16 @@ describe('the table of what a menu can do', () => {
       expect(isAudienceOffered('playing', seatOf(PeerRole.Player, true, false))).toBe(true);
       expect(isAudienceOffered('boardEditor', seatOf(PeerRole.Player, true, false))).toBe(true);
     });
+
+    it('offers the voice call to every seat, watching or not, only in a room that carries it', () => {
+      const call = commandFor('voiceCall');
+
+      expect(isMenuCommandOffered(call, seatOf(PeerRole.GameMaster))).toBe(true);
+      expect(isMenuCommandOffered(call, seatOf(PeerRole.Guest))).toBe(true);
+      expect(isMenuCommandOffered(call, seatOf(PeerRole.GameMaster, true, true, false))).toBe(false);
+      expect(isMenuCommandOffered(call, seatOf(PeerRole.Guest, false, false, false))).toBe(false);
+      expect(isAudienceOffered('anyone', seatOf(PeerRole.Guest, false, false, false))).toBe(true);
+    });
   });
 
   describe('where a command may be put', () => {

@@ -1,0 +1,11 @@
+<span
+  class="bg-ui-accent-solid inline-flex items-center justify-center rounded-full leading-none font-bold text-white transition-shadow duration-100"
+  [class.ring-2]="speaking()"
+  [class.ring-ui-success]="speaking()"
+  [style.width.px]="size()"
+  [style.height.px]="size()"
+  [style.font-size.px]="size() * 0.46"
+  [attr.data-speaking]="speaking() ? '' : null"
+  aria-hidden="true"
+  >{{ letter() }}</span
+>

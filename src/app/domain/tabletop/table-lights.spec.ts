@@ -1,9 +1,10 @@
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
-import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
+import { lightSourcesOn, standsOnNoTable } from '@axe/domain/tabletop/table-lights';
 
 describe('lightSourcesOn()', () => {
   const made: { destroy: () => void }[] = [];
@@ -67,6 +68,17 @@ describe('lightSourcesOn()', () => {
     expect(lightSourcesOn(here)).toEqual([]);
   });
 
+  it('shows on no table a light the master put into its table’s stash', () => {
+    const here = table('table-here');
+    const stash = new BoardStash('stash-here');
+    stash.initialize();
+    here.appendChild(stash);
+    stash.appendChild(light('light-put-away'));
+
+    expect(lightSourcesOn(here)).toEqual([]);
+    expect(lightSourcesOn(null)).toEqual([]);
+  });
+
   describe('a light following a piece', () => {
     function piece(place: string): GameCharacter {
       const created = new GameCharacter();
@@ -96,5 +108,27 @@ describe('lightSourcesOn()', () => {
 
       expect(lightSourcesOn(here)).toEqual([left]);
     });
+  });
+});
+
+describe('standsOnNoTable()', () => {
+  afterEach(() => {
+    for (const table of ObjectStore.instance.getObjects(GameTable)) table.destroy();
+    for (const light of ObjectStore.instance.getObjects(LightSource)) light.destroy();
+  });
+
+  it('holds for a light under no table, and not for one under a table or in its stash', () => {
+    const table = new GameTable('table-here');
+    table.initialize();
+    const stash = new BoardStash('stash-here');
+    stash.initialize();
+    table.appendChild(stash);
+    const loose = LightSource.create('浮いた光');
+    const standing = LightSource.create('燭台');
+    table.appendChild(standing);
+    const putAway = LightSource.create('隠し灯');
+    stash.appendChild(putAway);
+
+    expect([loose, standing, putAway].map(standsOnNoTable)).toEqual([true, false, false]);
   });
 });

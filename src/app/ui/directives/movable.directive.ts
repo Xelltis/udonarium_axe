@@ -13,7 +13,6 @@ import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerCoordinate, PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeEvent, ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
@@ -25,23 +24,13 @@ import { SelectionSignalService } from '@axe/application/ui/selection-signal.ser
 import { PieceFootprint, TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { perfCounters, perfTimed } from '@axe/core/util/perf-counters';
 import { SYNC_WRITE_DELAY_MS } from '@axe/core/util/sync-write-delay';
-import { GameCharacter } from '@axe/domain/character/game-character';
-import { ALTITUDE_STEP_CELLS, steppedAltitude } from '@axe/domain/tabletop/altitude-step';
-import {
-  ContactFootprint,
-  contactRestLevels,
-  ContactRider,
-  findContactSupport,
-  findContactSupportZ,
-  nextContactLevel,
-} from '@axe/domain/tabletop/contact-support';
 import { GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { gridSnapPosition } from '@axe/domain/tabletop/grid-snap';
-import { clearRunAlong, MoveBlock } from '@axe/domain/tabletop/move/blocked-path';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { boardSurfaceOf, surfaceKeyOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { boardSurfaceOf, surfaceKeyOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { InputHandler, isTouchPress } from '@axe/ui/directives/input-handler';
+import { MovableFooting } from '@axe/ui/directives/movable-footing';
 import {
   applyPointerEvents,
   collectCollidableElements,
@@ -62,17 +51,8 @@ import {
   MovableInteractionContext,
   takePress,
 } from '@axe/ui/directives/movable-interaction';
-import {
-  buildClimbBlocks,
-  buildContactProbe,
-  climbSpread,
-  contactRiderOf,
-  ProbeTable,
-} from '@axe/ui/directives/piece-contact-probe';
 import { beamRestUnder, placeOnFace } from '@axe/ui/directives/surface-switch';
 
-/** How far short of a sheer face a piece is put down, so whole pixels keep it on the outside. */
-const BLOCK_GAP_PX = 1;
 const GRID_PX = 50;
 /** How finely a piece's height off its surface is kept, in pixels. */
 const POS_Z_STEP = 1 / 8;
@@ -132,10 +112,16 @@ export class MovableDirective implements MovableInteractionContext {
   private readonly destroyRef = inject(DestroyRef);
 
   private registeredOverlapId: string | null = null;
-  private contactProbe: ContactFootprint[] | null = null;
-  private climbBlocks: MoveBlock[] | null = null;
-  private dragReachZ: number | null = null;
-  private dragRestingOn: string | undefined = undefined;
+  /** Where the piece in hand stands and how high, and what it may not walk over. */
+  private readonly footing = new MovableFooting({
+    overlap: this.tabletopOverlap,
+    rolePermission: this.rolePermission,
+    heldPiece: this.heldPiece,
+    place: this,
+    floorOnly: () => this.floorOnly,
+    gridSize: () => this.tableGridSize(),
+    gridType: () => this.tableSelecter.viewTable?.gridType ?? GridType.SQUARE,
+  });
 
   private static layerHash: { [layerName: string]: MovableLayerItem[] } = {};
 
@@ -390,23 +376,7 @@ export class MovableDirective implements MovableInteractionContext {
    * level found is remembered, so turning the wheel steps up or down from there.
    */
   contactSupportZ(centerX: number, centerY: number): number {
-    if (this.floorOnly) return 0;
-    if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
-    const self = this.tabletopObject;
-    if (!self) return findContactSupportZ(this.contactProbe, centerX, centerY);
-    const rider = this.contactRider(self);
-    const support = findContactSupport(this.contactProbe, centerX, centerY, rider);
-    this.dragReachZ = support.z;
-    this.dragRestingOn = support.on;
-    return GravityService.restingPosZ(self, support.z, rider.altitudePx);
-  }
-
-  private contactRider(self: TabletopObject): ContactRider {
-    return contactRiderOf(self, this.tableGridSize(), {
-      posZ: this.posZ,
-      reachZ: this.dragReachZ,
-      restingOn: this.dragRestingOn,
-    });
+    return this.footing.supportZ(centerX, centerY);
   }
 
   private readonly onWheelWhileGrabbed = (e: WheelEvent) => this.liftByWheel(e);
@@ -420,133 +390,25 @@ export class MovableDirective implements MovableInteractionContext {
     const self = this.tabletopObject;
     const spin = wheelSpin(e);
     if (!self || spin === 0) return;
-    if (e.shiftKey && this.sendAloft(self, spin < 0)) return;
-    if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
-    const rider = this.contactRider(self);
-    const center = this.coordinateService.convertToFace(dragPointer2d(this), this.currentSurface());
-    const levels = contactRestLevels(this.contactProbe, center.x, center.y, rider);
-    const next = nextContactLevel(levels, rider.restingZ, spin < 0);
-    if (next === null) return;
-
-    // Lifted off by hand, so it is no longer following the surface it was resting on.
-    this.dragReachZ = next;
-    this.dragRestingOn = undefined;
+    if (e.shiftKey && this.footing.sendAloft(self, spin < 0)) return;
+    const center = () => this.coordinateService.convertToFace(dragPointer2d(this), this.currentSurface());
+    if (!this.footing.stepLevel(self, center, spin < 0)) return;
     this.onInputMoveNow(e);
   }
 
-  /**
-   * Holding a piece off the ground, rather than putting it down on what is under it.
-   *
-   * The wheel alone walks whatever the piece can stand on, which is what a table wants of it
-   * nearly always. Held with it, the wheel leaves the ground behind: the height goes into the
-   * piece's own altitude, which is the only height a piece keeps - what it is standing on is
-   * gravity's to write, and gravity would put a floating piece straight back down.
-   */
-  private sendAloft(self: TabletopObject, isUp: boolean): boolean {
-    if (surfaceOf(self) !== 'floor') return false;
-
-    const next = steppedAltitude(self.altitude, isUp, ALTITUDE_STEP_CELLS);
-    if (next !== self.altitude) {
-      self.altitude = next;
-      self.update();
-    }
-    this.showHeldPiece(next);
-    return true;
-  }
-
-  private showHeldPiece(altitude: number): void {
-    const self = this.tabletopObject;
-    if (!self) return;
-    this.heldPiece.take({
-      identifier: self.identifier,
-      x: this.posX,
-      y: this.posY,
-      widthPx: this.width,
-      heightPx: this.height,
-      altitude,
-      gridSize: this.tableGridSize(),
-      liftable: surfaceOf(self) === 'floor',
-    });
-  }
-
-  private followWithHeldPiece(): void {
-    const self = this.tabletopObject;
-    if (!self || this.heldPiece.held()?.identifier !== self.identifier) return;
-    this.showHeldPiece(self.altitude);
-  }
-
-  /**
-   * What is in hand, said for as long as it is in hand.
-   *
-   * A drag can be turned into more than a drag, and the turns it takes are worth hearing
-   * about while the piece is held and worth nothing afterwards. Said from the moment the
-   * piece is picked up rather than once the wheel has already been turned, since somebody
-   * who does not know the wheel does anything never turns it.
-   */
-  private takeUpPiece(): void {
-    const self = this.tabletopObject;
-    if (!self) return;
-    this.showHeldPiece(self.altitude);
-  }
-
-  private buildContactProbe(): ContactFootprint[] {
-    const self = this.tabletopObject;
-    if (!self) return [];
-    return buildContactProbe(self, this.tabletopOverlap.entries(), this.probeTable(), this.walksTheTable());
-  }
-
-  /** The table the piece is dragged over, as the probe asks of it. */
-  private probeTable(): ProbeTable {
-    return { gridSize: this.tableGridSize(), gridType: this.tableSelecter.viewTable?.gridType ?? GridType.SQUARE };
-  }
-
+  /** Forgets what the piece could stand on and walk onto, until the next drag. */
   private clearContactProbe() {
-    this.contactProbe = null;
-    this.climbBlocks = null;
-    this.dragReachZ = null;
-    this.dragRestingOn = undefined;
+    this.footing.forget();
   }
 
-  /**
-   * Whether the piece in hand is held to what the terrain will let it walk over.
-   *
-   * The rule is about walking a piece around the table, so it is asked of characters alone:
-   * terrain is being built rather than moved. The master is building either way.
-   */
+  /** Whether the piece in hand is held to what the terrain will let it walk over. */
   private walksTheTable(): boolean {
-    return this.tabletopObject instanceof GameCharacter && !this.rolePermission.isGameMaster();
-  }
-
-  /** The ground the piece in hand may not walk onto. */
-  private buildClimbBlocks(): MoveBlock[] {
-    const self = this.tabletopObject;
-    if (!self) return [];
-    const gridSize = this.tableGridSize();
-    return buildClimbBlocks(
-      self,
-      this.tabletopOverlap.entries(),
-      gridSize,
-      climbSpread(this.width, this.height, gridSize)
-    );
+    return this.footing.walksTheTable();
   }
 
   /** Holds the piece at the near face of anything it may not walk over. */
   private holdAtBlocks(fromX: number, fromY: number): void {
-    if (this.posX === fromX && this.posY === fromY) return;
-    if (this.climbBlocks === null) this.climbBlocks = this.buildClimbBlocks();
-    if (this.climbBlocks.length < 1) return;
-    const middleX = this.width / 2;
-    const middleY = this.height / 2;
-    const run = clearRunAlong(
-      { x: fromX + middleX, y: fromY + middleY },
-      { x: this.posX + middleX, y: this.posY + middleY },
-      this.climbBlocks,
-      BLOCK_GAP_PX
-    );
-    if (run >= 1) return;
-    this.posX = fromX + (this.posX - fromX) * run;
-    this.posY = fromY + (this.posY - fromY) * run;
-    this.posZ = this.contactSupportZ(this.posX + middleX, this.posY + middleY);
+    this.footing.holdAtBlocks(fromX, fromY);
   }
 
   /**
@@ -657,7 +519,7 @@ export class MovableDirective implements MovableInteractionContext {
     if (this._multiAdapter) this.multiMovableService.beginDrag(this._multiAdapter);
     if (!this.floorOnly) {
       window.addEventListener('wheel', this.onWheelWhileGrabbed, { capture: true, passive: false });
-      this.takeUpPiece();
+      this.footing.takeUp();
     }
     handleInputStart(this, e);
     this.takenUpFrom = this.input?.isGrabbing ? { x: this.posX, y: this.posY, z: this.posZ } : null;
@@ -678,7 +540,7 @@ export class MovableDirective implements MovableInteractionContext {
   private onInputMoveNow(e: MouseEvent | TouchEvent) {
     if (this.letGoOfUnhandled()) return;
     this.moveWhileHeld(e);
-    this.followWithHeldPiece();
+    this.footing.followHeld();
   }
 
   private moveWhileHeld(e: MouseEvent | TouchEvent) {

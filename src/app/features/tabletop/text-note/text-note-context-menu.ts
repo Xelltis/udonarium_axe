@@ -37,10 +37,11 @@ export interface TextNoteMenuCallbacks {
 /**
  * The text note's right-click menu, both as a flat list and grouped for the radial menu.
  *
- * It offers editing, altitude, standing the note up or laying it down, disclosure, lock, copy and
- * delete, with any entries for moving it to another surface last. A copy is placed one cell down
- * and to the right, on top of the others. The first table's tutorial note also offers, after delete,
- * to put the tutorial away, leaving the sample pieces or leaving a blank table.
+ * It offers editing, altitude, standing the note up or laying it down, disclosure, the entries for
+ * its switches, lock, copy and delete, with any entries for moving it to another surface last. A
+ * copy is placed one cell down and to the right, on top of the others. The first table's tutorial
+ * note also offers, after delete, to put the tutorial away, leaving the sample pieces or leaving a
+ * blank table.
  */
 export function buildTextNoteContextMenuModel(
   textNote: TextNote,
@@ -48,7 +49,8 @@ export function buildTextNoteContextMenuModel(
   inventoryService: GameObjectInventoryService,
   callbacks: TextNoteMenuCallbacks,
   t: TranslateFn,
-  surfaceEntries: ContextMenuAction[] = []
+  surfaceEntries: ContextMenuAction[] = [],
+  switchEntries: ContextMenuAction[] = []
 ): TextNoteContextMenuModel {
   const editAction: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.textNoteEdit'),
@@ -98,6 +100,7 @@ export function buildTextNoteContextMenuModel(
       orientationAction,
       ...disclosureActions,
       ContextMenuSeparator,
+      ...(switchEntries.length > 0 ? [...switchEntries, ContextMenuSeparator] : []),
       lockAction,
       copyAction,
       deleteAction,
@@ -123,7 +126,7 @@ export function buildTextNoteContextMenuModel(
       {
         name: t('feature.textNote.contextMenu.radialObject'),
         icon: 'settings',
-        actions: [...surfaceEntries, lockAction, copyAction, deleteAction, ...tutorialActions],
+        actions: [...surfaceEntries, ...switchEntries, lockAction, copyAction, deleteAction, ...tutorialActions],
       },
     ],
   };

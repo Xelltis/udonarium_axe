@@ -51,12 +51,13 @@ export class EffectFieldService {
   readonly shownFields = computed<EffectField[]>(() => this.fields().filter((field) => this.isShown(field)));
 
   /**
-   * Whether this seat is shown an effect left standing: not one on ground nobody has walked to yet while
-   * the fog is on, as a lamp or a note there is not, since where it burns would show what the fog hides.
-   * Everywhere for the game master.
+   * Whether this seat is shown an effect left standing: one standing on the table, so not one the master
+   * put out of sight, and not one on ground nobody has walked to yet while the fog is on, as a lamp or a
+   * note there is not, since where it burns would show what the fog hides. The fog hides none from the
+   * game master.
    */
   isShown(field: EffectField): boolean {
-    return !this.vision.isPieceHiddenByFog(field, cellsAcross(field));
+    return field.isVisibleOnTable && !this.vision.isPieceHiddenByFog(field, cellsAcross(field));
   }
 
   constructor() {

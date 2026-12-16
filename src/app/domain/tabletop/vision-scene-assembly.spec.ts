@@ -62,6 +62,15 @@ describe('vision scene assembly', () => {
 
       expect(characterSceneKey(character)).not.toBe(before);
     });
+
+    it('reads the picture of the piece through what it is handed, as the scene does', () => {
+      const character = standing('c', 100, 100);
+
+      expect(characterSceneKey(character, () => 'blob:dragon')).not.toBe(
+        characterSceneKey(character, () => 'blob:wyvern')
+      );
+      expect(characterSceneKey(character, () => '')).toBe(characterSceneKey(character));
+    });
   });
 
   it('walls the table with the perimeter and only the walls that are shown', () => {
@@ -247,6 +256,14 @@ describe('vision scene assembly', () => {
     point.castsShadow = true;
 
     expect(collectShadowCasters([point], 50)).toEqual([]);
+  });
+
+  it('cuts a shadow from the picture of the piece read through what it is handed', () => {
+    const caster = standing('Caster', 100, 100);
+    caster.castsShadow = true;
+
+    expect(collectShadowCasters([caster], 50)[0].imageUrl).toBe('');
+    expect(collectShadowCasters([caster], 50, () => 'blob:dragon')[0].imageUrl).toBe('blob:dragon');
   });
 
   it('gives every visible floor character eyes at its centre', () => {

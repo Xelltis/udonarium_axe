@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_VISION_CELLS_MISS, PERF_VISION_SCENE, perfCounters } from '@axe/core/util/perf-counters';
@@ -71,6 +72,23 @@ describe('VisionService', () => {
     perfCounters.clear();
     vi.clearAllMocks();
   });
+
+  /** Tells the service of a change, as the room does, and lets its throttle run out. */
+  async function announce(aliasName: string, identifier: string): Promise<void> {
+    objectChanged$.emit({ aliasName, identifier, isSendFromSelf: true });
+    await vi.advanceTimersByTimeAsync(GEOMETRY_THROTTLE);
+  }
+
+  /**
+   * Everything the setup itself stirred up, so only what a test does is measured. Reading a
+   * terrain writes the values nobody has set yet, so the second round is what settles.
+   */
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 3; round++) {
+      await vi.advanceTimersByTimeAsync(GEOMETRY_THROTTLE);
+      service.scene();
+    }
+  }
 
   describe('a lamp standing on top of a block', () => {
     /** A block three cells tall, with a lamp on top of it and a player watching. */
@@ -356,22 +374,6 @@ describe('VisionService', () => {
   });
 
   describe('the walls it cuts from what stands on the table', () => {
-    async function announce(aliasName: string, identifier: string): Promise<void> {
-      objectChanged$.emit({ aliasName, identifier, isSendFromSelf: true });
-      await vi.advanceTimersByTimeAsync(GEOMETRY_THROTTLE);
-    }
-
-    /**
-     * Everything the setup itself stirred up, so only what a test does is measured. Reading a
-     * terrain writes the values nobody has set yet, so the second round is what settles.
-     */
-    async function settle(): Promise<void> {
-      for (let round = 0; round < 3; round++) {
-        await vi.advanceTimersByTimeAsync(GEOMETRY_THROTTLE);
-        service.scene();
-      }
-    }
-
     beforeEach(() => {
       vi.useFakeTimers();
       makeMyCursor('p1', PeerRole.Player);
@@ -414,6 +416,68 @@ describe('VisionService', () => {
 
       expect(service.scene()!.sightSegments).not.toBe(before);
       expect(service.scene()!.sightSegments).toEqual(before);
+    });
+  });
+
+  describe('the pictures of the pieces', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      makeMyCursor('p1', PeerRole.Player);
+      makeDarkTable();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      for (const identifier of ['dragon', 'wyvern']) ImageStorage.instance.delete(identifier);
+    });
+
+    function picture(identifier: string): string {
+      ImageStorage.instance.add({
+        identifier,
+        name: `${identifier}.png`,
+        type: 'image/png',
+        blob: null,
+        url: `blob:${identifier}`,
+        thumbnail: { type: '', blob: null, url: '' },
+      });
+      return identifier;
+    }
+
+    function shadowOf(character: GameCharacter): string | undefined {
+      return service.scene()!.shadowCasters.find((caster) => caster.ownerId === character.identifier)?.imageUrl;
+    }
+
+    it('looks through the sheet of a piece that has not changed no more, however often another moves', async () => {
+      const moving = GameCharacter.create('moving', 1, picture('dragon'));
+      const still = GameCharacter.create('still', 1, picture('wyvern'));
+      moving.castsShadow = true;
+      still.castsShadow = true;
+      await settle();
+      const looked = vi.spyOn(GameCharacter.prototype, 'shownImageIdentifier', 'get');
+
+      for (let step = 1; step <= 3; step++) {
+        moving.location.x = step * 50;
+        await announce('character', moving.identifier);
+        expect(shadowOf(moving)).toBe('blob:dragon');
+      }
+
+      expect(looked.mock.contexts).not.toContain(still);
+      expect(shadowOf(still)).toBe('blob:wyvern');
+    });
+
+    it('casts the shadow of the picture a piece has come to show once it is built again', async () => {
+      const character = GameCharacter.create('c', 1, picture('dragon'));
+      character.castsShadow = true;
+      picture('wyvern');
+      await settle();
+      expect(shadowOf(character)).toBe('blob:dragon');
+
+      character.imageDataElement!.getFirstElementByName('imageIdentifier')!.value = 'wyvern';
+      character.location.x = 50;
+      await announce('character', character.identifier);
+
+      expect(shadowOf(character)).toBe('blob:wyvern');
     });
   });
 
@@ -536,6 +600,46 @@ describe('VisionService', () => {
     enemy.location.x = 800;
     enemy.location.y = 800;
     expect(service.isTokenVisible(enemy)).toBe(true);
+  });
+
+  it('answers the game master without the scene, so a list of what they see does not follow it', () => {
+    makeMyCursor('gm', PeerRole.GameMaster);
+    makeDarkTable();
+    const enemy = GameCharacter.create('Enemy', 1, '');
+    enemy.owner = 'enemy';
+    const scene = vi.spyOn(service, 'scene');
+    onTestFinished(() => {
+      scene.mockRestore();
+    });
+
+    expect(service.isTokenVisible(enemy)).toBe(true);
+    expect(scene).not.toHaveBeenCalled();
+
+    makeMyCursor('p1', PeerRole.Player);
+    service.isTokenVisible(enemy);
+    expect(scene).toHaveBeenCalled();
+  });
+
+  it('answers a player at a table with neither dark nor fog without the scene', async () => {
+    makeMyCursor('p1', PeerRole.Player);
+    const table = makeDarkTable();
+    table.darknessEnabled = false;
+    const enemy = GameCharacter.create('Enemy', 1, '');
+    enemy.owner = 'enemy';
+    enemy.location.x = 800;
+    enemy.location.y = 800;
+    const scene = vi.spyOn(service, 'scene');
+    onTestFinished(() => {
+      scene.mockRestore();
+    });
+
+    expect(service.isTokenVisible(enemy)).toBe(true);
+    expect(scene).not.toHaveBeenCalled();
+
+    table.fogEnabled = true;
+    await Promise.resolve();
+    service.isTokenVisible(enemy);
+    expect(scene).toHaveBeenCalled();
   });
 
   it('shows a player their own tokens and hides an enemy standing in the dark', () => {

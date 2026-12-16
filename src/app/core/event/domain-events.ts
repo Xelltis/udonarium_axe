@@ -220,11 +220,34 @@ export interface BattleCutInEvent {
   scene: unknown;
 }
 
+/**
+ * A step a hand took a piece on this device, dragged, walked along a way or stepped by a key: the cell
+ * it came from and the cell it arrived on, counted on the move grid of the table on view, and whether
+ * the walk ends there. A piece carried by what the table does takes no step.
+ */
+export interface PieceSteppedEvent {
+  /** The piece, by identifier. */
+  piece: string;
+  /** The cell it came from, or -1 where it stood on none. */
+  from: number;
+  /** The cell it arrived on. */
+  cell: number;
+  /** Whether the walk ends on the cell. */
+  ending: boolean;
+}
+
 /** A piece the game master calls every screen's view to at once, as a cue to look at it. */
 export interface GatherViewsEvent {
   /** The piece the views are called to. */
   identifier: string;
 }
+
+/**
+ * Where a switch brings every screen's view: to a piece, or to a point on a table, across, down and
+ * up from its top left corner in table pixels.
+ */
+export type FocusViewsEvent =
+  { readonly piece: string } | { readonly table: string; readonly x: number; readonly y: number; readonly z: number };
 
 export const sendMessage$ = new EventChannel<SendMessageEvent>();
 export const diceTableMessage$ = new EventChannel<DiceTableMessageEvent>();
@@ -257,6 +280,8 @@ export const revealSealedDice$ = new EventChannel<SentEvent<{ asking: string }>>
  * the game master may ask, which each screen checks on arrival.
  */
 export const gatherViews$ = new EventChannel<SentEvent<GatherViewsEvent>>();
+/** Every screen is asked by a switch the master set up, whoever pressed it, to bring its view somewhere. */
+export const focusViews$ = new EventChannel<FocusViewsEvent>();
 export const diceRolled$ = new EventChannel<DiceRolledEvent>();
 export const diceThrow$ = new EventChannel<DiceThrowEvent>();
 export const diceBotCatalog$ = new EventChannel<void>();
@@ -268,6 +293,8 @@ export const statusAilmentPlanted$ = new EventChannel<StatusAilmentPlantedEvent>
 export const resetCarriedOut$ = new EventChannel<ResetCarriedOutEvent>();
 /** Resource commands sent from this device brought pieces down. Only the device that sent them hears of it. */
 export const piecesDefeated$ = new EventChannel<PiecesDefeatedEvent>();
+/** A hand on this device took a piece a step. Only the device that moved it hears of it. */
+export const pieceStepped$ = new EventChannel<PieceSteppedEvent>();
 
 export const selectGameTable$ = new EventChannel<SelectGameTableEvent>();
 export const updateAudioResource$ = new EventChannel<void>();
@@ -325,6 +352,13 @@ export function emitStatusAilmentPlanted(event: StatusAilmentPlantedEvent) {
  */
 export function emitPiecesDefeated(event: PiecesDefeatedEvent) {
   piecesDefeated$.emit(event);
+}
+/**
+ * Announces on this device that a hand took a piece a step. Nothing is sent to the room: the piece is
+ * synced as it moves, and whatever answers this does so once, from the device that moved it.
+ */
+export function emitPieceStepped(event: PieceSteppedEvent) {
+  pieceStepped$.emit(event);
 }
 /**
  * Announces on this device that it cleared pieces of their buffs or put their values back to their
@@ -486,6 +520,14 @@ export function callGatherViews(identifier: string) {
   networkSend('GATHER_VIEWS', { identifier });
 }
 
+/**
+ * Asks every screen, this one included, to bring its view to a piece or to a point on a table, as a
+ * switch does. Nothing of it is kept.
+ */
+export function callFocusViews(event: FocusViewsEvent) {
+  networkSend('FOCUS_VIEWS', event);
+}
+
 /** Darkens every screen for a moment, this one included, while a scene is put on under the dark. */
 export function callSceneFade() {
   networkSend('SCENE_FADE', null);
@@ -593,6 +635,11 @@ networkMessage$.subscribe((msg) => {
       gatherViews$.emit({ identifier, from: msg.sendFrom });
       break;
     }
+    case 'FOCUS_VIEWS': {
+      const event = readFocusViews(msg.data);
+      if (event) focusViews$.emit(event);
+      break;
+    }
     case 'RESOURCE_CHANGE':
       resourceChange$.emit(msg.data as ResourceChangeEvent);
       break;
@@ -605,6 +652,15 @@ networkMessage$.subscribe((msg) => {
     }
   }
 });
+
+/** Where a switch brings the views, as another peer sent it, or null for anything else. */
+function readFocusViews(data: unknown): FocusViewsEvent | null {
+  const { piece, table, x, y, z } = (data ?? {}) as Record<string, unknown>;
+  if (typeof piece === 'string' && piece.length > 0) return { piece };
+  if (typeof table !== 'string' || table.length < 1) return null;
+  if (typeof x !== 'number' || !Number.isFinite(x) || typeof y !== 'number' || !Number.isFinite(y)) return null;
+  return { table, x, y, z: typeof z === 'number' && Number.isFinite(z) ? z : 0 };
+}
 
 /** Announces that the list of dice bots has loaded, so pickers can show it. */
 export function emitDiceBotCatalogLoaded(): void {

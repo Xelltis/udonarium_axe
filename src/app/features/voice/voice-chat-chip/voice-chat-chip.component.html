@@ -1,0 +1,21 @@
+@if (shown()) {
+  <button
+    type="button"
+    class="dense:h-5.5 m-0 inline-flex h-6 max-w-28 min-w-0 flex-none cursor-pointer items-center gap-0.5 rounded-full border border-solid px-2 text-[11px] leading-none whitespace-nowrap"
+    [class]="
+      plain()
+        ? 'border-ui-border-panel text-ui-muted hover:bg-ui-hover bg-transparent'
+        : 'border-ui-accent bg-ui-accent-soft text-ui-accent hover:bg-ui-accent-bg'
+    "
+    [class.px-1!]="compact()"
+    [attr.aria-label]="'voice.effects.chip' | transloco: { voice: (label() | transloco) }"
+    [title]="'voice.effects.chip' | transloco: { voice: (label() | transloco) }"
+    data-testid="voice-chat-chip"
+    (click)="open()"
+  >
+    <i class="material-icons text-[13px]!" aria-hidden="true">record_voice_over</i>
+    @if (!compact()) {
+      <span class="truncate" data-testid="voice-chat-chip-label">{{ label() | transloco }}</span>
+    }
+  </button>
+}

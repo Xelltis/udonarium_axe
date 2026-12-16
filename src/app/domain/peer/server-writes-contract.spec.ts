@@ -27,6 +27,8 @@ const NOT_MADE_BY_AXE: Record<string, string> = {
   "the GM writes anyone's record": 'a seat writes only its own record of the stamps on a line',
   "a player held to their own pieces may not mark one as the GM's":
     "the mark of the game master's piece is offered to the game master alone, from the piece's menu",
+  "a player's new line may not carry the mark of a transcription, which is taken off":
+    'only the room server writes the lines of the transcription, and no screen sets their mark',
 };
 
 /** The writes kept to the rules of the cards in a character's hand, which the card specs pin down. */

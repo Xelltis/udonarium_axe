@@ -123,7 +123,7 @@ describe('PieceStepService', () => {
 
     await service.step(piece, table, grid, target, false);
 
-    expect(sprung).toHaveBeenCalledWith(piece, grid, target, false);
+    expect(sprung).toHaveBeenCalledWith(piece, grid, target, false, cellIndexOf(grid, 5, 5));
     expect(standing).toEqual([6 * GRID]);
   });
 
@@ -158,6 +158,6 @@ describe('PieceStepService', () => {
 
     expect(piece.location.x).toBe(285);
     expect(piece.location.y).toBe(250);
-    expect(sprung).toHaveBeenCalledWith(piece, grid, cellIndexOf(grid, 6, 5), true);
+    expect(sprung).toHaveBeenCalledWith(piece, grid, cellIndexOf(grid, 6, 5), true, cellIndexOf(grid, 5, 5));
   });
 });

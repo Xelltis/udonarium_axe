@@ -135,15 +135,23 @@ async function styledCopyOf(element: Element, families: Set<string>): Promise<El
 }
 
 /**
- * A picture of an element as the page lays it out, flat, drawn finer than the page draws it: of its
- * own box, or of the region of it given, which may reach past its box to take in what overflows it.
- * The copy is laid out at the page's size and drawn finer onto the canvas, as WebKit lays the inside
- * of a `foreignObject` out at its own size whatever the `viewBox` scales it to.
- * The element is drawn as it would be with nothing turning or hiding it: its own transform and
- * clearness are left out, and it does not scroll. Null where it cannot be drawn, as for a region of
- * no size.
+ * A part of the page written out to be pictured: markup that lays a copy of it out as the page does,
+ * and the size of the picture in the page's pixels. The same markup always gives the same picture.
  */
-export async function pictureOfElement(element: HTMLElement, region?: PictureRegion): Promise<Blob | null> {
+export interface ElementMarkup {
+  readonly markup: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The markup a picture of an element as the page lays it out is drawn from: of its own box, or of the
+ * region of it given, which may reach past its box to take in what overflows it. The copy is laid out
+ * at the page's size, as WebKit lays the inside of a `foreignObject` out at its own size whatever the
+ * `viewBox` scales it to. The element is written out as it would be with nothing turning or hiding it:
+ * its own transform and clearness are left out, and it does not scroll. Null for a region of no size.
+ */
+export async function markupOfElement(element: HTMLElement, region?: PictureRegion): Promise<ElementMarkup | null> {
   const { left, top, width, height } = region ?? {
     left: 0,
     top: 0,
@@ -167,6 +175,14 @@ export async function pictureOfElement(element: HTMLElement, region?: PictureReg
     `<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;left:${-left}px;top:${-top}px">` +
     new XMLSerializer().serializeToString(copy) +
     `</div></foreignObject></svg>`;
+  return { markup, width, height };
+}
+
+/**
+ * A picture drawn from the markup of a part of the page, flat, finer than the page draws it. Null
+ * where it cannot be drawn.
+ */
+export async function pictureOfMarkup({ markup, width, height }: ElementMarkup): Promise<Blob | null> {
   const picture = new Image();
   picture.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
   try {

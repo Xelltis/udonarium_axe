@@ -160,6 +160,44 @@ describe('BackgroundSound', () => {
     });
   });
 
+  describe('putOn()', () => {
+    const playingNow = () => BackgroundSound.playing().map((sound) => sound.audioIdentifier);
+
+    it('puts the sounds named on beside those already playing, leaving those as they are', () => {
+      fakeLoopPlayers();
+      for (const name of ['rain', 'fire', 'wind']) AudioStorage.instance.add(makeAudio(name));
+      const now = vi.spyOn(Date, 'now');
+      now.mockReturnValue(1000);
+      BackgroundSound.start('rain');
+      now.mockReturnValue(2000);
+      BackgroundSound.start('fire');
+      now.mockReturnValue(3000);
+
+      BackgroundSound.putOn(['wind', 'rain'], false);
+
+      expect(playingNow()).toEqual(['rain', 'fire', 'wind']);
+      expect(BackgroundSound.of('rain')!.startedAt).toBe(1000);
+    });
+
+    it('stops every other sound playing when replacing, and all of them for none named', () => {
+      fakeLoopPlayers();
+      for (const name of ['rain', 'fire', 'wind']) AudioStorage.instance.add(makeAudio(name));
+      const now = vi.spyOn(Date, 'now');
+      now.mockReturnValue(1000);
+      BackgroundSound.start('rain');
+      now.mockReturnValue(2000);
+      BackgroundSound.start('fire');
+      now.mockReturnValue(3000);
+
+      BackgroundSound.putOn(['wind', 'fire'], true);
+      expect(playingNow()).toEqual(['fire', 'wind']);
+      expect(BackgroundSound.of('fire')!.startedAt).toBe(2000);
+
+      BackgroundSound.putOn([], true);
+      expect(playingNow()).toEqual([]);
+    });
+  });
+
   describe('stop()', () => {
     it('lets the sound die away and keeps it in the room, marked stopped', () => {
       const players = fakeLoopPlayers();

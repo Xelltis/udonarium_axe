@@ -21,6 +21,11 @@ export class RoomArchiveEventHandlerService {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private maxTimer: ReturnType<typeof setTimeout> | null = null;
   private isDirty = false;
+  /**
+   * The save waiting for the room to go quiet: when it is due, the wait after the last change, and
+   * when its timer fires, which may be before it is due, to wait on for what is left.
+   */
+  private quiet: { dueAt: number; firesAt: number } | null = null;
 
   /**
    * Watches the room for changes. A change to something not in the room, as what a save is written
@@ -88,13 +93,36 @@ export class RoomArchiveEventHandlerService {
     this.idleTimer = setTimeout(() => void this.flush(), SNAPSHOT_BUSY_RETRY_MS);
   }
 
+  /**
+   * Has the room saved once it has gone unchanged for a while from now, and at the latest a longer
+   * while after the first change it was not saved for. A run of changes, as a room loaded makes, moves
+   * when the save is due without setting its timer again for each.
+   */
   private markDirty(): void {
-    if (!this.roomSnapshot.isSupported || !this.roomSnapshot.isKeeping() || isNetworkIsolated()) return;
-    this.isDirty = true;
+    if (!this.roomSnapshot.isKeeping() || isNetworkIsolated()) return;
     const { idle, max } = snapshotDelays(this.roomSnapshot.lastCaptureMs());
-    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => void this.flush(), idle);
+    const dueAt = Date.now() + idle;
+    if (this.quiet) {
+      this.quiet.dueAt = dueAt;
+      if (dueAt < this.quiet.firesAt) this.flushOnceQuietAt(dueAt);
+      return;
+    }
+    if (!this.roomSnapshot.isSupported) return;
+    this.isDirty = true;
+    this.quiet = { dueAt, firesAt: dueAt };
+    this.flushOnceQuietAt(dueAt);
     if (this.maxTimer === null) this.maxTimer = setTimeout(() => void this.flush(), max);
+  }
+
+  /** Sets the timer of the save waiting for quiet to fire at a time, to save then if it is due, or to wait on. */
+  private flushOnceQuietAt(at: number): void {
+    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
+    this.quiet!.firesAt = at;
+    this.idleTimer = setTimeout(() => {
+      const dueAt = this.quiet?.dueAt ?? 0;
+      if (dueAt > Date.now()) this.flushOnceQuietAt(dueAt);
+      else void this.flush();
+    }, at - Date.now());
   }
 
   private clearTimers(): void {
@@ -102,5 +130,6 @@ export class RoomArchiveEventHandlerService {
     if (this.maxTimer !== null) clearTimeout(this.maxTimer);
     this.idleTimer = null;
     this.maxTimer = null;
+    this.quiet = null;
   }
 }

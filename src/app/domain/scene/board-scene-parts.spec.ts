@@ -7,6 +7,7 @@ import {
   scenePartsOf,
   scenePeriodOf,
   sceneTableWrites,
+  sceneVoiceSpaceOf,
   sceneWeatherOf,
 } from '@axe/domain/scene/board-scene-parts';
 import { FilterType, GameTable } from '@axe/domain/tabletop/game-table';
@@ -39,6 +40,7 @@ describe('the parts of a scene', () => {
         fog: 'off',
         bgm: 'stop',
         bgs: 'stop',
+        voiceSpace: 'none',
         cutInIdentifiers: 'cut-1',
         clockPeriod: '0',
         text: '夜が来た',
@@ -90,6 +92,18 @@ describe('the parts of a scene', () => {
       });
       expect(sceneBgsOf(scene({ bgs: 'replace' }))).toEqual({ mode: 'replace', identifiers: [] });
       expect(sceneBgsOf(scene())).toBeNull();
+    });
+
+    it('reads the space it has the voices ring in, none among them, and one it does not know as leaving it alone', () => {
+      expect(sceneVoiceSpaceOf('cave')).toBe('cave');
+      expect(sceneVoiceSpaceOf(' none ')).toBe('none');
+      expect(sceneVoiceSpaceOf('')).toBeNull();
+      expect(sceneVoiceSpaceOf('stadium')).toBeNull();
+      expect(scenePartsOf(scene({ voiceSpace: 'stadium' }))).toEqual([]);
+    });
+
+    it('leaves the space the voices ring in alone in a build without the voice call', () => {
+      expect(sceneVoiceSpaceOf('cave', false)).toBeNull();
     });
 
     it('reads weather it cannot make out as leaving the sky alone', () => {

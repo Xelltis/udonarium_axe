@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
@@ -11,6 +12,7 @@ import { SelectionSignalService } from '@axe/application/ui/selection-signal.ser
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { effectBlowsOf } from '@axe/domain/effect/effect-blows';
@@ -18,17 +20,20 @@ import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { defaultSwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, cellCount, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
-import { Terrain } from '@axe/domain/tabletop/terrain';
+import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { TableEffectOverlayComponent } from '@axe/features/effect/table-effect-overlay/table-effect-overlay.component';
 import { FirstPersonLookService, LOOK_RETURN_MS } from '@axe/features/first-person/first-person-look.service';
 import { scaleOf } from '@axe/features/first-person/first-person-style';
 import { FirstPersonViewComponent } from '@axe/features/first-person/first-person-view/first-person-view.component';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
+import { SWITCH_COOLDOWN_MS } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
@@ -1103,6 +1108,96 @@ describe('FirstPersonViewComponent', () => {
       lookOutOf(piece);
 
       expect(torchOf(mount()).disabled).toBe(true);
+    });
+  });
+
+  describe('switches and doors ahead', () => {
+    let said: string[];
+
+    beforeEach(() => {
+      said = [];
+      const macro = TestBed.inject(CharacterMacroService);
+      vi.spyOn(macro, 'currentTab').mockReturnValue({ plCanSpeak: true } as unknown as ChatTab);
+      vi.spyOn(macro, 'sendAsCharacter').mockImplementation(async (character, line) => {
+        said.push(`${character.name}:${line}`);
+        return null;
+      });
+    });
+
+    /** A chest a cell across and a cell high, locked in place, whose switch says a line. */
+    function chestAt(col: number, row: number, line: string): BoardSwitch {
+      const chest = Terrain.create('宝箱', 1, 1, 1, 'stone', 'slab');
+      chest.location = { name: 'table', x: col * GRID, y: row * GRID };
+      chest.isLocked = true;
+      table.appendChild(chest);
+      const made = new BoardSwitch();
+      made.initialize();
+      made.write({ ...defaultSwitchDefinition(), actions: [{ kind: 'say', text: line, delayMs: 0, extra: {} }] });
+      chest.appendChild(made);
+      return made;
+    }
+
+    function controlOf(fixture: ComponentFixture<FirstPersonViewComponent>, id: string): HTMLButtonElement | null {
+      return element(fixture).querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+    }
+
+    it('opens the door ahead from the examine button, and presses the switch ahead where there is no door', async () => {
+      const door = Terrain.create('扉', 0.25, 1, 2, 'stone', 'slab');
+      door.location = { name: 'table', x: 5 * GRID + 0.375 * GRID, y: 7 * GRID };
+      door.doorStyle = DoorStyle.SWING;
+      table.appendChild(door);
+      chestAt(4, 6, 'opened');
+      const piece = pieceAt(4, 7, 90);
+      lookOutOf(piece);
+      const fixture = mount();
+
+      controlOf(fixture, 'first-person-examine')!.click();
+      expect(door.isDoorOpen).toBe(true);
+      expect(said).toEqual([]);
+
+      piece.rotate = 0;
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+      fixture.detectChanges();
+      controlOf(fixture, 'first-person-examine')!.click();
+      await vi.waitFor(() => expect(said).toEqual(['コマ:opened']));
+      expect(door.isDoorOpen).toBe(true);
+    });
+
+    it('offers the switch button only while a switch is ahead, and presses it from the button or with R', async () => {
+      vi.useFakeTimers();
+      chestAt(5, 7, 'opened');
+      const piece = pieceAt(4, 7, 0);
+      lookOutOf(piece);
+      const fixture = mount();
+      expect(controlOf(fixture, 'first-person-switch')).toBeNull();
+
+      piece.rotate = 90;
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+      fixture.detectChanges();
+      controlOf(fixture, 'first-person-switch')!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(said).toEqual(['コマ:opened']);
+
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', bubbles: true, cancelable: true }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(said).toEqual(['コマ:opened', 'コマ:opened']);
+    });
+
+    it('presses the switch of the block a click on the view lands on, but not where the click ends a look about', async () => {
+      chestAt(6, 7, 'opened');
+      lookOutOf(pieceAt(4, 7, 90));
+      const fixture = mount();
+      const scene = element(fixture).querySelector<HTMLElement>('[data-testid="first-person-scene"]')!;
+      const middle = { clientX: window.innerWidth / 2, clientY: window.innerHeight / 2 };
+
+      vi.spyOn(fixture.debugElement.injector.get(FirstPersonLookService), 'takeClickAsLook').mockReturnValueOnce(true);
+      scene.dispatchEvent(new MouseEvent('click', { ...middle, bubbles: true }));
+      await Promise.resolve();
+      expect(said).toEqual([]);
+
+      scene.dispatchEvent(new MouseEvent('click', { ...middle, bubbles: true }));
+      await vi.waitFor(() => expect(said).toEqual(['コマ:opened']));
     });
   });
 

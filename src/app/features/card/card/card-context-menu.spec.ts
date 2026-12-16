@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { CardGameService } from '@axe/application/card/card-game.service';
+import { ContextMenuType } from '@axe/application/ui/context-menu.service';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { Card, CardState } from '@axe/domain/card/card';
@@ -338,5 +339,29 @@ describe('buildCardContextMenu()', () => {
 
     menu[stackIndex + 1].action?.();
     expect(callbacks.onOverlappingToHand).toHaveBeenCalledOnce();
+  });
+
+  it('offers the entries for its switches just before editing the card, set apart by lines', () => {
+    const press = { name: 'スイッチを押す', action: vi.fn() };
+    const menu = buildCardContextMenu(
+      makeCard() as unknown as Card,
+      50,
+      rules(),
+      { ...defaultCallbacks(), switchEntries: [press] },
+      noCutIns,
+      t
+    );
+
+    const at = menu.indexOf(press);
+    expect(menu[at - 1].type).toBe(ContextMenuType.SEPARATOR);
+    expect(menu[at + 1].type).toBe(ContextMenuType.SEPARATOR);
+    expect(menu[at + 2].name).toBe(t('feature.card.contextMenu.editCard'));
+  });
+
+  it('adds no lines where it has no switch', () => {
+    const menu = buildCardContextMenu(makeCard() as unknown as Card, 50, rules(), defaultCallbacks(), noCutIns, t);
+
+    const at = menu.findIndex((action) => action.name === t('feature.card.contextMenu.editCard'));
+    expect(menu[at - 1].type).not.toBe(ContextMenuType.SEPARATOR);
   });
 });

@@ -5,6 +5,7 @@ import { type BoardScene } from '@axe/domain/scene/board-scene';
 import { FilterType, type GameTable } from '@axe/domain/tabletop/game-table';
 import { foregroundFitOf, foregroundOpacityOf } from '@axe/domain/tabletop/table-foreground';
 import { TableSkyKind, tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
+import { VOICE_ROOM_SPACES, type VoiceRoomSpace } from '@axe/domain/voice/voice-room-space';
 
 /** What a scene writes in a picture's place to take the picture away. */
 export const SCENE_NO_PICTURE = 'none';
@@ -25,6 +26,7 @@ export const BOARD_SCENE_PARTS = [
   'fog',
   'bgm',
   'bgs',
+  'voiceSpace',
   'cutIn',
   'clock',
   'text',
@@ -60,6 +62,7 @@ export const BOARD_SCENE_FIELDS = [
   'bgmPlaylistName',
   'bgs',
   'bgsIdentifiers',
+  'voiceSpace',
   'cutInIdentifiers',
   'clockPeriod',
   'text',
@@ -90,6 +93,7 @@ export const BOARD_SCENE_PART_FIELDS: Readonly<Record<BoardScenePart, readonly (
   fog: ['fog'],
   bgm: ['bgm', 'bgmIdentifier', 'bgmPlaylistIdentifier', 'bgmPlaylistName'],
   bgs: ['bgs', 'bgsIdentifiers'],
+  voiceSpace: ['voiceSpace'],
   cutIn: ['cutInIdentifiers'],
   clock: ['clockPeriod'],
   text: ['text', 'textTab', 'stamps'],
@@ -249,6 +253,16 @@ export function sceneBgsOf(scene: Pick<BoardSceneFields, 'bgs' | 'bgsIdentifiers
   return null;
 }
 
+/**
+ * The space a scene has every voice of the call ring in, `none` among them, or null where it leaves
+ * the space alone: as it does for a space it does not know, and in a build without the voice call.
+ */
+export function sceneVoiceSpaceOf(value: unknown, carried: boolean = AXE_EXPERIMENTAL_VOICE): VoiceRoomSpace | null {
+  if (!carried) return null;
+  const held = text(value);
+  return (VOICE_ROOM_SPACES as readonly string[]).includes(held) ? (held as VoiceRoomSpace) : null;
+}
+
 /** Which part of the day a scene puts the story's clock at, or null where it leaves the clock alone. */
 export function scenePeriodOf(value: unknown): number | null {
   const held = text(value);
@@ -277,6 +291,7 @@ export function scenePartsOf(scene: BoardSceneFields): BoardScenePart[] {
     fog: sceneToggleOf(scene.fog) !== undefined,
     bgm: SCENE_BGM_MODES.includes(text(scene.bgm)),
     bgs: sceneBgsOf(scene) !== null,
+    voiceSpace: sceneVoiceSpaceOf(scene.voiceSpace) !== null,
     cutIn: parseCutInIdentifiers(text(scene.cutInIdentifiers)).length > 0,
     clock: scenePeriodOf(scene.clockPeriod) !== null,
     text: text(scene.text).length > 0,

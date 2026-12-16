@@ -1,6 +1,14 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closePanels, createCharacter, idle, openPanel, panelAtRest, waitAppReady } from './helpers';
+import {
+  closePanels,
+  createCharacter,
+  effectPreviewPlays,
+  idle,
+  openPanel,
+  panelAtRest,
+  waitAppReady,
+} from './helpers';
 import { idsOf } from './piece-helpers';
 
 /**
@@ -255,6 +263,7 @@ test.describe('the list of effects', () => {
     const stance = panel.getByTestId('effect-library-stance');
     await expect(stance).toHaveAttribute('data-stance', 'aiming');
     await expect(row).toHaveAttribute('aria-pressed', 'true');
+    await effectPreviewPlays(panel);
     await press(page, piece);
     await expect(panel.getByTestId('effect-library-stance-count')).toHaveText(/^1\//);
     await page.keyboard.press('Enter');
@@ -380,6 +389,7 @@ test.describe('the list of effects', () => {
 
     await row.click();
     await expect(stance).toHaveAttribute('data-stance', 'aiming');
+    await effectPreviewPlays(panel);
     expect(await boxesOf(panel, FIXED)).toEqual(fixed);
     await press(page, first);
     await expect(panel.getByTestId('effect-library-stance-count')).toHaveText(/^1\//);
@@ -420,6 +430,7 @@ test.describe('the list of effects', () => {
       const row = panel.locator('[data-effect-tile]').filter({ hasText: name }).first();
       await row.click();
       await expect(stance).toHaveAttribute('data-stance', 'aiming');
+      await effectPreviewPlays(panel);
       expect(await boxesOf(panel, FIXED)).toEqual(fixed);
       await press(page, target);
       await expect(count).toHaveText(/^[1-9]\d*\//);
@@ -448,6 +459,7 @@ test.describe('the list of effects', () => {
       // An effect held ready with a target, so the box it is held in is measured in use.
       await panel.getByPlaceholder(/名前・系統/).fill('連斬');
       await panel.locator('[data-effect-tile]').filter({ hasText: '連斬' }).first().click();
+      await effectPreviewPlays(panel);
       await press(page, piece);
       await expect(panel.getByTestId('effect-library-fire')).toBeEnabled();
       await panel.getByPlaceholder(/名前・系統/).fill('');

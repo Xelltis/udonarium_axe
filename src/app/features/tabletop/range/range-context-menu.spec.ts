@@ -254,6 +254,35 @@ describe('buildRangeContextMenuModel', () => {
       range.destroy();
     }
   });
+
+  it('offers the entries for its switches before editing, and with copying in the 2D menu', () => {
+    const range = RangeArea.create('test', 3, 3, 50);
+    const press = { name: 'スイッチを押す', action: vi.fn() };
+    try {
+      const model = buildRangeContextMenuModel(
+        range,
+        50,
+        { x: 0, y: 0, z: 0 },
+        ObjectStore.instance,
+        { notifyInventoryUpdate: vi.fn() } as unknown as GameObjectInventoryService,
+        { menuAt: vi.fn(() => []) } as CreateObjectMenu,
+        vi.fn(),
+        vi.fn(),
+        t,
+        follow,
+        undefined,
+        undefined,
+        [press]
+      );
+
+      const at = model.actions.indexOf(press);
+      expect(model.actions[at + 2].name).toBe(t('feature.tabletop.contextMenu.rangeEdit'));
+      expect(press).not.toHaveProperty('writes');
+      expect(model.radialGroups.at(-1)!.actions[0]).toBe(press);
+    } finally {
+      range.destroy();
+    }
+  });
 });
 
 describe('standing a range up from its menu', () => {

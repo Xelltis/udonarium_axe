@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { Network } from '@axe/core/network/network';
-import { localDispatch } from '@axe/core/network/network-messaging';
+import { localDispatch, VOICE_CHANGED } from '@axe/core/network/network-messaging';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { getMyPeerId, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { SERVER_FEATURE_VERSIONS } from '@axe/core/network/server/protocol-versions';
@@ -43,6 +43,17 @@ describe('RolePermissionService', () => {
     expect(service.isGameMaster()).toBe(false);
     expect(service.canEditTabletop()).toBe(true);
     expect(service.canSeeHidden()).toBe(false);
+  });
+
+  it('offers the menus the voice call only while the room carries it', () => {
+    const carries = vi.spyOn(Network, 'carriesVoice', 'get').mockReturnValue(true);
+    localDispatch('OPEN_NETWORK', { peerId: 'my-seat' });
+    expect(service.menuSeat().calls).toBe(true);
+
+    carries.mockReturnValue(false);
+    localDispatch(VOICE_CHANGED, true);
+    expect(service.menuSeat().calls).toBe(false);
+    carries.mockRestore();
   });
 
   it('lets the game master edit and see hidden info', () => {

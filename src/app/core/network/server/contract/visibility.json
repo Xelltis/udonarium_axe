@@ -1167,6 +1167,316 @@
           }
         }
       }
+    ],
+    "concealedCard": [
+      {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 0,
+            "owner": "u-owner",
+            "location": {
+              "name": "concealed",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "root1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "card1",
+          "value": "",
+          "attributes": {
+            "name": "card"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "common1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "root1",
+          "value": "",
+          "attributes": {
+            "name": "common"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "name1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "common1",
+          "value": "Ace of Spades",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "concealedRange": [
+      {
+        "aliasName": "range",
+        "identifier": "range1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "owner": "u-owner",
+            "location": {
+              "name": "concealed",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "range1Name",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "range1",
+          "value": "secret",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "concealedTableRuler": [
+      {
+        "aliasName": "table-ruler",
+        "identifier": "ruler1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "owner": "u-owner",
+            "location": {
+              "name": "concealed",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "ruler1Name",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "ruler1",
+          "value": "secret",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "concealedEffectField": [
+      {
+        "aliasName": "effect-field",
+        "identifier": "field1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "owner": "u-owner",
+            "location": {
+              "name": "concealed",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "field1Name",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "field1",
+          "value": "secret",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "stashedLightSource": [
+      {
+        "aliasName": "game-table",
+        "identifier": "table1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "main"
+          }
+        }
+      },
+      {
+        "aliasName": "board-stash",
+        "identifier": "stash1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "table1",
+          "attributes": {}
+        }
+      },
+      {
+        "aliasName": "light-source",
+        "identifier": "light1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "stash1",
+          "attributes": {
+            "owner": "u-owner",
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "light1Name",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "light1",
+          "value": "secret",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "stashedWhiteBoard": [
+      {
+        "aliasName": "game-table",
+        "identifier": "table1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "main"
+          }
+        }
+      },
+      {
+        "aliasName": "board-stash",
+        "identifier": "stash1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "table1",
+          "attributes": {}
+        }
+      },
+      {
+        "aliasName": "white-board",
+        "identifier": "board1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "stash1",
+          "attributes": {
+            "owner": "u-owner",
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "board1Name",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "board1",
+          "value": "secret",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "stashedTableAmbience": [
+      {
+        "aliasName": "game-table",
+        "identifier": "table1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "main"
+          }
+        }
+      },
+      {
+        "aliasName": "board-stash",
+        "identifier": "stash1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "table1",
+          "attributes": {}
+        }
+      },
+      {
+        "aliasName": "table-ambience",
+        "identifier": "ambience1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "stash1",
+          "attributes": {
+            "owner": "u-owner",
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "ambience1Name",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "ambience1",
+          "value": "secret",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
     ]
   },
   "cases": [
@@ -1560,6 +1870,146 @@
         "owner": "full",
         "player": "full",
         "guest": "full"
+      }
+    },
+    {
+      "room": "concealedCard",
+      "identifier": "card1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "concealedCard",
+      "identifier": "name1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "concealedRange",
+      "identifier": "range1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "concealedRange",
+      "identifier": "range1Name",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "concealedTableRuler",
+      "identifier": "ruler1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "concealedTableRuler",
+      "identifier": "ruler1Name",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "concealedEffectField",
+      "identifier": "field1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "concealedEffectField",
+      "identifier": "field1Name",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "stashedLightSource",
+      "identifier": "light1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "stashedLightSource",
+      "identifier": "light1Name",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "stashedWhiteBoard",
+      "identifier": "board1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "stashedWhiteBoard",
+      "identifier": "board1Name",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "stashedTableAmbience",
+      "identifier": "ambience1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "stashedTableAmbience",
+      "identifier": "ambience1Name",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "hidden",
+        "guest": "hidden"
       }
     }
   ]

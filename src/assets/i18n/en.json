@@ -544,8 +544,8 @@
       "sharedByGm": "GM is sharing a view",
       "stopSharing": "Release the shared view",
       "sharedMissing": "The shared piece is not on the table (press to release)",
-      "keysHint": "WASD or ↑↓ to move · Q/E or ←→ to turn · Space for doors · F for your light · T to target · Shift+T to clear targets · Drag to look around (Esc to face ahead)",
-      "keysHintHex": "W/S or ↑↓: forward and back · A/D: front left and right · Z/C: back left and right · Q/E or ←→: turn · Space: doors · F: your light · T: target · Shift+T: clear targets · Drag to look around (Esc to face ahead)",
+      "keysHint": "WASD or ↑↓ to move · Q/E or ←→ to turn · Space to examine · R for switches · F for your light · T to target · Shift+T to clear targets · Drag to look around (Esc to face ahead)",
+      "keysHintHex": "W/S or ↑↓: forward and back · A/D: front left and right · Z/C: back left and right · Q/E or ←→: turn · Space: examine · R: switches · F: your light · T: target · Shift+T: clear targets · Drag to look around (Esc to face ahead)",
       "facing": {
         "north": "North",
         "northEast": "North-east",
@@ -567,7 +567,10 @@
         "backRight": "Back right",
         "turnLeft": "Turn left",
         "turnRight": "Turn right",
-        "door": "Open or close the door",
+        "examine": "Examine",
+        "examineTitle": "Opens or closes the door ahead; with no door there, presses the switch ahead or underfoot",
+        "pressSwitch": "Press the switch",
+        "pressSwitchTitle": "Presses the switch ahead or underfoot",
         "torchOn": "Light your torch",
         "torchOff": "Put out your torch",
         "clearTargets": "Clear targets"
@@ -1470,6 +1473,9 @@
         "absentHands": "Hands of people who left and characters removed",
         "character": "Piece",
         "goneCharacter": "Removed character",
+        "leftSeat": "Left the room ({{id}})",
+        "left": "Left",
+        "watching": "Watching",
         "characterHandsKept": "This server does not hand the fronts of a character's hand to its owner. Only the GM sees them.",
         "olderSeats": "Someone is here on an older version of Axe. On that seat, an owner does not see the hand of their own piece, and a GM sees a character's hand as the hand of somebody who left.",
         "handOver": "Hand over",
@@ -2690,7 +2696,8 @@
           "slantFront": "Step forward at a slant",
           "slantBack": "Step back at a slant",
           "turn": "Turn",
-          "door": "Open or close a door",
+          "examine": "Examine: open or close the door ahead, else press a switch",
+          "pressSwitch": "Press the switch ahead or underfoot",
           "torch": "Light or put out the torch",
           "target": "Aim at the piece ahead",
           "clearTargets": "Stop aiming at everything",
@@ -5172,6 +5179,8 @@
         "edit": "Edit",
         "serverRoll": "The room server rolled these dice, so the roller could not change them.",
         "byAi": "Sent by an AI",
+        "transcribed": "Transcribed",
+        "transcribedHint": "The room server wrote this line from what was said in the voice call.",
         "pinTargetNumber": "Use this result as the target number",
         "pinPresentedTargetNumber": "Use this as the target number",
         "unpinTargetNumber": "Stop using it as the target number",
@@ -7254,6 +7263,19 @@
     "boardSwitch": {
       "panelTitle": "Switch - {{name}}",
       "unlabeled": "Switch",
+      "faintMark": "Hidden thing",
+      "onFace": "{{label}} ({{face}})",
+      "face": {
+        "top": "top face",
+        "n": "north face",
+        "ne": "north-east face",
+        "e": "east face",
+        "se": "south-east face",
+        "s": "south face",
+        "sw": "south-west face",
+        "w": "west face",
+        "nw": "north-west face"
+      },
       "masterOnly": "Only the GM can see what a switch does",
       "label": "Name",
       "labelPlaceholder": "Name shown on the table (e.g. Open the chest)",
@@ -7283,7 +7305,21 @@
         "carry": "Carry the presser's piece",
         "tableSetting": "Change table settings",
         "battle": "Battle cut-in",
-        "scene": "Apply a scene"
+        "scene": "Apply a scene",
+        "switch": "Another switch",
+        "flag": "Flag",
+        "branch": "Branch",
+        "choice": "Choice",
+        "random": "Random",
+        "area": "Area",
+        "move": "Move a thing",
+        "deal": "Deal cards",
+        "handout": "Handout",
+        "clock": "Story time",
+        "focus": "Bring the view",
+        "turn": "Turns",
+        "timer": "Timer",
+        "timerStop": "Stop a timer"
       },
       "delay": "Wait (s)",
       "moveUp": "Move up",
@@ -7305,15 +7341,22 @@
         "spent": "It can no longer be pressed (no uses left)",
         "noPiece": "You have no character on the table",
         "tooFar": "Get closer to press it",
-        "unseen": "You cannot see it"
+        "unseen": "You cannot see it",
+        "disabled": "It does not work just now",
+        "unmet": "Its conditions are not met"
       },
       "menu": {
         "edit": "Set up switch…",
+        "editFace": "Set up switch on this face… ({{face}})",
+        "editWhole": "Set up switch on the whole terrain…",
+        "press": "Press the switch",
         "try": "Try the switch",
         "remove": "Remove switch",
         "reset": "Clear the record of presses",
+        "reveal": "Show",
         "conceal": "Hide (to reveal with a switch)",
-        "concealed": "Reveal a hidden object"
+        "concealed": "Reveal a hidden object",
+        "flags": "Flags…"
       },
       "range": "Reach",
       "rangeHint": "cells or closer (0 means from anywhere)",
@@ -7332,6 +7375,13 @@
       "secretPlaceholder": "Text kept back from the room. {HP} and other references work too",
       "pressHere": "Click to press",
       "revealHint": "Puts an object the GM hid back where it was, for everyone to see.",
+      "revealCopy": "Show copies (the original stays hidden)",
+      "copyPlace": {
+        "origin": "Where it was",
+        "host": "Beside the switch",
+        "presser": "Beside the presser's piece"
+      },
+      "revealCopyHint": "Each press sets out the chosen number of copies of the hidden object, which stays hidden. Copies of a character go on the nearest free cells; other copies lie on top of one another where it was, or one per cell beside the switch or the piece. Copies carry no switch.",
       "concealHint": "Hides an object on the table where it stands. Hidden terrain can be walked and seen through.",
       "removeSelfHint": "After everything else, removes the switch's terrain from the table. Painted ground is put away so only the GM sees it. Trying it out does not remove it.",
       "unnamedThing": "Unnamed",
@@ -7346,14 +7396,21 @@
         "dice-symbol": "Dice",
         "coin": "Coin",
         "card-stack": "Deck",
-        "floor-picture": "Floor picture"
+        "floor-picture": "Floor picture",
+        "card": "Card",
+        "range": "Range",
+        "table-ruler": "Ruler",
+        "effect-field": "Placed field",
+        "light-source": "Light",
+        "white-board": "Whiteboard",
+        "table-ambience": "Ambience"
       },
       "spawnCount": "Count",
       "spawnPlace": {
         "host": "Next to the switch",
         "presser": "Next to the presser's piece"
       },
-      "spawnHint": "Places copies of the chosen character on the nearest free cells. Keep the original in the graveyard or hidden.",
+      "spawnHint": "Places copies of the chosen character on the nearest free cells. Keep the original in the graveyard or hidden. For copies of other objects, use \"Show copies\" on \"Reveal a hidden object\".",
       "where": {
         "table": "on the table",
         "graveyard": "graveyard",
@@ -7370,7 +7427,10 @@
         "fog": "Fog of war",
         "image": "Table image",
         "bgm": "BGM",
-        "bgmStop": "Stop the BGM first"
+        "bgmStop": "Stop the BGM first",
+        "bgs": "Ambient sound",
+        "bgsNone": "(none)",
+        "bgsStop": "Stop the ambient sounds not chosen"
       },
       "toggle": {
         "keep": "Leave as is",
@@ -7386,7 +7446,208 @@
       },
       "doorHint": "Opens or shuts the chosen door. A locked door moves too, and stays locked. A hidden door does not move, so reveal it first with \"Reveal a hidden object\".",
       "doorUnaware": "{{count}} people in the room run a version that knows nothing of switches that work doors. When they press this switch, the door does not move.",
-      "doorAt": "{{where}}, col {{col}}, row {{row}}"
+      "doorAt": "{{where}}, col {{col}}, row {{row}}",
+      "withState": "{{label}} [{{state}}]",
+      "state": {
+        "on": "on",
+        "off": "off"
+      },
+      "enabled": "Works",
+      "flagName": "Flag {{index}}",
+      "drawn": "{{name}}: lot {{index}} of {{count}} was drawn",
+      "chose": "{{name}} chose “{{label}}”",
+      "choiceNumbered": "Choice {{index}}",
+      "gameType": "Dice bot",
+      "gameTypeDefault": "As the speaker's or the room's",
+      "flow": "Goes",
+      "flowOption": {
+        "same": "The same each time",
+        "toggle": "On and off by turns"
+      },
+      "currentState": "Now: {{state}}",
+      "requirements": "Can be pressed when",
+      "requirementsSummary": {
+        "anywhere": "from anywhere",
+        "within": "within {{range}} cells",
+        "sight": "only in sight",
+        "guests": "watchers too",
+        "requires": "{{count}} condition(s)",
+        "separator": ", "
+      },
+      "requirementAdd": {
+        "flag": "Flag condition",
+        "sheet": "Sheet value condition"
+      },
+      "requirementKind": {
+        "flag": "Flag",
+        "sheet": "Sheet value"
+      },
+      "namePlaceholder": {
+        "flag": "Flag name",
+        "sheet": "Sheet item (e.g. Keys)"
+      },
+      "compare": {
+        "eq": "=",
+        "ne": "≠",
+        "ge": "≥",
+        "le": "≤",
+        "gt": ">",
+        "lt": "<"
+      },
+      "consume": "Use up on press",
+      "removeRequirement": "Remove this condition",
+      "refusal": "When it can't be pressed",
+      "listOn": "When turned on ({{count}})",
+      "listOff": "When turned off ({{count}})",
+      "actionCount": "{{count}} / {{max}} including nested",
+      "testKind": {
+        "roll": "Roll",
+        "flag": "Flag",
+        "sheet": "Sheet value"
+      },
+      "formula": "Formula",
+      "formulaPlaceholder": "e.g. 2d6>=10, CC<=50",
+      "secretRoll": "Roll in secret",
+      "rollHint": "Rolled as the presser's piece. Goes to “When met” where the dice bot calls it a success.",
+      "then": "When met",
+      "otherwise": "When not met",
+      "prompt": "Question",
+      "promptPlaceholder": "e.g. An old chest stands here. What do you do?",
+      "option": "Button {{index}}",
+      "optionPlaceholder": "What the button says (e.g. Open)",
+      "addOption": "Add a button",
+      "removeOption": "Remove this button",
+      "announceChoice": "Tell the chat which button was chosen",
+      "lot": "Lot {{index}}",
+      "weight": "Weight",
+      "addLot": "Add a lot",
+      "removeLot": "Remove this lot",
+      "announceDraw": "Tell everyone which lot was drawn (off: the GM only)",
+      "otherMove": {
+        "press": "Press",
+        "disable": "Disable",
+        "enable": "Enable",
+        "reset": "Clear its presses"
+      },
+      "otherHint": "Works the chosen switch as the same presser. A press there ignores distance and sight, but keeps to its count and whether it is enabled.",
+      "flagMove": {
+        "set": "Set to",
+        "add": "Add",
+        "subtract": "Subtract"
+      },
+      "flagValue": "Value",
+      "openFlags": "Flags…",
+      "flags": {
+        "title": "Flags",
+        "name": "Name",
+        "value": "Value",
+        "uses": "Switches using it",
+        "add": "Add",
+        "resetAll": "Reset all to 0",
+        "remove": "Remove this flag",
+        "empty": "No flags yet. A switch also makes one the first time it changes it.",
+        "nameTaken": "Another flag already has that name"
+      },
+      "addAction": "Add an action",
+      "unknownTest": "A condition this version cannot read (kept as it is)",
+      "group": {
+        "talk": "Talk",
+        "showHide": "Show and hide",
+        "move": "Move",
+        "pieces": "Pieces",
+        "fork": "Branch",
+        "link": "Link",
+        "staging": "Staging",
+        "tableTime": "Table and time"
+      },
+      "flowHint": "On and off by turns, each press does the “When turned on” and “When turned off” lists in turn. The count takes the two together.",
+      "timing": "When and how it goes",
+      "when": "Goes off",
+      "whenOption": {
+        "press": "When pressed",
+        "stop": "When a walk ends on it",
+        "enter": "When it is stepped on",
+        "adjacent": "When a walk ends beside it"
+      },
+      "approachHint": "It also goes off when a piece is moved near it by hand, pressed by that piece; how far away and whether it is seen are not asked. A piece carried or called there does not set it off.",
+      "dealShort": "{{deck}} ran short: dealt {{dealt}} of {{count}}",
+      "copyLate": "Could not set out copies for \"{{name}}\": the hidden object never arrived",
+      "handoutSeen": "{{name}} read “{{title}}”",
+      "handoutEnlarge": "Enlarge the picture",
+      "handoutShrink": "Bring the picture back to its size",
+      "areaCentre": {
+        "host": "From the switch",
+        "presser": "From the presser's piece"
+      },
+      "areaRadius": "Radius (cells)",
+      "areaSide": {
+        "all": "Everyone",
+        "allies": "The presser's side and allies",
+        "others": "Pieces not on the presser's side",
+        "npc": "NPCs only",
+        "pc": "Non-NPC pieces only"
+      },
+      "areaLinePlaceholder": "One line each piece sends (:HP-2d6, &Poison+3 and so on)",
+      "areaSharedRoll": "Roll the dice once and use the same values for everyone",
+      "areaHint": "Each piece within the area sends the line as itself, nearest first. Hidden pieces and pieces in the graveyard are left out. When the dice are rolled once, the presser's piece sends one line aimed at everyone in the area, with a result for each. Without a presser's piece, each piece rolls.",
+      "movePlace": {
+        "keep": "Keep its place",
+        "to": "To a cell",
+        "by": "Shift from where it is"
+      },
+      "moveDx": "Across (cells)",
+      "moveDy": "Down (cells)",
+      "moveLift": "Height (cells)",
+      "moveTurn": "Turn (steps)",
+      "moveHint": "One step turns 90° on a square table and 60° on a hex table. A negative number turns the other way, or lowers it. Moving to a cell puts the middle cell of the thing on that cell. Hidden things do not move.",
+      "dealCount": "Cards",
+      "dealTo": {
+        "piece": "The presser's piece's hand",
+        "seat": "The presser's own hand"
+      },
+      "dealHint": "Deals from the top of the deck. If it runs short, it deals what it has and tells the GM in a secret line. Without a presser's piece, the cards go to the presser's own hand.",
+      "handoutTitlePlaceholder": "Handout title (the switch's name if empty)",
+      "handoutNoImage": "No picture",
+      "handoutTextPlaceholder": "Handout text",
+      "handoutHint": "Shows the handout in a box on the presser's screen only. Clicking the picture enlarges it. The GM is told in a secret line who read it.",
+      "clockMove": {
+        "advance": "Move on",
+        "period": "Set the part of the day",
+        "minutes": "Set the time"
+      },
+      "clockSteps": "Steps (negative goes back)",
+      "clockHint": "Moves the room's clock as it is set up, and says so in the chat where the clock is set to. On a table whose sky follows the story time, the sky changes too. A clock told by the hour keeps its part of the day, and one told by parts keeps its time.",
+      "focusOn": {
+        "host": "To the switch",
+        "presser": "To the presser's piece",
+        "cell": "To a cell",
+        "thing": "To a chosen thing"
+      },
+      "focusHint": "Moves the whole room's view there, and makes a piece flash for a moment. The view stays put for anyone who turned off “Move the view when the GM calls” under “Display” in the menu, anyone in first-person view, and anyone in the middle of something. A piece someone cannot see, or a thing put out of sight, is not gone to.",
+      "turnMove": {
+        "add": "Put in the turn order",
+        "round": "Move the round on",
+        "next": "Pass the turn on"
+      },
+      "turnWho": {
+        "made": "Pieces this press set down",
+        "presser": "The presser's piece",
+        "target": "A chosen piece"
+      },
+      "turnHint": "Clears “Takes no turn” to put pieces in the turn order, where the order's sorting puts them. The pieces this press set down are those an earlier “Call up pieces” in the same list set down. Moving the round on asks the presser nothing, even with pieces yet to move. A piece out of sight or off the table is not put in.",
+      "timerTitle": "Timer title",
+      "timerTitlePlaceholder": "Title (the switch's name if left blank)",
+      "timerSeconds": "Seconds",
+      "timerAudience": {
+        "all": "Show everyone",
+        "presser": "Show the presser and the GM"
+      },
+      "timerHint": "Shows the time left in a small window, and does the actions under “When it runs out” once it runs out. They are done on the screen of whoever started it, or on the GM's if that person has left the room. Stopped by “Stop a timer” with the same title, it does none of them. A room runs up to {{max}} timers at once.",
+      "timerRunsOut": "When it runs out",
+      "timerStopPlaceholder": "Title of the timer to stop",
+      "timerStopHint": "Stops every timer running under this title. A stopped timer does none of its “When it runs out” actions.",
+      "timersFull": "A room runs up to {{max}} timers at once",
+      "timerPanel": "Timers"
     },
     "soundSettings": {
       "ownHeading": "Your volume",
@@ -8585,6 +8846,10 @@
       "speechHidden": "Speech bubbles: hidden (click to show)",
       "pieceActionsShown": "Buttons on a piece's detail: shown (click to hide)",
       "pieceActionsHidden": "Buttons on a piece's detail: hidden (click to show)",
+      "switchMarksShown": "Switch marks: shown (click to hide)",
+      "switchMarksHidden": "Switch marks: hidden (click to show)",
+      "faintConcealedShown": "Faint hidden things: shown (click to hide)",
+      "faintConcealedHidden": "Faint hidden things: hidden (click to show)",
       "viewFlat": "Flat view (click for depth)",
       "viewPerspective": "Table in depth (click to flatten)",
       "viewAutoFlat": "View: auto (2D)",

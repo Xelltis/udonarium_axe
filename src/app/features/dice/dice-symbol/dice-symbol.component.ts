@@ -16,6 +16,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -88,6 +89,7 @@ export class DiceSymbolComponent {
   private readonly disclosureService = inject(DisclosureService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly names = inject(PieceNameService);
 
   private readonly motions = inject(PieceMotionsService);
@@ -363,6 +365,7 @@ export class DiceSymbolComponent {
         onStoreToOwner: this.characterDice.canStore(this.diceSymbol())
           ? (ownerIdentifier) => this.storeToOwner(ownerIdentifier)
           : undefined,
+        switchEntries: this.switchMenus.entriesFor(this.diceSymbol()),
       },
       this.translateFn
     );

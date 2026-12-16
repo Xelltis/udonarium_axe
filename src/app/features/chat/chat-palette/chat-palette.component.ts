@@ -39,7 +39,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatPalette } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { keptTabOf, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
+import { type HeldTab, keptTabOf, NOTHING_HELD, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { holdsTargetNumber } from '@axe/domain/chat/target-number';
@@ -254,27 +254,29 @@ export class ChatPaletteComponent {
   }
 
   /**
-   * The tab the palette spoke into when it went away or out of view, gone back to once it is back, as
-   * a tab a join sets aside comes back once the room hands it over. Forgotten once another is picked.
+   * What the palette keeps in mind of the tabs it was moved off (`HeldTab`): the tab it spoke into when
+   * that went away or out of view, gone back to once it is back, as a tab a join sets aside comes back
+   * once the room hands it over, and whether it fell back on the system tab, left for a tab to talk in
+   * once one comes. Forgotten once another is picked.
    */
-  private lostTab = '';
+  private heldTab: HeldTab = NOTHING_HELD;
 
   /**
    * The tab the palette speaks into, moved off one gone away or out of view and back onto it once it
-   * is back; see {@link keptTabOf}.
+   * is back, and off the system tab it fell back on once a tab to talk in comes; see {@link keptTabOf}.
    */
   readonly chatTabidentifier = linkedSignal<ChatTab[], string>({
     source: () => this.visibleChatTabs(),
     computation: (visible, previous) => {
-      const kept = keptTabOf(visible, previous?.value ?? '', this.lostTab);
-      this.lostTab = kept.lost;
+      const kept = keptTabOf(visible, previous?.value ?? '', this.heldTab);
+      this.heldTab = kept.held;
       return kept.tab;
     },
   });
 
-  /** Speaks into the tab the reader picked, forgetting any tab lost. */
+  /** Speaks into the tab the reader picked, forgetting what it kept in mind of the tabs. */
   protected pickTab(identifier: string): void {
-    this.lostTab = '';
+    this.heldTab = NOTHING_HELD;
     this.chatTabidentifier.set(identifier);
   }
   readonly text = signal<string>('');

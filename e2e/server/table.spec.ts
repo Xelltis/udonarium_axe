@@ -1,6 +1,14 @@
 import { Page } from '@playwright/test';
 
-import { markTarget, openTableContextMenu, revealMenuEntry, sendMenuEvent, speakAs } from '../helpers';
+import {
+  markTarget,
+  openPanel,
+  openTableContextMenu,
+  revealMenuEntry,
+  rightClickPiece,
+  sendMenuEvent,
+  speakAs,
+} from '../helpers';
 import { chatTabText, createRoom, expect, joinRoom, leaveAll, openSeat, say, test, uniqueName } from './room-server';
 
 // What happens on the table of a room on the room server: dice the server rolls, and what it keeps
@@ -128,6 +136,135 @@ test.describe('the table on the room server', () => {
     await (await openCardMenu(gm.page)).getByText('表にする', { exact: true }).click();
 
     await expect.poll(() => cardPicture(pl.page), { timeout: 15_000 }).toMatch(FRONT);
+    await leaveAll(gm, pl);
+  });
+
+  test('a card the GM puts out of sight leaves the others’ table, and comes back as the GM shows it', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const room = uniqueName('伏せる卓');
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+
+    const tableMenu = await openTableContextMenu(gm.page);
+    await (await revealMenuEntry(gm.page, tableMenu, 'トランプの山札を作成')).click();
+    await sendMenuEvent(gm.page.locator('card-stack').first());
+    await gm.page.locator('context-menu').getByText('１枚引く').click();
+    await expect(pl.page.locator('card')).toHaveCount(1, { timeout: 15_000 });
+
+    const cardMenu = await openCardMenu(gm.page);
+    await (await revealMenuEntry(gm.page, cardMenu, '伏せる（スイッチで見せる）', true)).click();
+
+    await expect(gm.page.locator('card')).toHaveCount(0, { timeout: 10_000 });
+    await expect(pl.page.locator('card')).toHaveCount(0, { timeout: 15_000 });
+
+    const shownMenu = await openTableContextMenu(gm.page);
+    await (await revealMenuEntry(gm.page, shownMenu, '伏せた物を見せる', true)).hover();
+    await shownMenu.getByText(/（カード）$/).click();
+
+    await expect(gm.page.locator('card')).toHaveCount(1, { timeout: 10_000 });
+    await expect(pl.page.locator('card')).toHaveCount(1, { timeout: 15_000 });
+    await leaveAll(gm, pl);
+  });
+
+  test('the GM sees the fronts of the cards a player left holding, and draws one of them into the GM’s own hand', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const room = uniqueName('手札の卓');
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+
+    const tableMenu = await openTableContextMenu(gm.page);
+    await (await revealMenuEntry(gm.page, tableMenu, 'トランプの山札を作成')).click();
+    await sendMenuEvent(gm.page.locator('card-stack').first());
+    await (await revealMenuEntry(gm.page, gm.page.locator('context-menu'), '全員に配り切る', true)).click();
+    await openPanel(gm.page, '全員の手札');
+    const theirs = gm.page.getByTestId('hand-overview-section').filter({ hasText: 'PLさん' });
+    await expect.poll(() => theirs.getByTestId('hand-overview-card').count(), { timeout: 15_000 }).toBeGreaterThan(20);
+    const held = await theirs.getByTestId('hand-overview-card').count();
+    await pl.context.close();
+
+    const left = gm.page.getByTestId('absent-hand');
+    await expect(left).toHaveCount(1, { timeout: 20_000 });
+    await expect(theirs).toHaveCount(0);
+    await expect(left.getByTestId('absent-hand-name')).toHaveText(/^(PLさん|退室した人（.+）)$/);
+    await expect(left.getByTestId('absent-hand-badge')).toHaveText('退室');
+    const tiles = left.getByTestId('hand-overview-card');
+    await expect(tiles).toHaveCount(held);
+    await expect(left.locator('[data-testid="hand-overview-card"][data-side="front"]')).toHaveCount(held);
+
+    const own = gm.page.getByTestId('hand-overview-section').filter({ hasText: 'GMさん' });
+    const owned = await own.getByTestId('hand-overview-card').count();
+    await tiles.first().click();
+
+    await expect(tiles).toHaveCount(held - 1, { timeout: 10_000 });
+    await expect(own.getByTestId('hand-overview-card')).toHaveCount(owned + 1);
+    await leaveAll(gm);
+  });
+
+  test('a player pressing a switch sets out copies of a piece the GM put out of sight, the piece staying hidden', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const room = uniqueName('写しの卓');
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+    const gmPieces = gm.page.locator('game-character');
+    const plPieces = pl.page.locator('game-character');
+    const before = await gmPieces.evaluateAll((all) => all.map((piece) => piece.getAttribute('data-object-id')));
+    await expect(plPieces).toHaveCount(before.length, { timeout: 15_000 });
+
+    await (await openTableContextMenu(gm.page)).getByText('キャラクターを作成').click();
+    await expect(gmPieces).toHaveCount(before.length + 1, { timeout: 10_000 });
+    const hidden = await gmPieces.evaluateAll(
+      (all, known) => all.map((piece) => piece.getAttribute('data-object-id')).find((id) => !known.includes(id))!,
+      before
+    );
+    await rightClickPiece(gm.page.locator(`game-character[data-object-id="${hidden}"]`));
+    await (await revealMenuEntry(gm.page, gm.page.locator('context-menu'), '伏せる（スイッチで見せる）', true)).click();
+    await expect(gmPieces).toHaveCount(before.length);
+    await expect(plPieces).toHaveCount(before.length, { timeout: 15_000 });
+
+    const terrainMenu = async (item: string) => {
+      await rightClickPiece(gm.page.locator('terrain').last());
+      await gm.page.locator('context-menu li').filter({ hasText: item }).first().click();
+    };
+    const tableMenu = await openTableContextMenu(gm.page);
+    await (await revealMenuEntry(gm.page, tableMenu, '地形を作成')).click();
+    await expect(gm.page.locator('terrain')).toHaveCount(1, { timeout: 10_000 });
+    await terrainMenu('固定する');
+    await terrainMenu('地形全体にスイッチを設定');
+    const editor = gm.page.getByTestId('board-switch-editor');
+    await editor.getByTestId('board-switch-label').fill('召喚の箱');
+    await editor.getByTestId('switch-action-add').click();
+    await editor.getByTestId('switch-action-add-reveal').click();
+    await editor.getByTestId('switch-action-target').selectOption(hidden);
+    await editor.getByTestId('switch-action-copy').check();
+    await editor.getByTestId('switch-action-copy-count').fill('2');
+    await editor.getByTestId('switch-action-copy-count').dispatchEvent('change');
+    await expect(pl.page.locator('[data-switch-host]')).toHaveCount(1, { timeout: 15_000 });
+
+    const host = pl.page.locator('[data-switch-host]');
+    await expect(async () => {
+      if ((await plPieces.count()) === before.length) {
+        await host.dispatchEvent('pointerdown', { clientX: 10, clientY: 10 });
+        await host.dispatchEvent('click', { clientX: 10, clientY: 10 });
+      }
+      await expect(plPieces).toHaveCount(before.length + 2, { timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
+
+    await expect(gmPieces).toHaveCount(before.length + 2, { timeout: 15_000 });
+    await expect(plPieces).toHaveCount(before.length + 2);
+    await expect(pl.page.locator(`game-character[data-object-id="${hidden}"]`)).toHaveCount(0);
+    await expect(gm.page.locator(`game-character[data-object-id="${hidden}"]`)).toHaveCount(0);
     await leaveAll(gm, pl);
   });
 });

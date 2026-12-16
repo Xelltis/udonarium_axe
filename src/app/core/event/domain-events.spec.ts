@@ -13,6 +13,7 @@ import {
   emitStartCutIn,
   emitStopCutInByBgm,
   finishVote$,
+  focusViews$,
   gatherViews$,
   messageAdded$,
   modelMotion$,
@@ -181,5 +182,27 @@ describe('domain-events emit→subscribe wiring', () => {
     unsub();
 
     expect(called).toEqual([{ identifier: 'piece-1', from: 'peer-gm' }]);
+  });
+
+  it('tells every screen where a switch brings its view, a piece or a point on a table, and of nothing else', () => {
+    const brought: unknown[] = [];
+    const unsub = focusViews$.subscribe((event) => brought.push(event));
+
+    localDispatch('FOCUS_VIEWS', { piece: 'piece-1', table: 'table-1', x: 1, y: 2 }, 'peer-pl');
+    localDispatch('FOCUS_VIEWS', { table: 'table-1', x: 10, y: 20, z: 30 }, 'peer-pl');
+    localDispatch('FOCUS_VIEWS', { table: 'table-1', x: 10, y: 20, z: 'up' }, 'peer-pl');
+    localDispatch('FOCUS_VIEWS', { piece: '', table: '', x: 10, y: 20 }, 'peer-pl');
+    localDispatch('FOCUS_VIEWS', { table: 'table-1', x: Number.NaN, y: 20 }, 'peer-pl');
+    localDispatch('FOCUS_VIEWS', { table: 'table-1', x: 10, y: '20' }, 'peer-pl');
+    localDispatch('FOCUS_VIEWS', null, 'peer-pl');
+    localDispatch('FOCUS_VIEWS', undefined, 'peer-pl');
+    localDispatch('FOCUS_VIEWS', 'table-1', 'peer-pl');
+    unsub();
+
+    expect(brought).toEqual([
+      { piece: 'piece-1' },
+      { table: 'table-1', x: 10, y: 20, z: 30 },
+      { table: 'table-1', x: 10, y: 20, z: 0 },
+    ]);
   });
 });

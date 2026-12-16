@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
@@ -424,21 +424,46 @@ export class FirstPersonService {
    */
   readonly seats = computed<FirstPersonSeat[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
+    const kept = new Map<string, Signal<FirstPersonSeat | null>>();
+    const seats: FirstPersonSeat[] = [];
+    for (const character of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
+      const identifier = character.identifier;
+      const seat = kept.get(identifier) ?? this.seatOfPiece.get(identifier) ?? computed(() => this.seatOf(identifier));
+      kept.set(identifier, seat);
+      const taken = seat();
+      if (taken) seats.push(taken);
+    }
+    this.seatOfPiece = kept;
+    return seats;
+  });
+
+  /**
+   * Each piece's seat as `seats` last worked it out, so a piece moving works out its own again and
+   * leaves the rest as they were.
+   */
+  private seatOfPiece = new Map<string, Signal<FirstPersonSeat | null>>();
+
+  /** The parties this seat plays, by identifier, followed as the seat and the parties change. */
+  private readonly myParties = computed<ReadonlySet<string>>(() => {
+    this.objectChange.trackMyCursor();
+    return new Set(this.playedParties(PeerCursor.myCursor?.userId ?? ''));
+  });
+
+  /** The seat a piece gives this reader, named as they are shown it, or null where it gives none. */
+  private seatOf(identifier: string): FirstPersonSeat | null {
     this.objectChange.trackMyCursor();
     this.table();
-    const characters = this.objectStore.getObjects<GameCharacter>(GameCharacter);
-    for (const character of characters) this.objectChange.versionOf(character.identifier)();
-    const userId = PeerCursor.myCursor?.userId ?? '';
-    return firstPersonSeats(
-      characters,
+    this.objectChange.versionOf(identifier)();
+    const piece = this.objectStore.get<GameCharacter>(identifier);
+    if (!(piece instanceof GameCharacter)) return null;
+    const [seat] = firstPersonSeats(
+      [piece],
       (character) => this.rolePermission.canTakeUp(character),
       (character) => this.canLookOutOf(character),
-      new Set(this.playedParties(userId))
-    ).map((seat) => {
-      const piece = this.objectStore.get<GameCharacter>(seat.identifier);
-      return piece ? { ...seat, name: this.names.shown(piece) } : seat;
-    });
-  });
+      this.myParties()
+    );
+    return seat ? { ...seat, name: this.names.shown(piece) } : null;
+  }
 
   /** Whether a user is named among the players of the party the piece is in. */
   private plays(piece: GameCharacter, userId: string): boolean {
@@ -503,12 +528,9 @@ export class FirstPersonService {
    * opened or shut (`DoorService.refusalOf`), or null where one was.
    */
   toggleDoorAhead(): DoorRefusal | null {
-    const piece = this.piece();
     const table = this.table();
-    const grid = this.grid();
-    if (!piece || !table || !grid || !this.canWalk()) return 'unreachable';
-    const probes = this.doorProbes(piece, table, grid);
-    for (const probe of probes) {
+    if (!table || !this.canWalk()) return 'unreachable';
+    for (const probe of this.handPoints()) {
       for (const terrain of table.terrains) {
         if (surfaceOf(terrain) !== 'floor' || !this.doors.reaches(terrain)) continue;
         const box = terrainBoxOf(terrain, table.gridSize);
@@ -567,7 +589,19 @@ export class FirstPersonService {
     return cell >= 0 ? cellCenterOf(grid, cell) : null;
   }
 
-  private doorProbes(piece: GameCharacter, table: GameTable, grid: CellGrid): CellPoint[] {
+  /**
+   * The points of the board the hand of the piece looked out of reaches for, nearest the way it faces
+   * first: just ahead of it, then where it stands. On a board without cells, half a cell ahead and a
+   * cell ahead come before where it stands. None before there is a piece to look out of.
+   */
+  readonly handPoints = computed<readonly CellPoint[]>(() => {
+    const piece = this.piece();
+    const table = this.table();
+    const grid = this.grid();
+    return piece && table && grid ? this.handPointsOf(piece, table, grid) : [];
+  });
+
+  private handPointsOf(piece: GameCharacter, table: GameTable, grid: CellGrid): CellPoint[] {
     const lattice = this.lattice();
     const standing = this.standingPoint(piece, table, grid);
     if (!standing) return [];

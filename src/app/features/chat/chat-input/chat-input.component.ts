@@ -1,4 +1,4 @@
-import { NgClass, NgStyle, NgTemplateOutlet } from '@angular/common';
+import { NgClass, NgComponentOutlet, NgStyle, NgTemplateOutlet } from '@angular/common';
 import {
   afterEveryRender,
   afterNextRender,
@@ -13,6 +13,7 @@ import {
   input,
   linkedSignal,
   output,
+  Signal,
   signal,
   untracked,
   viewChild,
@@ -40,6 +41,7 @@ import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -148,6 +150,7 @@ const KEY_ROWS: readonly { readonly chord: readonly string[]; readonly label: st
     NgClass,
     NgStyle,
     NgTemplateOutlet,
+    NgComponentOutlet,
     NgSelectComponent,
     FormsModule,
     NgOptionComponent,
@@ -371,6 +374,8 @@ export class ChatInputComponent {
   protected readonly names = inject(PieceNameService);
   private readonly disclosure = inject(DisclosureService);
   private readonly speakers = inject(ChatSpeakerService);
+  /** Where the voice call, in a build that carries it, shows the voice this box goes out with. */
+  protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly uiSignalService = inject(UiSignalService);
   /**
@@ -1192,20 +1197,41 @@ export class ChatInputComponent {
    */
   readonly gameCharacters = computed(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
-    const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
-    for (const c of all) this.objectChange.versionOf(c.identifier)();
+    const kept = new Map<string, Signal<boolean>>();
+    const listed: GameCharacter[] = [];
+    for (const character of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
+      const identifier = character.identifier;
+      const speaks =
+        kept.get(identifier) ?? this.speaksAsPiece.get(identifier) ?? computed(() => this.listsToSpeakAs(identifier));
+      kept.set(identifier, speaks);
+      if (speaks()) listed.push(character);
+    }
+    this.speaksAsPiece = kept;
+    return listed;
+  });
+
+  /**
+   * Whether each piece is listed, as `gameCharacters` last worked it out, so a piece moving is asked
+   * again and the rest are left as they were.
+   */
+  private speaksAsPiece = new Map<string, Signal<boolean>>();
+
+  /** Whether a piece is listed among those this seat may speak as; see {@link gameCharacters}. */
+  private listsToSpeakAs(identifier: string): boolean {
+    this.objectChange.versionOf(identifier)();
     this.objectChange.trackMyCursor();
+    const character = this.objectStore.get<GameCharacter>(identifier);
+    if (!(character instanceof GameCharacter)) return false;
     const ignoreNonTalk = this.onlyCharacters();
     const chosen = this.sendFrom;
     // The one chosen stays listed, so the select does not go blank where it is kept from view since.
-    return all.filter(
-      (character) =>
-        allowsChat(character, this.myPeer.peerId, ignoreNonTalk) &&
-        this.speakers.maySpeakAs(character.identifier) &&
-        (character.identifier === chosen ||
-          (this.vision.mayBeNamed(character) && (!ignoreNonTalk || this.disclosure.canView(character))))
+    return (
+      allowsChat(character, this.myPeer.peerId, ignoreNonTalk) &&
+      this.speakers.maySpeakAs(identifier) &&
+      (identifier === chosen ||
+        (this.vision.mayBeNamed(character) && (!ignoreNonTalk || this.disclosure.canView(character))))
     );
-  });
+  }
 
   /**
    * Lets the one chosen to speak give way, as one that may no longer be spoken as does: to the first

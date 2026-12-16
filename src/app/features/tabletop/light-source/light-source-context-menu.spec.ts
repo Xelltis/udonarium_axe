@@ -93,4 +93,17 @@ describe('buildLightSourceContextMenuModel', () => {
     del.action();
     expect(store.get(light.identifier)).toBeNull();
   });
+
+  it('offers the entries for its switches before copying, leaving them to say who may press them', () => {
+    const light = LightSource.create('L');
+    const press = { name: 'press', action: vi.fn() };
+    const model = buildLightSourceContextMenuModel(light, 50, [], vi.fn(), t, vi.fn(), [press]);
+
+    const at = model.actions.indexOf(press);
+    expect(model.actions[at + 2].name).toBe('feature.tabletop.contextMenu.copy');
+    expect(model.radialGroups[2].actions[0]).toBe(press);
+    expect(press).not.toHaveProperty('writes');
+    const ordinaryActions = model.actions.filter((action) => action.name.length > 0);
+    expect(new Set(model.radialGroups.flatMap((group) => group.actions))).toEqual(new Set(ordinaryActions));
+  });
 });

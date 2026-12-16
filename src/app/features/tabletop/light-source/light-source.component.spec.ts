@@ -1,3 +1,4 @@
+import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -5,11 +6,13 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { LightSettingsComponent } from '@axe/features/light-settings/light-settings.component';
 import { LightSourceComponent } from '@axe/features/tabletop/light-source/light-source.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
+import { HOVER_GRACE_MS } from '@axe/ui/tabletop/hover-grace';
 
 describe('LightSourceComponent', () => {
   let component: LightSourceComponent;
@@ -34,6 +37,40 @@ describe('LightSourceComponent', () => {
     fixture.destroy();
     light.destroy();
     vi.restoreAllMocks();
+  });
+
+  it('keeps the cone’s handle out a moment after the pointer leaves the light, for it to reach the handle', () => {
+    vi.useFakeTimers();
+    const canHover = (TestBed.inject(ViewportService) as unknown as { _canHover: WritableSignal<boolean> })._canHover;
+    const couldHover = canHover();
+    try {
+      canHover.set(true);
+      light.lightAngle = 90;
+      fixture.detectChanges();
+      const root = fixture.nativeElement.querySelector('.group') as HTMLElement;
+      const grab = fixture.nativeElement.querySelector('.rotate-grab') as HTMLElement;
+      expect(grab.className).toContain('in-data-handles-out:opacity-90');
+
+      root.dispatchEvent(new PointerEvent('pointerenter'));
+      fixture.detectChanges();
+      expect(root.hasAttribute('data-handles-out')).toBe(true);
+
+      root.dispatchEvent(new PointerEvent('pointerleave'));
+      fixture.detectChanges();
+      expect(root.hasAttribute('data-handles-out')).toBe(true);
+
+      vi.advanceTimersByTime(HOVER_GRACE_MS);
+      fixture.detectChanges();
+      expect(root.hasAttribute('data-handles-out')).toBe(false);
+
+      canHover.set(false);
+      root.dispatchEvent(new PointerEvent('pointerenter'));
+      fixture.detectChanges();
+      expect(root.hasAttribute('data-handles-out')).toBe(false);
+    } finally {
+      canHover.set(couldHover);
+      vi.useRealTimers();
+    }
   });
 
   it('fetches the picture selector and wears the picture chosen from the room’s', async () => {

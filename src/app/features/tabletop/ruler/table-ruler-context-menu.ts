@@ -12,14 +12,15 @@ import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 
 /**
  * The right-click menu of a ruler left lying on the table: locking it, letting its ends go of the
- * pieces they are held to, where they stand now, a copy of it a cell down and across, free of any
- * piece, and taking it away. A locked ruler keeps its ends as they are.
+ * pieces they are held to, where they stand now, the entries for its switches, a copy of it a cell
+ * down and across, free of any piece, and taking it away. A locked ruler keeps its ends as they are.
  */
 export function buildTableRulerContextMenu(
   ruler: TableRuler,
   points: { readonly from: Vec3; readonly to: Vec3 },
   gridSize: number,
-  t: TranslateFn
+  t: TranslateFn,
+  switchEntries: readonly ContextMenuAction[] = []
 ): ContextMenuAction[] {
   const line = ruler.rulerLine;
   const held = !!(line?.from.piece || line?.to.piece);
@@ -38,6 +39,7 @@ export function buildTableRulerContextMenu(
         ]
       : []),
     ContextMenuSeparator,
+    ...(switchEntries.length > 0 ? [...switchEntries, ContextMenuSeparator] : []),
     buildCopyAction(ruler, gridSize, t, {
       afterClone: (copy) => {
         copy.isLock = false;

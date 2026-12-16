@@ -15,7 +15,7 @@ import { isWithheldHere } from '@axe/domain/tabletop/withheld';
  * picked, copying the detail schema and opening the detail sheet go through the callbacks, and
  * splitting and breaking up play their own sound there. A draw callback that returns null means no
  * card came off, so no draw sound plays. Splitting is open only where `splitSeats`, the seats a stack
- * is split among, is two or more.
+ * is split among, is two or more. The entries for its switches come before the detail schema.
  */
 export function buildCardStackContextMenu(
   cardStack: CardStack,
@@ -30,7 +30,8 @@ export function buildCardStackContextMenu(
   onDealToChosen: () => void,
   onCopySchema: () => void,
   onShowDetail: (cs: CardStack) => void,
-  t: TranslateFn
+  t: TranslateFn,
+  switchEntries: readonly ContextMenuAction[] = []
 ): ContextMenuAction[] {
   return [
     buildLockToggleAction(cardStack.isLock, (next) => (cardStack.isLock = next), t),
@@ -124,6 +125,7 @@ export function buildCardStackContextMenu(
       },
     },
     ContextMenuSeparator,
+    ...(switchEntries.length > 0 ? [...switchEntries, ContextMenuSeparator] : []),
     {
       name: t('feature.cardStack.contextMenu.copySchema'),
       action: () => {

@@ -194,6 +194,19 @@ describe('ReplayRecorderService', () => {
     expect(service.isRecording()).toBe(false);
   });
 
+  it('says the id of the recording it makes from when it starts until it stops, for what is kept with it', async () => {
+    const replay = TestBed.inject(ReplayStateService);
+    expect(replay.recordingLogId()).toBeNull();
+
+    await service.start();
+    const id = replay.recordingLogId();
+    expect(id).not.toBeNull();
+    expect((await service.refresh()).map((meta) => meta.id)).toContain(id);
+
+    await service.stop();
+    expect(replay.recordingLogId()).toBeNull();
+  });
+
   it('records a move as who did what to which piece', async () => {
     await service.start();
     sendUpdate('c1', 'character', { location: { name: 'table', x: 0, y: 0 }, posZ: 0 });

@@ -3,6 +3,7 @@ import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameTableScratchMask, isScratchCellCovered } from '@axe/domain/tabletop/game-table-scratch-mask';
 import { legacyScratchedGridsOf } from '@axe/domain/tabletop/legacy-scratch-mask';
+import { savedAttributes } from '@axe/testing/saved-attributes';
 
 describe('GameTableScratchMask', () => {
   let store: ObjectStore;
@@ -94,13 +95,12 @@ describe('GameTableScratchMask', () => {
 
   describe('a map read back from a saved room', () => {
     /**
-     * A mask read from what another wrote, as loading a room reads it. The attributes are handed
-     * over as a list: happy-dom refuses the dotted names the map is saved under, one for each cell.
+     * A mask read from what another wrote, as loading a room reads it. The attributes are written by
+     * hand: happy-dom refuses the dotted names the map is saved under, one for each cell.
      */
     function savedAndReadBack(saved: GameTableScratchMask): GameTableScratchMask {
-      const attributes = Object.entries(saved.toAttributes()).map(([name, value]) => ({ name, value: `${value}` }));
       const read = ObjectFactory.instance.create<GameTableScratchMask>(GameTableScratchMask.aliasName)!;
-      read.parseAttributes(attributes as unknown as NamedNodeMap);
+      read.parseAttributes(savedAttributes(saved.toAttributes()));
       read.initialize();
       return read;
     }

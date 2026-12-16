@@ -76,7 +76,7 @@
           [disabled]="!canEdit()"
           (change)="setPart(part, $any($event.target).checked)"
         />
-        <span>{{ 'feature.scene.part.' + part | transloco }}</span>
+        <span>{{ partLabel(part) | transloco }}</span>
         @if (!isOn(part)) {
           <span class="text-ui-dim text-[11px] font-normal">{{ 'feature.scene.editor.leave' | transloco }}</span>
         }
@@ -302,6 +302,20 @@
               }
             </ng-select>
             <span class="text-ui-dim text-[11px]">{{ 'feature.scene.editor.bgsHint' | transloco }}</span>
+          }
+          @case ('voiceSpace') {
+            <select
+              [class]="fieldClass"
+              data-testid="scene-voice-space"
+              [disabled]="!canEdit()"
+              [ngModel]="voiceSpace()"
+              (ngModelChange)="setVoiceSpace($event)"
+            >
+              @for (space of voiceSpaces; track space) {
+                <option [ngValue]="space">{{ 'voice.roomSpace.spaces.' + space | transloco }}</option>
+              }
+            </select>
+            <span class="text-ui-dim text-[11px]">{{ 'voice.roomSpace.hint' | transloco }}</span>
           }
           @case ('clock') {
             <select

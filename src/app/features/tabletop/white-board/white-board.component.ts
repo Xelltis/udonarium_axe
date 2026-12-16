@@ -13,6 +13,7 @@ import { SaveDataService } from '@axe/application/file/save-data.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
@@ -76,6 +77,7 @@ export class WhiteBoardComponent {
   private readonly saveDataService = inject(SaveDataService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly animatedImage = inject(AnimatedImageService);
   private readonly imageStorage = inject(ImageStorage);
 
@@ -223,6 +225,7 @@ export class WhiteBoardComponent {
       takesOff: this.boards.takenOffBy(board).length > 0,
       takesDown: this.boards.mayTakeDown(board),
       putsAwayTutorial: mayPutAwayTutorial(this.boards, this.objectStore),
+      switchEntries: this.switchMenus.entriesFor(board),
     };
     const menu = buildWhiteBoardContextMenu(board, reach, this.translateFn, {
       onDraw: (target) => this.openDrawing(target),

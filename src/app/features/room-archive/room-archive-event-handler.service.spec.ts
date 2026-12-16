@@ -130,6 +130,32 @@ describe('RoomArchiveEventHandlerService', () => {
     expect(capture).toHaveBeenCalledOnce();
   });
 
+  it('sets no timer again for each of a run of changes, as a room loaded makes', async () => {
+    setup();
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+
+    for (let i = 0; i < 1_000; i++) emitChange();
+
+    expect(timers.mock.calls.length).toBeLessThanOrEqual(2);
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect(capture).toHaveBeenCalledOnce();
+  });
+
+  it('saves as soon after the changes stop as the wait after a save quicker than the last says', async () => {
+    lastCaptureMs = 3_500;
+    setup();
+    emitChange();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    lastCaptureMs = 0;
+    emitChange();
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(capture).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(capture).toHaveBeenCalledOnce();
+  });
+
   it('saves anyway once it has waited long enough', async () => {
     setup();
     for (let i = 0; i < 30; i++) {

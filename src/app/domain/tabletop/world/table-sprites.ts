@@ -253,6 +253,18 @@ export interface PagePicture {
   readonly pickAreas?: readonly (readonly PickPoint2[])[];
   /** The colour the part is painted under what it shows, and how opaque, where the page tells it. */
   readonly paper?: PagePaper;
+  /**
+   * One colour, as the page writes one, drawn all over in place of the picture at `url`, as the plate
+   * a thing put out of sight is drawn as where the page takes no picture of it.
+   */
+  readonly colour?: string;
+}
+
+/** What a picture the page takes of a part is drawn as: the picture, or the one colour given in its place. */
+export function pictureLook(picture: { readonly url: string; readonly colour?: string }): TableWorldLook {
+  return picture.colour === undefined
+    ? { kind: 'picture', url: picture.url }
+    : { kind: 'colour', colour: picture.colour };
 }
 
 /**
@@ -290,7 +302,7 @@ export function lyingPicture(
     widthPx: picture.widthPx,
     heightPx: picture.heightPx,
     facing: turnedOnFace(piece.frame, 0),
-    look: { kind: 'picture', url: picture.url },
+    look: pictureLook(picture),
     brightness: 1,
     twoSided: false,
     order: out,

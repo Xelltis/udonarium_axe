@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
-import { ContextMenuAction, ContextMenuSeparator } from '@axe/application/ui/context-menu.service';
 import { PieceContextMenuService, PieceMenuModel } from '@axe/application/ui/piece-context-menu.service';
 import { SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -25,10 +24,6 @@ describe('FloorPictureMenuService', () => {
 
   function seatAs(role: PeerRole): void {
     PeerCursor.myCursor = { userId: 'me', role, isGameMaster: role === PeerRole.GameMaster } as PeerCursor;
-  }
-
-  function names(actions: readonly ContextMenuAction[]): string[] {
-    return actions.filter((action) => action !== ContextMenuSeparator).map((action) => action.name);
   }
 
   beforeEach(() => {
@@ -79,17 +74,6 @@ describe('FloorPictureMenuService', () => {
     seatAs(PeerRole.Guest);
     menus.open(picture);
     expect(opened).toBeNull();
-  });
-
-  it('offers putting it out of sight to the master', () => {
-    seatAs(PeerRole.GameMaster);
-    menus.open(picture);
-    expect(names(opened!.actions)).toContain('伏せる（スイッチで見せる）');
-  });
-
-  it('offers a player no putting it out of sight', () => {
-    menus.open(picture);
-    expect(names(opened!.actions)).not.toContain('伏せる（スイッチで見せる）');
   });
 
   it('offers the locked pictures under a point to a seat that may change them, unlocking one or opening it', () => {

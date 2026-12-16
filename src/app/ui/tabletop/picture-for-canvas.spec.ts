@@ -10,6 +10,7 @@ describe('pictureForCanvas()', () => {
   let show: MockInstance<PiecePicturesService['show']>;
   let forget: MockInstance<PiecePicturesService['forget']>;
   let whileTaking: MockInstance<PiecePicturesService['whileTaking']>;
+  let pictureOfLook: MockInstance<PiecePicturesService['pictureOfLook']>;
   const identifier = signal('note');
   const pictured = signal(true);
   const element = signal<HTMLElement | undefined>(undefined);
@@ -20,8 +21,8 @@ describe('pictureForCanvas()', () => {
     pictures = TestBed.inject(PiecePicturesService);
     show = vi.spyOn(pictures, 'show');
     forget = vi.spyOn(pictures, 'forget');
-    whileTaking = vi.spyOn(pictures, 'whileTaking').mockResolvedValue(new Blob(['png']) as never);
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:picture');
+    whileTaking = vi.spyOn(pictures, 'whileTaking');
+    pictureOfLook = vi.spyOn(pictures, 'pictureOfLook').mockResolvedValue('blob:picture');
     identifier.set('note');
     pictured.set(true);
     element.set(document.createElement('div'));
@@ -60,8 +61,7 @@ describe('pictureForCanvas()', () => {
 
   async function settle(): Promise<void> {
     TestBed.tick();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve));
   }
 
   it('hands the canvas a picture of the part once it is laid out, sized and placed as the region says', async () => {
@@ -104,6 +104,28 @@ describe('pictureForCanvas()', () => {
     await settle();
 
     expect(whileTaking).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the picture of the part by how the part is written out, to share it with parts that look the same', async () => {
+    await setup({ region: true });
+
+    expect(pictureOfLook).toHaveBeenCalledTimes(1);
+    expect(pictureOfLook.mock.calls[0][0]).toMatch(/^<svg [^>]*width="40" height="30"/);
+  });
+
+  it('lets go of a picture that comes once a newer one is asked for, and shows only the newer', async () => {
+    let finish!: (url: string) => void;
+    pictureOfLook.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const letGo = vi.spyOn(pictures, 'letGo');
+    await setup({ region: true });
+
+    look.set(1);
+    await settle();
+    finish('blob:older');
+    await settle();
+
+    expect(letGo).toHaveBeenCalledWith('blob:older');
+    expect(show.mock.calls.map(([, picture]) => picture.url)).toEqual(['blob:picture']);
   });
 
   it('takes the picture back while the piece is not to be pictured, and takes none meanwhile', async () => {

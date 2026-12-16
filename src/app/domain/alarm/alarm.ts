@@ -29,6 +29,23 @@ export class Alarm extends GameObject {
   @SyncVar() isSound = false;
   @SyncVar() isPopUp = false;
 
+  /** The switch whose countdown this is, empty for the room's own alarm. */
+  @SyncVar() switchIdentifier = '';
+  /** Where the countdown stands in the switch (see `switchActionPath`). */
+  @SyncVar() switchPath = '';
+  /** The piece that pressed the switch, empty where its presser spoke as themselves. */
+  @SyncVar() switchPresser = '';
+  /** Whether the master was trying the switch out, which leaves the thing it sits on standing. */
+  @SyncVar() switchTrial = false;
+
+  /**
+   * Whether this is a switch's countdown rather than the room's alarm. A version that does not know
+   * of switch countdowns shows one as an alarm that pops up when it runs out.
+   */
+  get isSwitchTimer(): boolean {
+    return typeof this.switchIdentifier === 'string' && this.switchIdentifier.length > 0;
+  }
+
   /** The cursor of the peer running this tab, which is who the alarm is checked against. */
   get myPeer(): PeerCursor {
     return PeerCursor.myCursor;
@@ -75,9 +92,11 @@ export class Alarm extends GameObject {
    * Starts the countdown on this peer, doing nothing when this peer is not a target.
    *
    * When the time is up it posts the time-up message and plays the alarm sound if sound was
-   * asked for, and raises the pop-up if that was asked for. The timer cannot be cancelled.
+   * asked for, and raises the pop-up if that was asked for. The timer cannot be cancelled. A switch's
+   * countdown is left to what shows and runs those.
    */
   startAlarm() {
+    if (this.isSwitchTimer) return;
     if (this.chkToMe()) {
       setTimeout(() => {
         if (this.isSound) {

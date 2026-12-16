@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,6 +37,7 @@ import { MotionService } from '@axe/application/ui/motion.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { isTypingTarget } from '@axe/core/input/typing-target';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
@@ -104,12 +106,14 @@ import {
   waterSkyAt,
   withBillboardCut,
 } from '@axe/features/first-person/first-person-style';
+import { FirstPersonSwitchService } from '@axe/features/first-person/first-person-switch.service';
 import {
   FirstPersonSight,
   NEAR_CELLS,
   pieceInSight,
 } from '@axe/features/first-person/first-person-view/first-person-view-scene';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
+import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { paintMinimap } from '@axe/infrastructure/first-person/minimap-painter';
 import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
@@ -239,11 +243,19 @@ interface SkyView {
     '(document:keydown)': 'onKeydown($event)',
     '(window:blur)': 'looking.letGo()',
   },
-  imports: [EffectTargetOverlayComponent, TranslocoModule, TableEffectOverlayComponent, TableWeatherOverlayComponent],
+  imports: [
+    EffectTargetOverlayComponent,
+    NgComponentOutlet,
+    TranslocoModule,
+    TableEffectOverlayComponent,
+    TableWeatherOverlayComponent,
+  ],
   providers: [FirstPersonLookService, FirstPersonScreen, { provide: TABLE_SCREEN, useExisting: FirstPersonScreen }],
 })
 export class FirstPersonViewComponent {
   protected readonly firstPerson = inject(FirstPersonService);
+  /** The voice call's rings at the feet of the pieces speaking, in a build carrying the call. */
+  protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly playback = inject(EffectPlaybackService);
   private readonly imageService = inject(ImageService);
   private readonly objectChange = inject(ObjectChangeService);
@@ -274,6 +286,8 @@ export class FirstPersonViewComponent {
   private readonly screen = inject(FirstPersonScreen);
   private readonly notices = inject(SwitchNoticeService);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly switches = inject(FirstPersonSwitchService);
+  private readonly presses = inject(SwitchPressService);
 
   /** The ceilings over the rooms the eye stands under, for the canvas, unchanged while the roof and the eye's height are. */
   private readonly ceilings = computed<readonly TableWorldCap[]>(
@@ -846,10 +860,40 @@ export class FirstPersonViewComponent {
     void this.firstPerson.turn(turn);
   }
 
-  /** Opens or shuts the door ahead; one found locked says so beside the pointer for a moment. */
-  protected door(): void {
-    if (this.firstPerson.toggleDoorAhead() !== 'locked') return;
-    this.notices.showAtPointer(this.t('feature.tabletop.contextMenu.doorLocked'));
+  /**
+   * Looks into what lies just ahead: opens or shuts the door there, or where there is none, presses
+   * the switch the hand reaches. A door found locked, or a switch that will not go, says why beside
+   * the pointer for a moment.
+   */
+  protected async examine(): Promise<void> {
+    const door = this.firstPerson.toggleDoorAhead();
+    if (door === 'locked') this.notices.showAtPointer(this.t('feature.tabletop.contextMenu.doorLocked'));
+    if (door !== 'unreachable') return;
+    await this.pressSwitch();
+  }
+
+  /** Presses the switch the hand reaches; one that will not go says why beside the pointer for a moment. */
+  protected async pressSwitch(): Promise<void> {
+    const answer = await this.switches.pressAhead();
+    if (!answer || answer.outcome === 'pressed' || answer.outcome === 'busy') return;
+    this.notices.showAtPointer(this.presses.refusalWords(answer.outcome, answer.target));
+  }
+
+  /**
+   * Presses the switch of what a click on the view lands on first, a block or the ground, unless the
+   * click only ends a look about or aims at targets. A click on a piece is the piece's.
+   */
+  protected async pressView(event: MouseEvent): Promise<void> {
+    if (event.target !== event.currentTarget || this.looking.takeClickAsLook()) return;
+    if (this.effectTargeting.isPicking()) return;
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const ray = this.screen.rayAt(
+      (event.clientX - box.left) * (box.width > 0 ? this.width() / box.width : 1),
+      (event.clientY - box.top) * (box.height > 0 ? this.height() / box.height : 1)
+    );
+    const answer = ray ? await this.switches.pressAlong(ray) : null;
+    if (!answer || answer.outcome === 'pressed' || answer.outcome === 'busy') return;
+    this.notices.show(this.presses.refusalWords(answer.outcome, answer.target), event.clientX, event.clientY);
   }
 
   protected torch(): void {
@@ -868,8 +912,11 @@ export class FirstPersonViewComponent {
       case 'turn':
         this.turn(command.turn);
         return;
-      case 'door':
-        this.door();
+      case 'examine':
+        void this.examine();
+        return;
+      case 'pressSwitch':
+        void this.pressSwitch();
         return;
       case 'torch':
         this.torch();

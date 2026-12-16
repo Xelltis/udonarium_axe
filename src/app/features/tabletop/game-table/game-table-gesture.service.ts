@@ -1,5 +1,4 @@
 import { computed, inject, Injectable, linkedSignal } from '@angular/core';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
@@ -117,7 +116,6 @@ export class GameTableGestureService {
   private readonly thirdPerson = inject(ThirdPersonService);
   private readonly switchPresses = inject(SwitchPressService);
   private readonly switchNotices = inject(SwitchNoticeService);
-  private readonly t = inject(TRANSLATE_FN);
 
   /**
    * Whether a left press began on the bare table, for pressing the painted ground under it once the
@@ -500,9 +498,9 @@ export class GameTableGestureService {
    */
   private async pressGround(e: MouseEvent): Promise<void> {
     const at = this.tablePick.landingAt(e.pageX, e.pageY);
-    const outcome = await this.switchPresses.pressGroundAt(at.x, at.y);
-    if (!outcome || outcome === 'pressed' || outcome === 'busy') return;
-    this.switchNotices.show(this.t(`feature.boardSwitch.refused.${outcome}`), e.clientX, e.clientY);
+    const answer = await this.switchPresses.pressGroundAt(at.x, at.y);
+    if (!answer || answer.outcome === 'pressed' || answer.outcome === 'busy') return;
+    this.switchNotices.show(this.switchPresses.refusalWords(answer.outcome, answer.target), e.clientX, e.clientY);
   }
 
   /**

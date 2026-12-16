@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import type { SupportedLang } from '@axe/application/i18n/transloco.config';
 import { ReplayVideoAudience } from '@axe/application/replay/replay-video-studio.service';
+import { type ReplayVideoVoices, ReplayVideoVoicesService } from '@axe/application/replay/replay-video-voices';
 import { ReplayVideoPacing, ReplayVideoStyle } from '@axe/domain/replay/video/replay-video-timeline';
 import {
   REPLAY_PREVIEW_SIZE,
@@ -79,6 +80,23 @@ describe('ReplayVideoSettingsService', () => {
       tabs: null,
       withOpening: false,
     });
+  });
+
+  it('puts the voices chosen in at the day’s own pace alone, holding the video for them', () => {
+    const voices: ReplayVideoVoices = {
+      recordingId: 7,
+      heardMsOf: (fromAt, toAt) => toAt - fromAt,
+      cuesOf: () => [],
+      mixing: { read: async () => null, spaceOf: async (_context, _space, output) => output, tailOf: () => 0 },
+    };
+    TestBed.inject(ReplayVideoVoicesService).chosen.set(voices);
+
+    expect(settings.voices()).toBeNull();
+    expect(settings.settingsAt(REPLAY_VIDEO_SIZES['720p']).heardMsOf).toBeUndefined();
+
+    settings.pacing.set(ReplayVideoPacing.Recorded);
+    expect(settings.voices()).toBe(voices);
+    expect(settings.settingsAt(REPLAY_VIDEO_SIZES['720p']).heardMsOf?.(1_000, 4_000)).toBe(3_000);
   });
 
   it('offers the sizes YouTube lists, each the shape of the preview', () => {

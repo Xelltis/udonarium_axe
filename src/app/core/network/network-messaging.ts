@@ -15,6 +15,11 @@ export interface NetworkMessage<T = unknown> {
   data: T;
   sendFrom: string;
   isSendFromSelf: boolean;
+  /**
+   * Whether this is a send of this device heard back from its own send queue, as every broadcast
+   * is, rather than one from a peer or one dispatched here alone.
+   */
+  isEcho?: boolean;
 }
 
 export const networkMessage$ = new EventChannel<NetworkMessage>();
@@ -104,12 +109,27 @@ export const FIRST_SYNC_SETTLED = 'FIRST_SYNC_SETTLED';
 export const LOBBY_ADRIFT = 'LOBBY_ADRIFT';
 
 /**
+ * The event a seat tells itself as the room server tells of the room's transcription, with the
+ * `TranscriptionNews` as its data: the room server's word on it, and whether its admin took it away.
+ */
+export const TRANSCRIPTION_CHANGED = 'TRANSCRIPTION_CHANGED';
+
+/**
+ * The event a seat tells itself as the room server's admin takes the room's voice call away, or lets
+ * it back, with whether it was taken away as its data; whether the room carries it now is read from
+ * `Network.carriesVoice`.
+ */
+export const VOICE_CHANGED = 'VOICE_CHANGED';
+
+/**
  * The events this device tells only itself, which no peer may send it. A peer's OPEN_NETWORK or
  * PEER_RECONNECT would pass for this device's own network; its UPDATE_FILE_RESOURE,
  * UPDATE_AUDIO_RESOURE or UPDATE_MODEL_RESOURE would hand in bytes under a picture's, sound's or
  * model's name that no transfer brought; its VN_MODE would turn this screen to novel mode; its
  * FIRST_SYNC_SETTLED would pass for this device's own objects having synced; its LOBBY_ADRIFT would
- * say this seat is out of the lobby when it is not; its SEAT_IDLE would show this seat as let out of its room.
+ * say this seat is out of the lobby when it is not; its SEAT_IDLE would show this seat as let out of its room;
+ * its TRANSCRIPTION_CHANGED would tell of a transcription the room server never turned on or off; its
+ * VOICE_CHANGED would take this seat out of a call the room server never stopped.
  */
 export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   'OPEN_NETWORK',
@@ -121,6 +141,8 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   LOBBY_ADRIFT,
   'SERVER_ROLE_CHANGED',
   'SEAT_IDLE',
+  TRANSCRIPTION_CHANGED,
+  VOICE_CHANGED,
   'UPDATE_FILE_RESOURE',
   'UPDATE_AUDIO_RESOURE',
   'UPDATE_MODEL_RESOURE',
@@ -136,7 +158,8 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
  * room server itself sent it: another seat, or any seat with SkyWay, could send one by that name.
  * An event this device only tells itself is dropped from anybody. With `own` set the events are
  * this device's own, handed back to it as they went out, and are its own though its peer has come
- * to be called otherwise since they were sent, as when its connection opens or gives up.
+ * to be called otherwise since they were sent, as when its connection opens or gives up, and are
+ * marked as heard back (`isEcho`).
  *
  * A listener that throws on an event is logged with the event's name. The other listeners still
  * hear that event, and the events after it are delivered in order.
@@ -160,6 +183,7 @@ export function receiveEvents(events: EventContext[], own = false): void {
         data: ctx.data,
         sendFrom: ctx.sendFrom,
         isSendFromSelf: own || ctx.sendFrom === Network.peerId,
+        isEcho: own,
       },
       (error) => Logger.error(`[NetworkMessaging] ${ctx.eventName} from <${ctx.sendFrom}> threw in a listener`, error)
     );
@@ -214,6 +238,14 @@ export function initializeNetworkMessaging(): void {
 
   callback.onLobbyAdrift = () => {
     localDispatch(LOBBY_ADRIFT, null);
+  };
+
+  callback.onTranscription = (news) => {
+    localDispatch(TRANSCRIPTION_CHANGED, news);
+  };
+
+  callback.onVoiceChange = (withdrawn) => {
+    localDispatch(VOICE_CHANGED, withdrawn);
   };
 
   callback.onReconnect = (peer, state) => {

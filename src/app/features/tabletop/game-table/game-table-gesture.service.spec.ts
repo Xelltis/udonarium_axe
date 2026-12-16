@@ -13,6 +13,8 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { defaultSwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { orthographicScale } from '@axe/domain/tabletop/camera/table-camera';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -680,7 +682,9 @@ describe('GameTableGestureService', () => {
       document.body.appendChild(floor);
       service.initialize(floor, () => false);
       vi.spyOn(TestBed.inject(TablePickService), 'landingAt').mockReturnValue({ x: 125, y: 75, z: 0 });
-      press = vi.spyOn(TestBed.inject(SwitchPressService), 'pressGroundAt').mockResolvedValue('pressed');
+      press = vi
+        .spyOn(TestBed.inject(SwitchPressService), 'pressGroundAt')
+        .mockResolvedValue({ outcome: 'pressed', target: new BoardSwitch() });
     });
 
     afterEach(() => {
@@ -779,7 +783,7 @@ describe('GameTableGestureService', () => {
     });
 
     it('says beside the pointer why a press on the ground came to nothing', async () => {
-      press.mockResolvedValue('tooFar');
+      press.mockResolvedValue({ outcome: 'tooFar', target: new BoardSwitch() });
       const show = vi.spyOn(TestBed.inject(SwitchNoticeService), 'show');
 
       click(floor);
@@ -787,6 +791,19 @@ describe('GameTableGestureService', () => {
       await Promise.resolve();
 
       expect(show).toHaveBeenCalledWith('もっと近づかないと押せません', 10, 10);
+    });
+
+    it('says in the master’s own words why the ground turned a press away for what it asks', async () => {
+      const held = new BoardSwitch();
+      held.write({ ...defaultSwitchDefinition(), refusal: '扉は固く閉ざされている' });
+      press.mockResolvedValue({ outcome: 'unmet', target: held });
+      const show = vi.spyOn(TestBed.inject(SwitchNoticeService), 'show');
+
+      click(floor);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(show).toHaveBeenCalledWith('扉は固く閉ざされている', 10, 10);
     });
   });
 });

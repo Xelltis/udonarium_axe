@@ -64,6 +64,9 @@
             <ng-option [value]="gameCharacter.identifier">{{ names.shown(gameCharacter) }}</ng-option>
           }
         </ng-select>
+        @if (voiceSlots.chatVoice(); as voiceChip) {
+          <ng-container *ngComponentOutlet="voiceChip; inputs: { speaker: sendFrom, compact: onPhone() }" />
+        }
         <span class="text-ui-muted flex-none text-[11px] leading-none @max-xs:hidden" [class.hidden]="onPhone()"
           >▶</span
         >

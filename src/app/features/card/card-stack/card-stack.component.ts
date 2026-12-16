@@ -16,6 +16,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -96,6 +97,7 @@ export class CardStackComponent {
   private readonly movableRef = viewChild(MovableDirective);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly cardDeal = inject(CardDealService);
   private readonly panelService = inject(PanelService);
 
@@ -333,7 +335,8 @@ export class CardStackComponent {
       () => this.openDealPanel(),
       () => this.copySchemaToAll(),
       (cs) => this.showDetail(cs),
-      this.translateFn
+      this.translateFn,
+      this.switchMenus.entriesFor(this.cardStack())
     );
     const surfaceEntries = buildSurfaceSwitchContextMenu(
       this.cardStack(),

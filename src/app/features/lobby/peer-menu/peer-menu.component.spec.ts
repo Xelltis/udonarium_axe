@@ -58,8 +58,7 @@ describe('PeerMenuComponent', () => {
   });
 
   it('asks for no change detector', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((component as any).changeDetector).toBeUndefined();
+    expect('changeDetector' in component).toBe(false);
   });
 
   it('holds the time in a signal', () => {
@@ -553,10 +552,8 @@ describe('PeerMenuComponent', () => {
       fixture.detectChanges();
 
       await vi.waitFor(() => expect(requestInvite).toHaveBeenCalledWith(PeerRole.GameMaster));
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await vi.waitFor(() => expect((component as any).inviteLink()).toContain('i=signed-gm'));
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((component as any).inviteLink()).not.toContain('role=');
+      await vi.waitFor(() => expect(component['inviteLink']()).toContain('i=signed-gm'));
+      expect(component['inviteLink']()).not.toContain('role=');
     });
 
     it('says so when the server gives no invitation', async () => {
@@ -577,8 +574,7 @@ describe('PeerMenuComponent', () => {
       component = fixture.componentInstance;
       fixture.detectChanges();
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await vi.waitFor(() => expect((component as any).serverInviteFailed()).toBe(true));
+      await vi.waitFor(() => expect(component['serverInviteFailed']()).toBe(true));
     });
 
     it('puts its invitation away when the reader is no longer the game master, and asks again once they are', async () => {
@@ -600,9 +596,7 @@ describe('PeerMenuComponent', () => {
       fixture = TestBed.createComponent(PeerMenuComponent);
       component = fixture.componentInstance;
       fixture.detectChanges();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const view = component as any;
-      await vi.waitFor(() => expect(view.serverInviteFailed()).toBe(true));
+      await vi.waitFor(() => expect(component['serverInviteFailed']()).toBe(true));
 
       const settle = async () => {
         await Promise.resolve();
@@ -611,19 +605,19 @@ describe('PeerMenuComponent', () => {
       };
       PeerCursor.myCursor.role = PeerRole.Player;
       await settle();
-      expect(view.serverInviteFailed()).toBe(false);
-      expect(view.inviteLink()).not.toContain('i=');
+      expect(component['serverInviteFailed']()).toBe(false);
+      expect(component['inviteLink']()).not.toContain('i=');
       const asked = requestInvite.mock.calls.length;
 
       failing = false;
       PeerCursor.myCursor.role = PeerRole.GameMaster;
       await settle();
 
-      await vi.waitFor(() => expect(view.inviteLink()).toContain('i=signed-pl'));
+      await vi.waitFor(() => expect(component['inviteLink']()).toContain('i=signed-pl'));
       expect(requestInvite.mock.calls.length).toBeGreaterThan(asked);
       PeerCursor.myCursor.role = PeerRole.Player;
       await settle();
-      expect(view.inviteLink()).not.toContain('i=');
+      expect(component['inviteLink']()).not.toContain('i=');
     });
 
     it('follows the config that loads after the panel opened at startup', () => {

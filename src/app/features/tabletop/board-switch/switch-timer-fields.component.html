@@ -1,0 +1,33 @@
+<input
+  class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 rounded-[3px] border border-solid px-1.5 py-0.5 text-[12px]"
+  data-testid="switch-action-timer-title"
+  [attr.aria-label]="'feature.boardSwitch.timerTitle' | transloco"
+  [placeholder]="'feature.boardSwitch.timerTitlePlaceholder' | transloco"
+  [value]="action().title"
+  (input)="setTitle($any($event.target).value)"
+/>
+<div class="flex flex-wrap items-center gap-2">
+  <label class="text-ui-muted flex items-center gap-1 text-[12px]">
+    {{ 'feature.boardSwitch.timerSeconds' | transloco }}
+    <input
+      type="number"
+      min="1"
+      [max]="maxSeconds"
+      class="border-ui-border-panel bg-ui-elevated text-ui-text w-20 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+      data-testid="switch-action-timer-seconds"
+      [value]="action().seconds"
+      (change)="setSeconds($any($event.target).value)"
+    />
+  </label>
+  <select
+    switchChoice
+    data-testid="switch-action-timer-audience"
+    [keys]="audiences"
+    keyLabelPrefix="feature.boardSwitch.timerAudience."
+    [value]="action().audience"
+    (picked)="setAudience($event)"
+  ></select>
+</div>
+<p class="text-ui-muted m-0 text-[11px]/snug">
+  {{ 'feature.boardSwitch.timerHint' | transloco: { max: maxTimers } }}
+</p>

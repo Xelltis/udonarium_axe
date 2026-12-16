@@ -3,6 +3,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { defaultSwitchDefinition, SwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
 import { SwitchDefinitionFieldsComponent } from '@axe/features/tabletop/board-switch/switch-definition-fields.component';
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -41,14 +42,44 @@ export class BoardSwitchEditorComponent {
     return target.def;
   });
 
+  /** Whether the switch has been stopped from working, by the master or by another switch. */
+  protected readonly disabled = computed(() => {
+    const target = this.target();
+    if (!target) return false;
+    this.objectChange.versionOf(target.identifier)();
+    this.written();
+    return target.isDisabled;
+  });
+
+  /** Whether the switch is on or off now, which matters to one that goes on and off by turns. */
+  protected readonly state = computed<'on' | 'off'>(() => {
+    const target = this.target();
+    if (!target) return 'off';
+    this.objectChange.versionOf(target.identifier)();
+    this.written();
+    return target.isOn ? 'on' : 'off';
+  });
+
+  /** Whether the switch is on the whole of what it hangs under rather than on a face of a block. */
+  protected readonly whole = computed(() => (this.target()?.faceName ?? WHOLE_SWITCH_FACE) === WHOLE_SWITCH_FACE);
+
+  /** Why the last try came to nothing, in the words a press turned away is told in; empty where it did something. */
   protected readonly tried = signal<string>('');
+
+  /** Lets the switch work, or stops it working until it is let work again. */
+  protected setEnabled(enabled: boolean): void {
+    const target = this.target();
+    if (!target || !this.canEdit()) return;
+    this.switches.setDisabled(target, !enabled);
+    this.written.update((count) => count + 1);
+  }
 
   /** Tries the switch out from the panel without counting it as a press, and says how it went. */
   protected async tryIt(): Promise<void> {
     const target = this.target();
     if (!target) return;
     const outcome = await this.presses.press(target, { trial: true });
-    this.tried.set(outcome);
+    this.tried.set(outcome === 'pressed' ? '' : this.presses.refusalWords(outcome, target));
   }
 
   /**

@@ -350,6 +350,10 @@ export class MenuCommandService {
           return this.overlay.buffs() ? 'auto_fix_high' : 'auto_fix_off';
         case 'speechBubbles':
           return this.overlay.speech() ? 'chat_bubble' : 'speaker_notes_off';
+        case 'switchMarks':
+          return this.overlay.switchMarks() ? 'touch_app' : 'do_not_touch';
+        case 'faintConcealed':
+          return this.overlay.faintConcealed() ? 'visibility' : 'visibility_off';
         case 'denseLayout':
           return this.dense.chosen() ? 'density_small' : 'density_medium';
         case 'docking':
@@ -405,6 +409,10 @@ export class MenuCommandService {
           return this.overlay.speech() ? 'app.fab.speechShown' : 'app.fab.speechHidden';
         case 'pieceActions':
           return this.overlay.actions() ? 'app.fab.pieceActionsShown' : 'app.fab.pieceActionsHidden';
+        case 'switchMarks':
+          return this.overlay.switchMarks() ? 'app.fab.switchMarksShown' : 'app.fab.switchMarksHidden';
+        case 'faintConcealed':
+          return this.overlay.faintConcealed() ? 'app.fab.faintConcealedShown' : 'app.fab.faintConcealedHidden';
         case 'toolbarFollowsTurn':
           return this.toolbarScenes.follows() ? 'app.fab.sceneFollowsOn' : 'app.fab.sceneFollowsOff';
         case 'viewGather':
@@ -501,6 +509,10 @@ export class MenuCommandService {
         return this.overlay.speech();
       case 'pieceActions':
         return this.overlay.actions();
+      case 'switchMarks':
+        return this.overlay.switchMarks();
+      case 'faintConcealed':
+        return this.overlay.faintConcealed();
       case 'toolbarFollowsTurn':
         return this.toolbarScenes.follows();
       case 'viewGather':
@@ -677,6 +689,12 @@ export class MenuCommandService {
         return;
       case 'pieceActions':
         this.overlay.toggleActions();
+        return;
+      case 'switchMarks':
+        this.overlay.toggleSwitchMarks();
+        return;
+      case 'faintConcealed':
+        this.overlay.toggleFaintConcealed();
         return;
       case 'toolbarFollowsTurn':
         this.toolbarScenes.setFollows(!this.toolbarScenes.follows());

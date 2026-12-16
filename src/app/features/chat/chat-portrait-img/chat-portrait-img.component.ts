@@ -124,9 +124,15 @@ export class ChatPortraitImageComponent {
 
   constructor() {
     effect(() => {
-      const standing = this.isTilteTop() && this.dockedHere();
-      const portraits = standing ? { tab: this.chatTabidentifier(), hovered: this.dispByMouse() } : null;
-      untracked(() => (portraits ? this.stage.stand(this, portraits) : this.stage.leave(this)));
+      const overHead = this.isTilteTop() && !this.staged();
+      const docked = overHead && this.dockedHere();
+      const tab = this.chatTabidentifier();
+      const hovered = this.dispByMouse();
+      untracked(() => {
+        if (docked) this.stage.stand(this, { tab, hovered });
+        else if (overHead) this.stage.standInWindow(this, tab);
+        else this.stage.leave(this);
+      });
     });
     inject(DestroyRef).onDestroy(() => this.stage.leave(this));
     afterNextRender(() => {

@@ -5,14 +5,18 @@
       data-testid="switch-action"
     >
       <div class="flex items-center gap-1">
-        @if (action.kind === 'unknown') {
+        @if (!editable(action)) {
           <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.boardSwitch.unknownAction' | transloco }}</span>
+        } @else if (nested(action)) {
+          <span class="flex-1 text-[12px] font-bold" data-testid="switch-action-nested-kind">{{
+            'feature.boardSwitch.kind.' + action.kind | transloco
+          }}</span>
         } @else {
           <select
             switchChoice
             class="flex-1"
             data-testid="switch-action-kind"
-            [keys]="kinds"
+            [keys]="leafKinds"
             keyLabelPrefix="feature.boardSwitch.kind."
             [value]="action.kind"
             (picked)="setKind(index, $event)"
@@ -106,8 +110,48 @@
           [value]="action.target.identifier"
           (picked)="setTarget(index, $event)"
         ></select>
+        @if (action.kind === 'reveal') {
+          <label class="flex cursor-pointer items-center gap-1.5 text-[12px]">
+            <input
+              type="checkbox"
+              class="m-0 cursor-pointer [accent-color:var(--ui-accent)]"
+              data-testid="switch-action-copy"
+              [checked]="action.copy"
+              (change)="setRevealCopy(index, $any($event.target).checked)"
+            />
+            <span>{{ 'feature.boardSwitch.revealCopy' | transloco }}</span>
+          </label>
+          @if (action.copy) {
+            <div class="flex items-center gap-2 text-[12px]">
+              <label class="text-ui-muted flex items-center gap-1">
+                {{ 'feature.boardSwitch.spawnCount' | transloco }}
+                <input
+                  type="number"
+                  min="1"
+                  max="10"
+                  class="border-ui-border-panel bg-ui-elevated text-ui-text w-12 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+                  data-testid="switch-action-copy-count"
+                  [value]="action.count"
+                  (change)="setCopyCount(index, $any($event.target).value)"
+                />
+              </label>
+              <select
+                switchChoice
+                class="flex-1"
+                data-testid="switch-action-copy-place"
+                [keys]="copyPlaces"
+                keyLabelPrefix="feature.boardSwitch.copyPlace."
+                [value]="action.place"
+                (picked)="setCopyPlace(index, $event)"
+              ></select>
+            </div>
+          }
+        }
         <p class="text-ui-muted m-0 text-[11px]/snug">
-          {{ 'feature.boardSwitch.' + action.kind + 'Hint' | transloco }}
+          {{
+            'feature.boardSwitch.' + (action.kind === 'reveal' && action.copy ? 'revealCopyHint' : action.kind + 'Hint')
+              | transloco
+          }}
         </p>
       } @else if (action.kind === 'door') {
         <select
@@ -278,27 +322,252 @@
           />
           <span>{{ 'feature.boardSwitch.setting.bgmStop' | transloco }}</span>
         </label>
+        <switch-bgs-fields [action]="action" [tracks]="tracks()" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'removeSelf') {
         <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.removeSelfHint' | transloco }}</p>
       } @else if (action.kind === 'battle') {
         <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.battleHint' | transloco }}</p>
+      } @else if (action.kind === 'switch') {
+        <switch-other-fields [action]="action" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'flag') {
+        <switch-flag-fields [action]="action" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'area') {
+        <switch-area-fields [action]="action" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'move') {
+        <switch-move-fields [action]="action" [targets]="targetsFor('move')" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'deal') {
+        <switch-deal-fields [action]="action" [decks]="decks()" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'handout') {
+        <switch-handout-fields [action]="action" [images]="images()" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'clock') {
+        <switch-clock-fields [action]="action" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'focus') {
+        <switch-focus-fields
+          [action]="action"
+          [targets]="targetsFor('focus')"
+          (actionChange)="replace(index, $event)"
+        />
+      } @else if (action.kind === 'turn') {
+        <switch-turn-fields [action]="action" [pieces]="tablePieces()" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'timerStop') {
+        <switch-timer-stop-fields [action]="action" [titles]="timerTitles()" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'timer') {
+        <switch-timer-fields [action]="action" (actionChange)="replace(index, $event)" />
+        <div
+          class="border-ui-warning ml-1 flex flex-col gap-1 border-l-[3px] border-solid pl-2"
+          data-testid="switch-timer-runs-out"
+        >
+          <span class="text-ui-warning text-[12px] font-bold">{{
+            'feature.boardSwitch.timerRunsOut' | transloco
+          }}</span>
+          <switch-action-list
+            [actions]="action.actions"
+            [depth]="depth() + 1"
+            [spare]="spareLeft()"
+            (actionsChange)="setTimerList(index, $event)"
+          />
+        </div>
+      } @else if (action.kind === 'branch') {
+        <switch-test-fields [test]="action.test" (testChange)="setTest(index, $event)" />
+        <div
+          class="border-ui-success ml-1 flex flex-col gap-1 border-l-[3px] border-solid pl-2"
+          data-testid="switch-branch-then"
+        >
+          <span class="text-ui-success text-[12px] font-bold">{{ 'feature.boardSwitch.then' | transloco }}</span>
+          <switch-action-list
+            [actions]="action.then"
+            [depth]="depth() + 1"
+            [spare]="spareLeft()"
+            (actionsChange)="setBranchList(index, 'then', $event)"
+          />
+        </div>
+        <div
+          class="border-ui-danger ml-1 flex flex-col gap-1 border-l-[3px] border-solid pl-2"
+          data-testid="switch-branch-otherwise"
+        >
+          <span class="text-ui-danger text-[12px] font-bold">{{ 'feature.boardSwitch.otherwise' | transloco }}</span>
+          <switch-action-list
+            [actions]="action.otherwise"
+            [depth]="depth() + 1"
+            [spare]="spareLeft()"
+            (actionsChange)="setBranchList(index, 'otherwise', $event)"
+          />
+        </div>
+      } @else if (action.kind === 'choice') {
+        <textarea
+          class="border-ui-border-panel bg-ui-elevated text-ui-text min-h-10 w-full resize-y rounded-[3px] border border-solid px-1.5 py-1 font-sans text-[12px]"
+          data-testid="switch-choice-prompt"
+          [attr.aria-label]="'feature.boardSwitch.prompt' | transloco"
+          [placeholder]="'feature.boardSwitch.promptPlaceholder' | transloco"
+          [value]="action.prompt"
+          (input)="setPrompt(index, $any($event.target).value)"
+        ></textarea>
+        <label class="flex cursor-pointer items-center gap-1.5 text-[12px]">
+          <input
+            type="checkbox"
+            class="m-0 cursor-pointer [accent-color:var(--ui-accent)]"
+            data-testid="switch-choice-announce"
+            [checked]="action.announce"
+            (change)="setAnnounce(index, $any($event.target).checked)"
+          />
+          <span>{{ 'feature.boardSwitch.announceChoice' | transloco }}</span>
+        </label>
+        @for (option of action.options; track $index; let at = $index) {
+          <div
+            class="border-ui-accent ml-1 flex flex-col gap-1 border-l-[3px] border-solid pl-2"
+            data-testid="switch-choice-arm"
+          >
+            <div class="flex items-center gap-1">
+              <span class="text-ui-accent shrink-0 text-[12px] font-bold">{{
+                'feature.boardSwitch.option' | transloco: { index: at + 1 }
+              }}</span>
+              <input
+                class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+                data-testid="switch-choice-label"
+                [placeholder]="'feature.boardSwitch.optionPlaceholder' | transloco"
+                [value]="option.label"
+                (input)="setOptionLabel(index, at, $any($event.target).value)"
+              />
+              <button
+                type="button"
+                class="text-ui-dim hover:text-ui-danger flex size-6 cursor-pointer items-center justify-center border-none bg-transparent disabled:cursor-default disabled:opacity-30 [&_i]:text-[16px]!"
+                data-testid="switch-arm-remove"
+                [title]="'feature.boardSwitch.removeOption' | transloco"
+                [disabled]="action.options.length <= 2"
+                (click)="removeArm(index, at)"
+              >
+                <i class="material-icons">close</i>
+              </button>
+            </div>
+            <switch-action-list
+              [actions]="option.actions"
+              [depth]="depth() + 1"
+              [spare]="spareLeft()"
+              (actionsChange)="setArmList(index, at, $event)"
+            />
+          </div>
+        }
+        <button
+          type="button"
+          class="border-ui-border-panel bg-ui-elevated text-ui-text hover:border-ui-accent hover:text-ui-accent rounded-ui-sm flex cursor-pointer items-center gap-1 self-start border border-solid px-2 py-0.5 text-[12px] disabled:cursor-default disabled:opacity-45"
+          data-testid="switch-arm-add"
+          [disabled]="action.options.length >= maxChoices"
+          (click)="addArm(index)"
+        >
+          <i class="material-icons text-[14px]!">add</i>{{ 'feature.boardSwitch.addOption' | transloco }}
+        </button>
+      } @else if (action.kind === 'random') {
+        <label class="flex cursor-pointer items-center gap-1.5 text-[12px]">
+          <input
+            type="checkbox"
+            class="m-0 cursor-pointer [accent-color:var(--ui-accent)]"
+            data-testid="switch-random-announce"
+            [checked]="action.announce"
+            (change)="setAnnounce(index, $any($event.target).checked)"
+          />
+          <span>{{ 'feature.boardSwitch.announceDraw' | transloco }}</span>
+        </label>
+        @for (lot of action.lots; track $index; let at = $index) {
+          <div
+            class="border-ui-accent ml-1 flex flex-col gap-1 border-l-[3px] border-solid pl-2"
+            data-testid="switch-random-arm"
+          >
+            <div class="flex items-center gap-1">
+              <span class="text-ui-accent text-[12px] font-bold">{{
+                'feature.boardSwitch.lot' | transloco: { index: at + 1 }
+              }}</span>
+              <label class="text-ui-muted ml-auto flex items-center gap-1 text-[11px]">
+                {{ 'feature.boardSwitch.weight' | transloco }}
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+                  data-testid="switch-random-weight"
+                  [value]="lot.weight"
+                  (change)="setWeight(index, at, $any($event.target).value)"
+                />
+              </label>
+              <button
+                type="button"
+                class="text-ui-dim hover:text-ui-danger flex size-6 cursor-pointer items-center justify-center border-none bg-transparent disabled:cursor-default disabled:opacity-30 [&_i]:text-[16px]!"
+                data-testid="switch-arm-remove"
+                [title]="'feature.boardSwitch.removeLot' | transloco"
+                [disabled]="action.lots.length <= 2"
+                (click)="removeArm(index, at)"
+              >
+                <i class="material-icons">close</i>
+              </button>
+            </div>
+            <switch-action-list
+              [actions]="lot.actions"
+              [depth]="depth() + 1"
+              [spare]="spareLeft()"
+              (actionsChange)="setArmList(index, at, $event)"
+            />
+          </div>
+        }
+        <button
+          type="button"
+          class="border-ui-border-panel bg-ui-elevated text-ui-text hover:border-ui-accent hover:text-ui-accent rounded-ui-sm flex cursor-pointer items-center gap-1 self-start border border-solid px-2 py-0.5 text-[12px] disabled:cursor-default disabled:opacity-45"
+          data-testid="switch-arm-add"
+          [disabled]="action.lots.length >= maxLots"
+          (click)="addArm(index)"
+        >
+          <i class="material-icons text-[14px]!">add</i>{{ 'feature.boardSwitch.addLot' | transloco }}
+        </button>
       }
     </div>
   } @empty {
-    <ui-empty-state [dense]="true" [message]="'feature.boardSwitch.noActions' | transloco" />
+    @if (depth() === 0) {
+      <ui-empty-state [dense]="true" [message]="'feature.boardSwitch.noActions' | transloco" />
+    }
   }
 
-  <div class="flex flex-wrap gap-1">
-    @for (kind of kinds; track kind) {
-      <button
-        type="button"
-        class="border-ui-border-panel bg-ui-elevated text-ui-text hover:border-ui-accent hover:text-ui-accent rounded-ui-sm flex cursor-pointer items-center gap-1 border border-solid px-2 py-0.5 text-[12px] disabled:cursor-default disabled:opacity-45"
-        [attr.data-testid]="'switch-action-add-' + kind"
-        [disabled]="full()"
-        (click)="add(kind)"
-      >
-        <i class="material-icons text-[14px]!">add</i>{{ 'feature.boardSwitch.kind.' + kind | transloco }}
-      </button>
+  <div class="flex items-center gap-2">
+    <button
+      type="button"
+      class="border-ui-accent text-ui-accent hover:bg-ui-accent-soft rounded-ui-sm flex cursor-pointer items-center gap-1 border border-solid bg-transparent px-2 py-0.5 text-[12px] disabled:cursor-default disabled:opacity-45"
+      data-testid="switch-action-add"
+      [attr.aria-expanded]="adding()"
+      [disabled]="full()"
+      (click)="toggleAdding()"
+    >
+      <i class="material-icons text-[14px]!">add</i>{{ 'feature.boardSwitch.addAction' | transloco }}
+    </button>
+    @if (depth() === 0) {
+      <span class="text-ui-muted ml-auto text-[11px]" data-testid="switch-action-count">{{
+        'feature.boardSwitch.actionCount' | transloco: { count: maxActions - spareLeft(), max: maxActions }
+      }}</span>
     }
   </div>
+  @if (adding() && !full()) {
+    <div
+      #addMenu
+      class="border-ui-border-panel bg-ui-elevated rounded-ui-sm flex flex-col border border-solid"
+      data-testid="switch-action-menu"
+      (keydown.escape)="adding.set(false)"
+    >
+      @for (group of groups(); track group.key; let firstGroup = $first) {
+        <div
+          class="border-ui-border-separator flex flex-col gap-1 border-solid px-2 py-1"
+          [class.border-t]="!firstGroup"
+        >
+          <span class="text-ui-muted text-[11px]">{{ 'feature.boardSwitch.group.' + group.key | transloco }}</span>
+          <div class="flex flex-wrap gap-1">
+            @for (kind of group.kinds; track kind) {
+              <button
+                type="button"
+                class="border-ui-border-panel bg-ui-surface text-ui-text hover:border-ui-accent hover:text-ui-accent rounded-ui-sm cursor-pointer border border-solid px-2 py-0.5 text-[12px]"
+                [attr.data-testid]="'switch-action-add-' + kind"
+                (click)="add(kind)"
+              >
+                {{ 'feature.boardSwitch.kind.' + kind | transloco }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
 </div>

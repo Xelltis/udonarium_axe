@@ -141,11 +141,17 @@ export class RolePermissionService {
   }
 
   /**
-   * This reader as the menus read them (`isAudienceOffered`): their role, and what the room lets them
-   * do past it, as the questions above answer it. Read in a computed or a template, it follows both.
+   * This reader as the menus read them (`isAudienceOffered`): their role, what the room lets them do
+   * past it, as the questions above answer it, and whether the room carries the voice call. Read in a
+   * computed or a template, it follows them all.
    */
   menuSeat(): MenuSeat {
-    return { role: this.role(), editsBoard: this.canEditBoard(), makes: this.canMakeAnything() };
+    return {
+      role: this.role(),
+      editsBoard: this.canEditBoard(),
+      makes: this.canMakeAnything(),
+      calls: this.serverFeatures.carriesVoice(),
+    };
   }
 
   /**

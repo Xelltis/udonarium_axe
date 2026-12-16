@@ -17,6 +17,7 @@ import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AmbienceService } from '@axe/application/tabletop/ambience.service';
 import { BundledModelsService } from '@axe/application/tabletop/bundled-models.service';
+import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { LightFlickerClockService } from '@axe/application/tabletop/light-flicker-clock.service';
@@ -48,7 +49,7 @@ import { matrixColumns, tableEyeMatrix } from '@axe/domain/tabletop/camera/table
 import { type DoorMotion, movedByDoor, openDoorMotion } from '@axe/domain/tabletop/door-motion';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
-import { groundLiftOfBlock } from '@axe/domain/tabletop/ground/ground-surface';
+import { groundLiftOfBlock, type GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { type PieceModel, pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
@@ -67,6 +68,7 @@ import {
 } from '@axe/domain/tabletop/water/water-falls';
 import { waterShoreOf } from '@axe/domain/tabletop/water/water-shore';
 import { waterSidesOf } from '@axe/domain/tabletop/water/water-sides';
+import { faintFaces, faintFloorPicture, faintModel } from '@axe/domain/tabletop/world/faint-parts';
 import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
 import { skyDomeAt } from '@axe/domain/tabletop/world/sky-dome';
 import { skyLightAt } from '@axe/domain/tabletop/world/sky-light';
@@ -74,7 +76,14 @@ import { tableBackdropsOf, tableLayersOf } from '@axe/domain/tabletop/world/tabl
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { eyeAxesOf } from '@axe/domain/tabletop/world/table-sprites';
 import { tableWaterOf } from '@axe/domain/tabletop/world/table-water';
-import { sameTableWorld, TableWorld, tableWorldOf } from '@axe/domain/tabletop/world/table-world';
+import {
+  blockFacesOn,
+  sameTableWorld,
+  TableWorld,
+  type TableWorldCap,
+  tableWorldOf,
+  type TableWorldWall,
+} from '@axe/domain/tabletop/world/table-world';
 import { type JoinableBlock, type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
 import { weatherFallOf } from '@axe/domain/tabletop/world/weather-fall';
 import { readyAhead } from '@axe/infrastructure/table-3d/ready-ahead';
@@ -151,6 +160,7 @@ export class Table3dService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly vision = inject(VisionService);
   private readonly pieces = inject(TablePiecesService);
+  private readonly faint = inject(FaintConcealedService);
   private readonly solidRanges = inject(SolidRangeService);
   private readonly ruler = inject(RulerService);
   private readonly placedRulers = inject(PlacedRulerService);
@@ -236,23 +246,23 @@ export class Table3dService {
   /**
    * The faces of the board and of the blocks this seat is shown that are not drawn as models (see
    * `TablePiecesService.isBlockShown`): a block nobody gave a picture to is drawn as glass, for a seat
-   * that sees what is hidden alone.
+   * that sees what is hidden alone. Each picture they wear is followed alone (`ImageService.urlOf`),
+   * so the faces are built again as one of those comes, and not as each of the pieces' pictures does.
    */
   private readonly builtFaces = computed(() => {
-    this.objectChange.fileVersion();
     this.objectChange.collectionOf(TableBackgroundLayer.aliasName)();
     this.objectChange.collectionOf(Terrain.aliasName)();
     this.objectChange.trackMyCursor();
     const table = this.tabletop.currentTableMembers();
     for (const layer of table.backgroundLayers) this.objectChange.versionOf(layer.identifier)();
-    const modelled = new Set(this.terrainModels().map((model) => model.owner));
+    const modelled = new Set(this.terrainsDrawnAsModels().map(({ terrain }) => terrain.identifier));
     const terrains = this.tabletop.terrains.filter((terrain) => {
       this.objectChange.versionOf(terrain.identifier)();
       return this.pieces.isBlockShown(terrain) && !modelled.has(terrain.identifier);
     });
     return tableWorldOf(
       table,
-      (identifier) => this.images.getEmptyOr(identifier).url,
+      (identifier) => this.images.urlOf(identifier),
       terrains,
       (terrain) => this.vision.terrainFogCover(terrain),
       this.ground.surface(),
@@ -268,20 +278,27 @@ export class Table3dService {
   readonly world = computed<TableWorld>(
     () => {
       const faces = this.faces();
+      const faint = this.faintFaces();
       const eye = this.eyes.scene();
       const seen = <T extends { readonly owner: string }>(parts: readonly T[]) =>
         eye ? parts.filter((part) => part.owner !== eye.without) : parts;
       const ceilings = [...(eye?.ceilings ?? []), ...this.eyes.overhead()];
       return {
         ...faces,
-        caps: ceilings.length ? [...faces.caps, ...ceilings] : faces.caps,
-        sprites: seen(this.pieces.sprites()),
-        coins: this.pieces.coins(),
+        walls: withFaint(faces.walls, faint.walls),
+        caps: withFaint(ceilings.length ? [...faces.caps, ...ceilings] : faces.caps, faint.caps),
+        sprites: seen(withFaint(this.pieces.sprites(), this.pieces.faintSprites())),
+        coins: withFaint(this.pieces.coins(), this.pieces.faintCoins()),
         layers: this.layers(),
-        floorPictures: this.floorPictures(),
+        floorPictures: withFaint(this.floorPictures(), this.faintFloorPictures()),
         water: this.water(),
         backdrops: this.backdrops(),
-        models: seen([...this.pieces.models(), ...this.terrainModelsInWater()]),
+        models: seen([
+          ...this.pieces.models(),
+          ...this.terrainModelsInWater(),
+          ...this.pieces.faintModels(),
+          ...this.faintTerrainModels(),
+        ]),
         solids: this.solidRanges.solids(),
         guides: [...this.solidRanges.guides(), ...this.ruler.guides(), ...this.placedRulers.guides()],
       };
@@ -311,11 +328,11 @@ export class Table3dService {
   /**
    * The blocks this seat may see that are drawn as 3D models, each with its model and where the model
    * is fetched from: all the table's blocks are read through once here, and what is worked out of the
-   * models afterwards reads these alone.
+   * models afterwards reads these alone. Each model is followed alone (`TablePiecesService.modelUrlOf`),
+   * so these are read again as one of them comes, and not as each of the other files does.
    */
   private readonly terrainsDrawnAsModels = computed<readonly { terrain: Terrain; model: PieceModel; url: string }[]>(
     () => {
-      this.objectChange.fileVersion();
       this.objectChange.collectionOf(Terrain.aliasName)();
       this.tabletop.currentTableMembers();
       const drawn: { terrain: Terrain; model: PieceModel; url: string }[] = [];
@@ -349,47 +366,132 @@ export class Table3dService {
       const grid = cellGridOf(table.width, table.height, gridSize, table.gridType);
       joins = wallJoinsOf(grid, joinableBlocksOf([...walls, ...doors], grid));
     }
-    const models: TableWorldModel[] = [];
-    for (const { terrain, model, url } of drawn) {
-      const joined = joins.get(terrain.identifier);
-      const box = terrainBoxOf(terrain, gridSize);
-      const door = openDoorMotion(terrain, gridSize);
-      const swung = doorSwungMiddle(terrain, gridSize, door);
-      models.push({
-        owner: terrain.identifier,
-        kind: Terrain.aliasName,
-        url,
-        model,
-        motions: this.pieces.motionsOf(model.identifier),
-        foot: {
-          x: (box.minX + box.maxX) / 2,
-          y: (box.minY + box.maxY) / 2,
-          z: terrain.posZ + groundLiftOfBlock(ground, gridSize, terrain),
-        },
-        footprintPx: Math.max(terrain.width, terrain.depth) * gridSize,
-        heightPx: Math.max(0, terrain.height) * gridSize,
-        boxPx: { widthPx: terrain.width * gridSize, depthPx: terrain.depth * gridSize, cellPx: gridSize },
-        rotateDeg: terrain.rotate,
-        rollDeg: 0,
-        pivotPx: 0,
-        altitudePx: terrain.altitude * gridSize,
-        walking: false,
-        ...(joined ? { joins: joined } : {}),
-        ...(terrain.doorStyle !== DoorStyle.NONE
-          ? {
-              door: {
-                open: door !== null,
-                shiftX: swung.x,
-                shiftY: swung.y,
-                turnDeg: door?.turnDeg ?? 0,
-                liftPx: door?.lift ?? 0,
-              },
-            }
-          : {}),
-      });
-    }
-    return models;
+    return drawn.map(({ terrain, model, url }) =>
+      this.terrainModelOf(terrain, model, url, gridSize, ground, joins.get(terrain.identifier))
+    );
   });
+
+  /**
+   * A block drawn as a model held here in full: stood on the middle of its box, at the foot of the
+   * block, as wide as the box is wide or deep, and, for one made as a joined wall, with the arms it
+   * reaches out to the walls and doors beside it with.
+   */
+  private terrainModelOf(
+    terrain: Terrain,
+    model: PieceModel,
+    url: string,
+    gridSize: number,
+    ground: GroundSurface,
+    joined: WallJoinCell[] | undefined
+  ): TableWorldModel {
+    const box = terrainBoxOf(terrain, gridSize);
+    const door = openDoorMotion(terrain, gridSize);
+    const swung = doorSwungMiddle(terrain, gridSize, door);
+    return {
+      owner: terrain.identifier,
+      kind: Terrain.aliasName,
+      url,
+      model,
+      motions: this.pieces.motionsOf(model.identifier),
+      foot: {
+        x: (box.minX + box.maxX) / 2,
+        y: (box.minY + box.maxY) / 2,
+        z: terrain.posZ + groundLiftOfBlock(ground, gridSize, terrain),
+      },
+      footprintPx: Math.max(terrain.width, terrain.depth) * gridSize,
+      heightPx: Math.max(0, terrain.height) * gridSize,
+      boxPx: { widthPx: terrain.width * gridSize, depthPx: terrain.depth * gridSize, cellPx: gridSize },
+      rotateDeg: terrain.rotate,
+      rollDeg: 0,
+      pivotPx: 0,
+      altitudePx: terrain.altitude * gridSize,
+      walking: false,
+      ...(joined ? { joins: joined } : {}),
+      ...(terrain.doorStyle !== DoorStyle.NONE
+        ? {
+            door: {
+              open: door !== null,
+              shiftX: swung.x,
+              shiftY: swung.y,
+              turnDeg: door?.turnDeg ?? 0,
+              liftPx: door?.lift ?? 0,
+            },
+          }
+        : {}),
+    };
+  }
+
+  /**
+   * The blocks put out of sight on the table in view that this seat draws faint where they stood (see
+   * `FaintConcealedService`), those it is shown (`TablePiecesService.isBlockShown`): those drawn as a
+   * model held here, each with its model and where it is fetched from, and those drawn by their faces.
+   */
+  private readonly faintBlocks = computed(() => {
+    const faces: Terrain[] = [];
+    const models: { terrain: Terrain; model: PieceModel; url: string }[] = [];
+    for (const terrain of this.faint.terrains()) {
+      this.objectChange.versionOf(terrain.identifier)();
+      if (!this.pieces.isBlockShown(terrain)) continue;
+      const model = pieceModelOf(terrain);
+      const url = model ? this.pieces.modelUrlOf(model.identifier) : '';
+      if (model && url) models.push({ terrain, model, url });
+      else faces.push(terrain);
+    }
+    return { faces, models };
+  });
+
+  /** The faces of the blocks put out of sight this seat draws faint by their faces; see {@link faintBlocks}. */
+  private readonly faintFaces = computed(() => {
+    const { faces } = this.faintBlocks();
+    const table = this.tabletop.currentTableMembers();
+    if (faces.length === 0 || !table) return NO_FAINT_FACES;
+    return faintFaces(
+      blockFacesOn(
+        table,
+        faces,
+        (identifier) => this.images.urlOf(identifier),
+        (terrain) => this.vision.terrainFogCover(terrain),
+        this.standing.surface()
+      )
+    );
+  });
+
+  /**
+   * The models of the blocks put out of sight this seat draws faint as their models, standing alone:
+   * a wall made to be joined reaches out to nothing beside it. See {@link faintBlocks}.
+   */
+  private readonly faintTerrainModels = computed<readonly TableWorldModel[]>(() => {
+    const { models } = this.faintBlocks();
+    if (models.length === 0) return [];
+    const gridSize = this.tabletop.currentTableMembers().gridSize;
+    const ground = this.standing.surface();
+    return models.map(({ terrain, model, url }) =>
+      faintModel(this.terrainModelOf(terrain, model, url, gridSize, ground, undefined))
+    );
+  });
+
+  /**
+   * The pictures laid on the floor that were put out of sight on the table in view, which this seat
+   * draws faint where they lay (see `FaintConcealedService`): those it is shown, as the pictures laid
+   * on the floor are.
+   */
+  private readonly faintFloorPictures = computed(
+    () => {
+      const shown = this.faint.floorPictures().filter((picture) => {
+        this.objectChange.versionOf(picture.identifier)();
+        return this.pieces.isShown(picture);
+      });
+      if (shown.length === 0) return [];
+      const gridSize = this.tabletop.currentTableMembers().gridSize;
+      return floorPicturesOf(
+        shown,
+        gridSize > 0 ? gridSize : 50,
+        (identifier) => this.images.getEmptyOr(identifier).url,
+        () => null
+      ).map(faintFloorPicture);
+    },
+    { equal: sameEntries }
+  );
 
   /**
    * The current read under each block drawn as a model, kept for the water it was read from by where
@@ -1073,6 +1175,17 @@ const WEATHER_CEILING_CELLS = 10;
 
 /** How near the camera that follows a piece about still draws, in table pixels: a few cells off it, a wall may stand close. */
 const FOLLOWING_NEAR_PX = 4;
+
+/** No faces, the same every time, as a table holding no block out of sight draws faint. */
+const NO_FAINT_FACES: { readonly walls: readonly TableWorldWall[]; readonly caps: readonly TableWorldCap[] } = {
+  walls: [],
+  caps: [],
+};
+
+/** The parts of the table with those drawn faint after them, or the parts as they are where none are. */
+function withFaint<T>(parts: readonly T[], faint: readonly T[]): readonly T[] {
+  return faint.length > 0 ? [...parts, ...faint] : parts;
+}
 
 /**
  * The way of drawing asked for in the address (`?renderer=`), which is then remembered, or the one

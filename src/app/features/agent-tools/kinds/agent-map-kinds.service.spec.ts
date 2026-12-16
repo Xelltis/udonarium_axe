@@ -7,12 +7,24 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { switchesOf, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import { MAX_SWITCH_BGS } from '@axe/domain/tabletop/board-switch/switch-definition';
+import {
+  LAST_SWITCH_MINUTE,
+  MAX_SWITCH_AREA_RADIUS,
+  MAX_SWITCH_CLOCK_STEPS,
+  MAX_SWITCH_DEAL,
+  MAX_SWITCH_PERIOD,
+} from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import { MAX_SWITCH_TIMER_SECONDS } from '@axe/domain/tabletop/board-switch/switch-nested-action';
+import { MAX_SWITCH_CELL } from '@axe/domain/tabletop/board-switch/switch-read';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellColRow, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -20,11 +32,13 @@ import { ensureFogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { ensureGroundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { LightSource } from '@axe/domain/tabletop/light-source';
 import { ensureMoveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { TextNote } from '@axe/domain/tabletop/text-note';
 import { PLAIN_TOP_DOWN_LOOK, TOP_DOWN_ADVICE_ATTRIBUTE, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { zonesOn } from '@axe/domain/tabletop/zone/engagement-zone';
@@ -362,6 +376,27 @@ describe('AgentMapKinds', () => {
     });
   });
 
+  describe('switch-flag', () => {
+    it('makes, names, sets and takes away a flag for the game master, refusing a name another has', () => {
+      const made = call('create_object', { kind: 'switch-flag', fields: { name: 'レバー', value: 3 } }) as {
+        id: string;
+      };
+      expect(made).toMatchObject({ name: 'レバー', value: 3 });
+      const other = call('create_object', { kind: 'switch-flag' }) as { id: string; name: string };
+      expect(other.name).not.toBe('レバー');
+      expect(() => call('change_object', { kind: 'switch-flag', id: other.id, fields: { name: ' レバー ' } })).toThrow(
+        /already named レバー/
+      );
+
+      expect(call('list_objects', { kind: 'switch-flag' })).toHaveLength(2);
+      call('remove_object', { kind: 'switch-flag', id: made.id });
+      expect(call('list_objects', { kind: 'switch-flag' })).toHaveLength(1);
+
+      seat(PeerRole.Player);
+      expect(call('list_objects', { kind: 'switch-flag' })).toEqual([]);
+    });
+  });
+
   describe('board-switch', () => {
     it('makes a terrain block into a switch for the game master, writes what it does, and resets and takes it off', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');
@@ -383,7 +418,7 @@ describe('AgentMapKinds', () => {
       });
       expect(target.def.actions).toEqual([{ kind: 'say', text: 'ガコン', delayMs: 0, extra: {} }]);
       expect(() => call('create_object', { kind: 'board-switch', options: { on: lever.identifier } })).toThrow(
-        /a switch already/
+        /a switch there already/
       );
 
       target.spent = true;
@@ -422,6 +457,431 @@ describe('AgentMapKinds', () => {
       ]);
     });
 
+    it('shows what a switch does where it is written in steps an older version does not read', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const made = call('create_object', { kind: 'board-switch', options: { on: lever.identifier } }) as { id: string };
+      const lines = Array.from({ length: 21 }, (_, at) => ({ kind: 'say', text: `${at}`, delayMs: 0 }));
+
+      call('change_object', { kind: 'board-switch', id: made.id, fields: { actions: lines } });
+
+      expect(JSON.parse(switchOf(lever)!.definition)).toMatchObject({ actions: [], steps: lines });
+      expect(call('get_object', { kind: 'board-switch', id: made.id })).toMatchObject({ actions: lines });
+    });
+
+    it('hangs a switch under a piece or a note laid on the table, found by its name, and lists it', () => {
+      const villager = GameCharacter.create('村人', 1, '');
+      const note = TextNote.create('立て札', '北へ');
+
+      const spoken = call('create_object', { kind: 'board-switch', options: { on: '村人' } }) as { id: string };
+      const read = call('create_object', { kind: 'board-switch', options: { on: '立て札' } }) as { id: string };
+
+      expect(spoken).toMatchObject({ id: switchOf(villager)!.identifier, on: { kind: 'character', name: '村人' } });
+      expect(read).toMatchObject({ id: switchOf(note)!.identifier, on: { kind: 'text-note', name: '立て札' } });
+      expect(call('list_objects', { kind: 'board-switch' })).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: spoken.id }), expect.objectContaining({ id: read.id })])
+      );
+    });
+
+    it('lists no switch under a piece put away off the table', () => {
+      const fallen = GameCharacter.create('倒れた兵', 1, '');
+      call('create_object', { kind: 'board-switch', options: { on: '倒れた兵' } });
+      fallen.setLocation('graveyard');
+
+      expect(call('list_objects', { kind: 'board-switch' })).toEqual([]);
+    });
+
+    it('hangs a switch on one face of a block, apart from the one on the whole of it, and on no face of anything else', () => {
+      const wall = Terrain.create('壁', 2, 1, 2, '', '');
+      table.appendChild(wall);
+      GameCharacter.create('村人', 1, '');
+
+      const north = call('create_object', { kind: 'board-switch', options: { on: '壁', face: 'n' } }) as { id: string };
+      const whole = call('create_object', { kind: 'board-switch', options: { on: '壁' } }) as { id: string };
+
+      expect(north).toMatchObject({ face: 'n', on: { name: '壁' } });
+      expect(whole).toMatchObject({ face: '' });
+      expect(switchesOf(wall).map((held) => held.identifier)).toEqual([whole.id, north.id]);
+      expect(() => call('create_object', { kind: 'board-switch', options: { on: '壁', face: 'n' } })).toThrow(
+        /a switch there already/
+      );
+      expect(() => call('create_object', { kind: 'board-switch', options: { on: '壁', face: 'h2' } })).toThrow(
+        /n, e, s and w on this table/
+      );
+      expect(() => call('create_object', { kind: 'board-switch', options: { on: '村人', face: 'top' } })).toThrow(
+        /Only a terrain block has faces/
+      );
+    });
+
+    it('writes a switch that goes on and off by turns and asks for a flag and a sheet value before it is pressed', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: {
+          flow: 'toggle',
+          requires: [
+            { kind: 'flag', name: '鍵', compare: 'ge', value: 1 },
+            { kind: 'sheet', name: 'MP', value: 3, consume: 2 },
+          ],
+          refusal: '鍵が要る',
+          actions: [{ kind: 'say', text: '点いた' }],
+          off_actions: [{ kind: 'say', text: '消えた' }],
+        },
+      });
+      const target = switchOf(lever)!;
+
+      expect(target.def).toMatchObject({
+        flow: 'toggle',
+        requires: [
+          { kind: 'flag', name: '鍵', compare: 'ge', value: 1, extra: {} },
+          { kind: 'sheet', name: 'MP', compare: 'ge', value: 3, consume: 2, extra: {} },
+        ],
+        refusal: '鍵が要る',
+        actions: [{ kind: 'say', text: '点いた' }],
+        offActions: [{ kind: 'say', text: '消えた' }],
+      });
+      expect(made).toMatchObject({
+        flow: 'toggle',
+        requires: [
+          { kind: 'flag', name: '鍵' },
+          { kind: 'sheet', name: 'MP', compare: 'ge', consume: 2 },
+        ],
+        refusal: '鍵が要る',
+        off_actions: [{ kind: 'say', text: '消えた', delayMs: 0 }],
+        is_on: false,
+        disabled: false,
+      });
+      expect(() =>
+        call('change_object', {
+          kind: 'board-switch',
+          id: target.identifier,
+          fields: { requires: [{ kind: 'gold', name: '金貨' }] },
+        })
+      ).toThrow(/must be one of flag, sheet/);
+    });
+
+    it('writes when a switch goes off, a piece coming near among them, but only a press for one on a face of a block', () => {
+      const wall = Terrain.create('壁', 1, 1, 2, '', '');
+      table.appendChild(wall);
+      const whole = call('create_object', { kind: 'board-switch', options: { on: '壁' } }) as { id: string };
+      const north = call('create_object', { kind: 'board-switch', options: { on: '壁', face: 'n' } }) as { id: string };
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: whole.id,
+        fields: { when: ['adjacent', 'press'] },
+      });
+
+      expect(changed).toMatchObject({ when: ['press', 'adjacent'] });
+      expect(switchOf(wall)!.def.when).toEqual(['press', 'adjacent']);
+      expect(() => call('change_object', { kind: 'board-switch', id: whole.id, fields: { when: [] } })).toThrow(
+        /at least 1/
+      );
+      expect(() => call('change_object', { kind: 'board-switch', id: north.id, fields: { when: ['stop'] } })).toThrow(
+        /goes off only when pressed/
+      );
+      call('change_object', { kind: 'board-switch', id: north.id, fields: { when: ['press'] } });
+    });
+
+    it('stops a switch working and lets it work again, and reads whether it is on without writing it', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const made = call('create_object', { kind: 'board-switch', options: { on: 'レバー' } }) as { id: string };
+      const target = switchOf(lever)!;
+
+      call('change_object', { kind: 'board-switch', id: made.id, fields: { disabled: true } });
+      expect(target.isDisabled).toBe(true);
+      target.on = true;
+      expect(call('get_object', { kind: 'board-switch', id: made.id })).toMatchObject({ disabled: true, is_on: true });
+      call('change_object', { kind: 'board-switch', id: made.id, fields: { disabled: false } });
+      expect(target.isDisabled).toBe(false);
+      expect(() => call('change_object', { kind: 'board-switch', id: made.id, fields: { is_on: false } })).toThrow(
+        /only read/
+      );
+    });
+
+    it('writes forks, questions, draws, flags and other switches, held inside one another as deep as is read back', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const door = Terrain.create('扉', 1, 1, 2, '', '');
+      table.appendChild(door);
+      const actions = [
+        { kind: 'flag', name: '鍵', move: 'add', value: 1, delayMs: 0 },
+        { kind: 'switch', target: { identifier: door.identifier, name: '扉', face: '' }, move: 'press', delayMs: 0 },
+        {
+          kind: 'branch',
+          delayMs: 0,
+          test: { kind: 'roll', formula: '2d6>=7', secret: false },
+          then: [
+            {
+              kind: 'choice',
+              delayMs: 0,
+              prompt: 'どうする',
+              options: [
+                {
+                  label: '開ける',
+                  actions: [
+                    {
+                      kind: 'random',
+                      delayMs: 0,
+                      lots: [{ weight: 2, actions: [{ kind: 'say', text: '当たり', delayMs: 0 }] }],
+                      announce: true,
+                    },
+                  ],
+                },
+                { label: 'やめる', actions: [] },
+              ],
+              announce: false,
+            },
+          ],
+          otherwise: [{ kind: 'say', text: '失敗', delayMs: 0 }],
+        },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { actions: unknown[] };
+
+      expect(made.actions).toEqual(actions);
+      expect(switchOf(lever)!.def.actions[2]).toMatchObject({ kind: 'branch', test: { kind: 'roll' } });
+    });
+
+    it("writes an area, a move, a deal and a handout, reading back what each holds and keeping each within a switch's reach", () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const actions = [
+        { kind: 'area', centre: 'presser', radius: 2, side: 'npc', line: ':HP-2d6', sharedRoll: true, delayMs: 0 },
+        {
+          kind: 'move',
+          target: { identifier: lever.identifier, name: 'レバー' },
+          place: 'by',
+          col: 0,
+          row: 0,
+          dx: 2,
+          dy: -1,
+          lift: 1,
+          turn: -1,
+          delayMs: 0,
+        },
+        { kind: 'deal', deck: { identifier: '', name: '宝の山' }, count: 3, to: 'seat', delayMs: 0 },
+        { kind: 'handout', title: '古い地図', image: { identifier: '', name: '地図' }, text: '北の塔', delayMs: 0 },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: {
+          actions: [
+            { kind: 'area', radius: 50, line: '&毒+3' },
+            { kind: 'deal', count: 99 },
+          ],
+        },
+      }) as { actions: Record<string, unknown>[] };
+      expect(changed.actions.map((action) => action['radius'] ?? action['count'])).toEqual([
+        MAX_SWITCH_AREA_RADIUS,
+        MAX_SWITCH_DEAL,
+      ]);
+    });
+
+    it("writes the story's clock and the ambient sounds a table setting puts on, keeping each within a switch's reach", () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const setting = {
+        kind: 'tableSetting',
+        darkness: 'keep',
+        fog: 'keep',
+        image: { identifier: '', name: '' },
+        bgm: { identifier: '', name: '' },
+        bgmStop: false,
+        bgs: [
+          { identifier: '', name: '雨.mp3' },
+          { identifier: '', name: '焚き火.mp3' },
+        ],
+        bgsStop: true,
+        delayMs: 0,
+      };
+      const actions = [
+        setting,
+        { kind: 'clock', move: 'advance', steps: -2, period: 0, minutes: 0, delayMs: 0 },
+        { kind: 'clock', move: 'minutes', steps: 1, period: 0, minutes: 22 * 60 + 30, delayMs: 0 },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const tooMany = Array.from({ length: MAX_SWITCH_BGS + 2 }, (_, index) => ({
+        identifier: '',
+        name: `${index}.mp3`,
+      }));
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: {
+          actions: [
+            { kind: 'tableSetting', bgs: tooMany },
+            { kind: 'clock', steps: 5000 },
+            { kind: 'clock', move: 'period', period: 99 },
+            { kind: 'clock', move: 'minutes', minutes: 99999 },
+          ],
+        },
+      }) as { actions: Record<string, unknown>[] };
+      expect((changed.actions[0]['bgs'] as unknown[]).length).toBe(MAX_SWITCH_BGS);
+      expect(changed.actions.slice(1).map((action) => [action['steps'], action['period'], action['minutes']])).toEqual([
+        [MAX_SWITCH_CLOCK_STEPS, 0, 0],
+        [1, MAX_SWITCH_PERIOD, 0],
+        [1, 0, LAST_SWITCH_MINUTE],
+      ]);
+    });
+
+    it('writes where a switch brings every view, keeping a cell within what a switch names', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const actions = [
+        { kind: 'focus', on: 'cell', col: 3, row: 4, target: { identifier: '', name: '' }, delayMs: 0 },
+        {
+          kind: 'focus',
+          on: 'thing',
+          col: 0,
+          row: 0,
+          target: { identifier: lever.identifier, name: 'レバー' },
+          delayMs: 0,
+        },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: {
+          actions: [
+            { kind: 'focus', on: 'cell', col: 5000, row: -3 },
+            { kind: 'focus', on: 'sky' },
+          ],
+        },
+      }) as { actions: Record<string, unknown>[] };
+      expect(changed.actions.map((action) => [action['on'], action['col'], action['row']])).toEqual([
+        ['cell', MAX_SWITCH_CELL, 0],
+        ['host', 0, 0],
+      ]);
+    });
+
+    it('writes how a switch changes the turn order, reading a word it does not know as the first', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const actions = [
+        { kind: 'turn', move: 'add', who: 'made', target: { identifier: '', name: '' }, delayMs: 0 },
+        { kind: 'turn', move: 'add', who: 'target', target: { identifier: 'goblin-1', name: 'ゴブリン' }, delayMs: 0 },
+        { kind: 'turn', move: 'round', who: 'made', target: { identifier: '', name: '' }, delayMs: 0 },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: { actions: [{ kind: 'turn', move: 'skip', who: 'everyone' }] },
+      }) as { actions: Record<string, unknown>[] };
+      expect(changed.actions.map((action) => [action['move'], action['who']])).toEqual([['add', 'made']]);
+    });
+
+    it('writes a countdown with what it does once it runs out, and a stop by title, keeping seconds within an hour', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const say = { kind: 'say', text: '天井が崩れた', delayMs: 0 };
+      const actions = [
+        { kind: 'timer', title: '天井', seconds: 60, audience: 'presser', actions: [say], delayMs: 0 },
+        { kind: 'timerStop', title: '天井', delayMs: 0 },
+      ];
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: { actions },
+      }) as { id: string; actions: unknown[] };
+      expect(made.actions).toEqual(actions);
+
+      const changed = call('change_object', {
+        kind: 'board-switch',
+        id: made.id,
+        fields: { actions: [{ kind: 'timer', seconds: 99999, audience: 'everyone', actions: [say] }] },
+      }) as { actions: Record<string, unknown>[] };
+      expect(changed.actions[0]).toMatchObject({ seconds: MAX_SWITCH_TIMER_SECONDS, audience: 'all', actions: [say] });
+    });
+
+    it('refuses an action a press does not do, a fork written too deep, and more actions than a switch does, writing nothing', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const made = call('create_object', { kind: 'board-switch', options: { on: 'レバー' } }) as { id: string };
+      const target = switchOf(lever)!;
+      const change = (fields: Record<string, unknown>) =>
+        call('change_object', { kind: 'board-switch', id: made.id, fields });
+      const lines = (count: number) => Array.from({ length: count }, () => ({ kind: 'say', text: 'x' }));
+      const fork = (inside: unknown[]) => ({ kind: 'branch', test: { kind: 'roll', formula: '1d6' }, then: inside });
+
+      expect(() => change({ actions: [{ kind: 'juggle' }] })).toThrow(/must be one of/);
+      expect(() => change({ actions: [fork([{ kind: 'sing' }, { kind: 'dance' }])] })).toThrow(
+        /does not do sing, dance in this version/
+      );
+      expect(() => change({ actions: [fork([fork([fork([fork([])])])])] })).toThrow(/and none deeper/);
+      expect(() => change({ actions: [fork([fork([fork(lines(1))])])] })).not.toThrow();
+
+      expect(() => change({ actions: [fork(lines(60))] })).toThrow(/at most 60 actions in all/);
+      change({ actions: [], off_actions: lines(30) });
+      expect(() => change({ actions: lines(31) })).toThrow(/at most 60 actions in all/);
+      expect(() => change({ actions: [fork(lines(30))] })).toThrow(/at most 60 actions in all/);
+      expect(() => change({ actions: lines(40), off_actions: lines(30) })).toThrow(/at most 60 actions in all/);
+      expect(() => change({ actions: lines(61) })).toThrow();
+      expect(target.def.actions).toEqual([]);
+      expect(target.def.offActions).toHaveLength(30);
+
+      change({ actions: lines(50), off_actions: lines(10) });
+      expect(target.def.actions).toHaveLength(50);
+      expect(target.def.offActions).toHaveLength(10);
+      expect(() => change({ off_actions: lines(11) })).toThrow(/at most 60 actions in all/);
+    });
+
+    it('makes no switch whose two lists come to more actions than a switch does', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const lines = (count: number) => Array.from({ length: count }, () => ({ kind: 'say', text: 'x' }));
+
+      expect(() =>
+        call('create_object', {
+          kind: 'board-switch',
+          options: { on: 'レバー' },
+          fields: { actions: lines(40), off_actions: lines(30) },
+        })
+      ).toThrow(/at most 60 actions in all/);
+      expect(switchOf(lever)).toBeNull();
+    });
+
     it('shows a seat that is not the master no switch and lets it make none', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');
       table.appendChild(lever);
@@ -450,6 +910,26 @@ describe('AgentMapKinds', () => {
 
       call('act_on_object', { kind: 'board-stash', action: 'reveal', args: { id: door.identifier } });
       expect(door.parent).toBe(table);
+    });
+
+    it('puts a light under the table and a card lying loose on it out of sight for the game master', () => {
+      const light = LightSource.create('松明');
+      light.location = { name: 'table', x: 0, y: 0 } as never;
+      table.appendChild(light);
+      const card = Card.create('切り札', 'front.png', 'back.png');
+      card.location = { name: 'table', x: 50, y: 50 } as never;
+
+      call('act_on_object', { kind: 'board-stash', action: 'conceal', args: { id: '松明' } });
+      call('act_on_object', { kind: 'board-stash', action: 'conceal', args: { id: card.identifier } });
+
+      expect(light.parent).toBe(stashOf(table));
+      expect(card.location.name).toBe(CONCEALED_LOCATION);
+      expect(call('get_object', { kind: 'board-stash' })).toMatchObject({
+        things: expect.arrayContaining([
+          { id: light.identifier, kind: 'light-source', name: '松明' },
+          { id: card.identifier, kind: 'card', name: '切り札' },
+        ]),
+      });
     });
 
     it('tells a seat that is not the master nothing of what is out of sight', () => {

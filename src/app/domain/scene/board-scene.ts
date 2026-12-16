@@ -1,6 +1,7 @@
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { parseAttributesKeepingIdentifier, toAttributesKeepingIdentifier } from '@axe/core/sync/persisted-identifier';
 import { inlineStampSites } from '@axe/domain/chat/inline-stamp';
@@ -65,6 +66,11 @@ export class BoardScene extends GameObject {
   @SyncVar() bgs = '';
   /** The background sounds, by identifier, separated by commas. */
   @SyncVar() bgsIdentifiers = '';
+  /**
+   * The space every voice of the call rings in, by its name (see `VoiceRoomSpace`), `none` for none;
+   * read only by a build that carries the voice call.
+   */
+  @SyncVar() voiceSpace = '';
   /** Cut-ins to play, separated by commas; one of several is drawn. */
   @SyncVar() cutInIdentifiers = '';
   /** Which part of the day the story's clock goes to, by its place among the parts, written as text. */
@@ -114,7 +120,7 @@ export class BoardScene extends GameObject {
   }
 
   /** Reads the scene back from a save under the identifier written with it. */
-  parseAttributes(attributes: NamedNodeMap): void {
+  parseAttributes(attributes: SavedAttributes): void {
     parseAttributesKeepingIdentifier(this, attributes);
   }
 }

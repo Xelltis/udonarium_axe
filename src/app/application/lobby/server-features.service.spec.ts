@@ -2,7 +2,7 @@ import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
 import { Network } from '@axe/core/network/network';
-import { localDispatch } from '@axe/core/network/network-messaging';
+import { localDispatch, VOICE_CHANGED } from '@axe/core/network/network-messaging';
 import { SERVER_FEATURE_VERSIONS } from '@axe/core/network/server/protocol-versions';
 import { PROTOCOL_VERSION } from '@axe/core/network/server/server-protocol';
 import { Transport } from '@axe/core/network/transport';
@@ -10,12 +10,15 @@ import { Transport } from '@axe/core/network/transport';
 describe('ServerFeaturesService', () => {
   let version: number | null;
   let transport: Transport;
+  let carriesVoice: boolean;
   let service: ServerFeaturesService;
 
   beforeEach(() => {
     version = null;
     transport = 'skyway';
+    carriesVoice = false;
     vi.spyOn(Network, 'serverProtocolVersion', 'get').mockImplementation(() => version);
+    vi.spyOn(Network, 'carriesVoice', 'get').mockImplementation(() => carriesVoice);
     vi.spyOn(Network, 'transport', 'get').mockImplementation(() => transport);
     TestBed.configureTestingModule({});
     service = TestBed.inject(ServerFeaturesService);
@@ -82,5 +85,27 @@ describe('ServerFeaturesService', () => {
       localDispatch(eventName, { peerId: 'someone' });
       expect([eventName, service.protocolVersion()]).toEqual([eventName, version]);
     }
+  });
+
+  it('reads whether the room carries the voice call on each word of the link and as its admin changes it', () => {
+    expect(service.carriesVoice()).toBe(false);
+    carriesVoice = true;
+    localDispatch('FIRST_SYNC_SETTLED', {});
+    expect(service.carriesVoice()).toBe(false);
+
+    localDispatch('OPEN_NETWORK', { peerId: 'my-seat' });
+    expect(service.carriesVoice()).toBe(true);
+
+    carriesVoice = false;
+    localDispatch(VOICE_CHANGED, true);
+    expect(service.carriesVoice()).toBe(false);
+
+    carriesVoice = true;
+    localDispatch(VOICE_CHANGED, false);
+    expect(service.carriesVoice()).toBe(true);
+
+    carriesVoice = false;
+    localDispatch('CLOSE_NETWORK', { peerId: 'my-seat' });
+    expect(service.carriesVoice()).toBe(false);
   });
 });

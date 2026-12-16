@@ -1,11 +1,23 @@
 import { Logger } from '@axe/core/logging/logger';
-import { AssetAccess, Connection, ConnectionCallback, ServerCredentialSource } from '@axe/core/network/connection';
+import {
+  AssetAccess,
+  Connection,
+  ConnectionCallback,
+  ServerCredentialSource,
+  SpeechAnswer,
+} from '@axe/core/network/connection';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import { PeerLink } from '@axe/core/network/peer-link';
 import { IRoomInfo } from '@axe/core/network/room-info';
-import { CreateRoomResponse, InviteMessage, ServerRole } from '@axe/core/network/server/server-protocol';
+import {
+  CreateRoomResponse,
+  InviteMessage,
+  ServerRole,
+  TranscriptionState,
+} from '@axe/core/network/server/server-protocol';
 import { Transport, transportOf } from '@axe/core/network/transport';
-import { setZeroTimeout } from '@axe/core/util/zero-timeout';
+import { clearZeroTimeout, setZeroTimeout } from '@axe/core/util/zero-timeout';
+import type { VoiceTransport } from '@axe/core/voice/voice-transport';
 
 type QueueItem = { data: unknown; sendTo: string | undefined; turn: number };
 type ConnectionClass = new (...args: never[]) => Connection;
@@ -162,6 +174,35 @@ export class Network {
   static askSeen(): void {
     Network.instance.askSeen();
   }
+  /**
+   * Opens the way the voice call's voices travel in the room this seat is in, or null where the
+   * connection has none: without a connection, or in builds made without the voice call.
+   */
+  static openVoice(): Promise<VoiceTransport> | null {
+    return Network.instance.openVoice();
+  }
+  /**
+   * Whether the room this seat is in carries the voice call: always among peers, on a room server as
+   * it last said, and never without a connection.
+   */
+  static get carriesVoice(): boolean {
+    return Network.instance.carriesVoice;
+  }
+  /** The room's transcription as the room server last told of it; null with SkyWay, outside a room, or where it transcribes none. */
+  static get transcription(): TranscriptionState | null {
+    return Network.instance.transcription;
+  }
+  /** Asks the room server to turn the room's transcription on or off; nothing with SkyWay. */
+  static requestTranscription(on: boolean, tab?: string, language?: string): void {
+    Network.instance.requestTranscription(on, tab, language);
+  }
+  /**
+   * Sends a clip of this seat's speech, a WAV file, for the room's transcription, the speech having
+   * ended at `endedAt` by this clock; refused with SkyWay and in builds made without the voice call.
+   */
+  static speak(clip: Blob, endedAt: number): Promise<SpeechAnswer> {
+    return Network.instance.speak(clip, endedAt);
+  }
   /** When the room server last heard from that member, by this clock; null with SkyWay or before it has said. */
   static heardAt(peerId: string): number | null {
     return Network.instance.heardAt(peerId);
@@ -195,6 +236,13 @@ export class Network {
    */
   static playAlone(userId: string | null): void {
     Network.instance.playAlone(userId);
+  }
+  /**
+   * Lets go of what is queued to go out and has not gone yet, as a page just opened has nothing
+   * queued: none of it is sent, and none of it comes back to this device.
+   */
+  static forgetPendingSends(): void {
+    Network.instance.forgetPendingSends();
   }
 
   get isOpen(): boolean {
@@ -338,6 +386,13 @@ export class Network {
     this.alone = peer;
   }
 
+  forgetPendingSends(): void {
+    if (this.sendInterval !== null) clearZeroTimeout(this.sendInterval);
+    this.sendInterval = null;
+    this.queue.clear();
+    this.lastTurnByPeer.clear();
+  }
+
   letPageGo(): void {
     window.removeEventListener('beforeunload', this.callbackBeforeUnload);
   }
@@ -366,6 +421,26 @@ export class Network {
 
   watchLink(closely: boolean): void {
     this.connection?.watchLink?.(closely);
+  }
+
+  openVoice(): Promise<VoiceTransport> | null {
+    return this.connection?.openVoice?.() ?? null;
+  }
+
+  get carriesVoice(): boolean {
+    return this.connection ? (this.connection.carriesVoice ?? true) : false;
+  }
+
+  get transcription(): TranscriptionState | null {
+    return this.connection?.transcription ?? null;
+  }
+
+  requestTranscription(on: boolean, tab?: string, language?: string): void {
+    this.connection?.requestTranscription?.(on, tab, language);
+  }
+
+  speak(clip: Blob, endedAt: number): Promise<SpeechAnswer> {
+    return this.connection?.speak?.(clip, endedAt) ?? Promise.resolve('refused');
   }
 
   askSeen(): void {
@@ -616,6 +691,8 @@ export class Network {
     connection.callback.onRoleChange = (role) => this.callback.onRoleChange?.(role);
     connection.callback.onIdle = (state) => this.callback.onIdle?.(state);
     connection.callback.onLobbyAdrift = () => this.callback.onLobbyAdrift?.();
+    connection.callback.onTranscription = (news) => this.callback.onTranscription?.(news);
+    connection.callback.onVoiceChange = (withdrawn) => this.callback.onVoiceChange?.(withdrawn);
 
     if (this.queue.size > 0 && this.sendInterval === null) this.sendInterval = setZeroTimeout(this.sendCallback);
 

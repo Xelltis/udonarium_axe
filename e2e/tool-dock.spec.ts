@@ -45,10 +45,21 @@ async function closeChat(page: Page): Promise<void> {
 }
 
 /**
- * Presses what is drawn at the middle of a thing, as a hand would. A locator's own click brings the
- * thing into view first, scrolling a frame that cuts it off, which a hand never does.
+ * Presses what is drawn at the middle of a thing, as a hand would, once the thing is what a press
+ * there finds. A locator's own click brings the thing into view first, scrolling a frame that cuts it
+ * off, which a hand never does. A tool is stood where it is docked at once, and drawn as docked a
+ * frame later, so the thing may be found somewhere else, or not yet to be pressed, until then.
  */
 async function pressWhereDrawn(page: Page, target: Locator): Promise<void> {
+  await expect
+    .poll(() =>
+      target.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const found = element.ownerDocument.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return found !== null && element.contains(found);
+      })
+    )
+    .toBe(true);
   const box = (await target.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }

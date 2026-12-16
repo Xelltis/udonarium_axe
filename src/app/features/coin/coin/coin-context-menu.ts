@@ -15,6 +15,8 @@ export function buildCoinContextMenu(
   callbacks: {
     onFlip: () => void;
     onShowDetail: () => void;
+    /** The entries for the switches on it, offered before its sheet. Left out for none. */
+    switchEntries?: readonly ContextMenuAction[];
   },
   t: TranslateFn
 ): ContextMenuAction[] {
@@ -46,6 +48,9 @@ export function buildCoinContextMenu(
   );
 
   menuArray.push(ContextMenuSeparator);
+
+  const switchEntries = callbacks.switchEntries ?? [];
+  if (switchEntries.length > 0) menuArray.push(...switchEntries, ContextMenuSeparator);
 
   menuArray.push(
     coin.isLock

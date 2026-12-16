@@ -43,6 +43,7 @@ describe('ViewCarryService', () => {
     const piece = pieceAt();
 
     expect(carry.pieceToCarryTo(piece.identifier)).toBe(piece);
+    expect(carry.mayCarryOff()).toBe(true);
   });
 
   it('carries it to no piece the reader cannot see, none off the table or put out of sight, and nothing unknown', () => {
@@ -60,9 +61,11 @@ describe('ViewCarryService', () => {
 
     setNetworkIsolated(true);
     expect(carry.pieceToCarryTo(piece.identifier)).toBeNull();
+    expect(carry.mayCarryOff()).toBe(false);
     setNetworkIsolated(false);
     vi.spyOn(TestBed.inject(OverlayModeService), 'active').mockReturnValue(true);
     expect(carry.pieceToCarryTo(piece.identifier)).toBeNull();
+    expect(carry.mayCarryOff()).toBe(false);
   });
 
   it('carries it nowhere while the reader is in the middle of something on the table', () => {
@@ -79,10 +82,12 @@ describe('ViewCarryService', () => {
     for (const [index, begin] of busyWith.entries()) {
       begin();
       expect(carry.pieceToCarryTo(piece.identifier), `busy ${index}`).toBeNull();
+      expect(carry.mayCarryOff(), `busy ${index}`).toBe(false);
       vi.restoreAllMocks();
       vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockReturnValue(true);
       TestBed.inject(GroundBrushService).active.set(false);
       expect(carry.pieceToCarryTo(piece.identifier), `free after ${index}`).toBe(piece);
+      expect(carry.mayCarryOff(), `free after ${index}`).toBe(true);
     }
   });
 });

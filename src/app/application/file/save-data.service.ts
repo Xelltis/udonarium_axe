@@ -58,6 +58,7 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { Room } from '@axe/domain/peer/room';
 import { isTableWithheld } from '@axe/domain/peer/withheld-table';
+import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 type UpdateCallback = (percent: number) => void;
 
@@ -240,8 +241,9 @@ export class SaveDataService {
   }
 
   /**
-   * The files of a room save: the room's XML, the pictures and the 3D models it names, the pictures'
-   * tags and links, the models' tags, the list of sounds and the jukebox's playlists. With
+   * The files of a room save: the room's XML, the pictures and the 3D models it names, with what the
+   * white boards this seat may know of have drawn on them, the pictures' tags and links, the models'
+   * tags, the list of sounds and the jukebox's playlists. With
    * `everything`, every picture, sound and model this browser holds the bytes of goes in as well,
    * named by the room or not.
    */
@@ -250,7 +252,7 @@ export class SaveDataService {
 
     const named: ImageFile[] = this.withCarried(
       [...this.searchImageFiles(roomXml), ...this.searchImageFiles(chatXml)],
-      [...this.objectStore.getObjects(WhiteBoard), this.appConfig, this.statusAilmentCatalog]
+      [...this.objectStore.getObjects(WhiteBoard).filter(knownHere), this.appConfig, this.statusAilmentCatalog]
     );
     const images = everything ? this.withEveryHeld(named) : named;
     for (const image of images) {
@@ -436,8 +438,9 @@ export class SaveDataService {
       images[identifier] = this.imageStorage.get(identifier);
     }
 
-    for (const element of Array.from(xmlElement.ownerDocument.querySelectorAll('*'))) {
-      for (const { name, value } of Array.from(element.attributes)) {
+    for (const element of xmlElement.ownerDocument.querySelectorAll('*')) {
+      for (const name of element.getAttributeNames()) {
+        const value = element.getAttribute(name);
         if (!value) continue;
         if (IMAGE_ATTRIBUTE.test(name)) images[value] = this.imageStorage.get(value);
         // A buff's icon is a mark or the name of a picture; only a picture held here is kept.
@@ -450,7 +453,8 @@ export class SaveDataService {
           if (ref?.kind === 'image') images[ref.imageIdentifier] = this.imageStorage.get(ref.imageIdentifier);
         }
       }
-      const attachmentImageIdentifiers = element.getAttribute(ATTACHMENT_IMAGE_ATTRIBUTE) ?? '';
+      const attachmentImageIdentifiers = element.getAttribute(ATTACHMENT_IMAGE_ATTRIBUTE);
+      if (!attachmentImageIdentifiers) continue;
       for (const attachmentImageIdentifier of this.parseAttachmentImageIdentifiers(attachmentImageIdentifiers)) {
         if (attachmentImageIdentifier) {
           images[attachmentImageIdentifier] = this.imageStorage.get(attachmentImageIdentifier);

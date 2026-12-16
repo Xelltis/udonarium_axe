@@ -1756,6 +1756,73 @@ describe('GameObjectInventoryComponent', () => {
           expect(component.filteredRows().map((row) => row.object.name)).toEqual(['村長']);
           expect(searchBar().textContent).toContain('1 / 2');
         });
+
+        describe('brought up by Ctrl+F', () => {
+          function controlF(): KeyboardEvent {
+            const event = new KeyboardEvent('keydown', {
+              key: 'f',
+              code: 'KeyF',
+              ctrlKey: true,
+              bubbles: true,
+              cancelable: true,
+            });
+            (fixture.nativeElement as HTMLElement).dispatchEvent(event);
+            return event;
+          }
+
+          beforeEach(() => {
+            document.body.appendChild(fixture.nativeElement);
+            putOnTable('ゴブリン');
+            putOnTable('村長');
+            fixture.detectChanges();
+          });
+
+          afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+          it('stands with the caret in it while the settings put it away, in place of the browser’s find', async () => {
+            const event = controlF();
+            await fixture.whenStable();
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(searchBar()).not.toBeNull();
+            expect(document.activeElement).toBe(searchBar().querySelector('input'));
+          });
+
+          it('goes again once it is left empty, and stays while something is typed in it', async () => {
+            controlF();
+            await fixture.whenStable();
+            const input = searchBar().querySelector('input') as HTMLInputElement;
+            input.value = '村長';
+            input.dispatchEvent(new Event('input'));
+            input.dispatchEvent(new Event('blur'));
+            await fixture.whenStable();
+            expect(searchBar()).not.toBeNull();
+
+            component.clearSearch();
+            await fixture.whenStable();
+            expect(searchBar()).toBeNull();
+
+            controlF();
+            await fixture.whenStable();
+            searchBar().querySelector('input').dispatchEvent(new Event('blur'));
+            await fixture.whenStable();
+            expect(searchBar()).toBeNull();
+          });
+
+          it('puts the caret in the box the settings keep up, which stays when left', async () => {
+            viewPreference().setSearchBar(true);
+            fixture.detectChanges();
+
+            controlF();
+            await fixture.whenStable();
+            const input = searchBar().querySelector('input') as HTMLInputElement;
+            expect(document.activeElement).toBe(input);
+
+            input.dispatchEvent(new Event('blur'));
+            await fixture.whenStable();
+            expect(searchBar()).not.toBeNull();
+          });
+        });
       });
     });
 
@@ -1817,6 +1884,17 @@ describe('GameObjectInventoryComponent', () => {
 
         expect(component.getInventoryTags(mine).map((element) => element?.name)).toEqual(['HP']);
         expect(fixture.nativeElement.querySelector('input[type="range"][name="data-current-value"]')).toBeTruthy();
+      });
+
+      it('finds the display items of a row for that piece alone, leaving the rest of the cast unread', () => {
+        const goblin = putOnTable('ゴブリン');
+        putOnTable('村長');
+        TestBed.inject(GameObjectInventoryService).dataTag = 'HP';
+        const inventory = TestBed.inject(GameObjectInventoryService).tableInventory;
+        const everyone = vi.spyOn(inventory, 'dataElementMap', 'get');
+
+        expect(component.getInventoryTags(goblin).map((element) => element?.name)).toEqual(['HP']);
+        expect(everyone).not.toHaveBeenCalled();
       });
 
       it('writes the maximum beside the value of a resource', () => {

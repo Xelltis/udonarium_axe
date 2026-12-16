@@ -177,7 +177,7 @@ SkyWayとは次の3点で動きが変わる。
 
 ### プロトコルの版と契約
 
-`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは8）が、Axeとサーバーのやりとりの版である。
+`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは9）が、Axeとサーバーのやりとりの版である。
 版の違う`hello`はサーバーが`protocol-mismatch`で断り、断りの`error`にサーバーの版を載せる。Axeは、その版を話せるときだけ入り直す（[古い版のサーバーへの入り直し](#古い版のサーバーへの入り直し)）。
 封筒やイベントの形を変えたら、省略できる欄を足すだけでも版を上げる。サーバーの見せ方や書き換えの規則だけを変えたときも上げる。
 
@@ -197,7 +197,7 @@ SkyWayとは次の3点で動きが変わる。
 
 ### 古い版のサーバーへの入り直し
 
-Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい順に並べる（いまは8と7）。
+Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい順に並べる（いまは9だけ。版9は通話と文字起こしの封筒を足したので、前の版を並べていない）。
 先頭は`PROTOCOL_VERSION`で、2つ目からは入り直してよい前の版である。
 前の版は、封筒とイベントの形が同じで、サーバーの見せ方と書き換えの規則だけが違うと確かめてから手で足す。版を上げても、前の版は自動では並ばない。
 

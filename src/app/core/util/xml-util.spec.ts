@@ -5,6 +5,7 @@ import {
   sanitizeXml,
   xml2element,
 } from '@axe/core/util/xml-util';
+import { escapeUTF8 } from 'entities';
 
 describe('XmlUtil', () => {
   describe('encodeEntityReference()', () => {
@@ -64,6 +65,18 @@ describe('XmlUtil', () => {
     it('leaves a value without them as it is', () => {
       expect(encodeAttributeValue('plain テキスト')).toBe('plain テキスト');
     });
+
+    it('agrees with escaping the markup and then the whitespace, whatever character a value holds', () => {
+      const references: Record<string, string> = { '\t': '&#9;', '\n': '&#10;', '\r': '&#13;' };
+      const byHand = (value: string) => escapeUTF8(value).replace(/[\t\n\r]/g, (char) => references[char]);
+      for (let code = 0; code < 0x3100; code++) {
+        const value = `a${String.fromCharCode(code)}b`;
+        expect(encodeAttributeValue(value)).toBe(byHand(value));
+      }
+      for (const value of ['', '&&', '<x y="1">\n</x>', "it's\r\n", '\t']) {
+        expect(encodeAttributeValue(value)).toBe(byHand(value));
+      }
+    });
   });
 
   describe('sanitizeXml()', () => {
@@ -105,6 +118,13 @@ describe('XmlUtil', () => {
       expect(sanitizeXml('\ud83d\ude00')).toBe('\ud83d\ude00');
       expect(sanitizeXml('x\ud83dy\ude00z')).toBe('xyz');
       expect(sanitizeXml('  keep \t\n ')).toBe('keep');
+    });
+
+    it('agrees with a character by character walk for every character alone between letters', () => {
+      for (let code = 0; code <= 0xffff; code++) {
+        const text = `a${String.fromCharCode(code)}b`;
+        expect(sanitizeXml(text)).toBe(sanitizedByHand(text));
+      }
     });
 
     it('agrees with a character by character walk over ten thousand random strings', () => {

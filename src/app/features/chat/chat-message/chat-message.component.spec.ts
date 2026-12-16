@@ -1852,6 +1852,49 @@ describe('ChatMessageComponent', () => {
     });
   });
 
+  describe('a line the room server wrote from the voice call', () => {
+    let tab: ChatTab;
+    let transport: MockInstance<() => Transport>;
+    const mark = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="chat-message-transcribed"]');
+
+    beforeEach(() => {
+      beMyself('me');
+      tab = ChatTabList.instance.addChatTab('通話');
+      transport = vi.spyOn(Network, 'transport', 'get').mockReturnValue('server');
+    });
+
+    afterEach(() => {
+      tab.destroy();
+      transport.mockRestore();
+    });
+
+    it('wears a mark saying it was transcribed, in both layouts', () => {
+      const line = tab.addMessage({ from: 'someone', name: 'ノア', text: '扉を開けます', timestamp: 1000 });
+      line.transcription = 'someone-peer';
+      fixture.componentRef.setInput('chatMessage', line);
+      fixture.detectChanges();
+      expect(mark()!.textContent).toContain('文字起こし');
+
+      fixture.componentRef.setInput('chatSimpleDispFlag', true);
+      fixture.detectChanges();
+      expect(mark()).not.toBeNull();
+    });
+
+    it('wears none on a line typed as ever, nor with SkyWay, where any device could put it on', () => {
+      const typed = tab.addMessage({ from: 'someone', name: 'ノア', text: 'こんにちは', timestamp: 1000 });
+      fixture.componentRef.setInput('chatMessage', typed);
+      fixture.detectChanges();
+      expect(mark()).toBeNull();
+
+      transport.mockReturnValue('skyway');
+      const line = tab.addMessage({ from: 'someone', name: 'ノア', text: '扉を開けます', timestamp: 2000 });
+      line.transcription = 'someone-peer';
+      fixture.componentRef.setInput('chatMessage', line);
+      fixture.detectChanges();
+      expect(mark()).toBeNull();
+    });
+  });
+
   describe('a line the room server rolled', () => {
     let tab: ChatTab;
     let transport: MockInstance<() => Transport>;

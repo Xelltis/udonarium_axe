@@ -67,6 +67,54 @@ describe('the table world', () => {
     expect(tableWorldOf(table()).board!.floorGround).toBeNull();
   });
 
+  describe('the mesh of the board over the ground', () => {
+    function hill(): GroundSurface {
+      return {
+        isFlat: false,
+        sampleAt: () => 1,
+        paintAt: () => null,
+        heightAt: (x) => x / 10,
+        extent: { i0: 0, j0: 0, i1: 1000, j1: 1000 },
+      };
+    }
+
+    function groundOf(over: GameTable, surface: GroundSurface) {
+      return tableWorldOf(
+        over,
+        () => '',
+        [],
+        () => null,
+        surface
+      ).board!.ground!;
+    }
+
+    it('is the same mesh for the same board over the same ground, so the canvas builds it once', () => {
+      const ground = hill();
+
+      expect(groundOf(table(), ground)).toBe(groundOf(table(), ground));
+      expect(groundOf(table(GridType.HEX_VERTICAL), ground)).toBe(groundOf(table(GridType.HEX_VERTICAL), ground));
+    });
+
+    it('is laid afresh over ground read again', () => {
+      expect(groundOf(table(), hill())).not.toBe(groundOf(table(), hill()));
+    });
+
+    it('is laid afresh for a board of another size or grid over the same ground', () => {
+      const ground = hill();
+      const wider = table();
+      wider.width = 30;
+      const square = groundOf(table(), ground);
+
+      const widened = groundOf(wider, ground);
+      const hexed = groundOf(table(GridType.HEX_VERTICAL), ground);
+
+      expect(widened).not.toBe(square);
+      expect(Math.max(...xsOf(widened.points))).toBe(1800);
+      expect(hexed).not.toBe(square);
+      expect(groundOf(table(), ground).points).toEqual(square.points);
+    });
+  });
+
   it('gives a board no picture where its picture cannot be read', () => {
     expect(tableWorldOf(table()).board!.pictureUrl).toBe('');
   });
@@ -218,4 +266,9 @@ describe('the table world', () => {
 /** The heights of the points of a mesh, every third figure from the third. */
 function heightsOf(points: Float32Array): number[] {
   return [...points].filter((_, index) => index % 3 === 2);
+}
+
+/** How far across each point of a mesh lies, in table pixels. */
+function xsOf(points: Float32Array): number[] {
+  return [...points].filter((_, index) => index % 3 === 0);
 }

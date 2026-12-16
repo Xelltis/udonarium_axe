@@ -1,0 +1,9 @@
+<label
+  class="text-ui-muted flex cursor-pointer items-center gap-1 text-[0.68rem]"
+  [title]="'voice.replayArchive.size' | transloco"
+  data-testid="replay-archive-voices"
+>
+  <input type="checkbox" [checked]="included()" (change)="toggle()" />
+  {{ 'voice.replayArchive.include' | transloco }}
+</label>
+<span class="text-ui-dim pl-4 text-[0.64rem] leading-normal">{{ 'voice.replayArchive.size' | transloco }}</span>

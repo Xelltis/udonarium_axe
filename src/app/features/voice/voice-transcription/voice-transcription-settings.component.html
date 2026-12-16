@@ -1,0 +1,58 @@
+@if (shown()) {
+  <div class="flex flex-col gap-2" data-testid="voice-transcription-settings">
+    <button
+      type="button"
+      class="text-ui-text flex cursor-pointer items-center gap-2 border-none bg-transparent p-0 text-left text-[12px] disabled:cursor-wait disabled:opacity-60"
+      role="switch"
+      [attr.aria-checked]="state()?.on === true"
+      [disabled]="making()"
+      data-testid="voice-transcription-toggle"
+      (click)="toggle()"
+    >
+      <span class="min-w-0 flex-1">{{ 'voice.transcription.toggle' | transloco }}</span>
+      <span
+        class="bg-ui-input border-ui-border-panel relative h-4.5 w-8 shrink-0 rounded-full border border-solid transition-colors"
+        [class.bg-ui-accent!]="state()?.on === true"
+        [class.border-ui-accent!]="state()?.on === true"
+        aria-hidden="true"
+      >
+        <span
+          class="absolute top-0.5 left-0.5 size-3 rounded-full bg-white shadow-sm transition-transform"
+          [class.translate-x-3.5]="state()?.on === true"
+        ></span>
+      </span>
+    </button>
+    <label class="flex items-center gap-2">
+      <span class="text-ui-dim w-14 shrink-0 text-[11px]">{{ 'voice.transcription.tab' | transloco }}</span>
+      <select
+        class="border-ui-border-panel bg-ui-surface text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-1.5 py-1 text-[12px]"
+        data-testid="voice-transcription-tab"
+        (change)="chooseTab($event)"
+      >
+        @for (chatTab of tabs(); track chatTab.identifier) {
+          <option [value]="chatTab.identifier" [selected]="tab() === chatTab.identifier">
+            {{ tabNames.nameOf(chatTab) }}
+          </option>
+        }
+        @if (offersNewTab()) {
+          <option [value]="NEW_TAB" [selected]="tab() === NEW_TAB">
+            {{ 'voice.transcription.newTab' | transloco: { name: newTabName() } }}
+          </option>
+        }
+      </select>
+    </label>
+    <label class="flex items-center gap-2">
+      <span class="text-ui-dim w-14 shrink-0 text-[11px]">{{ 'voice.transcription.language' | transloco }}</span>
+      <select
+        class="border-ui-border-panel bg-ui-surface text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-1.5 py-1 text-[12px]"
+        data-testid="voice-transcription-language"
+        (change)="chooseLanguage($event)"
+      >
+        @for (choice of languages(); track choice.code) {
+          <option [value]="choice.code" [selected]="language() === choice.code">{{ choice.name }}</option>
+        }
+      </select>
+    </label>
+    <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'voice.transcription.hint' | transloco }}</p>
+  </div>
+}

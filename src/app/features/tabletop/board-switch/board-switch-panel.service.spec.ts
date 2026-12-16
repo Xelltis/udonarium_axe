@@ -1,13 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
+import { SwitchHostNode } from '@axe/application/tabletop/board-switch-menu';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { BoardSwitchEditorComponent } from '@axe/features/tabletop/board-switch/board-switch-editor.component';
-import {
-  BoardSwitchPanelService,
-  SwitchHostNode,
-} from '@axe/features/tabletop/board-switch/board-switch-panel.service';
+import { BoardSwitchPanelService } from '@axe/features/tabletop/board-switch/board-switch-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('BoardSwitchPanelService', () => {
@@ -34,7 +32,7 @@ describe('BoardSwitchPanelService', () => {
     service.open(host);
 
     const [load, option, setup] = openLazy.mock.calls[0];
-    expect(option).toEqual(expect.objectContaining({ single: 'board-switch:switch-1', left: 270, top: 250 }));
+    expect(option).toEqual(expect.objectContaining({ single: 'board-switch:switch-1', left: 260, top: 250 }));
     await expect(load()).resolves.toBe(BoardSwitchEditorComponent);
     const editor = { target: { set: vi.fn() } };
     setup(editor);

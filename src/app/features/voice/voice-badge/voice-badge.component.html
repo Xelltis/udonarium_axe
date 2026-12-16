@@ -1,0 +1,66 @@
+@if (offered()) {
+  <button
+    type="button"
+    class="rounded-ui-lg text-ui-text hover:bg-ui-panel/65 flex cursor-pointer items-center gap-1.5 border border-solid bg-transparent px-2.5 py-1 transition-[background-color,border-color] hover:[backdrop-filter:blur(20px)_saturate(1.4)] hover:[-webkit-backdrop-filter:blur(20px)_saturate(1.4)]"
+    [class]="recorders() ? 'border-ui-danger' : 'hover:border-ui-border-panel border-transparent'"
+    [title]="(returnable() ? 'voice.badge.returnTitle' : 'voice.badge.open') | transloco"
+    [attr.aria-label]="(returnable() ? 'voice.badge.returnTitle' : 'voice.badge.open') | transloco"
+    data-testid="voice-badge"
+    (click)="open()"
+  >
+    @if (recorders(); as recording) {
+      <span class="text-ui-danger flex max-w-48 min-w-0 items-center gap-1.5" data-testid="voice-badge-recording">
+        <span class="size-2 shrink-0 animate-pulse rounded-full bg-current"></span>
+        <span class="truncate text-[11px] leading-none">{{
+          'voice.badge.recording' | transloco: { name: recording }
+        }}</span>
+      </span>
+      <span class="bg-ui-border-panel h-3 w-px shrink-0" aria-hidden="true"></span>
+    }
+    @if (transcribing()) {
+      <i
+        class="material-icons text-ui-accent text-[15px]! leading-none"
+        [title]="'voice.transcription.onShort' | transloco"
+        [attr.aria-label]="'voice.transcription.onShort' | transloco"
+        role="img"
+        data-testid="voice-badge-transcribing"
+        >subtitles</i
+      >
+    }
+    <i
+      class="material-icons text-[15px]! leading-none"
+      [class.text-ui-success]="inCall()"
+      [class.text-ui-accent]="returnable()"
+      [class.text-ui-dim]="!inCall() && !returnable()"
+      aria-hidden="true"
+      >headset_mic</i
+    >
+    @if (returnable()) {
+      <span class="text-ui-accent text-[11px] leading-none whitespace-nowrap" data-testid="voice-badge-return">{{
+        'voice.badge.return' | transloco
+      }}</span>
+    } @else if (recorders()) {
+      <span class="text-[11px] leading-none whitespace-nowrap">{{
+        'voice.badge.count' | transloco: { count: members().length }
+      }}</span>
+    } @else if (members().length > 0) {
+      <span class="text-[11px] leading-none whitespace-nowrap">{{
+        'voice.badge.inCall' | transloco: { count: members().length }
+      }}</span>
+    } @else {
+      <span class="text-[11px] leading-none">{{ 'voice.badge.idle' | transloco }}</span>
+    }
+    @if (!recorders() && members().length > 0) {
+      <span class="flex items-center -space-x-1" data-testid="voice-badge-faces">
+        @for (member of faces(); track member.peerId) {
+          <voice-face [name]="member.name" [speaking]="isSpeaking(member)" [size]="18" />
+        }
+      </span>
+      @if (more() > 0) {
+        <span class="text-ui-dim text-[11px] leading-none">{{
+          'voice.badge.more' | transloco: { count: more() }
+        }}</span>
+      }
+    }
+  </button>
+}

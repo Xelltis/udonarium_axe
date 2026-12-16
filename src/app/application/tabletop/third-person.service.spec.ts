@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
@@ -125,6 +126,37 @@ describe('ThirdPersonService', () => {
     const { service } = following();
 
     expect(aheadOf(service.view()!, 5.5 * GRID, 5.5 * GRID, 0.8 * GRID).ahead).toBeCloseTo(4 * GRID, 1);
+  });
+
+  describe('the roof over the piece', () => {
+    function wallAt(col: number, row: number, width: number, depth: number): void {
+      const wall = Terrain.create('壁', width, depth, 1, 'stone', 'slab');
+      wall.location = { name: 'table', x: col * GRID, y: row * GRID };
+      table.appendChild(wall);
+    }
+
+    beforeEach(() => {
+      wallAt(2, 2, 5, 1);
+      wallAt(2, 8, 5, 1);
+      wallAt(2, 3, 1, 5);
+      wallAt(6, 3, 1, 5);
+    });
+
+    it('draws the ceilings over a piece followed in a room its walls shut in', () => {
+      following();
+
+      expect(TestBed.inject(TableEyeService).overhead().length).toBeGreaterThan(0);
+    });
+
+    it('works nothing of the roof out while no piece is followed', () => {
+      const roof = vi.spyOn(TestBed.inject(FirstPersonService), 'roof');
+      TestBed.inject(Table3dService).choose('three');
+      TestBed.inject(ThirdPersonService);
+      TestBed.tick();
+
+      expect(roof).not.toHaveBeenCalled();
+      expect(TestBed.inject(TableEyeService).overhead()).toEqual([]);
+    });
   });
 
   it('brings the camera in short of a block standing behind the piece, and draws the piece faint once it is near', () => {

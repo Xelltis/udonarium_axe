@@ -1,0 +1,64 @@
+<!--
+  A mark is the switch's label behind a pointing hand, faded where the switch does nothing now. A
+  thing's marks are listed under its box, but for those of faces with room on them, which sit on the
+  middle of their face. The faint mark of a thing put out of sight is a button at its middle.
+-->
+<ng-template #chip let-mark let-icon="icon">
+  <span
+    class="bg-ui-elevated text-ui-text rounded-ui shadow-ui-sm border-ui-accent flex items-center gap-0.5 border border-solid py-0.5 pr-1.5 pl-1 text-[11px]/4 whitespace-nowrap"
+    data-testid="switch-mark"
+    [class.opacity-50]="mark.faded"
+    [attr.data-faded]="mark.faded ? '' : null"
+    ><i class="material-icons text-[13px]!" aria-hidden="true">{{ icon ?? 'touch_app' }}</i
+    >{{ mark.label }}</span
+  >
+</ng-template>
+@for (host of boxed(); track host.owner) {
+  <div
+    class="pointer-events-none"
+    data-testid="switch-marks"
+    [attr.data-owner]="host.owner"
+    [appHudPlace]="{ owner: host.owner }"
+  >
+    @if (host.listed.length > 0) {
+      <div
+        class="absolute top-full left-1/2 mt-0.5 flex -translate-x-1/2 flex-col items-center gap-0.5"
+        data-testid="switch-marks-listed"
+      >
+        @for (mark of host.listed; track mark.id) {
+          <ng-container [ngTemplateOutlet]="chip" [ngTemplateOutletContext]="{ $implicit: mark }" />
+        }
+      </div>
+    }
+    @for (mark of host.onFaces; track mark.id) {
+      <div
+        data-testid="switch-mark-on-face"
+        [appHudPlace]="{
+          owner: host.owner,
+          at: { surface: 'floor', x: mark.face.middle.x, y: mark.face.middle.y, height: mark.face.middle.z },
+        }"
+      >
+        <ng-container [ngTemplateOutlet]="chip" [ngTemplateOutletContext]="{ $implicit: mark }" />
+      </div>
+    }
+  </div>
+}
+@for (shown of onScreen(); track shown.mark.id) {
+  <div class="pointer-events-none absolute -translate-1/2" [style.left.px]="shown.left" [style.top.px]="shown.top">
+    <ng-container [ngTemplateOutlet]="chip" [ngTemplateOutletContext]="{ $implicit: shown.mark }" />
+  </div>
+}
+@for (shown of faintOnScreen(); track shown.owner) {
+  <button
+    type="button"
+    class="pointer-events-auto absolute m-0 -translate-1/2 cursor-pointer border-0 bg-transparent p-0 opacity-35 hover:opacity-80"
+    data-testid="faint-mark"
+    [attr.data-owner]="shown.owner"
+    [style.left.px]="shown.left"
+    [style.top.px]="shown.top"
+    (click)="pressFaint(shown.owner, $event)"
+    (contextmenu)="openFaintMenu(shown.owner, $event)"
+  >
+    <ng-container [ngTemplateOutlet]="chip" [ngTemplateOutletContext]="{ $implicit: shown.mark, icon: shown.icon }" />
+  </button>
+}

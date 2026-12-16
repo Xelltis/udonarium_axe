@@ -4,7 +4,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
-import { findReferencedElement } from '@axe/domain/data/element-reference';
+import { referenceFinderOn } from '@axe/domain/data/element-reference';
 import { Config } from '@axe/domain/peer/config';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
@@ -81,6 +81,10 @@ export class ObjectInventory {
    * `refreshObjects` or `refreshSort`.
    */
   get tabletopObjects(): TabletopObject[] {
+    return this.sortedPieces();
+  }
+
+  private sortedPieces(): TabletopObject[] {
     this.pieces();
     if (this.needsSort) {
       this._tabletopObjects = sortObjectsByKeys(this._tabletopObjects, this.summarySetting.sortKeys);
@@ -95,30 +99,66 @@ export class ObjectInventory {
   }
 
   private _dataElementMap: Map<ObjectIdentifier, (DataElement | null)[]> = new Map();
+  private allLaidOut = false;
+  private readonly laidOut = new Map<ObjectIdentifier, (DataElement | null)[]>();
+  private columns: string[] | null = null;
+
   /**
-   * Each character's data elements for the inventory columns, keyed by the character's identifier.
-   *
-   * A column with the line-break name gets the line-break element, and one the character does not
-   * carry gets null. Characters without data are left out. Cached until `refreshDataElements`.
+   * Each character's data elements for the inventory columns, keyed by the character's identifier,
+   * in the inventory's order: what {@link dataElementsOf} gives for every character held.
    */
   get dataElementMap(): Map<ObjectIdentifier, (DataElement | null)[]> {
-    if (this.needsRefreshElements) {
+    this.forgetStaleElements();
+    if (!this.allLaidOut) {
       this._dataElementMap.clear();
-      const caches = this.tabletopObjects;
-      for (const object of caches) {
-        if (!object.rootDataElement) continue;
-        const elements = this.dataTags.map((tag) =>
-          tag === this.newLineString
-            ? this.newLineDataElement
-            : object.rootDataElement
-              ? findReferencedElement(object.rootDataElement, tag)
-              : null
-        );
-        this._dataElementMap.set(object.identifier, elements);
+      for (const object of this.tabletopObjects) {
+        const elements = this.dataElementsOf(object);
+        if (elements) this._dataElementMap.set(object.identifier, elements);
       }
-      this.needsRefreshElements = false;
+      this.allLaidOut = true;
     }
     return this._dataElementMap;
+  }
+
+  /**
+   * A character's data elements for the inventory columns: for each column the element it carries
+   * under that name, the line-break element for a column with the line-break name, and null where it
+   * carries none. Undefined for a character this inventory does not hold and for one without data.
+   *
+   * Worked out for that character alone the first time it is asked for, and kept until
+   * `refreshDataElements`, so a panel showing one character does not lay out the rest.
+   */
+  dataElementsOf(object: TabletopObject): (DataElement | null)[] | undefined {
+    this.forgetStaleElements();
+    const kept = this.laidOut.get(object.identifier);
+    if (kept) return kept;
+    const root = object.rootDataElement;
+    if (!root || !this.pieces().includes(object)) return undefined;
+    const find = referenceFinderOn(root);
+    const elements = this.columnsNow().map((tag) => (tag === this.newLineString ? this.newLineDataElement : find(tag)));
+    this.laidOut.set(object.identifier, elements);
+    return elements;
+  }
+
+  /** Lets go of the elements laid out before `refreshDataElements`. */
+  private forgetStaleElements(): void {
+    if (!this.needsRefreshElements) return;
+    this.laidOut.clear();
+    this.columns = null;
+    this.allLaidOut = false;
+    this.needsRefreshElements = false;
+  }
+
+  /**
+   * The columns the elements are laid out by until `refreshDataElements`. Those a room that names
+   * none works out from its pieces follow the inventory's order, so the pieces are sorted first.
+   */
+  private columnsNow(): string[] {
+    if (!this.columns) {
+      if (this.summarySetting.dataTags.length < 1) this.sortedPieces();
+      this.columns = this.dataTags;
+    }
+    return this.columns;
   }
 
   private needsRefreshObjects: boolean = true;

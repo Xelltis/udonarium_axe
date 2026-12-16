@@ -222,6 +222,19 @@ describe('GameTableSettingComponent', () => {
       expect(table.height).toBe(25);
     });
 
+    it('shuts every field for a reader kept from the board, and takes nothing typed in', async () => {
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const grid: HTMLSelectElement = fixture.nativeElement.querySelector('select[name="tableGridType"]');
+
+      enter('table-name', 'テスト卓');
+
+      expect(grid.disabled).toBe(true);
+      expect(table.name).toBe('最初の卓');
+    });
+
     it('shows the grid at all times once its box is ticked', () => {
       table.gridShow = false;
       const box: HTMLInputElement = fixture.nativeElement.querySelector('input[name="tableGridShow"]');

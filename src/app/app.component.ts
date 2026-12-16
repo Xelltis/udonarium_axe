@@ -1,9 +1,14 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
+  Injector,
+  signal,
+  Type,
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
@@ -122,7 +127,9 @@ import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handle
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
+import { SwitchApproachEventHandlerService } from '@axe/features/tabletop/board-switch/switch-approach-event-handler.service';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
+import { SwitchTimerEventHandlerService } from '@axe/features/tabletop/board-switch/switch-timer-event-handler.service';
 import { FogMemoryEventHandlerService } from '@axe/features/tabletop/fog-of-war/fog-memory-event-handler.service';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
 import { GroundBrushBandComponent } from '@axe/features/tabletop/ground-brush-band/ground-brush-band.component';
@@ -154,6 +161,7 @@ import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/pie
 import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
 import { SnackbarComponent } from '@axe/ui/components/snackbar/snackbar.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
+import { TableSpreadDirective } from '@axe/ui/directives/table-spread.directive';
 import { version as APP_VERSION } from '@pkg';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -207,6 +215,8 @@ import { version as APP_VERSION } from '@pkg';
     ChohanTableShowComponent,
     SicboTableShowComponent,
     ReloadNoticeDirective,
+    NgComponentOutlet,
+    TableSpreadDirective,
   ],
 })
 export class AppComponent {
@@ -317,6 +327,13 @@ export class AppComponent {
     return (this.objectStore.get<Vote>('Vote')?.initTimeStamp ?? 0) > 0;
   });
 
+  /**
+   * The voice call's badge at the top right, beside the recording's: none in a build without the
+   * call, and none until its code is fetched in one with it. Code fetched after the screen is gone
+   * starts nothing and tells of nothing.
+   */
+  protected readonly voiceBadge = signal<Type<unknown> | null>(null);
+
   constructor() {
     inject(Title).setTitle(`Udonarium Axe ${APP_VERSION}`);
 
@@ -343,6 +360,8 @@ export class AppComponent {
     inject(TurnFocusEventHandlerService);
     inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
+    inject(SwitchApproachEventHandlerService);
+    inject(SwitchTimerEventHandlerService);
     inject(TopDownLookEventHandlerService);
     inject(EffectChatEventHandlerService);
     inject(PictureEffectChatEventHandlerService);
@@ -381,6 +400,20 @@ export class AppComponent {
     inject(SkinService);
 
     this.fileArchiver.onCodeUnavailable = inject(LOAD_FAILURE_NOTICE);
+
+    if (AXE_EXPERIMENTAL_VOICE) {
+      const injector = inject(Injector);
+      const notice = inject(LOAD_FAILURE_NOTICE);
+      const destroyRef = inject(DestroyRef);
+      import('@axe/features/voice/voice-entry').then(
+        ({ startVoiceCall }) => {
+          if (!destroyRef.destroyed) this.voiceBadge.set(startVoiceCall(injector));
+        },
+        () => {
+          if (!destroyRef.destroyed) notice();
+        }
+      );
+    }
 
     const startupLoading = inject(StartupLoadingService);
     afterNextRender(() => {

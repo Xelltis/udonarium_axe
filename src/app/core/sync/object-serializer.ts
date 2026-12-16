@@ -4,9 +4,18 @@ import { GameObject, ObjectContext } from '@axe/core/sync/game-object';
 import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { decodeEntityReference, encodeAttributeValue, xml2element } from '@axe/core/util/xml-util';
 
+/**
+ * The attributes of a saved element as they are read: their names in the order written, and the
+ * value of each by its name. An element is such.
+ */
+export interface SavedAttributes {
+  getAttributeNames(): string[];
+  getAttribute(name: string): string | null;
+}
+
 export interface XmlAttributes extends GameObject {
   toAttributes(): Attributes;
-  parseAttributes(attributes: NamedNodeMap): void;
+  parseAttributes(attributes: SavedAttributes): void;
 }
 
 export interface InnerXml extends GameObject {
@@ -65,43 +74,27 @@ export class ObjectSerializer {
   static toAttributes(syncData: object): Attributes {
     const attributes: Attributes = {};
     for (const syncVar of Object.keys(syncData as Record<string, unknown>)) {
-      Object.assign(
-        attributes,
-        ObjectSerializer.make2Attributes((syncData as Record<string, unknown>)[syncVar], syncVar)
-      );
+      ObjectSerializer.writeAttributes(attributes, (syncData as Record<string, unknown>)[syncVar], syncVar);
     }
     return attributes;
   }
 
-  private static make2Attributes(item: unknown, key: string): Attributes {
+  /**
+   * Writes a value into the attributes under its name, an array's items and an object's members
+   * under dotted names after it, in order. Nothing is written for nothing, however it is spelled: a
+   * value cleared here travels to the others as undefined and comes back from them as null, and
+   * written out as the word it turns into something the next load reads as a real answer.
+   */
+  private static writeAttributes(attributes: Attributes, item: unknown, key: string): void {
     if (Array.isArray(item)) {
-      return ObjectSerializer.array2attributes(item, key);
+      for (const [i, member] of item.entries()) ObjectSerializer.writeAttributes(attributes, member, `${key}.${i}`);
     } else if (item != null && typeof item === 'object') {
-      return ObjectSerializer.object2attributes(item as Record<string, unknown>, key);
-    } else if (item == null) {
-      // Nothing is nothing, however it is spelled. A value cleared here travels to the others
-      // as undefined and comes back from them as null, and written out as the word it turns
-      // into something the next load reads as a real answer.
-      return {};
-    } else {
-      return { [key]: item as string | number };
+      for (const objKey of Object.keys(item)) {
+        ObjectSerializer.writeAttributes(attributes, (item as Record<string, unknown>)[objKey], `${key}.${objKey}`);
+      }
+    } else if (item != null) {
+      attributes[key] = item as string | number;
     }
-  }
-
-  private static object2attributes(obj: Record<string, unknown>, rootKey: string): Attributes {
-    const attributes: Attributes = {};
-    for (const objKey of Object.keys(obj)) {
-      Object.assign(attributes, ObjectSerializer.make2Attributes(obj[objKey], `${rootKey}.${objKey}`));
-    }
-    return attributes;
-  }
-
-  private static array2attributes(array: Array<unknown>, rootKey: string): Attributes {
-    const attributes: Attributes = {};
-    for (const [i, item] of array.entries()) {
-      Object.assign(attributes, ObjectSerializer.make2Attributes(item, `${rootKey}.${i}`));
-    }
-    return attributes;
   }
 
   /**
@@ -122,10 +115,10 @@ export class ObjectSerializer {
     if (!gameObject) return null;
 
     if ('parseAttributes' in gameObject) {
-      (gameObject as XmlAttributes).parseAttributes(xmlElement.attributes);
+      (gameObject as XmlAttributes).parseAttributes(xmlElement);
     } else {
       const context: ObjectContext = gameObject.toContext();
-      ObjectSerializer.parseAttributes(context.syncData, xmlElement.attributes);
+      ObjectSerializer.parseAttributes(context.syncData, xmlElement);
       gameObject.apply(context);
     }
 
@@ -142,10 +135,13 @@ export class ObjectSerializer {
    * Where the field already holds a non-string value the text is parsed as JSON, and a value that
    * does not parse leaves the default alone; anything else is stored as text. Names that would
    * reach Object.prototype are skipped.
+   *
+   * They are read by name, not as nodes: the page makes a node of each attribute of an element read
+   * as one, which for a large room was most of the time reading it took.
    */
-  static parseAttributes(syncData: object, attributes: NamedNodeMap): void {
-    for (const { name, value: rawValue } of Array.from(attributes)) {
-      const value = decodeEntityReference(rawValue);
+  static parseAttributes(syncData: object, attributes: SavedAttributes): void {
+    for (const name of attributes.getAttributeNames()) {
+      const value = decodeEntityReference(attributes.getAttribute(name) ?? '');
 
       const split: string[] = name.split('.');
       let key: string | number | null = split[0];

@@ -961,6 +961,20 @@ describe('ChatPaletteComponent', () => {
     });
   });
 
+  describe('a palette opened before the room’s tabs have come', () => {
+    it('moves on from the system tab it fell on to the room’s tab once that comes', () => {
+      const system = ChatTabList.instance.ensureSystemTab();
+      component.character.set(createChar('術者'));
+      fixture.detectChanges();
+      expect(component.chatTabidentifier()).toBe(system.identifier);
+
+      const main = ChatTabList.instance.addChatTab('メインタブ');
+      fixture.detectChanges();
+
+      expect(component.chatTabidentifier()).toBe(main.identifier);
+    });
+  });
+
   describe('searching the palette', () => {
     function speaker(text: string): void {
       const char = createChar('術者');

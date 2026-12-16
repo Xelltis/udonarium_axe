@@ -11,10 +11,15 @@ import {
  * What one reader's view of the table is read from, for whether a piece on it can be seen.
  *
  * What takes working out is asked for only where the answer turns on it, so a game master, who
- * sees everything, never has the fog or the found pieces worked out for them.
+ * sees everything, never has the scene, the fog or the found pieces worked out for them, and does
+ * not follow the scene as it changes.
  */
 export interface TokenSight {
-  readonly scene: VisionScene | null;
+  /**
+   * The table's dark and fog as this reader's view stands now; null where there is no table, or
+   * one that keeps nothing from sight.
+   */
+  readonly scene: () => VisionScene | null;
   readonly viewer: SceneViewer;
   /** The pieces the party has met, on a table that follows them. */
   readonly found: () => ReadonlySet<string>;
@@ -55,12 +60,13 @@ export interface SightedPiece extends StealthyPiece {
  * the map the party keeps. Without fog a piece answers to a line of sight to its eyes.
  */
 export function pieceVisibleTo(sight: TokenSight, piece: SightedPiece): boolean {
-  const { scene, viewer } = sight;
+  const viewer = sight.viewer;
   if (isHiddenByStealth(viewer, piece)) return false;
-  if (!scene || !(scene.darknessEnabled || scene.fogEnabled)) return true;
-  if (!piece.onFloor) return true;
   if (viewer.isGameMaster) return true;
   if (viewerShares(viewer, piece.owner, piece.partyIdentifier)) return true;
+  const scene = sight.scene();
+  if (!scene || !(scene.darknessEnabled || scene.fogEnabled)) return true;
+  if (!piece.onFloor) return true;
   const { x, y } = piece.centreOf(scene.gridSize);
   if (sight.found().has(piece.identifier)) return true;
   const fog = scene.fogEnabled ? sight.fog() : undefined;

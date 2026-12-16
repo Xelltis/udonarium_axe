@@ -1,19 +1,26 @@
 import { canRoleSpeakTab, ChatTabPermission } from '@axe/domain/chat/chat-tab-permission';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { SwitchDefinition, switchDoesAnything } from '@axe/domain/tabletop/board-switch/switch-definition';
+import {
+  everySwitchAction,
+  SwitchDefinition,
+  switchDoesAnything,
+} from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SwitchRequirementVerdict } from '@axe/domain/tabletop/board-switch/switch-requirement';
 
 /**
  * Why a press came to nothing.
  *
  * `nothing` is a switch with nothing written in it; `watching` is somebody watching the table
  * pressing a switch not left open to watchers, or any switch on a room server; `cannotSpeak` is a switch that would speak into a
- * tab the presser may not speak in; `retired` is a switch taken off the table for good; `spent` is
- * one with no press left for this presser; `noPiece` and `tooFar` are a switch that has to be
- * reached, pressed by somebody with no piece on the table or with one too far from it; `unseen` is
+ * tab the presser may not speak in; `retired` is a switch taken off the table for good; `disabled`
+ * is one stopped from working until it is let work again; `spent` is one with no press left for
+ * this presser; `unmet` is one asking for what the room or the presser's piece does not hold;
+ * `noPiece` and `tooFar` are a switch that has to be reached, or asks something of the presser's
+ * sheet, pressed by somebody with no piece on the table or with one too far from it; `unseen` is
  * one that has to be seen, pressed by somebody who cannot see it.
  */
 export type SwitchRefusal =
-  'nothing' | 'watching' | 'cannotSpeak' | 'retired' | 'spent' | 'noPiece' | 'tooFar' | 'unseen';
+  'nothing' | 'watching' | 'cannotSpeak' | 'retired' | 'disabled' | 'spent' | 'unmet' | 'noPiece' | 'tooFar' | 'unseen';
 
 /** Every reason a press can be turned away, for whatever has to put each into words. */
 export const SWITCH_REFUSALS: readonly SwitchRefusal[] = [
@@ -21,7 +28,9 @@ export const SWITCH_REFUSALS: readonly SwitchRefusal[] = [
   'watching',
   'cannotSpeak',
   'retired',
+  'disabled',
   'spent',
+  'unmet',
   'noPiece',
   'tooFar',
   'unseen',
@@ -36,6 +45,8 @@ export interface SwitchPressState {
   /** The tab the switch would speak into, or null where the room has none. */
   tab: ChatTabPermission | null;
   retired: boolean;
+  /** Whether it has been stopped from working. */
+  disabled?: boolean;
   /** Whether it has a press left for this presser. */
   hasGo?: boolean;
   /**
@@ -45,6 +56,8 @@ export interface SwitchPressState {
   reach?: SwitchReach;
   /** Whether the presser can see the switch. */
   inSight?: boolean;
+  /** How what the switch asks of the room and of the presser's piece stands. */
+  requirement?: SwitchRequirementVerdict;
   /** Whether the master is trying it out, which leaves its count alone. */
   trial?: boolean;
   /**
@@ -62,17 +75,21 @@ export interface SwitchPressState {
  * switch that says anything at all is held to the tab it says it into.
  *
  * The master is not held to where a switch has to be reached from or seen from, since the master
- * is the one who set it up and looks at the whole table; the count holds for the master as for
- * anyone, bar a trial, which is not a press.
+ * is the one who set it up and looks at the whole table; whether it works now, the count and what it
+ * asks for hold for the master as for anyone, bar a trial, which is not a press.
  */
 export function pressRefusal(state: SwitchPressState): SwitchRefusal | null {
   const { definition } = state;
   if (state.retired) return 'retired';
+  if (!state.trial && state.disabled) return 'disabled';
   if (!switchDoesAnything(definition)) return 'nothing';
   if (state.role === PeerRole.Guest && (state.guestsKeptOut || !definition.guests)) return 'watching';
-  const speaks = definition.actions.some((action) => action.kind === 'say' && action.text.trim().length > 0);
+  const speaks = everySwitchAction([...definition.actions, ...definition.offActions]).some(
+    (action) => action.kind === 'say' && action.text.trim().length > 0
+  );
   if (speaks && (!state.tab || !canRoleSpeakTab(state.tab, state.role))) return 'cannotSpeak';
   if (!state.trial && state.hasGo === false) return 'spent';
+  if (!state.trial && state.requirement !== undefined && state.requirement !== 'met') return state.requirement;
   if (state.role === PeerRole.GameMaster) return null;
   if (definition.range > 0 && state.reach !== undefined && state.reach !== 'near') return state.reach;
   if (definition.needsSight && state.inSight === false) return 'unseen';

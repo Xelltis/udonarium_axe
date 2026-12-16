@@ -544,8 +544,8 @@
       "sharedByGm": "GM이 시점을 공유 중입니다",
       "stopSharing": "공유 시점 해제",
       "sharedMissing": "공유 중인 캐릭터가 테이블에 없습니다(눌러서 해제)",
-      "keysHint": "WASD·↑↓로 이동 · Q/E·←→로 방향 전환 · Space로 문 · F로 불 · T로 타깃 · Shift+T로 타깃 모두 해제 · 드래그로 둘러보기(Esc로 정면)",
-      "keysHintHex": "W/S·↑↓로 앞뒤 · A/D로 앞 대각선 · Z/C로 뒤 대각선 · Q/E·←→로 방향 전환 · Space로 문 · F로 불 · T로 타깃 · Shift+T로 타깃 모두 해제 · 드래그로 둘러보기(Esc로 정면)",
+      "keysHint": "WASD·↑↓로 이동 · Q/E·←→로 방향 전환 · Space로 조사 · R로 스위치 · F로 불 · T로 타깃 · Shift+T로 타깃 모두 해제 · 드래그로 둘러보기(Esc로 정면)",
+      "keysHintHex": "W/S·↑↓로 앞뒤 · A/D로 앞 대각선 · Z/C로 뒤 대각선 · Q/E·←→로 방향 전환 · Space로 조사 · R로 스위치 · F로 불 · T로 타깃 · Shift+T로 타깃 모두 해제 · 드래그로 둘러보기(Esc로 정면)",
       "facing": {
         "north": "북",
         "northEast": "북동",
@@ -567,7 +567,10 @@
         "backRight": "오른쪽 뒤로",
         "turnLeft": "왼쪽으로 돌기",
         "turnRight": "오른쪽으로 돌기",
-        "door": "문 열고 닫기",
+        "examine": "조사하기",
+        "examineTitle": "앞의 문을 열고 닫습니다. 문이 없으면 앞이나 발밑의 스위치를 누릅니다",
+        "pressSwitch": "스위치 누르기",
+        "pressSwitchTitle": "앞이나 발밑에 있는 스위치를 누릅니다",
         "torchOn": "불을 켜기",
         "torchOff": "불을 끄기",
         "clearTargets": "타깃 해제"
@@ -1470,6 +1473,9 @@
         "absentHands": "나간 사람·사라진 캐릭터의 패",
         "character": "말",
         "goneCharacter": "사라진 캐릭터",
+        "leftSeat": "퇴장한 사람 ({{id}})",
+        "left": "퇴장",
+        "watching": "관전 중",
         "characterHandsKept": "이 서버에서는 캐릭터 패의 앞면이 주인에게 전해지지 않습니다. 앞면은 GM만 볼 수 있습니다.",
         "olderSeats": "이전 버전의 Axe로 들어온 자리가 있습니다. 이전 버전의 자리에서는 자기 말의 패가 보이지 않고, GM에게는 캐릭터의 패가 나간 사람의 패로 보입니다.",
         "handOver": "넘겨주기",
@@ -2690,7 +2696,8 @@
           "slantFront": "비스듬히 앞으로 이동",
           "slantBack": "비스듬히 뒤로 이동",
           "turn": "방향 바꾸기",
-          "door": "문 열고 닫기",
+          "examine": "조사하기(앞의 문을 열고 닫고, 문이 없으면 스위치를 누른다)",
+          "pressSwitch": "앞이나 발밑의 스위치 누르기",
           "torch": "불을 켜거나 끄기",
           "target": "앞에 있는 말을 타깃으로 지정",
           "clearTargets": "타깃을 모두 해제",
@@ -5172,6 +5179,8 @@
         "edit": "편집",
         "serverRoll": "방 서버가 굴린 주사위입니다. 굴린 사람은 눈을 바꿀 수 없습니다.",
         "byAi": "AI가 보낸 발언",
+        "transcribed": "받아쓰기",
+        "transcribedHint": "통화에서 말한 목소리로 방 서버가 쓴 발언입니다.",
         "pinTargetNumber": "이 결과를 목표값으로 하기",
         "pinPresentedTargetNumber": "이 목표값을 고정",
         "unpinTargetNumber": "목표값 고정 해제",
@@ -7679,6 +7688,19 @@
     "boardSwitch": {
       "panelTitle": "스위치 - {{name}}",
       "unlabeled": "스위치",
+      "faintMark": "숨긴 것",
+      "onFace": "{{label}}（{{face}}）",
+      "face": {
+        "top": "윗면",
+        "n": "북쪽 면",
+        "ne": "북동쪽 면",
+        "e": "동쪽 면",
+        "se": "남동쪽 면",
+        "s": "남쪽 면",
+        "sw": "남서쪽 면",
+        "w": "서쪽 면",
+        "nw": "북서쪽 면"
+      },
       "masterOnly": "스위치의 내용은 GM만 볼 수 있습니다",
       "label": "이름",
       "labelPlaceholder": "테이블에 표시할 이름 (예: 상자를 연다)",
@@ -7708,7 +7730,21 @@
         "carry": "누른 사람의 말 옮기기",
         "tableSetting": "테이블 설정 바꾸기",
         "battle": "전투 컷인",
-        "scene": "장면 반영"
+        "scene": "장면 반영",
+        "switch": "다른 스위치",
+        "flag": "플래그",
+        "branch": "분기",
+        "choice": "선택지",
+        "random": "랜덤",
+        "area": "범위",
+        "move": "물건 옮기기",
+        "deal": "카드 나눠주기",
+        "handout": "자료",
+        "clock": "게임 내 시간",
+        "focus": "화면 이동",
+        "turn": "차례",
+        "timer": "타이머",
+        "timerStop": "타이머 멈추기"
       },
       "delay": "대기 (초)",
       "moveUp": "위로",
@@ -7730,15 +7766,22 @@
         "spent": "더 이상 누를 수 없습니다 (횟수를 다 썼습니다)",
         "noPiece": "테이블 위에 움직이는 캐릭터가 없습니다",
         "tooFar": "더 가까이 가야 누를 수 있습니다",
-        "unseen": "보이지 않아서 누를 수 없습니다"
+        "unseen": "보이지 않아서 누를 수 없습니다",
+        "disabled": "지금은 움직이지 않습니다",
+        "unmet": "조건을 만족하지 않습니다"
       },
       "menu": {
         "edit": "스위치 설정…",
+        "editFace": "이 면에 스위치 설정…（{{face}}）",
+        "editWhole": "지형 전체에 스위치 설정…",
+        "press": "스위치 누르기",
         "try": "스위치 시험 누르기",
         "remove": "스위치 제거",
         "reset": "누른 기록 지우기",
+        "reveal": "보이기",
         "conceal": "숨기기 (스위치로 보이기)",
-        "concealed": "숨긴 물체 보이기"
+        "concealed": "숨긴 물체 보이기",
+        "flags": "플래그…"
       },
       "range": "누를 수 있는 거리",
       "rangeHint": "칸 이내 (0은 어디서나)",
@@ -7757,6 +7800,13 @@
       "secretPlaceholder": "숨겨서 쓸 문장. {HP} 같은 참조도 쓸 수 있습니다",
       "pressHere": "클릭해서 누르기",
       "revealHint": "GM이 숨겨 둔 물체를 숨긴 자리로 되돌려 모두에게 보입니다.",
+      "revealCopy": "사본을 보이기 (원본은 숨긴 채로)",
+      "copyPlace": {
+        "origin": "원래 자리에 내기",
+        "host": "스위치 옆에 내기",
+        "presser": "누른 사람의 말 옆에 내기"
+      },
+      "revealCopyHint": "누를 때마다 숨긴 물체의 사본을 정한 수만큼 냅니다. 원본은 숨긴 채로 남습니다. 캐릭터의 사본은 가까운 빈칸에 놓이고, 다른 물체는 원래 자리라면 같은 위치에 겹치며 옆에 낼 때는 한 칸씩 놓입니다. 사본에는 스위치가 붙지 않습니다.",
       "concealHint": "테이블 위의 물체를 그 자리에 둔 채로 숨깁니다. 숨긴 지형은 지나가고 너머를 볼 수 있습니다.",
       "removeSelfHint": "다른 동작을 모두 마친 뒤 스위치의 지형을 테이블에서 지웁니다. 칠한 칸이면 정리해서 GM만 보이게 합니다. 시험 누르기로는 지워지지 않습니다.",
       "unnamedThing": "이름 없음",
@@ -7771,14 +7821,21 @@
         "dice-symbol": "주사위",
         "coin": "코인",
         "card-stack": "덱",
-        "floor-picture": "바닥 그림"
+        "floor-picture": "바닥 그림",
+        "card": "카드",
+        "range": "사거리 범위",
+        "table-ruler": "자",
+        "effect-field": "놓인 연출",
+        "light-source": "광원",
+        "white-board": "화이트보드",
+        "table-ambience": "환경 효과"
       },
       "spawnCount": "수",
       "spawnPlace": {
         "host": "스위치 옆에 놓기",
         "presser": "누른 사람의 말 옆에 놓기"
       },
-      "spawnHint": "선택한 캐릭터의 복제를 가까운 빈칸부터 차례로 놓습니다. 원본은 묘지나 숨긴 자리에 두면 됩니다.",
+      "spawnHint": "선택한 캐릭터의 복제를 가까운 빈칸부터 차례로 놓습니다. 원본은 묘지나 숨긴 자리에 두면 됩니다. 캐릭터가 아닌 물체의 사본은 \"숨긴 물체 보이기\"의 \"사본을 보이기\"로 낼 수 있습니다.",
       "where": {
         "table": "테이블 위",
         "graveyard": "묘지",
@@ -7795,7 +7852,10 @@
         "fog": "전장의 안개",
         "image": "테이블 이미지",
         "bgm": "BGM",
-        "bgmStop": "먼저 BGM 멈추기"
+        "bgmStop": "먼저 BGM 멈추기",
+        "bgs": "환경음",
+        "bgsNone": "(없음)",
+        "bgsStop": "고르지 않은 환경음 멈추기"
       },
       "toggle": {
         "keep": "그대로",
@@ -7811,7 +7871,208 @@
       },
       "doorHint": "선택한 문을 열거나 닫습니다. 잠긴 문도 잠긴 채로 움직입니다. 숨긴 문은 움직이지 않으므로 먼저 「숨긴 물체 보이기」로 되돌립니다.",
       "doorUnaware": "문을 움직이는 스위치를 모르는 버전의 참가자가 {{count}}명 있습니다. 그 사람이 눌러도 문은 움직이지 않습니다.",
-      "doorAt": "{{where}}・열 {{col}}・행 {{row}}"
+      "doorAt": "{{where}}・열 {{col}}・행 {{row}}",
+      "withState": "{{label}}［{{state}}］",
+      "state": {
+        "on": "켬",
+        "off": "끔"
+      },
+      "enabled": "사용 가능",
+      "flagName": "플래그{{index}}",
+      "drawn": "{{name}}: {{count}}개 중 {{index}}번째가 뽑혔다",
+      "chose": "{{name}}은(는) 『{{label}}』을(를) 골랐다",
+      "choiceNumbered": "선택지 {{index}}",
+      "gameType": "다이스봇",
+      "gameTypeDefault": "발언자나 방 설정 그대로",
+      "flow": "작동 방식",
+      "flowOption": {
+        "same": "매번 같게",
+        "toggle": "번갈아 (켜기·끄기)"
+      },
+      "currentState": "지금 상태: {{state}}",
+      "requirements": "누를 수 있는 조건",
+      "requirementsSummary": {
+        "anywhere": "어디서든",
+        "within": "{{range}}칸 이내",
+        "sight": "보일 때만",
+        "guests": "관전자도",
+        "requires": "조건 {{count}}개",
+        "separator": " · "
+      },
+      "requirementAdd": {
+        "flag": "플래그 조건",
+        "sheet": "시트 값 조건"
+      },
+      "requirementKind": {
+        "flag": "플래그",
+        "sheet": "시트 값"
+      },
+      "namePlaceholder": {
+        "flag": "플래그 이름",
+        "sheet": "시트 항목 (예: 열쇠)"
+      },
+      "compare": {
+        "eq": "＝",
+        "ne": "≠",
+        "ge": "≧",
+        "le": "≦",
+        "gt": "＞",
+        "lt": "＜"
+      },
+      "consume": "누르면 줄이기",
+      "removeRequirement": "이 조건 지우기",
+      "refusal": "누를 수 없을 때",
+      "listOn": "켰을 때 ({{count}})",
+      "listOff": "껐을 때 ({{count}})",
+      "actionCount": "중첩 포함 {{count}} / {{max}}",
+      "testKind": {
+        "roll": "판정",
+        "flag": "플래그",
+        "sheet": "시트 값"
+      },
+      "formula": "식",
+      "formulaPlaceholder": "예: 2d6>=10, CC<=50",
+      "secretRoll": "시크릿으로 굴리기",
+      "rollHint": "누른 사람의 말로 굴립니다. 다이스봇이 성공이라고 답하면 「만족할 때」로 갑니다.",
+      "then": "만족할 때",
+      "otherwise": "만족하지 않을 때",
+      "prompt": "질문",
+      "promptPlaceholder": "예: 낡은 보물상자가 있다. 어떻게 할까?",
+      "option": "버튼 {{index}}",
+      "optionPlaceholder": "버튼의 말 (예: 연다)",
+      "addOption": "버튼 추가",
+      "removeOption": "이 버튼 지우기",
+      "announceChoice": "고른 버튼을 채팅에 내기",
+      "lot": "조 {{index}}",
+      "weight": "가중치",
+      "addLot": "조 추가",
+      "removeLot": "이 조 지우기",
+      "announceDraw": "뽑힌 조를 모두에게 알리기 (끄면 GM만)",
+      "otherMove": {
+        "press": "누르기",
+        "disable": "쓸 수 없게",
+        "enable": "쓸 수 있게",
+        "reset": "눌린 기록 지우기"
+      },
+      "otherHint": "고른 스위치를 누른 사람 그대로 작동시킵니다. 누를 때 거리와 시야는 보지 않고, 횟수와 「쓸 수 있음」은 봅니다.",
+      "flagMove": {
+        "set": "값으로 정하기",
+        "add": "더하기",
+        "subtract": "빼기"
+      },
+      "flagValue": "값",
+      "openFlags": "플래그 목록…",
+      "flags": {
+        "title": "플래그",
+        "name": "이름",
+        "value": "값",
+        "uses": "쓰는 스위치",
+        "add": "추가",
+        "resetAll": "모두 0으로",
+        "remove": "이 플래그 지우기",
+        "empty": "아직 플래그가 없습니다. 스위치가 처음 바꿀 때도 만들어집니다.",
+        "nameTaken": "그 이름의 플래그가 이미 있습니다"
+      },
+      "addAction": "동작 추가",
+      "unknownTest": "이 버전에서는 읽을 수 없는 조건 (남겨 둡니다)",
+      "group": {
+        "talk": "말하기",
+        "showHide": "보이기·숨기기",
+        "move": "움직이기",
+        "pieces": "말에 작용",
+        "fork": "나누기",
+        "link": "잇기",
+        "staging": "연출",
+        "tableTime": "테이블과 시간"
+      },
+      "flowHint": "번갈아로 하면 누를 때마다 「켰을 때」와 「껐을 때」 목록을 번갈아 실행합니다. 횟수는 둘을 합쳐 셉니다.",
+      "timing": "작동 시점과 방식",
+      "when": "작동 시점",
+      "whenOption": {
+        "press": "눌렀을 때",
+        "stop": "멈췄을 때",
+        "enter": "밟았을 때",
+        "adjacent": "옆에 멈췄을 때"
+      },
+      "approachHint": "말을 손으로 움직여 가까이 가져갔을 때도 작동합니다. 누른 사람은 그 말이며, 거리와 시야 조건은 보지 않습니다. 운반·불러오기로 도착했을 때는 작동하지 않습니다.",
+      "dealShort": "{{deck}}의 카드가 모자라 {{count}}장 중 {{dealt}}장만 나눠주었다",
+      "copyLate": "\"{{name}}\"의 사본을 내지 못했다 (숨긴 물체가 도착하지 않았다)",
+      "handoutSeen": "{{name}}이(가) 『{{title}}』을(를) 봤다",
+      "handoutEnlarge": "이미지 확대",
+      "handoutShrink": "이미지를 원래 크기로",
+      "areaCentre": {
+        "host": "스위치에서",
+        "presser": "누른 사람의 말에서"
+      },
+      "areaRadius": "반경(칸)",
+      "areaSide": {
+        "all": "전원",
+        "allies": "누른 사람의 진영과 아군",
+        "others": "누른 사람의 진영과 아군이 아닌 말",
+        "npc": "NPC만",
+        "pc": "NPC가 아닌 말만"
+      },
+      "areaLinePlaceholder": "말마다 보내는 한 줄(:HP-2d6, &독+3 등)",
+      "areaSharedRoll": "주사위는 한 번만 굴리고 전원에게 같은 값을 쓴다",
+      "areaHint": "범위 안의 말마다 그 말로서 한 줄을 보냅니다(가까운 순). 숨긴 말과 묘지의 말은 들어가지 않습니다. 주사위를 한 번만 굴릴 때는 누른 사람의 말이 범위 안의 전원에게 한 줄을 보내고, 상대마다 결과가 나옵니다. 누른 사람의 말이 없을 때는 말마다 굴립니다.",
+      "movePlace": {
+        "keep": "위치는 그대로",
+        "to": "정한 칸으로",
+        "by": "지금 위치에서 옮기기"
+      },
+      "moveDx": "가로(칸)",
+      "moveDy": "세로(칸)",
+      "moveLift": "높이(칸)",
+      "moveTurn": "돌리기(횟수)",
+      "moveHint": "한 번 돌리면 사각 테이블에서 90도, 헥스 테이블에서 60도입니다. 음수는 반대로 돌리고 높이는 낮춥니다. 정한 칸으로 옮길 때는 물건의 가운데 칸을 그 칸에 맞춥니다. 숨긴 물건은 움직이지 않습니다.",
+      "dealCount": "장수",
+      "dealTo": {
+        "piece": "누른 사람의 말의 손패",
+        "seat": "누른 사람 자리의 손패"
+      },
+      "dealHint": "덱 맨 위부터 나눠줍니다. 모자라면 있는 만큼만 나눠주고 GM에게 비밀 줄로 알립니다. 누른 사람의 말이 없을 때는 자리의 손패로 나눠줍니다.",
+      "handoutTitlePlaceholder": "자료 제목(비우면 스위치 이름)",
+      "handoutNoImage": "이미지 없음",
+      "handoutTextPlaceholder": "자료 본문",
+      "handoutHint": "누른 사람의 화면에만 자료 창을 띄웁니다. 이미지는 누르면 확대됩니다. GM에게는 비밀 줄로 누가 봤는지 알립니다.",
+      "clockMove": {
+        "advance": "구간 진행",
+        "period": "시간대로 설정",
+        "minutes": "시각으로 설정"
+      },
+      "clockSteps": "진행할 구간(음수는 되돌리기)",
+      "clockHint": "방의 시계 설정대로 움직이고, 알리는 설정이면 채팅에 표시합니다. 하늘이 「게임 내 시간으로 바뀌는 하늘」인 테이블에서는 하늘도 바뀝니다. 시각으로 세는 시계에서는 시간대를, 시간대로 세는 시계에서는 시각을 바꾸지 않습니다.",
+      "focusOn": {
+        "host": "스위치로",
+        "presser": "누른 사람의 말로",
+        "cell": "정한 칸으로",
+        "thing": "정한 물건으로"
+      },
+      "focusHint": "방의 모두의 화면을 그곳으로 옮기고, 말이면 잠깐 빛나게 합니다. 메뉴의 「표시」에서 「GM의 신호로 화면 이동」을 끈 사람, 1인칭 화면인 사람, 조작 중인 사람의 화면은 움직이지 않습니다. 보이지 않는 말이나 숨긴 물건으로는 옮기지 않습니다.",
+      "turnMove": {
+        "add": "차례 목록에 넣기",
+        "round": "라운드 넘기기",
+        "next": "다음 차례로"
+      },
+      "turnWho": {
+        "made": "이번에 누르며 꺼낸 말",
+        "presser": "누른 사람의 말",
+        "target": "정한 말"
+      },
+      "turnHint": "「차례를 갖지 않음」을 풀어 차례 목록에 넣고, 지금의 정렬 규칙대로 놓습니다. 이번에 누르며 꺼낸 말은 같은 목록의 앞쪽 「말 불러내기」로 꺼낸 말입니다. 라운드를 넘길 때는 아직 행동하지 않은 말이 있어도 누른 사람에게 확인하지 않습니다. 숨긴 말이나 테이블 밖의 말은 넣지 않습니다.",
+      "timerTitle": "타이머 제목",
+      "timerTitlePlaceholder": "제목(비우면 스위치 이름)",
+      "timerSeconds": "초",
+      "timerAudience": {
+        "all": "모두에게 보이기",
+        "presser": "누른 사람과 GM에게 보이기"
+      },
+      "timerHint": "남은 시간을 작은 창에 띄우고, 끝나면 「끝났을 때」의 동작을 합니다. 동작은 시작한 사람의 단말에서 하며, 그 사람이 방에 없으면 GM의 단말에서 합니다. 같은 제목의 「타이머 멈추기」로 멈추면 끝났을 때의 동작은 하지 않습니다. 방에서 동시에 도는 타이머는 {{max}}개까지입니다.",
+      "timerRunsOut": "끝났을 때",
+      "timerStopPlaceholder": "멈출 타이머의 제목",
+      "timerStopHint": "이 제목으로 돌고 있는 타이머를 모두 멈춥니다. 멈춘 타이머의 「끝났을 때」 동작은 하지 않습니다.",
+      "timersFull": "방에서 동시에 도는 타이머는 {{max}}개까지입니다",
+      "timerPanel": "타이머"
     },
     "soundSettings": {
       "ownHeading": "내 음량",
@@ -9010,6 +9271,10 @@
       "speechHidden": "말풍선: 숨김 (클릭하면 표시)",
       "pieceActionsShown": "말 상세의 조작 버튼: 표시 중(클릭하여 숨김)",
       "pieceActionsHidden": "말 상세의 조작 버튼: 숨김(클릭하여 표시)",
+      "switchMarksShown": "스위치 마크: 표시 중 (클릭하면 숨김)",
+      "switchMarksHidden": "스위치 마크: 숨김 (클릭하면 표시)",
+      "faintConcealedShown": "숨긴 것을 흐리게 보기: 표시 중 (클릭하면 숨김)",
+      "faintConcealedHidden": "숨긴 것을 흐리게 보기: 숨김 (클릭하면 표시)",
       "viewFlat": "2D 표시(클릭하면 3D)",
       "viewPerspective": "3D 표시(클릭하면 2D)",
       "viewAutoFlat": "시점: 자동 (2D)",

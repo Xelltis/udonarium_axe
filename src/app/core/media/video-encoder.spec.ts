@@ -85,7 +85,12 @@ class FakeAudioEncoder {
   encode(data: FakeAudioData): void {
     audioFrames.push(data.init.numberOfFrames);
     this.output(new FakeEncodedAudioChunk(data.init.timestamp), {
-      decoderConfig: { codec: 'mp4a.40.2', description: new Uint8Array([18, 16]) },
+      decoderConfig: {
+        codec: 'mp4a.40.2',
+        sampleRate: audioConfigured?.['sampleRate'],
+        numberOfChannels: audioConfigured?.['numberOfChannels'],
+        description: new Uint8Array([18, 16]),
+      },
     });
   }
   async flush(): Promise<void> {}
@@ -127,7 +132,14 @@ class FakeVideoEncoder {
         duration: 33333,
       }),
       calls.length === 1
-        ? { decoderConfig: { codec: 'avc1.64001f', description: new Uint8Array([1, 100, 0, 31, 255, 225, 0, 0, 0]) } }
+        ? {
+            decoderConfig: {
+              codec: 'avc1.64001f',
+              codedWidth: configured?.['width'],
+              codedHeight: configured?.['height'],
+              description: new Uint8Array([1, 100, 0, 31, 255, 225, 0, 0, 0]),
+            },
+          }
         : undefined
     );
   }
@@ -200,6 +212,61 @@ describe('video encoding', () => {
     expect(result?.blob?.type).toBe('video/mp4');
   });
 
+  /** The names of the boxes at the top of an MP4, in the order they come. */
+  function topBoxes(bytes: Uint8Array): string[] {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const names: string[] = [];
+    for (let at = 0; at + 8 <= bytes.byteLength;) {
+      const size = view.getUint32(at);
+      names.push(String.fromCharCode(...bytes.subarray(at + 4, at + 8)));
+      if (size < 8) break;
+      at += size;
+    }
+    return names;
+  }
+
+  it('puts the index ahead of the pictures in a video built in memory', async () => {
+    const result = await encodeVideo(request());
+
+    const boxes = topBoxes(new Uint8Array(await result!.blob!.arrayBuffer()));
+    expect(boxes[0]).toBe('ftyp');
+    expect(boxes.indexOf('moov')).toBeGreaterThan(-1);
+    expect(boxes.indexOf('moov')).toBeLessThan(boxes.indexOf('mdat'));
+    expect(boxes).not.toContain('moof');
+  });
+
+  it('builds a video too long to hold its index first in fragments', async () => {
+    const result = await encodeVideo(request({ bitrate: 100_000_000_000 }));
+
+    const boxes = topBoxes(new Uint8Array(await result!.blob!.arrayBuffer()));
+    expect(boxes[0]).toBe('ftyp');
+    expect(boxes).toContain('moof');
+    expect(result?.blob?.type).toBe('video/mp4');
+  });
+
+  it('writes straight into the file it is given, and keeps the file once the video is done', async () => {
+    const written: { position: number; data: Uint8Array }[] = [];
+    const writable = {
+      write: vi.fn(async (chunk: { position: number; data: Uint8Array }) => {
+        written.push({ position: chunk.position, data: chunk.data.slice() });
+      }),
+      close: vi.fn().mockResolvedValue(undefined),
+      abort: vi.fn().mockResolvedValue(undefined),
+    };
+    const file = { createWritable: vi.fn().mockResolvedValue(writable) } as unknown as FileSystemFileHandle;
+
+    const result = await encodeVideo(request({ file }));
+
+    expect(result).toEqual({ blob: null, extension: 'mp4' });
+    expect(writable.close).toHaveBeenCalledTimes(1);
+    expect(writable.abort).not.toHaveBeenCalled();
+    const size = written.reduce((end, { position, data }) => Math.max(end, position + data.byteLength), 0);
+    const bytes = new Uint8Array(size);
+    for (const { position, data } of written) bytes.set(data, position);
+    expect(topBoxes(bytes)[0]).toBe('ftyp');
+    expect(topBoxes(bytes)).toContain('moof');
+  });
+
   it('makes the first frame a keyframe, and one every two seconds after', async () => {
     await encodeVideo(request({ fps: 60, frameCount: 122 }));
 
@@ -237,7 +304,6 @@ describe('video encoding', () => {
       close = vi.fn().mockResolvedValue(undefined);
       abort = vi.fn().mockResolvedValue(undefined);
     }
-    borrowed.lend('FileSystemWritableFileStream', FakeWritable);
     const writable = new FakeWritable();
     const file = { createWritable: vi.fn().mockResolvedValue(writable) } as unknown as FileSystemFileHandle;
 
@@ -271,7 +337,6 @@ describe('video encoding', () => {
     }
 
     it('lets go of the file it opened and answers nothing rather than throwing', async () => {
-      borrowed.lend('FileSystemWritableFileStream', FakeWritable);
       borrowed.lend(
         'VideoEncoder',
         class {

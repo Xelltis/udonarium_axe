@@ -3,7 +3,7 @@ import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.s
 import { ThemeService } from '@axe/application/ui/theme.service';
 import type { PickPoint2 } from '@axe/domain/tabletop/pick/pick-geometry';
 import type { PagePaper } from '@axe/domain/tabletop/world/table-sprites';
-import { pictureOfElement, PictureRegion } from '@axe/infrastructure/image/element-picture';
+import { markupOfElement, pictureOfMarkup, PictureRegion } from '@axe/infrastructure/image/element-picture';
 
 /** A part of a piece the page lays out itself, for the canvas to draw the piece from a picture of. */
 export interface PictureForCanvas {
@@ -40,8 +40,8 @@ export interface PictureForCanvas {
 /**
  * Has the canvas draw a piece from a picture of a part of it the page lays out, taken once the page
  * has laid the part out, and again after the page lays it out anew for a change of what it looks
- * like or of the theme. The picture is taken back once the piece is gone, or while it is not to be
- * pictured. Must be called in an injection context.
+ * like or of the theme. Parts that look the same share one picture. The picture is taken back once
+ * the piece is gone, or while it is not to be pictured. Must be called in an injection context.
  */
 export function pictureForCanvas(part: PictureForCanvas): void {
   const pictures = inject(PiecePicturesService);
@@ -72,12 +72,19 @@ export function pictureForCanvas(part: PictureForCanvas): void {
       const areas = part.pickAreas?.() ?? null;
       const paper = part.paper?.(element) ?? null;
       const ask = ++asked;
-      void pictures.whileTaking(pictureOfElement(element, region)).then((picture) => {
-        if (ask !== asked || !picture) return;
+      const taking = markupOfElement(element, region).then((look) =>
+        look ? pictures.pictureOfLook(look.markup, () => pictureOfMarkup(look)) : null
+      );
+      void pictures.whileTaking(taking).then((url) => {
+        if (!url) return;
+        if (ask !== asked) {
+          pictures.letGo(url);
+          return;
+        }
         if (handed && handed !== identifier) pictures.forget(handed);
         handed = identifier;
         pictures.show(identifier, {
-          url: URL.createObjectURL(picture),
+          url,
           widthPx: region.width,
           heightPx: region.height,
           offsetX: region.left,

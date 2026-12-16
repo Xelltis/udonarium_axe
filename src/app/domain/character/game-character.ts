@@ -3,6 +3,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
 import { clamp } from '@axe/core/util/clamp';
@@ -235,6 +236,12 @@ export class GameCharacter extends OwnedTabletopObject {
    * that has never heard of them sends the piece without it. A part shows its body's.
    */
   @SyncVar() pictureEffects: string = '';
+  /**
+   * The voice bound to the piece in the voice call, as `writeBoundVoice` writes it: whoever speaks as
+   * the piece goes out with it. Empty for none, where they keep their own. Kept by every build, the
+   * call or not, so a room saved where there is no call keeps it.
+   */
+  @SyncVar() voiceEffect: string = '';
 
   @SyncVar() chatColorCode: string[] = [...DEFAULT_CHAT_COLOR_CODES];
   /** The bubble each colour is shown on, per theme. An empty entry is worked out instead. */
@@ -414,11 +421,23 @@ export class GameCharacter extends OwnedTabletopObject {
   }
 
   /**
-   * The picture the piece shows on the table; see {@link shownImageIdentifier}. The empty image when
-   * nothing is found.
+   * The identifier of the picture the piece shows on the table, read from its sheet alone; see
+   * {@link shownImageIdentifier}. Empty when nothing is found.
+   */
+  get shownImageIdentifier(): string {
+    return shownImageIdentifier(this.imageDataElement, this.detailDataElement);
+  }
+
+  /**
+   * The picture the piece shows on the table: the image of `shownImageIdentifier` (see
+   * {@link GameCharacter.pictureOf}).
    */
   override get imageFile(): ImageFile {
-    const identifier = shownImageIdentifier(this.imageDataElement, this.detailDataElement);
+    return GameCharacter.pictureOf(this.shownImageIdentifier);
+  }
+
+  /** The image a piece showing the picture of this identifier shows: the empty image for none, or for one not at hand. */
+  static pictureOf(identifier: string): ImageFile {
     return (identifier.length > 0 ? ImageStorage.instance.get(identifier) : null) ?? ImageFile.Empty;
   }
 
@@ -556,7 +575,7 @@ export class GameCharacter extends OwnedTabletopObject {
    * here: then it is a piece of its own, a copy or one brought in again beside itself, and holds no
    * hand. The identifier of a piece that holds none is not read.
    */
-  override parseAttributes(attributes: NamedNodeMap): void {
+  override parseAttributes(attributes: SavedAttributes): void {
     super.parseAttributes(attributes);
     const persisted = takePersistedIdentifierOut(this.attributes);
     if (!this.holdsHand) return;
@@ -720,8 +739,7 @@ export class GameCharacter extends OwnedTabletopObject {
 
     const buff = this.buffDataElement;
     if (!buff) return;
-    const isbuff = buff.getElementsByName('バフ/デバフ');
-    if (isbuff.length === 0) {
+    if (!buff.getFirstElementByName('バフ/デバフ')) {
       const buffElement: DataElement = DataElement.create('バフ/デバフ', '', {}, `バフ/デバフ${this.identifier}`);
       buff.appendChild(buffElement);
     }
@@ -762,22 +780,27 @@ export class GameCharacter extends OwnedTabletopObject {
    * Makes the sheet follow the section, group and field shape the character sheet expects.
    *
    * Loose fields sitting directly in a section are wrapped in generated `基本` groups, and a group
-   * nested more than two levels deep is lifted out into its section.
+   * nested more than two levels deep is lifted out into its section. The detail, and each section and
+   * group, is told of as changed only where something under it was changed, as a sheet already in
+   * shape, read again with every file of a room brought in, sends nothing to the room.
    */
   normalizeDetailDataElementHierarchy(): void {
     const detail = this.detailDataElement;
     if (!detail) return;
 
+    let changed = false;
     for (const section of [...detail.children]) {
-      this.ensureFieldRole(section, DataElementRole.SECTION);
-      this.normalizeSectionElement(section);
+      if (this.ensureFieldRole(section, DataElementRole.SECTION)) changed = true;
+      if (this.normalizeSectionElement(section)) changed = true;
     }
-    detail.update();
+    if (changed) detail.update();
   }
 
-  private normalizeSectionElement(section: DataElement): void {
+  /** Puts a section in shape, telling of it as changed where anything was; whether anything was. */
+  private normalizeSectionElement(section: DataElement): boolean {
     let generatedGroupCount = 0;
     let currentGeneratedGroup: DataElement | null = null;
+    let changed = false;
 
     for (const child of [...section.children]) {
       if (this.shouldWrapSectionChildAsField(child)) {
@@ -790,31 +813,37 @@ export class GameCharacter extends OwnedTabletopObject {
         }
         this.ensureFieldRole(child, DataElementRole.FIELD);
         currentGeneratedGroup.appendChild(child);
+        changed = true;
       } else {
         currentGeneratedGroup = null;
-        this.ensureFieldRole(child, DataElementRole.GROUP);
-        this.normalizeGroupElement(child, section);
+        if (this.ensureFieldRole(child, DataElementRole.GROUP)) changed = true;
+        if (this.normalizeGroupElement(child, section)) changed = true;
       }
     }
-    section.update();
+    if (changed) section.update();
+    return changed;
   }
 
-  private normalizeGroupElement(group: DataElement, parentSection: DataElement, groupDepth: number = 1): void {
+  /** Puts a group in shape, telling of it as changed where anything was; whether anything was. */
+  private normalizeGroupElement(group: DataElement, parentSection: DataElement, groupDepth: number = 1): boolean {
     let insertionTarget = group;
+    let changed = false;
 
     for (const child of [...group.children]) {
       if (child.children.length > 0 && child.fieldRole !== DataElementRole.FIELD) {
-        this.ensureFieldRole(child, DataElementRole.GROUP);
-        this.normalizeGroupElement(child, parentSection, groupDepth + 1);
+        if (this.ensureFieldRole(child, DataElementRole.GROUP)) changed = true;
+        if (this.normalizeGroupElement(child, parentSection, groupDepth + 1)) changed = true;
         if (groupDepth >= GameCharacter.MAX_DETAIL_GROUP_DEPTH) {
           this.insertElementAfter(child, insertionTarget, parentSection);
           insertionTarget = child;
+          changed = true;
         }
-      } else {
-        this.ensureFieldRole(child, DataElementRole.FIELD);
+      } else if (this.ensureFieldRole(child, DataElementRole.FIELD)) {
+        changed = true;
       }
     }
-    group.update();
+    if (changed) group.update();
+    return changed;
   }
 
   private shouldWrapSectionChildAsField(child: DataElement): boolean {
@@ -834,13 +863,13 @@ export class GameCharacter extends OwnedTabletopObject {
     after: string | null,
     makeField: () => DataElement
   ): void {
-    if (detail.getElementsByName(name).length > 0) return;
+    if (detail.getFirstElementByName(name)) return;
     const section = this.createDetailSectionElement(name, `${name}${this.identifier}`);
     const group = this.createDetailGroupElement('基本', `${name}基本${this.identifier}`);
     detail.appendChild(section);
-    const previous = after ? detail.getElementsByName(after)[0] : undefined;
+    const previous = after ? detail.getFirstElementByName(after) : null;
     const parent = previous?.parent;
-    const next = parent ? parent.children[parent.children.indexOf(previous) + 1] : undefined;
+    const next = previous && parent ? parent.children[parent.children.indexOf(previous) + 1] : undefined;
     if (parent && next) parent.insertBefore(section, next);
     section.appendChild(group);
     group.appendChild(makeField());
@@ -868,8 +897,11 @@ export class GameCharacter extends OwnedTabletopObject {
     );
   }
 
-  private ensureFieldRole(element: DataElement, role: DataElementRoleValue): void {
-    if (element.getAttribute(DataElementAttribute.ROLE) !== role) element.setFieldRole(role);
+  /** Gives an element the role, where it has another; whether it had another. */
+  private ensureFieldRole(element: DataElement, role: DataElementRoleValue): boolean {
+    if (element.getAttribute(DataElementAttribute.ROLE) === role) return false;
+    element.setFieldRole(role);
+    return true;
   }
 
   private insertElementAfter(element: DataElement, targetElement: DataElement, parentElement: DataElement): void {

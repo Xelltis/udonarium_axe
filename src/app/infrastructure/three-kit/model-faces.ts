@@ -1,23 +1,16 @@
-import type { BufferGeometry, Object3D, Vector3 } from 'three';
+import type { BufferGeometry, Mesh, Object3D, Vector3 } from 'three';
 
-/** A mesh as `meshesOf` finds one: anything with a shape and a material of its own. */
-interface FacedMesh extends Object3D {
-  readonly isMesh: true;
-  geometry: BufferGeometry;
-  /** Where a corner of the mesh stands in its own space, posed by its bones and morphs as it is drawn. */
-  getVertexPosition(index: number, target: Vector3): Vector3;
-}
-
-function isFaced(object: Object3D): object is FacedMesh {
-  return (object as Partial<FacedMesh>).isMesh === true && (object as Partial<FacedMesh>).geometry !== undefined;
+/** Whether an object is a mesh with a shape of its own, told by its mark, as it may be of either build of the library. */
+function isFaced(object: Object3D): object is Mesh {
+  return (object as Partial<Mesh>).isMesh === true && (object as Partial<Mesh>).geometry !== undefined;
 }
 
 /**
  * The meshes of a model in the order they are found walking it, as the faces of a model a part of a
  * piece stands for are told by: the same order wherever the model is read, and in a copy of it.
  */
-export function meshesOf(root: Object3D): FacedMesh[] {
-  const meshes: FacedMesh[] = [];
+export function meshesOf(root: Object3D): Mesh[] {
+  const meshes: Mesh[] = [];
   root.traverse((object) => {
     if (isFaced(object)) meshes.push(object);
   });
@@ -37,7 +30,7 @@ export function triangleCountOf(geometry: BufferGeometry): number {
  * place in the scene is read as it last stood. `corner` is worked in, as this is used with either
  * build of the library.
  */
-export function triangleCentresOf(mesh: FacedMesh, corner: Vector3): Float32Array {
+export function triangleCentresOf(mesh: Mesh, corner: Vector3): Float32Array {
   const position = mesh.geometry.getAttribute('position');
   const indices = mesh.geometry.getIndex();
   const count = triangleCountOf(mesh.geometry);

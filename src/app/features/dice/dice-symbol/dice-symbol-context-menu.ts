@@ -38,11 +38,11 @@ export type DiceFaceRules = Pick<
  * Builds the right-click menu for a die on the table.
  *
  * It offers rolling, opening a kept face or keeping it to oneself, from the game master too or not,
- * asking every seat to open the faces it sealed, which piece the die belongs to
- * and storing it on that piece, setting the face, locking, hiding the name, marking it spent, the
- * detail sheet, copying and deleting. Rolling, setting the face, hiding the name, showing and
- * keeping are offered only where `dice` lets this seat, and done through it; the other entries
- * change the die directly. Each entry plays its own sound.
+ * asking every seat to open the faces it sealed, which piece the die belongs to and storing it on
+ * that piece, setting the face, locking, hiding the name, marking it spent, the entries for its
+ * switches, the detail sheet, copying and deleting. Rolling, setting the face, hiding the name,
+ * showing and keeping are offered only where `dice` lets this seat, and done through it; the other
+ * entries change the die directly. Each entry plays its own sound.
  */
 export function buildDiceSymbolContextMenu(
   diceSymbol: DiceSymbol,
@@ -57,6 +57,8 @@ export function buildDiceSymbolContextMenu(
     ownerCandidates?: DiceOwnerCandidate[];
     /** Takes the die off the table and onto the sheet of the piece it belongs to. */
     onStoreToOwner?: (ownerIdentifier: string) => void;
+    /** The entries for the switches on it, offered before its sheet. Left out for none. */
+    switchEntries?: readonly ContextMenuAction[];
   },
   t: TranslateFn
 ): ContextMenuAction[] {
@@ -171,6 +173,9 @@ export function buildDiceSymbolContextMenu(
   );
 
   actions.push(ContextMenuSeparator);
+
+  const switchEntries = callbacks.switchEntries ?? [];
+  if (switchEntries.length > 0) actions.push(...switchEntries, ContextMenuSeparator);
 
   actions.push({
     name: t('feature.character.contextMenu.showDetail'),

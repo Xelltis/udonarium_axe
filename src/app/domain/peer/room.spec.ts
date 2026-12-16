@@ -22,11 +22,13 @@ import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
+import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 describe('Room', () => {
   let store: ObjectStore;
@@ -108,6 +110,21 @@ describe('Room', () => {
       expect(xml.split('<table-ruler').length - 1).toBe(1);
     });
 
+    it('writes the flags the switches keep, and reads them back in place of those in play', () => {
+      const kept = new SwitchFlag();
+      kept.name = 'レバー';
+      kept.value = 3;
+      kept.initialize();
+      const xml = new Room().innerXml();
+      expect(xml.split('<switch-flag').length - 1).toBe(1);
+      kept.value = 9;
+
+      loadRoom(xml);
+
+      const flags = store.getObjects(SwitchFlag);
+      expect(flags.map((flag) => [flag.name, flag.amount])).toEqual([['レバー', 3]]);
+    });
+
     it('writes a light nobody put on a table, which would otherwise be lost', () => {
       LightSource.create('浮いた光');
 
@@ -179,6 +196,43 @@ describe('Room', () => {
       const xml = new Room().innerXml();
 
       for (const name of ['伏兵', '花子', '隠し扉']) expect(xml).toContain(name);
+    });
+
+    it('reads back a light, a white board and a ruler the master put out of sight where they were kept', () => {
+      const table = new GameTable();
+      table.initialize();
+      const stash = new BoardStash();
+      stash.initialize();
+      table.appendChild(stash);
+      stash.appendChild(LightSource.create('隠し灯'));
+      stash.appendChild(WhiteBoard.create('隠し板', 6, 4, 1));
+      TableRuler.create('隠し物差し', { from: { x: 0, y: 0, z: 0 }, to: { x: 100, y: 0, z: 0 } }).setLocation(
+        CONCEALED_LOCATION
+      );
+      PeerCursor.myCursor = { userId: 'gm', isGameMaster: true } as PeerCursor;
+
+      loadRoom(new Room().innerXml());
+
+      const lights = store.getObjects(LightSource);
+      const boards = store.getObjects(WhiteBoard);
+      expect(lights.map((light) => light.parent?.aliasName)).toEqual(['board-stash']);
+      expect(boards.map((board) => board.parent?.aliasName)).toEqual(['board-stash']);
+      expect(store.getObjects(TableRuler).map((ruler) => ruler.location.name)).toEqual([CONCEALED_LOCATION]);
+    });
+
+    it('writes a light the master put into the stash once, inside the stash, at the master’s seat', () => {
+      const table = new GameTable();
+      table.initialize();
+      const stash = new BoardStash();
+      stash.initialize();
+      table.appendChild(stash);
+      stash.appendChild(LightSource.create('隠し灯'));
+      PeerCursor.myCursor = { userId: 'gm', isGameMaster: true } as PeerCursor;
+
+      const xml = new Room().innerXml();
+
+      expect(xml.split('<light-source').length - 1).toBe(1);
+      expect(xml.indexOf('<light-source')).toBeGreaterThan(xml.indexOf('<board-stash'));
     });
   });
 

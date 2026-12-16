@@ -215,10 +215,10 @@
       </div>
     }
   </div>
-  @if (activePanel().chatTab && chatPortraitComponent) {
+  @if (activePanel().chatTab && chatPortraitComponent(); as portrait) {
     <ng-container
       *ngComponentOutlet="
-        chatPortraitComponent;
+        portrait;
         inputs: {
           chatTabidentifier: activePanel().chatTab!.identifier,
           isTilteTop: true,

@@ -28,6 +28,7 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -180,6 +181,7 @@ export class EffectLibraryPanelComponent {
   private readonly modalService = inject(ModalService);
   private readonly panelService = inject(PanelService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly language = inject(LanguageService);
   private readonly confirm = inject(ConfirmService);
   private readonly names = inject(PieceNameService);
@@ -876,6 +878,18 @@ export class EffectLibraryPanelComponent {
     const corner = this.piecePlace.fieldCornerOf(anchor);
     this.fieldService.place(preset, corner.x, corner.y, corner.z);
     this.say(this.t('feature.effect.fieldPlaced', { name: preset.name }));
+  }
+
+  /**
+   * The right click on an effect left standing: the entries for its switches, where it has any to
+   * offer this seat. Where it has none, the browser's own menu is left alone.
+   */
+  protected openFieldMenu(field: EffectField, event: MouseEvent): void {
+    const entries = this.switchMenus.entriesFor(field);
+    if (entries.length < 1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.contextMenuService.open({ x: event.clientX, y: event.clientY }, entries, this.fieldName(field));
   }
 
   /** Clears away an effect left standing on the table. A guest clears none. */

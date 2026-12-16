@@ -48,7 +48,10 @@
             "styles": ["src/styles.css"],
             "scripts": [],
             "allowedCommonJsDependencies": ["bcdice"],
-            "browser": "src/main.ts"
+            "browser": "src/main.ts",
+            "define": {
+              "AXE_EXPERIMENTAL_VOICE": "false"
+            }
           },
           "configurations": {
             "production": {
@@ -107,6 +110,11 @@
               "extractLicenses": false,
               "sourceMap": true,
               "namedChunks": true
+            },
+            "voice": {
+              "define": {
+                "AXE_EXPERIMENTAL_VOICE": "true"
+              }
             }
           },
           "defaultConfiguration": "production"
@@ -124,6 +132,9 @@
             },
             "development": {
               "buildTarget": "udonarium_axe:build:development"
+            },
+            "voice": {
+              "buildTarget": "udonarium_axe:build:development,voice"
             }
           },
           "defaultConfiguration": "development"
@@ -131,6 +142,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
+            "buildTarget": "udonarium_axe:build:development,voice",
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
             "watch": false,

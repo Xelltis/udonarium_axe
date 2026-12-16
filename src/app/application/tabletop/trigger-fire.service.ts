@@ -9,6 +9,7 @@ import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import { emitPieceStepped } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -151,7 +152,7 @@ export class TriggerFireService {
     const walked = way.slice(1);
     const firings: TriggerFiring[] = [];
     for (const [index, cell] of walked.entries()) {
-      firings.push(...this.stepped(piece, grid, cell, index === walked.length - 1));
+      firings.push(...this.stepped(piece, grid, cell, index === walked.length - 1, way[index]));
     }
     return firings;
   }
@@ -165,16 +166,20 @@ export class TriggerFireService {
    *
    * Only the two moments a walk reaches are asked about. Ground that answers to the round is not
    * ground a walk reaches, since crossing a fire is not standing in one, and ground that is a
-   * switch goes off when it is pressed, never underfoot.
+   * switch goes off when it is pressed, never underfoot. The step is told on this device after the
+   * ground has gone off (`pieceStepped$`), for what answers a piece coming near, with the cell it
+   * came from: -1 where that is not known.
    */
-  stepped(piece: GameCharacter, grid: CellGrid, cell: number, ending: boolean): TriggerFiring[] {
-    return this.fire(
+  stepped(piece: GameCharacter, grid: CellGrid, cell: number, ending: boolean, from = -1): TriggerFiring[] {
+    const firings = this.fire(
       piece,
       grid,
       cell,
       ending,
       (trigger) => trigger.firesOn === 'enter' || (trigger.firesOn === 'stop' && ending)
     );
+    emitPieceStepped({ piece: piece.identifier, from, cell, ending });
+    return firings;
   }
 
   /**

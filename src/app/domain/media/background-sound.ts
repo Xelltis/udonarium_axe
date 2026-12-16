@@ -96,6 +96,20 @@ export class BackgroundSound extends GameObject {
       );
   }
 
+  /**
+   * Puts the sounds named on for the room, those already on going on as they are; replacing, it
+   * stops first every other sound playing. A scene and a switch put sounds on through here.
+   */
+  static putOn(audioIdentifiers: readonly string[], replacing: boolean): void {
+    const kept = new Set(audioIdentifiers);
+    if (replacing) {
+      for (const sound of BackgroundSound.playing()) {
+        if (!kept.has(sound.audioIdentifier)) sound.stop();
+      }
+    }
+    for (const identifier of kept) BackgroundSound.keepPlaying(identifier);
+  }
+
   /** Stops every background sound in the room. */
   static stopAll(): void {
     for (const sound of BackgroundSound.playing()) sound.stop();

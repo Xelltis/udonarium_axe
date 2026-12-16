@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { DiceRollService } from '@axe/application/dice/dice-roll.service';
+import { ContextMenuType } from '@axe/application/ui/context-menu.service';
 import { Network } from '@axe/core/network/network';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -357,5 +358,21 @@ describe('buildDiceSymbolContextMenu()', () => {
 
       expect(names(menu)).not.toContain('コマに持たせる');
     });
+  });
+
+  it('offers the entries for its switches just before its sheet, set apart by a line', () => {
+    const press = { name: 'スイッチを押す', action: vi.fn() };
+    const menu = buildDiceSymbolContextMenu(
+      makeDice() as unknown as DiceSymbol,
+      50,
+      rules(),
+      { ...cb(), switchEntries: [press] },
+      t
+    );
+
+    const at = menu.indexOf(press);
+    expect(menu[at - 1].type).toBe(ContextMenuType.SEPARATOR);
+    expect(menu[at + 1].type).toBe(ContextMenuType.SEPARATOR);
+    expect(menu[at + 2].name).toBe(t('feature.character.contextMenu.showDetail'));
   });
 });

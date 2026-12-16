@@ -1,3 +1,4 @@
+import { FAINT_OPACITY } from '@axe/domain/tabletop/world/faint-parts';
 import type { TableWorldSheet } from '@axe/domain/tabletop/world/table-world';
 import {
   FACES_OVER_FLOOR,
@@ -19,9 +20,10 @@ import {
 
 /**
  * What a face wears: the picture, how it is laid, and whether it is glass, or else the colour it is
- * painted; for a face of a block with no thickness, how it is drawn as a sheet; and how the face
- * lies: the way it looks where it lies flat, which an upright face has none of, the heights of its
- * corners where it is a piece of a slope, and whether it lies in the plane of the floor.
+ * painted; for a face of a block with no thickness, how it is drawn as a sheet; how the face lies:
+ * the way it looks where it lies flat, which an upright face has none of, the heights of its corners
+ * where it is a piece of a slope, and whether it lies in the plane of the floor; and whether it is
+ * of a block put out of sight, drawn faint.
  */
 export type FaceLook = {
   pictureUrl: string;
@@ -33,6 +35,7 @@ export type FaceLook = {
   facing?: 'up' | 'down';
   heights?: readonly number[];
   onFloor?: boolean;
+  faint?: boolean;
 };
 
 /** Whether a face lies level, rather than standing upright or running down a slope. */
@@ -78,8 +81,12 @@ function drawnFrom(face: FaceLook): DrawnFrom {
 const GLASS_COLOUR = 0xcfe6ff;
 const GLASS_OPACITY = 0.25;
 
+/** What the key of the look of a face drawn faint begins with, before everything else. */
+const FAINT_KEY = 'faint|';
+
 /** The key faces drawn with one material share. */
 export function lookOf(face: FaceLook): string {
+  if (face.faint) return `${FAINT_KEY}${lookOf({ ...face, faint: false })}`;
   if (face.laidOver) return `over|${face.pictureUrl}`;
   const pulled = pulledBySlant(face) ? `${SLANT_KEY}${wornOf(face)}` : wornOf(face);
   return face.sheet ? `${SHEET_KEY}${drawnFrom(face)}|${pulled}` : pulled;
@@ -93,6 +100,7 @@ function wornOf(face: FaceLook): string {
 
 /** The picture the faces sharing a key wear, or null for glass and for a painted colour, which wear none. */
 export function pictureOfLook(look: string): string | null {
+  if (look.startsWith(FAINT_KEY)) return pictureOfLook(look.slice(FAINT_KEY.length));
   if (look.startsWith(SHEET_KEY)) return pictureOfLook(look.slice(look.indexOf('|') + 1));
   if (look.startsWith(SLANT_KEY)) return pictureOfLook(look.slice(SLANT_KEY.length));
   if (look === 'glass' || look.startsWith('colour|')) return null;
@@ -110,6 +118,9 @@ export function pictureOfLook(look: string): string | null {
  * face with another of its block a hair behind it is drawn from outside only, so the two do not
  * show through each other.
  *
+ * A face of a block put out of sight is drawn as it would be, as faint as such a thing is drawn
+ * (`FAINT_OPACITY`), hiding nothing behind it.
+ *
  * `pictureOf` gives the picture a face wears, and `cover` lays the veil and the darkness over the
  * material made.
  */
@@ -118,6 +129,13 @@ export function faceMaterialOf(
   pictureOf: (url: string, tiled: boolean) => Texture,
   cover: (material: Material, taking: DarknessTaking) => void
 ): MeshBasicNodeMaterial | MeshLambertNodeMaterial {
+  if (face.faint) {
+    const faint = faceMaterialOf({ ...face, faint: false }, pictureOf, cover);
+    faint.transparent = true;
+    faint.opacity *= FAINT_OPACITY;
+    faint.depthWrite = false;
+    return faint;
+  }
   if (face.laidOver) {
     const over = new MeshBasicNodeMaterial({
       map: pictureOf(face.pictureUrl, false),

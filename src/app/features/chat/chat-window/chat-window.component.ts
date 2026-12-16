@@ -45,7 +45,7 @@ import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { keptTabOf, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
+import { type HeldTab, keptTabOf, NOTHING_HELD, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -62,7 +62,6 @@ import { ChatPaletteListComponent } from '@axe/features/chat/chat-palette/chat-p
 import { PaletteLinePicker } from '@axe/features/chat/chat-palette/palette-line-picker';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { ChatPortraitComponent } from '@axe/features/chat/chat-portrait/chat-portrait.component';
-import { isChatSearchShortcut } from '@axe/features/chat/chat-search/chat-search';
 import { ChatSearchBarComponent } from '@axe/features/chat/chat-search/chat-search-bar.component';
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
@@ -72,6 +71,7 @@ import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-ta
 import { buildChatSettingsMenu } from '@axe/features/chat/chat-window/chat-settings-menu';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
+import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -113,10 +113,10 @@ const STREAM_CONTROL_ICON = 'forum';
     tabindex: '-1',
     '(keydown.control.arrowleft)': 'switchTabByKey($event, -1)',
     '(keydown.control.arrowright)': 'switchTabByKey($event, 1)',
-    '(keydown)': 'onWindowKeydown($event)',
-    '(pointerenter)': 'listenForSearchWhileHovered()',
-    '(pointerleave)': 'stopListeningForSearch()',
   },
+  // Ctrl+F opens the window's search in place of the browser's find, which cannot see the lines of
+  // a long log that are not drawn.
+  hostDirectives: [FindKeysDirective],
   // One of these to a window, so answering a line in this one puts the caret in this one.
   providers: [ChatComposeService],
 })
@@ -205,13 +205,13 @@ export class ChatWindowComponent {
 
   /**
    * The tab this window shows, moved off one gone away or out of view and back onto it once it is
-   * back; see {@link keptTabOf}.
+   * back, and off the system tab it fell back on once a tab to talk in comes; see {@link keptTabOf}.
    */
   private readonly _chatTabidentifier = linkedSignal<ChatTab[], string>({
     source: () => this.visibleChatTabs(),
     computation: (visible, previous) => {
-      const kept = keptTabOf(visible, previous?.value ?? '', this.lostTab);
-      this.lostTab = kept.lost;
+      const kept = keptTabOf(visible, previous?.value ?? '', this.heldTab);
+      this.heldTab = kept.held;
       return kept.tab;
     },
   });
@@ -227,16 +227,18 @@ export class ChatWindowComponent {
     return this._chatTabidentifier();
   }
   set chatTabidentifier(chatTabidentifier: string) {
-    this.lostTab = '';
+    this.heldTab = NOTHING_HELD;
     this.show(chatTabidentifier);
   }
 
   /**
-   * The tab this window was showing when it went away or out of view, gone back to once it is back,
-   * as a tab a join sets aside comes back once the room hands it over. Forgotten once the reader picks
-   * a tab.
+   * What this window keeps in mind of the tabs it was moved off (`HeldTab`): the tab it was showing
+   * when that went away or out of view, gone back to once it is back, as a tab a join sets aside comes
+   * back once the room hands it over, and whether it fell back on the system tab, left for a tab to
+   * talk in once one comes, as the room's tabs come after a window opened on a join. Forgotten once
+   * the reader picks a tab.
    */
-  private lostTab = '';
+  private heldTab: HeldTab = NOTHING_HELD;
 
   /** Shows a tab, as the reader picking it does, but for forgetting a tab lost. */
   private show(chatTabidentifier: string): void {
@@ -387,16 +389,6 @@ export class ChatWindowComponent {
   readonly revealLine = (message: ChatMessage): Promise<HTMLElement | null> =>
     this.chatTabRef()?.reveal(message) ?? Promise.resolve(null);
 
-  /**
-   * Ctrl+F (⌘F on a Mac) inside the window opens its search in place of the browser's find, which
-   * cannot see the lines of a long log that are not drawn.
-   */
-  onWindowKeydown(event: KeyboardEvent): void {
-    if (!isChatSearchShortcut(event)) return;
-    event.preventDefault();
-    this.openSearch();
-  }
-
   /** Opens the search, or puts the caret back in it with what is typed picked out. */
   openSearch(): void {
     this.bookmarksOpen.set(false);
@@ -467,33 +459,6 @@ export class ChatWindowComponent {
     if (line) this.chatTabRef()?.flash(message);
   }
 
-  private searchKeysDocument: Document | null = null;
-
-  /**
-   * While the pointer is over the window, Ctrl+F opens its search even though the keyboard is
-   * elsewhere, as it is after a click on the table. The window's own key handler sees it first when
-   * the keyboard is in the window.
-   */
-  listenForSearchWhileHovered(): void {
-    const document = this.hostElement.nativeElement.ownerDocument;
-    if (this.searchKeysDocument === document) return;
-    this.stopListeningForSearch();
-    document.addEventListener('keydown', this.onHoveredKeydown);
-    this.searchKeysDocument = document;
-  }
-
-  /** Leaves Ctrl+F to the browser again once the pointer has left the window. */
-  stopListeningForSearch(): void {
-    this.searchKeysDocument?.removeEventListener('keydown', this.onHoveredKeydown);
-    this.searchKeysDocument = null;
-  }
-
-  private readonly onHoveredKeydown = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || !isChatSearchShortcut(event)) return;
-    event.preventDefault();
-    this.openSearch();
-  };
-
   /**
    * Bound to the window rather than to the input: a tab nobody may speak in renders no textarea,
    * so a shortcut living on that textarea would leave no way back out of such a tab by keyboard.
@@ -539,6 +504,10 @@ export class ChatWindowComponent {
   });
 
   private isAutoScroll = true;
+  /** How many lines have arrived in the tab shown, counted against those a follow was asked for. */
+  private linesHeard = 0;
+  /** How many of {@link linesHeard} had arrived as the follow waiting in {@link settleAtBottom} was last asked for. */
+  private linesFollowed = 0;
   readonly hasNewMessage = signal(false);
   readonly isNearBottom = signal(true);
   readonly writingStripPx = WRITING_STRIP_PX;
@@ -547,6 +516,7 @@ export class ChatWindowComponent {
   private scrollListener: (() => void) | null = null;
 
   constructor() {
+    inject(FindKeysDirective).find.subscribe(() => this.openSearch());
     // Opening a window is nobody's choice of speaker: a second one would otherwise put back
     // the reader's own name over the character the first one is speaking as.
     this._sendFrom.set(PeerCursor.myCursor.identifier);
@@ -572,6 +542,7 @@ export class ChatWindowComponent {
     this.objectChange.messageAdded$.subscribe((event) => {
       this.linesArrived.update((count) => count + 1);
       if (event.tabIdentifier !== this.chatTabidentifier) return;
+      this.linesHeard++;
       const message = this.objectStore.get<ChatMessage>(event.messageIdentifier);
       if (message && message.isSendFromSelf) {
         this.isAutoScroll = true;
@@ -638,7 +609,6 @@ export class ChatWindowComponent {
     this.destroyRef.onDestroy(() => {
       this.drafts.keep(this.chatTabidentifier, this.typed());
       this.paletteLines.cancel();
-      this.stopListeningForSearch();
       if (this.scrollListener && this.panelService.scrollablePanel) {
         this.panelService.scrollablePanel.removeEventListener('scroll', this.scrollListener);
       }
@@ -804,7 +774,8 @@ export class ChatWindowComponent {
    *
    * Without force it acts only while the log is following new messages, and moves the scroll only
    * when auto-follow is on in the chat preferences. The scroll waits a tick, and calls within that
-   * tick are merged into one.
+   * tick are merged into one, which follows every line arrived by the last of them and moves the log
+   * if any of them asked it to.
    */
   scrollToBottom(isForce: boolean = false) {
     if (isForce) this.isAutoScroll = true;
@@ -814,7 +785,11 @@ export class ChatWindowComponent {
     // `scrollToBottom$` makes the chat tab draw its newest lines, so it is not emitted when the
     // scroll is not going to move.
     if (shouldMoveScroll) this.panelService.scrollToBottom$.emit();
-    if (this.settleAtBottom.pending()) return;
+    this.linesFollowed = this.linesHeard;
+    if (this.settleAtBottom.pending()) {
+      this.movesScrollOnSettle ||= shouldMoveScroll;
+      return;
+    }
     this.movesScrollOnSettle = shouldMoveScroll;
     this.settleAtBottom();
   }
@@ -822,12 +797,16 @@ export class ChatWindowComponent {
   /** Whether the scroll waiting in {@link settleAtBottom} moves the log, as the call that asked for it decided. */
   private movesScrollOnSettle = false;
 
-  /** Marks the tab read and, where asked, moves the log to its foot, once for every ask of one tick. */
+  /**
+   * Marks the tab read and, where asked, moves the log to its foot, once for every ask of one tick.
+   * The log stops following once it has followed every line arrived; a line arrived since the follow
+   * was asked for is followed in turn, as its own drawing asks.
+   */
   private readonly settleAtBottom = coalesce(() => {
     const movesScroll = this.movesScrollOnSettle;
     if (!untracked(this.panelService.folded)) this.chatTab()?.markForRead();
     this.objectChange.notifyChanged(this.chatTabidentifier);
-    this.isAutoScroll = false;
+    if (this.linesFollowed === this.linesHeard) this.isAutoScroll = false;
     if (movesScroll && this.panelService.scrollablePanel) {
       this.panelService.scrollablePanel.scrollTop = this.panelService.scrollablePanel.scrollHeight;
     }
@@ -835,13 +814,15 @@ export class ChatWindowComponent {
   }, 0);
 
   /**
-   * Decides whether the log keeps following new messages, which it does only while scrolled to the
-   * bottom.
+   * Decides whether the log keeps following new messages: it does while scrolled to the bottom, and
+   * while it owes a follow to lines that arrived as it followed, whose drawing pushes the bottom down
+   * before the follow is made.
    */
   checkAutoScroll() {
     const distance = this.distanceFromBottom();
     if (distance == null) return;
-    this.isAutoScroll = distance <= AT_BOTTOM_THRESHOLD_PX;
+    const owesFollow = this.isAutoScroll && this.linesFollowed < this.linesHeard;
+    this.isAutoScroll = distance <= AT_BOTTOM_THRESHOLD_PX || owesFollow;
   }
 
   /**

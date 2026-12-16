@@ -55,6 +55,8 @@ export interface GameTableMenuHands {
   openCharacterGenerator(): void;
   /** Opens the table's settings. */
   openTableSetting(): void;
+  /** Opens the master's list of the room's flags, which switches read and change. */
+  openSwitchFlags(): void;
   /** Holds the view still, or lets it go. */
   setViewLocked(locked: boolean): void;
   /** Puts the view back on real size, which holds it still as well. */
@@ -65,7 +67,8 @@ export interface GameTableMenuHands {
  * The table's right-click menu for a point on the table.
  *
  * It offers making objects there, making a deck, gathering a party for the game master, lining pieces
- * up from there, bringing back what is out of sight and setting pressed ground back, the table's
+ * up from there, bringing back what is out of sight, setting pressed ground back and the room's flags
+ * for the master, the table's
  * settings and, in 2D, holding the view still. Over a picture laid on the floor and locked in place,
  * the ways to let it go and to open it come first, as a press on it reaches the table alone. The
  * rotating menu shows the same entries in groups, so the two answer alike. A half of what can be made that holds nothing, as for a seat the room
@@ -98,6 +101,9 @@ export function buildGameTableContextMenu(
   // does is what keeps the two menus answering alike.
   const revealActions = buildRevealMenu(state.canEditSwitches, state.concealed, t);
   const pressedActions = buildPressedGroundMenu(state.canEditSwitches, state.pressedGround, t);
+  const flagActions: ContextMenuAction[] = state.canEditSwitches
+    ? [{ name: t('feature.boardSwitch.menu.flags'), action: () => hands.openSwitchFlags() }]
+    : [];
   const floorPictureActions = [...(state.lockedFloorPictures ?? [])];
   return {
     actions: [
@@ -107,6 +113,7 @@ export function buildGameTableContextMenu(
       ...(partyActions.length > 0 ? [...partyActions, ContextMenuSeparator] : []),
       ...(revealActions.length > 0 ? [...revealActions, ContextMenuSeparator] : []),
       ...(pressedActions.length > 0 ? [...pressedActions, ContextMenuSeparator] : []),
+      ...(flagActions.length > 0 ? [...flagActions, ContextMenuSeparator] : []),
       ...tableSettingActions,
     ],
     rotatingGroups: [
@@ -136,6 +143,9 @@ export function buildGameTableContextMenu(
         : []),
       ...(pressedActions.length > 0
         ? [{ name: t('feature.boardSwitch.menu.reset'), icon: 'restart_alt', actions: pressedActions }]
+        : []),
+      ...(flagActions.length > 0
+        ? [{ name: t('feature.boardSwitch.menu.flags'), icon: 'flag', actions: flagActions }]
         : []),
       { name: t('feature.tabletop.tableSetting.title'), icon: 'tune', actions: tableSettingActions },
     ],

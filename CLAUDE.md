@@ -72,7 +72,9 @@ composition → features → ui → application → infrastructure → domain �
 | コマンド                                      | 用途                                                                                                                         |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `npm start`                                   | 開発サーバー（`ng serve`）                                                                                                   |
-| `npm run build`                               | プロダクションビルド（`ng build` + 既定設定コピー + zip生成）                                                                |
+| `npm run start:voice`                         | 実験的な通話を入れた開発サーバー（`ng serve --configuration voice`）                                                         |
+| `npm run build`                               | プロダクションビルド（`ng build` + 実験的な通話が入っていないかの確認 + 既定設定コピー + zip生成）                           |
+| `npm run build:experimental`                  | 実験的な通話を入れたビルド（入っているかの確認つき。zipは`axe_{版}_experimental-voice.zip`。通常の配布には使わない）         |
 | `npm test`                                    | ユニットテスト（Angular builder + Vitest）                                                                                   |
 | `npx vitest run`                              | ユニットテスト（直接Vitest、上記とは別経路）                                                                                 |
 | `npm run e2e`                                 | Playwright E2E                                                                                                               |

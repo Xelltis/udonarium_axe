@@ -1166,6 +1166,22 @@ describe('ChatMessageService', () => {
       expect(PeerCursor.myCursor.lastControlImageIdentifier).toBe('img-1');
       expect(PeerCursor.myCursor.lastControlImageIndex).toBe(1);
     });
+
+    it('leaves the cursor as it was when the same piece speaks again with the same portrait', () => {
+      speak('こんにちは @笑顔');
+      const update = vi.spyOn(PeerCursor.myCursor, 'update');
+
+      speak('もう一度 @笑顔');
+
+      expect(update).not.toHaveBeenCalled();
+      expect(PeerCursor.myCursor.lastControlSendFrom).toBe(character.identifier);
+      expect(PeerCursor.myCursor.lastControlImageIndex).toBe(1);
+
+      speak('こんにちは @怒り');
+
+      expect(update).toHaveBeenCalled();
+      expect(PeerCursor.myCursor.lastControlImageIndex).toBe(2);
+    });
     describe('spoken by a guest on a room server, which writes no piece', () => {
       let resourceEdits: string[];
       let stopListening: () => void;

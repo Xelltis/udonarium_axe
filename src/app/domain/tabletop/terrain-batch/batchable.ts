@@ -34,7 +34,7 @@ function drawn(terrain: Terrain, face: TerrainFace, shared: 'wall' | 'floor'): b
 export function isBatchable(terrain: Terrain, grid: CellGrid): boolean {
   if (surfaceOf(terrain) !== 'floor' || grid.sizePx <= 0) return false;
   if (!terrain.isLocked || terrain.isDoor || terrain.isSlope || terrain.isGrid) return false;
-  if (terrain.boardSwitch) return false;
+  if (terrain.hasSwitch) return false;
   if (!isZero(terrain.rotate) || !isZero(terrain.altitude) || !isZero(terrain.posZ)) return false;
   if (!terrain.hasFloor) return false;
   const height = typeof terrain.height === 'number' ? terrain.height : Number(terrain.height);

@@ -43,6 +43,8 @@ interface Shown {
  * rather than in their windows: an edge leaves no room over a window's head, and a docked chat's
  * writing no room for a band of them. Each docked chat says here which tab it shows and whether the
  * pointer is over it for as long as it stays docked, and the stage at the foot of the table reads it.
+ * A chat floating on the page says here which tab it shows as well, for as long as it floats: the
+ * portraits of that tab stand over its head alone, and not on the stage as well.
  *
  * While any chat is docked, what the characters standing there say comes up in balloons over their
  * places, as in novel mode (see `stagedLineOf`): one balloon for each speaker, its latest line, for
@@ -60,19 +62,28 @@ export class PortraitStageService {
   private readonly clock = inject(ChatClockService);
 
   private readonly stood = signal<ReadonlyMap<object, StagedPortraits>>(new Map());
+  /** The tab each chat floating on the page shows the portraits of over its own head, by the chat. */
+  private readonly windowed = signal<ReadonlyMap<object, string>>(new Map());
   private readonly standing = signal<ReadonlyMap<string, StageBalloon>>(new Map());
   private readonly shown = new Map<string, Shown>();
   private readonly waiting = new Set<ReturnType<typeof setTimeout>>();
   private readonly answered = new Map<string, number>();
   private nextKey = 0;
 
-  /** Whether any docked chat stands its portraits on the stage. */
-  readonly staged = computed(() => this.stood().size > 0);
+  /**
+   * The tabs whose portraits stand on the stage, each once, in the order their chats were docked:
+   * those the docked chats show that no chat floating on the page shows.
+   */
+  readonly tabs = computed<readonly string[]>(
+    () => {
+      const inWindows = new Set(this.windowed().values());
+      return [...new Set([...this.stood().values()].map((at) => at.tab))].filter((tab) => !inWindows.has(tab));
+    },
+    { equal: (a, b) => a.length === b.length && a.every((tab, index) => tab === b[index]) }
+  );
 
-  /** The tabs whose portraits stand on the stage, each once, in the order their chats were docked. */
-  readonly tabs = computed<readonly string[]>(() => [...new Set([...this.stood().values()].map((at) => at.tab))], {
-    equal: (a, b) => a.length === b.length && a.every((tab, index) => tab === b[index]),
-  });
+  /** Whether any portraits stand on the stage. */
+  readonly staged = computed(() => this.tabs().length > 0);
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -100,6 +111,7 @@ export class PortraitStageService {
 
   /** Stands the portraits of a docked chat, known by the chat itself, or moves them to the tab it shows now. */
   stand(chat: object, portraits: StagedPortraits): void {
+    this.outOfWindow(chat);
     const was = this.stood().get(chat);
     if (was && was.tab === portraits.tab && was.hovered === portraits.hovered) return;
     const next = new Map(this.stood());
@@ -107,13 +119,38 @@ export class PortraitStageService {
     this.stood.set(next);
   }
 
-  /** Takes the portraits of a chat off the stage, as it floats again or goes, and their balloons with the last. */
+  /**
+   * Notes the tab a chat floating on the page shows the portraits of over its own head, known by the
+   * chat itself, which then stand there alone; and takes the chat's portraits off the stage.
+   */
+  standInWindow(chat: object, tab: string): void {
+    this.offStage(chat);
+    if (this.windowed().get(chat) === tab) return;
+    this.windowed.set(new Map(this.windowed()).set(chat, tab));
+  }
+
+  /**
+   * Forgets a chat as it goes or no longer shows portraits over its head: takes them off the stage,
+   * and their balloons with the last docked chat's, or out of its window.
+   */
   leave(chat: object): void {
+    this.outOfWindow(chat);
+    this.offStage(chat);
+  }
+
+  private offStage(chat: object): void {
     if (!this.stood().has(chat)) return;
     const next = new Map(this.stood());
     next.delete(chat);
     this.stood.set(next);
     if (next.size < 1) this.clear();
+  }
+
+  private outOfWindow(chat: object): void {
+    if (!this.windowed().has(chat)) return;
+    const next = new Map(this.windowed());
+    next.delete(chat);
+    this.windowed.set(next);
   }
 
   /** Takes every balloon down. */

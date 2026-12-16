@@ -472,6 +472,58 @@ describe('DataElement', () => {
     });
   });
 
+  describe('elementFinderOn()', () => {
+    function sheet() {
+      const detail = DataElement.create('detail', '');
+      const section = DataElement.create('技能/戦闘', '');
+      const skillA = DataElement.create('最終能力', '');
+      const skillB = DataElement.create('Lv1', '');
+      const nameA = DataElement.create('名称', 'A');
+      const nameB = DataElement.create('名称', 'B');
+      const cost = DataElement.create('コスト', 'なし');
+      detail.appendChild(section);
+      section.appendChild(skillA);
+      section.appendChild(skillB);
+      skillA.appendChild(nameA);
+      skillB.appendChild(nameB);
+      skillB.appendChild(cost);
+      return { detail, nameA, cost };
+    }
+
+    it('finds each reference as findElementByReference does', () => {
+      const { detail, nameA, cost } = sheet();
+      const find = DataElement.elementFinderOn(detail);
+
+      for (const reference of [
+        'コスト',
+        ' コスト ',
+        '名称',
+        '技能\\/戦闘/最終能力/名称',
+        '最終能力/名称',
+        'ない',
+        '',
+      ]) {
+        expect(find(reference)).toBe(DataElement.findElementByReference(detail, reference));
+      }
+      expect(find('コスト')).toBe(cost);
+      expect(find('名称')).toBeNull();
+      expect(find('技能\\/戦闘/最終能力/名称')).toBe(nameA);
+    });
+
+    it('walks the sheet once for every bare name asked', () => {
+      const { detail } = sheet();
+      const find = DataElement.elementFinderOn(detail);
+      const walks = vi.spyOn(DataElement.prototype, 'getElementsByName');
+
+      find('コスト');
+      find('名称');
+      find('ない');
+
+      expect(walks).not.toHaveBeenCalled();
+      walks.mockRestore();
+    });
+  });
+
   describe('myIdentifer', () => {
     it('should return the identifier of the element', () => {
       const element = new DataElement('test-id-123');

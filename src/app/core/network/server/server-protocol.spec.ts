@@ -22,12 +22,14 @@ import {
   MAX_REPORT_REASON_LENGTH,
   PROTOCOL_VERSION,
   readAssetUploadPolicy,
+  readIceServers,
   readReportResponse,
   readRoom,
   readRoomAssetList,
   readRoomList,
   readServerMessage,
   readUploadTicket,
+  readVoiceRefusal,
   REPORT_TARGETS,
   ReportRequest,
   ReportTarget,
@@ -35,6 +37,7 @@ import {
   ROLE_REJECT_REASONS,
   ROLL_REJECT_REASONS,
   seenRequest,
+  transcriptionRequest,
 } from '@axe/core/network/server/server-protocol';
 import { isNewerVersion } from '@axe/core/sync/object-version';
 import * as MessagePack from '@axe/core/util/message-pack';
@@ -250,6 +253,47 @@ describe('the room server protocol, held to the server’s fixtures', () => {
   it('reads every message the server sends, after a round trip through MessagePack', () => {
     for (const message of Object.values(messages.server)) {
       expect(readServerMessage(MessagePack.decode(MessagePack.encode(message)))).toEqual(message);
+    }
+  });
+
+  it('turns the room’s transcription on and off as the server takes it, leaving out a tab not chosen', () => {
+    expect(transcriptionRequest(true, 'VoiceTab', 'ja')).toEqual(messages.client.transcriptionOn);
+    expect(transcriptionRequest(false)).toEqual(messages.client.transcriptionOff);
+    expect(transcriptionRequest(true, '', 'ja')).toEqual({ type: 'transcription', on: true, language: 'ja' });
+  });
+
+  it('reads the ICE servers the voice routes answer with, and turns away anything else', () => {
+    expect(readIceServers(http.voiceIceServers)).toEqual(http.voiceIceServers.iceServers);
+    expect(readIceServers(http.voiceIceServersStunOnly)).toEqual(http.voiceIceServersStunOnly.iceServers);
+    expect(readIceServers({ iceServers: [{ urls: 'stun:stun.example' }] })).toBeNull();
+    expect(readIceServers({ iceServers: [{ urls: ['turn:turn.example'], credential: 1 }] })).toBeNull();
+    expect(readIceServers(http.voiceRefusal)).toBeNull();
+  });
+
+  it('reads the code a voice route refused with, and nothing from an answer that is no refusal', () => {
+    expect(readVoiceRefusal(http.voiceRefusal)).toBe('not-a-player');
+    expect(readVoiceRefusal(http.speechRefusal)).toBe('transcription-off');
+    expect(readVoiceRefusal(http.voiceSessionNew)).toBeNull();
+    expect(readVoiceRefusal(null)).toBeNull();
+  });
+
+  it('turns away a voice call without its key, and a transcription it cannot read', () => {
+    const { welcomeWithVoice, assetTokenWithVoice, transcription, voice } = messages.server;
+    for (const value of [
+      { ...welcomeWithVoice, voice: { expiresAt: 1 } },
+      { ...voice, voice: { expiresAt: 1 } },
+      { ...voice, voice: { ...voice.voice, transcription: { on: false, tab: 1, language: 'ja' } } },
+      {
+        ...welcomeWithVoice,
+        voice: { ...welcomeWithVoice.voice, transcription: { on: 'yes', tab: '', language: 'ja' } },
+      },
+      { ...assetTokenWithVoice, voice: { token: 1, expiresAt: 1 } },
+      { ...transcription, on: undefined },
+      { ...transcription, tab: null },
+      { ...transcription, stopped: 'tired' },
+      { ...transcription, refused: 'no' },
+    ]) {
+      expect(readServerMessage(value)).toBeNull();
     }
   });
 

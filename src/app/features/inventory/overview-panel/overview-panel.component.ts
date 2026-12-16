@@ -784,7 +784,7 @@ export class OverviewPanelComponent {
   }
 
   private getInventoryTags(gameObject: TabletopObject): (DataElement | null)[] {
-    return this.inventoryService.tableInventory.dataElementMap.get(gameObject.identifier) ?? [];
+    return this.inventoryService.tableInventory.dataElementsOf(gameObject) ?? [];
   }
 
   /** The width of a note's overview, from the note's own setting held between 250 and 800 pixels. */

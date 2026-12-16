@@ -151,42 +151,100 @@ function drapedPoints(
 }
 
 /**
+ * What a piece's boxes were last worked out from, and the boxes: kept by whoever works the boxes out
+ * again and again through one camera over one ground, so that a piece whose sprites and coins are the
+ * very same as before is handed back the very same boxes.
+ */
+export interface KeptPieceBoxes {
+  readonly sprites: readonly TableWorldSprite[];
+  readonly coins: readonly TableWorldCoin[];
+  readonly lyingPlace: number | undefined;
+  readonly boxes: PiecePageBoxes;
+}
+
+/** The sprites and coins one piece is drawn with. */
+interface PieceDrawn {
+  readonly sprites: TableWorldSprite[];
+  readonly coins: TableWorldCoin[];
+}
+
+/**
  * Where the pieces drawn on the table show on the page, through a matrix from `tableSceneMatrix`: for
  * each piece, the box round all of it and a box round each of its parts, a part made of more than one
  * sprite boxed whole. A coin is boxed round its rims, as the part `coin`. A sprite following the
  * raised ground is boxed round where it lies over it, as `groundAt` tells how high the ground stands
- * at a point, where given.
+ * at a point, where given. Where `kept` is given, a piece drawn as it was when they were kept is
+ * handed back its kept boxes, and `kept` is left with the boxes of the pieces drawn now.
  */
 export function piecePageBoxes(
   sprites: readonly TableWorldSprite[],
   coins: readonly TableWorldCoin[],
   scene: Matrix3D,
   eye: EyeAxes,
-  groundAt?: (x: number, y: number) => number
+  groundAt?: (x: number, y: number) => number,
+  kept?: Map<string, KeptPieceBoxes>
 ): Map<string, PiecePageBoxes> {
-  const corners = new Map<string, Map<string, GatheredPart>>();
+  const drawn = new Map<string, PieceDrawn>();
+  const drawnOf = (owner: string): PieceDrawn => {
+    let piece = drawn.get(owner);
+    if (!piece) drawn.set(owner, (piece = { sprites: [], coins: [] }));
+    return piece;
+  };
+  for (const sprite of sprites) drawnOf(sprite.owner).sprites.push(sprite);
+  for (const coin of coins) drawnOf(coin.id).coins.push(coin);
+  const places = lyingPlaceOfOwners(sprites);
+  const boxes = new Map<string, PiecePageBoxes>();
+  for (const [owner, piece] of drawn) {
+    const lyingPlace = places.get(owner);
+    const was = kept?.get(owner);
+    if (
+      was &&
+      was.lyingPlace === lyingPlace &&
+      sameItems(was.sprites, piece.sprites) &&
+      sameItems(was.coins, piece.coins)
+    ) {
+      boxes.set(owner, was.boxes);
+      continue;
+    }
+    const box = pieceBoxes(piece, lyingPlace, scene, eye, groundAt);
+    boxes.set(owner, box);
+    kept?.set(owner, { sprites: piece.sprites, coins: piece.coins, lyingPlace, boxes: box });
+  }
+  if (kept) for (const owner of kept.keys()) if (!drawn.has(owner)) kept.delete(owner);
+  return boxes;
+}
+
+function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
+/** The boxes of one piece, drawn with these sprites and coins, at this place among the pieces lying flat. */
+function pieceBoxes(
+  piece: PieceDrawn,
+  lyingPlace: number | undefined,
+  scene: Matrix3D,
+  eye: EyeAxes,
+  groundAt?: (x: number, y: number) => number
+): PiecePageBoxes {
+  const parts = new Map<string, GatheredPart>();
   const add = (
-    owner: string,
     part: string,
     points: TablePoint[],
     middle: TablePoint,
     sprites: number,
     size: GatheredPart['size'] = null
   ) => {
-    const parts = corners.get(owner) ?? new Map<string, GatheredPart>();
     const kept = parts.get(part);
     if (kept) {
       kept.points.push(...points);
       kept.sprites += sprites;
     } else parts.set(part, { points: [...points], middle, sprites, size });
-    corners.set(owner, parts);
   };
-  const places = lyingPlaceOfOwners(sprites);
-  const standing = new Set<string>();
-  const offGround = new Set<string>();
-  for (const sprite of sprites) {
-    if (sprite.order === undefined) standing.add(sprite.owner);
-    if (!liesOnGround(sprite, groundAt)) offGround.add(sprite.owner);
+  let standing = false;
+  let offGround = false;
+  for (const sprite of piece.sprites) {
+    if (sprite.order === undefined) standing = true;
+    if (!liesOnGround(sprite, groundAt)) offGround = true;
     const corners =
       sprite.drapes && groundAt
         ? drapedPoints(sprite, eye, sprite.drapes.liftPx, groundAt)
@@ -194,9 +252,9 @@ export function piecePageBoxes(
     const size = sprite.box
       ? { width: sprite.box.width, height: sprite.box.height }
       : { width: sprite.widthPx, height: sprite.heightPx };
-    add(sprite.owner, partOf(sprite), corners, sprite.box ? middleOf(corners) : sprite.centre, 1, size);
+    add(partOf(sprite), corners, sprite.box ? middleOf(corners) : sprite.centre, 1, size);
   }
-  for (const coin of coins) {
+  for (const coin of piece.coins) {
     const rim: TablePoint[] = [];
     for (let i = 0; i < RIM_POINTS; i++) {
       const turn = (i / RIM_POINTS) * Math.PI * 2;
@@ -207,34 +265,30 @@ export function piecePageBoxes(
         pointOnFace(coin.face, across, down, coin.base + coin.thicknessPx)
       );
     }
-    add(coin.id, COIN_PART, rim, pointOnFace(coin.face, coin.x, coin.y, coin.base + coin.thicknessPx / 2), 0);
+    add(COIN_PART, rim, pointOnFace(coin.face, coin.x, coin.y, coin.base + coin.thicknessPx / 2), 0);
   }
-  const boxes = new Map<string, PiecePageBoxes>();
-  for (const [owner, parts] of corners) {
-    const onPage: { x: number; y: number }[] = [];
-    let nearness = -Infinity;
-    const pageParts = new Map<string, PagePart>();
-    for (const [part, { points, middle, sprites, size }] of parts) {
-      const projected = points.map((point) => pageOfTablePoint(scene, point.x, point.y, point.z));
-      onPage.push(...projected);
-      for (const point of points) nearness = Math.max(nearness, nearnessOf(scene, point));
-      const box = { ...boxRound(projected), scale: scaleAt(scene, eye, middle) };
-      if (sprites !== 1) pageParts.set(part, box);
-      else {
-        const [a, b, c, d] = projected.map((point) => ({ x: point.x, y: point.y }));
-        pageParts.set(part, { ...box, corners: [a, b, c, d], ...(size ? { size } : {}) });
-      }
+  const onPage: { x: number; y: number }[] = [];
+  let nearness = -Infinity;
+  const pageParts = new Map<string, PagePart>();
+  for (const [part, { points, middle, sprites, size }] of parts) {
+    const projected = points.map((point) => pageOfTablePoint(scene, point.x, point.y, point.z));
+    onPage.push(...projected);
+    for (const point of points) nearness = Math.max(nearness, nearnessOf(scene, point));
+    const box = { ...boxRound(projected), scale: scaleAt(scene, eye, middle) };
+    if (sprites !== 1) pageParts.set(part, box);
+    else {
+      const [a, b, c, d] = projected.map((point) => ({ x: point.x, y: point.y }));
+      pageParts.set(part, { ...box, corners: [a, b, c, d], ...(size ? { size } : {}) });
     }
-    const lyingPlace = standing.has(owner) ? undefined : places.get(owner);
-    boxes.set(owner, {
-      whole: boxRound(onPage),
-      parts: pageParts,
-      nearness,
-      ...(lyingPlace === undefined ? {} : { lyingPlace }),
-      ...(lyingPlace === undefined || offGround.has(owner) ? {} : { onGround: true }),
-    });
   }
-  return boxes;
+  const lying = standing ? undefined : lyingPlace;
+  return {
+    whole: boxRound(onPage),
+    parts: pageParts,
+    nearness,
+    ...(lying === undefined ? {} : { lyingPlace: lying }),
+    ...(lying === undefined || offGround ? {} : { onGround: true }),
+  };
 }
 
 /**
@@ -276,64 +330,74 @@ export const TOP_PART = 'top';
  * whose top lies, at some corner of it, no higher off the ground under it than a sheet lying on the
  * ground does, as a floor tile, lies on the ground, as `groundAt` tells how high the ground stands
  * at a point, where given: a tile at the edge of raised ground is lifted by the ground within it,
- * whatever lies under a corner reaching past it.
+ * whatever lies under a corner reaching past it. Where `kept` is given, a target boxed before is
+ * handed back the boxes it was given then, none among them, and one boxed now is kept there.
  */
 export function blockPageBoxes(
   targets: readonly PickTarget[],
   scene: Matrix3D,
   eye: EyeAxes,
-  groundAt?: (x: number, y: number) => number
+  groundAt?: (x: number, y: number) => number,
+  kept?: WeakMap<PickTarget, PiecePageBoxes | null>
 ): Map<string, PiecePageBoxes> {
   const boxes = new Map<string, PiecePageBoxes>();
   for (const target of targets) {
-    const solids = target.shapes.flatMap((shape) => (shape.kind === 'solid' ? [shape.solid] : []));
-    if (solids.length) {
-      const box = solidPageBoxes(solids, scene, eye);
-      if (box) boxes.set(target.id, box);
-      continue;
+    let box = kept?.get(target);
+    if (box === undefined) {
+      box = blockBoxes(target, scene, eye, groundAt);
+      kept?.set(target, box);
     }
-    const sheet = sheetPageBoxes(target, scene, eye);
-    if (sheet) {
-      boxes.set(target.id, sheet);
-      continue;
-    }
-    const all: TablePoint[] = [];
-    const tops: TablePoint[] = [];
-    let flat = true;
-    let lowCorner = false;
-    for (const shape of target.shapes) {
-      const onFace = shape.kind === 'on-face' ? shape : null;
-      const prism = onFace ? onFace.shape : shape;
-      if (prism.kind !== 'prism') continue;
-      if (onFace || prism.roofAt) flat = false;
-      const at = (x: number, y: number, z: number): TablePoint =>
-        onFace ? pointOnFace(onFace.frame, x, y, z) : { x, y, z };
-      for (const corner of prism.outline) {
-        const top = at(corner.x, corner.y, prism.roofAt ? prism.roofAt(corner.x, corner.y) : prism.top);
-        tops.push(top);
-        all.push(top, at(corner.x, corner.y, prism.base));
-        if (flat && prism.top - (groundAt?.(corner.x, corner.y) ?? 0) <= ON_GROUND_PX) lowCorner = true;
-      }
-    }
-    const onGround = flat && lowCorner;
-    if (!tops.length) continue;
-    const onPage = (points: TablePoint[]) => points.map((point) => pageOfTablePoint(scene, point.x, point.y, point.z));
-    const topOnPage = onPage(tops);
-    const middle = {
-      x: tops.reduce((sum, point) => sum + point.x, 0) / tops.length,
-      y: tops.reduce((sum, point) => sum + point.y, 0) / tops.length,
-      z: tops.reduce((sum, point) => sum + point.z, 0) / tops.length,
-    };
-    const top: PagePart = { ...boxRound(topOnPage), scale: scaleAt(scene, eye, middle) };
-    const [a, b, c, d] = topOnPage.map((point) => ({ x: point.x, y: point.y }));
-    boxes.set(target.id, {
-      whole: boxRound(onPage(all)),
-      parts: new Map([[TOP_PART, tops.length === 4 ? { ...top, corners: [a, b, c, d] } : top]]),
-      nearness: Math.max(...all.map((point) => nearnessOf(scene, point))),
-      ...(onGround ? { onGround: true } : {}),
-    });
+    if (box) boxes.set(target.id, box);
   }
   return boxes;
+}
+
+/** The boxes of one block, from its target, or null for one with no top to box. */
+function blockBoxes(
+  target: PickTarget,
+  scene: Matrix3D,
+  eye: EyeAxes,
+  groundAt?: (x: number, y: number) => number
+): PiecePageBoxes | null {
+  const solids = target.shapes.flatMap((shape) => (shape.kind === 'solid' ? [shape.solid] : []));
+  if (solids.length) return solidPageBoxes(solids, scene, eye);
+  const sheet = sheetPageBoxes(target, scene, eye);
+  if (sheet) return sheet;
+  const all: TablePoint[] = [];
+  const tops: TablePoint[] = [];
+  let flat = true;
+  let lowCorner = false;
+  for (const shape of target.shapes) {
+    const onFace = shape.kind === 'on-face' ? shape : null;
+    const prism = onFace ? onFace.shape : shape;
+    if (prism.kind !== 'prism') continue;
+    if (onFace || prism.roofAt) flat = false;
+    const at = (x: number, y: number, z: number): TablePoint =>
+      onFace ? pointOnFace(onFace.frame, x, y, z) : { x, y, z };
+    for (const corner of prism.outline) {
+      const top = at(corner.x, corner.y, prism.roofAt ? prism.roofAt(corner.x, corner.y) : prism.top);
+      tops.push(top);
+      all.push(top, at(corner.x, corner.y, prism.base));
+      if (flat && prism.top - (groundAt?.(corner.x, corner.y) ?? 0) <= ON_GROUND_PX) lowCorner = true;
+    }
+  }
+  const onGround = flat && lowCorner;
+  if (!tops.length) return null;
+  const onPage = (points: TablePoint[]) => points.map((point) => pageOfTablePoint(scene, point.x, point.y, point.z));
+  const topOnPage = onPage(tops);
+  const middle = {
+    x: tops.reduce((sum, point) => sum + point.x, 0) / tops.length,
+    y: tops.reduce((sum, point) => sum + point.y, 0) / tops.length,
+    z: tops.reduce((sum, point) => sum + point.z, 0) / tops.length,
+  };
+  const top: PagePart = { ...boxRound(topOnPage), scale: scaleAt(scene, eye, middle) };
+  const [a, b, c, d] = topOnPage.map((point) => ({ x: point.x, y: point.y }));
+  return {
+    whole: boxRound(onPage(all)),
+    parts: new Map([[TOP_PART, tops.length === 4 ? { ...top, corners: [a, b, c, d] } : top]]),
+    nearness: Math.max(...all.map((point) => nearnessOf(scene, point))),
+    ...(onGround ? { onGround: true } : {}),
+  };
 }
 
 /**
@@ -469,6 +533,36 @@ export function partOutlineBox(part: PagePart, points: readonly PagePoint[]): Pa
       const w = m[3] * x + m[7] * y + m[15];
       return { x: (m[0] * x + m[4] * y + m[12]) / w, y: (m[1] * x + m[5] * y + m[13]) / w };
     })
+  );
+}
+
+/**
+ * How far past all that is known of where a piece is drawn some of it may still reach: as far as the
+ * piece is large, as the handles round its pedestal do, and some pixels more, as a label by a point
+ * an element is put on does.
+ */
+const FAR_OFF = { pieceTimes: 1, pagePx: 160 } as const;
+
+/**
+ * Whether all a piece draws on the page lies so far off the view that nothing of it can be seen: its
+ * box and the points of the page round what else of it is drawn, beyond one side of the view by as
+ * much as the piece is large and some pixels more. Never for a box or a point not worked out to a
+ * number.
+ */
+export function lyingFarOff(whole: PageBox, points: readonly PagePoint[], view: PageBox): boolean {
+  const corners = [
+    { x: whole.left, y: whole.top },
+    { x: whole.left + whole.width, y: whole.top + whole.height },
+  ];
+  const extent = boxRound([...corners, ...points]);
+  const margin = Math.max(whole.width, whole.height) * FAR_OFF.pieceTimes + FAR_OFF.pagePx;
+  const sides = [extent.left, extent.top, extent.width, extent.height, margin];
+  if (!sides.every(Number.isFinite)) return false;
+  return (
+    extent.left > view.left + view.width + margin ||
+    extent.left + extent.width < view.left - margin ||
+    extent.top > view.top + view.height + margin ||
+    extent.top + extent.height < view.top - margin
   );
 }
 

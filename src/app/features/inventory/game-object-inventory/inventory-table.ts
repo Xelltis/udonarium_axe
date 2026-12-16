@@ -100,3 +100,33 @@ export function buildInventoryTable(
 
   return { columns, rows };
 }
+
+/** A cell of the gap standing in for a row of the table: a worked-out value, or empty columns. */
+export interface InventoryTableGapCell {
+  /** How many columns the cell spans. */
+  span: number;
+  /** The calculated element whose value the cell holds, null for an empty one. */
+  element: DataElement | null;
+}
+
+/**
+ * The cells of the gap standing in for a row of the table that is not drawn: what sets the width
+ * of a column - a worked-out value, which may be wider than its heading - and the columns between
+ * them as one empty cell apiece, so the table lays out few cells for the rows it does not draw.
+ * The columns after the last such value are left out. A piece the reader may not view shows a mark
+ * in every column, which no column is made wider for, so its gap holds none.
+ */
+export function gapCellsOf(row: InventoryTableRow, viewable: boolean): InventoryTableGapCell[] {
+  const cells: InventoryTableGapCell[] = [];
+  let empty = 0;
+  for (const cell of viewable ? row.cells : []) {
+    if (cell.kind !== 'calc') {
+      empty += 1;
+      continue;
+    }
+    if (empty > 0) cells.push({ span: empty, element: null });
+    cells.push({ span: 1, element: cell.element });
+    empty = 0;
+  }
+  return cells;
+}

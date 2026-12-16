@@ -290,6 +290,7 @@ export default defineConfig({
             { text: 'チャットパレット', link: '/manual/chat-palette' },
             { text: '投票・点呼', link: '/manual/vote' },
             { text: 'アラーム', link: '/manual/alarm' },
+            { text: '通話（実験的）', link: '/manual/voice-call' },
           ],
         },
         {
@@ -365,6 +366,7 @@ export default defineConfig({
           text: 'リリースノート',
           items: [
             { text: '一覧', link: '/release-notes/' },
+            { text: 'v1.89.0', link: '/release-notes/v1.89.0' },
             { text: 'v1.88.0', link: '/release-notes/v1.88.0' },
             { text: 'v1.87.0', link: '/release-notes/v1.87.0' },
             { text: 'v1.86.0', link: '/release-notes/v1.86.0' },

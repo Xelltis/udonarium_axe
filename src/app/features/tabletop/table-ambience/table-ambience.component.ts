@@ -4,6 +4,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AmbienceService } from '@axe/application/tabletop/ambience.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
@@ -77,6 +78,7 @@ export class TableAmbienceComponent {
   private readonly camera = inject(TableCameraService);
   private readonly transient = inject(TransientPlacementService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
 
   readonly ambience = input.required<TableAmbience>();
   readonly movableOption = signal<MovableOption>({});
@@ -242,7 +244,13 @@ export class TableAmbienceComponent {
     const menuPosition = this.pointerDeviceService.pointers[0];
     if (this.pieceContextMenu.openForSelection(area, this.gridSize(), menuPosition)) return;
 
-    const menu = buildTableAmbienceContextMenuModel(area, this.gridSize(), () => this.openSettings(area), this.t);
+    const menu = buildTableAmbienceContextMenuModel(
+      area,
+      this.gridSize(),
+      () => this.openSettings(area),
+      this.t,
+      this.switchMenus.entriesFor(area)
+    );
     this.pieceContextMenu.openPieceMenu(menuPosition, menu, area.name);
   }
 

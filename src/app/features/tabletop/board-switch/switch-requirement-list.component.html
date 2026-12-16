@@ -1,0 +1,56 @@
+<div class="flex flex-col gap-1" data-testid="switch-requirement-list">
+  @for (requirement of requires(); track $index; let index = $index) {
+    <div class="flex flex-wrap items-center gap-1" data-testid="switch-requirement">
+      @if (requirement.kind === 'unknown') {
+        <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.boardSwitch.unknownTest' | transloco }}</span>
+      } @else {
+        <span class="text-ui-muted w-20 shrink-0 text-[12px]">{{
+          'feature.boardSwitch.requirementKind.' + requirement.kind | transloco
+        }}</span>
+        <switch-weighed-fields
+          [kind]="requirement.kind"
+          [name]="requirement.name"
+          [compare]="requirement.compare"
+          [value]="requirement.value"
+          (changed)="weigh(index, $event)"
+        />
+      }
+      <button
+        type="button"
+        class="text-ui-dim hover:text-ui-danger flex size-6 cursor-pointer items-center justify-center border-none bg-transparent [&_i]:text-[16px]!"
+        data-testid="switch-requirement-remove"
+        [title]="'feature.boardSwitch.removeRequirement' | transloco"
+        (click)="remove(index)"
+      >
+        <i class="material-icons">close</i>
+      </button>
+      @if (requirement.kind === 'sheet') {
+        <label class="text-ui-muted ml-21 flex items-center gap-1 text-[12px]">
+          {{ 'feature.boardSwitch.consume' | transloco }}
+          <input
+            type="number"
+            min="0"
+            max="999"
+            class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+            data-testid="switch-requirement-consume"
+            [value]="requirement.consume"
+            (change)="setConsume(index, $any($event.target).value)"
+          />
+        </label>
+      }
+    </div>
+  }
+  <div class="flex flex-wrap gap-1">
+    @for (kind of ['flag', 'sheet']; track kind) {
+      <button
+        type="button"
+        class="border-ui-border-panel bg-ui-elevated text-ui-text hover:border-ui-accent hover:text-ui-accent rounded-ui-sm flex cursor-pointer items-center gap-1 border border-solid px-2 py-0.5 text-[12px] disabled:cursor-default disabled:opacity-45"
+        [attr.data-testid]="'switch-requirement-add-' + kind"
+        [disabled]="full()"
+        (click)="add($any(kind))"
+      >
+        <i class="material-icons text-[14px]!">add</i>{{ 'feature.boardSwitch.requirementAdd.' + kind | transloco }}
+      </button>
+    }
+  </div>
+</div>

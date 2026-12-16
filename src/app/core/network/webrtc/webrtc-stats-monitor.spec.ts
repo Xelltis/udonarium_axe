@@ -33,15 +33,12 @@ describe('WebRTCStatsMonitor', () => {
   });
 
   describe('peerStatsUpdated$', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- needed to reach a private method
-    const monitor = WebRTCStatsMonitor as unknown as { doMonitoringAsync: () => Promise<void> } & any;
-
     it('reports once it has measured', async () => {
       const emitted = vi.fn();
       const off = peerStatsUpdated$.subscribe(emitted);
 
       WebRTCStatsMonitor.add(mockConnection);
-      await monitor.doMonitoringAsync();
+      await WebRTCStatsMonitor['doMonitoringAsync']();
       off();
 
       expect(emitted).toHaveBeenCalled();
@@ -51,7 +48,7 @@ describe('WebRTCStatsMonitor', () => {
       const emitted = vi.fn();
       const off = peerStatsUpdated$.subscribe(emitted);
 
-      await monitor.doMonitoringAsync();
+      await WebRTCStatsMonitor['doMonitoringAsync']();
       off();
 
       expect(emitted).not.toHaveBeenCalled();
@@ -63,7 +60,7 @@ describe('WebRTCStatsMonitor', () => {
 
       const emitted = vi.fn();
       const off = peerStatsUpdated$.subscribe(emitted);
-      await monitor.doMonitoringAsync();
+      await WebRTCStatsMonitor['doMonitoringAsync']();
       off();
       WebRTCStatsMonitor.remove(closed);
 

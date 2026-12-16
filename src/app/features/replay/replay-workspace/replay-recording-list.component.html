@@ -69,6 +69,9 @@
       <input type="checkbox" [checked]="withAssets()" (change)="toggleAssets()" />
       {{ 'feature.replay.panel.withAssets' | transloco }}
     </label>
+    @if (voiceSlots.replayArchiveVoices(); as archiveVoices) {
+      <ng-container *ngComponentOutlet="archiveVoices" />
+    }
     <label
       class="rounded-ui-sm border-ui-border-panel cursor-pointer border border-solid px-[0.6em] py-[0.2em] text-center text-[0.7rem]"
     >

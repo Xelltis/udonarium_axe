@@ -116,12 +116,25 @@ export class CharacterMacroService {
   }
 
   /**
-   * Speaks a palette line as a piece, loading the dice system it is rolled under first.
-   *
-   * The system is the one asked for, else the piece's palette's, else the room's default, else
-   * whatever chat is set to; the plain bot the piece and the room start with does not count as a
-   * choice. A game system handed in skips the lookup. It is said as {@link send} says it, the master's
-   * words and what the rules of play say going out as whichever piece they are said as.
+   * The game system a line said as a piece, or by nobody in particular where none is given, is rolled
+   * under, loaded: the one asked for, else the piece's palette's, else the room's default, else
+   * whatever chat is set to. The plain bot the piece and the room start with does not count as a
+   * choice.
+   */
+  async gameSystemFor(character: GameCharacter | null, gameType?: string): Promise<GameSystemClass> {
+    return DiceBot.loadGameSystemAsync(
+      gameType ||
+        chosenSystem(character?.chatPalette?.dicebot) ||
+        chosenSystem(Config.instance.defaultDiceBot) ||
+        this.chatMessageService.gameType
+    );
+  }
+
+  /**
+   * Speaks a palette line as a piece, loading the dice system it is rolled under first, as
+   * {@link gameSystemFor} finds it. A game system handed in skips the lookup. It is said as
+   * {@link send} says it, the master's words and what the rules of play say going out as whichever
+   * piece they are said as.
    */
   async sendAsCharacter(
     character: GameCharacter,
@@ -130,12 +143,7 @@ export class CharacterMacroService {
   ): Promise<ChatMessage | null> {
     if (options.gameSystem !== undefined) return this.markedAs(options, () => this.send(character, line, options));
 
-    const gameType =
-      options.gameType ||
-      chosenSystem(character.chatPalette?.dicebot) ||
-      chosenSystem(Config.instance.defaultDiceBot) ||
-      this.chatMessageService.gameType;
-    const gameSystem = await DiceBot.loadGameSystemAsync(gameType);
+    const gameSystem = await this.gameSystemFor(character, options.gameType);
     return this.markedAs(options, () => this.send(character, line, { ...options, gameSystem }));
   }
 
@@ -143,9 +151,9 @@ export class CharacterMacroService {
    * Speaks a line as the reader themselves, with no piece speaking, as the chat does when nobody
    * is picked.
    *
-   * Dice are rolled under the system asked for, else the room's default, else whatever chat is set
-   * to. Answers null, sending nothing, when there is no tab to speak into or nobody to speak as. A
-   * round command the line opens with is carried out as in {@link send}.
+   * Dice are rolled under the system {@link gameSystemFor} finds with no piece. Answers null, sending
+   * nothing, when there is no tab to speak into or nobody to speak as. A round command the line opens
+   * with is carried out as in {@link send}.
    */
   async sendAsSelf(
     line: string,
@@ -154,9 +162,7 @@ export class CharacterMacroService {
     const tab = this.resolveTab(options.tab);
     const cursor = PeerCursor.myCursor;
     if (!tab || !cursor) return null;
-    const gameType =
-      options.gameType || chosenSystem(Config.instance.defaultDiceBot) || this.chatMessageService.gameType;
-    const gameSystem = await DiceBot.loadGameSystemAsync(gameType);
+    const gameSystem = await this.gameSystemFor(null, options.gameType);
     return this.markedAs(options, () =>
       this.turnCommands.say(line, cursor.identifier, tab, (text) =>
         this.chatMessageService.sendMessage(tab, text, gameSystem, cursor.identifier, '', 0, cursor.chatColorCode[0])
@@ -168,8 +174,8 @@ export class CharacterMacroService {
    * Speaks a line under a name of its own, the way something on the table talks.
    *
    * References in the line are filled in from the piece given, where there is one, so a door can
-   * ask for the presser's own skill. Dice are rolled under the system asked for, else that piece's,
-   * else the room's.
+   * ask for the presser's own skill. Dice are rolled under the system {@link gameSystemFor} finds for
+   * that piece.
    */
   async sendAsNamed(
     name: string,
@@ -179,12 +185,7 @@ export class CharacterMacroService {
   ): Promise<ChatMessage | null> {
     const tab = this.resolveTab(options.tab);
     if (!tab) return null;
-    const gameType =
-      options.gameType ||
-      chosenSystem(character?.chatPalette?.dicebot) ||
-      chosenSystem(Config.instance.defaultDiceBot) ||
-      this.chatMessageService.gameType;
-    const gameSystem = await DiceBot.loadGameSystemAsync(gameType);
+    const gameSystem = await this.gameSystemFor(character, options.gameType);
     const text = character ? evaluateCharacterReferences(line, character).text : line;
     return this.markedAs(options, () => this.chatMessageService.sendAsNamed(tab, text, gameSystem, name));
   }

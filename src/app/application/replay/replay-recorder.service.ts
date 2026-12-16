@@ -56,6 +56,7 @@ export class ReplayRecorderService {
   });
 
   private readonly recording = inject(ReplayStateService).recordingSignal();
+  private readonly recordingLog = inject(ReplayStateService).recordingLogSignal();
   private readonly _eventCount = signal(0);
   private readonly _startedAt = signal(0);
   private readonly _recentEvents = signal<readonly ReplayEvent[]>([]);
@@ -207,6 +208,7 @@ export class ReplayRecorderService {
     this.lastManifestAt = 0;
     this.boardDirty = false;
     this.recording.set(roomName);
+    this.recordingLog.set(id);
 
     await this.captureKeyframe(true);
     this.keyframeTimer = setInterval(() => void this.captureKeyframe(), REPLAY_KEYFRAME_INTERVAL_MS);
@@ -218,6 +220,7 @@ export class ReplayRecorderService {
   private async stopNow(): Promise<void> {
     if (!this.isRecording()) return;
     this.recording.set(null);
+    this.recordingLog.set(null);
     this.clearTimers();
     this.flushPending();
     await this.captureKeyframe(true);

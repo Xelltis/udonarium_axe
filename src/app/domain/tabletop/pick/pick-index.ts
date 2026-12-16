@@ -1,5 +1,5 @@
 import { TablePoint, TableRay } from '@axe/domain/tabletop/camera/table-camera';
-import { hitShape, PickShape } from '@axe/domain/tabletop/pick/pick-geometry';
+import { hitShape, PickShape, PrismFace } from '@axe/domain/tabletop/pick/pick-geometry';
 
 /** Something on the table that a press can land on, made of one or more shapes. */
 export interface PickTarget {
@@ -28,6 +28,8 @@ export interface PickHit {
   readonly shapeIndex: number;
   readonly u?: number;
   readonly v?: number;
+  /** For a prism: the face of it the point lies on (see `PickShapeHit.face`). */
+  readonly face?: PrismFace;
 }
 
 /**
@@ -49,7 +51,7 @@ export function pickTarget(target: PickTarget, ray: TableRay): PickHit | null {
     if (hit.u !== undefined && hit.v !== undefined && target.opaqueAt && !target.opaqueAt(shapeIndex, hit.u, hit.v)) {
       return;
     }
-    best = { target, t: hit.t, point: hit.point, shapeIndex, u: hit.u, v: hit.v };
+    best = { target, t: hit.t, point: hit.point, shapeIndex, u: hit.u, v: hit.v, face: hit.face };
   });
   return best;
 }

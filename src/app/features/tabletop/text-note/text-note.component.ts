@@ -20,6 +20,7 @@ import { GameObjectInventoryService } from '@axe/application/inventory/game-obje
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -129,6 +130,7 @@ export class TextNoteComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   /**
    * Where the note stands for the frame that turns it, about the middle of its lower edge, which is
    * where it hangs from: round the whole of it where it lies, along its foot where it stands up.
@@ -493,7 +495,8 @@ export class TextNoteComponent {
           : {}),
       },
       this.translateFn,
-      surfaceEntries
+      surfaceEntries,
+      this.switchMenus.entriesFor(this.textNote())
     );
     this.pieceContextMenu.openPieceMenu(position, menu, this.title());
   }

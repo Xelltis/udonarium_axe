@@ -14,6 +14,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -58,6 +59,7 @@ export class CoinComponent {
   private readonly visionService = inject(VisionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly coinFlip = inject(CoinFlipService);
 
   /** Plays the coin's flip where the canvas draws it. */
@@ -184,6 +186,7 @@ export class CoinComponent {
       {
         onFlip: () => this.flip(),
         onShowDetail: () => this.showDetail(),
+        switchEntries: this.switchMenus.entriesFor(this.coin()),
       },
       this.translateFn
     );

@@ -3,8 +3,10 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { forgetWithheldTable, markSeatWithheld } from '@axe/domain/peer/withheld-table';
 import {
   CONCEALED_LOCATION,
+  holdsOnlyShell,
   knowsOfOutOfSight,
   outOfSightHolderOf,
   type SightSeat,
@@ -119,5 +121,49 @@ describe('what is out of sight and who knows of it', () => {
     first.parent = second;
 
     expect(outOfSightHolderOf(first)).toBeNull();
+  });
+});
+
+describe('holdsOnlyShell', () => {
+  afterEach(() => {
+    forgetWithheldTable();
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+  });
+
+  /** A piece as a room server hands its shell: the name of its place, and nothing of what it is. */
+  function shellOf(piece: GameCharacter): GameCharacter {
+    piece.apply({
+      aliasName: piece.aliasName,
+      identifier: piece.identifier,
+      majorVersion: 3,
+      minorVersion: 0.25,
+      syncData: { value: '', attributes: { location: { name: CONCEALED_LOCATION, x: 0, y: 0 } } },
+    });
+    return piece;
+  }
+
+  function piece(): GameCharacter {
+    const made = new GameCharacter();
+    made.initialize();
+    return made;
+  }
+
+  it('finds the shell a room server hands a seat it keeps a thing out of sight from', () => {
+    markSeatWithheld(true, 'room');
+    expect(holdsOnlyShell(shellOf(piece()))).toBe(true);
+  });
+
+  it('finds no shell in a thing held whole, as one made here or handed over once brought back', () => {
+    markSeatWithheld(true, 'room');
+    const whole = piece();
+    whole.setLocation(CONCEALED_LOCATION);
+    expect(holdsOnlyShell(whole)).toBe(false);
+    const handedBack = shellOf(piece());
+    handedBack.apply({ ...whole.toContext(), identifier: handedBack.identifier });
+    expect(holdsOnlyShell(handedBack)).toBe(false);
+  });
+
+  it('finds none where the table held here takes no shape a room server withholds', () => {
+    expect(holdsOnlyShell(shellOf(piece()))).toBe(false);
   });
 });

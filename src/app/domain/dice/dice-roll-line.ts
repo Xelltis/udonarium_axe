@@ -47,6 +47,16 @@ export function readRollLine(text: string): RollLine {
 }
 
 /**
+ * Whether the dice bot rolls a line it has read: one holding a command after its count, rolled at
+ * least once, in a shape the game system takes where the system says what shape that is. A line it
+ * does not roll goes unanswered.
+ */
+export function rollsLine(line: RollLine, commandPattern: RegExp | null): boolean {
+  if (!line.rollText || line.repeat < 1) return false;
+  return !commandPattern || commandPattern.test(line.rollText);
+}
+
+/**
  * Where the word a line rolls stands: the first after any repeat count, read as the dice bot reads
  * the line, with a space inside a reference's braces counted as part of it, as the word is once the
  * reference is filled in.

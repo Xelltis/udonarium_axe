@@ -5,6 +5,7 @@
   tabindex="0"
   (keydown)="onKeyDown($event)"
   (keyup)="onKeyUp($event)"
+  (copy)="onCopy($event)"
   (paste)="onPaste($event)"
   [ngClass]="isCompact() ? 'grid-cols-[56px_1fr]' : 'grid-cols-[56px_216px_1fr_196px]'"
   (mousedown)="$event.stopPropagation()"

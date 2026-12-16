@@ -1,7 +1,7 @@
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
-import { groundInSight } from '@axe/domain/tabletop/ground-in-sight';
+import { cellsInSight, groundInSight } from '@axe/domain/tabletop/ground-in-sight';
 
 const grid = cellGridOf(10, 10, 50, GridType.SQUARE);
 
@@ -28,5 +28,18 @@ describe('groundInSight', () => {
 
   it('holds for nothing where the reader sees nothing at all', () => {
     expect(groundInSight(grid, patch, new CellBits(100))).toBe(false);
+  });
+});
+
+describe('cellsInSight', () => {
+  const block = [cellIndexOf(grid, 2, 2), cellIndexOf(grid, 3, 2)];
+
+  it('holds where any one of the cells has been come upon, and for none where none has', () => {
+    expect(cellsInSight(block, seeing([3, 2]))).toBe(true);
+    expect(cellsInSight(block, seeing([7, 7]))).toBe(false);
+  });
+
+  it('holds for everything on a table that hides nothing', () => {
+    expect(cellsInSight(block, null)).toBe(true);
   });
 });

@@ -71,6 +71,16 @@
                 >smart_toy</i
               >
             }
+            @if (showsTranscribed) {
+              <span
+                class="bg-ui-accent-soft text-ui-accent inline-flex shrink-0 items-center gap-0.5 self-center rounded-full px-1.5 text-[11px] leading-normal font-normal"
+                data-testid="chat-message-transcribed"
+                [title]="'feature.chat.message.transcribedHint' | transloco"
+              >
+                <i class="material-icons text-[12px]!" aria-hidden="true">subtitles</i>
+                {{ 'feature.chat.message.transcribed' | transloco }}
+              </span>
+            }
             <span class="docked:text-ui-dim docked:text-[10.5px] docked:font-normal min-w-0 shrink-100 truncate">
               <span class="tip"> | </span>
               <span class="tip msg-from" [title]="chatMessage.from">{{ shortFrom(chatMessage.from) }}</span>
@@ -162,6 +172,14 @@
                 data-testid="chat-message-ai"
                 [title]="'feature.chat.message.byAi' | transloco"
                 >smart_toy</i
+              >
+            }
+            @if (showsTranscribed) {
+              <i
+                class="material-icons text-ui-accent align-middle text-[12px]!"
+                data-testid="chat-message-transcribed"
+                [title]="'feature.chat.message.transcribedHint' | transloco"
+                >subtitles</i
               >
             }
             <!-- The colon is an element of its own, so no whitespace slips in between the name and it. -->

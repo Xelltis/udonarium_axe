@@ -1,4 +1,5 @@
 import { emitLoadConfig, loadConfig$ } from '@axe/core/event/domain-events';
+import { Network } from '@axe/core/network/network';
 import { SyncObject } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -15,6 +16,11 @@ class Leftover extends GameObject {}
  */
 function sweepWaitOf(store: ObjectStore): unknown {
   return (store as unknown as { garbageSweepCooldown: unknown }).garbageSweepCooldown;
+}
+
+/** How many sends the network has queued to go out and not sent yet. */
+function queuedSendsOf(network: Network): number {
+  return (network as unknown as { queue: Map<unknown, unknown> }).queue.size;
 }
 
 describe('the shared test setup', () => {
@@ -82,6 +88,16 @@ describe('the shared test setup', () => {
     loadConfig$.subscribe((event) => heard.push(event.config))();
 
     expect(heard).toEqual([]);
+  });
+
+  it('takes a send queued to go out, which the network sends at the next zero timeout', () => {
+    Network.instance.send({ eventName: 'UPDATE_GAME_OBJECT', data: { identifier: 'left-queued' } });
+
+    expect(queuedSendsOf(Network.instance)).toBe(1);
+  });
+
+  it('hands the next test nothing queued by the one before it, to be heard back as its own', () => {
+    expect(queuedSendsOf(Network.instance)).toBe(0);
   });
 
   it('leaves the page where it is when a spec clicks a link, as saving a file does', () => {

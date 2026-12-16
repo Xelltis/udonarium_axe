@@ -125,7 +125,7 @@ export class MinigameRound<Dice extends readonly number[], Bet extends MinigameB
   call(randomBytes: (count: number) => Uint8Array = cryptoBytes): MinigameRoundRefusal | null {
     const table = this.calledTable();
     if (typeof table === 'string') return table;
-    table.show(throwFaces(this.dieCount, randomBytes) as unknown as Dice, Date.now());
+    table.show(throwFaces<Dice>(this.dieCount, randomBytes), Date.now());
     return null;
   }
 

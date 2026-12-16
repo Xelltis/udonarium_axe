@@ -16,7 +16,11 @@ export function parseMoveRangeElementNames(names: string): string[] {
   return parseItemNames(names);
 }
 
-function amountOf(element: DataElement): number | null {
+/**
+ * The number an item of a sheet holds: a resource by what it has now. Null for an item holding no
+ * number.
+ */
+export function sheetAmountOf(element: DataElement): number | null {
   const raw = element.isNumberResource ? element.currentValue : element.value;
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
   const text = `${raw}`.trim();
@@ -35,7 +39,7 @@ export function sheetNumberOf(character: GameCharacter, names: string): number |
   if (!root) return null;
   for (const name of parseMoveRangeElementNames(names)) {
     const element = findReferencedElement(root, name);
-    const amount = element ? amountOf(element) : null;
+    const amount = element ? sheetAmountOf(element) : null;
     if (amount !== null) return amount;
   }
   return null;
@@ -79,7 +83,7 @@ export function exactMoveCellsOf(
   for (const name of parseMoveRangeElementNames(names)) {
     const element = findReferencedElement(root, name);
     if (!element) continue;
-    const amount = amountOf(element);
+    const amount = sheetAmountOf(element);
     // A field that holds a dash where a number was meant is not an answer, so the next name
     // the table was given is asked instead of the whole question being given up on.
     if (amount === null) continue;

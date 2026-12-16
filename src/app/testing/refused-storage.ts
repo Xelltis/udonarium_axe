@@ -29,3 +29,11 @@ export function refuseLocalStorage(): void {
 export function refuseLocalStorageOutright(): void {
   vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(refuse);
 }
+
+/**
+ * Hands the page a session storage that refuses every read and write, as a browser set to block site
+ * data does. Undone by `vi.restoreAllMocks()`.
+ */
+export function refuseSessionStorage(): void {
+  vi.spyOn(globalThis, 'sessionStorage', 'get').mockReturnValue(REFUSING_STORAGE);
+}

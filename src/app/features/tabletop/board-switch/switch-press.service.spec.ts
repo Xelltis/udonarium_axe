@@ -4,41 +4,67 @@ import { BattleLaunchLoaderService } from '@axe/application/battle/battle-launch
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { RollAnswerService } from '@axe/application/dice/roll-answer.service';
 import { NamedCueService } from '@axe/application/media/named-cue.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { BoardSceneService } from '@axe/application/tabletop/board-scene.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Network } from '@axe/core/network/network';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { markForChanged } from '@axe/core/sync/object-event-extension';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Alarm } from '@axe/domain/alarm/alarm';
+import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { DataElement } from '@axe/domain/data/data-element';
+import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { forgetWithheldTable, markSeatWithheld } from '@axe/domain/peer/withheld-table';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import {
   defaultSwitchDefinition,
+  newSwitchAction,
   SwitchAction,
+  SwitchCopyPlace,
   SwitchDefinition,
   SwitchDoorMove,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { SwitchOtherMove } from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import { SwitchTimer } from '@axe/domain/tabletop/board-switch/switch-nested-action';
+import { SwitchRequirement, SwitchTest } from '@axe/domain/tabletop/board-switch/switch-requirement';
+import { MAX_SWITCH_TIMERS } from '@axe/domain/tabletop/board-switch/switch-timer';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
+import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
+import { TextNote } from '@axe/domain/tabletop/text-note';
+import { SwitchChoiceService } from '@axe/features/tabletop/board-switch/switch-choice.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SWITCH_COOLDOWN_MS, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
+import { SwitchRoomActionsService } from '@axe/features/tabletop/board-switch/switch-room-actions.service';
+import {
+  SwitchTableActionsService,
+  SwitchTablePress,
+} from '@axe/features/tabletop/board-switch/switch-table-actions.service';
+import { SwitchTimerService } from '@axe/features/tabletop/board-switch/switch-timer.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import type { MockInstance } from 'vitest';
 
@@ -78,7 +104,7 @@ describe('SwitchPressService', () => {
     return hero;
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     PeerCursor.createMyCursor().role = PeerRole.Player;
     table = new GameTable();
@@ -88,6 +114,7 @@ describe('SwitchPressService', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     presses = TestBed.inject(SwitchPressService);
+    await presses.fetchRunAhead();
     macro = TestBed.inject(CharacterMacroService);
     said = [];
     vi.spyOn(macro, 'currentTab').mockReturnValue(tab);
@@ -109,6 +136,7 @@ describe('SwitchPressService', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    ImageStorage.instance.delete('lit-map');
     PeerCursor.myCursor = null!;
   });
 
@@ -131,6 +159,16 @@ describe('SwitchPressService', () => {
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(said).toEqual(['self:one', 'sound:bell', 'self:two']);
+    await expect(pressing).resolves.toBe('pressed');
+  });
+
+  it('starts what the switch does as it is pressed, once the code for it has been fetched', async () => {
+    await presses.fetchRunAhead();
+    const lever = switchWith({ actions: [say('one')] });
+
+    const pressing = presses.press(lever);
+
+    expect(said).toEqual(['self:one']);
     await expect(pressing).resolves.toBe('pressed');
   });
 
@@ -172,6 +210,23 @@ describe('SwitchPressService', () => {
     await presses.press(switchWith({ speaker: 'host', label: 'lever', actions: [say('creak')] }));
 
     expect(said).toEqual(['named 宝箱:creak', 'named lever:creak']);
+  });
+
+  it('speaks under a mark alone for what keeps its name from some seat, and under a note by its title', async () => {
+    const villain = GameCharacter.create('黒幕', 1, '');
+    villain.location = { name: 'table', x: GRID, y: GRID } as never;
+    villain.hideName = true;
+    const whisper = switchWith({ speaker: 'host', label: 'lever', actions: [say('ふふふ')] });
+    villain.appendChild(whisper);
+    const note = TextNote.create('立て札', '北へ');
+    note.location = { name: 'table', x: GRID, y: GRID } as never;
+    const sign = switchWith({ speaker: 'host', actions: [say('読んだ')] });
+    note.appendChild(sign);
+
+    await presses.press(whisper);
+    await presses.press(sign);
+
+    expect(said).toEqual(['named ？？？:ふふふ', 'named 立て札:読んだ']);
   });
 
   it('writes a system line in the tab where it speaks as the room', async () => {
@@ -300,6 +355,250 @@ describe('SwitchPressService', () => {
     });
   });
 
+  describe('going on and off by turns', () => {
+    const lever = (change: Partial<SwitchDefinition> = {}) =>
+      switchWith({ flow: 'toggle', actions: [say('on')], offActions: [say('off')], ...change });
+
+    it('does what it does as it goes on, then as it goes off, turning over before it does anything', async () => {
+      vi.useFakeTimers();
+      const held = lever();
+
+      const pressing = presses.press(held);
+      expect(held.isOn).toBe(true);
+      await pressing;
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(held);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(held);
+
+      expect(said).toEqual(['self:on', 'self:off', 'self:on']);
+      expect(held.isOn).toBe(true);
+    });
+
+    it('counts going on and then off as one press, written down as it goes off', async () => {
+      vi.useFakeTimers();
+      const held = lever({ repeat: 'once' });
+
+      expect(await presses.press(held)).toBe('pressed');
+      expect(held.spent).toBe(false);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      expect(await presses.press(held)).toBe('pressed');
+      expect(held.spent).toBe(true);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+
+      expect(await presses.press(held)).toBe('spent');
+      expect(said).toEqual(['self:on', 'self:off']);
+    });
+
+    it('turns over for the master trying it out, without counting it', async () => {
+      vi.useFakeTimers();
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const held = lever({ repeat: 'once' });
+
+      await presses.press(held, { trial: true });
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(held, { trial: true });
+
+      expect(said).toEqual(['self:on', 'self:off']);
+      expect([held.isOn, held.spent]).toEqual([false, false]);
+    });
+  });
+
+  describe('what it asks of the room and of the presser', () => {
+    const flagAtLeast = (name: string, value: number): SwitchRequirement => ({
+      kind: 'flag',
+      name,
+      compare: 'ge',
+      value,
+      extra: {},
+    });
+    const keys = (value: number, consume: number): SwitchRequirement => ({
+      kind: 'sheet',
+      name: '鍵',
+      compare: 'ge',
+      value,
+      consume,
+      extra: {},
+    });
+
+    function keyring(hero: GameCharacter, count: number): DataElement {
+      const held = DataElement.create('鍵', count, {});
+      hero.detailDataElement!.appendChild(held);
+      return held;
+    }
+
+    it('adds to, takes from and sets a flag of the room, making it the first time it is changed', async () => {
+      vi.useFakeTimers();
+      const flags = TestBed.inject(SwitchFlagService);
+      const flag = (move: 'add' | 'subtract' | 'set', value: number): SwitchAction =>
+        ({ kind: 'flag', name: 'レバー', move, value, delayMs: 0, extra: {} }) as SwitchAction;
+      const add = switchWith({ actions: [flag('add', 2)] });
+      const take = switchWith({ actions: [flag('subtract', 5)] });
+      const set = switchWith({ actions: [flag('set', 9)] });
+
+      expect(flags.flags()).toEqual([]);
+      await presses.press(add);
+      expect(flags.valueOf('レバー')).toBe(2);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(add);
+      await presses.press(take);
+      expect(flags.valueOf('レバー')).toBe(-1);
+      await presses.press(set);
+
+      expect(flags.valueOf('レバー')).toBe(9);
+      expect(flags.flags()).toHaveLength(1);
+    });
+
+    it('opens only once the flag reaches what it asks for, the master held to it too', async () => {
+      vi.useFakeTimers();
+      const flags = TestBed.inject(SwitchFlagService);
+      const door = switchWith({ requires: [flagAtLeast('レバー', 3)], actions: [say('open')] });
+
+      expect(await presses.press(door)).toBe('unmet');
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      expect(await presses.press(door)).toBe('unmet');
+      flags.change('レバー', 'set', 3);
+
+      expect(await presses.press(door)).toBe('pressed');
+      expect(said).toEqual(['self:open']);
+    });
+
+    it('takes a key from the presser’s piece as the lock opens, and turns away a piece with none', async () => {
+      vi.useFakeTimers();
+      const chest = switchWith({ requires: [keys(1, 1)], actions: [say('opened')] });
+      const hero = speakAs(0, 0);
+      const ring = keyring(hero, 2);
+
+      expect(await presses.press(chest)).toBe('pressed');
+      expect(Number(ring.value)).toBe(1);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      expect(await presses.press(chest)).toBe('pressed');
+      expect(Number(ring.value)).toBe(0);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+
+      expect(await presses.press(chest)).toBe('unmet');
+      expect(Number(ring.value)).toBe(0);
+      expect(said).toEqual(['勇者:opened', '勇者:opened']);
+    });
+
+    it('asks for a piece where it asks something of the sheet, and takes nothing on the master’s trial', async () => {
+      const chest = switchWith({ requires: [keys(1, 1)], actions: [say('opened')] });
+
+      expect(await presses.press(chest)).toBe('noPiece');
+
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const ring = keyring(speakAs(0, 0), 1);
+      expect(await presses.press(chest, { trial: true })).toBe('pressed');
+      expect(Number(ring.value)).toBe(1);
+    });
+
+    it('tells a press turned away for what it asks in the master’s words, where written, and the usual ones otherwise', () => {
+      const own = switchWith({ refusal: ' 鍵がかかっている ', requires: [keys(1, 1)] });
+      const plain = switchWith({ requires: [keys(1, 1)] });
+      const t = (key: string) => presses.refusalWords(key as never, plain);
+
+      expect(presses.refusalWords('unmet', own)).toBe('鍵がかかっている');
+      expect(presses.refusalWords('unmet', plain)).toBe(t('unmet'));
+      expect(presses.refusalWords('unmet', null)).toBe(t('unmet'));
+      expect(presses.refusalWords('spent', own)).toBe(t('spent'));
+      expect(t('unmet')).not.toBe(t('spent'));
+    });
+
+    it('turns away a switch stopped from working, until it is let work again', async () => {
+      const held = switchWith({ actions: [say('creak')] });
+      held.disabled = true;
+
+      expect(await presses.press(held)).toBe('disabled');
+      held.disabled = false;
+      expect(await presses.press(held)).toBe('pressed');
+    });
+  });
+
+  describe('setting other switches going', () => {
+    function other(target: BoardSwitch, move: SwitchOtherMove, delayMs = 0): SwitchAction {
+      const host = target.parent!;
+      return {
+        kind: 'switch',
+        target: { identifier: host.identifier, name: '', face: target.face },
+        move,
+        delayMs,
+        extra: {},
+      } as SwitchAction;
+    }
+
+    it('presses another switch as the presser, without asking where they stand, but held to its count', async () => {
+      vi.useFakeTimers();
+      speakAs(0, 0);
+      const door = chestAt(9, 9, { range: 1, repeat: 'once', actions: [say('door opens')] });
+      const lever = chestAt(0, 1, { actions: [other(door, 'press')] });
+
+      await presses.press(lever);
+      expect(said).toEqual(['勇者:door opens']);
+      expect(door.spent).toBe(true);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      await presses.press(lever);
+
+      expect(said).toEqual(['勇者:door opens']);
+    });
+
+    it('stops another switch working, lets it work again, and forgets its presses', async () => {
+      const door = chestAt(5, 5, { repeat: 'once', actions: [say('door')] });
+      door.spent = true;
+      door.on = true;
+      const stop = chestAt(1, 1, { actions: [other(door, 'disable')] });
+      const start = chestAt(2, 1, { actions: [other(door, 'enable')] });
+      const reset = chestAt(3, 1, { actions: [other(door, 'reset')] });
+
+      await presses.press(stop);
+      expect(door.isDisabled).toBe(true);
+      await presses.press(start);
+      expect(door.isDisabled).toBe(false);
+      await presses.press(reset);
+
+      expect([door.spent, door.isOn]).toEqual([false, false]);
+    });
+
+    it('leaves a switch stopped from working alone, and passes over one nothing answers to', async () => {
+      const door = chestAt(5, 5, { actions: [say('door')] });
+      door.disabled = true;
+      const lever = chestAt(1, 1, {
+        actions: [
+          other(door, 'press'),
+          {
+            kind: 'switch',
+            target: { identifier: 'gone', name: '無い', face: '' },
+            move: 'press',
+            delayMs: 0,
+            extra: {},
+          },
+          say('lever'),
+        ] as SwitchAction[],
+      });
+
+      expect(await presses.press(lever)).toBe('pressed');
+      expect(said).toEqual(['self:lever']);
+    });
+
+    it('stops where two switches press each other, and goes five deep at most past the one pressed', async () => {
+      const ping = chestAt(1, 1, { actions: [say('ping')] });
+      const pong = chestAt(2, 1, { actions: [say('pong'), other(ping, 'press')] });
+      ping.write({ ...ping.def, actions: [say('ping'), other(pong, 'press')] });
+
+      await presses.press(ping);
+      expect(said).toEqual(['self:ping', 'self:pong']);
+
+      said.length = 0;
+      const links = Array.from({ length: 8 }, (_, index) => chestAt(index, 6, { actions: [say(`link${index}`)] }));
+      links.forEach((link, index) => {
+        if (index + 1 < links.length)
+          link.write({ ...link.def, actions: [say(`link${index}`), other(links[index + 1], 'press')] });
+      });
+      await presses.press(links[0]);
+
+      expect(said).toEqual(['self:link0', 'self:link1', 'self:link2', 'self:link3', 'self:link4', 'self:link5']);
+    });
+  });
+
   describe('where it has to be pressed from', () => {
     it('lets a piece standing within reach press it, and turns one farther off away', async () => {
       vi.useFakeTimers();
@@ -311,6 +610,23 @@ describe('SwitchPressService', () => {
       speakAs(8, 5);
       await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
       expect(await presses.press(chest)).toBe('tooFar');
+    });
+
+    it('measures the reach from the piece named as pressing it, not the chat’s, speaks as it and counts its press', async () => {
+      vi.useFakeTimers();
+      const chest = chestAt(5, 5, { range: 1, repeat: 'oncePerPiece', actions: [say('opened')] });
+      const speaker = speakAs(9, 9);
+      const walker = GameCharacter.create('歩き手', 1, '');
+      walker.location = { name: 'table', x: 5 * GRID, y: 4 * GRID } as never;
+
+      expect(await presses.press(chest)).toBe('tooFar');
+      expect(await presses.press(chest, { presser: walker })).toBe('pressed');
+      expect(said).toEqual(['歩き手:opened']);
+
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      expect(await presses.press(chest, { presser: walker })).toBe('spent');
+      speaker.location = { name: 'table', x: 5 * GRID, y: 6 * GRID } as never;
+      expect(await presses.press(chest)).toBe('pressed');
     });
 
     it('turns away somebody with no piece on the table, but not the master', async () => {
@@ -333,6 +649,28 @@ describe('SwitchPressService', () => {
     });
   });
 
+  describe('set off by a piece coming near', () => {
+    it('asks neither how near the piece stands nor whether the switch is seen, but still what it asks for', async () => {
+      vi.useFakeTimers();
+      const grid = cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
+      vi.spyOn(TestBed.inject(VisionService), 'overlayVision').mockReturnValue({
+        visible: new CellBits(cellCount(grid)),
+      } as never);
+      const walker = GameCharacter.create('歩き手', 1, '');
+      walker.location = { name: 'table', x: 9 * GRID, y: 9 * GRID } as never;
+      const chest = chestAt(5, 5, { range: 1, needsSight: true, actions: [say('opened')] });
+      const locked = chestAt(6, 6, {
+        requires: [{ kind: 'flag', name: '鍵', compare: 'ge', value: 1, extra: {} }],
+        actions: [say('unlocked')],
+      });
+
+      expect(await presses.press(chest, { presser: walker })).toBe('tooFar');
+      expect(await presses.press(chest, { presser: walker, approach: true })).toBe('pressed');
+      expect(await presses.press(locked, { presser: walker, approach: true })).toBe('unmet');
+      expect(said).toEqual(['歩き手:opened']);
+    });
+  });
+
   describe('what it does to the table', () => {
     it('brings back what the master put out of sight, and puts out of sight what it names', async () => {
       const concealment = TestBed.inject(ConcealmentService);
@@ -345,7 +683,15 @@ describe('SwitchPressService', () => {
       await presses.press(
         switchWith({
           actions: [
-            { kind: 'reveal', target: { identifier: door.identifier, name: '隠し扉' }, delayMs: 0, extra: {} },
+            {
+              kind: 'reveal',
+              target: { identifier: door.identifier, name: '隠し扉' },
+              copy: false,
+              count: 1,
+              place: 'origin',
+              delayMs: 0,
+              extra: {},
+            },
             { kind: 'conceal', target: { identifier: 'elsewhere', name: 'ゴブリン' }, delayMs: 0, extra: {} },
           ],
         })
@@ -366,7 +712,15 @@ describe('SwitchPressService', () => {
       await presses.press(
         switchWith({
           actions: [
-            { kind: 'reveal', target: { identifier: map.identifier, name: '隠し部屋' }, delayMs: 0, extra: {} },
+            {
+              kind: 'reveal',
+              target: { identifier: map.identifier, name: '隠し部屋' },
+              copy: false,
+              count: 1,
+              place: 'origin',
+              delayMs: 0,
+              extra: {},
+            },
           ],
         })
       );
@@ -519,7 +873,7 @@ describe('SwitchPressService', () => {
       await presses.press(
         switchWith({
           actions: [
-            { kind: 'reveal', target: ref, delayMs: 0, extra: {} },
+            { kind: 'reveal', target: ref, copy: false, count: 1, place: 'origin', delayMs: 0, extra: {} },
             { kind: 'door', target: ref, move: 'open', delayMs: 0, extra: {} },
           ],
         })
@@ -695,6 +1049,223 @@ describe('SwitchPressService', () => {
       expect(Math.abs(called.location.x / GRID - 1)).toBeLessThanOrEqual(1);
       expect(Math.abs(called.location.y / GRID - 1)).toBeLessThanOrEqual(1);
     });
+
+    it('puts the copies the same press called up in the turn order, and no other piece of the name', async () => {
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      goblin.location = { name: 'graveyard', x: 0, y: 0 } as never;
+      goblin.noTurn = true;
+      vi.spyOn(goblin, 'clone').mockImplementation(() => {
+        const copy = GameCharacter.create(goblin.name, goblin.size, '');
+        copy.noTurn = goblin.noTurn;
+        return copy;
+      });
+      const waiting = GameCharacter.create('ゴブリン', 1, '');
+      waiting.location = { name: 'table', x: 0, y: 0 } as never;
+      waiting.noTurn = true;
+
+      await presses.press(
+        chestAt(5, 5, {
+          actions: [
+            {
+              kind: 'spawn',
+              target: { identifier: goblin.identifier, name: 'ゴブリン' },
+              count: 3,
+              place: 'host',
+              delayMs: 0,
+              extra: {},
+            },
+            { ...newSwitchAction('turn'), who: 'made' },
+          ],
+        })
+      );
+
+      const called = onTable('ゴブリン').filter((piece) => piece !== waiting);
+      expect(called.map((piece) => piece.noTurn)).toEqual([false, false, false]);
+      expect(waiting.noTurn).toBe(true);
+      expect(goblin.noTurn).toBe(true);
+    });
+  });
+
+  describe('showing copies of what is out of sight', () => {
+    let concealment: ConcealmentService;
+
+    beforeEach(() => {
+      concealment = TestBed.inject(ConcealmentService);
+    });
+
+    afterEach(() => {
+      forgetWithheldTable();
+    });
+
+    function showCopies(
+      thing: { identifier: string; name: string },
+      count: number,
+      place: SwitchCopyPlace
+    ): SwitchAction {
+      const target = { identifier: thing.identifier, name: thing.name };
+      return { kind: 'reveal', target, copy: true, count, place, delayMs: 0, extra: {} };
+    }
+
+    /**
+     * Has a thing copied as writing it out and reading it back copies it, where it is and the
+     * switches under it and all, since a saved thing cannot be read back in this test runner.
+     */
+    function copiedAsSaved<T extends GameCharacter | Card | Terrain>(thing: T, make: () => T): T[] {
+      const made: T[] = [];
+      vi.spyOn(thing as TabletopObject, 'clone').mockImplementation(() => {
+        const copy = make();
+        copy.location = { ...thing.location };
+        for (const child of thing.children) if (child instanceof BoardSwitch) copy.appendChild(switchWith({}));
+        made.push(copy);
+        return copy;
+      });
+      return made;
+    }
+
+    function hiddenGoblinAt(col: number, row: number): GameCharacter {
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      goblin.location = { name: 'table', x: col * GRID, y: row * GRID } as never;
+      goblin.appendChild(switchWith({ actions: [say('ギャア')] }));
+      concealment.conceal(goblin);
+      return goblin;
+    }
+
+    function cellsOf(things: readonly { location: { x: number; y: number } }[]): string[] {
+      return things.map((thing) => `${thing.location.x / GRID},${thing.location.y / GRID}`);
+    }
+
+    it('sets out a copy of a hidden piece each press where it stood, on free ground, the piece staying hidden', async () => {
+      vi.useFakeTimers();
+      const goblin = hiddenGoblinAt(3, 3);
+      const made = copiedAsSaved(goblin, () => GameCharacter.create('ゴブリン', 1, ''));
+      const lever = switchWith({ actions: [showCopies(goblin, 1, 'origin')] });
+
+      for (let press = 0; press < 3; press++) {
+        expect(await presses.press(lever)).toBe('pressed');
+        await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      }
+
+      expect(made.map((copy) => copy.location.name)).toEqual(['table', 'table', 'table']);
+      expect(cellsOf(made)[0]).toBe('3,3');
+      expect(new Set(cellsOf(made)).size).toBe(3);
+      expect(made.every((copy) => !copy.children.some((child) => child instanceof BoardSwitch))).toBe(true);
+      expect(goblin.location.name).toBe(CONCEALED_LOCATION);
+      expect(concealment.concealed()).toEqual([goblin]);
+    });
+
+    it('lays a copy of a hidden card each press just where it lay, one on another', async () => {
+      vi.useFakeTimers();
+      const card = Card.create('宝の地図', 'front', 'back');
+      card.location = { name: 'table', x: 120, y: 80 } as never;
+      concealment.conceal(card);
+      const made = copiedAsSaved(card, () => Card.create('宝の地図', 'front', 'back'));
+      const lever = switchWith({ actions: [showCopies(card, 1, 'origin')] });
+
+      for (let press = 0; press < 2; press++) {
+        expect(await presses.press(lever)).toBe('pressed');
+        await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      }
+
+      expect(made.map((copy) => copy.location)).toEqual([
+        { name: 'table', x: 120, y: 80 },
+        { name: 'table', x: 120, y: 80 },
+      ]);
+      expect(card.location.name).toBe(CONCEALED_LOCATION);
+    });
+
+    it('sets copies of a hidden block on the table a cell apiece round the switch, the block staying put away', async () => {
+      const block = Terrain.create('岩', 1, 1, 1, '', '');
+      block.location = { name: 'table', x: 9 * GRID, y: 9 * GRID } as never;
+      table.appendChild(block);
+      concealment.conceal(block);
+      const made = copiedAsSaved(block, () => Terrain.create('岩', 1, 1, 1, '', ''));
+
+      await presses.press(chestAt(3, 3, { actions: [showCopies(block, 3, 'host')] }));
+
+      expect(made.map((copy) => copy.parent)).toEqual([table, table, table]);
+      expect(cellsOf(made)[0]).toBe('3,3');
+      expect(new Set(cellsOf(made)).size).toBe(3);
+      for (const [col, row] of cellsOf(made).map((cell) => cell.split(',').map(Number))) {
+        expect(Math.max(Math.abs(col - 3), Math.abs(row - 3))).toBe(col === 3 && row === 3 ? 0 : 1);
+      }
+      expect(block.parent).toBeInstanceOf(BoardStash);
+    });
+
+    it('sets copies of a hidden piece round the presser’s piece, and puts them in the turn order', async () => {
+      const goblin = hiddenGoblinAt(9, 9);
+      goblin.noTurn = true;
+      const made = copiedAsSaved(goblin, () => {
+        const copy = GameCharacter.create('ゴブリン', 1, '');
+        copy.noTurn = true;
+        return copy;
+      });
+      speakAs(2, 2);
+
+      await presses.press(
+        switchWith({ actions: [showCopies(goblin, 2, 'presser'), { ...newSwitchAction('turn'), who: 'made' }] })
+      );
+
+      expect(made).toHaveLength(2);
+      for (const [col, row] of cellsOf(made).map((cell) => cell.split(',').map(Number))) {
+        expect(Math.max(Math.abs(col - 2), Math.abs(row - 2))).toBe(1);
+      }
+      expect(made.map((copy) => copy.noTurn)).toEqual([false, false]);
+      expect(goblin.noTurn).toBe(true);
+    });
+
+    describe('for a seat a room server hands only the shell of it', () => {
+      /** The piece as a room server hands its shell: where it is kept, and nothing of what it is. */
+      function heldAsShell(piece: GameCharacter): void {
+        piece.apply({
+          aliasName: piece.aliasName,
+          identifier: piece.identifier,
+          majorVersion: piece.majorVersion + 1,
+          minorVersion: 0.5,
+          syncData: { value: '', attributes: { location: { name: CONCEALED_LOCATION, x: 0, y: 0 } } },
+        });
+      }
+
+      it('brings it back, copies the whole of it once it comes, and puts it away again', async () => {
+        const goblin = GameCharacter.create('ゴブリン', 1, '');
+        goblin.location = { name: 'table', x: 4 * GRID, y: 6 * GRID } as never;
+        const whole = goblin.toContext();
+        concealment.conceal(goblin);
+        markSeatWithheld(true, 'room');
+        heldAsShell(goblin);
+        const made = copiedAsSaved(goblin, () => GameCharacter.create('ゴブリン', 1, ''));
+
+        const pressing = presses.press(switchWith({ actions: [showCopies(goblin, 1, 'origin')] }));
+        await vi.waitFor(() => expect(goblin.location.name).toBe('table'));
+        expect(made).toEqual([]);
+        goblin.apply({ ...whole, majorVersion: goblin.majorVersion + 1 });
+        markForChanged(goblin, 'the-server');
+        await pressing;
+
+        expect(made.map((copy) => copy.location)).toEqual([{ name: 'table', x: 4 * GRID, y: 6 * GRID }]);
+        expect(goblin.location.name).toBe(CONCEALED_LOCATION);
+      });
+
+      it('sets out nothing where the whole of it does not come in time, puts it away again and tells the master alone', async () => {
+        vi.useFakeTimers();
+        const secret = vi
+          .spyOn(TestBed.inject(ChatMessageService), 'sendSecretSystemMessageToTab')
+          .mockReturnValue(null!);
+        const goblin = hiddenGoblinAt(4, 6);
+        markSeatWithheld(true, 'room');
+        heldAsShell(goblin);
+        const made = copiedAsSaved(goblin, () => GameCharacter.create('ゴブリン', 1, ''));
+
+        const pressing = presses.press(chestAt(1, 1, { actions: [showCopies(goblin, 1, 'origin')] }));
+        await vi.advanceTimersByTimeAsync(4900);
+        expect(goblin.location.name).toBe('table');
+        await vi.advanceTimersByTimeAsync(200);
+        await pressing;
+
+        expect(made).toEqual([]);
+        expect(goblin.location.name).toBe(CONCEALED_LOCATION);
+        expect(secret).toHaveBeenCalledWith(tab, expect.stringContaining('宝箱'), undefined);
+      });
+    });
   });
 
   describe('turning the table', () => {
@@ -740,6 +1311,8 @@ describe('SwitchPressService', () => {
               image: { identifier: '', name: '' },
               bgm: { identifier: '', name: '' },
               bgmStop: true,
+              bgs: [],
+              bgsStop: false,
               delayMs: 0,
               extra: {},
             },
@@ -825,6 +1398,8 @@ describe('SwitchPressService', () => {
               image: { identifier: 'from-another-room', name: '明るい部屋' },
               bgm: { identifier: 'bgm-1', name: 'battle.mp3' },
               bgmStop: true,
+              bgs: [],
+              bgsStop: false,
               delayMs: 0,
               extra: {},
             },
@@ -837,6 +1412,175 @@ describe('SwitchPressService', () => {
       expect(table.imageIdentifier).toBe(picture.identifier);
       expect(stop).toHaveBeenCalled();
       expect(play).toHaveBeenCalledWith('bgm-1', true);
+    });
+
+    it('puts on the ambient sounds it names, found by their names, stopping the others where it says so', async () => {
+      const audios = TestBed.inject(AudioStorage);
+      const rain = { identifier: 'rain-1', name: 'rain.mp3' };
+      const fire = { identifier: 'fire-1', name: 'fire.mp3' };
+      vi.spyOn(audios, 'get').mockImplementation(
+        (identifier: string) => ([rain, fire].find((file) => file.identifier === identifier) ?? null) as never
+      );
+      vi.spyOn(audios, 'audios', 'get').mockReturnValue([rain, fire] as never);
+      const putOn = vi.spyOn(BackgroundSound, 'putOn').mockImplementation(() => {});
+      const setting = (bgs: { identifier: string; name: string }[], bgsStop: boolean) => ({
+        kind: 'tableSetting' as const,
+        darkness: 'keep' as const,
+        fog: 'keep' as const,
+        image: { identifier: '', name: '' },
+        bgm: { identifier: '', name: '' },
+        bgmStop: false,
+        bgs,
+        bgsStop,
+        delayMs: 0,
+        extra: {},
+      });
+
+      await presses.press(
+        switchWith({
+          actions: [
+            setting(
+              [
+                { identifier: 'rain-1', name: '' },
+                { identifier: 'from-another-room', name: 'fire.mp3' },
+                { identifier: 'gone', name: 'nothing.mp3' },
+              ],
+              true
+            ),
+          ],
+        })
+      );
+      expect(putOn).toHaveBeenLastCalledWith(['rain-1', 'fire-1'], true);
+
+      await presses.press(switchWith({ actions: [setting([{ identifier: 'fire-1', name: 'fire.mp3' }], false)] }));
+      expect(putOn).toHaveBeenLastCalledWith(['fire-1'], false);
+    });
+  });
+
+  describe('what works on the room as a whole', () => {
+    it("moves the story's clock as the switch says", async () => {
+      const setClock = vi.spyOn(TestBed.inject(SwitchRoomActionsService), 'setClock').mockImplementation(() => {});
+      const clock = {
+        kind: 'clock' as const,
+        move: 'advance' as const,
+        steps: 2,
+        period: 0,
+        minutes: 0,
+        delayMs: 0,
+        extra: {},
+      };
+
+      expect(await presses.press(switchWith({ actions: [clock] }))).toBe('pressed');
+
+      expect(setClock).toHaveBeenCalledWith(clock);
+    });
+
+    it("changes the turn order as the switch says, knowing the presser's piece and that nothing was called up", async () => {
+      const turn = vi.spyOn(TestBed.inject(SwitchRoomActionsService), 'turn').mockResolvedValue();
+      const hero = speakAs(1, 1);
+      const round = { ...newSwitchAction('turn'), move: 'round' as const };
+
+      expect(await presses.press(switchWith({ actions: [round] }))).toBe('pressed');
+
+      expect(turn).toHaveBeenCalledWith(round, hero, []);
+    });
+  });
+
+  describe('countdowns', () => {
+    const timer = (fields: Partial<SwitchTimer> = {}): SwitchTimer => ({
+      ...newSwitchAction('timer'),
+      actions: [say('崩れた')],
+      ...fields,
+    });
+
+    function countdownOf(target: BoardSwitch, fields: Partial<Alarm> = {}): Alarm {
+      return Object.assign(new Alarm(), {
+        alarmTitle: '宝箱',
+        switchIdentifier: target.identifier,
+        switchPath: 'actions:0',
+        switchPresser: '',
+        switchTrial: false,
+        ...fields,
+      });
+    }
+
+    it('starts one kept with where it stands, the piece that pressed and a trial, titled by the switch where it has none', async () => {
+      const start = vi.spyOn(TestBed.inject(SwitchTimerService), 'start').mockReturnValue(true);
+      const hero = speakAs(1, 1);
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const chest = chestAt(3, 3, { actions: [say('カチリ'), timer({ title: ' 天井 ' }), timer()] });
+
+      await presses.press(chest, { trial: true });
+
+      expect(start.mock.calls).toEqual([
+        [
+          timer({ title: ' 天井 ' }),
+          '天井',
+          { switchIdentifier: chest.identifier, path: 'actions:1', presser: hero.identifier, trial: true },
+        ],
+        [
+          timer(),
+          '宝箱',
+          { switchIdentifier: chest.identifier, path: 'actions:2', presser: hero.identifier, trial: true },
+        ],
+      ]);
+    });
+
+    it('tells the presser where the room already runs as many as it may, and goes on with the rest', async () => {
+      vi.spyOn(TestBed.inject(SwitchTimerService), 'start').mockReturnValue(false);
+      const told = vi.spyOn(TestBed.inject(SwitchNoticeService), 'showAtPointer');
+
+      await presses.press(switchWith({ actions: [timer(), say('after')] }));
+
+      expect(told).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(String(MAX_SWITCH_TIMERS)));
+      expect(said).toEqual(['self:after']);
+    });
+
+    it('stops those going under a title', async () => {
+      const stop = vi.spyOn(TestBed.inject(SwitchTimerService), 'stop').mockImplementation(() => {});
+
+      await presses.press(switchWith({ actions: [{ ...newSwitchAction('timerStop'), title: '天井' }] }));
+
+      expect(stop).toHaveBeenCalledExactlyOnceWith('天井');
+    });
+
+    it('does what one holds once it runs out as the piece that pressed it, taking away what the switch sits on last', async () => {
+      const hero = speakAs(1, 1);
+      const chest = chestAt(3, 3, {
+        actions: [timer({ actions: [{ ...newSwitchAction('removeSelf') }, say('崩れた')] })],
+      });
+      const block = chest.parent as Terrain;
+      TestBed.inject(ChatSpeakerService).set('');
+
+      await presses.runOut(countdownOf(chest, { switchPresser: hero.identifier }));
+
+      expect(said).toEqual(['勇者:崩れた']);
+      expect(ObjectStore.instance.get(block.identifier)).toBeFalsy();
+    });
+
+    it('leaves what the switch sits on standing where the master was trying it out, and speaks for nobody gone', async () => {
+      const chest = chestAt(3, 3, {
+        actions: [timer({ actions: [{ ...newSwitchAction('removeSelf') }, say('崩れた')] })],
+      });
+      const block = chest.parent as Terrain;
+
+      await presses.runOut(countdownOf(chest, { switchTrial: true, switchPresser: 'gone-piece' }));
+
+      expect(said).toEqual(['self:崩れた']);
+      expect(ObjectStore.instance.get(block.identifier)).toBe(block);
+    });
+
+    it('does nothing where the switch is gone, or no longer holds that countdown where it stood', async () => {
+      const chest = chestAt(3, 3, { actions: [timer()] });
+
+      await presses.runOut(countdownOf(chest, { switchIdentifier: 'gone-switch' }));
+      await presses.runOut(countdownOf(chest, { switchIdentifier: chest.parent!.identifier }));
+      await presses.runOut(countdownOf(chest, { switchPath: 'actions:1' }));
+      await presses.runOut(countdownOf(chest, { alarmTitle: '別の題' }));
+      chest.write({ ...chest.def, actions: [say('入れ替えた')] });
+      await presses.runOut(countdownOf(chest));
+
+      expect(said).toEqual([]);
     });
   });
 
@@ -869,6 +1613,274 @@ describe('SwitchPressService', () => {
       );
 
       expect(secret).toHaveBeenCalledWith(tab, 'the wire is crossed', undefined);
+    });
+  });
+
+  describe('going one of several ways', () => {
+    function branch(test: SwitchTest): SwitchAction {
+      return { kind: 'branch', test, then: [say('then')], otherwise: [say('otherwise')], delayMs: 0, extra: {} };
+    }
+
+    function rollsTo(outcome: string): MockInstance {
+      vi.spyOn(macro, 'gameSystemFor').mockResolvedValue({ COMMAND_PATTERN: /^S?\d+D\d+/i } as never);
+      return vi.spyOn(TestBed.inject(RollAnswerService), 'sendAndHear').mockImplementation(async (send) => {
+        await send();
+        return { rollDetail: { system: 'DiceBot', faces: [], outcome } } as unknown as ChatMessage;
+      });
+    }
+
+    it('goes the way a flag of the room stands', async () => {
+      vi.useFakeTimers();
+      const lever = switchWith({
+        actions: [branch({ kind: 'flag', name: 'レバー', compare: 'eq', value: 1, extra: {} })],
+      });
+
+      await presses.press(lever);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      TestBed.inject(SwitchFlagService).change('レバー', 'set', 1);
+      await presses.press(lever);
+
+      expect(said).toEqual(['self:otherwise', 'self:then']);
+    });
+
+    it('goes the other way where nobody presses as a piece whose sheet it could read', async () => {
+      await presses.press(
+        switchWith({ actions: [branch({ kind: 'sheet', name: '鍵', compare: 'ge', value: 0, extra: {} })] })
+      );
+
+      expect(said).toEqual(['self:otherwise']);
+    });
+
+    it("rolls as the presser's piece, kept back where it says so, and goes by what the dice bot calls the roll", async () => {
+      vi.useFakeTimers();
+      speakAs(0, 0);
+      const heard = rollsTo('success');
+      const roll = (secret: boolean): SwitchAction => branch({ kind: 'roll', formula: ' 2d6>=10 ', secret, extra: {} });
+
+      await presses.press(switchWith({ actions: [roll(false)] }));
+      heard.mockImplementation(async (send) => {
+        await send();
+        return { rollDetail: { system: 'DiceBot', faces: [], outcome: 'failure' } } as unknown as ChatMessage;
+      });
+      await presses.press(switchWith({ actions: [roll(true)] }));
+
+      expect(said).toEqual(['勇者:2d6>=10', '勇者:then', '勇者:S2d6>=10', '勇者:otherwise']);
+    });
+
+    it('takes a critical as a pass, and a roll nothing answers as a failure', async () => {
+      vi.useFakeTimers();
+      const heard = rollsTo('critical');
+      const pit = switchWith({ actions: [branch({ kind: 'roll', formula: '1d100<=5', secret: false, extra: {} })] });
+
+      await presses.press(pit);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      heard.mockResolvedValue(null);
+      await presses.press(pit);
+
+      expect(said).toEqual(['self:1d100<=5', 'self:then', 'self:otherwise']);
+    });
+
+    it('neither says nor waits on a line the dice bot does not roll, and goes the other way', async () => {
+      const heard = rollsTo('success');
+
+      await presses.press(
+        switchWith({ actions: [branch({ kind: 'roll', formula: '扉を開ける', secret: false, extra: {} })] })
+      );
+
+      expect(heard).not.toHaveBeenCalled();
+      expect(said).toEqual(['self:otherwise']);
+    });
+
+    it('draws a lot by its weight, tells the master alone which it was, and does what it holds', async () => {
+      const secret = vi
+        .spyOn(TestBed.inject(ChatMessageService), 'sendSecretSystemMessageToTab')
+        .mockReturnValue(null!);
+      const open = vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemMessageToTab').mockReturnValue(null!);
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const random = (announce: boolean): SwitchAction => ({
+        kind: 'random',
+        lots: [
+          { weight: 1, actions: [say('light')], extra: {} },
+          { weight: 3, actions: [say('heavy')], extra: {} },
+        ],
+        announce,
+        delayMs: 0,
+        extra: {},
+      });
+
+      await presses.press(switchWith({ label: '宝箱', actions: [random(false)] }));
+
+      expect(said).toEqual(['self:heavy']);
+      expect(secret).toHaveBeenCalledWith(tab, '宝箱：ランダムで2番目が選ばれた（2個のうち）');
+      expect(open).not.toHaveBeenCalled();
+
+      await presses.press(switchWith({ label: '宝箱', actions: [random(true)] }));
+
+      expect(open).toHaveBeenCalledWith(tab, '宝箱：ランダムで2番目が選ばれた（2個のうち）');
+      expect(secret).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks the presser, tells the room which they chose, and does what that button holds', async () => {
+      const open = vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemMessageToTab').mockReturnValue(null!);
+      const ask = vi.spyOn(TestBed.inject(SwitchChoiceService), 'ask').mockResolvedValue(1);
+      speakAs(0, 0);
+
+      await presses.press(
+        switchWith({
+          label: '宝箱',
+          actions: [
+            {
+              kind: 'choice',
+              prompt: ' 古びた宝箱がある。どうする？ ',
+              options: [
+                { label: '開ける', actions: [say('open')], extra: {} },
+                { label: ' ', actions: [say('look')], extra: {} },
+              ],
+              announce: true,
+              delayMs: 0,
+              extra: {},
+            },
+          ],
+        })
+      );
+
+      expect(ask).toHaveBeenCalledWith({
+        title: '宝箱',
+        prompt: '古びた宝箱がある。どうする？',
+        labels: ['開ける', '選択肢2'],
+      });
+      expect(open).toHaveBeenCalledWith(tab, '勇者は『選択肢2』を選んだ');
+      expect(said).toEqual(['勇者:look']);
+    });
+
+    it('keeps the choice from the room where the switch says so', async () => {
+      const open = vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemMessageToTab').mockReturnValue(null!);
+      vi.spyOn(TestBed.inject(SwitchChoiceService), 'ask').mockResolvedValue(0);
+
+      await presses.press(
+        switchWith({
+          actions: [
+            {
+              kind: 'choice',
+              prompt: '',
+              options: [
+                { label: '開ける', actions: [say('open')], extra: {} },
+                { label: 'やめる', actions: [], extra: {} },
+              ],
+              announce: false,
+              delayMs: 0,
+              extra: {},
+            },
+          ],
+        })
+      );
+
+      expect(open).not.toHaveBeenCalled();
+      expect(said).toEqual(['self:open']);
+    });
+
+    it('does nothing more where the box is closed, and is still going while it waits for a button', async () => {
+      vi.useFakeTimers();
+      const open = vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemMessageToTab').mockReturnValue(null!);
+      let close: (chosen: number | null) => void = () => undefined;
+      vi.spyOn(TestBed.inject(SwitchChoiceService), 'ask').mockImplementation(
+        () => new Promise((resolve) => (close = resolve))
+      );
+      const chest = switchWith({
+        actions: [
+          {
+            kind: 'choice',
+            prompt: '',
+            options: [
+              { label: '開ける', actions: [say('open')], extra: {} },
+              { label: 'やめる', actions: [], extra: {} },
+            ],
+            announce: true,
+            delayMs: 0,
+            extra: {},
+          },
+        ],
+      });
+
+      const pressing = presses.press(chest);
+      await vi.advanceTimersByTimeAsync(SWITCH_COOLDOWN_MS);
+      expect(await presses.press(chest)).toBe('busy');
+      close(null);
+
+      expect(await pressing).toBe('pressed');
+      expect(said).toEqual([]);
+      expect(open).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('what works on the table and its pieces', () => {
+    it("is handed the presser's piece, the cells under the switch, the table's cells and what to call them", async () => {
+      const onTable = TestBed.inject(SwitchTableActionsService);
+      const handed: [string, SwitchTablePress][] = [];
+      vi.spyOn(onTable, 'strike').mockImplementation(async (_action, press) => {
+        handed.push(['area', press]);
+      });
+      vi.spyOn(onTable, 'move').mockImplementation((_action, press) => handed.push(['move', press]));
+      vi.spyOn(onTable, 'deal').mockImplementation((_action, press) => handed.push(['deal', press]));
+      vi.spyOn(onTable, 'showHandout').mockImplementation((_action, press) => handed.push(['handout', press]));
+      vi.spyOn(onTable, 'focus').mockImplementation((_action, press) => handed.push(['focus', press]));
+      const hero = speakAs(3, 3);
+      const chest = chestAt(3, 4, {
+        gameType: 'SwordWorld2.5',
+        actions: [
+          {
+            kind: 'area',
+            centre: 'host',
+            radius: 1,
+            side: 'all',
+            line: ':HP-1',
+            sharedRoll: false,
+            delayMs: 0,
+            extra: {},
+          },
+          {
+            kind: 'move',
+            target: { identifier: '', name: '' },
+            place: 'keep',
+            col: 0,
+            row: 0,
+            dx: 0,
+            dy: 0,
+            lift: 0,
+            turn: 0,
+            delayMs: 0,
+            extra: {},
+          },
+          { kind: 'deal', deck: { identifier: '', name: '' }, count: 1, to: 'piece', delayMs: 0, extra: {} },
+          { kind: 'handout', title: '', image: { identifier: '', name: '' }, text: '', delayMs: 0, extra: {} },
+          {
+            kind: 'focus',
+            on: 'host',
+            col: 0,
+            row: 0,
+            target: { identifier: '', name: '' },
+            delayMs: 0,
+            extra: {},
+          },
+        ],
+      });
+
+      expect(await presses.press(chest)).toBe('pressed');
+
+      const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+      expect(handed.map(([kind]) => kind)).toEqual(['area', 'move', 'deal', 'handout', 'focus']);
+      for (const [, press] of handed) {
+        expect(press).toEqual({
+          presser: hero,
+          host: chest.parent,
+          hostCells: new Set([cellIndexOf(grid, 3, 4)]),
+          grid,
+          tab,
+          gameType: 'SwordWorld2.5',
+          presserName: '勇者',
+          switchName: '宝箱',
+        });
+      }
     });
   });
 });

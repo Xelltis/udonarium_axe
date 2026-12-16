@@ -858,8 +858,12 @@ export class ChatMessageService {
       if (peerCursor.lastControlCharacterName !== sendFromName) {
         peerCursor.lastControlCharacterName = sendFromName;
       }
-      peerCursor.lastControlSendFrom = sendFrom;
-      peerCursor.lastControlImageIndex = imgindex;
+      if (peerCursor.lastControlSendFrom !== sendFrom) {
+        peerCursor.lastControlSendFrom = sendFrom;
+      }
+      if (peerCursor.lastControlImageIndex !== imgindex) {
+        peerCursor.lastControlImageIndex = imgindex;
+      }
     } else {
       // does nothing for a whisper
     }

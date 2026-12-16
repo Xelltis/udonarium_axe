@@ -1,0 +1,37 @@
+@if (speakers().length > 0) {
+  <div class="flex flex-col gap-1" data-testid="replay-video-voices">
+    <label
+      class="text-ui-muted flex items-center gap-1.5 text-[0.72rem]"
+      [class.cursor-pointer]="recorded()"
+      [class.opacity-60]="!recorded()"
+    >
+      <input
+        type="checkbox"
+        data-testid="replay-video-voices-include"
+        [checked]="recorded() && include()"
+        [disabled]="!recorded()"
+        (change)="toggleInclude()"
+      />
+      {{ 'voice.replayVideo.include' | transloco }}
+    </label>
+    @if (!recorded()) {
+      <span class="text-ui-dim pl-5 text-[0.68rem] leading-normal">{{
+        'voice.replayVideo.recordedOnly' | transloco
+      }}</span>
+    } @else if (include()) {
+      <div class="flex flex-col gap-0.5 pl-5">
+        @for (speaker of speakers(); track speaker.userId) {
+          <label class="text-ui-muted flex cursor-pointer items-center gap-1.5 text-[0.7rem]">
+            <input
+              type="checkbox"
+              [attr.data-testid]="'replay-video-voice-' + speaker.userId"
+              [checked]="!left().has(speaker.userId)"
+              (change)="toggle(speaker.userId)"
+            />
+            <span class="min-w-0 truncate">{{ speaker.name }}</span>
+          </label>
+        }
+      </div>
+    }
+  </div>
+}

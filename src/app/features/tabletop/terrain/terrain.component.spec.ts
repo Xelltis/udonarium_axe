@@ -1,12 +1,15 @@
 import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService as ObjectChangeServiceForSpec } from '@axe/application/sync/object-change.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
+import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -15,6 +18,7 @@ import { defaultSwitchDefinition, newSwitchAction } from '@axe/domain/tabletop/b
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { BlockFaceService } from '@axe/features/tabletop/board-switch/block-face.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TerrainComponent } from '@axe/features/tabletop/terrain/terrain.component';
@@ -377,6 +381,7 @@ describe('TerrainComponent', () => {
 
     afterEach(() => {
       TestBed.inject(ButtonGuideService).hide();
+      localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
       PeerCursor.myCursor = null!;
     });
 
@@ -389,6 +394,35 @@ describe('TerrainComponent', () => {
 
       expect(press).toHaveBeenCalledWith(made);
       expect(box().hasAttribute('data-switch-host')).toBe(true);
+    });
+
+    it('presses the switch on the face the click lands on, else the one on the whole block', () => {
+      const terrain = lever();
+      const whole = makeSwitch(terrain);
+      const north = makeSwitch(terrain);
+      north.face = 'n';
+      const faceAt = vi.spyOn(TestBed.inject(BlockFaceService), 'faceAt').mockReturnValue('n');
+      show(terrain);
+
+      click({ x: 10, y: 10 }, { x: 10, y: 10 });
+      faceAt.mockReturnValue('e');
+      click({ x: 10, y: 10 }, { x: 10, y: 10 });
+
+      expect(press.mock.calls.map((call: unknown[]) => call[0])).toEqual([north, whole]);
+    });
+
+    it('is pressed with a switch on a face alone, and writes that switch’s name over the block', () => {
+      const terrain = lever();
+      const north = makeSwitch(terrain);
+      north.face = 'n';
+      vi.spyOn(TestBed.inject(BlockFaceService), 'faceAt').mockReturnValue('n');
+      show(terrain);
+
+      click({ x: 10, y: 10 }, { x: 10, y: 10 });
+
+      expect(press).toHaveBeenCalledWith(north);
+      expect(box().hasAttribute('data-switch-host')).toBe(true);
+      expect(label()?.textContent?.trim()).toBe('開ける');
     });
 
     it('takes a click that ends away from where it began for the end of turning the table', () => {
@@ -413,6 +447,7 @@ describe('TerrainComponent', () => {
     });
 
     it('writes its name over the block for a player once it can be pressed, and for the master while it is set up', () => {
+      TestBed.inject(PieceOverlayPreferenceService).toggleSwitchMarks();
       const terrain = lever(false);
       makeSwitch(terrain);
       show(terrain);
@@ -429,6 +464,21 @@ describe('TerrainComponent', () => {
       objectChanged$.emit({ aliasName: 'terrain', identifier: terrain.identifier, isSendFromSelf: true });
       fixture.detectChanges();
       expect(label()?.textContent?.trim()).toBe('開ける');
+    });
+
+    it('leaves the name to the marks for a master shown them, and still says why a press came to nothing', async () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const terrain = lever();
+      makeSwitch(terrain);
+      show(terrain);
+      expect(label()).toBeNull();
+
+      press.mockResolvedValue('spent');
+      click({ x: 10, y: 10 }, { x: 10, y: 10 });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(label()?.textContent?.trim()).toBe(TestBed.inject(TRANSLATE_FN)('feature.boardSwitch.refused.spent'));
     });
 
     it('shows its name at rest only while the guide to the buttons is out', () => {

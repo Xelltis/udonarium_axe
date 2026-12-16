@@ -117,6 +117,12 @@ export class EffectPreviewComponent {
     computation: () => 0,
   });
 
+  /**
+   * Whether the effect is seen playing: not until the stage is made and the graphics card readied
+   * for what it was given, each time another effect is given, nor while motion is turned off.
+   */
+  readonly playing = computed(() => this.sinceStart() > 0);
+
   readonly frame = computed<EffectPreviewFrame>(() => {
     this.version();
     const preset = this.preset();

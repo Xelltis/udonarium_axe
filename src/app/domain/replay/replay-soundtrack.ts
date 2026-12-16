@@ -24,9 +24,24 @@ export interface ReplayBgmCue extends ReplaySoundCue {
   once?: boolean;
 }
 
+/**
+ * A stretch of a voice of the recording's call, placed in the video: a piece of it, read by its id,
+ * from `offsetMs` into it for `durationMs`, rung in the space its call rang in (empty for none).
+ */
+export interface ReplayVoiceCue {
+  pieceId: number;
+  startMs: number;
+  offsetMs: number;
+  durationMs: number;
+  gain: number;
+  space: string;
+}
+
 export interface ReplaySoundtrack {
   effects: readonly ReplaySoundCue[];
   music: readonly ReplayBgmCue[];
+  /** The voices of the call that go in, none when absent. */
+  voices?: readonly ReplayVoiceCue[];
   totalMs: number;
 }
 
@@ -134,11 +149,12 @@ export function collectSoundtrackAssetIds(soundtrack: ReplaySoundtrack): string[
 
 /** Whether a soundtrack has any sound at all. */
 export function hasReplaySound(soundtrack: ReplaySoundtrack): boolean {
-  return soundtrack.effects.length > 0 || soundtrack.music.length > 0;
+  return soundtrack.effects.length > 0 || soundtrack.music.length > 0 || (soundtrack.voices?.length ?? 0) > 0;
 }
 
 /**
- * A soundtrack cut down to a shorter length, dropping cues that start after it and ending music at it.
+ * A soundtrack cut down to a shorter length, dropping cues that start after it and ending music and
+ * voices at it.
  *
  * One that is already no longer comes back as it is; a length under a millisecond gives an empty one.
  */
@@ -146,6 +162,9 @@ export function clipReplaySoundtrack(soundtrack: ReplaySoundtrack, totalMs: numb
   if (totalMs >= soundtrack.totalMs) return soundtrack;
   if (totalMs < 1) return EMPTY_REPLAY_SOUNDTRACK;
 
+  const voices = soundtrack.voices
+    ?.filter((cue) => cue.startMs < totalMs)
+    .map((cue) => ({ ...cue, durationMs: Math.min(cue.durationMs, totalMs - cue.startMs) }));
   return {
     totalMs,
     effects: soundtrack.effects.filter((cue) => cue.startMs < totalMs),
@@ -153,5 +172,6 @@ export function clipReplaySoundtrack(soundtrack: ReplaySoundtrack, totalMs: numb
       .filter((cue) => cue.startMs < totalMs)
       .map((cue) => ({ ...cue, endMs: Math.min(cue.endMs, totalMs) }))
       .filter((cue) => cue.endMs > cue.startMs),
+    ...(voices ? { voices } : {}),
   };
 }

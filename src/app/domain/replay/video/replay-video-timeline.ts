@@ -92,6 +92,13 @@ export interface ReplayVideoTimelineOptions {
   readingSpeed?: number;
   /** In the recorded pacing, the longest a quiet stretch is kept. */
   quietCapMs?: number;
+  /**
+   * In the recorded pacing, how long the voices heard between two moments of the day take as they
+   * are laid out, in milliseconds: a stretch of the video is held at least as long as the voices of
+   * the moments it carries. The moments are given as events are stamped `at` with. No voice is held
+   * for when absent.
+   */
+  heardMsOf?: (fromAt: number, toAt: number) => number;
   /** The chat tabs whose lines are shown. Every tab when absent. */
   tabs?: ReadonlySet<string> | null;
   /** A card to open the video with, such as the name of the room and the day. */
@@ -264,6 +271,18 @@ export type ReplayVideoSegment =
   | ReplayCutInSegment
   | ReplayBoardSegment;
 
+/**
+ * The moments of the day whose voices a stretch of the video carries, from where it starts, as
+ * events are stamped `at` with: the clock the voices are timed on. The stretches follow one another
+ * without a gap, the first from the first event and the last to the end, so each voice is heard in
+ * one of them.
+ */
+export interface ReplayHeardSpan {
+  readonly startMs: number;
+  readonly fromAt: number;
+  readonly toAt: number;
+}
+
 export interface ReplayVideoTimeline {
   segments: readonly ReplayVideoSegment[];
   totalMs: number;
@@ -271,6 +290,8 @@ export interface ReplayVideoTimeline {
   timeOfSeq: ReadonlyMap<number, number>;
   /** Every picture the video draws besides the board: portraits, backgrounds and cut-ins. */
   imageIdentifiers: readonly string[];
+  /** The moments of the day each stretch carries the voices of, where the voices were held for. */
+  heard?: readonly ReplayHeardSpan[];
 }
 
 export const REPLAY_CHAPTER_MS = 3_200;
@@ -342,6 +363,8 @@ class TimelineBuilder {
   private readonly pacing: ReplayVideoPacing;
   private readonly speed: number;
   private readonly quietCapMs: number;
+  private readonly heard: ReplayHeardSpan[] = [];
+  private heardUntil: number;
 
   private cursorMs = 0;
   private chapter = '';
@@ -359,6 +382,7 @@ class TimelineBuilder {
     this.pacing = options.pacing ?? ReplayVideoPacing.Reading;
     this.speed = options.readingSpeed ?? 1;
     this.quietCapMs = options.quietCapMs ?? REPLAY_QUIET_CAP_MS;
+    this.heardUntil = events[0]?.at ?? 0;
   }
 
   build(): ReplayVideoTimeline {
@@ -386,7 +410,14 @@ class TimelineBuilder {
     const totalMs = last ? last.startMs + last.durationMs : 0;
     for (const [seq, at] of this.timeOfSeq) if (at > totalMs) this.timeOfSeq.set(seq, totalMs);
     this.images.delete('');
-    return { segments: this.segments, totalMs, timeOfSeq: this.timeOfSeq, imageIdentifiers: [...this.images] };
+    const heard = this.options.heardMsOf && this.pacing === ReplayVideoPacing.Recorded ? { heard: this.heard } : {};
+    return {
+      segments: this.segments,
+      totalMs,
+      timeOfSeq: this.timeOfSeq,
+      imageIdentifiers: [...this.images],
+      ...heard,
+    };
   }
 
   private read(event: ReplayEvent, index: number): void {
@@ -817,8 +848,24 @@ class TimelineBuilder {
       const quiet = Math.max(0, next.t - ended.t);
       durationMs = Math.max(durationMs, Math.min(quiet, this.quietCapMs));
     }
+    durationMs = Math.max(durationMs, this.holdHeard(next));
     this.segments.push({ ...segment, startMs: this.cursorMs, durationMs } as ReplayVideoSegment);
     this.cursorMs += durationMs;
+  }
+
+  /**
+   * In the recorded pacing, takes on the voices heard from where the last stretch left off up to
+   * `next`, or to the end where nothing follows, answering how long they take.
+   */
+  private holdHeard(next: ReplayEvent | undefined): number {
+    const heardMsOf = this.options.heardMsOf;
+    if (!heardMsOf || this.pacing !== ReplayVideoPacing.Recorded) return 0;
+    const fromAt = this.heardUntil;
+    const toAt = next ? next.at : Number.POSITIVE_INFINITY;
+    if (!(toAt > fromAt)) return 0;
+    this.heard.push({ startMs: this.cursorMs, fromAt, toAt });
+    this.heardUntil = toAt;
+    return heardMsOf(fromAt, toAt);
   }
 }
 

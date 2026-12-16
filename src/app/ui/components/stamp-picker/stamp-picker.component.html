@@ -74,7 +74,8 @@
       narrow() ? 'grid-cols-[repeat(auto-fill,minmax(52px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(76px,1fr))]'
     "
   >
-    @for (id of stamps(); track id) {
+    <!-- A choice is drawn wholly from its stamp, so a search or another tab redraws the buttons already up rather than building each again. -->
+    @for (id of stamps(); track $index) {
       <button
         type="button"
         role="option"

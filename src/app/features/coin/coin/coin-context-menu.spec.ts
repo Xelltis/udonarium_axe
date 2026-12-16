@@ -1,3 +1,4 @@
+import { ContextMenuType } from '@axe/application/ui/context-menu.service';
 import { Coin } from '@axe/domain/coin/coin';
 import { buildCoinContextMenu } from '@axe/features/coin/coin/coin-context-menu';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
@@ -83,5 +84,20 @@ describe('buildCoinContextMenu()', () => {
     menu.find((action) => action.name === 'コインを編集')!.action!();
 
     expect(onShowDetail).toHaveBeenCalled();
+  });
+
+  it('offers the entries for its switches just before locking, set apart by a line', () => {
+    const press = { name: 'スイッチを押す', action: vi.fn() };
+    const menu = buildCoinContextMenu(
+      makeCoin(),
+      50,
+      { onFlip: vi.fn(), onShowDetail: vi.fn(), switchEntries: [press] },
+      t
+    );
+
+    const at = menu.indexOf(press);
+    expect(menu[at - 1].type).toBe(ContextMenuType.SEPARATOR);
+    expect(menu[at + 1].type).toBe(ContextMenuType.SEPARATOR);
+    expect(menu[at + 2].name).toBe('固定する');
   });
 });

@@ -2,7 +2,7 @@ import { inject, Injector, Provider } from '@angular/core';
 import {
   BOTTOM_SHEET_FRAME_COMPONENT,
   CARD_STACK_LIST_COMPONENT,
-  CHAT_PORTRAIT_COMPONENT,
+  CHAT_PORTRAIT_LOADER,
   CONFIRM_DIALOG_LOADER,
   CONTEXT_MENU_LOADER,
   FOUR_WAY_RADIAL_MENU_LOADER,
@@ -13,7 +13,6 @@ import {
 import { PANEL_DOCK_DRIVER_LOADER } from '@axe/application/ui/panel-dock-driver';
 import { ReloadNoticeService } from '@axe/application/ui/reload-notice.service';
 import { CardStackListImageComponent } from '@axe/features/card/card-stack-list-img/card-stack-list-img.component';
-import { ChatPortraitImageComponent } from '@axe/features/chat/chat-portrait-img/chat-portrait-img.component';
 import { BottomSheetComponent } from '@axe/ui/components/bottom-sheet/bottom-sheet.component';
 import { ModalComponent } from '@axe/ui/components/modal/modal.component';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
@@ -30,7 +29,6 @@ import { TOOLTIP_PANEL_LOADER } from '@axe/ui/directives/tooltip.directive';
  */
 export const OVERLAY_PROVIDERS: Provider[] = [
   { provide: PANEL_FRAME_COMPONENT, useValue: UIPanelComponent },
-  { provide: CHAT_PORTRAIT_COMPONENT, useValue: ChatPortraitImageComponent },
   { provide: CARD_STACK_LIST_COMPONENT, useValue: CardStackListImageComponent },
   { provide: MODAL_FRAME_COMPONENT, useValue: ModalComponent },
   { provide: BOTTOM_SHEET_FRAME_COMPONENT, useValue: BottomSheetComponent },
@@ -56,6 +54,20 @@ export const OVERLAY_PROVIDERS: Provider[] = [
           .get(ReloadNoticeService)
           .noticingFailure(() =>
             import('@axe/ui/components/panel-dock-layer/panel-docker').then((m) => injector.get(m.PanelDocker))
+          )();
+    },
+  },
+  {
+    provide: CHAT_PORTRAIT_LOADER,
+    useFactory: () => {
+      const injector = inject(Injector);
+      return () =>
+        injector
+          .get(ReloadNoticeService)
+          .noticingFailure(() =>
+            import('@axe/features/chat/chat-portrait-img/chat-portrait-img.component').then(
+              (m) => m.ChatPortraitImageComponent
+            )
           )();
     },
   },

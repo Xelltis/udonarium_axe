@@ -1,6 +1,6 @@
-import { effect, Injector, signal } from '@angular/core';
+import { effect, Injector, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
+import { type HudAnchor, HudFrameService } from '@axe/application/tabletop/hud-frame.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
@@ -398,6 +398,183 @@ describe('HudFrameService', () => {
     frame.writeNow();
     expect(part.style.visibility).toBe('');
     expect(part.style.width).toBe('40px');
+  });
+
+  describe('the boxes of the pieces', () => {
+    it('are the very same for a piece that has not moved, and worked out anew for one that has', () => {
+      const die = sprites();
+      sprites.set([...die, lying('other#frame', 300, 300, 0, 50)]);
+      const first = frame.boxesNow()!;
+      sprites.set([...die, lying('other#frame', 360, 300, 0, 50)]);
+      const then = frame.boxesNow()!;
+
+      expect(then.get('die')).toBe(first.get('die'));
+      expect(then.get('other')!.whole.left).toBe(first.get('other')!.whole.left + 60);
+    });
+
+    it('leave a piece that has not moved drawn over one that has come to lie further off', () => {
+      const die = sprites();
+      sprites.set([...die, lying('near#frame', 300, 300, 40, 50)]);
+      const still = element();
+      const near = element();
+      frame.place(still, { owner: 'die' });
+      frame.place(near, { owner: 'near' });
+      frame.writeNow();
+      expect(Number(near.style.zIndex)).toBeGreaterThan(Number(still.style.zIndex));
+
+      sprites.set([...die, lying('near#frame', 300, 300, 5, 50)]);
+      frame.writeNow();
+
+      expect(Number(still.style.zIndex)).toBeGreaterThan(Number(near.style.zIndex));
+    });
+
+    it('are worked out anew once the camera turns, and what is put against them put again', () => {
+      const root = element();
+      frame.place(root, { owner: 'die' });
+      frame.writeNow();
+      const camera = TestBed.inject(TableCameraService) as unknown as {
+        version: WritableSignal<number>;
+        sceneMatrix: () => Matrix3D;
+      };
+      const halved = new Matrix3D().identity();
+      halved.m11 = 0.5;
+      halved.m22 = 0.5;
+      camera.sceneMatrix = () => halved;
+      camera.version.update((version) => version + 1);
+      frame.writeNow();
+
+      expect(root.style.transform).toBe('translate(37.5px, 25px)');
+    });
+
+    it('are worked out anew once the ground under them is raised', () => {
+      sprites.update((drawn) => [...drawn, { ...lying('card#face', 125, 125, 0, 50), order: 0 }]);
+      expect(frame.boxesNow()!.get('card')!.onGround).toBe(true);
+
+      const heights = new Int16Array(GROUND_CHUNK_SAMPLE_COUNT).fill(64);
+      ground.set(groundSurfaceOf([{ cx: 0, cy: 0, heights, paint: null }]));
+
+      expect(frame.boxesNow()!.get('card')!.onGround).toBeUndefined();
+    });
+  });
+
+  describe('a piece lying far off the view', () => {
+    /** Draws the die at a distance across the table, its box from 25px short of it. */
+    function dieAt(x: number): void {
+      sprites.set([lying('die#frame', x, 100, 0, 50), lying('die#picture', x, 60, 10, 20)]);
+    }
+
+    /** A root of the die with an element within it, put against the die. */
+    function rootHolding(child: HTMLElement, anchor: Omit<HudAnchor, 'owner'>): HTMLElement {
+      const root = element();
+      root.appendChild(child);
+      frame.place(root, { owner: 'die' });
+      frame.place(child, { owner: 'die', ...anchor });
+      return root;
+    }
+
+    function sized(width: () => number): HTMLElement {
+      const made = element();
+      Object.defineProperty(made, 'offsetWidth', { get: width });
+      Object.defineProperty(made, 'offsetHeight', { get: () => 10 });
+      return made;
+    }
+
+    it('leaves out of the page what lies within its root, still putting the root, and brings it back once near', () => {
+      dieAt(1300);
+      const part = element();
+      const root = rootHolding(part, { part: 'picture' });
+      frame.writeNow();
+
+      expect(root.style.contentVisibility).toBe('hidden');
+      expect(root.style.transform).toBe('translate(1275px, 50px)');
+      expect(part.style.transform).toBe('');
+
+      dieAt(100);
+      frame.writeNow();
+      expect(root.style.contentVisibility).toBe('');
+      expect(part.style.transform).toBe('translate(15px, 0px)');
+    });
+
+    it('reads nothing of how large what lies within its root is laid out', () => {
+      dieAt(1300);
+      const read = vi.fn(() => 20);
+      const laid = sized(read);
+      rootHolding(laid, { part: 'picture', place: 'face' });
+      frame.writeNow();
+      frame.writeNow();
+
+      expect(read).not.toHaveBeenCalled();
+    });
+
+    it('is kept near by as far as an element hung over it reaches', () => {
+      dieAt(1300);
+      const root = rootHolding(
+        sized(() => 600),
+        { part: 'picture', place: 'above' }
+      );
+      frame.writeNow();
+
+      expect(root.style.contentVisibility).toBe('');
+    });
+
+    it('is kept near by a point an element of it is put on within the view', () => {
+      dieAt(1300);
+      const pageOf = vi.spyOn(TestBed.inject(TableSurfaceService), 'pageOf').mockReturnValue({ x: 100, y: 80 });
+      const root = rootHolding(element(), { at: { surface: 'floor', x: 1, y: 2, height: 30 } });
+      frame.writeNow();
+      expect(root.style.contentVisibility).toBe('');
+
+      pageOf.mockReturnValue({ x: 1300, y: 80 });
+      frame.writeNow();
+      expect(root.style.contentVisibility).toBe('hidden');
+    });
+
+    it('reads again how large its elements are once something within its root changes, and not before', async () => {
+      dieAt(1300);
+      let width = 10;
+      const label = sized(() => width);
+      const root = rootHolding(label, { part: 'picture', place: 'above' });
+      frame.writeNow();
+      expect(root.style.contentVisibility).toBe('hidden');
+
+      width = 600;
+      frame.writeNow();
+      expect(root.style.contentVisibility).toBe('hidden');
+
+      label.append('longer');
+      await new Promise((resolve) => setTimeout(resolve));
+      frame.writeNow();
+      expect(root.style.contentVisibility).toBe('');
+    });
+
+    it('is never left out while something within its root has the focus', () => {
+      dieAt(1300);
+      const button = document.createElement('button');
+      const root = rootHolding(button, { part: 'picture' });
+      document.body.appendChild(root);
+      try {
+        button.focus();
+        frame.writeNow();
+        expect(root.style.contentVisibility).toBe('');
+
+        button.blur();
+        frame.writeNow();
+        expect(root.style.contentVisibility).toBe('hidden');
+      } finally {
+        root.remove();
+      }
+    });
+
+    it('is no longer left out once its root is no longer put', () => {
+      dieAt(1300);
+      const root = element();
+      const stop = frame.place(root, { owner: 'die' });
+      frame.writeNow();
+      expect(root.style.contentVisibility).toBe('hidden');
+
+      stop();
+      expect(root.style.contentVisibility).toBe('');
+    });
   });
 
   it('leaves an element where it was once it is no longer put', () => {

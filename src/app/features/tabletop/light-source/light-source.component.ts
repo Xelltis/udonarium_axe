@@ -14,6 +14,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -21,6 +22,7 @@ import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { panelOptionAt, type PointerPanelBox } from '@axe/application/ui/sheet-panel';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -35,6 +37,7 @@ import { RotableDirective, RotableOption } from '@axe/ui/directives/rotable.dire
 import { SelectableDirective } from '@axe/ui/directives/selectable.directive';
 import { TooltipDirective } from '@axe/ui/directives/tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
+import { HoverGrace } from '@axe/ui/tabletop/hover-grace';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { pictureForCanvas } from '@axe/ui/tabletop/picture-for-canvas';
 import { setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
@@ -69,6 +72,17 @@ export class LightSourceComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
+  private readonly viewport = inject(ViewportService);
+
+  /** Whether the pointer is over the light or has only just left it. */
+  protected readonly hover = new HoverGrace();
+
+  /**
+   * Whether the pointer brings the cone's handle out, where the main pointer can hover: while it is
+   * over the light, and a moment after it leaves, for it to reach the handle on the floor below.
+   */
+  protected readonly handleOut = computed(() => this.viewport.canHover() && this.hover.over());
 
   readonly isHiddenByFog = computed(() => {
     const piece = this.lightSource();
@@ -86,6 +100,7 @@ export class LightSourceComponent {
   private readonly mark = viewChild<ElementRef<HTMLElement>>('mark');
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.hover.dispose());
     setupMovableRotableForPiece(this, {
       target: this.lightSource,
       footprint: () => ({ width: this.gridSize, height: this.gridSize }),
@@ -241,7 +256,8 @@ export class LightSourceComponent {
       characters,
       (target) => this.openSettings(target),
       this.translateFn,
-      (skin) => this.applySkin(light, skin)
+      (skin) => this.applySkin(light, skin),
+      this.switchMenus.entriesFor(light)
     );
     this.pieceContextMenu.openPieceMenu(menuPosition, menu, light.name);
   }

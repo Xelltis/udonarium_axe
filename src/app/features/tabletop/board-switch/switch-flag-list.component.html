@@ -1,0 +1,87 @@
+@if (canEdit()) {
+  <div class="flex h-full flex-col gap-2 p-2 text-[13px]" data-testid="switch-flag-list">
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      @if (rows().length > 0) {
+        <table class="w-full border-collapse text-[12px]">
+          <thead>
+            <tr class="text-ui-muted text-left text-[11px]">
+              <th class="px-1 py-0.5 font-normal">{{ 'feature.boardSwitch.flags.name' | transloco }}</th>
+              <th class="w-20 px-1 py-0.5 font-normal">{{ 'feature.boardSwitch.flags.value' | transloco }}</th>
+              <th class="w-24 px-1 py-0.5 font-normal">{{ 'feature.boardSwitch.flags.uses' | transloco }}</th>
+              <th class="w-7"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.flag.identifier) {
+              <tr class="border-ui-border-separator border-t border-solid" data-testid="switch-flag-row">
+                <td class="p-1">
+                  <input
+                    #nameField
+                    class="border-ui-border-panel bg-ui-elevated text-ui-text w-full min-w-0 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+                    data-testid="switch-flag-name"
+                    [attr.aria-label]="'feature.boardSwitch.flags.name' | transloco"
+                    [value]="row.flag.name"
+                    (change)="rename(row.flag, nameField)"
+                  />
+                  @if (refusedName() === row.flag.identifier) {
+                    <span class="text-ui-danger block text-[11px]" data-testid="switch-flag-name-taken">{{
+                      'feature.boardSwitch.flags.nameTaken' | transloco
+                    }}</span>
+                  }
+                </td>
+                <td class="p-1">
+                  <input
+                    #valueField
+                    type="number"
+                    class="border-ui-border-panel bg-ui-elevated text-ui-text w-full rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+                    data-testid="switch-flag-value"
+                    [attr.aria-label]="'feature.boardSwitch.flags.value' | transloco"
+                    [value]="row.flag.amount"
+                    (change)="setValue(row.flag, valueField)"
+                  />
+                </td>
+                <td class="text-ui-muted p-1" data-testid="switch-flag-uses" [title]="row.users.join('\n')">
+                  {{ row.users.length }}
+                </td>
+                <td class="px-0 py-1">
+                  <button
+                    type="button"
+                    class="text-ui-dim hover:text-ui-danger flex size-6 cursor-pointer items-center justify-center border-none bg-transparent [&_i]:text-[16px]!"
+                    data-testid="switch-flag-remove"
+                    [title]="'feature.boardSwitch.flags.remove' | transloco"
+                    (click)="remove(row.flag)"
+                  >
+                    <i class="material-icons">delete</i>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <ui-empty-state [dense]="true" [message]="'feature.boardSwitch.flags.empty' | transloco" />
+      }
+    </div>
+    <div class="border-ui-border-panel flex items-center gap-2 border-t border-solid pt-2">
+      <button
+        type="button"
+        class="border-ui-accent text-ui-accent hover:bg-ui-accent-soft rounded-ui-sm flex cursor-pointer items-center gap-1 border border-solid bg-transparent px-2 py-0.5 text-[12px]"
+        data-testid="switch-flag-add"
+        (click)="add()"
+      >
+        <i class="material-icons text-[14px]!">add</i>{{ 'feature.boardSwitch.flags.add' | transloco }}
+      </button>
+      <button
+        type="button"
+        class="border-ui-border-panel bg-ui-elevated text-ui-text hover:border-ui-accent hover:text-ui-accent rounded-ui-sm cursor-pointer border border-solid px-2 py-0.5 text-[12px] disabled:cursor-default disabled:opacity-45"
+        data-testid="switch-flag-reset-all"
+        [disabled]="rows().length < 1"
+        (click)="resetAll()"
+      >
+        {{ 'feature.boardSwitch.flags.resetAll' | transloco }}
+      </button>
+    </div>
+  </div>
+} @else {
+  <p class="text-ui-muted m-0 p-3 text-[12px]">{{ 'feature.boardSwitch.masterOnly' | transloco }}</p>
+}

@@ -43,9 +43,7 @@
       </span>
       <span class="text-ui-dim flex min-w-0 gap-0.5 overflow-hidden">
         @for (part of row.parts; track part) {
-          <i class="material-icons text-[12px]!" [title]="'feature.scene.part.' + part | transloco">{{
-            partIcons[part]
-          }}</i>
+          <i class="material-icons text-[12px]!" [title]="partLabel(part) | transloco">{{ partIcons[part] }}</i>
         }
       </span>
     </div>

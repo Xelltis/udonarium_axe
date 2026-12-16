@@ -96,6 +96,32 @@ describe('PieceOverlayPreferenceService', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ actions: false, resourceBars: false });
   });
 
+  it('shows the marks over what carries a switch until they are hidden, and to a seat saved before there were any', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ names: false, resourceBars: true, buffs: true, speech: true }));
+    const overlay = service();
+    expect(overlay.switchMarks()).toBe(true);
+
+    overlay.toggleSwitchMarks();
+
+    expect(overlay.switchMarks()).toBe(false);
+    expect(overlay.names()).toBe(false);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ switchMarks: false, names: false });
+    expect(service().switchMarks()).toBe(false);
+  });
+
+  it('draws what is out of sight faint until it is hidden, and for a seat saved before it was drawn, keeping it hidden after a reload', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ names: true, switchMarks: false }));
+    const overlay = service();
+    expect(overlay.faintConcealed()).toBe(true);
+
+    overlay.toggleFaintConcealed();
+
+    expect(overlay.faintConcealed()).toBe(false);
+    expect(overlay.switchMarks()).toBe(false);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ faintConcealed: false, switchMarks: false });
+    expect(service().faintConcealed()).toBe(false);
+  });
+
   it('still switches for this session in a browser that will not keep it', () => {
     const overlay = service();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {

@@ -38,9 +38,9 @@ export interface RangePlacing {
  *
  * It offers altitude, lock and (for circles and polygons, and for any shape standing up) following a
  * character; the shape and what it stands up as, plus cell editing and rotation for a custom shape;
- * aiming at what it takes in, and whether that takes in the piece it follows;
- * edit, copy and delete; and creating a new object at the pointer. A copy is offset by one grid cell
- * and unlocked.
+ * aiming at what it takes in, and whether that takes in the piece it follows; the entries for its
+ * switches; edit, copy and delete; and creating a new object at the pointer. A copy is offset by one
+ * grid cell and unlocked.
  *
  * Every entry that changes the range, all but aiming at what it takes in and creating, is marked with
  * it, so that the menu offers it only to a reader who may handle it (`ContextMenuAction.writes`): a
@@ -58,7 +58,8 @@ export function buildRangeContextMenuModel(
   t: TranslateFn,
   placing: RangePlacing,
   onEditCells?: (r: RangeArea) => void,
-  onTargetInside?: (r: RangeArea) => void
+  onTargetInside?: (r: RangeArea) => void,
+  switchEntries: readonly ContextMenuAction[] = []
 ): RangeContextMenuModel {
   const altitudeAction = buildAltitudeAction(range, t, {
     keepPosZ: true,
@@ -119,6 +120,7 @@ export function buildRangeContextMenuModel(
     ContextMenuSeparator,
     ...shapeActions,
     ContextMenuSeparator,
+    ...(switchEntries.length > 0 ? [...switchEntries, ContextMenuSeparator] : []),
     editAction,
     copyAction,
     deleteAction,
@@ -147,7 +149,7 @@ export function buildRangeContextMenuModel(
       {
         name: t('feature.tabletop.contextMenu.radialObject'),
         icon: 'settings',
-        actions: [copyAction, deleteAction],
+        actions: [...switchEntries, copyAction, deleteAction],
       },
     ],
   };

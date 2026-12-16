@@ -28,6 +28,15 @@ export {
   toSceneLight,
 } from '@axe/domain/tabletop/vision-scene-standing';
 
+/**
+ * Where the picture a piece shows is read from, for the scene: what its shadow is cut from, and what
+ * the scene is built again for as it changes.
+ */
+export type PictureUrlOf = (character: GameCharacter) => string;
+
+/** The picture as the piece itself gives it, looked for through its sheet each time it is asked. */
+const OWN_PICTURE: PictureUrlOf = (character) => character.imageFile?.url ?? '';
+
 /** How high the raised ground stands under a point of a thing on the floor, in table pixels. */
 function groundPxAt(
   ground: GroundSurface,
@@ -83,10 +92,14 @@ export function collectLights(
 }
 
 /**
- * The pieces standing on the floor that throw a shadow, each as a square the size of the piece. A
- * piece of no size, drawn as a point, throws none.
+ * The pieces standing on the floor that throw a shadow, each as a square the size of the piece, with
+ * the picture it shows read through `pictureUrlOf`. A piece of no size, drawn as a point, throws none.
  */
-export function collectShadowCasters(characters: readonly GameCharacter[], gridSize: number): ShadowCaster[] {
+export function collectShadowCasters(
+  characters: readonly GameCharacter[],
+  gridSize: number,
+  pictureUrlOf: PictureUrlOf = OWN_PICTURE
+): ShadowCaster[] {
   const casters: ShadowCaster[] = [];
   for (const character of characters) {
     if (!character.isVisibleOnTable || !character.castsShadow) continue;
@@ -100,7 +113,7 @@ export function collectShadowCasters(characters: readonly GameCharacter[], gridS
       y: character.location.y + half,
       radiusPx: half,
       segments: rectangleSegments(character.location.x, character.location.y, size, size, 0),
-      imageUrl: character.imageFile?.url ?? '',
+      imageUrl: pictureUrlOf(character),
     });
   }
   return casters;
@@ -142,9 +155,10 @@ export function collectVisionSources(
  *
  * Where it stands and how high, whether it shines, casts a shadow or looks, whose it is,
  * which party it is in and whether it is in stealth, which decides who sees it at all. A change to a piece that leaves this as it was, such as its name or a
- * note on it, leaves the lights, the shadows and the sight on the table as they were.
+ * note on it, leaves the lights, the shadows and the sight on the table as they were. The picture is
+ * read through `pictureUrlOf`, as the scene reads it.
  */
-export function characterSceneKey(character: GameCharacter): string {
+export function characterSceneKey(character: GameCharacter, pictureUrlOf: PictureUrlOf = OWN_PICTURE): string {
   return JSON.stringify([
     character.isVisibleOnTable,
     surfaceOf(character),
@@ -156,7 +170,7 @@ export function characterSceneKey(character: GameCharacter): string {
     character.lightEnabled,
     character.lightSpec,
     character.castsShadow,
-    character.imageFile?.url ?? '',
+    pictureUrlOf(character),
     character.visionType,
     character.visionRange,
     character.visionSpec,
@@ -170,14 +184,15 @@ export function characterSceneKey(character: GameCharacter): string {
 
 /**
  * Puts together everything the vision solver needs for a table: its darkness and fog, the lights,
- * the eyes, and the edges that stop them.
+ * the eyes, and the edges that stop them. The pictures of the pieces are read through `pictureUrlOf`.
  */
 export function assembleScene(
   table: GameTable,
   characters: readonly GameCharacter[],
   standing: StandingSegments,
   characterOf: (identifier: string) => GameCharacter | null,
-  ground: GroundSurface = FLAT_GROUND
+  ground: GroundSurface = FLAT_GROUND,
+  pictureUrlOf: PictureUrlOf = OWN_PICTURE
 ): VisionScene {
   const gridSize = table.gridSize;
   return {
@@ -195,7 +210,7 @@ export function assembleScene(
     visionSources: collectVisionSources(characters, gridSize, ground),
     sightSegments: standing.sight,
     lightSegments: standing.light,
-    shadowCasters: collectShadowCasters(characters, gridSize),
+    shadowCasters: collectShadowCasters(characters, gridSize, pictureUrlOf),
     brightAreas: collectBrightAreas(table, gridSize),
   };
 }

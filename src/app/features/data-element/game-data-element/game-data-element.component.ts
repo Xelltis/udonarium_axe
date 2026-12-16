@@ -8,7 +8,6 @@ import {
   inject,
   Injector,
   input,
-  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -23,22 +22,16 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { RangeShapeInvokeService } from '@axe/application/tabletop/range-shape-invoke.service';
 import { BottomSheetService } from '@axe/application/ui/bottom-sheet.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
-import { DataElementDragService } from '@axe/application/ui/data-element-drag.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { GameObject } from '@axe/core/sync/game-object';
-import { ObjectStore } from '@axe/core/sync/object-store';
-import { debounce } from '@axe/core/util/debounce';
-import { isDomNode, isElementNode } from '@axe/core/util/dom-node';
-import { writeElementField } from '@axe/domain/character/alias-mate-follow';
+import { isElementNode } from '@axe/core/util/dom-node';
 import { isOffDefault, readDefault } from '@axe/domain/character/default-value';
-import { allowsOverResource } from '@axe/domain/character/over-resource';
 import { owningCharacterOf } from '@axe/domain/character/owning-character';
-import { ResourceSliderRange, resourceSliderRange } from '@axe/domain/character/resource-slider';
+import { ResourceSliderRange } from '@axe/domain/character/resource-slider';
 import { basicFieldLabelKey } from '@axe/domain/data/basic-field';
 import {
   DataElement,
@@ -62,20 +55,13 @@ import {
   type DataElementActionId,
   toContextMenuActions,
 } from '@axe/features/data-element/game-data-element/data-element-actions';
+import { DataElementDrafts } from '@axe/features/data-element/game-data-element/data-element-drafts';
 import { DataElementEditService } from '@axe/features/data-element/game-data-element/data-element-edit.service';
 import { IN_DATA_ELEMENT_SHEET } from '@axe/features/data-element/game-data-element/data-element-sheet-host';
-import { DataElementTouchDrag } from '@axe/features/data-element/game-data-element/data-element-touch-drag';
+import { DataElementStructureDrag } from '@axe/features/data-element/game-data-element/data-element-structure-drag';
 import { ElementTemplateMenuComponent } from '@axe/features/data-element/game-data-element/element-template-menu.component';
 import { FIELD_TYPE_CATALOG } from '@axe/features/data-element/game-data-element/field-type-catalog';
-import {
-  canDropStructureElement,
-  type DataElementDropPosition,
-  resolveDropPosition as resolveDropPositionShared,
-} from '@axe/features/data-element/game-data-element/game-data-element-structure-drop';
-import {
-  moveStructureElement,
-  type SiblingMove,
-} from '@axe/features/data-element/game-data-element/game-data-element-structure-ops';
+import { type SiblingMove } from '@axe/features/data-element/game-data-element/game-data-element-structure-ops';
 import { GameDataElementTableViewComponent } from '@axe/features/data-element/game-data-element/game-data-element-table-view.component';
 import {
   fieldHasOptions,
@@ -84,12 +70,7 @@ import {
   tableCellTop,
 } from '@axe/features/data-element/game-data-element/game-data-element-utils';
 import { HeadingIconPickerComponent } from '@axe/features/data-element/game-data-element/heading-icon-picker.component';
-import {
-  canStep,
-  clampToBounds,
-  numericInputMode,
-  stepValue,
-} from '@axe/features/data-element/game-data-element/value-stepper';
+import { numericInputMode } from '@axe/features/data-element/game-data-element/value-stepper';
 import { GameDataElementFieldOptionsComponent } from '@axe/features/data-element/game-data-element-field-options/game-data-element-field-options.component';
 import { GameDataElementRangeShapeComponent } from '@axe/features/data-element/game-data-element-range-shape/game-data-element-range-shape.component';
 import { TableBuilderLauncher } from '@axe/features/data-element/table-builder/table-builder-launcher.service';
@@ -104,8 +85,7 @@ import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 import { TranslocoModule } from '@jsverse/transloco';
 import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 
-/** How long after the last press of a ± its change is written, so a run of presses is one change. */
-export const STEP_COMMIT_MS = 450;
+export { STEP_COMMIT_MS } from '@axe/features/data-element/game-data-element/data-element-drafts';
 
 @Component({
   selector: 'game-data-element, [game-data-element]',
@@ -144,10 +124,8 @@ export const STEP_COMMIT_MS = 450;
 })
 export class GameDataElementComponent {
   private readonly modalService = inject(ModalService);
-  private readonly objectStore = inject(ObjectStore);
   private readonly imageStorage = inject(ImageStorage);
   private readonly objectChange = inject(ObjectChangeService);
-  private readonly dataElementDrag = inject(DataElementDragService);
   private readonly uiSignalService = inject(UiSignalService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly panelService = inject(PanelService);
@@ -161,7 +139,6 @@ export class GameDataElementComponent {
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Whether the screen is a touch screen, where a handle is dragged by the finger rather than the browser. */
   protected readonly isTouch = inject(ViewportService).isTouch;
-  private touchDrag: DataElementTouchDrag | null = null;
   private readonly injector = inject(Injector);
   /** Whether this row is drawn on a full sheet, which gives it ± buttons and an editor of its own. */
   protected readonly inSheet = inject(IN_DATA_ELEMENT_SHEET, { optional: true }) ?? false;
@@ -190,6 +167,22 @@ export class GameDataElementComponent {
    */
   readonly addsInView = input(false);
 
+  /** What is typed into the row's boxes, written to the element a moment after it is typed. */
+  private readonly drafts = new DataElementDrafts({
+    element: () => this.gameDataElement(),
+    isValueLocked: () => this.isValueLocked(),
+  });
+
+  /** Carrying the row by its handle to put the sheet in another order. */
+  private readonly structureDrag = new DataElementStructureDrag({
+    element: () => this.gameDataElement(),
+    isEdit: () => this.isEdit(),
+    isImage: () => this.isImage(),
+    isReadOnly: () => this.isReadOnly(),
+    depth: () => this.depth(),
+    hostElement: () => this.hostElement.nativeElement,
+  });
+
   /**
    * Whether this row is a long text being edited.
    *
@@ -208,7 +201,7 @@ export class GameDataElementComponent {
     return element.isFormatted;
   });
   /** The long text drawn with formatting, from what is being typed into it as much as from what is kept. */
-  protected readonly longTextFormattedHtml = computed(() => formattedTextHtml(`${this._value() ?? ''}`));
+  protected readonly longTextFormattedHtml = computed(() => formattedTextHtml(`${this.drafts.value ?? ''}`));
   /** Whether a formatted long text is opened to be written in, in place of the words drawn formatted. */
   protected readonly longTextOpen = signal(false);
   /** Whether the long text is drawn formatted rather than as the field it is written in. */
@@ -236,7 +229,8 @@ export class GameDataElementComponent {
     afterNextRender(() => this.longTextArea()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  readonly structureDropPosition = signal<DataElementDropPosition | null>(null);
+  /** Where a row carried over this one would land: before it, after it, inside it, or nowhere. */
+  readonly structureDropPosition = this.structureDrag.dropPosition;
   readonly fieldOptionsOpen = signal(false);
 
   /** Follows the element, whose version moves with its rows and their cells, which a table is built from. */
@@ -250,25 +244,6 @@ export class GameDataElementComponent {
     return this.canToggleTableViewMode() && this.edit.canBuildTable(this.gameDataElement());
   });
 
-  /** The element's name, value and current value as it holds them, read through its version. */
-  private readonly held = computed(() => {
-    const element = this.gameDataElement();
-    this.objectChange.versionOf(element.identifier)();
-    return { name: element.name, value: element.value, currentValue: element.currentValue };
-  });
-
-  /**
-   * Whether the drafts in the row's boxes are kept as typed rather than following the element:
-   * while a change typed into them waits to be written, the element still holds what was there.
-   */
-  private keepsDrafts(): boolean {
-    return this.writing || this.soon.pending() || this.afterSteps.pending();
-  }
-
-  private readonly _name = linkedSignal<{ name: string }, string>({
-    source: this.held,
-    computation: (held, previous) => (previous && this.keepsDrafts() ? previous.value : held.name),
-  });
   /**
    * The element's name as typed into its name box.
    *
@@ -276,12 +251,10 @@ export class GameDataElementComponent {
    * a sibling already has is refused, and the box goes back to the name the element keeps.
    */
   get name(): string {
-    if (this.gameDataElement()) this.objectChange.versionOf(this.gameDataElement().identifier)();
-    return this._name();
+    return this.drafts.name;
   }
   set name(name: string) {
-    this._name.set(name);
-    this.writeSoon();
+    this.drafts.name = name;
   }
 
   /**
@@ -290,7 +263,7 @@ export class GameDataElementComponent {
    * other, shown under its own name.
    */
   protected readonly basicLabelKey = computed(() => {
-    this.held();
+    this.drafts.held();
     return basicFieldLabelKey(this.gameDataElement());
   });
 
@@ -333,122 +306,60 @@ export class GameDataElementComponent {
     this.edit.backToDefault(this.gameDataElement());
   }
 
-  readonly isDuplicateName = computed(() => {
-    const element = this.gameDataElement();
-    this.objectChange.versionOf(element.identifier)();
-    return this.isDuplicateElementName(this._name(), element);
-  });
+  /** Whether the name as typed is one a sibling of the element already has. */
+  readonly isDuplicateName = this.drafts.isDuplicateName;
 
-  private readonly _value = linkedSignal<{ value: number | string }, number | string>({
-    source: this.held,
-    computation: (held, previous) => (previous && this.keepsDrafts() ? previous.value : held.value),
-  });
   /**
    * The value being edited in this row, which for a resource is its maximum. Setting it writes to
    * the element after a short pause, and does nothing while values are locked.
    */
   get value(): number | string {
-    return this._value();
+    return this.drafts.value;
   }
   set value(value: number | string) {
-    if (this.isValueLocked()) return;
-    this._value.set(value);
-    this.writeSoon();
+    this.drafts.value = value;
   }
 
-  private readonly _currentValue = linkedSignal<{ currentValue: number | string }, number | string>({
-    source: this.held,
-    computation: (held, previous) => (previous && this.keepsDrafts() ? previous.value : held.currentValue),
-  });
   /**
    * The current value being edited in this row, such as what is left of a resource or the effect
    * chosen. Setting it writes to the element after a short pause, and does nothing while values are
    * locked.
    */
   get currentValue(): number | string {
-    return this._currentValue();
+    return this.drafts.currentValue;
   }
   set currentValue(currentValue: number | string) {
-    if (this.isValueLocked()) return;
-    this._currentValue.set(currentValue);
-    this.writeSoon();
+    this.drafts.currentValue = currentValue;
   }
 
-  /**
-   * The lowest a resource's current value may be typed as: its effective minimum, or empty for no
-   * limit.
-   */
+  /** The lowest a resource's current value may be typed as; see {@link DataElementDrafts.currentValueMinAttr}. */
   currentValueMinAttr(): string {
-    return this.effectiveMinDisplay();
+    return this.drafts.currentValueMinAttr();
   }
 
-  /**
-   * The highest a resource's current value may be typed as: its maximum while that is a number, or
-   * empty for no limit, as for a resource set to go over its maximum.
-   */
+  /** The highest a resource's current value may be typed as; see {@link DataElementDrafts.currentValueMaxAttr}. */
   currentValueMaxAttr(): string {
-    return this.goesOverMaximum() ? '' : this.maximumText();
+    return this.drafts.currentValueMaxAttr();
   }
 
-  /** Whether this resource's current value may go over its maximum. */
-  private goesOverMaximum(): boolean {
-    const element = this.gameDataElement();
-    this.objectChange.versionOf(element.identifier)();
-    return allowsOverResource(element);
-  }
-
-  /** The resource's maximum as text while it is a number, or empty. */
-  private maximumText(): string {
-    const value = this._value();
-    if (typeof value === 'number') return String(value);
-    if (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value))) return value;
-    return '';
-  }
-
-  /**
-   * The lowest the value box may be typed as: the element's effective minimum, or empty for no
-   * limit.
-   */
+  /** The lowest the value box may be typed as: the element's effective minimum, or empty for no limit. */
   valueMinAttr(): string {
-    return this.effectiveMinDisplay();
+    return this.drafts.valueMinAttr();
   }
 
-  /**
-   * The highest the value box may be typed as: the element's effective maximum, or empty for no
-   * limit.
-   */
+  /** The highest the value box may be typed as: the element's effective maximum, or empty for no limit. */
   valueMaxAttr(): string {
-    return this.effectiveMaxDisplay();
+    return this.drafts.valueMaxAttr();
   }
 
-  /**
-   * Keeps the value within the element's effective minimum and maximum once its box loses focus.
-   * Text that is not a number is left alone, and nothing happens while values are locked.
-   */
+  /** Keeps the value within the element's effective minimum and maximum once its box loses focus. */
   commitValueBounds(): void {
-    if (this.isValueLocked()) return;
-    const clamped = clampToBounds(this._value(), { min: this.valueMinAttr(), max: this.valueMaxAttr() });
-    if (clamped !== this._value()) {
-      this._value.set(clamped);
-      this.writeSoon();
-    }
+    this.drafts.commitValueBounds();
   }
 
-  /**
-   * Keeps a resource's current value between its effective minimum and its maximum once the box
-   * loses focus. Text that is not a number is left alone, and nothing happens while values are
-   * locked.
-   */
+  /** Keeps a resource's current value within its bounds once the box loses focus. */
   commitCurrentValueBounds(): void {
-    if (this.isValueLocked()) return;
-    const clamped = clampToBounds(this._currentValue(), {
-      min: this.currentValueMinAttr(),
-      max: this.currentValueMaxAttr(),
-    });
-    if (clamped !== this._currentValue()) {
-      this._currentValue.set(clamped);
-      this.writeSoon();
-    }
+    this.drafts.commitCurrentValueBounds();
   }
 
   /**
@@ -466,43 +377,22 @@ export class GameDataElementComponent {
 
   /** Whether a ± on a number would change it, so one against its bound is greyed out. */
   canStepValue(delta: number): boolean {
-    return (
-      !this.isValueLocked() && canStep(this._value(), delta, { min: this.valueMinAttr(), max: this.valueMaxAttr() })
-    );
+    return this.drafts.canStepValue(delta);
   }
 
   /** Whether a ± on what is left of a resource would change it. */
   canStepCurrentValue(delta: number): boolean {
-    return (
-      !this.isValueLocked() &&
-      canStep(this._currentValue(), delta, { min: this.currentValueMinAttr(), max: this.currentValueMaxAttr() })
-    );
+    return this.drafts.canStepCurrentValue(delta);
   }
 
-  /**
-   * Moves a number one step from its ± button.
-   *
-   * The change is written a moment after the last press, so a run of presses reaches the room, and
-   * the piece, as one change rather than one for every press.
-   */
+  /** Moves a number one step from its ± button; see {@link DataElementDrafts.stepNumberValue}. */
   stepNumberValue(delta: number): void {
-    if (this.isValueLocked()) return;
-    const next = stepValue(this._value(), delta, { min: this.valueMinAttr(), max: this.valueMaxAttr() });
-    if (next === null) return;
-    this._value.set(next);
-    this.writeAfterSteps();
+    this.drafts.stepNumberValue(delta);
   }
 
   /** Moves what is left of a resource one step from its ± button, written as one change after a run of presses. */
   stepCurrentValue(delta: number): void {
-    if (this.isValueLocked()) return;
-    const next = stepValue(this._currentValue(), delta, {
-      min: this.currentValueMinAttr(),
-      max: this.currentValueMaxAttr(),
-    });
-    if (next === null) return;
-    this._currentValue.set(next);
-    this.writeAfterSteps();
+    this.drafts.stepCurrentValue(delta);
   }
 
   /**
@@ -529,19 +419,13 @@ export class GameDataElementComponent {
   get maxText(): string {
     return this.attrText(DataElementAttribute.MAX);
   }
-  /**
-   * The minimum in force once base and correction are added up, as text; empty when there is none.
-   */
+  /** The minimum in force once base and correction are added up, as text; empty when there is none. */
   effectiveMinDisplay(): string {
-    const v = this.gameDataElement()?.effectiveMin;
-    return v == null ? '' : String(v);
+    return this.drafts.effectiveMinDisplay();
   }
-  /**
-   * The maximum in force once base and correction are added up, as text; empty when there is none.
-   */
+  /** The maximum in force once base and correction are added up, as text; empty when there is none. */
   effectiveMaxDisplay(): string {
-    const v = this.gameDataElement()?.effectiveMax;
-    return v == null ? '' : String(v);
+    return this.drafts.effectiveMaxDisplay();
   }
 
   /** The formula a calculated field works its result out from. */
@@ -591,16 +475,13 @@ export class GameDataElementComponent {
   constructor() {
     const withdrawn = withdrawnWindow();
     inject(DestroyRef).onDestroy(() => {
-      this.touchDrag?.cancel();
-      if (!withdrawn()) return;
-      this.soon.cancel();
-      this.afterSteps.cancel();
+      if (withdrawn()) this.drafts.cancelWrites();
     });
   }
 
   readonly imageFileUrl = computed(() => {
     this.objectChange.fileVersion();
-    const image = this.imageStorage.get(this._value() as string);
+    const image = this.imageStorage.get(this.drafts.value as string);
     return image ? image.url : '';
   });
 
@@ -752,74 +633,29 @@ export class GameDataElementComponent {
     if (this.elementTemplates().length < 1) this.templateMenuOpen.set(false);
   }
 
-  /**
-   * Starts dragging this element by its handle to put the sheet in another order. Only in edit
-   * mode, and never for a picture in an image list.
-   */
+  /** Starts dragging this element by its handle; see {@link DataElementStructureDrag.start}. */
   onStructureDragStart(event: DragEvent): void {
-    if (!this.isEdit() || this.isImage()) return;
-    this.dataElementDrag.start(event, this.gameDataElement().identifier);
-    event.stopPropagation();
+    this.structureDrag.start(event);
   }
 
-  /**
-   * Ends a drag started from this element's handle, whether it was dropped or not, and clears the
-   * drop marker.
-   */
+  /** Ends a drag started from this element's handle, and clears the drop marker. */
   onStructureDragEnd(event?: DragEvent): void {
-    this.dataElementDrag.end();
-    this.structureDropPosition.set(null);
-    event?.stopPropagation();
+    this.structureDrag.end(event);
   }
 
-  /**
-   * Marks where the dragged element would land over this row, before, after or inside it, and lets
-   * the drop happen there.
-   *
-   * A position the element may not take is left unmarked, so the browser refuses the drop.
-   */
+  /** Marks where the dragged element would land over this row; see {@link DataElementStructureDrag.over}. */
   onStructureDragOver(event: DragEvent): void {
-    const draggedElement = this.getDraggedElement(event);
-    if (!draggedElement) return;
-
-    const targetElement = this.gameDataElement();
-    const position = this.resolveDropPosition(event, targetElement);
-    if (!this.canDropHere(draggedElement, targetElement, position)) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    this.structureDropPosition.set(position);
+    this.structureDrag.over(event);
   }
 
-  /**
-   * Clears the drop marker once the pointer leaves this row, but not when it only moves onto
-   * something inside the row.
-   */
+  /** Clears the drop marker once the pointer leaves this row. */
   onStructureDragLeave(event: DragEvent): void {
-    // dragleave also comes when the pointer only moves onto a child element.
-    const host = event.currentTarget as HTMLElement | null;
-    if (host && isDomNode(event.relatedTarget) && host.contains(event.relatedTarget)) return;
-    this.structureDropPosition.set(null);
-    event.stopPropagation();
+    this.structureDrag.leave(event);
   }
 
-  /**
-   * Moves the dragged element to where the marker showed, when that move is allowed, and clears the
-   * marker and the drag either way.
-   */
+  /** Moves the dragged element to where the marker showed; see {@link DataElementStructureDrag.drop}. */
   onStructureDrop(event: DragEvent): void {
-    const draggedElement = this.getDraggedElement(event);
-    const targetElement = this.gameDataElement();
-    const position = this.structureDropPosition() ?? this.resolveDropPosition(event, targetElement);
-
-    this.structureDropPosition.set(null);
-    this.dataElementDrag.end();
-    if (!draggedElement || !this.canDropHere(draggedElement, targetElement, position)) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    this.applyStructureMove(draggedElement, targetElement, position);
+    this.structureDrag.drop(event);
   }
 
   /**
@@ -972,66 +808,14 @@ export class GameDataElementComponent {
     this.edit.move(this.gameDataElement(), move);
   }
 
-  /**
-   * Starts carrying this row by its handle with a finger or a pen, among the rows beside it. The
-   * browser's own drag, which a mouse uses, does not start from a touch.
-   */
+  /** Starts carrying this row by its handle with a finger or a pen, among the rows beside it. */
   onHandlePointerDown(event: PointerEvent): void {
-    if (event.pointerType === 'mouse' || !this.isEdit() || this.isImage() || this.isReadOnly()) return;
-    this.touchDrag?.cancel();
-    this.touchDrag = new DataElementTouchDrag(
-      this.gameDataElement().identifier,
-      event.currentTarget as HTMLElement,
-      this.hostElement.nativeElement,
-      event,
-      {
-        onStart: () => this.pointerDeviceService.cancelPendingContextMenu(),
-        onDrop: (targetId, side) => {
-          const target = this.objectStore.get<DataElement>(targetId);
-          if (target) this.edit.moveBeside(this.gameDataElement(), target, side);
-        },
-      }
-    );
-  }
-
-  private getDraggedElement(event: DragEvent): DataElement | null {
-    const draggedId = this.dataElementDrag.getDraggedId(event);
-    if (!draggedId) return null;
-    return this.objectStore.get<DataElement>(draggedId) ?? null;
-  }
-
-  private resolveDropPosition(event: DragEvent, targetElement: DataElement): DataElementDropPosition {
-    const currentTarget = event.currentTarget as HTMLElement | null;
-    const rect = currentTarget?.getBoundingClientRect();
-    return resolveDropPositionShared(rect ?? null, event.clientY, targetElement);
-  }
-
-  private canDropHere(
-    draggedElement: DataElement,
-    targetElement: DataElement,
-    position: DataElementDropPosition
-  ): boolean {
-    if (!this.isEdit() || this.isImage()) return false;
-    return canDropStructureElement(draggedElement, targetElement, position, this.depth());
+    this.structureDrag.pointerDown(event);
   }
 
   private getDataElementParent(element: DataElement = this.gameDataElement()): DataElement | null {
     const parent = element.parent;
     return parent instanceof DataElement ? parent : null;
-  }
-
-  private applyStructureMove(
-    draggedElement: DataElement,
-    targetElement: DataElement,
-    position: DataElementDropPosition
-  ): void {
-    const moved = moveStructureElement(draggedElement, targetElement, position);
-    if (!moved) return;
-    this.notifyStructureChanged(moved.newParent, draggedElement, moved.oldParent ?? undefined);
-  }
-
-  private notifyStructureChanged(...elements: (DataElement | undefined)[]): void {
-    this.edit.notify(...elements);
   }
 
   /** Destroys this element and everything under it, leaving a notice that offers to put it back. */
@@ -1134,18 +918,14 @@ export class GameDataElementComponent {
     return this.resourceSliders.shows(this.gameDataElement());
   }
 
-  /**
-   * The span the slider runs over, from the lowest the current value may be typed as up to the
-   * maximum, even for a resource set to go over it; null with nothing to slide over.
-   */
+  /** The span the slider runs over; see {@link DataElementDrafts.resourceSliderSpan}. */
   resourceSliderSpan(): ResourceSliderRange | null {
-    return resourceSliderRange(this.currentValueMinAttr(), this.maximumText());
+    return this.drafts.resourceSliderSpan();
   }
 
   /** Shows where the slider is being dragged to in the box beside it, before anything is written. */
   previewSliderValue(event: Event): void {
-    if (this.isValueLocked()) return;
-    this._currentValue.set((event.target as HTMLInputElement).valueAsNumber);
+    this.drafts.previewCurrentValue((event.target as HTMLInputElement).valueAsNumber);
   }
 
   /**
@@ -1232,54 +1012,6 @@ export class GameDataElementComponent {
     if (normalizedValue.length > 0) element.setAttribute(attribute, normalizedValue);
     else element.removeAttribute(attribute);
     this.objectChange.notifyChanged(element.identifier);
-  }
-
-  private readonly soon = debounce(() => this.writeDrafts(), 66);
-  private readonly afterSteps = debounce(() => this.writeDrafts(), STEP_COMMIT_MS);
-  /** Whether the drafts are being written now, when they are still held as a waiting write holds them. */
-  private writing = false;
-
-  /** Writes the drafts, holding them as drafts until they are written. */
-  private writeDrafts(): void {
-    this.writing = true;
-    try {
-      this.write();
-    } finally {
-      this.writing = false;
-    }
-  }
-
-  /** Writes the drafts to the element once typing pauses, in place of any write still waiting. */
-  private writeSoon(): void {
-    this.afterSteps.cancel();
-    this.soon();
-  }
-
-  /** Writes the drafts once a run of ± presses ends, in place of any write still waiting. */
-  private writeAfterSteps(): void {
-    this.soon.cancel();
-    this.afterSteps();
-  }
-
-  private write(): void {
-    const element = this.gameDataElement();
-    const nextName = this.name.trim();
-    if (element.name !== nextName) {
-      if (this.isDuplicateElementName(nextName, element)) {
-        this._name.set(element.name);
-      } else {
-        element.name = nextName;
-      }
-    }
-    GameObject.batch(() => {
-      if (element.currentValue !== this.currentValue) writeElementField(element, 'currentValue', this.currentValue);
-      if (element.value !== this.value) writeElementField(element, 'value', this.value);
-    });
-  }
-
-  private isDuplicateElementName(name: string, element: DataElement): boolean {
-    const parentElement = this.getDataElementParent(element);
-    return !!parentElement && DataElement.hasSiblingName(parentElement, name, element.identifier);
   }
 
   readonly escapeHtml = escapeHtml;

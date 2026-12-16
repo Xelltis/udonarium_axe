@@ -573,6 +573,36 @@ export class DataElement extends ObjectNode {
     return found;
   }
 
+  /**
+   * Finds element after element below one root as {@link findElementByReference} does, walking the
+   * elements below the root once for all the bare names asked rather than once a name: for reading
+   * many items of one sheet at a time. It holds the elements as it found them, so it is for one
+   * reading and not to be kept.
+   */
+  static elementFinderOn(rootElement: DataElement): (reference: string) => DataElement | null {
+    let named: Map<string, DataElement[]> | null = null;
+    return (reference) => {
+      const parts = parseReferencePath(reference);
+      if (parts.length !== 1) return DataElement.findElementByReference(rootElement, reference);
+      named ??= DataElement.namesBelow(rootElement, new Map());
+      const matches = named.get(parts[0]);
+      return matches?.length === 1 ? matches[0] : null;
+    };
+  }
+
+  private static namesBelow(element: DataElement, named: Map<string, DataElement[]>): Map<string, DataElement[]> {
+    for (const child of element.children) {
+      const name = child.getAttribute('name');
+      if (typeof name === 'string') {
+        const same = named.get(name);
+        if (same) same.push(child);
+        else named.set(name, [child]);
+      }
+      DataElement.namesBelow(child, named);
+    }
+    return named;
+  }
+
   private static findUniqueElementByName(rootElement: DataElement, name: string): DataElement | null {
     const matches = rootElement.getElementsByName(name.trim());
     return matches.length === 1 ? matches[0] : null;

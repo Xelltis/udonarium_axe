@@ -36,6 +36,10 @@ describe('Network', () => {
       expect(Network.instance.peerIds).toEqual([]);
     });
 
+    it('has no way to carry voices', () => {
+      expect(Network.openVoice()).toBeNull();
+    });
+
     it('carries a peer context', () => {
       const peer = Network.instance.peer;
       expect(peer).toBeTruthy();

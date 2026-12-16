@@ -116,7 +116,7 @@ describe('MenuEditorPanelComponent', () => {
   });
 
   it('lists the drawer as it came, its small menus opened out beneath them', async () => {
-    expect(rowIds().slice(0, 4)).toEqual(['peerMenu', 'chat', 'roomSettings', 'table']);
+    expect(rowIds().slice(0, 5)).toEqual(['peerMenu', 'chat', 'voiceCall', 'roomSettings', 'table']);
     expect(rowIds()).toContain('mapEditor');
   });
 

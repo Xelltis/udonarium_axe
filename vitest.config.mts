@@ -97,6 +97,11 @@ function specTsconfig(): string {
 
 export default defineConfig({
   plugins: [angular({ jit: false, tsconfig: specTsconfig() })],
+  // The specs run with the experimental voice features built in, as `ng test` does through the
+  // `voice` configuration its buildTarget names in angular.json.
+  define: {
+    AXE_EXPERIMENTAL_VOICE: 'true',
+  },
   resolve: {
     alias: {
       '@axe': resolve(ROOT, 'src/app'),

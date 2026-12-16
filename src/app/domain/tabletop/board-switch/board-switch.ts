@@ -5,6 +5,8 @@ import {
   parseSwitchDefinition,
   SwitchDefinition,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { readSwitchFace, SwitchFace, WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
+import { readSwitchFlag } from '@axe/domain/tabletop/board-switch/switch-read';
 import { readSpentBy, writeSpentBy } from '@axe/domain/tabletop/trigger-event';
 
 /**
@@ -18,6 +20,9 @@ import { readSpentBy, writeSpentBy } from '@axe/domain/tabletop/trigger-event';
  * What it does is kept as one piece of text, so the fields it has are the fields it will always
  * have: an older build writing down that it was pressed carries the text across untouched, and
  * whatever a newer build added to it survives the trip.
+ *
+ * A thing may have several: one on the whole of it, and, on a block, one on each face. An older
+ * version knows no faces and takes the first it finds for the whole block.
  */
 @SyncObject('board-switch')
 export class BoardSwitch extends ObjectNode {
@@ -31,6 +36,30 @@ export class BoardSwitch extends ObjectNode {
   @SyncVar() spentRound: number = -1;
   /** Whether it has been taken off the table for good, kept rather than destroyed. */
   @SyncVar() retired: boolean = false;
+  /** The face of what it hangs on it sits on, as `SWITCH_FACES` names it; empty for the whole of it. */
+  @SyncVar() face: string = WHOLE_SWITCH_FACE;
+  /** Whether it is on, where it goes on and off by turns. */
+  @SyncVar() on: boolean = false;
+  /** Whether it has been stopped from working, until it is let work again. */
+  @SyncVar() disabled: boolean = false;
+
+  /** The face it sits on, read so that one this version does not know is the whole thing. */
+  get faceName(): SwitchFace {
+    return readSwitchFace(this.face);
+  }
+
+  /**
+   * Whether it is on. A table saved without it, or an older peer handing over nothing or empty
+   * text, reads as off.
+   */
+  get isOn(): boolean {
+    return readSwitchFlag(this.on);
+  }
+
+  /** Whether it has been stopped from working, read as `isOn` is. */
+  get isDisabled(): boolean {
+    return readSwitchFlag(this.disabled);
+  }
 
   /** What it is called and what it does, read afresh each time. */
   get def(): SwitchDefinition {
@@ -83,9 +112,18 @@ export function spendSwitch(target: BoardSwitch, presser: string, round: number)
   if (repeats === 'oncePerRound' && target.lastRound !== round) target.spentRound = round;
 }
 
-/** Whether anything has been written down about it being pressed, or it was put away by a press. */
+/**
+ * Whether anything has been written down about it being pressed, it was put away by a press, or a
+ * press left it on.
+ */
 export function switchWasPressed(target: BoardSwitch): boolean {
-  return Boolean(target.spent) || Boolean(target.retired) || target.spentBy.trim().length > 0 || target.lastRound >= 0;
+  return (
+    Boolean(target.spent) ||
+    Boolean(target.retired) ||
+    target.spentBy.trim().length > 0 ||
+    target.lastRound >= 0 ||
+    target.isOn
+  );
 }
 
 /**
@@ -93,18 +131,40 @@ export function switchWasPressed(target: BoardSwitch): boolean {
  *
  * Painted ground a press put away is set back out as well: it is kept rather than destroyed so
  * that this is possible, and a master trying out a switch for real would otherwise have no way
- * back but to paint it again.
+ * back but to paint it again. One that goes on and off by turns is set back off. Whether it was
+ * stopped from working is left as it is: that is the master's setting, not a press.
  */
 export function resetSwitch(target: BoardSwitch): void {
   if (target.spent) target.spent = false;
   if (target.spentBy.length > 0) target.spentBy = '';
   if (target.lastRound !== -1) target.spentRound = -1;
   if (target.retired) target.retired = false;
+  if (target.isOn) target.on = false;
 }
 
-/** The switch hung under something, or null where it has none. */
+/** Every switch hung under something, in the order it holds them. */
+export function switchesOf(host: ObjectNode | null | undefined): BoardSwitch[] {
+  if (!host) return [];
+  return host.children.filter((child): child is BoardSwitch => child instanceof BoardSwitch);
+}
+
+/** The switch hung under something on the face given, or null where it has none there. */
+export function faceSwitchOf(host: ObjectNode | null | undefined, face: SwitchFace): BoardSwitch | null {
+  return switchesOf(host).find((held) => held.faceName === face) ?? null;
+}
+
+/** The switch on the whole of something, or null where it has none. */
 export function switchOf(host: ObjectNode | null | undefined): BoardSwitch | null {
-  if (!host) return null;
-  for (const child of host.children) if (child instanceof BoardSwitch) return child;
-  return null;
+  return faceSwitchOf(host, WHOLE_SWITCH_FACE);
+}
+
+/**
+ * The switch a press on one face of something presses: the one on that face, else the one on the
+ * whole of it, leaving out those put away for good. Null where neither is there to press.
+ */
+export function switchPressedOn(host: ObjectNode | null | undefined, face: SwitchFace): BoardSwitch | null {
+  const onFace = face === WHOLE_SWITCH_FACE ? null : faceSwitchOf(host, face);
+  if (onFace && !onFace.retired) return onFace;
+  const whole = switchOf(host);
+  return whole && !whole.retired ? whole : null;
 }

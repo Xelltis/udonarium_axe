@@ -18,6 +18,7 @@ class FakeResizeObserver {
 }
 
 @Component({
+  selector: 'held-content',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '',
 })
@@ -28,6 +29,7 @@ class HeldComponent {
 const askedWidth = signal(600);
 
 @Component({
+  selector: 'wide-content',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '',
 })

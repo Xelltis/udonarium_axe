@@ -9,6 +9,7 @@ import {
 } from '@axe/domain/character/buff-bulk-removal';
 import { CHAT_LINT_CODES } from '@axe/domain/chat-syntax/chat-lint';
 import { readDefaultResetCommand } from '@axe/domain/data/resource-command-words';
+import { appWordsOf } from '@axe/testing/app-words';
 
 type Tree = Record<string, unknown>;
 
@@ -30,9 +31,7 @@ function templatesIn(directory: string): string[] {
 const KEY_IN_TEMPLATE = /'([a-zA-Z][a-zA-Z0-9_.]*)'\s*\|\s*transloco/g;
 
 describe('translation keys', () => {
-  const dictionaries = Object.fromEntries(
-    SUPPORTED_LANGS.map((lang) => [lang, flatten(JSON.parse(readFileSync(`src/assets/i18n/${lang}.json`, 'utf-8')))])
-  );
+  const dictionaries = Object.fromEntries(SUPPORTED_LANGS.map((lang) => [lang, flatten(appWordsOf(lang))]));
 
   it('say every chat syntax finding, built from its code, in every language', () => {
     for (const lang of SUPPORTED_LANGS) {

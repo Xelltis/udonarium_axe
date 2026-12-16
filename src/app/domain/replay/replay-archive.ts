@@ -17,6 +17,8 @@ export interface ReplayArchiveSource {
   chunks: readonly { index: number; events: readonly ReplayEvent[] }[];
   keyframes: readonly { seq: number; blob: Blob }[];
   assets: readonly File[];
+  /** Files no build reads itself, each named by where it sits in the archive. */
+  extras?: readonly File[];
 }
 
 export interface ReplayArchiveContent {
@@ -24,6 +26,8 @@ export interface ReplayArchiveContent {
   events: ReplayEvent[];
   keyframes: { seq: number; blob: Blob }[];
   assets: File[];
+  /** The entries none of the above, each named by where it sits from the manifest's folder. */
+  others: ReplayArchiveEntry[];
 }
 
 /**
@@ -44,7 +48,8 @@ export function replayArchiveName(manifest: Pick<ReplayManifest, 'roomName' | 's
  * The files that go into a recording's zip, named by where they sit in it.
  *
  * The manifest is written as JSON, each chunk of events as MessagePack under `events/`, each
- * keyframe under `keyframes/`, and the pictures and sounds under `assets/`.
+ * keyframe under `keyframes/`, and the pictures and sounds under `assets/`. Any extras go in where
+ * their names say.
  */
 export function buildReplayArchiveFiles(source: ReplayArchiveSource): File[] {
   const files: File[] = [
@@ -70,6 +75,7 @@ export function buildReplayArchiveFiles(source: ReplayArchiveSource): File[] {
     files.push(new File([asset], `${REPLAY_ASSET_DIR}${asset.name}`, { type: asset.type }));
   }
 
+  files.push(...(source.extras ?? []));
   return files;
 }
 
@@ -78,7 +84,8 @@ export function buildReplayArchiveFiles(source: ReplayArchiveSource): File[] {
  *
  * Null when there is no manifest or it is not a supported format. The events of every chunk
  * come back as one list in sequence order, and the folders are found even when the zip wraps
- * them in an outer folder.
+ * them in an outer folder. Whatever else sits beside the manifest comes back as it is, named from
+ * the manifest's folder, for what may read it.
  */
 export async function parseReplayArchive(
   archived: readonly ReplayArchiveEntry[]
@@ -104,7 +111,32 @@ export async function parseReplayArchive(
     .filter((entry) => isInDirectory(entry.name, REPLAY_ASSET_DIR))
     .map((entry) => new File([entry.blob], baseName(entry.name), { type: entry.blob.type }));
 
-  return { manifest, events, keyframes, assets };
+  const root = folderOf(manifestEntry.name);
+  const known = [REPLAY_MANIFEST_NAME, REPLAY_EVENT_DIR, REPLAY_KEYFRAME_DIR, REPLAY_ASSET_DIR];
+  const others = entries.flatMap((entry) => {
+    const path = pathOf(entry.name);
+    if (!path.startsWith(root)) return [];
+    const name = path.slice(root.length);
+    return known.some((place) => name === place || name.startsWith(place)) ? [] : [{ name, blob: entry.blob }];
+  });
+
+  return { manifest, events, keyframes, assets, others };
+}
+
+/** An entry's name as a path from the top of the zip, with its separators as `/`. */
+function pathOf(name: string): string {
+  return name
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((segment) => segment.length > 0 && segment !== '.')
+    .join('/');
+}
+
+/** The folder an entry sits in, from the top of the zip, ending in `/`; empty at the top. */
+function folderOf(name: string): string {
+  const path = pathOf(name);
+  const index = path.lastIndexOf('/');
+  return index < 0 ? '' : path.slice(0, index + 1);
 }
 
 function parseManifest(text: string): ReplayManifest | null {

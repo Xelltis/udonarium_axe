@@ -40,6 +40,8 @@ export interface TableWorldCoin {
    * the line running down its face. At rest where not given.
    */
   readonly motion?: MotionPose;
+  /** Whether the master has put the coin out of sight, and it is drawn faint for a seat that knows of it; see `faintCoin`. */
+  readonly faint?: boolean;
 }
 
 /** A coin on the table, as much of it as is drawn. */

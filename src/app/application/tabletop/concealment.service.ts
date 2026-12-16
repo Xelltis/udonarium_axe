@@ -1,45 +1,68 @@
 import { inject, Injectable } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
+import { EffectField } from '@axe/domain/effect/effect-field';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { Room } from '@axe/domain/peer/room';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION, isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
-import { SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { mapSwitchActions, SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { FloorPicture, hasRoomToBringBackFloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
+import { LightSource } from '@axe/domain/tabletop/light-source';
+import { RangeArea } from '@axe/domain/tabletop/range';
+import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 /** How far up the things a thing is held in are followed for a change, as `outOfSightHolderOf` does. */
 const MOST_HOLDERS_FOLLOWED = 64;
 
-/** The kinds of thing that stand on a table by where they are, rather than by hanging under it. */
-const PLACED_KINDS = [GameCharacter, TextNote, DiceSymbol, Coin, CardStack] as const;
+/**
+ * The kinds of thing that stand on a table by where they are, rather than by hanging under it. A card
+ * is one only while it lies loose on the table, rather than in a deck or a hand.
+ */
+const PLACED_KINDS = [
+  GameCharacter,
+  TextNote,
+  DiceSymbol,
+  Coin,
+  CardStack,
+  Card,
+  RangeArea,
+  TableRuler,
+  EffectField,
+] as const;
 
 /**
  * The kinds of thing that hang under their table and are put out of sight into its stash, listed in
- * this order: the blocks, the covers and the pictures laid on the floor.
+ * this order: the blocks, the covers, the pictures laid on the floor, the lights, the white boards and
+ * the ambiences.
  */
-const STASHED_KINDS = [Terrain, GameTableMask, FloorPicture] as const;
+const STASHED_KINDS = [Terrain, GameTableMask, FloorPicture, LightSource, WhiteBoard, TableAmbience] as const;
 
 /**
  * Puts things on the table out of sight, and brings them back, for switches and for the master.
  *
- * A block, a cover or a picture laid on the floor hangs under its table and goes into the table's
- * stash; a piece, a note, a die, a coin or a deck stands where it stands and is moved to the concealed
+ * A block, a cover, a picture laid on the floor, a light, a white board or an ambience hangs under its
+ * table and goes into the table's stash; a piece, a note, a die, a coin, a deck, a card lying loose, a
+ * range, a ruler or an effect left standing stands where it stands and is moved to the concealed
  * place. Either way it keeps where it was, so bringing it back sets it down exactly where the master
  * left it.
  */
@@ -48,6 +71,7 @@ export class ConcealmentService {
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly floorPictures = inject(FloorPictureService);
+  private readonly boards = inject(WhiteBoardService);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
@@ -118,7 +142,7 @@ export class ConcealmentService {
       const definition = one.def;
       const table = tableOf(one);
       let changed = false;
-      const actions = definition.actions.map((action) => {
+      const relinked = mapSwitchActions(definition, (action) => {
         if (action.kind !== 'reveal' && action.kind !== 'conceal') return action;
         const away = () => this.concealed();
         const here = () => this.concealableOn(table);
@@ -128,22 +152,38 @@ export class ConcealmentService {
         changed = true;
         return { ...action, target: { ...action.target, identifier: found.identifier } };
       });
-      if (changed) one.write({ ...definition, actions });
+      if (changed) one.write(relinked);
     }
   }
 
-  /** Puts something out of sight, answering whether it went. */
+  /**
+   * Puts something out of sight, answering whether it went (see {@link canConceal}). A white board
+   * puts what stands on it back on the table first, where it appeared to be, as taking it down does.
+   */
   conceal(object: TabletopObject): boolean {
-    if (this.isConcealed(object)) return false;
+    if (!this.canConceal(object)) return false;
     const table = object.parent;
     if (isStashedKind(object) && table instanceof GameTable) {
+      if (object instanceof WhiteBoard) this.boards.clear(object);
       const stash = stashOf(table) ?? this.makeStash(table);
       stash.appendChild(object);
       return true;
     }
-    if (object.location.name !== 'table') return false;
     object.setLocation(CONCEALED_LOCATION);
     return true;
+  }
+
+  /**
+   * Whether something could be put out of sight just now (see {@link conceal}): a thing of a kind that
+   * can, hanging under its table or standing on it, and not out of sight already. A white board goes
+   * only where this seat may take off everything set on it (`WhiteBoardService.mayTakeDown`).
+   */
+  canConceal(object: TabletopObject): boolean {
+    if (this.isConcealed(object)) return false;
+    if (isStashedKind(object) && object.parent instanceof GameTable) {
+      return !(object instanceof WhiteBoard) || this.boards.mayTakeDown(object);
+    }
+    return (isPlacedKind(object) || isStashedKind(object)) && object.isVisibleOnTable;
   }
 
   /**
@@ -184,6 +224,31 @@ export class ConcealmentService {
     return false;
   }
 
+  /**
+   * Sets out a copy of something put out of sight where it was put away, on the table it was put
+   * away from, the thing itself staying out of sight, and answers the copy. The copy carries none of
+   * the switches of the thing, so that a press setting out copies does not set out more switches to
+   * press, and lies on top of what it lies among. Null for something not out of sight, and where
+   * there is no room for it (see {@link hasRoomToReveal}), telling this seat why.
+   */
+  copyOut(object: TabletopObject): TabletopObject | null {
+    const stash = object.parent;
+    const table = stash instanceof BoardStash ? stash.parent : null;
+    if (stash instanceof BoardStash ? !(table instanceof GameTable) : object.location.name !== CONCEALED_LOCATION) {
+      return null;
+    }
+    if (!this.hasRoomToReveal(object)) {
+      this.floorPictures.tellTableFull();
+      return null;
+    }
+    const copy = object.clone();
+    for (const one of switchesUnder(copy)) one.destroy();
+    if (table) table.appendChild(copy);
+    else copy.location = { name: 'table', x: copy.location.x, y: copy.location.y };
+    if (liesInLayers(copy)) copy.toTopmost();
+    return copy;
+  }
+
   private makeStash(table: GameTable): BoardStash {
     const stash = new BoardStash();
     stash.initialize();
@@ -195,7 +260,7 @@ export class ConcealmentService {
   private concealableOn(table: GameTable | null): TabletopObject[] {
     const hanging: TabletopObject[] = table ? STASHED_KINDS.flatMap((kind) => hangingOf(table, kind)) : [];
     for (const object of hanging) this.objectChange.versionOf(object.identifier)();
-    return [...hanging, ...this.placed().filter((object) => object.location.name === 'table')];
+    return [...hanging, ...this.placed().filter((object) => object.isVisibleOnTable)];
   }
 
   /**
@@ -249,7 +314,17 @@ function tableOf(one: BoardSwitch): GameTable | null {
   return null;
 }
 
+/** Whether a thing lies in layers with others of its kind, one brought on top of the rest by `toTopmost`. */
+function liesInLayers(thing: TabletopObject): thing is TabletopObject & { toTopmost(): void } {
+  return typeof (thing as { toTopmost?: unknown }).toTopmost === 'function';
+}
+
 /** Whether a thing is of a kind put out of sight into its table's stash. */
 function isStashedKind(object: TabletopObject): boolean {
   return STASHED_KINDS.some((kind) => object instanceof kind);
+}
+
+/** Whether a thing is of a kind put out of sight by moving it to the concealed place. */
+function isPlacedKind(object: TabletopObject): boolean {
+  return PLACED_KINDS.some((kind) => object instanceof kind);
 }

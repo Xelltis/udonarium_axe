@@ -1,0 +1,33 @@
+<div class="flex items-center gap-1 text-[12px]">
+  <select
+    switchChoice
+    class="min-w-0 flex-1"
+    data-testid="switch-action-deck"
+    [choices]="decks()"
+    [missingName]="action().deck.name"
+    [blankLabel]="'feature.boardSwitch.unchosen' | transloco"
+    [value]="action().deck.identifier"
+    (picked)="setDeck($event)"
+  ></select>
+  <label class="text-ui-muted flex shrink-0 items-center gap-1">
+    {{ 'feature.boardSwitch.dealCount' | transloco }}
+    <input
+      type="number"
+      min="1"
+      [max]="maxCount"
+      class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+      data-testid="switch-action-deal-count"
+      [value]="action().count"
+      (change)="setCount($any($event.target).value)"
+    />
+  </label>
+</div>
+<select
+  switchChoice
+  data-testid="switch-action-deal-to"
+  [keys]="hands"
+  keyLabelPrefix="feature.boardSwitch.dealTo."
+  [value]="action().to"
+  (picked)="setHand($event)"
+></select>
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.dealHint' | transloco }}</p>

@@ -57,6 +57,7 @@ import {
   TurnOrderMode,
 } from '@axe/domain/tabletop/turn-order-mode';
 import { ZoneRuleAnswers } from '@axe/domain/tabletop/zone/zone-rules';
+import { type VoiceRoomSpace, voiceRoomSpaceOf } from '@axe/domain/voice/voice-room-space';
 
 /**
  * The room's shared settings and the rules of play it answers for itself, synced to every peer and
@@ -142,6 +143,7 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_diceStage') private _diceStage: string = '';
   @SyncVar('_chohanLook') private _chohanLook: string = '';
   @SyncVar('_chohanItemStakes') private _chohanItemStakes: string = '';
+  @SyncVar('_voiceSpace') private _voiceSpace: string = '';
 
   // How the room plays engagement zones, which is the room's own decision rather than a table's.
   @SyncVar('_zoneEnabled') protected _zoneEnabled: string = '';
@@ -206,6 +208,18 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
   set minigameItemStakes(allowed: boolean) {
     this._chohanItemStakes = allowed ? '' : 'off';
+  }
+
+  /**
+   * The space every voice in the room's voice call rings in, on each listener's own screen, as the game
+   * master chooses it; written empty for none. Kept by every build, the call or not, so a room saved
+   * where there is no call keeps it.
+   */
+  get voiceRoomSpace(): VoiceRoomSpace {
+    return voiceRoomSpaceOf(this._voiceSpace);
+  }
+  set voiceRoomSpace(space: VoiceRoomSpace) {
+    this._voiceSpace = space === 'none' ? '' : space;
   }
 
   /** The game system the room rolls dice with by default; blank reads as the generic `DiceBot`. */

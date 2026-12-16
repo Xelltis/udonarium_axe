@@ -443,7 +443,20 @@ describe('CardHandsService', () => {
       spoke('gone', 'むかしの名前', 1000);
       spoke('gone', 'さいごの名前', 2000);
 
-      expect(service.absentHands()).toEqual([{ holder: 'gone', kind: 'seat', name: 'さいごの名前', count: 2 }]);
+      expect(service.absentHands()).toEqual([
+        { holder: 'gone', kind: 'seat', name: 'さいごの名前', count: 2, watching: false },
+      ]);
+    });
+
+    it('marks a hand held for one still here only as a guest, and names it as their cursor is named', () => {
+      vi.spyOn(Network, 'transport', 'get').mockReturnValue('server');
+      peer('claimed', 'みているひと', PeerRole.Guest);
+      heldBy('claimed', 2);
+      spoke('claimed', 'まえの名前', 1000);
+
+      expect(service.absentHands()).toEqual([
+        { holder: 'claimed', kind: 'seat', name: 'みているひと', count: 2, watching: true },
+      ]);
     });
 
     it('counts as absent on a room server a hand held for one there only as a guest, who holds no cards', () => {
@@ -452,6 +465,20 @@ describe('CardHandsService', () => {
       heldBy('claimed');
 
       expect(service.absentHands().map((hand) => hand.holder)).toEqual(['claimed']);
+    });
+
+    it('counts as absent the hand of one no longer linked whose cursor is left behind, under the name it bore', () => {
+      peer('other', 'あいて');
+      heldBy('other', 2);
+      expect(service.absentHands()).toEqual([]);
+
+      linked.length = 0;
+      TestBed.inject(ObjectChangeService).networkVersion.update((version) => version + 1);
+
+      expect(service.holders().map((hand) => hand.holder)).toEqual(['me']);
+      expect(service.absentHands()).toEqual([
+        { holder: 'other', kind: 'seat', name: 'あいて', count: 2, watching: false },
+      ]);
     });
 
     it('looks for the names again as lines are said, and not each time a card moves', () => {
@@ -468,10 +495,32 @@ describe('CardHandsService', () => {
       expect(service.absentHands()[0].name).toBe('あとの名前');
     });
 
-    it('names a holder who never spoke by the start of their user id', () => {
+    it('names a holder who never spoke as somebody who left, by the start of their user id', () => {
       heldBy('abcdef123456');
 
-      expect(service.absentHands()[0].name).toBe('abcdef');
+      expect(service.absentHands()[0].name).toBe('退室した人（abcdef）');
+    });
+
+    it('lets the game master alone draw a card of one or move it to another hand, saying whose it was', () => {
+      peer('other', 'あいて');
+      const [drawn, moved] = heldBy('gone', 2);
+      spoke('gone', 'さった人', 1000);
+
+      expect(service.handsReached().has('gone')).toBe(false);
+      expect(service.draw(drawn, 'gone')).toBe(false);
+      expect(service.move(moved, 'gone', 'other')).toBe(false);
+
+      seatAs(PeerRole.GameMaster);
+      expect(service.handsReached().has('gone')).toBe(true);
+      expect(service.draw(drawn, 'gone')).toBe(true);
+      expect(service.move(moved, 'gone', 'other')).toBe(true);
+
+      expect([drawn.location.name, moved.location.name]).toEqual([handLocationOf('me'), handLocationOf('other')]);
+      expect(sendSystemNotice).toHaveBeenCalledWith(
+        'card',
+        encodeI18nMessage('feature.card.message.drewFromHand', { from: 'さった人', to: 'わたし' })
+      );
+      expect(service.absentHands()).toEqual([]);
     });
 
     it('lets the game master hand one over face down, in the order it was held', () => {
@@ -709,7 +758,7 @@ describe('CardHandsService', () => {
       gone.destroy();
 
       const name = TestBed.inject(TRANSLATE_FN)('feature.card.overview.goneCharacter');
-      expect(service.absentHands()).toEqual([{ holder, kind: 'character', name, count: 1 }]);
+      expect(service.absentHands()).toEqual([{ holder, kind: 'character', name, count: 1, watching: false }]);
       expect(service.handOverAbsentHand(holder, 'other')).toBe(1);
       expect(left.location.name).toBe(handLocationOf('other'));
     });

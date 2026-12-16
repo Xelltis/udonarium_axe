@@ -24,6 +24,19 @@ export function findReferencedElement(
 }
 
 /**
+ * Finds item after item of one sheet as {@link findReferencedElement} does, the room's aliases
+ * counted, walking the sheet once rather than once an item: for a row of a table, which reads many
+ * items of a sheet at a time. It holds the sheet as it found it, so it is for one reading.
+ */
+export function referenceFinderOn(
+  root: DataElement,
+  aliases: ElementAliasTable = DataSummarySetting.aliasesInRoom()
+): (reference: string) => DataElement | null {
+  const find = DataElement.elementFinderOn(root);
+  return (reference) => elementReferredTo(root, reference, aliases, find);
+}
+
+/**
  * Every item of a sheet a value written under a reference goes to, the one it is read from first.
  *
  * A plain reference has one; an alias has every candidate found on the sheet.

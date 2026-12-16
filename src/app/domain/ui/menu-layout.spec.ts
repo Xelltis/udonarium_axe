@@ -133,6 +133,7 @@ describe('how a menu is arranged', () => {
       expect(DEFAULT_MENU_LAYOUTS.fab.nodes.map((node) => node.id)).toEqual([
         'peerMenu',
         'chat',
+        'voiceCall',
         'roomSettings',
         'table',
         'gameResources',

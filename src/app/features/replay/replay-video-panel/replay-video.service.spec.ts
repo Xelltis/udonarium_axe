@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ReplayLibraryService } from '@axe/application/replay/replay-library.service';
 import { ReplaySoundMixer } from '@axe/application/replay/replay-sound-mixer';
 import { ReplayVideoAudience } from '@axe/application/replay/replay-video-studio.service';
+import type { ReplayVideoVoices } from '@axe/application/replay/replay-video-voices';
 import { useReplayVideoWorkerFactory } from '@axe/application/replay/replay-video-worker-client';
 import type { ReplayVideoWorkerRequest } from '@axe/application/replay/replay-video-worker-message';
 import type { EncodedVideo, VideoEncodeRequest, VideoPaintTarget } from '@axe/core/media/video-encoder';
@@ -16,7 +17,11 @@ import {
 import { encodeReplayKeyframe, type ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { DEFAULT_REPLAY_SOUND_CHOICE, type ReplaySoundtrack } from '@axe/domain/replay/replay-soundtrack';
 import { REPLAY_PAGE_MIN_MS } from '@axe/domain/replay/video/replay-text-layout';
-import { ReplayVideoPacing, ReplayVideoStyle } from '@axe/domain/replay/video/replay-video-timeline';
+import {
+  type ReplayHeardSpan,
+  ReplayVideoPacing,
+  ReplayVideoStyle,
+} from '@axe/domain/replay/video/replay-video-timeline';
 import { type ReplayVideoJob, ReplayVideoService } from '@axe/features/replay/replay-video-panel/replay-video.service';
 import { recorder } from '@axe/testing/canvas-recorder';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -79,7 +84,9 @@ describe('ReplayVideoService', () => {
   let saved: { blob: Blob | null; name: string }[];
   let isSupported = true;
   let isRealtimeOnly = false;
-  let mix: ReturnType<typeof vi.fn<(soundtrack: ReplaySoundtrack, read: unknown) => Promise<unknown>>>;
+  let mix: ReturnType<
+    typeof vi.fn<(soundtrack: ReplaySoundtrack, read: unknown, voices?: unknown) => Promise<unknown>>
+  >;
   let keyframe: { seq: number; blob: Blob } | null;
   let drawnTexts: string[];
 
@@ -90,7 +97,9 @@ describe('ReplayVideoService', () => {
     isRealtimeOnly = false;
     drawnTexts = [];
     keyframe = { seq: 0, blob: new Blob([encodeReplayKeyframe(board) as BlobPart]) };
-    mix = vi.fn<(soundtrack: ReplaySoundtrack, read: unknown) => Promise<unknown>>().mockResolvedValue(null);
+    mix = vi
+      .fn<(soundtrack: ReplaySoundtrack, read: unknown, voices?: unknown) => Promise<unknown>>()
+      .mockResolvedValue(null);
     encode = vi.fn<(request: VideoEncodeRequest) => Promise<EncodedVideo | null>>(async (request) => {
       const canvas = recorder();
       const middle = Math.floor(request.frameCount / 2);
@@ -108,7 +117,10 @@ describe('ReplayVideoService', () => {
         ...TEST_PROVIDERS,
         {
           provide: ReplaySoundMixer,
-          useValue: { isSupported: true, mix: (soundtrack: ReplaySoundtrack, read: unknown) => mix(soundtrack, read) },
+          useValue: {
+            isSupported: true,
+            mix: (soundtrack: ReplaySoundtrack, read: unknown, voices: unknown) => mix(soundtrack, read, voices),
+          },
         },
         {
           provide: VideoEncoderGateway,
@@ -218,6 +230,47 @@ describe('ReplayVideoService', () => {
 
     expect(mix.mock.calls[0][0].effects).toHaveLength(1);
     expect(mix.mock.calls[0][0].music).toHaveLength(0);
+  });
+
+  it('mixes the voices of the call in, placed by the moments of the day the timeline held them for', async () => {
+    mix.mockResolvedValue({ sampleRate: 48_000, channels: [new Float32Array(8)] });
+    const heard: ReplayHeardSpan[] = [];
+    const cue = { pieceId: 9, startMs: 500, offsetMs: 0, durationMs: 3_000, gain: 1, space: '' };
+    const voices: ReplayVideoVoices = {
+      recordingId: 1,
+      heardMsOf: () => 4_000,
+      cuesOf: (spans) => {
+        heard.push(...spans);
+        return [cue];
+      },
+      mixing: { read: async () => null, spaceOf: async (_context, _space, output) => output, tailOf: () => 0 },
+    };
+    const settings = { ...job([]).settings, pacing: ReplayVideoPacing.Recorded, heardMsOf: voices.heardMsOf };
+
+    await service.render(
+      job([say(1, 'やあ'), say(2, 'こんばんは')], {
+        settings,
+        sound: { withEffects: false, withMusic: false },
+        voices,
+      })
+    );
+
+    expect(heard.map((span) => span.startMs)).toEqual([0, 4_000]);
+    expect(mix.mock.calls[0][0].voices).toEqual([cue]);
+    expect(mix.mock.calls[0][2]).toBe(voices.mixing);
+  });
+
+  it('puts in no voice of another recording', async () => {
+    const voices: ReplayVideoVoices = {
+      recordingId: 2,
+      heardMsOf: () => 0,
+      cuesOf: () => [{ pieceId: 9, startMs: 0, offsetMs: 0, durationMs: 1_000, gain: 1, space: '' }],
+      mixing: { read: async () => null, spaceOf: async (_context, _space, output) => output, tailOf: () => 0 },
+    };
+
+    await service.render(job([say(1, 'やあ')], { voices }));
+
+    expect(mix).not.toHaveBeenCalled();
   });
 
   it('mixes nothing when there is no sound', async () => {

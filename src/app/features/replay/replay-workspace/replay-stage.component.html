@@ -120,4 +120,8 @@
     <i class="material-icons text-[16px]">{{ isBoardMode() ? 'undo' : 'cast' }}</i>
     {{ (isBoardMode() ? 'feature.replay.player.boardStop' : 'feature.replay.player.boardStart') | transloco }}
   </button>
+
+  @if (voiceSlots.replaySound(); as replaySound) {
+    <ng-container *ngComponentOutlet="replaySound" />
+  }
 </div>

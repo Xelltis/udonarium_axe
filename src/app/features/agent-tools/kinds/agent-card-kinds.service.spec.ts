@@ -145,7 +145,7 @@ describe('AgentCardKinds', () => {
   });
 
   describe('card', () => {
-    it('lists the loose cards on the table in sight and those in this seat’s hand, and no other', () => {
+    it('lists the loose cards on the table in sight, those in this seat’s hand and, to the game master, those left behind by somebody gone, and no other', () => {
       const loose = cardOf('剣');
       const mine = cardOf('盾');
       mine.toHand('ai-user');
@@ -157,8 +157,11 @@ describe('AgentCardKinds', () => {
       const graveyard = cardOf('斧');
       graveyard.location.name = 'graveyard';
 
-      expect(listed('card').sort()).toEqual([loose.identifier, mine.identifier].sort());
+      expect(listed('card').sort()).toEqual([loose.identifier, mine.identifier, theirs.identifier].sort());
       expect(listed('card-stack')).toEqual([stack.identifier]);
+
+      asPlayer();
+      expect(listed('card').sort()).toEqual([loose.identifier, mine.identifier].sort());
     });
 
     it('leaves out the face of a card this seat does not see, and gives it no name of its face', () => {
@@ -601,9 +604,20 @@ describe('AgentCardKinds', () => {
       ]);
 
       seatAs(PeerRole.GameMaster);
-      expect(read.absentHands()).toEqual([{ id: 'gone-user', name: 'gone-u', kind: 'seat', cards: 2 }]);
+      expect(read.absentHands()).toEqual([
+        {
+          id: 'gone-user',
+          name: '退室した人（gone-u）',
+          kind: 'seat',
+          cards: [expect.objectContaining({ name: '一' }), expect.objectContaining({ name: '二' })],
+        },
+      ]);
       expect(() => handOver({ from: 'gone-user', to: 'だれでもない' })).toThrow(/no hand to hand over to named/);
-      expect(handOver({ from: 'gone-u', to: 'ふたりめ' })).toEqual({ from: 'gone-u', to: 'ふたりめ', cards: 2 });
+      expect(handOver({ from: '退室した人（gone-u）', to: 'ふたりめ' })).toEqual({
+        from: '退室した人（gone-u）',
+        to: 'ふたりめ',
+        cards: 2,
+      });
       expect(TestBed.inject(CardGameService).handCardsOf('player-2')).toEqual(left);
       expect(notice).toHaveBeenCalledTimes(1);
       expect(read.absentHands()).toEqual([]);

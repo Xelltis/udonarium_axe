@@ -1,0 +1,30 @@
+<input
+  class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+  data-testid="switch-action-flag-name"
+  [attr.list]="listId"
+  [placeholder]="'feature.boardSwitch.namePlaceholder.flag' | transloco"
+  [value]="action().name"
+  (input)="setName($any($event.target).value)"
+/>
+<datalist [id]="listId">
+  @for (flagName of flagNames(); track $index) {
+    <option [value]="flagName"></option>
+  }
+</datalist>
+<select
+  switchChoice
+  class="w-24 shrink-0"
+  data-testid="switch-action-flag-move"
+  [keys]="moves"
+  keyLabelPrefix="feature.boardSwitch.flagMove."
+  [value]="action().move"
+  (picked)="setMove($event)"
+></select>
+<input
+  type="number"
+  class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 shrink-0 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+  data-testid="switch-action-flag-value"
+  [attr.aria-label]="'feature.boardSwitch.flagValue' | transloco"
+  [value]="action().value"
+  (change)="setValue($any($event.target).value)"
+/>

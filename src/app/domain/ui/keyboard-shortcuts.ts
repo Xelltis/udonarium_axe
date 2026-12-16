@@ -87,6 +87,9 @@ function novel(
 export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('global', 'guide', [['?']], { probe: { key: '?', command: 'toggle' } }),
   line('global', 'featureSearch', [['Ctrl', 'K']], { probe: { key: 'k', ctrl: true, command: 'toggle' } }),
+  ...(AXE_EXPERIMENTAL_VOICE
+    ? [line('global', 'pushToTalk', [['V']], { audience: 'playing', labelKey: 'voice.shortcut.pushToTalk' })]
+    : []),
 
   line('tabletop', 'pan', ARROWS),
   line('tabletop', 'turn', [
@@ -175,7 +178,11 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
     audience: 'playing',
     probe: { code: 'KeyQ', command: 'turn' },
   }),
-  line('firstPerson', 'door', [['Space']], { audience: 'playing', probe: { code: 'Space', command: 'door' } }),
+  line('firstPerson', 'examine', [['Space']], { audience: 'playing', probe: { code: 'Space', command: 'examine' } }),
+  line('firstPerson', 'pressSwitch', [['R']], {
+    audience: 'playing',
+    probe: { code: 'KeyR', command: 'pressSwitch' },
+  }),
   line('firstPerson', 'torch', [['F']], { audience: 'playing', probe: { code: 'KeyF', command: 'torch' } }),
   line('firstPerson', 'target', [['T']], { probe: { code: 'KeyT', command: 'target' } }),
   line('firstPerson', 'clearTargets', [['Shift', 'T']], {
@@ -225,15 +232,10 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('whiteBoard', 'zoomFit', [['Ctrl', '9']], { probe: { key: '9', ctrl: true, command: 'zoomFit' } }),
   line('whiteBoard', 'selectAll', [['Ctrl', 'A']], { probe: { key: 'a', ctrl: true, command: 'selectAll' } }),
   line('whiteBoard', 'duplicate', [['Ctrl', 'D']], { probe: { key: 'd', ctrl: true, command: 'duplicate' } }),
-  line(
-    'whiteBoard',
-    'copyPaste',
-    [
-      ['Ctrl', 'C'],
-      ['Ctrl', 'V'],
-    ],
-    { probe: { key: 'c', ctrl: true, command: 'copy' } }
-  ),
+  line('whiteBoard', 'copyPaste', [
+    ['Ctrl', 'C'],
+    ['Ctrl', 'V'],
+  ]),
   line(
     'whiteBoard',
     'order',

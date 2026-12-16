@@ -485,6 +485,15 @@ export class RoomPanelService {
   }
 
   /**
+   * Closes the panel of the room that stands one at a time by this name, standing or on its way, and
+   * says whether there was one; one that may stand several at a time is never closed by it.
+   */
+  close(name: RoomPanelName): boolean {
+    const single = this.panelOf(roomPanelNamed(name).panel).option.single;
+    return single !== undefined && this.panelService.closeSingle(single);
+  }
+
+  /**
    * Opens several of the room's panels together, each standing over those before it in the list.
    *
    * A panel stands over every panel opened before it, and the code of each arrives when it will.
@@ -941,6 +950,16 @@ export class RoomPanelService {
               (m) => m.SoundSettingsPanelComponent
             ),
           option: { width: 440, height: 680, minWidth: 340, minHeight: 360 },
+        };
+      case 'voiceCall':
+        return {
+          load: () => {
+            if (AXE_EXPERIMENTAL_VOICE) {
+              return import('@axe/features/voice/voice-panel/voice-panel.component').then((m) => m.VoicePanelComponent);
+            }
+            return Promise.reject(new Error('voice call not built in'));
+          },
+          option: { width: 360, height: 520, minWidth: 300, minHeight: 280, single: 'voice-call' },
         };
       case 'aiLink':
         return {

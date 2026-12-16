@@ -3,7 +3,7 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
 import { PanelDropZone } from '@axe/application/ui/panel-drag-helpers';
 import { DOCK_EDGE_PX, type PanelDocking } from '@axe/domain/ui/panel-dock';
-import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
+import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns, lateDocking } from '@axe/testing/docked-stand-ins';
 
 function frameAt(
   key: string,
@@ -256,6 +256,64 @@ describe('PanelDragService', () => {
 
     expect(fresh.dockAim()).toBeNull();
     expect(fresh.end().dock).toBeNull();
+  });
+
+  describe('when the docking code comes while something is carried', () => {
+    let arrive: () => Promise<void>;
+    let late: PanelDragService;
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      const docking = lateDocking();
+      TestBed.configureTestingModule({ providers: docking.providers });
+      late = TestBed.inject(PanelDragService);
+      arrive = docking.arrive;
+    });
+
+    it('aims a panel held still at an edge there once the code is at hand', async () => {
+      const held = frameAt('held', { bar, strip: null, z: 1 });
+      late.register(held);
+      late.begin(held, () => ({ width: 360, height: 300 }));
+      late.move(4, 400);
+      expect(late.dockAim()).toBeNull();
+
+      await arrive();
+
+      expect(late.dockAim()).toEqual({
+        landing: { side: 'left', place: 0, join: false },
+        size: { width: 360, height: 300 },
+      });
+      expect(late.end().dock).toEqual({ side: 'left', place: 0, join: false });
+    });
+
+    it('aims a tool held still at an edge there once the code is at hand', async () => {
+      late.beginTool(() => ({ width: 200, height: 40 }));
+      late.moveTool(4, 400);
+      expect(late.dockAim()).toBeNull();
+
+      await arrive();
+
+      expect(late.dockAim()).toEqual({
+        landing: { side: 'left', place: 0, join: false },
+        size: { width: 200, height: 40 },
+        tool: true,
+      });
+      expect(late.endTool()).toEqual({ side: 'left', place: 0, join: false });
+    });
+
+    it('aims nothing for a carry let go of before the code came, nor for one not moved yet', async () => {
+      const held = frameAt('held', { bar, strip: null, z: 1 });
+      late.register(held);
+      late.begin(held);
+      late.move(4, 400);
+      late.end();
+      await arrive();
+      expect(late.dockAim()).toBeNull();
+
+      late.beginTool(() => ({ width: 200, height: 40 }));
+      await arrive();
+      expect(late.dockAim()).toBeNull();
+    });
   });
 
   it('lands a panel let go of on a bar at the edge in that frame, rather than docking it', () => {

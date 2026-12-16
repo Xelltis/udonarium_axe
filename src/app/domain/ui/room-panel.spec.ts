@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import {
   CHARACTER_PANELS,
   isStandingRoomPanel,
@@ -9,6 +7,7 @@ import {
   roomPanelNamed,
   toCharacterPanelName,
 } from '@axe/domain/ui/room-panel';
+import { appWordsOf } from '@axe/testing/app-words';
 
 describe('the panels that can be opened by name', () => {
   it('reads an unknown name as a chat palette, as an older slot meant', () => {
@@ -25,7 +24,7 @@ describe('the panels that can be opened by name', () => {
 
   it('has a word for every panel in every language', () => {
     for (const lang of ['ja', 'en', 'ko']) {
-      const dictionary = JSON.parse(readFileSync(`src/assets/i18n/${lang}.json`, 'utf-8')) as Record<string, unknown>;
+      const dictionary = appWordsOf(lang);
       for (const panel of [...CHARACTER_PANELS, ...ROOM_PANELS]) {
         const held = panelLabelKey(panel)
           .split('.')
@@ -41,6 +40,12 @@ describe('isStandingRoomPanel', () => {
     expect(isStandingRoomPanel('inventory')).toBe(true);
     expect(isStandingRoomPanel('characterImport')).toBe(true);
     expect(isStandingRoomPanel('panelLayouts')).toBe(true);
+  });
+
+  it('takes the voice call’s panel in a build carrying the voice features, as the specs are built', () => {
+    expect(AXE_EXPERIMENTAL_VOICE).toBe(true);
+    expect(isStandingRoomPanel('voiceCall')).toBe(true);
+    expect(keptRoomPanelName('voiceCall')).toBe('voiceCall');
   });
 
   it('refuses a name a panel used to go by, a panel of a character and a name no panel goes by', () => {

@@ -407,13 +407,11 @@ describe('MoveRangeService', () => {
 
     it('reads a room that answered the old pair of questions as asking for a strict move', () => {
       Config.instance.moveStrict = false;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (Config.instance as any)._moveStrictPath = '1';
+      Config.instance['_moveStrictPath'] = '1';
       try {
         expect(Config.instance.moveStrict).toBe(true);
       } finally {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (Config.instance as any)._moveStrictPath = '';
+        Config.instance['_moveStrictPath'] = '';
       }
     });
   });

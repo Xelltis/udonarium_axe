@@ -71,7 +71,7 @@
         </div>
       }
 
-      @if (showsSearchBar()) {
+      @if (searchBarShown()) {
         <div
           data-panel-ground
           class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
@@ -80,6 +80,7 @@
         >
           <i class="material-icons text-ui-muted text-[15px]!" aria-hidden="true">search</i>
           <input
+            #searchInput
             class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border min-w-0 flex-1 border border-solid px-1.75 py-0.5 text-[12px] outline-none"
             type="search"
             name="inventory-search-bar"
@@ -87,6 +88,7 @@
             [placeholder]="'feature.inventory.panel.searchPlaceholder' | transloco"
             [ngModel]="searchQuery()"
             (ngModelChange)="searchQuery.set($event)"
+            (blur)="leaveFind()"
           />
           @if (hasQuery()) {
             <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap tabular-nums"
@@ -120,7 +122,7 @@
             <i class="material-icons text-[15px]!">filter_alt</i>
             <span class="truncate">{{ filterSummary() }}</span>
           </button>
-          @if ((hasQuery() && !showsSearchBar()) || isHiddenFiltered()) {
+          @if ((hasQuery() && !searchBarShown()) || isHiddenFiltered()) {
             <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap"
               >{{ filteredRows().length }} / {{ visibleRows().length }}</span
             >
@@ -276,7 +278,7 @@
       @if (isTableView()) {
         <ng-container *ngTemplateOutlet="castTable"></ng-container>
       } @else {
-        <div class="flex flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 py-1">
+        <div class="flex flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 py-1" data-near-rows>
           @let nothingListed = filteredRows().length < 1;
           @if (nothingListed && (hasQuery() || !folders.showTree())) {
             <ui-empty-state
@@ -376,7 +378,7 @@
       {{ 'feature.inventory.panel.tableNoColumns' | transloco }}
     </div>
   } @else {
-    <div class="flex-1 overflow-auto">
+    <div class="flex-1 overflow-auto" data-near-rows>
       <!--
         A table rather than a grid a row at a time: the heading and every row have to agree on
         where a column starts, and only one set of column widths can promise that.
@@ -457,8 +459,58 @@
               </tr>
             }
             @for (row of band.rows; track row.object.identifier) {
+              @let nearKey = nearKeyOf(row.object);
+              <ng-template #tableGap>
+                <!--
+                  The gap holds what sets the width of a column - the order, the name and its marks,
+                  a worked-out value - unseen, so the columns stand as wide as with every row drawn.
+                -->
+                <tr
+                  aria-hidden="true"
+                  class="invisible"
+                  nearRowGap
+                  [uiNearRow]="nearRows"
+                  [nearRowKey]="nearKey"
+                  nearRowKind="table"
+                  [style.height.px]="nearRows.heightOf(nearKey, 'table')"
+                >
+                  @let viewable = canView(row.object);
+                  @if (isMultiMove()) {
+                    <td></td>
+                  }
+                  <td class="px-1">
+                    <span class="flex justify-end gap-0.5">
+                      <span class="w-3.5"></span>
+                      <span class="tabular-nums">{{ row.order }}</span>
+                    </span>
+                  </td>
+                  <td></td>
+                  <td class="px-1">
+                    <span class="flex gap-1 font-semibold">
+                      <span class="max-w-40 truncate">{{ names.shown(row.object) }}</span>
+                      @if (!viewable) {
+                        <span class="w-3 shrink-0"></span>
+                      }
+                      @if (isInStealth(row.object)) {
+                        <span class="w-3 shrink-0"></span>
+                      }
+                    </span>
+                  </td>
+                  @for (cell of gapCellsOf(row, viewable); track $index) {
+                    <td class="px-1.5" [attr.colspan]="cell.span > 1 ? cell.span : null">
+                      @if (cell.element) {
+                        <span class="font-bold">{{ calcText(cell.element) }}</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              </ng-template>
               <tr
+                *uiNearRowDrawn="nearRows; key: nearKey; else tableGap"
                 data-testid="inventory-table-row"
+                [uiNearRow]="nearRows"
+                [nearRowKey]="nearKey"
+                nearRowKind="table"
                 class="hover:bg-ui-hover cursor-pointer transition-colors select-none"
                 [class.bg-ui-accent-bg!]="selectedIdentifier() === row.object.identifier"
                 [class.opacity-50]="isHiddenRowDimmed(row.object)"
@@ -476,6 +528,10 @@
                 (pointercancel)="drag.cancel()"
                 (lostpointercapture)="drag.lostCapture($event)"
               >
+                @let viewable = canView(row.object);
+                @let handles = mayHandle(row.object);
+                @let picture = pictureUrlOf(row.object);
+                @let shownName = names.shown(row.object);
                 @if (isMultiMove()) {
                   <td class="border-ui-border-panel w-0 border-b border-solid px-1 py-0.5">
                     <input
@@ -518,10 +574,10 @@
                   <span
                     class="bg-ui-input border-ui-border-panel flex size-4.5 items-center justify-center overflow-hidden rounded-sm border border-solid"
                   >
-                    @if (row.object.imageFile.url) {
+                    @if (picture) {
                       <img
                         class="size-full object-cover object-top"
-                        [src]="row.object.imageFile.url | safe: 'resourceUrl'"
+                        [src]="picture | safe: 'resourceUrl'"
                         draggable="false"
                         alt=""
                       />
@@ -529,9 +585,9 @@
                   </span>
                 </td>
                 <td class="border-ui-border-panel border-b border-solid px-1 py-0.5">
-                  <span class="flex items-center gap-1 font-semibold" [title]="names.shown(row.object)">
-                    <span class="max-w-40 truncate">{{ names.shown(row.object) }}</span>
-                    @if (!canView(row.object)) {
+                  <span class="flex items-center gap-1 font-semibold" [title]="shownName">
+                    <span class="max-w-40 truncate">{{ shownName }}</span>
+                    @if (!viewable) {
                       <i class="material-icons text-ui-dim shrink-0 text-[12px]!">lock</i>
                     }
                     @if (isInStealth(row.object)) {
@@ -547,7 +603,7 @@
 
                 @for (cell of row.cells; track $index) {
                   <td class="border-ui-border-panel border-b border-solid px-1.5 py-0.5 text-center">
-                    @if (!canView(row.object)) {
+                    @if (!viewable) {
                       <span class="text-ui-dim">-</span>
                     } @else {
                       @switch (cell.kind) {
@@ -558,7 +614,7 @@
                             type="checkbox"
                             [title]="ailment.effect || ailment.name"
                             [checked]="isAilmentOn(row.object, ailment)"
-                            [disabled]="!mayHandle(row.object)"
+                            [disabled]="!handles"
                             (click)="$event.stopPropagation()"
                             (change)="toggleAilment($event, row.object, ailment)"
                           />
@@ -572,7 +628,7 @@
                             [title]="cell.element!.currentValue + ' / ' + cell.element!.value"
                             [ngModel]="cell.element!.currentValue"
                             (ngModelChange)="writeField(cell.element!, 'currentValue', $event)"
-                            [readonly]="!mayHandle(row.object)"
+                            [readonly]="!handles"
                             (click)="$event.stopPropagation()"
                           />
                         }
@@ -581,7 +637,7 @@
                             class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
                             type="checkbox"
                             [checked]="cell.element!.isChecked"
-                            [disabled]="!mayHandle(row.object)"
+                            [disabled]="!handles"
                             (click)="$event.stopPropagation()"
                             (change)="cell.element!.value = cell.element!.isChecked ? 0 : 1"
                           />
@@ -595,7 +651,7 @@
                             name="table-value"
                             [ngModel]="cell.element!.value"
                             (ngModelChange)="writeField(cell.element!, 'value', $event)"
-                            [readonly]="!mayHandle(row.object)"
+                            [readonly]="!handles"
                             (click)="$event.stopPropagation()"
                           />
                         }
@@ -705,11 +761,39 @@
   }
 </ng-template>
 
+<!--
+  A row not drawn yet is a gap of the height it is taken to stand (see NearRows): a long list opens
+  with the rows in sight drawn, and the rest are drawn a few at a time as the page is idle.
+-->
 <ng-template #itemRow let-gameObject>
+  @let nearKey = nearKeyOf(gameObject);
+  <ng-template #itemGap>
+    @let kind = isFoldedRow(gameObject) ? 'folded' : 'open';
+    <div
+      aria-hidden="true"
+      nearRowGap
+      [uiNearRow]="nearRows"
+      [nearRowKey]="nearKey"
+      [nearRowKind]="kind"
+      [style.height.px]="nearRows.heightOf(nearKey, kind)"
+    ></div>
+  </ng-template>
+  <ng-container *uiNearRowDrawn="nearRows; key: nearKey; else itemGap">
+    <ng-container *ngTemplateOutlet="drawnItemRow; context: { $implicit: gameObject }"></ng-container>
+  </ng-container>
+</ng-template>
+
+<ng-template #drawnItemRow let-gameObject>
   @let folded = isFoldedRow(gameObject);
+  @let viewable = canView(gameObject);
+  @let picture = pictureUrlOf(gameObject);
+  @let shownName = names.shown(gameObject);
   <div
     data-testid="inventory-item"
     [attr.data-folded]="folded ? '' : null"
+    [uiNearRow]="nearRows"
+    [nearRowKey]="nearKeyOf(gameObject)"
+    [nearRowKind]="folded ? 'folded' : 'open'"
     class="hover:bg-ui-hover group narrow:grid narrow:grid-cols-[auto_minmax(0,1fr)] narrow:gap-x-1.5 narrow:gap-y-1 relative flex cursor-pointer items-center gap-2 rounded-[5px] border border-solid border-transparent px-2 py-1.25 transition-[background,border-color] select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
     [class.bg-ui-accent-bg!]="selectedIdentifier() === gameObject.identifier"
     [class.border-ui-accent!]="selectedIdentifier() === gameObject.identifier"
@@ -771,10 +855,10 @@
         class="bg-ui-input border-ui-border-panel narrow:size-7 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-solid"
         [class.size-7!]="folded"
       >
-        @if (gameObject.imageFile.url) {
+        @if (picture) {
           <img
             class="size-full object-cover object-top"
-            [src]="gameObject.imageFile.url | safe: 'resourceUrl'"
+            [src]="picture | safe: 'resourceUrl'"
             draggable="false"
             alt=""
           />
@@ -794,8 +878,8 @@
           class="text-ui-text finger:min-h-11 finger:pr-23 flex items-center gap-1 truncate pr-13 text-[13px] font-semibold"
           [class.text-ui-accent!]="selectedIdentifier() === gameObject.identifier"
         >
-          <span class="truncate" [appTextTooltip]="names.shown(gameObject)">{{ names.shown(gameObject) }}</span>
-          @if (!canView(gameObject)) {
+          <span class="truncate" [appTextTooltip]="shownName">{{ shownName }}</span>
+          @if (!viewable) {
             <i class="material-icons text-ui-dim shrink-0 text-[13px]!">lock</i>
           }
           @if (isInStealth(gameObject)) {
@@ -806,7 +890,7 @@
               >visibility_off</i
             >
           }
-          @if (canView(gameObject)) {
+          @if (viewable) {
             @let buffs = buffBadgesOf(gameObject);
             @for (badge of buffs.shown; track badge.identifier) {
               <span
@@ -857,7 +941,7 @@
           </button>
         </span>
       </div>
-      @if (gameObject.rootDataElement && canView(gameObject) && folded) {
+      @if (gameObject.rootDataElement && viewable && folded) {
         @let meters = foldedMeters().get(gameObject.identifier) ?? [];
         @if (meters.length > 0) {
           <div class="narrow:col-span-full flex w-full flex-wrap gap-x-2 gap-y-0.5">
@@ -884,7 +968,7 @@
             }
           </div>
         }
-      } @else if (gameObject.rootDataElement && canView(gameObject)) {
+      } @else if (gameObject.rootDataElement && viewable) {
         <div class="narrow:col-span-full narrow:grid-cols-1 grid w-full grid-cols-2 items-start gap-x-2 gap-y-0.75">
           @for (dataElm of getInventoryTags(gameObject); track dataElm?.identifier ?? $index) {
             <ng-container

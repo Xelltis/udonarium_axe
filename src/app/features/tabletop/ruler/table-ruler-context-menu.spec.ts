@@ -60,4 +60,13 @@ describe('buildTableRulerContextMenu', () => {
 
     expect(ObjectStore.instance.get(ruler.identifier)).toBeNull();
   });
+
+  it('offers the entries for its switches before copying it', () => {
+    const press = { name: 'スイッチを押す', action: vi.fn() };
+    const names = buildTableRulerContextMenu(held(), points, 50, t, [press])
+      .map((action) => action.name)
+      .filter((name) => name);
+
+    expect(names).toEqual(['固定する', 'コマとのつなぎを外す', 'スイッチを押す', 'コピーを作る', '削除する']);
+  });
 });

@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Coin } from '@axe/domain/coin/coin';
 import { MapScene, sceneHeightPx, sceneWidthPx, ShapeItem } from '@axe/domain/map-editor/scene';
@@ -118,6 +119,28 @@ describe('WhiteBoardEditorComponent', () => {
   ): KeyboardEvent {
     const event = new KeyboardEvent('keydown', { cancelable: true, bubbles: true, ...init });
     from.dispatchEvent(event);
+    return event;
+  }
+
+  function clipboard(
+    held: Record<string, string> = {},
+    files: File[] = []
+  ): Pick<DataTransfer, 'setData' | 'getData' | 'types' | 'files'> {
+    const data = new Map(Object.entries(held));
+    return {
+      setData: (format: string, value: string) => void data.set(format, value),
+      getData: (format: string) => data.get(format) ?? '',
+      get types() {
+        return [...data.keys()];
+      },
+      files: files as unknown as FileList,
+    };
+  }
+
+  function clip(root: HTMLElement, type: 'copy' | 'paste', data: Pick<DataTransfer, 'getData' | 'files'>): Event {
+    const event = new Event(type, { cancelable: true, bubbles: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    root.dispatchEvent(event);
     return event;
   }
 
@@ -379,15 +402,55 @@ describe('WhiteBoardEditorComponent', () => {
       expect(shapes(board)[1].points.slice(0, 2)).toEqual([26, 26]);
     });
 
-    it('copies on ctrl+c and pastes on ctrl+v', () => {
-      const { board, root } = mount((scene) => rect(scene, { x: 10, y: 10 }, { x: 60, y: 40 }));
+    it('leaves ctrl+c and ctrl+v to the browser, so its clipboard events come', () => {
+      const { root } = mount((scene) => rect(scene, { x: 10, y: 10 }, { x: 60, y: 40 }));
       press(root, { key: 'a', ctrlKey: true });
 
-      press(root, { key: 'c', ctrlKey: true });
-      press(root, { key: 'v', ctrlKey: true });
-      press(root, { key: 'v', ctrlKey: true });
+      expect(press(root, { key: 'c', ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(press(root, { key: 'v', ctrlKey: true }).defaultPrevented).toBe(false);
+    });
+
+    it('pastes the marks it copied, as often as it is asked', () => {
+      const { board, root } = mount((scene) => rect(scene, { x: 10, y: 10 }, { x: 60, y: 40 }));
+      press(root, { key: 'a', ctrlKey: true });
+      const data = clipboard();
+
+      expect(clip(root, 'copy', data).defaultPrevented).toBe(true);
+      expect(clip(root, 'paste', data).defaultPrevented).toBe(true);
+      clip(root, 'paste', data);
 
       expect(shapes(board)).toHaveLength(3);
+    });
+
+    it('pastes a picture copied since the marks, rather than the marks', () => {
+      const { board, root } = mount((scene) => rect(scene, { x: 10, y: 10 }, { x: 60, y: 40 }));
+      const stored = vi.spyOn(TestBed.inject(ImageStorage), 'addAsync').mockResolvedValue(null);
+      press(root, { key: 'a', ctrlKey: true });
+      clip(root, 'copy', clipboard());
+      const shot = new File([new Uint8Array([1, 2, 3])], 'shot.png', { type: 'image/png' });
+
+      expect(clip(root, 'paste', clipboard({}, [shot])).defaultPrevented).toBe(true);
+
+      expect(stored).toHaveBeenCalledWith(shot, { putBack: true });
+      expect(shapes(board)).toHaveLength(1);
+    });
+
+    it('still pastes the marks copied here when only words have been copied since', () => {
+      const { board, root } = mount((scene) => rect(scene, { x: 10, y: 10 }, { x: 60, y: 40 }));
+      press(root, { key: 'a', ctrlKey: true });
+      clip(root, 'copy', clipboard());
+
+      expect(clip(root, 'paste', clipboard({ 'text/plain': 'copied elsewhere since' })).defaultPrevented).toBe(true);
+
+      expect(shapes(board)).toHaveLength(2);
+    });
+
+    it('leaves the clipboard alone when nothing is held to copy', () => {
+      const { root } = mount((scene) => rect(scene, { x: 10, y: 10 }, { x: 60, y: 40 }));
+      const data = clipboard();
+
+      expect(clip(root, 'copy', data).defaultPrevented).toBe(false);
+      expect(data.types).toEqual([]);
     });
 
     it('brings forward on ctrl+] and sends back on ctrl+[', () => {

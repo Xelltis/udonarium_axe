@@ -7,7 +7,6 @@ import {
   ElementRef,
   inject,
   input,
-  signal,
 } from '@angular/core';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import type { HudLay } from '@axe/application/tabletop/hud-frame.service';
@@ -21,6 +20,7 @@ import { rotationSnapStep } from '@axe/domain/tabletop/rotation-snap';
 import { type FacePoint, seenLinePath, type TurnFoot, turnFrame } from '@axe/domain/tabletop/turn-frame';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { HoverGrace } from '@axe/ui/tabletop/hover-grace';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -44,13 +44,6 @@ const KNOB_ICON_PX = 18;
 
 /** How long the mark on the frame's front is, along the front edge, in the face's own pixels. */
 const FRONT_MARK_PX = 14;
-
-/**
- * How long the frame stays out once the pointer has left the thing, so that the pointer can cross
- * what the canvas draws of the thing, as a block's side, on its way from the top to the frame round
- * its foot.
- */
-const HOVER_GRACE_MS = 600;
 
 /**
  * The frame that turns a thing lying or standing on the table: a rounded rectangle lying on the face
@@ -91,8 +84,11 @@ export class TurnFrameComponent {
   private readonly rotable = inject(RotableDirective, { optional: true });
   private readonly held = inject(HeldPieceService);
 
-  /** Whether the pointer is over the thing, which brings the frame out where the main pointer can hover. */
-  private readonly hovered = signal(false);
+  /**
+   * Whether the pointer is over the thing or has only just left it, which brings the frame out where
+   * the main pointer can hover.
+   */
+  private readonly hover = new HoverGrace();
 
   /** Whether the thing is being turned now. */
   protected readonly turning = computed(() => this.rotable?.turning() ?? false);
@@ -106,7 +102,7 @@ export class TurnFrameComponent {
   /** Whether the frame is out. */
   protected readonly shown = computed(
     () =>
-      this.turning() || (this.viewport.canHover() ? this.hovered() : this.selection.pressedObject() === this.owner())
+      this.turning() || (this.viewport.canHover() ? this.hover.over() : this.selection.pressedObject() === this.owner())
   );
 
   protected readonly frame = computed(() => turnFrame(this.stand().foot));
@@ -190,27 +186,13 @@ export class TurnFrameComponent {
     afterNextRender(() => {
       const root = host.closest('[data-hud-box]') ?? host.parentElement;
       if (!root) return;
-      let leaving: ReturnType<typeof setTimeout> | null = null;
-      const stay = () => {
-        if (leaving !== null) clearTimeout(leaving);
-        leaving = null;
-      };
-      const over = () => {
-        stay();
-        this.hovered.set(true);
-      };
-      const leave = () => {
-        stay();
-        leaving = setTimeout(() => {
-          leaving = null;
-          this.hovered.set(false);
-        }, HOVER_GRACE_MS);
-      };
+      const over = () => this.hover.enter();
+      const leave = () => this.hover.leave();
       root.addEventListener('pointerover', over);
       root.addEventListener('pointerleave', leave);
-      this.hovered.set(root.matches(':hover'));
+      if (root.matches(':hover')) this.hover.enter();
       destroyRef.onDestroy(() => {
-        stay();
+        this.hover.dispose();
         root.removeEventListener('pointerover', over);
         root.removeEventListener('pointerleave', leave);
       });

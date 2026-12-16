@@ -4,6 +4,7 @@
   [class.h-full]="fill()"
   data-testid="effect-preview-stage"
   aria-hidden="true"
+  [attr.data-playing]="playing()"
 >
   <canvas #stageCanvas class="absolute inset-0 block size-full" data-testid="effect-preview-scene"></canvas>
 </div>

@@ -16,8 +16,7 @@ import { PointerCoordinate, PointerDeviceService } from '@axe/application/input/
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
-import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
 import { EngagementZoneService, ZoneMenuModel } from '@axe/application/tabletop/engagement-zone.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
@@ -81,7 +80,6 @@ import {
 } from '@axe/features/character/game-character/zone-context-menu';
 import { GameCharacterBuffViewComponent } from '@axe/features/character/game-character-buff-view/game-character-buff-view.component';
 import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
-import { buildConcealMenu } from '@axe/features/disclosure/concealment-context-menu';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 
@@ -101,8 +99,6 @@ const MOST_MODEL_MOTIONS = 24;
 export class GameCharacterMenuService {
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly cardHands = inject(CardHandsService);
-  private readonly boardSwitches = inject(BoardSwitchService);
-  private readonly concealment = inject(ConcealmentService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly characterDice = inject(CharacterDiceService);
   private readonly panelService = inject(PanelService);
@@ -114,6 +110,7 @@ export class GameCharacterMenuService {
   private readonly tabletopService = inject(TabletopService);
   private readonly tabletopOverlap = inject(TabletopOverlapService);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly snackbar = inject(SnackbarService);
   private readonly names = inject(PieceNameService);
   private readonly rangeShapeInvoke = inject(RangeShapeInvokeService);
@@ -204,7 +201,7 @@ export class GameCharacterMenuService {
     const table = this.tabletopService.currentTable;
     const surfaceEntries = [
       ...buildSurfaceSwitchContextMenu(char, table, this.translateFn),
-      ...buildConcealMenu(this.boardSwitches.canEdit(), () => this.concealment.conceal(char), this.translateFn),
+      ...this.switchMenus.entriesFor(char),
     ];
     const menu = buildGameCharacterContextMenuModel(
       char,
@@ -371,7 +368,8 @@ export class GameCharacterMenuService {
         onMeasureFrom: this.rolePermission.canEditTabletop() ? () => this.ruler.startFrom(char) : undefined,
       },
       this.translateFn,
-      overlapEntries
+      overlapEntries,
+      this.switchMenus.entriesFor(char)
     );
   }
 
@@ -383,7 +381,8 @@ export class GameCharacterMenuService {
         onToggleTarget: () => this.pieceTarget.toggle(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
       },
-      this.translateFn
+      this.translateFn,
+      this.switchMenus.entriesFor(char)
     );
   }
 

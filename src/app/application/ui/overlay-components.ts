@@ -21,8 +21,8 @@ export const PANEL_FRAME_COMPONENT = new InjectionToken<Type<PanelFrame> | null>
   factory: () => null,
 });
 
-/** The portraits a chat panel shows over its log. */
-export const CHAT_PORTRAIT_COMPONENT = new InjectionToken<Type<unknown> | null>('CHAT_PORTRAIT_COMPONENT', {
+/** Fetches the portraits a chat panel shows over its log, the first time a chat is the panel's front tab. */
+export const CHAT_PORTRAIT_LOADER = new InjectionToken<(() => Promise<Type<unknown>>) | null>('CHAT_PORTRAIT_LOADER', {
   providedIn: 'root',
   factory: () => null,
 });

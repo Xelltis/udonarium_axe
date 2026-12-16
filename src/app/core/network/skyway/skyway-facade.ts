@@ -1,3 +1,4 @@
+import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger as AppLogger } from '@axe/core/logging/logger';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import {
@@ -77,6 +78,12 @@ export class SkyWayFacade {
     null;
   onSubscribed: ((peer: IPeerContext, subscription: Subscription) => void) | null = null;
   onRoomRestore: ((peer: IPeerContext) => void) | null = null;
+  /**
+   * Said each time this seat is in its room under a new membership with its data stream published:
+   * on opening, and again after the membership was lost and joined again. What the seat published
+   * or subscribed to under the old membership went with it.
+   */
+  readonly roomJoined = new EventChannel<void>();
   /**
    * The lobby, lost without this seat leaving it, could not be joined again through the backoff,
    * and goes on being tried at the steady delay: said once each time it is lost so, while the seat
@@ -487,6 +494,7 @@ export class SkyWayFacade {
     });
 
     this.publication = publication;
+    this.roomJoined.emit();
   }
 
   private async disposeContext() {

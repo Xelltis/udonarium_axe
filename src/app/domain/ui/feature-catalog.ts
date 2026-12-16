@@ -61,6 +61,11 @@ export interface FeatureEntry {
   readonly shortcut: FeatureShortcut | null;
   /** The tile of the dock of things to place that makes it, by the name the table's create menu gives it. */
   readonly dock: string | null;
+  /**
+   * Where the translations hold its texts: `feature.featureGuide.entry.<id>`, but for a feature a
+   * build may leave out, whose words are its own and come with it, as the voice call's.
+   */
+  readonly words: string;
 }
 
 type EntryOptions = {
@@ -70,10 +75,12 @@ type EntryOptions = {
   way?: boolean;
   shortcut?: readonly [ShortcutScope, string];
   dock?: string;
+  words?: string;
 };
 
 function entry(section: FeatureSection, id: string, icon: string, options: EntryOptions = {}): FeatureEntry {
   const { audience = 'anyone', commands = [], manual = null, way = false, shortcut, dock = null } = options;
+  const words = options.words ?? `feature.featureGuide.entry.${id}`;
   return {
     id,
     section,
@@ -84,6 +91,7 @@ function entry(section: FeatureSection, id: string, icon: string, options: Entry
     hasWay: way,
     shortcut: shortcut ? { scope: shortcut[0], id: shortcut[1] } : null,
     dock,
+    words,
   };
 }
 
@@ -278,7 +286,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['widgetGameClock'],
     manual: 'screen#ゲーム内時間',
   }),
-  entry('environment', 'switch', 'toggle_on', { manual: 'switch', way: true }),
+  entry('environment', 'switch', 'toggle_on', {
+    commands: ['switchMarks', 'faintConcealed'],
+    manual: 'switch',
+    way: true,
+  }),
 
   entry('movement', 'moveRange', 'directions_walk', { manual: 'move-range', way: true }),
   entry('movement', 'engagementZone', 'adjust', { manual: 'engagement-zone', way: true }),
@@ -313,6 +325,17 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('chat', 'chatPalette', 'view_list', { audience: 'playing', manual: 'chat-palette', way: true }),
   entry('chat', 'vote', 'how_to_vote', { audience: 'playing', manual: 'vote', way: true }),
   entry('chat', 'alarm', 'alarm', { audience: 'playing', manual: 'alarm', way: true }),
+  ...(AXE_EXPERIMENTAL_VOICE
+    ? [
+        entry('chat', 'voiceCall', 'headset_mic', {
+          audience: 'caller',
+          commands: ['voiceCall'],
+          manual: 'voice-call',
+          way: true,
+          words: 'voice.guide',
+        }),
+      ]
+    : []),
 
   entry('media', 'images', 'photo_library', { commands: ['images'], manual: 'images' }),
   entry('media', 'jukebox', 'queue_music', { commands: ['jukebox', 'widgetMiniPlayer'], manual: 'jukebox' }),
@@ -407,7 +430,7 @@ export function featureEntriesIn(section: FeatureSection): FeatureEntry[] {
 
 /** The translation key of one of an entry's texts. */
 export function featureTextKey(id: string, text: 'name' | 'summary' | 'way' | 'keywords'): string {
-  return `feature.featureGuide.entry.${id}.${text}`;
+  return `${BY_ID.get(id)?.words ?? `feature.featureGuide.entry.${id}`}.${text}`;
 }
 
 /** The translation key of a section's heading. */

@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { ModelPortraitService } from '@axe/application/character/model-portrait.service';
-import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { ModelNamesService } from '@axe/application/tabletop/model-names.service';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import type { GltfNames } from '@axe/core/storage/gltf-names';
@@ -17,7 +16,7 @@ describe('PieceModelFieldsComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PieceModelFieldsComponent],
-      providers: [...TEST_PROVIDERS, { provide: EFFECT_STAGE_LOADER, useValue: () => Promise.resolve(null) }],
+      providers: [...TEST_PROVIDERS],
     }).compileComponents();
     piece = GameCharacter.create('騎士', 1, '');
     vi.spyOn(TestBed.inject(ModelStorage), 'models', 'get').mockReturnValue([

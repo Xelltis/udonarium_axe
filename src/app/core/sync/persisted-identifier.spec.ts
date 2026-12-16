@@ -1,7 +1,7 @@
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
-import { ObjectSerializer } from '@axe/core/sync/object-serializer';
+import { ObjectSerializer, SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { parseAttributesKeepingIdentifier, toAttributesKeepingIdentifier } from '@axe/core/sync/persisted-identifier';
 
@@ -13,7 +13,7 @@ class Probe extends GameObject {
     return toAttributesKeepingIdentifier(this);
   }
 
-  parseAttributes(attributes: NamedNodeMap): void {
+  parseAttributes(attributes: SavedAttributes): void {
     parseAttributesKeepingIdentifier(this, attributes);
   }
 }
@@ -75,8 +75,7 @@ describe('keeping an identifier through a file', () => {
   });
 
   describe('when something here already goes by the identifier', () => {
-    const attributes = (xml: string) =>
-      new DOMParser().parseFromString(xml, 'application/xml').documentElement.attributes;
+    const attributes = (xml: string) => new DOMParser().parseFromString(xml, 'application/xml').documentElement;
     let original: Probe;
 
     beforeEach(() => {

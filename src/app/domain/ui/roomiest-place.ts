@@ -16,47 +16,66 @@ export interface PlaceCorner {
 export const PLACE_STEP_PX = 16;
 
 /**
- * Where something of a size is best placed inside an area, out of the way of the boxes already
- * taken there: where it covers the least of them, a box being kept `gap` clear of round about; of
- * places covering as little, the one nearest the corner wished for. The wish itself is tried first,
- * pulled inside the area, so where it covers nothing it is the place. Otherwise the corners tried lie
- * a step apart across the area, from its top left to where the thing reaches its far edges. Something
- * larger than the area one way stands at the area's near edge that way.
+ * What already stands where something is to be placed: what it would be drawn over, and what would
+ * be drawn over it.
+ */
+export interface PlaceTaken {
+  /** What it would be drawn over, as the panels standing are by a panel opening in front of them. */
+  readonly under: readonly ScreenBox[];
+  /** What would be drawn over it, hiding what it shows there, as the tools standing over the panels. */
+  readonly over: readonly ScreenBox[];
+}
+
+/**
+ * Where something of a size is best placed inside an area, out of the way of what is taken there: where
+ * as little of it as may be lies under what stands over it (`PlaceTaken.over`), and of those places,
+ * where it covers the least of what it stands over (`PlaceTaken.under`), a box being kept `gap` clear
+ * of round about; of places as good, the one nearest the corner wished for. Being hidden is always the
+ * worse, as what it shows is not to be seen or reached there, where what it covers it is drawn in front
+ * of. The wish itself is tried first, pulled inside the area, so where it is under nothing and covers
+ * nothing it is the place. Otherwise the corners tried lie a step apart across the area, from its top
+ * left to where the thing reaches its far edges. Something larger than the area one way stands at the
+ * area's near edge that way.
  */
 export function roomiestPlace(
   size: PlaceSize,
   area: ScreenBox,
-  taken: readonly ScreenBox[],
+  taken: PlaceTaken,
   wish: PlaceCorner,
   gap = 0,
   step = PLACE_STEP_PX
 ): PlaceCorner {
-  const kept = taken.map((box) => ({
-    left: box.left - gap,
-    top: box.top - gap,
-    right: box.right + gap,
-    bottom: box.bottom + gap,
-  }));
+  const under = taken.under.map((box) => widened(box, gap));
+  const over = taken.over.map((box) => widened(box, gap));
   const lefts = cornersAlong(area.left, area.right - size.width, wish.left, step);
   const tops = cornersAlong(area.top, area.bottom - size.height, wish.top, step);
   const wished = { left: lefts[0], top: tops[0] };
   let best = wished;
-  let bestCover = coverOf(wished, size, kept);
-  if (bestCover === 0) return wished;
+  let bestHidden = coverOf(wished, size, over);
+  let bestCover = coverOf(wished, size, under);
+  if (bestHidden === 0 && bestCover === 0) return wished;
   let bestReach = 0;
   for (const top of tops) {
     for (const left of lefts) {
-      const cover = coverOf({ left, top }, size, kept);
-      if (cover > bestCover) continue;
+      const hidden = coverOf({ left, top }, size, over);
+      if (hidden > bestHidden) continue;
+      const cover = coverOf({ left, top }, size, under);
+      if (hidden === bestHidden && cover > bestCover) continue;
       const reach = (left - wished.left) ** 2 + (top - wished.top) ** 2;
-      if (cover < bestCover || reach < bestReach) {
+      if (hidden < bestHidden || cover < bestCover || reach < bestReach) {
         best = { left, top };
+        bestHidden = hidden;
         bestCover = cover;
         bestReach = reach;
       }
     }
   }
   return best;
+}
+
+/** A box grown by `gap` on every side. */
+function widened(box: ScreenBox, gap: number): ScreenBox {
+  return { left: box.left - gap, top: box.top - gap, right: box.right + gap, bottom: box.bottom + gap };
 }
 
 /**
@@ -72,7 +91,7 @@ function cornersAlong(near: number, far: number, wish: number, step: number): nu
   return corners;
 }
 
-/** How much of the boxes taken something placed at a corner covers, counted box by box. */
+/** How much of the boxes given something placed at a corner overlaps, counted box by box. */
 function coverOf(corner: PlaceCorner, size: PlaceSize, taken: readonly ScreenBox[]): number {
   const right = corner.left + size.width;
   const bottom = corner.top + size.height;

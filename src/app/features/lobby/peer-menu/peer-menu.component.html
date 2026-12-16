@@ -385,6 +385,9 @@
             <span class="min-w-0 flex-1 truncate" [class.order-3]="!!row.link" [title]="row.userId">{{
               row.name || shortId(row.peerId)
             }}</span>
+            @if (voiceSlots.seatMark(); as voiceMark) {
+              <ng-container *ngComponentOutlet="voiceMark; inputs: { peerId: row.peerId, ordered: !!row.link }" />
+            }
             @if (amGameMaster()) {
               <!-- Drawn again when the room server keeps a role as it was, so the picker shows the role as it stands;
                  tracked by a key, as drawing anew is meant. -->

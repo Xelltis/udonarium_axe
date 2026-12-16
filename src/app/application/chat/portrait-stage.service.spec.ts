@@ -57,6 +57,29 @@ describe('PortraitStageService', () => {
     expect(stage.staged()).toBe(false);
   });
 
+  it('stands no tab a chat floating on the page shows, until that chat is docked or goes', () => {
+    const floating = {};
+    stage.stand({}, { tab: 'main', hovered: false });
+    stage.stand({}, { tab: 'sub', hovered: false });
+    stage.standInWindow(floating, 'main');
+    expect(stage.tabs()).toEqual(['sub']);
+
+    stage.stand(floating, { tab: 'main', hovered: false });
+    expect(stage.tabs()).toEqual(['main', 'sub']);
+
+    stage.standInWindow(floating, 'sub');
+    expect(stage.tabs()).toEqual(['main']);
+    stage.leave(floating);
+    expect(stage.tabs()).toEqual(['main', 'sub']);
+  });
+
+  it('stands nothing while the only tab docked is shown in a floating chat as well', () => {
+    stage.stand({}, { tab: 'main', hovered: false });
+    stage.standInWindow({}, 'main');
+
+    expect(stage.staged()).toBe(false);
+  });
+
   it('tells nothing new where a chat stands as it stood', () => {
     const chat = {};
     stage.stand(chat, { tab: 'main', hovered: false });

@@ -75,7 +75,11 @@
     <table-fog-air-overlay class="contents"></table-fog-air-overlay>
     <table-move-block-overlay class="contents"></table-move-block-overlay>
     <table-move-cost-overlay class="contents"></table-move-cost-overlay>
-    <table-trigger-overlay class="contents"></table-trigger-overlay>
+    @defer (when laysTriggers()) {
+      <table-trigger-overlay class="contents"></table-trigger-overlay>
+    } @error {
+      <ng-container appReloadNotice />
+    }
     <table-move-range-overlay class="contents"></table-move-range-overlay>
   </div>
   <!-- The pieces over a table drawn on a canvas: flat on the screen, each where the canvas draws it. -->
@@ -183,6 +187,9 @@
     @for (cursor of peerCursors(); track cursor.identifier) {
       <peer-cursor class="absolute top-0 left-0" [cursor]="cursor"></peer-cursor>
     }
+    @if (voiceSlots.tableRings(); as voiceRings) {
+      <ng-container *ngComponentOutlet="voiceRings" />
+    }
     @defer (when drawsEffects()) {
       <table-effect-overlay class="contents"></table-effect-overlay>
     } @error {
@@ -194,9 +201,18 @@
       <ng-container appReloadNotice />
     }
     <table-drop-preview></table-drop-preview>
-    <table-altitude-guide-overlay class="contents"></table-altitude-guide-overlay>
+    @defer (when holdsLiftable()) {
+      <table-altitude-guide-overlay class="contents"></table-altitude-guide-overlay>
+    } @error {
+      <ng-container appReloadNotice />
+    }
     @defer (when measuresAnything()) {
       <table-ruler-overlay class="contents"></table-ruler-overlay>
+    } @error {
+      <ng-container appReloadNotice />
+    }
+    @defer (when marksSwitches()) {
+      <table-switch-marks class="contents"></table-switch-marks>
     } @error {
       <ng-container appReloadNotice />
     }

@@ -23,6 +23,9 @@
       />
       <div [class]="pillTone()">
         {{ tabNames.nameOf(chatTab) }}
+        @if (voiceSlots.chatTabMark(); as voiceMark) {
+          <ng-container *ngComponentOutlet="voiceMark; inputs: { tab: chatTab.identifier }" />
+        }
         @if (chatTab.hasUnread) {
           <badge [class]="badgeTone()" [count]="chatTab.unreadLength"></badge>
         }

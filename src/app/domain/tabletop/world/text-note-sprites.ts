@@ -3,6 +3,7 @@ import { SurfaceFrame } from '@axe/domain/tabletop/surface-space';
 import {
   LYING_LIFT_PX,
   PagePaper,
+  pictureLook,
   pointOnFace,
   TableWorldSprite,
   turnedOnFace,
@@ -37,6 +38,7 @@ export interface TextNoteLayout {
     readonly widthPx: number;
     readonly heightPx: number;
     readonly paper?: PagePaper;
+    readonly colour?: string;
   } | null;
 }
 
@@ -63,7 +65,7 @@ export function textNoteSprites(note: TextNoteLayout): TableWorldSprite[] {
     kind: TEXT_NOTE_KIND,
     widthPx: face.widthPx,
     heightPx: face.heightPx,
-    look: { kind: 'picture', url: face.url } as const,
+    look: pictureLook(face),
     brightness: 1,
     twoSided: false,
   };

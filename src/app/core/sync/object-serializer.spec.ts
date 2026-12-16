@@ -130,6 +130,27 @@ describe('ObjectSerializer', () => {
       expect(attrs['location.x']).toBe(10);
       expect(Object.keys(attrs)).not.toContain('location.surface');
     });
+
+    it('writes the names in the order of the sync data, nested ones in their place', () => {
+      const syncData = { a: 1, b: { c: 2, d: [3, null, 4] }, e: 'x' };
+
+      expect(Object.entries(ObjectSerializer.toAttributes(syncData))).toEqual([
+        ['a', 1],
+        ['b.c', 2],
+        ['b.d.0', 3],
+        ['b.d.2', 4],
+        ['e', 'x'],
+      ]);
+    });
+
+    it('keeps the place of a name written twice and the value written last', () => {
+      const syncData = { 'b.c': 1, a: 0, b: { c: 2 } };
+
+      expect(Object.entries(ObjectSerializer.toAttributes(syncData))).toEqual([
+        ['b.c', 2],
+        ['a', 0],
+      ]);
+    });
   });
 
   describe('undefined attributes in the xml', () => {
@@ -156,7 +177,7 @@ describe('ObjectSerializer', () => {
     function parsed(xml: string): Record<string, unknown> {
       const element = new DOMParser().parseFromString(xml, 'text/xml').documentElement;
       const syncData: Record<string, unknown> = { count: 7, ready: true, name: 'kept' };
-      ObjectSerializer.parseAttributes(syncData, element.attributes);
+      ObjectSerializer.parseAttributes(syncData, element);
       return syncData;
     }
 
@@ -174,6 +195,29 @@ describe('ObjectSerializer', () => {
 
     it('passes over a word where a number was written down', () => {
       expect(parsed('<node count="many" />').count).toBe(7);
+    });
+  });
+
+  describe('reading the attributes of an element', () => {
+    function parsed(xml: string, syncData: Record<string, unknown>): Record<string, unknown> {
+      const element = new DOMParser().parseFromString(xml, 'text/xml').documentElement;
+      ObjectSerializer.parseAttributes(syncData, element);
+      return syncData;
+    }
+
+    it('reads every attribute of the element into its field, its entity references read once more', () => {
+      const xml = '<node name="piece" x="10" ready="false" text="&amp;lt;b&amp;gt;" />';
+
+      expect(parsed(xml, { name: '', x: 0, ready: true, text: '' })).toEqual({
+        name: 'piece',
+        x: 10,
+        ready: false,
+        text: '<b>',
+      });
+    });
+
+    it('leaves everything as it was for an element with no attributes', () => {
+      expect(parsed('<node>text</node>', { name: 'kept', count: 7 })).toEqual({ name: 'kept', count: 7 });
     });
   });
 

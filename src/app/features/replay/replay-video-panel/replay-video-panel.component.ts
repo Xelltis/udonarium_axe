@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SUPPORTED_LANGS, type SupportedLang } from '@axe/application/i18n/transloco.config';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -7,6 +8,7 @@ import {
   type ReplayVideoRecording,
   ReplayVideoStudioService,
 } from '@axe/application/replay/replay-video-studio.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { AUDIO_BITRATE, defaultVideoBitrate } from '@axe/core/media/video-encoder';
 import { askVideoFile, isVideoFileSinkSupported, VIDEO_FILE_DECLINED } from '@axe/core/media/video-file-sink';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -45,7 +47,7 @@ export function formatReplayVideoBytes(bytes: number): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'replay-video-panel',
   templateUrl: './replay-video-panel.component.html',
-  imports: [TranslocoModule],
+  imports: [NgComponentOutlet, TranslocoModule],
 })
 export class ReplayVideoPanelComponent {
   private readonly video = inject(ReplayVideoService);
@@ -54,6 +56,9 @@ export class ReplayVideoPanelComponent {
   private readonly editor = inject(ReplayEditorService);
   private readonly rolePermission = inject(RolePermissionService);
   protected readonly settings = inject(ReplayVideoSettingsService);
+  protected readonly voiceSlots = inject(VoiceSlotsService);
+  protected readonly recordingId = this.playback.recordingId;
+  protected readonly isRecordedPace = computed(() => this.settings.pacing() === ReplayVideoPacing.Recorded);
 
   protected readonly sizes = Object.keys(REPLAY_VIDEO_SIZES) as ReplayVideoSizeKey[];
   protected readonly fpsChoices = REPLAY_VIDEO_FPS_CHOICES;
@@ -178,6 +183,7 @@ export class ReplayVideoPanelComponent {
         settings: this.settings.settingsAt(REPLAY_VIDEO_SIZES[this.settings.sizeKey()]),
         fps: this.settings.fps(),
         sound: { withEffects: this.settings.withEffects(), withMusic: this.settings.withMusic() },
+        voices: this.settings.voices(),
       },
       file
     );

@@ -39,14 +39,19 @@ const ATTRIBUTE_WHITESPACE_REFERENCES: Readonly<Record<string, string>> = {
   '\r': '&#13;',
 };
 
+/** Any character `encodeAttributeValue` writes as a reference. */
+const ATTRIBUTE_ESCAPED = /["&'<>\t\n\r]/;
+
 /**
  * Escapes a value for an XML attribute: markup characters become entity references, and tabs and
  * line breaks become character references.
  *
  * A parser reads a bare tab or line break in an attribute as a space, so a value written without
  * the references comes back on one line; one written with them comes back as it was, in any reader.
+ * Most values hold none of them and are given back as they are, after a single look.
  */
 export function encodeAttributeValue(string: string): string {
+  if (!ATTRIBUTE_ESCAPED.test(string)) return string;
   return escapeUTF8(string).replace(ATTRIBUTE_WHITESPACE, (char) => ATTRIBUTE_WHITESPACE_REFERENCES[char]);
 }
 
@@ -71,10 +76,20 @@ function isUnwantedAt(xml: string, index: number): boolean {
 }
 
 /**
+ * Any character `sanitizeXml` removes, as `isUnwantedAt` tells them one by one: a control character
+ * XML does not allow, one from the replacement character up, or half a surrogate pair standing alone.
+ */
+const UNWANTED =
+  // eslint-disable-next-line no-control-regex -- the control characters are what it looks for
+  /[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd-\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+
+/**
  * Removes the characters XML does not allow, such as control characters, unpaired surrogates and
- * the replacement character, and trims both ends.
+ * the replacement character, and trims both ends. Text holding none of them, as nearly all does, is
+ * only trimmed, after a single look.
  */
 export function sanitizeXml(xml: string): string {
+  if (!UNWANTED.test(xml)) return xml.trim();
   let kept = '';
   let from = 0;
   for (let index = 0; index < xml.length; index++) {

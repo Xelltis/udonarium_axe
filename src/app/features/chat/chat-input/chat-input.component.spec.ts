@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
@@ -10,6 +10,7 @@ import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
@@ -45,6 +46,16 @@ type Outgoing = Parameters<Parameters<ChatInputComponent['chat']['subscribe']>[0
   providers: [ChatComposeService],
 })
 class PanelHostComponent {}
+
+/** A stand-in for what the voice call draws beside whom the box speaks as, showing what it is given. */
+@Component({
+  selector: 'voice-stub',
+  template: '<span data-testid="voice-stub">{{ speaker() }}|{{ compact() }}</span>',
+})
+class VoiceStubComponent {
+  readonly speaker = input('');
+  readonly compact = input(false);
+}
 
 describe('ChatInputComponent', () => {
   let component: ChatInputComponent;
@@ -117,6 +128,27 @@ describe('ChatInputComponent', () => {
       expect(tell).toHaveBeenCalledWith(expect.any(String), 'peer-of-bob', component.sendFrom);
     } finally {
       ObjectStore.instance.remove(bob);
+    }
+  });
+
+  it('draws what the voice call puts beside whom it speaks as, given that speaker, and nothing in a build without it', async () => {
+    const character = speaker('ヒロ');
+    try {
+      const root = fixture.nativeElement as HTMLElement;
+      component.sendFrom = character.identifier;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(root.querySelector('voice-stub')).toBeNull();
+
+      TestBed.inject(VoiceSlotsService).chatVoice.set(VoiceStubComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const drawn = root.querySelector('voice-stub')!;
+      expect(drawn.textContent).toBe(`${character.identifier}|false`);
+      expect(drawn.previousElementSibling!.classList).toContain('chat-select--from');
+    } finally {
+      character.destroy();
     }
   });
 
@@ -307,6 +339,23 @@ describe('ChatInputComponent', () => {
       expect(component.gameCharacters()).toContain(unseen);
       seen.destroy();
       unseen.destroy();
+    });
+
+    it('asks again only about the piece that changed, keeping the others as they were listed', () => {
+      const pieces = ['勇者', '魔法使い', '僧侶'].map((name) => speaker(name));
+      onTestFinished(() => {
+        for (const piece of pieces) piece.destroy();
+      });
+      const before = component.gameCharacters();
+      const named = vi.spyOn(TestBed.inject(VisionService), 'mayBeNamed');
+
+      pieces[1].name = '賢者';
+      TestBed.inject(ObjectChangeService).notifyChanged(pieces[1].identifier);
+      const after = component.gameCharacters();
+
+      expect(after).toEqual(before);
+      expect(after).toEqual(expect.arrayContaining(pieces));
+      expect(named.mock.calls.map(([piece]) => piece)).toEqual([pieces[1]]);
     });
 
     it('speaks as its own seat again once the piece it speaks as is put out of its sight, but not where it is not', async () => {

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { SaveDataService } from '@axe/application/file/save-data.service';
+import { ReplayArchiveVoicesService } from '@axe/application/replay/replay-archive-voices';
 import {
   REPLAY_READ_BACK_BUDGET_MS,
   REPLAY_READ_BACK_SLICE,
@@ -501,6 +502,58 @@ describe('ReplayLibraryService', () => {
     expect(loaded.events.map((e) => e.seq)).toEqual([1, 2, 4]);
     expect(loaded.manifest?.roomName).toBe('第一夜');
     expect((await store.listKeyframes(importedId!)).map((k) => k.seq)).toEqual([0, 2]);
+  });
+
+  it('packs the voices of the call in where the call packs them and they are chosen, and takes them back', async () => {
+    const meta = await seedRecording();
+    const archiveVoices = TestBed.inject(ReplayArchiveVoicesService);
+    const restore = vi.fn(async () => 1);
+    archiveVoices.voices.set({
+      filesFor: async (id) => [new File(['[]'], 'voices.json'), new File(['opus'], `voices/${id}.webm`)],
+      restore,
+    });
+    const zipSpy = vi.spyOn(archiver, 'createZipBlobAsync').mockResolvedValue(new Blob(['zip']));
+
+    await service.export(meta, false);
+    const files = zipSpy.mock.calls[0][0] as File[];
+    expect(files.map((file) => file.name)).toEqual(expect.arrayContaining(['voices.json', `voices/${meta.id}.webm`]));
+
+    archiveVoices.included.set(false);
+    await service.export(meta, false);
+    expect((zipSpy.mock.calls[1][0] as File[]).some((file) => file.name.startsWith('voices'))).toBe(false);
+
+    const entries = files.map((file) => ({ name: file.name, type: file.type, blob: file as Blob }));
+    vi.spyOn(archiver, 'readZipEntriesAsync').mockResolvedValue(entries);
+    const importedId = await service.import(new File(['zip'], 'replay.zip'));
+
+    expect(importedId).not.toBeNull();
+    expect(restore).toHaveBeenCalledTimes(1);
+    const [restoredId, others] = restore.mock.calls[0] as unknown as [number, { name: string }[]];
+    expect(restoredId).toBe(importedId);
+    expect(others.map((entry) => entry.name)).toEqual(['voices.json', `voices/${meta.id}.webm`]);
+  });
+
+  it('takes a recording in whole though its voices cannot be taken back', async () => {
+    const meta = await seedRecording();
+    TestBed.inject(ReplayArchiveVoicesService).voices.set({
+      filesFor: async () => [new File(['[]'], 'voices.json')],
+      restore: async () => {
+        throw new Error('壊れている');
+      },
+    });
+    const zipSpy = vi.spyOn(archiver, 'createZipBlobAsync').mockResolvedValue(new Blob(['zip']));
+    await service.export(meta, false);
+    const entries = (zipSpy.mock.calls[0][0] as File[]).map((file) => ({
+      name: file.name,
+      type: file.type,
+      blob: file,
+    }));
+    vi.spyOn(archiver, 'readZipEntriesAsync').mockResolvedValue(entries);
+
+    const importedId = await service.import(new File(['zip'], 'replay.zip'));
+
+    expect(importedId).not.toBeNull();
+    expect((await service.load(importedId!)).events.map((e) => e.seq)).toEqual([1, 2, 4]);
   });
 
   it('counts in a recording it takes in only the lines told, not the changes kept for the board alone', async () => {

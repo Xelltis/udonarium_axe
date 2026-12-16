@@ -8,14 +8,17 @@ import { MovePlannerService } from '@axe/application/tabletop/move-planner.servi
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
+import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { RoomPanelService, startPanels, welcomePlace } from '@axe/features/panels/room-panel.service';
 import { refuseLocalStorage } from '@axe/testing/refused-storage';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolSpread } from '@axe/ui/table-tool-spread';
 import { version } from '@pkg';
 
 describe('AppComponent', () => {
@@ -53,6 +56,7 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.nativeElement.querySelector('voice-badge')).toBeTruthy());
     return { fixture, openInTurn };
   }
 
@@ -167,6 +171,35 @@ describe('AppComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('replay-board-banner')?.childElementCount).toBeGreaterThan(0);
+  });
+
+  it('stands the voice call’s badge and the recording’s in one row at the top right, among the tools that keep out of one another’s way', async () => {
+    const register = vi.spyOn(TableToolSpread.prototype, 'register');
+    const { fixture } = await boot(() => TestBed.inject(WidgetVisibilityService).recording.set(true));
+    await vi.waitFor(() => expect(fixture.nativeElement.querySelector('replay-indicator')).toBeTruthy());
+    const row = fixture.nativeElement.querySelector('[data-testid="top-right-badges"]') as HTMLElement;
+
+    expect([...row.children].map((child) => child.tagName.toLowerCase())).toEqual(['voice-badge', 'replay-indicator']);
+    expect(row.classList).toContain('table-top-2');
+    expect(row.classList).toContain('table-right-2');
+    expect(register).toHaveBeenCalledWith(row);
+  });
+
+  it('starts no call, and tells of no failed fetch, when the screen is gone before the call’s code comes', async () => {
+    const notice = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [...TEST_PROVIDERS, { provide: LOAD_FAILURE_NOTICE, useValue: notice }],
+    }).compileComponents();
+    vi.spyOn(TestBed.inject(RoomPanelService), 'openInTurn').mockImplementation(() => undefined);
+    const fixture = TestBed.createComponent(AppComponent);
+
+    fixture.destroy();
+    await import('@axe/features/voice/voice-entry');
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(TestBed.inject(VoiceSlotsService).seatMark()).toBeNull();
+    expect(notice).not.toHaveBeenCalled();
   });
 
   it('brings the search for a feature out over the screen once it is asked for', async () => {

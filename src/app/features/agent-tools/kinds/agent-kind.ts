@@ -28,9 +28,10 @@ export interface AgentKindField<T> {
    * Why this seat may not write this value into the field of this thing, where the screen holds it to
    * more than the access and the schema, as who a note is shown to is its owner's and the master's to
    * say, or a tag someone else locked is not one to file under; null where it may. Asked of every field
-   * of a call before any is written, so a call refused writes nothing.
+   * of a call before any is written, so a call refused writes nothing, and handed every field the call
+   * writes, so a rule held across fields is weighed on what they will hold together.
    */
-  refuse?(object: T, value: unknown): string | null;
+  refuse?(object: T, value: unknown, given: AgentArgs): string | null;
 }
 
 /**

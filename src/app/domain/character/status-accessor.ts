@@ -503,6 +503,6 @@ export class StatusAccessor implements ItemsLandedOn {
   private holdsAnyNamed(name: string): boolean {
     const detail = this.detailDataElement;
     if (!detail) return false;
-    return [name, toHalfWidth(name)].some((each) => detail.getElementsByName(each.trim()).length > 0);
+    return [name, toHalfWidth(name)].some((each) => detail.getFirstElementByName(each.trim()) !== null);
   }
 }

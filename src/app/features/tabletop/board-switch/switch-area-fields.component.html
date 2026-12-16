@@ -1,0 +1,48 @@
+<div class="flex flex-wrap items-center gap-1 text-[12px]">
+  <select
+    switchChoice
+    class="min-w-0 flex-1"
+    data-testid="switch-action-area-centre"
+    [keys]="centres"
+    keyLabelPrefix="feature.boardSwitch.areaCentre."
+    [value]="action().centre"
+    (picked)="setCentre($event)"
+  ></select>
+  <label class="text-ui-muted flex shrink-0 items-center gap-1">
+    {{ 'feature.boardSwitch.areaRadius' | transloco }}
+    <input
+      type="number"
+      min="0"
+      [max]="maxRadius"
+      class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+      data-testid="switch-action-area-radius"
+      [value]="action().radius"
+      (change)="setRadius($any($event.target).value)"
+    />
+  </label>
+</div>
+<select
+  switchChoice
+  data-testid="switch-action-area-side"
+  [keys]="sides"
+  keyLabelPrefix="feature.boardSwitch.areaSide."
+  [value]="action().side"
+  (picked)="setSide($event)"
+></select>
+<input
+  class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 rounded-[3px] border border-solid px-1.5 py-0.5 text-[12px]"
+  data-testid="switch-action-area-line"
+  [placeholder]="'feature.boardSwitch.areaLinePlaceholder' | transloco"
+  [value]="action().line"
+  (input)="setLine($any($event.target).value)"
+/>
+<label class="flex items-center gap-2 text-[12px]">
+  <input
+    type="checkbox"
+    data-testid="switch-action-area-shared-roll"
+    [checked]="action().sharedRoll"
+    (change)="setSharedRoll($any($event.target).checked)"
+  />
+  <span>{{ 'feature.boardSwitch.areaSharedRoll' | transloco }}</span>
+</label>
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.areaHint' | transloco }}</p>

@@ -1,6 +1,7 @@
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { parseAttributesKeepingIdentifier, toAttributesKeepingIdentifier } from '@axe/core/sync/persisted-identifier';
 import { clampOr } from '@axe/core/util/clamp';
@@ -134,7 +135,7 @@ export class EffectPreset extends GameObject {
    * The written identifier is kept only when it has not been deleted in this room; otherwise
    * the effect stays under the fresh identifier it was made with.
    */
-  parseAttributes(attributes: NamedNodeMap): void {
+  parseAttributes(attributes: SavedAttributes): void {
     parseAttributesKeepingIdentifier(this, attributes);
   }
 

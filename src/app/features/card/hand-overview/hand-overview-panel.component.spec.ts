@@ -82,6 +82,14 @@ describe('HandOverviewPanelComponent', () => {
     return preview[index];
   }
 
+  function absentSection(holder: string): HTMLElement {
+    return host().querySelector<HTMLElement>(`[data-absent-holder="${holder}"]`)!;
+  }
+
+  function absentTilesOf(holder: string): HTMLElement[] {
+    return [...absentSection(holder).querySelectorAll<HTMLElement>('[data-testid="hand-overview-card"]')];
+  }
+
   /** Lets the pointer go over the element named, as the page under the pointer would be read. */
   function pointerOver(element: Element): void {
     Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => [element] });
@@ -530,6 +538,75 @@ describe('HandOverviewPanelComponent', () => {
 
       expect(ask).toHaveBeenCalledOnce();
       expect(held.location.name).toBe(handLocationOf('back'));
+    });
+
+    it('lays out the cards of one to the game master by their fronts, marked as kept, under who left', () => {
+      seatAs(PeerRole.GameMaster);
+      const kept = card('b78cfa0123', '秘密の札');
+      card('b78cfa0123', '二枚目', 1);
+      render();
+
+      const left = absentSection('b78cfa0123');
+      expect(left.querySelector('[data-testid="absent-hand-name"]')!.textContent).toBe('退室した人（b78cfa）');
+      expect(left.querySelector('[data-testid="absent-hand-badge"]')!.textContent!.trim()).toBe('退室');
+      expect(left.querySelector('[data-testid="absent-hand-count"]')!.textContent).toContain('2');
+      const tiles = absentTilesOf('b78cfa0123');
+      expect(tiles.map((tile) => [tile.dataset['side'], tile.title])).toEqual([
+        ['front', '秘密の札'],
+        ['front', '二枚目'],
+      ]);
+      expect(tiles[0].querySelector('img')!.getAttribute('src')).toBe(front.url);
+      expect(tiles[0].querySelector('[data-testid="hand-overview-kept"]')).not.toBeNull();
+      expect(kept.location.name).toBe(handLocationOf('b78cfa0123'));
+    });
+
+    it('moves the hand of one who leaves down among those left behind, its cards with it', () => {
+      seatAs(PeerRole.GameMaster);
+      const leaving = peer('other', 'あいて');
+      const held = card('other', '持っていた札');
+      render();
+      expect(tilesOf('other')).toHaveLength(1);
+
+      vi.spyOn(Network, 'peerIds', 'get').mockReturnValue([]);
+      TestBed.inject(ObjectChangeService).networkVersion.update((version) => version + 1);
+      fixture.detectChanges();
+
+      expect(section('other')).toBeNull();
+      expect(absentSection('other').querySelector('[data-testid="absent-hand-name"]')!.textContent).toBe(leaving.name);
+      expect(absentTilesOf('other').map((tile) => tile.title)).toEqual([held.name]);
+    });
+
+    it('says of a hand held for one still here only as a guest that they watch', () => {
+      vi.spyOn(Network, 'transport', 'get').mockReturnValue('server');
+      seatAs(PeerRole.GameMaster);
+      peer('claimed', 'みているひと', PeerRole.Guest);
+      card('claimed');
+      render();
+
+      const watching = absentSection('claimed');
+      expect(watching.querySelector('[data-testid="absent-hand-name"]')!.textContent).toBe('みているひと');
+      expect(watching.querySelector('[data-testid="absent-hand-badge"]')!.textContent!.trim()).toBe('見学中');
+    });
+
+    it('draws a card of one pressed into the game master’s own hand, moves one dragged onto another’s, and takes none', () => {
+      seatAs(PeerRole.GameMaster);
+      peer('other', 'あいて');
+      const drawn = card('gone', 'ひく札');
+      const moved = card('gone', 'うごかす札', 1);
+      const mine = card('me', '自分の札');
+      render();
+
+      press(absentTilesOf('gone')[0]);
+      expect(drawn.location.name).toBe(handLocationOf('me'));
+      changed(drawn);
+      press(absentTilesOf('gone')[0], { dragTo: section('other') });
+      expect(moved.location.name).toBe(handLocationOf('other'));
+      changed(moved);
+      expect(host().querySelector('[data-testid="absent-hand"]')).toBeNull();
+
+      changed(card('gone', 'のこる札'));
+      press(tileOf(mine), { dragTo: absentSection('gone') });
+      expect(mine.location.name).toBe(handLocationOf('me'));
     });
 
     it('opens the choice of whom to hand one to under its button in a window the list was moved out into', () => {

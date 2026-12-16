@@ -1,4 +1,4 @@
-import { computed, inject, signal } from '@angular/core';
+import { computed, DestroyRef, inject, signal } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
@@ -13,6 +13,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { HexFlowerParams } from '@axe/domain/tabletop/hex-flower-geometry';
 import { rotationSnapStep, shownAngle } from '@axe/domain/tabletop/rotation-snap';
 import { hexPedestalGrabStyle } from '@axe/ui/tabletop/hex-pedestal-style';
+import { HoverGrace } from '@axe/ui/tabletop/hover-grace';
 
 /** How far the ring that turns a piece reaches past its pedestal, whatever the size of the piece. */
 const TURN_RING_REACH_PX = 14;
@@ -67,7 +68,12 @@ export class PieceTurnHandles {
   private readonly tabletopService = inject(TabletopService);
   private readonly objectChange = inject(ObjectChangeService);
 
-  constructor(private readonly host: PieceTurnHandlesHost) {}
+  /** Whether the pointer is over the piece or has only just left it. */
+  private readonly hoverGrace = new HoverGrace();
+
+  constructor(private readonly host: PieceTurnHandlesHost) {
+    inject(DestroyRef).onDestroy(() => this.hoverGrace.dispose());
+  }
 
   /**
    * The handle that tips the piece over, over a table drawn on a canvas: the corner of the picture it
@@ -166,10 +172,7 @@ export class PieceTurnHandles {
    * are out and the piece is not being carried: followed as the camera moves and the picture changes.
    */
   private readonly pictureSight = computed(() => {
-    const looked =
-      (this.viewport.canHover() && this.hovered() && !this.carried()) ||
-      this.pressChosen() ||
-      this.turning() === 'turn';
+    const looked = (this.handlesOut() && !this.carried()) || this.pressChosen() || this.turning() === 'turn';
     const picture = looked ? this.ownPicture() : null;
     if (!picture) return null;
     this.tableCamera.version();
@@ -211,11 +214,24 @@ export class PieceTurnHandles {
   });
 
   /**
-   * Whether the pointer is over the piece, which brings its handles out where the main pointer can
-   * hover; where it cannot, a finger's or a pen's passing over a piece says so too, and brings
-   * nothing out, so a reader weighs it only where the viewport says the main pointer can hover.
+   * Whether the pointer is over the piece now; where the main pointer cannot hover, a finger's or a
+   * pen's passing over a piece says so too.
    */
   readonly hovered = signal(false);
+
+  /**
+   * Whether the pointer brings the handles out, where the main pointer can hover: while it is over the
+   * piece, and a moment after it leaves, for it to reach a handle standing clear of the piece across
+   * the table or another piece.
+   */
+  readonly handlesOut = computed(() => this.viewport.canHover() && this.hoverGrace.over());
+
+  /** Says the pointer has come over the piece, or left it. */
+  pointerOver(over: boolean): void {
+    this.hovered.set(over);
+    if (over) this.hoverGrace.enter();
+    else this.hoverGrace.leave();
+  }
 
   /**
    * Which of the points round the ring, clockwise from the side the piece faces, the eye sees: those
