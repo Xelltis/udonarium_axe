@@ -157,7 +157,11 @@
   }
   <ui-piece-drag-ghost></ui-piece-drag-ghost>
   @if (!mobile.isActive()) {
-    <fab-drawer />
+    @defer (on immediate) {
+      <fab-drawer />
+    } @error {
+      <ng-container appReloadNotice />
+    }
   }
   @defer (when buttonGuide.shown()) {
     <shortcut-sheet />

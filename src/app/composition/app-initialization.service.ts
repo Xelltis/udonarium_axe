@@ -31,6 +31,8 @@ import { MarkDown } from '@axe/domain/data/mark-down';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-presets';
 import { EffectPresetSet } from '@axe/domain/effect/effect-preset-set';
+import { Hotbar } from '@axe/domain/hotbar/hotbar';
+import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
 import { AudioTag } from '@axe/domain/media/audio-tag';
 import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { createDefaultCutIns } from '@axe/domain/media/builtin-cut-ins';
@@ -117,6 +119,7 @@ export class AppInitializationService {
     this.config.initialize();
     this.dataSummarySetting.initialize();
 
+    this.registerTypesOfLaterScreens();
     this.initializeDomainObjects();
     this.initializeChatTabs();
     this.initializeAudioPresets();
@@ -125,6 +128,15 @@ export class AppInitializationService {
     this.initializeMaterials();
     this.initializeStatusAilments();
     this.initializePeerCursor();
+  }
+
+  /**
+   * Registers the synced types only a screen fetched later uses, so that one arriving from another
+   * peer or out of a file before that screen is there can be made.
+   */
+  private registerTypesOfLaterScreens(): void {
+    void Hotbar;
+    void HotbarSlot;
   }
 
   private initializeEffectPresets(): void {

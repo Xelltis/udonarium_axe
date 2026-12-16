@@ -63,7 +63,9 @@ describe('AppComponent', () => {
   it('draws the menu drawer on a wide screen', async () => {
     const { fixture } = await boot();
 
-    expect(fixture.nativeElement.querySelector('fab-drawer [data-testid="fab-toggle"]')).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(fixture.nativeElement.querySelector('fab-drawer [data-testid="fab-toggle"]')).toBeTruthy()
+    );
   });
 
   it('opens the connection panel and the chat window below it at start on a wide screen, in a browser that has been welcomed', async () => {
