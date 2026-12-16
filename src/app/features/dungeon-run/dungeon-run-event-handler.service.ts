@@ -33,7 +33,14 @@ export class DungeonRunEventHandlerService {
   }
 
   private async keep(): Promise<void> {
-    const { AdventureDeskService } = await trackLazyLoad(import('@axe/application/adventure/adventure-desk.service'));
-    if (!this.gone) this.injector.get(AdventureDeskService);
+    const [{ AdventureDeskService }, { AimMarksService }] = await trackLazyLoad(
+      Promise.all([
+        import('@axe/application/adventure/adventure-desk.service'),
+        import('@axe/features/dungeon-run/aim-marks.service'),
+      ])
+    );
+    if (this.gone) return;
+    this.injector.get(AdventureDeskService);
+    this.injector.get(AimMarksService);
   }
 }

@@ -612,6 +612,26 @@
                 </div>
               </div>
             }
+            @if (floatingWords().length > 0) {
+              <div class="flex flex-col items-center gap-[0.1em]">
+                @for (said of floatingWords(); track said.key) {
+                  <span
+                    data-testid="piece-word"
+                    class="animate-float-change text-[1.35em] leading-none font-bold whitespace-nowrap [text-shadow:0_0.06em_0_#000,0_-0.06em_0_#000,0.06em_0_0_#000,-0.06em_0_0_#000,0_0.12em_0.18em_rgba(0,0,0,0.65)]"
+                    [ngClass]="
+                      {
+                        plain: 'text-[#f1f4fa]',
+                        good: 'text-[#7cd8ff]',
+                        bad: 'text-[#d79bff]',
+                        strong: 'text-[#ffb13d]',
+                      }[said.tone]
+                    "
+                    [attr.data-tone]="said.tone"
+                    >{{ said.word }}</span
+                  >
+                }
+              </div>
+            }
             @if (floatingChanges().length > 0) {
               <div class="flex flex-col items-center gap-[0.1em]">
                 @for (change of floatingChanges(); track change.key) {

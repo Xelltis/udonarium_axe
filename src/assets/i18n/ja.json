@@ -9237,6 +9237,25 @@
         "recharge": "{{who}}の{{what}}がまた使えるようになった",
         "hide": "{{who}}が隠れた（隠密{{total}}）",
         "lose": "{{who}}の{{what}}が途切れた"
+      },
+      "over": {
+        "miss": "外れ",
+        "crit": "クリティカル！",
+        "saved": "セーヴ成功",
+        "unhurt": "効かない",
+        "deathSave": "死亡セーヴ 成功{{saved}}・失敗{{failed}}",
+        "hidden": "隠れた"
+      },
+      "move": {
+        "turn": "{{name}}の手番",
+        "unseen": "見えない敵の手番",
+        "paused": "一時停止中",
+        "pause": "一時停止",
+        "resume": "再開"
+      },
+      "menu": {
+        "byHand": "この敵は手で動かす",
+        "byItself": "おまかせ（自動で動く）"
       }
     }
   },

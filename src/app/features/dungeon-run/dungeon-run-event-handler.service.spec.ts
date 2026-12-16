@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
+import { aimTaken$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { lazyLoadsSettled } from '@axe/core/util/lazy-loads';
 import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon-run-event-handler.service';
@@ -21,11 +23,17 @@ describe('DungeonRunEventHandlerService', () => {
   });
 
   it('keeps an adventure already in the room going', async () => {
-    littleFloor(['a..']);
+    const floor = littleFloor(['a..G']);
     TestBed.inject(DungeonRunEventHandlerService);
     await lazyLoadsSettled();
     TestBed.tick();
     expect(warden.current).not.toBeNull();
+
+    const pieces = ['a', 'G'].map((letter) => floor.piece(letter).identifier);
+    aimTaken$.emit({ by: pieces[0], at: [pieces[1]], ms: 100 });
+    TestBed.tick();
+    const marks = TestBed.inject(FloorCanvasesService).all();
+    expect(marks.some(({ id }) => id.startsWith('aims'))).toBe(true);
   });
 
   it('takes on nothing in a room on none, until there is one', async () => {

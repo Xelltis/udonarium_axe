@@ -9662,6 +9662,25 @@
         "recharge": "{{who}}의 {{what}} 다시 사용 가능",
         "hide": "{{who}} 숨음(은신 {{total}})",
         "lose": "{{who}}의 {{what}} 끊어짐"
+      },
+      "over": {
+        "miss": "빗나감",
+        "crit": "치명타!",
+        "saved": "내성 성공",
+        "unhurt": "효과 없음",
+        "deathSave": "죽음 내성 성공 {{saved}}·실패 {{failed}}",
+        "hidden": "숨었다"
+      },
+      "move": {
+        "turn": "{{name}}의 차례",
+        "unseen": "보이지 않는 적의 차례",
+        "paused": "일시 정지 중",
+        "pause": "일시 정지",
+        "resume": "재개"
+      },
+      "menu": {
+        "byHand": "이 적은 직접 움직이기",
+        "byItself": "맡기기(자동으로 행동)"
       }
     }
   },

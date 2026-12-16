@@ -2,11 +2,13 @@ import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { dressFighter, layDown } from '@axe/application/adventure/battle-dress';
 import { taleOf } from '@axe/application/adventure/battle-tale';
+import { wordOver } from '@axe/application/adventure/battle-words';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { encodeI18nList } from '@axe/application/i18n/i18n-message';
 import { DoorService } from '@axe/application/tabletop/door.service';
+import { callAimTaken, callPieceWord } from '@axe/core/event/domain-events';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import {
@@ -23,6 +25,7 @@ import { readRunOptions, type RunPace } from '@axe/domain/adventure/run-records'
 import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { effectBlowsOf } from '@axe/domain/effect/effect-blows';
+import type { EffectPreset } from '@axe/domain/effect/effect-preset';
 import type { Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 
@@ -39,9 +42,9 @@ interface Tempo {
 }
 
 /** The tempo of each pace; none for the one that shows nothing but how it came out. */
-const TEMPOS: Readonly<Record<RunPace, Tempo | null>> = {
-  plain: { step: 90, aim: 220, lands: 1200, rest: 320 },
-  quick: { step: 40, aim: 60, lands: 300, rest: 90 },
+export const TEMPOS: Readonly<Record<RunPace, Tempo | null>> = {
+  plain: { step: 110, aim: 480, lands: 1200, rest: 560 },
+  quick: { step: 45, aim: 170, lands: 320, rest: 170 },
   instant: null,
 };
 
@@ -155,11 +158,14 @@ export class AdventureStageService {
     if (head.is !== 'attack' && head.is !== 'use') return;
     const targets = (head.is === 'attack' ? [head.target] : head.targets).flatMap((id) => castNamed(board, id) ?? []);
     const helps = targets.length > 0 && targets.every(({ fighter }) => fighter.side === who.fighter.side);
+    const lands = (preset: EffectPreset) =>
+      Math.min(tempo.lands, effectBlowsOf(preset)[0]?.atMs ?? preset.duration / 3);
     const look =
       head.is === 'attack' ? { preset: lookOfAttack(head), on: 'targets' as const } : lookOfUse(head, then, helps);
     const preset = look && this.presets.get(look.preset);
     if (!look || !preset) return;
     const cell = head.is === 'use' ? head.aim : undefined;
+    this.aim(board, who, targets, tempo.aim + lands(preset));
     await wait(tempo.aim);
     if (look.on === 'aim' && cell !== undefined) {
       const { x, y } = cellCenterOf(board.grid, cell);
@@ -174,12 +180,25 @@ export class AdventureStageService {
         struck.includes(who) ? null : who.piece
       );
     }
-    await wait(Math.min(tempo.lands, effectBlowsOf(preset)[0]?.atMs ?? preset.duration / 3));
+    await wait(lands(preset));
+  }
+
+  /** Shows who somebody in sight takes aim at, of those in sight; one who strikes out of the dark gives nothing away. */
+  private aim(board: AdventureBoard, who: RunCast, targets: readonly RunCast[], ms: number): void {
+    const at = targets.filter((one) => one !== who && this.boards.isKnown(board, one.mark));
+    if (at.length < 1 || !this.boards.isKnown(board, who.mark)) return;
+    callAimTaken({ by: who.piece.identifier, at: at.map(({ piece }) => piece.identifier), ms });
   }
 
   /** What is written of each thing that came of another, with effects of its own where they are to be seen. */
   private showing(board: AdventureBoard, isShown: boolean, cutDown: boolean): Showing {
+    const words = board.words.said();
     return (beat) => {
+      const over = isShown ? wordOver(beat, words) : null;
+      const under = over && castNamed(board, over.who);
+      if (under && this.boards.isKnown(board, under.mark)) {
+        callPieceWord({ identifier: under.piece.identifier, word: over.word, tone: over.tone });
+      }
       const cast = castNamed(board, beat.who);
       if (!cast) return;
       const { piece, fighter } = cast;

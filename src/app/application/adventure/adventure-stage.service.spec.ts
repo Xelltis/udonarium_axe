@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
-import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
+import { AdventureStageService, TEMPOS } from '@axe/application/adventure/adventure-stage.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import type { AimTakenEvent, PieceWordEvent } from '@axe/core/event/domain-events';
+import { Network } from '@axe/core/network/network';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
@@ -22,6 +24,8 @@ describe('AdventureStageService', () => {
   let store: ObjectStore;
   let casts: { preset: string; at: string[]; by: string | undefined }[];
   let said: string[];
+  let aims: AimTakenEvent[];
+  let words: string[];
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: ADVENTURE_PROVIDERS });
@@ -31,6 +35,15 @@ describe('AdventureStageService', () => {
     stage = TestBed.inject(AdventureStageService);
     casts = [];
     said = [];
+    aims = [];
+    words = [];
+    const t = TestBed.inject(TRANSLATE_FN);
+    vi.spyOn(Network.instance, 'send').mockImplementation((sent) => {
+      const { eventName, data } = sent as { eventName: string; data: unknown };
+      if (eventName === 'AIM_TAKEN') aims.push(data as AimTakenEvent);
+      const { word, identifier } = data as PieceWordEvent;
+      if (eventName === 'PIECE_WORD') words.push(`${decodeI18nMessage(word, t)} over ${identifier}`);
+    });
     const cast = TestBed.inject(EffectCastService);
     const names = (pieces: readonly GameCharacter[]) => pieces.map(({ name }) => name);
     vi.spyOn(cast, 'fire').mockImplementation((preset, targets, by) => {
@@ -88,13 +101,14 @@ describe('AdventureStageService', () => {
 
   it('writes the harm of a blow only as it lands, after aim was taken and its effect set off', async () => {
     const { floor, board } = await laid('plain', 'aG....');
+    const { aim, rest } = TEMPOS.plain!;
     const whole = hpOf(floor, 'G');
     let isDone = false;
     void stage.show(board, blowOf(floor, board, 3)).then(() => (isDone = true));
 
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(aim - 10);
     expect(casts).toEqual([]);
-    await vi.advanceTimersByTimeAsync(30);
+    await vi.advanceTimersByTimeAsync(20);
     expect(casts).toEqual([{ preset: 'EffectPreset_slash_1', at: ['G'], by: 'a' }]);
     expect(hpOf(floor, 'G')).toBe(whole);
 
@@ -103,8 +117,40 @@ describe('AdventureStageService', () => {
     expect(hpOf(floor, 'G')).toBe(3);
     expect(isDone).toBe(false);
     expect(said).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(400);
+    await vi.advanceTimersByTimeAsync(rest);
     expect(isDone).toBe(true);
+  });
+
+  it('shows who takes aim at whom until the blow lands, and what comes of it where no number tells', async () => {
+    const { floor, board } = await laid('plain', 'aG....');
+    const [blow] = blowOf(floor, board, 5);
+    void stage.show(board, [{ ...blow, hit: false } as Beat]);
+    await vi.advanceTimersByTimeAsync(0);
+    const ids = [floor.piece('a').identifier, floor.piece('G').identifier];
+    expect(aims).toEqual([{ by: ids[0], at: [ids[1]], ms: expect.any(Number) }]);
+    expect(aims[0].ms).toBeGreaterThan(TEMPOS.plain!.aim);
+    expect(words).toEqual([]);
+    await vi.advanceTimersByTimeAsync(aims[0].ms);
+    expect(words).toEqual([`外れ over ${ids[1]}`]);
+  });
+
+  it('shows neither an aim nor a word where nothing is to take time', async () => {
+    const { floor, board } = await laid('instant', 'aG....');
+    await stage.show(board, [{ ...blowOf(floor, board, 5)[0], hit: false } as Beat]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect([aims, words]).toEqual([[], []]);
+  });
+
+  it('gives away neither who strikes out of the dark nor anything of one hit there', async () => {
+    const { floor, board } = await laid('plain', 'a.#.G..');
+    const [blow] = blowOf(floor, board, 5);
+    const [hero, foe] = [idOf(floor, 'a'), idOf(floor, 'G')];
+    void stage.show(board, [{ ...blow, who: foe, target: hero, hit: false } as Beat]);
+    await vi.advanceTimersByTimeAsync(2000);
+    void stage.show(board, [{ ...blow, hit: false } as Beat]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(aims).toEqual([]);
+    expect(words).toEqual([`外れ over ${floor.piece('a').identifier}`]);
   });
 
   it('has a foe go down and off the table as its fall ends, and not before', async () => {
@@ -162,7 +208,7 @@ describe('AdventureStageService', () => {
     void walkOf(seen.board, seen.floor, [3, 4, 5]);
     await vi.advanceTimersByTimeAsync(0);
     expect(seen.floor.standing(seen.floor.piece('G'))).toEqual([4, 0]);
-    await vi.advanceTimersByTimeAsync(90);
+    await vi.advanceTimersByTimeAsync(TEMPOS.plain!.step);
     expect(seen.floor.standing(seen.floor.piece('G'))).toEqual([5, 0]);
     vi.useRealTimers();
 
@@ -238,7 +284,7 @@ describe('AdventureStageService', () => {
     void stage.show(board, [
       { is: 'use', who: idOf(floor, 'a'), name: 'Magic Missile', as: 'action', targets, types: ['force'] },
     ]);
-    await vi.advanceTimersByTimeAsync(400);
+    await vi.advanceTimersByTimeAsync(TEMPOS.plain!.aim + 10);
     expect(casts.map(({ at }) => at)).toEqual([['G']]);
   });
 
@@ -269,7 +315,7 @@ describe('AdventureStageService', () => {
         types: ['fire'],
       },
     ]);
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(TEMPOS.plain!.aim + 10);
     expect(casts).toEqual([{ preset: 'EffectPreset_burst_2', at: ['225,25'], by: 'a' }]);
   });
 

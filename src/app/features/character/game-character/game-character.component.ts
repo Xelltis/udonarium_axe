@@ -21,6 +21,7 @@ import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service
 import { EffectAutoPlayService } from '@axe/application/effect/effect-auto-play.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -80,6 +81,7 @@ import { PieceResourceChanges } from '@axe/features/character/game-character/pie
 import { PieceRidingLabels } from '@axe/features/character/game-character/piece-riding-labels';
 import { PieceSpeechComponent } from '@axe/features/character/game-character/piece-speech/piece-speech.component';
 import { PieceTurnHandles } from '@axe/features/character/game-character/piece-turn-handles';
+import { PieceWords } from '@axe/features/character/game-character/piece-words';
 import { GameDataElementBuffComponent } from '@axe/features/character/game-data-element-buff/game-data-element-buff.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { MovableOption } from '@axe/ui/directives/movable.directive';
@@ -748,6 +750,12 @@ export class GameCharacterComponent {
   });
   /** The changes to its resources floating over the piece now. */
   readonly floatingChanges = this.resourceChanges.floating;
+  /** The words floating over the piece now, such as that a blow missed it. */
+  protected readonly floatingWords = new PieceWords({
+    identifier: () => this.gameCharacter()?.identifier,
+    say: (message) => decodeI18nMessage(message, this.translateFn),
+    destroyRef: this.destroyRef,
+  }).floating;
   /** The flash the piece is drawn with for a moment after a hit or a heal. */
   readonly hitFlash = this.resourceChanges.hitFlash;
 

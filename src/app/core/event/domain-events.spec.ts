@@ -1,4 +1,5 @@
 import {
+  aimTaken$,
   alarmPop$,
   alarmTimeUp$,
   callDiceThrow,
@@ -17,6 +18,7 @@ import {
   gatherViews$,
   messageAdded$,
   modelMotion$,
+  pieceWord$,
   revealSealedDice$,
   selectFile$,
   selectGameTable$,
@@ -182,6 +184,43 @@ describe('domain-events emit→subscribe wiring', () => {
     unsub();
 
     expect(called).toEqual([{ identifier: 'piece-1', from: 'peer-gm' }]);
+  });
+
+  it('tells every screen who takes aim at whom, within measure, and of nothing that names nobody', () => {
+    const taken: unknown[] = [];
+    const unsub = aimTaken$.subscribe((event) => taken.push(event));
+
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: ['piece-2', 7], ms: 900 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: Array(99).fill('piece-2'), ms: 1e9 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: [], ms: 900 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: 'piece-2', ms: 900 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { at: ['piece-2'], ms: 900 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: ['piece-2'], ms: Number.NaN }, 'peer-gm');
+    localDispatch('AIM_TAKEN', null, 'peer-gm');
+    unsub();
+
+    expect(taken).toEqual([
+      { by: 'piece-1', at: ['piece-2'], ms: 900 },
+      { by: 'piece-1', at: Array(40).fill('piece-2'), ms: 10_000 },
+    ]);
+  });
+
+  it('has a word shown over a piece, meant as it says or neither way, and none too long to be one', () => {
+    const words: unknown[] = [];
+    const unsub = pieceWord$.subscribe((event) => words.push(event));
+
+    localDispatch('PIECE_WORD', { identifier: 'piece-1', word: 'miss', tone: 'good' }, 'peer-gm');
+    localDispatch('PIECE_WORD', { identifier: 'piece-1', word: 'miss', tone: 'loud' }, 'peer-gm');
+    localDispatch('PIECE_WORD', { identifier: 'piece-1', word: '', tone: 'good' }, 'peer-gm');
+    localDispatch('PIECE_WORD', { identifier: 'piece-1', word: 'a'.repeat(401), tone: 'good' }, 'peer-gm');
+    localDispatch('PIECE_WORD', { word: 'miss', tone: 'good' }, 'peer-gm');
+    localDispatch('PIECE_WORD', undefined, 'peer-gm');
+    unsub();
+
+    expect(words).toEqual([
+      { identifier: 'piece-1', word: 'miss', tone: 'good' },
+      { identifier: 'piece-1', word: 'miss', tone: 'plain' },
+    ]);
   });
 
   it('tells every screen where a switch brings its view, a piece or a point on a table, and of nothing else', () => {

@@ -252,6 +252,28 @@ export interface GatherViewsEvent {
   identifier: string;
 }
 
+/** Somebody taking aim at others, as an arrow on the floor from the one to each of the rest shows it for a moment. */
+export interface AimTakenEvent {
+  /** The piece that takes aim. */
+  readonly by: string;
+  /** The pieces it aims at. */
+  readonly at: readonly string[];
+  /** How long it is shown for, in ms. */
+  readonly ms: number;
+}
+
+/** How a word over a piece is meant: for the good of the piece, for its harm, hard upon it, or neither. */
+export const PIECE_WORD_TONES = ['plain', 'good', 'bad', 'strong'] as const;
+export type PieceWordTone = (typeof PIECE_WORD_TONES)[number];
+
+/** A word shown over a piece for a moment, such as that a blow missed it. */
+export interface PieceWordEvent {
+  readonly identifier: string;
+  /** The word, as a message each screen puts into its own language. */
+  readonly word: string;
+  readonly tone: PieceWordTone;
+}
+
 /**
  * Where a switch brings every screen's view: to a piece, or to a point on a table, across, down and
  * up from its top left corner in table pixels.
@@ -273,6 +295,12 @@ export const chatFontWanted$ = new EventChannel<string>();
 
 /** How long the word a motion is asked for by may be. */
 const MAX_MOTION_WORD = 120;
+/** The longest an aim another peer tells of is shown for, in ms. */
+const MAX_AIM_MS = 10_000;
+/** How many pieces one aim another peer tells of may be at. */
+const MAX_AIMED_AT = 40;
+/** The longest message another peer may have shown over a piece. */
+const MAX_PIECE_WORD = 400;
 
 export const effectCast$ = new EventChannel<EffectCastEvent>();
 /** A piece's model is asked to play a motion once, on every screen. */
@@ -296,6 +324,10 @@ export const revealSealedDice$ = new EventChannel<SentEvent<{ asking: string }>>
 export const gatherViews$ = new EventChannel<SentEvent<GatherViewsEvent>>();
 /** Every screen is asked by a switch the master set up, whoever pressed it, to bring its view somewhere. */
 export const focusViews$ = new EventChannel<FocusViewsEvent>();
+/** Somebody takes aim at others, which every screen shows for a moment. */
+export const aimTaken$ = new EventChannel<AimTakenEvent>();
+/** A word is shown over a piece for a moment, on every screen. */
+export const pieceWord$ = new EventChannel<PieceWordEvent>();
 export const diceRolled$ = new EventChannel<DiceRolledEvent>();
 export const diceThrow$ = new EventChannel<DiceThrowEvent>();
 export const diceBotCatalog$ = new EventChannel<void>();
@@ -544,6 +576,16 @@ export function callFocusViews(event: FocusViewsEvent) {
   networkSend('FOCUS_VIEWS', event);
 }
 
+/** Shows every screen, this one included, who takes aim at whom. Nothing of it is kept. */
+export function callAimTaken(event: AimTakenEvent) {
+  networkSend('AIM_TAKEN', event);
+}
+
+/** Shows a word over a piece for a moment on every screen, this one included. Nothing of it is kept. */
+export function callPieceWord(event: PieceWordEvent) {
+  networkSend('PIECE_WORD', event);
+}
+
 /** Darkens every screen for a moment, this one included, while a scene is put on under the dark. */
 export function callSceneFade() {
   networkSend('SCENE_FADE', null);
@@ -675,6 +717,20 @@ networkMessage$.subscribe((msg) => {
     case 'FOCUS_VIEWS': {
       const event = readFocusViews(msg.data);
       if (event) focusViews$.emit(event);
+      break;
+    }
+    case 'AIM_TAKEN': {
+      const { by, at, ms } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof by !== 'string' || !Array.isArray(at) || typeof ms !== 'number' || !(ms > 0)) break;
+      const aimed = at.filter((one): one is string => typeof one === 'string').slice(0, MAX_AIMED_AT);
+      if (aimed.length > 0) aimTaken$.emit({ by, at: aimed, ms: Math.min(ms, MAX_AIM_MS) });
+      break;
+    }
+    case 'PIECE_WORD': {
+      const { identifier, word, tone } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof identifier !== 'string' || typeof word !== 'string' || word.length < 1) break;
+      const meant = PIECE_WORD_TONES.find((one) => one === tone) ?? 'plain';
+      if (word.length <= MAX_PIECE_WORD) pieceWord$.emit({ identifier, word, tone: meant });
       break;
     }
     case 'RESOURCE_CHANGE':

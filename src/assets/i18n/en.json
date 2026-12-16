@@ -9237,6 +9237,25 @@
         "recharge": "{{who}} can use {{what}} again",
         "hide": "{{who}} hides (Stealth {{total}})",
         "lose": "{{who}} loses {{what}}"
+      },
+      "over": {
+        "miss": "Miss",
+        "crit": "Critical!",
+        "saved": "Saved",
+        "unhurt": "No effect",
+        "deathSave": "Death saves: {{saved}} made, {{failed}} failed",
+        "hidden": "Hidden"
+      },
+      "move": {
+        "turn": "{{name}}’s turn",
+        "unseen": "An unseen foe’s turn",
+        "paused": "Paused",
+        "pause": "Pause",
+        "resume": "Resume"
+      },
+      "menu": {
+        "byHand": "Play this foe by hand",
+        "byItself": "Act by itself"
       }
     }
   },

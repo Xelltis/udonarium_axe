@@ -1,0 +1,45 @@
+import type { RulesWords } from '@axe/application/adventure/rules-words';
+import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import type { PieceWordTone } from '@axe/core/event/domain-events';
+import type { Beat } from '@axe/domain/rules5e/battle';
+
+const GROUP = 'feature.dungeonRun.over';
+
+/** A word shown over one of those in a fight for a moment. */
+export interface WordOver {
+  /** Over whom, by the mark it is known by in the fight. */
+  readonly who: string;
+  /** The word, as a message each screen puts into its own language. */
+  readonly word: string;
+  readonly tone: PieceWordTone;
+}
+
+/**
+ * The word shown over somebody as something happens to them that no number tells of, such as a blow that
+ * missed; null for what is seen well enough without.
+ */
+export function wordOver(beat: Beat, words: RulesWords): WordOver | null {
+  switch (beat.is) {
+    case 'attack':
+      if (beat.hit && !beat.crit) return null;
+      return { who: beat.target, word: say(beat.hit ? 'crit' : 'miss'), tone: beat.hit ? 'strong' : 'plain' };
+    case 'save':
+      return beat.made ? { who: beat.who, word: say('saved'), tone: 'good' } : null;
+    case 'hurt':
+      return beat.amount < 1 ? { who: beat.who, word: say('unhurt'), tone: 'plain' } : null;
+    case 'condition':
+      return beat.on ? { who: beat.who, word: words.condition(beat.condition), tone: 'bad' } : null;
+    case 'deathSave':
+      return beat.saved > 0 || beat.failed > 0
+        ? { who: beat.who, word: say('deathSave', { saved: beat.saved, failed: beat.failed }), tone: 'plain' }
+        : null;
+    case 'hide':
+      return { who: beat.who, word: say('hidden'), tone: 'plain' };
+    default:
+      return null;
+  }
+}
+
+function say(key: string, params: Record<string, unknown> = {}): string {
+  return encodeI18nMessage(`${GROUP}.${key}`, params);
+}
