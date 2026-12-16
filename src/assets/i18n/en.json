@@ -4550,6 +4550,8 @@
         "kindHint_bgm": "Turning shuffle and repeat on and off",
         "kind_room": "Connection and room upkeep",
         "kindHint_room": "Reconnecting, a role change refused, a full sync, a room imported",
+        "kind_adventure": "Dungeon exploration",
+        "kindHint_adventure": "Entering a floor, fights beginning and ending, and the lines of hits and damage",
         "kind_undo": "Undone actions",
         "kindHint_undo": "Putting values on a sheet back, and redoing them"
       },
@@ -9081,6 +9083,17 @@
         "comma": ", ",
         "basic": "Basics",
         "limited": "{{name}} ({{limit}})"
+      },
+      "floorName": "{{zone}}, Floor {{floor}}",
+      "zone": {
+        "cathedral": "The Cathedral"
+      },
+      "side": {
+        "heroes": "Adventurers",
+        "foes": "Foes"
+      },
+      "said": {
+        "entered": "You go down into {{zone}}, floor {{floor}}"
       }
     }
   },

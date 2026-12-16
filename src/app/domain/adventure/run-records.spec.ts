@@ -3,7 +3,7 @@ import {
   MOST_RUN_TRAPS,
   readFightersKept,
   readMarks,
-  readPiecesAway,
+  readRoomBefore,
   readRunBands,
   readRunClaim,
   readRunFight,
@@ -24,7 +24,7 @@ describe('what a dungeon run keeps as text', () => {
       expect(readRunBands(raw)).toEqual([]);
       expect(readRunFight(raw)).toBeNull();
       expect(readFightersKept(raw)).toEqual({});
-      expect(readPiecesAway(raw)).toEqual([]);
+      expect(readRoomBefore(raw)).toBeNull();
       expect(readRunClaim(raw)).toBeNull();
       expect(readRunGrade(raw)).toBe('moderate');
     }
@@ -61,10 +61,16 @@ describe('what a dungeon run keeps as text', () => {
     });
   });
 
-  it('reads what is kept of the fighters by their pieces, and where the others stood', () => {
+  it('reads what is kept of the fighters by their pieces, and what the room was set to', () => {
     expect(readFightersKept('{"x":{"used":{"rage":1}},"y":3,"z":[]}')).toEqual({ x: { used: { rage: 1 } } });
-    const away = { mark: 'x', location: { name: 'table', x: 5, y: 10, surface: 'wall-1' }, posZ: 50 };
-    expect(readPiecesAway(JSON.stringify([away, { mark: 'y' }, { location: { name: 'table' } }]))).toEqual([away]);
+    const before = { sortTag: 'DEX', sortOrder: 'ASC', dataTag: 'HP' };
+    expect(readRoomBefore(JSON.stringify(before))).toEqual({
+      ...before,
+      sortTag2nd: '',
+      sortOrder2nd: '',
+      sortMore: '',
+      turnOrderMode: '',
+    });
   });
 
   it('reads the claim of a seat as it was written', () => {

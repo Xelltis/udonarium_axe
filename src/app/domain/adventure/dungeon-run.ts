@@ -55,8 +55,8 @@ export class DungeonRun extends GameObject {
   @SyncVar() fighters = '';
   /** The fight going on, as `readRunFight` reads it; empty while there is none. */
   @SyncVar() fight = '';
-  /** Where the pieces put away for it stood, as `readPiecesAway` reads them. */
-  @SyncVar() away = '';
+  /** What it changed of the room's settings, as `readRoomBefore` reads it, for the room to be given them back. */
+  @SyncVar() before = '';
 
   /** The adventure the room is on, the first begun of them should there be more than one, or null. */
   static current(): DungeonRun | null {

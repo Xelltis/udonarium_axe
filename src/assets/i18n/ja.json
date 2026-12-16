@@ -4550,6 +4550,8 @@
         "kindHint_bgm": "シャッフルとリピートの切り替え",
         "kind_room": "接続・部屋の管理",
         "kindHint_room": "再接続、役割の変更の却下、全体同期、部屋データの取り込み",
+        "kind_adventure": "ダンジョン探索",
+        "kindHint_adventure": "階に入ったとき、戦闘の始まりと終わり、命中とダメージの行",
         "kind_undo": "操作の取り消し",
         "kindHint_undo": "シートの値を元に戻したとき、やり直したとき"
       },
@@ -9081,6 +9083,17 @@
         "comma": "、",
         "basic": "基本",
         "limited": "{{name}}（{{limit}}）"
+      },
+      "floorName": "{{zone}} 地下{{floor}}階",
+      "zone": {
+        "cathedral": "大聖堂"
+      },
+      "side": {
+        "heroes": "冒険者",
+        "foes": "敵"
+      },
+      "said": {
+        "entered": "{{zone}}の地下{{floor}}階に降りました"
       }
     }
   },

@@ -4550,6 +4550,8 @@
         "kindHint_bgm": "셔플과 반복 전환",
         "kind_room": "접속·방 관리",
         "kindHint_room": "재접속, 역할 변경 거부, 전체 동기화, 방 데이터 가져오기",
+        "kind_adventure": "던전 탐색",
+        "kindHint_adventure": "층에 들어갈 때, 전투의 시작과 끝, 명중과 피해의 줄",
         "kind_undo": "조작 되돌리기",
         "kindHint_undo": "시트의 값을 되돌리거나 다시 실행했을 때"
       },
@@ -9506,6 +9508,17 @@
         "comma": ", ",
         "basic": "기본",
         "limited": "{{name}}({{limit}})"
+      },
+      "floorName": "{{zone}} 지하 {{floor}}층",
+      "zone": {
+        "cathedral": "대성당"
+      },
+      "side": {
+        "heroes": "모험가",
+        "foes": "적"
+      },
+      "said": {
+        "entered": "{{zone}} 지하 {{floor}}층에 내려왔습니다"
       }
     }
   },

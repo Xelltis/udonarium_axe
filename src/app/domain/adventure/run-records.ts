@@ -1,7 +1,6 @@
 import { BAND_MOODS, type BandMood } from '@axe/domain/adventure/adventure-bands';
 import type { Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
 import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter';
-import type { TabletopLocation } from '@axe/domain/tabletop/table-surface';
 
 /** How quickly what moves by itself is shown. */
 export const RUN_PACES = ['plain', 'quick', 'instant'] as const;
@@ -75,11 +74,15 @@ export interface RunFight {
 /** What is kept of a fighter besides what its piece and its sheet say. */
 export type FighterKept = Partial<Omit<Fighter, 'id' | 'side' | 'creature' | 'at' | 'span' | 'hp' | 'maxHp'>>;
 
-/** Where a piece put away for the adventure stood, and the mark it goes by. */
-export interface PieceAway {
-  readonly mark: string;
-  readonly location: TabletopLocation;
-  readonly posZ: number;
+/** The settings of the room an adventure changes for as long as it goes on, as they were before it. */
+export interface RoomBefore {
+  readonly sortTag: string;
+  readonly sortOrder: string;
+  readonly sortTag2nd: string;
+  readonly sortOrder2nd: string;
+  readonly sortMore: string;
+  readonly dataTag: string;
+  readonly turnOrderMode: string;
 }
 
 /** The seat running an adventure, by its peer id, and which of the claims on it this is. */
@@ -160,27 +163,20 @@ export function readFightersKept(raw: unknown): Record<string, FighterKept> {
   return kept;
 }
 
-/** Reads where the pieces put away for an adventure stood. */
-export function readPiecesAway(raw: unknown): PieceAway[] {
-  return listOf(parsed(raw)).flatMap((one) => {
-    const read = recordOf(one);
-    const place = recordOf(read['location']);
-    if (typeof read['mark'] !== 'string' || typeof place['name'] !== 'string') return [];
-    const text = (key: string) => (typeof place[key] === 'string' ? { [key]: place[key] } : {});
-    return [
-      {
-        mark: read['mark'],
-        location: {
-          name: place['name'],
-          x: Number(place['x']) || 0,
-          y: Number(place['y']) || 0,
-          ...text('surface'),
-          ...text('bench'),
-        },
-        posZ: Number(read['posZ']) || 0,
-      },
-    ];
-  });
+/** Reads the settings the room had before, or null where they were not taken down, as from an older seat. */
+export function readRoomBefore(raw: unknown): RoomBefore | null {
+  const read = recordOf(parsed(raw));
+  if (Object.keys(read).length < 1) return null;
+  const text = (key: keyof RoomBefore): string => (typeof read[key] === 'string' ? (read[key] as string) : '');
+  return {
+    sortTag: text('sortTag'),
+    sortOrder: text('sortOrder'),
+    sortTag2nd: text('sortTag2nd'),
+    sortOrder2nd: text('sortOrder2nd'),
+    sortMore: text('sortMore'),
+    dataTag: text('dataTag'),
+    turnOrderMode: text('turnOrderMode'),
+  };
 }
 
 /** Writes which seat runs an adventure, and which of the claims on it this is. */
