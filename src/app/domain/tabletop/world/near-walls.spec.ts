@@ -1,0 +1,82 @@
+import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { GridType } from '@axe/domain/tabletop/grid-type';
+import { nearWallsOf, towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
+
+describe('nearWallsOf()', () => {
+  /** A board drawn as rows of cells: `#` wall, `+` a gap in it, anything else open ground. */
+  function board(rows: readonly string[], type: GridType = GridType.SQUARE) {
+    const grid = cellGridOf(rows[0].length, rows.length, 50, type);
+    const cells = (mark: string) =>
+      new Set(
+        rows.flatMap((row, y) => [...row].flatMap((cell, x) => (cell === mark ? [cellIndexOf(grid, x, y)] : [])))
+      );
+    const low = (standing: [number, number][], rotateDeg: number) =>
+      [
+        ...nearWallsOf(
+          grid,
+          cells('#'),
+          cells('+'),
+          standing.map(([x, y]) => cellIndexOf(grid, x, y)),
+          towardEyeOf(rotateDeg)
+        ),
+      ]
+        .sort((a, b) => a - b)
+        .map((index) => `${index % grid.cols},${Math.floor(index / grid.cols)}`);
+    return { grid, low };
+  }
+  const ROOMS = ['#######', '#..#..#', '#..+..#', '#######'];
+
+  it('lowers the two near sides of the room a piece stands in, seen cornerwise, and no wall of the next', () => {
+    expect(board(ROOMS).low([[1, 1]], 45)).toEqual(['3,1', '3,2', '1,3', '2,3', '3,3']);
+  });
+
+  it('lowers the side nearest the eye alone, seen squarely, and the other sides once the board is turned', () => {
+    const { low } = board(ROOMS);
+
+    expect(low([[1, 1]], 0)).toEqual(['1,3', '2,3']);
+    expect(low([[1, 1]], 180)).toEqual(['1,0', '2,0']);
+    expect(low([[1, 1]], 90)).toEqual(['3,1', '3,2']);
+  });
+
+  it('lowers the walls of both rooms for a piece standing in the door between them', () => {
+    expect(board(ROOMS).low([[3, 2]], 45)).toEqual([
+      '3,1',
+      '6,1',
+      '3,2',
+      '6,2',
+      '1,3',
+      '2,3',
+      '3,3',
+      '4,3',
+      '5,3',
+      '6,3',
+    ]);
+  });
+
+  it('lowers none where nobody stands', () => {
+    expect(board(ROOMS).low([], 45)).toEqual([]);
+  });
+
+  it('lowers the near walls of a room of hexes, whichever way the hexes stand', () => {
+    for (const type of [GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL]) {
+      const lowered = board(['#####', '#...#', '#...#', '#...#', '#####'], type).low([[2, 2]], 0);
+
+      expect(lowered).toEqual(expect.arrayContaining(['1,4', '2,4', '3,4']));
+      expect(lowered.some((cell) => cell.endsWith(',0'))).toBe(false);
+    }
+  });
+});
+
+describe('towardEyeOf()', () => {
+  it('points down the screen however the board is turned, alike for boards turned a little apart', () => {
+    const rounded = (deg: number) => {
+      const { x, y } = towardEyeOf(deg);
+      return [x, y].map((value) => Math.round(value * 100) / 100 + 0);
+    };
+
+    expect(rounded(0)).toEqual([0, 1]);
+    expect(rounded(45)).toEqual([0.71, 0.71]);
+    expect(rounded(90)).toEqual([1, 0]);
+    expect(rounded(48)).toEqual(rounded(45));
+  });
+});

@@ -1,6 +1,8 @@
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ModelTag } from '@axe/domain/media/model-tag';
+import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { GridType } from '@axe/domain/tabletop/grid-type';
 import { writeModelLook } from '@axe/domain/tabletop/model-look';
 import { presetModelLook } from '@axe/domain/tabletop/model-look-presets';
 import { MADE_MOTION_MS } from '@axe/domain/tabletop/model-motion-poses';
@@ -10,6 +12,7 @@ import { ModelEffectNodes } from '@axe/infrastructure/table-3d/model-effect-node
 import { ModelLayer, UNUSED_MODEL_KEEP_MS } from '@axe/infrastructure/table-3d/model-layer';
 import { modelReadKeyOf } from '@axe/infrastructure/table-3d/model-read';
 import { FIRST_LYING, STANDING_ORDER } from '@axe/infrastructure/table-3d/sprite-layer';
+import { WALL_SINK_MS } from '@axe/infrastructure/table-3d/wall-sinking';
 import { meshesOf, triangleCountOf } from '@axe/infrastructure/three-kit/model-faces';
 import {
   AnimationClip,
@@ -727,7 +730,7 @@ describe('ModelLayer', () => {
         scene.add(Object.assign(new Mesh(new BoxGeometry(), new MeshStandardMaterial()), { userData }));
       part({ part: 'hub' });
       part({ look: '' });
-      part({ look: 'door' });
+      part({ look: 'arch', cells: 1 });
       const dress = vi.fn();
       const layer = new ModelLayer(
         dress,
@@ -757,6 +760,55 @@ describe('ModelLayer', () => {
       const counts = () => layer.group.children.map((mesh) => (mesh as InstancedMesh).count);
       return { layer, dress, counts };
     }
+
+    const grid = cellGridOf(6, 6, 50, GridType.SQUARE);
+
+    it('draws the cells of them apart from those standing, and wants drawing while they sink', async () => {
+      const { layer, counts } = await walled();
+      layer.setTurning(true);
+      expect(counts()).toEqual([3, 4, 0]);
+
+      layer.setLowWalls({ grid, cells: new Set([2]) });
+      expect(layer.advance(0)).toBe(true);
+      expect(layer.hasSunk).toBe(true);
+      layer.advance(WALL_SINK_MS / 2);
+      const [hubs, runs, , ...sunk] = counts();
+      expect([hubs, runs]).toEqual([2, 2]);
+      expect(sunk.sort()).toEqual([1, 1, 2, 2]);
+
+      layer.advance(WALL_SINK_MS);
+      expect(layer.advance(WALL_SINK_MS * 2)).toBe(false);
+      layer.setLowWalls(null);
+      layer.advance(WALL_SINK_MS * 3);
+      layer.advance(WALL_SINK_MS * 4);
+      expect(layer.hasSunk).toBe(false);
+      expect(counts()).toEqual([3, 4, 0, 0, 0, 0, 0]);
+      layer.dispose();
+    });
+
+    it('keeps them low as what is laid on the table changes', async () => {
+      const { layer, counts } = await walled();
+      layer.setLowWalls({ grid, cells: new Set([2]) });
+      layer.advance(0);
+
+      const [wall] = (layer as unknown as { laid: TableWorldModel[] }).laid;
+      layer.set([{ ...wall }]);
+
+      expect(counts().slice(0, 2)).toEqual([2, 2]);
+      layer.dispose();
+      expect(layer.group.children).toEqual([]);
+    });
+
+    it('draws the wall beside an arch only once it is drawn low', async () => {
+      const beside = [{ x: 25, y: 25, arms: [{ deg: 0, lengthPx: 25, gap: 'arch' as const }] }];
+      const { layer, counts } = await walled({ joins: beside });
+      expect(counts()).toEqual([1, 0, 0]);
+
+      layer.setLowWalls({ grid, cells: new Set([0]) });
+      layer.advance(0);
+      expect(counts()).toEqual([0, 0, 0, 1, 1, 1, 0]);
+      layer.dispose();
+    });
 
     it('has such a kit lit by the lamps alone', async () => {
       const { layer, dress } = await walled();

@@ -14,6 +14,18 @@ export interface GltfFacts {
    * `{ "fit": ... }`, such as a wall joined to the walls beside it; empty where it says nothing.
    */
   readonly fit: string;
+  /**
+   * The leaves of the door hung in the doorway it has among its parts, as its nodes name them in their
+   * extras by `{ "look": "door", "hinge": [x, y, z], "swing": deg }`; none where it has none.
+   */
+  readonly doorLeaves: readonly GltfDoorLeaf[];
+}
+
+/** A leaf of a door: where its hinge stands from the middle of the doorway, across it and out of it, and how far it swings open about it, in degrees. */
+export interface GltfDoorLeaf {
+  readonly x: number;
+  readonly z: number;
+  readonly deg: number;
 }
 
 export interface GltfJson {
@@ -34,6 +46,7 @@ export interface GltfJson {
 interface GltfNode {
   mesh?: number;
   children?: number[];
+  extras?: { look?: unknown; hinge?: unknown; swing?: unknown };
   extensions?: { EXT_mesh_gpu_instancing?: { attributes?: Record<string, number> } };
 }
 
@@ -97,10 +110,17 @@ export function gltfFactsOf(bytes: ArrayBuffer): GltfFacts | null {
       triangles,
       extensions: Array.isArray(json.extensionsUsed) ? json.extensionsUsed : [],
       fit: typeof fit === 'string' ? fit : '',
+      doorLeaves: (json.nodes ?? []).flatMap(doorLeafOf),
     };
   } catch {
     return null;
   }
+}
+
+function doorLeafOf({ extras }: GltfNode): GltfDoorLeaf[] {
+  if (extras?.look !== 'door' || !Array.isArray(extras.hinge)) return [];
+  const [x, z, deg] = [extras.hinge[0], extras.hinge[2], extras.swing].map(Number);
+  return [x, z, deg].every(Number.isFinite) ? [{ x, z, deg }] : [];
 }
 
 /** The JSON of a binary glTF file, or null for bytes that are not one or whose JSON cannot be read. */

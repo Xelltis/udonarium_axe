@@ -43,6 +43,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import type { SceneLight } from '@axe/domain/tabletop/vision-scene';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
+import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import { type SkyDome, skyDomeAt } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
@@ -143,6 +144,10 @@ class FakeEngine implements Table3dEngine {
     this.changed = true;
   }
 
+  lowWalls: LowWalls | null = null;
+  setLowWalls(low: LowWalls | null): void {
+    this.lowWalls = low;
+  }
   setFogAir(sheets: readonly Table3dFogAirSheet[]): void {
     this.fogAirSheets.push(sheets);
   }
@@ -1429,7 +1434,7 @@ describe('Table3dService', () => {
       const models = scene.world().models;
       const gapOf = (terrain: Terrain) => models.find((model) => model.owner === terrain.identifier)!.gap;
 
-      expect(gapOf(door)).toEqual({ look: 'door', cells: 1, deg: 90 });
+      expect(gapOf(door)).toEqual({ look: 'door', cells: 1, deg: 270 });
       expect(gapOf(arch)).toEqual({ look: 'arch', cells: 2, deg: 0 });
       const gaps = models.flatMap((model) => model.joins ?? []).flatMap((cell) => cell.arms.filter((arm) => arm.gap));
       expect(gaps.map((arm) => arm.deg).sort((a, b) => a - b)).toEqual([0, 90, 180, 270]);
@@ -1447,6 +1452,35 @@ describe('Table3dService', () => {
       const model = scene.world().models.find(({ owner }) => owner === door.identifier)!;
       expect(model.url).toContain('door');
       expect(model.gap).toBeUndefined();
+      table.destroy();
+    });
+
+    it('draws low the walls that hide where a piece stands, only for a view seen square-on and aslant', async () => {
+      const scene = service();
+      const { table } = room();
+      const piece = GameCharacter.create('騎士', 1, '');
+      piece.location = { name: 'table', x: 50, y: 50 };
+      scene.attach(document.createElement('canvas'));
+      await scene.whenIdle();
+      const look = (view: Partial<typeof DEFAULT_TABLE_CAMERA_VIEW>) => {
+        TestBed.inject(TableCameraService).showView({ ...DEFAULT_TABLE_CAMERA_VIEW, ...view });
+        TestBed.tick();
+        return engines[0].lowWalls && [...engines[0].lowWalls.cells].sort((a, b) => a - b);
+      };
+      const columns = table.width;
+
+      expect(look({ rotateX: 55, rotateZ: 45, orthographic: true })).toEqual([
+        columns + 4,
+        columns * 2 + 4,
+        ...[1, 2, 3, 4].map((column) => columns * 3 + column),
+      ]);
+      expect(look({ rotateX: 55, rotateZ: 45, orthographic: false })).toBeNull();
+      expect(look({ rotateX: 0, rotateZ: 0, orthographic: true })).toBeNull();
+
+      piece.location = { name: 'table', x: 400, y: 300 };
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+      expect(look({ rotateX: 55, rotateZ: 45, orthographic: true })).toEqual([]);
+      piece.destroy();
       table.destroy();
     });
   });

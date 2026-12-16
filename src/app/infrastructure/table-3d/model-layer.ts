@@ -4,6 +4,7 @@ import { materialLookIn, MODEL_AS_MADE, type ModelLook } from '@axe/domain/table
 import { actHolds, samePose } from '@axe/domain/tabletop/model-motion-poses';
 import { lookOf, motionsOf } from '@axe/domain/tabletop/piece-model-setup';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
+import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { type ActorPace, ModelActor, posedPlacement } from '@axe/infrastructure/table-3d/model-actor';
 import { ModelEffectNodes, type ModelShown, modelShownOf } from '@axe/infrastructure/table-3d/model-effect-nodes';
@@ -45,8 +46,10 @@ import {
 } from '@axe/infrastructure/table-3d/model-read';
 import type { PictureGlowDetail } from '@axe/infrastructure/table-3d/picture-effect-nodes';
 import { FIRST_LYING, STANDING_ORDER } from '@axe/infrastructure/table-3d/sprite-layer';
+import { SunkWalls } from '@axe/infrastructure/table-3d/sunk-walls';
 import { UnusedSince } from '@axe/infrastructure/table-3d/unused-since';
-import { isWallKit } from '@axe/infrastructure/table-3d/wall-placement';
+import { isWallKit, type WallStand, wallStandsOf } from '@axe/infrastructure/table-3d/wall-placement';
+import { WallSinking } from '@axe/infrastructure/table-3d/wall-sinking';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
 import { HeldModelReader } from '@axe/infrastructure/three-kit/held-model-reader';
 import { cutGeometry, meshesOf, releaseCutShapes } from '@axe/infrastructure/three-kit/model-faces';
@@ -80,6 +83,8 @@ interface Herd {
    * as time goes without working out again where their models stand; left out where none turns.
    */
   turning?: readonly { readonly index: number; readonly spin: SpinPlacement }[];
+  /** For the copies of a joined wall: where each of their parts stands, and what draws those sunk into the floor. */
+  walls?: { readonly stands: readonly (readonly WallStand[])[]; readonly sunk: SunkWalls };
 }
 
 /** The copies of one model laid to be drawn together in a herd, and whether they throw shadows. */
@@ -206,6 +211,8 @@ export class ModelLayer {
   /** How fast the models moved by the effects on their pieces' pictures want drawing: every frame, or now and then. */
   private effectPace: Exclude<ActorPace, 'still'> = 'fast';
   private readonly effectPlace = new Matrix4();
+  /** How far the walls near the eye have sunk into the floor. */
+  private readonly sinking = new WallSinking();
 
   constructor(
     private readonly dress: (material: ModelSceneMaterial, moonlit: boolean, byLamps: boolean) => void,
@@ -280,6 +287,16 @@ export class ModelLayer {
     this.lay();
   }
 
+  /** Draws the joined walls that stand between the eye and the pieces low, sinking them a moment at a time; none with null. */
+  setLowWalls(low: LowWalls | null): void {
+    this.sinking.set(low);
+  }
+
+  /** Whether any wall has sunk any of the way into the floor. */
+  get hasSunk(): boolean {
+    return !this.sinking.level;
+  }
+
   /** The name of the motion the model of a piece plays now, or null where it plays none or stands in no copy of its own. */
   motionOf(owner: string): string | null {
     return this.stood.get(owner)?.actor.motion ?? null;
@@ -314,7 +331,12 @@ export class ModelLayer {
     }
     if (through) this.lay();
     const turning = this.turns && this.turnHerdsTo(timeMs);
-    if (fastest === 'fast') return true;
+    const sinking = this.sinking.advance(timeMs, this.turns);
+    if (sinking) {
+      for (const herd of this.herds.values()) if (herd.walls) this.placeWalls(herd, herd.walls);
+      this.changed = true;
+    }
+    if (fastest === 'fast' || sinking) return true;
     return fastest === 'slow' || turning ? 'slowly' : false;
   }
 
@@ -662,9 +684,12 @@ export class ModelLayer {
    * does where it is shadowless.
    */
   private herd(herdKey: string, loaded: LoadedModel, { models: flock, shadowless }: Flock): void {
-    const placed = flock.map((model) => placedPartsOf(model, loaded, this.turns ? this.turnedToMs : 0));
+    const walls = loaded.joined && flock.every((model) => model.boxPx) ? wallsOf(flock, loaded) : null;
+    const placed = walls ? [] : flock.map((model) => placedPartsOf(model, loaded, this.turns ? this.turnedToMs : 0));
     const placements = placed.map((copy) => copy.placements);
-    const counts = loaded.parts.map((_, part) => placements.reduce((sum, each) => sum + each[part].length, 0));
+    const counts = loaded.parts.map(
+      (_, part) => walls?.[part].length ?? placements.reduce((sum, each) => sum + each[part].length, 0)
+    );
     let herd = this.herds.get(herdKey);
     if (!herd || counts.some((count, part) => herd!.capacities[part] < count)) {
       if (herd) this.unherd(herd);
@@ -692,7 +717,29 @@ export class ModelLayer {
       copy.placements.forEach((each, part) => (laid[part] += each.length));
     }
     herd.turning = turning.length > 0 ? turning : undefined;
+    if (walls) {
+      herd.walls = { stands: walls, sunk: herd.walls?.sunk ?? new SunkWalls(this.group, herd.parts, !shadowless) };
+      this.placeWalls(herd, herd.walls);
+      return;
+    }
     this.placeHerd(herd, placements);
+  }
+
+  /** Writes where the parts of joined walls are drawn, those that have sunk any of the way into the floor apart. */
+  private placeWalls(herd: Herd, walls: NonNullable<Herd['walls']>): void {
+    walls.sunk.begin();
+    herd.parts.forEach((part, index) => {
+      let at = 0;
+      for (const stand of walls.stands[index]) {
+        const share = stand.low ? this.sinking.shareOver(stand.over) : 0;
+        if (share > 0) walls.sunk.add(index, stand, share);
+        else if (!stand.onlyLow) part.setMatrixAt(at++, stand.tall);
+      }
+      part.count = at;
+      part.instanceMatrix.needsUpdate = true;
+      part.computeBoundingSphere();
+    });
+    walls.sunk.end();
   }
 
   /** Writes where the copies of a herd's parts are drawn. */
@@ -711,6 +758,7 @@ export class ModelLayer {
       this.group.remove(part);
       part.dispose();
     }
+    herd.walls?.sunk.dispose();
   }
 
   /**
@@ -917,6 +965,16 @@ export class ModelLayer {
     });
     return effects?.fades ? depths : null;
   }
+}
+
+/** Where each part of a joined wall's kit stands for all the blocks drawn as it. */
+function wallsOf(flock: readonly TableWorldModel[], loaded: LoadedModel): WallStand[][] {
+  const stands: WallStand[][] = loaded.parts.map(() => []);
+  for (const model of flock)
+    wallStandsOf(model, loaded).forEach((each, part) => {
+      for (const stand of each) stands[part].push(stand);
+    });
+  return stands;
 }
 
 function isSeveral(of: MadeOfMesh): of is readonly MadeMaterial[] {

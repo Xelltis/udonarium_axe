@@ -1,7 +1,7 @@
 import type { ModelMotionFile } from '@axe/domain/media/model-motion-files';
 import type { ModelAct } from '@axe/domain/tabletop/model-motions';
 import type { PieceModel } from '@axe/domain/tabletop/piece-model';
-import type { WallLook } from '@axe/domain/tabletop/wall-look';
+import type { WallGap } from '@axe/domain/tabletop/wall-look';
 import type { WaterCurrent } from '@axe/domain/tabletop/water/water-current';
 import type { WallJoinCell } from '@axe/domain/tabletop/world/wall-joins';
 
@@ -104,7 +104,7 @@ export interface TableWorldModel {
 
 /** A gap in a wall drawn out of the wall's own kit; see {@link TableWorldModel.gap}. */
 export interface TableWorldModelGap {
-  readonly look: 'door' | Extract<WallLook, 'arch'>;
+  readonly look: WallGap;
   readonly cells: number;
   readonly deg: number;
 }

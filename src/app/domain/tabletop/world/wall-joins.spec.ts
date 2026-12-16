@@ -9,7 +9,7 @@ describe('wallJoinsOf()', () => {
   const wall = (owner: string, cells: number[], model = 'timber_frame_wall'): JoinableBlock => ({
     owner,
     model,
-    door: false,
+    gap: null,
     cells,
   });
 
@@ -35,7 +35,7 @@ describe('wallJoinsOf()', () => {
   });
 
   it('runs a wall on into a door hung in it, and leaves the door as it hangs', () => {
-    const door: JoinableBlock = { owner: 'door', model: '', door: true, cells: [at(2, 1)] };
+    const door: JoinableBlock = { owner: 'door', model: '', gap: 'door', cells: [at(2, 1)] };
     const joins = wallJoinsOf(grid, [wall('left', [at(1, 1)]), door, wall('right', [at(3, 1)])]);
 
     expect(joins.get('left')![0].arms.map((arm) => arm.deg)).toEqual([0]);
@@ -57,8 +57,8 @@ describe('wallJoinsOf()', () => {
       for (let col = 0; col < 6; col++)
         for (let row = 0; row < 6; row++) if (col !== 2 || row !== 2) around.push(cellIndexOf(hexes, col, row));
       const joins = wallJoinsOf(hexes, [
-        { owner: 'middle', model: 'log_wall', door: false, cells: [middle] },
-        { owner: 'rest', model: 'log_wall', door: false, cells: around },
+        { owner: 'middle', model: 'log_wall', gap: null, cells: [middle] },
+        { owner: 'rest', model: 'log_wall', gap: null, cells: around },
       ]);
 
       const arms = joins.get('middle')![0].arms;
@@ -70,7 +70,13 @@ describe('wallJoinsOf()', () => {
   });
 
   it('tells which of its arms reach out to a door or an arch rather than to wall', () => {
-    const arch: JoinableBlock = { owner: 'arch', model: 'wall_cathedral', door: true, cells: [at(2, 1)], look: 'arch' };
+    const arch: JoinableBlock = {
+      owner: 'arch',
+      model: 'wall_cathedral',
+      gap: 'arch',
+      cells: [at(2, 1)],
+      look: 'arch',
+    };
     const joins = wallJoinsOf(grid, [
       wall('left', [at(0, 1), at(1, 1)], 'wall_cathedral'),
       arch,
@@ -78,10 +84,17 @@ describe('wallJoinsOf()', () => {
     ]);
 
     expect(joins.get('left')![1].arms).toEqual([
-      { deg: 0, lengthPx: 25, gap: true },
+      { deg: 0, lengthPx: 25, gap: 'arch' },
       { deg: 180, lengthPx: 25 },
     ]);
-    expect(joins.get('right')![0].arms).toEqual([{ deg: 180, lengthPx: 25, gap: true }]);
+    expect(joins.get('right')![0].arms).toEqual([{ deg: 180, lengthPx: 25, gap: 'arch' }]);
+
+    const shared = wallJoinsOf(grid, [
+      wall('left', [at(1, 1)], 'wall_cathedral'),
+      arch,
+      wall('over', [at(2, 1)], 'wall_cathedral'),
+    ]);
+    expect(shared.get('left')![0].arms).toEqual([{ deg: 0, lengthPx: 25 }]);
   });
 
   it('gives a stretch the look of the cell at either end, the same from both where both wear one', () => {

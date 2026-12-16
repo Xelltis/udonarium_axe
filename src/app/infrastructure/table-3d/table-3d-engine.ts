@@ -8,11 +8,13 @@ import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-da
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
+import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
+import { BoardSkirt } from '@axe/infrastructure/table-3d/board-skirt';
 import { takeInReadPicture, wearFittedFrame } from '@axe/infrastructure/table-3d/canvas-picture';
 import { CoinLayer } from '@axe/infrastructure/table-3d/coin-layer';
 import { DrawnKinds } from '@axe/infrastructure/table-3d/drawn-kinds';
@@ -246,6 +248,7 @@ class ThreeTableEngine implements Table3dEngine {
       this.spoutsHeard?.(spouts);
     }
   );
+  private readonly skirt = new BoardSkirt();
   private spouts: readonly WaterSpout[] = [];
   private spoutsHeard: ((spouts: readonly WaterSpout[]) => void) | null = null;
   private readonly dice = new TableDiceLayer(
@@ -303,6 +306,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.weather.group);
     this.scene.add(this.effects.group);
     this.scene.add(this.models.group);
+    this.scene.add(this.skirt.mesh);
     this.scene.add(this.dice.group);
     this.scene.add(this.skyDome.group);
     this.scene.add(this.backdrops.group);
@@ -559,6 +563,7 @@ class ThreeTableEngine implements Table3dEngine {
     const hanging = this.fogAir.advance(timeMs);
     const passing = this.backdrops.advance(timeMs);
     const modelled = this.models.advance(timeMs);
+    this.skirt.lay(this.boardBox, this.models.hasSunk);
     const falling = this.weather.advance(timeMs, this.camera);
     const pictureDue = this.movingPictures.advance(timeMs);
     const posed = this.sprites.advance(timeMs);
@@ -610,6 +615,11 @@ class ThreeTableEngine implements Table3dEngine {
     this.movingPictures.setTurning(moving);
     if (this.sprites.setEffectsMoving(moving)) this.changed = true;
     this.takeChanges();
+  }
+
+  setLowWalls(low: LowWalls | null): void {
+    this.models.setLowWalls(low);
+    this.changed = true;
   }
 
   setFogAir(sheets: readonly Table3dFogAirSheet[], moving: boolean): void {
@@ -769,6 +779,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.skyDome.dispose();
     this.backdrops.dispose();
     this.models.dispose();
+    this.skirt.dispose();
     this.dice.dispose();
     this.veil.dispose();
     disposeObject(this.scene);

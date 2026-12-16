@@ -7,6 +7,9 @@ export const WALL_LOOKS = ['window', 'grate', 'ruin', 'pier', 'arch'] as const;
 
 export type WallLook = (typeof WALL_LOOKS)[number];
 
+/** What may fill a gap left in a wall: a door hung in it, or a wide arch carried over it. */
+export type WallGap = 'door' | Extract<WallLook, 'arch'>;
+
 /** The looks that stand in the way as any wall does, but are seen and shot through. */
 export const WALL_LOOKS_SEEN_THROUGH: readonly WallLook[] = ['window', 'grate', 'ruin', 'arch'];
 

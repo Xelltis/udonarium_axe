@@ -69,10 +69,12 @@ describe('a joined wall drawn out of a kit of many parts', () => {
   });
 
   it('reaches out to no door or arch where the kit draws them whole, and out to one where it has none', () => {
-    const model = block({ joins: [cell(125, 75, arm(0, { gap: true }), arm(180))] });
+    for (const gap of ['door', 'arch'] as const) {
+      const model = block({ joins: [cell(125, 75, arm(0, { gap }), arm(180))] });
 
-    expect(joinedPlacementsOf(model, kitOf({ look: '' }, { look: 'door' }))[0]).toHaveLength(1);
-    expect(joinedPlacementsOf(model, kitOf({ look: '' }))[0]).toHaveLength(2);
+      expect(joinedPlacementsOf(model, kitOf({ look: '' }, { look: gap }))[0]).toHaveLength(1);
+      expect(joinedPlacementsOf(model, kitOf({ look: '' }))[0]).toHaveLength(2);
+    }
   });
 
   it('spans a gap with the arch made as wide as it, from the middle of one wall to the middle of the next', () => {
@@ -132,26 +134,41 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     expect(wallStandsOf(block({ joins, heightPx: 50 }), kit)[0][0].low).toBeNull();
   });
 
-  it('sinks an arch and the frame of a door away whole, and shrinks the leaves where they hang', () => {
+  it('sinks an arch away whole, and keeps a door standing with its frame and its leaves', () => {
+    const [[arch]] = wallStandsOf(
+      block({ altitudePx: 55, heightPx: 45, gap: { look: 'arch', cells: 1, deg: 0 } }),
+      kitOf({ look: 'arch', cells: 1 })
+    );
+    expect(at(arch.low!, 0, 1, 0)[1]).toBeLessThan(0);
+
     const kit = kitOf({ look: 'door' }, { look: 'door', swing: { hinge: new Vector3(), deg: 90 } });
-
     const [[frame], [leaf]] = wallStandsOf(block({ gap: { look: 'door', cells: 1, deg: 0 } }), kit);
-
-    expect(at(frame.low!, 0, 1, 0)[1]).toBeLessThan(0);
-    expect(at(leaf.low!, 0, 0, 0)).toEqual([125, 0, 75]);
-    expect(at(leaf.low!, 0, 1, 0)).toEqual([125, 17, 75]);
+    expect([frame.low, leaf.low]).toEqual([null, null]);
   });
 
-  it('keeps the wall either side of a door under the floor until it is drawn low', () => {
-    const kit = kitOf({ look: '' }, { look: 'door' });
-    const model = block({ joins: [cell(125, 75, arm(0, { gap: true }))] });
+  it('keeps the piers a door hangs between standing with it, where the kit has the door', () => {
+    const joins = [cell(125, 75, arm(0, { gap: 'door' }), arm(180)), cell(75, 75, arm(0))];
+    const hubsLow = (kit: WallKit) => wallStandsOf(block({ joins }), kit)[0].map((stand) => stand.low !== null);
 
-    const [[beside]] = wallStandsOf(model, kit);
+    expect(hubsLow(kitOf({ hub: true }, { look: 'door' }))).toEqual([false, true]);
+    expect(hubsLow(kitOf({ hub: true }, { look: '' }))).toEqual([true, true]);
+  });
 
-    expect(beside.onlyLow).toBe(true);
-    expect(at(beside.tall, 0, 1, 0)[1]).toBeLessThan(0);
-    expect(at(beside.low!, 0, 1, 0)[1]).toBe(17);
-    expect(joinedPlacementsOf(model, kit)[0]).toEqual([]);
+  it('keeps the wall either side of an arch under the floor until it is drawn low, and leaves it out beside a door', () => {
+    const kit = kitOf({ look: '' }, { look: 'arch', cells: 1 }, { look: 'door' });
+    const beside = (gap: 'door' | 'arch') => wallStandsOf(block({ joins: [cell(125, 75, arm(0, { gap }))] }), kit)[0];
+
+    const [stub] = beside('arch');
+    expect(stub.onlyLow).toBe(true);
+    expect(at(stub.tall, 0, 1, 0)[1]).toBeLessThan(0);
+    expect(at(stub.low!, 0, 1, 0)[1]).toBe(17);
+    expect(beside('door')).toEqual([]);
+  });
+
+  it('stretches a doorway, made over one cell, over a gap of more', () => {
+    const model = block({ gap: { look: 'door', cells: 3, deg: 0 } });
+
+    expect(at(joinedPlacementsOf(model, kitOf({ look: 'door' }))[0][0], 1, 0, 0)).toEqual([225, 0, 75]);
   });
 
   it('reads which part a mesh is from its node, or from the nearest one it hangs from that says', () => {

@@ -1,5 +1,6 @@
 import type { CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
-import type { WallLook } from '@axe/domain/tabletop/wall-look';
+import type { WallGap, WallLook } from '@axe/domain/tabletop/wall-look';
+import { hidesWhatIsBehind, LOW_WALL_CELLS } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import type { WallArm, WallJoinCell } from '@axe/domain/tabletop/world/wall-joins';
 import { Matrix4, type Object3D, type Vector3 } from 'three/webgpu';
@@ -17,7 +18,7 @@ export interface KitPart {
    * The look it is drawn for, empty for the plain wall; left out for the one arm of a kit that has no
    * looks, which every stretch of it wears.
    */
-  readonly look?: WallLook | 'door' | '';
+  readonly look?: WallLook | WallGap | '';
   /** For an arch, how many cells of open floor it was made over. */
   readonly cells?: number;
   /**
@@ -72,11 +73,6 @@ function hasLook(kit: WallKit, look: KitPart['look']): boolean {
   return kit.parts?.some((part) => part.kit?.look === look) === true;
 }
 
-/** How high a wall drawn low stands, in cells. */
-const LOW_WALL_CELLS = 0.34;
-/** How tall a wall has to stand, in cells, to hide enough of the ground behind it to be drawn low. */
-const HIDING_WALL_CELLS = 1;
-
 /**
  * One copy of a part of a joined wall's kit: where it stands, where it goes to as the wall is drawn low
  * for what is behind it to be seen, null for one that stays, and the middles of the cells it stands
@@ -104,8 +100,9 @@ export function joinedPlacementsOf(model: TableWorldModel, kit: WallKit): Matrix
  * A kit with looks draws each stretch of wall as the look it wears, and one with doors or arches of its
  * own draws them whole over the gaps left for them, from the middle of one wall to the middle of the
  * next, so that its walls reach out to none. Drawn low, such a wall sinks into the floor until only its
- * top shows, the frame of a door and an arch sink away whole, the leaves of the door shrink where they
- * hang, and the wall on either side of them reaches out to them as it does to wall.
+ * top shows, and an arch sinks away whole, the wall on either side reaching out to it as it does to
+ * wall. A door stands as it is, with its frame and the piers at either end of it, as it is there to be
+ * found and opened.
  */
 export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][] {
   const gap = model.gap;
@@ -115,8 +112,7 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
   const height = Math.max(1e-6, model.heightPx);
   const base = model.foot.z + model.altitudePx;
   const cells = model.joins ?? runningCellsOf(model, cell);
-  const spansGaps = hasLook(kit, 'door');
-  const sunk = height > cell * HIDING_WALL_CELLS ? height - cell * LOW_WALL_CELLS : 0;
+  const sunk = hidesWhatIsBehind(height / cell) ? height - cell * LOW_WALL_CELLS : 0;
   const loweredBy = (tall: Matrix4, by: number) => new Matrix4().makeTranslation(0, -by, 0).multiply(tall);
   return (kit.parts ?? []).map(({ within, kit: part }) => {
     const stands: WallStand[] = [];
@@ -124,12 +120,14 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
       const middle = new Matrix4().makeTranslation(x, base, y);
       if (part?.hub) {
         const tall = middle.multiply(new Matrix4().makeScale(cell, height, cell)).multiply(within);
-        stands.push({ tall, low: sunk > 0 ? loweredBy(tall, sunk) : null, over: [{ x, y }] });
+        const hangsDoor = arms.some((arm) => arm.gap === 'door' && hasLook(kit, 'door'));
+        stands.push({ tall, low: sunk > 0 && !hangsDoor ? loweredBy(tall, sunk) : null, over: [{ x, y }] });
         continue;
       }
       for (const arm of arms) {
-        const onlyLow = arm.gap === true && spansGaps;
-        if ((onlyLow && sunk <= 0) || !wears(kit, part, arm, x, y)) continue;
+        const spanned = arm.gap !== undefined && hasLook(kit, arm.gap);
+        const onlyLow = spanned && arm.gap === 'arch';
+        if ((spanned && !(onlyLow && sunk > 0)) || !wears(kit, part, arm, x, y)) continue;
         const turn = arm.deg * RADIANS;
         const tall = middle
           .clone()
@@ -172,8 +170,8 @@ function stretchNumber(arm: WallArm, x: number, y: number): number {
 /**
  * Where a door or an arch of a kit stands over the gap it fills: round the middle of its block, as the
  * wall on either side runs, as large as it was made in cells, and as tall as its walls. Of the arches,
- * the one made over as many cells is drawn, or the widest the kit has, stretched to the gap. A leaf of
- * the door stands open about its own hinge while the door does.
+ * the one made over as many cells is drawn, or the widest the kit has, stretched to the gap, as the
+ * doorway, made over one, is. A leaf of the door stands open about its own hinge while the door does.
  */
 function gapStandsOf(model: TableWorldModel, kit: WallKit, gap: NonNullable<TableWorldModel['gap']>): WallStand[][] {
   const box = model.boxPx!;
@@ -182,8 +180,8 @@ function gapStandsOf(model: TableWorldModel, kit: WallKit, gap: NonNullable<Tabl
   const base = model.foot.z;
   const parts = kit.parts ?? [];
   const widths = parts.flatMap(({ kit: part }) => (part?.look === gap.look && part.cells ? [part.cells] : []));
-  const made = widths.includes(gap.cells) ? gap.cells : Math.max(0, ...widths);
-  const stretch = made > 0 ? (gap.cells + 1) / (made + 1) : 1;
+  const made = widths.includes(gap.cells) ? gap.cells : Math.max(0, ...widths) || 1;
+  const stretch = (gap.cells + 1) / (made + 1);
   const placed = new Matrix4()
     .makeTranslation(model.foot.x, base, model.foot.y)
     .multiply(new Matrix4().makeRotationY(-gap.deg * RADIANS));
@@ -201,12 +199,8 @@ function gapStandsOf(model: TableWorldModel, kit: WallKit, gap: NonNullable<Tabl
       return placed.clone().multiply(swung).multiply(standing(tall)).multiply(within);
     };
     const tall = hung(height);
-    const low =
-      height <= cell * HIDING_WALL_CELLS
-        ? null
-        : swing
-          ? hung(cell * LOW_WALL_CELLS)
-          : new Matrix4().makeTranslation(0, -height - 1, 0).multiply(tall);
+    const sinks = gap.look === 'arch' && hidesWhatIsBehind(height / cell);
+    const low = sinks ? new Matrix4().makeTranslation(0, -height - 1, 0).multiply(tall) : null;
     return [{ tall, low, over }];
   });
 }

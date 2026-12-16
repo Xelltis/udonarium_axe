@@ -1,30 +1,30 @@
 import { hexSideStepsAt, ORTHOGONAL_STEPS } from '@axe/domain/tabletop/cell-steps';
 import { cellCenterOf, cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import type { WallLook } from '@axe/domain/tabletop/wall-look';
+import type { WallGap, WallLook } from '@axe/domain/tabletop/wall-look';
 
 /**
- * A block a wall may be joined to: the cells it stands on, the model it is drawn as, whether it fills a
- * gap left in the wall rather than being wall, as a door or an arch walked under does, and the look its
+ * A block a wall may be joined to: the cells it stands on, the model it is drawn as, what it fills a gap
+ * left in the wall with, a door or an arch walked under, or null for one that is wall, and the look its
  * wall wears where not the plain one.
  */
 export interface JoinableBlock {
   readonly owner: string;
   readonly model: string;
-  readonly door: boolean;
+  readonly gap: WallGap | null;
   readonly cells: readonly number[];
   readonly look?: WallLook;
 }
 
 /**
  * One way a cell of wall reaches out from its middle: the way it turns to, in degrees clockwise from
- * east, and how far, in table pixels; whether it reaches out to a door or an arch rather than to wall;
+ * east, and how far, in table pixels; which of a door and an arch it reaches out to, where not to wall;
  * and the look the stretch of wall it is half of wears, which is that of the cell at either end.
  */
 export interface WallArm {
   readonly deg: number;
   readonly lengthPx: number;
-  readonly gap?: boolean;
+  readonly gap?: WallGap;
   readonly look?: WallLook;
 }
 
@@ -58,11 +58,11 @@ export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): M
     }
   }
   const lookAt = (cell: number, model: string) =>
-    byCell.get(cell)?.find((block) => !block.door && block.model === model && block.look)?.look ?? null;
+    byCell.get(cell)?.find((block) => !block.gap && block.model === model && block.look)?.look ?? null;
   const hex = isHexGrid(grid.type);
   const flatTop = isFlatTopGrid(grid.type);
   for (const block of blocks) {
-    if (block.door) continue;
+    if (block.gap) continue;
     const alone = block.look === 'pier';
     let reaches = alone;
     const cells = block.cells.map((index): WallJoinCell => {
@@ -73,8 +73,9 @@ export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): M
         const next = cellIndexOf(grid, col + dx, row + dy);
         if (next < 0 || alone) continue;
         const beside = byCell.get(next) ?? [];
-        const gap = !beside.some((other) => !other.door && other.model === block.model && other.look !== 'pier');
-        if (gap && !beside.some((other) => other.door)) continue;
+        const wall = beside.some((other) => !other.gap && other.model === block.model && other.look !== 'pier');
+        const gap = wall ? null : (beside.find((other) => other.gap)?.gap ?? null);
+        if (!wall && !gap) continue;
         const look = gap ? block.look : stretchLook(lookAt(index, block.model), lookAt(next, block.model));
         const to = cellCenterOf(grid, next);
         const deg = (Math.atan2(to.y - middle.y, to.x - middle.x) * 180) / Math.PI;
