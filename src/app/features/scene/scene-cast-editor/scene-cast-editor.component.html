@@ -2,7 +2,7 @@
   @if (ground(); as drawn) {
     <div
       #map
-      class="border-ui-border-panel rounded-ui-sm bg-ui-input relative overflow-hidden border border-solid select-none"
+      class="panel-no-drag border-ui-border-panel rounded-ui-sm bg-ui-input relative overflow-hidden border border-solid select-none"
       data-testid="scene-cast-map"
       [style.width]="'min(100%, calc(22rem * ' + drawn.width / drawn.height + '))'"
       [style.aspect-ratio]="drawn.width + ' / ' + drawn.height"
@@ -23,7 +23,7 @@
       @for (face of onMap(); track face.key) {
         <button
           type="button"
-          class="bg-ui-elevated text-ui-text focus-visible:outline-ui-accent absolute m-0 flex aspect-square h-auto cursor-grab touch-none items-center justify-center overflow-hidden rounded-full border-2 border-solid border-white p-0 text-[10px] font-semibold shadow-md transition-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-solid disabled:cursor-default"
+          class="bg-ui-elevated text-ui-text focus-visible:outline-ui-accent touch-target absolute! m-0 flex aspect-square h-auto min-h-0! cursor-grab touch-none items-center justify-center rounded-full border-2 border-solid border-white p-0 text-[10px] font-semibold shadow-md transition-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-solid disabled:cursor-default"
           data-testid="scene-cast-face"
           [class.cursor-grabbing]="face.isHeld"
           [class.z-10]="face.isHeld"
@@ -42,7 +42,7 @@
         >
           @if (face.url) {
             <img
-              class="pointer-events-none block size-full object-cover object-top"
+              class="pointer-events-none block size-full rounded-full object-cover object-top"
               alt=""
               draggable="false"
               [src]="face.url | safe: 'resourceUrl'"
@@ -63,7 +63,7 @@
         @for (face of placeless(); track face.key) {
           <button
             type="button"
-            class="bg-ui-elevated text-ui-text border-ui-accent m-0 flex size-7 cursor-grab touch-none items-center justify-center overflow-hidden rounded-full border-2 border-dashed p-0 text-[10px] font-semibold hover:shadow-none disabled:cursor-default"
+            class="bg-ui-elevated text-ui-text border-ui-accent touch-target m-0 flex size-7 min-h-0! cursor-grab touch-none items-center justify-center rounded-full border-2 border-dashed p-0 text-[10px] font-semibold hover:shadow-none disabled:cursor-default"
             [class.opacity-0]="face.isOnMap"
             [title]="face.name"
             [attr.aria-label]="'feature.scene.cast.faceLabel' | transloco: { name: face.name }"
@@ -76,7 +76,7 @@
           >
             @if (face.url) {
               <img
-                class="pointer-events-none block size-full object-cover object-top"
+                class="pointer-events-none block size-full rounded-full object-cover object-top"
                 alt=""
                 draggable="false"
                 [src]="face.url | safe: 'resourceUrl'"

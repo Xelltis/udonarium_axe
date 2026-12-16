@@ -50,6 +50,14 @@ interface CastFace {
   readonly place: SceneCastPlace | null;
 }
 
+/** Where a face is drawn on the screen: its middle, and how far it reaches from there, in px. */
+interface DrawnFace {
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  readonly reach: number;
+}
+
 /** The face being carried, and where its middle is on the map, in px of the table; null off the map. */
 interface HeldFace {
   readonly key: string;
@@ -242,9 +250,28 @@ export class SceneCastEditorComponent {
     const target = event.currentTarget as HTMLElement;
     capturePointer(target, event.pointerId);
     const box = target.getBoundingClientRect();
-    const off = { x: box.left + box.width / 2 - event.clientX, y: box.top + box.height / 2 - event.clientY };
+    const pressed = { key: face.key, x: box.left + box.width / 2, y: box.top + box.height / 2, reach: box.width / 2 };
+    const taken = ground.contains(target) ? this.faceUnder(event, pressed, ground) : pressed;
+    const off = { x: taken.x - event.clientX, y: taken.y - event.clientY };
     this.grip = { x: event.clientX, y: event.clientY, off, carried: false };
-    this.held.set({ key: face.key, at: null, free: false });
+    this.held.set({ key: taken.key, at: null, free: false });
+  }
+
+  /**
+   * The face of the map a press takes hold of: the one pressed, or, where the press landed only in the room
+   * a finger is given round it, the one whose edge is nearest, as that room may lie over another face.
+   */
+  private faceUnder(event: PointerEvent, pressed: DrawnFace, ground: HTMLElement): DrawnFace {
+    const apart = ({ x, y, reach }: DrawnFace) => Math.hypot(x - event.clientX, y - event.clientY) - reach;
+    if (apart(pressed) <= 0) return pressed;
+    const box = ground.getBoundingClientRect();
+    const drawn = this.onMap().map(({ key, left, top, size }) => ({
+      key,
+      x: box.left + (left / 100) * box.width,
+      y: box.top + (top / 100) * box.height,
+      reach: Math.max(SMALLEST_FACE_PX, (size / 100) * box.width) / 2,
+    }));
+    return drawn.reduce((nearest, face) => (apart(face) < apart(nearest) ? face : nearest), pressed);
   }
 
   protected carry(event: PointerEvent): void {

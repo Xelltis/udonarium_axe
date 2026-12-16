@@ -371,6 +371,7 @@
         <chat-line-editor
           [draft]="each.text"
           [enterKeeps]="false"
+          [takesKeys]="false"
           [placeholder]="'feature.scene.editor.textPlaceholder' | transloco"
           (draftChange)="writeTextLater(each, $event)"
         />

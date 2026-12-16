@@ -79,10 +79,14 @@ const WALL_PICTURE_FIELD: Record<SceneWallSide, PictureField> = {
   west: 'westWallImageIdentifier',
 };
 
-/** The parts turned on and off with a box of their own, in the order they are listed. */
+/**
+ * The parts turned on and off with a box of their own, in the order they are listed: where the characters
+ * stand comes right under the floor they are set out on.
+ */
 const SWITCHED_PARTS: readonly BoardScenePart[] = [
   'table',
   'floor',
+  'cast',
   'background',
   'sky',
   'walls',
@@ -90,7 +94,6 @@ const SWITCHED_PARTS: readonly BoardScenePart[] = [
   'weather',
   'darkness',
   'fog',
-  'cast',
   'bgm',
   'bgs',
   ...(AXE_EXPERIMENTAL_VOICE ? (['voiceSpace'] as const) : []),

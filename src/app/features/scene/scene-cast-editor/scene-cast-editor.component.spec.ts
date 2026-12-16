@@ -122,6 +122,34 @@ describe('SceneCastEditorComponent', () => {
     expect(cells()).toEqual([[3, 4]]);
   });
 
+  it('takes the face nearest the press, where a finger lands only in the room round another', async () => {
+    room.piece('ミラ', 3, 4);
+    room.piece('アキラ', 6, 4);
+    const root = open();
+    for (const name of ['ミラ', 'アキラ']) {
+      person(root, name).click();
+      await redraw();
+    }
+    const over = faceOf(root, 'アキラ');
+    over.getBoundingClientRect = () => new DOMRect(6.5 * MAP_CELL - 12, 4.5 * MAP_CELL - 12, 24, 24);
+    const at = (x: number, y: number) => ({
+      clientX: x * MAP_CELL,
+      clientY: y * MAP_CELL,
+      pointerId: 1,
+      bubbles: true,
+    });
+
+    over.dispatchEvent(new PointerEvent('pointerdown', at(3.5, 4.5)));
+    over.dispatchEvent(new PointerEvent('pointermove', at(3.5, 9.5)));
+    release(over);
+    await redraw();
+
+    expect(cells()).toEqual([
+      [3, 9],
+      [6, 4],
+    ]);
+  });
+
   it('gives one with no place the place it is carried to, and none where it is let go of off the map', async () => {
     const piece = room.piece('ミラ', 0, 0);
     piece.setLocation('common');

@@ -89,6 +89,8 @@ export class ChatLineEditorComponent {
    * passage written at length, where Enter starts a new line and nothing is kept or put down.
    */
   readonly enterKeeps = input(true);
+  /** Whether the box takes the keys as it opens. Off for one standing among the fields of a form. */
+  readonly takesKeys = input(true);
   /** What the empty box says; the line's own words unless given. */
   readonly placeholder = input<string | null>(null);
   /** Whether the box stands tall, for a passage rather than a line. */
@@ -248,21 +250,23 @@ export class ChatLineEditorComponent {
    * Where the editor starts as it takes the plain box's place, read from the box as it is put in:
    * where the reader stood in the box, once they have used it, with the keys only where the box
    * still had them. One put in before the box was put to use starts as the box does, with the caret
-   * at the end and the keys, unless the reader has taken the keys from the box meanwhile.
+   * at the end and the keys, unless the reader has taken the keys from the box meanwhile or the box is
+   * not one that takes them.
    */
   private startFromPlainBox(end: number): Pick<ChatEditorStart, 'selection' | 'focused'> {
     const stand = this.plainStand?.();
     this.plainStand = null;
     const atEnd = { from: end, to: end };
-    if (!stand) return { selection: atEnd, focused: true };
+    if (!stand) return { selection: atEnd, focused: this.takesKeys() };
     if (this.plainUsed) return stand;
-    return { selection: atEnd, focused: stand.focused || !this.plainFocused };
+    return { selection: atEnd, focused: stand.focused || (this.takesKeys() && !this.plainFocused) };
   }
 
   private focusPlainBox(): void {
     const box = this.plainBox()?.nativeElement;
     if (!box) return;
     this.plainField()?.refit();
+    if (!this.takesKeys()) return;
     this.plainFocused = true;
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
