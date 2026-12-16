@@ -1,6 +1,7 @@
 import { clamp } from '@axe/core/util/clamp';
 import { retakeCanvasPicture } from '@axe/infrastructure/table-3d/canvas-picture';
 import { litByLamps } from '@axe/infrastructure/table-3d/lamp-lighting';
+import { lyingShare } from '@axe/infrastructure/table-3d/lying-faces';
 import { SkyMirror } from '@axe/infrastructure/table-3d/sky-mirror';
 import type {
   Table3dEffectLight,
@@ -17,6 +18,7 @@ import {
   materialEmissive,
   max,
   mix,
+  normalWorld,
   output,
   positionWorld,
   smoothstep,
@@ -53,6 +55,14 @@ const MOONLIT_TINT = vec3(0.82, 0.92, 1.22);
  */
 const MOONLIT_FROM = 0.18;
 const MOONLIT_TO = 0.55;
+
+/**
+ * How much of the glow round a lamp a lit point takes, by how far it faces up: all of it lying, as the
+ * ground the glow falls on does, and little of it standing. The glow is light laid over a colour, not light
+ * it is seen by, so a wall beside a lamp would be washed out by it, and the lamp lights the wall already.
+ */
+const STANDING_SHARE = 0.2;
+const LYING_SHARE = mix(float(STANDING_SHARE), float(1), lyingShare(normalWorld.y));
 
 /**
  * How a material takes the darkness: in the light it is lit by, as light as the board is drawn where it
@@ -196,7 +206,7 @@ export class SceneVeil {
         const own = material.emissive.getHex() === 0 ? lifted : lifted.add(materialEmissive);
         material.emissiveNode = mirrors && material instanceof MeshStandardNodeMaterial ? own.add(this.mirrored) : own;
       }
-      node.outputNode = this.fogged(vec4(night(output.rgb).add(this.glowing), output.a));
+      node.outputNode = this.fogged(vec4(night(output.rgb).add(this.glowing.mul(LYING_SHARE)), output.a));
     } else if (taking === 'glow') {
       node.outputNode = this.fogged(vec4(output.rgb, output.a));
     } else {

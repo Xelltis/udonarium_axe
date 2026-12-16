@@ -1,4 +1,5 @@
 import { SceneVeil } from '@axe/infrastructure/table-3d/veil';
+import { normalWorld } from 'three/tsl';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 
 /** Every node a material's output is worked out from. */
@@ -20,6 +21,24 @@ describe('SceneVeil', () => {
     expect(nodesOf(unlit).has(darkness)).toBe(true);
     expect(nodesOf(glow).has(darkness)).toBe(false);
     expect(glow.outputNode).not.toBeNull();
+  });
+
+  it('lays the glow round a lamp on what is lit by how far it faces up, and whole on a picture', () => {
+    const veil = new SceneVeil(0);
+    const { glowing } = veil as unknown as { glowing: Node };
+    const [lit, lamps, picture] = [
+      new MeshStandardNodeMaterial(),
+      new MeshStandardNodeMaterial(),
+      new MeshBasicNodeMaterial(),
+    ];
+
+    veil.cover(lit, 'lit', false);
+    veil.cover(lamps, 'lamps', false);
+    veil.cover(picture, 'unlit', false);
+
+    const drawn = [lit, lamps, picture].map((material) => nodesOf(material as MeshBasicNodeMaterial));
+    expect(drawn.map((nodes) => nodes.has(glowing))).toEqual([true, true, true]);
+    expect(drawn.map((nodes) => nodes.has(normalWorld as unknown as Node))).toEqual([true, true, false]);
   });
 
   it('lifts what the lamps light to as light as the board is drawn, but what they alone light', () => {
