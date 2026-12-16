@@ -532,6 +532,21 @@ describe('HandOverviewPanelComponent', () => {
       expect(held.location.name).toBe(handLocationOf('back'));
     });
 
+    it('moves the hand of one who leaves down among those left behind', () => {
+      seatAs(PeerRole.GameMaster);
+      peer('other', 'あいて');
+      card('other');
+      render();
+      expect(tilesOf('other')).toHaveLength(1);
+
+      vi.spyOn(Network, 'peerIds', 'get').mockReturnValue([]);
+      TestBed.inject(ObjectChangeService).networkVersion.update((version) => version + 1);
+      fixture.detectChanges();
+
+      expect(section('other')).toBeNull();
+      expect(host().querySelector('[data-testid="absent-hand"]')!.textContent).toContain('other');
+    });
+
     it('opens the choice of whom to hand one to under its button in a window the list was moved out into', () => {
       peer('back', 'もどってきた人');
       card('gone');

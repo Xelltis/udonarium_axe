@@ -155,11 +155,12 @@ export class HandOverviewPanelComponent {
   /**
    * The hands still held for people who have left the room and for characters taken away, which only
    * the game master is shown, to hand them over to a hand still here; on a room server, those held for
-   * a guest too, as one is made one or comes back from being one.
+   * a guest too. Followed as seats link and leave, as one is made a guest or comes back from being one.
    */
   readonly absentHands = computed<AbsentHand[]>(() => {
     this.objectChange.trackMyCursor();
     if (!this.rolePermission.canEditShared()) return [];
+    this.objectChange.networkVersion();
     this.objectChange.collectionOf(Card.aliasName)();
     this.objectChange.collectionOf(PeerCursor.aliasName)();
     this.objectChange.collectionOf(GameCharacter.aliasName)();

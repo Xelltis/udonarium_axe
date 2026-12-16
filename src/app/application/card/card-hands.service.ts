@@ -553,13 +553,13 @@ export class CardHandsService {
    *
    * Somebody connected is not absent whatever their role, and nor is this seat, except on a room
    * server for a guest, who holds no cards there: a hand held for a guest's user id, as one left in a
-   * SkyWay table loaded into the room and claimed by a guest, may be handed over.
+   * SkyWay table loaded into the room and claimed by a guest, may be handed over. A cursor left behind
+   * by somebody no longer linked, as a room server may keep one, does not keep their hand from it.
    */
   absentHands(): AbsentHand[] {
     const mayHold = Network.transport === 'server' ? (cursor: PeerCursor) => canRoleEdit(cursor.role) : () => true;
     const present = new Set(
-      this.objectStore
-        .getObjects<PeerCursor>(PeerCursor)
+      PeerCursor.linkedCursors()
         .filter(mayHold)
         .map((cursor) => cursor.userId)
     );

@@ -454,6 +454,18 @@ describe('CardHandsService', () => {
       expect(service.absentHands().map((hand) => hand.holder)).toEqual(['claimed']);
     });
 
+    it('counts as absent the hand of one no longer linked whose cursor is left behind', () => {
+      peer('other', 'あいて');
+      heldBy('other', 2);
+      expect(service.absentHands()).toEqual([]);
+
+      linked.length = 0;
+      TestBed.inject(ObjectChangeService).networkVersion.update((version) => version + 1);
+
+      expect(service.holders().map((hand) => hand.holder)).toEqual(['me']);
+      expect(service.absentHands()).toEqual([{ holder: 'other', kind: 'seat', name: 'other', count: 2 }]);
+    });
+
     it('looks for the names again as lines are said, and not each time a card moves', () => {
       heldBy('gone');
       spoke('gone', 'まえの名前', 1000);
