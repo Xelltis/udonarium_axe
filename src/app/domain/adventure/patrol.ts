@@ -1,0 +1,59 @@
+import {
+  type BattleGround,
+  feetBetween,
+  type Footing,
+  footprintOf,
+  type Reach,
+  reachOf,
+  wayTo,
+} from '@axe/domain/rules5e/battle-ground';
+import type { Draw } from '@axe/domain/rules5e/rules-dice';
+
+/** The feet a band walks in one go of its round. */
+export const ROUND_FEET = 25;
+/** The fewest feet a go is worth setting out for. */
+const LEAST_FEET = 10;
+/** The feet a band keeps within of where it was set out, by the ways there are. */
+export const BEAT_FEET = 40;
+
+/**
+ * The ways the members of a band walk in the next go of their round, in the order they are given: the
+ * first to somewhere near that is still within the band's beat, the rest to stand about it. No shut door
+ * is opened, and nobody ends where another of the floor stands. The ways are empty where there is
+ * nowhere to go.
+ */
+export function planRound(
+  ground: BattleGround,
+  members: readonly Footing[],
+  taken: ReadonlySet<number>,
+  post: number,
+  draw: Draw
+): number[][] {
+  const [first, ...rest] = members;
+  if (!first) return [];
+  const reach = reachOf(ground, first, ROUND_FEET, { taken });
+  const beat = reachOf(ground, { at: post, span: 1 }, BEAT_FEET).feet;
+  const goals = cellsWhere(reach, (cell, feet) => feet >= LEAST_FEET && beat[cell] <= BEAT_FEET);
+  const goal = goals[Math.floor(draw() * goals.length)];
+  if (goal === undefined) return members.map(() => []);
+  const held = new Set([...taken, ...footprintOf(ground.grid, { at: goal, span: first.span })]);
+  const ways = [wayTo(reach, goal)];
+  for (const member of rest) {
+    const { feet, ...way } = reachOf(ground, member, ROUND_FEET * 2, { taken: held });
+    const near = (cell: number) => feetBetween(ground.grid, { at: cell, span: member.span }, { at: goal, span: 1 });
+    const stands = cellsWhere({ feet, ...way }, () => true);
+    const end = stands.reduce(
+      (best, cell) => (near(cell) < near(best) || (near(cell) === near(best) && feet[cell] < feet[best]) ? cell : best),
+      stands[0] ?? member.at
+    );
+    for (const cell of footprintOf(ground.grid, { at: end, span: member.span })) held.add(cell);
+    ways.push(wayTo({ feet, ...way }, end));
+  }
+  return ways;
+}
+
+function cellsWhere({ feet, stops }: Reach, wanted: (cell: number, feet: number) => boolean): number[] {
+  const cells: number[] = [];
+  for (let cell = 0; cell < feet.length; cell++) if (stops(cell) && wanted(cell, feet[cell])) cells.push(cell);
+  return cells;
+}

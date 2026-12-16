@@ -143,6 +143,15 @@ describe('AdventureLookoutService', () => {
     expect(steps).toBe(2);
   });
 
+  it('has only those close by make somebody out while a fight goes on', async () => {
+    const floor = await floorOf('B.......a....C');
+    const boards = TestBed.inject(AdventureBoardService);
+    const noticing = () => lookout.noticing(boards.read(floor.run)!);
+    expect(noticing()).toEqual(['B', 'C']);
+    floor.run.fight = JSON.stringify({ bands: ['C'], order: [floor.piece('a').sceneKey] });
+    expect(noticing()).toEqual(['C']);
+  });
+
   it('tells which bands make out somebody, those already roused and whoever is carried left out', async () => {
     const floor = await floorOf('a..B#C', '....#.');
     const boards = TestBed.inject(AdventureBoardService);

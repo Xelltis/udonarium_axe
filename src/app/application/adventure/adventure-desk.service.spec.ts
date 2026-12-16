@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBeginService, heroesOf } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
-import { AdventureDeskService, LOOK_MS } from '@axe/application/adventure/adventure-desk.service';
+import { AdventureDeskService, LOOK_MS, ROUND_EVERY_MS } from '@axe/application/adventure/adventure-desk.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
@@ -240,6 +241,23 @@ describe('AdventureDeskService', () => {
     PeerCursor.myCursor.carrying = '';
     await settled();
     expect(run.fight).not.toBe('');
+  });
+
+  it('has the bands that keep a round walk on every so often, until the adventure is over', async () => {
+    const round = vi.spyOn(TestBed.inject(AdventurePatrolService), 'round').mockResolvedValue();
+    const run = await went();
+    run.paused = '';
+    await settled(ROUND_EVERY_MS * 3);
+    expect(round.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(round.mock.calls.length).toBeLessThanOrEqual(4);
+    expect(round).toHaveBeenLastCalledWith(run);
+
+    round.mockClear();
+    run.destroy();
+    await settled(ROUND_EVERY_MS * 3);
+    expect(round).not.toHaveBeenCalled();
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('does nothing on a seat that does not run it', async () => {

@@ -7,7 +7,13 @@ import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import { makesOut, stepsUnseen, type Watcher } from '@axe/domain/adventure/lookout';
+import {
+  makesOut,
+  NOTICED_FEET,
+  NOTICED_IN_FIGHT_FEET,
+  stepsUnseen,
+  type Watcher,
+} from '@axe/domain/adventure/lookout';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
 import type { GameCharacter } from '@axe/domain/character/game-character';
@@ -75,15 +81,19 @@ export class AdventureLookoutService implements MoveWarden {
     return this.walkOn(board, piece, cells.slice(1, this.stepsOf(board, walker, cells) + 1));
   }
 
-  /** The bands that make out one of the party now, by their names, pieces still carried by a hand left out. */
+  /**
+   * The bands that make out one of the party now, by their names, pieces still carried by a hand left out.
+   * With a fight going on, only one that is close by does.
+   */
   noticing(board: AdventureBoard): string[] {
+    const within = readRunFight(board.run.fight) ? NOTICED_IN_FIGHT_FEET : NOTICED_FEET;
     const carried = new Set(PeerCursor.linkedCursors().map(({ carrying }) => carrying));
     const party = board.cast.filter(({ mark, band, fighter }) => !band && isUp(fighter) && !carried.has(mark));
     const bands = new Set<string>();
     for (const { band, fighter } of board.cast) {
       if (!band || band.roused || bands.has(band.id)) continue;
       const watcher = { fighter, mood: band.mood };
-      if (party.some((hero) => makesOut(board.battle, watcher, hero.fighter))) bands.add(band.id);
+      if (party.some((hero) => makesOut(board.battle, watcher, hero.fighter, within))) bands.add(band.id);
     }
     return [...bands];
   }

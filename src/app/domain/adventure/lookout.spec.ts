@@ -1,5 +1,5 @@
 import type { BandMood } from '@axe/domain/adventure/adventure-bands';
-import { hearsFight, makesOut, stepsUnseen } from '@axe/domain/adventure/lookout';
+import { hearsFight, makesOut, NOTICED_IN_FIGHT_FEET, stepsUnseen } from '@axe/domain/adventure/lookout';
 import type { Battle } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
@@ -21,15 +21,17 @@ describe('lookout', () => {
     );
   }
 
-  const seen = (battle: Battle, mood: BandMood = 'guard') =>
-    makesOut(battle, { fighter: fighterIn(battle, 'foe'), mood }, fighterIn(battle, 'hero'));
+  const seen = (battle: Battle, mood: BandMood = 'guard', within?: number) =>
+    makesOut(battle, { fighter: fighterIn(battle, 'foe'), mood }, fighterIn(battle, 'hero'), within);
 
   const wall = (cells: Uint8Array) => {
     for (let row = 0; row < 12; row++) cells[row * 30 + 4] |= GROUND.solid | GROUND.opaque;
   };
 
-  it('is seen across a hall by one awake, and no farther', () => {
-    expect([seen(apart(12)), seen(apart(13)), seen(apart(12), 'patrol')]).toEqual([true, false, true]);
+  it('is seen some way off by one awake and no farther, and less far where that is asked for', () => {
+    expect([seen(apart(8)), seen(apart(9)), seen(apart(8), 'patrol')]).toEqual([true, false, true]);
+    const inFight = (cells: number) => seen(apart(cells), 'guard', NOTICED_IN_FIGHT_FEET);
+    expect([inFight(5), inFight(6)]).toEqual([true, false]);
   });
 
   it('is seen through a grating and not through a wall or a shut door', () => {
@@ -78,7 +80,7 @@ describe('lookout', () => {
   });
 
   it('counts the steps of a way up to where it is first seen, where it stands left out', () => {
-    const battle = apart(14);
+    const battle = apart(10);
     const watchers = [{ fighter: fighterIn(battle, 'foe'), mood: 'guard' as const }];
     const hero = fighterIn(battle, 'hero');
     expect(stepsUnseen(battle, watchers, hero, [at(2), at(3), at(4), at(5)])).toBe(2);

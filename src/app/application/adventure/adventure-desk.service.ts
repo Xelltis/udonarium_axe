@@ -3,6 +3,7 @@ import { heroesOf } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
+import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
@@ -29,6 +30,9 @@ import { TurnState } from '@axe/domain/tabletop/turn-state';
 /** How long after something changes the board is looked over for who has noticed whom, with all that changes meanwhile. */
 export const LOOK_MS = 150;
 
+/** How often the bands that keep a round walk on a little, in ms. */
+export const ROUND_EVERY_MS = 10_000;
+
 /** How much of a floor is in sight about the party as a seat comes to it, in cells across the screen's shorter side. */
 const PARTY_CELLS = 18;
 
@@ -50,6 +54,7 @@ export class AdventureDeskService {
   private readonly fights = inject(AdventureFightService);
   private readonly turns = inject(TurnOrderService);
   private readonly turn = inject(AdventureTurnService);
+  private readonly patrol = inject(AdventurePatrolService);
   private readonly warden = inject(MoveWardenService);
   private readonly vision = inject(VisionService);
   private readonly tabletop = inject(TabletopService);
@@ -65,6 +70,8 @@ export class AdventureDeskService {
   private shownFloor = '';
   private lookTimer: ReturnType<typeof setTimeout> | null = null;
   private openingTimer: ReturnType<typeof setTimeout> | null = null;
+  /** What has the bands that keep a round walk on, while there is an adventure. */
+  private rounds: ReturnType<typeof setInterval> | null = null;
 
   /** The party this seat's master goes about with, or null where the seat is none's or sees everything. */
   private readonly goesWith = computed(() => {
@@ -120,7 +127,12 @@ export class AdventureDeskService {
   private follow(run: DungeonRun | null): void {
     this.warden.current = run ? this.lookout : null;
     this.watchFor(run);
+    if (!run && this.rounds !== null) {
+      clearInterval(this.rounds);
+      this.rounds = null;
+    }
     if (!run) return;
+    this.rounds ??= setInterval(() => this.walkRounds(), ROUND_EVERY_MS);
     void this.boards
       .prepare(run)
       .then(() => this.stir())
@@ -157,6 +169,12 @@ export class AdventureDeskService {
     const board = this.boards.read(run);
     const roused = board ? this.lookout.noticing(board) : [];
     if (roused.length > 0) this.fights.begin(run, roused);
+  }
+
+  /** Has the bands that keep a round walk on a little; one that comes in sight of the party is seen to as it does. */
+  private walkRounds(): void {
+    const run = DungeonRun.current();
+    if (run) void this.patrol.round(run);
   }
 
   /** Begins the rounds of a fight once the room has been told of it, unless they have begun. */
