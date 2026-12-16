@@ -98,6 +98,19 @@ describe('PlaceTilesComponent', () => {
     expect(taken).toHaveBeenCalledOnce();
   });
 
+  it('sets out a thing the table finds the place of without asking where, once for a double click', () => {
+    const make = vi.spyOn(placing, 'place').mockImplementation(() => undefined);
+    const taken = vi.fn();
+    fixture.componentInstance.taken.subscribe(taken);
+
+    tile('whiteBoard').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    tile('whiteBoard').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+
+    expect(placing.armed()).toBeNull();
+    expect(make).toHaveBeenCalledOnce();
+    expect(taken).toHaveBeenCalledOnce();
+  });
+
   it('takes a thing up from the keyboard as one to be put down from the keyboard', () => {
     tile('coin').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
 

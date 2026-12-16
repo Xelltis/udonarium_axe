@@ -66,6 +66,18 @@ describe('PlacingService', () => {
     expect(note.make).not.toHaveBeenCalled();
   });
 
+  it('makes a thing the table finds the place of at once, letting go of whatever was held', () => {
+    const note = thing('note');
+    const board = { ...thing('board'), standsByItself: 'behind' as const };
+    placing.arm(note);
+
+    placing.arm(board);
+
+    expect(board.make).toHaveBeenCalledOnce();
+    expect(note.make).not.toHaveBeenCalled();
+    expect(placing.armed()).toBeNull();
+  });
+
   it('puts nothing down while nothing is held', () => {
     placing.putDown(1, 1);
 

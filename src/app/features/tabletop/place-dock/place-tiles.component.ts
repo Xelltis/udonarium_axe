@@ -137,7 +137,9 @@ export class PlaceTilesComponent {
 
   /**
    * Takes a thing up from a click, or from Enter or Space on its tile, to be put down by the next
-   * press on the table. A click that ends a carry is the carry's own, and takes nothing up.
+   * press on the table, or made at once where the table finds its place by itself: once for a double
+   * click, whose second press would make another. A click that ends a carry is the carry's own, and
+   * takes nothing up.
    */
   protected take(entry: CreateEntry, event: MouseEvent): void {
     if (this.carriedJustNow) {
@@ -145,9 +147,9 @@ export class PlaceTilesComponent {
       return;
     }
     const thing = this.thingOf(entry);
-    if (!thing) return;
+    if (!thing || (thing.standsByItself && event.detail > 1)) return;
     this.placing.arm(thing, event.detail === 0 ? 'keyboard' : 'pointer');
-    if (this.placing.armed()) this.taken.emit();
+    if (thing.standsByItself || this.placing.armed()) this.taken.emit();
   }
 
   /** Begins watching a press on a tile, which becomes a carry once it has moved far enough. */

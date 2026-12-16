@@ -8,8 +8,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import { tableRangeCentre } from '@axe/domain/ui/panel-dock';
 import { isOverTable, PLACE_DRAG_SLOP_PX } from '@axe/features/tabletop/place-dock/place-tiles.component';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -31,7 +29,6 @@ import { TranslocoModule } from '@jsverse/transloco';
 })
 export class PlaceBandComponent {
   protected readonly placing = inject(PlacingService);
-  private readonly dock = inject(PanelDockService);
   protected readonly zIndex = Z_TABLE_BANDS;
 
   private readonly centerRef = viewChild<ElementRef<HTMLButtonElement>>('center');
@@ -51,12 +48,6 @@ export class PlaceBandComponent {
     afterNextRender(() => {
       if (this.placing.armedBy() === 'keyboard') this.centerRef()?.nativeElement.focus();
     });
-  }
-
-  /** Puts the thing down under the middle of the table's part of the screen. */
-  protected putInTheMiddle(): void {
-    const middle = tableRangeCentre(this.dock.tableRange());
-    this.placing.putDown(middle.x, middle.y);
   }
 
   private readonly onDown = (event: PointerEvent): void => {

@@ -1,6 +1,8 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { tableRangeCentre } from '@axe/domain/ui/panel-dock';
 
 /** A thing that can be put on the table at a point: what it is called, its mark, and how it is made there. */
 export interface PlacingThing {
@@ -26,6 +28,7 @@ export type PlacingBy = 'pointer' | 'keyboard';
 @Injectable({ providedIn: 'root' })
 export class PlacingService {
   private readonly tablePick = inject(TablePickService);
+  private readonly dock = inject(PanelDockService);
 
   private readonly held = signal<PlacingThing | null>(null);
   private readonly heldBy = signal<PlacingBy>('pointer');
@@ -40,8 +43,16 @@ export class PlacingService {
   /** Counts each time the list of things to place is asked for on a screen that keeps it in a sheet. */
   readonly sheetRequests = this.sheetAsked.asReadonly();
 
-  /** Holds a thing ready, in place of whatever was held before; the same thing again lets it go. */
+  /**
+   * Holds a thing ready, in place of whatever was held before; the same thing again lets it go. A thing
+   * the table finds the place of by itself has nothing to be asked about, and is made at once.
+   */
   arm(thing: PlacingThing, by: PlacingBy = 'pointer'): void {
+    if (thing.standsByItself) {
+      this.disarm();
+      this.placeInTheMiddle(thing);
+      return;
+    }
     if (this.held()?.id === thing.id) {
       this.disarm();
       return;
@@ -66,6 +77,19 @@ export class PlacingService {
     if (!thing) return;
     this.disarm();
     this.place(thing, pageX, pageY);
+  }
+
+  /** Puts the thing held ready down under the middle of the table's part of the screen, and lets go of it. */
+  putDownInTheMiddle(): void {
+    const thing = this.held();
+    if (!thing) return;
+    this.disarm();
+    this.placeInTheMiddle(thing);
+  }
+
+  private placeInTheMiddle(thing: PlacingThing): void {
+    const middle = tableRangeCentre(this.dock.tableRange());
+    this.place(thing, middle.x, middle.y);
   }
 
   /** Asks for the list of things to place, on a screen that keeps it in a sheet. */
