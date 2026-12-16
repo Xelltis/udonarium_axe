@@ -3380,7 +3380,8 @@
         "createDeck": "Create a deck from an image tag",
         "defaultDeckName": "Deck",
         "defaultCoinName": "Coin",
-        "createAmbience": "Place ambient effect"
+        "createAmbience": "Place ambient effect",
+        "createCastPlace": "Create character area"
       },
       "panel": {
         "terrain": "Terrain settings",
@@ -7954,6 +7955,7 @@
         "weather": "Weather",
         "darkness": "Darkness",
         "fog": "Fog of war",
+        "cast": "Characters and where they stand",
         "bgm": "Music",
         "bgs": "Ambience",
         "cutIn": "Cut-ins",
@@ -8117,8 +8119,10 @@
         "whiteBoard": "Whiteboard",
         "ambience": "Ambient effect",
         "deck": "Deck from images",
-        "floorPicture": "Floor picture"
-      }
+        "floorPicture": "Floor picture",
+        "castPlace": "Character area"
+      },
+      "standsBeside": "It is laid along the near edge of the table, wherever it is dropped"
     },
     "featureGuide": {
       "title": "Feature guide",
@@ -8771,6 +8775,35 @@
           "way": "Drop the zip on the table, or choose it with “Load ZIP” under “Save & load”.",
           "keywords": "ccfolia import migrate room"
         }
+      }
+    },
+    "castPlace": {
+      "bench": "Waiting",
+      "stage": "On stage",
+      "mastersOnly": "{{name}} (GM only)",
+      "settingsTitle": "Character area settings",
+      "menu": {
+        "settings": "Character area settings"
+      },
+      "settings": {
+        "name": "Name",
+        "size": "Size (cells)",
+        "width": "Width",
+        "depth": "Depth",
+        "colour": "Frame color",
+        "takes": "Who waits here",
+        "takesHint": "Chooses the pieces that come here on “Back to waiting” and when scenes change. Any piece can be carried in by hand",
+        "seenBy": "Who sees it",
+        "seenByHint": "“GM only” keeps the frame and the pieces in it off everyone else’s screen. They are seen once they enter"
+      },
+      "takes": {
+        "any": "Anyone",
+        "pc": "PCs",
+        "npc": "NPCs"
+      },
+      "seenBy": {
+        "everyone": "Everyone",
+        "master": "GM only"
       }
     }
   },

@@ -4,6 +4,7 @@ import { TabletopActionService } from '@axe/application/tabletop/tabletop-action
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
+import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { setPeerContextProvider } from '@axe/core/network/peer-context-source';
@@ -56,8 +57,26 @@ describe('CreateObjectMenuService', () => {
       '立体射程を作成',
       '光源を作成',
       'ホワイトボードを作成',
+      'キャラクター置き場を作成',
       '環境エフェクトを置く',
     ]);
+  });
+
+  it('sets out a bench beside the table in view and picks it out', async () => {
+    const table = new GameTable();
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    const selection = TestBed.inject(SelectionSignalService);
+    const picked = vi.spyOn(selection, 'selectObject');
+    try {
+      entryIn(menu.menuAt({ x: 0, y: 0, z: 0 }), '控え')!.action!();
+
+      await vi.waitFor(() => expect(table.whiteBoards).toHaveLength(1));
+      expect(table.whiteBoards[0].place).toBe('bench');
+      expect(picked).toHaveBeenCalledWith(table.whiteBoards[0].identifier, 'white-board');
+    } finally {
+      table.destroy();
+    }
   });
 
   it('offers a blank card among the cards', () => {

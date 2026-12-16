@@ -73,6 +73,14 @@ describe('PlaceTilesComponent', () => {
     expect(tile('whiteBoard').getAttribute('title')).toContain('卓の奥に立ちます');
   });
 
+  it('says of the bench for characters, under its kind, that it is set out beside the table', () => {
+    tile('castPlace').click();
+    fixture.detectChanges();
+
+    expect(tile('castPlace-bench').getAttribute('title')).toContain('卓の手前に置きます');
+    expect(tile('castPlace-stage').getAttribute('title')).toBeNull();
+  });
+
   it('holds a thing ready from a press on its tile, by the name of the thing, and lets go on a second press', () => {
     const taken = vi.fn();
     fixture.componentInstance.taken.subscribe(taken);

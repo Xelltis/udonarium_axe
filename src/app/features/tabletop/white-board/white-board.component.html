@@ -5,6 +5,26 @@
     [style.background-color]="color()"
   ></div>
 
+  @if (castPlace()) {
+    <!-- A place for characters is ruled in cells and lined round in its own colour, both at a weight
+         of their own, as its face is faded to let the map show. -->
+    <div
+      class="pointer-events-none absolute inset-0 opacity-35 backface-visible"
+      [style.background-image]="
+        'linear-gradient(to right, ' +
+        color() +
+        ' 1px, transparent 1px), linear-gradient(to bottom, ' +
+        color() +
+        ' 1px, transparent 1px)'
+      "
+      [style.background-size.px]="rulePx()"
+    ></div>
+    <div
+      class="pointer-events-none absolute inset-0 rounded-md border-2 border-solid backface-visible"
+      [style.border-color]="color()"
+    ></div>
+  }
+
   @if (imageUrl().length > 0) {
     <!-- Whatever is drawn on the board is not the board: it hangs at its own weight over a
          face that may be faded to nothing, so a plan can float in the air over the table. -->
@@ -67,6 +87,15 @@
       <div class="absolute inset-0 opacity-0" #face data-part="face">
         <ng-container [ngTemplateOutlet]="faceLook"></ng-container>
       </div>
+      @if (castPlace()) {
+        <span
+          #tag
+          class="pointer-events-none absolute top-0 left-0 block max-w-[320px] truncate rounded-t-[5px] px-2 py-0.5 text-[14px]/5 font-bold whitespace-nowrap text-[#14202c] opacity-0"
+          data-testid="cast-place-tag"
+          [style.background-color]="color()"
+          >{{ tagText() }}</span
+        >
+      }
     </div>
     <!-- The moving pictures are laid on the face in a box of their own, which is not drawn from
          behind: the back of a board shows its colour alone, as the canvas draws it. The box over

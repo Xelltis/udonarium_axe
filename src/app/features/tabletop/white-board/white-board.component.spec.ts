@@ -257,4 +257,30 @@ describe('WhiteBoardComponent', () => {
       expect(element.style.backgroundImage).toBe('');
     }
   });
+
+  describe('set out for characters', () => {
+    function tagOf(): string | undefined {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      return host.querySelector('[data-testid="cast-place-tag"]')?.textContent?.trim();
+    }
+
+    it('wears a tag with its name, where a board like any other wears none', () => {
+      expect(tagOf()).toBeUndefined();
+
+      board.place = 'stage';
+      board.name = 'the hall';
+      TestBed.inject(ObjectChangeService).notifyChanged(board.identifier);
+
+      expect(tagOf()).toBe('the hall');
+    });
+
+    it('says on the tag of a bench only the master sees that it is so', () => {
+      board.place = 'bench';
+      board.benchSeenBy = 'gm';
+      TestBed.inject(ObjectChangeService).notifyChanged(board.identifier);
+
+      expect(tagOf()).toBe('feature.castPlace.mastersOnly');
+    });
+  });
 });

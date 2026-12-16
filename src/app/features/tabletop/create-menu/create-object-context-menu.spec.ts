@@ -55,6 +55,7 @@ describe('buildCreateObjectMenuGroups', () => {
       makeManyDice: vi.fn(),
       makeDeck: vi.fn(),
       makeFloorPicture: vi.fn(),
+      makeCastPlace: vi.fn(),
       editsBoard: () => true,
       makes: () => true,
     };
@@ -81,6 +82,7 @@ describe('buildCreateObjectMenuGroups', () => {
       'feature.tabletop.action.createSolidRange',
       'feature.tabletop.action.createLight',
       'feature.whiteBoard.action.create',
+      'feature.tabletop.action.createCastPlace',
       'feature.tabletop.action.createAmbience',
     ]);
     expect(buildCreateObjectMenu(position, hands).map(nameOf)).toEqual([...first, ...second].map(nameOf));
@@ -246,6 +248,7 @@ describe('what the table can have made on it', () => {
       makeManyDice: vi.fn(),
       makeDeck: vi.fn(),
       makeFloorPicture: vi.fn(),
+      makeCastPlace: vi.fn(),
       editsBoard: () => true,
       makes: () => true,
     };
@@ -281,6 +284,7 @@ describe('what the table can have made on it', () => {
       'solidRange',
       'light',
       'whiteBoard',
+      'castPlace',
       'ambience',
       'deck',
     ]);
@@ -292,10 +296,27 @@ describe('what the table can have made on it', () => {
     }
   });
 
-  it('says of the whiteboard alone that it stands where the table puts it', () => {
+  it('says of the whiteboard and of the bench that they stand where the table puts them, and where that is', () => {
     const byItself = everyEntry(createEntryGroups(hands).flat()).filter((entry) => entry.standsByItself);
 
-    expect(byItself.map((entry) => entry.id)).toEqual(['whiteBoard']);
+    expect(byItself.map((entry) => [entry.id, entry.standsByItself])).toEqual([
+      ['whiteBoard', 'behind'],
+      ['castPlace-bench', 'beside'],
+    ]);
+  });
+
+  it('sets out a bench or a stage for characters, each by its own name', () => {
+    const places = createEntryGroups(hands)
+      .flat()
+      .find((entry) => entry.id === 'castPlace')!.children!;
+
+    expect(places.map((entry) => entry.name)).toEqual(['feature.castPlace.bench', 'feature.castPlace.stage']);
+
+    for (const place of places) place.make!(position);
+    expect(vi.mocked(hands.makeCastPlace).mock.calls).toEqual([
+      ['bench', position],
+      ['stage', position],
+    ]);
   });
 
   it('gives the table’s own menu everything, a deck from the pictures under a tag last, asked for at the point', () => {

@@ -108,6 +108,14 @@ export class PlaceTilesComponent {
     return isTile ? this.t(`feature.placeDock.thing.${entry.id}`) : entry.name;
   }
 
+  /** Where the table puts what an entry makes, said of one that does not stand where it is dropped; null for the rest. */
+  protected hintOf(entry: CreateEntry): string | null {
+    if (!entry.standsByItself) return null;
+    return this.t(
+      entry.standsByItself === 'behind' ? 'feature.placeDock.standsByItself' : 'feature.placeDock.standsBeside'
+    );
+  }
+
   /** An entry as a thing to place, or null for a kind that only holds others. */
   private thingOf(entry: CreateEntry): PlacingThing | null {
     const make = entry.make;

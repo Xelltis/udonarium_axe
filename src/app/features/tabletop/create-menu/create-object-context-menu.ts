@@ -12,6 +12,7 @@ import { GROUND_AMBIENCE_KINDS } from '@axe/domain/effect/ambience/ambience-kind
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
 import type { Making } from '@axe/domain/peer/play-limits';
+import type { CastPlace } from '@axe/domain/tabletop/cast-place/cast-place';
 
 /** The table's create menu at a point, as the menus of the objects standing on the table offer it. */
 export interface CreateObjectMenu {
@@ -30,6 +31,11 @@ export interface CreateMenuHands {
   readonly makeDeck: (position: PointerCoordinate) => void;
   /** Asks which picture to lay on the floor, then lays it with its middle at the point. */
   readonly makeFloorPicture: (position: PointerCoordinate) => void;
+  /**
+   * Sets out a place for characters: a bench beside the table, where those not in the scene wait, or a
+   * stage from the cell of the point, where those in it stand.
+   */
+  readonly makeCastPlace: (place: CastPlace, position: PointerCoordinate) => void;
   /**
    * Whether this seat may change the board (`RolePermissionService.canEditBoard`), without which what
    * is part of it is not offered to make.
@@ -57,8 +63,11 @@ export interface CreateEntry {
   /** Makes it at a point of the table; absent for a kind that only holds others. */
   readonly make?: (position: PointerCoordinate) => void;
   readonly children?: readonly CreateEntry[];
-  /** Whether it stands where the table puts it rather than at the point it is made at. */
-  readonly standsByItself?: boolean;
+  /**
+   * Where the table puts it, for a thing that does not stand at the point it is made at: behind the
+   * table, as a white board does, or beside it on the near side.
+   */
+  readonly standsByItself?: 'behind' | 'beside';
   /** Whether only the table's own menu offers it, and not the menus of the objects standing on it. */
   readonly tableOnly?: boolean;
   /** Whether what it makes is part of the board, which is offered only to a seat that may change the board. */
@@ -199,8 +208,9 @@ function everyCreateEntry(hands: CreateMenuHands): [CreateEntry[], CreateEntry[]
         ...madeAndPicked('whiteBoard', 'draw', 'feature.whiteBoard.action.create', PresetSound.cardPut, (at) =>
           actions.createWhiteBoard(at)
         ),
-        standsByItself: true,
+        standsByItself: 'behind',
       },
+      castPlaceEntry(hands),
       {
         id: 'ambience',
         icon: 'water_drop',
@@ -267,6 +277,22 @@ export function buildCreateObjectMenuGroups(
 /** Everything the menus of the objects standing on the table offer to make at a point, as one list. */
 export function buildCreateObjectMenu(position: PointerCoordinate, hands: CreateMenuHands): ContextMenuAction[] {
   return buildCreateObjectMenuGroups(position, hands).flat();
+}
+
+function castPlaceEntry({ t, makeCastPlace }: CreateMenuHands): CreateEntry {
+  const entryOf = (place: CastPlace, icon: string): CreateEntry => ({
+    id: `castPlace-${place}`,
+    icon,
+    name: t(`feature.castPlace.${place}`),
+    make: (position) => makeCastPlace(place, position),
+  });
+  return {
+    id: 'castPlace',
+    icon: 'groups',
+    name: t('feature.tabletop.action.createCastPlace'),
+    board: true,
+    children: [{ ...entryOf('bench', 'event_seat'), standsByItself: 'beside' }, entryOf('stage', 'theater_comedy')],
+  };
 }
 
 function diceEntry({ actions, t, makeManyDice }: CreateMenuHands): CreateEntry {

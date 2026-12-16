@@ -61,6 +61,7 @@ import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import type { EffectJolt } from '@axe/domain/effect/effect-reaction';
 import type { ModelMotionFile } from '@axe/domain/media/model-motion-files';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { castPlaceOf } from '@axe/domain/tabletop/cast-place/cast-place';
 import { FloorPicture, floorPictureBoxOf } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -93,7 +94,7 @@ import { MotionPivot, movedSprite } from '@axe/domain/tabletop/world/piece-motio
 import { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import { type TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { PagePicture, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
-import { whiteBoardSprites } from '@axe/domain/tabletop/world/white-board-sprites';
+import { boardTagPictureOf, whiteBoardSprites } from '@axe/domain/tabletop/world/white-board-sprites';
 
 /** The theme's colour a frame takes for a piece that is somebody's, as the page names it. */
 const OWNED_FRAME_COLOUR_PROPERTY = '--ui-panel-border';
@@ -767,6 +768,7 @@ export class TablePiecesService {
           picture: this.pagePictures.pictureOf(board.identifier),
           colour: board.color,
           opacity: board.opacity,
+          tag: castPlaceOf(board) ? this.pagePictures.pictureOf(boardTagPictureOf(board.identifier)) : null,
         })
       );
     }

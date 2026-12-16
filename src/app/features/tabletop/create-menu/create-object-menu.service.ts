@@ -1,4 +1,4 @@
-import { inject, Injectable, InjectionToken, Type } from '@angular/core';
+import { DestroyRef, inject, Injectable, InjectionToken, Injector, Type } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
@@ -16,7 +16,9 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
+import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import type { CastPlace } from '@axe/domain/tabletop/cast-place/cast-place';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import type { DeckBuilderResult } from '@axe/features/card/deck-builder-dialog/deck-builder-dialog.component';
 import {
@@ -63,6 +65,8 @@ export const DECK_BUILDER_DIALOG_LOADER = new InjectionToken<() => Promise<Type<
  */
 @Injectable({ providedIn: 'root' })
 export class CreateObjectMenuService implements CreateObjectMenu {
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly actions = inject(TabletopActionService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly selection = inject(SelectionSignalService);
@@ -84,6 +88,7 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     makeManyDice: (position) => void this.openDiceCreateDialog(position),
     makeDeck: (position) => void this.openDeckBuilder(position),
     makeFloorPicture: (position) => void this.layFloorPicture(position),
+    makeCastPlace: (place, position) => void this.setOutCastPlace(place, position),
     editsBoard: () => this.rolePermission.canEditBoard(),
     makes: (making) => this.rolePermission.canMake(making),
   };
@@ -151,6 +156,22 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     if (!source || !this.floorPictures.hasRoomOn(table) || !this.floorPictures.lay(table, source, position)) return;
     SoundEffect.play(PresetSound.cardPut);
     this.floorPictures.tellUnawareSeats();
+  }
+
+  /**
+   * Sets out a place for characters on the table in view and picks it out. Nothing is set out where
+   * this seat may no longer change the board by the time what does it has been fetched.
+   */
+  private async setOutCastPlace(place: CastPlace, position: PointerCoordinate): Promise<void> {
+    const { CastPlaceMakingService } = await trackLazyLoad(
+      import('@axe/application/tabletop/cast-place/cast-place-making.service')
+    );
+    if (this.destroyRef.destroyed || !this.hands.editsBoard() || !this.hands.makes('thing')) return;
+    const making = this.injector.get(CastPlaceMakingService);
+    const made = place === 'bench' ? making.makeBench() : making.makeStage(position);
+    if (!made) return;
+    SoundEffect.play(PresetSound.cardPut);
+    this.hands.select(made);
   }
 
   /**

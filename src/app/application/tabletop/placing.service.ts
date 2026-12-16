@@ -8,8 +8,8 @@ export interface PlacingThing {
   readonly icon: string;
   readonly name: string;
   readonly make: (position: PointerCoordinate) => void;
-  /** Whether it stands where the table puts it rather than at the point it is made at. */
-  readonly standsByItself?: boolean;
+  /** Where the table puts it, behind it or beside it, for a thing that does not stand at the point it is made at. */
+  readonly standsByItself?: 'behind' | 'beside';
 }
 
 /** How somebody took a thing up to place it, which decides where the next step is offered. */

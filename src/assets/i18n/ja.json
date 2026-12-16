@@ -3380,7 +3380,8 @@
         "createDeck": "画像タグから山札を作成",
         "defaultDeckName": "山札",
         "defaultCoinName": "コイン",
-        "createAmbience": "環境エフェクトを置く"
+        "createAmbience": "環境エフェクトを置く",
+        "createCastPlace": "キャラクター置き場を作成"
       },
       "panel": {
         "terrain": "地形設定",
@@ -7954,6 +7955,7 @@
         "weather": "天候",
         "darkness": "暗闇",
         "fog": "戦場の霧",
+        "cast": "登場キャラクターと配置",
         "bgm": "BGM",
         "bgs": "環境音",
         "cutIn": "カットイン",
@@ -8117,8 +8119,10 @@
         "whiteBoard": "ホワイトボード",
         "ambience": "環境エフェクト",
         "deck": "画像から山札",
-        "floorPicture": "敷き絵"
-      }
+        "floorPicture": "敷き絵",
+        "castPlace": "キャラ置き場"
+      },
+      "standsBeside": "卓の手前に置きます（置く場所は選べません）"
     },
     "featureGuide": {
       "title": "機能ガイド",
@@ -8771,6 +8775,35 @@
           "way": "zipを卓にドラッグ＆ドロップするか、「セーブ&ロード」の「ZIP読込」から選びます。",
           "keywords": "ここふぉりあ ccfolia インポート いんぽーと 移行 いこう 取り込み とりこみ"
         }
+      }
+    },
+    "castPlace": {
+      "bench": "控え",
+      "stage": "登場",
+      "mastersOnly": "{{name}}（GMだけ）",
+      "settingsTitle": "置き場の設定",
+      "menu": {
+        "settings": "置き場の設定"
+      },
+      "settings": {
+        "name": "名前",
+        "size": "大きさ（マス）",
+        "width": "幅",
+        "depth": "奥行き",
+        "colour": "枠の色",
+        "takes": "入るコマ",
+        "takesHint": "「控えに戻る」とシーンの切り替えで、ここへ入るコマを選びます。手で運んだコマは、どれでも入ります",
+        "seenBy": "見える人",
+        "seenByHint": "「GMだけ」にすると、枠も中のコマも、ほかの人の画面には出ません。登場すると見えるようになります"
+      },
+      "takes": {
+        "any": "だれでも",
+        "pc": "PC",
+        "npc": "NPC"
+      },
+      "seenBy": {
+        "everyone": "全員",
+        "master": "GMだけ"
       }
     }
   },

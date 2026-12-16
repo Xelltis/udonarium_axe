@@ -3380,7 +3380,8 @@
         "createDeck": "이미지 태그로 덱 만들기",
         "defaultDeckName": "덱",
         "defaultCoinName": "코인",
-        "createAmbience": "환경 이펙트 놓기"
+        "createAmbience": "환경 이펙트 놓기",
+        "createCastPlace": "캐릭터 자리 만들기"
       },
       "panel": {
         "terrain": "지형 설정",
@@ -8379,6 +8380,7 @@
         "weather": "날씨",
         "darkness": "어둠",
         "fog": "전장의 안개",
+        "cast": "등장 캐릭터와 배치",
         "bgm": "BGM",
         "bgs": "환경음",
         "cutIn": "컷인",
@@ -8542,8 +8544,10 @@
         "whiteBoard": "화이트보드",
         "ambience": "환경 이펙트",
         "deck": "이미지로 덱",
-        "floorPicture": "바닥 그림"
-      }
+        "floorPicture": "바닥 그림",
+        "castPlace": "캐릭터 자리"
+      },
+      "standsBeside": "테이블 앞쪽에 놓입니다(놓을 곳은 고를 수 없습니다)"
     },
     "featureGuide": {
       "title": "기능 가이드",
@@ -9196,6 +9200,35 @@
           "way": "zip을 테이블에 드래그 앤 드롭하거나 「저장 & 불러오기」의 「ZIP 불러오기」에서 고릅니다.",
           "keywords": "코코포리아 ccfolia 임포트 이전 가져오기"
         }
+      }
+    },
+    "castPlace": {
+      "bench": "대기",
+      "stage": "등장",
+      "mastersOnly": "{{name}} (GM만)",
+      "settingsTitle": "캐릭터 자리 설정",
+      "menu": {
+        "settings": "캐릭터 자리 설정"
+      },
+      "settings": {
+        "name": "이름",
+        "size": "크기(칸)",
+        "width": "너비",
+        "depth": "깊이",
+        "colour": "테두리 색",
+        "takes": "들어오는 말",
+        "takesHint": "‘대기로 돌아가기’와 씬 전환 때 여기로 들어올 말을 고릅니다. 손으로 옮긴 말은 무엇이든 들어갑니다",
+        "seenBy": "볼 수 있는 사람",
+        "seenByHint": "‘GM만’으로 하면 테두리도 안의 말도 다른 사람의 화면에 나오지 않습니다. 등장하면 보이게 됩니다"
+      },
+      "takes": {
+        "any": "누구나",
+        "pc": "PC",
+        "npc": "NPC"
+      },
+      "seenBy": {
+        "everyone": "모두",
+        "master": "GM만"
       }
     }
   },
