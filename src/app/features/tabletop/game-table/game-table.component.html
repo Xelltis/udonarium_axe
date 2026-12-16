@@ -4,7 +4,11 @@
   <table-free-path-overlay class="contents"></table-free-path-overlay>
   <table-interrupt-overlay class="contents"></table-interrupt-overlay>
   <table-target-overlay class="contents"></table-target-overlay>
-  <replay-route-overlay class="contents"></replay-route-overlay>
+  @defer (when replay.isBoardMode()) {
+    <replay-route-overlay class="contents"></replay-route-overlay>
+  } @error {
+    <ng-container appReloadNotice />
+  }
 </ng-template>
 <div
   class="pointer-events-none absolute inset-0 -m-1.25 bg-cover bg-center bg-no-repeat [&.is-filter]:filter-[blur(5px)] [&.is-filter]:will-change-[filter] [&.is-filter]:after:block [&.is-filter]:after:size-full [&.is-filter]:after:content-[''] [&.is-filter.black]:after:bg-[hsl(0,0%,10%)] [&.is-filter.black]:after:opacity-30 [&.is-filter.white]:after:bg-[hsl(0,0%,97%)] [&.is-filter.white]:after:opacity-20"
@@ -103,7 +107,11 @@
       <table-marquee-overlay class="contents"></table-marquee-overlay>
     </div>
     <table-beam-overlay></table-beam-overlay>
-    <table-vision-volume-overlay></table-vision-volume-overlay>
+    @defer (when showsHowFarAnySees()) {
+      <table-vision-volume-overlay></table-vision-volume-overlay>
+    } @error {
+      <ng-container appReloadNotice />
+    }
     @for (terrain of terrainsOverCanvas(); track terrain.identifier) {
       <terrain class="block" [terrain]="terrain" [appHudPlace]="{ owner: terrain.identifier }"></terrain>
     }

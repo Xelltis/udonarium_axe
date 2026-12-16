@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ArrangeablePiecesService } from '@axe/application/tabletop/arrangeable-pieces.service';
 import { ArrangeOutcome, PieceArrangeService } from '@axe/application/tabletop/piece-arrange.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -8,11 +9,13 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ArrangePiecesMenuService', () => {
   const chosen = [{ identifier: 'a' }, { identifier: 'b' }] as GameCharacter[];
-  let arrange: {
+  let arrangeable: {
     canArrange: () => boolean;
     canArrangeAll: () => boolean;
-    arrangeableAmong: ReturnType<typeof vi.fn>;
-    shiftCount: () => number;
+    among: ReturnType<typeof vi.fn>;
+    overlapping: () => GameCharacter[];
+  };
+  let arrange: {
     arrangeAt: ReturnType<typeof vi.fn<() => ArrangeOutcome>>;
     arrangeAllAt: ReturnType<typeof vi.fn<() => ArrangeOutcome>>;
     shiftApart: ReturnType<typeof vi.fn<() => ArrangeOutcome>>;
@@ -23,17 +26,20 @@ describe('ArrangePiecesMenuService', () => {
   const at = { x: 75, y: 75, z: 0 };
 
   beforeEach(() => {
-    arrange = {
+    arrangeable = {
       canArrange: () => true,
       canArrangeAll: () => true,
-      arrangeableAmong: vi.fn(() => chosen),
-      shiftCount: () => 1,
+      among: vi.fn(() => chosen),
+      overlapping: () => [chosen[0]],
+    };
+    arrange = {
       arrangeAt: vi.fn(() => ({ moved: 2, left: 0 })),
       arrangeAllAt: vi.fn(() => ({ moved: 5, left: 2 })),
       shiftApart: vi.fn(() => ({ moved: 0, left: 0 })),
       putBack: vi.fn(() => 2),
     };
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    TestBed.overrideProvider(ArrangeablePiecesService, { useValue: arrangeable });
     TestBed.overrideProvider(PieceArrangeService, { useValue: arrange });
     service = TestBed.inject(ArrangePiecesMenuService);
     snackbar = TestBed.inject(SnackbarService);
@@ -44,12 +50,13 @@ describe('ArrangePiecesMenuService', () => {
     snackbar.dismiss();
   });
 
-  it('lines up the pieces chosen when the menu opened, and offers to put them back', () => {
+  it('lines up the pieces chosen when the menu opened, and offers to put them back', async () => {
     const [selected] = service.menuAt(at);
     TestBed.inject(SelectionSignalService).clearSelection();
     selected.action!();
+    await vi.waitFor(() => expect(snackbar.current()).not.toBeNull());
 
-    expect(arrange.arrangeableAmong).toHaveBeenCalledWith(new Set(['a', 'b', 'note']));
+    expect(arrangeable.among).toHaveBeenCalledWith(new Set(['a', 'b', 'note']));
     expect(arrange.arrangeAt).toHaveBeenCalledWith(at, chosen);
     expect(snackbar.current()?.message).toBe('2体を並べました');
     expect(snackbar.current()?.action?.label).toBe('元に戻す');
@@ -58,22 +65,23 @@ describe('ArrangePiecesMenuService', () => {
     expect(arrange.putBack).toHaveBeenCalledOnce();
   });
 
-  it('says how many found no room after how many were lined up', () => {
+  it('says how many found no room after how many were lined up', async () => {
     service.menuAt(at)[1].action!();
+    await vi.waitFor(() => expect(snackbar.current()).not.toBeNull());
 
     expect(arrange.arrangeAllAt).toHaveBeenCalledWith(at);
     expect(snackbar.current()?.message).toBe('5体を並べました。2体は場所がなく、そのままです');
   });
 
-  it('says nothing and offers nothing where nothing moved', () => {
+  it('says nothing and offers nothing where nothing moved', async () => {
     service.menuAt(at)[2].action!();
 
-    expect(arrange.shiftApart).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(arrange.shiftApart).toHaveBeenCalledOnce());
     expect(snackbar.current()).toBeNull();
   });
 
   it('offers nothing to a guest', () => {
-    arrange.canArrange = () => false;
+    arrangeable.canArrange = () => false;
 
     expect(service.menuAt(at)).toEqual([]);
   });

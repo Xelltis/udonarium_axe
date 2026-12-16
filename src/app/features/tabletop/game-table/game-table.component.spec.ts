@@ -139,6 +139,26 @@ describe('GameTableComponent', () => {
     }
   });
 
+  it('leaves how far pieces see out until one says so, and puts it in then', async () => {
+    const overlay = () => (fixture.nativeElement as HTMLElement).querySelector('table-vision-volume-overlay');
+    const piece = GameCharacter.create('見張り', 1, '');
+    piece.setLocation('table');
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(overlay()).toBeNull();
+
+      piece.showVisionRange = true;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(overlay()).not.toBeNull();
+    } finally {
+      piece.destroy();
+    }
+  });
+
   it('leaves the guide of a piece held off the ground out until one that may be lifted is in hand, and puts it in then', async () => {
     fixture.detectChanges();
     const overlay = () => (fixture.nativeElement as HTMLElement).querySelector('table-altitude-guide-overlay');

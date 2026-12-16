@@ -164,7 +164,11 @@
   } @error {
     <ng-container appReloadNotice />
   }
-  <room-restore-banner />
+  @defer (when restoreOffer.visible()) {
+    <room-restore-banner />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <gpu-notice />
   @defer (when replay.isStaging()) {
     <replay-staging-banner />

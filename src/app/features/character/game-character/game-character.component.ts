@@ -77,11 +77,9 @@ import { PieceMultiAngleOrbit } from '@axe/features/character/game-character/pie
 import { PiecePresses } from '@axe/features/character/game-character/piece-presses';
 import { PieceResourceChanges } from '@axe/features/character/game-character/piece-resource-changes';
 import { PieceRidingLabels } from '@axe/features/character/game-character/piece-riding-labels';
+import { PieceSpeechComponent } from '@axe/features/character/game-character/piece-speech/piece-speech.component';
 import { PieceTurnHandles } from '@axe/features/character/game-character/piece-turn-handles';
 import { GameDataElementBuffComponent } from '@axe/features/character/game-data-element-buff/game-data-element-buff.component';
-import { balloonInkClass, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
-import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
-import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { MovableOption } from '@axe/ui/directives/movable.directive';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
@@ -96,14 +94,11 @@ import { hexPedestalRingStyle } from '@axe/ui/tabletop/hex-pedestal-style';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { pictureForCanvas } from '@axe/ui/tabletop/picture-for-canvas';
 import { setupInputHandler, setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
-import { vnBubbleEnterClass } from '@axe/ui/visual-novel/vn-bubble-look';
 import { TranslocoModule } from '@jsverse/transloco';
 
 const DECOR_BASE_FONT_PX = 10;
 const NAME_BASE_FONT_PX = 15;
 
-/** How large a stamp shows in a bubble, before the labels' supersampling. */
-const SPEECH_STAMP_PX = 56;
 /** How large the handles that turn and tip a piece are drawn, whatever the size of the piece. */
 const HANDLE_PX = 28;
 const HANDLE_ICON_PX = 24;
@@ -117,7 +112,6 @@ const ROLL_HANDLE_GAP_PX = 7;
   imports: [
     ReloadNoticeDirective,
     KeepTouchDirective,
-    BalloonOutlineComponent,
     BuffBadgeComponent,
     HudPlaceDirective,
     MovableDirective,
@@ -128,7 +122,7 @@ const ROLL_HANDLE_GAP_PX = 7;
     GameDataElementBuffComponent,
     NgTemplateOutlet,
     SafePipe,
-    StampComponent,
+    PieceSpeechComponent,
     TextTooltipDirective,
     TooltipDirective,
     TranslocoModule,
@@ -306,7 +300,6 @@ export class GameCharacterComponent {
   /** The labels' sizes on the screen over a canvas, which draws them at the size the piece is drawn at. */
   protected readonly hudDecorFontSizePx = DECOR_BASE_FONT_PX;
   protected readonly hudNameFontSizePx = NAME_BASE_FONT_PX;
-  protected readonly hudSpeechStampPx = SPEECH_STAMP_PX;
 
   readonly isSharedView = computed(() => {
     const char = this.gameCharacter();
@@ -820,17 +813,6 @@ export class GameCharacterComponent {
     if (!character || !this.overlay.speech() || !this.speechBubbles.showsHere()) return null;
     return this.speechBubbles.bubbleOf(character.identifier)();
   });
-
-  /**
-   * The classes the bubble is written and comes up with: an ordinary one popping up from the piece, one of
-   * any other shape the way its words are said, and every one popping where the table is drawn the lighter way.
-   */
-  protected readonly speechLook = computed(() => {
-    const shape = this.speechBubble()?.shape ?? 'normal';
-    const pops = shape === 'normal' || this.renderLite.active();
-    return `${balloonInkClass(shape)} ${pops ? 'animate-speech-pop' : vnBubbleEnterClass(shape, 'none', false)}`;
-  });
-  protected readonly balloonWordsClass = balloonWordsClass;
 
   readonly movableOption = signal<MovableOption>({});
 

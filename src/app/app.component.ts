@@ -123,6 +123,7 @@ import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/
 import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-staging-banner/replay-staging-banner.component';
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
+import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
 import { SceneAskEventHandlerService } from '@axe/features/scene/scene-ask-event-handler.service';
 import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handler.service';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
@@ -264,6 +265,8 @@ export class AppComponent {
   );
   /** The playing of replays, whose banner for the board is fetched the first time one is played on it. */
   protected readonly replay = inject(ReplayStateService);
+  /** The offer to restore the table kept in this browser, whose banner is fetched only where there is one. */
+  protected readonly restoreOffer = inject(RoomRestoreOfferService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
   protected readonly widgets = inject(WidgetVisibilityService);

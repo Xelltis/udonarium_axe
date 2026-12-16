@@ -1,5 +1,5 @@
 import { signal, WritableSignal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { SPEECH_BUBBLE_WAIT_MS, SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
@@ -2472,7 +2472,7 @@ describe('GameCharacterComponent', () => {
 
     const bubbleOf = () => fixture.nativeElement.querySelector('[data-testid="speech-bubble"]') as HTMLElement | null;
 
-    it('shows over the piece, kept from a screen reader, and not while this seat hides it', () => {
+    it('shows over the piece, kept from a screen reader, and not while this seat hides it', async () => {
       const character = GameCharacter.create('話者', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
 
@@ -2486,6 +2486,8 @@ describe('GameCharacterComponent', () => {
           timestamp: Date.now(),
         });
         vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
+        fixture.detectChanges();
+        for (const block of await fixture.getDeferBlocks()) await block.render(DeferBlockState.Complete);
         fixture.detectChanges();
 
         expect(bubbleOf()?.textContent?.trim()).toBe('やあ');

@@ -540,38 +540,10 @@
           class="flex flex-col items-center gap-[0.3em]"
           [class.animate-hit-shake]="hitFlash() === 'damage' && !defeatReaction()"
         >
-          @if (speechBubble(); as bubble) {
-            @for (shown of [bubble]; track shown.key) {
-              <div
-                data-testid="speech-bubble"
-                aria-hidden="true"
-                class="relative flex w-max max-w-[16em] origin-bottom flex-col items-center gap-[0.3em] px-[0.8em] py-[0.45em] text-[1.3em] leading-snug"
-                [class]="speechLook()"
-                [style.margin-top.px]="outline.reach().above"
-                [style.margin-bottom.px]="outline.reach().below"
-              >
-                <ui-balloon-outline
-                  #outline
-                  [shape]="shown.shape"
-                  [of]="shown.messageIdentifier"
-                  [shaded]="!renderLite.active()"
-                />
-                @if (shown.stamp) {
-                  @defer (on immediate) {
-                    <ui-stamp [stampId]="shown.stamp" [size]="hudSpeechStampPx" />
-                  } @error {
-                    <ng-container appReloadNotice />
-                  }
-                }
-                @if (shown.text) {
-                  <span
-                    class="relative text-center text-balance wrap-anywhere whitespace-pre-wrap"
-                    [class]="balloonWordsClass(shown.shape)"
-                    ><span data-balloon-fit>{{ shown.text }}</span></span
-                  >
-                }
-              </div>
-            }
+          @defer (when speechBubble()) {
+            <piece-speech [bubble]="speechBubble()" />
+          } @error {
+            <ng-container appReloadNotice />
           }
           @if (isTargeted()) {
             <div data-testid="target-marker">

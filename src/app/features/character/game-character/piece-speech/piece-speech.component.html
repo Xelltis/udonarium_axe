@@ -1,0 +1,33 @@
+@if (bubble(); as said) {
+  @for (shown of [said]; track shown.key) {
+    <div
+      data-testid="speech-bubble"
+      aria-hidden="true"
+      class="relative flex w-max max-w-[16em] origin-bottom flex-col items-center gap-[0.3em] px-[0.8em] py-[0.45em] text-[1.3em] leading-snug"
+      [class]="look()"
+      [style.margin-top.px]="outline.reach().above"
+      [style.margin-bottom.px]="outline.reach().below"
+    >
+      <ui-balloon-outline
+        #outline
+        [shape]="shown.shape"
+        [of]="shown.messageIdentifier"
+        [shaded]="!renderLite.active()"
+      />
+      @if (shown.stamp) {
+        @defer (on immediate) {
+          <ui-stamp [stampId]="shown.stamp" [size]="stampPx" />
+        } @error {
+          <ng-container appReloadNotice />
+        }
+      }
+      @if (shown.text) {
+        <span
+          class="relative text-center text-balance wrap-anywhere whitespace-pre-wrap"
+          [class]="wordsClass(shown.shape)"
+          ><span data-balloon-fit>{{ shown.text }}</span></span
+        >
+      }
+    </div>
+  }
+}

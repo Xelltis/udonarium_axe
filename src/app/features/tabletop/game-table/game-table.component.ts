@@ -23,6 +23,7 @@ import { StartRoomService } from '@axe/application/file/start-room.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AmbienceService } from '@axe/application/tabletop/ambience.service';
@@ -236,6 +237,8 @@ export class GameTableComponent {
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly contextMenus = inject(ContextMenuService);
   private readonly switchPresses = inject(SwitchPressService);
+  /** The playing of replays, whose routes are drawn on the floor, and fetched, only while one is played on the table. */
+  protected readonly replay = inject(ReplayStateService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly tableCamera = inject(TableCameraService);
   private readonly tablePick = inject(TablePickService);
@@ -598,6 +601,12 @@ export class GameTableComponent {
           import('@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component')
         ).catch(() => undefined);
         void trackLazyLoad(import('@axe/features/tabletop/range/range.component')).catch(() => undefined);
+        void trackLazyLoad(import('@axe/features/tabletop/vision-volume/table-vision-volume-overlay.component')).catch(
+          () => undefined
+        );
+        void trackLazyLoad(import('@axe/features/character/game-character/piece-speech/piece-speech.component')).catch(
+          () => undefined
+        );
         void trackLazyLoad(
           import('@axe/features/tabletop/table-altitude-guide-overlay/table-altitude-guide-overlay.component')
         ).catch(() => undefined);
@@ -612,6 +621,7 @@ export class GameTableComponent {
         void trackLazyLoad(
           import('@axe/features/character/game-data-element-buff/game-data-element-buff.component')
         ).catch(() => undefined);
+        void trackLazyLoad(import('@axe/application/tabletop/piece-arrange.service')).catch(() => undefined);
         void trackLazyLoad(this.contextMenus.fetchPlainMenuAhead());
         void trackLazyLoad(this.switchPresses.fetchRunAhead());
         void trackLazyLoad(fetchFaintPressAhead());
@@ -734,6 +744,14 @@ export class GameTableComponent {
   readonly ranges = computed(() => {
     this.objectChangeService.collectionOf('range')();
     return this.tabletopService.ranges;
+  });
+  /** Whether any piece on the table says how far it sees; what draws that is not loaded before. */
+  protected readonly showsHowFarAnySees = computed(() => {
+    this.objectChangeService.collectionOf(GameCharacter.aliasName)();
+    return this.tabletopService.characters.some((piece) => {
+      this.objectChangeService.versionOf(piece.identifier)();
+      return piece.showVisionRange;
+    });
   });
   /**
    * Whether this seat draws the master's marks over what carries a switch, or the faint marks of what
