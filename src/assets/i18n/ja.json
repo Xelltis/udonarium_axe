@@ -3944,6 +3944,7 @@
           "shelfGoods": "雑貨棚",
           "barCounter": "バーカウンター",
           "tavernCounter": "酒場のカウンター",
+          "fallenPillar": "倒れた柱",
           "fountain": "噴水",
           "marketStallFruit": "露店（果物）",
           "marketStallCloth": "露店（布）",
@@ -3981,6 +3982,7 @@
           "vegetable": "野菜",
           "arch": "アーチ",
           "pier": "柱",
+          "stump": "折れた柱",
           "window": "壁（窓）",
           "grate": "鉄格子",
           "ruin": "崩れた壁"
@@ -6409,6 +6411,7 @@
         "model_prop_bunkBed": "二段寝台",
         "model_prop_chestWood": "チェスト",
         "model_prop_shelfGoods": "雑貨棚",
+        "model_prop_fallenPillar": "倒れた柱",
         "model_prop_ladder": "鉄のはしご",
         "model_log_wall": "丸太の壁",
         "model_plank_wall": "板の壁",

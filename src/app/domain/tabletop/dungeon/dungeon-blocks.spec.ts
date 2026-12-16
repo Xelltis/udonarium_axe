@@ -32,18 +32,31 @@ describe('building a place of halls', () => {
   it('builds each look of its stone by itself, seen past where there is nothing but bars or glass', () => {
     const walls = ofKind(build().blocks, 'wall');
     const looks = new Set(layout.stones!.map((stone) => stone.look));
-    expect([...looks]).toEqual(expect.arrayContaining(['pier', 'grate', 'window']));
+    expect([...looks]).toEqual(expect.arrayContaining(['pier', 'stump', 'grate', 'window', 'ruin']));
 
     for (const look of looks) {
       const cells = walls.filter((wall) => wall.look === look).reduce((sum, { rect }) => sum + rect.w * rect.h, 0);
       expect(cells).toBe(layout.stones!.filter((stone) => stone.look === look).length);
     }
-    for (const wall of walls.filter(({ look }) => look === 'grate' || look === 'window')) {
+    for (const wall of walls.filter(({ look }) => look === 'grate' || look === 'window' || look === 'ruin')) {
       expect(wall.blocksSight).toBe(false);
     }
     const piers = walls.filter((wall) => wall.look === 'pier');
     expect(piers.length).toBeGreaterThan(0);
     for (const pier of piers) expect(pier).toMatchObject({ footprint: { w: 0.5, d: 0.5 }, blocksSight: true });
+  });
+
+  it('builds a pier that broke off half as high as the walls, seen over, of its kit or of blocks', () => {
+    for (const options of [{}, { models: false }]) {
+      const stumps = ofKind(build(options).blocks, 'wall').filter((wall) => wall.thing === 'stump');
+
+      expect(stumps).toHaveLength(layout.stones!.filter((stone) => stone.look === 'stump').length);
+      expect(stumps.length).toBeGreaterThan(0);
+      for (const stump of stumps) {
+        expect(stump).toMatchObject({ footprint: { w: 0.5, d: 0.5 }, blocksSight: false, wallShare: 0.5 });
+        expect(stump.height).toBeUndefined();
+      }
+    }
   });
 
   it('builds nothing past its outer walls, and paints the ground under them, the dark past them worked out', () => {

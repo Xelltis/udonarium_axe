@@ -24,7 +24,14 @@ import { assignRoomSets } from '@axe/domain/tabletop/dungeon/room-roles';
 import { GridType } from '@axe/domain/tabletop/game-table';
 
 const SEEDS = [1, 7, 42, 1234, 99999];
-const FURNISHED = ['illegalBar', 'abandonedBuilding', 'containerWarehouse', 'sewer', 'wizardTower'] as const;
+const FURNISHED = [
+  'illegalBar',
+  'abandonedBuilding',
+  'containerWarehouse',
+  'sewer',
+  'wizardTower',
+  'cathedral',
+] as const;
 
 function open(layout: DungeonLayout, x: number, y: number): boolean {
   const cell = cellAt(layout, x, y);
@@ -899,5 +906,41 @@ describe('rows of seats facing the far end of a room', () => {
       expect(pews.some((pew) => (across ? pew.x : pew.y) === middle)).toBe(false);
     }
     expect(rooms).toBeGreaterThan(2);
+  });
+});
+
+describe('what fell from a broken pier', () => {
+  const BESIDE = { 0: [-1, 0], 90: [0, -1], 180: [2, 0], 270: [0, 2] } as const;
+
+  it('lies straight out from the pier still standing, its top farthest from it', () => {
+    const ways = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const layout = generateDungeon({ atmosphere: 'cathedral', roomCount: 10, seed });
+      const stumps = (layout.stones ?? []).filter((stone) => stone.look === 'stump');
+      const fallen = (layout.furnishings ?? []).filter((piece) => piece.piece === 'fallenPillar');
+      expect(stumps.length, `${seed}`).toBeGreaterThan(0);
+      for (const piece of fallen) {
+        const facing = piece.facing as keyof typeof BESIDE;
+        const [dx, dy] = BESIDE[facing];
+        ways.add(facing);
+        expect([piece.w, piece.h], `${seed}`).toEqual(facing % 180 === 0 ? [2, 1] : [1, 2]);
+        expect(
+          stumps.some((stump) => stump.x === piece.x + dx && stump.y === piece.y + dy),
+          `${seed} ${JSON.stringify(piece)}`
+        ).toBe(true);
+      }
+      expect(fallen.length, `${seed}`).toBe(stumps.length);
+    }
+    expect([...ways].sort((one, other) => one - other)).toEqual([0, 90, 180, 270]);
+  });
+
+  it('lies nowhere where no pier has broken off', () => {
+    const layout = generateDungeon({ atmosphere: 'cathedral', roomCount: 8, seed: 3 });
+    const standing = {
+      ...layout,
+      stones: layout.stones?.map((stone) => (stone.look === 'stump' ? { ...stone, look: 'pier' as const } : stone)),
+    };
+    const plans = [{ piece: 'fallenPillar', arrangement: 'fallen', roles: ['hall', 'boss'], every: 0 }] as const;
+    expect(furnishRooms(standing, plans, seededRandom(1))).toEqual([]);
   });
 });

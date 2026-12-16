@@ -309,6 +309,14 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
   },
   barCounter: { skin: { side: 'wall_neon', top: 'marble' }, height: 0.62, fill: 0.8, blocksSight: false },
   tavernCounter: { skin: { side: 'wood_plank', top: 'wood_plank' }, height: 0.62, fill: 0.8, blocksSight: false },
+  fallenPillar: {
+    skin: { side: 'wall_ashlar', top: 'stone_tile' },
+    height: 0.5,
+    fill: 0.5,
+    blocksSight: false,
+    whole: true,
+    cells: { w: 2, d: 1 },
+  },
 };
 
 /** How long and how wide a shipping container stands on the floor, in cells. */
@@ -336,7 +344,7 @@ export const CONTAINER_WIDTH = 2;
  *   the way pews face an altar, with the plan's back piece against that far wall facing them.
  */
 export type FurnishingArrangement =
-  'counter' | 'grid' | 'scatter' | 'stacks' | 'corners' | 'pipeRun' | 'wall' | 'centre' | 'rows';
+  'counter' | 'grid' | 'scatter' | 'stacks' | 'corners' | 'pipeRun' | 'wall' | 'centre' | 'rows' | 'fallen';
 
 export interface FurnishingPlan {
   piece: FurnishingId;
@@ -413,6 +421,9 @@ function backTo(wall: Side): number {
  * leave it each way: its model is made with the pipe leaving to the west.
  */
 const PIPE_END_TURNS: Readonly<Record<Side, number>> = { w: 0, n: 90, e: 180, s: 270 };
+
+/** How far what has fallen is turned, clockwise as the board is looked down on: its model is made with its top to the east. */
+const FALLEN_TURNS: Readonly<Record<Side, number>> = { e: 0, s: 90, w: 180, n: 270 };
 
 /**
  * How far a bend is turned, clockwise as the board is looked down on, to join each pair of ways: its
@@ -948,6 +959,25 @@ class Furnisher {
     if (this.staysJoined(room)) return true;
     this.takeBack();
     return false;
+  }
+
+  /**
+   * What broke off the piers of the room, each lying on the floor straight out from the one still
+   * standing, its top farthest from it. The side it fell to is the seed's to pick, of those where it
+   * lies clear of every way through the edge of the room and leaves the room's floor one piece; a
+   * pier with no such side has nothing lying by it.
+   */
+  fallen(plan: FurnishingPlan, room: DungeonRoom): void {
+    const { w: long, d: deep } = cellsTakenBy(plan.piece);
+    const within = ({ x, y }: DungeonPoint) => x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h;
+    for (const stump of (this.layout.stones ?? []).filter((stone) => stone.look === 'stump' && within(stone))) {
+      const sides = SIDES.map((side) => ({ side, key: this.rng() })).sort((one, other) => one.key - other.key);
+      for (const { side } of sides) {
+        const step = SIDE_STEPS[side];
+        const rect = againstWall(OPPOSITE_SIDE[side], { x: stump.x + step.dx, y: stump.y + step.dy }, deep, long);
+        if (this.standsClear(rect) && this.putRect(room, plan.piece, rect, FALLEN_TURNS[side])) break;
+      }
+    }
   }
 
   /**

@@ -97,8 +97,9 @@ export function joinedPlacementsOf(model: TableWorldModel, kit: WallKit): Matrix
  * stretched to the block's height. A block that reaches out to nothing runs along its longer side, as
  * a tile does, from one end of each cell to the other.
  *
- * A kit with looks draws each stretch of wall as the look it wears, and one with doors or arches of its
- * own draws them whole over the gaps left for them, from the middle of one wall to the middle of the
+ * A kit with looks draws each stretch of wall as the look it wears, and stone standing alone as a part of
+ * its own where it has one, in place of its hub, as a pier that broke off is. One with doors or arches of
+ * its own draws them whole over the gaps left for them, from the middle of one wall to the middle of the
  * next, so that its walls reach out to none. Drawn low, such a wall sinks into the floor until only its
  * top shows, and an arch sinks away whole, the wall on either side reaching out to it as it does to
  * wall. A door stands as it is, with its frame and the piers at either end of it, as it is there to be
@@ -116,9 +117,10 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
   const loweredBy = (tall: Matrix4, by: number) => new Matrix4().makeTranslation(0, -by, 0).multiply(tall);
   return (kit.parts ?? []).map(({ within, kit: part }) => {
     const stands: WallStand[] = [];
-    for (const { x, y, arms } of cells) {
+    for (const { x, y, arms, look } of cells) {
       const middle = new Matrix4().makeTranslation(x, base, y);
-      if (part?.hub) {
+      const alone = look !== undefined && hasLook(kit, look);
+      if (alone ? part?.look === look : part?.hub) {
         const tall = middle.multiply(new Matrix4().makeScale(cell, height, cell)).multiply(within);
         const hangsDoor = arms.some((arm) => arm.gap === 'door' && hasLook(kit, 'door'));
         stands.push({ tall, low: sunk > 0 && !hangsDoor ? loweredBy(tall, sunk) : null, over: [{ x, y }] });

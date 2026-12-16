@@ -41,7 +41,7 @@ import {
   MapPaint,
   MapSlowGround,
 } from '@axe/domain/tabletop/map-blocks';
-import { WALL_LOOKS_SEEN_THROUGH } from '@axe/domain/tabletop/wall-look';
+import { standsAlone, STUMP_HEIGHT_SHARE, WALL_LOOKS_SEEN_THROUGH } from '@axe/domain/tabletop/wall-look';
 
 /** How thick the look over a pool of dangerous ground is laid. */
 const HAZARD_AMBIENCE_DENSITY = 0.5;
@@ -372,7 +372,8 @@ function spoutBlock(
  *
  * Out of a kit each is drawn as the part of it there is for it. Built of blocks, a pier is a post and a
  * wall seen through is a low one, seen over. A pier stands in the middle of its cell and takes no more of
- * it than it is broad, so that what lies either side of it is seen past it.
+ * it than it is broad, so that what lies either side of it is seen past it, and one that broke off is seen
+ * over too.
  */
 function stonesOf(
   layout: DungeonLayout,
@@ -392,9 +393,10 @@ function stonesOf(
     masks.set(look, mask);
   }
   return [...masks].flatMap(([look, mask]) =>
-    mergeMaskToRects(mask, layout.width, layout.height, look === 'pier' ? 1 : span).map((rect): MapBlock => {
+    mergeMaskToRects(mask, layout.width, layout.height, standsAlone(look) ? 1 : span).map((rect): MapBlock => {
       // Rock buried behind more rock cannot be seen past, so it need not be tested against.
       const boundary = touchesOpenCell(layout, rect);
+      const alone = standsAlone(look);
       const seenThrough = look !== '' && WALL_LOOKS_SEEN_THROUGH.includes(look);
       return {
         kind: 'wall',
@@ -403,8 +405,10 @@ function stonesOf(
         blocksClimb: options.sheerWalls === true,
         locked: false,
         rooms: boundary ? roomsBeside(layout, rect) : [],
-        ...(look === 'pier' ? { footprint: { w: PIER_BREADTH, d: PIER_BREADTH }, thing: 'pier' } : {}),
-        ...(seenThrough ? { thing: look, ...(kit ? {} : { height: SEEN_OVER_HEIGHT }) } : {}),
+        ...(look ? { thing: look } : {}),
+        ...(alone ? { footprint: { w: PIER_BREADTH, d: PIER_BREADTH } } : {}),
+        ...(look === 'stump' ? { wallShare: STUMP_HEIGHT_SHARE } : {}),
+        ...(seenThrough && !alone && !kit ? { height: SEEN_OVER_HEIGHT } : {}),
         ...(kit ? { model: kit, ...(look ? { look } : {}) } : {}),
       };
     })

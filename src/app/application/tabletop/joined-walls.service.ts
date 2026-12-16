@@ -15,7 +15,7 @@ import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { blockFootprintOf } from '@axe/domain/tabletop/terrain-footprint';
-import { type WallGap, wallLookOf } from '@axe/domain/tabletop/wall-look';
+import { standsAlone, type WallGap, wallLookOf } from '@axe/domain/tabletop/wall-look';
 import { hidesWhatIsBehind, type LowWalls, nearWallsOf, towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModelGap } from '@axe/domain/tabletop/world/table-models';
 import type { JoinableBlock } from '@axe/domain/tabletop/world/wall-joins';
@@ -99,7 +99,7 @@ export class JoinedWallsService {
     const gaps = new Set<number>();
     const posts = new Set<number>();
     for (const block of joined.blocks) {
-      const kind = block.gap ? gaps : block.look === 'pier' ? posts : walls;
+      const kind = block.gap ? gaps : standsAlone(block.look) ? posts : walls;
       for (const cell of block.cells) kind.add(cell);
     }
     return { grid: joined.grid, cells: nearWallsOf(joined.grid, walls, gaps, posts, this.standingCells(), toward) };

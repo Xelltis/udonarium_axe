@@ -1,6 +1,7 @@
 import { DungeonCell, type DungeonLayout } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import type { MapRect } from '@axe/domain/tabletop/map-blocks';
+import { standsAlone } from '@axe/domain/tabletop/wall-look';
 
 /** How thick a wall drawn out of a kit stands on its cell, in cells. */
 const WALL_THICKNESS = 0.4;
@@ -54,7 +55,7 @@ function halved({ x, y, w, h }: MapRect): MapRect {
 function wallFeet(layout: DungeonLayout): MapRect[] {
   const { width, height, cells } = layout;
   const alone = new Set(
-    (layout.stones ?? []).filter((stone) => stone.look === 'pier').map((stone) => stone.y * width + stone.x)
+    (layout.stones ?? []).filter((stone) => standsAlone(stone.look)).map((stone) => stone.y * width + stone.x)
   );
   const isWall = (x: number, y: number): boolean => {
     const index = y * width + x;

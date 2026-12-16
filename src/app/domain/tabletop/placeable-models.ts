@@ -170,6 +170,7 @@ const FURNISHING: readonly Row[] = [
   ['prop_bunkBed', 1.0, 2.0, 1.3, 2.0, true, false],
   ['prop_chestWood', 0.711, 0.432, 0.446, 0.71, true, false],
   ['prop_shelfGoods', 1.0, 1.0, 1.5, 1.0, true, false],
+  ['prop_fallenPillar', 1.888, 0.842, 0.489, 1.89, true, false],
 ];
 
 /**

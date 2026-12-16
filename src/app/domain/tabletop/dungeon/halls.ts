@@ -48,9 +48,17 @@ const PART_OPEN_CHANCE = 1 / 6;
 /** How likely two rooms sharing a wall and no way are given one, where they are a long walk apart, and where they are not. */
 const LOOP_FAR_CHANCE = 0.35;
 const LOOP_NEAR_CHANCE = 0.08;
-/** How likely a wall two rooms share with no way through it has an opening to be seen through. */
-const WINDOW_CHANCE = 0.14;
-const RUIN_CHANCE = 0.06;
+/** How many rooms there are to each wall fallen in, and the fewest there are of them on a floor. */
+const ROOMS_A_RUIN = 4;
+const LEAST_RUINS = 2;
+/** How many rooms there are to each wall opened to be seen through, and how likely it is barred with iron. */
+const ROOMS_A_WINDOW = 5;
+const BARRED_CHANCE = 0.3;
+/** The shortest wall that is opened at all, and the shortest with wall left at either end of what is opened in it. */
+const SHORT_WALL = 2;
+const WHOLE_WALL = 3;
+/** How likely a second of the piers of a great hall has broken off, beside the one that always has. */
+const SECOND_STUMP_CHANCE = 0.4;
 
 type Axis = 'x' | 'y';
 
@@ -102,6 +110,8 @@ class Mason {
   private readonly great = new Set<DungeonRect>();
   private readonly openings: Opening[] = [];
   private readonly piers: DungeonPoint[] = [];
+  /** The piers each great hall is held up by. */
+  private readonly halls: DungeonPoint[][] = [];
   private readonly grates: DungeonPoint[] = [];
 
   constructor(
@@ -134,6 +144,15 @@ class Mason {
 
   private pick<T>(choices: readonly T[]): T {
     return choices[this.roll(choices.length)];
+  }
+
+  private shuffled<T>(things: readonly T[]): T[] {
+    const order = [...things];
+    for (let last = order.length - 1; last > 0; last--) {
+      const other = this.roll(last + 1);
+      [order[last], order[other]] = [order[other], order[last]];
+    }
+    return order;
   }
 
   private at(x: number, y: number): number {
@@ -224,9 +243,26 @@ class Mason {
   }
 
   private raisePiers(hall: DungeonRect): void {
-    for (const x of [hall.x + HALL_PIER_INSET, hall.x + hall.w - 1 - HALL_PIER_INSET]) {
-      for (const y of [hall.y + HALL_PIER_INSET, hall.y + hall.h - 1 - HALL_PIER_INSET]) this.raisePier({ x, y });
-    }
+    const [left, right] = [hall.x + HALL_PIER_INSET, hall.x + hall.w - 1 - HALL_PIER_INSET];
+    const [top, foot] = [hall.y + HALL_PIER_INSET, hall.y + hall.h - 1 - HALL_PIER_INSET];
+    const piers = [left, right].flatMap((x) => [top, foot].map((y) => ({ x, y })));
+    for (const pier of piers) this.raisePier(pier);
+    this.halls.push(piers);
+  }
+
+  /**
+   * The piers that have broken off: one of those in every great hall, and now and then another. The one
+   * in the corner nearest whoever looks at the board isometrically stands, as the walls beside it would
+   * hide it broken.
+   */
+  private brokenPiers(): Set<DungeonPoint> {
+    return new Set(
+      this.halls.flatMap((piers) => {
+        const nearest = piers.reduce((near, pier) => (pier.x + pier.y > near.x + near.y ? pier : near));
+        const seen = this.shuffled(piers.filter((pier) => pier !== nearest));
+        return seen.slice(0, this.rng() < SECOND_STUMP_CHANCE ? 2 : 1);
+      })
+    );
   }
 
   private raisePier(cell: DungeonPoint): void {
@@ -507,20 +543,36 @@ class Mason {
     }
   }
 
-  /** The walls between two rooms that share no way, opened here and there to be seen through but not walked through. */
-  private cutWindows(map: Int16Array): DungeonStone[] {
+  /**
+   * The walls between two rooms that have fallen in, or are opened to be seen through but not walked
+   * through, so many of each to so many rooms that hardly a floor is without them. Those long enough to
+   * have wall left at either end come first, and of those the ones between rooms a longer walk apart, as
+   * they show a place there is yet a way to be found to; no wall has two.
+   */
+  private openWalls(map: Int16Array): DungeonStone[] {
     const steps = this.stepsBetween(map);
-    const stones: DungeonStone[] = [];
-    for (const { rooms, cells } of this.sharedWalls(map)) {
-      if (steps[rooms[0]][rooms[1]] < 2 || cells.length < 3) continue;
-      const rolled = this.rng();
-      if (rolled >= WINDOW_CHANCE + RUIN_CHANCE) continue;
-      const look = rolled < WINDOW_CHANCE ? 'window' : 'ruin';
-      const wide = Math.min(cells.length - 2, look === 'window' ? 1 + this.roll(3) : 1);
-      const from = 1 + this.roll(cells.length - 1 - wide);
-      for (const cell of cells.slice(from, from + wide)) stones.push({ ...cell, look });
-    }
-    return stones;
+    const worked = new Set([...this.grates, ...this.piers].map(({ x, y }) => this.at(x, y)));
+    const worth = ({ rooms: [one, two], cells }: SharedWall) =>
+      (cells.length >= WHOLE_WALL ? 2 : 0) + (steps[one][two] >= 2 ? 1 : 0);
+    const walls = this.shuffled(
+      this.sharedWalls(map).filter(
+        ({ cells }) => cells.length >= SHORT_WALL && !cells.some(({ x, y }) => worked.has(this.at(x, y)))
+      )
+    ).sort((one, other) => worth(other) - worth(one));
+    const ruins = Math.max(LEAST_RUINS, Math.round(this.rooms.length / ROOMS_A_RUIN));
+    const windows = Math.max(1, Math.round(this.rooms.length / ROOMS_A_WINDOW));
+    const wanted = Array.from({ length: Math.max(ruins, windows) }, (_, index) => [
+      ...(index < ruins ? (['ruin'] as const) : []),
+      ...(index < windows ? (['window'] as const) : []),
+    ]).flat();
+    return wanted.slice(0, walls.length).flatMap((kind, index) => {
+      const { cells } = walls[index];
+      const look = kind === 'window' && this.rng() < BARRED_CHANCE ? 'grate' : kind;
+      const left = cells.length >= WHOLE_WALL ? 1 : 0;
+      const wide = Math.max(1, Math.min(cells.length - 2, look === 'ruin' ? 1 : 1 + this.roll(3)));
+      const from = left + this.roll(cells.length - 2 * left - wide + 1);
+      return cells.slice(from, from + wide).map((cell) => ({ ...cell, look }));
+    });
   }
 
   /**
@@ -541,7 +593,8 @@ class Mason {
     const entrance = this.entranceRoom(this.roomMap());
     this.rooms.unshift(...this.rooms.splice(entrance, 1));
     const map = this.roomMap();
-    const windows = this.cutWindows(map);
+    const windows = this.openWalls(map);
+    const broken = this.brokenPiers();
     const doors: DungeonDoor[] = [];
     const arches: DungeonArch[] = [];
     const links: [number, number][] = [];
@@ -555,7 +608,7 @@ class Mason {
     }
     const opened = new Set(this.openings.flatMap((opening) => cellsIn(opening).map(({ x, y }) => this.at(x, y))));
     const stones: DungeonStone[] = [
-      ...this.piers.map((cell) => ({ ...cell, look: 'pier' as const })),
+      ...this.piers.map((cell) => ({ ...cell, look: broken.has(cell) ? ('stump' as const) : ('pier' as const) })),
       ...this.grates
         .filter(({ x, y }) => !opened.has(this.at(x, y)))
         .map((cell) => ({ ...cell, look: 'grate' as const })),

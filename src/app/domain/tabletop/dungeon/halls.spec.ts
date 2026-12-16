@@ -62,7 +62,7 @@ describe('generateHalls()', () => {
     });
   });
 
-  it('raises four piers in each great hall, each standing clear of the walls', () => {
+  it('raises four piers in each great hall, each standing clear of the walls, one or two of them broken off', () => {
     everyFloor((layout) => {
       const great = layout.rooms.filter((room) => room.w === 9 && room.h === 9);
       const piered = great.filter((room) =>
@@ -77,9 +77,16 @@ describe('generateHalls()', () => {
       for (const room of piered) {
         const piers = (layout.stones ?? []).filter(
           ({ x, y, look }) =>
-            look === 'pier' && x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h
+            (look === 'pier' || look === 'stump') &&
+            x >= room.x &&
+            y >= room.y &&
+            x < room.x + room.w &&
+            y < room.y + room.h
         );
+        const broken = piers.filter(({ look }) => look === 'stump').length;
         expect(piers).toHaveLength(4);
+        expect([1, 2]).toContain(broken);
+        expect(piers.find(({ x, y }) => x === room.x + 6 && y === room.y + 6)?.look).toBe('pier');
       }
     });
   });
@@ -109,6 +116,32 @@ describe('generateHalls()', () => {
   it('gives a look only to stone that stands', () => {
     everyFloor((layout) => {
       for (const { x, y } of layout.stones ?? []) expect(cellAt(layout, x, y)).toBe(DungeonCell.Rock);
+    });
+  });
+
+  it('has walls fallen in and walls seen through on every floor of some size, more the more rooms there are', () => {
+    everyFloor((layout, roomCount) => {
+      if (roomCount < 8) return;
+      const count = (...looks: string[]) => (layout.stones ?? []).filter(({ look }) => looks.includes(look)).length;
+
+      expect(count('ruin')).toBeGreaterThanOrEqual(roomCount < 14 ? 1 : Math.floor(roomCount / 5));
+      expect(count('window', 'grate')).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  it('opens a wall to be seen through between two rooms, and leaves what bars a parted room as it is', () => {
+    everyFloor((layout) => {
+      const seen = new Set<string>();
+      for (const { x, y, look } of layout.stones ?? []) {
+        expect(seen).not.toContain(`${x},${y}`);
+        seen.add(`${x},${y}`);
+        if (look !== 'ruin' && look !== 'window') continue;
+        const across = [
+          [cellAt(layout, x - 1, y), cellAt(layout, x + 1, y)],
+          [cellAt(layout, x, y - 1), cellAt(layout, x, y + 1)],
+        ];
+        expect(across.some((sides) => sides.every((cell) => cell === DungeonCell.Room))).toBe(true);
+      }
     });
   });
 

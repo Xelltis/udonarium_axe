@@ -53,6 +53,20 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     expect(grate.map((matrix) => at(matrix, 0.5, 0, 0))).toEqual([[150, 0, 75]]);
   });
 
+  it('draws stone standing alone as its own part in place of the hub, and as the hub for a kit without one', () => {
+    const alone = (look: 'pier' | 'stump') => block({ heightPx: 50, joins: [{ ...cell(125, 75), look }] });
+    const [hub, stump] = joinedPlacementsOf(alone('stump'), kitOf({ hub: true }, { look: 'stump' }));
+
+    expect(hub).toEqual([]);
+    expect(stump.map((matrix) => at(matrix, 0, 1, 0))).toEqual([[125, 50, 75]]);
+
+    for (const model of [alone('pier'), block({ joins: [cell(125, 75, arm(0))] })]) {
+      const [standing, broken] = joinedPlacementsOf(model, kitOf({ hub: true }, { look: 'stump' }));
+      expect([standing.length, broken.length]).toEqual([1, 0]);
+    }
+    expect(joinedPlacementsOf(alone('stump'), kitOf({ hub: true }, { look: 'grate' }))[0]).toHaveLength(1);
+  });
+
   it('deals the pictures of the plain wall out over the stretches, the two halves of one always alike', () => {
     const kit = kitOf({ look: '', of: [0, 1, 2] }, { look: '', of: [3] });
     const row = Array.from({ length: 41 }, (_, index) =>

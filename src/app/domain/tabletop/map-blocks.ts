@@ -54,6 +54,8 @@ export interface MapBlock {
   skin?: { side: MapMaterial; top: MapMaterial };
   /** How tall it stands, in cells. Walls take the height the panel asks for. */
   height?: number;
+  /** For what is left of a wall that fell, how high it still stands, of the height the walls take. Left out, all of it. */
+  wallShare?: number;
   /**
    * How much of its cell it actually fills, in cells, when it is thinner than the ground it
    * stands on. A trunk is a post in the middle of its square, not the whole square.

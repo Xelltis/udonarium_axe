@@ -74,9 +74,9 @@ describe('groundAlongWalls()', () => {
     }
   });
 
-  it('breaks the foot of a wall at a door, and gives a pier one of its own', () => {
+  it.each(['pier', 'stump'] as const)('breaks the foot of a wall at a door, and gives a %s one of its own', (look) => {
     const { feet } = groundAlongWalls(
-      place(['#######', '#.....#', '#..#..#', '#.....#', '##D####'], [{ x: 3, y: 2, look: 'pier' }])
+      place(['#######', '#.....#', '#..#..#', '#.....#', '##D####'], [{ x: 3, y: 2, look }])
     );
 
     expect(feet[0]).toEqual({ x: 3.25, y: 2.25, w: 0.5, h: 0.5 });

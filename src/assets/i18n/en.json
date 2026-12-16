@@ -3944,6 +3944,7 @@
           "shelfGoods": "General store shelves",
           "barCounter": "Bar counter",
           "tavernCounter": "Tavern counter",
+          "fallenPillar": "Fallen pier",
           "fountain": "Fountain",
           "marketStallFruit": "Market stall (fruit)",
           "marketStallCloth": "Market stall (cloth)",
@@ -3981,6 +3982,7 @@
           "vegetable": "Vegetables",
           "arch": "Arch",
           "pier": "Pier",
+          "stump": "Broken pier",
           "window": "Wall with a window",
           "grate": "Iron grate",
           "ruin": "Broken wall"
@@ -6409,6 +6411,7 @@
         "model_prop_bunkBed": "Bunk bed",
         "model_prop_chestWood": "Chest",
         "model_prop_shelfGoods": "General store shelves",
+        "model_prop_fallenPillar": "Fallen pier",
         "model_prop_ladder": "Iron ladder",
         "model_log_wall": "Log wall",
         "model_plank_wall": "Plank wall",

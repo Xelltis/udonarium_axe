@@ -1072,6 +1072,17 @@ describe('DungeonBuildService', () => {
         }
       });
 
+      it('stands what is left of a pier half as high as its walls, seen over', async () => {
+        const { table } = await buildCathedral(true);
+        const stumps = table.terrains.filter((terrain) => terrain.wallLook === 'stump');
+
+        expect(stumps.length).toBeGreaterThan(0);
+        for (const stump of stumps) {
+          expect([stump.width, stump.depth, stump.height]).toEqual([0.5, 0.5, 1.25]);
+          expect(stump.blocksSight).toBe(false);
+        }
+      });
+
       it('hangs each arch from over the heads of those who walk under it up to the top of the walls', async () => {
         const { plan, table } = await buildCathedral(true);
         const arches = table.terrains.filter((terrain) => terrain.wallLook === 'arch');

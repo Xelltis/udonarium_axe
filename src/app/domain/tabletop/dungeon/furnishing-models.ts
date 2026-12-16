@@ -74,6 +74,7 @@ export const FURNISHING_MODEL_IDS = [
   'prop_bunkBed',
   'prop_chestWood',
   'prop_shelfGoods',
+  'prop_fallenPillar',
   'door_wood',
   'door_steel',
   'door_iron_grate',

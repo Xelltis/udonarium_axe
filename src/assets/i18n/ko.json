@@ -3944,6 +3944,7 @@
           "shelfGoods": "잡화 선반",
           "barCounter": "바 카운터",
           "tavernCounter": "주점 카운터",
+          "fallenPillar": "쓰러진 기둥",
           "fountain": "분수",
           "marketStallFruit": "노점(과일)",
           "marketStallCloth": "노점(천)",
@@ -3981,6 +3982,7 @@
           "vegetable": "채소",
           "arch": "아치",
           "pier": "기둥",
+          "stump": "부러진 기둥",
           "window": "벽(창)",
           "grate": "쇠창살",
           "ruin": "무너진 벽"
@@ -6409,6 +6411,7 @@
         "model_prop_bunkBed": "2층 침대",
         "model_prop_chestWood": "궤짝",
         "model_prop_shelfGoods": "잡화 선반",
+        "model_prop_fallenPillar": "쓰러진 기둥",
         "model_prop_ladder": "철 사다리",
         "model_log_wall": "통나무 벽",
         "model_plank_wall": "판자 벽",

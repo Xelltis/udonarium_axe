@@ -118,13 +118,10 @@ describe('wallJoinsOf()', () => {
     expect(looks('window')).toEqual(['grate']);
   });
 
-  it('stands a pier alone, reaching out to nothing and reached by nothing', () => {
-    const joins = wallJoinsOf(grid, [
-      { ...wall('pier', [at(1, 1)]), look: 'pier' as const },
-      wall('beside', [at(2, 1), at(3, 1)]),
-    ]);
+  it.each(['pier', 'stump'] as const)('stands a %s alone, reaching out to nothing and reached by nothing', (look) => {
+    const joins = wallJoinsOf(grid, [{ ...wall('alone', [at(1, 1)]), look }, wall('beside', [at(2, 1), at(3, 1)])]);
 
-    expect(joins.get('pier')).toEqual([{ x: 75, y: 75, arms: [] }]);
+    expect(joins.get('alone')).toEqual([{ x: 75, y: 75, arms: [], look }]);
     expect(joins.get('beside')![0].arms.map((arm) => arm.deg)).toEqual([0]);
   });
 });

@@ -658,6 +658,12 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     roleNames: 'cathedral',
     roomSets: { chamber: ['chapel', 'library', 'vestry', 'store'] },
     furnishings: [
+      {
+        piece: 'fallenPillar',
+        arrangement: 'fallen',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 0,
+      },
       { piece: 'magicCircle', arrangement: 'centre', roles: ['boss'], every: 0 },
       { piece: 'pew', arrangement: 'rows', roles: ['chamber'], every: 0, back: 'altar', set: 'chapel' },
       { piece: 'bookshelf', arrangement: 'wall', roles: ['chamber'], every: 4, most: 4, set: 'library' },

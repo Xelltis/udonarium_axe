@@ -83,15 +83,18 @@ describe('JoinedWallsService', () => {
     expect(lowered.get(arch.identifier)).toMatchObject({ away: true });
   });
 
-  it('lowers a pier standing by itself only while it stands in front of a piece, and not for being in its room', () => {
-    room();
-    const pier = (x: number, y: number) =>
-      block(x + 0.25, y + 0.25, 0.5, 0.5, { wallLook: 'pier', modelIdentifier: 'wall_cathedral' });
-    const [before, behind] = [pier(8, 8), pier(6, 6)];
+  it.each(['pier', 'stump'])(
+    'lowers a %s only while it stands in front of a piece, and not for being in its room',
+    (wallLook) => {
+      room();
+      const pier = (x: number, y: number) =>
+        block(x + 0.25, y + 0.25, 0.5, 0.5, { wallLook, modelIdentifier: 'wall_cathedral' });
+      const [before, behind] = [pier(8, 8), pier(6, 6)];
 
-    expect(walls.lowered().has(before.identifier)).toBe(true);
-    expect(walls.lowered().has(behind.identifier)).toBe(false);
-  });
+      expect(walls.lowered().has(before.identifier)).toBe(true);
+      expect(walls.lowered().has(behind.identifier)).toBe(false);
+    }
+  );
 
   it('lowers no wall too low to hide anything, nor any in a view no wall is lowered in', () => {
     const { east } = room();

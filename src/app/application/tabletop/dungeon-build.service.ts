@@ -374,7 +374,8 @@ export class DungeonBuildService {
       case 'wall': {
         const width = block.footprint?.w ?? rect.w;
         const depth = block.footprint?.d ?? rect.h;
-        const terrain = Terrain.create(name, width, depth, block.height ?? wallHeight, images.wallSide, images.wallTop);
+        const height = block.height ?? wallHeight * (block.wallShare ?? 1);
+        const terrain = Terrain.create(name, width, depth, height, images.wallSide, images.wallTop);
         terrain.mode = TerrainViewState.ALL;
         return terrain;
       }

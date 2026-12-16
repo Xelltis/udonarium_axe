@@ -178,6 +178,7 @@ export const FURNISHING_IDS = [
   'shelfGoods',
   'barCounter',
   'tavernCounter',
+  'fallenPillar',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

@@ -1,7 +1,7 @@
 import { hexSideStepsAt, ORTHOGONAL_STEPS } from '@axe/domain/tabletop/cell-steps';
 import { cellCenterOf, cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import type { WallGap, WallLook } from '@axe/domain/tabletop/wall-look';
+import { standsAlone, type WallGap, type WallLook } from '@axe/domain/tabletop/wall-look';
 
 /**
  * A block a wall may be joined to: the cells it stands on, the model it is drawn as, what it fills a gap
@@ -29,11 +29,15 @@ export interface WallArm {
   readonly look?: WallLook;
 }
 
-/** One cell of a block drawn as a joined wall: its middle, in table pixels, and the arms it reaches out with. */
+/**
+ * One cell of a block drawn as a joined wall: its middle, in table pixels, the arms it reaches out with, and
+ * for stone standing alone in it, which reaches out with none, the look it wears.
+ */
 export interface WallJoinCell {
   readonly x: number;
   readonly y: number;
   readonly arms: readonly WallArm[];
+  readonly look?: WallLook;
 }
 
 /** How finely the way an arm turns is kept, so that a scene worked out again compares the same. */
@@ -45,7 +49,7 @@ const DEG_PLACES = 1000;
  * as far as the side, so that its runs meet at their corners and at their junctions and run on into
  * the doors hung in them, on squares and on hexes alike, each cell's arms in the order they turn to
  * from east. A block that reaches out to nothing is left out, as are the doors, which are drawn as
- * they hang. A pier stands alone, reaching out to nothing and reached by nothing.
+ * they hang. A pier stands alone, whole or broken off, reaching out to nothing and reached by nothing.
  */
 export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<string, WallJoinCell[]> {
   const joins = new Map<string, WallJoinCell[]>();
@@ -64,7 +68,7 @@ export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): M
   const flatTop = isFlatTopGrid(grid.type);
   for (const block of blocks) {
     if (block.gap) continue;
-    const alone = block.look === 'pier';
+    const alone = standsAlone(block.look);
     let reaches = alone;
     const cells = block.cells.map((index): WallJoinCell => {
       const middle = cellCenterOf(grid, index);
@@ -74,7 +78,7 @@ export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): M
         const next = cellIndexOf(grid, col + dx, row + dy);
         if (next < 0 || alone) continue;
         const beside = byCell.get(next) ?? [];
-        const wall = beside.some((other) => !other.gap && other.model === block.model && other.look !== 'pier');
+        const wall = beside.some((other) => !other.gap && other.model === block.model && !standsAlone(other.look));
         const filling = wall ? undefined : beside.find((other) => other.gap);
         if (!wall && !filling) continue;
         const gap = filling?.model === block.model ? filling.gap : null;
@@ -89,7 +93,8 @@ export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): M
         });
       }
       reaches ||= arms.length > 0;
-      return { x: middle.x, y: middle.y, arms: arms.sort((a, b) => a.deg - b.deg) };
+      const own = alone ? { look: block.look } : {};
+      return { x: middle.x, y: middle.y, arms: arms.sort((a, b) => a.deg - b.deg), ...own };
     });
     if (reaches) joins.set(block.owner, cells);
   }
