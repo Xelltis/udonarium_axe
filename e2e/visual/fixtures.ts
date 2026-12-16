@@ -1,6 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 
-import { type FabGroup, MENU_GROUP_OF, waitAppReady } from '../helpers';
+import { clockHeld, type FabGroup, MENU_GROUP_OF, noteClockHeld, waitAppReady } from '../helpers';
 
 export { becomeGm, closePanels } from '../helpers';
 
@@ -167,8 +167,6 @@ export async function waitChatEditor(page: Page) {
   await expect(page.locator('chat-window [data-chat-input-mode="rich"]')).toBeVisible({ timeout: 10000 });
 }
 
-const frozen = new WeakSet<Page>();
-
 const CLOCK_ORIGIN = new Date('2026-09-03T00:00:00Z');
 const FROZEN_AT_MS = 2000;
 
@@ -205,7 +203,7 @@ export async function freeze(page: Page) {
   const drift = await page.evaluate(() => performance.now());
   await page.clock.runFor(Math.max(0, Math.round(FROZEN_AT_MS - drift)));
   await page.evaluate(() => window.__axeTable?.holdMotion(true));
-  frozen.add(page);
+  noteClockHeld(page);
 }
 
 export async function settle(page: Page, ms = 40) {
@@ -228,7 +226,7 @@ export async function untilStill(page: Page) {
             hooks?.moving(element.getAttribute('data-object-id') ?? '')
           );
         });
-        if (moving && frozen.has(page)) await page.clock.runFor(50);
+        if (moving && clockHeld(page)) await page.clock.runFor(50);
         return moving;
       },
       { timeout: 45_000, intervals: [50] }
@@ -386,7 +384,7 @@ export async function drawCanvasThrough(page: Page) {
   await expect
     .poll(
       async () => {
-        if (frozen.has(page)) await page.clock.runFor(0);
+        if (clockHeld(page)) await page.clock.runFor(0);
         return page.evaluate(() => {
           const table = window.__axeTable;
           if (!table || table.drawDueNow()) return [];
@@ -484,7 +482,7 @@ async function letGoOfWhatThePointerLeft(page: Page) {
   const handlesStay = (await handles.count()) > 0 ? HANDLES_STAY_MS : 0;
   const detailStays = (await detail.count()) > 0 ? DETAIL_STAYS_MS : 0;
   const stays = Math.max(handlesStay, detailStays);
-  if (frozen.has(page) && stays > 0) await page.clock.runFor(stays);
+  if (clockHeld(page) && stays > 0) await page.clock.runFor(stays);
   await expect(detail, 'the detail of a piece the pointer was left over').toHaveCount(0);
   await expect(handlesOut, 'the handles of a thing the pointer was left over').toHaveCount(0);
 }
@@ -513,7 +511,7 @@ export async function snap(page: Page, name: string, options: SnapOptions = {}) 
   await page.evaluate(() => window.__axeTable?.chooseLightsAfresh());
   await holdAnimationsAt(page, options.animationAt ?? 0);
   await page.waitForTimeout(100);
-  if (frozen.has(page)) await page.clock.runFor(16);
+  if (clockHeld(page)) await page.clock.runFor(16);
   await holdAnimationsAt(page, options.animationAt ?? 0);
   if (options.animationAt !== undefined) await holdMovesAt(page, options.animationAt);
   await drawCanvasThrough(page);

@@ -341,10 +341,28 @@ export async function takeClock(page: Page): Promise<void> {
  */
 export async function holdClock(page: Page): Promise<void> {
   await page.clock.pauseAt(await page.evaluate((ahead) => Date.now() + ahead, HOLD_AHEAD_MS));
+  noteClockHeld(page);
 }
 
 /** How far ahead of where the page's clocks stand they are stopped, in milliseconds. */
 const HOLD_AHEAD_MS = 1000;
+
+/** The pages whose clocks a spec holds, by `holdClock` or a visual spec's freeze. */
+const heldClocks = new WeakSet<Page>();
+
+/**
+ * Notes that the page's clocks are held from now on, for whatever holds them other than `holdClock`.
+ * The page then draws only as the spec runs the clocks on, and the helpers that wait for it to draw
+ * go on at once rather than wait for a frame that never comes.
+ */
+export function noteClockHeld(page: Page): void {
+  heldClocks.add(page);
+}
+
+/** Whether the page's clocks are held, so that it draws only as a spec runs them on. */
+export function clockHeld(page: Page): boolean {
+  return heldClocks.has(page);
+}
 
 /** Runs the held clocks on by one frame: the page draws it, and answers whatever came due in it. */
 export async function stepClock(page: Page): Promise<void> {
@@ -660,9 +678,12 @@ export async function waitMobileReady(page: Page): Promise<void> {
 /**
  * Waits for the page to draw what was last asked of it. The app draws on the frame after an input,
  * so a menu an entry closes stays on the page until then, and a helper that goes by what it sees
- * would take it as open and reach for a button that is about to go.
+ * would take it as open and reach for a button that is about to go. With the clocks held (see
+ * `clockHeld`) the page draws only as the spec runs them on, so there is no frame to wait for and
+ * nothing closes before the spec runs the clocks, and it goes on at once.
  */
 async function drawnSoFar(page: Page): Promise<void> {
+  if (clockHeld(page)) return;
   await page.evaluate(
     () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
   );
