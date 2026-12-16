@@ -1,5 +1,6 @@
 import { retakeCanvasPicture } from '@axe/infrastructure/table-3d/canvas-picture';
 import type { Table3dFogAirSheet } from '@axe/infrastructure/table-3d/table-3d-port';
+import { mrt, output, vec4 } from 'three/tsl';
 import {
   CanvasTexture,
   DoubleSide,
@@ -31,7 +32,9 @@ interface HungSheet {
 /**
  * The sheets of fog hanging in the air over ground nobody has walked to, each a canvas the page
  * paints laid flat at its height and drifting slowly to and fro, as the page drifts it. They are fog
- * themselves, so nothing darkens or veils them, and they are drawn over all but the water.
+ * themselves, so nothing darkens or veils them, and they are drawn over all but the water. Nor do they
+ * glow as the ground round a lamp does: they hang over it, and a glow of theirs would be seen as far off
+ * it on the screen as they hang high.
  */
 export class FogAirLayer {
   readonly group = new Group();
@@ -101,6 +104,7 @@ export class FogAirLayer {
       depthWrite: false,
       side: DoubleSide,
     });
+    material.mrtNode = mrt({ glow: vec4(0, 0, 0, output.a) });
     const geometry = new PlaneGeometry(1, 1);
     geometry.rotateX(-Math.PI / 2);
     const mesh = new Mesh(geometry, material);

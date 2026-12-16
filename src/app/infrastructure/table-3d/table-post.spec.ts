@@ -8,6 +8,7 @@ import { uniform, vec3 } from 'three/tsl';
 import {
   type Node,
   NodeFrame,
+  NormalBlending,
   Object3D,
   type PassNode,
   PerspectiveCamera,
@@ -127,6 +128,18 @@ describe('TablePost', () => {
     )!;
     expect(nodesOf(product.bNode)).toContain(post.scenePass.getTextureNode('glow'));
     expect(nodesOf(product.bNode).some(isBloom)).toBe(false);
+  });
+
+  it('lays the glow of what is drawn through over the glow behind it, rather than in place of it', () => {
+    const post = new TablePost(notingRenderer(null).renderer, vec3(1) as unknown as Node<'vec3'>) as unknown as {
+      lay(...args: unknown[]): void;
+      scenePass: PassNode;
+    };
+
+    post.lay(scene, camera, TABLE_3D_QUALITY.standard);
+
+    const outputs = post.scenePass.getMRT() as unknown as { getBlendMode(name: string): { blending: number } };
+    expect(outputs.getBlendMode('glow').blending).toBe(NormalBlending);
   });
 
   it('draws all the same with a renderer that keeps no count of frames yet', () => {

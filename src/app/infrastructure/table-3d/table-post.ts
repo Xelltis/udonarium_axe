@@ -18,8 +18,10 @@ import {
   vec4,
 } from 'three/tsl';
 import {
+  BlendMode,
   type Camera,
   type Node,
+  NormalBlending,
   type Object3D,
   type PassNode,
   RenderPipeline,
@@ -66,8 +68,9 @@ function beginFrame(renderer: WebGPURenderer): void {
  * Draws the scene through the finishing the quality the table is drawn at asks for: the light of what
  * glows spilling round it, and at high quality the corners and creases shaded. What glows is the glow
  * given, written on an output of its own for every point of the scene, so a white card is never haloed
- * for being white, and for what lies flat alone, as it is the ground round a lamp that glows. A quality
- * that asks for neither draws the scene straight onto the canvas.
+ * for being white, and for what lies flat alone, as it is the ground round a lamp that glows. What is
+ * drawn through covers the glow of what lies behind it as far as it covers its colour, and no further. A
+ * quality that asks for neither draws the scene straight onto the canvas.
  */
 export class TablePost {
   private pipeline: RenderPipeline | null = null;
@@ -169,7 +172,7 @@ export class TablePost {
         output,
         glow: vec4(this.glow.mul(lyingShare(FACING_UP)), output.a),
         ...(plan.ambientOcclusion ? { normal: packNormalToRGB(normalView) } : {}),
-      })
+      }).setBlendMode('glow', new BlendMode(NormalBlending))
     );
     let colour: Node<'vec4'> = scenePass.getTextureNode('output');
     if (plan.ambientOcclusion) {
