@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { TURN_SE_SIGNAL, TURN_SE_TICK } from '@axe/core/audio/turn-chime';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
@@ -74,6 +75,19 @@ describe('TurnSoundEventHandlerService', () => {
     await turnOf(pieceOf('me', true));
 
     expect(played.mock.calls).toEqual([[TURN_SE_TICK], [TURN_SE_TICK], [TURN_SE_TICK]]);
+  });
+
+  it('stays quiet for a turn that goes by itself, on an adventure', async () => {
+    config.turnTickEnabled = true;
+    const goes = vi.spyOn(TestBed.inject(AdventureRunService), 'goesByItself').mockReturnValue(true);
+
+    await turnOf(pieceOf('me'));
+    await turnOf(pieceOf(''));
+    expect(played).not.toHaveBeenCalled();
+
+    goes.mockReturnValue(false);
+    await turnOf(pieceOf('me'));
+    expect(played).toHaveBeenCalledExactlyOnceWith(TURN_SE_SIGNAL);
   });
 
   it('plays no signal once the room turns it off', async () => {

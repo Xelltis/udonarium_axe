@@ -3,6 +3,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
 import { GameObject } from '@axe/core/sync/game-object';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { changeRunOptions, readMarks, readRunBands, type RunOptions } from '@axe/domain/adventure/run-records';
 import { actsByItself } from '@axe/domain/adventure/turn-hand';
@@ -10,6 +11,7 @@ import type { GameCharacter } from '@axe/domain/character/game-character';
 import { limitSubjectOf } from '@axe/domain/peer/limit-subject';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { mayEditBoard, mayHandle, type PlayReader } from '@axe/domain/peer/play-limits';
+import type { TurnState } from '@axe/domain/tabletop/turn-state';
 
 /** What keeps a seat from leading an adventure: a game master who is here to, or a board it may not change. */
 export const LEAD_BARS = ['master', 'board'] as const;
@@ -30,6 +32,7 @@ export interface HandOnTurns {
 export class AdventureRunService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly permission = inject(RolePermissionService);
+  private readonly store = inject(ObjectStore);
 
   /** The adventure the room is on, read again as it changes; null on none. */
   readonly run = computed(
@@ -61,6 +64,14 @@ export class AdventureRunService {
   /** Whether a fight of the adventure is going on. */
   readonly isFighting = computed(() => (this.run()?.fight ?? '') !== '');
 
+  /** The piece whose turn it is in a fight of the adventure, '' while it is nobody's; null with no fight on. */
+  readonly inTurn = computed<string | null>(() => {
+    if (!this.isFighting()) return null;
+    this.objectChange.collectionOf('TurnState')();
+    this.objectChange.versionOf('TurnState')();
+    return this.store.get<TurnState>('TurnState')?.currentIdentifier ?? '';
+  });
+
   /** Whether this seat leads a fight of the adventure that is going on. */
   readonly leadsFight = computed(() => this.isFighting() && this.barred() === null);
 
@@ -69,10 +80,21 @@ export class AdventureRunService {
    * anybody of one of the party. Null for a piece of no adventure, and for a seat that has no say.
    */
   handOn(piece: GameCharacter): HandOnTurns | null {
+    const turns = this.turnsOf(piece);
+    return turns?.isFoe && this.barred() !== null ? null : turns;
+  }
+
+  /** Whether the turns of a piece go by themselves, so that nobody need be told that one has come. */
+  goesByItself(piece: GameCharacter): boolean {
+    return this.turnsOf(piece)?.actsByItself ?? false;
+  }
+
+  /** How the turns of a piece on the adventure are played, or null for one of no adventure. */
+  private turnsOf(piece: GameCharacter): HandOnTurns | null {
     const run = this.run();
     if (!run || !piece.sceneKey) return null;
     const band = readRunBands(run.bands).find(({ pieces }) => pieces.includes(piece.sceneKey)) ?? null;
-    if (band ? this.barred() !== null : !readMarks(run.heroes).includes(piece.sceneKey)) return null;
+    if (!band && !readMarks(run.heroes).includes(piece.sceneKey)) return null;
     return { isFoe: band !== null, actsByItself: actsByItself({ piece, band }) };
   }
 

@@ -1,4 +1,5 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { TURN_SE_SIGNAL, TURN_SE_TICK } from '@axe/core/audio/turn-chime';
@@ -24,11 +25,13 @@ const JUST_BEGUN_MS = 30_000;
  * everyone else's, each as the room has them on.
  *
  * A piece of the master's side, or one nobody owns, is everyone's tick, the master's included.
- * Nothing is played while a recording is played back on this screen or the screen is an overlay
- * for streaming, and a turn is chimed once however often it is told.
+ * Nothing is played for a turn that goes by itself on an adventure, which nobody need be told of, nor while
+ * a recording is played back on this screen or the screen is an overlay for streaming. A turn is chimed once
+ * however often it is told.
  */
 @Injectable({ providedIn: 'root' })
 export class TurnSoundEventHandlerService {
+  private readonly adventure = inject(AdventureRunService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
@@ -49,7 +52,7 @@ export class TurnSoundEventHandlerService {
     if (isNetworkIsolated() || this.overlay.active()) return;
 
     const piece = this.objectStore.get<GameCharacter>(started.identifier);
-    if (!(piece instanceof GameCharacter)) return;
+    if (!(piece instanceof GameCharacter) || this.adventure.goesByItself(piece)) return;
     const config = Config.instance;
     const mine = !piece.isNpc && piece.owner.length > 0 && piece.owner === PeerCursor.myUserId;
     if (mine) {

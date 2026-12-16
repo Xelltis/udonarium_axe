@@ -9,6 +9,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('AdventureRunService', () => {
@@ -109,6 +110,21 @@ describe('AdventureRunService', () => {
     expect([adventure.isFighting(), adventure.leadsFight()]).toEqual([true, false]);
   });
 
+  it('tells whose turn it is while a fight goes on, and of nobody’s otherwise', () => {
+    const run = begun();
+    const turns = TurnState.instance;
+    turns.currentIdentifier = 'somebody';
+    expect(adventure.inTurn()).toBeNull();
+
+    run.fight = '{"order":[]}';
+    TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+    expect(adventure.inTurn()).toBe('somebody');
+
+    turns.currentIdentifier = '';
+    TestBed.inject(ObjectChangeService).notifyChanged(turns.identifier);
+    expect(adventure.inTurn()).toBe('');
+  });
+
   describe('who plays the turns of a piece', () => {
     let run: DungeonRun;
     let hero: GameCharacter;
@@ -148,6 +164,14 @@ describe('AdventureRunService', () => {
       expect(adventure.handOn(GameCharacter.create('guest', 1, ''))).toBeNull();
       run.destroy();
       expect(adventure.handOn(hero)).toBeNull();
+    });
+
+    it('is nobody where they go by themselves, which any seat may know', () => {
+      sitAs(PeerRole.Player, PeerRole.GameMaster);
+      expect([hero, foe].map((piece) => adventure.goesByItself(piece))).toEqual([false, true]);
+      [hero.autoPlay, foe.autoPlay] = ['1', '0'];
+      expect([hero, foe].map((piece) => adventure.goesByItself(piece))).toEqual([true, false]);
+      expect(adventure.goesByItself(GameCharacter.create('guest', 1, ''))).toBe(false);
     });
 
     it('is for a game master, and for a player only of the party where there is one', () => {
