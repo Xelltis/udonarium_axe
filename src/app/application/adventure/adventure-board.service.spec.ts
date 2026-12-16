@@ -7,6 +7,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GROUND, groundIs } from '@axe/domain/rules5e/battle-ground';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 
 describe('AdventureBoardService', () => {
@@ -72,6 +73,18 @@ describe('AdventureBoardService', () => {
     [near.fighter.at, far.fighter.at] = [far.fighter.at, near.fighter.at];
     expect([near, far].map(({ mark }) => boards.isKnown(board, mark))).toEqual([true, true]);
     expect(boards.isKnown(board, 'nobody')).toBe(false);
+  });
+
+  it('puts down one who walks under an arch on the floor, and not on top of it', async () => {
+    const floor = littleFloor(['a..G']);
+    const arch = Terrain.create('アーチ', 1, 1, 1.4, '', '');
+    arch.location = { name: 'table', x: 100, y: 0 };
+    arch.altitude = 1.1;
+    floor.table.appendChild(arch);
+    await boards.prepare(floor.run);
+    const foe = floor.piece('G');
+    boards.stand(boards.read(floor.run)!, foe, 2);
+    expect([foe.location.x, foe.posZ]).toEqual([100, 0]);
   });
 
   it('finds nothing dark on a table the room plays without darkness', async () => {

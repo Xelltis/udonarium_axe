@@ -348,6 +348,25 @@ describe('MoveRangeService', () => {
       expect(view.cells.get(cellIndexOf(view.grid, 8, 5))).toBe(true);
     });
 
+    it('is stopped by the walls about an arch it stands under, which are level with the top of it', () => {
+      blockOver(6, 4, 1, 2.5);
+      const arch = blockOver(5, 5, 1, 1);
+      arch.mode = TerrainViewState.FLOOR;
+      arch.altitude = 1.5;
+      blockOver(6, 5, 1, 2.5);
+      const reaches = (piece: GameCharacter) => {
+        service.show(piece);
+        const view = service.range()!;
+        return view.cells.get(cellIndexOf(view.grid, 6, 5));
+      };
+      const piece = pieceAt(5, 5, 2);
+
+      expect(reaches(piece)).toBe(false);
+      expect(service.cellsToStandOn(piece)!(cellIndexOf(service.range()!.grid, 6, 5))).toBe(false);
+      piece.posZ = 2.5 * GRID;
+      expect(reaches(piece)).toBe(true);
+    });
+
     it('is stopped by a wall that rises more than a cell over it', () => {
       blockOver(6, 4, 2, 1.5);
 

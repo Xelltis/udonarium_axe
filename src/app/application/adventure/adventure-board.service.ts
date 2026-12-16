@@ -13,7 +13,7 @@ import { canSee } from '@axe/domain/rules5e/conditions';
 import { asRulesEdition, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { cellCenterOf, cellColRow, type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GameTable } from '@axe/domain/tabletop/game-table';
-import { landingHeightAt } from '@axe/domain/tabletop/move/landing-height';
+import { walkedHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -119,14 +119,14 @@ export class AdventureBoardService {
     battle.ground = darkenGround(battle.ground, isDark, cells);
   }
 
-  /** Puts a piece down on a cell, on top of whatever stands there. */
+  /** Puts a piece walking down on a cell, on top of whatever stands there and under what hangs over it. */
   stand({ table, grid }: AdventureBoard, piece: GameCharacter, cell: number): void {
     const { col, row } = cellColRow(grid, cell);
     const x = col * grid.sizePx;
     const y = row * grid.sizePx;
     const half = (Math.max(1, piece.size) * grid.sizePx) / 2;
     piece.location = { ...piece.location, x, y };
-    piece.posZ = landingHeightAt(table.terrains, grid.sizePx, x + half, y + half, grid.type);
+    piece.posZ = walkedHeightAt(table.terrains, grid.sizePx, x + half, y + half, grid.type, piece.posZ);
   }
 
   /** The door on a cell, or null where there is none. */

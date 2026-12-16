@@ -28,7 +28,7 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, CellGrid, cellIndexAt, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
-import { landingHeightAt } from '@axe/domain/tabletop/move/landing-height';
+import { walkedHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { fineGridOf, isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
 import { moveModeTermsOf } from '@axe/domain/tabletop/move/move-mode';
 import { cellsFrom, stepsFor } from '@axe/domain/tabletop/move/move-steps';
@@ -452,7 +452,14 @@ export class MovePlanService {
     if (this.stepFrom?.before === before) return this.stepFrom.px;
     const corner = pieceCornerOn(plan.grid, character, table.gridSize, before);
     const half = pieceWidthPx(character, table.gridSize) / 2;
-    const px = landingHeightAt(table.terrains, table.gridSize, corner.x + half, corner.y + half, table.gridType);
+    const px = walkedHeightAt(
+      table.terrains,
+      table.gridSize,
+      corner.x + half,
+      corner.y + half,
+      table.gridType,
+      character.posZ
+    );
     this.stepFrom = { before, px };
     return px;
   }

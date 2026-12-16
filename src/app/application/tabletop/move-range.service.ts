@@ -12,7 +12,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { allianceOf, PartyAlliance } from '@axe/domain/party/party-alliance';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
-import { cellCount, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, cellCount, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { blockedByTerrain, terrainBlocksJump } from '@axe/domain/tabletop/move/blocked-cells';
@@ -20,8 +20,8 @@ import {
   groundHeightsOn,
   isLevelWith,
   isWalkableStep,
-  landingHeightAt,
   landingHeightsOn,
+  walkedHeightAt,
 } from '@axe/domain/tabletop/move/landing-height';
 import { moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { exactMoveCellsOf } from '@axe/domain/tabletop/move/move-cells';
@@ -185,22 +185,18 @@ export class MoveRangeService {
   }
 
   /**
-   * How high the ground a piece sets out from stands: that of its square, or on a grid keeping its
-   * pieces to the cells, that under the piece's own middle, which is not the square's.
+   * How high a piece stands where it sets out from: at the middle of its square, or on a grid keeping
+   * its pieces to the cells, under the piece's own middle, which is not the square's. What it stands
+   * under is not what it stands on.
    */
-  private standingHeightOf(
-    character: GameCharacter,
-    table: GameTable,
-    grid: CellGrid,
-    start: number,
-    heights: Float64Array
-  ): number {
-    if (isSquareGrid(grid) && grid.keepsToCells && start === pieceCellOf(grid, character, table.gridSize)) {
-      const half = pieceWidthPx(character, table.gridSize) / 2;
-      const { x, y } = character.location;
-      return landingHeightAt(table.terrains, table.gridSize, x + half, y + half, table.gridType);
-    }
-    return start < heights.length ? heights[start] : 0;
+  private standingHeightOf(character: GameCharacter, table: GameTable, grid: CellGrid, start: number): number {
+    const isOffMiddle =
+      isSquareGrid(grid) && grid.keepsToCells && start === pieceCellOf(grid, character, table.gridSize);
+    const half = pieceWidthPx(character, table.gridSize) / 2;
+    const { x, y } = isOffMiddle
+      ? { x: character.location.x + half, y: character.location.y + half }
+      : cellCenterOf(grid, start);
+    return walkedHeightAt(table.terrains, table.gridSize, x, y, table.gridType, character.posZ);
   }
 
   /**
@@ -221,6 +217,7 @@ export class MoveRangeService {
     const walled = blockedByTerrain(grid, table.terrains);
     let sheer: CellBits | null = null;
     let heights: Float64Array | null = null;
+    let standingPx: number | null = null;
     const start = pieceCellOf(grid, character, table.gridSize);
     const painted = moveBlockMapOn(table)?.read(grid) ?? null;
     const rules = this.roomRules.rulesFor(table);
@@ -235,8 +232,8 @@ export class MoveRangeService {
         if (sheer.get(cell)) return false;
         if (fromPx !== null) {
           heights ??= landingHeightsOn(grid, table.terrains);
-          const standingPx = fromPx ?? (start >= 0 && start < heights.length ? heights[start] : 0);
-          if (!isWalkableStep(heights[cell], standingPx, table.gridSize)) return false;
+          standingPx ??= start >= 0 ? this.standingHeightOf(character, table, grid, start) : 0;
+          if (!isWalkableStep(heights[cell], fromPx ?? standingPx, table.gridSize)) return false;
         }
       }
       if (painted?.get(cell)) return false;
@@ -564,7 +561,7 @@ export class MoveRangeService {
         leapt: paved ? paved.leapt.copy() : blockedByTerrain(grid, table.terrains, terrainBlocksJump),
       },
       heights,
-      standingPx: this.standingHeightOf(character, table, grid, start, heights),
+      standingPx: this.standingHeightOf(character, table, grid, start),
       groundHeights: this.groundHeightsFor(grid),
       standing,
       inTheWay: this.inTheWayOf(character, standing),

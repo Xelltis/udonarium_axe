@@ -11,6 +11,7 @@ import {
   landingHeightAt,
   landingHeightsOn,
   landingLeanAt,
+  walkedHeightAt,
 } from '@axe/domain/tabletop/move/landing-height';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 
@@ -77,6 +78,43 @@ function diamond(): Terrain {
   terrain.rotate = 45;
   return terrain;
 }
+
+describe('walkedHeightAt', () => {
+  const SIZE = 50;
+  const walked = (terrains: Terrain[], fromPx: number) =>
+    walkedHeightAt(terrains, SIZE, SIZE, SIZE, GridType.SQUARE, fromPx);
+  const bridge = () => block({ x: 0, y: 0, h: 0.5, altitude: 2, identifier: 'bridge' });
+
+  it('is the floor under what hangs overhead', () => {
+    expect(walked([bridge()], 0)).toBe(0);
+  });
+
+  it('is the top of a bridge for one who is up there, or comes to it by steps', () => {
+    const over = bridge();
+    expect(walked([over], 125)).toBe(125);
+    expect(walked([over], 75)).toBe(125);
+    expect(walked([over], 300)).toBe(125);
+    expect(walked([over], 70)).toBe(0);
+  });
+
+  it('is the top of what stands on the floor, however high', () => {
+    expect(walked([block({ x: 0, y: 0, h: 3 })], 0)).toBe(150);
+  });
+
+  it('is the top of what stands under the bridge, as long as there is room over it', () => {
+    const over = bridge();
+    const under = (h: number) => block({ x: 0, y: 0, h, identifier: `under_${h}` });
+    expect(walked([over, under(0.5)], 0)).toBe(25);
+    expect(walked([over, under(1)], 0)).toBe(50);
+    expect(walked([over, under(1.5)], 0)).toBe(125);
+    over.altitude = 3;
+    expect(walked([over, under(1.75)], 0)).toBe(87.5);
+  });
+
+  it('is got up onto where there is no room to walk under it', () => {
+    expect(walked([block({ x: 0, y: 0, h: 1, altitude: 0.9 })], 0)).toBe(95);
+  });
+});
 
 describe('landingHeightsOn', () => {
   const grid = cellGridOf(6, 6, 50, GridType.SQUARE);
