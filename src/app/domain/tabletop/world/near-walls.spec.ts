@@ -3,7 +3,7 @@ import { GridType } from '@axe/domain/tabletop/grid-type';
 import { nearWallsOf, towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
 
 describe('nearWallsOf()', () => {
-  /** A board drawn as rows of cells: `#` wall, `+` a gap in it, anything else open ground. */
+  /** A board drawn as rows of cells: `#` wall, `+` a gap in it, `o` a post, anything else open ground. */
   function board(rows: readonly string[], type: GridType = GridType.SQUARE) {
     const grid = cellGridOf(rows[0].length, rows.length, 50, type);
     const cells = (mark: string) =>
@@ -16,6 +16,7 @@ describe('nearWallsOf()', () => {
           grid,
           cells('#'),
           cells('+'),
+          cells('o'),
           standing.map(([x, y]) => cellIndexOf(grid, x, y)),
           towardEyeOf(rotateDeg)
         ),
@@ -51,6 +52,24 @@ describe('nearWallsOf()', () => {
       '5,3',
       '6,3',
     ]);
+  });
+
+  it('leaves the posts of a hall standing but for one right in front of a piece, a few cells off at the most', () => {
+    const hall = board([
+      '#########',
+      ...Array<string>(3).fill('#.......#'),
+      '#...o...#',
+      ...Array<string>(3).fill('#.......#'),
+    ]);
+    const posts = (standing: [number, number][], rotateDeg: number) =>
+      hall.low(standing, rotateDeg).filter((cell) => cell === '4,4');
+
+    expect(posts([[4, 2]], 0)).toEqual(['4,4']);
+    expect(posts([[4, 2]], 45)).toEqual([]);
+    expect(posts([[3, 3]], 45)).toEqual(['4,4']);
+    expect(posts([[4, 5]], 0)).toEqual([]);
+    expect(posts([[5, 3]], 0)).toEqual([]);
+    expect(posts([[1, 1]], 45)).toEqual([]);
   });
 
   it('lowers none where nobody stands', () => {

@@ -97,8 +97,12 @@ export class JoinedWallsService {
     if (!toward || !joined) return null;
     const walls = new Set<number>();
     const gaps = new Set<number>();
-    for (const block of joined.blocks) for (const cell of block.cells) (block.gap ? gaps : walls).add(cell);
-    return { grid: joined.grid, cells: nearWallsOf(joined.grid, walls, gaps, this.standingCells(), toward) };
+    const posts = new Set<number>();
+    for (const block of joined.blocks) {
+      const kind = block.gap ? gaps : block.look === 'pier' ? posts : walls;
+      for (const cell of block.cells) kind.add(cell);
+    }
+    return { grid: joined.grid, cells: nearWallsOf(joined.grid, walls, gaps, posts, this.standingCells(), toward) };
   });
 
   /** The blocks any cell of which is drawn low now, each by which of its cells are: never a door, which stands to be opened. */
