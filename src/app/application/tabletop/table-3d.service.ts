@@ -272,15 +272,17 @@ export class Table3dService {
   /**
    * The scene of the table in view: its board and blocks, and the pieces on it. A piece being moved
    * builds the pieces again and leaves the blocks as they were. For an eye standing among the pieces,
-   * the piece it looks out of is left out and the ceilings over it put in.
+   * the piece it looks out of is left out and the ceilings over it put in. A light hung on a wall goes
+   * with the wall where it is drawn low.
    */
   readonly world = computed<TableWorld>(
     () => {
       const faces = this.faces();
       const faint = this.faintFaces();
       const eye = this.eyes.scene();
+      const gone = this.joinedWalls.goneLights();
       const seen = <T extends { readonly owner: string }>(parts: readonly T[]) =>
-        eye ? parts.filter((part) => part.owner !== eye.without) : parts;
+        eye || gone.size > 0 ? parts.filter(({ owner }) => owner !== eye?.without && !gone.has(owner)) : parts;
       const ceilings = [...(eye?.ceilings ?? []), ...this.eyes.overhead()];
       return {
         ...faces,

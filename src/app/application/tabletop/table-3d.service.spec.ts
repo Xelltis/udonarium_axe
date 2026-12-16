@@ -5,6 +5,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.service';
 import { LightSlotsService } from '@axe/application/tabletop/light-slots.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { TABLE_3D_ENGINES, TABLE_GRAPHICS, Table3dService } from '@axe/application/tabletop/table-3d.service';
@@ -925,6 +926,16 @@ describe('Table3dService', () => {
       wall.destroy();
       table.destroy();
     }
+  });
+
+  it('draws no light that went with the wall it hangs on, as the wall is drawn low', () => {
+    const scene = service();
+    const sprite = (owner: string) => ({ id: `${owner}#mark`, owner }) as TableWorldSprite;
+    vi.spyOn(TestBed.inject(TablePiecesService), 'sprites').mockReturnValue([sprite('lamp'), sprite('hero')]);
+    vi.spyOn(TestBed.inject(JoinedWallsService), 'goneLights').mockReturnValue(new Set(['lamp']));
+
+    expect(scene.world().sprites.map(({ owner }) => owner)).toEqual(['hero']);
+    vi.restoreAllMocks();
   });
 
   it('draws a block the master put out of sight faint where it stood, as the block it was', async () => {

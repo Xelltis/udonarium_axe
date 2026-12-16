@@ -814,6 +814,23 @@ describe('TablePickService', () => {
     expect(service.pickAt(onGround.x, onGround.y)?.target.id).toBe('range-1');
   });
 
+  it('lands on no light that went with the wall it hangs on, and on it again as the wall stands', () => {
+    const frame = surfaceFrame('floor', { widthPx: table.width * GRID, depthPx: table.height * GRID, wallHeightPx: 0 });
+    const lying = lyingPicture({ id: 'lamp-1', kind: 'light-source', frame, x: 5 * GRID, y: 5 * GRID }, 0.25, {
+      url: 'blob:lamp',
+      widthPx: 2 * GRID,
+      heightPx: 2 * GRID,
+    });
+    vi.spyOn(TestBed.inject(TablePiecesService), 'sprites').mockReturnValue([lying]);
+    const gone = vi.spyOn(TestBed.inject(JoinedWallsService), 'goneLights').mockReturnValue(new Set(['lamp-1']));
+    const at = onPage(5, 5, 0.25);
+
+    expect(service.pickAt(at.x, at.y)).toBeNull();
+
+    gone.mockReturnValue(new Set());
+    expect(service.pickAt(at.x, at.y)?.target.id).toBe('lamp-1');
+  });
+
   it('passes a press through the clear parts of a character’s picture, and lands on it where it is drawn', async () => {
     const character = await standHero();
     const { solid, clear } = heroHalves();

@@ -3,6 +3,7 @@ import {
   cellCenterOf,
   cellColRow,
   type CellGrid,
+  cellIndexAt,
   cellIndexOf,
   type CellPoint,
 } from '@axe/domain/tabletop/fog/cell-grid';
@@ -20,6 +21,25 @@ export const LOW_WALL_CELLS = 0.34;
 /** Whether a wall of a height, in cells, hides enough of the ground behind it to be drawn low. */
 export function hidesWhatIsBehind(heightCells: number): boolean {
   return heightCells > 1;
+}
+
+/** How near a wall the middle of a thing hung on it lies, in cells, and how many ways round it the wall is looked for. */
+const HUNG_WITHIN = 0.2;
+const HUNG_WAYS = 12;
+
+/**
+ * The cells a thing held up over the board may hang on a wall of: the one its middle lies over, and
+ * those it all but touches. A lamp put up on a wall stands in the room, pushed back to the stone.
+ */
+export function cellsHungOn(grid: CellGrid, middle: CellPoint): number[] {
+  const cells = new Set([cellIndexAt(grid, middle.x, middle.y)]);
+  for (let way = 0; way < HUNG_WAYS; way++) {
+    const turn = (way / HUNG_WAYS) * 2 * Math.PI;
+    const reach = HUNG_WITHIN * grid.sizePx;
+    cells.add(cellIndexAt(grid, middle.x + Math.cos(turn) * reach, middle.y + Math.sin(turn) * reach));
+  }
+  cells.delete(-1);
+  return [...cells];
 }
 
 /** How squarely a wall has to stand towards the eye from the ground beside it to hide that ground, from 0 to 1. */
@@ -48,7 +68,9 @@ const POST_HIDES_ASIDE = 0.55;
  * stands right in front of a piece, a few cells towards the eye from it.
  *
  * The ground is followed from each piece's cell across the sides of the cells, as far as the walls and
- * the gaps, so that the walls of a room nobody is in, and of one beyond an arch, stand.
+ * the gaps, so that the walls of a room nobody is in, and of one beyond an arch, stand. It is followed
+ * over no ground the seat is not shown: a wall still under the fog is not among those given, and through
+ * the hole it leaves the ground would be followed out of the room and round the outside of the others.
  */
 export function nearWallsOf(
   grid: CellGrid,
@@ -56,7 +78,8 @@ export function nearWallsOf(
   gaps: ReadonlySet<number>,
   posts: ReadonlySet<number>,
   standing: readonly number[],
-  towardEye: CellPoint
+  towardEye: CellPoint,
+  isShown: (index: number) => boolean = () => true
 ): ReadonlySet<number> {
   const hex = isHexGrid(grid.type);
   const flatTop = isFlatTopGrid(grid.type);
@@ -76,7 +99,7 @@ export function nearWallsOf(
     waiting.push(index);
   };
   for (const index of standing) (gaps.has(index) ? besides(index) : [index]).forEach(reach);
-  while (waiting.length > 0) besides(waiting.pop()!).forEach(reach);
+  while (waiting.length > 0) besides(waiting.pop()!).filter(isShown).forEach(reach);
 
   const towards = (from: number) => {
     const at = cellCenterOf(grid, from);

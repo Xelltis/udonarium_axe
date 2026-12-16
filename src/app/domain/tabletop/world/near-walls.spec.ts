@@ -1,6 +1,6 @@
-import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/grid-type';
-import { nearWallsOf, towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
+import { cellsHungOn, nearWallsOf, towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
 
 describe('nearWallsOf()', () => {
   /** A board drawn as rows of cells: `#` wall, `+` a gap in it, `o` a post, anything else open ground. */
@@ -72,6 +72,20 @@ describe('nearWallsOf()', () => {
     expect(posts([[1, 1]], 45)).toEqual([]);
   });
 
+  it('follows no ground that is not shown, out through a wall that is not told of yet', () => {
+    const grid = cellGridOf(8, 5, 50, GridType.SQUARE);
+    const at = (x: number, y: number) => cellIndexOf(grid, x, y);
+    const walls = new Set([at(1, 2), at(2, 2), at(3, 2), at(6, 0), at(6, 1), at(6, 2)]);
+    const none = new Set<number>();
+    const room = new Set([at(1, 1), at(2, 1), at(3, 1)]);
+    const lowTowards = (rotateDeg: number, isShown?: (index: number) => boolean) =>
+      nearWallsOf(grid, walls, none, none, [at(2, 1)], towardEyeOf(rotateDeg), isShown);
+
+    expect(lowTowards(90).has(at(6, 1))).toBe(true);
+    expect(lowTowards(90, (index) => room.has(index)).size).toBe(0);
+    expect(lowTowards(0, (index) => room.has(index))).toEqual(new Set([at(1, 2), at(2, 2), at(3, 2)]));
+  });
+
   it('lowers none where nobody stands', () => {
     expect(board(ROOMS).low([], 45)).toEqual([]);
   });
@@ -83,6 +97,27 @@ describe('nearWallsOf()', () => {
       expect(lowered).toEqual(expect.arrayContaining(['1,4', '2,4', '3,4']));
       expect(lowered.some((cell) => cell.endsWith(',0'))).toBe(false);
     }
+  });
+});
+
+describe('cellsHungOn()', () => {
+  it('takes in the cell a thing lies over and the one it is pushed up against, and no other', () => {
+    const grid = cellGridOf(10, 10, 50, GridType.SQUARE);
+
+    expect(cellsHungOn(grid, { x: 225, y: 225 })).toEqual([44]);
+    expect(cellsHungOn(grid, { x: 245, y: 225 }).sort()).toEqual([44, 45]);
+    expect(cellsHungOn(grid, { x: 225, y: 205 }).sort()).toEqual([34, 44]);
+  });
+
+  it('does so on hexes', () => {
+    const grid = cellGridOf(10, 10, 50, GridType.HEX_VERTICAL);
+    const middle = cellCenterOf(grid, 44);
+    const beside = cellCenterOf(grid, 45);
+
+    expect(cellsHungOn(grid, middle)).toEqual([44]);
+    expect(
+      cellsHungOn(grid, { x: middle.x + (beside.x - middle.x) * 0.4, y: middle.y + (beside.y - middle.y) * 0.4 })
+    ).toContain(45);
   });
 });
 

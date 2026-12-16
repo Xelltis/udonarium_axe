@@ -131,6 +131,7 @@ export class TablePickService {
     coins: readonly TableWorldCoin[];
     camera: number;
     ground: GroundSurface;
+    gone: ReadonlySet<string>;
     targets: readonly PickTarget[];
   } | null = null;
 
@@ -552,7 +553,8 @@ export class TablePickService {
    * The targets of the pieces drawn on the table in view, as the canvas lays them out for this
    * seat: a piece drawn from sprites is made of a flat shape for each, a sprite turned to the eye
    * picked where it is turned to now, a sprite following the raised ground over the ground, and a coin
-   * is a disc on the face it lies on. Of two pieces lying flat the same distance off, as cards one on
+   * is a disc on the face it lies on. A light that went with the wall it hangs on is not there to be
+   * pressed. Of two pieces lying flat the same distance off, as cards one on
    * another, the one the canvas draws over the other is in front.
    */
   pieceTargets(): readonly PickTarget[] {
@@ -561,19 +563,22 @@ export class TablePickService {
       const coins = this.pieces.coins();
       const camera = this.camera.version();
       const ground = this.ground.surface();
+      const gone = this.injector.get(JoinedWallsService).goneLights();
       const made = this.pieceTargetsMade;
       if (
         made &&
         made.sprites === sprites &&
         made.coins === coins &&
         made.camera === camera &&
-        made.ground === ground
+        made.ground === ground &&
+        made.gone === gone
       ) {
         return made.targets;
       }
-      const targets = this.partTargets(sprites, coins, ground);
+      const drawn = gone.size > 0 ? sprites.filter(({ owner }) => !gone.has(owner)) : sprites;
+      const targets = this.partTargets(drawn, coins, ground);
       if (!targets) return [];
-      this.pieceTargetsMade = { sprites, coins, camera, ground, targets };
+      this.pieceTargetsMade = { sprites, coins, camera, ground, gone, targets };
       return targets;
     });
   }

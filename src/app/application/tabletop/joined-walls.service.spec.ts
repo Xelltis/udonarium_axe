@@ -4,11 +4,13 @@ import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.servi
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DEFAULT_TABLE_CAMERA_VIEW, pageOfTablePoint } from '@axe/domain/tabletop/camera/table-camera';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -96,6 +98,19 @@ describe('JoinedWallsService', () => {
     }
   );
 
+  it('lowers the walls round no more ground than this seat is shown', () => {
+    const { east, south } = room();
+    const vision = TestBed.inject(VisionService);
+    vi.spyOn(vision, 'isCellShown').mockImplementation((_grid, index) => Math.floor(index / 20) < 7);
+
+    expect([...east, ...south].map(({ identifier }) => walls.lowered().has(identifier))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
   it('lowers no wall too low to hide anything, nor any in a view no wall is lowered in', () => {
     const { east } = room();
     east[0].height = 1;
@@ -105,6 +120,50 @@ describe('JoinedWallsService', () => {
 
     camera.showView({ ...ASLANT, orthographic: false });
     expect(walls.lowered().size).toBe(0);
+  });
+
+  describe('lights', () => {
+    /** A light in a cell, pushed off the middle of it, held up so many cells. */
+    function light(x: number, y: number, altitude: number): LightSource {
+      const made = LightSource.create('灯');
+      made.location = { name: 'table', x: x * CELL, y: y * CELL };
+      made.altitude = altitude;
+      table.appendChild(made);
+      return made;
+    }
+
+    it('go with the wall they hang on as it is drawn low, and stay where the wall stands or they hang on none', () => {
+      room();
+      const [onEast, onSouth, onNorth] = [light(8.4, 6, 1), light(6, 8.4, 1), light(7, 5.6, 1)];
+      const [onFloor, overFloor, onTop] = [light(8.4, 8, 0), light(7, 7, 1), light(9, 8, 2)];
+      const gone = walls.goneLights();
+
+      expect([onEast, onSouth, onTop].map(({ identifier }) => gone.has(identifier))).toEqual([true, true, true]);
+      expect([onNorth, onFloor, overFloor].map(({ identifier }) => gone.has(identifier))).toEqual([
+        false,
+        false,
+        false,
+      ]);
+
+      camera.showView({ ...ASLANT, rotateZ: 225 });
+      expect([onEast, onSouth, onTop].map(({ identifier }) => walls.goneLights().has(identifier))).toEqual([
+        false,
+        false,
+        false,
+      ]);
+      expect(walls.goneLights().has(onNorth.identifier)).toBe(true);
+    });
+
+    it('are the same answer while none comes or goes, for what is drawn from it to be left alone', () => {
+      const { piece } = room();
+      light(8.4, 6, 1);
+      const before = walls.goneLights();
+      piece.location = { name: 'table', x: 6 * CELL, y: 7 * CELL };
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+
+      expect(before.size).toBe(1);
+      expect(walls.goneLights()).toBe(before);
+    });
   });
 
   it('hangs the leaves of a door on the side of it a table is first looked at from, and on the other for one that opens the other way', () => {

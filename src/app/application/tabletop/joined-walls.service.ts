@@ -6,8 +6,10 @@ import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { sameSet } from '@axe/core/util/same-set';
 import { type CellGrid, cellGridOf, cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { LightSource } from '@axe/domain/tabletop/light-source';
 import type { Doorway } from '@axe/domain/tabletop/pick/doorway-pick';
 import type { LoweredBlock } from '@axe/domain/tabletop/pick/lowered-pick';
 import { type PieceModel, pieceModelOf } from '@axe/domain/tabletop/piece-model';
@@ -16,7 +18,14 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { blockFootprintOf } from '@axe/domain/tabletop/terrain-footprint';
 import { standsAlone, type WallGap, wallLookOf } from '@axe/domain/tabletop/wall-look';
-import { hidesWhatIsBehind, type LowWalls, nearWallsOf, towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
+import {
+  cellsHungOn,
+  hidesWhatIsBehind,
+  LOW_WALL_CELLS,
+  type LowWalls,
+  nearWallsOf,
+  towardEyeOf,
+} from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModelGap } from '@axe/domain/tabletop/world/table-models';
 import type { JoinableBlock } from '@axe/domain/tabletop/world/wall-joins';
 
@@ -102,7 +111,9 @@ export class JoinedWallsService {
       const kind = block.gap ? gaps : standsAlone(block.look) ? posts : walls;
       for (const cell of block.cells) kind.add(cell);
     }
-    return { grid: joined.grid, cells: nearWallsOf(joined.grid, walls, gaps, posts, this.standingCells(), toward) };
+    const { grid } = joined;
+    const isShown = (cell: number) => this.vision.isCellShown(grid, cell);
+    return { grid, cells: nearWallsOf(grid, walls, gaps, posts, this.standingCells(), toward, isShown) };
   });
 
   /** The blocks any cell of which is drawn low now, each by which of its cells are: never a door, which stands to be opened. */
@@ -124,6 +135,35 @@ export class JoinedWallsService {
       });
     }
     return lowered;
+  });
+
+  /**
+   * The lights hung on the part of a wall that is not drawn now, as the wall is drawn low: they go with
+   * it, for they would hang in the air over what is left of it. They light the board all the same.
+   */
+  readonly goneLights = computed<ReadonlySet<string>>(
+    () => {
+      const low = new Set([...this.lowered().values()].flatMap((block) => [...block.low]));
+      const gone = new Set<string>();
+      if (low.size < 1) return gone;
+      for (const { owner, cells } of this.hungLights()) if (cells.some((cell) => low.has(cell))) gone.add(owner);
+      return gone;
+    },
+    { equal: sameSet }
+  );
+
+  /** The lights held up over where a wall drawn low ends, each with the cells of the walls it may hang on. */
+  private readonly hungLights = computed<readonly { owner: string; cells: readonly number[] }[]>(() => {
+    const grid = this.joined()?.grid;
+    if (!grid) return [];
+    this.objectChange.collectionOf(LightSource.aliasName)();
+    const half = grid.sizePx / 2;
+    return this.tabletop.lightSources.flatMap((light) => {
+      this.objectChange.versionOf(light.identifier)();
+      if (surfaceOf(light) !== 'floor' || light.altitude + light.posZ / grid.sizePx < LOW_WALL_CELLS) return [];
+      const { x, y } = light.location;
+      return [{ owner: light.identifier, cells: cellsHungOn(grid, { x: x + half, y: y + half }) }];
+    });
   });
 
   /** The doors drawn as whole doorways out of the kit the walls round them are, each with where it stands and what is hung in it. */
