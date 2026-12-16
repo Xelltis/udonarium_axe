@@ -36,6 +36,7 @@ Comment: 本プロジェクトで作成した素材です。作り方は次の�
  images/stamps/*/*.webpはAdobe Fireflyによる生成で、背景を抜いて白い縁を付けたもの。
  images/battle/*.webpはAdobe Fireflyによる生成で、WebPにしたもの。
  images/battle/thumb/*.webpはその縮小版。
+ images/adventure/*.webpは、本アプリのダンジョン探索で作った卓を写したもの。
 
 Files: images/dice/*
  sounds/alarm/*

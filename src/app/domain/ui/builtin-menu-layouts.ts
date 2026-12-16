@@ -63,6 +63,7 @@ const FAB: MenuLayout = {
       'releaseOwnership',
       'myDice',
       'minigames',
+      'dungeonRun',
     ]),
     group('media', 'movie', 'app.fab.media', [
       'images',
@@ -209,6 +210,7 @@ const GM_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
     'tableSetting',
     'mapEditor',
     'dungeonGenerator',
+    'dungeonRun',
     'groundBrush',
     'images',
     'models',

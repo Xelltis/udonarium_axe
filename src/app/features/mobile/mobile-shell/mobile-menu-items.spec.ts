@@ -133,6 +133,6 @@ describe('what the small screen’s menu always offered', () => {
   it('is listed once each, the guide to the features first', () => {
     expect(new Set(MOBILE_KEPT_COMMANDS).size).toBe(MOBILE_KEPT_COMMANDS.length);
     expect(MOBILE_KEPT_COMMANDS[0]).toBe('featureGuide');
-    expect(MOBILE_KEPT_COMMANDS).toHaveLength(29);
+    expect(MOBILE_KEPT_COMMANDS).toHaveLength(30);
   });
 });

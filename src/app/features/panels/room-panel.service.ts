@@ -890,6 +890,14 @@ export class RoomPanelService {
             ),
           option: { width: 460, height: 660, minWidth: 400, minHeight: 520 },
         };
+      case 'dungeonRun':
+        return {
+          load: () =>
+            import('@axe/features/dungeon-run/dungeon-run-panel/dungeon-run-panel.component').then(
+              (m) => m.DungeonRunPanelComponent
+            ),
+          option: { width: 460, height: 780, minWidth: 340, minHeight: 420, single: 'dungeon-run' },
+        };
       case 'roomSnapshot':
         return {
           load: () =>

@@ -1,0 +1,20 @@
+<span class="text-ui-muted text-xs font-semibold" [id]="labelId">{{ labelKey() | transloco }}</span>
+<div class="flex gap-1.5" role="group" [attr.aria-labelledby]="labelId">
+  @for (option of options(); track option.value) {
+    <button
+      class="rounded-ui-sm m-0 min-w-0 flex-1 cursor-pointer border border-solid p-1.5 text-[13px] leading-tight transition-[background,color] disabled:cursor-not-allowed disabled:opacity-50"
+      type="button"
+      [class]="
+        value() === option.value
+          ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+          : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+      "
+      [attr.aria-pressed]="value() === option.value"
+      [attr.data-testid]="testIdPrefix() + '-' + option.value"
+      [disabled]="disabled()"
+      (click)="choose(option.value)"
+    >
+      {{ option.labelKey ? (option.labelKey | transloco) : option.label }}
+    </button>
+  }
+</div>

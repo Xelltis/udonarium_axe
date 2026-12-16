@@ -1,13 +1,18 @@
 import { computed, DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
 import { heroesOf } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
-import { AdventureFightService, FIGHT_TOLD_MS } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
+import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
+import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
@@ -16,10 +21,14 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 /** How long after something changes the board is looked over for who has noticed whom, with all that changes meanwhile. */
 export const LOOK_MS = 150;
+
+/** How much of a floor is in sight about the party as a seat comes to it, in cells across the screen's shorter side. */
+const PARTY_CELLS = 18;
 
 /** What of the room changing has the board looked over. */
 const LOOKED_FOR = [GameCharacter.aliasName, Terrain.aliasName, PeerCursor.aliasName, DungeonRun.aliasName];
@@ -40,20 +49,19 @@ export class AdventureDeskService {
   private readonly turns = inject(TurnOrderService);
   private readonly warden = inject(MoveWardenService);
   private readonly vision = inject(VisionService);
+  private readonly tabletop = inject(TabletopService);
+  private readonly viewMode = inject(ViewModePreferenceService);
+  private readonly focus = inject(TableFocusService);
 
+  private readonly run = inject(AdventureRunService).run;
+  private readonly call = inject(FightCallService);
+
+  /** The adventure this seat last saw, and whether a fight was going on in it. */
+  private seen: { run: string; fights: boolean } | null = null;
+  /** The floor this seat's view was last brought to the party on. */
+  private shownFloor = '';
   private lookTimer: ReturnType<typeof setTimeout> | null = null;
   private openingTimer: ReturnType<typeof setTimeout> | null = null;
-
-  /** The adventure the room is on, read again as it changes; null on none. */
-  readonly run = computed(
-    () => {
-      this.objectChange.collectionOf(DungeonRun.aliasName)();
-      const run = DungeonRun.current();
-      if (run) this.objectChange.versionOf(run.identifier)();
-      return run;
-    },
-    { equal: () => false }
-  );
 
   /** The party this seat's master goes about with, or null where the seat is none's or sees everything. */
   private readonly goesWith = computed(() => {
@@ -72,6 +80,12 @@ export class AdventureDeskService {
       untracked(() => this.vision.exploresWith.set(party));
     });
     effect(() => {
+      const run = this.run();
+      this.objectChange.collectionOf(GameCharacter.aliasName)();
+      const isInView = run !== null && run.table?.identifier === this.tabletop.tableInView();
+      untracked(() => this.show(isInView ? run : null));
+    });
+    effect(() => {
       if (this.seat.runs()) untracked(() => this.stir());
     });
     this.objectChange.objectChanged$.subscribe((event) => {
@@ -81,16 +95,41 @@ export class AdventureDeskService {
       for (const timer of [this.lookTimer, this.openingTimer]) if (timer !== null) clearTimeout(timer);
       this.follow(null);
       this.vision.exploresWith.set(null);
+      this.viewMode.suggest(null);
     });
+  }
+
+  /**
+   * Shows a seat the floor in view: corner on and without perspective, for a reader who has never chosen a
+   * way of looking, and the party in the middle of it as the seat first comes to it.
+   */
+  private show(run: DungeonRun | null): void {
+    this.viewMode.suggest(run ? 'isometric' : null);
+    const floor = run ? `${run.identifier} ${run.floor}` : this.shownFloor;
+    if (!run || floor === this.shownFloor) return;
+    const named = piecesByKey(this.store.getObjects<GameCharacter>(GameCharacter));
+    const party = readMarks(run.heroes).flatMap((mark) => named.get(mark) ?? []);
+    if (party.length < 1) return;
+    this.shownFloor = floor;
+    this.focus.focusAround(party, PARTY_CELLS);
   }
 
   private follow(run: DungeonRun | null): void {
     this.warden.current = run ? this.lookout : null;
+    this.watchFor(run);
     if (!run) return;
     void this.boards
       .prepare(run)
       .then(() => this.stir())
       .catch((error: unknown) => Logger.warn('[Adventure] the rules could not be read', error));
+  }
+
+  /** Tells this seat of a fight it saw begin, and not of one that was going on as it came. */
+  private watchFor(run: DungeonRun | null): void {
+    const fights = run !== null && readRunFight(run.fight) !== null;
+    if (run && fights && this.seen?.run === run.identifier && !this.seen.fights) this.call.call();
+    this.seen = run && { run: run.identifier, fights };
+    this.call.expect(run !== null);
   }
 
   /** Has the board looked over in a moment, unless it is about to be. */

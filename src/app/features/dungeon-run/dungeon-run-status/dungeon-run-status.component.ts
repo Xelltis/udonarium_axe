@@ -1,0 +1,110 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import {
+  readMarks,
+  readRunFight,
+  readRunGrade,
+  readRunOptions,
+  RUN_PACES,
+  type RunOptions,
+} from '@axe/domain/adventure/run-records';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { asRulesEdition } from '@axe/domain/rules5e/rules-data';
+import { piecesByKey } from '@axe/domain/scene/scene-cast';
+import { RunChoiceComponent } from '@axe/features/dungeon-run/run-choice/run-choice.component';
+import { RunSwitchesComponent } from '@axe/features/dungeon-run/run-switches/run-switches.component';
+import { TranslocoModule } from '@jsverse/transloco';
+
+/** One of the party, as far as the panel tells of them. */
+interface HeroStanding {
+  readonly mark: string;
+  readonly name: string;
+  readonly picture: string;
+  readonly hp: number;
+  readonly most: number;
+}
+
+/**
+ * The adventure the room is on: how deep it is, how the party stands, and, for the one who leads it,
+ * what may be changed as it goes and the way out of it.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'dungeon-run-status',
+  templateUrl: './dungeon-run-status.component.html',
+  imports: [TranslocoModule, RunChoiceComponent, RunSwitchesComponent],
+})
+export class DungeonRunStatusComponent {
+  private readonly adventure = inject(AdventureRunService);
+  private readonly begins = inject(AdventureBeginService);
+  private readonly objectChange = inject(ObjectChangeService);
+  private readonly store = inject(ObjectStore);
+  private readonly confirm = inject(ConfirmService);
+  private readonly permission = inject(RolePermissionService);
+  private readonly t = inject(TRANSLATE_FN);
+
+  protected readonly run = this.adventure.run;
+  protected readonly leads = computed(() => this.adventure.barred() === null);
+  protected readonly isMaster = computed(() => this.permission.isGameMaster());
+  protected readonly paces = RUN_PACES.map((value) => ({ value, labelKey: `feature.dungeonRun.pace.${value}` }));
+
+  protected readonly options = computed(() => readRunOptions(this.run()?.options));
+  protected readonly grade = computed(() => readRunGrade(this.run()?.grade));
+  protected readonly edition = computed(() => asRulesEdition(this.run()?.edition));
+  protected readonly isPaused = computed(() => this.run()?.isPaused ?? false);
+  protected readonly state = computed(() => {
+    if (this.isPaused()) return 'paused';
+    return readRunFight(this.run()?.fight) ? 'fighting' : 'exploring';
+  });
+
+  protected readonly heroes = computed((): HeroStanding[] => {
+    const run = this.run();
+    if (!run) return [];
+    this.objectChange.collectionOf(GameCharacter.aliasName)();
+    const named = piecesByKey(this.store.getObjects<GameCharacter>(GameCharacter));
+    return readMarks(run.heroes).flatMap((mark) => {
+      const piece = named.get(mark);
+      if (!piece) return [];
+      this.objectChange.versionOf(piece.identifier)();
+      const hp = rulesFieldOf(piece, 'hp');
+      return [
+        {
+          mark,
+          name: piece.name,
+          picture: piece.imageFile?.url ?? '',
+          hp: Math.max(0, Number(hp?.currentValue) || 0),
+          most: Math.max(1, Number(hp?.value) || 1),
+        },
+      ];
+    });
+  });
+
+  protected change(options: Partial<RunOptions>): void {
+    const run = this.run();
+    if (run) this.adventure.change(run, options);
+  }
+
+  protected pause(): void {
+    const run = this.run();
+    if (run) this.adventure.pause(run, !run.isPaused);
+  }
+
+  protected async end(): Promise<void> {
+    const run = this.run();
+    if (!run || !this.leads()) return;
+    const isSure = await this.confirm.ask({
+      title: this.t('feature.dungeonRun.status.end'),
+      message: this.t(`feature.dungeonRun.status.${this.options().keepsFloors ? 'endAskKept' : 'endAsk'}`),
+      okLabel: this.t('feature.dungeonRun.status.end'),
+      danger: true,
+    });
+    if (isSure && this.leads() && this.run() === run) this.begins.end(run);
+  }
+}

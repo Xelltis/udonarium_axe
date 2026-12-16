@@ -13,9 +13,6 @@ import { isUp } from '@axe/domain/rules5e/battle';
 import { type InitiativeRoll, orderOf, rollInitiative } from '@axe/domain/rules5e/initiative';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 
-/** How long the start of a fight is told of over the table, before the first turn is taken. */
-export const FIGHT_TOLD_MS = 1200;
-
 /**
  * Fights of an adventure: who is in one, what they roll for who goes first, and the room's round handed
  * over to them. Only the seat that runs the adventure asks anything of it.

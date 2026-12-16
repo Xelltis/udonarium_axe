@@ -23,6 +23,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       djDeckOpen: 'mini-jukebox-dj-deck',
       dockMemory: 'ui-dock-memory',
       docking: 'ui-docking',
+      dungeonRun: 'axe.dungeon-run',
       effectAutoPlay: 'axe.effect.autoPlay',
       effectLibrarySize: 'axe.effect.librarySize',
       featureGuideSeen: 'ui-feature-guide-seen',

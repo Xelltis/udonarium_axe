@@ -1,0 +1,134 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
+import { AdventureRunService, type LeadBar } from '@axe/application/adventure/adventure-run.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { readRunOptions } from '@axe/domain/adventure/run-records';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { DungeonRunStatusComponent } from '@axe/features/dungeon-run/dungeon-run-status/dungeon-run-status.component';
+import { A_WISH, ADVENTURE_PROVIDERS, heroesIn } from '@axe/testing/adventure-room';
+
+describe('DungeonRunStatusComponent', () => {
+  let fixture: ComponentFixture<DungeonRunStatusComponent>;
+  let run: DungeonRun;
+  let store: ObjectStore;
+  const barred = signal<LeadBar | null>(null);
+  const ask = vi.fn<(asked: { message: string }) => Promise<boolean>>();
+
+  beforeEach(async () => {
+    barred.set(null);
+    ask.mockReset().mockResolvedValue(true);
+    TestBed.configureTestingModule({
+      imports: [DungeonRunStatusComponent],
+      providers: [...ADVENTURE_PROVIDERS, { provide: ConfirmService, useValue: { ask } }],
+    });
+    PeerCursor.createMyCursor();
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    store = TestBed.inject(ObjectStore);
+    const home = new GameTable();
+    home.initialize();
+    TableSelecter.instance.viewTableIdentifier = home.identifier;
+    Object.defineProperty(TestBed.inject(AdventureRunService), 'barred', { value: barred });
+    run = await TestBed.inject(AdventureBeginService).begin(A_WISH);
+    fixture = TestBed.createComponent(DungeonRunStatusComponent);
+    await settled();
+  });
+
+  afterEach(() => {
+    PeerCursor.myCursor = null!;
+    for (const object of store.getObjects()) store.remove(object);
+    store.clearDeleteHistory();
+  });
+
+  async function settled(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function all(testId: string): HTMLElement[] {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`)];
+  }
+
+  const said = (testId: string) => all(testId).map((one) => one.textContent?.replace(/\s+/g, ' ').trim());
+
+  async function press(testId: string): Promise<void> {
+    all(testId)[0].click();
+    await settled();
+  }
+
+  it('tells where the room is and how each of the party stands, as it changes', async () => {
+    expect(said('run-place')).toEqual(['大聖堂 地下1階']);
+    expect(said('run-hero')).toHaveLength(4);
+    const fighter = heroesIn(run)[0];
+    const hp = rulesFieldOf(fighter, 'hp')!;
+    expect(said('run-hero')[0]).toBe(`戦士${hp.value}/${hp.value}`);
+
+    hp.currentValue = 3;
+    await settled();
+    expect(said('run-hero')[0]).toBe(`戦士3/${hp.value}`);
+
+    hp.currentValue = -4;
+    fighter.name = 'ガルド';
+    await settled();
+    expect(said('run-hero')[0]).toBe(`ガルド0/${hp.value}`);
+  });
+
+  it('says whether the room explores, fights or waits', async () => {
+    expect(said('run-state')).toEqual(['探索中']);
+    run.fight = JSON.stringify({ bands: ['0'], order: [heroesIn(run)[0].sceneKey] });
+    await settled();
+    expect(said('run-state')).toEqual(['戦闘中']);
+    run.paused = '1';
+    await settled();
+    expect(said('run-state')).toEqual(['一時停止中']);
+  });
+
+  it('stops what moves by itself and lets it go on, and changes how quickly it is shown', async () => {
+    const before = said('run-pause');
+    await press('run-pause');
+    expect(run.isPaused).toBe(true);
+    expect(said('run-pause')).not.toEqual(before);
+    await press('run-pause');
+    expect(run.isPaused).toBe(false);
+
+    await press('run-pace-instant');
+    await press('run-strikesTheFallen');
+    expect(readRunOptions(run.options)).toMatchObject({ pace: 'instant', strikesTheFallen: true });
+  });
+
+  it('ends it once it is sure, telling whether the floor is kept', async () => {
+    ask.mockResolvedValueOnce(false);
+    await press('run-end');
+    expect(store.get(run.identifier)).toBe(run);
+
+    await press('run-keepsFloors');
+    await press('run-end');
+    const [asked, askedKept] = ask.mock.calls.map(([{ message }]) => message);
+    expect(askedKept).not.toBe(asked);
+    expect(store.get(run.identifier)).toBeNull();
+    expect(all('run-status')).toHaveLength(0);
+  });
+
+  it('ends nothing for one who may no longer lead by the time it is answered', async () => {
+    ask.mockImplementationOnce(() => {
+      barred.set('master');
+      return Promise.resolve(true);
+    });
+    await press('run-end');
+    expect(store.get(run.identifier)).toBe(run);
+  });
+
+  it('only tells of it to a seat that does not lead it', async () => {
+    barred.set('master');
+    await settled();
+    expect(said('run-hero')).toHaveLength(4);
+    for (const id of ['run-pause', 'run-end', 'run-pace-quick', 'run-surprise']) expect(all(id)).toHaveLength(0);
+  });
+});

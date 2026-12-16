@@ -362,6 +362,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('aiGm', 'support_agent', 'aiGm', 'feature.aiGm.title', { audience: 'gameMaster', testId: 'fab-ai-gm' }),
   panel('diceTableSetting', 'casino', 'diceTableSetting', 'feature.dice.tableSetting.title'),
   panel('myDice', 'format_paint', 'myDice', 'feature.dice.myDice.title', { audience: 'playing' }),
+  panel('dungeonRun', 'fort', 'dungeonRun', 'feature.dungeonRun.title', { audience: 'playing' }),
   panel('minigames', 'toll', 'minigames', 'feature.minigame.title'),
   panel('chohan', 'toll', 'chohan', 'feature.chohan.title'),
   panel('sicbo', 'toll', 'sicbo', 'feature.sicbo.title'),

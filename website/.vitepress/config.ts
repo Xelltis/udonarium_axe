@@ -251,6 +251,7 @@ export default defineConfig({
             { text: 'カード', link: '/manual/cards' },
             { text: 'ダイス', link: '/manual/dice' },
             { text: 'ミニゲーム', link: '/manual/minigame' },
+            { text: 'ダンジョン探索', link: '/manual/dungeon-run' },
             { text: '共有メモ', link: '/manual/notes' },
             { text: '射程範囲', link: '/manual/range' },
             { text: '物差し', link: '/manual/ruler' },

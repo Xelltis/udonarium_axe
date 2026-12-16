@@ -1,4 +1,5 @@
 import {
+  changeRunOptions,
   DEFAULT_RUN_OPTIONS,
   MOST_RUN_TRAPS,
   readFightersKept,
@@ -37,6 +38,17 @@ describe('what a dungeon run keeps as text', () => {
     expect(readRunOptions('{"rooms":1,"traps":-4}')).toMatchObject({ rooms: RUN_ROOMS.least, traps: 0 });
     expect(readRunOptions('{"rooms":"","traps":null,"pace":"later","surprise":""}')).toEqual(DEFAULT_RUN_OPTIONS);
     expect(readRunGrade('high')).toBe('high');
+  });
+
+  it('changes some of what was chosen and keeps the rest, with what a later version wrote beside it', () => {
+    const raw = JSON.stringify({ ...DEFAULT_RUN_OPTIONS, rooms: 12, weather: 'rain' });
+    const changed = changeRunOptions(raw, { pace: 'instant' });
+    expect(readRunOptions(changed)).toEqual({ ...DEFAULT_RUN_OPTIONS, rooms: 12, pace: 'instant' });
+    expect(JSON.parse(changed)).toMatchObject({ weather: 'rain' });
+    expect(readRunOptions(changeRunOptions('', { surprise: false }))).toEqual({
+      ...DEFAULT_RUN_OPTIONS,
+      surprise: false,
+    });
   });
 
   it('reads the bands, leaving out one with no name or nobody in it', () => {

@@ -1,0 +1,272 @@
+<div class="text-ui-text low:flex-row flex h-full flex-col text-[13px]" data-testid="run-setup">
+  <div data-panel-sections class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3.5 py-3">
+    <section class="flex flex-col gap-3">
+      <div class="flex flex-col gap-1.5">
+        <span class="text-ui-muted text-xs font-semibold" id="run-zone-label">{{
+          'feature.dungeonRun.setup.zone' | transloco
+        }}</span>
+        <div class="grid gap-1.5" role="group" aria-labelledby="run-zone-label" [class.grid-cols-2]="zones.length > 1">
+          @for (zone of zones; track zone.id) {
+            <button
+              class="rounded-ui relative m-0 h-22 cursor-pointer overflow-hidden border-2 border-solid bg-[#17130f] p-0 text-left text-white disabled:cursor-not-allowed"
+              type="button"
+              [class]="
+                draft().zone === zone.id ? 'border-ui-accent' : 'border-transparent opacity-75 hover:opacity-100'
+              "
+              [attr.aria-pressed]="draft().zone === zone.id"
+              [attr.data-testid]="'run-zone-' + zone.id"
+              [disabled]="busy()"
+              (click)="chooseZone(zone.id)"
+            >
+              <img
+                class="absolute inset-0 size-full object-cover"
+                [src]="'./assets/images/adventure/' + zone.id + '.webp'"
+                alt=""
+                decoding="sync"
+                draggable="false"
+              />
+              <span
+                class="absolute inset-x-0 bottom-0 flex items-baseline gap-2 bg-linear-to-t from-black/90 to-transparent px-2.5 pt-7 pb-1.5 leading-tight"
+              >
+                <span class="text-[15px] font-bold">{{ 'feature.dungeonRun.zone.' + zone.id | transloco }}</span>
+                <span class="text-[11px] text-white/80">{{
+                  'feature.dungeonRun.setup.floors' | transloco: { first: zone.floors[0], last: zone.floors[1] }
+                }}</span>
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+      <run-choice
+        labelKey="feature.dungeonRun.setup.floor"
+        testIdPrefix="run-floor"
+        [options]="floors()"
+        [value]="draft().floor"
+        [disabled]="busy()"
+        (chosen)="choose({ floor: $event })"
+      />
+      <div class="flex flex-col gap-1">
+        <run-choice
+          labelKey="feature.dungeonRun.setup.grade"
+          testIdPrefix="run-grade"
+          [options]="grades"
+          [value]="draft().grade"
+          [disabled]="busy()"
+          (chosen)="choose({ grade: $event })"
+        />
+        <p class="text-ui-dim m-0 text-[11.5px]/snug" data-testid="run-grade-note">
+          {{ 'feature.dungeonRun.gradeNote.' + draft().grade | transloco }}
+        </p>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-2">
+      <p class="text-ui-muted m-0 text-xs font-semibold" data-testid="run-hero-count">
+        {{ 'feature.dungeonRun.setup.party' | transloco: { count: heroCount() } }}
+      </p>
+      <ul class="m-0 grid list-none grid-cols-1 gap-1.5 p-0 @min-[400px]:grid-cols-2">
+        @for (role of roles; track role.id) {
+          @let count = draft().party[role.id];
+          <li
+            class="border-ui-border-panel bg-ui-input rounded-ui flex flex-col gap-1 border border-solid px-2 py-1.5"
+            [attr.data-testid]="'run-hero-' + role.id"
+          >
+            <div class="flex items-center gap-2">
+              <img
+                class="size-9 shrink-0 rounded-full bg-black/20 object-cover object-top transition-opacity"
+                [class.opacity-35]="count < 1"
+                [src]="role.picture"
+                alt=""
+                draggable="false"
+              />
+              <span class="min-w-0 flex-1 truncate font-semibold">{{
+                'feature.dungeonRun.role.' + role.id | transloco
+              }}</span>
+              <button
+                class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40"
+                type="button"
+                [attr.aria-label]="
+                  'feature.dungeonRun.setup.fewer'
+                    | transloco: { role: 'feature.dungeonRun.role.' + role.id | transloco }
+                "
+                [attr.data-testid]="'run-fewer-' + role.id"
+                [disabled]="busy() || count < 1 || heroCount() < 2"
+                (click)="heroes(role.id, -1)"
+              >
+                <i class="material-icons text-[16px]!" aria-hidden="true">remove</i>
+              </button>
+              <span class="w-3 text-center font-semibold tabular-nums">{{ count }}</span>
+              <button
+                class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40"
+                type="button"
+                [attr.aria-label]="
+                  'feature.dungeonRun.setup.more'
+                    | transloco: { role: 'feature.dungeonRun.role.' + role.id | transloco }
+                "
+                [attr.data-testid]="'run-more-' + role.id"
+                [disabled]="busy() || heroCount() >= mostHeroes"
+                (click)="heroes(role.id, 1)"
+              >
+                <i class="material-icons text-[16px]!" aria-hidden="true">add</i>
+              </button>
+            </div>
+            <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.dungeonRun.roleNote.' + role.id | transloco }}</p>
+          </li>
+        }
+      </ul>
+      <run-choice
+        labelKey="feature.dungeonRun.setup.level"
+        testIdPrefix="run-level"
+        [options]="levels"
+        [value]="draft().level"
+        [disabled]="busy()"
+        (chosen)="choose({ level: $event })"
+      />
+    </section>
+
+    <section class="flex flex-col gap-3">
+      @if (permission.isGameMaster()) {
+        <run-switches
+          [names]="['masterExplores']"
+          [options]="draft().options"
+          [disabled]="busy()"
+          (changed)="change($event)"
+        />
+      }
+      <details class="group">
+        <summary
+          class="text-ui-accent flex cursor-pointer list-none items-center gap-0.5 text-[13px] select-none [&::-webkit-details-marker]:hidden"
+          data-testid="run-more-settings"
+        >
+          <i class="material-icons text-[18px]! transition-transform group-open:rotate-90" aria-hidden="true"
+            >chevron_right</i
+          >
+          {{ 'feature.dungeonRun.setup.details' | transloco }}
+        </summary>
+        <div class="flex flex-col gap-3 pt-3">
+          <div class="flex flex-col gap-1.5" role="group" aria-labelledby="run-rooms-label">
+            <span class="text-ui-muted text-xs font-semibold" id="run-rooms-label">{{
+              'feature.dungeonRun.setup.rooms' | transloco
+            }}</span>
+            <ui-range-number-field
+              rangeName="run-rooms"
+              numberName="run-rooms-number"
+              [min]="rooms.least"
+              [max]="rooms.most"
+              [disabled]="busy()"
+              [value]="draft().options.rooms"
+              (valueChange)="change({ rooms: $event })"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5" role="group" aria-labelledby="run-traps-label">
+            <span class="text-ui-muted text-xs font-semibold" id="run-traps-label">{{
+              'feature.dungeonRun.setup.traps' | transloco
+            }}</span>
+            <ui-range-number-field
+              rangeName="run-traps"
+              numberName="run-traps-number"
+              [min]="0"
+              [max]="mostTraps"
+              [disabled]="busy()"
+              [value]="draft().options.traps"
+              (valueChange)="change({ traps: $event })"
+            />
+          </div>
+          <run-choice
+            labelKey="feature.dungeonRun.setup.treasure"
+            testIdPrefix="run-treasure"
+            [options]="treasures"
+            [value]="draft().options.treasure"
+            [disabled]="busy()"
+            (chosen)="change({ treasure: $event })"
+          />
+          <run-choice
+            labelKey="feature.dungeonRun.setup.pace"
+            testIdPrefix="run-pace"
+            [options]="paces"
+            [value]="draft().options.pace"
+            [disabled]="busy()"
+            (chosen)="change({ pace: $event })"
+          />
+          <run-switches [options]="draft().options" [disabled]="busy()" (changed)="change($event)" />
+          <run-choice
+            labelKey="feature.dungeonRun.setup.edition"
+            testIdPrefix="run-edition"
+            [options]="editions"
+            [value]="draft().edition"
+            [disabled]="busy()"
+            (chosen)="choose({ edition: $event })"
+          />
+          <div class="flex flex-col gap-1.5">
+            <label class="text-ui-muted text-xs font-semibold" for="run-seed">{{
+              'feature.dungeonRun.setup.seed' | transloco
+            }}</label>
+            <div class="flex items-center gap-2">
+              <input
+                class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm m-0 min-w-0 flex-1 border border-solid px-2 py-1.5 text-[13px] outline-none"
+                id="run-seed"
+                name="run-seed"
+                type="number"
+                min="0"
+                [max]="seedLimit - 1"
+                [disabled]="busy()"
+                [ngModel]="seed()"
+                (ngModelChange)="setSeed($event)"
+              />
+              <button
+                class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 flex shrink-0 cursor-pointer items-center border border-solid px-2 py-1.5"
+                type="button"
+                [title]="'feature.dungeonRun.setup.drawSeed' | transloco"
+                [attr.aria-label]="'feature.dungeonRun.setup.drawSeed' | transloco"
+                [disabled]="busy()"
+                (click)="drawSeed()"
+              >
+                <i class="material-icons text-[18px]!" aria-hidden="true">casino</i>
+              </button>
+            </div>
+            <p class="text-ui-dim m-0 text-[11.5px]/snug">{{ 'feature.dungeonRun.setup.seedNote' | transloco }}</p>
+          </div>
+        </div>
+      </details>
+      <p class="text-ui-dim m-0 text-[10px]/snug wrap-anywhere" data-testid="run-rules-notice" lang="en">
+        {{ notice() }}
+      </p>
+    </section>
+  </div>
+
+  <div
+    class="border-ui-border-panel low:w-64 low:justify-center low:border-t-0 low:border-l flex shrink-0 flex-col gap-1.5 border-0 border-t border-solid px-3.5 pt-2.5 pb-3"
+  >
+    @if (adventure.barred(); as bar) {
+      <p class="text-ui-muted m-0 text-xs/snug" role="status" data-testid="run-barred">
+        {{ 'feature.dungeonRun.barred.' + bar | transloco }}
+      </p>
+    }
+    @if (hasFailed()) {
+      <p class="text-ui-danger m-0 text-xs/snug" role="alert" data-testid="run-failed">
+        {{ 'feature.dungeonRun.setup.failed' | transloco }}
+      </p>
+    }
+    <button
+      class="rounded-ui border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover relative m-0 w-full cursor-pointer overflow-hidden border border-solid px-4 py-2.5 text-[15px] font-bold text-white disabled:cursor-not-allowed"
+      type="button"
+      data-testid="run-enter"
+      [class.opacity-50]="adventure.barred()"
+      [disabled]="busy() || adventure.barred()"
+      (click)="enter()"
+    >
+      @if (busy()) {
+        <span
+          class="absolute inset-y-0 left-0 bg-white/25 transition-[width] duration-200"
+          [style.width.%]="progress()"
+        ></span>
+      }
+      <span class="relative" role="status">{{
+        busy()
+          ? ('feature.dungeonRun.setup.building' | transloco: { percent: progress() })
+          : ('feature.dungeonRun.setup.enter' | transloco)
+      }}</span>
+    </button>
+    <p class="text-ui-dim m-0 text-center text-[11px]/snug">{{ 'feature.dungeonRun.setup.kept' | transloco }}</p>
+  </div>
+</div>

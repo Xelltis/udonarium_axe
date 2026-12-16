@@ -109,6 +109,11 @@ export function readRunOptions(raw: unknown): RunOptions {
   };
 }
 
+/** What was chosen for an adventure with some of it changed, keeping what a later version wrote beside it. */
+export function changeRunOptions(raw: unknown, change: Partial<RunOptions>): string {
+  return JSON.stringify({ ...recordOf(parsed(raw)), ...readRunOptions(raw), ...change });
+}
+
 /** How hard an adventure is, the middle one for one that says nothing. */
 export function readRunGrade(raw: unknown): EncounterGrade {
   return ENCOUNTER_GRADES.find((grade) => grade === raw) ?? 'moderate';

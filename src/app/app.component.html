@@ -58,6 +58,13 @@
     </div>
   }
   <beat-light />
+  @defer (when fightCall.calling(); prefetch when fightCall.near()) {
+    @if (fightCall.calling()) {
+      <fight-call />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when portraitStage.staged()) {
     <chat-portrait-stage />
   } @error {

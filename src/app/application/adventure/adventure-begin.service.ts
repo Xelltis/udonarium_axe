@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { type CastTools, makeFoes, makeHero, type ReadyHero } from '@axe/application/adventure/adventure-cast';
+import { type CastTools, makeFoes, makeHeroes, type ReadyHero } from '@axe/application/adventure/adventure-cast';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { RulesLibraryService } from '@axe/application/adventure/rules-library.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
@@ -89,10 +89,12 @@ export class AdventureBeginService {
   }
 
   /**
-   * Begins the adventure asked for, ending the one the room is on. Rejects where the rules or the
-   * pictures could not be read, with the room as it was.
+   * Begins the adventure asked for, ending the one the room is on, and answers it. Where another seat
+   * begins one while this one is still at building the floor, it is theirs the room goes on, and this
+   * seat answers that. Rejects where the rules or the pictures could not be read, with the room as it was.
    */
   async begin(wish: RunWish, onProgress?: RunProgress): Promise<DungeonRun> {
+    const before = DungeonRun.current();
     const [shelf, words] = await Promise.all([this.library.shelf(wish.edition), this.library.words(wish.edition)]);
     const tools: CastTools = { shelf, words, t: this.t, images: this.images };
     const settings = settingsOf(wish);
@@ -104,6 +106,10 @@ export class AdventureBeginService {
     if (!map) throw new Error('the floor has more to it than a table may hold');
 
     const going = DungeonRun.current();
+    if (going && going !== before) {
+      this.maps.discard(map);
+      return going;
+    }
     const home = going?.home ?? TableSelecter.instance.viewTable;
     if (going) this.end(going);
     const run = GameObject.unwatched(() =>
@@ -133,7 +139,7 @@ export class AdventureBeginService {
         giveRoomBack(readRoomBefore(run.before));
         bringThingsBack();
       });
-      this.turns.reset();
+      this.stopRounds();
       if (home) emitSelectGameTable({ identifier: home.identifier });
       if (floor && home && !readRunOptions(run.options).keepsFloors) {
         this.maps.discard({ table: floor, floorImage: floor.imageIdentifier, summary: '' });
@@ -149,6 +155,8 @@ export class AdventureBeginService {
     home: GameTable | null,
     tools: CastTools
   ): DungeonRun {
+    table.fogColor = adventureZoneOf(wish.zone).fog;
+
     const run = new DungeonRun();
     run.tableIdentifier = table.identifier;
     run.homeIdentifier = home?.identifier ?? '';
@@ -168,7 +176,7 @@ export class AdventureBeginService {
     const terrains = table.children.filter((child): child is Terrain => child instanceof Terrain);
     for (const terrain of terrains) if (terrain.isDoorLocked) terrain.isDoorLocked = false;
 
-    const heroes = wish.heroes.map((hero) => makeHero(hero, heroesOf(run), tools));
+    const heroes = makeHeroes(wish.heroes, heroesOf(run), tools);
     const stands = musterCells(layout, layout.mouth ?? layout.entrance, heroes.length);
     heroes.forEach((hero, index) => {
       const { x, y } = stands[index] ?? layout.entrance;
@@ -204,8 +212,13 @@ export class AdventureBeginService {
     );
     run.before = JSON.stringify(takeRoomOver(this.t('feature.dungeonRun.sheet.initiative')));
     run.initialize();
-    this.turns.reset();
+    this.stopRounds();
     return run;
+  }
+
+  /** Puts an end to the rounds going on, saying nothing of it in a room that has none. */
+  private stopRounds(): void {
+    if (this.turns.phase !== 'idle') this.turns.reset();
   }
 
   private playersHere(): string[] {

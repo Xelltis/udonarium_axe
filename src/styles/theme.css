@@ -157,4 +157,9 @@
   --animate-defeat-flinch: effectDefeatFlinch 900ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
   --animate-effect-shake-soft: effectShakeSoft 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
   --animate-effect-shake-hard: effectShakeHard 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  /* The start of a fight told of over the table, all of it over in the 1200ms FightCallService gives it. */
+  --animate-fight-edge: fightEdge 1200ms ease-out both;
+  --animate-fight-band: fightBand 1200ms linear both;
+  --animate-fight-words: fightWords 1200ms linear both;
+  --animate-fight-slash: fightSlash 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }

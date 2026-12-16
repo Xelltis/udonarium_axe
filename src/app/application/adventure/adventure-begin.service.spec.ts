@@ -4,6 +4,7 @@ import { RulesLibraryService } from '@axe/application/adventure/rules-library.se
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
 import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { readRunBands } from '@axe/domain/adventure/run-records';
@@ -68,6 +69,39 @@ describe('AdventureBeginService', () => {
     expect(foes.every(({ visionType }) => visionType === VisionType.BLIND)).toBe(true);
     expect(new Set(foes.map(({ name }) => name)).size).toBe(foes.length);
     expect(TestBed.inject(TurnOrderService).orderedCharacters()).toHaveLength(4);
+  });
+
+  it('numbers those of the party who are of one kind, and lays the mist of the zone over the floor', async () => {
+    const heroes = (['fighter', 'fighter', 'wizard'] as const).map((role) => ({ role, level: 1 }));
+    const run = await begins.begin({ ...A_WISH, heroes: [...heroes, { role: 'fighter', level: 1, name: 'ガルド' }] });
+    expect(heroesIn(run).map(({ name }) => name)).toEqual(['戦士 1', '戦士 2', '魔術師', 'ガルド']);
+    expect(run.table!.fogColor).toBe(adventureZoneOf(A_WISH.zone).fog);
+  });
+
+  it('goes on the adventure another seat began while this one was still building, and leaves no floor of its own', async () => {
+    const beginning = begins.begin(A_WISH);
+    const theirs = new DungeonRun();
+    theirs.initialize();
+    const tables = store.getObjects(GameTable).length;
+
+    expect(await beginning).toBe(theirs);
+    expect(store.getObjects(GameTable)).toHaveLength(tables);
+    expect(store.getObjects(DungeonRun)).toEqual([theirs]);
+    expect(shown).toEqual([]);
+  });
+
+  it('says nothing of the rounds in a room that has none, and puts an end to those going on', async () => {
+    const turns = TestBed.inject(TurnOrderService);
+    const reset = vi.spyOn(turns, 'reset');
+    const run = await begins.begin(A_WISH);
+    expect(reset).not.toHaveBeenCalled();
+
+    turns.next();
+    expect(turns.phase).not.toBe('idle');
+    begins.end(run);
+    expect(reset).toHaveBeenCalledOnce();
+    expect(turns.phase).toBe('idle');
+    reset.mockRestore();
   });
 
   it('leaves no door of the floor locked while there are no keys to find', async () => {

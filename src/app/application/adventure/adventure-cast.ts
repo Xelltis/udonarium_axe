@@ -35,11 +35,25 @@ const HERO_SIGHT_CELLS = 1;
 /** Who of the party carries the light: one with a hand free for it, who stands by the others. */
 const LIGHT_BEARER: AdventurerRole = 'cleric';
 
-/** Makes one of the party by the rules, with eyes to open the map by, and a light for the one who carries it. */
-export function makeHero({ role, level, name }: ReadyHero, party: string, tools: CastTools): GameCharacter {
+/**
+ * Makes the party by the rules, each with eyes to open the map by, and a light for those who carry one.
+ * Where more than one goes by the name of their role, they are numbered, so that a line of chat names one
+ * of them and no other.
+ */
+export function makeHeroes(heroes: readonly ReadyHero[], party: string, tools: CastTools): GameCharacter[] {
+  const nameless = heroes.filter(({ name }) => !name?.trim());
+  return heroes.map((hero) => {
+    const alike = nameless.filter(({ role }) => role === hero.role);
+    const number = alike.length > 1 ? alike.indexOf(hero) + 1 : 0;
+    return makeHero(hero, number, party, tools);
+  });
+}
+
+function makeHero({ role, level, name }: ReadyHero, number: number, party: string, tools: CastTools): GameCharacter {
   const key: RulesKey = { edition: tools.shelf.edition, role, level };
   const creature = tools.shelf.creatureOf(key)!;
-  const hero = make(creature, key, name?.trim() || tools.words.creature(creature), tools);
+  const called = tools.words.creature(creature);
+  const hero = make(creature, key, name?.trim() || (number > 0 ? `${called} ${number}` : called), tools);
   hero.partyIdentifier = party;
   hero.visionRange = HERO_SIGHT_CELLS;
   if (role === LIGHT_BEARER) {

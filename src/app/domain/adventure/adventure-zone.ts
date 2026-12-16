@@ -11,6 +11,8 @@ export interface AdventureZone {
   /** The first and the last of its floors, counted from the top of the whole. */
   readonly floors: readonly [number, number];
   readonly atmosphere: DungeonAtmosphereId;
+  /** The colour of what lies over the ground nobody has been to. */
+  readonly fog: string;
   /** The kinds of creature met in it. */
   readonly types: readonly CreatureType[];
   /** The whole words of a creature's id, or its tags, that let it in though its kind does not. */
@@ -22,6 +24,7 @@ const ZONES: readonly AdventureZone[] = [
     id: 'cathedral',
     floors: [1, 4],
     atmosphere: 'cathedral',
+    fog: '#08080b',
     types: ['undead'],
     also: [
       'goblinoid',

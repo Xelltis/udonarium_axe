@@ -64,6 +64,7 @@ export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'turnNext',
   'mapEditor',
   'dungeonGenerator',
+  'dungeonRun',
   'characterGenerator',
   'importCharacter',
   'roomSnapshot',

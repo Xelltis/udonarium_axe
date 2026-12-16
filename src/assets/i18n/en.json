@@ -8876,6 +8876,11 @@
           "name": "Undo and redo",
           "summary": "Takes back what you did on the table, newest first, up to 50 steps.",
           "keywords": "undo redo take back mistake revert"
+        },
+        "dungeonRun": {
+          "name": "Dungeon adventure",
+          "summary": "Goes down into a dungeon at a press, against foes that move by themselves. No game master is needed.",
+          "keywords": "dungeon crawl adventure explore monsters auto battle solo no GM"
         }
       }
     },
@@ -9098,7 +9103,89 @@
         "joined": "More foes join the fight",
         "initiative": "{{name}} {{total}} ({{roll}})"
       },
-      "noWay": "There is no way there on foot"
+      "noWay": "There is no way there on foot",
+      "title": "Dungeon adventure",
+      "fightCall": "Battle!",
+      "setup": {
+        "zone": "Where to",
+        "floors": "Floors {{first}} to {{last}}",
+        "floor": "First floor",
+        "grade": "How hard",
+        "party": "Adventurers ({{count}})",
+        "level": "Level of the adventurers",
+        "fewer": "One {{role}} fewer",
+        "more": "One more {{role}}",
+        "details": "More settings",
+        "rooms": "Rooms on a floor",
+        "traps": "Traps on a floor",
+        "treasure": "Treasure",
+        "pace": "How foes move",
+        "edition": "Edition of the rules (SRD)",
+        "seed": "Seed",
+        "seedNote": "The same seed and settings make the same dungeon.",
+        "drawSeed": "Roll a new seed",
+        "enter": "Go down into the dungeon",
+        "building": "Building the dungeon ({{percent}}%)",
+        "kept": "The table you are on stays, and you come back to it at the end.",
+        "failed": "The dungeon could not be built. Check your connection and press again."
+      },
+      "barred": {
+        "master": "In a room with a game master, it is the game master who begins and ends an adventure.",
+        "board": "This seat may not change the board, so it cannot begin an adventure."
+      },
+      "grade": {
+        "low": "Low",
+        "moderate": "Moderate",
+        "high": "High"
+      },
+      "gradeNote": {
+        "low": "You may be hurt, but you will hardly fall.",
+        "moderate": "Somebody may fall if you are careless.",
+        "high": "A poor plan may cost a life."
+      },
+      "role": {
+        "fighter": "Fighter",
+        "cleric": "Cleric",
+        "rogue": "Rogue",
+        "wizard": "Wizard"
+      },
+      "roleNote": {
+        "fighter": "Stands in front and takes the blows",
+        "cleric": "Carries the light and heals",
+        "rogue": "Strikes where it hurts beside a friend",
+        "wizard": "Fights from afar with spells"
+      },
+      "treasure": {
+        "little": "Little",
+        "plain": "Usual",
+        "much": "Plenty"
+      },
+      "pace": {
+        "plain": "Usual",
+        "quick": "Quick",
+        "instant": "At once"
+      },
+      "switch": {
+        "masterExplores": "The game master explores too (the map and the foes are hidden from them as well)",
+        "stopsAtNotice": "Stop a piece where a foe notices it",
+        "surprise": "Striking before being noticed catches foes off guard",
+        "strikesTheFallen": "Foes strike at the fallen too",
+        "keepsFloors": "Keep the tables of the floors gone through"
+      },
+      "state": {
+        "exploring": "Exploring",
+        "fighting": "Fighting",
+        "paused": "Paused"
+      },
+      "status": {
+        "chosen": "{{grade}} · SRD {{edition}} · Seed {{seed}}",
+        "hint": "Move an adventurer and the fog lifts where they can see. Press a door to open it. A fight begins when a foe notices you.",
+        "pause": "Pause the foes",
+        "resume": "Let the foes go on",
+        "end": "End the adventure",
+        "endAsk": "End the adventure and go back to the table you were on? The dungeon, the adventurers and the foes will go.",
+        "endAskKept": "End the adventure and go back to the table you were on? The dungeon stays; the adventurers and the foes will go."
+      }
     }
   },
   "app": {

@@ -2,13 +2,16 @@ import { TestBed } from '@angular/core/testing';
 import { AdventureBeginService, heroesOf } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureDeskService, LOOK_MS } from '@axe/application/adventure/adventure-desk.service';
-import { AdventureFightService, FIGHT_TOLD_MS } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
+import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
@@ -128,6 +131,73 @@ describe('AdventureDeskService', () => {
     expect(turns.orderedCharacters().map(({ sceneKey }) => sceneKey)).toHaveLength(
       readRunFight(run.fight)!.order.length
     );
+  });
+
+  it('calls out a fight this seat saw begin, and none that was going on as it came', async () => {
+    const call = TestBed.inject(FightCallService);
+    const run = await went();
+    expect([call.near(), call.calling()]).toEqual([true, false]);
+
+    bring(heroesIn(run)[0], run, foesIn(run)[0][0]);
+    await settled();
+    expect(call.calling()).toBe(true);
+    await settled(FIGHT_TOLD_MS + 200);
+    expect(call.calling()).toBe(false);
+
+    begins.end(run);
+    await settled();
+    expect(call.near()).toBe(false);
+  });
+
+  it('calls out nothing of a fight that came with the room', async () => {
+    const called = vi.spyOn(TestBed.inject(FightCallService), 'call');
+    const first = await begins.begin(A_WISH);
+    first.fight = JSON.stringify({ bands: ['0'], order: [heroesIn(first)[0].sceneKey] });
+    expect(readRunFight(first.fight)).not.toBeNull();
+    vi.useFakeTimers();
+    TestBed.inject(AdventureDeskService);
+    await settled();
+    expect(called).not.toHaveBeenCalled();
+  });
+
+  it('shows the floor corner on with the party in the middle, once a floor, and the room as it was after it', async () => {
+    const look = TestBed.inject(ViewModePreferenceService);
+    const focus = TestBed.inject(SelectionSignalService).focusCoordinate;
+    const run = await went();
+    const at = heroesIn(run).map(({ location }) => location);
+    const middle = (axis: 'x' | 'y') => at.reduce((sum, one) => sum + one[axis] + 25, 0) / at.length;
+    expect(look.mode()).toBe('isometric');
+    expect(focus()).toMatchObject({ x: middle('x'), y: middle('y') });
+    expect(focus()!.acrossPx).toBeGreaterThan(0);
+
+    const first = focus();
+    heroesIn(run)[0].location = { ...heroesIn(run)[0].location, x: 0 };
+    run.paused = '1';
+    await settled();
+    expect(focus()).toBe(first);
+
+    run.floor = 2;
+    await settled();
+    expect(focus()).not.toBe(first);
+
+    begins.end(run);
+    await settled();
+    expect(look.mode()).toBe('auto');
+  });
+
+  it('leaves the view alone while another board is being looked at', async () => {
+    const look = TestBed.inject(ViewModePreferenceService);
+    const home = TableSelecter.instance.viewTableIdentifier;
+    const run = await begins.begin(A_WISH);
+    TableSelecter.instance.viewTableIdentifier = home;
+    vi.useFakeTimers();
+    TestBed.inject(AdventureDeskService);
+    await settled();
+    expect(look.mode()).toBe('auto');
+
+    TableSelecter.instance.viewTableIdentifier = run.tableIdentifier;
+    await settled();
+    expect(look.mode()).toBe('isometric');
   });
 
   it('begins nothing while it is paused, nor for a piece somebody is still carrying', async () => {

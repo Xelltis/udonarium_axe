@@ -1,6 +1,9 @@
+import { LEAD_BARS } from '@axe/application/adventure/adventure-run.service';
 import { CHAT_OFFER_SEND_REFUSALS } from '@axe/application/chat/chat-offer.service';
 import { MAP_KINDS } from '@axe/application/tabletop/map-generation/map-settings';
 import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
+import { ADVENTURE_ZONE_IDS } from '@axe/domain/adventure/adventure-zone';
+import { RUN_PACES, RUN_TREASURES } from '@axe/domain/adventure/run-records';
 import {
   PICTURE_EFFECT_FAMILIES,
   PICTURE_EFFECT_KINDS,
@@ -32,6 +35,9 @@ import { LETTER_PRESETS } from '@axe/domain/media/cut-in-letter-presets';
 import { CUT_IN_WIPES } from '@axe/domain/media/cut-in-wipe';
 import { LIGHT_SKIN_IDS } from '@axe/domain/media/light-skins';
 import { DUNGEON_PROP_IDS, TEXTURE_IDS, WALL_TEXTURE_IDS } from '@axe/domain/media/texture-catalog';
+import { ADVENTURER_ROLES } from '@axe/domain/rules5e/adventurers';
+import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter';
+import { ABILITIES, CONDITION_NAMES, DAMAGE_KINDS } from '@axe/domain/rules5e/rules-data';
 import {
   SWITCH_ACTION_KINDS,
   SWITCH_DOOR_MOVES,
@@ -68,6 +74,7 @@ import { DEFAULT_MENU_LAYOUTS } from '@axe/domain/ui/builtin-menu-layouts';
 import { MENU_COMMANDS } from '@axe/domain/ui/menu-command';
 import { isMenuGroup } from '@axe/domain/ui/menu-layout';
 import { VIEW_MODES } from '@axe/domain/ui/view-mode';
+import { RUN_SWITCHES } from '@axe/features/dungeon-run/run-switches/run-switches.component';
 import { FIRST_PERSON_FACING_NAMES, FIRST_PERSON_PAD_LABELS } from '@axe/features/first-person/first-person-hud';
 import { appWordsOf } from '@axe/testing/app-words';
 const HOTBAR_FAILURES = ['noCharacter', 'notFound', 'noTab', 'offTable', 'empty', 'notAllowed', 'unavailable'] as const;
@@ -111,6 +118,19 @@ const CHOICES: Record<string, readonly string[]> = {
   ),
   'feature.tabletop.dungeonGenerator.kind.': MAP_KINDS,
   'feature.tabletop.dungeonGenerator.trap.': TRAP_KINDS,
+  'feature.dungeonRun.zone.': ADVENTURE_ZONE_IDS,
+  'feature.dungeonRun.grade.': ENCOUNTER_GRADES,
+  'feature.dungeonRun.gradeNote.': ENCOUNTER_GRADES,
+  'feature.dungeonRun.role.': ADVENTURER_ROLES,
+  'feature.dungeonRun.roleNote.': ADVENTURER_ROLES,
+  'feature.dungeonRun.treasure.': RUN_TREASURES,
+  'feature.dungeonRun.pace.': RUN_PACES,
+  'feature.dungeonRun.switch.': ['masterExplores', ...RUN_SWITCHES],
+  'feature.dungeonRun.state.': ['exploring', 'fighting', 'paused'],
+  'feature.dungeonRun.barred.': LEAD_BARS,
+  'feature.dungeonRun.rules.ability.': ABILITIES,
+  'feature.dungeonRun.rules.damage.': DAMAGE_KINDS,
+  'feature.dungeonRun.rules.condition.': CONDITION_NAMES,
   'feature.chat.messageSetting.soundType_': CHAT_SOUND_TYPES,
   'feature.roomSettings.facingMark_': TABLE_FACING_MARKS,
   'feature.roomSettings.zocMode_': ZOC_MODES,

@@ -235,6 +235,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     dock: 'dice',
   }),
   entry('tableObjects', 'minigames', 'toll', { commands: ['minigames', 'chohan', 'sicbo'], manual: 'minigame' }),
+  entry('tableObjects', 'dungeonRun', 'fort', { audience: 'playing', commands: ['dungeonRun'], manual: 'dungeon-run' }),
   entry('tableObjects', 'notes', 'sticky_note_2', { audience: 'playing', manual: 'notes', way: true, dock: 'note' }),
   entry('tableObjects', 'range', 'radar', {
     audience: 'playing',
