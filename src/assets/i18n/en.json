@@ -8783,7 +8783,11 @@
       "mastersOnly": "{{name}} (GM only)",
       "settingsTitle": "Character area settings",
       "menu": {
-        "settings": "Character area settings"
+        "settings": "Character area settings",
+        "enter": "Enter the scene",
+        "leave": "Back to the bench",
+        "enterAll": "Bring {{count}} into the scene",
+        "leaveAll": "Send {{count}} back to the bench"
       },
       "settings": {
         "name": "Name",

@@ -1,13 +1,22 @@
 import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import type { CastPlaceKeeperService } from '@axe/application/tabletop/cast-place/cast-place-keeper.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
+import type { CastMove, CastMover } from '@axe/application/ui/cast-context-menu';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { locationFor } from '@axe/domain/tabletop/cast-place/bench-standing';
-import { isBench, isInScene, isMastersBench, isStage, keepsCast } from '@axe/domain/tabletop/cast-place/cast-place';
+import {
+  benchFor,
+  isBench,
+  isInScene,
+  isMastersBench,
+  isStage,
+  keepsCast,
+} from '@axe/domain/tabletop/cast-place/cast-place';
 import { isOnStage } from '@axe/domain/tabletop/cast-place/stage-ground';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
@@ -21,7 +30,8 @@ import { WhiteBoard } from '@axe/domain/tabletop/white-board';
  * done on a table with none, and what keeps the benches in order is fetched only as a piece is put on one.
  */
 @Injectable({ providedIn: 'root' })
-export class CastPlaceService {
+export class CastPlaceService implements CastMover {
+  private readonly permission = inject(RolePermissionService);
   private readonly objectStore = inject(ObjectStore);
   private readonly links = inject(PieceLinksService);
   private readonly injector = inject(Injector);
@@ -40,6 +50,36 @@ export class CastPlaceService {
   benchOf(piece: GameCharacter): WhiteBoard | null {
     const bench = piece.isSetOut ? this.objectStore.get(benchIdOf(piece)) : null;
     return bench instanceof WhiteBoard && isBench(bench) ? bench : null;
+  }
+
+  /** The bench of the table in view a piece goes to when it leaves the scene (`benchFor`), among those this seat sees. */
+  benchFor(piece: GameCharacter): WhiteBoard | null {
+    const boards = this.boardsSeen();
+    const bench = benchFor(piece, boards);
+    return boards.find((board) => board.identifier === bench?.identifier) ?? null;
+  }
+
+  /**
+   * The way this seat may take a piece out on the table: into the scene where it is not in it, and back to
+   * a bench where it is and one takes it. Null where it may not move the piece, or there is no place for
+   * characters on the table.
+   */
+  moveOf(piece: GameCharacter): CastMove | null {
+    if (!piece.isSetOut || !this.keepsCast() || !this.permission.canHandle(piece)) return null;
+    if (!this.isInScene(piece)) return 'enter';
+    return this.benchFor(piece) ? 'leave' : null;
+  }
+
+  /** Takes pieces into the scene or back to a bench, as `CastEntranceService` does. */
+  move(pieces: readonly GameCharacter[], way: CastMove): void {
+    void this.take(pieces, way);
+  }
+
+  private async take(pieces: readonly GameCharacter[], way: CastMove): Promise<void> {
+    const { CastEntranceService } = await trackLazyLoad(
+      import('@axe/application/tabletop/cast-place/cast-entrance.service')
+    );
+    if (!this.gone) this.injector.get(CastEntranceService)[way](pieces);
   }
 
   /** Whether a piece is in the scene played on the table in view (`isInScene`). */

@@ -9208,7 +9208,11 @@
       "mastersOnly": "{{name}} (GM만)",
       "settingsTitle": "캐릭터 자리 설정",
       "menu": {
-        "settings": "캐릭터 자리 설정"
+        "settings": "캐릭터 자리 설정",
+        "enter": "등장하기",
+        "leave": "대기로 돌아가기",
+        "enterAll": "{{count}}명을 등장시키기",
+        "leaveAll": "{{count}}명을 대기로 돌려보내기"
       },
       "settings": {
         "name": "이름",

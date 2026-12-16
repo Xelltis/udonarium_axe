@@ -256,7 +256,7 @@ export class WhiteBoardComponent {
     if (this.pieceContextMenu.openForSelection(board, this.gridSize, position)) return;
 
     const reach = {
-      takesOff: this.boards.takenOffBy(board).length > 0,
+      takesOff: castPlaceOf(board) === null && this.boards.takenOffBy(board).length > 0,
       takesDown: this.boards.mayTakeDown(board),
       putsAwayTutorial: mayPutAwayTutorial(this.boards, this.objectStore),
       switchEntries: this.switchMenus.entriesFor(board),

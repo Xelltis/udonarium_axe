@@ -17,6 +17,7 @@ import { GameObjectInventoryService } from '@axe/application/inventory/game-obje
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { EngagementZoneService, ZoneMenuModel } from '@axe/application/tabletop/engagement-zone.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
@@ -32,6 +33,7 @@ import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { ViewGatherService } from '@axe/application/tabletop/view-gather.service';
+import { buildCastMenu } from '@axe/application/ui/cast-context-menu';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { buildOverlapContextMenu } from '@axe/application/ui/overlap-context-menu';
@@ -129,6 +131,7 @@ export class GameCharacterMenuService {
   private readonly ruler = inject(RulerService);
   private readonly engagementZones = inject(EngagementZoneService);
   private readonly ride = inject(RideService);
+  private readonly castPlaces = inject(CastPlaceService);
   private readonly parts = inject(PiecePartsService);
   private readonly stealth = inject(StealthService);
   private readonly pictureEffects = inject(PictureEffectService);
@@ -392,15 +395,19 @@ export class GameCharacterMenuService {
   }
 
   /**
-   * The entries of a piece's menu that fights and mounts bring: getting on or off, its fight, its
-   * state and its being a mount, and managing the zones.
+   * The entries of a piece's menu that fights and mounts bring: coming into the scene or going back to a
+   * bench, getting on or off, its fight, its state and its being a mount, and managing the zones.
    */
   private fightMenuOf(char: GameCharacter): FightMenuEntries {
     const zoneModel = this.engagementZones.menuOf(char);
     const rideModel = this.ride.menuOf(char);
     const ride = this.rideMenuOf(char, rideModel);
     return {
-      onAndOff: [...ride.onAndOff, ...this.partMenuOf(char)],
+      onAndOff: [
+        ...buildCastMenu([char], this.castPlaces, this.translateFn),
+        ...ride.onAndOff,
+        ...this.partMenuOf(char),
+      ],
       fight: this.zoneMenuOf(char, zoneModel),
       handling: [...this.conditionMenuOf(char, zoneModel, rideModel), ...ride.group],
       manage: this.zoneManageMenuOf(char, zoneModel),

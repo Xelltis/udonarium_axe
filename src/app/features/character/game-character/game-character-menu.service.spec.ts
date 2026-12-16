@@ -33,6 +33,7 @@ import {
 import type { PieceResetChoice } from '@axe/features/character/game-character/piece-reset-context-menu';
 import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { castPlaceRoom } from '@axe/testing/cast-place-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import type { MockInstance } from 'vitest';
 
@@ -89,6 +90,25 @@ describe('GameCharacterMenuService', () => {
     expect(position).toBe(at);
     expect(title).toBe('勇者');
     expect(actions.length).toBeGreaterThan(5);
+  });
+
+  it('offers a piece its way into the scene or back to a bench, on a table with a place for characters alone', () => {
+    const ways = ['登場する', '控えに戻る'];
+    const offered = (piece: GameCharacter) => {
+      open.mockClear();
+      service.open(piece, host(), at);
+      return named(open.mock.calls[0][1]).filter((name) => ways.includes(name));
+    };
+    seeTable(false, 'standard');
+    const room = castPlaceRoom();
+    const playing = room.piece('playing', 4, 4);
+
+    expect(offered(playing)).toEqual([]);
+
+    const bench = room.place('bench', 0, 21, 6);
+    expect(offered(playing)).toEqual(['控えに戻る']);
+    expect(offered(room.piece('waiting', 0, 21, 1, bench))).toEqual(['登場する']);
+    room.leave();
   });
 
   describe('what a piece’s detail may offer of its menu', () => {

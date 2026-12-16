@@ -6,6 +6,7 @@ import { DiceRollService } from '@axe/application/dice/dice-roll.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -49,6 +50,7 @@ export class PieceContextMenuService {
   private readonly floorPictures = inject(FloorPictureService);
   private readonly pictureEffects = inject(PictureEffectService);
   private readonly permissions = inject(RolePermissionService);
+  private readonly castPlaces = inject(CastPlaceService);
 
   /** True when the bulk menu was opened. The caller stops there. */
   openForSelection(self: TabletopObject, gridSize: number, position: PointerCoordinate): boolean {
@@ -68,6 +70,7 @@ export class PieceContextMenuService {
       storeDice: (dice, ownerIdentifier) => this.storeDice(dice, ownerIdentifier),
       tellNoRoomForFloorPictures: () => this.floorPictures.tellTableFull(),
       pictureEffects: PICTURE_EFFECTS_OFFERED ? this.pictureEffects : undefined,
+      cast: this.castPlaces,
     });
     if (!multi) return false;
 

@@ -8783,7 +8783,11 @@
       "mastersOnly": "{{name}}（GMだけ）",
       "settingsTitle": "置き場の設定",
       "menu": {
-        "settings": "置き場の設定"
+        "settings": "置き場の設定",
+        "enter": "登場する",
+        "leave": "控えに戻る",
+        "enterAll": "{{count}}体を登場させる",
+        "leaveAll": "{{count}}体を控えに戻す"
       },
       "settings": {
         "name": "名前",

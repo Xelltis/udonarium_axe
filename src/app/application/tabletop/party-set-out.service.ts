@@ -57,6 +57,14 @@ export class PartySetOutService {
     return moving;
   }
 
+  /** Has the pieces that stay where they are let go of those they hold among the ones about to move. */
+  letGoOfStaying(moving: ReadonlySet<GameCharacter>): void {
+    for (const piece of moving) {
+      const holder = this.links.boundHolderOf(piece);
+      if (holder && !moving.has(holder)) this.injector.get(EngagementZoneService).release(piece);
+    }
+  }
+
   /**
    * Sets each carrier down on the floor at its spot, the members carried as it taken out onto the
    * table with it where they were put away, lets go of what moves held by a piece that stays, and
@@ -80,11 +88,7 @@ export class PartySetOutService {
         carrier.update();
       }
       const members = placed.map(([member]) => member);
-      const moving = this.movingWith(carriers, members);
-      for (const piece of moving) {
-        const holder = this.links.boundHolderOf(piece);
-        if (holder && !moving.has(holder)) this.injector.get(EngagementZoneService).release(piece);
-      }
+      this.letGoOfStaying(this.movingWith(carriers, members));
       const carried = this.links.carryBoundOntoFloor(carriers, cellPx);
       for (const [, chain] of placed) this.links.standChainOn(chain, cellPx);
       return [...new Set([...carriers, ...members, ...carried])];
