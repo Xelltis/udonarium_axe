@@ -3784,7 +3784,8 @@
           "abandonedBuilding": "Abandoned building",
           "containerWarehouse": "Container warehouse",
           "sewer": "Sewer",
-          "wizardTower": "Wizard's tower"
+          "wizardTower": "Wizard's tower",
+          "cathedral": "Cathedral"
         },
         "role": {
           "entrance": "Entrance hall",
@@ -3840,6 +3841,18 @@
             "workshop": "Alchemy workshop",
             "observatory": "Observatory",
             "bedroom": "Bedroom"
+          },
+          "cathedral": {
+            "entrance": "Stairhead",
+            "hall": "Great hall",
+            "treasure": "Reliquary",
+            "boss": "Inner sanctum",
+            "deadEnd": "Abandoned room",
+            "chamber": "Side room",
+            "chapel": "Chapel",
+            "library": "Library",
+            "vestry": "Vestry",
+            "store": "Store"
           }
         },
         "piece": {
@@ -3962,7 +3975,12 @@
           "wheat": "Wheat",
           "corn": "Maize",
           "rice": "Rice",
-          "vegetable": "Vegetables"
+          "vegetable": "Vegetables",
+          "arch": "Arch",
+          "pier": "Pier",
+          "window": "Wall with a window",
+          "grate": "Iron grate",
+          "ruin": "Broken wall"
         },
         "summary": {
           "title": "Dungeon notes",

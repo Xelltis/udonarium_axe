@@ -589,6 +589,17 @@ describe('DungeonGeneratorComponent and what a dungeon is asked for', () => {
     expect(component.corridorWidth()).toEqual({ least: 2, most: 2 });
   });
 
+  it('asks how wide passages are and how often doors hang in pairs only of a place that has them', () => {
+    const asked = (id: string) => (fixture.nativeElement as HTMLElement).querySelector(`#${id}`) !== null;
+    fixture.detectChanges();
+    expect(['corridor-width-least', 'door-width-least', 'double-doors'].map(asked)).toEqual([true, true, true]);
+
+    component.chooseAtmosphere('cathedral');
+    fixture.detectChanges();
+
+    expect(['corridor-width-least', 'door-width-least', 'double-doors'].map(asked)).toEqual([false, true, false]);
+  });
+
   it('hangs a door in a single cell until a wider one is asked for', () => {
     expect(component.doorWidth()).toEqual({ least: 1, most: 1 });
     expect(component.plan().layout.doorLeaves.every((leaf) => Math.max(leaf.w, leaf.h) === 1)).toBe(true);

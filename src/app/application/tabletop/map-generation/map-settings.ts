@@ -137,7 +137,10 @@ export function mapDoubleDoorsOf(settings: Pick<MapSettings, 'doubleDoors'>): nu
   return clampDoubleDoorPercent(settings.doubleDoors ?? undefined);
 }
 
-/** The settings that shape a dungeon; its materials do not, so a new swatch does not roll it again. */
+/**
+ * The settings that shape a dungeon. Its materials do not, so a new swatch does not roll it again; whether
+ * one is chosen at all does say whether a place with walls of its own is built out of them.
+ */
 export type DungeonShapeSettings = Pick<
   MapSettings,
   | 'atmosphere'
@@ -154,7 +157,7 @@ export type DungeonShapeSettings = Pick<
   | 'sheerWalls'
   | 'models'
   | 'doorKind'
->;
+> & { readonly wallChosen: boolean; readonly floorChosen: boolean };
 
 /** A dungeon laid out from its settings. */
 export function dungeonPlanOf(settings: DungeonShapeSettings): DungeonPlan {
@@ -175,6 +178,8 @@ export function dungeonPlanOf(settings: DungeonShapeSettings): DungeonPlan {
       placeStairs: settings.placeStairs,
       sheerWalls: settings.sheerWalls,
       models: settings.models,
+      wallChosen: settings.wallChosen,
+      floorChosen: settings.floorChosen,
       ...(settings.doorKind ? { door: settings.doorKind } : {}),
     }
   );
@@ -210,5 +215,6 @@ export function fieldPlanOf(
 
 /** The map its settings make, a dungeon or open country. */
 export function mapPlanOf(settings: MapSettings): DungeonPlan | FieldPlan {
-  return settings.kind === 'field' ? fieldPlanOf(fieldShapeOf(settings), settings) : dungeonPlanOf(settings);
+  if (settings.kind === 'field') return fieldPlanOf(fieldShapeOf(settings), settings);
+  return dungeonPlanOf({ ...settings, wallChosen: settings.wall !== null, floorChosen: settings.floor !== null });
 }

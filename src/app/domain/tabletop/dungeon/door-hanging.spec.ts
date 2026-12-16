@@ -194,7 +194,7 @@ describe('hangDoors()', () => {
   });
 
   it('never opens one door against the side of another', () => {
-    for (const atmosphere of ['stoneDungeon', 'crypt', 'ruins'] as const) {
+    for (const atmosphere of ['stoneDungeon', 'cathedral'] as const) {
       for (const seed of SEEDS) {
         const layout = build({ atmosphere, seed, roomCount: 12, doorWidth: { least: 4, most: 4 } });
         for (const leaf of layout.doorLeaves) {
@@ -206,6 +206,27 @@ describe('hangDoors()', () => {
           }
         }
       }
+    }
+  });
+
+  it('hangs one door to each opening of a place whose rooms share their walls, whatever is asked, and cuts no room for it', () => {
+    for (const seed of SEEDS) {
+      const asked = { atmosphere: 'cathedral', seed, roomCount: 12 } as const;
+      const plain = build(asked);
+      const wide = build({ ...asked, doorWidth: { least: 4, most: 4 }, doubleDoorPercent: 100 });
+
+      for (const layout of [plain, wide]) {
+        const covered = layout.doorLeaves.reduce((sum, leaf) => sum + leaf.w * leaf.h, 0);
+        expect(covered).toBe(layout.cells.filter((cell) => cell === DungeonCell.Door).length);
+        for (const leaf of layout.doorLeaves) {
+          const [dx, dy] = leaf.across === 'x' ? [0, 1] : [1, 0];
+          expect(cellAt(layout, leaf.x - dx, leaf.y - dy)).toBe(DungeonCell.Rock);
+          expect(cellAt(layout, leaf.x + leaf.w * dx, leaf.y + leaf.h * dy)).toBe(DungeonCell.Rock);
+        }
+      }
+      expect(wide.cells.filter((cell) => cell === DungeonCell.Room)).toHaveLength(
+        plain.cells.filter((cell) => cell === DungeonCell.Room).length
+      );
     }
   });
 

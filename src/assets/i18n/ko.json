@@ -3784,7 +3784,8 @@
           "abandonedBuilding": "폐건물",
           "containerWarehouse": "컨테이너 창고",
           "sewer": "하수도",
-          "wizardTower": "마법사의 탑"
+          "wizardTower": "마법사의 탑",
+          "cathedral": "대성당"
         },
         "role": {
           "entrance": "입구의 방",
@@ -3840,6 +3841,18 @@
             "workshop": "연금술 공방",
             "observatory": "천문대",
             "bedroom": "침실"
+          },
+          "cathedral": {
+            "entrance": "내려온 방",
+            "hall": "대홀",
+            "treasure": "성유물고",
+            "boss": "안쪽 제실",
+            "deadEnd": "버려진 방",
+            "chamber": "작은 방",
+            "chapel": "예배당",
+            "library": "서고",
+            "vestry": "성구실",
+            "store": "저장고"
           }
         },
         "piece": {
@@ -3962,7 +3975,12 @@
           "wheat": "밀",
           "corn": "옥수수",
           "rice": "벼",
-          "vegetable": "채소"
+          "vegetable": "채소",
+          "arch": "아치",
+          "pier": "기둥",
+          "window": "벽(창)",
+          "grate": "쇠창살",
+          "ruin": "무너진 벽"
         },
         "summary": {
           "title": "던전 개요",

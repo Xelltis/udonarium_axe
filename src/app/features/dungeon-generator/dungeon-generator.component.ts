@@ -45,6 +45,7 @@ import {
   MIN_DOUBLE_DOOR_PERCENT,
 } from '@axe/domain/tabletop/dungeon/door-hanging';
 import {
+  atmosphereById,
   DUNGEON_ATMOSPHERE_IDS,
   DUNGEON_ENTRANCE_STYLES,
   DungeonAtmosphereId,
@@ -55,6 +56,8 @@ import {
 import {
   clampRoomCount,
   CorridorWidths,
+  cutsCorridors,
+  hangsDoorPairs,
   MAX_ROOM_COUNT,
   MIN_ROOM_COUNT,
 } from '@axe/domain/tabletop/dungeon/dungeon-generator';
@@ -249,6 +252,13 @@ export class DungeonGeneratorComponent {
   readonly gridType = signal<GridType>(GridType.SQUARE);
   readonly gridChoices: readonly GridType[] = [GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL];
 
+  private readonly wallChosen = computed(() => this.wallOverride() !== null);
+  private readonly floorChosen = computed(() => this.floorOverride() !== null);
+  /** Whether the place has passages whose width is there to be set. */
+  protected readonly hasCorridors = computed(() => cutsCorridors(atmosphereById(this.atmosphere())));
+  /** Whether how often its doors are hung in pairs is there to be set. */
+  protected readonly hasDoorPairs = computed(() => hangsDoorPairs(atmosphereById(this.atmosphere())));
+
   /** Materials do not change the shape, so a new swatch must not roll the dungeon again. */
   protected readonly plan = computed(() =>
     dungeonPlanOf({
@@ -266,6 +276,8 @@ export class DungeonGeneratorComponent {
       sheerWalls: this.sheerWalls(),
       models: this.models(),
       doorKind: this.doorKind(),
+      wallChosen: this.wallChosen(),
+      floorChosen: this.floorChosen(),
     })
   );
 

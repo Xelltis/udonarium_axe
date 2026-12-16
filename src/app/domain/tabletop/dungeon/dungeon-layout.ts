@@ -1,6 +1,7 @@
 import { clamp } from '@axe/core/util/clamp';
 import type { GroundRaster } from '@axe/domain/tabletop/ground/ground-raster';
 import { TrapKind } from '@axe/domain/tabletop/trap-presets';
+import type { WallLook } from '@axe/domain/tabletop/wall-look';
 
 /**
  * How many cells across a passage is cut.
@@ -94,6 +95,17 @@ export interface DungeonDoorLeaf extends DungeonRect {
   mirrored: boolean;
   /** Whether it is dressed as the wall it stands in, so that nobody who does not know it is there sees a door. */
   hidden?: boolean;
+}
+
+/**
+ * A wide arch over a run of open floor in a wall, carried from the stone at one end to the stone at the
+ * other and walked under. Its cells are open ground like a passage's.
+ */
+export type DungeonArch = DungeonRect;
+
+/** A cell of stone that is not plain wall: a pier standing by itself, or a wall seen through. */
+export interface DungeonStone extends DungeonPoint {
+  look: Exclude<WallLook, 'arch'>;
 }
 
 export const FURNISHING_IDS = [
@@ -261,9 +273,14 @@ export interface DungeonLayout {
   spouts?: DungeonSpout[];
   /** How high its ground stands over the board, where the water run through it digs into it. */
   relief?: GroundRaster | null;
+  /** The wide arches its walls are opened with, where it has any. */
+  arches?: DungeonArch[];
+  /** The stone of it that is not plain wall, where any is. */
+  stones?: DungeonStone[];
   /**
-   * For a round place, as a tower is, the cells outside it, each as 1: no part of the place at all,
-   * so nothing is built or painted on them. Left out, the place fills the board.
+   * For a round place, as a tower is, the cells outside it, and for a place of halls the rock no room
+   * touches, each as 1: no part of the place at all, so nothing is built or painted on them. Left out,
+   * the place fills the board.
    */
   outside?: Uint8Array;
   seed: number;

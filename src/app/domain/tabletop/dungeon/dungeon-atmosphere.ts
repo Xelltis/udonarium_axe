@@ -1,10 +1,12 @@
 import { clamp } from '@axe/core/util/clamp';
 import { DungeonPropId, TextureId, WallTextureId } from '@axe/domain/media/texture-catalog';
 import type { DungeonRoomRoleValue, FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import type { DungeonModelId } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import { FurnishingPlan } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { RoomShape } from '@axe/domain/tabletop/dungeon/room-shapes';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
 import { MapLighting } from '@axe/domain/tabletop/map-blocks';
+import type { TableSkyKind } from '@axe/domain/tabletop/table-sky';
 import type { TriggerMoment } from '@axe/domain/tabletop/trigger-event';
 
 export const DUNGEON_ATMOSPHERE_IDS = [
@@ -20,6 +22,7 @@ export const DUNGEON_ATMOSPHERE_IDS = [
   'containerWarehouse',
   'sewer',
   'wizardTower',
+  'cathedral',
 ] as const;
 
 export type DungeonAtmosphereId = (typeof DUNGEON_ATMOSPHERE_IDS)[number];
@@ -77,7 +80,14 @@ export function clampWallHeight(height: number): number {
  * into, the biggest, the one hardest to get to - but they are a front, a gambling den and the
  * boss's room.
  */
-export const DUNGEON_ROLE_NAMINGS = ['illegalBar', 'building', 'warehouse', 'sewer', 'wizardTower'] as const;
+export const DUNGEON_ROLE_NAMINGS = [
+  'illegalBar',
+  'building',
+  'warehouse',
+  'sewer',
+  'wizardTower',
+  'cathedral',
+] as const;
 
 export type DungeonRoleNaming = (typeof DUNGEON_ROLE_NAMINGS)[number];
 
@@ -119,7 +129,8 @@ export interface WaterwayPlan {
 
 export interface DungeonAtmosphere {
   id: DungeonAtmosphereId;
-  algorithm: 'rooms' | 'cave';
+  /** How it is dug: rooms with a maze of passages between them, a cave, or halls opening into one another. */
+  algorithm: 'rooms' | 'cave' | 'halls';
   defaultWall: WallTextureId;
   defaultFloor: TextureId;
   wallHeight: number;
@@ -134,6 +145,15 @@ export interface DungeonAtmosphere {
   doorStyle: DungeonDoorStyle;
   rooms?: RoomPlan;
   cave?: CaveShape;
+  /**
+   * The kit of parts its walls, its arches and its doors are drawn out of on a table that draws models,
+   * for walls left as the place has them. Left out, its walls are blocks faced with their material.
+   */
+  wallKit?: DungeonModelId;
+  /** What its table shows past the board. Left out, the table's background picture. */
+  skyKind?: TableSkyKind;
+  /** What the rooms playing a part are paved with, where not with the floor of the rest of the place. */
+  roleFloors?: Readonly<Partial<Record<DungeonRoomRoleValue, TextureId>>>;
   /** What its doors are made of. Left out, stone in a cave, bars in a crypt and wood anywhere else. */
   door?: DungeonPropId;
   /** What the ways up and down are drawn as. Left out, a stair each. */
@@ -605,6 +625,64 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
         roles: ['deadEnd'],
         every: 3,
         pieces: ['storageJars', 'storageJars', 'crate', 'barrel'],
+      },
+    ],
+  },
+  /**
+   * The undercroft of a cathedral given over to something worse.
+   *
+   * Great halls stand in a line, each held up by four piers, with a nave between one and the next entered
+   * under arches, and rooms bud off their sides and open straight into one another. The larger rooms are
+   * parted by stone, by a row of arches or by iron grates. The halls and the deepest room are paved in
+   * a pattern and the rest in worn flagstones; the small rooms are kept in turn as a chapel, a library,
+   * a vestry and a store, and the dead ends are heaped with what was left there.
+   */
+  cathedral: {
+    id: 'cathedral',
+    algorithm: 'halls',
+    defaultWall: 'wall_ashlar',
+    defaultFloor: 'flagstone_worn',
+    wallHeight: 2.5,
+    darkness: 0.75,
+    ambientColor: '#0a0c14',
+    weatherKind: '',
+    weatherDensity: 0,
+    gridShow: false,
+    torches: 20,
+    entrance: 'stair',
+    doorStyle: 'swing',
+    wallKit: 'wall_cathedral',
+    skyKind: 'dark',
+    roleFloors: { hall: 'flagstone_inlaid', boss: 'flagstone_inlaid' },
+    lighting: { wall: ['sconce'], open: ['brazier', 'stand'] },
+    roleNames: 'cathedral',
+    roomSets: { chamber: ['chapel', 'library', 'vestry', 'store'] },
+    furnishings: [
+      { piece: 'magicCircle', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'pew', arrangement: 'rows', roles: ['chamber'], every: 0, back: 'altar', set: 'chapel' },
+      { piece: 'bookshelf', arrangement: 'wall', roles: ['chamber'], every: 4, most: 4, set: 'library' },
+      { piece: 'wardrobe', arrangement: 'wall', roles: ['chamber'], every: 12, most: 2, set: 'vestry' },
+      { piece: 'writingDesk', arrangement: 'wall', roles: ['chamber'], every: 40, most: 1, set: 'vestry' },
+      { piece: 'lectern', arrangement: 'scatter', roles: ['chamber'], every: 14, set: 'library' },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 12 },
+      { piece: 'gargoyle', arrangement: 'corners', roles: ['hall', 'treasure', 'boss'], every: 30 },
+      { piece: 'candelabra', arrangement: 'corners', roles: ['entrance', 'boss'], every: 14 },
+      { piece: 'candelabra', arrangement: 'corners', roles: ['chamber'], every: 16, set: ['chapel', 'vestry'] },
+      { piece: 'bookPile', arrangement: 'corners', roles: ['chamber'], every: 14, set: 'library' },
+      {
+        piece: 'barrel',
+        arrangement: 'corners',
+        roles: ['chamber'],
+        every: 6,
+        pieces: ['barrel', 'barrel', 'storageJars'],
+        set: 'store',
+      },
+      {
+        piece: 'storageJars',
+        arrangement: 'corners',
+        roles: ['deadEnd'],
+        every: 7,
+        pieces: ['storageJars', 'barrel'],
       },
     ],
   },

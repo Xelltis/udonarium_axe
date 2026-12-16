@@ -98,6 +98,8 @@ export interface MapBlock {
   modelTurn?: number;
   /** Which look of its model it wears, where its model is a wall made of parts. Left out, the plain wall. */
   look?: WallLook;
+  /** Whether it goes up from where it hangs to as high as the walls stand, as an arch carried over a gap in one does. */
+  upToWalls?: boolean;
   /**
    * Whether it is built as its top alone, ground a piece walks onto and on over rather than a thing
    * standing in its way, as a field's crop is: its model drawn over a floor with no walls.
@@ -225,6 +227,12 @@ export interface MapBlocks {
   torchRooms: number[];
   torchSpots: MapPoint[];
   lights: MapLight[];
+  /**
+   * For a place whose walls are drawn thinner than the cells they stand on, so that the ground is painted
+   * under them, in cells and parts of them: what of that ground lies past the outer walls, which is left
+   * black, and where the walls stand, which it is darkened round. Left out, the ground is as painted.
+   */
+  wallGround?: { readonly past: readonly MapRect[]; readonly feet: readonly MapRect[] };
 }
 
 /**

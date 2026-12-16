@@ -8,6 +8,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { WALL_TEXTURE_ASSET_URLS } from '@axe/domain/media/texture-catalog';
 import { atmosphereById } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
+import { DEFAULT_BLOCK_OPTIONS } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import { planDungeon } from '@axe/domain/tabletop/dungeon/dungeon-generator';
 import { FURNISHING_SHAPES } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { MAX_DUNGEON_TRAPS } from '@axe/domain/tabletop/dungeon/trap-placing';
@@ -1032,6 +1033,65 @@ describe('DungeonBuildService', () => {
         expect(pillar.depth).toBe(FURNISHING_SHAPES.pillar.fill);
         expect(pillar.height).toBe(2.5);
       }
+    });
+
+    describe('a cathedral', () => {
+      async function buildCathedral(models: boolean) {
+        const plan = planDungeon(
+          { atmosphere: 'cathedral', roomCount: 10, seed: 1 },
+          { ...DEFAULT_BLOCK_OPTIONS, models }
+        );
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new Blob([new Uint8Array(8)])));
+        const storage = TestBed.inject(ModelStorage);
+        vi.spyOn(storage, 'addAsync').mockImplementation(
+          async (file) => ({ identifier: `held-${(file as File).name}` }) as never
+        );
+        vi.spyOn(storage, 'get').mockImplementation((identifier) =>
+          identifier.startsWith('held-') ? ({ identifier } as never) : null
+        );
+        const { table } = await service.build(
+          plan.layout,
+          plan.atmosphere,
+          plan.blocks,
+          options({ wallHeight: 2.5, skyKind: 'dark' })
+        );
+        return { plan, table };
+      }
+
+      afterEach(() => vi.restoreAllMocks());
+
+      it('stands its walls as its kit, its piers half a cell broad, on a table in the dark', async () => {
+        const { table } = await buildCathedral(true);
+        const piers = table.terrains.filter((terrain) => terrain.wallLook === 'pier');
+
+        expect(table.skyKind).toBe('dark');
+        expect(piers.length).toBeGreaterThan(0);
+        for (const pier of piers) {
+          expect([pier.width, pier.depth, pier.height]).toEqual([0.5, 0.5, 2.5]);
+          expect(pier.modelIdentifier).toBe('held-wall_cathedral.glb');
+        }
+      });
+
+      it('hangs each arch from over the heads of those who walk under it up to the top of the walls', async () => {
+        const { plan, table } = await buildCathedral(true);
+        const arches = table.terrains.filter((terrain) => terrain.wallLook === 'arch');
+
+        expect(arches).toHaveLength(plan.layout.arches!.length);
+        for (const arch of arches) {
+          expect(arch.altitude).toBeGreaterThanOrEqual(1);
+          expect(arch.altitude + arch.height).toBeCloseTo(2.5);
+          expect(arch.mode).toBe(TerrainViewState.FLOOR);
+        }
+      });
+
+      it('builds the walls seen through low enough to see over where it is built of blocks', async () => {
+        const { plan, table } = await buildCathedral(false);
+        const low = table.terrains.filter((terrain) => terrain.height === 0.8);
+
+        expect(low).toHaveLength(plan.blocks.blocks.filter((block) => block.height === 0.8).length);
+        expect(low.length).toBeGreaterThan(0);
+        expect(low.some((terrain) => terrain.blocksSight)).toBe(false);
+      });
     });
 
     it('burns each tube of a bar the colour it was given, set back against its wall', async () => {

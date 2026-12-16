@@ -3784,7 +3784,8 @@
           "abandonedBuilding": "廃ビル",
           "containerWarehouse": "コンテナ倉庫",
           "sewer": "下水道",
-          "wizardTower": "魔術師の塔"
+          "wizardTower": "魔術師の塔",
+          "cathedral": "大聖堂"
         },
         "role": {
           "entrance": "入口の間",
@@ -3840,6 +3841,18 @@
             "workshop": "錬金術の工房",
             "observatory": "天文台",
             "bedroom": "寝室"
+          },
+          "cathedral": {
+            "entrance": "下り口の間",
+            "hall": "大広間",
+            "treasure": "聖遺物庫",
+            "boss": "奥の祭室",
+            "deadEnd": "打ち捨てられた部屋",
+            "chamber": "小部屋",
+            "chapel": "礼拝堂",
+            "library": "書庫",
+            "vestry": "聖具室",
+            "store": "貯蔵庫"
           }
         },
         "piece": {
@@ -3962,7 +3975,12 @@
           "wheat": "麦",
           "corn": "とうもろこし",
           "rice": "稲",
-          "vegetable": "野菜"
+          "vegetable": "野菜",
+          "arch": "アーチ",
+          "pier": "柱",
+          "window": "壁（窓）",
+          "grate": "鉄格子",
+          "ruin": "崩れた壁"
         },
         "summary": {
           "title": "ダンジョン概要",

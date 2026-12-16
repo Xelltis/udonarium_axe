@@ -58,6 +58,8 @@ export const DUNGEON_GRID_SIZE = 50;
 const GRID_SIZE = DUNGEON_GRID_SIZE;
 /** How thick a stair reads on the ground it is drawn on. */
 const STAIR_HEIGHT = 0.05;
+/** How tall, at the least, what goes up to the top of the walls from where it hangs is made, in cells. */
+const LEAST_ARCH = 0.5;
 /** How deep a door slab is, so it reads as a door in the passage rather than a block filling it. */
 const DOOR_THICKNESS = 0.25;
 
@@ -372,7 +374,7 @@ export class DungeonBuildService {
       case 'wall': {
         const width = block.footprint?.w ?? rect.w;
         const depth = block.footprint?.d ?? rect.h;
-        const terrain = Terrain.create(name, width, depth, wallHeight, images.wallSide, images.wallTop);
+        const terrain = Terrain.create(name, width, depth, block.height ?? wallHeight, images.wallSide, images.wallTop);
         terrain.mode = TerrainViewState.ALL;
         return terrain;
       }
@@ -405,7 +407,8 @@ export class DungeonBuildService {
         const top = block.skin ? this.resolveMaterial(block.skin.top, shelves) : images.wallTop;
         const width = block.footprint?.w ?? rect.w;
         const depth = block.footprint?.d ?? rect.h;
-        const terrain = Terrain.create(name, width, depth, block.height ?? 1, side, top);
+        const height = block.upToWalls ? Math.max(LEAST_ARCH, wallHeight - (block.altitude ?? 0)) : (block.height ?? 1);
+        const terrain = Terrain.create(name, width, depth, height, side, top);
         terrain.mode = block.floorOnly ? TerrainViewState.FLOOR : TerrainViewState.ALL;
         if (block.altitude) terrain.altitude = block.altitude;
         if (block.rotate) terrain.rotate = block.rotate;
