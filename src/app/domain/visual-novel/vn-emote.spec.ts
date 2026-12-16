@@ -128,7 +128,7 @@ describe('parseLegacyVnEmoteSuffix()', () => {
   it('leaves text without one alone', () => {
     const parsed = parseLegacyVnEmoteSuffix('こんにちは');
     expect(parsed.text).toBe('こんにちは');
-    expect(parsed.shape).toBe('normal');
+    expect(parsed.shape).toBe('auto');
     expect(parsed.bubbleAnimation).toBe('none');
     expect(parsed.portraitEmote).toBe('none');
   });
@@ -136,7 +136,7 @@ describe('parseLegacyVnEmoteSuffix()', () => {
   it('does not read a bracket holding an unknown token as one', () => {
     const parsed = parseLegacyVnEmoteSuffix('メモ 〔重要〕');
     expect(parsed.text).toBe('メモ 〔重要〕');
-    expect(parsed.shape).toBe('normal');
+    expect(parsed.shape).toBe('auto');
   });
 
   it('does not read one holding two tokens of a kind as one', () => {
@@ -148,7 +148,7 @@ describe('parseLegacyVnEmoteSuffix()', () => {
   it('ignores a bracket that is not at the end', () => {
     const parsed = parseLegacyVnEmoteSuffix('〔叫び〕という表記について');
     expect(parsed.text).toBe('〔叫び〕という表記について');
-    expect(parsed.shape).toBe('normal');
+    expect(parsed.shape).toBe('auto');
   });
 });
 
@@ -209,6 +209,14 @@ describe('encodeVnEmote()', () => {
       'shape:shout bubble:shake'
     );
     expect(encodeVnEmote({ ...VN_EMOTE_DEFAULT, exited: true })).toBe('exit');
+  });
+
+  it('writes the plain balloon down where it was picked, as that is not leaving it to the words', () => {
+    const picked = { ...VN_EMOTE_DEFAULT, shape: 'normal' } as const;
+
+    expect(encodeVnEmote(picked)).toBe('shape:normal');
+    expect(decodeVnEmote('shape:normal')).toEqual(picked);
+    expect(hasVnEmote(picked)).toBe(true);
   });
 
   it('makes the round trip with every setting at once', () => {

@@ -23,7 +23,7 @@ describe('VisualNovelEmoteSelectionService', () => {
     expect(service.hasSelection()).toBe(false);
     expect(service.emote()).toEqual({
       kind: 'normal',
-      shape: 'normal',
+      shape: 'auto',
       bubbleAnimation: 'none',
       portraitEmote: 'none',
       emotionMark: 'none',

@@ -18,7 +18,7 @@ import {
   VisualNovelSettingsService,
   VN_TYPEWRITER_INTERVAL_MS,
 } from '@axe/features/visual-novel/visual-novel-settings.service';
-import { typedLineOf, typedPartsOf, typedTextOf } from '@axe/features/visual-novel/visual-novel-text';
+import { typedLineOf, typedPartsOf, typedTextOf, untypedPartsOf } from '@axe/features/visual-novel/visual-novel-text';
 
 const AUTO_PLAY_BASE_WAIT_MS = 1200;
 const AUTO_PLAY_PER_CHAR_MS = 35;
@@ -195,6 +195,9 @@ export class VisualNovelPlaybackService {
 
   /** The line so far, in runs, with the readings over the words that have one. */
   readonly displayedParts = computed(() => typedPartsOf(this.currentLine(), this.typedLength()));
+
+  /** The rest of the line, in runs, still to be typed. */
+  readonly untypedParts = computed(() => untypedPartsOf(this.currentLine(), this.typedLength()));
 
   readonly isTyping = computed(() => this.typedLength() < this.currentLine().ends.length);
 

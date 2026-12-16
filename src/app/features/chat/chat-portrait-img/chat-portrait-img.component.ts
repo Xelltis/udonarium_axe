@@ -34,12 +34,14 @@ import { showsStagedPortraits, stagedPortraitHeight } from '@axe/domain/chat/por
 import { STAGED_LINE_MS } from '@axe/domain/chat/staged-line';
 import { portraitMotionOf } from '@axe/domain/visual-novel/portrait-motion';
 import { StageBalloonDirective } from '@axe/features/chat/chat-portrait-img/stage-balloon.directive';
+import { balloonInkClass, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
+import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
-import { vnBubbleBoxClass, vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
+import { vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
 import { type EmotionMarkLook, vnEmotionMarkLook, vnPortraitMotionClass } from '@axe/ui/visual-novel/vn-emote-look';
 
 const PORTRAIT_COUNT = 12;
@@ -78,6 +80,7 @@ export interface SlotCue {
     NgStyle,
     NgTemplateOutlet,
     SafePipe,
+    BalloonOutlineComponent,
     EffectPictureComponent,
     StageBalloonDirective,
     StampComponent,
@@ -307,8 +310,10 @@ export class ChatPortraitImageComponent {
 
   /** The classes a balloon's box is drawn and comes up with, for its shape. */
   protected balloonBoxClass(balloon: StageBalloon): string {
-    return `${vnBubbleBoxClass(balloon.shape)} ${vnBubbleEnterClass(balloon.shape, balloon.animation, false)}`;
+    return `${balloonInkClass(balloon.shape)} ${vnBubbleEnterClass(balloon.shape, balloon.animation, false)}`;
   }
+
+  protected readonly balloonWordsClass = balloonWordsClass;
 
   /** The class a balloon keeps moving with, as its line asks. */
   protected balloonMotionClass(balloon: StageBalloon): string {

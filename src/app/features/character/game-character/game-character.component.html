@@ -545,9 +545,17 @@
               <div
                 data-testid="speech-bubble"
                 aria-hidden="true"
-                class="animate-speech-pop relative mb-[0.7em] flex w-max max-w-[16em] origin-bottom flex-col items-center gap-[0.3em] rounded-[0.8em] border-[0.1em] border-solid border-[#333] bg-white px-[0.7em] py-[0.45em] text-[1.3em] leading-snug text-[#222]"
-                [ngClass]="speechShadow()"
+                class="relative flex w-max max-w-[16em] origin-bottom flex-col items-center gap-[0.3em] px-[0.8em] py-[0.45em] text-[1.3em] leading-snug"
+                [class]="speechLook()"
+                [style.margin-top.px]="outline.reach().above"
+                [style.margin-bottom.px]="outline.reach().below"
               >
+                <ui-balloon-outline
+                  #outline
+                  [shape]="shown.shape"
+                  [of]="shown.messageIdentifier"
+                  [shaded]="!renderLite.active()"
+                />
                 @if (shown.stamp) {
                   @defer (on immediate) {
                     <ui-stamp [stampId]="shown.stamp" [size]="hudSpeechStampPx" />
@@ -556,14 +564,12 @@
                   }
                 }
                 @if (shown.text) {
-                  <span class="text-center wrap-anywhere whitespace-pre-wrap">{{ shown.text }}</span>
+                  <span
+                    class="relative text-center text-balance wrap-anywhere whitespace-pre-wrap"
+                    [class]="balloonWordsClass(shown.shape)"
+                    ><span data-balloon-fit>{{ shown.text }}</span></span
+                  >
                 }
-                <span
-                  class="absolute top-full left-1/2 size-0 -translate-x-1/2 border-x-[0.55em] border-t-[0.7em] border-solid border-x-transparent border-t-[#333]"
-                ></span>
-                <span
-                  class="absolute top-full left-1/2 mt-[-0.14em] size-0 -translate-x-1/2 border-x-[0.42em] border-t-[0.55em] border-solid border-x-transparent border-t-white"
-                ></span>
               </div>
             }
           }

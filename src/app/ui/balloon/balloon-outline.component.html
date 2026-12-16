@@ -1,0 +1,18 @@
+@if (strokes().length > 0) {
+  <svg
+    class="absolute block size-px overflow-visible"
+    [class]="shaded() ? 'drop-shadow-[0_0.12em_0.3em_rgba(0,0,0,0.4)]' : ''"
+  >
+    @for (stroke of strokes(); track $index) {
+      <path
+        stroke-linejoin="round"
+        stroke-linecap="round"
+        [attr.d]="stroke.d"
+        [attr.fill]="stroke.fill"
+        [attr.stroke]="stroke.stroke"
+        [attr.stroke-width]="stroke.width"
+        [attr.stroke-dasharray]="stroke.dash || null"
+      />
+    }
+  </svg>
+}

@@ -15,7 +15,13 @@
   </div>
   <div class="mb-2 grid grid-cols-4 gap-1" data-testid="staging-shapes">
     @for (option of shapes; track option) {
-      <button type="button" [class]="choiceClass" [attr.aria-pressed]="shape() === option" (click)="shape.set(option)">
+      <button
+        type="button"
+        [class]="choiceClass"
+        [class.col-span-4]="option === 'auto'"
+        [attr.aria-pressed]="shape() === option"
+        (click)="shape.set(option)"
+      >
         {{ 'feature.visualNovel.shape.' + option | transloco }}
       </button>
     }

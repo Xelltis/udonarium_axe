@@ -65,6 +65,20 @@ export function typedTextOf(line: TypedLine, typed: number): string {
   return line.text.slice(0, line.ends[typed - 1]);
 }
 
+/**
+ * The runs of a line still to be typed once this many of its letters are, which stand unseen after those
+ * typed so the line is laid out from the first letter as it will be at the last.
+ */
+export function untypedPartsOf(line: TypedLine, typed: number): readonly RubyPart[] {
+  if (typed >= line.ends.length) return [];
+  if (typed < 1) return line.parts;
+  const index = line.partOfLetter[typed - 1];
+  const part = line.parts[index];
+  const left = part.text.slice(line.ends[typed - 1] - line.partStarts[index]);
+  const rest = line.parts.slice(index + 1);
+  return left.length > 0 ? [{ ...part, text: left, reading: '' }, ...rest] : rest;
+}
+
 /** The runs of a line once this many of its letters are typed, the last one cut where typing stands. */
 export function typedPartsOf(line: TypedLine, typed: number): readonly RubyPart[] {
   if (typed < 1) return [];

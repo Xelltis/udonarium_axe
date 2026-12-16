@@ -1,6 +1,4 @@
 import { clamp } from '@axe/core/util/clamp';
-import { type VnBalloonReach, vnBalloonReachOf } from '@axe/domain/visual-novel/vn-balloon-reach';
-import { VnBubbleShape } from '@axe/domain/visual-novel/vn-emote';
 import { VnBalloonPlace } from '@axe/features/visual-novel/visual-novel-settings.service';
 
 /** Where the balloon of the line being read is drawn over the stage. */
@@ -12,8 +10,6 @@ export interface VnBalloonAnchor {
   readonly left: number;
   /** How high the foot of the balloon's box stands, as a CSS length up from the foot of the screen. */
   readonly bottom: string;
-  /** How far the balloon's shape reaches out of its box, which is kept to the room with it. */
-  readonly reach: VnBalloonReach;
 }
 
 /** The band a balloon at one height is centred within, in percent of the stage's width. */
@@ -33,7 +29,8 @@ const SPEAKING_SCALE = 1.05;
  * across the stage, whose portrait stands `portraitHeightDvh` tall from the foot of the screen.
  *
  * On the speaker (`portrait`), the balloon stands right over the speaker, the foot of its box on
- * the speaking portrait's head, as high above it as its shape reaches below the box. At one height
+ * the speaking portrait's head, as high above it as its shape reaches below the box, which the styles
+ * of the balloon hold once it is drawn (`--vn-balloon-reach-below`). At one height
  * (`fixed`), it stands at the speaker at the same height for everyone, held off the edges of the
  * stage, as it always has. Either way its box is kept to the room the overlay leaves it, its tail
  * still on where it stands (see `VnBalloonDirective`).
@@ -41,13 +38,11 @@ const SPEAKING_SCALE = 1.05;
 export function vnBalloonAnchor(
   place: VnBalloonPlace,
   speakerLeft: number,
-  portraitHeightDvh: number,
-  shape: VnBubbleShape
+  portraitHeightDvh: number
 ): VnBalloonAnchor {
-  const reach = vnBalloonReachOf(shape);
   if (place === 'fixed') {
-    return { left: clamp(speakerLeft, FIXED_BAND.from, FIXED_BAND.to), bottom: FIXED_FOOT, reach };
+    return { left: clamp(speakerLeft, FIXED_BAND.from, FIXED_BAND.to), bottom: FIXED_FOOT };
   }
   const head = Math.round(((portraitHeightDvh * (1 + SPEAKING_SCALE)) / 2) * 100) / 100;
-  return { left: speakerLeft, bottom: `calc(${head}dvh + ${reach.below}px)`, reach };
+  return { left: speakerLeft, bottom: `calc(${head}dvh + var(--vn-balloon-reach-below))` };
 }

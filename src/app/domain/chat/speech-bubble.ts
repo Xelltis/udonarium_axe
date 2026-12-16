@@ -10,6 +10,7 @@ import { toGraphemes } from '@axe/core/util/graphemes';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import type { ChatMessage } from '@axe/domain/chat/chat-message';
 import { RUBY_NOTATION } from '@axe/domain/chat/chat-ruby-notation';
+import { withInlineStampsAsSpaces } from '@axe/domain/chat/inline-stamp';
 
 /** The most letters a bubble shows before it cuts the words short. */
 export const SPEECH_BUBBLE_MAX_LETTERS = 80;
@@ -59,15 +60,35 @@ function cutShort(text: string): string {
   return kept.join('\n') + (cut ? CUT_SHORT : '');
 }
 
+/** A line with the chat's decorations left out and ruby read as the words it sits on. */
+function plainOf(text: string): string {
+  return withoutChatDecoration(`${text ?? ''}`.replace(/\r\n?/g, '\n')).replace(RUBY_NOTATION, '$1');
+}
+
+/** What a plain line puts inside 「」, each quote apart, the empty ones left out. */
+function quotesIn(plain: string): string[] {
+  return [...plain.matchAll(QUOTED)].map((match) => match[1].trim()).filter((said) => said.length > 0);
+}
+
 /**
  * The words of a line as a bubble shows them: what is inside 「」 where the line quotes anything,
  * the whole line otherwise, with ruby read as the words it sits on, the chat's decorations left out,
  * and cut short past {@link SPEECH_BUBBLE_MAX_LETTERS} letters or {@link SPEECH_BUBBLE_MAX_LINES} lines.
  */
 export function speechTextOf(text: string): string {
-  const plain = withoutChatDecoration(`${text ?? ''}`.replace(/\r\n?/g, '\n')).replace(RUBY_NOTATION, '$1');
-  const quoted = [...plain.matchAll(QUOTED)].map((match) => match[1].trim()).filter((said) => said.length > 0);
+  const plain = plainOf(text);
+  const quoted = quotesIn(plain);
   return cutShort(quoted.length > 0 ? quoted.join('\n') : plain);
+}
+
+/**
+ * The last thing a line says: the last of what it puts inside 「」, or the whole line where it quotes
+ * nothing, read as {@link speechTextOf} reads it but never cut short, with the stamps put inside it
+ * left out.
+ */
+export function lastSaidOf(text: string): string {
+  const plain = plainOf(withInlineStampsAsSpaces(`${text ?? ''}`));
+  return quotesIn(plain).at(-1) ?? plain.trim();
 }
 
 /**

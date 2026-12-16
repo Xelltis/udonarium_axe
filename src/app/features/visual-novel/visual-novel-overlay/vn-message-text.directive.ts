@@ -5,6 +5,12 @@ import { isElementNode } from '@axe/core/util/dom-node';
 export const VN_MESSAGE_TEXT_ATTRIBUTE = 'data-vn-message-text';
 
 /**
+ * Marks where typing stands in the text of the line being read, where the rest of the line stands unseen
+ * after it; the text itself ends there where nothing is marked.
+ */
+const TYPED_END_SELECTOR = '[data-vn-typed-end]';
+
+/**
  * The text of the line being read, wherever novel mode reads it: in a balloon, in the window at the
  * foot of the screen, over the whole screen, as narration, or under the picture of the room's own
  * notices.
@@ -34,9 +40,20 @@ export class VnMessageTextDirective {
   constructor() {
     afterEveryRender({
       mixedReadWrite: () => {
-        if (this.typing()) this.element.scrollTop = this.element.scrollHeight;
+        if (this.typing()) this.keepTypedInSight();
       },
     });
+  }
+
+  private keepTypedInSight(): void {
+    const { element } = this;
+    const end = element.querySelector(TYPED_END_SELECTOR);
+    element.scrollTop = end
+      ? end.getBoundingClientRect().bottom -
+        element.getBoundingClientRect().top +
+        element.scrollTop -
+        element.clientHeight
+      : element.scrollHeight;
   }
 }
 

@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BALLOON_SHAPES } from '@axe/domain/chat/balloon-shape';
 import type {
   VnBubbleAnimation,
   VnBubbleShape,
@@ -21,7 +22,7 @@ import { StagingChoicesComponent } from '@axe/ui/components/staging-choices/stag
   />`,
 })
 class HostComponent {
-  readonly shape = signal<VnBubbleShape>('normal');
+  readonly shape = signal<VnBubbleShape>('auto');
   readonly bubbleAnimation = signal<VnBubbleAnimation>('none');
   readonly portraitEmote = signal<VnPortraitEmote>('none');
   readonly emotionMark = signal<VnEmotionMark>('none');
@@ -62,6 +63,14 @@ describe('StagingChoicesComponent', () => {
     ]);
     const jump = root.querySelectorAll('[data-testid="staging-portrait-emotes"] button')[1];
     expect(jump.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('leaves the shape to the words first of all, on a row of its own over every shape there is', () => {
+    const shapes = [...make().nativeElement.querySelectorAll('[data-testid="staging-shapes"] button')] as HTMLElement[];
+    expect(shapes).toHaveLength(BALLOON_SHAPES.length + 1);
+    expect(shapes[0].getAttribute('aria-pressed')).toBe('true');
+    expect(shapes[0].classList).toContain('col-span-4');
+    expect(shapes[1].classList).not.toContain('col-span-4');
   });
 
   it('draws a mark as its glyph', () => {

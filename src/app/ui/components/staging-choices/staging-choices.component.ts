@@ -28,7 +28,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   imports: [NgTemplateOutlet, TranslocoModule],
 })
 export class StagingChoicesComponent {
-  readonly shape = model<VnBubbleShape>('normal');
+  readonly shape = model<VnBubbleShape>('auto');
   readonly bubbleAnimation = model<VnBubbleAnimation>('none');
   readonly portraitEmote = model<VnPortraitEmote>('none');
   readonly emotionMark = model<VnEmotionMark>('none');

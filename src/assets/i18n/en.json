@@ -4348,6 +4348,8 @@
       "turnTick": "Play a tick on other turns",
       "turnTickHint": "When another player's character or an NPC begins its turn, a quiet single note plays on everyone else's screen.",
       "speechBubblesHint": "A public line said as a character on the table shows over its piece for a few seconds, only the words in 「」 where there are any. Whispers, secret lines, and dice or command lines do not show. Each person can hide them on their own screen from the toolbar",
+      "balloonShapes": "Shape speech bubbles after the words (emotion sync)",
+      "balloonShapesHint": "The way a line is written picks its shape: “Come at me!” is shouted, “...Huh” hesitates. It shows in the bubbles over pieces, over portraits and in novel mode. A shape picked by hand for a line stays as it is",
       "sectionHandReveal": "Showing hands",
       "handReveal": "How hands are shown",
       "handReveal_each": "Each player chooses",
@@ -5801,10 +5803,19 @@
         "exit": "Leave the stage"
       },
       "shape": {
+        "auto": "Auto (follows the words)",
         "normal": "Normal",
-        "thought": "Thought",
         "shout": "Shout",
-        "whisper": "Whisper"
+        "scream": "Scream",
+        "flash": "Surprise",
+        "ask": "Question",
+        "falter": "Hesitant",
+        "whisper": "Whisper",
+        "thought": "Thought",
+        "melody": "Cheerful",
+        "love": "Smitten",
+        "dread": "Groan",
+        "device": "Radio"
       },
       "bubbleAnim": {
         "none": "None",

@@ -69,14 +69,10 @@
             >
               <div [class.animate-vn-leave]="balloon.leaving">
                 <div
-                  class="vn-balloon-box relative flex w-max min-w-24 flex-col text-[15px]/relaxed wrap-break-word text-gray-900"
+                  class="vn-balloon-box relative flex w-max min-w-16 flex-col px-[1.15em] py-[0.6em] text-[15px]/relaxed wrap-break-word"
                   [class]="balloonBoxClass(balloon)"
                 >
-                  @if (balloon.shape === 'shout') {
-                    <span
-                      class="vn-bubble-shout-bg pointer-events-none absolute -inset-x-9 -inset-y-7 bg-white/95"
-                    ></span>
-                  }
+                  <ui-balloon-outline [shape]="balloon.shape" [of]="balloon.key" />
                   @if (balloonMarkOf(balloon); as mark) {
                     <span
                       class="animate-vn-mark-in absolute -top-7 -right-6 z-20 rotate-12 text-5xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)]"
@@ -85,9 +81,13 @@
                       >{{ mark.char }}</span
                     >
                   }
-                  <span class="relative z-10 flex min-h-0 flex-col items-start gap-1">
+                  <span class="relative z-10 flex min-h-0 flex-col items-center gap-1">
                     @if (balloon.name) {
-                      <span class="block shrink-0 text-[11px] font-bold text-gray-500">{{ balloon.name }}</span>
+                      <span
+                        class="block max-w-full shrink-0 self-start text-[11px] font-bold opacity-60"
+                        data-balloon-fit
+                        >{{ balloon.name }}</span
+                      >
                     }
                     @if (balloon.stamp) {
                       @defer (on immediate) {
@@ -97,7 +97,11 @@
                       }
                     }
                     @if (balloon.text) {
-                      <span class="whitespace-pre-line">{{ balloon.text }}</span>
+                      <span
+                        class="max-w-full text-center text-balance whitespace-pre-line"
+                        [class]="balloonWordsClass(balloon.shape)"
+                        ><span data-balloon-fit>{{ balloon.text }}</span></span
+                      >
                     }
                   </span>
                 </div>

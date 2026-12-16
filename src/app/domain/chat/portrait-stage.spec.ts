@@ -6,9 +6,12 @@ import {
   stagedPortraitHeight,
   stageSpanOf,
 } from '@axe/domain/chat/portrait-stage';
-import { vnBalloonReachOf } from '@axe/domain/visual-novel/vn-balloon-reach';
+import type { VnBalloonReach } from '@axe/domain/visual-novel/vn-balloon-reach';
 
 describe('portrait stage', () => {
+  const normal: VnBalloonReach = { side: 0, above: 28, below: 12 };
+  const shout: VnBalloonReach = { side: 36, above: 28, below: 28 };
+
   describe('showsStagedPortraits', () => {
     it('shows them always where the reader shows portraits in the window or keeps those out of it', () => {
       expect(showsStagedPortraits({ inWindow: true, keepOutOfWindow: false }, false)).toBe(true);
@@ -48,11 +51,9 @@ describe('portrait stage', () => {
   });
 
   describe('stageBalloonFootPx', () => {
-    const normal = vnBalloonReachOf('normal');
-
     it('stands the balloon on the head, as high over it as its shape reaches below the box', () => {
       expect(stageBalloonFootPx(200, 600, normal)).toBe(212);
-      expect(stageBalloonFootPx(200, 600, vnBalloonReachOf('shout'))).toBe(228);
+      expect(stageBalloonFootPx(200, 600, shout)).toBe(228);
     });
 
     it('lowers it over the portrait where the head leaves the box too little room under the top', () => {
@@ -85,7 +86,6 @@ describe('portrait stage', () => {
     const column = { left: 36, top: 128, right: 92, bottom: 802 };
     const toolbar = { left: 8, top: 8, right: 832, bottom: 54 };
     const hotbar = { left: 633, top: 844, right: 1236, bottom: 926 };
-    const normal = vnBalloonReachOf('normal');
     const measure = { stage, range, boxes: [column, toolbar, hotbar], width: 124, height: 94, reach: normal, gap: 8 };
 
     it('stands the balloon on the head, and keeps it on the stage under the bars at the top', () => {

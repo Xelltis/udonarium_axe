@@ -523,6 +523,39 @@ describe('Config', () => {
     });
   });
 
+  describe('whether balloons take the shape their words are said in', () => {
+    function attributesOf(context: ObjectContext): Record<string, unknown> {
+      return context.syncData['attributes'] as Record<string, unknown>;
+    }
+
+    afterEach(() => {
+      Config.instance.balloonsFollowWords = true;
+    });
+
+    it('has them do so in a room saved before the switch, and in one holding a value it does not know', () => {
+      Config.instance.balloonsFollowWords = false;
+      const older = Config.instance.toContext();
+      delete attributesOf(older)['_balloonShapes'];
+      older.majorVersion += 1;
+      Config.instance.apply(older);
+      expect(Config.instance.balloonsFollowWords).toBe(true);
+
+      const newer = Config.instance.toContext();
+      attributesOf(newer)['_balloonShapes'] = 'from-a-newer-version';
+      newer.majorVersion += 1;
+      Config.instance.apply(newer);
+      expect(Config.instance.balloonsFollowWords).toBe(true);
+    });
+
+    it('passes the room turning it off on with the rest of the config, and nothing for a room that left it', () => {
+      expect(attributesOf(Config.instance.toContext())['_balloonShapes']).toBe('');
+      Config.instance.balloonsFollowWords = false;
+
+      expect(attributesOf(Config.instance.toContext())['_balloonShapes']).toBe('off');
+      expect(Config.instance.balloonsFollowWords).toBe(false);
+    });
+  });
+
   describe('the sounds of a turn beginning', () => {
     function attributesOf(context: ObjectContext): Record<string, unknown> {
       return context.syncData['attributes'] as Record<string, unknown>;

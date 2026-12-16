@@ -294,12 +294,10 @@
   >
     @for (message of currentMessageList(); track message.identifier) {
       <div
-        class="vn-balloon-box relative flex w-max min-w-32 flex-col wrap-break-word text-gray-900"
-        [class]="classes(bubbleBoxClass(), bubbleEnterClass(), bubbleTextSizeClass())"
+        class="vn-balloon-box relative flex w-max min-w-20 flex-col px-[1.15em] py-[0.7em] wrap-break-word"
+        [class]="classes(balloonInkClass(balloonShape()), bubbleEnterClass(), bubbleTextSizeClass())"
       >
-        @if (isShoutShape()) {
-          <span class="vn-bubble-shout-bg pointer-events-none absolute -inset-x-9 -inset-y-7 bg-white/95"></span>
-        }
+        <ui-balloon-outline [shape]="balloonShape()" [of]="message.identifier" />
         @if (emotionMark(); as mark) {
           <span
             class="animate-vn-mark-in absolute -top-7 -right-6 z-20 rotate-12 text-5xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)]"
@@ -309,16 +307,31 @@
         }
         <span class="relative z-10 flex min-h-0 flex-col">
           @if (speakerName().length > 0) {
-            <span class="block shrink-0 text-[11px] font-bold text-gray-500">{{ speakerName() }}</span>
+            <span class="block max-w-full shrink-0 self-start text-[11px] font-bold opacity-60" data-balloon-fit>{{
+              speakerName()
+            }}</span>
           }
-          <span [appVnMessageText]="isTyping()">
-            <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-            @if (isTyping()) {
-              <span class="animate-blinking">▏</span>
-            }
-            @if (!isTyping() && !isLatest()) {
-              <span class="ml-1 inline-block animate-bounce text-gray-400">▼</span>
-            }
+          <span
+            [class]="balloonWordsClass(balloonShape())"
+            [class.text-center]="balloonShape() !== 'normal'"
+            [class.text-balance]="balloonShape() !== 'normal'"
+            [appVnMessageText]="isTyping()"
+          >
+            <span data-balloon-fit>
+              <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+              @if (isTyping()) {
+                <span class="relative" data-vn-typed-end
+                  ><span class="animate-blinking absolute bottom-0 left-0">▏</span></span
+                >
+                <span class="invisible whitespace-pre-line" aria-hidden="true"
+                  ><ruby-text [parts]="untypedParts()"
+                /></span>
+              } @else if (!isLatest()) {
+                <span class="relative"
+                  ><span class="absolute bottom-0 left-[0.1em] animate-bounce text-[0.8em] opacity-50">▼</span></span
+                >
+              }
+            </span>
           </span>
         </span>
       </div>
@@ -336,7 +349,7 @@
     @for (message of currentMessageList(); track message.identifier) {
       <div
         class="rounded-ui-lg relative mx-auto max-w-4xl border border-solid border-white/25 bg-black/70 px-6 py-4 wrap-break-word text-white/95 shadow-xl backdrop-blur-md"
-        [class]="classes(bubbleEnterClass(), narrationTextSizeClass())"
+        [class]="classes(windowEnterClass(), narrationTextSizeClass())"
       >
         @if (speakerName().length > 0) {
           <span

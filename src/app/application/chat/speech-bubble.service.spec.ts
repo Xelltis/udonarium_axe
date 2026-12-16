@@ -10,6 +10,7 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { SPEECH_BUBBLE_LIMIT } from '@axe/domain/chat/speech-bubble';
 import { Config } from '@axe/domain/peer/config';
+import { encodeVnEmote, VN_EMOTE_DEFAULT } from '@axe/domain/visual-novel/vn-emote';
 import { VN_MODE_EVENT } from '@axe/domain/visual-novel/vn-mode-event';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -70,6 +71,7 @@ describe('SpeechBubbleService', () => {
     for (const made of characters.splice(0)) made.destroy();
     for (const chatTab of [...ChatTabList.instance.chatTabs]) chatTab.destroy();
     Config.instance.speechBubblesEnabled = true;
+    Config.instance.balloonsFollowWords = true;
     resetPeerContextProvider();
     vi.useRealTimers();
   });
@@ -83,6 +85,26 @@ describe('SpeechBubbleService', () => {
 
     vi.advanceTimersByTime(10_000);
     expect(bubbleText(hero)).toBeNull();
+  });
+
+  it('draws the bubble in the shape the words are said in, or as picked for the line by hand', () => {
+    const shapeOver = () => service.bubbleOf(hero.identifier)()?.shape;
+
+    say(hero, '剣を抜く。「かかってこい！」');
+    vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
+    expect(shapeOver()).toBe('shout');
+
+    say(hero, '「かかってこい！」', { vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, shape: 'whisper' }) });
+    vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
+    expect(shapeOver()).toBe('whisper');
+  });
+
+  it('draws it plainly in a room whose balloons keep one shape', () => {
+    Config.instance.balloonsFollowWords = false;
+    say(hero, '「かかってこい！」');
+    vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
+
+    expect(service.bubbleOf(hero.identifier)()).toEqual(expect.objectContaining({ shape: 'normal' }));
   });
 
   it('brings up the stamp a character sends', () => {
