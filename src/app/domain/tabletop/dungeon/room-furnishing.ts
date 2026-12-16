@@ -5,6 +5,7 @@ import {
   type Side,
   SIDE_STEPS,
   SIDES,
+  SIDES_FAR_FIRST,
   SQUARE_STEPS_WITH_CORNERS,
   TURN_TO_FACE,
 } from '@axe/domain/tabletop/cell-steps';
@@ -18,6 +19,7 @@ import {
   DungeonRoom,
   DungeonRoomRoleValue,
   FurnishingId,
+  plainWallOf,
   roomCells,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 
@@ -317,6 +319,31 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     whole: true,
     cells: { w: 2, d: 1 },
   },
+  sarcophagus: {
+    skin: { side: 'wall_ashlar', top: 'stone_tile' },
+    height: 0.75,
+    fill: 0.9,
+    blocksSight: false,
+    cells: { w: 1, d: 2 },
+    whole: true,
+  },
+  shrine: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 1.9, fill: 0.8, blocksSight: false, whole: true },
+  holyFountain: {
+    skin: { side: 'wall_ashlar', top: 'stone_tile' },
+    height: 0.9,
+    fill: 0.95,
+    blocksSight: false,
+    whole: true,
+  },
+  boneHeap: { skin: { side: 'wall_bone', top: 'bone_floor' }, height: 0.32, fill: 0.87, blocksSight: false, spin: 180 },
+  skeleton: { skin: { side: 'wall_bone', top: 'bone_floor' }, height: 0.2, fill: 0.96, blocksSight: false, spin: 180 },
+  stoneHeap: {
+    skin: { side: 'wall_rubble', top: 'rubble_floor' },
+    height: 0.3,
+    fill: 0.88,
+    blocksSight: false,
+    spin: 180,
+  },
 };
 
 /** How long and how wide a shipping container stands on the floor, in cells. */
@@ -366,6 +393,11 @@ export interface FurnishingPlan {
    * enough to keep a row to serve from between them and that wall has no way through it.
    */
   back?: FurnishingId;
+  /**
+   * For pieces against the walls, whether the walls across the room from whoever looks at the board
+   * isometrically are taken first, where the nearer ones would hide what stands against them.
+   */
+  farFirst?: boolean;
   /** What is hung over a run of pieces against a wall, one to a run, picked from these. */
   above?: readonly FurnishingId[];
   /** What each one is picked from, where the pieces come in more than one kind. Left out, the piece alone. */
@@ -453,6 +485,11 @@ function againstWall(
   }
 }
 
+/** Whether a side of a room is one of the two across it from whoever looks at the board isometrically. */
+function isFarSide(side: Side): boolean {
+  return SIDES_FAR_FIRST.indexOf(side) < 2;
+}
+
 /** The way from one cell to the cell beside it. */
 function stepTo(from: { x: number; y: number }, to: { x: number; y: number }): Side {
   if (to.x > from.x) return 'e';
@@ -488,6 +525,9 @@ export function furnishedCells(layout: DungeonLayout): Set<number> {
 class Furnisher {
   private readonly taken: Uint8Array;
   private readonly ends: { x: number; y: number }[];
+  /** The cells taken only by what is painted on the floor, which are walked over like any other. */
+  private readonly painted: Uint8Array;
+  private readonly plainWall: (x: number, y: number) => boolean;
   readonly placed: DungeonFurnishing[] = [];
 
   constructor(
@@ -496,6 +536,8 @@ class Furnisher {
     private readonly options: FurnishingOptions
   ) {
     this.taken = new Uint8Array(layout.width * layout.height);
+    this.painted = new Uint8Array(layout.width * layout.height);
+    this.plainWall = plainWallOf(layout);
     this.ends = [layout.entrance, layout.exit, ...(layout.mouth ? [layout.mouth] : [])];
     for (const point of this.ends) this.taken[point.y * layout.width + point.x] = 1;
   }
@@ -548,7 +590,11 @@ class Furnisher {
       ...(facing !== undefined ? { facing } : {}),
     });
     for (let dy = 0; dy < h; dy++) {
-      for (let dx = 0; dx < w; dx++) this.taken[(y + dy) * this.layout.width + x + dx] = 1;
+      for (let dx = 0; dx < w; dx++) {
+        const cell = (y + dy) * this.layout.width + x + dx;
+        this.taken[cell] = 1;
+        if (FURNISHING_SHAPES[piece].floor) this.painted[cell] = 1;
+      }
     }
   }
 
@@ -572,7 +618,11 @@ class Furnisher {
     const piece = this.placed.pop();
     if (!piece) return;
     for (let dy = 0; dy < piece.h; dy++) {
-      for (let dx = 0; dx < piece.w; dx++) this.taken[(piece.y + dy) * this.layout.width + piece.x + dx] = 0;
+      for (let dx = 0; dx < piece.w; dx++) {
+        const cell = (piece.y + dy) * this.layout.width + piece.x + dx;
+        this.taken[cell] = 0;
+        this.painted[cell] = 0;
+      }
     }
   }
 
@@ -599,7 +649,8 @@ class Furnisher {
    */
   private staysJoined(room: DungeonRoom): boolean {
     const width = this.layout.width;
-    const open = roomCells(this.layout, room).filter((cell) => !this.taken[cell]);
+    const blocked = (cell: number) => this.taken[cell] === 1 && this.painted[cell] === 0;
+    const open = roomCells(this.layout, room).filter((cell) => !blocked(cell));
     if (open.length === 0) return false;
     const reached = new Set<number>([open[0]]);
     const queue = [open[0]];
@@ -620,7 +671,7 @@ class Furnisher {
       const y = Math.floor(cell / width);
       for (const side of HEAP_STEPS) {
         if (!this.opens(x + side.dx, y + side.dy)) continue;
-        if (this.taken[cell]) return false;
+        if (blocked(cell)) return false;
       }
     }
     return true;
@@ -638,7 +689,8 @@ class Furnisher {
    * Heaps in the corners of the room.
    *
    * A heap starts in a corner, against two walls, and grows along the walls and against what is in
-   * it already, so the pieces stand together out of the way and the middle of the room stays clear.
+   * it already, so the pieces stand together out of the way and the middle of the room stays clear. In
+   * a room so open that every corner of it is in the way of a way through, one heap starts along a wall.
    */
   corners(plan: FurnishingPlan, room: DungeonRoom): void {
     const width = this.layout.width;
@@ -648,13 +700,15 @@ class Furnisher {
     let left = Math.max(HEAPED_LEAST, Math.floor(cells.length / Math.max(1, plan.every)));
     const walls = (x: number, y: number) =>
       HEAP_STEPS.filter((side) => cellAt(this.layout, x + side.dx, y + side.dy) === DungeonCell.Rock).length;
-    const corners = cells
+    const starts = cells
       .map((cell) => ({ x: cell % width, y: Math.floor(cell / width), key: this.rng() }))
-      .filter((cell) => walls(cell.x, cell.y) >= 2)
       .sort((one, other) => one.key - other.key);
+    const corners = starts.filter((cell) => walls(cell.x, cell.y) >= 2);
+    const along = starts.filter((cell) => walls(cell.x, cell.y) === 1);
 
-    for (const corner of corners) {
-      if (left <= 0) break;
+    const asked = left;
+    for (const corner of [...corners, ...along]) {
+      if (left <= 0 || (left < asked && walls(corner.x, corner.y) === 1)) break;
       if (!this.byWall(corner.x, corner.y) || !this.putJoined(room, pick(), corner.x, corner.y)) continue;
       left--;
       const heap = [{ x: corner.x, y: corner.y }];
@@ -784,8 +838,10 @@ class Furnisher {
   /**
    * Runs of pieces with their backs to the walls, facing into the room.
    *
-   * The stretches of wall with nothing through them are taken in an order the seed picks, and along
-   * each a run of one kind of piece is laid from a cell the seed picks, each turned so its back meets
+   * The stretches of wall with nothing through them are taken in an order the seed picks, those across
+   * the room from whoever looks at the board isometrically first where the plan asks for it, and along
+   * each a run of one kind of piece is laid from a cell the seed picks, or from the start of it where
+   * nothing has room from there on, each turned so its back meets
    * the wall, until the room has as many as the plan asks: one to every so many cells of its floor. A
    * piece that takes more than a cell takes them along the wall and out from it, as a bed does. Each
    * stands clear of every way through the edge of the room, and only where the room's floor stays one
@@ -795,7 +851,7 @@ class Furnisher {
     const pieces = plan.pieces ?? [plan.piece];
     let left = Math.max(1, Math.floor(roomCells(this.layout, room).length / Math.max(1, plan.every)));
     const stretches = this.wallStretches(room)
-      .map((stretch) => ({ ...stretch, key: this.rng() }))
+      .map((stretch) => ({ ...stretch, key: this.rng() + (plan.farFirst && !isFarSide(stretch.side) ? 1 : 0) }))
       .sort((one, other) => one.key - other.key);
     for (const { side, cells } of stretches) {
       if (left <= 0) break;
@@ -804,15 +860,18 @@ class Furnisher {
       const most = Math.min(plan.most ?? WALL_RUN_MOST, left);
       const first = Math.floor(this.rng() * cells.length);
       const run: DungeonFurnishing[] = [];
-      for (let at = first; at + w <= cells.length && run.length < most; at += w) {
-        const rect = againstWall(side, cells[at], w, d);
-        if (!this.standsClear(rect) || !this.putRect(room, piece, rect, backTo(side))) {
-          if (run.length > 0) break;
-          continue;
+      for (const from of [first, 0]) {
+        if (run.length > 0) break;
+        for (let at = from; at + w <= cells.length && run.length < most; at += w) {
+          const rect = againstWall(side, cells[at], w, d);
+          if (!this.standsClear(rect) || !this.putRect(room, piece, rect, backTo(side))) {
+            if (run.length > 0) break;
+            continue;
+          }
+          const stood = this.placed[this.placed.length - 1];
+          if (w * d > 1) stood.standsOn = cellOutFrom(rect, side);
+          run.push(stood);
         }
-        const stood = this.placed[this.placed.length - 1];
-        if (w * d > 1) stood.standsOn = cellOutFrom(rect, side);
-        run.push(stood);
       }
       left -= run.length;
       if (plan.above && run.length > 0) {
@@ -825,7 +884,8 @@ class Furnisher {
   /**
    * One piece in the middle of the room, lying along the room's length where it is longer one way
    * than the other, with open floor all round it. Where the middle is taken, as by the stair down
-   * in the deepest room, it stands as near the middle as there is room for it.
+   * in the deepest room, it stands as near the middle as there is room for it. What is only painted on
+   * the floor is walked over, so where there is no such room it lies beside whatever else is there.
    */
   centre(plan: FurnishingPlan, room: DungeonRoom): void {
     const pieces = plan.pieces ?? [plan.piece];
@@ -842,7 +902,11 @@ class Furnisher {
       }
     }
     spots.sort((one, other) => one.far - other.far || one.y - other.y || one.x - other.x);
-    const spot = spots.find((at) => this.clearRect({ x: at.x, y: at.y, w: across, h: deep }));
+    const spot =
+      spots.find((at) => this.clearRect({ x: at.x, y: at.y, w: across, h: deep })) ??
+      (FURNISHING_SHAPES[piece].floor
+        ? spots.find((at) => this.freeRect({ x: at.x, y: at.y, w: across, h: deep }))
+        : undefined);
     if (!spot) return;
     this.put(piece, spot.x, spot.y, across, deep, undefined, 0, turned ? 90 : 0);
   }
@@ -905,8 +969,8 @@ class Furnisher {
   }
 
   /**
-   * The stretches of a room's floor along its walls: the cells with wall on one side, gathered into
-   * runs of cells side by side along that wall.
+   * The stretches of a room's floor along its walls: the cells with wall on one side to stand something
+   * against, gathered into runs of cells side by side along that wall.
    */
   private wallStretches(room: DungeonRoom): { side: Side; cells: { x: number; y: number }[] }[] {
     const width = this.layout.width;
@@ -916,7 +980,7 @@ class Furnisher {
       const { dx, dy } = SIDE_STEPS[side];
       const acrossX = dx === 0;
       const cells = floor
-        .filter((cell) => cellAt(this.layout, cell.x + dx, cell.y + dy) === DungeonCell.Rock)
+        .filter((cell) => this.plainWall(cell.x + dx, cell.y + dy))
         .sort((one, other) => (acrossX ? one.y - other.y || one.x - other.x : one.x - other.x || one.y - other.y));
       let run: { x: number; y: number }[] = [];
       for (const cell of cells) {
@@ -1005,6 +1069,13 @@ class Furnisher {
         this.put(piece, rect.x, rect.y, rect.w, rect.h, stacked ? [pick()] : undefined);
       }
     }
+  }
+
+  /** Whether nothing stands on any cell of a rectangle of the floor of a room. */
+  private freeRect(rect: DungeonRect): boolean {
+    return Array.from({ length: rect.w * rect.h }, (_, at) => at).every((at) =>
+      this.free(rect.x + (at % rect.w), rect.y + Math.floor(at / rect.w))
+    );
   }
 
   /** Whether a whole rectangle is open floor, with open floor all round it and nowhere near the way in or out. */

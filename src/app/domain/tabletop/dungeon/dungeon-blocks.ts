@@ -13,7 +13,7 @@ import {
   maskOfKind,
   WaterwayKind,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import type { DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import { AGED_MODELS, type DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import {
   DOOR_KIND_STYLES,
   DOOR_MODELS,
@@ -221,11 +221,14 @@ function findLights(
  * way has its model turned that way; a run lying down the board has its model turned a quarter. A
  * piece that lies on the floor as a picture is built as its top alone, walked over. On hexes, a piece
  * of several cells stands on the cell the furnisher names (`DungeonFurnishing.standsOn`).
+ *
+ * In an old dark place, a piece bundled so stands as its dirty, dark model.
  */
 export function furnishingBlocks(
   piece: DungeonFurnishing,
   span: number,
-  options: Pick<DungeonBlockOptions, 'models' | 'sheerWalls'>
+  options: Pick<DungeonBlockOptions, 'models' | 'sheerWalls'>,
+  aged = false
 ): MapBlock[] {
   const run = piece.w > 1 || piece.h > 1;
   const lying = piece.w >= piece.h;
@@ -238,7 +241,10 @@ export function furnishingBlocks(
   let altitude = 0;
   for (const level of [piece.piece, ...(piece.stack ?? [])]) {
     const shape = FURNISHING_SHAPES[level];
-    const model = options.models && (rects.length === 1 || segmented) ? FURNISHING_MODELS[level] : undefined;
+    const model =
+      options.models && (rects.length === 1 || segmented)
+        ? ((aged ? AGED_MODELS[level] : undefined) ?? FURNISHING_MODELS[level])
+        : undefined;
     for (const rect of rects) {
       blocks.push({
         kind: shape.skin ? 'prop' : 'wall',
@@ -604,7 +610,9 @@ export function layoutToBlocks(
     }
   }
 
-  for (const piece of layout.furnishings ?? []) blocks.push(...furnishingBlocks(piece, span, options));
+  for (const piece of layout.furnishings ?? []) {
+    blocks.push(...furnishingBlocks(piece, span, options, atmosphere.aged));
+  }
 
   const waterways = atmosphere.waterways;
   const wading = waterways ? wadingOf(layout, waterways, gridType) : { slows: [], harms: [] };

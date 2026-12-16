@@ -246,7 +246,7 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
   // Cut before the roles are given out, so depth is counted from the mouth the party walks in by.
   if ((request.entrance ?? atmosphere.entrance) === 'tunnel') openTunnelMouth(layout);
   assignRoomRoles(layout);
-  if (atmosphere.roomSets) assignRoomSets(layout, atmosphere.roomSets);
+  if (atmosphere.roomSets) assignRoomSets(layout, atmosphere.roomSets, digging.halls ? request.seed : 0);
   // Hung last, so that widening an opening cannot leave the room a key opens standing ajar.
   hangDoors(
     layout,

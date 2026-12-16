@@ -159,4 +159,17 @@ describe('building a place of halls', () => {
       }
     }
   });
+
+  it('stands its furniture as old, dark models, and the furniture of a place not so old as it was made', () => {
+    const chest = { piece: 'treasureChest', x: 3, y: 3, w: 1, h: 1, spin: 0 } as const;
+    const modelsIn = (atmosphere: typeof cathedral) =>
+      layoutToBlocks({ ...layout, furnishings: [chest] }, atmosphere, {
+        placeDoors: false,
+        placeStairs: false,
+        models: true,
+      }).blocks.flatMap((block) => (block.model?.endsWith('_treasureChest') ? [block.model] : []));
+
+    expect(modelsIn(cathedral)).toEqual(['aged_treasureChest']);
+    expect(modelsIn({ ...cathedral, aged: undefined })).toEqual(['prop_treasureChest']);
+  });
 });

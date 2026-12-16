@@ -5,11 +5,13 @@ import { defaultCorridorWidth, generateDungeon, planDungeon } from '@axe/domain/
 import {
   cellAt,
   DungeonCell,
+  DungeonFurnishing,
   DungeonLayout,
   DungeonPoint,
   DungeonRect,
   DungeonRoomRole,
   FurnishingId,
+  plainWallOf,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { musterCells } from '@axe/domain/tabletop/dungeon/entrance-muster';
 import { DOOR_MODELS, doorModelTurn, FURNISHING_MODELS } from '@axe/domain/tabletop/dungeon/furnishing-models';
@@ -38,9 +40,19 @@ function open(layout: DungeonLayout, x: number, y: number): boolean {
   return cell === DungeonCell.Room || cell === DungeonCell.Corridor || cell === DungeonCell.Door;
 }
 
+/** The furniture of a place that stands in the way, leaving out what is only painted on the floor. */
+function standing(layout: DungeonLayout): DungeonFurnishing[] {
+  return layout.furnishings!.filter(({ piece }) => !FURNISHING_SHAPES[piece].floor);
+}
+
+/** The cells there is no walking over for what stands on them. */
+function blockedCells(layout: DungeonLayout): Set<number> {
+  return furnishedCells({ ...layout, furnishings: standing(layout) });
+}
+
 /** Every open cell a party could walk to from the way in, going round the furniture. */
 function walkable(layout: DungeonLayout): Set<number> {
-  const blocked = furnishedCells(layout);
+  const blocked = blockedCells(layout);
   const start = layout.entrance.y * layout.width + layout.entrance.x;
   const seen = new Set<number>([start]);
   const queue = [start];
@@ -110,10 +122,8 @@ describe('furnishRooms()', () => {
       for (const gridType of [GridType.SQUARE, GridType.HEX_VERTICAL]) {
         for (const seed of SEEDS) {
           const layout = generateDungeon({ atmosphere, roomCount: 10, seed, gridType });
-          const furniture = furnishedCells(layout).size;
-
           expect(layout.furnishings!.length).toBeGreaterThan(0);
-          expect(walkable(layout).size).toBe(openCount(layout) - furniture);
+          expect(walkable(layout).size, `${atmosphere} ${seed}`).toBe(openCount(layout) - blockedCells(layout).size);
         }
       }
     }
@@ -124,7 +134,7 @@ describe('furnishRooms()', () => {
       for (const seed of SEEDS) {
         const layout = generateDungeon({ atmosphere, roomCount: 10, seed });
         const ends = [layout.entrance, layout.exit, ...(layout.mouth ? [layout.mouth] : [])];
-        for (const piece of layout.furnishings!) {
+        for (const piece of standing(layout)) {
           for (const end of ends) expect(touches(piece, end)).toBe(false);
         }
       }
@@ -660,6 +670,43 @@ describe('furniture against the walls and in the middle', () => {
     expect(pieces).toBeGreaterThan(SEEDS.length * 3);
   });
 
+  it('stands nothing with its back to a pier, nor before a window, a grating or a wall fallen in', () => {
+    let pieces = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const layout = generateDungeon({ atmosphere: 'cathedral', roomCount: 12, seed });
+      const plans = [{ piece: 'shrine', arrangement: 'wall', roles: ['hall', 'boss', 'chamber'], every: 5 }] as const;
+      const plain = plainWallOf(layout);
+      for (const piece of furnishRooms({ ...layout, furnishings: [] }, plans, seededRandom(seed))) {
+        pieces++;
+        const [bx, by] = BEHIND[piece.facing!];
+        expect(plain(piece.x + bx, piece.y + by), `${seed} ${JSON.stringify(piece)}`).toBe(true);
+      }
+    }
+    expect(pieces).toBeGreaterThan(100);
+  });
+
+  it('takes the walls across from whoever looks isometrically first where a plan asks for it', () => {
+    const facings = (farFirst: boolean) =>
+      SEEDS.flatMap((seed) =>
+        (
+          furnished(seed, [
+            {
+              piece: 'crate',
+              arrangement: 'wall',
+              farFirst,
+              roles: ['hall', 'chamber', 'deadEnd'],
+              every: 99,
+              most: 1,
+            },
+          ]).furnishings ?? []
+        ).map((piece) => piece.facing)
+      );
+    const near = (turns: (number | undefined)[]) => turns.filter((turn) => turn === 90 || turn === 180).length;
+
+    expect(near(facings(false))).toBeGreaterThan(SEEDS.length);
+    expect(near(facings(true))).toBeLessThan(near(facings(false)) / 3);
+  });
+
   it('lays them in runs side by side along one wall, and hangs one thing over each run where the plan asks', () => {
     for (const seed of SEEDS) {
       const layout = furnished(seed, [
@@ -942,5 +989,109 @@ describe('what fell from a broken pier', () => {
     };
     const plans = [{ piece: 'fallenPillar', arrangement: 'fallen', roles: ['hall', 'boss'], every: 0 }] as const;
     expect(furnishRooms(standing, plans, seededRandom(1))).toEqual([]);
+  });
+});
+
+describe('a narrow room', () => {
+  /** One room three cells wide in solid rock, its long sides open to a passage where told, its ends walled. */
+  function narrow(height: number, opened: boolean): DungeonLayout {
+    const width = 9;
+    const cells = new Uint8Array(width * (height + 4)).fill(DungeonCell.Rock);
+    for (let y = 2; y < 2 + height; y++) {
+      for (let x = 3; x < 6; x++) cells[y * width + x] = DungeonCell.Room;
+      if (opened) for (const x of [2, 6]) cells[y * width + x] = DungeonCell.Corridor;
+    }
+    return {
+      width,
+      height: height + 4,
+      cells,
+      rooms: [{ index: 0, x: 3, y: 2, w: 3, h: height, role: DungeonRoomRole.Chamber }],
+      doors: [],
+      entrance: { x: 0, y: 0 },
+      exit: { x: 0, y: 0 },
+    } as unknown as DungeonLayout;
+  }
+
+  it('has a piece stood against the one cell of wall with room for it, wherever along the wall the seed begins', () => {
+    const plans = [{ piece: 'shrine', arrangement: 'wall', roles: ['chamber'], every: 99, most: 1 }] as const;
+    for (const seed of Array.from({ length: 20 }, (_, at) => at + 1)) {
+      const [stood, ...rest] = furnishRooms(narrow(5, true), plans, seededRandom(seed));
+      expect(rest, `${seed}`).toEqual([]);
+      expect([stood?.x, [2, 6].includes(stood?.y)], `${seed}`).toEqual([4, true]);
+    }
+  });
+
+  it('is furnished past what is painted across its floor, which is walked over', () => {
+    const plans = [
+      { piece: 'magicCircle', arrangement: 'centre', roles: ['chamber'], every: 0 },
+      { piece: 'crate', arrangement: 'corners', roles: ['chamber'], every: 6 },
+    ] as const;
+    const [circle, ...crates] = furnishRooms(narrow(9, false), plans, seededRandom(3));
+
+    expect(circle).toMatchObject({ piece: 'magicCircle', x: 3, y: 5, w: 3, h: 3 });
+    expect(crates.length).toBeGreaterThan(1);
+  });
+});
+
+describe('the rooms of a cathedral', () => {
+  it('puts chests in every treasury, however many ways through its walls it has', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const layout = generateDungeon({ atmosphere: 'cathedral', roomCount: 8, seed });
+      const treasury = layout.rooms.find((room) => room.role === DungeonRoomRole.Treasure)!;
+      const chests = (layout.furnishings ?? []).filter(({ piece }) => piece === 'treasureChest');
+      expect(chests.length, `${seed}`).toBeGreaterThan(0);
+      for (const { x, y } of chests) {
+        expect(x >= treasury.x && y >= treasury.y && x < treasury.x + treasury.w && y < treasury.y + treasury.h).toBe(
+          true
+        );
+      }
+    }
+  });
+
+  it('draws a circle on the floor of the deepest room where it has three cells clear of the stair each way', () => {
+    let drawn = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const layout = generateDungeon({ atmosphere: 'cathedral', roomCount: 8, seed });
+      const circle = (layout.furnishings ?? []).find(({ piece }) => piece === 'magicCircle');
+      if (!circle) continue;
+      drawn++;
+      const { x, y } = layout.exit;
+      expect(x >= circle.x && y >= circle.y && x < circle.x + 3 && y < circle.y + 3, `${seed}`).toBe(false);
+      for (const other of layout.furnishings!) {
+        if (other === circle) continue;
+        const apart =
+          other.x >= circle.x + 3 ||
+          other.y >= circle.y + 3 ||
+          other.x + other.w <= circle.x ||
+          other.y + other.h <= circle.y;
+        expect(apart, `${seed} ${other.piece}`).toBe(true);
+      }
+    }
+    expect(drawn).toBeGreaterThan(24);
+  });
+
+  it('keeps a tomb on nearly every floor, and a fountain, a shrine and a store on more floors than not', () => {
+    const floors = Array.from({ length: 60 }, (_, seed) =>
+      generateDungeon({ atmosphere: 'cathedral', roomCount: 8, seed: seed + 1 })
+    );
+    const withPiece = (...pieces: string[]) =>
+      floors.filter((layout) => layout.furnishings?.some(({ piece }) => pieces.includes(piece))).length;
+
+    expect(withPiece('sarcophagus')).toBeGreaterThan(floors.length * 0.75);
+    expect(withPiece('shrine')).toBeGreaterThan(floors.length * 0.5);
+    expect(withPiece('holyFountain')).toBeGreaterThan(floors.length * 0.5);
+    expect(withPiece('barrel', 'crate', 'storageJars')).toBeGreaterThan(floors.length * 0.5);
+  });
+
+  it('furnishes each room as the kind of room it is', () => {
+    const only: Readonly<Record<string, string>> = { sarcophagus: 'tomb', shrine: 'shrine', holyFountain: 'spring' };
+    for (let seed = 1; seed <= 20; seed++) {
+      const layout = generateDungeon({ atmosphere: 'cathedral', roomCount: 12, seed });
+      for (const { piece, x, y } of layout.furnishings ?? []) {
+        if (!only[piece]) continue;
+        const room = layout.rooms.find((at) => x >= at.x && y >= at.y && x < at.x + at.w && y < at.y + at.h);
+        expect(room?.set, `${seed} ${piece}`).toBe(only[piece]);
+      }
+    }
   });
 });

@@ -180,6 +180,12 @@ export const FURNISHING_IDS = [
   'barCounter',
   'tavernCounter',
   'fallenPillar',
+  'sarcophagus',
+  'shrine',
+  'holyFountain',
+  'boneHeap',
+  'skeleton',
+  'stoneHeap',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

@@ -166,6 +166,8 @@ export interface DungeonAtmosphere {
   lighting?: MapLighting;
   /** What stands in its rooms. Left out, they are bare. */
   furnishings?: readonly FurnishingPlan[];
+  /** Whether its furniture has stood long in the dark, and so is stood as the dirty, dark model of it where there is one. */
+  aged?: boolean;
   /** What its rooms are called. Left out, they are called what the rooms of a dungeon are. */
   roleNames?: DungeonRoleNaming;
   /**
@@ -655,11 +657,15 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     doorStyle: 'swing',
     wallKit: 'wall_cathedral',
     stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    aged: true,
     skyKind: 'dark',
     roleFloors: { hall: 'flagstone_inlaid', boss: 'flagstone_inlaid' },
     lighting: { wall: ['sconce'], open: ['brazier', 'stand'] },
     roleNames: 'cathedral',
-    roomSets: { chamber: ['chapel', 'library', 'vestry', 'store'] },
+    roomSets: {
+      chamber: ['chapel', 'library', 'spring', 'vestry', 'store', 'shrine'],
+      deadEnd: ['tomb', 'store', 'tomb', 'shrine', 'tomb', 'spring'],
+    },
     furnishings: [
       {
         piece: 'fallenPillar',
@@ -668,31 +674,67 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
         every: 0,
       },
       { piece: 'magicCircle', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'holyFountain', arrangement: 'centre', roles: ['chamber', 'deadEnd'], every: 0, set: 'spring' },
+      {
+        piece: 'shrine',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber', 'deadEnd'],
+        every: 40,
+        most: 1,
+        set: 'shrine',
+      },
+      { piece: 'sarcophagus', arrangement: 'wall', farFirst: true, roles: ['deadEnd'], every: 7, most: 2, set: 'tomb' },
       { piece: 'pew', arrangement: 'rows', roles: ['chamber'], every: 0, back: 'altar', set: 'chapel' },
-      { piece: 'bookshelf', arrangement: 'wall', roles: ['chamber'], every: 4, most: 4, set: 'library' },
-      { piece: 'wardrobe', arrangement: 'wall', roles: ['chamber'], every: 12, most: 2, set: 'vestry' },
-      { piece: 'writingDesk', arrangement: 'wall', roles: ['chamber'], every: 40, most: 1, set: 'vestry' },
+      {
+        piece: 'bookshelf',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 4,
+        most: 4,
+        set: 'library',
+      },
+      { piece: 'wardrobe', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 12, most: 2, set: 'vestry' },
+      {
+        piece: 'writingDesk',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 40,
+        most: 1,
+        set: 'vestry',
+      },
       { piece: 'lectern', arrangement: 'scatter', roles: ['chamber'], every: 14, set: 'library' },
       { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 12 },
       { piece: 'gargoyle', arrangement: 'corners', roles: ['hall', 'treasure', 'boss'], every: 30 },
       { piece: 'candelabra', arrangement: 'corners', roles: ['entrance', 'boss'], every: 14 },
-      { piece: 'candelabra', arrangement: 'corners', roles: ['chamber'], every: 16, set: ['chapel', 'vestry'] },
+      {
+        piece: 'candelabra',
+        arrangement: 'corners',
+        roles: ['chamber', 'deadEnd'],
+        every: 16,
+        set: ['chapel', 'vestry', 'shrine'],
+      },
       { piece: 'bookPile', arrangement: 'corners', roles: ['chamber'], every: 14, set: 'library' },
       {
         piece: 'barrel',
         arrangement: 'corners',
-        roles: ['chamber'],
+        roles: ['chamber', 'deadEnd'],
         every: 6,
-        pieces: ['barrel', 'barrel', 'storageJars'],
+        pieces: ['barrel', 'barrel', 'crate', 'storageJars'],
         set: 'store',
       },
+      { piece: 'boneHeap', arrangement: 'corners', roles: ['deadEnd'], every: 12, set: 'tomb' },
       {
-        piece: 'storageJars',
+        piece: 'stoneHeap',
         arrangement: 'corners',
-        roles: ['deadEnd'],
-        every: 7,
-        pieces: ['storageJars', 'barrel'],
+        roles: ['deadEnd', 'hall'],
+        every: 24,
+        pieces: ['stoneHeap', 'stoneHeap', 'boneHeap'],
       },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd', 'hall'], every: 30 },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['chamber'], every: 15, set: 'shrine' },
     ],
   },
 };

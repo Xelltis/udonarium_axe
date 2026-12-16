@@ -171,6 +171,12 @@ const FURNISHING: readonly Row[] = [
   ['prop_chestWood', 0.711, 0.432, 0.446, 0.71, true, false],
   ['prop_shelfGoods', 1.0, 1.0, 1.5, 1.0, true, false],
   ['prop_fallenPillar', 1.888, 0.842, 0.489, 1.89, true, false],
+  ['prop_sarcophagus', 1.0, 2.0, 0.656, 2.0, true, false],
+  ['prop_shrine', 1.0, 1.0, 1.72, 1.0, true, false],
+  ['prop_holyFountain', 0.983, 0.983, 0.853, 0.98, true, false],
+  ['prop_boneHeap', 0.799, 0.867, 0.296, 0.87, false, false],
+  ['prop_skeleton', 0.661, 0.961, 0.188, 0.96, false, false],
+  ['prop_stoneHeap', 0.841, 0.862, 0.265, 0.86, false, false],
 ];
 
 /**
