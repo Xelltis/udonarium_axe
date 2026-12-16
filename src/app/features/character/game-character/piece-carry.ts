@@ -1,5 +1,6 @@
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TranslateFn } from '@axe/application/i18n/translate.token';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
@@ -13,6 +14,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { benchIdOf } from '@axe/domain/tabletop/tabletop-object';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
 
 /** What carrying a piece across the table asks of the piece and of the room. */
@@ -23,6 +25,7 @@ export interface PieceCarrySources {
   readonly moveRange: MoveRangeService;
   readonly triggers: TriggerFireService;
   readonly links: PieceLinksService;
+  readonly castPlaces: CastPlaceService;
   readonly multiMovable: MultiMovableService;
   readonly snackbar: SnackbarService;
   readonly names: PieceNameService;
@@ -63,9 +66,12 @@ export class PieceCarry {
    *
    * Shift asks for the other kind of move to the room's own: the way drawn out beforehand
    * where a press would carry the piece, and the piece carried where a press would draw it.
+   *
+   * A piece waiting on a bench is not on the map to walk it, and is carried onto it wherever it is to come
+   * in, whatever the room's own kind of move.
    */
   grab(event: PointerEvent): void {
-    if (event.altKey) return;
+    if (event.altKey || this.waitsOnBench()) return;
     if (this.asksForTheOtherMove(event) === this.isStrictMove()) return;
     const character = this.from.character();
     if (!character || this.from.locked()) return;
@@ -136,7 +142,7 @@ export class PieceCarry {
     this.lift();
     const character = this.from.character();
     if (!character) return;
-    this.from.moveRange.show(character);
+    if (!this.waitsOnBench()) this.from.moveRange.show(character);
     this.from.triggers.pickedUp(character);
   }
 
@@ -167,14 +173,18 @@ export class PieceCarry {
    * it in a selection carry, these written where they stand first, so one carried with it is stood on
    * it rather than left where it was dragged; it gets off a mount it was put down off, its put-down
    * triggers fire, and a fight or a seat on a mount where it stands is offered. All that comes along
-   * is brought before the triggers fire, so ground that carries the piece off has the last word.
+   * is brought before the triggers fire, so ground that carries the piece off has the last word. One put
+   * down on a bench waits there, with nobody beside it to fight or ride.
    */
   private settlePutDown(): void {
     const character = this.from.character();
     if (!character) return;
-    this.from.links.carryBoundAll([character, ...this.from.multiMovable.carriedFollowersFor(character.identifier)]);
+    const moved = [character, ...this.from.multiMovable.carriedFollowersFor(character.identifier)];
+    this.from.links.carryBoundAll(moved);
     this.from.ride.afterPutDown(character);
+    this.from.castPlaces.settle(moved);
     this.from.triggers.putDown(character);
+    if (this.waitsOnBench()) return;
     this.from.zones.offerFight(character);
     this.from.ride.offerRide(character);
   }
@@ -198,6 +208,12 @@ export class PieceCarry {
   private asksForTheOtherMove(event: PointerEvent): boolean {
     if (!event.shiftKey) return false;
     return !this.isStrictMove() || PeerCursor.isMyselfGameMaster;
+  }
+
+  /** Whether the piece waits on a bench beside the table rather than standing on the map. */
+  private waitsOnBench(): boolean {
+    const character = this.from.character();
+    return character !== null && benchIdOf(character) !== '';
   }
 
   private isStrictMove(): boolean {

@@ -20,17 +20,23 @@ describe('the lines that come up over the portraits of a docked chat', () => {
     );
   }
 
-  it('shows what a character standing in a place says, over its place, under its name, in a plain balloon', () => {
+  it('shows what a character standing in a place says, over its place, under its name, in the shape it is said in', () => {
     expect(stagedLineOf(line({}, '剣を抜く。「かかってこい！」'), null)).toEqual({
       pos: 3,
       name: 'ヒロ',
       text: 'かかってこい！',
       stamp: null,
-      shape: 'normal',
+      shape: 'shout',
       animation: 'none',
       portraitEmote: 'none',
       emotionMark: 'none',
     });
+  });
+
+  it('draws a line plainly where balloons do not follow the words, and still as picked for it by hand', () => {
+    const shouted = encodeVnEmote({ ...VN_EMOTE_DEFAULT, shape: 'shout' });
+    expect(stagedLineOf(line({}, '「かかってこい！」'), null, false)).toMatchObject({ shape: 'normal' });
+    expect(stagedLineOf(line({ vnEmote: shouted }), null, false)).toMatchObject({ shape: 'shout' });
   });
 
   it('takes the motion of the speaker and the mark on the balloon from how the line is staged', () => {

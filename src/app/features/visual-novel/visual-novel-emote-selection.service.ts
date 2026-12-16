@@ -32,7 +32,7 @@ export class VisualNovelEmoteSelectionService {
     computation: (options, previous) =>
       previous && options.includes(previous.value) ? previous.value : VN_EMOTE_DEFAULT.kind,
   });
-  readonly shape = signal<VnBubbleShape>('normal');
+  readonly shape = signal<VnBubbleShape>('auto');
   readonly bubbleAnimation = signal<VnBubbleAnimation>('none');
   readonly portraitEmote = signal<VnPortraitEmote>('none');
   readonly emotionMark = signal<VnEmotionMark>('none');

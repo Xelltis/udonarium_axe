@@ -37,7 +37,7 @@ const TURN_STATE = 'TurnState';
  * The characters on the table this seat can see and name, each with its picture, its name and the
  * bars over its head, gathered by the side of the fight each stands on as the list of targets gathers
  * them (see `buildCharacterRoster`): a way to read the whole table at a glance, and to bring the view
- * to a piece by a press on its card.
+ * to a piece by a press on its card. One waiting on a bench is left out until it comes into the scene.
  *
  * Each piece is read on its own, and the list is gathered again only where a card has changed: a piece
  * moved about the table changes nothing a card shows, so moving one leaves the list as it was.
@@ -138,7 +138,7 @@ export class CharacterRosterPanelComponent {
    * on only where it draws differently. Whether this seat may name it is followed apart (see
    * {@link nameableOf}), so the sight worked out again as any piece walks reads each piece's sight
    * alone. A piece off the table is not asked about further, as it is not listed whatever else is
-   * said of it.
+   * said of it, and neither is one waiting on a bench.
    */
   private cardOf(piece: GameCharacter): Signal<CharacterRosterCard> {
     const nameableNow = this.nameableOf(piece);
@@ -154,7 +154,7 @@ export class CharacterRosterPanelComponent {
         return {
           piece,
           standing: {
-            onTable: piece.isVisibleOnTable,
+            onTable: piece.isOutInPlay,
             nameable,
             hiddenFromInventory: piece.hideInventory,
             side: this.pieceTarget.sideOf(piece),
@@ -174,13 +174,13 @@ export class CharacterRosterPanelComponent {
   /**
    * Whether this seat may be offered a piece on the table by name, as `VisionService.mayBeNamed`
    * answers, read again as the piece, the body it is a part of, this seat or what it sees changes.
-   * Never for a piece off the table, which is not asked about.
+   * Never for a piece off the table or on a bench, which is not asked about.
    */
   private nameableOf(piece: GameCharacter): Signal<boolean> {
     return computed(() => {
       this.objectChange.versionOf(piece.identifier)();
       if (piece.ridingOn !== '') this.objectChange.versionOf(piece.ridingOn)();
-      return piece.isVisibleOnTable && this.vision.mayBeNamed(piece);
+      return piece.isOutInPlay && this.vision.mayBeNamed(piece);
     });
   }
 }

@@ -259,6 +259,7 @@ export default defineConfig({
             { text: 'マップマスク', link: '/manual/map-mask' },
             { text: '敷き絵', link: '/manual/floor-picture' },
             { text: 'ホワイトボード', link: '/manual/white-board' },
+            { text: 'キャラクター置き場', link: '/manual/cast-place' },
           ],
         },
         {
@@ -366,6 +367,7 @@ export default defineConfig({
           text: 'リリースノート',
           items: [
             { text: '一覧', link: '/release-notes/' },
+            { text: 'v1.90.0', link: '/release-notes/v1.90.0' },
             { text: 'v1.89.1', link: '/release-notes/v1.89.1' },
             { text: 'v1.89.0', link: '/release-notes/v1.89.0' },
             { text: 'v1.88.0', link: '/release-notes/v1.88.0' },

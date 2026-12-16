@@ -5,11 +5,16 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 
-/** Where a piece is set down as a party is set out: its corner, in table px. */
+/**
+ * Where a piece is set down as a party is set out: its corner, in table px, on the floor unless another face
+ * is named, and how far off the face.
+ */
 export interface PartySpot {
   readonly carrier: GameCharacter;
   readonly x: number;
   readonly y: number;
+  readonly z?: number;
+  readonly surface?: string;
 }
 
 /**
@@ -51,14 +56,22 @@ export class PartySetOutService {
   movingWith(carriers: readonly GameCharacter[], members: readonly GameCharacter[]): Set<GameCharacter> {
     const moving = new Set<GameCharacter>([...carriers, ...members]);
     for (const piece of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
-      if (!piece.isVisibleOnTable || moving.has(piece)) continue;
+      if (!piece.isSetOut || moving.has(piece)) continue;
       if (carriers.includes(this.links.anchorOf(piece))) moving.add(piece);
     }
     return moving;
   }
 
+  /** Has the pieces that stay where they are let go of those they hold among the ones about to move. */
+  letGoOfStaying(moving: ReadonlySet<GameCharacter>): void {
+    for (const piece of moving) {
+      const holder = this.links.boundHolderOf(piece);
+      if (holder && !moving.has(holder)) this.injector.get(EngagementZoneService).release(piece);
+    }
+  }
+
   /**
-   * Sets each carrier down on the floor at its spot, the members carried as it taken out onto the
+   * Sets each carrier down at its spot, the members carried as it taken out onto the
    * table with it where they were put away, lets go of what moves held by a piece that stays, and
    * brings along what goes with each carrier, stood on it by cells `cellPx` across where given and
    * by those of the table in view otherwise. A member held fast is stood on its carrier all the same.
@@ -74,20 +87,25 @@ export class PartySetOutService {
     return GameObject.batch(() => {
       for (const carrier of carriers) if (carrier.location.name !== 'table') carrier.setLocation('table');
       for (const [member] of placed) if (member.location.name !== 'table') member.setLocation('table');
-      for (const { carrier, x, y } of spots) {
-        carrier.location = { name: 'table', x, y };
-        carrier.posZ = 0;
+      for (const { carrier, x, y, z, surface } of spots) {
+        carrier.location = { name: 'table', x, y, ...(surface ? { surface } : {}) };
+        carrier.posZ = z ?? 0;
         carrier.update();
       }
       const members = placed.map(([member]) => member);
-      const moving = this.movingWith(carriers, members);
-      for (const piece of moving) {
-        const holder = this.links.boundHolderOf(piece);
-        if (holder && !moving.has(holder)) this.injector.get(EngagementZoneService).release(piece);
-      }
+      this.letGoOfStaying(this.movingWith(carriers, members));
       const carried = this.links.carryBoundOntoFloor(carriers, cellPx);
+      if (spots.some((spot) => spot.surface)) for (const piece of carried) this.standOnFaceOfAnchor(piece);
       for (const [, chain] of placed) this.links.standChainOn(chain, cellPx);
       return [...new Set([...carriers, ...members, ...carried])];
     });
+  }
+
+  /** Has a piece brought along stand on the face what it goes with stands on. */
+  private standOnFaceOfAnchor(piece: GameCharacter): void {
+    const { surface } = this.links.anchorOf(piece).location;
+    if (!surface) return;
+    piece.location = { ...piece.location, surface };
+    piece.update();
   }
 }

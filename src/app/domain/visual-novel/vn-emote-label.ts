@@ -11,7 +11,7 @@ import { VN_EMOTION_MARK_CHARS, VnEmote } from '@axe/domain/visual-novel/vn-emot
 export function vnEmoteLabels(emote: VnEmote, translate: (key: string) => string): string[] {
   const labels: string[] = [];
   if (emote.kind !== 'normal') labels.push(translate(`feature.visualNovel.kind.${emote.kind}`));
-  if (emote.shape !== 'normal') labels.push(translate(`feature.visualNovel.shape.${emote.shape}`));
+  if (emote.shape !== 'auto') labels.push(translate(`feature.visualNovel.shape.${emote.shape}`));
   if (emote.bubbleAnimation !== 'none')
     labels.push(translate(`feature.visualNovel.bubbleAnim.${emote.bubbleAnimation}`));
   if (emote.portraitEmote !== 'none')

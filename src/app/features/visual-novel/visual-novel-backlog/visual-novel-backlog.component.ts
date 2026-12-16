@@ -130,7 +130,7 @@ export class VisualNovelBacklogComponent {
   readonly editingIdentifier = signal('');
   readonly editText = signal('');
   readonly editKind = signal<VnMessageKind>('normal');
-  readonly editShape = signal<VnBubbleShape>('normal');
+  readonly editShape = signal<VnBubbleShape>('auto');
   readonly editBubbleAnimation = signal<VnBubbleAnimation>('none');
   readonly editPortraitEmote = signal<VnPortraitEmote>('none');
   readonly editEmotionMark = signal<VnEmotionMark>('none');

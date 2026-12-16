@@ -243,6 +243,9 @@
               <option [ngValue]="'off'">{{ 'feature.scene.editor.off' | transloco }}</option>
             </select>
           }
+          @case ('cast') {
+            <scene-cast-editor [scene]="scene" [canEdit]="canEdit()" />
+          }
           @case ('bgm') {
             <select
               [class]="fieldClass"
@@ -368,6 +371,7 @@
         <chat-line-editor
           [draft]="each.text"
           [enterKeeps]="false"
+          [takesKeys]="false"
           [placeholder]="'feature.scene.editor.textPlaceholder' | transloco"
           (draftChange)="writeTextLater(each, $event)"
         />

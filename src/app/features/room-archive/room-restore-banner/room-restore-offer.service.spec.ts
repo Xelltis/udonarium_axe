@@ -15,6 +15,7 @@ describe('RoomRestoreOfferService', () => {
 
   let snapshots: ReturnType<typeof signal<readonly RoomSnapshotMeta[]>>;
   let supported: boolean;
+  let refresh: ReturnType<typeof vi.fn>;
 
   function offer(): RoomRestoreOfferService {
     TestBed.configureTestingModule({
@@ -24,6 +25,7 @@ describe('RoomRestoreOfferService', () => {
           provide: RoomSnapshotService,
           useValue: {
             snapshots: snapshots.asReadonly(),
+            refresh,
             get isSupported() {
               return supported;
             },
@@ -37,6 +39,7 @@ describe('RoomRestoreOfferService', () => {
   beforeEach(() => {
     snapshots = signal<readonly RoomSnapshotMeta[]>([before]);
     supported = true;
+    refresh = vi.fn().mockResolvedValue([]);
     vi.spyOn(Network, 'peerContext', 'get').mockReturnValue({ roomName: '' } as IPeerContext);
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.GameMaster;
@@ -50,9 +53,10 @@ describe('RoomRestoreOfferService', () => {
     TestBed.resetTestingModule();
   });
 
-  it('offers the last table kept before the page was opened', () => {
+  it('looks up what is kept, and offers the last table kept before the page was opened', () => {
     const service = offer();
 
+    expect(refresh).toHaveBeenCalledOnce();
     expect(service.latest()).toEqual(before);
     expect(service.visible()).toBe(true);
   });

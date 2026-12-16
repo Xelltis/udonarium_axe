@@ -94,17 +94,18 @@ GMとPLが使えます。見学は見るだけで、動かせません。
 
 ## 個別のページ
 
-| 物             | ページ                                |
-| -------------- | ------------------------------------- |
-| キャラクター   | [キャラクターコマ](/manual/character) |
-| カード・山札   | [カード](/manual/cards)               |
-| ダイス・コイン | [ダイス](/manual/dice)                |
-| 共有メモ       | [共有メモ](/manual/notes)             |
-| 射程範囲       | [射程範囲](/manual/range)             |
-| 地形           | [地形](/manual/terrain)               |
-| マップマスク   | [マップマスク](/manual/map-mask)      |
-| 敷き絵         | [敷き絵](/manual/floor-picture)       |
-| ホワイトボード | [ホワイトボード](/manual/white-board) |
+| 物                 | ページ                                   |
+| ------------------ | ---------------------------------------- |
+| キャラクター       | [キャラクターコマ](/manual/character)    |
+| カード・山札       | [カード](/manual/cards)                  |
+| ダイス・コイン     | [ダイス](/manual/dice)                   |
+| 共有メモ           | [共有メモ](/manual/notes)                |
+| 射程範囲           | [射程範囲](/manual/range)                |
+| 地形               | [地形](/manual/terrain)                  |
+| マップマスク       | [マップマスク](/manual/map-mask)         |
+| 敷き絵             | [敷き絵](/manual/floor-picture)          |
+| ホワイトボード     | [ホワイトボード](/manual/white-board)    |
+| キャラクター置き場 | [キャラクター置き場](/manual/cast-place) |
 
 ## うまくいかないとき
 

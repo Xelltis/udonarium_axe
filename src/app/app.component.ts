@@ -123,6 +123,8 @@ import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/
 import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-staging-banner/replay-staging-banner.component';
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
+import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
+import { SceneAskEventHandlerService } from '@axe/features/scene/scene-ask-event-handler.service';
 import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handler.service';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
@@ -130,6 +132,7 @@ import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/strea
 import { SwitchApproachEventHandlerService } from '@axe/features/tabletop/board-switch/switch-approach-event-handler.service';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
 import { SwitchTimerEventHandlerService } from '@axe/features/tabletop/board-switch/switch-timer-event-handler.service';
+import { CastPlaceEventHandlerService } from '@axe/features/tabletop/cast-place/cast-place-event-handler.service';
 import { FogMemoryEventHandlerService } from '@axe/features/tabletop/fog-of-war/fog-memory-event-handler.service';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
 import { GroundBrushBandComponent } from '@axe/features/tabletop/ground-brush-band/ground-brush-band.component';
@@ -262,6 +265,8 @@ export class AppComponent {
   );
   /** The playing of replays, whose banner for the board is fetched the first time one is played on it. */
   protected readonly replay = inject(ReplayStateService);
+  /** The offer to restore the table kept in this browser, whose banner is fetched only where there is one. */
+  protected readonly restoreOffer = inject(RoomRestoreOfferService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
   protected readonly widgets = inject(WidgetVisibilityService);
@@ -361,6 +366,7 @@ export class AppComponent {
     inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
     inject(SwitchApproachEventHandlerService);
+    inject(CastPlaceEventHandlerService);
     inject(SwitchTimerEventHandlerService);
     inject(TopDownLookEventHandlerService);
     inject(EffectChatEventHandlerService);
@@ -390,6 +396,7 @@ export class AppComponent {
     inject(CcfoliaRoomImportEventHandlerService);
     inject(StampPackDropEventHandlerService);
     inject(FogMemoryEventHandlerService);
+    inject(SceneAskEventHandlerService);
     inject(CutInService);
     inject(AudioAnalysisService);
     inject(SpeechBubbleService);

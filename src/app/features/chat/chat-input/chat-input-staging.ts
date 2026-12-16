@@ -15,7 +15,7 @@ import {
  * mode's, and puts it back to nothing once the line is sent.
  */
 export class ChatInputStaging {
-  readonly shape = signal<VnBubbleShape>('normal');
+  readonly shape = signal<VnBubbleShape>('auto');
   readonly bubbleAnimation = signal<VnBubbleAnimation>('none');
   readonly portraitEmote = signal<VnPortraitEmote>('none');
   readonly emotionMark = signal<VnEmotionMark>('none');

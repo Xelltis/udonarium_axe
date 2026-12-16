@@ -69,7 +69,7 @@ export type HotbarPayload =
   | { kind: 'sound'; local: boolean }
   | { kind: 'cutIn'; soundOnly: boolean }
   /** The scene, by identifier and by the name it went by, and whether the music is left as it is. */
-  | { kind: 'scene'; scene: string; sceneName: string; keepBgm: boolean }
+  | { kind: 'scene'; scene: string; sceneName: string; keepBgm: boolean; keepCast: boolean }
   | { kind: 'turn'; action: TurnAction }
   /**
    * A piece changing what it looks like. A part left at its "leave it" value is not touched: the
@@ -160,7 +160,7 @@ export function defaultHotbarPayload(kind: HotbarSlotKind): HotbarPayload {
     case 'cutIn':
       return { kind: 'cutIn', soundOnly: false };
     case 'scene':
-      return { kind: 'scene', scene: '', sceneName: '', keepBgm: false };
+      return { kind: 'scene', scene: '', sceneName: '', keepBgm: false, keepCast: false };
     case 'turn':
       return { kind: 'turn', action: 'next' };
     case 'appearance':
@@ -239,6 +239,7 @@ export function parseHotbarPayload(kind: HotbarSlotKind, raw: unknown): HotbarPa
         scene: readString(held.scene, fallback.scene),
         sceneName: readString(held.sceneName, fallback.sceneName),
         keepBgm: readBoolean(held.keepBgm, fallback.keepBgm),
+        keepCast: readBoolean(held.keepCast, fallback.keepCast),
       };
     case 'turn':
       return { kind: 'turn', action: readOneOf(held.action, TURN_ACTIONS, fallback.action) };

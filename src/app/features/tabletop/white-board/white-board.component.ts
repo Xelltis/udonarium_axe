@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { SaveDataService } from '@axe/application/file/save-data.service';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -20,12 +21,15 @@ import { WhiteBoardService } from '@axe/application/tabletop/white-board.service
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
+import { panelOptionAt, type PointerPanelBox } from '@axe/application/ui/sheet-panel';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_DESERIALIZE_SCENE, perfCounters } from '@axe/core/util/perf-counters';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import { castPlaceOf, isMastersBench } from '@axe/domain/tabletop/cast-place/cast-place';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
+import { boardTagPictureOf } from '@axe/domain/tabletop/world/white-board-sprites';
 import {
   clearToBlankTable,
   mayPutAwayTutorial,
@@ -45,6 +49,9 @@ import { pictureForCanvas } from '@axe/ui/tabletop/picture-for-canvas';
 import { setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
 import type { TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
 import { TurnFrameComponent } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
+
+/** How large the settings of a place for characters open. */
+const CAST_PLACE_PANEL: PointerPanelBox = { width: 380, height: 400, reachLeft: 190, reachUp: 400 };
 
 @Component({
   selector: 'white-board',
@@ -77,6 +84,7 @@ export class WhiteBoardComponent {
   private readonly saveDataService = inject(SaveDataService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly language = inject(LanguageService);
   private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly animatedImage = inject(AnimatedImageService);
   private readonly imageStorage = inject(ImageStorage);
@@ -90,6 +98,8 @@ export class WhiteBoardComponent {
    * it: left clear, still taking the presses where the canvas draws it.
    */
   private readonly face = viewChild<ElementRef<HTMLElement>>('face');
+  /** The tag naming a place for characters, laid out here for the canvas to draw it from a picture of it. */
+  private readonly tag = viewChild<ElementRef<HTMLElement>>('tag');
   private readonly pieces = inject(TablePiecesService);
   /**
    * Where the board stands for the frame that turns it, about the middle of its foot: round all it
@@ -135,6 +145,16 @@ export class WhiteBoardComponent {
         this.opacity();
         this.color();
         this.imageUrl();
+        this.castPlace();
+      },
+    });
+    pictureForCanvas({
+      identifier: () => boardTagPictureOf(this.whiteBoard().identifier),
+      element: () => this.tag()?.nativeElement,
+      pictured: () => this.castPlace() !== null,
+      follows: () => {
+        this.tagText();
+        this.color();
       },
     });
   }
@@ -169,6 +189,27 @@ export class WhiteBoardComponent {
   readonly color = computed(() => this.version().color);
 
   readonly imageUrl = computed(() => this.version().imageFile.url);
+
+  /** What the board is set out for, a bench or a stage for characters, or null for a board like any other. */
+  protected readonly castPlace = computed(() => castPlaceOf(this.version()));
+  /** What the tag of a place for characters says: its name, and that only the master sees it where it is so. */
+  protected readonly tagText = computed(() => {
+    this.language.currentLang();
+    const board = this.version();
+    return isMastersBench(board) ? this.translateFn('feature.castPlace.mastersOnly', { name: board.name }) : board.name;
+  });
+  /** One cell of the place, across and down, which its face is ruled in. */
+  protected readonly ruleSize = computed(() => {
+    this.version();
+    return `${this.gridSize}px ${this.gridSize}px`;
+  });
+  /**
+   * The board the detail at the pointer tells of, or null for a place for characters with nothing drawn
+   * on it, whose face enlarged would be a plain colour.
+   */
+  protected readonly detailed = computed(() =>
+    this.castPlace() !== null && this.imageUrl().length < 1 ? null : this.version()
+  );
 
   /**
    * The drawings on the board that move, which the flat picture it wears cannot show.
@@ -222,13 +263,14 @@ export class WhiteBoardComponent {
     if (this.pieceContextMenu.openForSelection(board, this.gridSize, position)) return;
 
     const reach = {
-      takesOff: this.boards.takenOffBy(board).length > 0,
+      takesOff: castPlaceOf(board) === null && this.boards.takenOffBy(board).length > 0,
       takesDown: this.boards.mayTakeDown(board),
       putsAwayTutorial: mayPutAwayTutorial(this.boards, this.objectStore),
       switchEntries: this.switchMenus.entriesFor(board),
     };
     const menu = buildWhiteBoardContextMenu(board, reach, this.translateFn, {
       onDraw: (target) => this.openDrawing(target),
+      onCastPlace: (target) => this.openCastPlace(target),
       onDetachAll: (target) => this.detachAll(target),
       onCopy: (target) => this.copy(target),
       onSave: (target) => void this.save(target),
@@ -274,6 +316,24 @@ export class WhiteBoardComponent {
 
   private remove(board: WhiteBoard): void {
     if (this.boards.takeDown(board)) SoundEffect.play(PresetSound.sweep);
+  }
+
+  /** The settings of a place for characters: what it is called, its size and colour, and who waits and sees it. */
+  private openCastPlace(board: WhiteBoard): void {
+    const option: PanelOption = {
+      title: this.translateFn('feature.castPlace.settingsTitle'),
+      ...panelOptionAt(this.pointerDeviceService.pointers[0], CAST_PLACE_PANEL),
+      single: `cast-place-${board.identifier}`,
+      about: board,
+    };
+    this.panelService.openLazy(
+      () =>
+        import('@axe/features/tabletop/cast-place/cast-place-settings.component').then(
+          (m) => m.CastPlaceSettingsComponent
+        ),
+      option,
+      (panel) => panel.bindTo(board)
+    );
   }
 
   /** The board's own drawing, opened in the editor that draws maps, since a board is one. */

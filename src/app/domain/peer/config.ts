@@ -82,6 +82,7 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_stampRules') private _stampRules: string = '';
   @SyncVar('_systemNotices') private _systemNotices: string = '';
   @SyncVar('_speechBubbles') private _speechBubbles: string = '';
+  @SyncVar('_balloonShapes') private _balloonShapes: string = '';
   @SyncVar('_battleCutIn') private _battleCutIn: string = '';
   @SyncVar('_gameClock') private _gameClock: string = '';
   @SyncVar('_gameClockSkies') private _gameClockSkies: string = '';
@@ -444,6 +445,17 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
   set speechBubblesEnabled(enabled: boolean) {
     this._speechBubbles = enabled ? '' : 'off';
+  }
+
+  /**
+   * Whether the balloons of lines take the shape their words are said in; on unless the room turned it
+   * off, which is the one value that does.
+   */
+  get balloonsFollowWords(): boolean {
+    return this._balloonShapes !== 'off';
+  }
+  set balloonsFollowWords(follow: boolean) {
+    this._balloonShapes = follow ? '' : 'off';
   }
 
   /**

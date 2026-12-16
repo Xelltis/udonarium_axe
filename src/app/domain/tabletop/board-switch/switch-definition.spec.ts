@@ -67,6 +67,7 @@ describe('switch definitions', () => {
           kind: 'scene' as const,
           scene: { identifier: 'scene-night', name: '夜の村' },
           keepBgm: true,
+          keepCast: true,
           delayMs: 0,
           extra: {},
         },
@@ -325,6 +326,7 @@ describe('a switch that puts a scene on', () => {
       kind: 'scene',
       scene: { identifier: '', name: '' },
       keepBgm: false,
+      keepCast: false,
       delayMs: 0,
       extra: {},
     });
@@ -342,7 +344,7 @@ describe('a switch that puts a scene on', () => {
       JSON.stringify({ actions: [{ kind: 'scene', scene: { identifier: 's', name: '夜' }, later: 1 }] })
     );
 
-    expect(read.actions[0]).toMatchObject({ kind: 'scene', keepBgm: false, extra: { later: 1 } });
+    expect(read.actions[0]).toMatchObject({ kind: 'scene', keepBgm: false, keepCast: false, extra: { later: 1 } });
   });
 });
 

@@ -26,6 +26,7 @@ import { rangeCovers } from '@axe/domain/tabletop/range-coverage';
 import type { Solid } from '@axe/domain/tabletop/solid/solid';
 import { solidTouchesSegment } from '@axe/domain/tabletop/solid/solid-touch';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 import { sideOfPiece } from '@axe/domain/tabletop/zone/zone-sides';
 
 @Injectable({ providedIn: 'root' })
@@ -73,9 +74,12 @@ export class PieceTargetService {
     return aimable;
   });
 
-  /** Whether this seat may aim at a piece: one on the table in view, not taken out of the fight, and seen by this seat. */
+  /**
+   * Whether this seat may aim at a piece: one on the table in view, neither waiting on a bench nor taken
+   * out of the fight, and seen by this seat.
+   */
   mayAimAt(piece: GameCharacter): boolean {
-    return piece.isVisibleOnTable && piece.offField !== '1' && this.vision.isTokenVisible(piece);
+    return piece.isOutInPlay && piece.offField !== '1' && this.vision.isTokenVisible(piece);
   }
 
   /**
@@ -190,9 +194,11 @@ export class PieceTargetService {
 
   /**
    * Aims at a piece or takes the aim off it. While an effect is held ready, the aim is what it is cast
-   * at, so the piece is taken as a press of it would be (see `EffectTargetingService.press`).
+   * at, so the piece is taken as a press of it would be (see `EffectTargetingService.press`). One waiting
+   * on a bench takes no aim.
    */
   toggle(piece: GameCharacter): void {
+    if (benchIdOf(piece) !== '' && !piece.targeted) return;
     if (this.effectTargeting.isPicking()) {
       this.effectTargeting.press(piece.identifier);
       return;

@@ -1,9 +1,11 @@
 import { computed, DestroyRef, inject, Injectable, type Signal, signal, type WritableSignal } from '@angular/core';
+import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { type BalloonShape, balloonShapeFor } from '@axe/domain/chat/balloon-shape';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
@@ -18,6 +20,7 @@ import {
 } from '@axe/domain/chat/speech-bubble';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { vnBodyOf, vnEmoteOf } from '@axe/domain/visual-novel/vn-emote';
 import { VN_MODE_EVENT } from '@axe/domain/visual-novel/vn-mode-event';
 
 /** A bubble over a piece: what it shows, and the line it shows. */
@@ -25,6 +28,8 @@ export interface SpeechBubble extends SpeechBubbleContent {
   /** New for every line shown, so the same words said twice come up twice. */
   readonly key: number;
   readonly messageIdentifier: string;
+  /** The shape it is drawn in, as the line asks or as its words are said. */
+  readonly shape: BalloonShape;
 }
 
 /**
@@ -59,6 +64,7 @@ export class SpeechBubbleService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
   private readonly clock = inject(ChatClockService);
+  private readonly balloonShapes = inject(BalloonShapeService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly bubbles = new Map<string, WritableSignal<SpeechBubble | null>>();
@@ -165,6 +171,12 @@ export class SpeechBubbleService {
     return speaker;
   }
 
+  private shapeOf(message: ChatMessage): BalloonShape {
+    const text = `${message.text ?? ''}`;
+    const picked = vnEmoteOf(message.vnEmote, text).shape;
+    return balloonShapeFor(picked, vnBodyOf(message.vnEmote, text), this.balloonShapes.followsNow());
+  }
+
   private lineKeyOf(message: ChatMessage): string {
     return speechLineKey(message.tabIdentifier, `${message.from ?? ''}`, message.timestamp);
   }
@@ -191,7 +203,7 @@ export class SpeechBubbleService {
     }, left);
     this.shown.set(pieceIdentifier, { messageIdentifier, lineKey: this.lineKeyOf(message), key, timer });
     this.bubbleOf(pieceIdentifier);
-    this.bubbles.get(pieceIdentifier)?.set({ key, messageIdentifier, ...content });
+    this.bubbles.get(pieceIdentifier)?.set({ key, messageIdentifier, shape: this.shapeOf(message), ...content });
   }
 
   /** Looks again at a shown line that changed: takes its bubble down or shows its new words. */
@@ -201,14 +213,15 @@ export class SpeechBubbleService {
       const message = this.objectStore.get<ChatMessage>(messageIdentifier);
       const speaker = message instanceof ChatMessage ? this.speakerOf(message) : null;
       const content = message && speaker?.identifier === pieceIdentifier ? speechBubbleContentOf(message) : null;
-      if (!content) {
+      if (!message || !content) {
         this.takeDown(pieceIdentifier);
         continue;
       }
       const bubble = this.bubbles.get(pieceIdentifier);
       const current = bubble?.();
-      if (current && (current.text !== content.text || current.stamp !== content.stamp)) {
-        bubble?.set({ ...current, ...content });
+      const shape = this.shapeOf(message);
+      if (current && (current.text !== content.text || current.stamp !== content.stamp || current.shape !== shape)) {
+        bubble?.set({ ...current, ...content, shape });
       }
     }
   }

@@ -3380,7 +3380,8 @@
         "createDeck": "이미지 태그로 덱 만들기",
         "defaultDeckName": "덱",
         "defaultCoinName": "코인",
-        "createAmbience": "환경 이펙트 놓기"
+        "createAmbience": "환경 이펙트 놓기",
+        "createCastPlace": "캐릭터 자리 만들기"
       },
       "panel": {
         "terrain": "지형 설정",
@@ -4347,6 +4348,8 @@
       "turnTick": "다른 사람의 차례에 틱 울리기",
       "turnTickHint": "다른 사람의 캐릭터나 NPC의 차례가 시작되면 나머지 모두의 화면에서 작게 한 번 울립니다.",
       "speechBubblesHint": "테이블 위 캐릭터로 말한 공개 발언이 그 말 위에 몇 초간 표시됩니다. 「」가 있으면 그 안만 표시합니다. 귓속말·시크릿·주사위나 명령 발언은 표시되지 않습니다. 각자 툴바에서 자기 화면에서만 숨길 수 있습니다",
+      "balloonShapes": "대사에 맞춰 말풍선 모양 바꾸기 (감정 싱크)",
+      "balloonShapesHint": "“덤벼라!”는 외침, “어……”는 망설임처럼 쓰는 방식에서 모양을 고릅니다. 말 위, 스탠딩, 노벨 모드의 말풍선에 나타납니다. 발언마다 직접 고른 모양은 그대로입니다",
       "sectionHandReveal": "패 공개",
       "handReveal": "패를 보여주는 방식",
       "handReveal_each": "각자 선택",
@@ -4500,6 +4503,8 @@
         "kindHint_trigger": "칸에 설치한 트리거가 작동했을 때. 숨긴 트리거는 시크릿 그대로",
         "kind_movement": "이동·교전 구역·탑승",
         "kindHint_movement": "교전 구역 출입, 끼어들기, 전투 배치, 타고 내리기",
+        "kind_cast": "등장·퇴장",
+        "kindHint_cast": "캐릭터 자리가 있는 테이블에서 말이 등장하거나 퇴장했을 때",
         "kind_card": "카드",
         "kindHint_card": "나누기, 뽑기, 건네기, 페어 버리기",
         "kind_bgm": "BGM 재생 설정",
@@ -5798,10 +5803,19 @@
         "exit": "이 발언으로 퇴장"
       },
       "shape": {
+        "auto": "자동 (대사에 맞춤)",
         "normal": "보통",
-        "thought": "답답함",
         "shout": "외침",
-        "whisper": "속삭임"
+        "scream": "절규",
+        "flash": "놀람",
+        "ask": "물음",
+        "falter": "망설임",
+        "whisper": "속삭임",
+        "thought": "마음의 소리",
+        "melody": "즐거움",
+        "love": "설렘",
+        "dread": "신음",
+        "device": "통신"
       },
       "bubbleAnim": {
         "none": "없음",
@@ -8362,6 +8376,7 @@
       "menu": {
         "applyWithoutBgm": "BGM은 그대로 반영",
         "applyWithoutText": "텍스트 없이 반영",
+        "applyWithoutCast": "말을 움직이지 않고 반영",
         "edit": "편집",
         "overwrite": "지금의 판으로 덮어쓰기",
         "overwriteHint": "표시한 항목을 보여 주는 테이블과 흐르는 소리로 다시 씁니다",
@@ -8379,12 +8394,31 @@
         "weather": "날씨",
         "darkness": "어둠",
         "fog": "전장의 안개",
+        "cast": "등장 캐릭터와 배치",
         "bgm": "BGM",
         "bgs": "환경음",
         "cutIn": "컷인",
         "clock": "게임 내 시간의 시간대",
         "text": "전환 텍스트",
         "fade": "암전"
+      },
+      "cast": {
+        "applied": "「{{name}}」을(를) 반영했습니다 ({{counts}})",
+        "came": "등장 {{count}}",
+        "benched": "대기 {{count}}",
+        "stored": "인벤토리 {{count}}",
+        "putBack": "말을 되돌리기",
+        "mapHint": "얼굴을 움직이면 기록만 바뀝니다. 테이블의 말은 움직이지 않습니다",
+        "faceLabel": "{{name}}의 위치",
+        "placeless": "위치를 정하지 않은 캐릭터입니다. 등장할 때 빈 곳에 나옵니다. 그림으로 옮기면 위치가 정해집니다",
+        "search": "이름으로 좁히기",
+        "people": "등장하는 캐릭터",
+        "gone": "{{name}} (묘지에 있어 등장하지 않습니다)",
+        "nobody": "캐릭터가 없습니다",
+        "keeps": "떠날 때 배치를 기억하기",
+        "keepsHint": "다른 장면으로 넘어갈 때, 그때의 등장 캐릭터와 배치를 이 장면에 다시 적습니다",
+        "takeNow": "지금 배치를 가져오기",
+        "leaves": "말은 움직이지 않음"
       },
       "wall": {
         "north": "북쪽 벽",
@@ -8542,8 +8576,10 @@
         "whiteBoard": "화이트보드",
         "ambience": "환경 이펙트",
         "deck": "이미지로 덱",
-        "floorPicture": "바닥 그림"
-      }
+        "floorPicture": "바닥 그림",
+        "castPlace": "캐릭터 자리"
+      },
+      "standsBeside": "테이블 앞쪽에 놓입니다(놓을 곳은 고를 수 없습니다)"
     },
     "featureGuide": {
       "title": "기능 가이드",
@@ -8949,6 +8985,12 @@
           "way": "테이블의 빈 곳을 우클릭(스마트폰은 길게 누르기)하고 「화이트보드 만들기」을(를) 고릅니다.",
           "keywords": "화이트보드 그림 그리기 도표 펜 칠판"
         },
+        "castPlace": {
+          "name": "캐릭터 자리",
+          "summary": "등장하지 않은 말을 늘어놓는 「대기」와, 등장하는 말이 서는 「등장」 자리를 테이블에 놓습니다.",
+          "way": "테이블의 빈 곳을 우클릭(스마트폰은 길게 누르기)하고 「캐릭터 자리 만들기」를 고릅니다. 「놓기」 독에서도 놓을 수 있습니다.",
+          "keywords": "자리 대기 등장 퇴장 무대 말 캐릭터"
+        },
         "tableSetting": {
           "name": "테이블 설정",
           "summary": "테이블을 만들고, 전환하고, 지우며 그리드·크기·배경·날씨를 정합니다.",
@@ -9051,6 +9093,12 @@
           "way": "채팅 입력란 위쪽 가장자리의 얼굴 버튼을 누릅니다.",
           "keywords": "스탬프 이모지 그림 이미지 리액션"
         },
+        "balloonShapes": {
+          "name": "감정 싱크(말풍선 모양)",
+          "summary": "대사를 쓰는 방식에 맞춰 말풍선 모양이 바뀝니다. 「!」로 끝나면 외침, 「……」로 끝나면 망설임입니다.",
+          "way": "발언을 「!」「?」「……」「♪」 등으로 끝내거나 전체를 괄호로 감쌉니다. 방 설정의 「말풍선」에서 끌 수 있습니다.",
+          "keywords": "말풍선 모양 외침 속마음 속삭임 감정 대사 연출"
+        },
         "streamChat": {
           "name": "스트림 채팅 위젯",
           "summary": "한 탭의 발언을 흘려보내며 보여 주는 채팅의 작은 창입니다. 채팅 창에서 할 수 있는 일은 이 창에서도 할 수 있습니다.",
@@ -9136,8 +9184,8 @@
         },
         "scene": {
           "name": "장면",
-          "summary": "테이블의 모습과 방의 소리를 하나로 묶어 버튼 하나로 전환합니다.",
-          "keywords": "장면 씬 전환 배경 BGM 전경"
+          "summary": "테이블의 모습, 등장하는 말의 배치, 방의 소리를 하나로 묶어 버튼 하나로 전환합니다.",
+          "keywords": "장면 씬 전환 배경 BGM 전경 등장 배치"
         },
         "scenarioText": {
           "name": "시나리오 텍스트",
@@ -9196,6 +9244,43 @@
           "way": "zip을 테이블에 드래그 앤 드롭하거나 「저장 & 불러오기」의 「ZIP 불러오기」에서 고릅니다.",
           "keywords": "코코포리아 ccfolia 임포트 이전 가져오기"
         }
+      }
+    },
+    "castPlace": {
+      "bench": "대기",
+      "stage": "등장",
+      "mastersOnly": "{{name}} (GM만)",
+      "settingsTitle": "캐릭터 자리 설정",
+      "menu": {
+        "settings": "캐릭터 자리 설정",
+        "enter": "등장하기",
+        "leave": "대기로 돌아가기",
+        "enterAll": "{{count}}명을 등장시키기",
+        "leaveAll": "{{count}}명을 대기로 돌려보내기"
+      },
+      "chat": {
+        "entered": "{{names}}이(가) 등장했습니다",
+        "left": "{{names}}이(가) 퇴장했습니다"
+      },
+      "settings": {
+        "name": "이름",
+        "size": "크기(칸)",
+        "width": "너비",
+        "depth": "깊이",
+        "colour": "테두리 색",
+        "takes": "들어오는 말",
+        "takesHint": "‘대기로 돌아가기’와 씬 전환 때 여기로 들어올 말을 고릅니다. 손으로 옮긴 말은 무엇이든 들어갑니다",
+        "seenBy": "볼 수 있는 사람",
+        "seenByHint": "‘GM만’으로 하면 테두리도 안의 말도 다른 사람의 화면에 나오지 않습니다. 등장하면 보이게 됩니다"
+      },
+      "takes": {
+        "any": "누구나",
+        "pc": "PC",
+        "npc": "NPC"
+      },
+      "seenBy": {
+        "everyone": "모두",
+        "master": "GM만"
       }
     }
   },

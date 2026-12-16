@@ -236,6 +236,16 @@ export interface PieceSteppedEvent {
   ending: boolean;
 }
 
+/** A scene a seat asks a game master's to put on for it. */
+export interface SceneAskedEvent {
+  /** A word each asking is told apart by. */
+  asking: string;
+  /** The scene, by identifier. */
+  scene: string;
+  /** Whether the room's music is left as it is. */
+  keepBgm: boolean;
+}
+
 /** A piece the game master calls every screen's view to at once, as a cue to look at it. */
 export interface GatherViewsEvent {
   /** The piece the views are called to. */
@@ -270,6 +280,10 @@ export const modelMotion$ = new EventChannel<SentEvent<ModelMotionEvent>>();
 export const battleCutIn$ = new EventChannel<BattleCutInEvent>();
 /** Every screen darkens for a moment, as a scene changes under the dark. */
 export const sceneFade$ = new EventChannel<void>();
+/** A game master's seat is asked to put a scene on, by the peer that pressed the switch that does. */
+export const sceneAsked$ = new EventChannel<SentEvent<SceneAskedEvent>>();
+/** A seat that asked is told that its asking was heard, or that the scene is on. */
+export const sceneAskAnswered$ = new EventChannel<{ asking: string; done: boolean }>();
 /**
  * Every seat is asked to show the dice it keeps sealed, whose faces only that seat's browser has: by
  * the asking, a word each asking is told apart by, as every tab of a seat hears it.
@@ -533,6 +547,16 @@ export function callSceneFade() {
   networkSend('SCENE_FADE', null);
 }
 
+/** Asks one game master's seat to put a scene on, as a switch whose scene moves characters does. */
+export function callSceneOfMaster(event: SceneAskedEvent, master: string) {
+  networkSend('SCENE_ASKED', event, master);
+}
+
+/** Tells the seat that asked for a scene that its asking was heard, or that the scene is on. */
+export function answerSceneAsked(asking: string, done: boolean, sendTo: string) {
+  networkSend('SCENE_ASK_ANSWERED', { asking, done }, sendTo);
+}
+
 /**
  * Plays an exchange on the battle stage of every device, this one included, or of this device
  * alone to see how it looks.
@@ -624,6 +648,17 @@ networkMessage$.subscribe((msg) => {
     case 'SCENE_FADE':
       sceneFade$.emit();
       break;
+    case 'SCENE_ASKED': {
+      const { asking, scene, keepBgm } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof asking !== 'string' || typeof scene !== 'string') break;
+      sceneAsked$.emit({ asking: asking.slice(0, 64), scene, keepBgm: keepBgm === true, from: msg.sendFrom });
+      break;
+    }
+    case 'SCENE_ASK_ANSWERED': {
+      const { asking, done } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof asking === 'string') sceneAskAnswered$.emit({ asking, done: done === true });
+      break;
+    }
     case 'REVEAL_SEALED_DICE': {
       const asking = (msg.data as { asking?: unknown } | null)?.asking;
       revealSealedDice$.emit({ asking: typeof asking === 'string' ? asking.slice(0, 64) : '', from: msg.sendFrom });

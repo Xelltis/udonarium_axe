@@ -239,6 +239,18 @@
           />
           <span>{{ 'feature.scene.menu.applyWithoutBgm' | transloco }}</span>
         </label>
+        @if (movesCast(action)) {
+          <label class="flex cursor-pointer items-center gap-1.5 text-[12px]">
+            <input
+              type="checkbox"
+              data-testid="switch-action-keep-cast"
+              class="m-0 cursor-pointer [accent-color:var(--ui-accent)]"
+              [checked]="action.keepCast"
+              (change)="setKeepCast(index, $any($event.target).checked)"
+            />
+            <span>{{ 'feature.scene.menu.applyWithoutCast' | transloco }}</span>
+          </label>
+        }
         <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.sceneHint' | transloco }}</p>
       } @else if (action.kind === 'carry') {
         <div class="flex items-center gap-2 text-[12px]">

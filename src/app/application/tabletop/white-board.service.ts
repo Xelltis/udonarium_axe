@@ -3,7 +3,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { boardSurfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { benchIdOf, boardSurfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { detachFromBoard, standingOnBoard } from '@axe/domain/tabletop/white-board-contents';
 
@@ -68,7 +68,7 @@ export class WhiteBoardService {
    * that board, or one this seat may not take off.
    */
   takeOff(board: WhiteBoard, object: TabletopObject): void {
-    if (boardSurfaceOf(object) !== board.identifier || !this.mayTakeOff(object)) return;
+    if (!isSetOn(board, object) || !this.mayTakeOff(object)) return;
     detachFromBoard(board, object);
   }
 
@@ -87,6 +87,11 @@ export class WhiteBoardService {
     board.destroy();
     return true;
   }
+}
+
+/** Whether a thing stands on a board or waits on it as a bench. */
+function isSetOn(board: WhiteBoard, object: TabletopObject): boolean {
+  return boardSurfaceOf(object) === board.identifier || benchIdOf(object) === board.identifier;
 }
 
 /** The kinds of thing among `objects` that can lie out on the table. */

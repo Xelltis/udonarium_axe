@@ -79,6 +79,7 @@ export class RoomGeneralSettingsComponent {
 
   /** Whether what a character says shows in a bubble over its piece. */
   readonly speechBubbles = this.access.setting('speechBubblesEnabled');
+  readonly balloonShapes = this.access.setting('balloonsFollowWords');
 
   /** The ways the room can show the cards held in hands. */
   readonly handReveals: readonly HandReveal[] = HAND_REVEALS;

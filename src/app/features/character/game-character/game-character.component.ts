@@ -26,6 +26,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
@@ -76,9 +77,9 @@ import { PieceMultiAngleOrbit } from '@axe/features/character/game-character/pie
 import { PiecePresses } from '@axe/features/character/game-character/piece-presses';
 import { PieceResourceChanges } from '@axe/features/character/game-character/piece-resource-changes';
 import { PieceRidingLabels } from '@axe/features/character/game-character/piece-riding-labels';
+import { PieceSpeechComponent } from '@axe/features/character/game-character/piece-speech/piece-speech.component';
 import { PieceTurnHandles } from '@axe/features/character/game-character/piece-turn-handles';
 import { GameDataElementBuffComponent } from '@axe/features/character/game-data-element-buff/game-data-element-buff.component';
-import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { MovableOption } from '@axe/ui/directives/movable.directive';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
@@ -98,8 +99,6 @@ import { TranslocoModule } from '@jsverse/transloco';
 const DECOR_BASE_FONT_PX = 10;
 const NAME_BASE_FONT_PX = 15;
 
-/** How large a stamp shows in a bubble, before the labels' supersampling. */
-const SPEECH_STAMP_PX = 56;
 /** How large the handles that turn and tip a piece are drawn, whatever the size of the piece. */
 const HANDLE_PX = 28;
 const HANDLE_ICON_PX = 24;
@@ -123,7 +122,7 @@ const ROLL_HANDLE_GAP_PX = 7;
     GameDataElementBuffComponent,
     NgTemplateOutlet,
     SafePipe,
-    StampComponent,
+    PieceSpeechComponent,
     TextTooltipDirective,
     TooltipDirective,
     TranslocoModule,
@@ -168,6 +167,7 @@ export class GameCharacterComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly engagementZones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
+  private readonly castPlaces = inject(CastPlaceService);
   private readonly multiMovable = inject(MultiMovableService);
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
@@ -176,7 +176,7 @@ export class GameCharacterComponent {
   private readonly disclosureService = inject(DisclosureService);
   private readonly visionService = inject(VisionService);
   private readonly speechBubbles = inject(SpeechBubbleService);
-  private readonly renderLite = inject(RenderLiteService);
+  protected readonly renderLite = inject(RenderLiteService);
   private readonly topDownLook = inject(TopDownLookService);
 
   readonly isTargeted = computed(() => {
@@ -300,7 +300,6 @@ export class GameCharacterComponent {
   /** The labels' sizes on the screen over a canvas, which draws them at the size the piece is drawn at. */
   protected readonly hudDecorFontSizePx = DECOR_BASE_FONT_PX;
   protected readonly hudNameFontSizePx = NAME_BASE_FONT_PX;
-  protected readonly hudSpeechStampPx = SPEECH_STAMP_PX;
 
   readonly isSharedView = computed(() => {
     const char = this.gameCharacter();
@@ -815,9 +814,6 @@ export class GameCharacterComponent {
     return this.speechBubbles.bubbleOf(character.identifier)();
   });
 
-  /** The shadow under a bubble, left off where the table is drawn the lighter way. */
-  readonly speechShadow = computed(() => (this.renderLite.active() ? '' : 'shadow-[0_0.15em_0.4em_rgba(0,0,0,0.45)]'));
-
   readonly movableOption = signal<MovableOption>({});
 
   readonly rotableOption = signal<RotableOption>({});
@@ -988,6 +984,7 @@ export class GameCharacterComponent {
     moveRange: this.moveRangeService,
     triggers: this.triggerFire,
     links: this.links,
+    castPlaces: this.castPlaces,
     multiMovable: this.multiMovable,
     snackbar: this.snackbar,
     names: this.names,

@@ -38,6 +38,7 @@ describe('the parts of a scene', () => {
         weather: '{"kind":"rain"}',
         darkness: 'on',
         fog: 'off',
+        castMembers: '[]',
         bgm: 'stop',
         bgs: 'stop',
         voiceSpace: 'none',

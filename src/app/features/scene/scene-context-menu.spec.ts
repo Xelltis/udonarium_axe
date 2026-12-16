@@ -10,6 +10,7 @@ describe('the menu of a scene', () => {
       moved,
       applyWithoutBgm: vi.fn(),
       applyWithoutText: vi.fn(),
+      applyWithoutCast: vi.fn(),
       edit: vi.fn(),
       overwrite: vi.fn(),
       duplicate: vi.fn(),
@@ -21,13 +22,26 @@ describe('the menu of a scene', () => {
   const names = (actions: readonly ContextMenuAction[]) =>
     actions.map((action) => (action === ContextMenuSeparator ? '---' : action.name));
 
-  it('offers putting it on without its music or its words only where it has them', () => {
-    const full = buildSceneContextMenu({ folderName: '', hasMusic: true, hasText: true }, [], [], callbacks(), t);
-    const bare = buildSceneContextMenu({ folderName: '', hasMusic: false, hasText: false }, [], [], callbacks(), t);
+  it('offers putting it on without its music, its words or its characters only where it has them', () => {
+    const full = buildSceneContextMenu(
+      { folderName: '', hasMusic: true, hasText: true, hasCast: true },
+      [],
+      [],
+      callbacks(),
+      t
+    );
+    const bare = buildSceneContextMenu(
+      { folderName: '', hasMusic: false, hasText: false, hasCast: false },
+      [],
+      [],
+      callbacks(),
+      t
+    );
 
     expect(names(full)).toEqual([
       'applyWithoutBgm',
       'applyWithoutText',
+      'applyWithoutCast',
       '---',
       'edit',
       'overwrite',
@@ -41,7 +55,7 @@ describe('the menu of a scene', () => {
   it('offers every other folder to move to, and no folder only while it is in one', () => {
     const done = callbacks();
     const actions = buildSceneContextMenu(
-      { folderName: '第1話/村', hasMusic: false, hasText: false },
+      { folderName: '第1話/村', hasMusic: false, hasText: false, hasCast: false },
       ['第1話', '第1話/村', '第2話'],
       [],
       done,
@@ -57,7 +71,7 @@ describe('the menu of a scene', () => {
   it('leaves the move out with nowhere to go, keeping the moves up and down the list', () => {
     const reorder: ContextMenuAction[] = [{ name: 'up', action: vi.fn() }];
     const actions = buildSceneContextMenu(
-      { folderName: '', hasMusic: false, hasText: false },
+      { folderName: '', hasMusic: false, hasText: false, hasCast: false },
       [],
       reorder,
       callbacks(),

@@ -1,10 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { castPlaceOf } from '@axe/domain/tabletop/cast-place/cast-place';
 import { isLockedInPlace } from '@axe/domain/tabletop/lockable';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 export interface MovableLike {
   readonly identifier: string;
@@ -25,6 +28,7 @@ interface FollowerSnapshot {
 export class MultiMovableService {
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly links = inject(PieceLinksService);
+  private readonly castPlaces = inject(CastPlaceService);
   private readonly permissions = inject(RolePermissionService);
 
   private readonly registry = new Map<string, MovableLike>();
@@ -66,23 +70,39 @@ export class MultiMovableService {
    * Only a selected piece leads. The other selected pieces that are registered and stay put neither
    * for being locked nor for being one this reader may not handle become followers, with their starting
    * positions noted. A leader outside the selection clears any earlier group and answers false.
+   *
+   * A place for characters, led or leading, is followed by every piece on it this reader may handle,
+   * selected or not and locked or not, as what it marks out goes with it.
    */
   beginDrag(leader: MovableLike): boolean {
     const selected = this.selectionSignalService.selectedObjects();
     this.clear();
-    if (!leader.identifier || !selected.has(leader.identifier)) return false;
+    if (!leader.identifier) return false;
+    const leads = selected.has(leader.identifier);
+    const going = new Set<MovableLike>();
+    for (const id of leads ? selected : []) {
+      const ref = this.registry.get(id);
+      if (ref && id !== leader.identifier && !this.isLocked(ref)) going.add(ref);
+    }
+    for (const ref of this.standingOnPlaces([leader, ...going]))
+      if (ref.identifier !== leader.identifier) going.add(ref);
+    if (!leads && going.size < 1) return false;
     this.leaderId = leader.identifier;
     this.leaderStartX = leader.posX;
     this.leaderStartY = leader.posY;
-    this.followers = [];
-    for (const id of selected) {
-      if (id === leader.identifier) continue;
-      const ref = this.registry.get(id);
-      if (!ref) continue;
-      if (this.isLocked(ref)) continue;
-      this.followers.push({ ref, startX: ref.posX, startY: ref.posY });
-    }
+    this.followers = [...going].map((ref) => ({ ref, startX: ref.posX, startY: ref.posY }));
     return this.followers.length > 0;
+  }
+
+  /** The pieces on the places for characters among some things about to be moved that this reader may handle. */
+  private standingOnPlaces(moving: readonly MovableLike[]): MovableLike[] {
+    return moving.flatMap(({ tabletopObject: board }) => {
+      if (!(board instanceof WhiteBoard) || castPlaceOf(board) === null) return [];
+      return this.castPlaces
+        .standingOn(board)
+        .filter((piece) => this.permissions.canHandle(piece))
+        .flatMap((piece) => this.registry.get(piece.identifier) ?? []);
+    });
   }
 
   /**
@@ -104,12 +124,15 @@ export class MultiMovableService {
    * bring along what goes with them as it is let go of, through {@link carriedFollowersFor}; where
    * they have not, as where a card, a die or a board led, and the leader moved, each piece that
    * followed is written where it stands and brings along its parts, those riding it and those it
-   * holds, here.
+   * holds, and is settled on a bench it came to or off one it left, here.
    */
   endDrag(leader: MovableLike): void {
     if (this.leaderId !== leader.identifier) return;
     if (!this.followersCarried && (leader.posX !== this.leaderStartX || leader.posY !== this.leaderStartY)) {
-      this.links.carryBoundAll(this.carriedFollowersFor(leader.identifier));
+      if (leader.tabletopObject instanceof WhiteBoard) leader.commitPosition?.();
+      const followers = this.carriedFollowersFor(leader.identifier);
+      this.links.carryBoundAll(followers);
+      this.castPlaces.settle(followers);
     }
     this.clear();
   }

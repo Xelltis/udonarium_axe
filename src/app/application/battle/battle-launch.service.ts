@@ -43,14 +43,14 @@ export class BattleLaunchService {
   private readonly objectChange = inject(ObjectChangeService);
 
   /**
-   * The pieces out on the table that stand on a side, put there or standing with their party, in
+   * The pieces out on the table, not waiting on a bench, that stand on a side, put there or standing with their party, in
    * the order the table holds them.
    */
   lineup(): LineupMember[] {
     const members: LineupMember[] = [];
     for (const character of this.tabletop.characters) {
       const side = standingBattleSide(character);
-      if (side && character.isVisibleOnTable) members.push({ identifier: character.identifier, side });
+      if (side && character.isOutInPlay) members.push({ identifier: character.identifier, side });
     }
     return members;
   }

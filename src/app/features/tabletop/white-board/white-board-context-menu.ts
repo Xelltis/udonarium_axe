@@ -3,6 +3,7 @@ import { isTutorialPart } from '@axe/application/tabletop/tutorial-board';
 import { ContextMenuAction, ContextMenuSeparator } from '@axe/application/ui/context-menu.service';
 import { buildLockToggleAction } from '@axe/application/ui/tabletop-context-menu-actions';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import { castPlaceOf } from '@axe/domain/tabletop/cast-place/cast-place';
 import { clampBoardPitch, MAX_BOARD_PITCH, WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 /** The angles worth a click of their own; the panel covers everything between. */
@@ -10,6 +11,8 @@ export const BOARD_PITCH_STEPS: readonly number[] = [0, 45, MAX_BOARD_PITCH];
 
 export interface WhiteBoardMenuHandlers {
   onDraw(board: WhiteBoard): void;
+  /** Opens the settings of a place for characters, offered on such a place alone. */
+  onCastPlace(board: WhiteBoard): void;
   onDetachAll(board: WhiteBoard): void;
   onCopy(board: WhiteBoard): void;
   onSave(board: WhiteBoard): void;
@@ -33,7 +36,8 @@ export interface WhiteBoardMenuReach {
 }
 
 /**
- * A white board's right-click menu: draw, tilt, lock, then its switches, then save, copy and delete.
+ * A white board's right-click menu: draw, tilt, lock, then its switches, then save, copy and delete. A
+ * place for characters has its settings first, and lies flat, so it is not offered a tilt.
  *
  * Tilting and locking act on the board directly; everything else is left to the handlers. The entry
  * that takes everything off the board is offered only while something set on it is this seat's to take
@@ -47,19 +51,21 @@ export function buildWhiteBoardContextMenu(
   t: TranslateFn,
   handlers: WhiteBoardMenuHandlers
 ): ContextMenuAction[] {
+  const draw = { name: t('feature.whiteBoard.contextMenu.draw'), action: () => handlers.onDraw(board) };
+  const tilt = {
+    name: t('feature.whiteBoard.contextMenu.pitch'),
+    action: undefined,
+    subActions: BOARD_PITCH_STEPS.map((pitch) => ({
+      name: (board.pitch === pitch ? '✔ ' : '') + t(`feature.whiteBoard.pitch.${pitch}`),
+      action: () => {
+        board.pitch = clampBoardPitch(pitch);
+        SoundEffect.play(PresetSound.cardPut);
+      },
+    })),
+  };
+  const settings = { name: t('feature.castPlace.menu.settings'), action: () => handlers.onCastPlace(board) };
   const menu: ContextMenuAction[] = [
-    { name: t('feature.whiteBoard.contextMenu.draw'), action: () => handlers.onDraw(board) },
-    {
-      name: t('feature.whiteBoard.contextMenu.pitch'),
-      action: undefined,
-      subActions: BOARD_PITCH_STEPS.map((pitch) => ({
-        name: (board.pitch === pitch ? '✔ ' : '') + t(`feature.whiteBoard.pitch.${pitch}`),
-        action: () => {
-          board.pitch = clampBoardPitch(pitch);
-          SoundEffect.play(PresetSound.cardPut);
-        },
-      })),
-    },
+    ...(castPlaceOf(board) ? [settings, draw] : [draw, tilt]),
     buildLockToggleAction(
       board.isLock,
       (next) => {

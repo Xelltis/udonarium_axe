@@ -9,8 +9,11 @@ import { DataElement } from '@axe/domain/data/data-element';
 import type { TabletopLocation } from '@axe/domain/tabletop/table-surface';
 
 export {
+  benchIdOf,
   boardSurfaceOf,
   isOffTheFloor,
+  locationOnBench,
+  standsInPlay,
   surfaceKeyOf,
   surfaceOf,
   TABLE_SURFACES,

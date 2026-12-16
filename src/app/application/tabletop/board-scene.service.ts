@@ -1,12 +1,18 @@
 import { inject, Injectable } from '@angular/core';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { callSceneFade, emitSelectGameTable } from '@axe/core/event/domain-events';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
+import { type SceneCastOutcome, SceneCastService } from '@axe/application/tabletop/cast-place/scene-cast.service';
+import { SceneAskService } from '@axe/application/tabletop/scene-ask.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { callSceneFade, emitSelectGameTable, type SceneAskedEvent } from '@axe/core/event/domain-events';
 import { GameObject } from '@axe/core/sync/game-object';
 import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
 import { copyField, copyFieldIfSet } from '@axe/core/util/copy-field';
+import type { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { fileUnderFolder } from '@axe/domain/folder/folder-path';
 import { numberInOrder, withMovedInFolder } from '@axe/domain/folder/folder-tree';
@@ -36,8 +42,20 @@ import {
   sceneTableWrites,
   sceneVoiceSpaceOf,
 } from '@axe/domain/scene/board-scene-parts';
+import {
+  type SceneCastMember,
+  sceneCastOf,
+  type SceneCastPlace,
+  scenePlaceOf,
+  writeSceneCast,
+} from '@axe/domain/scene/scene-cast';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { everySwitchAction } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+
+/** How long what became of the characters of a scene put on is offered to be put back. */
+const CAST_NOTICE_MS = 8000;
 
 /** What putting a scene on leaves out, and on whose word it is put on. */
 export interface BoardSceneApplyOptions {
@@ -45,6 +63,8 @@ export interface BoardSceneApplyOptions {
   readonly bgm?: boolean;
   /** False to say nothing in the chat. */
   readonly text?: boolean;
+  /** False to leave every piece where it stands. */
+  readonly cast?: boolean;
   /** Put on by a switch the game master set up, for whoever pressed it, rather than by the master. */
   readonly trusted?: boolean;
 }
@@ -54,9 +74,12 @@ export interface BoardSceneApplyOptions {
  * but a switch the master set on the board puts its scene on for whoever presses it.
  *
  * A scene is put on in one go, with nothing awaited between: the table it shows is found first,
- * the look written to that table, then the table shown, then the sounds, the cut-in and the
- * story's clock, all in one batch, so the room never sees the old table in the new look. What the
- * scene says in the chat follows, after the new look.
+ * the look written to that table, then the table shown, then its characters, the sounds, the cut-in and
+ * the story's clock, all in one batch, so the room never sees the old table in the new look, nor the
+ * old places in it. What the scene says in the chat follows, after the new look.
+ *
+ * A scene that keeps its characters (`BoardScene.castKeeps`) takes them down again as the master puts
+ * another on while its table is in view.
  */
 @Injectable({ providedIn: 'root' })
 export class BoardSceneService {
@@ -65,6 +88,11 @@ export class BoardSceneService {
   private readonly cutIns = inject(CutInService);
   private readonly clock = inject(GameClockService);
   private readonly chat = inject(ChatMessageService);
+  private readonly cast = inject(SceneCastService);
+  private readonly castPlaces = inject(CastPlaceService);
+  private readonly asks = inject(SceneAskService);
+  private readonly snackbar = inject(SnackbarService);
+  private readonly t = inject(TRANSLATE_FN);
 
   /** Whether this seat may put scenes on and make them, which only the game master does. */
   canUse(): boolean {
@@ -93,15 +121,47 @@ export class BoardSceneService {
    */
   apply(scene: BoardScene, options: BoardSceneApplyOptions = {}): boolean {
     if (options.trusted ? PeerCursor.isMyselfKeptOffTable : !this.canUse()) return false;
+    void this.start(scene, options);
+    return true;
+  }
+
+  /**
+   * Puts a scene on for a seat that asked this one to, the game master's, and answers once it is on. Only a
+   * scene some switch in the room puts on is, as that is what lets the seat ask for it.
+   */
+  async applyAsked({ scene, keepBgm }: Pick<SceneAskedEvent, 'scene' | 'keepBgm'>): Promise<void> {
+    const asked = this.objectStore.get(scene);
+    if (!this.canUse() || !(asked instanceof BoardScene)) return;
+    if (!putsOn(this.objectStore.getObjects<BoardSwitch>(BoardSwitch), asked)) return;
+    await this.start(asked, { bgm: !keepBgm });
+  }
+
+  /** Puts a scene on, under the dark for one that fades; answers once it is on. */
+  private start(scene: BoardScene, options: BoardSceneApplyOptions): Promise<void> {
     if (`${scene.fade ?? ''}` !== 'true') {
       this.putOn(scene, options);
-      return true;
+      return Promise.resolve();
     }
     callSceneFade();
-    setTimeout(() => {
-      if (isInStore(scene)) this.putOn(scene, options);
-    }, SCENE_FADE.inMs);
-    return true;
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        if (isInStore(scene)) this.putOn(scene, options);
+        resolve();
+      }, SCENE_FADE.inMs);
+    });
+  }
+
+  /**
+   * Puts a scene on for whoever pressed a switch that does, the game master's word. A scene that moves
+   * characters is put on by a game master's seat where one is in the room, as only that one knows of all of
+   * them, and this waits until it is; by this seat otherwise.
+   */
+  async applyForSwitch(scene: BoardScene, options: Pick<BoardSceneApplyOptions, 'bgm' | 'cast'> = {}): Promise<void> {
+    const movesCast = options.cast !== false && sceneCastOf(scene.castMembers) !== null;
+    if (movesCast && !this.canUse() && !PeerCursor.isMyselfKeptOffTable) {
+      if (await this.asks.ask(scene, options.bgm === false)) return;
+    }
+    this.apply(scene, { ...options, trusted: true });
   }
 
   /** Puts a scene on at once, as {@link apply} describes. */
@@ -117,10 +177,15 @@ export class BoardSceneService {
     const voiceSpace = sceneVoiceSpaceOf(scene.voiceSpace);
     const cutIn = this.cutInOf(scene);
     const period = scenePeriodOf(scene.clockPeriod);
+    const members = options.cast === false ? null : sceneCastOf(scene.castMembers);
+    let moved: SceneCastOutcome | null = null;
 
     GameObject.batch(() => {
+      this.keepCast(scene);
+      const before = members && this.cast.look();
       if (table) Object.assign(table, sceneTableWrites(scene, table));
       if (shows) emitSelectGameTable({ identifier: named.identifier });
+      if (members && before && table) moved = this.cast.putOn(members, table, before);
       if (bgs) this.putOnBackgroundSounds(bgs);
       if (bgm) this.putOnMusic(bgm);
       if (voiceSpace !== null && Config.instance.voiceRoomSpace !== voiceSpace)
@@ -131,6 +196,7 @@ export class BoardSceneService {
       if (mayWrite) Config.instance.boardScene = scene.identifier;
     });
     if (options.text !== false) this.say(scene);
+    if (moved && this.canUse()) this.tellCast(scene, moved);
   }
 
   /** Makes a scene of the table as it stands and what the room hears, under a name, last in the list. */
@@ -138,6 +204,8 @@ export class BoardSceneService {
     if (!this.canUse()) return null;
     const scene = new BoardScene();
     Object.assign(scene, this.capture());
+    const members = this.castNow();
+    if (members.length > 0) scene.castMembers = writeSceneCast(members);
     scene.name = name;
     scene.folderName = folderName;
     scene.order = BoardScene.nextOrder();
@@ -161,6 +229,10 @@ export class BoardSceneService {
       for (const part of parts) {
         if (part === 'bgm' && !now.bgm) continue;
         if (part === 'bgs' && !now.bgs) continue;
+        if (part === 'cast') {
+          this.takeCast(scene);
+          continue;
+        }
         if (part === 'voiceSpace') {
           const space = now.voiceSpace ?? 'none';
           if (scene.voiceSpace !== space) scene.voiceSpace = space;
@@ -169,6 +241,22 @@ export class BoardSceneService {
         take(BOARD_SCENE_PART_FIELDS[part]);
       }
     });
+  }
+
+  /** Writes who is in the scene in view, and where each stands, as the characters of a scene. */
+  takeCast(scene: BoardScene): void {
+    if (!this.canUse()) return;
+    const written = writeSceneCast(this.castNow());
+    if (scene.castMembers !== written) scene.castMembers = written;
+  }
+
+  /**
+   * Where a scene on a table would have a piece stand as it stands now, or null for one not in the scene
+   * there, which is to come in wherever there is room.
+   */
+  placeInScene(piece: GameCharacter, table: GameTable | null): SceneCastPlace | null {
+    if (!table || table !== TableSelecter.instance.viewTable || !this.castPlaces.isInScene(piece)) return null;
+    return scenePlaceOf(piece, table.gridSize);
   }
 
   /** Makes a copy of a scene under another name, just after the last in the list. */
@@ -222,6 +310,40 @@ export class BoardSceneService {
     const space = this.objectStore.get<Config>('Config')?.voiceRoomSpace ?? 'none';
     if (AXE_EXPERIMENTAL_VOICE && space !== 'none') fields.voiceSpace = space;
     return fields;
+  }
+
+  private castNow(): SceneCastMember[] {
+    const table = TableSelecter.instance.viewTable;
+    return table ? this.cast.takeDown(table) : [];
+  }
+
+  /**
+   * Has the scene the room is in take its characters down again, where it keeps them, as another is put on:
+   * the master's word, and only while the table of that scene is the one in view.
+   */
+  private keepCast(next: BoardScene): void {
+    const current = this.objectStore.get(Config.instance.boardScene);
+    if (!this.canUse() || !(current instanceof BoardScene) || current === next) return;
+    if (`${current.castKeeps ?? ''}` !== 'true' || sceneCastOf(current.castMembers) === null) return;
+    const named = this.tableOf(current);
+    if (named && named.identifier !== TableSelecter.instance.viewTableIdentifier) return;
+    this.takeCast(current);
+  }
+
+  /** Says on this screen what became of the characters, with a way to put them back where they were. */
+  private tellCast(scene: BoardScene, { came, benched, stored }: SceneCastOutcome): void {
+    const counts = [
+      this.t('feature.scene.cast.came', { count: came }),
+      ...(benched > 0 ? [this.t('feature.scene.cast.benched', { count: benched })] : []),
+      ...(stored > 0 ? [this.t('feature.scene.cast.stored', { count: stored })] : []),
+    ];
+    const name = scene.name.trim() || this.t('feature.scene.untitled');
+    this.snackbar.show(this.t('feature.scene.cast.applied', { name, counts: counts.join('・') }), {
+      ms: CAST_NOTICE_MS,
+      ...(this.cast.canPutBack()
+        ? { action: { label: this.t('feature.scene.cast.putBack'), run: () => this.cast.putBack() } }
+        : {}),
+    });
   }
 
   /**
@@ -291,6 +413,17 @@ export class BoardSceneService {
     const tab = tabs.find((candidate) => candidate.identifier === scene.textTab) ?? tabs[0];
     if (tab) this.chat.sendVerbatim(tab, words, { kind: 'system' });
   }
+}
+
+/** Whether one of some switches puts a scene on, pressed or let go of. */
+function putsOn(switches: readonly BoardSwitch[], scene: BoardScene): boolean {
+  return switches.some(({ def }) =>
+    everySwitchAction([...def.actions, ...def.offActions]).some((action) => {
+      if (action.kind !== 'scene') return false;
+      const named = findByReference(BoardScene.all(), action.scene.identifier, action.scene.name.trim());
+      return named?.thing === scene;
+    })
+  );
 }
 
 /** Whether a sound is the room's music rather than a sound effect or a background sound. */

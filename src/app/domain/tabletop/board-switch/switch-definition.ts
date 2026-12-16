@@ -237,12 +237,14 @@ export interface SwitchShowTable extends SwitchActionBase {
 
 /**
  * A scene put on for whoever pressed the switch, as the game master set it up: the table it shows,
- * its look and its sounds, with the music left as it is where asked.
+ * its look, its characters and its sounds, with the music left as it is, or every piece where it
+ * stands, where asked.
  */
 export interface SwitchScene extends SwitchActionBase {
   kind: 'scene';
   scene: SwitchTargetRef;
   keepBgm: boolean;
+  keepCast: boolean;
 }
 
 /**
@@ -444,7 +446,7 @@ const DOOR_KEYS = ['kind', 'delayMs', 'target', 'move'];
 const BARE_KEYS = ['kind', 'delayMs'];
 const SPAWN_KEYS = ['kind', 'delayMs', 'target', 'count', 'place'];
 const SHOW_TABLE_KEYS = ['kind', 'delayMs', 'table'];
-const SCENE_KEYS = ['kind', 'delayMs', 'scene', 'keepBgm'];
+const SCENE_KEYS = ['kind', 'delayMs', 'scene', 'keepBgm', 'keepCast'];
 const CARRY_KEYS = ['kind', 'delayMs', 'col', 'row', 'table'];
 const TABLE_SETTING_KEYS = ['kind', 'delayMs', 'darkness', 'fog', 'image', 'bgm', 'bgmStop', 'bgs', 'bgsStop'];
 const CUE_KEYS = ['kind', 'delayMs', 'name'];
@@ -563,6 +565,7 @@ function readAction(raw: unknown, depth: number, budget: SwitchBudget): SwitchAc
       kind,
       scene: readSwitchTarget(raw['scene']),
       keepBgm: raw['keepBgm'] === true,
+      keepCast: raw['keepCast'] === true,
       delayMs,
       extra: switchLeftOver(raw, SCENE_KEYS),
     };
@@ -714,6 +717,7 @@ function writeAction(action: SwitchAction, depth: number, budget: SwitchBudget):
         delayMs: action.delayMs,
         scene: writeTarget(action.scene),
         keepBgm: action.keepBgm,
+        ...(action.keepCast ? { keepCast: true } : {}),
       };
     case 'carry':
       return {
@@ -935,7 +939,8 @@ export function newSwitchAction(kind: SwitchActionKind): SwitchAction {
     return { kind, target: { identifier: '', name: '' }, count: 1, place: 'host', delayMs: 0, extra: {} };
   }
   if (kind === 'showTable') return { kind, table: { identifier: '', name: '' }, delayMs: 0, extra: {} };
-  if (kind === 'scene') return { kind, scene: { identifier: '', name: '' }, keepBgm: false, delayMs: 0, extra: {} };
+  if (kind === 'scene')
+    return { kind, scene: { identifier: '', name: '' }, keepBgm: false, keepCast: false, delayMs: 0, extra: {} };
   if (kind === 'carry') return { kind, col: 0, row: 0, table: { identifier: '', name: '' }, delayMs: 0, extra: {} };
   if (kind === 'tableSetting') {
     return {

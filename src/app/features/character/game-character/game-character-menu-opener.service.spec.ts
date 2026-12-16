@@ -51,6 +51,16 @@ describe('GameCharacterMenuOpenerService', () => {
     expect(TestBed.inject(PieceQuickActionsService).offered(character)).toContain('menu');
   });
 
+  it('offers no aiming at a piece waiting on a bench', () => {
+    const opener = TestBed.inject(GameCharacterMenuOpenerService);
+    expect(opener.offered(character)).toContain('target');
+
+    character.location = { ...character.location, bench: 'bench-1' };
+
+    expect(opener.offered(character)).not.toContain('target');
+    expect(opener.offered(character)).toContain('detail');
+  });
+
   it('opens what was pressed for before the menu came, each once and in turn, once it comes', async () => {
     const opener = TestBed.inject(GameCharacterMenuOpenerService);
     const menu = TestBed.inject(GameCharacterMenuService);

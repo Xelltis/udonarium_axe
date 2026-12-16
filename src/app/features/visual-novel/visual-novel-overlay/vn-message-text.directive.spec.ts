@@ -148,5 +148,22 @@ describe('the text of the line being read', () => {
       expect(text.scrollTop).toBe(0);
       fixture.destroy();
     });
+
+    it('keeps in sight where typing stands, where the rest of the line stands unseen after it', () => {
+      const fixture = TestBed.createComponent(MessageTextHostComponent);
+      fixture.detectChanges();
+      const text = fixture.nativeElement.querySelector(`[${VN_MESSAGE_TEXT_ATTRIBUTE}]`) as HTMLElement;
+      const end = document.createElement('span');
+      end.setAttribute('data-vn-typed-end', '');
+      text.append(end);
+      overflow(text, 30);
+      vi.spyOn(text, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 200, 300, 100));
+      vi.spyOn(end, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 310, 0, 20));
+
+      fixture.componentInstance.typing.set(true);
+      fixture.detectChanges();
+      expect(text.scrollTop).toBe(60);
+      fixture.destroy();
+    });
   });
 });

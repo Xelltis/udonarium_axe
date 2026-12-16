@@ -348,6 +348,29 @@ describe('ChatLineEditorComponent handing its plain box over to the editor', () 
         other.remove();
       }
     });
+
+    it('takes no keys, in the plain box nor in the editor after it, standing among the fields of a form', async () => {
+      const fixture = TestBed.createComponent(ChatLineEditorComponent);
+      fixture.componentRef.setInput('draft', 'こんばんは');
+      fixture.componentRef.setInput('takesKeys', false);
+      const took = vi.fn();
+      (fixture.nativeElement as HTMLElement).addEventListener('focusin', took);
+      document.body.append(fixture.nativeElement as HTMLElement);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      arrive({ mountChatEditor: mounted } as unknown as ChatEditorModule);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(took).not.toHaveBeenCalled();
+      expect(mounted).toHaveBeenCalledWith(
+        expect.anything(),
+        { text: 'こんばんは', selection: { from: 5, to: 5 }, focused: false },
+        expect.anything()
+      );
+    });
   });
 
   it('marks no portrait that ends the line as doing nothing there, a line rewritten carrying none out', async () => {

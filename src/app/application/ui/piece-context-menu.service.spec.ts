@@ -5,6 +5,7 @@ import { SelectionSignalService } from '@axe/application/ui/selection-signal.ser
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { castPlaceRoom } from '@axe/testing/cast-place-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('PieceContextMenuService', () => {
@@ -49,6 +50,20 @@ describe('PieceContextMenuService', () => {
 
     expect(service.openForSelection(first, 50, position)).toBe(true);
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('offers a group its way into the scene and back to a bench where the table has one', () => {
+    const open = vi.spyOn(contextMenu, 'open').mockReturnValue(undefined as never);
+    const room = castPlaceRoom();
+    const bench = room.place('bench', 0, 21, 6);
+    const pieces = [room.piece('waiting', 0, 21, 1, bench), room.piece('playing', 4, 4)];
+    for (const piece of pieces) selection.addSelection(piece.identifier, piece.aliasName);
+
+    service.openForSelection(pieces[0], 50, position);
+    room.leave();
+
+    const names = open.mock.calls[0][1].map((action) => action.name);
+    expect(names).toEqual(expect.arrayContaining(['1体を登場させる', '1体を控えに戻す']));
   });
 
   it('does not go bulk for an object outside the selection', () => {

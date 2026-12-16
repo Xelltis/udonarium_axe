@@ -32,6 +32,7 @@ interface PieceSetup {
   readonly side?: string;
   readonly owner?: string;
   readonly place?: string;
+  readonly bench?: string;
   readonly stealth?: boolean;
   readonly hideName?: boolean;
   readonly hideInventory?: boolean;
@@ -53,7 +54,7 @@ describe('CharacterRosterPanelComponent', () => {
 
   function piece(name: string, setup: PieceSetup = {}): GameCharacter {
     const one = GameCharacter.create(name, 1, '');
-    one.location = { name: setup.place ?? 'table', x: 0, y: 0 };
+    one.location = { name: setup.place ?? 'table', x: 0, y: 0, ...(setup.bench ? { bench: setup.bench } : {}) };
     one.battleSide = setup.side ?? '';
     one.owner = setup.owner ?? '';
     if (setup.stealth) one.stealth = '1';
@@ -127,6 +128,7 @@ describe('CharacterRosterPanelComponent', () => {
       piece('倒れた者', { place: 'graveyard' });
       piece('伏せた者', { place: CONCEALED_LOCATION, owner: 'pl1' });
       piece('控え', { place: 'common' });
+      piece('出番待ち', { side: 'left', owner: 'pl1', bench: 'bench-1' });
     });
 
     it.each([

@@ -4,10 +4,12 @@ import { BoardSceneService } from '@axe/application/tabletop/board-scene.service
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { writeSceneCast } from '@axe/domain/scene/scene-cast';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/chat-line-editor.component';
@@ -92,6 +94,33 @@ describe('ScenePanelComponent', () => {
 
     expect(village.imageIdentifier).toBe('night');
     expect(root.querySelector('[data-testid="scene-current"]')).not.toBeNull();
+  });
+
+  it('shows the faces of the characters of a scene, and which scenes move none once any does', async () => {
+    const mira = GameCharacter.create('ミラ', 1, '');
+    try {
+      const [night, day] = [new BoardScene(), new BoardScene()];
+      [night.name, day.name] = ['夜の村', '昼の村'];
+      [night.order, day.order] = [1, 2];
+      for (const scene of [night, day]) scene.initialize();
+      const root = open(PeerRole.GameMaster);
+      const row = (name: string) => root.querySelector(`[data-scene-name="${name}"]`)!;
+      expect(root.querySelector('[data-testid="scene-row-leaves-cast"]')).toBeNull();
+
+      mira.sceneKey = 'mira';
+      night.castMembers = writeSceneCast([
+        { key: 'mira', place: null },
+        { key: 'left the room', place: null },
+      ]);
+      await redraw();
+
+      const faces = [...row('夜の村').querySelectorAll<HTMLElement>('[data-testid="scene-row-cast"] > span')];
+      expect(faces.map((face) => face.title)).toEqual(['ミラ']);
+      expect(row('昼の村').textContent).toContain('コマは動かさない');
+      expect(row('夜の村').textContent).not.toContain('コマは動かさない');
+    } finally {
+      mira.destroy();
+    }
   });
 
   it('marks a scene that has the voices of the call ring in a space by the call’s own words', () => {

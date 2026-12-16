@@ -1,11 +1,14 @@
+import { BALLOON_SHAPES, type BalloonShape } from '@axe/domain/chat/balloon-shape';
+
 export type VnMessageKind = 'normal' | 'narration' | 'location' | 'scene';
-export type VnBubbleShape = 'normal' | 'thought' | 'shout' | 'whisper';
+/** The shape picked for a line's balloon: one of the shapes there are, or `auto` to leave it to its words. */
+export type VnBubbleShape = 'auto' | BalloonShape;
 export type VnBubbleAnimation = 'none' | 'shake' | 'pop' | 'pulse' | 'float';
 export type VnPortraitEmote = 'none' | 'jump' | 'tremble' | 'zoom' | 'nod' | 'sway' | 'droop';
 export type VnEmotionMark = 'none' | 'surprise' | 'question' | 'anger' | 'sweat' | 'heart' | 'note' | 'silence';
 
 export const VN_MESSAGE_KINDS: readonly VnMessageKind[] = ['normal', 'narration', 'location', 'scene'];
-export const VN_BUBBLE_SHAPES: readonly VnBubbleShape[] = ['normal', 'thought', 'shout', 'whisper'];
+export const VN_BUBBLE_SHAPES: readonly VnBubbleShape[] = ['auto', ...BALLOON_SHAPES];
 export const VN_BUBBLE_ANIMATIONS: readonly VnBubbleAnimation[] = ['none', 'shake', 'pop', 'pulse', 'float'];
 export const VN_PORTRAIT_EMOTES: readonly VnPortraitEmote[] = [
   'none',
@@ -44,7 +47,7 @@ export interface VnEmote {
 
 export const VN_EMOTE_DEFAULT: VnEmote = {
   kind: 'normal',
-  shape: 'normal',
+  shape: 'auto',
   bubbleAnimation: 'none',
   portraitEmote: 'none',
   emotionMark: 'none',
@@ -89,7 +92,7 @@ function isMember<T extends string>(values: readonly T[], value: string): value 
 export function encodeVnEmote(emote: VnEmote): string {
   const codes: string[] = [];
   if (emote.kind !== 'normal') codes.push(CODE_PREFIX.kind + emote.kind);
-  if (emote.shape !== 'normal') codes.push(CODE_PREFIX.shape + emote.shape);
+  if (emote.shape !== 'auto') codes.push(CODE_PREFIX.shape + emote.shape);
   if (emote.bubbleAnimation !== 'none') codes.push(CODE_PREFIX.bubbleAnimation + emote.bubbleAnimation);
   if (emote.portraitEmote !== 'none') codes.push(CODE_PREFIX.portraitEmote + emote.portraitEmote);
   if (emote.emotionMark !== 'none') codes.push(CODE_PREFIX.emotionMark + emote.emotionMark);
@@ -164,7 +167,7 @@ const LEGACY_MESSAGE_KIND_TOKENS: Record<Exclude<VnMessageKind, 'normal'>, strin
   scene: '場面転換',
 };
 
-const LEGACY_SHAPE_TOKENS: Record<Exclude<VnBubbleShape, 'normal'>, string> = {
+const LEGACY_SHAPE_TOKENS: Record<'thought' | 'shout' | 'whisper', string> = {
   thought: 'もやもや',
   shout: '叫び',
   whisper: 'ささやき',
@@ -185,6 +188,10 @@ const LEGACY_PORTRAIT_EMOTE_TOKENS: Record<Exclude<VnPortraitEmote, 'none'>, str
   sway: 'ゆらゆら',
   droop: 'しょんぼり',
 };
+
+function isLegacyShape(shape: VnBubbleShape): shape is keyof typeof LEGACY_SHAPE_TOKENS {
+  return shape in LEGACY_SHAPE_TOKENS;
+}
 
 const LEGACY_SUFFIX_PATTERN = /\s*〔([^〔〕]+)〕\s*$/;
 
@@ -322,7 +329,7 @@ export function legacyVnSuffixSite(text: string): LegacyVnSuffixSite | null {
 export function buildLegacyVnEmoteSuffix(emote: VnEmote): string {
   const tokens: string[] = [];
   if (emote.kind !== 'normal') tokens.push(LEGACY_MESSAGE_KIND_TOKENS[emote.kind]);
-  if (emote.shape !== 'normal') tokens.push(LEGACY_SHAPE_TOKENS[emote.shape]);
+  if (isLegacyShape(emote.shape)) tokens.push(LEGACY_SHAPE_TOKENS[emote.shape]);
   if (emote.bubbleAnimation !== 'none') tokens.push(LEGACY_BUBBLE_ANIMATION_TOKENS[emote.bubbleAnimation]);
   if (emote.portraitEmote !== 'none') tokens.push(LEGACY_PORTRAIT_EMOTE_TOKENS[emote.portraitEmote]);
   if (emote.emotionMark !== 'none') tokens.push(VN_EMOTION_MARK_CHARS[emote.emotionMark]);

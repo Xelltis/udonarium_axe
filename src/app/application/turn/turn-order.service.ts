@@ -401,10 +401,13 @@ export class TurnOrderService {
     };
   }
 
-  /** Everyone on the table, whether or not they take a turn. */
+  /**
+   * Everyone out to be played with on the table, whether or not they take a turn. One waiting on a bench
+   * is not among them, and takes its place in the round again as it comes back into the scene.
+   */
   private allCharacters(): GameCharacter[] {
     return this.inventory.tableInventory.tabletopObjects.filter(
-      (object): object is GameCharacter => object instanceof GameCharacter
+      (object): object is GameCharacter => object instanceof GameCharacter && object.isOutInPlay
     );
   }
 

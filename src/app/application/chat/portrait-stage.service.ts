@@ -1,4 +1,5 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { SPEECH_BUBBLE_WAIT_MS } from '@axe/application/chat/speech-bubble.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -60,6 +61,7 @@ export class PortraitStageService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
   private readonly clock = inject(ChatClockService);
+  private readonly balloonShapes = inject(BalloonShapeService);
 
   private readonly stood = signal<ReadonlyMap<object, StagedPortraits>>(new Map());
   /** The tab each chat floating on the page shows the portraits of over its own head, by the chat. */
@@ -190,7 +192,8 @@ export class PortraitStageService {
     if (!message.isDicebot && this.answered.has(this.lineKeyOf(message))) return null;
     const tab = this.objectStore.get<ChatTab>(message.tabIdentifier);
     if (!(tab instanceof ChatTab)) return null;
-    return stagedLineOf(message, message.isDicebot ? tab.findRollSource(message) : null);
+    const rollSource = message.isDicebot ? tab.findRollSource(message) : null;
+    return stagedLineOf(message, rollSource, this.balloonShapes.followsNow());
   }
 
   private lineKeyOf(message: ChatMessage): string {

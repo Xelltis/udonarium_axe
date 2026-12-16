@@ -15,7 +15,7 @@ import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
 import { occupiedCells } from '@axe/domain/tabletop/move/occupied-cells';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 import {
   DistanceModifier,
   modifierFor,
@@ -89,7 +89,7 @@ export class BattlePlacementService {
     const reading = this.zones.reading();
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((piece) => piece.isVisibleOnTable && surfaceOf(piece) === 'floor')
+      .filter((piece) => piece.isVisibleOnTable && standsInPlay(piece))
       .map((piece) => ({ piece, side: reading.sideOf(piece) }));
   }
 

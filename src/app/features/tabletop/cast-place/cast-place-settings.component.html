@@ -1,0 +1,119 @@
+@if (board(); as place) {
+  <div class="text-ui-text flex h-full flex-col gap-3 overflow-y-auto p-3 text-[13px]">
+    <div class="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5">
+      <label class="text-ui-muted text-[12px]" for="cast-place-name">{{
+        'feature.castPlace.settings.name' | transloco
+      }}</label>
+      <input
+        #name
+        id="cast-place-name"
+        type="text"
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text box-border w-full border border-solid px-2 py-1 text-[13px]"
+        [value]="place.name"
+        (input)="rename(name.value)"
+      />
+
+      <span class="text-ui-muted text-[12px]">{{ 'feature.castPlace.settings.size' | transloco }}</span>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <label class="flex items-center gap-1.5 text-[12px]">
+          {{ 'feature.castPlace.settings.width' | transloco }}
+          <input
+            #width
+            type="number"
+            min="1"
+            [max]="widest"
+            data-testid="cast-place-width"
+            class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text box-border w-16 border border-solid px-2 py-1 text-[13px]"
+            [value]="place.width"
+            (change)="widen(width.valueAsNumber)"
+          />
+        </label>
+        <label class="flex items-center gap-1.5 text-[12px]">
+          {{ 'feature.castPlace.settings.depth' | transloco }}
+          <input
+            #depth
+            type="number"
+            min="1"
+            [max]="deepest"
+            data-testid="cast-place-depth"
+            class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text box-border w-16 border border-solid px-2 py-1 text-[13px]"
+            [value]="place.height"
+            (change)="deepen(depth.valueAsNumber)"
+          />
+        </label>
+      </div>
+
+      <label class="text-ui-muted text-[12px]" for="cast-place-colour">{{
+        'feature.castPlace.settings.colour' | transloco
+      }}</label>
+      <input
+        #colour
+        id="cast-place-colour"
+        type="color"
+        class="border-ui-border-panel h-7 w-14 cursor-pointer border border-solid p-0.5"
+        [value]="place.color"
+        (change)="paint(colour.value)"
+      />
+    </div>
+
+    @if (isBench()) {
+      <div class="flex flex-col gap-1.5">
+        <span id="cast-place-takes" class="text-ui-muted text-[12px]">{{
+          'feature.castPlace.settings.takes' | transloco
+        }}</span>
+        <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="cast-place-takes">
+          @for (one of takers; track one) {
+            <button
+              type="button"
+              role="radio"
+              class="rounded-ui-sm cursor-pointer border border-solid px-3 py-1.5 text-[12px]"
+              [class]="
+                takes() === one
+                  ? 'bg-ui-accent-solid border-ui-accent-solid text-white'
+                  : 'border-ui-border-panel bg-ui-surface text-ui-text'
+              "
+              [attr.aria-checked]="takes() === one"
+              [attr.data-testid]="'cast-place-takes-' + one"
+              (click)="takeIn(one)"
+            >
+              {{ 'feature.castPlace.takes.' + one | transloco }}
+            </button>
+          }
+        </div>
+        <p class="text-ui-dim m-0 text-[11px] leading-relaxed">
+          {{ 'feature.castPlace.settings.takesHint' | transloco }}
+        </p>
+      </div>
+
+      @if (setsSight()) {
+        <div class="flex flex-col gap-1.5">
+          <span id="cast-place-seen" class="text-ui-muted text-[12px]">{{
+            'feature.castPlace.settings.seenBy' | transloco
+          }}</span>
+          <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="cast-place-seen">
+            @for (one of sights; track one.value) {
+              <button
+                type="button"
+                role="radio"
+                class="rounded-ui-sm cursor-pointer border border-solid px-3 py-1.5 text-[12px]"
+                [class]="
+                  isMasters() === (one.value === 'gm')
+                    ? 'bg-ui-accent-solid border-ui-accent-solid text-white'
+                    : 'border-ui-border-panel bg-ui-surface text-ui-text'
+                "
+                [attr.aria-checked]="isMasters() === (one.value === 'gm')"
+                [attr.data-testid]="'cast-place-seen-' + one.name"
+                (click)="showTo(one.value)"
+              >
+                {{ 'feature.castPlace.seenBy.' + one.name | transloco }}
+              </button>
+            }
+          </div>
+          <p class="text-ui-dim m-0 text-[11px] leading-relaxed">
+            {{ 'feature.castPlace.settings.seenByHint' | transloco }}
+          </p>
+        </div>
+      }
+    }
+  </div>
+}

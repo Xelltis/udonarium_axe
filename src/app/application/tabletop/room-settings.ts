@@ -277,6 +277,7 @@ export const ROOM_SETTINGS = {
   minigameLook: held('minigameLook', 'shared', asMinigameLook),
   minigameItemStakes: held('minigameItemStakes', 'shared'),
   speechBubblesEnabled: held('speechBubblesEnabled', 'shared'),
+  balloonsFollowWords: held('balloonsFollowWords', 'shared'),
   controllerResources: held('controllerResources', 'shared'),
   systemNotices: held('systemNotices', 'shared'),
 

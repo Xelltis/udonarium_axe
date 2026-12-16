@@ -1,4 +1,7 @@
+import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
+import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
 import { clamp } from '@axe/core/util/clamp';
 import { appendPieceDataElements } from '@axe/domain/tabletop/piece-data-elements';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -39,6 +42,17 @@ export class WhiteBoard extends TabletopObject {
    * on it a week ago can be rubbed out rather than painted over.
    */
   @SyncVar() scene: string = '';
+  /**
+   * What the board is set out for, as `castPlaceOf` reads it: `bench` where the characters not in the
+   * scene wait, `stage` where those in it stand, or empty for a board like any other.
+   */
+  @SyncVar() place: string = '';
+  /** On a bench, whom it takes in, as `benchTakesOf` reads it: `pc`, `npc`, or empty for anybody. */
+  @SyncVar() benchTakes: string = '';
+  /** On a bench, `gm` where only the game master sees it and who waits on it; empty for everybody. */
+  @SyncVar() benchSeenBy: string = '';
+  /** On a bench, how many rows deep it is while nobody stands past them, written as text; empty for one. */
+  @SyncVar() benchRows: string = '';
 
   /**
    * The pictures stuck onto the board, which have to travel with it when it is saved.
@@ -84,6 +98,23 @@ export class WhiteBoard extends TabletopObject {
   /** Whatever is standing on this board rather than on the table itself. */
   get isStanding(): boolean {
     return this.pitch > 0;
+  }
+
+  /**
+   * What a save writes of the board, with its identifier, which whatever stands on the board names the
+   * face it stands on by, so that the room read back finds it still standing there.
+   */
+  override toAttributes(): Attributes {
+    return { ...super.toAttributes(), identifier: this.identifier };
+  }
+
+  /**
+   * Reads the board back from a file, taking up the identifier written with it unless something here
+   * goes by it already or it was taken away here: then it is a board of its own, with nothing on it.
+   */
+  override parseAttributes(attributes: SavedAttributes): void {
+    super.parseAttributes(attributes);
+    takeUpPersistedIdentifier(this, takePersistedIdentifierOut(this.attributes), { whenTaken: 'copy' });
   }
 
   /** Makes a board with its name, size and opacity data, and registers it for sync. */

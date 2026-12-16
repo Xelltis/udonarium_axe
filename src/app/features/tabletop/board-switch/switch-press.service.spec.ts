@@ -1338,12 +1338,19 @@ describe('SwitchPressService', () => {
         switchWith({
           actions: [
             { kind: 'showTable', table: { identifier: cellar.identifier, name: '地下室' }, delayMs: 0, extra: {} },
-            { kind: 'scene', scene: { identifier: 'elsewhere', name: '地下' }, keepBgm: false, delayMs: 0, extra: {} },
+            {
+              kind: 'scene',
+              scene: { identifier: 'elsewhere', name: '地下' },
+              keepBgm: false,
+              keepCast: true,
+              delayMs: 0,
+              extra: {},
+            },
           ],
         })
       );
 
-      expect(apply).toHaveBeenCalledWith(scene, { bgm: true, trusted: true });
+      expect(apply).toHaveBeenCalledWith(scene, { bgm: true, cast: false, trusted: true });
       expect(music).not.toHaveBeenCalled();
     });
 

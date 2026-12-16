@@ -157,7 +157,7 @@ describe('VisualNovelBacklogComponent', () => {
     createComponent();
 
     component.startEditEntry(component.entries()[0]);
-    component.editShape.set('normal');
+    component.editShape.set('auto');
     component.saveEditEntry();
 
     const message = TestBed.inject(VisualNovelPlaybackService).messages()[0];

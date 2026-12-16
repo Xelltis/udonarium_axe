@@ -154,7 +154,7 @@ describe('PortraitStageService', () => {
 
       vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
       expect(stage.balloonsOf(tab.identifier)).toEqual([
-        expect.objectContaining({ pos: 2, name: 'ヒロ', text: 'かかってこい！', shape: 'normal', leaving: false }),
+        expect.objectContaining({ pos: 2, name: 'ヒロ', text: 'かかってこい！', shape: 'shout', leaving: false }),
       ]);
 
       vi.advanceTimersByTime(STAGED_LINE_MS - SPEECH_BUBBLE_WAIT_MS - STAGE_BALLOON_LEAVE_MS);

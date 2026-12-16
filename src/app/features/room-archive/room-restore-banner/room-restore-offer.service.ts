@@ -11,6 +11,9 @@ import { parseInviteLink } from '@axe/domain/peer/invite-link';
  * any room to whoever may change the table, until it is answered. A table kept since is the one on
  * the screen, kept as it changes, and is not offered. A notice at the top of a narrow screen waits on
  * it, as the offer takes the top of the screen there.
+ *
+ * What is kept is looked up as this is made, with the page, so that the banner is fetched only for an
+ * offer there is.
  */
 @Injectable({ providedIn: 'root' })
 export class RoomRestoreOfferService {
@@ -41,6 +44,10 @@ export class RoomRestoreOfferService {
     if (Network.peerContext?.roomName) return false;
     return this.rolePermission.canEditTabletop();
   });
+
+  constructor() {
+    void this.roomSnapshot.refresh();
+  }
 
   /** Takes the offer down, as when it is turned down or the table is restored. */
   dismiss(): void {

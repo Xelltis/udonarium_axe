@@ -26,7 +26,7 @@ import { boundBelow, boundTo } from '@axe/domain/tabletop/move/piece-bonds';
 import { pieceCentreOf, pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { frontRidersOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { EngagementZone, zonesOn } from '@axe/domain/tabletop/zone/engagement-zone';
 import { FirePiece, FireReport, lineOfFire } from '@axe/domain/tabletop/zone/line-of-fire';
@@ -847,7 +847,7 @@ export class EngagementZoneService {
     const gridSize = world.table.gridSize;
     const onFloor = this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((piece) => piece.isVisibleOnTable && surfaceOf(piece) === 'floor');
+      .filter((piece) => piece.isVisibleOnTable && standsInPlay(piece));
     // A part goes with its body as one riding goes with its mount.
     const mounts = new Map(onFloor.map((piece) => [piece.identifier, this.links.bondOf(piece).ridingOn ?? '']));
     const pieces: ZonePieceInput[] = onFloor.map((piece) => ({

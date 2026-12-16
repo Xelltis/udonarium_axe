@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BALLOON_SHAPES } from '@axe/domain/chat/balloon-shape';
 import type {
   VnBubbleAnimation,
   VnBubbleShape,
@@ -17,11 +18,11 @@ import { StagingChoicesComponent } from '@axe/ui/components/staging-choices/stag
     [(portraitEmote)]="portraitEmote"
     [(emotionMark)]="emotionMark"
     [portraitFirst]="portraitFirst()"
-    [balloonNote]="note()"
+    [movesNote]="note()"
   />`,
 })
 class HostComponent {
-  readonly shape = signal<VnBubbleShape>('normal');
+  readonly shape = signal<VnBubbleShape>('auto');
   readonly bubbleAnimation = signal<VnBubbleAnimation>('none');
   readonly portraitEmote = signal<VnPortraitEmote>('none');
   readonly emotionMark = signal<VnEmotionMark>('none');
@@ -64,13 +65,21 @@ describe('StagingChoicesComponent', () => {
     expect(jump.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('leaves the shape to the words first of all, on a row of its own over every shape there is', () => {
+    const shapes = [...make().nativeElement.querySelectorAll('[data-testid="staging-shapes"] button')] as HTMLElement[];
+    expect(shapes).toHaveLength(BALLOON_SHAPES.length + 1);
+    expect(shapes[0].getAttribute('aria-pressed')).toBe('true');
+    expect(shapes[0].classList).toContain('col-span-4');
+    expect(shapes[1].classList).not.toContain('col-span-4');
+  });
+
   it('draws a mark as its glyph', () => {
     const root: HTMLElement = make().nativeElement;
     const marks = [...root.querySelectorAll('[data-testid="staging-emotion-marks"] button')];
     expect(marks.map((button) => button.textContent?.trim()).slice(1)).toEqual(['！', '？', '💢', '💧', '♥', '♪', '…']);
   });
 
-  it('puts the balloon’s rows first, or the speaker’s where asked, with a word on where a balloon is shown', () => {
+  it('puts the balloon’s rows first, or the speaker’s where asked', () => {
     const fixture = make();
     const root: HTMLElement = fixture.nativeElement;
     expect(rows(root)).toEqual([
@@ -81,7 +90,6 @@ describe('StagingChoicesComponent', () => {
     ]);
 
     fixture.componentInstance.portraitFirst.set(true);
-    fixture.componentInstance.note.set('卓の下端とノベルモードで出ます');
     fixture.detectChanges();
     expect(rows(root)).toEqual([
       'staging-portrait-emotes',
@@ -89,6 +97,17 @@ describe('StagingChoicesComponent', () => {
       'staging-shapes',
       'staging-bubble-animations',
     ]);
-    expect(root.textContent).toContain('卓の下端とノベルモードで出ます');
+  });
+
+  it('says where the balloon moves beside the row for how, and not beside the one for its shape', () => {
+    const fixture = make();
+    const root: HTMLElement = fixture.nativeElement;
+    fixture.componentInstance.note.set('卓の下端とノベルモードで出ます');
+    fixture.detectChanges();
+
+    const headOf = (row: string) =>
+      root.querySelector(`[data-testid="${row}"]`)?.previousElementSibling?.textContent ?? '';
+    expect(headOf('staging-bubble-animations')).toContain('卓の下端とノベルモードで出ます');
+    expect(headOf('staging-shapes')).not.toContain('卓の下端とノベルモードで出ます');
   });
 });

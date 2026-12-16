@@ -145,28 +145,14 @@
   }
 }
 
-/* The shapes of visual-novel speech bubbles. They use pseudo-elements and clip-path, so they are defined
-   globally. They match the background colour of .vn-bubble-base (rgba(255,255,255,0.92)). */
-.vn-bubble-normal::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: solid transparent;
-  border-width: 12px 10px 0;
-  border-top-color: rgba(255, 255, 255, 0.92);
-}
-
 /* A balloon over the stage, in the balloon layout, kept to the room VnBalloonDirective measures for it:
    the table's part of the screen less what stands over it at the edges of the screen. --vn-room-left
    and --vn-room-right stand from the left of the screen, and --vn-room-bottom and --vn-room-top up
    from its foot; until they are measured, the room is the whole screen.
    Its box is centred over --vn-speaker-x, where the balloon stands from the left of the screen, and
    slid along where it would leave the room, what its shape reaches to the sides
-   (--vn-balloon-reach-side) and all. The tail, and the dots of a thought, go back the other way by as
-   much as the box was slid, so they stay where the balloon stands, kept clear of the box's rounded
-   corners. Its foot stands at --vn-balloon-foot, raised where that would leave the room, what its
+   (--vn-balloon-reach-side) and all; the outline points its tail back to where the balloon stands
+   (BalloonOutlineComponent.pointAt). Its foot stands at --vn-balloon-foot, raised where that would leave the room, what its
    shape reaches below (--vn-balloon-reach-below) and all. */
 .vn-balloon {
   --vn-room-left: 0px;
@@ -179,88 +165,17 @@
     -50%,
     var(--vn-room-right) - var(--vn-balloon-reach-side) - var(--vn-speaker-x) - 100%
   );
-  --vn-tail-x: clamp(1.5rem, -1 * var(--vn-balloon-slide), 100% - 1.5rem);
   bottom: var(--vn-balloon-bottom);
   translate: var(--vn-balloon-slide) 0;
 }
 
-/* The box of a balloon: no wider than its room, and no taller than the room leaves it under the
-   room's top, what its shape reaches over it (--vn-balloon-reach-above) and all. The text of a line
-   too long for that scrolls in the box. */
+/* The box of a balloon: no wider than its room, less what its shape reaches at most to the sides
+   (--vn-balloon-spread), though never held so narrow that its words cannot be read, and no taller than the room leaves it under the room's top, what its shape
+   reaches over it (--vn-balloon-reach-above) and all. The text of a line too long for that scrolls in
+   the box. */
 .vn-balloon-box {
-  max-width: min(26rem, 78vw, var(--vn-room-right) - var(--vn-room-left) - 2 * var(--vn-balloon-reach-side));
+  max-width: min(26rem, 78vw, max(8em, var(--vn-room-right) - var(--vn-room-left) - 2 * var(--vn-balloon-spread, 0px)));
   max-height: max(4.5rem, var(--vn-room-top) - var(--vn-balloon-bottom) - var(--vn-balloon-reach-above));
-}
-
-.vn-balloon .vn-bubble-normal::after {
-  left: var(--vn-tail-x);
-}
-
-.vn-balloon .vn-bubble-thought::before {
-  left: calc(var(--vn-tail-x) - 3px);
-}
-
-.vn-balloon .vn-bubble-thought::after {
-  left: calc(var(--vn-tail-x) - 8px);
-}
-
-.vn-bubble-thought {
-  border-radius: 2.5rem;
-}
-
-.vn-bubble-thought::before {
-  content: '';
-  position: absolute;
-  bottom: -14px;
-  left: 32%;
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.92);
-}
-
-.vn-bubble-thought::after {
-  content: '';
-  position: absolute;
-  bottom: -26px;
-  left: 27%;
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.92);
-}
-
-.vn-bubble-shout-bg {
-  clip-path: polygon(
-    2% 38%,
-    12% 28%,
-    6% 12%,
-    22% 16%,
-    30% 2%,
-    38% 14%,
-    52% 0%,
-    58% 14%,
-    72% 4%,
-    76% 18%,
-    92% 10%,
-    88% 28%,
-    99% 36%,
-    90% 48%,
-    100% 64%,
-    86% 68%,
-    92% 86%,
-    76% 80%,
-    70% 97%,
-    58% 84%,
-    46% 99%,
-    40% 84%,
-    26% 95%,
-    26% 80%,
-    10% 86%,
-    16% 70%,
-    1% 62%,
-    12% 50%
-  );
 }
 
 @keyframes vnFloat {
@@ -321,20 +236,55 @@
   }
 }
 
-.vn-bubble-whisper {
-  border-radius: 1.5rem;
-  border: 2px dashed rgba(71, 85, 105, 0.65);
-  background: rgba(255, 255, 255, 0.78);
-}
-
 /* The game-style effects on visual-novel speech bubbles and portraits. They combine several animations,
-   so they are defined as global classes rather than through Tailwind's animate-*. */
+   so they are defined as global classes rather than through Tailwind's animate-*. A balloon comes up the
+   way its words are said, and comes to rest; only a thought keeps floating. */
 .vn-enter-normal {
   animation: vnBubbleIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .vn-enter-shout {
-  animation: vnShoutIn 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation:
+    vnPop 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    vnShake 160ms ease-in-out 200ms 2;
+}
+
+.vn-enter-scream {
+  animation:
+    vnShoutIn 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    vnTremble 250ms linear 360ms 2;
+}
+
+.vn-enter-flash {
+  animation: vnSlamIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vn-enter-falter {
+  animation:
+    vnFadeIn 500ms ease-out,
+    vnQuiver 240ms linear 500ms 5;
+}
+
+.vn-enter-melody {
+  animation:
+    vnBubbleIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    vnLilt 1600ms ease-in-out 280ms 8;
+}
+
+.vn-enter-love {
+  animation:
+    vnBubbleIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    vnHeartbeat 1100ms ease-in-out 280ms 8;
+}
+
+.vn-enter-dread {
+  animation:
+    vnFadeIn 420ms ease-out,
+    vnQuiver 220ms linear 420ms 12;
+}
+
+.vn-enter-device {
+  animation: vnScanIn 300ms steps(4, end);
 }
 
 .vn-enter-thought {
@@ -379,6 +329,76 @@
   }
   100% {
     transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes vnSlamIn {
+  0% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes vnQuiver {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-1.2px);
+  }
+  75% {
+    transform: translateX(1.2px);
+  }
+}
+
+/* Swung to and fro from upright, unlike vnSway, so a balloon takes it up from where it came to rest. */
+@keyframes vnLilt {
+  0%,
+  50%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-1.6deg);
+  }
+  75% {
+    transform: rotate(1.6deg);
+  }
+}
+
+@keyframes vnHeartbeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.05);
+  }
+  26% {
+    transform: scale(1);
+  }
+  32% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes vnScanIn {
+  from {
+    opacity: 0.3;
+    clip-path: inset(-2rem -4rem 110% -4rem);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(-2rem -4rem -4rem -4rem);
   }
 }
 

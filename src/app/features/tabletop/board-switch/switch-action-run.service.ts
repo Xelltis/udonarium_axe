@@ -321,7 +321,7 @@ export class SwitchActionRunService {
       case 'scene': {
         const scene = findByReference(BoardScene.all(), action.scene.identifier, action.scene.name.trim())?.thing;
         const scenes = scene ? await this.boardScenes.load() : null;
-        if (scene && scenes) scenes.apply(scene, { bgm: !action.keepBgm, trusted: true });
+        if (scene && scenes) await scenes.applyForSwitch(scene, { bgm: !action.keepBgm, cast: !action.keepCast });
         return;
       }
       case 'carry': {

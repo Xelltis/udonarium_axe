@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ArrangeablePiecesService } from '@axe/application/tabletop/arrangeable-pieces.service';
 import { PieceArrangeService } from '@axe/application/tabletop/piece-arrange.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
@@ -16,6 +17,7 @@ const GRID = 50;
 
 describe('PieceArrangeService', () => {
   let service: PieceArrangeService;
+  let arrangeable: ArrangeablePiecesService;
   let table: GameTable;
   const made: (Party | GameCharacter | Terrain)[] = [];
   const wasMe = PeerCursor.myCursor;
@@ -32,6 +34,7 @@ describe('PieceArrangeService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     service = TestBed.inject(PieceArrangeService);
+    arrangeable = TestBed.inject(ArrangeablePiecesService);
     table = new GameTable();
     table.width = 20;
     table.height = 20;
@@ -131,10 +134,10 @@ describe('PieceArrangeService', () => {
       away.setLocation('graveyard');
       const ids = [free, locked, hung, away, table].map((one) => one.identifier);
 
-      expect(service.arrangeableAmong(ids)).toEqual([free]);
+      expect(arrangeable.among(ids)).toEqual([free]);
 
       seat(PeerRole.Guest);
-      expect(service.arrangeableAmong(ids)).toEqual([]);
+      expect(arrangeable.among(ids)).toEqual([]);
     });
   });
 
@@ -183,7 +186,7 @@ describe('PieceArrangeService', () => {
       const piece = pieceAt('piece', 9, 9);
       seat(PeerRole.Player);
 
-      expect(service.canArrangeAll()).toBe(false);
+      expect(arrangeable.canArrangeAll()).toBe(false);
       expect(service.arrangeAllAt(pressAt(1, 1))).toEqual({ moved: 0, left: 0 });
       expect(cellOf(piece)).toEqual([9, 9]);
     });
@@ -196,7 +199,7 @@ describe('PieceArrangeService', () => {
       const third = pieceAt('third', 4, 4);
       const apart = pieceAt('apart', 10, 10);
 
-      expect(service.shiftCount()).toBe(2);
+      expect(arrangeable.overlapping().length).toBe(2);
       expect(service.shiftApart()).toEqual({ moved: 2, left: 0 });
 
       expect(cellOf(first)).toEqual([4, 4]);
@@ -204,7 +207,7 @@ describe('PieceArrangeService', () => {
       const shifted = [cellOf(second), cellOf(third)];
       for (const [col, row] of shifted) expect(Math.max(Math.abs(col - 4), Math.abs(row - 4))).toBe(1);
       expect(shifted[0]).not.toEqual(shifted[1]);
-      expect(service.shiftCount()).toBe(0);
+      expect(arrangeable.overlapping().length).toBe(0);
     });
 
     it('shifts nothing a guest asks for', () => {
@@ -212,7 +215,7 @@ describe('PieceArrangeService', () => {
       pieceAt('second', 4, 4);
       seat(PeerRole.Guest);
 
-      expect(service.shiftCount()).toBe(0);
+      expect(arrangeable.overlapping().length).toBe(0);
       expect(service.shiftApart()).toEqual({ moved: 0, left: 0 });
     });
   });

@@ -122,6 +122,21 @@
     <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
       {{ 'feature.roomSettings.speechBubblesHint' | transloco }}
     </p>
+    <label
+      class="text-ui-text hover:bg-ui-hover rounded-ui-sm -mx-1.5 flex cursor-pointer items-center gap-2 px-1.5 py-1 text-[13px] transition-colors select-none"
+    >
+      <input
+        type="checkbox"
+        class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+        [(ngModel)]="balloonShapes.value"
+        name="balloonShapes"
+        [disabled]="isSharedReadOnly()"
+      />
+      {{ 'feature.roomSettings.balloonShapes' | transloco }}
+    </label>
+    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+      {{ 'feature.roomSettings.balloonShapesHint' | transloco }}
+    </p>
   </div>
 
   <div

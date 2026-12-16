@@ -554,7 +554,7 @@ describe('VisualNovelOverlayComponent', () => {
     createComponent();
     const anchor = component.bubbleAnchor();
     expect(anchor?.left).toBeCloseTo(leftOfSlot(4), 3);
-    expect(anchor?.bottom).toBe('calc(57.4dvh + 12px)');
+    expect(anchor?.bottom).toBe('calc(57.4dvh + var(--vn-balloon-reach-below))');
   });
 
   describe('where the reader puts the balloon', () => {
@@ -567,14 +567,13 @@ describe('VisualNovelOverlayComponent', () => {
 
       expect(component.bubbleAnchor()).toEqual({
         left: leftOfSlot(0),
-        bottom: 'calc(57.4dvh + 12px)',
-        reach: { side: 0, above: 28, below: 12 },
+        bottom: 'calc(57.4dvh + var(--vn-balloon-reach-below))',
       });
       expect(balloon()?.classList).toContain('vn-balloon');
       expect(balloon()?.style.left).toBe(`${leftOfSlot(0)}%`);
       expect(style('--vn-speaker-x')).toBe(`${leftOfSlot(0)}vw`);
-      expect(style('--vn-balloon-foot')).toBe('calc(57.4dvh + 12px)');
-      expect(style('--vn-balloon-reach-below')).toBe('12px');
+      expect(style('--vn-balloon-foot')).toBe('calc(57.4dvh + var(--vn-balloon-reach-below))');
+      expect(style('--vn-balloon-reach-below')).toMatch(/px$/);
     });
 
     it('stands it at one height, held off the edges of the stage, once the reader puts it there', () => {
@@ -593,7 +592,7 @@ describe('VisualNovelOverlayComponent', () => {
       addMessage('こんにちは', 'アリス', addImage(), 4);
       createComponent();
 
-      expect(component.bubbleAnchor()?.bottom).toBe('calc(47.15dvh + 12px)');
+      expect(component.bubbleAnchor()?.bottom).toBe('calc(47.15dvh + var(--vn-balloon-reach-below))');
     });
   });
 
@@ -821,6 +820,11 @@ describe('VisualNovelOverlayComponent', () => {
         say('あいうえおかきくけこさしすせそ');
         createComponent();
         overflow(100, 0);
+        const end = text().querySelector('[data-vn-typed-end]');
+        if (end) {
+          const at = () => new DOMRect(0, 500 - text().scrollTop, 0, 0);
+          vi.spyOn(end, 'getBoundingClientRect').mockImplementation(at);
+        }
 
         vi.advanceTimersByTime(60);
         fixture.detectChanges();
@@ -878,13 +882,13 @@ describe('VisualNovelOverlayComponent', () => {
     createComponent();
     component.advance();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.vn-bubble-normal')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="vn-balloon"]')).not.toBeNull();
 
     TestBed.inject(VisualNovelSettingsService).setLayout('adv');
     fixture.detectChanges();
 
     const lines = [...fixture.nativeElement.querySelectorAll('ruby-text')].map((line: Element) => line.textContent);
-    expect(fixture.nativeElement.querySelector('.vn-bubble-normal')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="vn-balloon"]')).toBeNull();
     expect(lines).toEqual(['レイアウトの確認']);
   });
 
@@ -1110,7 +1114,7 @@ describe('VisualNovelOverlayComponent', () => {
     expect(component.selectedBubbleAnimation()).toBe('shake');
     expect(component.selectedPortraitEmote()).toBe('jump');
     component.resetEmote();
-    expect(component.selectedShape()).toBe('normal');
+    expect(component.selectedShape()).toBe('auto');
     expect(component.hasEmoteSelection()).toBe(false);
   });
 
@@ -1338,7 +1342,7 @@ describe('VisualNovelOverlayComponent', () => {
     component.advance();
     expect(component.displayedText()).toBe('考えごと…');
     expect(component.isTyping()).toBe(false);
-    expect(component.bubbleBoxClass()).toContain('vn-bubble-thought');
+    expect(component.balloonShape()).toBe('thought');
     expect(component.bubbleEnterClass()).toBe('vn-enter-thought');
     expect(component.bubbleAnimationClass()).toBe('animate-vn-pulse');
     expect(component.portraitEmoteClass()).toBe('animate-vn-tremble');
@@ -1347,7 +1351,7 @@ describe('VisualNovelOverlayComponent', () => {
   it('gives a line without one the plain shape, the usual entrance and the hop', () => {
     addMessage('こんにちは');
     createComponent();
-    expect(component.bubbleBoxClass()).toContain('vn-bubble-normal');
+    expect(component.balloonShape()).toBe('normal');
     expect(component.bubbleEnterClass()).toBe('vn-enter-normal');
     expect(component.bubbleAnimationClass()).toBe('');
     expect(component.portraitEmoteClass()).toBe('animate-vn-hop');
@@ -1363,11 +1367,50 @@ describe('VisualNovelOverlayComponent', () => {
     TestBed.tick();
   });
 
-  it('gives a shout the hard entrance and the spikes behind it', () => {
+  it('keeps the shape picked for a line by hand, whatever its words would be said in', () => {
     addMessage('なんだって！？ 〔叫び〕');
     createComponent();
-    expect(component.isShoutShape()).toBe(true);
+    expect(component.balloonShape()).toBe('shout');
     expect(component.bubbleEnterClass()).toBe('vn-enter-shout');
+  });
+
+  describe('a line left to its words', () => {
+    afterEach(() => {
+      Config.instance.balloonsFollowWords = true;
+    });
+
+    const drawn = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="vn-balloon"] [data-balloon-shape]');
+
+    it('draws the balloon in the shape its words are said in', () => {
+      addMessage('「かかってこい！」', 'アリス', addImage());
+      createComponent();
+      expect(component.balloonShape()).toBe('shout');
+      expect(component.bubbleEnterClass()).toBe('vn-enter-shout');
+      expect(drawn()?.getAttribute('data-balloon-shape')).toBe('shout');
+    });
+
+    it('draws it plainly where the room has balloons keep one shape', () => {
+      Config.instance.balloonsFollowWords = false;
+      addMessage('「かかってこい！」', 'アリス', addImage());
+      createComponent();
+      expect(component.balloonShape()).toBe('normal');
+      expect(drawn()?.getAttribute('data-balloon-shape')).toBe('normal');
+    });
+
+    it('lays the whole line out from its first letter, the letters to come standing unseen', () => {
+      addMessage('「かかってこい！」', 'アリス', addImage());
+      createComponent();
+      expect(component.isTyping()).toBe(true);
+      const words = fixture.nativeElement.querySelector('[data-vn-message-text] [data-balloon-fit]');
+      const unseen = words.querySelector('[aria-hidden="true"]');
+      expect(unseen.classList).toContain('invisible');
+      expect(words.textContent.replace(/[▏\s]/g, '')).toBe('「かかってこい！」');
+
+      component.advance();
+      fixture.detectChanges();
+      expect(words.querySelector('[aria-hidden="true"]')).toBeNull();
+    });
   });
 
   it('shares the game type with the chat service', () => {

@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { MovableLike, MultiMovableService } from '@axe/application/ui/multi-movable.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { CAST_CELL, castPlaceRoom } from '@axe/testing/cast-place-room';
 import { makeFakeTabletopObject } from '@axe/testing/factories/tabletop-object.factory';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -245,5 +248,78 @@ describe('MultiMovableService', () => {
     leader.posX = 100;
     service.applyLeaderDelta(leader);
     expect(follower.posX).toBe(10);
+  });
+
+  describe('a place for characters', () => {
+    /** A thing as its own drag shows it, written to the thing as it is committed. */
+    const held = (thing: TabletopObject): MovableLike => {
+      const ref = {
+        identifier: thing.identifier,
+        tabletopObject: thing,
+        posX: thing.location.x,
+        posY: thing.location.y,
+        commitPosition: () => {
+          thing.location.x = ref.posX;
+          thing.location.y = ref.posY;
+        },
+      };
+      service.register(ref);
+      return ref;
+    };
+
+    it('is followed by every piece on it, selected or not and locked or not, but not by one this reader may not move', () => {
+      const room = castPlaceRoom();
+      const stage = room.place('stage', 2, 2, 6, 3);
+      const [on, locked, kept, beside] = [
+        room.piece('on', 3, 3),
+        room.piece('locked', 4, 3),
+        room.piece('kept', 5, 3),
+        room.piece('beside', 12, 3),
+      ];
+      locked.isLock = true;
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockImplementation((thing) => thing !== kept);
+      const leader = held(stage);
+      for (const piece of [on, locked, kept, beside]) held(piece);
+
+      expect(service.beginDrag(leader)).toBe(true);
+      leader.posX += 2 * CAST_CELL;
+      service.applyLeaderDelta(leader);
+      service.endDrag(leader);
+
+      expect([on, locked, kept, beside].map(room.cellOf)).toEqual([
+        [5, 3],
+        [6, 3],
+        [5, 3],
+        [12, 3],
+      ]);
+      room.leave();
+    });
+
+    it('keeps those waiting on it waiting on it as it is put down, and settles one led onto it', async () => {
+      const room = castPlaceRoom();
+      const bench = room.place('bench', 0, 21, 6);
+      const waiting = room.piece('waiting', 0, 21, 1, bench);
+      const leader = held(bench);
+      held(waiting);
+
+      service.beginDrag(leader);
+      leader.posY += 4 * CAST_CELL;
+      service.applyLeaderDelta(leader);
+      service.endDrag(leader);
+      expect(waiting.location).toEqual({ name: 'table', x: 0, y: 25 * CAST_CELL, bench: bench.identifier });
+
+      const led = room.piece('led', 3, 10);
+      const dice = held(room.place('stage', 15, 10, 1));
+      held(led);
+      selection.replaceSelection([dice.identifier, led.identifier]);
+      service.beginDrag(dice);
+      dice.posY += 15 * CAST_CELL;
+      service.applyLeaderDelta(dice);
+      service.endDrag(dice);
+
+      expect(led.location.bench).toBe(bench.identifier);
+      await vi.waitFor(() => expect(room.cellOf(led)).toEqual([1, 25]));
+      room.leave();
+    });
   });
 });

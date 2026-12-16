@@ -39,7 +39,7 @@ import {
   type ReplayVisionCache,
   replayVisionOf,
 } from '@axe/domain/replay/replay-vision-scene';
-import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { isPutOutOfSight, waitsOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import {
   floorPictureOpacityOf,
   floorPictureOrder,
@@ -53,7 +53,7 @@ import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceVisibleTo } from '@axe/domain/tabletop/piece-sight';
 import { partBodyOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { stealthOpacityOf } from '@axe/domain/tabletop/stealth-sight';
-import { surfaceOf } from '@axe/domain/tabletop/table-surface';
+import { benchIdOf, standsInPlay } from '@axe/domain/tabletop/table-surface';
 import { hasTerrainFaceImage } from '@axe/domain/tabletop/terrain-image-slots';
 import { eyeHeightPx, type OverlayPlan } from '@axe/domain/tabletop/vision-scene';
 
@@ -398,8 +398,29 @@ function standingOf(board: BoardReading, snapshot: ReplayObjectSnapshot): Standi
   if (board.otherTables.has(parent) || !isHeldAsItMayBe(kind.heldIn, parent, board.table, board.board)) {
     return null;
   }
-  if (isReplayCarriedAway(snapshot, board.board)) return null;
+  if (isReplayCarriedAway(snapshot, board.board) || waitsByAnotherTable(snapshot, board)) return null;
   return { kind, x: numberOf(location['x']), y: numberOf(location['y']) };
+}
+
+/** The bench a piece waits on, as the table reads it (`benchIdOf`); empty for none. */
+function benchOf(snapshot: ReplayObjectSnapshot): string {
+  const bench = (syncValueOf(snapshot.syncData, 'location') as Record<string, unknown> | undefined)?.['bench'];
+  return benchIdOf({ location: { bench: typeof bench === 'string' ? bench : '' } });
+}
+
+/** Whether a piece waits on the bench of a table other than the one in view, where it is not drawn. */
+function waitsByAnotherTable(snapshot: ReplayObjectSnapshot, board: BoardReading): boolean {
+  const bench = benchOf(snapshot);
+  if (bench === '') return false;
+  return board.otherTables.has(String(board.board.get(bench)?.syncData['parentIdentifier'] ?? ''));
+}
+
+/** Whether a piece is set out, as `GameCharacter.isSetOut` has it. */
+function isSetOut(snapshot: ReplayObjectSnapshot): boolean {
+  const name = String(
+    (syncValueOf(snapshot.syncData, 'location') as Record<string, unknown> | undefined)?.['name'] ?? ''
+  );
+  return name === TABLE_PLACE || waitsOutOfSight({ location: { name, bench: benchOf(snapshot) } });
 }
 
 /** What a seat is shown of a board: who it is and what it sees through the dark and the fog. */
@@ -905,12 +926,15 @@ function figureSeenBy(sight: BoardSight, snapshot: ReplayObjectSnapshot): boolea
 
 /**
  * Whether a thing stands on the floor of the table, where the dark and the fog can keep it from sight,
- * rather than on a wall, as the table reads a face (`surfaceOf`): one standing on a board stands on the floor.
+ * rather than on a wall or on a bench beside the table, as the table reads it (`standsInPlay`): one standing on
+ * a board stands on the floor.
  */
 function standsOnFloor(snapshot: ReplayObjectSnapshot): boolean {
   const location = (syncValueOf(snapshot.syncData, 'location') ?? {}) as Record<string, unknown>;
   const surface = location['surface'];
-  return surfaceOf({ location: { surface: typeof surface === 'string' ? surface : undefined } }) === 'floor';
+  return standsInPlay({
+    location: { surface: typeof surface === 'string' ? surface : undefined, bench: benchOf(snapshot) },
+  });
 }
 
 /**
@@ -953,9 +977,7 @@ function seenAsOnBoard(snapshot: ReplayObjectSnapshot, find: (identifier: string
     identifier: one.identifier,
     ridingOn: String(syncValueOf(one.syncData, 'ridingOn') ?? ''),
     rideSeat: String(syncValueOf(one.syncData, 'rideSeat') ?? ''),
-    isVisibleOnTable:
-      String((syncValueOf(one.syncData, 'location') as Record<string, unknown> | undefined)?.['name'] ?? '') ===
-      TABLE_PLACE,
+    isSetOut: isSetOut(one),
   });
   const body = partBodyOf(asPart(snapshot), (identifier) => {
     const found = find(identifier);

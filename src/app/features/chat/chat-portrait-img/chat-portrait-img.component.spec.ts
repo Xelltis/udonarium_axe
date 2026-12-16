@@ -446,7 +446,12 @@ describe('ChatPortraitImageComponent', () => {
         it('draws the balloon in the shape the line asks for', async () => {
           await speak({ vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, shape: 'shout', bubbleAnimation: 'shake' }) });
           expect(balloons()[0].classList).toContain('animate-vn-shake');
-          expect(balloons()[0].querySelector('.vn-bubble-shout-bg')).not.toBeNull();
+          expect(balloons()[0].querySelector('[data-balloon-shape="shout"]')).not.toBeNull();
+        });
+
+        it('draws the balloon of a line left to its words in the shape they are said in', async () => {
+          await speak({ text: '「やったね♪」' });
+          expect(balloons()[0].querySelector('[data-balloon-shape="melody"]')).not.toBeNull();
         });
 
         it('moves the speaker under its balloon as the line asks, and puts the line’s mark on the balloon', async () => {

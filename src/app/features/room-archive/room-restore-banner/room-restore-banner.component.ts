@@ -36,10 +36,6 @@ export class RoomRestoreBannerComponent {
 
   protected readonly isRestoring = this.roomSnapshot.isRestoring;
 
-  constructor() {
-    void this.roomSnapshot.refresh();
-  }
-
   protected async restore(): Promise<void> {
     const latest = this.latest();
     if (!latest) return;

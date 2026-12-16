@@ -1,5 +1,5 @@
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { benchIdOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
 /**
  * Whether what follows a piece is off the table with it: the piece is in the room still, but put
@@ -10,5 +10,5 @@ import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 export function isCarriedAway(carrierIdentifier: string): boolean {
   if (!carrierIdentifier) return false;
   const carrier = ObjectStore.instance.get(carrierIdentifier);
-  return carrier instanceof TabletopObject && !carrier.isVisibleOnTable;
+  return carrier instanceof TabletopObject && (!carrier.isVisibleOnTable || benchIdOf(carrier) !== '');
 }

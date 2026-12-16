@@ -1,5 +1,11 @@
 import { toGraphemes } from '@axe/core/util/graphemes';
-import { graphemeEnds, typedLineOf, typedPartsOf, typedTextOf } from '@axe/features/visual-novel/visual-novel-text';
+import {
+  graphemeEnds,
+  typedLineOf,
+  typedPartsOf,
+  typedTextOf,
+  untypedPartsOf,
+} from '@axe/features/visual-novel/visual-novel-text';
 
 describe('typedLineOf', () => {
   it('types only the letters a reader sees, never the notation', () => {
@@ -57,6 +63,26 @@ describe('typedLineOf', () => {
       expect(shown).toBe(typedTextOf(line, typed));
     }
     expect(typedTextOf(line, line.ends.length)).toBe('𩸽を焼く👨‍👩‍👧‍👦です');
+  });
+});
+
+describe('untypedPartsOf', () => {
+  const textOf = (parts: readonly { readonly text: string }[]) => parts.map((part) => part.text).join('');
+
+  it('holds what is still to come of a line at every letter of it, the two making up the whole', () => {
+    const line = typedLineOf('あ|漢字《かんじ》**強い**🎉い');
+    for (let typed = 0; typed <= line.ends.length; typed++) {
+      expect(textOf(typedPartsOf(line, typed)) + textOf(untypedPartsOf(line, typed))).toBe(line.text);
+    }
+    expect(untypedPartsOf(line, line.ends.length)).toEqual([]);
+  });
+
+  it('keeps how the letters to come are written, and leaves the reading to the part already typed', () => {
+    const line = typedLineOf('|漢字《かんじ》**強い**');
+    expect(untypedPartsOf(line, 1)).toEqual([
+      { text: '字', reading: '', decoration: null },
+      { text: '強い', reading: '', decoration: line.parts[1].decoration },
+    ]);
   });
 });
 

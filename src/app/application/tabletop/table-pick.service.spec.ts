@@ -302,6 +302,16 @@ describe('TablePickService', () => {
       expect(service.faceAt(over.x, over.y)).toBe(board.identifier);
     });
 
+    it.each(['bench', 'stage'])('is the floor under a %s, past the edge of the table too', async (place) => {
+      boardAt(100, 100).place = place;
+      boardAt(100, -400).place = place;
+      await settled();
+      const [over, beyond] = [onPage(4, 3, 0), onPage(4, -7, 0)];
+
+      expect(service.faceAt(over.x, over.y)).toBe('floor');
+      expect(service.faceAt(beyond.x, beyond.y)).toBe('floor');
+    });
+
     it('is a wall only once the wall is drawn with a picture', async () => {
       table.showNorthWall = true;
       table.northWallImageIdentifier = 'north-picture';

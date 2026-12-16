@@ -31,7 +31,7 @@ import { lengthByKind, moveKindNamed } from '@axe/domain/tabletop/move/move-kind
 import { movingPointsAsRead, writeMovingPoints } from '@axe/domain/tabletop/move/moving-points';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 import { metresPerCell, ZoneMoveLimits, ZoneMoveStart } from '@axe/domain/tabletop/zone/zone-queries';
 
 /**
@@ -361,7 +361,7 @@ export class FreeMovePlanService {
 
   private termsOf(character: GameCharacter, kindName: string): FreeTerms | null {
     const table = this.tableSelecter.viewTable;
-    if (!table || table.gridSize <= 0 || surfaceOf(character) !== 'floor') return null;
+    if (!table || table.gridSize <= 0 || !standsInPlay(character)) return null;
     const rules = this.roomRules.rulesFor(table);
     if (!rules.moveRangeEnabled) return null;
     const walk = exactMoveCellsOf(character, rules.moveRangeElementNames, rules.cellDistance, rules.cellDistanceUnit);

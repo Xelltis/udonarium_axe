@@ -126,6 +126,17 @@ describe('RoomGeneralSettingsComponent', () => {
     Config.instance.speechBubblesEnabled = true;
   });
 
+  it('lets the master have balloons keep one shape whatever is said, for the whole room', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const box: HTMLInputElement = fixture.nativeElement.querySelector('input[name="balloonShapes"]');
+    expect(box.checked).toBe(true);
+
+    box.click();
+    expect(Config.instance.balloonsFollowWords).toBe(false);
+    Config.instance.balloonsFollowWords = true;
+  });
+
   describe('the items the remotes show', () => {
     function pieceCarrying(...items: string[]): GameCharacter {
       const character = new GameCharacter();

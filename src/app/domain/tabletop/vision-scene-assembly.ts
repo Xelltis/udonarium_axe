@@ -4,7 +4,7 @@ import { FLAT_GROUND, groundHeightPxAt, GroundSurface } from '@axe/domain/tablet
 import { rectangleSegments } from '@axe/domain/tabletop/los/segments';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
-import { surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { benchIdOf, standsInPlay, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import {
   eyeHeightPx,
   type SceneLight,
@@ -75,7 +75,7 @@ export function collectLights(
   }
 
   for (const character of characters) {
-    if (!character.isVisibleOnTable || !character.lightEnabled) continue;
+    if (!character.isVisibleOnTable || !character.lightEnabled || benchIdOf(character) !== '') continue;
     const center = pieceCentreOffsetPx(character, gridSize);
     lights.push(
       sceneLightFrom(character.lightSpec, character, center, center, gridSize, dims, ground, character.identifier)
@@ -103,7 +103,7 @@ export function collectShadowCasters(
   const casters: ShadowCaster[] = [];
   for (const character of characters) {
     if (!character.isVisibleOnTable || !character.castsShadow) continue;
-    if (surfaceOf(character) !== 'floor') continue;
+    if (!standsInPlay(character)) continue;
     const half = pieceCentreOffsetPx(character, gridSize);
     if (half <= 0) continue;
     const size = half * 2;
@@ -128,7 +128,7 @@ export function collectVisionSources(
   const sources: SceneVisionSource[] = [];
   for (const character of characters) {
     if (!character.isVisibleOnTable) continue;
-    if (surfaceOf(character) !== 'floor') continue;
+    if (!standsInPlay(character)) continue;
     const center = pieceCentreOffsetPx(character, gridSize);
     const spec = character.visionSpec;
     sources.push({
@@ -162,6 +162,7 @@ export function characterSceneKey(character: GameCharacter, pictureUrlOf: Pictur
   return JSON.stringify([
     character.isVisibleOnTable,
     surfaceOf(character),
+    benchIdOf(character),
     character.location.x,
     character.location.y,
     character.posZ,

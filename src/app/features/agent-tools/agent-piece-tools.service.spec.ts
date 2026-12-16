@@ -3,6 +3,7 @@ import { AgentEventLog } from '@axe/application/agent/agent-event-log.service';
 import { refusalOf } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { CastPlaceMakingService } from '@axe/application/tabletop/cast-place/cast-place-making.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
@@ -93,6 +94,18 @@ describe('AgentPieceTools', () => {
     await expect(call('move_piece', { piece: 'ゴブリン', col: 11, row: 1 })).rejects.toThrow(
       'Square 11, 1 is off the table, which is 10 by 8 squares.'
     );
+  });
+
+  it('takes a piece it moves onto the map off the bench it waited on', async () => {
+    const bench = TestBed.inject(CastPlaceMakingService).makeBench()!;
+    const goblin = pieceAt('ゴブリン', 1, 10);
+    goblin.location = { ...goblin.location, bench: bench.identifier };
+
+    expect(await call('move_piece', { piece: 'ゴブリン', col: 4, row: 3 })).toMatchObject({
+      square: { col: 4, row: 3 },
+      in_scene: true,
+    });
+    expect(goblin.location.bench).toBeUndefined();
   });
 
   it('changes a resource by saying it in chat as the piece, and tells the value before and after', async () => {

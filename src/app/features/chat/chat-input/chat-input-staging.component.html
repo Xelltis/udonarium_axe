@@ -3,7 +3,7 @@
   popover="manual"
   role="dialog"
   data-testid="chat-input-staging-panel"
-  class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 border border-solid p-2.5"
+  class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 overflow-y-auto border border-solid p-2.5"
   [attr.aria-label]="'feature.chat.input.staging' | transloco"
 >
   @if (open()) {
@@ -20,7 +20,7 @@
     </div>
     <ui-staging-choices
       [portraitFirst]="true"
-      [balloonNote]="'feature.chat.input.stagingBalloonNote' | transloco"
+      [movesNote]="'feature.chat.input.stagingBalloonNote' | transloco"
       [(shape)]="staging().shape"
       [(bubbleAnimation)]="staging().bubbleAnimation"
       [(portraitEmote)]="staging().portraitEmote"

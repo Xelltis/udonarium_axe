@@ -14,7 +14,11 @@ import { EffectField } from '@axe/domain/effect/effect-field';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { Room } from '@axe/domain/peer/room';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
-import { CONCEALED_LOCATION, isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import {
+  CONCEALED_LOCATION,
+  isPutOutOfSight,
+  waitsOutOfSight,
+} from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { mapSwitchActions, SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
@@ -26,7 +30,7 @@ import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { benchIdOf, locationOnBench, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
@@ -82,7 +86,10 @@ export class ConcealmentService {
     return this.concealableOn(this.tableSelecter.viewTable);
   }
 
-  /** Everything the master has put out of sight, on every table. */
+  /**
+   * Everything the master has put out of sight, on every table. A piece waiting on a bench only the master
+   * sees is on the table for the master, and is not among them.
+   */
   concealed(): TabletopObject[] {
     this.track();
     const stashed: TabletopObject[] = [];
@@ -93,7 +100,7 @@ export class ConcealmentService {
       this.objectChange.versionOf(stash.identifier)();
       for (const child of stash.children) if (child instanceof TabletopObject) stashed.push(child);
     }
-    return [...stashed, ...this.placed().filter((object) => object.location.name === CONCEALED_LOCATION)];
+    return [...stashed, ...this.placed().filter((object) => isHandConcealed(object))];
   }
 
   /** Whether something is out of sight just now. */
@@ -158,7 +165,8 @@ export class ConcealmentService {
 
   /**
    * Puts something out of sight, answering whether it went (see {@link canConceal}). A white board
-   * puts what stands on it back on the table first, where it appeared to be, as taking it down does.
+   * puts what stands on it back on the table first, where it appeared to be, as taking it down does. A
+   * piece waiting on a bench is off the bench then.
    */
   conceal(object: TabletopObject): boolean {
     if (!this.canConceal(object)) return false;
@@ -169,6 +177,7 @@ export class ConcealmentService {
       stash.appendChild(object);
       return true;
     }
+    if (benchIdOf(object) !== '') object.location = locationOnBench(object.location, '');
     object.setLocation(CONCEALED_LOCATION);
     return true;
   }
@@ -208,7 +217,7 @@ export class ConcealmentService {
       table.appendChild(object);
       return true;
     }
-    if (object.location.name !== CONCEALED_LOCATION) return false;
+    if (!isHandConcealed(object)) return false;
     object.setLocation('table');
     return true;
   }
@@ -317,6 +326,11 @@ function tableOf(one: BoardSwitch): GameTable | null {
 /** Whether a thing lies in layers with others of its kind, one brought on top of the rest by `toTopmost`. */
 function liesInLayers(thing: TabletopObject): thing is TabletopObject & { toTopmost(): void } {
   return typeof (thing as { toTopmost?: unknown }).toTopmost === 'function';
+}
+
+/** Whether a thing stands in the concealed place for having been put there, not for waiting on a bench only the master sees. */
+function isHandConcealed(object: TabletopObject): boolean {
+  return object.location.name === CONCEALED_LOCATION && !waitsOutOfSight(object);
 }
 
 /** Whether a thing is of a kind put out of sight into its table's stash. */

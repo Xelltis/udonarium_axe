@@ -257,4 +257,59 @@ describe('WhiteBoardComponent', () => {
       expect(element.style.backgroundImage).toBe('');
     }
   });
+
+  describe('set out for characters', () => {
+    function tagOf(): string | undefined {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      return host.querySelector('[data-testid="cast-place-tag"]')?.textContent?.trim();
+    }
+
+    it('wears a tag with its name, where a board like any other wears none', () => {
+      expect(tagOf()).toBeUndefined();
+
+      board.place = 'stage';
+      board.name = 'the hall';
+      TestBed.inject(ObjectChangeService).notifyChanged(board.identifier);
+
+      expect(tagOf()).toBe('the hall');
+    });
+
+    it('is ruled in cells across and down alike', () => {
+      board.place = 'stage';
+      TestBed.inject(ObjectChangeService).notifyChanged(board.identifier);
+      fixture.detectChanges();
+
+      const ruled = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-part="face"] div')]
+        .map((layer) => layer.style.backgroundSize)
+        .filter((size) => size !== '');
+      expect(ruled).toEqual(['50px 50px']);
+    });
+
+    it('is enlarged at the pointer only once something is drawn on it', () => {
+      const told = () => {
+        TestBed.inject(ObjectChangeService).notifyChanged(board.identifier);
+        fixture.detectChanges();
+        return fixture.debugElement
+          .query(By.directive(TooltipDirective))
+          .injector.get(TooltipDirective)
+          .tabletopObject();
+      };
+      expect(told()).toBe(board);
+
+      board.place = 'stage';
+      expect(told()).toBeNull();
+
+      vi.spyOn(board, 'imageFile', 'get').mockReturnValue(ImageFile.create('plan'));
+      expect(told()).toBe(board);
+    });
+
+    it('says on the tag of a bench only the master sees that it is so', () => {
+      board.place = 'bench';
+      board.benchSeenBy = 'gm';
+      TestBed.inject(ObjectChangeService).notifyChanged(board.identifier);
+
+      expect(tagOf()).toBe('feature.castPlace.mastersOnly');
+    });
+  });
 });

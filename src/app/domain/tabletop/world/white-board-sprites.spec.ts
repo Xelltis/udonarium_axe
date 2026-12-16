@@ -2,7 +2,7 @@ import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { whiteBoardFrame } from '@axe/domain/tabletop/white-board-frame';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import { LYING_LIFT_PX } from '@axe/domain/tabletop/world/table-sprites';
-import { whiteBoardSprites } from '@axe/domain/tabletop/world/white-board-sprites';
+import { boardTagPictureOf, whiteBoardSprites } from '@axe/domain/tabletop/world/white-board-sprites';
 
 function frameOf(pitch: number) {
   const board = { width: 4, height: 2, pitch, rotate: 0, posZ: 0, location: { x: 100, y: 200 } };
@@ -105,5 +105,24 @@ describe('the sprite a white board is drawn with', () => {
 
   it('draws nothing of a board not pictured yet, not its back either', () => {
     expect(whiteBoardSprites({ id: 'board', frame: frameOf(0), picture: null, ...LOOK })).toEqual([]);
+  });
+
+  it('lays the tag of a place for characters just clear of its left edge, level with the top of it', () => {
+    const tag = { url: 'blob:tag', widthPx: 60, heightPx: 20 };
+    const sprites = whiteBoardSprites({ id: 'board', frame: frameOf(0), picture: PICTURE, ...LOOK, tag });
+    const laid = sprites.find((sprite) => sprite.id === boardTagPictureOf('board'));
+
+    expect(laid).toMatchObject({ owner: 'board', kind: 'white-board', widthPx: 60, heightPx: 20 });
+    expect(laid?.centre).toEqual({ x: 70, y: 210, z: LYING_LIFT_PX });
+    expect(laid?.look).toEqual({ kind: 'picture', url: 'blob:tag' });
+    expect(laid?.order).toBe(LYING_LIFT_PX);
+  });
+
+  it('draws no tag for a board without one, or while the page has not pictured it', () => {
+    const count = (tag?: null) =>
+      whiteBoardSprites({ id: 'board', frame: frameOf(0), picture: PICTURE, ...LOOK, tag }).length;
+
+    expect(count()).toBe(2);
+    expect(count(null)).toBe(2);
   });
 });

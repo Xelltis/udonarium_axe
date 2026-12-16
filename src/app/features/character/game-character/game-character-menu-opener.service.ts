@@ -13,6 +13,7 @@ import { StartupLoadingService } from '@axe/application/ui/startup-loading.servi
 import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { type BuffViewMode } from '@axe/domain/character/buff-view-mode';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 import type { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
 
 /** What a character's menu reads of the piece as it is drawn on the table. */
@@ -106,15 +107,18 @@ export class GameCharacterMenuOpenerService implements PieceQuickActionsPort {
    * What a piece's detail may offer of its menu: nothing to a seat the menu does not open for, only
    * the aiming for a piece the reader may not view, only what reads it for one they may not handle
    * (`RolePermissionService.canHandle`), and otherwise the first things the menu lists, with the menu
-   * itself where the piece is drawn for it to open round.
+   * itself where the piece is drawn for it to open round. One waiting on a bench is aimed at by nobody.
    */
   offered(char: GameCharacter): readonly PieceQuickAction[] {
     if (!this.rolePermission.canEditTabletop()) return [];
-    if (!this.disclosureService.canView(char)) return ['target'];
+    const waits = benchIdOf(char) !== '';
+    if (!this.disclosureService.canView(char)) return waits ? [] : ['target'];
     const handled = this.rolePermission.canHandle(char);
     return PIECE_QUICK_ACTIONS.filter(
       (action) =>
-        (action !== 'menu' || this.hosts.has(char.identifier)) && (handled || READ_ONLY_QUICK_ACTIONS.includes(action))
+        (action !== 'menu' || this.hosts.has(char.identifier)) &&
+        (action !== 'target' || !waits) &&
+        (handled || READ_ONLY_QUICK_ACTIONS.includes(action))
     );
   }
 

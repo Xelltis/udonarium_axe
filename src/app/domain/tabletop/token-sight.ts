@@ -5,7 +5,7 @@ import { CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceVisibleTo, type TokenSight } from '@axe/domain/tabletop/piece-sight';
 import { isInStealth } from '@axe/domain/tabletop/stealth-sight';
-import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 import { eyeHeightPx, VisionScene } from '@axe/domain/tabletop/vision-scene';
 
 export type { TokenSight } from '@axe/domain/tabletop/piece-sight';
@@ -20,7 +20,7 @@ export function tokenVisibleTo(sight: TokenSight, character: GameCharacter): boo
     stealth: character.stealth,
     owner: character.owner,
     partyIdentifier: character.partyIdentifier,
-    onFloor: surfaceOf(character) === 'floor',
+    onFloor: standsInPlay(character),
     centreOf: (gridSize) => pieceCentreOf(character, gridSize),
     eyeHeightOf: (gridSize) => eyeHeightPx(character.altitude, character.posZ, gridSize),
   });
@@ -52,7 +52,7 @@ export function seenByParty(sight: PartySight, character: GameCharacter): boolea
   if (isInStealth(character) && character.location.name === 'table' && !sight.playersSide(character)) return false;
   const scene = sight.scene;
   if (!scene || !(scene.darknessEnabled || scene.fogEnabled)) return true;
-  if (character.location.name !== 'table' || surfaceOf(character) !== 'floor') return true;
+  if (character.location.name !== 'table' || !standsInPlay(character)) return true;
   if (sight.found().has(character.identifier)) return true;
   const cells = sight.cells();
   if (!cells) return true;

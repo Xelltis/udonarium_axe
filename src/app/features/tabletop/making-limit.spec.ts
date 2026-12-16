@@ -429,6 +429,7 @@ describe('every way a thing is made on the table, where the room offers players 
             t,
             {
               onDraw: nothing,
+              onCastPlace: nothing,
               onDetachAll: nothing,
               onCopy: (board) => l.table.appendChild(board.clone()),
               onSave: nothing,

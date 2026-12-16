@@ -101,6 +101,8 @@ import {
   AttachedSound,
   VisualNovelSoundBoardComponent,
 } from '@axe/features/visual-novel/visual-novel-sound-board/visual-novel-sound-board.component';
+import { balloonInkClass, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
+import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
@@ -146,6 +148,7 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     DiceRollStageComponent,
     UiEmptyStateComponent,
     EffectPictureComponent,
+    BalloonOutlineComponent,
     VnBalloonDirective,
     VnMessageTextDirective,
     MotionCueDirective,
@@ -311,6 +314,7 @@ export class VisualNovelOverlayComponent {
   readonly isLatest = this.playback.isLatest;
   readonly displayedText = this.playback.displayedText;
   readonly displayedParts = this.playback.displayedParts;
+  protected readonly untypedParts = this.playback.untypedParts;
   readonly isTyping = this.playback.isTyping;
   readonly currentFullText = this.playback.currentFullText;
   readonly currentFullParts = this.playback.currentFullParts;
@@ -320,9 +324,11 @@ export class VisualNovelOverlayComponent {
 
   /** What the stage shows for the line being read; see {@link VnStageViewService}. */
   readonly speakerName = this.stage.speakerName;
-  readonly isShoutShape = this.stage.isShoutShape;
-  readonly bubbleBoxClass = this.stage.bubbleBoxClass;
+  readonly balloonShape = this.stage.balloonShape;
   readonly bubbleEnterClass = this.stage.bubbleEnterClass;
+  protected readonly windowEnterClass = this.stage.windowEnterClass;
+  protected readonly balloonInkClass = balloonInkClass;
+  protected readonly balloonWordsClass = balloonWordsClass;
   readonly bubbleAnimationClass = this.stage.bubbleAnimationClass;
   readonly portraitEmoteClass = this.stage.portraitEmoteClass;
   readonly portraitMotionCue = this.stage.portraitMotionCue;
