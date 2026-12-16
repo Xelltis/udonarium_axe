@@ -9,11 +9,18 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { BackdropFrameService } from '@axe/application/ui/backdrop-frame.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { MotionService } from '@axe/application/ui/motion.service';
 import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { clamp } from '@axe/core/util/clamp';
 import { isElementNode, isHtmlElement, isMouseEvent } from '@axe/core/util/dom-node';
 import { CAMERA_GLIDE_MS, easeOut } from '@axe/domain/tabletop/camera/camera-glide';
+import {
+  facingAboutMiddle,
+  ISOMETRIC_TILT_DEG,
+  isometricTurnOf,
+  QUARTER_TURN_DEG,
+} from '@axe/domain/tabletop/camera/isometric-view';
 import { tableCameraAttribute, TableCameraView, type TableLayout } from '@axe/domain/tabletop/camera/table-camera';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -100,6 +107,12 @@ export function touchZoomInLimitZ(gridSize: number): number {
 /** How far a slide of the pointer turns the camera that follows a piece round it, in degrees for each pixel. */
 const ORBIT_DEG_PER_PX = 0.25;
 
+/** How far a drag or a twist has to ask an isometric view to turn before it turns to its next side, in degrees. */
+const QUARTER_TURN_AFTER_DEG = 20;
+
+/** How long an isometric view takes to turn to its next side, in milliseconds. */
+const QUARTER_TURN_MS = 320;
+
 @Injectable()
 export class GameTableGestureService {
   private readonly contextMenuService = inject(ContextMenuService);
@@ -116,6 +129,7 @@ export class GameTableGestureService {
   private readonly thirdPerson = inject(ThirdPersonService);
   private readonly switchPresses = inject(SwitchPressService);
   private readonly switchNotices = inject(SwitchNoticeService);
+  private readonly motion = inject(MotionService);
 
   /**
    * Whether a left press began on the bare table, for pressing the painted ground under it once the
@@ -139,7 +153,12 @@ export class GameTableGestureService {
   viewRotateY = 0;
   viewRotateZ = 10;
 
-  tiltLocked = false;
+  /**
+   * How far from straight above the view is held tilted, in degrees, as at nothing while it lies flat;
+   * null while it tilts freely. Any other tilt asked of it is dropped, and the next change of view puts it
+   * back at this one.
+   */
+  heldTilt: number | null = null;
   /**
    * Whether the view is held with the board's north at the top of the screen: any turn about the
    * vertical asked of it is dropped, and the next change of view puts it straight back at none.
@@ -153,6 +172,12 @@ export class GameTableGestureService {
   private frame: number | null = null;
   private turned = false;
   private glideFrame: number | null = null;
+  /** Whether the view stands the isometric way, turning a side at a time. */
+  private isometric = false;
+  /** The way an isometric view is turning to, and the frame it waits on; null while it stands still. */
+  private turning: { readonly to: number; frame: number } | null = null;
+  /** How far the drag or the twist under way has asked an isometric view to turn since it last did. */
+  private turnAsked = 0;
 
   private mouseGesture: TableMouseGesture | null = null;
   private touchGesture: TableTouchGesture | null = null;
@@ -224,6 +249,7 @@ export class GameTableGestureService {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     this.frame = null;
     this.stopGlide();
+    this.stopTurning();
     this.mouseGesture?.destroy();
     this.mouseGesture = null;
     this.touchGesture?.destroy();
@@ -244,6 +270,7 @@ export class GameTableGestureService {
     this.mouseGesture?.cancel();
     this.marqueeGesture?.cancel();
     this.selectionSignalService.marqueeState.set(null);
+    this.turnAsked = 0;
     this.isTableTransformMode = true;
     this.pointerDeviceService.isDragging = false;
     this.gridOpacity.set(this.getGridShow() ? 1 : 0);
@@ -259,8 +286,8 @@ export class GameTableGestureService {
    */
   setTransform(tX: number, tY: number, tZ: number, rX: number, rY: number, rZ: number): void {
     this.stopGlide();
-    if (this.tiltLocked) {
-      rX = -this.viewRotateX;
+    if (this.heldTilt !== null) {
+      rX = this.heldTilt - this.viewRotateX;
       rY = -this.viewRotateY;
     }
     if (this.turnLocked) rZ = -this.viewRotateZ;
@@ -358,6 +385,89 @@ export class GameTableGestureService {
     this.glideFrame = null;
   }
 
+  /**
+   * Stands the view the isometric way: tilted as far as it is held, without perspective, and corner on to
+   * the side it is nearest to facing, with what was at the middle of it still there.
+   */
+  lookIsometrically(): void {
+    if (this.isometric) return;
+    this.isometric = true;
+    this.heldTilt = ISOMETRIC_TILT_DEG;
+    this.face({ rotateX: ISOMETRIC_TILT_DEG, rotateZ: isometricTurnOf(this.viewRotateZ), orthographic: true });
+    this.refreshView();
+  }
+
+  /**
+   * Lets go of the isometric way, for a view that then lies flat or tilts freely. Laid flat, it is turned
+   * north up about what is at the middle of it; otherwise it stays as it stands.
+   */
+  leaveIsometric(flat: boolean): void {
+    if (!this.isometric) return;
+    this.isometric = false;
+    this.stopTurning();
+    this.heldTilt = null;
+    if (flat) this.face({ rotateX: 0, rotateZ: 0 });
+  }
+
+  /**
+   * Turns an isometric view to its next side, clockwise or the other way, about what is at the middle of
+   * it. It is moved and brought nearer as it turns, and asked to turn again meanwhile, it finishes first.
+   */
+  turnQuarter(way: 1 | -1): void {
+    if (!this.isometric || this.turning) return;
+    this.stopGlide();
+    const from = this.viewRotateZ;
+    const to = isometricTurnOf(from) + way * QUARTER_TURN_DEG;
+    if (!this.motion.enabled() || typeof requestAnimationFrame !== 'function') {
+      this.face({ rotateZ: to });
+      this.refreshView();
+      return;
+    }
+    let started: number | null = null;
+    const step = (now: number) => {
+      started ??= now;
+      const along = easeOut((now - started) / QUARTER_TURN_MS);
+      this.face({ rotateZ: along < 1 ? from + (to - from) * along : to });
+      this.showTransform();
+      this.turning = along < 1 ? { to, frame: requestAnimationFrame(step) } : null;
+    };
+    this.turning = { to, frame: requestAnimationFrame(step) };
+  }
+
+  private stopTurning(): void {
+    if (this.turning) cancelAnimationFrame(this.turning.frame);
+    this.turning = null;
+  }
+
+  /** Faces the view otherwise about what is at the middle of it, or where it stands before the table is laid out. */
+  private face(facing: Partial<Pick<TableCameraView, 'rotateX' | 'rotateZ' | 'orthographic'>>): void {
+    const layout = this.tableCamera.layout;
+    const view = this.tableView();
+    const faced = layout ? facingAboutMiddle(view, layout, facing) : { ...view, ...facing };
+    this.turned ||= faced.rotateX !== view.rotateX || faced.rotateZ !== view.rotateZ;
+    this.viewPositionX = faced.positionX;
+    this.viewPositionY = faced.positionY;
+    this.viewRotateX = faced.rotateX;
+    this.viewRotateZ = faced.rotateZ;
+    this.orthographicProjection = faced.orthographic;
+  }
+
+  /**
+   * How much of the turn a gesture asks for is given as it is asked: all of it, or none by an isometric
+   * view, which saves up what a drag or a twist asks for until it is worth turning a side, and turns one at
+   * every press of a key.
+   */
+  private turnGiven(rotateZ: number, keyed: boolean): number {
+    if (!this.isometric) return rotateZ;
+    if (rotateZ === 0 || this.turning) return 0;
+    this.turnAsked += rotateZ;
+    if (!keyed && Math.abs(this.turnAsked) < QUARTER_TURN_AFTER_DEG) return 0;
+    const way = this.turnAsked > 0 ? 1 : -1;
+    this.turnAsked = 0;
+    this.turnQuarter(way);
+    return 0;
+  }
+
   /** Puts the camera at a place outright, facing the way it faces. */
   moveTo(place: Pick<TableCameraView, 'positionX' | 'positionY' | 'positionZ'>): void {
     this.setTransform(
@@ -451,7 +561,7 @@ export class GameTableGestureService {
     const minZ = zoomOutLimitZ(gridSize, this.tableCamera.layout);
     if (transformZ + this.viewPositionZ < minZ) transformZ += minZ - (transformZ + this.viewPositionZ);
 
-    this.setTransform(transformX, transformY, transformZ, rotateX, rotateY, rotateZ);
+    this.setTransform(transformX, transformY, transformZ, rotateX, rotateY, this.turnGiven(rotateZ, false));
     this.isTableTransformed = true;
   }
 
@@ -571,7 +681,8 @@ export class GameTableGestureService {
     if (0 < transformZ) transformZ = Math.min(transformZ, Math.max(0, nearest - this.viewPositionZ));
     if (transformZ < 0) transformZ = Math.max(transformZ, Math.min(0, furthest - this.viewPositionZ));
 
-    this.setTransform(transformX, transformY, transformZ, rotateX, rotateY, rotateZ);
+    const turn = this.turnGiven(rotateZ, event === TableMouseGestureEvent.KEYBOARD);
+    this.setTransform(transformX, transformY, transformZ, rotateX, rotateY, turn);
     this.isTableTransformed = true;
   }
 

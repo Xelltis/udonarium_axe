@@ -121,6 +121,8 @@ export class TabletopDisplaySettingComponent {
   readonly seatViewMode = this.tabletop.seatViewMode;
   /** What that comes to on this screen right now, which is what 'auto' has to be read by. */
   protected readonly laysFlat = this.tabletop.mode2d;
+  /** Whether this seat looks down on the table corner on, without perspective. */
+  protected readonly isometric = this.tabletop.isometric;
   protected readonly recommendsFlat = this.tabletop.recommendsFlat;
 
   /** Chooses how this seat looks at the table, remembered in this browser. */

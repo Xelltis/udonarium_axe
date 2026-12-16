@@ -58,6 +58,8 @@
       <span class="text-ui-accent text-[12px]">
         @if (laysFlat()) {
           {{ 'feature.tabletop.displaySetting.nowFlat' | transloco }}
+        } @else if (isometric()) {
+          {{ 'feature.tabletop.displaySetting.nowIsometric' | transloco }}
         } @else {
           {{ 'feature.tabletop.displaySetting.nowPerspective' | transloco }}
         }

@@ -534,8 +534,45 @@ describe('GameTableComponent', () => {
       TestBed.inject(ViewModePreferenceService).choose('flat');
       await fixture.whenStable();
 
-      expect(component.gestureService.tiltLocked).toBe(true);
+      expect(component.gestureService.heldTilt).toBe(0);
       expect(component.gestureService.viewRotateX).toBe(0);
+    });
+
+    it('looks from above a corner where this reader asks for it, and lies flat or tilts freely once they do not', async () => {
+      const choice = TestBed.inject(ViewModePreferenceService);
+      component.currentTable.mode2d = true;
+      choice.choose('isometric');
+      await fixture.whenStable();
+      await nextFrame();
+      expect(TestBed.inject(TableCameraService).view).toMatchObject({ rotateX: 55, rotateZ: 45, orthographic: true });
+      component.currentTable.name = '机';
+      await fixture.whenStable();
+      component.gestureService.setTransform(0, 0, 0, 10, 0, 0);
+      expect(component.gestureService.viewRotateX).toBe(55);
+
+      choice.choose('flat');
+      await fixture.whenStable();
+      expect(component.gestureService.tableView()).toMatchObject({ rotateX: 0, rotateZ: 0, orthographic: false });
+
+      choice.choose('isometric');
+      await fixture.whenStable();
+      choice.choose('perspective');
+      await fixture.whenStable();
+      component.gestureService.setTransform(0, 0, 0, 10, 0, 0);
+      expect(component.gestureService.tableView()).toMatchObject({ rotateX: 65, rotateZ: 45, orthographic: false });
+    });
+
+    it('stands corner on however north is held while the table lies flat', async () => {
+      TestBed.inject(TopDownLookPreferenceService).setOwn({ northUp: true, bare: false, labelsBelow: false });
+      component.currentTable.mode2d = true;
+      await fixture.whenStable();
+      expect(component.gestureService.turnLocked).toBe(true);
+
+      TestBed.inject(ViewModePreferenceService).choose('isometric');
+      await fixture.whenStable();
+      component.gestureService.setTransform(5, 0, 0, 0, 0, 0);
+
+      expect(component.gestureService.viewRotateZ).toBe(45);
     });
 
     it('uses scale-based zoom only while orthographic projection is enabled in 2D mode', async () => {

@@ -16,6 +16,7 @@ function state(more: Partial<GameTableMenuState> = {}): GameTableMenuState {
     pressedGround: [],
     mobile: false,
     mode2d: false,
+    isometric: false,
     viewLocked: false,
     canSnapToRealSize: false,
     ...more,
@@ -27,6 +28,7 @@ function hands() {
     openCharacterGenerator: vi.fn<() => void>(),
     openTableSetting: vi.fn<() => void>(),
     openSwitchFlags: vi.fn<() => void>(),
+    turnQuarter: vi.fn<(way: 1 | -1) => void>(),
     setViewLocked: vi.fn<(locked: boolean) => void>(),
     snapToRealSize: vi.fn<() => void>(),
   };
@@ -164,12 +166,27 @@ describe('the table’s right-click menu', () => {
     expect(doing.snapToRealSize).toHaveBeenCalledOnce();
   });
 
+  it('turns an isometric view a side at a time, either way, and offers it in no other view', () => {
+    const doing = hands();
+    const menu = buildGameTableContextMenu(state({ isometric: true }), doing, t);
+
+    named(menu.actions, 'feature.tabletop.contextMenu.turnViewClockwise').action!();
+    named(menu.actions, 'feature.tabletop.contextMenu.turnViewCounterclockwise').action!();
+
+    expect(doing.turnQuarter.mock.calls).toEqual([[1], [-1]]);
+    expect(names(buildGameTableContextMenu(state({ mode2d: true }), hands(), t).actions)).not.toContain(
+      'feature.tabletop.contextMenu.turnViewClockwise'
+    );
+  });
+
   it('shows the rotating menu the same entries as the plain one, in groups', () => {
-    const menu = buildGameTableContextMenu(state({ mode2d: true }), hands(), t);
+    for (const seen of [{ mode2d: true }, { isometric: true }]) {
+      const menu = buildGameTableContextMenu(state(seen), hands(), t);
 
-    const grouped = menu.rotatingGroups.flatMap((group) => group.actions);
+      const grouped = menu.rotatingGroups.flatMap((group) => group.actions);
 
-    expect(names(grouped)).toEqual(names(menu.actions).filter((name) => name !== '---'));
+      expect(names(grouped)).toEqual(names(menu.actions).filter((name) => name !== '---'));
+    }
   });
 
   it('puts the locked pictures laid on the floor at the point first, where there are any, in both menus', () => {

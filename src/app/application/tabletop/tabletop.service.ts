@@ -42,7 +42,7 @@ import { benchIdOf, locationOnBench, surfaceKeyOf, TabletopObject } from '@axe/d
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
-import { laysFlat } from '@axe/domain/ui/view-mode';
+import { laysFlat, looksIsometric } from '@axe/domain/ui/view-mode';
 /** What a table carries with it, so that looking at another table brings its own along. */
 const TABLE_CHILD_ALIASES = [
   GameTableMask.aliasName,
@@ -137,6 +137,8 @@ export class TabletopService {
   /** What this seat asked for, which is 'auto' until a reader takes the choice from the table. */
   readonly seatViewMode = this.viewMode.mode;
   readonly mode2d: Signal<boolean> = computed(() => laysFlat(this.seatViewMode(), this.recommendsFlat()));
+  /** Whether this seat looks down on the table corner on, at a tilt that is held and without perspective. */
+  readonly isometric: Signal<boolean> = computed(() => looksIsometric(this.seatViewMode()));
   /**
    * How the flat table is drawn and reached, feature by feature.
    *
@@ -146,9 +148,9 @@ export class TabletopService {
   readonly display: Signal<TabletopDisplaySettings> = computed(() =>
     resolveTabletopDisplay(this.currentTableFields(), this.seatDisplay.own())
   );
-  /** Perspective is only ever dropped for a table being looked straight down on. */
+  /** Perspective is dropped for a table looked at isometrically, and for one looked straight down on where the seat asks. */
   readonly orthographicProjection: Signal<boolean> = computed(
-    () => this.mode2d() && this.display().orthographicProjection
+    () => this.isometric() || (this.mode2d() && this.display().orthographicProjection)
   );
   readonly imageBillboard: Signal<boolean> = computed(() => this.currentTableFields().imageBillboard);
   /** How wide one square is meant to measure on the glass. */

@@ -484,6 +484,8 @@ describe('TabletopService', () => {
       ['perspective', true, false],
       ['flat', false, true],
       ['flat', true, true],
+      ['isometric', false, false],
+      ['isometric', true, false],
     ] as const)(
       'gives a seat asking for %s over a table recommending flat %s an effective 2D of %s',
       async (seat, recommendsFlat, effective) => {
@@ -508,6 +510,14 @@ describe('TabletopService', () => {
       table.mode2d = true;
       await new Promise((resolve) => setTimeout(resolve, 20));
 
+      expect(service.orthographicProjection()).toBe(true);
+    });
+
+    it('drops the perspective for a seat looking isometrically, whatever the table asks', async () => {
+      const service = TestBed.inject(TabletopService);
+      TestBed.inject(ViewModePreferenceService).choose('isometric');
+
+      expect(service.isometric()).toBe(true);
       expect(service.orthographicProjection()).toBe(true);
     });
 

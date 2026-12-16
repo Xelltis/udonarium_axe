@@ -93,6 +93,17 @@ describe('TabletopDisplaySettingComponent', () => {
     expect(panel.querySelector('[data-testid="orthographic-projection"]')).not.toBeNull();
   });
 
+  it('takes the seat to the isometric view, and says that it is what the seat is looking by', () => {
+    fixture.detectChanges();
+    const panel: HTMLElement = fixture.nativeElement;
+
+    panel.querySelector<HTMLButtonElement>('[data-testid="view-mode-isometric"]')!.click();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ViewModePreferenceService).mode()).toBe('isometric');
+    expect(panel.textContent).toContain('いまは アイソメ（斜め上から・遠近なし）で見ています');
+  });
+
   it('carries every setting a table seen from above has, so none is left in another menu', () => {
     expect(Object.keys(CONTROLS).sort()).toEqual(Object.keys(DEFAULT_TABLETOP_DISPLAY_SETTINGS).sort());
 
