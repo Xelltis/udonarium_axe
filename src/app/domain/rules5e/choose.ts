@@ -129,7 +129,7 @@ function worthOfHarm(target: Fighter, harm: number): number {
 }
 
 /** Looks a fighter over from a cell it does not stand on. */
-function standingAt<T>(fighter: Fighter, cell: number, look: () => T): T {
+export function standingAt<T>(fighter: Fighter, cell: number, look: () => T): T {
   const { at } = fighter;
   fighter.at = cell;
   try {
@@ -673,7 +673,7 @@ function chargeWorth(fighter: Fighter, reach: Reach, cell: number, use: Use): nu
 }
 
 /** How many feet out of its way a fighter goes to keep from drawing one blow. */
-function dreadOf(battle: Battle, fighter: Fighter): number {
+export function dreadOf(battle: Battle, fighter: Fighter): number {
   const blows = foesOf(battle, fighter)
     .map((foe) => blowInPassing(foe))
     .filter((one) => one !== undefined);

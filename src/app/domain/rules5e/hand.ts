@@ -1,0 +1,488 @@
+import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
+import { fighterOf, freshTurn, isDown, isUp } from '@axe/domain/rules5e/battle';
+import { feetBetween, footprintOf, hasLine, hasRoom, type Reach, wayTo } from '@axe/domain/rules5e/battle-ground';
+import {
+  areaOfSpell,
+  attackOfSpell,
+  caughtIn,
+  choosesWhom,
+  isOfKind,
+  rangeOfSpell,
+  scaled,
+  type Use,
+} from '@axe/domain/rules5e/blows';
+import { dreadOf, outlookOf, saveOutlook, standingAt } from '@axe/domain/rules5e/choose';
+import { canAct, feetLeft, hasCondition } from '@axe/domain/rules5e/conditions';
+import type { CreatureAction, EffectArea, PlainAction, SaveAsked } from '@axe/domain/rules5e/rules-data';
+import { averageOf, type Draw } from '@axe/domain/rules5e/rules-dice';
+import { actionNamed, doPlain, holdOn, perform, PLAIN_NAMES, standUp, usesOf } from '@axe/domain/rules5e/uses';
+import { othersInTheWay, reachFor, walk } from '@axe/domain/rules5e/walking';
+
+/** What has to be pointed at before a use is done. */
+export const HAND_ASKS = ['nothing', 'foe', 'ally', 'around', 'place'] as const;
+/** Nobody; one of the other side; one of the own side; the ground about the fighter itself, to see whom it takes in; a cell. */
+export type HandAsks = (typeof HAND_ASKS)[number];
+
+/** Something a hand may have a fighter do in its turn. */
+export interface HandUse {
+  /** What tells it from everything else the fighter can do, the same wherever the same fight is read. */
+  readonly key: string;
+  readonly as: 'action' | 'bonus';
+  readonly sort: 'blow' | 'spell' | 'deed' | 'plain';
+  /** The English name of it, or the id of the spell. */
+  readonly name: string;
+  readonly asks: HandAsks;
+  /** The most it may be turned on at once. */
+  readonly most: number;
+  /** How many blows it comes to. */
+  readonly times: number;
+  /** How often it may still be done before a rest, where that is counted. */
+  readonly left?: number;
+  /** The level of the slot a spell takes. */
+  readonly slot?: number;
+  /** Whether it can be done now; one whose action is spent is still told of. */
+  readonly isReady: boolean;
+}
+
+/** What a hand asks of a fighter whose turn it is. */
+export interface HandOrder {
+  /** The use of {@link HandUse.key}, or a walk and no more, or getting up. */
+  readonly key: string;
+  /** Whom it is turned on. */
+  readonly targets?: readonly string[];
+  /** The cell it is turned on. */
+  readonly at?: number;
+  /** The cell to walk to first. */
+  readonly to?: number;
+}
+
+export const HAND_WALK = 'walk';
+export const HAND_STAND = 'stand';
+
+/** What a use has to look forward to against one it is turned on. */
+export interface Prospect {
+  readonly who: string;
+  /** The cell to do it from, which is where the fighter stands unless it has to walk there first. */
+  readonly from: number;
+  /** The feet of that walk. */
+  readonly feet: number;
+  /** Whether the walk draws a blow from somebody left behind. */
+  readonly isDaring: boolean;
+  /** What the two numbers stand for: a blow landing, a save failed, what never misses, what is healed, or neither. */
+  readonly is: 'hit' | 'fails' | 'sure' | 'heals' | 'helps';
+  /** How likely it is, from nought to one. */
+  readonly chance: number;
+  /** The hit points it comes to on the average, once it does. */
+  readonly amount: number;
+}
+
+/** What a use turned on a cell takes in. */
+export interface Taken {
+  readonly cells: readonly number[];
+  readonly caught: readonly { readonly who: string; readonly isFriend: boolean }[];
+}
+
+/** Where a hand may walk a fighter to. */
+export interface HandReach {
+  /** Every cell it can stop on within the feet it has left. */
+  readonly cells: readonly number[];
+  readonly feetTo: (cell: number) => number;
+  /** The way to a cell, round whoever would strike at it where there are feet enough for that. */
+  readonly wayTo: (cell: number) => number[];
+  /** Whether the way to a cell draws a blow. */
+  readonly isDaring: (cell: number) => boolean;
+}
+
+/** One use found behind a key: the attack of several it has to be begun by, and itself. */
+interface Found {
+  readonly first?: Use;
+  readonly use?: Use;
+  readonly plain?: PlainAction;
+}
+
+const PLAIN: readonly PlainAction[] = ['dodge', 'slip', 'dash', 'hide', 'help', 'escape'];
+/** Spells nobody casts in their own turn by a hand: what breaks another off, and what only words tell of. */
+const UNASKED = ['counter', 'text', 'dispel'];
+
+/**
+ * Everything a hand may have a fighter do in its turn, whether or not it still can: its blows, its spells
+ * at every level it has a slot for, what else it knows, and what anybody may do.
+ */
+export function handUsesOf(battle: Battle, fighter: Fighter): HandUse[] {
+  const now = foundIn(battle, fighter);
+  const whole = foundIn(battle, { ...fighter, spent: freshTurn() });
+  return [...new Map([...whole, ...now])].map(([key, found]) => told(fighter, key, found, now.has(key)));
+}
+
+/** Every use there is for a fighter as it is now, by what it goes by. */
+function foundIn(battle: Battle, fighter: Fighter): Map<string, Found> {
+  const found = new Map<string, Found>();
+  if (!canAct(fighter)) return found;
+  for (const as of ['action', 'bonus'] as const) {
+    const uses = usesOf(battle, fighter, as);
+    const several = uses.filter(({ action }) => action.kind === 'multi');
+    for (const use of uses) {
+      const key = keyOf(use);
+      if (use.action.kind === 'multi' || (use.cast && UNASKED.includes(use.cast.spell.kind)) || found.has(key))
+        continue;
+      const first = use.cast || use.pending ? undefined : mostBlows(several, use.action.name);
+      found.set(key, first ? { first, use } : { use });
+    }
+    for (const { steps = [] } of several) {
+      for (const name of steps.flatMap(({ of }) => of)) {
+        const action = actionNamed(fighter, name);
+        const key = action && keyOf({ as, action });
+        if (!action || !key || action.kind === 'multi' || action.kind === 'spells' || found.has(key)) continue;
+        found.set(key, { first: mostBlows(several, name), use: { as, action } });
+      }
+    }
+  }
+  if (!fighter.spent.action) {
+    for (const plain of PLAIN) {
+      if (plain !== 'escape' || holdOn(fighter)) found.set(`action/plain/${plain}`, { plain });
+    }
+  }
+  return found;
+}
+
+function keyOf({ as, action, cast, standing }: Use): string {
+  if (standing) return `${as}/standing/${standing.spell}`;
+  if (cast) return `${as}/spell/${cast.spell.id}/${cast.slot ?? 0}`;
+  return `${as}/${action.kind === 'attack' ? 'blow' : 'deed'}/${action.name}`;
+}
+
+/** The attack of several that has the most blows of a name to it. */
+function mostBlows(several: readonly Use[], name: string): Use | undefined {
+  const count = (use: Use): number => timesOf(use, name);
+  return several.filter((use) => count(use) > 0).sort((a, b) => count(b) - count(a))[0];
+}
+
+function timesOf({ steps = [] }: Use, name: string): number {
+  return steps.reduce((sum, { times, of }) => sum + (of.includes(name) ? times : 0), 0);
+}
+
+function told(fighter: Fighter, key: string, { first, use, plain }: Found, isReady: boolean): HandUse {
+  if (plain || !use) {
+    const name = plain ? PLAIN_NAMES[plain] : '';
+    return {
+      key,
+      as: 'action',
+      sort: 'plain',
+      name,
+      asks: plain === 'help' ? 'foe' : 'nothing',
+      most: 1,
+      times: 1,
+      isReady,
+    };
+  }
+  const { action, cast, standing } = use;
+  const as = use.as === 'bonus' ? 'bonus' : 'action';
+  const pending = fighter.spent.pending ?? [];
+  const times = use.pending
+    ? timesOf({ ...use, steps: pending }, action.name)
+    : first
+      ? timesOf(first, action.name)
+      : 1;
+  return {
+    key,
+    as,
+    sort: cast ? 'spell' : action.kind === 'attack' ? 'blow' : 'deed',
+    name: cast ? cast.spell.id : action.name,
+    ...askedBy(fighter, use),
+    times: Math.max(1, times),
+    ...leftOf(fighter, action, standing ? undefined : cast),
+    ...(cast?.slot && !standing ? { slot: cast.slot } : {}),
+    isReady,
+  };
+}
+
+function leftOf(fighter: Fighter, action: CreatureAction, cast: Use['cast']): { left?: number } {
+  if (cast?.known.perDay !== undefined) {
+    return { left: cast.known.perDay - (fighter.used[`spell:${cast.spell.id}`] ?? 0) };
+  }
+  if (cast?.slot && action.kind === 'spells') {
+    return { left: (action.slots?.[cast.slot] ?? 0) - (fighter.used[`slot:${cast.slot}`] ?? 0) };
+  }
+  if (cast || action.perDay === undefined) return {};
+  return { left: action.perDay - (fighter.used[action.pool ?? action.name] ?? 0) };
+}
+
+function askedBy(fighter: Fighter, use: Use): { asks: HandAsks; most: number } {
+  const { action, cast, standing } = use;
+  if (cast && !standing) {
+    const { spell } = cast;
+    const size = scaled(fighter, cast);
+    const area = areaOfSpell(spell);
+    if (spell.kind === 'step') return { asks: 'place', most: 1 };
+    if ((spell.kind === 'save' || spell.kind === 'sleep') && area) return { asks: asksOfArea(area), most: 1 };
+    if (spell.on === 'self') return { asks: 'nothing', most: 1 };
+    if (HELPING.includes(spell.kind)) return { asks: 'ally', most: size.targets };
+    return { asks: 'foe', most: Math.max(size.targets, size.rays, size.darts) };
+  }
+  switch (action.kind) {
+    case 'attack':
+      return { asks: 'foe', most: 1 };
+    case 'save':
+      return action.area ? { asks: asksOfArea(action.area), most: 1 } : { asks: 'foe', most: action.targets ?? 1 };
+    case 'heal':
+      return { asks: action.on === 'self' ? 'nothing' : 'ally', most: 1 };
+    case 'step':
+      return { asks: 'place', most: 1 };
+    default:
+      return { asks: 'nothing', most: 1 };
+  }
+}
+
+const HELPING: readonly string[] = ['heal', 'gives', 'cure', 'raise', 'steady'];
+
+function asksOfArea(area: EffectArea): HandAsks {
+  return area.shape === 'emanation' && !(area.range ?? 0) ? 'around' : 'place';
+}
+
+/** Where a fighter may be walked to with the feet it has left. */
+export function handReach(battle: Battle, fighter: Fighter): HandReach {
+  const feet = feetLeft(battle, fighter);
+  const bold = reachFor(battle, fighter, feet, 0);
+  const calm = reachFor(battle, fighter, feet, dreadOf(battle, fighter));
+  const best = (cell: number): Reach => (calm.feet[cell] < Infinity ? calm : bold);
+  const cells: number[] = [];
+  for (let cell = 0; cell < bold.feet.length; cell++) if (cell !== fighter.at && bold.stops(cell)) cells.push(cell);
+  return {
+    cells,
+    feetTo: (cell) => best(cell).feet[cell],
+    wayTo: (cell) => (cell === fighter.at ? [] : wayTo(best(cell), cell)),
+    isDaring: (cell) => best(cell) === bold || calm.dread[cell] > 0,
+  };
+}
+
+/**
+ * Those a use may be turned on, each with what it has to look forward to there: from where the fighter
+ * stands, or from the nearest cell it can walk to that brings them in reach.
+ */
+export function prospectsOf(battle: Battle, fighter: Fighter, key: string, reach: HandReach): Prospect[] {
+  const found = foundIn(battle, fighter).get(key);
+  if (!found) return [];
+  const { asks } = told(fighter, key, found, true);
+  if (asks !== 'foe' && asks !== 'ally') return [];
+  const near = [...reach.cells].sort((a, b) => weightOf(reach, a) - weightOf(reach, b));
+  return battle.fighters.flatMap((target): Prospect[] => {
+    if (!isMeant(fighter, found, asks, target)) return [];
+    const from = [fighter.at, ...near].find((cell) =>
+      standingAt(fighter, cell, () => reaches(battle, fighter, found, target))
+    );
+    if (from === undefined) return [];
+    const walks = from !== fighter.at;
+    return [
+      {
+        who: target.id,
+        from,
+        feet: walks ? reach.feetTo(from) : 0,
+        isDaring: walks && reach.isDaring(from),
+        ...standingAt(fighter, from, () => outlook(battle, fighter, found, target)),
+      },
+    ];
+  });
+}
+
+/** How far a walk is taken to be where a nearer one is sought: one that draws a blow only where no other will do. */
+function weightOf(reach: HandReach, cell: number): number {
+  return reach.feetTo(cell) + (reach.isDaring(cell) ? 1000 : 0);
+}
+
+/** Whether somebody is of those a use is meant for, however far off. */
+function isMeant(fighter: Fighter, { use }: Found, asks: HandAsks, target: Fighter): boolean {
+  if (target.gone || target.idle || (asks === 'foe') === (target.side === fighter.side)) return false;
+  const spell = use?.standing ? undefined : use?.cast?.spell;
+  if (spell?.kind === 'raise') return target.dead === true;
+  if (spell?.kind === 'steady') return isDown(target) && !target.steady;
+  if (asks === 'foe' && !isUp(target)) return false;
+  if (target.dead) return false;
+  if (use?.action.kind === 'save') {
+    const { needs, spares } = use.action;
+    if (needs === 'grappled' && !hasCondition(target, 'grappled')) return false;
+    if (spares?.some((kind) => isOfKind(target, kind))) return false;
+  }
+  return !spell?.only || spell.only.some((kind) => isOfKind(target, kind));
+}
+
+/** Whether a use reaches somebody from where the fighter stands. */
+function reaches(battle: Battle, fighter: Fighter, { use }: Found, target: Fighter): boolean {
+  const { ground } = battle;
+  const within = (feet: number): boolean =>
+    target === fighter || (feetBetween(ground.grid, fighter, target) <= feet && hasLine(ground, fighter, target));
+  if (!use) return within(5);
+  const { action, cast, standing } = use;
+  if (standing?.at !== undefined) {
+    const from = { at: standing.at, span: 1 };
+    const feet = (cast?.spell.stays?.speed ?? 20) + 5;
+    return feetBetween(ground.grid, from, target) <= feet && hasLine(ground, from, target);
+  }
+  if (cast) return within(Math.max(5, rangeOfSpell(cast.spell)));
+  if (action.kind === 'attack') return outlookOf(battle, fighter, action, target).reaches;
+  if (action.kind === 'save' || action.kind === 'heal') return within(Math.max(5, action.range ?? 5));
+  return false;
+}
+
+/** What a use comes to against somebody in reach of it. */
+function outlook(
+  battle: Battle,
+  fighter: Fighter,
+  { use }: Found,
+  target: Fighter
+): Pick<Prospect, 'is' | 'chance' | 'amount'> {
+  const helps = { is: 'helps', chance: 1, amount: 0 } as const;
+  if (!use) return helps;
+  const { action, cast, standing } = use;
+  const plus = cast?.spell.plusAbility ? cast.plus : 0;
+  if (action.kind === 'attack') {
+    const far = standing ? { ...action, reach: 1000 } : action;
+    const { chance, harm } = outlookOf(battle, fighter, far, target, cast ? { magical: true, plus } : {});
+    return { is: 'hit', chance, amount: harm };
+  }
+  if (action.kind === 'save') {
+    return saved(battle, fighter, action, target, action.dc ?? 10, { name: action.name });
+  }
+  if (action.kind === 'heal') return healed(target, averageOf(action.dice ?? '1'), action.upToHalf);
+  if (!cast) return helps;
+  const { spell } = cast;
+  const size = scaled(fighter, cast);
+  switch (spell.kind) {
+    case 'attack': {
+      const { chance, harm } = outlookOf(battle, fighter, attackOfSpell(fighter, cast), target, {
+        magical: true,
+        plus,
+      });
+      return { is: 'hit', chance, amount: harm };
+    }
+    case 'darts':
+      return { is: 'sure', chance: 1, amount: averageOf(spell.damage?.[0].dice ?? '1d4+1') * size.darts };
+    case 'save': {
+      const asked = { ...spell, save: spell.save ?? ('dex' as const), dc: cast.dc, fail: size.fail };
+      return saved(battle, fighter, asked, target, cast.dc, { name: spell.id, spell: true, eased: spell.eased }, plus);
+    }
+    case 'heal':
+      return healed(target, averageOf(size.dice ?? '1d8') + plus);
+    default:
+      return helps;
+  }
+}
+
+function saved(
+  battle: Battle,
+  fighter: Fighter,
+  asked: SaveAsked,
+  target: Fighter,
+  dc: number,
+  against: Parameters<typeof saveOutlook>[5],
+  plus = 0
+): Pick<Prospect, 'is' | 'chance' | 'amount'> {
+  const { fails, harm } = saveOutlook(battle, fighter, asked, target, dc, against, plus);
+  return { is: 'fails', chance: fails, amount: harm };
+}
+
+function healed(target: Fighter, amount: number, upToHalf = false): Pick<Prospect, 'is' | 'chance' | 'amount'> {
+  const most = upToHalf ? Math.floor(target.maxHp / 2) : target.maxHp;
+  return { is: 'heals', chance: 1, amount: Math.max(0, Math.min(amount, most - target.hp)) };
+}
+
+/** What a use takes in when it is turned on a cell from where the fighter stands, or null where it cannot be. */
+export function takenBy(battle: Battle, fighter: Fighter, key: string, at: number): Taken | null {
+  const use = foundIn(battle, fighter).get(key)?.use;
+  if (!use || at < 0 || at >= battle.ground.cells.length) return null;
+  const { action, cast } = use;
+  if (cast?.spell.kind === 'step' || action.kind === 'step') {
+    const far = cast ? rangeOfSpell(cast.spell) : action.kind === 'step' ? (action.distance ?? 30) : 0;
+    return mayStepTo(battle, fighter, at, far) ? { cells: [at], caught: [] } : null;
+  }
+  const area = cast ? areaOfSpell(cast.spell) : action.kind === 'save' ? action.area : undefined;
+  if (!area || !mayBePutAt(battle, fighter, area, at)) return null;
+  const asked = cast ? (cast.spell.kind === 'sleep' ? {} : cast.spell) : (action as SaveAsked);
+  const chooses = cast !== undefined && choosesWhom(fighter, cast.spell, area);
+  const { cells, caught } = caughtIn(battle, fighter, area, at, asked, chooses);
+  return {
+    cells,
+    caught: caught.map(({ id, side }) => ({ who: id, isFriend: side === fighter.side })),
+  };
+}
+
+/** Whether an area may be put at a cell, or turned toward it. */
+function mayBePutAt({ ground }: Battle, fighter: Fighter, area: EffectArea, at: number): boolean {
+  if (asksOfArea(area) === 'around') return true;
+  const isThrown = area.shape === 'sphere' || (area.shape === 'cube' && (area.range ?? 0) > 0);
+  if (!isThrown) return at !== fighter.at;
+  const spot = { at, span: 1 };
+  return feetBetween(ground.grid, fighter, spot) <= (area.range ?? 0) && hasLine(ground, fighter, spot);
+}
+
+function mayStepTo(battle: Battle, fighter: Fighter, at: number, feet: number): boolean {
+  const { ground } = battle;
+  const spot = { at, span: fighter.span };
+  if (at === fighter.at || feetBetween(ground.grid, fighter, spot) > feet || !hasLine(ground, fighter, spot))
+    return false;
+  const { taken } = othersInTheWay(battle, fighter);
+  return hasRoom(ground, spot) && !footprintOf(ground.grid, spot).some((cell) => taken.has(cell));
+}
+
+/**
+ * Has a fighter do what a hand asks of it, walking first where that is asked too, or null where it
+ * cannot be done as the fight stands. A walk cut short by a blow leaves the rest undone.
+ */
+export function doByHand(battle: Battle, fighter: Fighter, order: HandOrder, draw: Draw): Beat[] | null {
+  if (!canAct(fighter) || battle.turn !== fighter.id) return null;
+  if (order.key === HAND_STAND) return orNone(standUp(battle, fighter));
+  if (order.key === HAND_WALK) return order.to === undefined ? null : walkTo(battle, fighter, order.to, draw);
+  const found = foundIn(battle, fighter).get(order.key);
+  if (!found || !isMetBy(battle, fighter, order, found)) return null;
+  const walked = order.to === undefined || order.to === fighter.at ? [] : walkTo(battle, fighter, order.to, draw);
+  if (!walked) return null;
+  if (!canAct(fighter) || (order.to !== undefined && fighter.at !== order.to)) return walked;
+  return [...walked, ...done(battle, fighter, order, found, draw)];
+}
+
+function orNone(beats: Beat[]): Beat[] | null {
+  return beats.length > 0 ? beats : null;
+}
+
+function walkTo(battle: Battle, fighter: Fighter, cell: number, draw: Draw): Beat[] | null {
+  const way = handReach(battle, fighter).wayTo(cell);
+  if (way.length < 2) return null;
+  return orNone(walk(battle, fighter, way, feetLeft(battle, fighter), draw));
+}
+
+/** Whether what an order names is there to be done, and whom or what it is turned on is in reach of it. */
+function isMetBy(battle: Battle, fighter: Fighter, order: HandOrder, found: Found): boolean {
+  const { key, targets = [], at, to = fighter.at } = order;
+  const { asks, most } = told(fighter, key, found, true);
+  if (asks === 'nothing' || asks === 'around') return true;
+  return standingAt(fighter, to, () => {
+    if (asks === 'place') return at !== undefined && takenBy(battle, fighter, key, at) !== null;
+    if (targets.length < 1 || targets.length > most) return false;
+    return targets.every((id) => {
+      const target = fighterOf(battle, id);
+      return target && isMeant(fighter, found, asks, target) && reaches(battle, fighter, found, target);
+    });
+  });
+}
+
+function done(
+  battle: Battle,
+  fighter: Fighter,
+  { targets = [], at, key }: HandOrder,
+  { first, use, plain }: Found,
+  draw: Draw
+): Beat[] {
+  if (plain) return doPlain(battle, fighter, plain, 'action', draw, targets[0]);
+  if (!use) return [];
+  const { asks } = askedBy(fighter, use);
+  const aim = {
+    targets: asks === 'nothing' ? [fighter.id] : [...targets],
+    ...(asks === 'around' ? { at: fighter.at } : at === undefined ? {} : { at }),
+  };
+  if (!first) return perform(battle, fighter, use, aim, draw);
+  const begun = perform(battle, fighter, first, {}, draw);
+  const left = foundIn(battle, fighter);
+  const blow = [left.get(key), ...left.values()].find(
+    (one) => one?.use?.pending && one.use.action.name === use.action.name
+  );
+  return blow?.use ? [...begun, ...perform(battle, fighter, blow.use, aim, draw)] : begun;
+}

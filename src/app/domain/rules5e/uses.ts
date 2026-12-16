@@ -2,7 +2,7 @@ import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { fighterOf, foesOf, isUp } from '@axe/domain/rules5e/battle';
 import { hasLine } from '@axe/domain/rules5e/battle-ground';
 import { Aim, attackOfSpell, castsOf, castSpell, doSave, isReady, spend, strike, Use } from '@axe/domain/rules5e/blows';
-import { canAct, dropEffects, hasBoon, hasCondition, speedOf, traitOf } from '@axe/domain/rules5e/conditions';
+import { canAct, dropEffects, feetLeft, hasBoon, hasCondition, speedOf, traitOf } from '@axe/domain/rules5e/conditions';
 import { grant, heal } from '@axe/domain/rules5e/harm';
 import type { ActionStep, AttackAction, CreatureAction, PlainAction } from '@axe/domain/rules5e/rules-data';
 import { modifierOf } from '@axe/domain/rules5e/rules-data';
@@ -340,14 +340,21 @@ function breakLoose(fighter: Fighter, draw: Draw): Beat[] {
   return beats;
 }
 
+/** What getting up costs a fighter, in feet: half its speed. */
+function standingCost(battle: Battle, fighter: Fighter): number {
+  return Math.floor(speedOf(battle, fighter) / 10) * 5;
+}
+
+/** Whether a fighter is lying down and has the feet left to get up. */
+export function mayStand(battle: Battle, fighter: Fighter): boolean {
+  const isLying = hasCondition(fighter, 'prone') && speedOf(battle, fighter) > 0;
+  return isLying && feetLeft(battle, fighter) >= standingCost(battle, fighter);
+}
+
 /** Gets a fighter who is lying down back on its feet, for half its speed. */
 export function standUp(battle: Battle, fighter: Fighter): Beat[] {
-  const speed = speedOf(battle, fighter);
-  const cost = Math.floor(speed / 10) * 5;
-  if (!hasCondition(fighter, 'prone') || speed === 0 || speed + fighter.spent.dashed - fighter.spent.feet < cost) {
-    return [];
-  }
-  fighter.spent.feet += cost;
+  if (!mayStand(battle, fighter)) return [];
+  fighter.spent.feet += standingCost(battle, fighter);
   return [
     { is: 'stand', who: fighter.id },
     ...dropEffects(fighter, (one) => one.condition === 'prone' && one.until !== 'spell'),
