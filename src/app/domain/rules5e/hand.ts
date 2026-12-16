@@ -11,7 +11,7 @@ import {
   scaled,
   type Use,
 } from '@axe/domain/rules5e/blows';
-import { dreadOf, outlookOf, saveOutlook, standingAt } from '@axe/domain/rules5e/choose';
+import { bestAim, dreadOf, outlookOf, saveOutlook, standingAt, temperOf } from '@axe/domain/rules5e/choose';
 import { canAct, feetLeft, hasCondition } from '@axe/domain/rules5e/conditions';
 import type { CreatureAction, EffectArea, PlainAction, SaveAsked } from '@axe/domain/rules5e/rules-data';
 import { averageOf, type Draw } from '@axe/domain/rules5e/rules-dice';
@@ -390,10 +390,8 @@ export function takenBy(battle: Battle, fighter: Fighter, key: string, at: numbe
   const use = foundIn(battle, fighter).get(key)?.use;
   if (!use || at < 0 || at >= battle.ground.cells.length) return null;
   const { action, cast } = use;
-  if (cast?.spell.kind === 'step' || action.kind === 'step') {
-    const far = cast ? rangeOfSpell(cast.spell) : action.kind === 'step' ? (action.distance ?? 30) : 0;
-    return mayStepTo(battle, fighter, at, far) ? { cells: [at], caught: [] } : null;
-  }
+  const steps = stepOf(use);
+  if (steps !== null) return mayStepTo(battle, fighter, at, steps) ? { cells: [at], caught: [] } : null;
   const area = cast ? areaOfSpell(cast.spell) : action.kind === 'save' ? action.area : undefined;
   if (!area || !mayBePutAt(battle, fighter, area, at)) return null;
   const asked = cast ? (cast.spell.kind === 'sleep' ? {} : cast.spell) : (action as SaveAsked);
@@ -405,11 +403,42 @@ export function takenBy(battle: Battle, fighter: Fighter, key: string, at: numbe
   };
 }
 
+/**
+ * Every cell a use may be put at from where the fighter stands, for one thrown out to a place or one
+ * that takes the fighter there itself; none for one only turned this way or that, which any cell does for.
+ */
+export function cellsToPutAt(battle: Battle, fighter: Fighter, key: string): number[] {
+  const use = foundIn(battle, fighter).get(key)?.use;
+  if (!use) return [];
+  const { action, cast } = use;
+  const { cells } = battle.ground;
+  const inReach = (isOne: (cell: number) => boolean): number[] => [...cells.keys()].filter(isOne);
+  const steps = stepOf(use);
+  if (steps !== null) return inReach((cell) => mayStepTo(battle, fighter, cell, steps));
+  const area = cast ? areaOfSpell(cast.spell) : action.kind === 'save' ? action.area : undefined;
+  return area && isThrown(area) ? inReach((cell) => mayBePutAt(battle, fighter, area, cell)) : [];
+}
+
+/** The cell a use does the most good put at or turned toward, for a hand to begin from, or null where none does any. */
+export function likeliestCell(battle: Battle, fighter: Fighter, key: string): number | null {
+  const use = foundIn(battle, fighter).get(key)?.use;
+  return (use && bestAim(battle, fighter, use, temperOf(fighter)).aim.at) ?? null;
+}
+
+/** How far a use takes the fighter itself at once, or null for one that does not. */
+function stepOf({ action, cast }: Use): number | null {
+  if (cast) return cast.spell.kind === 'step' ? rangeOfSpell(cast.spell) : null;
+  return action.kind === 'step' ? (action.distance ?? 30) : null;
+}
+
+function isThrown({ shape, range = 0 }: EffectArea): boolean {
+  return shape === 'sphere' || (shape === 'cube' && range > 0);
+}
+
 /** Whether an area may be put at a cell, or turned toward it. */
 function mayBePutAt({ ground }: Battle, fighter: Fighter, area: EffectArea, at: number): boolean {
   if (asksOfArea(area) === 'around') return true;
-  const isThrown = area.shape === 'sphere' || (area.shape === 'cube' && (area.range ?? 0) > 0);
-  if (!isThrown) return at !== fighter.at;
+  if (!isThrown(area)) return at !== fighter.at;
   const spot = { at, span: 1 };
   return feetBetween(ground.grid, fighter, spot) <= (area.range ?? 0) && hasLine(ground, fighter, spot);
 }

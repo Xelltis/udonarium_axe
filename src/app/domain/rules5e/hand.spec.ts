@@ -4,6 +4,7 @@ import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { outlookOf } from '@axe/domain/rules5e/choose';
 import { canAct, feetLeft, hasCondition } from '@axe/domain/rules5e/conditions';
 import {
+  cellsToPutAt,
   doByHand,
   HAND_STAND,
   HAND_WALK,
@@ -11,6 +12,7 @@ import {
   handReach,
   type HandUse,
   handUsesOf,
+  likeliestCell,
   type Prospect,
   prospectsOf,
   takenBy,
@@ -278,6 +280,32 @@ describe('what a hand may have a fighter do', () => {
     const word = prospects('bonus/spell/healing-word/1');
     expect(word.find(({ who }) => who === 'friend')).toMatchObject({ feet: 0 });
     expect(prospects('action/spell/spare-the-dying/0')).toEqual([]);
+  });
+
+  it('knows where something thrown may land, and where it would do the most good', () => {
+    setOut(hero('wizard', 5), [5, 5], [15, 10], [16, 10], [5, 8]);
+    const fireball = 'action/spell/fireball/3';
+    for (let row = 0; row < 4; row++) battle.ground.cells[cellAt(8, row)] = GROUND.solid | GROUND.opaque;
+    const cells = cellsToPutAt(battle, mover, fireball);
+    expect(cells).toContain(cellAt(15, 10));
+    expect(cells).not.toContain(cellAt(12, 0));
+    const at = likeliestCell(battle, mover, fireball)!;
+    expect(takenBy(battle, mover, fireball, at)!.caught.map(({ who }) => who)).toEqual(['foe1', 'foe2']);
+
+    const hands = 'action/spell/burning-hands/1';
+    expect(cellsToPutAt(battle, mover, hands)).toEqual([]);
+    expect(takenBy(battle, mover, hands, likeliestCell(battle, mover, hands)!)!.caught).toHaveLength(1);
+
+    const step = 'bonus/spell/misty-step/2';
+    expect(cellsToPutAt(battle, mover, step)).toContain(cellAt(10, 5));
+    expect(cellsToPutAt(battle, mover, step)).not.toContain(cellAt(5, 8));
+    expect(likeliestCell(battle, mover, step)).toBeNull();
+    expect([cellsToPutAt(battle, mover, 'none'), likeliestCell(battle, mover, 'none')]).toEqual([[], null]);
+  });
+
+  it('has nowhere to begin from where nobody would be caught', () => {
+    setOut(hero('wizard', 1), [2, 2], [18, 18]);
+    expect(likeliestCell(battle, mover, 'action/spell/burning-hands/1')).toBeNull();
   });
 
   it('tells a save from a blow from what never misses', () => {
