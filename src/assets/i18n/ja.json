@@ -8953,6 +8953,135 @@
         "values_undo": "{{who}}が{{name}}の値を元に戻しました",
         "values_redo": "{{who}}が{{name}}の値の変更をやり直しました"
       }
+    },
+    "dungeonRun": {
+      "rules": {
+        "ability": {
+          "str": "筋力",
+          "dex": "敏捷力",
+          "con": "耐久力",
+          "int": "知力",
+          "wis": "判断力",
+          "cha": "魅力"
+        },
+        "damage": {
+          "acid": "酸",
+          "bludgeoning": "打撃",
+          "cold": "冷気",
+          "fire": "火",
+          "force": "力場",
+          "lightning": "電撃",
+          "necrotic": "壊死",
+          "piercing": "刺突",
+          "poison": "毒",
+          "psychic": "精神",
+          "radiant": "光輝",
+          "slashing": "斬撃",
+          "thunder": "轟音"
+        },
+        "condition": {
+          "blinded": "目が見えない",
+          "charmed": "魅了",
+          "deafened": "耳が聞こえない",
+          "exhaustion": "消耗",
+          "frightened": "恐怖",
+          "grappled": "つかまれている",
+          "incapacitated": "行動不能",
+          "invisible": "透明",
+          "paralyzed": "麻痺",
+          "petrified": "石化",
+          "poisoned": "毒に侵されている",
+          "prone": "転倒",
+          "restrained": "拘束",
+          "stunned": "朦朧",
+          "unconscious": "気絶"
+        },
+        "skill": {
+          "acrobatics": "軽業",
+          "arcana": "魔法の知識",
+          "athletics": "運動",
+          "deception": "欺き",
+          "history": "歴史",
+          "insight": "洞察",
+          "intimidation": "威圧",
+          "investigation": "捜査",
+          "medicine": "医術",
+          "nature": "自然",
+          "perception": "知覚",
+          "performance": "芸能",
+          "persuasion": "説得",
+          "religion": "宗教",
+          "sleight-of-hand": "手先の早業",
+          "stealth": "隠密",
+          "survival": "野外の知識"
+        },
+        "comma": "、",
+        "or": "か",
+        "plus": "＋",
+        "harm": "{{dice}}{{kind}}",
+        "times": "{{of}}を{{times}}回",
+        "heals": "{{dice}}回復",
+        "toHit": "{{to}}命中{{bonus}}",
+        "to": {
+          "melee": "近接",
+          "ranged": "遠隔",
+          "either": "近接・遠隔"
+        },
+        "reach": "間合い{{feet}}フィート",
+        "range": "射程{{near}}/{{far}}フィート",
+        "saveOf": "{{ability}}セーヴ",
+        "save": "難易度{{dc}}の{{ability}}セーヴ",
+        "fails": "失敗すると{{what}}",
+        "half": "成功で半分",
+        "area": {
+          "cone": "{{size}}フィートの円錐",
+          "line": "長さ{{size}}・幅{{width}}フィートの直線",
+          "emanation": "周囲{{size}}フィート",
+          "sphere": "半径{{size}}フィートの球",
+          "cube": "一辺{{size}}フィートの立方体"
+        },
+        "casts": "難易度{{dc}}・命中{{bonus}}：{{spells}}",
+        "limit": {
+          "recharge": "1d6で{{least}}以上なら戻る",
+          "perDay": "1日{{times}}回",
+          "perRest": "休憩ごとに{{times}}回",
+          "cost": "{{cost}}回ぶん使う"
+        }
+      },
+      "sheet": {
+        "initiative": "イニシアチブ",
+        "speed": "移動力",
+        "cells": "マス",
+        "abilities": "能力",
+        "scores": "能力値",
+        "more": "そのほか",
+        "saves": "セーヴ",
+        "saveWith": "{{ability}}セーヴ",
+        "skills": "技能",
+        "senses": "感覚",
+        "passive": "受動知覚{{value}}",
+        "sense": {
+          "darkvision": "暗視{{feet}}フィート",
+          "blindsight": "擬似視覚{{feet}}フィート",
+          "tremorsense": "振動感知{{feet}}フィート",
+          "truesight": "真視{{feet}}フィート"
+        },
+        "resists": "抵抗",
+        "immune": "免疫",
+        "vulnerable": "脆弱",
+        "nonmagical": "魔法でない武器",
+        "doings": "できること",
+        "traits": "特徴",
+        "actions": "行動",
+        "bonusActions": "ボーナス行動",
+        "reactions": "反応",
+        "legendary": "伝説的行動",
+        "entry": "■{{name}}：{{line}}",
+        "bareEntry": "■{{name}}",
+        "comma": "、",
+        "basic": "基本",
+        "limited": "{{name}}（{{limit}}）"
+      }
     }
   },
   "app": {

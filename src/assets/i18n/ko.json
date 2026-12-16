@@ -9378,6 +9378,135 @@
         "values_undo": "{{who}}: {{name}}의 값을 되돌림",
         "values_redo": "{{who}}: {{name}}의 값 변경을 다시 실행함"
       }
+    },
+    "dungeonRun": {
+      "rules": {
+        "ability": {
+          "str": "근력",
+          "dex": "민첩",
+          "con": "건강",
+          "int": "지능",
+          "wis": "지혜",
+          "cha": "매력"
+        },
+        "damage": {
+          "acid": "산성",
+          "bludgeoning": "타격",
+          "cold": "냉기",
+          "fire": "화염",
+          "force": "역장",
+          "lightning": "전격",
+          "necrotic": "사령",
+          "piercing": "관통",
+          "poison": "독성",
+          "psychic": "정신",
+          "radiant": "광휘",
+          "slashing": "참격",
+          "thunder": "천둥"
+        },
+        "condition": {
+          "blinded": "실명",
+          "charmed": "매혹",
+          "deafened": "청각 상실",
+          "exhaustion": "탈진",
+          "frightened": "공포",
+          "grappled": "붙잡힘",
+          "incapacitated": "행동 불능",
+          "invisible": "투명",
+          "paralyzed": "마비",
+          "petrified": "석화",
+          "poisoned": "중독",
+          "prone": "넘어짐",
+          "restrained": "포박",
+          "stunned": "충격",
+          "unconscious": "기절"
+        },
+        "skill": {
+          "acrobatics": "곡예",
+          "arcana": "비전학",
+          "athletics": "운동",
+          "deception": "기만",
+          "history": "역사",
+          "insight": "통찰",
+          "intimidation": "위협",
+          "investigation": "조사",
+          "medicine": "의학",
+          "nature": "자연",
+          "perception": "감지",
+          "performance": "공연",
+          "persuasion": "설득",
+          "religion": "종교",
+          "sleight-of-hand": "손재주",
+          "stealth": "은신",
+          "survival": "생존"
+        },
+        "comma": ", ",
+        "or": " 또는 ",
+        "plus": " + ",
+        "harm": "{{dice}} {{kind}}",
+        "times": "{{of}} {{times}}회",
+        "heals": "{{dice}} 회복",
+        "toHit": "{{to}} 명중 {{bonus}}",
+        "to": {
+          "melee": "근접",
+          "ranged": "원거리",
+          "either": "근접·원거리"
+        },
+        "reach": "간격 {{feet}}피트",
+        "range": "사거리 {{near}}/{{far}}피트",
+        "saveOf": "{{ability}} 내성",
+        "save": "난이도 {{dc}} {{ability}} 내성",
+        "fails": "실패하면 {{what}}",
+        "half": "성공하면 절반",
+        "area": {
+          "cone": "{{size}}피트 원뿔",
+          "line": "길이 {{size}}·폭 {{width}}피트 직선",
+          "emanation": "주위 {{size}}피트",
+          "sphere": "반경 {{size}}피트 구",
+          "cube": "한 변 {{size}}피트 정육면체"
+        },
+        "casts": "난이도 {{dc}}·명중 {{bonus}}: {{spells}}",
+        "limit": {
+          "recharge": "1d6이 {{least}} 이상이면 회복",
+          "perDay": "1일 {{times}}회",
+          "perRest": "휴식마다 {{times}}회",
+          "cost": "{{cost}}회분 사용"
+        }
+      },
+      "sheet": {
+        "initiative": "이니셔티브",
+        "speed": "Speed",
+        "cells": "칸",
+        "abilities": "능력",
+        "scores": "능력치",
+        "more": "그 밖",
+        "saves": "내성",
+        "saveWith": "{{ability}} 내성",
+        "skills": "기능",
+        "senses": "감각",
+        "passive": "수동 감지 {{value}}",
+        "sense": {
+          "darkvision": "암시야 {{feet}}피트",
+          "blindsight": "맹시야 {{feet}}피트",
+          "tremorsense": "진동 감지 {{feet}}피트",
+          "truesight": "진시야 {{feet}}피트"
+        },
+        "resists": "저항",
+        "immune": "면역",
+        "vulnerable": "취약",
+        "nonmagical": "마법이 아닌 무기",
+        "doings": "할 수 있는 일",
+        "traits": "특성",
+        "actions": "행동",
+        "bonusActions": "추가 행동",
+        "reactions": "반응",
+        "legendary": "전설적 행동",
+        "entry": "■{{name}}: {{line}}",
+        "bareEntry": "■{{name}}",
+        "comma": ", ",
+        "basic": "기본",
+        "limited": "{{name}}({{limit}})"
+      }
     }
   },
   "app": {

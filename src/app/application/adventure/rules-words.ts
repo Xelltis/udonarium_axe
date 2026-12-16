@@ -1,0 +1,158 @@
+import type { TranslateFn } from '@axe/application/i18n/translate.token';
+import type {
+  Ability,
+  AttackAction,
+  ConditionGiven,
+  ConditionName,
+  Creature,
+  CreatureAction,
+  DamageKind,
+  DamageRoll,
+  EffectArea,
+  HitEffect,
+  RulesNames,
+  SaveAsked,
+  Spell,
+} from '@axe/domain/rules5e/rules-data';
+
+const GROUP = 'feature.dungeonRun.rules';
+
+/**
+ * The words the rules of an adventure are told in: the names of the books in the language the screen is
+ * in where there are any, in English where there are not, and short lines of what an action does.
+ *
+ * A name a book prints is never made up here. Where the names of a language lack one it stays as the
+ * book has it, so a monster or a spell added to the data shows up with its own name.
+ */
+export class RulesWords {
+  constructor(
+    private readonly t: TranslateFn,
+    private readonly names: RulesNames | null,
+    private readonly spellNamed: (id: string) => Pick<Spell, 'id' | 'name'> | undefined = () => undefined
+  ) {}
+
+  /** The name of a monster, or of one of the ready adventurers. */
+  creature({ id, name }: Pick<Creature, 'id' | 'name'>): string {
+    return this.names?.monsters[id] ?? name;
+  }
+
+  /** The name of something a creature does. */
+  action(name: string): string {
+    return this.names?.actions[name] ?? name;
+  }
+
+  /** The name of what a creature always has about it. */
+  trait(name: string): string {
+    return this.names?.traits[name] ?? name;
+  }
+
+  /** The name of a spell by its id. */
+  spell(id: string): string {
+    return this.names?.spells[id] ?? this.spellNamed(id)?.name ?? id;
+  }
+
+  ability(ability: Ability): string {
+    return this.t(`${GROUP}.ability.${ability}`);
+  }
+
+  skill(skill: string): string {
+    return this.t(`${GROUP}.skill.${skill}`);
+  }
+
+  damage(kind: DamageKind): string {
+    return this.t(`${GROUP}.damage.${kind}`);
+  }
+
+  condition(name: ConditionName): string {
+    return this.t(`${GROUP}.condition.${name}`);
+  }
+
+  /** A roll of harm, as `1d6+2 piercing`; one whose kind is a choice names the first of them. */
+  harm({ dice, type }: DamageRoll): string {
+    if (type === 'same') return dice;
+    const kind = Array.isArray(type) ? type[0] : type;
+    return this.t(`${GROUP}.harm`, { dice, kind: this.damage(kind) });
+  }
+
+  /** How often something may be done, or nothing for what may be done every turn. */
+  limit({
+    recharge,
+    perDay,
+    shortRest,
+    cost,
+  }: Pick<CreatureAction, 'recharge' | 'perDay' | 'shortRest' | 'cost'>): string {
+    const said = (key: string, params: Record<string, unknown>) => this.t(`${GROUP}.limit.${key}`, params);
+    return this.joined([
+      recharge === undefined ? '' : said('recharge', { least: recharge }),
+      perDay === undefined ? '' : said(shortRest ? 'perRest' : 'perDay', { times: perDay }),
+      cost === undefined || cost < 2 ? '' : said('cost', { cost }),
+    ]);
+  }
+
+  /** What an action does in one line, or nothing for one the rules tell only in words. */
+  line(action: CreatureAction): string {
+    switch (action.kind) {
+      case 'attack':
+        return this.joined([...this.reach(action), ...this.effect(action.hit), ...this.save(action.then)]);
+      case 'save':
+        return this.joined(this.save(action));
+      case 'multi':
+        return this.joined(
+          action.steps.map(({ times, of }) =>
+            this.t(`${GROUP}.times`, { times, of: of.map((one) => this.action(one)).join(this.t(`${GROUP}.or`)) })
+          )
+        );
+      case 'spells':
+        return this.t(`${GROUP}.casts`, {
+          dc: action.dc ?? 0,
+          bonus: signed(action.bonus ?? 0),
+          spells: action.spells.map(({ spell }) => this.spell(spell)).join(this.t(`${GROUP}.comma`)),
+        });
+      case 'heal':
+        return action.dice ? this.t(`${GROUP}.heals`, { dice: action.dice }) : '';
+      default:
+        return '';
+    }
+  }
+
+  private reach({ to, bonus, reach, range }: AttackAction): string[] {
+    const parts = [this.t(`${GROUP}.toHit`, { to: this.t(`${GROUP}.to.${to}`), bonus: signed(bonus) })];
+    if (reach) parts.push(this.t(`${GROUP}.reach`, { feet: reach }));
+    if (range) parts.push(this.t(`${GROUP}.range`, { near: range[0], far: range[1] }));
+    return parts;
+  }
+
+  private save(asked: SaveAsked | undefined): string[] {
+    if (!asked) return [];
+    const parts: string[] = [];
+    if (asked.area) parts.push(this.area(asked.area));
+    parts.push(
+      asked.dc === undefined
+        ? this.t(`${GROUP}.saveOf`, { ability: this.ability(asked.save) })
+        : this.t(`${GROUP}.save`, { ability: this.ability(asked.save), dc: asked.dc })
+    );
+    const fails = this.effect(asked.fail);
+    if (fails.length > 0) parts.push(this.t(`${GROUP}.fails`, { what: this.joined(fails) }));
+    if (asked.half) parts.push(this.t(`${GROUP}.half`));
+    return parts;
+  }
+
+  private area({ shape, size, width }: EffectArea): string {
+    return this.t(`${GROUP}.area.${shape}`, { size, width: width ?? 5 });
+  }
+
+  private effect(hit: HitEffect | undefined): string[] {
+    const harm = (hit?.damage ?? []).filter((one) => !one.instead).map((one) => this.harm(one));
+    const given = (hit?.conditions ?? []).map((one: ConditionGiven) => this.condition(one.is));
+    return [...(harm.length > 0 ? [harm.join(this.t(`${GROUP}.plus`))] : []), ...given];
+  }
+
+  private joined(parts: readonly string[]): string {
+    return parts.filter((part) => part !== '').join(this.t(`${GROUP}.comma`));
+  }
+}
+
+/** A number with its sign, nought with a plus, as the books print a modifier. */
+export function signed(value: number): string {
+  return value < 0 ? `${value}` : `+${value}`;
+}

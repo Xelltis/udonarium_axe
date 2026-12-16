@@ -1,0 +1,32 @@
+import type { GameCharacter } from '@axe/domain/character/game-character';
+import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
+
+/** The items of a sheet the rules read and write as a fight goes on. */
+export const RULES_FIELDS = ['hp', 'ac', 'initiative', 'speed'] as const;
+export type RulesField = (typeof RULES_FIELDS)[number];
+
+/**
+ * The item of a piece's sheet the rules read for one of their numbers, or null where it has none.
+ *
+ * It is found by a mark on the item rather than by its name, so that a sheet written by a seat in one
+ * language is read by a seat in another, and one whose items were renamed is read as before.
+ */
+export function rulesFieldOf(piece: Pick<GameCharacter, 'detailDataElement'>, field: RulesField): DataElement | null {
+  const root = piece.detailDataElement;
+  return root ? markedBelow(root, field) : null;
+}
+
+/** Marks the item of a sheet the rules are to read for one of their numbers. */
+export function markRulesField(element: DataElement, field: RulesField): void {
+  element.setAttribute(DataElementAttribute.RULES_FIELD, field);
+}
+
+function markedBelow(root: DataElement, field: RulesField): DataElement | null {
+  for (const child of root.children) {
+    if (!(child instanceof DataElement)) continue;
+    if (child.getAttribute(DataElementAttribute.RULES_FIELD) === field) return child;
+    const found = markedBelow(child, field);
+    if (found) return found;
+  }
+  return null;
+}

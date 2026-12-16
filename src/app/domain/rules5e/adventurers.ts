@@ -312,7 +312,7 @@ function rogue({ level, edition, mod, skill }: Numbers): Made {
       stealth: mod[1] + skill * 2,
       acrobatics: mod[1] + skill,
       perception: mod[4] + skill,
-      sleightOfHand: mod[1] + skill * 2,
+      'sleight-of-hand': mod[1] + skill * 2,
     },
     actions: [
       weapon(blade.name, { ...numbers, dice: blade.dice }, { reach: 5 }, newer ? VEX : {}),

@@ -8953,6 +8953,135 @@
         "values_undo": "{{who}} undid changes to the values of {{name}}",
         "values_redo": "{{who}} redid changes to the values of {{name}}"
       }
+    },
+    "dungeonRun": {
+      "rules": {
+        "ability": {
+          "str": "Strength",
+          "dex": "Dexterity",
+          "con": "Constitution",
+          "int": "Intelligence",
+          "wis": "Wisdom",
+          "cha": "Charisma"
+        },
+        "damage": {
+          "acid": "acid",
+          "bludgeoning": "bludgeoning",
+          "cold": "cold",
+          "fire": "fire",
+          "force": "force",
+          "lightning": "lightning",
+          "necrotic": "necrotic",
+          "piercing": "piercing",
+          "poison": "poison",
+          "psychic": "psychic",
+          "radiant": "radiant",
+          "slashing": "slashing",
+          "thunder": "thunder"
+        },
+        "condition": {
+          "blinded": "Blinded",
+          "charmed": "Charmed",
+          "deafened": "Deafened",
+          "exhaustion": "Exhaustion",
+          "frightened": "Frightened",
+          "grappled": "Grappled",
+          "incapacitated": "Incapacitated",
+          "invisible": "Invisible",
+          "paralyzed": "Paralyzed",
+          "petrified": "Petrified",
+          "poisoned": "Poisoned",
+          "prone": "Prone",
+          "restrained": "Restrained",
+          "stunned": "Stunned",
+          "unconscious": "Unconscious"
+        },
+        "skill": {
+          "acrobatics": "Acrobatics",
+          "arcana": "Arcana",
+          "athletics": "Athletics",
+          "deception": "Deception",
+          "history": "History",
+          "insight": "Insight",
+          "intimidation": "Intimidation",
+          "investigation": "Investigation",
+          "medicine": "Medicine",
+          "nature": "Nature",
+          "perception": "Perception",
+          "performance": "Performance",
+          "persuasion": "Persuasion",
+          "religion": "Religion",
+          "sleight-of-hand": "Sleight of Hand",
+          "stealth": "Stealth",
+          "survival": "Survival"
+        },
+        "comma": ", ",
+        "or": " or ",
+        "plus": " plus ",
+        "harm": "{{dice}} {{kind}}",
+        "times": "{{of}} ×{{times}}",
+        "heals": "regains {{dice}}",
+        "toHit": "{{to}} {{bonus}} to hit",
+        "to": {
+          "melee": "melee",
+          "ranged": "ranged",
+          "either": "melee or ranged"
+        },
+        "reach": "reach {{feet}} ft.",
+        "range": "range {{near}}/{{far}} ft.",
+        "saveOf": "{{ability}} save",
+        "save": "DC {{dc}} {{ability}} save",
+        "fails": "on a failure {{what}}",
+        "half": "half on a success",
+        "area": {
+          "cone": "{{size}}-ft. cone",
+          "line": "{{size}}-ft. line, {{width}} ft. wide",
+          "emanation": "{{size}}-ft. emanation",
+          "sphere": "{{size}}-ft.-radius sphere",
+          "cube": "{{size}}-ft. cube"
+        },
+        "casts": "DC {{dc}}, {{bonus}} to hit: {{spells}}",
+        "limit": {
+          "recharge": "recharge {{least}}+",
+          "perDay": "{{times}}/day",
+          "perRest": "{{times}} per rest",
+          "cost": "costs {{cost}}"
+        }
+      },
+      "sheet": {
+        "initiative": "Initiative",
+        "speed": "Speed",
+        "cells": " cells",
+        "abilities": "Abilities",
+        "scores": "Scores",
+        "more": "More",
+        "saves": "Saves",
+        "saveWith": "{{ability}} save",
+        "skills": "Skills",
+        "senses": "Senses",
+        "passive": "passive Perception {{value}}",
+        "sense": {
+          "darkvision": "darkvision {{feet}} ft.",
+          "blindsight": "blindsight {{feet}} ft.",
+          "tremorsense": "tremorsense {{feet}} ft.",
+          "truesight": "truesight {{feet}} ft."
+        },
+        "resists": "Resistances",
+        "immune": "Immunities",
+        "vulnerable": "Vulnerabilities",
+        "nonmagical": "nonmagical weapons",
+        "doings": "What it does",
+        "traits": "Traits",
+        "actions": "Actions",
+        "bonusActions": "Bonus Actions",
+        "reactions": "Reactions",
+        "legendary": "Legendary Actions",
+        "entry": "■ {{name}}: {{line}}",
+        "bareEntry": "■ {{name}}",
+        "comma": ", ",
+        "basic": "Basics",
+        "limited": "{{name}} ({{limit}})"
+      }
     }
   },
   "app": {
