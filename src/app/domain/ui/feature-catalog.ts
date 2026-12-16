@@ -118,6 +118,12 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('basics', 'shortcuts', 'keyboard', { manual: 'shortcuts', way: true }),
   entry('basics', 'objects', 'open_with', { manual: 'objects', way: true }),
+  entry('basics', 'undo', 'undo', {
+    audience: 'playing',
+    commands: ['undo', 'redo'],
+    manual: 'objects#undo',
+    shortcut: ['tabletop', 'undo'],
+  }),
   entry('basics', 'viewpoint', '3d_rotation', { commands: ['viewMode'], manual: 'tabletop', way: true }),
   entry('basics', 'panels', 'tab', { manual: 'tabletop#panel-tabs', way: true }),
   entry('basics', 'panelDock', 'view_sidebar', { manual: 'screen#panel-dock', way: true }),
