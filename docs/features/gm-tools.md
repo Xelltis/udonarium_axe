@@ -13,7 +13,7 @@
 - **暗転** — 「暗転」を入れたシーンは、`callSceneFade()`で、自分を含めて部屋にいる全員の画面を暗くし、300ms後（`SCENE_FADE.inMs`）に反映する。画面は300msで暗くなり、250ms（`holdMs`）暗いまま保ってから450ms（`outMs`）で戻る。暗いまま保つ間に、変化が全員の画面に届く。演出をオフにしている画面（`MotionService`）は暗くせず、そのまま切り替える（`features/tabletop/scene-fade-overlay`）
 - **今の盤面から作る・上書き** — 「今の盤面から作る」は見せているテーブルの見た目の全部分と、流れているBGM・環境音をシーンにする（`BoardSceneService.capture`）。テーブルにない画像は`none`として書くので（`captureTableLook`）、別のシーンで変えたテーブルもこのシーンでそのとおりに戻る。既定でない再生リストの曲が流れていれば、曲ではなく再生リストとして取る。「今の盤面で上書き」はシーンが変える部分だけを書き直し、名前・テキスト・カットインなどは残す。いま流れていないBGMと環境音は、シーンの値を残す。複製は全欄（`BOARD_SCENE_FIELDS`）を写す
 - **前景** — シーンは前景の絵・不透明度・合わせ方も変えられる。前景の`none`は前景を外し、不透明度と合わせ方は絵を置くときにだけ書く。前景そのものは[卓とテーブル](tabletop.md#テーブル表示2d--3d)にある
-- **使える人と配り方** — シーンを作る・直す・反映するのはGMだけ（`BoardSceneService.canUse`）。スイッチの動作「シーンを反映」だけは`trusted`で反映し、PLが押してもその人の画面で反映する（[スイッチ](map-editor.md#スイッチ)）。部屋のサーバーは見学者の書き込みを戻すので、見学者が押したときは反映しない（`PeerCursor.isMyselfKeptOffTable`）。ホットバーの「シーン」の枠はGMだけが使える（[ホットバー](pl-tools.md#ホットバー)）。ホットバーとスイッチは、反映のコードを初めて要るときに読み込む（`BoardSceneLoader`）。スイッチが押した人の画面でシーンを反映するので、部屋のサーバーはシーンをPLと見学者にも配る（`core/network/server/contract/visibility.json`）
+- **使える人と配り方** — シーンを作る・直す・反映するのはGMだけ（`BoardSceneService.canUse`）。スイッチの動作「シーンを反映」だけは`trusted`で反映し、PLが押してもその人の画面で反映する（[スイッチ](board-switch.md)）。部屋のサーバーは見学者の書き込みを戻すので、見学者が押したときは反映しない（`PeerCursor.isMyselfKeptOffTable`）。ホットバーの「シーン」の枠はGMだけが使える（[ホットバー](pl-tools.md#ホットバー)）。ホットバーとスイッチは、反映のコードを初めて要るときに読み込む（`BoardSceneLoader`）。スイッチが押した人の画面でシーンを反映するので、部屋のサーバーはシーンをPLと見学者にも配る（`core/network/server/contract/visibility.json`）
 - **フォルダ** — シーンは`folderName`（`第1話/村`のようなパス）でフォルダに分け、フォルダは4段まで（`MAX_FOLDER_DEPTH`、`domain/folder/folder-path`）。中が空のフォルダも`Config._boardSceneFolders`に残す
 
 ## シナリオテキスト
