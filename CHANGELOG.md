@@ -1,3 +1,43 @@
+## [1.90.0](https://github.com/Xelltis/udonarium_axe/compare/v1.89.1...v1.90.0) (2026-12-16)
+
+### ✨ Features
+
+* **ai-link:** set out benches and stages and bring pieces in and out ([9fff5c1](https://github.com/Xelltis/udonarium_axe/commit/9fff5c14fe485f717e8fe9105711d522a1d1d52a))
+* **character:** bring pieces into the scene and send them back to a bench ([a5cbabe](https://github.com/Xelltis/udonarium_axe/commit/a5cbabeda69e96040b80e3b21ab6240b06bd981b))
+* **chat:** say who comes into the scene and who leaves it ([38d3b26](https://github.com/Xelltis/udonarium_axe/commit/38d3b26648e627e42d0ee2b1b09dd201c5772913))
+* **chat:** shape speech bubbles after the way a line is said ([285bfd6](https://github.com/Xelltis/udonarium_axe/commit/285bfd680d2632b16e971e35e36217d4ba54aa3a))
+* **feature-guide:** tell of benches and balloon shapes in guide and manual ([09b9f2a](https://github.com/Xelltis/udonarium_axe/commit/09b9f2abedf85a759ec784e8bfaab3f14863b1d2))
+* **scene:** hold the characters of a scene and the places they wait in ([0ee8df0](https://github.com/Xelltis/udonarium_axe/commit/0ee8df06f0ac6ee64f2a71b4e8320de27869c790))
+* **scene:** leave out of the round whoever waits on a bench ([f3be870](https://github.com/Xelltis/udonarium_axe/commit/f3be870e6c403bcfd8621fea055e3a343ad34911))
+* **scene:** put the characters of a scene on with its look ([4f2de07](https://github.com/Xelltis/udonarium_axe/commit/4f2de076fb81ae6af83211c9c988d90028abc1e1))
+* **scene:** set out the characters of a scene on a map ([6c11704](https://github.com/Xelltis/udonarium_axe/commit/6c11704768fa82d7aa02e54fcfaede8c19d70cbc))
+* **white-board:** keep the characters waiting on a bench side by side ([928f2ff](https://github.com/Xelltis/udonarium_axe/commit/928f2ffabdbf7cc95155ef04e20fdc80fcea08f9))
+* **white-board:** set out a bench or a stage for characters from the create menu ([479f322](https://github.com/Xelltis/udonarium_axe/commit/479f322c0e489f8b94337c75b0f3a8b04ebd28b1))
+
+### 🐛 Bug Fixes
+
+* **chat:** lay the staging popover out from top to bottom ([e8b81a2](https://github.com/Xelltis/udonarium_axe/commit/e8b81a20626e1a058afce9d3d7eac0c4e7aa9e8d))
+* **scene:** draw places for characters as see-through frames ([a00b1d2](https://github.com/Xelltis/udonarium_axe/commit/a00b1d2036a8596b5797c7e698cd6eab457fbda6))
+* **scene:** open the settings of a scene at who is in it ([625eb82](https://github.com/Xelltis/udonarium_axe/commit/625eb820c38145ca1c9b2d948632abe25c1bfe05))
+* **tabletop:** set out at once what the table finds the place of ([b382cbc](https://github.com/Xelltis/udonarium_axe/commit/b382cbc34199a7b198978ecd4608ad7c505566ed))
+* **white-board:** keep what stands on a board standing on it through a save ([e6bcc24](https://github.com/Xelltis/udonarium_axe/commit/e6bcc2494b74f7691bbcc10e199710d2cebfcf9a))
+
+### ⚡ Performance
+
+* **app:** fetch what few tables want once it is wanted ([e78f5c1](https://github.com/Xelltis/udonarium_axe/commit/e78f5c1298129009650cf0ef006853ebc61d24e8))
+
+### 📝 Documentation
+
+* describe benches, the cast of a scene and the shapes of balloons ([edbe0d2](https://github.com/Xelltis/udonarium_axe/commit/edbe0d284a127810042c2fe6a790e8e44dae2a95))
+* **release:** add the notes for v1.90.0 ([181e8e4](https://github.com/Xelltis/udonarium_axe/commit/181e8e447cb1aa333b2a84abdf5c21cbe88eab4a))
+
+### ✅ Tests
+
+* **e2e:** look for a line edited to a thought by the name the shape goes by now ([6f1452d](https://github.com/Xelltis/udonarium_axe/commit/6f1452d229b62afb1d3732384b4b2861864103db))
+* **e2e:** send a piece to the bench and have a scene bring it back ([1405f30](https://github.com/Xelltis/udonarium_axe/commit/1405f3079fe6d146ef2c5cf051d3186e2865837d))
+* **e2e:** take the pointer off the table before its menu is opened ([b17bcea](https://github.com/Xelltis/udonarium_axe/commit/b17bcea8022fa6ec0c6db2c2c481dfd57bb736e2))
+* **visual:** wait for a line of the novel overlay to be typed whole ([33c6f74](https://github.com/Xelltis/udonarium_axe/commit/33c6f748a0e1569034f25949558915777d5b3bc8))
+
 ## [1.89.1](https://github.com/Xelltis/udonarium_axe/compare/v1.89.0...v1.89.1) (2026-12-16)
 
 ### 🐛 Bug Fixes
