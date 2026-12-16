@@ -18,7 +18,13 @@ import { TableSurfaceService } from '@axe/application/tabletop/table-surface.ser
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { pageOfTablePoint, tableEyeMatrix, TableRay, tableRayOfPage } from '@axe/domain/tabletop/camera/table-camera';
+import {
+  pageOfTablePoint,
+  tableEyeMatrix,
+  TablePoint,
+  TableRay,
+  tableRayOfPage,
+} from '@axe/domain/tabletop/camera/table-camera';
 import { castPlaceOf } from '@axe/domain/tabletop/cast-place/cast-place';
 import { FloorPicture, FloorPictureBox, floorPictureBoxOf } from '@axe/domain/tabletop/floor-picture';
 import { groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
@@ -41,6 +47,7 @@ import {
   withinOutline,
 } from '@axe/domain/tabletop/pick/pick-geometry';
 import { pickAll, pickFirst, PickHit, PickTarget } from '@axe/domain/tabletop/pick/pick-index';
+import { reachOfTargets } from '@axe/domain/tabletop/pick/pick-reach';
 import { beamPickTarget, TERRAIN_PICK_LAYER, terrainPickTarget } from '@axe/domain/tabletop/pick/terrain-pick';
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
 import { boardSurfaceOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
@@ -265,6 +272,31 @@ export class TablePickService {
       (point.y - ray.origin.y) * ray.direction.y +
       (point.z - ray.origin.z) * ray.direction.z;
     return hit.t < along - HIDDEN_SLACK_PX;
+  }
+
+  /**
+   * Of points of the board's space, whether a block this seat is shown stands wholly between each and the
+   * eye as it sees now: one in front of the point, and not one the point is in, as a lamp's light is in the
+   * lamp. Told again as walls are drawn low or stood up again; what asks follows the camera and the blocks
+   * itself. None is hidden before the table has a camera.
+   */
+  hiddenByBlocks(points: readonly TablePoint[]): boolean[] {
+    const scene = this.camera.sceneMatrix();
+    this.injector.get(JoinedWallsService).lowered();
+    if (!scene || points.length < 1) return points.map(() => false);
+    const blocks = reachOfTargets(this.targets().filter((target) => this.isShownTarget(target)));
+    return points.map((point) => {
+      const page = pageOfTablePoint(scene, point.x, point.y, point.z);
+      const sight = this.rayAt(page.x, page.y);
+      if (!sight) return false;
+      const { x, y, z } = sight.direction;
+      const outward = { origin: point, direction: { x: -x, y: -y, z: -z }, from: HIDDEN_SLACK_PX };
+      const hit = pickFirst(blocks.along(outward), outward);
+      if (!hit || sight.from === undefined) return hit !== null;
+      const { origin } = sight;
+      const along = (point.x - origin.x) * x + (point.y - origin.y) * y + (point.z - origin.z) * z;
+      return hit.t < along - sight.from;
+    });
   }
 
   /**
