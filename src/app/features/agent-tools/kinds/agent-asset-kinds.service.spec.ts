@@ -508,7 +508,7 @@ describe('AgentAssetKinds', () => {
       expect(act('character', id, 'leave_scene')).toEqual({ in_scene: false, square: null });
       expect(goblin.location.bench).toBe(bench.identifier);
       expect(get('character', id)).toMatchObject({ in_scene: false, location: 'table' });
-      expect(() => act('character', id, 'leave_scene')).toThrow(/not in the scene/);
+      expect(() => act('character', id, 'leave_scene')).toThrow(/waits on a bench already/);
 
       expect(act('character', id, 'enter_scene')).toMatchObject({ in_scene: true, square: expect.anything() });
       expect(goblin.location.bench).toBeUndefined();

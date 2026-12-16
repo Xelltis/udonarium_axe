@@ -1288,10 +1288,11 @@ export class AgentAssetKinds {
       refused('The table in view has no bench or stage set out for characters: make a white-board as one first.');
     }
     if (!piece.isSetOut) refused('It is not on the table: set its location to table first.');
-    const offered = this.castPlaces.moveOf(piece);
-    if (offered !== way) {
+    if (!this.castPlaces.movesOf(piece).includes(way)) {
       if (way === 'enter') refused('It is in the scene already.');
-      refused(offered === 'enter' ? 'It is not in the scene.' : 'No bench on the table in view takes it.');
+      refused(
+        this.castPlaces.benchOf(piece) ? 'It waits on a bench already.' : 'No bench on the table in view takes it.'
+      );
     }
     if (this.castEntrance[way]([piece]).length < 1) refused('There is no room for it there.');
     return { in_scene: way === 'enter', square: piece.location.name === 'table' ? this.views.squareOf(piece) : null };

@@ -40,6 +40,16 @@ describe('CastPlaceMakingService', () => {
     expect(bench.location.y).toBeGreaterThanOrEqual(15 * table.gridSize);
   });
 
+  it('lets the map show through the face of a place, which can still be made solid', () => {
+    const places = [making.makeBench()!, making.makeStage({ x: 0, y: 0 })!];
+
+    for (const place of places) {
+      expect(place.opacity).toBeCloseTo(0.16);
+      place.opacity = 1;
+      expect(place.opacity).toBe(1);
+    }
+  });
+
   it('sets a second bench out clear of the first', () => {
     const first = making.makeBench()!;
     const second = making.makeBench()!;

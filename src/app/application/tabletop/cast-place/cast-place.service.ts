@@ -61,14 +61,15 @@ export class CastPlaceService implements CastMover {
   }
 
   /**
-   * The way this seat may take a piece out on the table: into the scene where it is not in it, and back to
-   * a bench where it is and one takes it. Null where it may not move the piece, or there is no place for
-   * characters on the table.
+   * The ways this seat may take a piece out on the table: into the scene where it is not in it, and back to
+   * a bench where it waits on none and one takes it. One on the floor beside a stage may go either way. None
+   * where this seat may not move the piece, or there is no place for characters on the table.
    */
-  moveOf(piece: GameCharacter): CastMove | null {
-    if (!piece.isSetOut || !this.keepsCast() || !this.permission.canHandle(piece)) return null;
-    if (!this.isInScene(piece)) return 'enter';
-    return this.benchFor(piece) ? 'leave' : null;
+  movesOf(piece: GameCharacter): CastMove[] {
+    if (!piece.isSetOut || !this.keepsCast() || !this.permission.canHandle(piece)) return [];
+    const moves: CastMove[] = this.isInScene(piece) ? [] : ['enter'];
+    if (benchIdOf(piece) === '' && this.benchFor(piece)) moves.push('leave');
+    return moves;
   }
 
   /** Takes pieces into the scene or back to a bench, as `CastEntranceService` does. */

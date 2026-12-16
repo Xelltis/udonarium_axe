@@ -17,7 +17,7 @@
         color() +
         ' 1px, transparent 1px)'
       "
-      [style.background-size.px]="rulePx()"
+      [style.background-size]="ruleSize()"
     ></div>
     <div
       class="pointer-events-none absolute inset-0 rounded-md border-2 border-solid backface-visible"
@@ -79,7 +79,7 @@
     <div
       class="pointer-events-auto"
       [attr.data-surface]="id"
-      [appTooltip]="whiteBoard()"
+      [appTooltip]="detailed()"
       [style.width.px]="widthPx()"
       [style.height.px]="heightPx()"
       [appHudPlace]="{ owner: id, part: 'face', place: 'face' }"
@@ -90,7 +90,7 @@
       @if (castPlace()) {
         <span
           #tag
-          class="pointer-events-none absolute top-0 left-0 block max-w-[320px] truncate rounded-t-[5px] px-2 py-0.5 text-[14px]/5 font-bold whitespace-nowrap text-[#14202c] opacity-0"
+          class="pointer-events-none absolute top-0 left-0 block max-w-[320px] truncate rounded-l-md px-2.5 py-1 text-[20px]/6 font-bold whitespace-nowrap text-[#14202c] opacity-0"
           data-testid="cast-place-tag"
           [style.background-color]="color()"
           >{{ tagText() }}</span

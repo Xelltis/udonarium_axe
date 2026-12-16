@@ -18,7 +18,7 @@ import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 /** The colours a place for characters is drawn in, its line and its tag alike, until another is chosen. */
 const PLACE_COLOURS = { bench: '#8fb0cf', stage: '#f2a93b' } as const;
 
-/** How much the face of a place for characters shows, which lets the map under it be read. */
+/** How opaque the face of a place for characters is out of 1, which lets the map under it be read. */
 const PLACE_OPACITY = 0.16;
 
 /**
@@ -62,7 +62,8 @@ export class CastPlaceMakingService {
     place: 'bench' | 'stage',
     rect: { x: number; y: number; width: number; height: number }
   ): WhiteBoard {
-    const board = WhiteBoard.create(this.t(`feature.castPlace.${place}`), rect.width, rect.height, PLACE_OPACITY);
+    const board = WhiteBoard.create(this.t(`feature.castPlace.${place}`), rect.width, rect.height, 1);
+    board.opacity = PLACE_OPACITY;
     board.place = place;
     board.color = PLACE_COLOURS[place];
     board.isDropShadow = false;

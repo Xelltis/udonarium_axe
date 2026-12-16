@@ -107,13 +107,13 @@ describe('the sprite a white board is drawn with', () => {
     expect(whiteBoardSprites({ id: 'board', frame: frameOf(0), picture: null, ...LOOK })).toEqual([]);
   });
 
-  it('lays the tag of a place for characters just clear of its top edge, over its corner', () => {
+  it('lays the tag of a place for characters just clear of its left edge, level with the top of it', () => {
     const tag = { url: 'blob:tag', widthPx: 60, heightPx: 20 };
     const sprites = whiteBoardSprites({ id: 'board', frame: frameOf(0), picture: PICTURE, ...LOOK, tag });
     const laid = sprites.find((sprite) => sprite.id === boardTagPictureOf('board'));
 
     expect(laid).toMatchObject({ owner: 'board', kind: 'white-board', widthPx: 60, heightPx: 20 });
-    expect(laid?.centre).toEqual({ x: 138, y: 190, z: LYING_LIFT_PX });
+    expect(laid?.centre).toEqual({ x: 70, y: 210, z: LYING_LIFT_PX });
     expect(laid?.look).toEqual({ kind: 'picture', url: 'blob:tag' });
     expect(laid?.order).toBe(LYING_LIFT_PX);
   });

@@ -23,9 +23,6 @@ export interface WhiteBoardLayout {
   readonly tag?: PagePicture | null;
 }
 
-/** How far in from the corner of a board the tag that names it stands, in pixels. */
-const TAG_INSET_PX = 8;
-
 /** What the picture of the tag of a board is handed over under, apart from the picture of its face. */
 export function boardTagPictureOf(identifier: string): string {
   return `${identifier}#tag`;
@@ -38,8 +35,8 @@ export function boardTagPictureOf(identifier: string): string {
  * board whose face is clear has no back to draw, and one not pictured yet is not drawn at all, so it
  * never shows from behind before it does from in front. A board lying flat is drawn in the order of
  * things lying on the table; one raised off it stands in front of and behind what it does. A tag is laid
- * in the same plane just clear of the top edge, where nothing standing on the board covers it, and is the
- * board's own to take hold of, however full the board is.
+ * in the same plane just clear of the top of its left edge, where nothing standing on the board rises in
+ * front of it, and is the board's own to take hold of, however full the board is.
  */
 export function whiteBoardSprites(board: WhiteBoardLayout): TableWorldSprite[] {
   const picture = board.picture;
@@ -83,7 +80,7 @@ export function whiteBoardSprites(board: WhiteBoardLayout): TableWorldSprite[] {
 function tagOf(board: WhiteBoardLayout, side: Omit<TableWorldSprite, 'id' | 'facing' | 'look'>): TableWorldSprite[] {
   const tag = board.tag;
   if (!tag || !(tag.widthPx > 0) || !(tag.heightPx > 0)) return [];
-  const centre = pointOnFace(board.frame, TAG_INSET_PX + tag.widthPx / 2, -tag.heightPx / 2);
+  const centre = pointOnFace(board.frame, -tag.widthPx / 2, tag.heightPx / 2);
   return [
     {
       ...side,

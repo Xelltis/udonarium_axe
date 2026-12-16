@@ -101,15 +101,34 @@ describe('CastEntranceService', () => {
     expect(room.cellOf(hero)).toEqual([4, 4]);
   });
 
+  it('lets a piece on the floor beside a stage go either way, onto the stage or back to the bench', () => {
+    const bench = room.place('bench', 0, 21, 6);
+    room.place('stage', 10, 10, 6, 3);
+    const [aside, playing, waiting] = [
+      room.piece('aside', 2, 2),
+      room.piece('playing', 11, 11),
+      room.piece('waiting', 0, 21, 1, bench),
+    ];
+
+    expect([aside, playing, waiting].map((piece) => castPlaces.movesOf(piece))).toEqual([
+      ['enter', 'leave'],
+      ['leave'],
+      ['enter'],
+    ]);
+
+    expect(entrance.leave([aside])).toEqual([aside]);
+    expect(aside.location.bench).toBe(bench.identifier);
+  });
+
   it('moves no piece this seat may not', () => {
     const bench = room.place('bench', 0, 21, 6);
     const [mine, theirs] = [room.piece('mine', 0, 21, 1, bench), room.piece('theirs', 1, 21, 1, bench)];
     vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockImplementation((object) => object !== theirs);
     room.seat(PeerRole.Player);
 
-    expect([mine, theirs].map((piece) => castPlaces.moveOf(piece))).toEqual(['enter', null]);
+    expect([mine, theirs].map((piece) => castPlaces.movesOf(piece))).toEqual([['enter'], []]);
     expect(entrance.enter([mine, theirs])).toEqual([mine]);
-    expect(castPlaces.moveOf(mine)).toBe('leave');
+    expect(castPlaces.movesOf(mine)).toEqual(['leave']);
     expect(theirs.location.bench).toBe(bench.identifier);
   });
 });

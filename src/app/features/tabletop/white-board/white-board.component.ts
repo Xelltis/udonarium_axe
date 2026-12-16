@@ -198,11 +198,18 @@ export class WhiteBoardComponent {
     const board = this.version();
     return isMastersBench(board) ? this.translateFn('feature.castPlace.mastersOnly', { name: board.name }) : board.name;
   });
-  /** One cell of the place, which its face is ruled in. */
-  protected readonly rulePx = computed(() => {
+  /** One cell of the place, across and down, which its face is ruled in. */
+  protected readonly ruleSize = computed(() => {
     this.version();
-    return this.gridSize;
+    return `${this.gridSize}px ${this.gridSize}px`;
   });
+  /**
+   * The board the detail at the pointer tells of, or null for a place for characters with nothing drawn
+   * on it, whose face enlarged would be a plain colour.
+   */
+  protected readonly detailed = computed(() =>
+    this.castPlace() !== null && this.imageUrl().length < 1 ? null : this.version()
+  );
 
   /**
    * The drawings on the board that move, which the flat picture it wears cannot show.
