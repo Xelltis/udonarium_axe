@@ -33,6 +33,7 @@ import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePartPickService } from '@axe/application/tabletop/piece-part-pick.service';
@@ -160,6 +161,7 @@ export class GameCharacterComponent {
   private readonly names = inject(PieceNameService);
   private readonly moveRangeService = inject(MoveRangeService);
   private readonly triggerFire = inject(TriggerFireService);
+  private readonly moveWarden = inject(MoveWardenService);
   private readonly movePlan = inject(MovePlannerService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly effectAutoPlay = inject(EffectAutoPlayService);
@@ -983,6 +985,7 @@ export class GameCharacterComponent {
     zones: this.engagementZones,
     moveRange: this.moveRangeService,
     triggers: this.triggerFire,
+    warden: this.moveWarden,
     links: this.links,
     castPlaces: this.castPlaces,
     multiMovable: this.multiMovable,

@@ -9093,8 +9093,12 @@
         "foes": "敵"
       },
       "said": {
-        "entered": "{{zone}}の地下{{floor}}階に降りました"
-      }
+        "entered": "{{zone}}の地下{{floor}}階に降りました",
+        "fight": "戦闘開始",
+        "joined": "敵が加わりました",
+        "initiative": "{{name}} {{total}}（{{roll}}）"
+      },
+      "noWay": "そこへは歩いて行けません"
     }
   },
   "app": {

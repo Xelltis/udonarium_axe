@@ -1,0 +1,189 @@
+import { TestBed } from '@angular/core/testing';
+import { AdventureBeginService, heroesOf } from '@axe/application/adventure/adventure-begin.service';
+import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureDeskService, LOOK_MS } from '@axe/application/adventure/adventure-desk.service';
+import { AdventureFightService, FIGHT_TOLD_MS } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { VisionService } from '@axe/application/tabletop/vision.service';
+import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { DEFAULT_RUN_OPTIONS, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
+import type { GameCharacter } from '@axe/domain/character/game-character';
+import { Party } from '@axe/domain/party/party';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { markProtocols } from '@axe/domain/peer/protocol-marks';
+import { reachOf } from '@axe/domain/rules5e/battle-ground';
+import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { A_WISH, ADVENTURE_PROVIDERS, foesIn, heroesIn } from '@axe/testing/adventure-room';
+
+describe('AdventureDeskService', () => {
+  let begins: AdventureBeginService;
+  let seat: AdventureSeatService;
+  let store: ObjectStore;
+  const said: string[] = [];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: ADVENTURE_PROVIDERS });
+    PeerCursor.createMyCursor();
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    markProtocols(PeerCursor.myCursor);
+    store = TestBed.inject(ObjectStore);
+    const home = new GameTable();
+    home.initialize();
+    TableSelecter.instance.viewTableIdentifier = home.identifier;
+    begins = TestBed.inject(AdventureBeginService);
+    seat = TestBed.inject(AdventureSeatService);
+    TestBed.inject(AdventureFightService).draw = () => 0.5;
+    said.length = 0;
+    vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockImplementation((kind, text) => {
+      if (kind === 'adventure') said.push(decodeI18nMessage(text, TestBed.inject(TRANSLATE_FN)));
+      return null;
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    PeerCursor.myCursor = null!;
+    for (const object of store.getObjects()) store.remove(object);
+    store.clearDeleteHistory();
+  });
+
+  async function went(over: Partial<typeof A_WISH> = {}): Promise<DungeonRun> {
+    const run = await begins.begin({ ...A_WISH, ...over });
+    vi.useFakeTimers();
+    TableSelecter.instance.viewTableIdentifier = run.tableIdentifier;
+    TestBed.inject(AdventureDeskService);
+    await settled();
+    return run;
+  }
+
+  async function settled(ms = LOOK_MS * 3): Promise<void> {
+    for (let turn = 0; turn < 3; turn++) {
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(ms / 3);
+    }
+  }
+
+  /** Stands a hero on a free cell two steps from a foe. */
+  function bring(hero: GameCharacter, run: DungeonRun, foe: GameCharacter): void {
+    const board = TestBed.inject(AdventureBoardService).read(run)!;
+    const { grid, battle, cast } = board;
+    const from = Math.round(foe.location.y / 50) * grid.cols + Math.round(foe.location.x / 50);
+    const { feet } = reachOf(battle.ground, { at: from, span: 1 }, 10);
+    const taken = new Set(cast.map(({ fighter }) => fighter.at));
+    const cell = feet.findIndex((one, at) => one === 10 && !taken.has(at));
+    hero.location = { ...hero.location, x: (cell % grid.cols) * 50, y: Math.floor(cell / grid.cols) * 50 };
+  }
+
+  it('runs an adventure on one seat, and says so on it', async () => {
+    const run = await went();
+    expect(seat.runs()).toBe(true);
+    expect(run.claim).toMatch(/^1:/);
+    expect(run.fight).toBe('');
+  });
+
+  it('begins a fight as somebody is made out, everybody in it rolling at once, and only once', async () => {
+    const run = await went();
+    const [hero] = heroesIn(run);
+    const [band] = foesIn(run);
+    said.length = 0;
+
+    bring(hero, run, band[0]);
+    await settled();
+
+    const fight = readRunFight(run.fight)!;
+    const roused = readRunBands(run.bands).filter((one) => one.roused);
+    expect(roused.map(({ id }) => id)).toContain('0');
+    expect(fight.bands).toEqual(expect.arrayContaining(roused.map(({ id }) => id)));
+    const inIt = [...heroesIn(run), ...roused.flatMap(({ id }) => foesIn(run)[Number(id)])];
+    expect(fight.order).toHaveLength(inIt.length);
+    expect(inIt.every((piece) => !piece.hideInventory)).toBe(true);
+    expect(rulesFieldOf(hero, 'initiative')!.value).toBe(12);
+    expect(said).toHaveLength(1);
+    expect(said[0].split('\n')).toHaveLength(inIt.length + 1);
+    expect(said[0]).toContain('戦士 12（11+1）');
+
+    await settled();
+    expect(said).toHaveLength(1);
+  });
+
+  it('gives the first turn once the room has been told, to whoever rolled highest', async () => {
+    const run = await went();
+    const turns = TestBed.inject(TurnOrderService);
+    bring(heroesIn(run)[0], run, foesIn(run)[0][0]);
+    await settled();
+    expect(turns.round).toBe(0);
+
+    await settled(FIGHT_TOLD_MS + 200);
+
+    expect(turns.round).toBe(1);
+    expect(turns.currentIdentifier).toBe(turns.orderedCharacters()[0].identifier);
+    expect(turns.orderedCharacters().map(({ sceneKey }) => sceneKey)).toHaveLength(
+      readRunFight(run.fight)!.order.length
+    );
+  });
+
+  it('begins nothing while it is paused, nor for a piece somebody is still carrying', async () => {
+    const run = await went();
+    const [hero] = heroesIn(run);
+    run.paused = '1';
+    bring(hero, run, foesIn(run)[0][0]);
+    await settled();
+    expect(run.fight).toBe('');
+
+    PeerCursor.myCursor.carrying = hero.sceneKey;
+    run.paused = '';
+    await settled();
+    expect(run.fight).toBe('');
+
+    PeerCursor.myCursor.carrying = '';
+    await settled();
+    expect(run.fight).not.toBe('');
+  });
+
+  it('does nothing on a seat that does not run it', async () => {
+    const run = await went();
+    run.claim = '';
+    PeerCursor.myCursor.role = PeerRole.Guest;
+    await settled();
+    expect(seat.runs()).toBe(false);
+    bring(heroesIn(run)[0], run, foesIn(run)[0][0]);
+    await settled();
+    expect(run.fight).toBe('');
+  });
+
+  it('has a game master who goes along see as the party does, and one who leads see everything', async () => {
+    const vision = TestBed.inject(VisionService);
+    const run = await went();
+    expect(vision.viewer()).toMatchObject({ isGameMaster: false, partyIds: [heroesOf(run)] });
+
+    run.options = JSON.stringify({ ...DEFAULT_RUN_OPTIONS, masterExplores: false });
+    await settled();
+    expect(vision.viewer().isGameMaster).toBe(true);
+
+    run.options = JSON.stringify(DEFAULT_RUN_OPTIONS);
+    await settled();
+    begins.end(run);
+    await settled();
+    expect(vision.viewer().isGameMaster).toBe(true);
+  });
+
+  it('has a player who comes later see what the party sees', async () => {
+    const run = await went();
+    const late = new PeerCursor('late');
+    late.role = PeerRole.Player;
+    late.userId = 'late-user';
+    late.initialize();
+    vi.spyOn(PeerCursor, 'linkedCursors').mockReturnValue([PeerCursor.myCursor, late]);
+    late.name = '遅れて来た人';
+    await settled();
+    expect((store.get(heroesOf(run)) as Party).players.split(' ')).toContain('late-user');
+  });
+});

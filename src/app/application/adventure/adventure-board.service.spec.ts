@@ -1,0 +1,82 @@
+import { TestBed } from '@angular/core/testing';
+import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { GROUND, groundIs } from '@axe/domain/rules5e/battle-ground';
+import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+
+describe('AdventureBoardService', () => {
+  let boards: AdventureBoardService;
+  let store: ObjectStore;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: ADVENTURE_PROVIDERS });
+    store = TestBed.inject(ObjectStore);
+    PeerCursor.createMyCursor();
+    PeerCursor.myCursor.role = PeerRole.Player;
+    boards = TestBed.inject(AdventureBoardService);
+  });
+
+  afterEach(() => {
+    PeerCursor.myCursor = null!;
+    for (const object of store.getObjects()) store.remove(object);
+    store.clearDeleteHistory();
+  });
+
+  /** A floor in the dark, with a light that reaches some three cells about the piece given. */
+  async function inTheDark(rows: string[], bearer: string): Promise<LittleFloor> {
+    const floor = littleFloor(rows);
+    floor.table.darknessEnabled = true;
+    floor.table.globalIllumination = 0;
+    const piece = floor.piece(bearer);
+    piece.lightBrightRadius = 1;
+    piece.lightDimRadius = 3;
+    piece.lightEnabled = true;
+    await boards.prepare(floor.run);
+    return floor;
+  }
+
+  const darkAt = (floor: LittleFloor, cell: number) =>
+    groundIs(boards.read(floor.run)!.battle.ground, cell, GROUND.dark);
+
+  it('answers nothing until the rules are read, nor once the floor is gone', async () => {
+    const floor = littleFloor(['a..']);
+    expect(boards.read(floor.run)).toBeNull();
+    await boards.prepare(floor.run);
+    expect(boards.read(floor.run)?.cast).toHaveLength(1);
+    floor.table.destroy();
+    expect(boards.read(floor.run)).toBeNull();
+  });
+
+  it('finds dark what no light reaches, where somebody stands, while the table is in view', async () => {
+    const floor = await inTheDark(['a.b......c'], 'a');
+    expect([darkAt(floor, 0), darkAt(floor, 2), darkAt(floor, 9)]).toEqual([false, false, true]);
+
+    const other = new GameTable();
+    other.initialize();
+    TableSelecter.instance.viewTableIdentifier = other.identifier;
+    expect(darkAt(floor, 9)).toBe(false);
+  });
+
+  it('lets one of the party by in the dark who carries no light, and not one who does', async () => {
+    const floor = await inTheDark(['a.b.......', '..#######.', '..#B......'], 'b');
+    floor.run.bands = floor.run.bands.replace('goblin', 'bandit');
+    const lookout = TestBed.inject(AdventureLookoutService);
+    const carried = (letter: string) => {
+      const piece = floor.piece(letter);
+      lookout.lifted(piece);
+      piece.location = { ...piece.location, x: 9 * 50, y: 2 * 50 };
+      lookout.setDown([piece]);
+      lookout.released();
+      return floor.standing(piece);
+    };
+    floor.piece('B').rulesKey = '5.2.1/bandit';
+    expect(carried('a')).toEqual([9, 2]);
+    floor.piece('a').location = { ...floor.piece('a').location, x: 0, y: 0 };
+    expect(carried('b')).toEqual([9, 1]);
+  });
+});

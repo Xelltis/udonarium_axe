@@ -16,6 +16,7 @@ import {
   unstoppableBandOf,
 } from '@axe/application/tabletop/move-plan-common';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
@@ -66,6 +67,10 @@ interface NowhereTry {
 }
 
 /** Whether a square was already found to have nowhere for the piece, for the same leg. */
+function centresOf(grid: CellGrid, way: readonly number[]): CellPoint[] {
+  return way.map((cell) => cellCenterOf(grid, cell));
+}
+
 function sameTry(held: NowhereTry | null, tried: NowhereTry): boolean {
   return (
     !!held &&
@@ -147,6 +152,7 @@ export class MovePlanService {
   private readonly zones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
   private readonly interrupts = inject(MoveInterruptService);
+  private readonly warden = inject(MoveWardenService);
   private readonly ride = inject(RideService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly rolePermission = inject(RolePermissionService);
@@ -668,7 +674,10 @@ export class MovePlanService {
     }
   }
 
-  /** Walks the piece as {@link run} has it, and settles what the walk did once it has come to rest. */
+  /**
+   * Walks the piece as {@link run} has it, and settles what the walk did once it has come to rest; or has
+   * whoever has a say of their own in how it gets about, as an adventure has, walk it their way.
+   */
   private async walk(
     plan: MovePlan,
     character: GameCharacter,
@@ -679,9 +688,19 @@ export class MovePlanService {
   ): Promise<boolean> {
     const inPlace = way.length < 2;
     this.walking = true;
+    const walked = inPlace ? null : this.warden.current?.walk(character, centresOf(plan.grid, way));
+    if (walked) {
+      try {
+        await walked;
+      } finally {
+        this.walking = false;
+      }
+      this.close();
+      return true;
+    }
     let stopped: { outcome: InterruptOutcome; point: CellPoint } | null = null;
     try {
-      const points = way.map((cell) => cellCenterOf(plan.grid, cell));
+      const points = centresOf(plan.grid, way);
       if (!inPlace) this.ride.recordMove(character, points);
       const outcome = await this.interrupts.negotiate(character, points, plan.kind);
       const end = outcome ? indexAtLength(points, outcome.along) : way.length - 1;

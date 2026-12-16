@@ -9093,8 +9093,12 @@
         "foes": "Foes"
       },
       "said": {
-        "entered": "You go down into {{zone}}, floor {{floor}}"
-      }
+        "entered": "You go down into {{zone}}, floor {{floor}}",
+        "fight": "A fight begins",
+        "joined": "More foes join the fight",
+        "initiative": "{{name}} {{total}} ({{roll}})"
+      },
+      "noWay": "There is no way there on foot"
     }
   },
   "app": {

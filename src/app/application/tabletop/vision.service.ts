@@ -231,6 +231,11 @@ export class VisionService {
   private readonly pictureUrlOf: PictureUrlOf = (character) => untracked(() => this.shownPictures.urlOf(character));
 
   readonly previewAsUserId = signal<string | null>(null);
+  /**
+   * The party a game master's seat goes about with and sees no more than, by its identifier, as on an
+   * adventure the master goes on too; null while the master sees the whole table.
+   */
+  readonly exploresWith = signal<string | null>(null);
   private readonly geometryEpoch = signal(0);
   private readonly standingEpoch = signal(0);
 
@@ -329,6 +334,8 @@ export class VisionService {
       const my = PeerCursor.myCursor;
       if (my?.isGuest) return guestSeatOf(my.userId, this.playerVisionOwnerIds());
       const userId = my?.userId ?? '';
+      const party = this.exploresWith();
+      if (my?.isGameMaster && party !== null) return { userId, isGameMaster: false, partyIds: [party] };
       return { userId, isGameMaster: my?.isGameMaster ?? false, partyIds: this.partyIdsOf(userId) };
     },
     { equal: sameViewer }

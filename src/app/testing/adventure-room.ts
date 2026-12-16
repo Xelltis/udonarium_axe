@@ -1,0 +1,148 @@
+import { TestBed } from '@angular/core/testing';
+import type { RunWish } from '@axe/application/adventure/adventure-begin.service';
+import { makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
+import { RulesLibraryService, type RulesShelf } from '@axe/application/adventure/rules-library.service';
+import { RulesWords } from '@axe/application/adventure/rules-words';
+import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import type { RulesKey } from '@axe/domain/adventure/rules-key';
+import { DEFAULT_RUN_OPTIONS, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { adventurerOf } from '@axe/domain/rules5e/adventurers';
+import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
+import { piecesByKey } from '@axe/domain/scene/scene-cast';
+import { markForScenes } from '@axe/domain/scene/scene-cast';
+import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
+import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { provideTranslocoTesting } from '@axe/testing/transloco-testing';
+
+/** An adventure of the usual four down the first floor, the same floor every time. */
+export const A_WISH: RunWish = {
+  zone: 'cathedral',
+  floor: 1,
+  seed: 4,
+  edition: '5.2.1',
+  grade: 'moderate',
+  options: DEFAULT_RUN_OPTIONS,
+  heroes: (['fighter', 'cleric', 'rogue', 'wizard'] as const).map((role) => ({ role, level: 1 })),
+};
+
+/** The rules of an edition as the app has them once it has read them. */
+export function shelfOf(edition: RulesEdition): RulesShelf {
+  const { monsters, monster, spellOf } = rulesShelf(edition);
+  return {
+    edition,
+    monsters,
+    creatureOf: (key) => ('monster' in key ? monster(key.monster) : adventurerOf(key.role, key.level, key.edition)),
+    spellOf,
+  };
+}
+
+/** What a room goes on an adventure with under test: the rules off the disk, and no pictures drawn. */
+export const ADVENTURE_PROVIDERS = [
+  ...TEST_PROVIDERS,
+  ...provideTranslocoTesting(),
+  { provide: SCENE_IMAGE_EXPORTER, useValue: () => Promise.reject(new Error('nothing to draw on')) },
+  { provide: BundledModelIntakeService, useValue: { identifiersOf: () => Promise.resolve(new Map()) } },
+  {
+    provide: RulesLibraryService,
+    useValue: {
+      shelf: (edition: RulesEdition) => Promise.resolve(shelfOf(edition)),
+      words: (edition: RulesEdition) =>
+        Promise.resolve(new RulesWords(TestBed.inject(TRANSLATE_FN), rulesNames(), shelfOf(edition).spellOf)),
+    },
+  },
+];
+
+/** The pieces of some marks, in the order of the marks. */
+export function piecesOf(marks: readonly string[]): GameCharacter[] {
+  const named = piecesByKey(ObjectStore.instance.getObjects<GameCharacter>(GameCharacter));
+  return marks.map((mark) => named.get(mark)!);
+}
+
+/** The party of an adventure. */
+export function heroesIn(run: DungeonRun): GameCharacter[] {
+  return piecesOf(readMarks(run.heroes));
+}
+
+/** The foes of an adventure, band by band. */
+export function foesIn(run: DungeonRun): GameCharacter[][] {
+  return readRunBands(run.bands).map(({ pieces }) => piecesOf(pieces));
+}
+
+/** A little floor of a few rows of text, for a test to say what stands where. */
+export interface LittleFloor {
+  run: DungeonRun;
+  table: GameTable;
+  /** The pieces by the letters they were set out as. */
+  piece: (letter: string) => GameCharacter;
+  doors: Terrain[];
+  /** The column and the row a piece stands on. */
+  standing: (piece: GameCharacter) => [number, number];
+}
+
+/**
+ * Lays out a floor from rows of text: `#` is a wall, `+` a shut door, a small letter one of the party,
+ * and a capital one a foe, each foe a band of its own, awake. The party are fighters of the first level
+ * and the foes of the kind given.
+ */
+export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): LittleFloor {
+  const table = new GameTable();
+  table.width = rows[0].length;
+  table.height = rows.length;
+  table.gridSize = 50;
+  table.initialize();
+  const doors: Terrain[] = [];
+  const pieces = new Map<string, GameCharacter>();
+  rows.forEach((row, down) =>
+    [...row].forEach((letter, across) => {
+      const at = { name: 'table', x: across * 50, y: down * 50 };
+      if (letter === '#' || letter === '+') {
+        const block = Terrain.create('壁', 1, 1, 2, '', '');
+        block.location = at;
+        table.appendChild(block);
+        if (letter === '+') {
+          block.setDoor(DoorStyle.SWING, false);
+          doors.push(block);
+        }
+      } else if (/[a-z]/i.test(letter)) {
+        const isFoe = letter === letter.toUpperCase();
+        const key: RulesKey = isFoe
+          ? { edition: '5.2.1', monster: foe }
+          : { edition: '5.2.1', role: 'fighter', level: 1 };
+        const t = TestBed.inject(TRANSLATE_FN);
+        const shelf = shelfOf('5.2.1');
+        const words = new RulesWords(t, rulesNames(), shelf.spellOf);
+        const piece = makeCreaturePiece(shelf.creatureOf(key)!, { key, name: letter, imageIdentifier: '', t, words });
+        piece.location = at;
+        pieces.set(letter, piece);
+      }
+    })
+  );
+  const marks = markForScenes([...pieces.values()], [...pieces.values()]);
+  const marked = [...pieces.keys()].map((letter, index) => ({ letter, mark: marks[index] }));
+  const run = new DungeonRun();
+  run.tableIdentifier = table.identifier;
+  run.edition = '5.2.1';
+  run.heroes = JSON.stringify(marked.filter(({ letter }) => letter === letter.toLowerCase()).map(({ mark }) => mark));
+  run.bands = JSON.stringify(
+    marked
+      .filter(({ letter }) => letter === letter.toUpperCase())
+      .map(({ letter, mark }) => ({ id: letter, room: 0, mood: 'guard', pieces: [mark] }))
+  );
+  run.initialize();
+  TableSelecter.instance.viewTableIdentifier = table.identifier;
+  return {
+    run,
+    table,
+    doors,
+    piece: (letter) => pieces.get(letter)!,
+    standing: ({ location }) => [location.x / 50, location.y / 50],
+  };
+}

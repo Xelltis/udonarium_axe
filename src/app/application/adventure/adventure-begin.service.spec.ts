@@ -1,36 +1,23 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  AdventureBeginService,
-  foesOf,
-  heroesOf,
-  type RunWish,
-} from '@axe/application/adventure/adventure-begin.service';
-import { RulesLibraryService, type RulesShelf } from '@axe/application/adventure/rules-library.service';
-import { RulesWords } from '@axe/application/adventure/rules-words';
-import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
+import { AdventureBeginService, foesOf, heroesOf } from '@axe/application/adventure/adventure-begin.service';
+import { RulesLibraryService } from '@axe/application/adventure/rules-library.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import { DEFAULT_RUN_OPTIONS, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
+import { readRunBands } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { adventurerOf } from '@axe/domain/rules5e/adventurers';
-import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
-import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
-import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { provideTranslocoTesting } from '@axe/testing/transloco-testing';
+import { A_WISH, ADVENTURE_PROVIDERS, foesIn, heroesIn } from '@axe/testing/adventure-room';
 
 describe('AdventureBeginService', () => {
   let begins: AdventureBeginService;
@@ -39,39 +26,8 @@ describe('AdventureBeginService', () => {
   const shown: string[] = [];
   let off: () => void;
 
-  const WISH: RunWish = {
-    zone: 'cathedral',
-    floor: 1,
-    seed: 4,
-    edition: '5.2.1',
-    grade: 'moderate',
-    options: DEFAULT_RUN_OPTIONS,
-    heroes: (['fighter', 'cleric', 'rogue', 'wizard'] as const).map((role) => ({ role, level: 1 })),
-  };
-
   beforeEach(() => {
-    const shelf: RulesShelf = {
-      edition: '5.2.1',
-      monsters: rulesShelf('5.2.1').monsters,
-      creatureOf: (key) =>
-        'monster' in key ? rulesShelf('5.2.1').monster(key.monster) : adventurerOf(key.role, key.level, key.edition),
-      spellOf: rulesShelf('5.2.1').spellOf,
-    };
-    TestBed.configureTestingModule({
-      providers: [
-        ...TEST_PROVIDERS,
-        ...provideTranslocoTesting(),
-        { provide: SCENE_IMAGE_EXPORTER, useValue: () => Promise.reject(new Error('nothing to draw on')) },
-        { provide: BundledModelIntakeService, useValue: { identifiersOf: () => Promise.resolve(new Map()) } },
-        {
-          provide: RulesLibraryService,
-          useValue: {
-            shelf: () => Promise.resolve(shelf),
-            words: () => Promise.resolve(new RulesWords(TestBed.inject(TRANSLATE_FN), rulesNames(), shelf.spellOf)),
-          },
-        },
-      ],
-    });
+    TestBed.configureTestingModule({ providers: ADVENTURE_PROVIDERS });
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.GameMaster;
     store = TestBed.inject(ObjectStore);
@@ -91,19 +47,14 @@ describe('AdventureBeginService', () => {
     store.clearDeleteHistory();
   });
 
-  function pieces(marks: readonly string[]): GameCharacter[] {
-    const named = piecesByKey(store.getObjects<GameCharacter>(GameCharacter));
-    return marks.map((mark) => named.get(mark)!);
-  }
-
   it('builds the floor, stands the party at its way in and its foes out of sight, and shows it to everybody', async () => {
-    const run = await begins.begin(WISH);
+    const run = await begins.begin(A_WISH);
 
     expect(DungeonRun.current()).toBe(run);
     expect([run.table?.name, run.home, run.table?.fogEnabled]).toEqual(['大聖堂 地下1階', home, true]);
     expect(shown).toEqual([run.tableIdentifier]);
 
-    const heroes = pieces(readMarks(run.heroes));
+    const heroes = heroesIn(run);
     expect(heroes.map(({ name }) => name)).toEqual(['戦士', '僧侶', '盗賊', '魔術師']);
     expect(new Set(heroes.map(({ location }) => `${location.name} ${location.x} ${location.y}`)).size).toBe(4);
     expect(heroes.every(({ partyIdentifier }) => partyIdentifier === heroesOf(run))).toBe(true);
@@ -111,7 +62,7 @@ describe('AdventureBeginService', () => {
 
     const bands = readRunBands(run.bands);
     expect(bands.filter(({ boss }) => boss)).toHaveLength(1);
-    const foes = bands.flatMap((band) => pieces(band.pieces));
+    const foes = foesIn(run).flat();
     expect(foes.length).toBeGreaterThan(3);
     expect(foes.every((foe) => foe.isNpc && foe.hideInventory && foe.partyIdentifier === foesOf(run))).toBe(true);
     expect(foes.every(({ visionType }) => visionType === VisionType.BLIND)).toBe(true);
@@ -120,7 +71,7 @@ describe('AdventureBeginService', () => {
   });
 
   it('leaves no door of the floor locked while there are no keys to find', async () => {
-    const run = await begins.begin(WISH);
+    const run = await begins.begin(A_WISH);
     const doors = run.table!.children.filter((child): child is Terrain => child instanceof Terrain && child.isDoor);
     expect(doors.length).toBeGreaterThan(0);
     expect(doors.filter((door) => door.isDoorLocked)).toEqual([]);
@@ -128,10 +79,10 @@ describe('AdventureBeginService', () => {
 
   it('sets out the same floor from the same seed', async () => {
     const places = (run: DungeonRun) =>
-      readRunBands(run.bands).flatMap((band) => pieces(band.pieces).map(({ name, location }) => [name, location]));
-    const first = places(await begins.begin(WISH));
-    expect(places(await begins.begin(WISH))).toEqual(first);
-    expect(places(await begins.begin({ ...WISH, seed: 5 }))).not.toEqual(first);
+      foesIn(run).flatMap((band) => band.map(({ name, location }) => [name, location]));
+    const first = places(await begins.begin(A_WISH));
+    expect(places(await begins.begin(A_WISH))).toEqual(first);
+    expect(places(await begins.begin({ ...A_WISH, seed: 5 }))).not.toEqual(first);
   });
 
   it('puts away what stood about the tables, and gives the room back as it was', async () => {
@@ -144,7 +95,7 @@ describe('AdventureBeginService', () => {
     DataSummarySetting.instance.sortTag = '敏捷度';
     const parties = store.getObjects<Party>(Party).length;
 
-    const run = await begins.begin(WISH);
+    const run = await begins.begin(A_WISH);
     expect([guest, die, shared].map(({ location }) => location.name)).toEqual([AWAY_LOCATION, AWAY_LOCATION, 'common']);
     expect(DataSummarySetting.instance.sortTag).toBe('イニシアチブ');
     const floor = run.tableIdentifier;
@@ -165,11 +116,11 @@ describe('AdventureBeginService', () => {
   });
 
   it('ends the adventure the room is on as another begins, going back to the table before both', async () => {
-    const first = await begins.begin(WISH);
+    const first = await begins.begin(A_WISH);
     const floor = first.tableIdentifier;
     TableSelecter.instance.viewTableIdentifier = floor;
 
-    const second = await begins.begin({ ...WISH, floor: 2 });
+    const second = await begins.begin({ ...A_WISH, floor: 2 });
 
     expect(store.getObjects<DungeonRun>(DungeonRun)).toEqual([second]);
     expect(store.get(floor)).toBeNull();
@@ -181,7 +132,7 @@ describe('AdventureBeginService', () => {
     vi.spyOn(library, 'shelf').mockRejectedValue(new Error('offline'));
     const guest = GameCharacter.create('旅人', 1, '');
 
-    await expect(begins.begin(WISH)).rejects.toThrow('offline');
+    await expect(begins.begin(A_WISH)).rejects.toThrow('offline');
 
     expect(guest.location.name).toBe('table');
     expect(store.getObjects<GameTable>(GameTable)).toEqual([home]);

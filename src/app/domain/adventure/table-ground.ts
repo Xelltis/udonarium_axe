@@ -35,10 +35,14 @@ export function groundOfTable(
   return { grid, cells };
 }
 
-/** The same ground with the cells nobody sees into without eyes for the dark marked out. */
-export function darkenGround(ground: BattleGround, isDark: (cell: number) => boolean): BattleGround {
+/** The same ground with those of its cells marked out, of the ones asked about, that are dark to eyes not made for it. */
+export function darkenGround(
+  ground: BattleGround,
+  isDark: (cell: number) => boolean,
+  asked: Iterable<number> = ground.cells.keys()
+): BattleGround {
   const cells = ground.cells.slice();
-  for (let cell = 0; cell < cells.length; cell++) {
+  for (const cell of asked) {
     if ((cells[cell] & GROUND.solid) === 0 && isDark(cell)) cells[cell] |= GROUND.dark;
   }
   return { grid: ground.grid, cells };

@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { type CastTools, makeFoes, makeHero, type ReadyHero } from '@axe/application/adventure/adventure-cast';
+import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { RulesLibraryService } from '@axe/application/adventure/rules-library.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -77,6 +78,7 @@ export class AdventureBeginService {
   private readonly tables = inject(GameTableService);
   private readonly turns = inject(TurnOrderService);
   private readonly chat = inject(ChatMessageService);
+  private readonly seat = inject(AdventureSeatService);
   private readonly images = inject(ImageStorage);
   private readonly store = inject(ObjectStore);
   private readonly t = inject(TRANSLATE_FN);
@@ -158,6 +160,7 @@ export class AdventureBeginService {
     run.options = JSON.stringify(wish.options);
     run.startedBy = PeerCursor.myCursor?.userId ?? '';
     run.startedAt = Date.now();
+    this.seat.claim(run);
 
     this.gather(heroesOf(run), 'heroes', PARTY_COLORS[0]).players = this.playersHere().join(' ');
     this.gather(foesOf(run), 'foes', PARTY_COLORS[1]);

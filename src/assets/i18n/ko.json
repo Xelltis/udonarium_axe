@@ -9518,8 +9518,12 @@
         "foes": "적"
       },
       "said": {
-        "entered": "{{zone}} 지하 {{floor}}층에 내려왔습니다"
-      }
+        "entered": "{{zone}} 지하 {{floor}}층에 내려왔습니다",
+        "fight": "전투 시작",
+        "joined": "적이 합류했습니다",
+        "initiative": "{{name}} {{total}}({{roll}})"
+      },
+      "noWay": "그곳으로는 걸어서 갈 수 없습니다"
     }
   },
   "app": {
