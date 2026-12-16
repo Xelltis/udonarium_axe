@@ -1,0 +1,118 @@
+import type { Creature, CreatureType } from '@axe/domain/rules5e/rules-data';
+import { CELLS_OF_SIZE } from '@axe/domain/rules5e/rules-data';
+import type { Draw } from '@axe/domain/rules5e/rules-dice';
+
+/** How hard a fight is meant to be. */
+export const ENCOUNTER_GRADES = ['low', 'moderate', 'high'] as const;
+export type EncounterGrade = (typeof ENCOUNTER_GRADES)[number];
+
+/** The experience a fight may be worth for each of the party, by their level and by how hard it is meant to be. */
+const BUDGET: readonly (readonly [number, number, number])[] = [
+  [50, 75, 100],
+  [100, 150, 200],
+  [150, 225, 400],
+  [250, 375, 500],
+  [500, 750, 1100],
+  [600, 1000, 1400],
+  [750, 1300, 1700],
+  [1000, 1700, 2100],
+  [1300, 2000, 2600],
+  [1600, 2300, 3100],
+  [1900, 2900, 4100],
+  [2200, 3700, 4700],
+  [2600, 4200, 5400],
+  [2900, 4900, 6200],
+  [3300, 5400, 7800],
+  [3800, 6100, 9800],
+  [4500, 7200, 11700],
+  [5000, 8700, 14200],
+  [5500, 10700, 17200],
+  [6400, 13200, 22000],
+];
+
+/** What a fight may be worth to a party, each of them counted at their own level. */
+export function budgetOf(levels: readonly number[], grade: EncounterGrade): number {
+  const at = ENCOUNTER_GRADES.indexOf(grade);
+  return levels.reduce((sum, level) => sum + BUDGET[Math.min(20, Math.max(1, Math.floor(level))) - 1][at], 0);
+}
+
+/** What a band of monsters is picked by. */
+export interface EncounterWish {
+  budget: number;
+  /** The levels of the party. */
+  levels: readonly number[];
+  types: readonly CreatureType[];
+  /** Words in a monster's id or tags that let it in though its type does not. */
+  also?: readonly string[];
+  /** The most cells across that have room where they are to stand. */
+  span: number;
+  /** The most there is room for. */
+  most?: number;
+  /** Whether one of them is to stand out above the rest. */
+  boss?: boolean;
+}
+
+/** Whether a monster can fight on dry land by itself, with something the rules here can do. */
+export function canBeMet(monster: Creature): boolean {
+  const onLand = Math.max(monster.speed.walk ?? 0, monster.speed.fly ?? 0);
+  if (monster.xp <= 0 || onLand < 10 || (monster.speed.swim ?? 0) >= onLand * 2) return false;
+  return (monster.actions ?? []).some((one) => (one.kind === 'attack' && one.hit !== undefined) || one.kind === 'save');
+}
+
+/**
+ * Picks a band of monsters worth as much as a fight may be, without going over.
+ *
+ * No more than three sorts of them, no more than two for each of the party, and none that is far
+ * past the party's level. The same draws pick the same band.
+ */
+export function pickEncounter(monsters: readonly Creature[], wish: EncounterWish, draw: Draw): Creature[] {
+  const level = Math.max(1, ...wish.levels);
+  const most = Math.min(wish.most ?? 99, Math.max(1, wish.levels.length * 2));
+  const hardest = level + (wish.boss ? 2 : 0);
+  const fits = monsters.filter(
+    (one) =>
+      canBeMet(one) &&
+      CELLS_OF_SIZE[one.size] <= wish.span &&
+      (wish.types.includes(one.type) || isAlso(one, wish.also)) &&
+      one.cr <= Math.max(0.5, hardest) &&
+      one.xp <= wish.budget
+  );
+  if (fits.length === 0) return [];
+  const leaderFloor = wish.boss ? 0.45 : 0.18;
+  const leaders = fits.filter((one) => one.xp >= wish.budget * leaderFloor);
+  const leader = pick(leaders.length > 0 ? leaders : topOf(fits), draw);
+  const band = [leader];
+  let left = wish.budget - leader.xp;
+  const kin = fits.filter((one) => one.type === leader.type && one.id !== leader.id && one.xp <= leader.xp);
+  const sorts = [leader, ...(wish.boss ? [] : [leader])];
+  if (kin.length > 0) sorts.push(pick(kin, draw));
+  if (kin.length > 2 && draw() < 0.35) sorts.push(pick(kin, draw));
+  const follow = wish.boss ? sorts.slice(1) : sorts;
+  while (band.length < most) {
+    const open = (follow.length > 0 ? follow : [leader]).filter((one) => one.xp <= left);
+    if (open.length === 0) break;
+    const next = pick(open, draw);
+    band.push(next);
+    left -= next.xp;
+  }
+  return band;
+}
+
+function isAlso(monster: Creature, words: readonly string[] | undefined): boolean {
+  return words?.some((word) => monster.id.includes(word) || (monster.tags?.includes(word) ?? false)) ?? false;
+}
+
+function topOf(monsters: readonly Creature[]): Creature[] {
+  const most = Math.max(...monsters.map((one) => one.xp));
+  return monsters.filter((one) => one.xp >= most * 0.5);
+}
+
+function pick<T>(list: readonly T[], draw: Draw): T {
+  return list[Math.min(list.length - 1, Math.floor(draw() * list.length))];
+}
+
+/** What beating a band is worth to each of so many. */
+export function xpEach(monsters: readonly Pick<Creature, 'xp'>[], party: number): number {
+  if (party <= 0) return 0;
+  return Math.floor(monsters.reduce((sum, one) => sum + one.xp, 0) / party);
+}

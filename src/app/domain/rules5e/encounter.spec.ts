@@ -1,0 +1,155 @@
+import {
+  ADVENTURER_ROLES,
+  adventurerOf,
+  HEALING_POTION,
+  hitDiceLeft,
+  levelOf,
+  MOST_LEVEL,
+  nextLevelXp,
+  restLong,
+  restShort,
+  withPotions,
+} from '@axe/domain/rules5e/adventurers';
+import { budgetOf, canBeMet, ENCOUNTER_GRADES, pickEncounter, xpEach } from '@axe/domain/rules5e/encounter';
+import { CELLS_OF_SIZE, RULES_EDITIONS, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import { usesOf } from '@axe/domain/rules5e/uses';
+import { battleOf, fighterIn, rolls, rulesNames, rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
+
+describe('what a fight may be worth', () => {
+  it('adds up the table of the book for each of the party', () => {
+    expect(budgetOf([1, 1, 1, 1], 'low')).toBe(200);
+    expect(budgetOf([3, 3, 3, 3, 3], 'moderate')).toBe(1125);
+    expect(budgetOf([15, 15, 15, 15, 15, 15], 'high')).toBe(46800);
+    expect(budgetOf([1, 5], 'high')).toBe(1200);
+  });
+
+  it.each(RULES_EDITIONS)('is never gone over by the band picked for it, %s', (edition) => {
+    const { monsters } = rulesShelf(edition);
+    for (let seed = 1; seed <= 40; seed++) {
+      const level = 1 + (seed % 5);
+      const levels = [level, level, level, level];
+      const grade = ENCOUNTER_GRADES[seed % 3];
+      const budget = budgetOf(levels, grade);
+      const types = ['undead', 'beast', 'fey'] as const;
+      const band = pickEncounter(monsters, { budget, levels, types, span: 2, boss: seed % 4 === 0 }, seededDraw(seed));
+      expect(band.length).toBeGreaterThan(0);
+      expect(band.length).toBeLessThanOrEqual(8);
+      expect(new Set(band.map((one) => one.id)).size).toBeLessThanOrEqual(3);
+      const worth = band.reduce((sum, one) => sum + one.xp, 0);
+      expect(worth).toBeLessThanOrEqual(budget);
+      expect(worth).toBeGreaterThanOrEqual(budget * 0.2);
+      for (const one of band) {
+        expect(types).toContain(one.type);
+        expect(CELLS_OF_SIZE[one.size]).toBeLessThanOrEqual(2);
+        expect(canBeMet(one)).toBe(true);
+      }
+    }
+  });
+
+  it('picks the same band for the same draws', () => {
+    const { monsters } = rulesShelf('5.2.1');
+    const wish = { budget: 1000, levels: [3, 3, 3, 3], types: ['undead'], span: 2 } as const;
+    expect(pickEncounter(monsters, wish, seededDraw(9))).toEqual(pickEncounter(monsters, wish, seededDraw(9)));
+  });
+
+  it('leaves out what cannot get about on dry land or has nothing to fight with', () => {
+    const { monster } = rulesShelf('5.2.1');
+    for (const id of ['seahorse', 'shrieker-fungus', 'giant-octopus', 'reef-shark']) {
+      expect(canBeMet(monster(id)), id).toBe(false);
+    }
+    for (const id of ['ghoul', 'sahuagin-warrior', 'ghost']) expect(canBeMet(monster(id)), id).toBe(true);
+  });
+
+  it('shares what a band is worth among the party', () => {
+    expect(xpEach([{ xp: 200 }, { xp: 50 }], 4)).toBe(62);
+    expect(xpEach([{ xp: 200 }], 0)).toBe(0);
+  });
+});
+
+describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
+  it.each(ADVENTURER_ROLES)('%s has what it fights with written and named', (role) => {
+    const names = rulesNames();
+    const { spellOf } = rulesShelf(edition);
+    for (let level = 1; level <= MOST_LEVEL; level++) {
+      const made = adventurerOf(role, level, edition);
+      expect(names.monsters[made.id]).toBeTruthy();
+      for (const action of [...(made.actions ?? []), ...(made.bonus ?? [])]) {
+        if (action.kind !== 'spells') expect(names.actions[action.name], action.name).toBeTruthy();
+        if (action.kind === 'spells')
+          for (const { spell } of action.spells) expect(spellOf(spell), spell).toBeDefined();
+        if (action.kind === 'multi') {
+          for (const name of action.steps.flatMap((one) => one.of)) {
+            expect(made.actions?.some((one) => one.name === name)).toBe(true);
+          }
+        }
+      }
+      for (const trait of made.traits ?? []) expect(names.traits[trait.name], trait.name).toBeTruthy();
+      const battle = battleOf(
+        [
+          ['a', made, 1, 1],
+          ['foe', rulesShelf(edition).monster('ghoul'), 2, 1],
+        ],
+        { edition }
+      );
+      expect(usesOf(battle, fighterIn(battle, 'a'), 'action').length).toBeGreaterThan(0);
+    }
+  });
+
+  it('grows by the tables of the book', () => {
+    const hp = ADVENTURER_ROLES.map((role) => [1, 5].map((level) => adventurerOf(role, level, edition).hp));
+    expect(hp).toEqual(
+      edition === '5.2.1'
+        ? [
+            [12, 49],
+            [10, 38],
+            [10, 43],
+            [8, 32],
+          ]
+        : [
+            [12, 44],
+            [10, 38],
+            [10, 38],
+            [8, 32],
+          ]
+    );
+    const slots = (level: number): unknown => {
+      const list = adventurerOf('cleric', level, edition).actions ?? [];
+      return list.find((one): one is SpellsAction => one.kind === 'spells')?.slots;
+    };
+    expect([1, 2, 3, 4, 5].map(slots)).toEqual([
+      { '1': 2 },
+      { '1': 3 },
+      { '1': 4, '2': 2 },
+      { '1': 4, '2': 3 },
+      { '1': 4, '2': 3, '3': 2 },
+    ]);
+  });
+});
+
+describe('growing and resting', () => {
+  it('reaches a level at the experience the book gives it', () => {
+    expect([0, 299, 300, 899, 900, 2700, 6500, 99999].map(levelOf)).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
+    expect([1, 4, 5].map(nextLevelXp)).toEqual([300, 6500, null]);
+  });
+
+  it('spends hit dice at a short rest only for what is missing, and wakes one who was down', () => {
+    const battle = battleOf([['a', adventurerOf('fighter', 3, '5.2.1'), 1, 1]]);
+    const a = fighterIn(battle, 'a');
+    restShort(a, rolls());
+    expect(hitDiceLeft(a)).toBe(3);
+    a.hp = 0;
+    a.used['Second Wind'] = 2;
+    restShort(a, rolls());
+    expect(a.hp).toBeGreaterThan(1);
+    expect(hitDiceLeft(a)).toBeLessThan(3);
+    expect(a.used['Second Wind']).toBeUndefined();
+  });
+
+  it('has everything back after a long rest but the potions drunk', () => {
+    const battle = battleOf([['a', withPotions(adventurerOf('wizard', 3, '5.2.1'), 2, '5.2.1'), 1, 1]]);
+    const a = fighterIn(battle, 'a');
+    Object.assign(a, { hp: 1, used: { 'slot:1': 3, [HEALING_POTION]: 1 } });
+    restLong(a);
+    expect([a.hp, a.used]).toEqual([a.maxHp, { [HEALING_POTION]: 1 }]);
+  });
+});

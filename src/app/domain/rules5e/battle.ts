@@ -1,0 +1,284 @@
+import type { BattleGround, Footing } from '@axe/domain/rules5e/battle-ground';
+import type {
+  Ability,
+  ActionStep,
+  BoonGiven,
+  ConditionName,
+  Creature,
+  DamageKind,
+  DamageRoll,
+  EffectArea,
+  EffectEnd,
+  HitEffect,
+  RulesEdition,
+  Spell,
+} from '@axe/domain/rules5e/rules-data';
+import type { RollMode } from '@axe/domain/rules5e/rules-dice';
+
+/** The two sides of a fight. */
+export type BattleSide = 'party' | 'foes';
+
+/** Something a creature is under for a while: a condition, or what a spell does to it. */
+export interface EffectOn {
+  /** The English name of the action, the trait or the spell it comes from. */
+  name: string;
+  /** Who brought it. */
+  from: string;
+  condition?: ConditionName;
+  boon?: BoonGiven;
+  until?: EffectEnd;
+  /** How many turns of the one who brought it are left to it; nothing for one that does not count. */
+  turns?: number;
+  /** Whether the turn it was brought in is still going on, whose end does not count. */
+  fresh?: boolean;
+  /** The save rolled at the end of each turn, which ends it. */
+  save?: { ability: Ability; dc: number };
+  /** The difficulty of breaking loose, with an action. */
+  escape?: number;
+  /** The difficulty of striking at one who is warded. */
+  dc?: number;
+  /** The damage it deals as it comes due. */
+  later?: DamageRoll[];
+  /** Whether it ends as the one who brought it stops concentrating. */
+  held?: boolean;
+  /** What becomes of one who fails the save a second time. */
+  worse?: HitEffect;
+}
+
+/** What a creature has done so far in its turn. */
+export interface TurnSpent {
+  action?: boolean;
+  bonus?: boolean;
+  /** Feet moved, the cost of rough ground counted. */
+  feet: number;
+  /** Feet added by dashing. */
+  dashed: number;
+  /** Whether nobody gets a blow at it for leaving their reach. */
+  slipped?: boolean;
+  /** Feet run in a straight line at the end of its last walk, and toward which cell. */
+  run?: number;
+  /** What is left of an attack of several blows. */
+  pending?: ActionStep[];
+  /** What the blows left may be given up for. */
+  swap?: string[];
+  /** The spells that may be, where only some of them are. */
+  swapSpells?: string[];
+  /** Whether a spell slot was used, of which there is one a turn. */
+  slot?: boolean;
+  /** Whether it struck recklessly, and is struck at as easily. */
+  reckless?: boolean;
+  /** Whether the dice of a sneak attack were dealt. */
+  sneaked?: boolean;
+  /** Whether it struck the one blow more that being hastened gives. */
+  hasted?: boolean;
+  /** Whether it hurt somebody who was already down to half. */
+  blooded?: boolean;
+  /** How many walks it has taken, so that it does not walk for ever. */
+  walks: number;
+}
+
+/** One creature in a fight. Everything but {@link Fighter.creature} is kept between its turns. */
+export interface Fighter extends Footing {
+  id: string;
+  side: BattleSide;
+  creature: Creature;
+  hp: number;
+  maxHp: number;
+  tempHp: number;
+  initiative: number;
+  effects: EffectOn[];
+  spent: TurnSpent;
+  /** Whether its reaction is gone until its turn comes round. */
+  reacted?: boolean;
+  /** Whether it is dodging until its turn comes round. */
+  dodging?: boolean;
+  /** What its hiding came to, while nobody has found it. */
+  hidden?: number;
+  /** How often each thing that runs out was used. */
+  used: Record<string, number>;
+  /** The spell it is holding by concentrating. */
+  holding?: string;
+  /** Legendary actions used since its last turn. */
+  legendaryUsed?: number;
+  /** Death saves made and failed, by one of the party who is down. */
+  saved?: number;
+  failed?: number;
+  /** Whether it is down and no longer dying. */
+  steady?: boolean;
+  dead?: boolean;
+  /** Kinds of damage dealt to it since its last turn, for what stops its wounds closing. */
+  hurtBy?: DamageKind[];
+  /** Whether it is taken out of the world by a spell. */
+  gone?: boolean;
+  /** Whether it moves in the fight at all; one that only stands there is struck at and no more. */
+  idle?: boolean;
+}
+
+/** A spell that stays where it was cast. */
+export interface StandingSpell {
+  spell: string;
+  from: string;
+  /** The cells it lies on; nothing for one that goes about with its caster. */
+  cells?: number[];
+  /** The cell a weapon of force hovers at. */
+  at?: number;
+  level: number;
+  dc: number;
+  bonus: number;
+  plus: number;
+  turns: number;
+  held?: boolean;
+  /** Who it has caught this turn. */
+  caught?: string[];
+}
+
+/** A fight: the ground, everybody in it, and whose turn it is. */
+export interface Battle {
+  edition: RulesEdition;
+  ground: BattleGround;
+  fighters: Fighter[];
+  standing: StandingSpell[];
+  round: number;
+  /** Whose turn it is. */
+  turn: string;
+  /** The spell of an id, in the edition the fight is fought by. */
+  spellOf: (id: string) => Spell | undefined;
+}
+
+/** What somebody's roll against a difficulty came to. */
+export interface RollShown {
+  faces: number[];
+  mode: RollMode;
+  bonus: number;
+  total: number;
+}
+
+/**
+ * One thing that happens in a fight, in the order it happens.
+ *
+ * The rules change the fight as they go and tell of it in these; whoever shows the fight plays them
+ * one after another.
+ */
+export type Beat =
+  | { is: 'turn'; who: string; round: number }
+  | { is: 'walk'; who: string; way: number[]; feet: number; how: 'walk' | 'fly' | 'step' | 'pushed' }
+  | { is: 'stand'; who: string }
+  | { is: 'open'; who: string; cell: number }
+  | {
+      is: 'use';
+      who: string;
+      name: string;
+      as: 'action' | 'bonus' | 'reaction' | 'legendary' | 'trait';
+      targets: string[];
+      spell?: string;
+      slot?: number;
+      cells?: number[];
+      area?: EffectArea;
+      aim?: number;
+      types?: DamageKind[];
+    }
+  | {
+      is: 'attack';
+      who: string;
+      target: string;
+      name: string;
+      roll: RollShown;
+      ac: number;
+      hit: boolean;
+      crit: boolean;
+      far: boolean;
+      types: DamageKind[];
+    }
+  | {
+      is: 'save';
+      who: string;
+      name: string;
+      ability: Ability;
+      dc: number;
+      roll: RollShown;
+      made: boolean;
+      /** Whether it was made by choosing to. */
+      chosen?: boolean;
+    }
+  | {
+      is: 'hurt';
+      who: string;
+      by?: string;
+      name: string;
+      amount: number;
+      parts: { type: DamageKind; amount: number; as?: 'half' | 'none' | 'twice' }[];
+      hp: number;
+      tempHp: number;
+    }
+  | { is: 'heal'; who: string; by?: string; name: string; amount: number; hp: number }
+  | { is: 'shielded'; who: string; amount: number; tempHp: number }
+  | { is: 'condition'; who: string; name: string; condition: ConditionName; on: boolean }
+  | { is: 'boon'; who: string; name: string; on: boolean }
+  | { is: 'down' | 'dead' | 'up' | 'steady' | 'gone' | 'back'; who: string }
+  /** A death save, its face nothing where it was failed by being struck. */
+  | { is: 'deathSave'; who: string; face: number; saved: number; failed: number }
+  | { is: 'recharge'; who: string; name: string; face: number; ready: boolean }
+  | { is: 'hide'; who: string; total: number }
+  | { is: 'lose'; who: string; spell: string };
+
+/** The fighter of an id. */
+export function fighterOf(battle: Battle, id: string): Fighter | undefined {
+  return battle.fighters.find((one) => one.id === id);
+}
+
+/** Nothing done yet. */
+export function freshTurn(): TurnSpent {
+  return { feet: 0, dashed: 0, walks: 0 };
+}
+
+/** A creature coming into a fight at a cell, whole and with everything to spend. */
+export function fighterFrom(
+  id: string,
+  side: BattleSide,
+  creature: Creature,
+  at: number,
+  span: number,
+  initiative = creature.initiative + 10
+): Fighter {
+  return {
+    id,
+    side,
+    creature,
+    at,
+    span,
+    hp: creature.hp,
+    maxHp: creature.hp,
+    tempHp: 0,
+    initiative,
+    effects: [],
+    spent: freshTurn(),
+    used: {},
+  };
+}
+
+/** Whether a fighter is still up and in the fight. */
+export function isUp(fighter: Fighter): boolean {
+  return !fighter.dead && !fighter.gone && fighter.hp > 0;
+}
+
+/** Whether a fighter lies dying or steady, and may still be brought back up. */
+export function isDown(fighter: Fighter): boolean {
+  return !fighter.dead && !fighter.gone && fighter.hp <= 0;
+}
+
+/** Everybody a fighter is against who is up. */
+export function foesOf(battle: Battle, fighter: Fighter): Fighter[] {
+  return battle.fighters.filter((one) => one.side !== fighter.side && isUp(one));
+}
+
+/** Everybody on a fighter's side who is up, itself left out. */
+export function friendsOf(battle: Battle, fighter: Fighter): Fighter[] {
+  return battle.fighters.filter((one) => one.side === fighter.side && one.id !== fighter.id && isUp(one));
+}
+
+/** Whether a fight is over, and who is left standing. */
+export function winnerOf(battle: Battle): BattleSide | null {
+  const standing = (side: BattleSide): boolean => battle.fighters.some((one) => one.side === side && isUp(one));
+  if (!standing('foes')) return 'party';
+  return standing('party') ? null : 'foes';
+}

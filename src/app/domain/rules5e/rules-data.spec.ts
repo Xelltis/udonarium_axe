@@ -1,0 +1,181 @@
+import {
+  ABILITIES,
+  asRulesEdition,
+  CONDITION_NAMES,
+  Creature,
+  CREATURE_SIZES,
+  CREATURE_TYPES,
+  CreatureAction,
+  DAMAGE_KINDS,
+  DEFAULT_RULES_EDITION,
+  EffectArea,
+  HitEffect,
+  modifierOf,
+  proficiencyOf,
+  RULES_EDITIONS,
+  RulesEdition,
+  SaveAsked,
+  SpellKnown,
+} from '@axe/domain/rules5e/rules-data';
+import { diceOf } from '@axe/domain/rules5e/rules-dice';
+import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
+
+/** Everything a creature does, with which list it is out of. */
+function actionsOf(creature: Creature): CreatureAction[] {
+  const { actions, bonus, reactions, legendary } = creature;
+  return [...(actions ?? []), ...(bonus ?? []), ...(reactions ?? []), ...(legendary ?? [])];
+}
+
+/** Every effect written anywhere in something, found by the words effects are kept under. */
+function effectsIn(value: unknown): HitEffect[] {
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, inner]) => [
+    ...(['hit', 'fail', 'both', 'worse'].includes(key) ? [inner as HitEffect] : []),
+    ...effectsIn(inner),
+  ]);
+}
+
+function valuesOf(value: unknown, key: string): unknown[] {
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([name, inner]) => [...(name === key ? [inner] : []), ...valuesOf(inner, key)]);
+}
+
+const COUNTS: Readonly<Record<RulesEdition, { monsters: number; spells: number }>> = {
+  '5.2.1': { monsters: 330, spells: 218 },
+  '5.1': { monsters: 317, spells: 209 },
+};
+
+describe.each(RULES_EDITIONS)('the data of the rules, %s', (edition) => {
+  const { monsters, spells } = rulesShelf(edition);
+
+  it('holds every monster of the book and every spell one of them or an adventurer casts', () => {
+    expect(monsters).toHaveLength(COUNTS[edition].monsters);
+    expect(spells).toHaveLength(COUNTS[edition].spells);
+    expect(new Set(monsters.map((one) => one.id)).size).toBe(monsters.length);
+    expect(new Set(spells.map((one) => one.id)).size).toBe(spells.length);
+  });
+
+  it('gives every monster the numbers a fight cannot do without', () => {
+    for (const one of monsters) {
+      expect(one.ac, one.id).toBeGreaterThanOrEqual(5);
+      expect(one.ac, one.id).toBeLessThanOrEqual(25);
+      expect(one.hp, one.id).toBeGreaterThan(0);
+      expect(one.scores, one.id).toHaveLength(6);
+      expect(one.saves, one.id).toHaveLength(6);
+      for (const score of one.scores) expect(score, one.id).toBeGreaterThanOrEqual(1);
+      expect(one.cr, one.id).toBeGreaterThanOrEqual(0);
+      expect(one.cr, one.id).toBeLessThanOrEqual(30);
+      expect(typeof one.xp, one.id).toBe('number');
+      expect(Math.max(...Object.values(one.speed).map(Number)), one.id).toBeGreaterThanOrEqual(0);
+      expect(CREATURE_SIZES, one.id).toContain(one.size);
+      expect(CREATURE_TYPES, one.id).toContain(one.type);
+    }
+  });
+
+  it('writes hit points that the hit dice come to on the average', () => {
+    const off = monsters.filter((one) => {
+      const dice = diceOf(one.hitDice);
+      if (!dice) return true;
+      return Math.abs(Math.floor((dice.count * (dice.sides + 1)) / 2 + dice.plus) - one.hp) > 1;
+    });
+    expect(off.map((one) => `${one.id} ${one.hp} ${one.hitDice}`)).toEqual([]);
+  });
+
+  it('writes no save lower than the score it comes from', () => {
+    const off = monsters.filter((one) => one.saves.some((save, at) => save < modifierOf(one.scores[at])));
+    expect(off.map((one) => one.id)).toEqual([]);
+  });
+
+  it('writes dice that can be read, of kinds there are, and conditions there are', () => {
+    for (const one of [...monsters, ...spells]) {
+      for (const effect of effectsIn(one)) {
+        for (const { dice, type } of effect.damage ?? []) {
+          expect(diceOf(dice), `${one.id}: ${dice}`).not.toBeNull();
+          for (const kind of Array.isArray(type) ? type : [type]) expect([...DAMAGE_KINDS, 'same']).toContain(kind);
+        }
+        for (const { is } of effect.conditions ?? []) expect(CONDITION_NAMES, one.id).toContain(is);
+      }
+    }
+  });
+
+  it('asks for saves of an ability there is, and spreads areas that are somewhere', () => {
+    for (const one of [...monsters, ...spells]) {
+      for (const save of valuesOf(one, 'save')) {
+        expect(ABILITIES, `${one.id}: ${JSON.stringify(save)}`).toContain(save as SaveAsked['save']);
+      }
+      for (const area of valuesOf(one, 'area') as EffectArea[]) {
+        expect(['cone', 'line', 'emanation', 'sphere', 'cube'], one.id).toContain(area.shape);
+        expect(area.size, one.id).toBeGreaterThanOrEqual(5);
+      }
+    }
+  });
+
+  it('strikes the blows of an attack of several with actions the monster has', () => {
+    const lost: string[] = [];
+    for (const one of monsters) {
+      const names = new Set([...(one.actions ?? []), ...(one.bonus ?? [])].map((action) => action.name));
+      for (const action of actionsOf(one)) {
+        if (action.kind !== 'multi') continue;
+        for (const { of } of [...action.steps, ...(action.or ?? [])]) {
+          for (const name of of) if (!names.has(name)) lost.push(`${one.id}: ${name}`);
+        }
+      }
+    }
+    expect(lost).toEqual([]);
+  });
+
+  it('casts only spells that are written', () => {
+    const known = new Set(spells.map((one) => one.id));
+    const cast = monsters.flatMap((one) => valuesOf(one, 'spells').flat() as SpellKnown[]);
+    expect(cast.length).toBeGreaterThan(100);
+    expect([...new Set(cast.map((one) => one.spell))].filter((id) => !known.has(id))).toEqual([]);
+  });
+
+  it('keeps the words of every action, for what has to be judged by hand', () => {
+    for (const one of monsters)
+      for (const action of actionsOf(one)) expect(action.text.length, one.id).toBeGreaterThan(10);
+  });
+
+  it('leaves no pair of hyphens where the lines of the book were joined', () => {
+    const texts = [...monsters.flatMap(actionsOf), ...spells].map((one) => one.text);
+    expect(texts.filter((text) => /\w--\w/.test(text))).toEqual([]);
+  });
+
+  it('has a Japanese name for everything in it', () => {
+    const names = rulesNames();
+    const lost: string[] = [];
+    for (const one of monsters) {
+      if (!names.monsters[one.id]) lost.push(one.id);
+      for (const action of actionsOf(one)) if (!names.actions[action.name]) lost.push(action.name);
+      for (const trait of one.traits ?? []) if (!names.traits[trait.name]) lost.push(trait.name);
+    }
+    for (const one of spells) if (!names.spells[one.id]) lost.push(one.id);
+    expect(lost).toEqual([]);
+  });
+});
+
+describe('the numbers written the same in both books', () => {
+  it.each([
+    ['5.2.1', 'adult-red-dragon', { ac: 19, hp: 256, cr: 17, xp: 18000 }],
+    ['5.1', 'adult-red-dragon', { ac: 19, hp: 256, cr: 17, xp: 18000 }],
+    ['5.2.1', 'ghoul', { ac: 12, hp: 22, cr: 1, xp: 200 }],
+    ['5.1', 'ghoul', { ac: 12, hp: 22, cr: 1, xp: 200 }],
+    ['5.2.1', 'skeleton', { ac: 14, hp: 13, cr: 0.25, xp: 50 }],
+    ['5.1', 'skeleton', { ac: 13, hp: 13, cr: 0.25, xp: 50 }],
+    ['5.1', 'zombie', { ac: 8, hp: 22, cr: 0.25, xp: 50 }],
+  ] as const)('%s %s', (edition, id, numbers) => {
+    expect(rulesShelf(edition).monster(id)).toMatchObject(numbers);
+  });
+});
+
+describe('what is worked out from the numbers', () => {
+  it('turns a score into its modifier and a challenge into its bonus', () => {
+    expect([1, 8, 10, 11, 15, 30].map(modifierOf)).toEqual([-5, -1, 0, 0, 2, 10]);
+    expect([0, 0.25, 4, 5, 9, 17, 30].map(proficiencyOf)).toEqual([2, 2, 2, 3, 4, 6, 9]);
+  });
+
+  it('takes anything but the name of an edition for the newer one', () => {
+    expect(asRulesEdition('5.1')).toBe('5.1');
+    for (const value of ['', undefined, null, '4', 5.1]) expect(asRulesEdition(value)).toBe(DEFAULT_RULES_EDITION);
+  });
+});
