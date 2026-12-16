@@ -65,6 +65,16 @@ License: CC-BY-4.0
 Comment: 効果音提供 OtoLogic (https://otologic.jp) / CC BY 4.0
  配布元: https://otologic.jp/ 規約: https://otologic.jp/free/license.html
 
+Files: images/tiles/flagstone_worn.webp images/tiles/flagstone_inlaid.webp
+Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・汚れの絵）
+ ambientCG (ambientcg.com)（岩の写真）
+License: MIT and CC0-1.0
+Comment: 大聖堂の床の石畳2種。石の割り付けと目地、縁の欠けと汚れは本プロジェクトで作成した（MIT）。
+ 石の肌は、ambientCGのRock030とRock048の色の画像（1K-JPG）を縮めて色を寄せ、石の形に
+ 切り分けたもの（CC0）。どちらも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
 Files: models/nature/*
 Copyright: 2026 SavageChieftain / Xelltis（形）
  ambientCG (ambientcg.com)（樹皮・葉・岩・板・鉄の写真）

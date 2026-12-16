@@ -3,15 +3,17 @@ const MIN_TILE = 128;
 /**
  * Makes a repeating fill from a texture picture.
  *
- * One tile of the picture spans two cells before the fill's own scale, and the rotation is in
- * degrees. Null where the canvas cannot make a pattern from the picture.
+ * One tile of the picture spans as many cells as `tileCells` says before the fill's own scale, two
+ * where it is left out, and the rotation is in degrees. Null where the canvas cannot make a pattern from
+ * the picture.
  */
 export function createImageTexturePattern(
   ctx: CanvasRenderingContext2D,
   image: CanvasImageSource,
   cellPx: number,
   scale = 1,
-  rotation = 0
+  rotation = 0,
+  tileCells = 2
 ): CanvasPattern | null {
   if (!ctx || typeof ctx.createPattern !== 'function' || !image) return null;
   let pattern: CanvasPattern | null;
@@ -24,7 +26,7 @@ export function createImageTexturePattern(
   const source = image as { width?: number; height?: number };
   const imageWidth = typeof source.width === 'number' && source.width > 0 ? source.width : 0;
   if (imageWidth > 0 && typeof DOMMatrix !== 'undefined' && typeof pattern.setTransform === 'function') {
-    const span = 2 * (cellPx > 0 ? cellPx : MIN_TILE);
+    const span = tileCells * (cellPx > 0 ? cellPx : MIN_TILE);
     const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
     const safeRotation = Number.isFinite(rotation) ? rotation : 0;
     pattern.setTransform(new DOMMatrix().rotate(safeRotation).scale((safeScale * span) / imageWidth));

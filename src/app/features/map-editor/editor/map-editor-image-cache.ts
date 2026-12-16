@@ -3,7 +3,7 @@ import { imageStampIdentifier, isImageStampId } from '@axe/domain/map-editor/ima
 import { StampDef } from '@axe/domain/map-editor/stamp-types';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { imageTextureIdentifier, isImageTextureId, normalizeTextureId } from '@axe/domain/map-editor/textures';
-import { isTextureId, TEXTURE_ASSET_URLS } from '@axe/domain/media/texture-catalog';
+import { isTextureId, TEXTURE_ASSET_URLS, tileCellsOf } from '@axe/domain/media/texture-catalog';
 import { placeableModelTopUrl } from '@axe/domain/tabletop/placeable-models';
 import { getRasterImage } from '@axe/infrastructure/map-editor/raster-image';
 import { RenderHelpers } from '@axe/infrastructure/map-editor/render-scene';
@@ -42,7 +42,9 @@ export class MapEditorImageCache {
       texturePattern: (fill, cellPx) => {
         const url = this.textureUrlOf(fill.textureId);
         const image = url ? this.picture(url) : null;
-        return image ? createImageTexturePattern(ctx, image, cellPx, fill.scale, fill.rotation) : null;
+        if (!image) return null;
+        const tileCells = tileCellsOf(normalizeTextureId(fill.textureId));
+        return createImageTexturePattern(ctx, image, cellPx, fill.scale, fill.rotation, tileCells);
       },
       stampImage: (item) => this.stamp(item.stampId, item.size, item.color),
       rasterImage: (item) => this.image(item.imageIdentifier),

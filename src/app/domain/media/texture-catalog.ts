@@ -46,6 +46,8 @@ export const TEXTURE_IDS = [
   'sf_rooftop',
   'tar_roof',
   'bar_terrazzo',
+  'flagstone_worn',
+  'flagstone_inlaid',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -95,7 +97,21 @@ export const TEXTURE_ASSET_URLS: Record<TextureId, string> = {
   sf_rooftop: 'assets/images/tiles/sf_rooftop.webp',
   tar_roof: 'assets/images/tiles/tar_roof.webp',
   bar_terrazzo: 'assets/images/tiles/bar_terrazzo.webp',
+  flagstone_worn: 'assets/images/tiles/flagstone_worn.webp',
+  flagstone_inlaid: 'assets/images/tiles/flagstone_inlaid.webp',
 };
+
+/** How many cells of a map one tile of a floor covers where its fill is at its own size, and the floors drawn over more. */
+const TILE_CELLS = 2;
+const WIDE_TILE_CELLS: Readonly<Partial<Record<TextureId, number>>> = { flagstone_worn: 8, flagstone_inlaid: 8 };
+
+/**
+ * How many cells one tile of a floor covers at its own size: two, or as many as it was drawn over, for
+ * one drawn wide so that it is long in coming round again.
+ */
+export function tileCellsOf(id: string): number {
+  return WIDE_TILE_CELLS[id as TextureId] ?? TILE_CELLS;
+}
 
 export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   black_soil: '#30261c',
@@ -142,6 +158,8 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   sf_rooftop: '#474e59',
   tar_roof: '#424446',
   bar_terrazzo: '#312f34',
+  flagstone_worn: '#5d4f3d',
+  flagstone_inlaid: '#4d4537',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
