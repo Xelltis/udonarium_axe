@@ -46,6 +46,31 @@
           <i class="material-icons text-[12px]!" [title]="partLabel(part) | transloco">{{ partIcons[part] }}</i>
         }
       </span>
+      @if (row.cast; as cast) {
+        <span class="flex flex-wrap items-center gap-y-0.5 pt-0.5 pl-1" data-testid="scene-row-cast">
+          @for (face of cast; track face.key) {
+            <span
+              class="bg-ui-elevated border-ui-panel -ml-1 flex size-4.5 shrink-0 items-center justify-center overflow-hidden rounded-full border border-solid text-[9px]"
+              [title]="face.name"
+            >
+              @if (face.url) {
+                <img
+                  class="block size-full object-cover object-top"
+                  draggable="false"
+                  [alt]="face.name"
+                  [src]="face.url | safe: 'resourceUrl'"
+                />
+              } @else {
+                {{ face.name.slice(0, 1) }}
+              }
+            </span>
+          }
+        </span>
+      } @else if (anyCast()) {
+        <span class="text-ui-dim text-[10px]" data-testid="scene-row-leaves-cast">{{
+          'feature.scene.cast.leaves' | transloco
+        }}</span>
+      }
     </div>
     @if (canEdit()) {
       <button

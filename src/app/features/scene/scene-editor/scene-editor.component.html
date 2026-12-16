@@ -243,6 +243,9 @@
               <option [ngValue]="'off'">{{ 'feature.scene.editor.off' | transloco }}</option>
             </select>
           }
+          @case ('cast') {
+            <scene-cast-editor [scene]="scene" [canEdit]="canEdit()" />
+          }
           @case ('bgm') {
             <select
               [class]="fieldClass"

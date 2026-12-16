@@ -7971,7 +7971,18 @@
         "came": "{{count}} in the scene",
         "benched": "{{count}} on the bench",
         "stored": "{{count}} in the inventory",
-        "putBack": "Put the pieces back"
+        "putBack": "Put the pieces back",
+        "mapHint": "Moving a face changes only what is recorded. The pieces on the table stay where they are",
+        "faceLabel": "Place of {{name}}",
+        "placeless": "Characters with no place yet. They come in wherever there is room. Move one onto the map to give it a place",
+        "search": "Filter by name",
+        "people": "Characters in the scene",
+        "gone": "{{name}} (in the graveyard, so not in the scene)",
+        "nobody": "There are no characters",
+        "keeps": "Remember the places on leaving",
+        "keepsHint": "When you go on to another scene, the characters and their places at that moment are written back to this one",
+        "takeNow": "Take the places as they are now",
+        "leaves": "Leaves the pieces as they are"
       },
       "wall": {
         "north": "North wall",

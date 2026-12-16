@@ -48,6 +48,7 @@ import { foregroundFitOf, foregroundOpacityOf, TABLE_FOREGROUND_FITS } from '@ax
 import { TABLE_SKY_KINDS, tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
 import { VOICE_ROOM_SPACES, type VoiceRoomSpace } from '@axe/domain/voice/voice-room-space';
 import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/chat-line-editor.component';
+import { SceneCastEditorComponent } from '@axe/features/scene/scene-cast-editor/scene-cast-editor.component';
 import { scenePartLabelKey } from '@axe/features/scene/scene-part-label';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
@@ -89,6 +90,7 @@ const SWITCHED_PARTS: readonly BoardScenePart[] = [
   'weather',
   'darkness',
   'fog',
+  'cast',
   'bgm',
   'bgs',
   ...(AXE_EXPERIMENTAL_VOICE ? (['voiceSpace'] as const) : []),
@@ -112,6 +114,7 @@ const SWITCHED_PARTS: readonly BoardScenePart[] = [
     NgSelectModule,
     NgSelectWindowDirective,
     SafePipe,
+    SceneCastEditorComponent,
     TranslocoModule,
   ],
 })
@@ -247,6 +250,10 @@ export class SceneEditorComponent {
     const fields = BOARD_SCENE_PART_FIELDS[part];
     if (!on) {
       this.write(Object.fromEntries(fields.map((field) => [field, ''])) as Partial<BoardSceneFields>);
+      return;
+    }
+    if (part === 'cast') {
+      this.scenes.takeCast(this.scene());
       return;
     }
     const now = this.scenes.capture();

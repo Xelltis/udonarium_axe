@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -10,11 +11,14 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { buildReorderContextMenu } from '@axe/application/ui/reorder-context-menu';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { normalizeFolderPath } from '@axe/domain/folder/folder-path';
 import { folderSiblingsOf } from '@axe/domain/folder/folder-tree';
 import { Config } from '@axe/domain/peer/config';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { type BoardScenePart, scenePartsOf, scenePictureIn } from '@axe/domain/scene/board-scene-parts';
+import { piecesByKey, sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { buildSceneContextMenu } from '@axe/features/scene/scene-context-menu';
 import { SceneEditorComponent } from '@axe/features/scene/scene-editor/scene-editor.component';
 import { scenePartLabelKey } from '@axe/features/scene/scene-part-label';
@@ -47,6 +51,13 @@ export const SCENE_PART_ICONS: Readonly<Record<BoardScenePart, string>> = {
   fade: 'gradient',
 };
 
+/** A character of a scene as its row shows one. */
+interface SceneRowFace {
+  readonly key: string;
+  readonly name: string;
+  readonly url: string;
+}
+
 /** A scene as its row shows it. */
 interface SceneRow {
   readonly name: string;
@@ -55,12 +66,14 @@ interface SceneRow {
   readonly thumbnail: string;
   /** Whether it is the scene the room was last put in. */
   readonly isCurrent: boolean;
+  /** Who is in it, those no longer in the room left out; null for a scene that moves no character. */
+  readonly cast: readonly SceneRowFace[] | null;
 }
 
 /**
  * The room's scenes, filed in folders, to be put on with one press: each row the scene's picture,
- * its name and marks for the parts it changes, and below the list the scene picked, to be put
- * together part by part. A new scene is made from the table as it stands.
+ * its name, marks for the parts it changes and the faces of its characters, and below the list the
+ * scene picked, to be put together part by part. A new scene is made from the table as it stands.
  *
  * Only the game master uses it.
  */
@@ -82,6 +95,8 @@ export class ScenePanelComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly permission = inject(RolePermissionService);
   private readonly imageService = inject(ImageService);
+  private readonly objectStore = inject(ObjectStore);
+  private readonly names = inject(PieceNameService);
   private readonly confirm = inject(ConfirmService);
   private readonly contextMenu = inject(ContextMenuService);
   private readonly pointer = inject(PointerDeviceService);
@@ -124,9 +139,30 @@ export class ScenePanelComponent {
     return scenes;
   });
 
+  /** The face of every character a scene names, the same until one of them is drawn or named otherwise. */
+  private readonly castFaces = computed<readonly SceneRowFace[]>(
+    () => {
+      this.objectChange.collectionOf(GameCharacter.aliasName)();
+      const named = piecesByKey(this.objectStore.getObjects<GameCharacter>(GameCharacter));
+      return [...named].map(([key, piece]) => {
+        this.objectChange.versionOf(piece.identifier)();
+        return { key, name: this.names.shown(piece), url: this.imageService.urlOf(piece.shownImageIdentifier) };
+      });
+    },
+    {
+      equal: (a, b) =>
+        a.length === b.length &&
+        a.every((face, at) => face.key === b[at].key && face.name === b[at].name && face.url === b[at].url),
+    }
+  );
+
+  /** Whether any scene of the room moves characters, which is when one that moves none says so. */
+  protected readonly anyCast = computed(() => [...this.rows().values()].some((row) => row.cast !== null));
+
   private readonly rows = computed<ReadonlyMap<string, SceneRow>>(() => {
     this.objectChange.versionOf(Config.instance.identifier)();
     this.objectChange.fileVersion();
+    const faces = new Map(this.castFaces().map((face) => [face.key, face]));
     const current = Config.instance.boardScene;
     return new Map(
       this.all().map((scene) => [
@@ -136,6 +172,11 @@ export class ScenePanelComponent {
           parts: scenePartsOf(scene),
           thumbnail: this.thumbnailOf(scene),
           isCurrent: scene.identifier === current,
+          cast:
+            sceneCastOf(scene.castMembers)?.flatMap(({ key }) => {
+              const face = faces.get(key);
+              return face ? [face] : [];
+            }) ?? null,
         },
       ])
     );
@@ -159,7 +200,9 @@ export class ScenePanelComponent {
   }
 
   protected rowOf(scene: BoardScene): SceneRow {
-    return this.rows().get(scene.identifier) ?? { name: scene.name, parts: [], thumbnail: '', isCurrent: false };
+    return (
+      this.rows().get(scene.identifier) ?? { name: scene.name, parts: [], thumbnail: '', isCurrent: false, cast: null }
+    );
   }
 
   /** Makes a scene from the table as it stands, numbered after the others, and picks it. */

@@ -1,0 +1,171 @@
+<div class="flex flex-col gap-2" data-testid="scene-cast">
+  @if (ground(); as drawn) {
+    <div
+      #map
+      class="border-ui-border-panel rounded-ui-sm bg-ui-input relative overflow-hidden border border-solid select-none"
+      data-testid="scene-cast-map"
+      [style.width]="'min(100%, calc(22rem * ' + drawn.width / drawn.height + '))'"
+      [style.aspect-ratio]="drawn.width + ' / ' + drawn.height"
+    >
+      @if (drawn.url) {
+        <img class="block size-full object-fill" alt="" draggable="false" [src]="drawn.url | safe: 'resourceUrl'" />
+      }
+      @for (stage of drawn.stages; track stage.identifier) {
+        <div
+          class="pointer-events-none absolute origin-bottom rounded-sm border-2 border-solid border-amber-300/80"
+          [style.left.%]="stage.left"
+          [style.top.%]="stage.top"
+          [style.width.%]="stage.width"
+          [style.height.%]="stage.height"
+          [style.rotate.deg]="stage.rotate"
+        ></div>
+      }
+      @for (face of onMap(); track face.key) {
+        <button
+          type="button"
+          class="bg-ui-elevated text-ui-text focus-visible:outline-ui-accent absolute m-0 flex aspect-square h-auto cursor-grab touch-none items-center justify-center overflow-hidden rounded-full border-2 border-solid border-white p-0 text-[10px] font-semibold shadow-md transition-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-solid disabled:cursor-default"
+          data-testid="scene-cast-face"
+          [class.cursor-grabbing]="face.isHeld"
+          [class.z-10]="face.isHeld"
+          [style.left.%]="face.left"
+          [style.top.%]="face.top"
+          [style.width]="'max(' + smallestFacePx + 'px, ' + face.size + '%)'"
+          [style.translate]="'-50% -50%'"
+          [title]="face.name"
+          [attr.aria-label]="'feature.scene.cast.faceLabel' | transloco: { name: face.name }"
+          [disabled]="!canEdit()"
+          (pointerdown)="grab($event, face)"
+          (pointermove)="carry($event)"
+          (pointerup)="drop()"
+          (pointercancel)="letGo()"
+          (keydown)="nudge($event, face.key)"
+        >
+          @if (face.url) {
+            <img
+              class="pointer-events-none block size-full object-cover object-top"
+              alt=""
+              draggable="false"
+              [src]="face.url | safe: 'resourceUrl'"
+            />
+          } @else {
+            {{ face.name.slice(0, 1) }}
+          }
+        </button>
+      }
+    </div>
+    <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.scene.cast.mapHint' | transloco }}</p>
+  }
+
+  @if (placeless().length > 0) {
+    <div class="flex flex-col gap-1" data-testid="scene-cast-placeless">
+      <span class="text-ui-muted text-[11px]">{{ 'feature.scene.cast.placeless' | transloco }}</span>
+      <div class="flex flex-wrap gap-1">
+        @for (face of placeless(); track face.key) {
+          <button
+            type="button"
+            class="bg-ui-elevated text-ui-text border-ui-accent m-0 flex size-7 cursor-grab touch-none items-center justify-center overflow-hidden rounded-full border-2 border-dashed p-0 text-[10px] font-semibold hover:shadow-none disabled:cursor-default"
+            [class.opacity-0]="face.isOnMap"
+            [title]="face.name"
+            [attr.aria-label]="'feature.scene.cast.faceLabel' | transloco: { name: face.name }"
+            [disabled]="!canEdit()"
+            (pointerdown)="grab($event, face)"
+            (pointermove)="carry($event)"
+            (pointerup)="drop()"
+            (pointercancel)="letGo()"
+            (keydown)="nudge($event, face.key)"
+          >
+            @if (face.url) {
+              <img
+                class="pointer-events-none block size-full object-cover object-top"
+                alt=""
+                draggable="false"
+                [src]="face.url | safe: 'resourceUrl'"
+              />
+            } @else {
+              {{ face.name.slice(0, 1) }}
+            }
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  @if (isSearched()) {
+    <input
+      type="search"
+      class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full border border-solid px-2 py-1 text-[12px] transition-colors outline-none"
+      data-testid="scene-cast-search"
+      [placeholder]="'feature.scene.cast.search' | transloco"
+      [attr.aria-label]="'feature.scene.cast.search' | transloco"
+      [value]="wanted()"
+      (input)="wanted.set($any($event.target).value)"
+    />
+  }
+  <div
+    class="flex max-h-64 flex-wrap gap-1 overflow-y-auto"
+    role="group"
+    data-testid="scene-cast-people"
+    [attr.aria-label]="'feature.scene.cast.people' | transloco"
+  >
+    @for (one of people(); track one.identifier) {
+      <button
+        type="button"
+        class="border-ui-border-panel text-ui-muted m-0 inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-solid bg-transparent py-0.5 pr-2.5 pl-0.5 text-[12px] transition-colors hover:shadow-none disabled:cursor-default"
+        data-testid="scene-cast-person"
+        [class.border-ui-accent!]="one.inScene"
+        [class.bg-ui-accent-bg!]="one.inScene"
+        [class.text-ui-text!]="one.inScene"
+        [class.font-semibold]="one.inScene"
+        [attr.aria-pressed]="one.inScene"
+        [title]="one.isGone ? ('feature.scene.cast.gone' | transloco: { name: one.name }) : one.name"
+        [disabled]="!canEdit()"
+        (click)="toggle(one.piece)"
+      >
+        <span
+          class="bg-ui-elevated flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px]"
+          [class.opacity-50]="!one.inScene"
+        >
+          @if (one.url) {
+            <img
+              class="block size-full object-cover object-top"
+              alt=""
+              draggable="false"
+              [src]="one.url | safe: 'resourceUrl'"
+            />
+          } @else {
+            {{ one.name.slice(0, 1) }}
+          }
+        </span>
+        <span class="truncate">{{ one.name }}</span>
+        @if (one.isGone) {
+          <i class="material-icons text-ui-dim text-[13px]!">bedtime_off</i>
+        }
+      </button>
+    } @empty {
+      <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.scene.cast.nobody' | transloco }}</p>
+    }
+  </div>
+
+  <label class="flex cursor-pointer items-center gap-1.5">
+    <input
+      type="checkbox"
+      class="m-0 cursor-pointer [accent-color:var(--ui-accent)]"
+      data-testid="scene-cast-keeps"
+      [checked]="keeps()"
+      [disabled]="!canEdit()"
+      (change)="setKeeps($any($event.target).checked)"
+    />
+    <span>{{ 'feature.scene.cast.keeps' | transloco }}</span>
+  </label>
+  <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.scene.cast.keepsHint' | transloco }}</p>
+
+  <button
+    type="button"
+    class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-muted hover:border-ui-accent hover:text-ui-accent m-0 inline-flex w-fit cursor-pointer items-center gap-1 border border-solid px-2 py-1 text-[11px] transition-colors hover:shadow-none disabled:cursor-not-allowed disabled:opacity-50 [&_.material-icons]:text-[14px]!"
+    data-testid="scene-cast-take"
+    [disabled]="!canEdit()"
+    (click)="takeNow()"
+  >
+    <i class="material-icons">add_location_alt</i>{{ 'feature.scene.cast.takeNow' | transloco }}
+  </button>
+</div>

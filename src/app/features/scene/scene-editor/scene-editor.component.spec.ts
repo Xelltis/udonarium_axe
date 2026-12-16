@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Jukebox } from '@axe/domain/media/jukebox';
@@ -9,6 +10,7 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/chat-line-editor.component';
@@ -89,6 +91,25 @@ describe('SceneEditorComponent', () => {
       expect(offered).not.toContain('システム');
     } finally {
       system.destroy();
+    }
+  });
+
+  it('takes the characters out on the board as it is ticked, and lets go of them unticked', async () => {
+    const mira = GameCharacter.create('ミラ', 1, '');
+    try {
+      const root = open();
+      expect(root.querySelector('[data-testid="scene-cast"]')).toBeNull();
+
+      tick(root, 'cast');
+      await redraw();
+      expect(sceneCastOf(scene.castMembers)?.map(({ key }) => key)).toEqual([mira.sceneKey]);
+      expect(root.querySelector('[data-testid="scene-cast"]')).not.toBeNull();
+      scene.castKeeps = 'true';
+
+      tick(root, 'cast', false);
+      expect([scene.castMembers, scene.castKeeps]).toEqual(['', '']);
+    } finally {
+      mira.destroy();
     }
   });
 
