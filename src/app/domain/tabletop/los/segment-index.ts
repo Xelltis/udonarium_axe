@@ -1,7 +1,13 @@
-import { segmentBlocks, segmentsAbove, TallSegment } from '@axe/domain/tabletop/los/segments';
+import { Look, segmentsAbove, TallSegment } from '@axe/domain/tabletop/los/segments';
 
 const MAX_BUCKETS = 1 << 20;
 const MAX_WALK_STEPS = 4096;
+/**
+ * How far past its ends a segment is entered, in table pixels. A look through the very corner where
+ * four buckets meet steps round it one way or the other, and has to find every wall that ends there
+ * whichever way it goes.
+ */
+const ENTRY_MARGIN_PX = 1e-3;
 
 export class SegmentIndex {
   private readonly cols: number = 0;
@@ -44,10 +50,11 @@ export class SegmentIndex {
     const buckets: number[][] = Array.from({ length: cols * rows }, () => []);
     for (let i = 0; i < segments.length; i++) {
       const seg = segments[i];
-      const fromCol = Math.max(0, Math.floor((Math.min(seg.x1, seg.x2) - minX) / size));
-      const toCol = Math.min(cols - 1, Math.floor((Math.max(seg.x1, seg.x2) - minX) / size));
-      const fromRow = Math.max(0, Math.floor((Math.min(seg.y1, seg.y2) - minY) / size));
-      const toRow = Math.min(rows - 1, Math.floor((Math.max(seg.y1, seg.y2) - minY) / size));
+      const margin = ENTRY_MARGIN_PX;
+      const fromCol = Math.max(0, Math.floor((Math.min(seg.x1, seg.x2) - margin - minX) / size));
+      const toCol = Math.min(cols - 1, Math.floor((Math.max(seg.x1, seg.x2) + margin - minX) / size));
+      const fromRow = Math.max(0, Math.floor((Math.min(seg.y1, seg.y2) - margin - minY) / size));
+      const toRow = Math.min(rows - 1, Math.floor((Math.max(seg.y1, seg.y2) + margin - minY) / size));
       for (let row = fromRow; row <= toRow; row++) {
         for (let col = fromCol; col <= toCol; col++) buckets[row * cols + col].push(i);
       }
@@ -73,18 +80,19 @@ export class SegmentIndex {
   clearBetween(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
     if (this.segments.length === 0) return true;
     const epoch = ++this.epoch;
+    const look = new Look(ax, ay, az, bx, by, bz);
     let clear = true;
     this.walk(ax, ay, bx, by, (bucket) => {
       for (const i of bucket) {
         if (this.seen[i] === epoch) continue;
         this.seen[i] = epoch;
-        if (!segmentBlocks(ax, ay, az, bx, by, bz, this.segments[i])) continue;
+        if (!look.isStoppedBy(this.segments[i])) continue;
         clear = false;
         return false;
       }
       return true;
     });
-    return clear;
+    return clear && !look.isPinched();
   }
 
   private walk(ax: number, ay: number, bx: number, by: number, visit: (bucket: readonly number[]) => boolean): void {

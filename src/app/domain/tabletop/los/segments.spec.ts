@@ -3,8 +3,10 @@ import {
   rectangleSegments,
   segmentBlocks,
   segmentClear,
+  segmentClearBetween,
   segmentsAbove,
   segmentsCross,
+  TallSegment,
 } from '@axe/domain/tabletop/los/segments';
 
 describe('los/segments', () => {
@@ -148,5 +150,110 @@ describe('segmentsAbove() with something that hangs in the air', () => {
 
   it('drops what stands on the floor as before, a bottom of zero being no bottom at all', () => {
     expect(segmentsAbove([onTheFloor], 400)).toEqual([]);
+  });
+});
+
+describe('segmentClearBetween() through the corners of walls', () => {
+  /** Stones a cell across, at the given columns and rows of a board of fifty-pixel cells. */
+  const stones = (cells: readonly (readonly [number, number])[], heightPx?: number): TallSegment[] =>
+    cells.flatMap(([col, row]) =>
+      rectangleSegments(col * 50, row * 50, 50, 50, 0).map((edge) => ({ ...edge, heightPx }))
+    );
+  /** Whether the middle of one cell is seen from the middle of another, both at the same height. */
+  const sees = (
+    from: readonly [number, number],
+    to: readonly [number, number],
+    walls: readonly TallSegment[],
+    z = 25
+  ) => segmentClearBetween(from[0] * 50 + 25, from[1] * 50 + 25, z, to[0] * 50 + 25, to[1] * 50 + 25, z, walls);
+
+  const row = stones([
+    [0, 2],
+    [1, 2],
+    [2, 2],
+    [3, 2],
+    [4, 2],
+  ]);
+
+  it('does not slip through the joints of a wall at forty-five degrees', () => {
+    expect(sees([1, 1], [3, 3], row)).toBe(false);
+    expect(sees([3, 1], [1, 3], row)).toBe(false);
+    expect(sees([1, 3], [3, 1], row)).toBe(false);
+  });
+
+  it('does not slip through a joint it meets square on', () => {
+    expect(segmentClearBetween(100, 25, 25, 100, 225, 25, row)).toBe(false);
+  });
+
+  it('does not run from corner to corner through the inside of one stone', () => {
+    expect(sees([1, 1], [3, 3], stones([[2, 2]]))).toBe(false);
+  });
+
+  it('does not slip between two stones that meet corner to corner', () => {
+    const pair = stones([
+      [1, 1],
+      [2, 2],
+    ]);
+    expect(sees([2, 1], [1, 2], pair)).toBe(false);
+  });
+
+  it('does not slip down the seam of a wall two stones thick', () => {
+    const seam = [...rectangleSegments(0, 100, 50, 300, 0), ...rectangleSegments(50, 150, 50, 100, 0)];
+    expect(segmentClearBetween(50, 25, 25, 50, 475, 25, seam)).toBe(false);
+  });
+
+  it('goes by the corner of a stone it only brushes', () => {
+    expect(sees([1, 1], [2, 2], stones([[2, 1]]))).toBe(true);
+    expect(sees([0, 0], [3, 3], stones([[2, 1]]))).toBe(true);
+  });
+
+  it('goes through a doorway from corner to corner', () => {
+    const doorway = stones([
+      [0, 2],
+      [1, 2],
+      [3, 2],
+      [4, 2],
+    ]);
+    expect(sees([1, 1], [3, 3], doorway)).toBe(true);
+    expect(sees([3, 1], [1, 3], doorway)).toBe(true);
+  });
+
+  it('runs along the face of a wall', () => {
+    expect(segmentClearBetween(0, 100, 25, 250, 100, 25, row)).toBe(true);
+  });
+
+  it('is not held back by the corner it starts from or ends at', () => {
+    expect(segmentClearBetween(100, 100, 25, 150, 25, 25, row)).toBe(true);
+    expect(segmentClearBetween(150, 25, 25, 100, 100, 25, row)).toBe(true);
+  });
+
+  it('passes over a joint it looks down on, and under one that hangs above it', () => {
+    const low = row.map((edge) => ({ ...edge, heightPx: 20 }));
+    const high = row.map((edge) => ({ ...edge, basePx: 60, heightPx: 100 }));
+    expect(sees([1, 1], [3, 3], low)).toBe(true);
+    expect(sees([1, 1], [3, 3], high)).toBe(true);
+    expect(sees([1, 1], [3, 3], high, 80)).toBe(false);
+  });
+
+  it('holds for stones turned on the board, whose corners are only as near each other as the sums come', () => {
+    const turned = (degrees: number) => {
+      const spin = (degrees * Math.PI) / 180;
+      const at = (x: number, y: number) => ({
+        x: 333.3 + x * Math.cos(spin) - y * Math.sin(spin),
+        y: 271.7 + x * Math.sin(spin) + y * Math.cos(spin),
+      });
+      const walls = [-100, -50, 0, 50].flatMap((x) => {
+        const middle = at(x + 25, 25);
+        return rectangleSegments(middle.x - 25, middle.y - 25, 50, 50, degrees);
+      });
+      const eye = at(0, -75);
+      const mark = at(0, 125);
+      return segmentClearBetween(eye.x, eye.y, 0, mark.x, mark.y, 0, walls);
+    };
+    for (let degrees = 1; degrees < 360; degrees++) expect(turned(degrees)).toBe(false);
+  });
+
+  it('sees nothing in the way of a look that goes nowhere', () => {
+    expect(segmentClearBetween(100, 100, 0, 100, 100, 0, row)).toBe(true);
   });
 });
