@@ -34,6 +34,14 @@ async function expectBalloonClearOfEdges(page: Page): Promise<void> {
   expect(overlapping).toEqual([]);
 }
 
+/**
+ * Waits for the line being read to stand typed whole: the letters still to come stand in the balloon
+ * unseen, so that the line is there says nothing of how far it is typed.
+ */
+async function expectTypedWhole(page: Page): Promise<void> {
+  await expect(page.locator('visual-novel-overlay [data-vn-typed-end]')).toHaveCount(0);
+}
+
 test.beforeEach(async ({ page }) => {
   await prepare(page);
   await closePanels(page);
@@ -43,6 +51,7 @@ test.beforeEach(async ({ page }) => {
   await input.fill('準備');
   await input.press('Enter');
   await expect(page.locator('visual-novel-overlay')).toContainText('準備', { timeout: 30000 });
+  await expectTypedWhole(page);
   await freeze(page);
 });
 
@@ -66,6 +75,7 @@ test('a line too long for its balloon scrolls in it, clear of the bars at the ed
   await expect(balloon).toContainText('長い');
   await balloon.dispatchEvent('click');
   await settle(page, 100);
+  await expectTypedWhole(page);
   await expect(balloon).toContainText('最後の一文。');
   await settle(page, 600);
 
