@@ -323,6 +323,8 @@ export const startVote$ = new EventChannel<void>();
 export const alarmTimeUp$ = new EventChannel<AlarmTimeUpEvent>();
 export const alarmPop$ = new EventChannel<AlarmPopEvent>();
 export const fileLoaded$ = new EventChannel<void>();
+/** Told on this device as the room in play is about to be taken away for one read from a file. */
+export const roomReplaced$ = new EventChannel<void>();
 export const xmlLoaded$ = new EventChannel<XmlLoadedEvent>();
 export const imageDropped$ = new EventChannel<ImageDroppedEvent>();
 export const ccfoliaRoomDropped$ = new EventChannel<CcfoliaRoomDroppedEvent>();

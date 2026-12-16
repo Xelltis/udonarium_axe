@@ -318,6 +318,7 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
 
   /** Sets an attribute, saved as an XML attribute of the node, and sends the change to the room. */
   setAttribute(name: string, value: number | string) {
+    GameObject.watcher?.beforeAttribute(this, name);
     this.attributes[name] = value;
     this.update();
   }
@@ -336,6 +337,7 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
 
   /** Removes an attribute from the node and sends the change to the room. */
   removeAttribute(name: string) {
+    GameObject.watcher?.beforeAttribute(this, name);
     delete this.attributes[name];
     this.update();
   }

@@ -71,6 +71,7 @@ export class ObjectStore {
       this.aliasNameMap.set(object.aliasName, objectsMap);
     }
     objectsMap.set(object.identifier, object);
+    if (shouldBroadcast) GameObject.watcher?.added(object);
     beforeLifecycle?.();
     object.onStoreAdded();
     if (shouldBroadcast && this.get(object.identifier) === object) {
@@ -106,6 +107,7 @@ export class ObjectStore {
   delete(arg: GameObject | string, shouldBroadcast: boolean = true): GameObject | null {
     const identifier = typeof arg === 'string' ? arg : arg.identifier;
     const object = typeof arg === 'string' ? this.get(arg) : arg;
+    if (object != null && shouldBroadcast) GameObject.watcher?.beforeDelete(object);
     this.markForDelete(identifier);
     if (object != null) this.rememberVersion(identifier, object.majorVersion);
     if (object == null || this.remove(object) === null) return null;
