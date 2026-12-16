@@ -13,6 +13,7 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { FightCallService } from '@axe/application/adventure/fight-call.service';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatFontService } from '@axe/application/chat/chat-font.service';
@@ -91,6 +92,7 @@ import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-even
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
 import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon-run-event-handler.service';
 import { FightCallComponent } from '@axe/features/dungeon-run/fight-call/fight-call.component';
+import { FightPaceBandComponent } from '@axe/features/dungeon-run/fight-pace-band/fight-pace-band.component';
 import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-event-handler.service';
 import { FeatureGuideEventHandlerService } from '@axe/features/feature-guide/feature-guide-event-handler.service';
 import { FeatureSearchComponent } from '@axe/features/feature-guide/feature-search/feature-search.component';
@@ -220,6 +222,7 @@ import { version as APP_VERSION } from '@pkg';
     BattleCutInOverlayComponent,
     ChohanTableShowComponent,
     FightCallComponent,
+    FightPaceBandComponent,
     SicboTableShowComponent,
     ReloadNoticeDirective,
     NgComponentOutlet,
@@ -238,6 +241,7 @@ export class AppComponent {
   protected readonly battleCutIn = inject(BattleCutInStateService);
   protected readonly tableShow = inject(MinigameTableShowService);
   protected readonly fightCall = inject(FightCallService);
+  protected readonly adventure = inject(AdventureRunService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
   /** The card carried out of a hand, whose ghost is fetched the first time one is carried. */

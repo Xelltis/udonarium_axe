@@ -4,6 +4,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -93,5 +94,60 @@ describe('AdventureRunService', () => {
 
     adventure.pause(run, false);
     expect(run.isPaused).toBe(false);
+  });
+
+  it('is leading a fight only while one goes on, on a seat that leads', () => {
+    sitAs(PeerRole.GameMaster);
+    const run = begun();
+    expect(adventure.leadsFight()).toBe(false);
+    run.fight = '{"order":[]}';
+    TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+    expect(adventure.leadsFight()).toBe(true);
+    vi.restoreAllMocks();
+    sitAs(PeerRole.Player, PeerRole.GameMaster);
+    TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
+    expect(adventure.leadsFight()).toBe(false);
+  });
+
+  describe('who plays the turns of a piece', () => {
+    let run: DungeonRun;
+    let hero: GameCharacter;
+    let foe: GameCharacter;
+
+    beforeEach(() => {
+      run = begun();
+      [hero, foe] = ['hero', 'foe'].map((name) => {
+        const piece = GameCharacter.create(name, 1, '');
+        piece.sceneKey = name;
+        return piece;
+      });
+      run.heroes = '["hero"]';
+      run.bands = JSON.stringify([{ id: '0', room: 0, mood: 'guard', pieces: ['foe'] }]);
+    });
+
+    it('is set the one way or the other, a foe seeing to itself from the first and one of the party not', () => {
+      sitAs(PeerRole.GameMaster);
+      expect([adventure.handOn(hero), adventure.handOn(foe)]).toEqual([
+        { isFoe: false, actsByItself: false },
+        { isFoe: true, actsByItself: true },
+      ]);
+      adventure.setActsByItself(hero, true);
+      adventure.setActsByItself(foe, false);
+      expect([hero.autoPlay, foe.autoPlay]).toEqual(['1', '0']);
+      adventure.setActsByItself(hero, false);
+      adventure.setActsByItself(foe, true);
+      expect([hero.autoPlay, foe.autoPlay]).toEqual(['', '']);
+    });
+
+    it('is not for a player to say of a foe while a game master is here, nor of a piece of no adventure', () => {
+      sitAs(PeerRole.Player, PeerRole.GameMaster);
+      expect(adventure.handOn(hero)).not.toBeNull();
+      expect(adventure.handOn(foe)).toBeNull();
+      adventure.setActsByItself(foe, false);
+      expect(foe.autoPlay).toBe('');
+      expect(adventure.handOn(GameCharacter.create('guest', 1, ''))).toBeNull();
+      run.destroy();
+      expect(adventure.handOn(hero)).toBeNull();
+    });
   });
 });

@@ -65,6 +65,13 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when adventure.leadsFight()) {
+    @if (adventure.leadsFight()) {
+      <fight-pace-band />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when portraitStage.staged()) {
     <chat-portrait-stage />
   } @error {

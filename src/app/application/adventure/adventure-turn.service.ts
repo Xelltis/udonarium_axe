@@ -11,6 +11,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { keepBattle, type RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
+import { actsByItself } from '@axe/domain/adventure/turn-hand';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { type Beat, isUp, winnerOf } from '@axe/domain/rules5e/battle';
 import { takeLegendary, takeStep } from '@axe/domain/rules5e/choose';
@@ -20,11 +21,6 @@ import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 export const MOST_STEPS = 40;
 /** How many presses of the round it takes at the most to come to somebody's turn, past the ends of two rounds. */
 const MOST_PRESSES = 8;
-
-/** Whether one of an adventure takes its turns by itself: a foe unless a hand plays it, one of the party where asked to. */
-export function actsByItself({ piece, band }: Pick<RunCast, 'piece' | 'band'>): boolean {
-  return band ? piece.autoPlay !== '0' : piece.autoPlay === '1';
-}
 
 /**
  * Plays the turns of a fight on the seat that runs the adventure: what happens as each begins and ends,

@@ -3,7 +3,7 @@ import { AdventureBoardService } from '@axe/application/adventure/adventure-boar
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
-import { actsByItself, AdventureTurnService, MOST_STEPS } from '@axe/application/adventure/adventure-turn.service';
+import { AdventureTurnService, MOST_STEPS } from '@axe/application/adventure/adventure-turn.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -263,17 +263,6 @@ describe('AdventureTurnService', () => {
     const ofTheFoe = steps.mock.calls.filter(([, beats]) => beats[0]?.who === floor.piece('G').sceneKey);
     expect(ofTheFoe).toHaveLength(MOST_STEPS + 1);
     expect(turns.currentIdentifier).toBe(floor.piece('a').identifier);
-  });
-
-  it('has foes see to themselves unless told not to, and the party only where told to', () => {
-    const band = { id: '0', room: 0, mood: 'guard' as const, boss: false, pieces: [], roused: true };
-    const of = (autoPlay: string, isFoe: boolean) =>
-      actsByItself({ piece: { autoPlay } as GameCharacter, band: isFoe ? band : null });
-    expect(['', '0', '1'].map((set) => [of(set, true), of(set, false)])).toEqual([
-      [true, false],
-      [false, false],
-      [true, true],
-    ]);
   });
 
   it('plays nothing once the room is on another adventure', async () => {

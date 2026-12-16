@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { BattleLaunchLoaderService } from '@axe/application/battle/battle-launch-loader.service';
 import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { PictureEffectService } from '@axe/application/character/picture-effect.service';
@@ -55,6 +56,7 @@ import { ASKED_ROLES } from '@axe/domain/tabletop/model-asked-roles';
 import { multiAngleFontScaleFactor } from '@axe/domain/tabletop/multi-angle-font-scale';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { benchIdOf } from '@axe/domain/tabletop/table-surface';
+import { buildAdventureContextMenu } from '@axe/features/character/game-character/adventure-context-menu';
 import { buildConditionContextMenu } from '@axe/features/character/game-character/condition-context-menu';
 import {
   buildGameCharacterContextMenuModel,
@@ -122,6 +124,7 @@ export class GameCharacterMenuService {
   private readonly firstPerson = inject(FirstPersonService);
   private readonly thirdPerson = inject(ThirdPersonService);
   private readonly viewGather = inject(ViewGatherService);
+  private readonly adventure = inject(AdventureRunService);
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly effectCast = inject(EffectCastService);
   private readonly effectTargeting = inject(EffectTargetingService);
@@ -414,7 +417,14 @@ export class GameCharacterMenuService {
         ...ride.onAndOff,
         ...this.partMenuOf(char),
       ],
-      fight: this.zoneMenuOf(char, zoneModel),
+      fight: [
+        ...buildAdventureContextMenu(
+          this.adventure.handOn(char),
+          (byItself) => this.adventure.setActsByItself(char, byItself),
+          this.translateFn
+        ),
+        ...this.zoneMenuOf(char, zoneModel),
+      ],
       handling: [...this.conditionMenuOf(char, zoneModel, rideModel), ...ride.group],
       manage: this.zoneManageMenuOf(char, zoneModel),
     };
