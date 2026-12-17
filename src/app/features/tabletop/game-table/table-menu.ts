@@ -79,7 +79,6 @@ export class TableMenu {
         })),
         mobile: from.mobileLayout.isActive(),
         mode2d: from.tabletop.mode2d(),
-        isometric: from.tabletop.isometric(),
         viewLocked: from.viewLock.locked(),
         canSnapToRealSize: from.calibration.isCalibrated() && from.tabletop.orthographicProjection(),
       },
@@ -87,7 +86,6 @@ export class TableMenu {
         openCharacterGenerator: () => from.roomPanels.open('characterGenerator', CHARACTER_GENERATOR_PANEL),
         openTableSetting: () => void this.openTableSetting(),
         openSwitchFlags: () => from.switchFlags.open(),
-        turnQuarter: (way) => from.view.turnQuarter(way),
         setViewLocked: (locked) => {
           from.viewLock.set(locked);
           from.view.syncLock();

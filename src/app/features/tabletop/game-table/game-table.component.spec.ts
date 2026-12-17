@@ -535,21 +535,21 @@ describe('GameTableComponent', () => {
       TestBed.inject(ViewModePreferenceService).choose('flat');
       await fixture.whenStable();
 
-      expect(component.gestureService.heldTilt).toBe(0);
+      expect(component.gestureService.tiltLocked).toBe(true);
       expect(component.gestureService.viewRotateX).toBe(0);
     });
 
-    it('looks from above a corner where this reader asks for it, and lies flat or tilts freely once they do not', async () => {
+    it('looks from above a corner where this reader asks for it, and is turned and tilted by hand from there', async () => {
       const choice = TestBed.inject(ViewModePreferenceService);
       component.currentTable.mode2d = true;
       choice.choose('isometric');
       await fixture.whenStable();
       await nextFrame();
       expect(TestBed.inject(TableCameraService).view).toMatchObject({ rotateX: 55, rotateZ: 45, orthographic: true });
+      component.gestureService.setTransform(0, 0, 0, -10, 0, 7);
       component.currentTable.name = '机';
       await fixture.whenStable();
-      component.gestureService.setTransform(0, 0, 0, 10, 0, 0);
-      expect(component.gestureService.viewRotateX).toBe(55);
+      expect(component.gestureService.tableView()).toMatchObject({ rotateX: 45, rotateZ: 52, orthographic: true });
 
       choice.choose('flat');
       await fixture.whenStable();
@@ -571,9 +571,9 @@ describe('GameTableComponent', () => {
 
       TestBed.inject(ViewModePreferenceService).choose('isometric');
       await fixture.whenStable();
-      component.gestureService.setTransform(5, 0, 0, 0, 0, 0);
+      component.gestureService.setTransform(5, 0, 0, 0, 0, 3);
 
-      expect(component.gestureService.viewRotateZ).toBe(45);
+      expect(component.gestureService.viewRotateZ).toBe(48);
     });
 
     it('uses scale-based zoom only while orthographic projection is enabled in 2D mode', async () => {

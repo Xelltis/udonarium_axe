@@ -99,11 +99,6 @@ export class TableViewMode {
     this.from.gesture.snapToViewPositionZ(zoomToViewPositionZ(zoom));
   }
 
-  /** Turns an isometric view to its next side, clockwise or the other way. */
-  turnQuarter(way: 1 | -1): void {
-    this.from.gesture.turnQuarter(way);
-  }
-
   /** Holds the view still while the seat locks it, which only a flat view can be. */
   syncLock(): void {
     this.from.gesture.viewLocked = this.from.viewLock.locked() && this.from.tabletop.mode2d();
@@ -127,7 +122,7 @@ export class TableViewMode {
     this.lastMode2dTableId = enabled ? this.from.table().identifier : null;
     const orthographicProjection = enabled && this.from.tabletop.orthographicProjection();
     const projectionChanged = this.from.gesture.orthographicProjection !== orthographicProjection;
-    this.from.gesture.heldTilt = enabled ? 0 : null;
+    this.from.gesture.tiltLocked = enabled;
     this.from.gesture.turnLocked = this.from.topDownLook.northUp();
     this.from.gesture.orthographicProjection = orthographicProjection;
     if (enabled || projectionChanged) {

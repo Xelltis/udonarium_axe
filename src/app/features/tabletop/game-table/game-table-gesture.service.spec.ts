@@ -5,7 +5,6 @@ import { TablePiecesService } from '@axe/application/tabletop/table-pieces.servi
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BackdropFrameService } from '@axe/application/ui/backdrop-frame.service';
-import { MotionService } from '@axe/application/ui/motion.service';
 import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -92,33 +91,33 @@ describe('GameTableGestureService', () => {
     });
   });
 
-  describe('heldTilt', () => {
-    it('adds the tilt while it is held at none', () => {
+  describe('tiltLocked', () => {
+    it('adds the tilt while it is unlocked', () => {
       service.viewRotateX = 50;
-      service.heldTilt = null;
+      service.tiltLocked = false;
       callSetTransform(10, 0, 0);
       expect(service.viewRotateX).toBe(60);
     });
 
-    it('ignores the tilt and holds the view flat while it is held there', () => {
+    it('ignores the tilt and holds the view flat while it is locked', () => {
       service.viewRotateX = 50;
-      service.heldTilt = 0;
+      service.tiltLocked = true;
       callSetTransform(10, 0, 0);
       expect(service.viewRotateX).toBe(0);
     });
 
-    it('snaps the tilt back to the one held when the view is next changed', () => {
+    it('snaps the tilt back to nothing when the view is reset while locked', () => {
       service.viewRotateX = 35;
       service.viewRotateY = 12;
-      service.heldTilt = 0;
+      service.tiltLocked = true;
       callSetTransform(0, 0, 0);
       expect(service.viewRotateX).toBe(0);
       expect(service.viewRotateY).toBe(0);
     });
 
-    it('still turns about the vertical while the tilt is held', () => {
+    it('still turns about the vertical while locked', () => {
       service.viewRotateZ = 10;
-      service.heldTilt = 0;
+      service.tiltLocked = true;
       callSetTransform(0, 0, 30);
       expect(service.viewRotateZ).toBe(40);
     });
@@ -171,140 +170,89 @@ describe('GameTableGestureService', () => {
 
   describe('the isometric view', () => {
     const LAYOUT = { left: 0, top: 0, width: 1000, height: 600, boardWidth: 1000, boardHeight: 1000 };
-    let frames: FrameRequestCallback[];
-    /** Runs the frames waiting now, as though the page were drawn at this time. */
-    const draw = (at: number) => {
-      for (const frame of frames.splice(0)) frame(at);
-    };
     const gesture = () =>
       service as unknown as {
         onTableTouchTransform(...args: unknown[]): void;
         onTableMouseTransform(...args: unknown[]): void;
       };
     const srcEvent = { cancelable: false, preventDefault: () => undefined };
-    const drag = (rotateX: number, rotateZ: number) =>
-      gesture().onTableMouseTransform(0, 0, 0, rotateX, 0, rotateZ, 'rotate', srcEvent);
-    const press = (rotateZ: number) => gesture().onTableMouseTransform(0, 0, 0, 0, 0, rotateZ, 'keyboard', srcEvent);
-    /** Draws the table until a turn started now is over. */
-    const turnThrough = () => {
-      draw(0);
-      draw(160);
-      draw(5000);
-    };
     const middle = () => boardPointInMiddle(service.tableView(), LAYOUT);
 
     beforeEach(() => {
-      frames = [];
-      vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
-      vi.stubGlobal('cancelAnimationFrame', () => frames.splice(0));
       TestBed.inject(TableCameraService).setLayout(LAYOUT);
       service.setTransform(-260, 90, -300, 0, 0, 0);
       service.isTableTransformMode = true;
       document.body.focus();
     });
 
-    afterEach(() => vi.unstubAllGlobals());
-
-    it('stands corner on at one tilt and without perspective, over what was at the middle of the view', () => {
+    it('starts out corner on, tilted and without perspective, over what was at the middle of the view', async () => {
       const before = middle();
 
       service.lookIsometrically();
-      draw(0);
+      await nextFrame();
 
       expect(shown()).toMatchObject({ rotateX: 55, rotateZ: 45, orthographic: true, positionZ: -300 });
       expect(middle().x).toBeCloseTo(before.x, 3);
       expect(middle().y).toBeCloseTo(before.y, 3);
     });
 
-    it('holds its tilt, and turns to the next side about the middle once a drag has asked for enough', () => {
+    it('is turned and tilted by hand as any other view is, by a drag, a key and a twist of two fingers', () => {
+      service.lookIsometrically();
+
+      gesture().onTableMouseTransform(0, 0, 0, -12, 0, 8, 'rotate', srcEvent);
+      expect(service.tableView()).toMatchObject({ rotateX: 43, rotateZ: 53 });
+
+      gesture().onTableMouseTransform(0, 0, 0, 0, 0, 2, 'keyboard', srcEvent);
+      gesture().onTableTouchTransform(0, 0, 0, 5, 0, -25, {}, srcEvent);
+      expect(service.tableView()).toMatchObject({ rotateX: 48, rotateZ: 30, orthographic: true });
+    });
+
+    it('is turned and tilted about what is at the middle of it, and moved by as much as it is asked to', () => {
       service.lookIsometrically();
       const before = middle();
 
-      drag(12, 8);
-      drag(12, 8);
-      turnThrough();
-      expect(service.tableView()).toMatchObject({ rotateX: 55, rotateZ: 45 });
+      callSetTransform(-20, 0, 70);
 
-      drag(0, 8);
-      draw(0);
-      draw(100);
-      expect(service.viewRotateZ).toBeGreaterThan(45);
-      expect(service.viewRotateZ).toBeLessThan(135);
-      draw(5000);
-
-      expect(service.tableView()).toMatchObject({ rotateX: 55, rotateZ: 135 });
       expect(middle().x).toBeCloseTo(before.x, 3);
       expect(middle().y).toBeCloseTo(before.y, 3);
+      const stood = service.tableView();
+      service.setTransform(30, -12, 5, 0, 0, 0);
+      expect(service.tableView()).toEqual({
+        ...stood,
+        positionX: stood.positionX + 30,
+        positionY: stood.positionY - 12,
+        positionZ: stood.positionZ + 5,
+      });
     });
 
-    it('forgets what one drag asked for as the next begins', () => {
-      service.initialize(rootEl, () => true);
+    it('leaves any other view to turn about the middle of the board', () => {
+      const { positionX, positionY } = service.tableView();
+
+      callSetTransform(-20, 0, 70);
+
+      expect(service.tableView()).toMatchObject({ positionX, positionY });
+    });
+
+    it('stays where a hand has turned it when it is asked for again', () => {
+      service.lookIsometrically();
+      callSetTransform(-5, 0, 12);
+
       service.lookIsometrically();
 
-      drag(0, 15);
-      service.cancelInput();
-      drag(0, 15);
-      turnThrough();
-
-      expect(service.viewRotateZ).toBe(45);
-      service.destroy();
+      expect(service.tableView()).toMatchObject({ rotateX: 50, rotateZ: 57 });
     });
 
-    it('turns a side at a press of a key and at a twist of two fingers, either way', () => {
+    it('tilts though the view it came from lay flat', () => {
+      service.tiltLocked = true;
+      callSetTransform(0, 0, 0);
+
       service.lookIsometrically();
+      callSetTransform(5, 0, 0);
 
-      press(2);
-      turnThrough();
-      expect(service.viewRotateZ).toBe(135);
-
-      press(-2);
-      turnThrough();
-      gesture().onTableTouchTransform(0, 0, 0, 0, 0, -25, {}, srcEvent);
-      turnThrough();
-      expect(service.viewRotateZ).toBe(-45);
+      expect(service.viewRotateX).toBe(60);
     });
 
-    it('finishes a turn before it takes another, and is moved and brought nearer meanwhile', () => {
-      service.lookIsometrically();
-      press(2);
-      draw(0);
-
-      press(2);
-      gesture().onTableMouseTransform(30, 0, 0, 0, 0, 0, 'drag', srcEvent);
-      gesture().onTableMouseTransform(0, 0, 40, 0, 0, 0, 'zoom', srcEvent);
-      turnThrough();
-
-      expect(service.viewRotateZ).toBe(135);
-      expect(service.viewPositionZ).toBeGreaterThan(-300);
-    });
-
-    it('turns once for two asked for within one turn, and keeps nothing a drag asked for while it turned', () => {
-      service.lookIsometrically();
-
-      service.turnQuarter(1);
-      draw(0);
-      draw(200);
-      service.turnQuarter(1);
-      drag(0, 15);
-      draw(5000);
-      draw(9000);
-      expect(service.viewRotateZ).toBe(135);
-
-      drag(0, 15);
-      turnThrough();
-      expect(service.viewRotateZ).toBe(135);
-    });
-
-    it('turns at once for a reader who would not have things move', () => {
-      TestBed.inject(MotionService).set('off');
-      service.lookIsometrically();
-
-      service.turnQuarter(-1);
-
-      expect(service.viewRotateZ).toBe(-45);
-    });
-
-    it('is turned north up about the middle as it is laid flat, and left as it stands as it tilts freely again', () => {
+    it('is turned north up about the middle as it is laid flat, and left as it stands as it is seen in depth again', () => {
       service.lookIsometrically();
       const before = middle();
       service.leaveIsometric(true);
@@ -312,18 +260,10 @@ describe('GameTableGestureService', () => {
       expect(middle().x).toBeCloseTo(before.x, 3);
 
       service.lookIsometrically();
-      press(2);
-      draw(0);
-      service.leaveIsometric(false);
-      const stood = service.viewRotateZ;
       callSetTransform(-5, 0, 3);
-      turnThrough();
+      service.leaveIsometric(false);
 
-      expect(service.viewRotateX).toBe(50);
-      expect(service.viewRotateZ).toBe(stood + 3);
-      service.turnQuarter(1);
-      turnThrough();
-      expect(service.viewRotateZ).toBe(stood + 3);
+      expect(service.tableView()).toMatchObject({ rotateX: 50, rotateZ: 48 });
     });
   });
 

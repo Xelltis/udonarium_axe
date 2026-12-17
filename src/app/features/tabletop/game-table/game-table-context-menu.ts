@@ -38,8 +38,6 @@ export interface GameTableMenuState {
   readonly mobile: boolean;
   /** Whether the table is seen in 2D, where the view can be held still. */
   readonly mode2d: boolean;
-  /** Whether the table is seen isometrically, where the view turns a side at a time. */
-  readonly isometric: boolean;
   /** Whether the view is held still now. */
   readonly viewLocked: boolean;
   /** Whether the view can be put back on real size: the screen is measured and drawn without perspective. */
@@ -59,8 +57,6 @@ export interface GameTableMenuHands {
   openTableSetting(): void;
   /** Opens the master's list of the room's flags, which switches read and change. */
   openSwitchFlags(): void;
-  /** Turns an isometric view to its next side, clockwise or the other way. */
-  turnQuarter(way: 1 | -1): void;
   /** Holds the view still, or lets it go. */
   setViewLocked(locked: boolean): void;
   /** Puts the view back on real size, which holds it still as well. */
@@ -73,7 +69,7 @@ export interface GameTableMenuHands {
  * It offers making objects there, making a deck, gathering a party for the game master, lining pieces
  * up from there, bringing back what is out of sight, setting pressed ground back and the room's flags
  * for the master, the table's
- * settings and, in 2D, holding the view still, or turning an isometric view. Over a picture laid on the floor and locked in place,
+ * settings and, in 2D, holding the view still. Over a picture laid on the floor and locked in place,
  * the ways to let it go and to open it come first, as a press on it reaches the table alone. The
  * rotating menu shows the same entries in groups, so the two answer alike. A half of what can be made that holds nothing, as for a seat the room
  * offers nothing to make, is left out of both.
@@ -95,7 +91,6 @@ export function buildGameTableContextMenu(
     { name: t('feature.tabletop.tableSetting.title'), action: () => hands.openTableSetting() },
     ...buildViewLockMenu(state, hands, t),
   ];
-  const turnActions = buildQuarterTurnMenu(state, hands, t);
   const arrangeActions: ContextMenuAction[] =
     state.arrange.length > 0
       ? [{ name: t('feature.tabletop.arrange.title'), action: undefined, subActions: [...state.arrange] }]
@@ -119,7 +114,6 @@ export function buildGameTableContextMenu(
       ...(revealActions.length > 0 ? [...revealActions, ContextMenuSeparator] : []),
       ...(pressedActions.length > 0 ? [...pressedActions, ContextMenuSeparator] : []),
       ...(flagActions.length > 0 ? [...flagActions, ContextMenuSeparator] : []),
-      ...(turnActions.length > 0 ? [...turnActions, ContextMenuSeparator] : []),
       ...tableSettingActions,
     ],
     rotatingGroups: [
@@ -153,9 +147,6 @@ export function buildGameTableContextMenu(
       ...(flagActions.length > 0
         ? [{ name: t('feature.boardSwitch.menu.flags'), icon: 'flag', actions: flagActions }]
         : []),
-      ...(turnActions.length > 0
-        ? [{ name: t('feature.tabletop.contextMenu.turnView'), icon: 'rotate_right', actions: turnActions }]
-        : []),
       { name: t('feature.tabletop.tableSetting.title'), icon: 'tune', actions: tableSettingActions },
     ],
   };
@@ -186,17 +177,4 @@ export function buildViewLockMenu(
     actions.push({ name: t('feature.tabletop.contextMenu.snapToRealSize'), action: () => hands.snapToRealSize() });
   }
   return actions;
-}
-
-/** Turning an isometric view to its next side, either way: only there, as any other view turns freely. */
-export function buildQuarterTurnMenu(
-  state: Pick<GameTableMenuState, 'isometric'>,
-  hands: Pick<GameTableMenuHands, 'turnQuarter'>,
-  t: TranslateFn
-): ContextMenuAction[] {
-  if (!state.isometric) return [];
-  return [
-    { name: t('feature.tabletop.contextMenu.turnViewClockwise'), action: () => hands.turnQuarter(1) },
-    { name: t('feature.tabletop.contextMenu.turnViewCounterclockwise'), action: () => hands.turnQuarter(-1) },
-  ];
 }

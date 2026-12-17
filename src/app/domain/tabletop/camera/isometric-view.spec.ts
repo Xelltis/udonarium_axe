@@ -1,4 +1,9 @@
-import { boardPointInMiddle, facingAboutMiddle, isometricTurnOf } from '@axe/domain/tabletop/camera/isometric-view';
+import {
+  boardPointInMiddle,
+  facingAboutMiddle,
+  isometricTurnOf,
+  turnedAboutMiddle,
+} from '@axe/domain/tabletop/camera/isometric-view';
 import {
   DEFAULT_TABLE_CAMERA_VIEW,
   pageOfTablePoint,
@@ -54,5 +59,38 @@ describe('facingAboutMiddle', () => {
     expect(middle.y).toBeLessThanOrEqual(LAYOUT.boardHeight);
     const landed = onPage(facingAboutMiddle(past, LAYOUT, { rotateZ: 115 }), middle);
     expect(landed.x).toBeCloseTo(LAYOUT.left + LAYOUT.width / 2, 3);
+  });
+});
+
+describe('turnedAboutMiddle', () => {
+  const view: TableCameraView = {
+    ...DEFAULT_TABLE_CAMERA_VIEW,
+    positionX: -260,
+    positionY: 130,
+    positionZ: -700,
+    rotateX: 55,
+    rotateZ: 45,
+    orthographic: true,
+  };
+
+  it('keeps what is at the middle of the view there', () => {
+    const middle = boardPointInMiddle(view, LAYOUT);
+
+    const landed = onPage(turnedAboutMiddle(view, LAYOUT, { rotateX: 30, rotateZ: 80 }), middle);
+
+    expect(landed.x).toBeCloseTo(LAYOUT.left + LAYOUT.width / 2, 3);
+    expect(landed.y).toBeCloseTo(LAYOUT.top + LAYOUT.height / 2, 3);
+  });
+
+  it('does not jump where it looks past the board, but keeps the edge nearest the middle where it was', () => {
+    const past = { ...view, positionX: 4000 };
+    const edge = boardPointInMiddle(past, LAYOUT);
+    const was = onPage(past, edge);
+    expect(Math.abs(was.x - (LAYOUT.left + LAYOUT.width / 2))).toBeGreaterThan(200);
+
+    const is = onPage(turnedAboutMiddle(past, LAYOUT, { rotateX: 40, rotateZ: 47 }), edge);
+
+    expect(is.x).toBeCloseTo(was.x, 3);
+    expect(is.y).toBeCloseTo(was.y, 3);
   });
 });

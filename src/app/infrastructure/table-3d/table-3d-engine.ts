@@ -3,7 +3,7 @@ import type { DiceMaterial } from '@axe/domain/dice/dice-3d/dice-look';
 import { skyAmbienceFlash } from '@axe/domain/effect/ambience/ambience-sky';
 import { MAX_EFFECT_LIGHTS } from '@axe/domain/effect/effect-light';
 import type { EffectFrame, EffectGround } from '@axe/domain/effect/scene/effect-scene';
-import { cameraDepthOver } from '@axe/domain/tabletop/camera/camera-depth';
+import { cameraDepthOver, squareDepthOver } from '@axe/domain/tabletop/camera/camera-depth';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
@@ -154,6 +154,7 @@ const eyeOfView = new Matrix4();
 const toCamera = new Matrix4();
 /** Where the camera stands in the scene, read afresh each time it is set. */
 const cameraAt = new Vector3();
+const cameraLooks = new Vector3();
 
 /** Makes the engine that draws the table on a canvas, through WebGPU where it can and WebGL2 elsewhere. */
 export async function createTable3dEngine(
@@ -489,13 +490,11 @@ class ThreeTableEngine implements Table3dEngine {
     this.camera.updateMatrixWorld(true);
     const at = cameraAt.setFromMatrixPosition(this.camera.matrixWorld);
     const least = { near: view.nearPx ?? NEAR_PX, far: FAR_PX };
-    const depth = cameraDepthOver(
-      { x: at.x, y: at.z, z: at.y },
-      this.boardBox,
-      TALLEST_PX,
-      least,
-      view.nearPx === undefined && !view.orthographic ? MOST_NEAR_PX : least.near
-    );
+    const eye = { x: at.x, y: at.z, z: at.y };
+    const looking = this.camera.getWorldDirection(cameraLooks);
+    const depth = view.orthographic
+      ? squareDepthOver(eye, { x: looking.x, y: looking.z, z: looking.y }, this.boardBox, TALLEST_PX, least)
+      : cameraDepthOver(eye, this.boardBox, TALLEST_PX, least, view.nearPx === undefined ? MOST_NEAR_PX : least.near);
     const drawing = view.orthographic ? this.orthographic : this.perspective;
     if (drawing.near !== depth.near || drawing.far !== depth.far) {
       drawing.near = depth.near;
