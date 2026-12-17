@@ -1,4 +1,4 @@
-import { frameAspectFor, MIN_TRAY_AREA, trayFor } from '@axe/domain/dice/dice-3d/tray-size';
+import { closeTrayFor, frameAspectFor, MIN_TRAY_AREA, trayFor } from '@axe/domain/dice/dice-3d/tray-size';
 
 const areaOf = (tray: { halfWidth: number; halfDepth: number }) => tray.halfWidth * 2 * tray.halfDepth * 2;
 
@@ -22,6 +22,21 @@ describe('trayFor', () => {
     expect(areaOf(trayFor(1, 4 / 3, 192))).toBeCloseTo(192, 9);
     expect(areaOf(trayFor(2, 4 / 3, 40))).toBeCloseTo(40, 9);
     expect(areaOf(trayFor(4, 4 / 3, 40))).toBeGreaterThan(40);
+  });
+});
+
+describe('closeTrayFor', () => {
+  it('gives a die a small floor to stand large on, and more dice more of it', () => {
+    expect(areaOf(closeTrayFor(1))).toBeLessThan(MIN_TRAY_AREA / 4);
+    for (const count of [1, 2, 3, 6, 12, 40]) {
+      expect(areaOf(closeTrayFor(count + 1))).toBeGreaterThan(areaOf(closeTrayFor(count)));
+    }
+  });
+
+  it('is no wider for a few dice than keeps them by one another', () => {
+    const shapeOf = (count: number) => closeTrayFor(count).halfWidth / closeTrayFor(count).halfDepth;
+    expect(shapeOf(2)).toBeCloseTo(1.25, 9);
+    expect(shapeOf(40)).toBeGreaterThan(2);
   });
 });
 

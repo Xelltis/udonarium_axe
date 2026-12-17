@@ -112,8 +112,23 @@ const NO_TURN: Quat = [0, 0, 0, 1];
 const NO_FRAMES: readonly DiceFrame[] = [];
 /** What marks the key of a throw made to try a look out, which no line said. */
 const TRY_OUT = 'try-out:';
+/** What marks the key of a throw shown on its own, whose roll no line of the chat tells. */
+const APART = 'apart:';
+/** The least dice thrown on their own tumble for, however long they took to work out, in milliseconds. */
+const LEAST_TUMBLE_MS = 300;
 /** One of each die a look is tried out on. */
 const TRY_OUT_SIDES = [4, 6, 8, 10, 12, 20] as const;
+
+/** Dice to be thrown on their own, beside whatever the chat tells. */
+export interface DiceApart {
+  readonly faces: readonly { readonly sides: number; readonly face: number }[];
+  readonly color: string;
+  readonly look: DiceLook;
+  readonly tray: Tray;
+  readonly outcome: DiceRollOutcome;
+  /** How long they tumble before they come to rest, in ms; they are laid down at once where it is none. */
+  readonly ms: number;
+}
 
 /**
  * What a roll's throw on one of its trays is kept by: the line's identifier for its first tray, the
@@ -155,6 +170,7 @@ export class DiceThrowService {
   /** The frames each line was last given, handed back while nothing in them changes. */
   private readonly framesGiven = new BoundedMap<string, readonly DiceFrame[]>(KEPT_THROWS * 4);
   private tries = 0;
+  private apart = 0;
   /** Where the room shows its rolls' dice; a room not yet set up shows none, and is not set up from here. */
   private readonly diceStage = computed<DiceStage>(() => {
     this.objectChange.versionOf('Config')();
@@ -170,7 +186,7 @@ export class DiceThrowService {
       this.objectChange.versionOf('Config')();
       const config = this.objectStore.get<Config>('Config');
       if (!config || config.diceStage === 'off') return;
-      untracked(() => whenIdle(readyDicePhysics));
+      untracked(() => this.ready());
     });
     diceThrow$.subscribe(
       (event) => void this.receive(event.messageIdentifier, event.speakerIdentifier ?? ''),
@@ -282,6 +298,50 @@ export class DiceThrowService {
     this.forget(isTryOut);
   }
 
+  /**
+   * Throws dice no line of the chat tells, as a roll an adventure makes of itself, and gives back the key
+   * they are kept by until they are let go (see `letGo`). They are thrown whatever the room shows of the
+   * rolls of its chat, and come to rest in the time asked for.
+   */
+  throwApart({ faces, color, look, tray, outcome, ms }: DiceApart): string {
+    const key = `${APART}${++this.apart}`;
+    const rolled = faces.map(({ sides, face }) => ({ sides, value: face, kind: 'normal' as const }));
+    const { dice } = throwPlanOf({ system: '', outcome, faces: rolled });
+    const still = ms <= 0 || !this.motion.enabled();
+    const thrown: DiceThrow = {
+      key,
+      messageIdentifier: key,
+      part: 0,
+      stage: 'frame',
+      placement: null,
+      dice,
+      overflow: 0,
+      color,
+      look,
+      tray,
+      aspect: tray.halfWidth / tray.halfDepth,
+      phase: 'working',
+      result: null,
+      startedAt: 0,
+      still,
+      shown: [],
+      outcome,
+    };
+    this.add(thrown);
+    void this.play([thrown], still, ms);
+    return key;
+  }
+
+  /** Lets dice thrown on their own go at once. */
+  letGo(keys: readonly string[]): void {
+    this.forget(({ key }) => key.startsWith(APART) && keys.includes(key));
+  }
+
+  /** Has what works throws out started in a quiet moment, ahead of the first of them. */
+  ready(): void {
+    whenIdle(readyDicePhysics);
+  }
+
   /** Gives up showing a throw, as when its dice cannot be drawn on this device. */
   fail(key: string): void {
     this.update(key, { phase: 'failed' });
@@ -338,12 +398,16 @@ export class DiceThrowService {
 
   /**
    * Works out throws kept as being worked out and has each tumble as soon as it is, or lays them
-   * down still; one put away meanwhile stays put away.
+   * down still; one put away meanwhile stays put away. A time given is how long it takes each of them
+   * to come to rest from now, with the working out.
    */
-  private async play(parts: readonly DiceThrow[], still: boolean): Promise<void> {
+  private async play(parts: readonly DiceThrow[], still: boolean, ms?: number): Promise<void> {
     await Promise.all(
       parts.map(async ({ key, dice, tray }) => {
-        const result = still ? laidDown(dice, tray, key) : await this.worked(key, dice, tray);
+        const asked = performance.now();
+        const worked = still ? laidDown(dice, tray, key) : await this.worked(key, dice, tray);
+        const left = ms === undefined || still ? null : Math.max(LEAST_TUMBLE_MS, ms - (performance.now() - asked));
+        const result = worked && left !== null ? within(worked, left) : worked;
         if (!result || this.state().get(key)?.phase !== 'working') return;
         this.update(key, {
           phase: still ? 'settled' : 'rolling',
@@ -395,12 +459,12 @@ export class DiceThrowService {
   /**
    * Whether a roll's dice, so many in one place, may tumble beside those already on the move: always
    * when no other roll is, and otherwise while there are not too many rolls nor too many dice moving.
-   * A roll's own dice already thrown in its other place count among those moving; dice thrown to try
-   * a look out, which no line said, do not.
+   * A roll's own dice already thrown in its other place count among those moving; dice no line said,
+   * as those thrown to try a look out, do not.
    */
   private hasRoomToTumble(messageIdentifier: string, count: number): boolean {
     const moving = [...this.state().values()].filter(
-      (t) => (t.phase === 'working' || t.phase === 'rolling') && !isTryOut(t)
+      (t) => (t.phase === 'working' || t.phase === 'rolling') && !isOffTheLog(t)
     );
     const rolls = new Set(moving.map((t) => t.messageIdentifier));
     rolls.delete(messageIdentifier);
@@ -517,14 +581,14 @@ export class DiceThrowService {
    * down stay, being the lines in view. Only then do the earliest that tumbled go.
    *
    * Rolls that tumbled before the latest few keep only where their dice came to rest, which is all a
-   * line at rest draws. Dice thrown to try a look out are no roll, and count as none.
+   * line at rest draws. Dice no line of the log tells, as those thrown to try a look out, count as none.
    */
   private add(...diceThrows: DiceThrow[]): void {
     const next = new Map(this.state());
     for (const diceThrow of diceThrows) next.set(diceThrow.key, diceThrow);
     const tumbled = new Map<string, boolean>();
     for (const t of next.values()) {
-      if (!isTryOut(t)) tumbled.set(t.messageIdentifier, tumbled.get(t.messageIdentifier) === true || !t.still);
+      if (!isOffTheLog(t)) tumbled.set(t.messageIdentifier, tumbled.get(t.messageIdentifier) === true || !t.still);
     }
     const rolls = [...tumbled.keys()];
     const laid = rolls.filter((roll) => !tumbled.get(roll));
@@ -589,6 +653,30 @@ function sameFrames(a: readonly DiceFrame[], b: readonly DiceFrame[]): boolean {
 /** Whether a throw is one of the dice thrown to try a look out. */
 function isTryOut(diceThrow: DiceThrow): boolean {
   return diceThrow.messageIdentifier.startsWith(TRY_OUT);
+}
+
+/** Whether a throw is of dice no line of the chat tells. */
+function isOffTheLog(diceThrow: DiceThrow): boolean {
+  return isTryOut(diceThrow) || diceThrow.messageIdentifier.startsWith(APART);
+}
+
+/**
+ * A recording played through faster, for its dice to come to rest within so long: as many of its frames as
+ * that takes, spread over it evenly, the last of them the one they lie at rest in. One that takes no longer
+ * is left as it is.
+ */
+function within(result: DiceThrowResult, ms: number): DiceThrowResult {
+  const count = Math.max(2, Math.round((ms / 1000) * FRAMES_PER_SECOND) + 1);
+  if (count >= result.frameCount) return result;
+  const stride = result.landed.length * FRAME_STRIDE;
+  const frames = new Float32Array(count * stride);
+  const taken = (at: number): number => Math.round((at * (result.frameCount - 1)) / (count - 1));
+  for (let at = 0; at < count; at++) {
+    const from = taken(at) * stride;
+    frames.set(result.frames.subarray(from, from + stride), at * stride);
+  }
+  const restFrame = Math.min(count - 1, Math.ceil((result.restFrame * (count - 1)) / (result.frameCount - 1)));
+  return { ...result, frameCount: count, restFrame, frames };
 }
 
 /** Runs some work in a quiet moment, or soon where the browser has no word for one. */

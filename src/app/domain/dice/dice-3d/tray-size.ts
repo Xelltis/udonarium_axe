@@ -32,3 +32,27 @@ export function frameAspectFor(count: number): number {
   if (count <= 40) return 2;
   return 1.6;
 }
+
+/**
+ * How deep half the floor dice are thrown on close up is, squared: for a die, and for each more beside it. It is
+ * just room to tumble, for them to fill the eye.
+ */
+const CLOSE_DEPTH = 3.1;
+const CLOSE_DEPTH_PER_DIE = 1.28;
+/** How many times as wide as deep that floor is for up to so many dice: no wider than keeps them by one another. */
+const CLOSE_SHAPES = [
+  { upTo: 3, wide: 1.25 },
+  { upTo: 6, wide: 1.5 },
+  { upTo: 12, wide: 1.8 },
+  { upTo: Infinity, wide: 2.35 },
+] as const;
+
+/**
+ * The tray a few dice are thrown onto to be looked at close up, each of them standing as large as it can, and
+ * landing beside the rest.
+ */
+export function closeTrayFor(count: number): Tray {
+  const halfDepth = Math.sqrt(CLOSE_DEPTH + CLOSE_DEPTH_PER_DIE * Math.max(0, count - 1));
+  const { wide } = CLOSE_SHAPES.find(({ upTo }) => count <= upTo)!;
+  return { halfWidth: halfDepth * wide, halfDepth };
+}
