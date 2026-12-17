@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, Injector, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, Injector, signal } from '@angular/core';
 import type { TableHistoryEngine } from '@axe/application/tabletop/history/table-history-engine';
 import type { GameObject } from '@axe/core/sync/game-object';
 import { trackLazyLoad } from '@axe/core/util/lazy-loads';
@@ -27,6 +27,7 @@ const UNKEPT: FollowedAction = { include: (work) => work(), end: () => undefined
 @Injectable({ providedIn: 'root' })
 export class TableHistoryService {
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly engine = signal<TableHistoryEngine | null>(null);
   private fetching: Promise<void> | null = null;
 
@@ -39,7 +40,9 @@ export class TableHistoryService {
   start(): Promise<void> {
     if (this.engine()) return Promise.resolve();
     return (this.fetching ??= trackLazyLoad(import('@axe/application/tabletop/history/table-history-engine')).then(
-      (loaded) => this.engine.set(this.injector.get(loaded.TableHistoryEngine)),
+      (loaded) => {
+        if (!this.destroyRef.destroyed) this.engine.set(this.injector.get(loaded.TableHistoryEngine));
+      },
       () => {
         this.fetching = null;
       }
