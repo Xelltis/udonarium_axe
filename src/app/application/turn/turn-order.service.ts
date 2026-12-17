@@ -15,6 +15,7 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { ExpiredBuffEntry, formatExpiredBuffs } from '@axe/domain/character/buff-expiry';
 import { BuffSnapshotEntry } from '@axe/domain/character/buff-manager';
 import { BuffTiming, BuffTurnActor } from '@axe/domain/character/buff-timing';
@@ -416,12 +417,13 @@ export class TurnOrderService {
   /**
    * Everyone whose buffs the round counts down: whoever is on the table and whoever is kept in an
    * inventory, since a piece speaking from a palette carries buffs wherever it is kept. Only a
-   * piece in the graveyard is out of the round.
+   * piece in the graveyard is out of the round, and one put away while the room is on an adventure, whose
+   * rounds are none of its own.
    */
   private buffCarriers(): GameCharacter[] {
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((character) => character.location.name !== 'graveyard');
+      .filter(({ location }) => location.name !== 'graveyard' && location.name !== AWAY_LOCATION);
   }
 
   /**
