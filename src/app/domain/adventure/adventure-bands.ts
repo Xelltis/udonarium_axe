@@ -1,4 +1,5 @@
 import type { AdventureZone } from '@axe/domain/adventure/adventure-zone';
+import { roundSees } from '@axe/domain/adventure/patrol';
 import {
   type BattleGround,
   feetBetween,
@@ -94,7 +95,7 @@ interface RoomForFoes {
  * Six rooms in ten have somebody in them. The deepest has the one that keeps the floor, the treasure
  * is always guarded, and one of the rest is harder than the others. Nobody stands where the party
  * sees them from where it comes in, unless asleep in a room that is seen all over, nor on a stair, nor
- * in a room they are too big to have come into. The same draws set out the same foes.
+ * in a room they are too big to have come into; and nobody walks a round that would take them there. The same draws set out the same foes.
  */
 export function planBands(wanted: BandsWanted): PlannedBand[] {
   const { layout, levels, draw } = wanted;
@@ -125,7 +126,9 @@ export function planBands(wanted: BandsWanted): PlannedBand[] {
       draw
     );
     const foes = setOut(wanted.ground, where, stands, band, boss, draw);
-    return foes.length < 1 ? [] : [{ room: where.room.index, mood: moodOf(where, draw), boss, foes }];
+    if (foes.length < 1) return [];
+    const mood = moodOf(where, () => roundSees(wanted.ground, foes[0].at, wanted.start), draw);
+    return [{ room: where.room.index, mood, boss, foes }];
   });
 }
 
@@ -235,10 +238,10 @@ function setOut(
   return foes;
 }
 
-function moodOf({ room, seen }: RoomForFoes, draw: Draw): BandMood {
+function moodOf({ room, seen }: RoomForFoes, wouldSeeTheWayIn: () => boolean, draw: Draw): BandMood {
   const roll = draw();
   if (seen) return 'asleep';
   if (room.role === DungeonRoomRole.Boss || room.role === DungeonRoomRole.Treasure) return 'guard';
   if (roll < 0.35) return 'asleep';
-  return roll < 0.6 ? 'patrol' : 'guard';
+  return roll < 0.6 && !wouldSeeTheWayIn() ? 'patrol' : 'guard';
 }

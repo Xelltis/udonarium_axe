@@ -1,8 +1,10 @@
+import { NOTICED_FEET } from '@axe/domain/adventure/lookout';
 import {
   type BattleGround,
   feetBetween,
   type Footing,
   footprintOf,
+  hasLine,
   type Reach,
   reachOf,
   wayTo,
@@ -50,6 +52,23 @@ export function planRound(
     ways.push(wayTo({ feet, ...way }, end));
   }
   return ways;
+}
+
+/**
+ * Whether a band set out on a post might, on its round, come to where it makes out somebody on one of
+ * some cells, as the doors stand. One that would is no band to walk about while the party has only just
+ * come in: nobody is to be set upon before they have taken a step.
+ */
+export function roundSees(ground: BattleGround, post: number, cells: readonly number[]): boolean {
+  const { feet } = reachOf(ground, { at: post, span: 1 }, BEAT_FEET);
+  return feet.some((far, from) => {
+    if (far > BEAT_FEET) return false;
+    const here = { at: from, span: 1 };
+    return cells.some((at) => {
+      const there = { at, span: 1 };
+      return feetBetween(ground.grid, here, there) <= NOTICED_FEET && hasLine(ground, here, there);
+    });
+  });
 }
 
 function cellsWhere({ feet, stops }: Reach, wanted: (cell: number, feet: number) => boolean): number[] {

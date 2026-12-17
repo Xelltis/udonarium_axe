@@ -1,5 +1,7 @@
 import { type BandsWanted, planBands, type PlannedBand, SIGHT_FEET } from '@axe/domain/adventure/adventure-bands';
 import { adventureZoneOf, LAST_FLOOR, zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
+import { NOTICED_FEET } from '@axe/domain/adventure/lookout';
+import { planRound } from '@axe/domain/adventure/patrol';
 import { feetBetween, footprintOf, GROUND, groundIs, hasLine, reachOf } from '@axe/domain/rules5e/battle-ground';
 import { budgetOf } from '@axe/domain/rules5e/encounter';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
@@ -89,6 +91,33 @@ describe('the bands of a floor', () => {
       }
     }
     expect(asleep).toBeGreaterThan(0);
+  });
+
+  it('has nobody on a round that would come upon the party before they have taken a step', () => {
+    let rounds = 0;
+    for (const seed of SEEDS) {
+      const { wanted, bands } = floorOf(seed);
+      const { ground, start } = wanted;
+      const draw = seededDraw(seed);
+      for (const { mood, foes } of bands) {
+        if (mood !== 'patrol') continue;
+        rounds++;
+        let members = foes.map(({ at, span }) => ({ at, span }));
+        for (let go = 0; go < 12; go++) {
+          const ways = planRound(ground, members, new Set(start), foes[0].at, draw);
+          for (const at of ways.flat()) {
+            const meets = start.some(
+              (hero) =>
+                feetBetween(ground.grid, { at, span: 1 }, { at: hero, span: 1 }) <= NOTICED_FEET &&
+                hasLine(ground, { at, span: 1 }, { at: hero, span: 1 })
+            );
+            expect(meets, `seed ${seed}`).toBe(false);
+          }
+          members = members.map(({ at, span }, index) => ({ at: ways[index].at(-1) ?? at, span }));
+        }
+      }
+    }
+    expect(rounds).toBeGreaterThan(10);
   });
 
   it('puts a big one only where it could have come in', () => {
