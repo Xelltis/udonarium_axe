@@ -9140,7 +9140,17 @@
           "keg": "火薬の樽"
         },
         "house": {
-          "light-keg": "火薬の樽に火をつける"
+          "light-keg": "火薬の樽に火をつける",
+          "holy-spring": "泉の水",
+          "old-shrine": "古い祠",
+          "omen-might": "力の加護",
+          "omen-ward": "守りの加護",
+          "omen-stride": "疾風の加護",
+          "omen-mend": "癒しの加護",
+          "omen-doubt": "迷いの呪い",
+          "omen-frailty": "もろさの呪い",
+          "omen-weariness": "重い足の呪い",
+          "omen-toll": "命を削る呪い"
         }
       },
       "sheet": {
@@ -9387,7 +9397,11 @@
         "disarmedBy": "{{who}}が罠「{{what}}」を{{total}}で外した（難易度{{dc}}）",
         "botched": "{{who}}は罠「{{what}}」を{{total}}で外しそこねた（難易度{{dc}}）",
         "lightsKeg": "{{who}}が火薬の樽に火をつけた",
-        "blast": "火薬の樽が爆発した"
+        "blast": "火薬の樽が爆発した",
+        "drinksOfSpring": "{{who}}が泉の水を汲んだ",
+        "praysAtShrine": "{{who}}が祠に祈った",
+        "omen": "「{{what}}」を受けた（{{does}}）",
+        "omenDid": "「{{what}}」で{{came}}"
       },
       "over": {
         "miss": "外れ",
@@ -9404,7 +9418,8 @@
         "spotted": "罠だ！",
         "disarmed": "罠を外した",
         "botched": "外しそこねた",
-        "lurking": "待ち伏せ！"
+        "lurking": "待ち伏せ！",
+        "unneeded": "今は要らない"
       },
       "move": {
         "turn": "{{name}}の手番",
@@ -9570,7 +9585,18 @@
         "barrel": "樽を壊す",
         "crate": "木箱を壊す",
         "storageJars": "壺を割る",
-        "tooFar": "近づくと開けられます"
+        "holyFountain": "泉の水を飲む",
+        "shrine": "祠に祈る",
+        "tooFar": "近づくと開けられます",
+        "far": {
+          "holyFountain": "近づくと水を飲めます",
+          "shrine": "近づくと祈れます"
+        },
+        "about": {
+          "holyFountain": "近くにいる仲間みんなの傷が癒え、毒も消えます",
+          "shrine": "よい加護か、悪い呪いのどちらかを受けます"
+        },
+        "once": "効き目があるのは1度だけです"
       },
       "pouch": {
         "gold": "金貨{{count}}枚",

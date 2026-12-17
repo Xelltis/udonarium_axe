@@ -2,7 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
-import { AdventureLootService, type Unopened } from '@axe/application/adventure/adventure-loot.service';
+import { AdventureLootService, type Untouched } from '@axe/application/adventure/adventure-loot.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
@@ -52,8 +52,8 @@ export interface FirstStrike {
   readonly does: string;
 }
 
-/** Something that may be opened, and who of those this seat plays is near enough to, or null where nobody is. */
-export interface ThingAtHand extends Unopened {
+/** Something that may be opened, drunk of or prayed at, and who of those this seat plays is near enough to, or null where nobody is. */
+export interface ThingAtHand extends Untouched {
   readonly by: string | null;
   /** The name they go by here, or nothing where nobody is. */
   readonly byName: string;
@@ -124,7 +124,7 @@ function deftness({ fighter: { creature } }: RunCast): number {
 }
 
 /** How far somebody stands from the middle of something, for the nearest of several to be told. */
-function farFrom({ grid }: AdventureBoard, { thing: { x, y, w, h } }: Unopened, { fighter }: RunCast): number {
+function farFrom({ grid }: AdventureBoard, { thing: { x, y, w, h } }: Untouched, { fighter }: RunCast): number {
   const { col, row } = cellColRow(grid, fighter.at);
   const half = (fighter.span - 1) / 2;
   return Math.hypot(col + half - (x + (w - 1) / 2), row + half - (y + (h - 1) / 2));
@@ -196,7 +196,7 @@ export class AtHandService {
   );
 
   /**
-   * What of the floor nobody has opened yet, each with who would open it: the nearest of those this seat plays
+   * What of the floor nobody has put a hand to yet, each with who would: the nearest of those this seat plays
    * who reach it. Nothing where this seat plays none of the party who is up.
    */
   readonly things = computed<readonly ThingAtHand[]>(
@@ -204,7 +204,7 @@ export class AtHandService {
       const at = this.about();
       if (!at) return [];
       const { board, mine } = at;
-      return this.loot.unopened(board).map((one) => {
+      return this.loot.untouched(board).map((one) => {
         const [nearest] = mine
           .filter(({ fighter }) => this.loot.reaches(board, one, fighter))
           .map((who) => ({ by: who.mark, byName: this.names.shown(who.piece), far: farFrom(board, one, who) }))
@@ -282,7 +282,7 @@ export class AtHandService {
     { equal: isSameKegs }
   );
 
-  /** What somebody this seat plays could open from where they stand now, the nearest to whoever would first. */
+  /** What somebody this seat plays could put a hand to from where they stand now, the nearest to whoever would first. */
   readonly inReach = computed(() =>
     this.things()
       .filter(({ by }) => by !== null)
@@ -306,7 +306,7 @@ export class AtHandService {
     this.adventure.ask('strikeFirst', id);
   }
 
-  /** Asks for something to be opened by whoever is near enough, and answers whether anybody is. */
+  /** Asks for something to be opened, drunk of or prayed at by whoever is near enough, and answers whether anybody is. */
   openThing({ thing, by }: ThingAtHand): boolean {
     if (by === null) return false;
     this.adventure.ask('open', by, thing.id);

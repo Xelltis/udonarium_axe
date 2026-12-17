@@ -9140,7 +9140,17 @@
           "keg": "powder keg"
         },
         "house": {
-          "light-keg": "Light a Powder Keg"
+          "light-keg": "Light a Powder Keg",
+          "holy-spring": "Spring Water",
+          "old-shrine": "Old Shrine",
+          "omen-might": "Blessing of Might",
+          "omen-ward": "Blessing of Warding",
+          "omen-stride": "Blessing of Swiftness",
+          "omen-mend": "Blessing of Mending",
+          "omen-doubt": "Curse of Doubt",
+          "omen-frailty": "Curse of Frailty",
+          "omen-weariness": "Curse of Heavy Feet",
+          "omen-toll": "Curse of the Toll"
         }
       },
       "sheet": {
@@ -9387,7 +9397,11 @@
         "disarmedBy": "{{who}} disarms a trap with {{total}}: {{what}} (DC {{dc}})",
         "botched": "{{who}} fails to disarm a trap with {{total}}: {{what}} (DC {{dc}})",
         "lightsKeg": "{{who}} sets light to a powder keg",
-        "blast": "A powder keg blows up"
+        "blast": "A powder keg blows up",
+        "drinksOfSpring": "{{who}} draws water from the spring",
+        "praysAtShrine": "{{who}} prays at the shrine",
+        "omen": "“{{what}}” takes hold ({{does}})",
+        "omenDid": "“{{what}}”: {{came}}"
       },
       "over": {
         "miss": "Miss",
@@ -9404,7 +9418,8 @@
         "spotted": "A trap!",
         "disarmed": "Trap disarmed",
         "botched": "Disarming failed",
-        "lurking": "Ambush!"
+        "lurking": "Ambush!",
+        "unneeded": "Not needed now"
       },
       "move": {
         "turn": "{{name}}’s turn",
@@ -9570,7 +9585,18 @@
         "barrel": "Break the barrel",
         "crate": "Break the crate",
         "storageJars": "Break the jars",
-        "tooFar": "Get closer to open it"
+        "holyFountain": "Drink from the spring",
+        "shrine": "Pray at the shrine",
+        "tooFar": "Get closer to open it",
+        "far": {
+          "holyFountain": "Get closer to drink from it",
+          "shrine": "Get closer to pray at it"
+        },
+        "about": {
+          "holyFountain": "Heals every ally nearby and cures poison",
+          "shrine": "Grants a blessing or lays a curse"
+        },
+        "once": "It works only once"
       },
       "pouch": {
         "gold": "{{count}} gp",

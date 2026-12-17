@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { AdventureLeavingsService } from '@axe/application/adventure/adventure-leavings.service';
 import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { FURNISHING_SHAPES } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -39,6 +40,14 @@ describe('AdventureLeavingsService', () => {
     expect(looksOf(keg)).toEqual(['held aged_powderKeg_open', 0.29, TerrainViewState.FLOOR]);
   });
 
+  it('has a spring run dry and the candles of a shrine go out, each as tall as it was', async () => {
+    const [spring, shrine] = [blockAs('spring'), blockAs('shrine')];
+    const { mode } = spring;
+    await Promise.all([leavings.leave('holyFountain', spring), leavings.leave('shrine', shrine)]);
+    expect(looksOf(spring)).toEqual(['held aged_holyFountain_open', FURNISHING_SHAPES.holyFountain.height, mode]);
+    expect(looksOf(shrine)).toEqual(['held aged_shrine_open', FURNISHING_SHAPES.shrine.height, mode]);
+  });
+
   it('sees to a block once, whoever asks, and to none that lies in pieces already', async () => {
     const keg = blockAs('keg');
     await Promise.all([leavings.leave('powderKeg', keg), leavings.leave('powderKeg', keg)]);
@@ -50,16 +59,16 @@ describe('AdventureLeavingsService', () => {
   });
 
   it('leaves as it was what has no such look, what is drawn as no model, and one whose look cannot be read', async () => {
-    const [shrine, plain, keg, gone] = [blockAs('shrine'), blockAs(''), blockAs('keg'), blockAs('keg')];
-    await leavings.leave('shrine', shrine);
+    const [altar, plain, keg, gone] = [blockAs('altar'), blockAs(''), blockAs('keg'), blockAs('keg')];
+    await leavings.leave('altar', altar);
     await leavings.leave('powderKeg', plain);
     const leaving = leavings.leave('powderKeg', gone);
     gone.destroy();
     await leaving;
     identifierOf.mockResolvedValue('');
     await leavings.leave('powderKeg', keg);
-    expect([shrine, plain, keg, gone].map(({ modelIdentifier }) => modelIdentifier)).toEqual([
-      'shrine',
+    expect([altar, plain, keg, gone].map(({ modelIdentifier }) => modelIdentifier)).toEqual([
+      'altar',
       '',
       'keg',
       'keg',

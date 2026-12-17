@@ -2,14 +2,20 @@ import type { RulesWords } from '@axe/application/adventure/rules-words';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { BattleScene } from '@axe/domain/adventure/beat-look';
 import type { Beat, RolledAgain } from '@axe/domain/rules5e/battle';
-import type { HouseName } from '@axe/domain/rules5e/house-names';
+import { type HouseName, isHouseName } from '@axe/domain/rules5e/house-names';
 import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 import { snareCalled } from '@axe/domain/rules5e/snares';
+import { boonOfOmen, isOmen } from '@axe/domain/rules5e/wonders';
 
 const GROUP = 'feature.dungeonRun.tale';
 /** What parts the things told in one line. */
 const COMMA = encodeI18nMessage(`${GROUP}.comma`);
-const LIGHT_KEG: HouseName = 'light-keg';
+/** The line of its own each thing done by a name of the app's own has. */
+const HOUSE_LINES: Partial<Readonly<Record<HouseName, string>>> = {
+  'light-keg': 'lightsKeg',
+  'holy-spring': 'drinksOfSpring',
+  'old-shrine': 'praysAtShrine',
+};
 
 /** What a tale of a fight takes its names from. */
 export interface TaleNames {
@@ -38,6 +44,8 @@ export function taleOf({ head, then }: BattleScene, names: TaleNames): string {
 function told(beat: Beat, about: string, names: TaleNames): string {
   const line = toldOnce(beat, about, names);
   const { words } = names;
+  if ((beat.is === 'heal' || beat.is === 'hurt') && isOmen(beat.name))
+    return say('omenDid', { what: words.doing(beat.name), came: line });
   if (beat.is === 'attack' || beat.is === 'save') return withAgain(line, beat.roll.again, words);
   return beat.is === 'deathSave' ? withAgain(line, beat.again, words) : line;
 }
@@ -59,7 +67,8 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
         result: say(beat.crit ? 'crit' : beat.hit ? 'hit' : 'miss'),
       });
     case 'use': {
-      if (beat.name === LIGHT_KEG) return say('lightsKeg', { who: nameOf(beat.who) });
+      const line = isHouseName(beat.name) && HOUSE_LINES[beat.name];
+      if (line) return say(line, { who: nameOf(beat.who) });
       const others = beat.targets.filter((target) => target !== beat.who).map(nameOf);
       const what = words.doing(magicItemOf(beat.name) ? beat.name : (beat.spell ?? beat.name));
       const said = { who: nameOf(beat.who), what };
@@ -88,6 +97,10 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
         who: nameOf(beat.who),
         condition: words.condition(beat.condition),
       });
+    case 'boon': {
+      const omen = beat.on ? boonOfOmen(beat.name) : null;
+      return omen ? say('omen', { what: words.doing(beat.name), does: words.boon(omen) }) : '';
+    }
     case 'down':
       return say('down', { who: nameOf(beat.who) });
     case 'dead':

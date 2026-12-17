@@ -1,6 +1,7 @@
 import type { Beat } from '@axe/domain/rules5e/battle';
 import type { ConditionName, DamageKind } from '@axe/domain/rules5e/rules-data';
 import { snareCalled, type SnareKind } from '@axe/domain/rules5e/snares';
+import { isIllOmen } from '@axe/domain/rules5e/wonders';
 
 type AttackBeat = Extract<Beat, { is: 'attack' }>;
 type UseBeat = Extract<Beat, { is: 'use' }>;
@@ -103,7 +104,8 @@ export function lookOfAttack({ name, far, types }: Pick<AttackBeat, 'name' | 'fa
 /**
  * The effect something done without a roll to hit is shown by, given what came of it, or null for what is
  * told in words alone: a breath from whoever breathes it, a burst on the ground it is aimed at, a bolt that
- * cannot miss at each it is sent to, or at the cell where it is sent at nobody, and a light about those it helps.
+ * cannot miss at each it is sent to, or at the cell where it is sent at nobody, a light about those it helps, and
+ * a foul air about one a shrine answers ill.
  *
  * `helps` says whether it is done for those of the same side, as a boon that is a bane to a foe shows nothing.
  */
@@ -112,6 +114,8 @@ export function lookOfUse(
   came: readonly Beat[],
   helps: boolean
 ): BeatLook | null {
+  if (came.some((beat) => (beat.is === 'boon' || beat.is === 'hurt') && isIllOmen(beat.name)))
+    return { preset: preset('miasma_2'), on: 'targets' };
   if (came.some((beat) => beat.is === 'heal' && beat.by === who)) return { preset: preset('heal_2'), on: 'targets' };
   const kind = types[0];
   if (kind && !area && !spell && targets.length < 1 && aim !== undefined)

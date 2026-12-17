@@ -16,7 +16,7 @@ import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { changeRunOptions, DEFAULT_RUN_OPTIONS, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
-import type { RunThing } from '@axe/domain/adventure/run-things';
+import type { RunThing, TouchedKind } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
@@ -97,6 +97,14 @@ export function foesIn(run: DungeonRun): GameCharacter[][] {
   return readRunBands(run.bands).map(({ pieces }) => piecesOf(pieces));
 }
 
+/** What stands on a little floor for somebody to put a hand to, by the letters they are set out as. */
+const THINGS: Readonly<Record<string, TouchedKind>> = {
+  $: 'treasureChest',
+  '%': 'barrel',
+  '~': 'holyFountain',
+  '&': 'shrine',
+};
+
 /** A little floor of a few rows of text, for a test to say what stands where. */
 export interface LittleFloor {
   run: DungeonRun;
@@ -110,7 +118,7 @@ export interface LittleFloor {
 
 /**
  * Lays out a floor from rows of text: `#` is a wall, `+` a shut door, `$` a chest and `%` a barrel, both with
- * something in them, `*` a keg of powder, a small letter one of the party, and a capital one a foe, each foe a band of
+ * something in them, `~` a spring, `&` a shrine, `*` a keg of powder, a small letter one of the party, and a capital one a foe, each foe a band of
  * its own, awake. The party are fighters of the first level and the foes of the kind given.
  */
 export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): LittleFloor {
@@ -134,12 +142,11 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
           block.setDoor(DoorStyle.SWING, false);
           doors.push(block);
         }
-      } else if (letter === '$' || letter === '%') {
+      } else if (letter in THINGS) {
         const block = Terrain.create('物', 1, 1, 1, '', '');
         block.location = at;
         table.appendChild(block);
-        const kind = letter === '$' ? 'treasureChest' : 'barrel';
-        things.push({ id: `t${things.length}`, kind, x: across, y: down, w: 1, h: 1, done: false });
+        things.push({ id: `t${things.length}`, kind: THINGS[letter], x: across, y: down, w: 1, h: 1, done: false });
       } else if (letter === '*') {
         const block = Terrain.create('樽', 1, 1, 0.89, '', '');
         block.location = at;

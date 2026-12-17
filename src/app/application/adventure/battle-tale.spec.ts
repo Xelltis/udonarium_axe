@@ -175,6 +175,34 @@ describe('battle-tale', () => {
     ]);
   });
 
+  it('tells of a spring drunk of, and of a shrine with what its omen does', () => {
+    const at = (name: string): Beat => ({ is: 'use', who: 'f', name, as: 'action', targets: ['f'] });
+    const healed = (who: string): Beat => ({ is: 'heal', who, by: 'f', name: 'holy-spring', amount: 7, hp: 9 });
+    const under = (name: string, on = true): Beat => ({ is: 'boon', who: 'f', name, on });
+    expect(
+      told(
+        at('holy-spring'),
+        healed('f'),
+        healed('c'),
+        at('old-shrine'),
+        under('omen-might'),
+        at('old-shrine'),
+        under('omen-weariness'),
+        at('old-shrine'),
+        { ...hurt('f', { type: 'necrotic', amount: 5 }), name: 'omen-toll' } as Beat,
+        at('old-shrine'),
+        { ...healed('f'), name: 'omen-mend' } as Beat
+      )
+    ).toEqual([
+      '戦士が泉の水を汲んだ、戦士のHPが7回復、神官のHPが7回復',
+      '戦士が祠に祈った、「力の加護」を受けた（命中とセーヴ+1d4）',
+      '戦士が祠に祈った、「重い足の呪い」を受けた（移動0.5倍）',
+      '戦士が祠に祈った、「命を削る呪い」で5ダメージ（壊死5）',
+      '戦士が祠に祈った、「癒しの加護」で戦士のHPが7回復',
+    ]);
+    expect(told(under('omen-might', false), under('bless'))).toEqual(['']);
+  });
+
   it('says nothing of what is seen on the table, or of a power that has not come back', () => {
     expect(
       told(

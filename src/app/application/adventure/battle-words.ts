@@ -4,6 +4,7 @@ import type { PieceWordTone } from '@axe/core/event/domain-events';
 import type { Beat } from '@axe/domain/rules5e/battle';
 import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 import { snareCalled } from '@axe/domain/rules5e/snares';
+import { isIllOmen, isOmen } from '@axe/domain/rules5e/wonders';
 
 const GROUP = 'feature.dungeonRun.over';
 
@@ -31,9 +32,13 @@ export function wordOver(beat: Beat, words: RulesWords): WordOver | null {
       }
       return beat.made ? { who: beat.who, word: say('saved'), tone: 'good' } : null;
     case 'hurt':
-      return beat.amount < 1 ? { who: beat.who, word: say('unhurt'), tone: 'plain' } : null;
+      return beat.amount < 1 ? { who: beat.who, word: say('unhurt'), tone: 'plain' } : omenOver(beat, words);
+    case 'heal':
+      return omenOver(beat, words);
     case 'condition':
       return beat.on ? { who: beat.who, word: words.condition(beat.condition), tone: 'bad' } : null;
+    case 'boon':
+      return beat.on ? omenOver(beat, words) : null;
     case 'deathSave':
       return beat.saved > 0 || beat.failed > 0
         ? { who: beat.who, word: say('deathSave', { saved: beat.saved, failed: beat.failed }), tone: 'plain' }
@@ -50,6 +55,11 @@ export function wordOver(beat: Beat, words: RulesWords): WordOver | null {
     default:
       return null;
   }
+}
+
+/** The word over whoever comes under an omen of a shrine, or null for what comes of anything else. */
+function omenOver({ who, name }: { who: string; name: string }, words: RulesWords): WordOver | null {
+  return isOmen(name) ? { who, word: words.doing(name), tone: isIllOmen(name) ? 'bad' : 'good' } : null;
 }
 
 function say(key: string, params: Record<string, unknown> = {}): string {

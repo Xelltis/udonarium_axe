@@ -36,6 +36,19 @@ const attack = (over: Partial<Extract<Beat, { is: 'attack' }>> = {}): Beat => ({
 });
 
 describe('beat-look', () => {
+  it('shows a spring and a blessing of a shrine in light, and a curse of one in a foul air', () => {
+    const healed: Beat = { is: 'heal', who: 'a', by: 'a', name: 'holy-spring', amount: 4, hp: 9 };
+    const under = (name: string): Beat => ({ is: 'boon', who: 'a', name, on: true });
+    const struck: Beat = { is: 'hurt', who: 'a', name: 'omen-toll', amount: 5, parts: [], hp: 3, tempHp: 0 };
+    const shown = (...came: Beat[]) => lookOfUse(use({ name: 'old-shrine', targets: ['a'] }), came, true)?.preset;
+    expect([healed, under('omen-ward'), under('omen-frailty'), struck].map((beat) => shown(beat))).toEqual([
+      'EffectPreset_heal_2',
+      'EffectPreset_aura_2',
+      'EffectPreset_miasma_2',
+      'EffectPreset_miasma_2',
+    ]);
+  });
+
   it('shows everything by an effect the room has', () => {
     const areas: (EffectArea | undefined)[] = [
       undefined,

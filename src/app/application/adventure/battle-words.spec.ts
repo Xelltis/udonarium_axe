@@ -49,6 +49,22 @@ describe('wordOver', () => {
     expect([over(state(true)), over(state(false))]).toEqual([['a', '拘束', 'bad'], null]);
   });
 
+  it('names the omen a shrine answers with over whoever prayed, and no other boon', () => {
+    const under = (name: string, on = true): Beat => ({ is: 'boon', who: 'a', name, on });
+    expect([under('omen-ward'), under('omen-doubt')].map(over)).toEqual([
+      ['a', '守りの加護', 'good'],
+      ['a', '迷いの呪い', 'bad'],
+    ]);
+    expect([under('omen-ward', false), under('bless')].map(over)).toEqual([null, null]);
+    const healed = (name: string): Beat => ({ is: 'heal', who: 'a', name, amount: 5, hp: 9 });
+    const struck = (name: string): Beat => ({ is: 'hurt', who: 'a', name, amount: 5, parts: [], hp: 3, tempHp: 0 });
+    expect([healed('omen-mend'), struck('omen-toll')].map(over)).toEqual([
+      ['a', '癒しの加護', 'good'],
+      ['a', '命を削る呪い', 'bad'],
+    ]);
+    expect([healed('holy-spring'), struck('Claw')].map(over)).toEqual([null, null]);
+  });
+
   it('counts the death saves until they come to an end', () => {
     const save = (saved: number, failed: number): Beat => ({ is: 'deathSave', who: 'a', face: 12, saved, failed });
     expect(over(save(1, 2))).toEqual(['a', '死亡セーヴ 成功1・失敗2', 'plain']);

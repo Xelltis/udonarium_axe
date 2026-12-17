@@ -185,6 +185,20 @@ describe('ExploreBandComponent', () => {
       ]);
     });
 
+    it('offers a spring and a shrine to whoever is by them, and tells what they do', async () => {
+      const asked = ask();
+      await about('~a.b&');
+      expect(tiles()).toEqual(['泉の水を飲む', '祠に祈る']);
+      expect([pictureOf('open-holyFountain'), pictureOf('open-shrine')]).toEqual(
+        ['holy-fountain', 'shrine'].map((kind) => `./assets/images/deeds/explore/open-${kind}.webp`)
+      );
+      const does = ['よい加護か、悪い呪いのどちらかを受けます', '効き目があるのは1度だけです'];
+      expect(told('open-shrine')).toEqual(['祠に祈る', ...does, 'bが行います']);
+      expect(found('open-shrine')!.getAttribute('aria-label')).toBe(['祠に祈る', ...does].join(' '));
+      found('open-holyFountain')!.click();
+      expect(asked.mock.calls).toEqual([['open', floor.piece('a').sceneKey, 't0']]);
+    });
+
     it('has whoever is nearest to it open what several are by', async () => {
       const asked = ask();
       await about('a..', 'b$.');

@@ -4,6 +4,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { isWonder } from '@axe/domain/adventure/run-things';
 import { MAP_PICK_LAYERS } from '@axe/domain/tabletop/pick/faint-pick';
 import { isOnTable, SLOP_PX, TABLE_LAYER } from '@axe/features/dungeon-run/table-press';
 import { type FloorMarkLayer, floorMarkLayersOf, layFloorMarks } from '@axe/ui/tabletop/floor-marks';
@@ -21,7 +22,7 @@ interface Pressed {
 }
 
 /**
- * Presses on the chests and whatever else of a floor may be opened, on the traps the party knows of, and on the
+ * Presses on the chests and whatever else of a floor may be opened, on its springs and its shrines, on the traps the party knows of, and on the
  * kegs of powder that foes stand by: one that somebody this seat plays is near enough to is opened, seen to or lit
  * by them, and one farther off says that they have to come nearer. A keg that would catch one of the party too is
  * lit in the band alone, which says whom. Those in reach are framed on the floor, and the pointer is a hand over
@@ -106,7 +107,10 @@ export class ThingPressService {
     if (things.length + snares.length + kegs.length < 1 || !isOnTable(this.pick, on, clientX, clientY)) return null;
     const target = this.pick.pressedAt(clientX, clientY)?.target;
     const thing = things.find(({ block }) => block.identifier === target?.id);
-    if (thing) return this.pressed(thing.by !== null, () => this.atHand.openThing(thing), 'open.tooFar');
+    if (thing) {
+      const otherwise = isWonder(thing.thing) ? `open.far.${thing.thing.kind}` : 'open.tooFar';
+      return this.pressed(thing.by !== null, () => this.atHand.openThing(thing), otherwise);
+    }
     const keg = target && kegs.find(({ block }) => block?.identifier === target.id);
     if (keg)
       return this.pressed(keg.friends === '', () => this.atHand.light(keg), 'keg.friendsToo', { names: keg.friends });

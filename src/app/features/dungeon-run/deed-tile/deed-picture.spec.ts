@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { OPENED_KINDS } from '@axe/domain/adventure/run-things';
+import { TOUCHED_KINDS } from '@axe/domain/adventure/run-things';
 import { ADVENTURER_ROLES, adventurerOf, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import { type HandUse, handUsesOf } from '@axe/domain/rules5e/hand';
 import { potionsOf, RARITIES } from '@axe/domain/rules5e/magic-items';
@@ -36,8 +36,8 @@ describe('the pictures of what a turn offers', () => {
     expect(picturesIn('')).toEqual([...PICTURED.deeds].sort());
   });
 
-  it('are there for all there is to do between fights: for every kind of thing to open, and of trap to see to', () => {
-    const opened = OPENED_KINDS.map((kind) => exploringPicture('open', kind));
+  it('are there for all there is to do between fights: for every kind of thing to put a hand to, and of trap to see to', () => {
+    const opened = TOUCHED_KINDS.map((kind) => exploringPicture('open', kind));
     const seenTo = SNARE_KINDS.filter((kind) => kind !== 'keg').map((kind) => exploringPicture('disarm', kind));
     const wanted = [exploringPicture('ambush'), exploringPicture('descend'), ...opened, ...seenTo];
     expect(picturesIn('explore').map((name) => deedPicture(`explore/${name}`))).toEqual([...wanted].sort());

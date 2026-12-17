@@ -10,7 +10,7 @@ import {
 } from '@axe/application/adventure/at-hand.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
-import type { OpenedKind } from '@axe/domain/adventure/run-things';
+import { isWonder, type TouchedKind } from '@axe/domain/adventure/run-things';
 import {
   DeedPeekComponent,
   type PeekPlace,
@@ -177,20 +177,21 @@ export class ExploreBandComponent {
       });
   }
 
-  /** What there is to open, those of one kind together, as beside several chests it does not matter which is first. */
+  /** What there is to open, to drink of or to pray at, those of one kind together, as beside several chests it does not matter which is first. */
   private things(): ExploreTile[] {
-    const kinds = new Map<OpenedKind, ThingAtHand[]>();
+    const kinds = new Map<TouchedKind, ThingAtHand[]>();
     for (const one of this.atHand.inReach()) kinds.set(one.thing.kind, [...(kinds.get(one.thing.kind) ?? []), one]);
     return [...kinds].map(([kind, [first, ...rest]]): ExploreTile => {
       const name = this.say(`open.${kind}`);
       const count = rest.length + 1;
+      const about = isWonder(first.thing) ? [this.say(`open.about.${first.thing.kind}`), this.say('open.once')] : [];
       return {
         key: `open-${kind}`,
         picture: exploringPicture('open', kind),
         name,
         count,
-        lines: [this.by(first.byName)],
-        label: count > 1 ? `${name} ${this.say('pouch.count', { count })}` : name,
+        lines: [...about, this.by(first.byName)],
+        label: [count > 1 ? `${name} ${this.say('pouch.count', { count })}` : name, ...about].join(' '),
         act: () => void this.atHand.openThing(first),
       };
     });

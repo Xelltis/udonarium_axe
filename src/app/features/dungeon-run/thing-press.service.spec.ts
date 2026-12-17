@@ -98,6 +98,15 @@ describe('ThingPressService', () => {
     expect([ask.mock.calls, show.mock.calls]).toEqual([[], [['近づくと開けられます']]]);
   });
 
+  it('drinks of a spring at a press on it, and says to come nearer for a shrine as for a spring', async () => {
+    await about('~a...&..~');
+    press(0, 0);
+    expect([ask.mock.calls, show.mock.calls]).toEqual([[['open', floor.piece('a').sceneKey, 't0']], []]);
+    press(5, 0);
+    press(8, 0);
+    expect(show.mock.calls).toEqual([['近づくと祈れます'], ['近づくと水を飲めます']]);
+  });
+
   it('sees to a trap at a press on its mark by whoever is by it, or says to come nearer', async () => {
     await about('a.....', '......');
     const trap = (id: string, cells: number[], over = {}) => ({

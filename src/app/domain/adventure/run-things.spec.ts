@@ -3,6 +3,7 @@ import {
   isBy,
   isOpenable,
   isPartyAtStairs,
+  isWonder,
   readRunThings,
   type RunThing,
   stairsOf,
@@ -20,7 +21,7 @@ describe('run-things', () => {
     expect(thingsOfLayout({ entrance: { x: 5, y: 1 }, exit: { x: 5, y: 1 } })).toEqual([]);
   });
 
-  it('counts what may be opened among them, and not what holds something else up', () => {
+  it('counts what may be opened among them, with the springs and the shrines, and not what holds something else up', () => {
     const way = { entrance: { x: 0, y: 1 }, exit: { x: 0, y: 1 } };
     const piece = (of: Partial<DungeonFurnishing>): DungeonFurnishing => ({
       piece: 'barrel',
@@ -38,13 +39,18 @@ describe('run-things', () => {
         piece({ piece: 'sarcophagus', h: 2 }),
         piece({ piece: 'crate', stack: ['barrel'] }),
         piece({}),
+        piece({ piece: 'shrine' }),
+        piece({ piece: 'holyFountain', w: 2, h: 2 }),
       ],
     });
     expect(things).toEqual([
       { id: 'f1', kind: 'sarcophagus', x: 3, y: 4, w: 1, h: 2, done: false },
       { id: 'f3', kind: 'barrel', x: 3, y: 4, w: 1, h: 1, done: false },
+      { id: 'f4', kind: 'shrine', x: 3, y: 4, w: 1, h: 1, done: false },
+      { id: 'f5', kind: 'holyFountain', x: 3, y: 4, w: 2, h: 2, done: false },
     ]);
-    expect([...things, stairs].map(isOpenable)).toEqual([true, true, false]);
+    expect([...things, stairs].map(isOpenable)).toEqual([true, true, false, false, false]);
+    expect([...things, stairs].map(isWonder)).toEqual([false, false, true, true, false]);
     expect(readRunThings(JSON.stringify(things))).toEqual(things);
   });
 

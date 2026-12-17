@@ -16,8 +16,16 @@ export const OPENED_KINDS = [
 ] as const satisfies readonly FurnishingId[];
 export type OpenedKind = (typeof OPENED_KINDS)[number];
 
+/** The furniture of a floor that does something for whoever goes to it, once: a spring to drink of, a shrine to pray at. */
+export const WONDER_KINDS = ['holyFountain', 'shrine'] as const satisfies readonly FurnishingId[];
+export type WonderKind = (typeof WONDER_KINDS)[number];
+
+/** The furniture of a floor somebody may put a hand to. */
+export const TOUCHED_KINDS = [...OPENED_KINDS, ...WONDER_KINDS] as const;
+export type TouchedKind = (typeof TOUCHED_KINDS)[number];
+
 /** What there is on a floor for the party to do something with. */
-export const RUN_THING_KINDS = ['stairs', ...OPENED_KINDS] as const;
+export const RUN_THING_KINDS = ['stairs', ...TOUCHED_KINDS] as const;
 export type RunThingKind = (typeof RUN_THING_KINDS)[number];
 
 /**
@@ -45,6 +53,11 @@ export function isOpenable(thing: RunThing): thing is RunThing & { readonly kind
   return (OPENED_KINDS as readonly string[]).includes(thing.kind);
 }
 
+/** Whether something of a floor is a spring or a shrine. */
+export function isWonder(thing: RunThing): thing is RunThing & { readonly kind: WonderKind } {
+  return (WONDER_KINDS as readonly string[]).includes(thing.kind);
+}
+
 /** The things of a floor just laid out. A piece with another stacked on it is left out, as it holds that up. */
 export function thingsOfLayout({
   entrance,
@@ -53,11 +66,11 @@ export function thingsOfLayout({
 }: Pick<DungeonLayout, 'entrance' | 'exit' | 'furnishings'>): RunThing[] {
   const hasStairs = exit.x !== entrance.x || exit.y !== entrance.y;
   const stairs: RunThing = { id: 'stairs', kind: 'stairs', x: exit.x, y: exit.y, w: 1, h: 1, done: false };
-  const opened = furnishings.flatMap(({ piece, stack, x, y, w, h }, at): RunThing[] => {
-    const kind = OPENED_KINDS.find((one) => one === piece);
+  const touched = furnishings.flatMap(({ piece, stack, x, y, w, h }, at): RunThing[] => {
+    const kind = TOUCHED_KINDS.find((one) => one === piece);
     return kind && !stack?.length ? [{ id: `f${at}`, kind, x, y, w, h, done: false }] : [];
   });
-  return [...(hasStairs ? [stairs] : []), ...opened];
+  return [...(hasStairs ? [stairs] : []), ...touched];
 }
 
 /** The block a thing stands as, the one nearest the floor about its middle, or null where it is gone. */
