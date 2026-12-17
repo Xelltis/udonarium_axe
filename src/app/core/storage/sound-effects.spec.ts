@@ -69,6 +69,39 @@ describe('SoundEffects', () => {
     });
   });
 
+  describe('playInTime()', () => {
+    const slowly = (seconds: number) =>
+      audioCtxMock.decodeAudioData.mockImplementation((_data, resolve) => {
+        audioCtxMock.currentTime += seconds;
+        resolve({ duration: 3, length: 48000, numberOfChannels: 2 } as AudioBuffer);
+      });
+    const sting = () => audioFileWith({ identifier: 'in-time', blob: new Blob(['x']) });
+    const started = () =>
+      audioCtxMock.createBufferSource.mock.results.map(({ value }) => (value as AudioBufferSourceNodeMock).start);
+
+    it('comes into one that took a while to read where it would have got to', async () => {
+      audioCtxMock.currentTime = 10;
+      slowly(0.25);
+      await SoundEffects.playInTime(sting(), 0.6, VolumeType.EFFECT, 0.5);
+      expect(started()).toHaveLength(1);
+      expect(started()[0]).toHaveBeenCalledWith(0, 0.25);
+    });
+
+    it('leaves out one that comes too late to be told with what is seen', async () => {
+      slowly(0.75);
+      await SoundEffects.playInTime(sting(), 0.6, VolumeType.EFFECT, 0.5);
+      expect(started()[0]).not.toHaveBeenCalled();
+    });
+
+    it('plays at the level asked, through the channel of its kind', async () => {
+      await SoundEffects.playInTime(sting(), 0.6, VolumeType.EFFECT, 0.5);
+      const source = audioCtxMock.createBufferSource.mock.results[0].value as AudioBufferSourceNodeMock;
+      const gain = source.connect.mock.calls[0][0] as GainNodeMock;
+      expect(gain.gain.setValueAtTime).toHaveBeenCalledWith(0.6, 0);
+      expect(gain.connect).toHaveBeenCalledWith(AudioOutput.channelNode(VolumeType.EFFECT));
+    });
+  });
+
   describe('playOnce()', () => {
     async function connectedChannel(): Promise<unknown> {
       let gain: GainNodeMock | undefined;

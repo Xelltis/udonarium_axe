@@ -48,6 +48,20 @@ export class SoundEffects {
   }
 
   /**
+   * Plays the audio once in time with something seen that begins as this is called: one that takes a
+   * while to read is come into at where it would have got to, and left out where that is later than
+   * `latest` seconds in.
+   */
+  static async playInTime(audio: AudioFile, volume: number, type: VolumeType, latest: number): Promise<void> {
+    const { context } = AudioOutput;
+    const begun = context.currentTime;
+    const source = await AudioCache.bufferSource(audio);
+    const late = context.currentTime - begun;
+    if (!source || late > latest) return;
+    SoundEffects.startOnce(source, volume, type, late);
+  }
+
+  /**
    * Plays the audio as a sound effect that `stop` can cut off and `isPlaying` reports from the
    * moment it is asked for, turned up or down by a factor that may be above 1.
    *
@@ -99,10 +113,13 @@ export class SoundEffects {
 
   private static async playBufferAsync(audio: AudioFile, volume: number, type: VolumeType): Promise<void> {
     const source = await AudioCache.bufferSource(audio);
-    if (!source) return;
+    if (source) SoundEffects.startOnce(source, volume, type);
+  }
 
-    const gain = AudioOutput.context.createGain();
-    gain.gain.setValueAtTime(volume, AudioOutput.context.currentTime);
+  private static startOnce(source: AudioBufferSourceNode, volume: number, type: VolumeType, offset = 0): void {
+    const { context } = AudioOutput;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(volume, context.currentTime);
 
     gain.connect(AudioOutput.channelInput(type));
     source.connect(gain);
@@ -114,7 +131,7 @@ export class SoundEffects {
       source.buffer = null;
     };
 
-    source.start();
+    source.start(0, offset);
   }
 
   private static async playSeBufferAsync(audio: AudioFile, identifier: string, level: number): Promise<void> {

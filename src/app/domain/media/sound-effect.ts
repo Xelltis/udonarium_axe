@@ -115,6 +115,8 @@ export class PresetSound {
   static missileLaunch: string = '';
   static rocketLaunch: string = '';
   static flashImpact: string = '';
+
+  static battleStart: string = '';
 }
 
 @SyncObject('sound-effect')

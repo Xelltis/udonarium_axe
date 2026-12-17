@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { FightCallService, type FightSides } from '@axe/application/adventure/fight-call.service';
 import { FightCallComponent } from '@axe/features/dungeon-run/fight-call/fight-call.component';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { provideTranslocoTesting } from '@axe/testing/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
 
@@ -9,7 +10,10 @@ describe('FightCallComponent', () => {
   let host: HTMLElement;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [FightCallComponent], providers: [...provideTranslocoTesting()] });
+    TestBed.configureTestingModule({
+      imports: [FightCallComponent],
+      providers: [...TEST_PROVIDERS, ...provideTranslocoTesting()],
+    });
     fixture = TestBed.createComponent(FightCallComponent);
     host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();

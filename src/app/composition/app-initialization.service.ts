@@ -327,6 +327,7 @@ export class AppInitializationService {
       missileLaunch: './assets/sounds/soundeffect-lab/missile-launch.mp3',
       rocketLaunch: './assets/sounds/soundeffect-lab/rocket-launch.mp3',
       flashImpact: './assets/sounds/soundeffect-lab/flash-impact.mp3',
+      battleStart: './assets/sounds/original/battle-start.mp3',
       chatPageTurnLong: './assets/sounds/otologic/chat-page-turn-long.mp3',
       chatPageTurnShort: './assets/sounds/otologic/chat-page-turn-short.mp3',
       chatBubble: './assets/sounds/otologic/chat-bubble.mp3',

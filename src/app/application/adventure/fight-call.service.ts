@@ -1,4 +1,7 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { AudioCache } from '@axe/core/storage/audio-cache';
+import { AudioStorage } from '@axe/core/storage/audio-storage';
+import { PresetSound } from '@axe/domain/media/sound-effect';
 
 /** How long the start of a fight is told of over the table, before the first turn is taken. */
 export const FIGHT_TOLD_MS = 2100;
@@ -28,6 +31,7 @@ const NOBODY: FightSides = { heroes: [], foes: [] };
  */
 @Injectable({ providedIn: 'root' })
 export class FightCallService {
+  private readonly sounds = inject(AudioStorage);
   private readonly isCalling = signal(false);
   private readonly isNear = signal(false);
   private readonly isAmbush = signal(false);
@@ -52,6 +56,7 @@ export class FightCallService {
 
   /** Has what tells of a fight read before one begins. */
   expect(isNear: boolean): void {
+    if (isNear && !this.isNear()) this.readSting();
     this.isNear.set(isNear);
   }
 
@@ -65,6 +70,12 @@ export class FightCallService {
       this.timer = null;
       this.isCalling.set(false);
     }, FIGHT_TOLD_MS);
+  }
+
+  /** Fetches the sound it is told of with, for it to be heard in time the first time too. */
+  private readSting(): void {
+    const sting = this.sounds.get(PresetSound.battleStart);
+    if (sting) AudioCache.streamUrlOf(sting);
   }
 
   private stop(): void {

@@ -1,16 +1,24 @@
 import { TestBed } from '@angular/core/testing';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
+import { AudioCache } from '@axe/core/storage/audio-cache';
+import type { AudioFile } from '@axe/core/storage/audio-file';
+import { AudioStorage } from '@axe/core/storage/audio-storage';
+import { PresetSound } from '@axe/domain/media/sound-effect';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('FightCallService', () => {
   let call: FightCallService;
 
   beforeEach(() => {
     vi.useFakeTimers();
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: TEST_PROVIDERS });
     call = TestBed.inject(FightCallService);
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('calls for as long as the first turn is held back, and no longer', () => {
     expect(call.calling()).toBe(false);
@@ -48,6 +56,20 @@ describe('FightCallService', () => {
     expect(call.near()).toBe(false);
     call.expect(true);
     expect(call.near()).toBe(true);
+  });
+
+  it('fetches the sound it is told of with as one comes near, and only then', () => {
+    const sting = { identifier: 'sting' } as AudioFile;
+    PresetSound.battleStart = 'sting';
+    const get = vi.spyOn(AudioStorage.instance, 'get').mockReturnValue(sting);
+    const fetched = vi.spyOn(AudioCache, 'streamUrlOf').mockReturnValue('');
+    call.expect(false);
+    expect(fetched).not.toHaveBeenCalled();
+    call.expect(true);
+    call.expect(true);
+    expect(get).toHaveBeenCalledWith('sting');
+    expect(fetched.mock.calls).toEqual([[sting]]);
+    PresetSound.battleStart = '';
   });
 
   it('leaves no clock running behind it', () => {
