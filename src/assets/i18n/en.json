@@ -9066,7 +9066,9 @@
           "hardToHit": "Attacked with disadvantage",
           "resists": "Resists {{kinds}}"
         },
-        "holding": "Concentrating: {{spell}}"
+        "holding": "Concentrating: {{spell}}",
+        "hiding": "Unseen",
+        "hidingAt": "Stealth {{total}}"
       },
       "sheet": {
         "initiative": "Initiative",
@@ -9124,7 +9126,9 @@
         "shortRest": "The party takes a short rest",
         "longRest": "The party takes a long rest. Spells and Hit Dice are back",
         "rested": "{{name}}: {{before}} to {{after}} hit points",
-        "restedOnDice": "{{name}}: {{before}} to {{after}} hit points (Hit Dice: {{spent}} spent, {{left}} left)"
+        "restedOnDice": "{{name}}: {{before}} to {{after}} hit points (Hit Dice: {{spent}} spent, {{left}} left)",
+        "sneaks": "{{name}} goes quietly (Stealth {{total}})",
+        "walksOpenly": "{{name}} no longer goes quietly"
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",
@@ -9217,7 +9221,10 @@
         "longRest": "Long rest",
         "longRestNote": "Hit points, spells and Hit Dice all come back",
         "noRest": "No rest while a fight is on",
-        "hitDice": "Hit Dice {{left}}/{{most}}"
+        "hitDice": "Hit Dice {{left}}/{{most}}",
+        "sneak": "Go quietly",
+        "sneaking": "Unseen (Stealth {{total}})",
+        "sneakNote": "Rolls Stealth once. A foe whose passive Perception is no higher does not notice them. They walk more slowly."
       },
       "tale": {
         "comma": ", ",
@@ -9275,7 +9282,8 @@
       },
       "menu": {
         "byHand": "Play this foe by hand",
-        "byItself": "Act by itself"
+        "byItself": "Act by itself",
+        "sneak": "Go quietly"
       },
       "hand": {
         "label": "What {{name}} may do",

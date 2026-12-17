@@ -1,11 +1,19 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { callPartyOrder, type PartyDoing } from '@axe/core/event/domain-events';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import { changeRunOptions, readMarks, readRunBands, type RunOptions } from '@axe/domain/adventure/run-records';
+import {
+  changeRunOptions,
+  readFightersKept,
+  readMarks,
+  readRunBands,
+  type RunOptions,
+} from '@axe/domain/adventure/run-records';
+import { seatToAsk } from '@axe/domain/adventure/run-seat';
 import { actsByItself } from '@axe/domain/adventure/turn-hand';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { limitSubjectOf } from '@axe/domain/peer/limit-subject';
@@ -132,6 +140,22 @@ export class AdventureRunService {
     const hand = this.handOn(piece);
     if (!hand || hand.actsByItself === byItself) return;
     GameObject.unwatched(() => (piece.autoPlay = hand.isFoe ? (byItself ? '' : '0') : byItself ? '1' : ''));
+  }
+
+  /**
+   * Whether one of the party goes quietly, for a seat that may say so of them; null for any other piece,
+   * and for everybody while a fight is on, where hiding is something done in a turn.
+   */
+  sneaks(piece: GameCharacter): boolean | null {
+    const run = this.run();
+    if (!run || this.isFighting() || this.turnsOf(piece)?.isFoe !== false || !this.mayPlay(piece)) return null;
+    return readFightersKept(run.fighters)[piece.sceneKey]?.hidden !== undefined;
+  }
+
+  /** Asks the seat that runs the adventure to have the party, or the one of them named, do something. */
+  ask(doing: PartyDoing, who?: string): void {
+    const run = this.run();
+    if (run) callPartyOrder({ run: run.identifier, doing, ...(who ? { who } : {}) }, seatToAsk(run));
   }
 
   /** Changes some of what was chosen for an adventure while it goes on. */

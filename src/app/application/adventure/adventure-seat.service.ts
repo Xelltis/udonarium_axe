@@ -2,24 +2,12 @@ import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } f
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { readRunClaim, writeRunClaim } from '@axe/domain/adventure/run-records';
-import { runSeatOf } from '@axe/domain/adventure/run-seat';
+import { runSeatOf, seatIdOf } from '@axe/domain/adventure/run-seat';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 
 /** How long a seat waits after saying it runs the adventure, for one that said so at the same moment to be heard. */
 export const CLAIM_MS = 700;
-
-/** What a seat goes by on an adventure it runs. */
-export function seatIdOf(cursor: Pick<PeerCursor, 'peerId' | 'identifier'>): string {
-  return cursor.peerId || cursor.identifier;
-}
-
-/** The seat anything of an adventure is asked of, or null where that is this one or nobody has said that they run it. */
-export function seatToAsk(run: DungeonRun): string | null {
-  const seat = readRunClaim(run.claim)?.seat;
-  const mine = PeerCursor.myCursor && seatIdOf(PeerCursor.myCursor);
-  return !seat || seat === mine ? null : seat;
-}
 
 /**
  * Which seat runs the adventure the room is on, so that everything in it that happens by itself happens

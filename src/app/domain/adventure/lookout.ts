@@ -1,7 +1,7 @@
 import type { BandMood } from '@axe/domain/adventure/adventure-bands';
 import { type Battle, type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { FEET_A_CELL, feetBetween, hasLine, reachOf } from '@axe/domain/rules5e/battle-ground';
-import { canSee } from '@axe/domain/rules5e/conditions';
+import { canSee, findsOut } from '@axe/domain/rules5e/conditions';
 
 /**
  * The feet within which one of the party is made out by somebody awake. Short of how far there is to see
@@ -40,8 +40,7 @@ export function makesOut(
   within: number = NOTICED_FEET
 ): boolean {
   if (!isUp(foe) || !isUp(hero)) return false;
-  const sharpness = foe.creature.passivePerception - (mood === 'asleep' ? ASLEEP_LESS : 0);
-  if (hero.hidden !== undefined && hero.hidden >= sharpness) return false;
+  if (!findsOut(foe, hero, mood === 'asleep' ? ASLEEP_LESS : 0)) return false;
   const feet = feetBetween(battle.ground.grid, foe, hero);
   if (mood === 'asleep') return feet <= WAKES_FEET && hasLine(battle.ground, foe, hero);
   return feet <= within && canSee(battle, foe, { ...hero, hidden: undefined });

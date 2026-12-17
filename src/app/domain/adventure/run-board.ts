@@ -138,6 +138,7 @@ const KEPT_AS_IS = [
   'reacted',
   'dodging',
   'hidden',
+  'crept',
   'holding',
   'legendaryUsed',
   'saved',

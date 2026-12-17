@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
+import { MOVE_STEP_MS, PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -37,6 +38,36 @@ describe('AdventureLookoutService', () => {
     expect(noticing()).toEqual(['B', 'C']);
     floor.run.fight = JSON.stringify({ bands: ['C'], order: [floor.piece('a').sceneKey] });
     expect(noticing()).toEqual(['C']);
+  });
+
+  it('takes twice as long over every cell for one who goes quietly', async () => {
+    const floor = await floorOf('a....');
+    const boards = TestBed.inject(AdventureBoardService);
+    const stepped = vi.spyOn(TestBed.inject(PieceStepService), 'step').mockResolvedValue(0);
+    const walker = () => {
+      const board = boards.read(floor.run)!;
+      return { board, one: board.cast.find(({ piece }) => piece === floor.piece('a'))! };
+    };
+    const { board, one } = walker();
+    const way = [0, 1, 2];
+
+    vi.useFakeTimers();
+    try {
+      const gone: string[] = [];
+      void lookout.walk(board, one, way).then(() => gone.push('openly'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect([gone, stepped.mock.calls.length]).toEqual([['openly'], 2]);
+
+      void lookout
+        .walk(board, { ...one, fighter: { ...one.fighter, hidden: 12 } }, way)
+        .then(() => gone.push('quietly'));
+      await vi.advanceTimersByTimeAsync(2 * MOVE_STEP_MS - 1);
+      expect(gone).toEqual(['openly']);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(gone).toEqual(['openly', 'quietly']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('tells which bands make out somebody, those already roused and whoever is carried left out', async () => {

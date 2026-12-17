@@ -351,6 +351,9 @@ export interface CreatureSpeed {
   hover?: boolean;
 }
 
+/** The tag of one in armour too loud to go quietly in. */
+export const CLANKING = 'clanking';
+
 /** A creature as the rules write it: a monster of the books, or an adventurer made to the same shape. */
 export interface Creature {
   id: string;

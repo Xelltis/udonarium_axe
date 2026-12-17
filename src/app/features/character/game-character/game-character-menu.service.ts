@@ -419,8 +419,11 @@ export class GameCharacterMenuService {
       ],
       fight: [
         ...buildAdventureContextMenu(
-          this.adventure.handOn(char),
-          (byItself) => this.adventure.setActsByItself(char, byItself),
+          { hand: this.adventure.handOn(char), sneaks: this.adventure.sneaks(char) },
+          {
+            actsByItself: (byItself) => this.adventure.setActsByItself(char, byItself),
+            sneaks: (quietly) => this.adventure.ask(quietly ? 'sneak' : 'walkOpenly', char.sceneKey),
+          },
           this.translateFn
         ),
         ...this.zoneMenuOf(char, zoneModel),

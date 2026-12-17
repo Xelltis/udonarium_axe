@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
-import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventureRunService, type LeadBar } from '@axe/application/adventure/adventure-run.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -69,16 +68,17 @@ describe('DungeonRunStatusComponent', () => {
     expect(said('run-hero')).toHaveLength(4);
     const fighter = heroesIn(run)[0];
     const hp = rulesFieldOf(fighter, 'hp')!;
-    expect(said('run-hero')[0]).toBe(`戦士ヒットダイス 1/1${hp.value}/${hp.value}`);
+    const first = () => [said('run-hero-name')[0], said('run-hero-hp')[0]];
+    expect(first()).toEqual(['戦士', `${hp.value}/${hp.value}`]);
 
     hp.currentValue = 3;
     await settled();
-    expect(said('run-hero')[0]).toBe(`戦士ヒットダイス 1/13/${hp.value}`);
+    expect(first()).toEqual(['戦士', `3/${hp.value}`]);
 
     hp.currentValue = -4;
     fighter.name = 'ガルド';
     await settled();
-    expect(said('run-hero')[0]).toBe(`ガルドヒットダイス 1/10/${hp.value}`);
+    expect(first()).toEqual(['ガルド', `0/${hp.value}`]);
   });
 
   it('tells what level the party have come to and how far the next one is, as far as they grow', async () => {
@@ -97,7 +97,7 @@ describe('DungeonRunStatusComponent', () => {
   });
 
   it('has the party rest while no fight is on, and tells how many hit dice each has left', async () => {
-    const ask = vi.spyOn(TestBed.inject(AdventurePartyService), 'ask').mockReturnValue();
+    const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockReturnValue();
     await press('run-shortRest');
     await press('run-longRest');
     expect(ask.mock.calls).toEqual([['shortRest'], ['longRest']]);
@@ -110,6 +110,25 @@ describe('DungeonRunStatusComponent', () => {
     expect(said('run-hit-dice')).toEqual(['ヒットダイス 1/3', ...Array(3).fill('ヒットダイス 1/1')]);
     await press('run-longRest');
     expect(ask).toHaveBeenCalledTimes(2);
+    ask.mockRestore();
+  });
+
+  it('has one of the party go quietly and openly again, and tells what their going unseen came to', async () => {
+    const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockReturnValue();
+    const [, cleric] = heroesIn(run);
+    expect(said('run-sneak-1')[0]).toContain('隠れて進む');
+    await press('run-sneak-1');
+    run.fighters = JSON.stringify({ [cleric.sceneKey]: { hidden: 14 } });
+    await settled();
+    expect(said('run-sneak-1')[0]).toContain('隠れている（隠密 14）');
+    await press('run-sneak-1');
+    expect(ask.mock.calls).toEqual([
+      ['sneak', cleric.sceneKey],
+      ['walkOpenly', cleric.sceneKey],
+    ]);
+    run.fight = JSON.stringify({ bands: ['0'], order: [cleric.sceneKey] });
+    await settled();
+    expect(all('run-sneak-1')).toHaveLength(0);
     ask.mockRestore();
   });
 

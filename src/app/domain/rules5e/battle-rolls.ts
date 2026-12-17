@@ -160,7 +160,7 @@ export function modeOfBlow(
     else worse++;
   }
   if (isMarked(attacker, target) || target.spent.reckless) better++;
-  if (unseen || attacker.hidden !== undefined) better++;
+  if (unseen) better++;
   if (attacker.spent.reckless && !range.far) better++;
   if (hasBoon(attacker, 'attacksWell')) better++;
   if (traitOf(attacker, 'packTactics') && hasFriendBeside(battle, attacker, target)) better++;

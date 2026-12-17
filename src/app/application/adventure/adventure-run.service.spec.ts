@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { partyOrder$ } from '@axe/core/event/domain-events';
+import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import { readRunOptions } from '@axe/domain/adventure/run-records';
+import { readRunOptions, writeRunClaim } from '@axe/domain/adventure/run-records';
+import { seatIdOf } from '@axe/domain/adventure/run-seat';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -79,6 +82,37 @@ describe('AdventureRunService', () => {
     expect(adventure.barred()).toBeNull();
     actAs(PeerRole.Guest);
     expect(adventure.barred()).toBe('board');
+  });
+
+  it('is led by whichever seat asks on the same terms as this one', () => {
+    sitAs(PeerRole.Player, PeerRole.GameMaster);
+    const [me, master] = PeerCursor.linkedCursors();
+    expect([me, master].map((seat) => adventure.mayLead(seat))).toEqual([false, true]);
+    sitAs(PeerRole.Player);
+    expect(adventure.mayLead()).toBe(true);
+    actAs(PeerRole.Guest);
+    expect(adventure.mayLead()).toBe(false);
+  });
+
+  it('asks whatever the party is to do of the seat that runs the adventure', () => {
+    const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
+    const asked: unknown[] = [];
+    const unsub = partyOrder$.subscribe(({ from: _from, ...order }) => asked.push(order));
+    adventure.ask('shortRest');
+    const run = begun();
+    run.claim = writeRunClaim({ seat: seatIdOf(PeerCursor.myCursor), count: 1 });
+    adventure.ask('shortRest');
+    adventure.ask('sneak', 'hero');
+    expect(asked).toEqual([
+      { run: run.identifier, doing: 'shortRest' },
+      { run: run.identifier, doing: 'sneak', who: 'hero' },
+    ]);
+    run.claim = writeRunClaim({ seat: 'peer-b', count: 2 });
+    send.mockClear();
+    adventure.ask('longRest');
+    unsub();
+    expect(asked).toHaveLength(2);
+    expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'PARTY_ORDER' }), 'peer-b']]);
   });
 
   it('changes what was chosen and stops what moves by itself, for the one who leads alone', () => {
@@ -164,6 +198,21 @@ describe('AdventureRunService', () => {
       expect(adventure.handOn(GameCharacter.create('guest', 1, ''))).toBeNull();
       run.destroy();
       expect(adventure.handOn(hero)).toBeNull();
+    });
+
+    it('says whether one of the party goes quietly, to whoever may say so of them and out of a fight alone', () => {
+      sitAs(PeerRole.Player, PeerRole.GameMaster);
+      expect([adventure.sneaks(hero), adventure.sneaks(foe)]).toEqual([false, null]);
+      run.fighters = JSON.stringify({ hero: { hidden: 0 }, foe: { hidden: 9 } });
+      expect([adventure.sneaks(hero), adventure.sneaks(foe)]).toEqual([true, null]);
+      expect(adventure.sneaks(GameCharacter.create('guest', 1, ''))).toBeNull();
+      hero.owner = 'other-user';
+      PeerCursor.linkedCursors()[1].userId = 'other-user';
+      expect(adventure.sneaks(hero)).toBeNull();
+      hero.owner = '';
+      run.fight = JSON.stringify({ bands: ['0'], order: ['hero', 'foe'] });
+      TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+      expect(adventure.sneaks(hero)).toBeNull();
     });
 
     it('is nobody where they go by themselves, which any seat may know', () => {

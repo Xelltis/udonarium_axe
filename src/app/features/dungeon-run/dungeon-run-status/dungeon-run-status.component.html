@@ -60,22 +60,50 @@
               alt=""
               draggable="false"
             />
-            <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate font-semibold" data-testid="run-hero-name">{{ hero.name }}</span>
-              @if (hero.dice; as dice) {
-                <span class="text-ui-dim truncate text-[11px] tabular-nums" data-testid="run-hit-dice">{{
-                  'feature.dungeonRun.status.hitDice' | transloco: dice
-                }}</span>
-              }
-            </span>
-            <span class="bg-ui-input h-2 w-[38%] shrink-0 overflow-hidden rounded-full" aria-hidden="true">
-              <span
-                class="block h-full rounded-full transition-[width] duration-300"
-                [class]="hero.hp * 4 <= hero.most ? 'bg-ui-danger' : 'bg-ui-success'"
-                [style.width.%]="(hero.hp / hero.most) * 100"
-              ></span>
-            </span>
-            <span class="w-13 shrink-0 text-right text-[12px] tabular-nums">{{ hero.hp }}/{{ hero.most }}</span>
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p class="m-0 flex items-center gap-2">
+                <span class="min-w-0 flex-1 truncate font-semibold" data-testid="run-hero-name">{{ hero.name }}</span>
+                <span class="bg-ui-input h-2 w-[45%] shrink-0 overflow-hidden rounded-full" aria-hidden="true">
+                  <span
+                    class="block h-full rounded-full transition-[width] duration-300"
+                    [class]="hero.hp * 4 <= hero.most ? 'bg-ui-danger' : 'bg-ui-success'"
+                    [style.width.%]="(hero.hp / hero.most) * 100"
+                  ></span>
+                </span>
+                <span class="w-13 shrink-0 text-right text-[12px] tabular-nums" data-testid="run-hero-hp"
+                  >{{ hero.hp }}/{{ hero.most }}</span
+                >
+              </p>
+              <p class="text-ui-dim m-0 flex min-h-5 items-center justify-between gap-2 text-[11px]">
+                @if (hero.dice; as dice) {
+                  <span class="truncate tabular-nums" data-testid="run-hit-dice">{{
+                    'feature.dungeonRun.status.hitDice' | transloco: dice
+                  }}</span>
+                }
+                @if (hero.sneaks !== null) {
+                  <button
+                    class="m-0 ml-auto inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-solid px-2 py-0 text-[11px]/snug"
+                    type="button"
+                    [class]="
+                      hero.sneaks
+                        ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                        : 'border-ui-border-panel text-ui-muted hover:bg-ui-hover bg-transparent'
+                    "
+                    [attr.aria-pressed]="hero.sneaks"
+                    [attr.data-testid]="'run-sneak-' + $index"
+                    [title]="'feature.dungeonRun.status.sneakNote' | transloco"
+                    (click)="sneak(hero)"
+                  >
+                    <i class="material-icons text-[13px]!" aria-hidden="true">visibility_off</i>
+                    {{
+                      hero.unseen === null
+                        ? ('feature.dungeonRun.status.sneak' | transloco)
+                        : ('feature.dungeonRun.status.sneaking' | transloco: { total: hero.unseen })
+                    }}
+                  </button>
+                }
+              </p>
+            </div>
           </li>
         }
       </ul>

@@ -33,7 +33,7 @@ import type {
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
 import { CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
-import { Draw, moreDice, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
+import { Draw, moreDice, rollDice, rollDie, type RollMode } from '@axe/domain/rules5e/rules-dice';
 
 /** What somebody can do, out of everything written for it. */
 export interface Use {
@@ -117,7 +117,6 @@ export function strike(
   const rolled = rollAttack(attacker, action.bonus, ac, mode, critFrom, draw);
   let { hit } = rolled;
   const crit = hit && (rolled.crit || (feet <= 5 && isHelplessToBlows(target)));
-  const hidden = attacker.hidden !== undefined;
   attacker.hidden = undefined;
   const answer = hit && !rolled.crit ? turnAside(battle, attacker, target, rolled.roll.total - ac, range, draw) : null;
   if (answer?.turned) hit = false;
@@ -147,10 +146,7 @@ export function strike(
     attacker,
     target,
     withCharge(attacker, action, small ? action.hit : plainOf(action.hit)),
-    {
-      mode,
-      hidden,
-    }
+    mode
   );
   const weapon = boonsOf(attacker).reduce((sum, boon) => sum + (boon.weapon ?? 0), 0);
   const dodged = crit ? false : dodgesHalf(battle, attacker, target);
@@ -220,16 +216,10 @@ function chargeSaveOf(attacker: Fighter, action: AttackAction): SaveAsked | unde
   return charge.then;
 }
 
-function withSneak(
-  battle: Battle,
-  attacker: Fighter,
-  target: Fighter,
-  hit: HitEffect,
-  how: { mode: string; hidden: boolean }
-): HitEffect {
+function withSneak(battle: Battle, attacker: Fighter, target: Fighter, hit: HitEffect, mode: RollMode): HitEffect {
   const sneak = traitOf(attacker, 'sneakAttack');
-  if (!sneak?.dice || attacker.spent.sneaked || how.mode === 'disadvantage') return hit;
-  if (how.mode !== 'advantage' && !hasFriendBeside(battle, attacker, target)) return hit;
+  if (!sneak?.dice || attacker.spent.sneaked || mode === 'disadvantage') return hit;
+  if (mode !== 'advantage' && !hasFriendBeside(battle, attacker, target)) return hit;
   attacker.spent.sneaked = true;
   return { ...hit, damage: [...(hit.damage ?? []), { dice: sneak.dice, type: 'same' }] };
 }

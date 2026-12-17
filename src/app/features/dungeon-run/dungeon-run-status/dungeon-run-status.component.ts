@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
-import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -36,6 +35,10 @@ interface HeroStanding {
   readonly most: number;
   /** The hit dice they have left to spend at a rest, of how many; null for one who goes by no level. */
   readonly dice: { readonly left: number; readonly most: number } | null;
+  /** Whether they go quietly; null where this seat has no say in it. */
+  readonly sneaks: boolean | null;
+  /** What their going unseen came to, while they do. */
+  readonly unseen: number | null;
 }
 
 /**
@@ -51,7 +54,6 @@ interface HeroStanding {
 export class DungeonRunStatusComponent {
   private readonly adventure = inject(AdventureRunService);
   private readonly begins = inject(AdventureBeginService);
-  private readonly party = inject(AdventurePartyService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly store = inject(ObjectStore);
   private readonly confirm = inject(ConfirmService);
@@ -109,6 +111,8 @@ export class DungeonRunStatusComponent {
           hp: Math.max(0, Number(hp?.currentValue) || 0),
           most: Math.max(1, Number(hp?.value) || 1),
           dice: level > 0 ? { left: hitDiceAt(level, kept[mark]?.used), most: level } : null,
+          sneaks: this.adventure.sneaks(piece),
+          unseen: kept[mark]?.hidden ?? null,
         },
       ];
     });
@@ -120,7 +124,11 @@ export class DungeonRunStatusComponent {
   }
 
   protected rest(doing: PartyDoing): void {
-    this.party.ask(doing);
+    this.adventure.ask(doing);
+  }
+
+  protected sneak({ mark, sneaks }: HeroStanding): void {
+    this.adventure.ask(sneaks ? 'walkOpenly' : 'sneak', mark);
   }
 
   protected pause(): void {

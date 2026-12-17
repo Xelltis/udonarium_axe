@@ -235,17 +235,23 @@ describe('domain-events emit→subscribe wiring', () => {
     const asked: unknown[] = [];
     const unsub = partyOrder$.subscribe((event) => asked.push(event));
     localDispatch('PARTY_ORDER', { run: 'run', doing: 'shortRest', more: 1 }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'sneak', who: 'hero' }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'sneak', who: 7 }, 'peer-a');
     localDispatch('PARTY_ORDER', { run: 'run', doing: 'dance' }, 'peer-a');
     localDispatch('PARTY_ORDER', { run: '', doing: 'longRest' }, 'peer-a');
     localDispatch('PARTY_ORDER', null, 'peer-a');
-    expect(asked).toEqual([{ run: 'run', doing: 'shortRest', from: 'peer-a' }]);
+    expect(asked).toEqual([
+      { run: 'run', doing: 'shortRest', from: 'peer-a' },
+      { run: 'run', doing: 'sneak', who: 'hero', from: 'peer-a' },
+      { run: 'run', doing: 'sneak', from: 'peer-a' },
+    ]);
 
     const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
     callPartyOrder({ run: 'run', doing: 'longRest' }, null);
-    expect([asked.length, send.mock.calls.length]).toEqual([2, 0]);
+    expect([asked.length, send.mock.calls.length]).toEqual([4, 0]);
     callPartyOrder({ run: 'run', doing: 'longRest' }, 'peer-b');
     unsub();
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(4);
     expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'PARTY_ORDER' }), 'peer-b']]);
     send.mockRestore();
   });

@@ -1,14 +1,13 @@
 import { inject, Injectable } from '@angular/core';
-import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { seatToAsk } from '@axe/application/adventure/adventure-seat.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
-import { callPartyOrder, type PartyDoing, type PartyOrderEvent } from '@axe/core/event/domain-events';
+import { callPieceWord, type PartyOrderEvent } from '@axe/core/event/domain-events';
 import { GameObject } from '@axe/core/sync/game-object';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
@@ -16,6 +15,8 @@ import { readRunFight } from '@axe/domain/adventure/run-records';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import type { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { hitDiceLeft, restLong, restShort } from '@axe/domain/rules5e/adventurers';
+import { isUp } from '@axe/domain/rules5e/battle';
+import { rollToHide } from '@axe/domain/rules5e/uses';
 
 /** The effect those who come round at a rest are shown in. */
 const RESTED_IN = 'EffectPreset_heal_2';
@@ -33,37 +34,41 @@ export class AdventurePartyService {
   private readonly casts = inject(EffectCastService);
   private readonly chat = inject(ChatMessageService);
 
-  /** Asks the seat that runs the adventure to have the party do something. */
-  ask(doing: PartyDoing): void {
-    const run = this.adventure.run();
-    if (run) callPartyOrder({ run: run.identifier, doing }, seatToAsk(run));
+  /** Does what a seat asks for, unless that seat may not, or a fight is going on. */
+  obey(run: DungeonRun, { doing, who }: Omit<PartyOrderEvent, 'run'>, seat: PeerCursor): void {
+    const board = readRunFight(run.fight) ? null : this.boards.read(run);
+    if (!board) return;
+    if (doing === 'shortRest' || doing === 'longRest') {
+      if (this.adventure.mayLead(seat)) this.rest(board, doing);
+      return;
+    }
+    const one = board.cast.find(({ mark, band }) => !band && mark === who);
+    if (one && this.adventure.mayPlay(one.piece, seat)) this.goQuietly(board, one, doing === 'sneak');
   }
 
-  /** Does what a seat asks for, unless that seat may not, or a fight is going on. */
-  obey(run: DungeonRun, { doing }: Omit<PartyOrderEvent, 'run'>, seat: PeerCursor): void {
-    if (readRunFight(run.fight) || !this.adventure.mayLead(seat)) return;
-    this.rest(run, doing);
+  /**
+   * Has one of the party go quietly from here on, or openly again. What they roll for it stands until there
+   * is a fight or a rest, so that nothing is gained by stopping and beginning anew.
+   */
+  private goQuietly(board: AdventureBoard, { piece, fighter }: RunCast, quietly: boolean): void {
+    if (!isUp(fighter) || (fighter.hidden !== undefined) === quietly) return;
+    fighter.crept ??= rollToHide(fighter, this.fights.draw);
+    fighter.hidden = quietly ? fighter.crept : undefined;
+    this.write(board, [{ piece, fighter }]);
+    if (quietly) callPieceWord({ identifier: piece.identifier, word: over('hidden'), tone: 'plain' });
+    const told = { name: saidNameOf(piece), total: fighter.crept };
+    this.chat.sendSystemNotice('adventure', say(quietly ? 'sneaks' : 'walksOpenly', told));
   }
 
   /** Has the whole party rest, and tells what came back to whom. */
-  private rest(run: DungeonRun, kind: PartyDoing): void {
-    const board = this.boards.read(run);
-    if (!board) return;
+  private rest(board: AdventureBoard, kind: 'shortRest' | 'longRest'): void {
     const party = board.cast.filter(({ band }) => !band);
     const before = new Map(party.map(({ mark, fighter }) => [mark, { hp: fighter.hp, dice: hitDiceLeft(fighter) }]));
-    GameObject.unwatched(() =>
-      GameObject.batch(() => {
-        for (const { piece, fighter } of party) {
-          if (kind === 'longRest') restLong(fighter);
-          else restShort(fighter, this.fights.draw);
-          dressFighter(piece, fighter, () => true, board.words);
-        }
-        keepFighters(
-          run,
-          party.map(({ fighter }) => fighter)
-        );
-      })
-    );
+    for (const { fighter } of party) {
+      if (kind === 'longRest') restLong(fighter);
+      else restShort(fighter, this.fights.draw);
+    }
+    this.write(board, party);
 
     const better = party.filter(({ mark, fighter }) => fighter.hp > before.get(mark)!.hp);
     const preset = this.presets.get(RESTED_IN);
@@ -87,6 +92,23 @@ export class AdventurePartyService {
     };
     this.chat.sendSystemNotice('adventure', encodeI18nList([say(kind), ...better.map(lineOf)], '\n'));
   }
+
+  /** Writes how some of the party stand now, on their sheets and with the adventure. */
+  private write({ run, words }: AdventureBoard, party: readonly Pick<RunCast, 'piece' | 'fighter'>[]): void {
+    GameObject.unwatched(() =>
+      GameObject.batch(() => {
+        for (const { piece, fighter } of party) dressFighter(piece, fighter, () => true, words);
+        keepFighters(
+          run,
+          party.map(({ fighter }) => fighter)
+        );
+      })
+    );
+  }
+}
+
+function over(key: string): string {
+  return encodeI18nMessage(`feature.dungeonRun.over.${key}`);
 }
 
 function say(key: string, params: Record<string, unknown> = {}): string {

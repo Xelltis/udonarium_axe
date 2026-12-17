@@ -193,6 +193,19 @@ describe('a blow struck at somebody', () => {
     expect(parts()).toBe(1);
   });
 
+  it('is struck better by one who goes unseen, but not by one who has been found out', () => {
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', dummy({ hp: 100, passivePerception: 12 }), 2, 1],
+    ]);
+    const mode = (hidden: number): string => {
+      fighterIn(battle, 'a').hidden = hidden;
+      return told(struck(battle, 'a', 'foe', rolls()), 'attack')[0].roll.mode;
+    };
+    expect([mode(12), mode(11)]).toEqual(['advantage', 'plain']);
+    expect(fighterIn(battle, 'a').hidden).toBeUndefined();
+  });
+
   it('uses up a mark that is spent on one blow, and leaves one that is somebody else’s alone', () => {
     const battle = battleOf([
       ['a', dummy(), 1, 1],

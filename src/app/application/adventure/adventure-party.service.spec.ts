@@ -3,16 +3,14 @@ import { AdventureBoardService } from '@axe/application/adventure/adventure-boar
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { type PartyDoing, partyOrder$ } from '@axe/core/event/domain-events';
-import { Network } from '@axe/core/network/network';
+import type { PartyDoing } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { readFightersKept, writeRunClaim } from '@axe/domain/adventure/run-records';
+import { readFightersKept } from '@axe/domain/adventure/run-records';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-presets';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -107,21 +105,49 @@ describe('AdventurePartyService', () => {
     expect(hpOf(fighting.piece('a'))).toBe(5);
   });
 
-  it('asks the seat that runs the adventure', async () => {
-    const floor = await worn();
-    TestBed.inject(AdventureSeatService).claim(floor.run);
-    const asked: unknown[] = [];
-    const unsub = partyOrder$.subscribe(({ from: _from, ...order }) => asked.push(order));
-    const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
-    const order = { run: floor.run.identifier, doing: 'shortRest' };
-    party.ask('shortRest');
-    expect([asked, send.mock.calls]).toEqual([[order], []]);
+  describe('going quietly', () => {
+    const go = ({ run }: LittleFloor, doing: PartyDoing, who = 'a', floor = run) =>
+      party.obey(floor, { doing, who }, PeerCursor.myCursor);
+    const keptOf = ({ run, piece }: LittleFloor, letter = 'a') =>
+      readFightersKept(run.fighters)[piece(letter).sceneKey];
 
-    floor.run.claim = writeRunClaim({ seat: 'peer-b', count: 2 });
-    send.mockClear();
-    party.ask('shortRest');
-    unsub();
-    expect(asked).toHaveLength(1);
-    expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'PARTY_ORDER', data: order }), 'peer-b']]);
+    it('rolls once for it, for the worse in armour that clanks, and goes by that until a rest', async () => {
+      const faces = [0.9, 0.4, 0.95, 0.95];
+      TestBed.inject(AdventureFightService).draw = () => faces.shift()!;
+      const floor = await worn();
+      const { piece } = floor;
+      go(floor, 'sneak', piece('c').sceneKey);
+      expect(keptOf(floor, 'c')).toMatchObject({ hidden: 10, crept: 10 });
+      expect(said).toEqual(['cは隠れて進みます（隠密 10）']);
+      expect(piece('c').buffs.find('隠れている')?.currentValue).toBe('隠密 10');
+
+      go(floor, 'sneak', piece('c').sceneKey);
+      expect(said).toHaveLength(1);
+      go(floor, 'walkOpenly', piece('c').sceneKey);
+      expect(keptOf(floor, 'c')).toEqual({ crept: 10 });
+      expect(said.at(-1)).toBe('cは隠れるのをやめました');
+      expect(piece('c').buffs.find('隠れている')).toBeFalsy();
+      go(floor, 'sneak', piece('c').sceneKey);
+      expect(keptOf(floor, 'c')).toMatchObject({ hidden: 10 });
+
+      TestBed.inject(AdventureFightService).draw = () => 0.95;
+      rest(floor, 'shortRest');
+      go(floor, 'sneak', piece('c').sceneKey);
+      expect(keptOf(floor, 'c')).toMatchObject({ hidden: 21 });
+    });
+
+    it('is for those who are up, for those of the party alone, and for who may play them', async () => {
+      const floor = await worn();
+      go(floor, 'sneak', floor.piece('b').sceneKey);
+      go(floor, 'sneak', floor.piece('G').sceneKey);
+      go(floor, 'sneak', 'nobody');
+      const mayPlay = vi.spyOn(TestBed.inject(AdventureRunService), 'mayPlay').mockReturnValue(false);
+      go(floor, 'sneak', floor.piece('a').sceneKey);
+      expect(said).toEqual([]);
+      mayPlay.mockRestore();
+      vi.spyOn(TestBed.inject(AdventureRunService), 'mayLead').mockReturnValue(false);
+      go(floor, 'sneak', floor.piece('a').sceneKey);
+      expect(said).toHaveLength(1);
+    });
   });
 });

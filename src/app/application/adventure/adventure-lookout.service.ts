@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DoorService } from '@axe/application/tabletop/door.service';
-import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
+import { MOVE_STEP_MS, PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import {
@@ -56,12 +56,13 @@ export class AdventureLookoutService {
     if (isStuck) this.snackbar.show(this.t('feature.dungeonRun.noWay'));
   }
 
-  /** Walks one of the party as far along a way as it goes, and answers whether that was anywhere. */
+  /** Walks one of the party as far along a way as it goes, twice as long if quietly; answers whether that was anywhere. */
   async walk(board: AdventureBoard, walker: RunCast, way: readonly number[]): Promise<boolean> {
     const cells = way.slice(1, this.stepsOf(board, walker, way) + 1);
     for (const [index, cell] of cells.entries()) {
       if (readRunFight(board.run.fight)) break;
       await this.steps.step(walker.piece, board.table, board.grid, cell, index === cells.length - 1);
+      if (walker.fighter.hidden !== undefined) await new Promise((rest) => setTimeout(rest, MOVE_STEP_MS));
     }
     return cells.length > 0;
   }

@@ -5,8 +5,8 @@ import { Aim, attackOfSpell, castsOf, castSpell, doSave, isReady, spend, strike,
 import { canAct, dropEffects, feetLeft, hasBoon, hasCondition, speedOf, traitOf } from '@axe/domain/rules5e/conditions';
 import { grant, heal } from '@axe/domain/rules5e/harm';
 import type { ActionStep, AttackAction, CreatureAction, PlainAction } from '@axe/domain/rules5e/rules-data';
-import { modifierOf } from '@axe/domain/rules5e/rules-data';
-import { Draw, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
+import { CLANKING, modifierOf } from '@axe/domain/rules5e/rules-data';
+import { Draw, rollD20, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
 
 /** An action by the name it goes by, out of everything a creature can do. */
 export function actionNamed(fighter: Fighter, name: string): CreatureAction | undefined {
@@ -270,9 +270,15 @@ export function doPlain(
   }
 }
 
+/** What somebody's going unseen comes to, rolled for the worse in armour that clanks. */
+export function rollToHide({ creature: { skills, scores, tags } }: Fighter, draw: Draw): number {
+  const { face } = rollD20(tags?.includes(CLANKING) ? 'disadvantage' : 'plain', draw);
+  return face + (skills?.['stealth'] ?? modifierOf(scores[1]));
+}
+
 /** Hides a fighter nobody of the other side has a clear line to; it comes to nothing for one who is seen. */
 function hide(battle: Battle, fighter: Fighter, draw: Draw): Beat {
-  const total = rollDie(20, draw) + (fighter.creature.skills?.['stealth'] ?? modifierOf(fighter.creature.scores[1]));
+  const total = rollToHide(fighter, draw);
   const seen = foesOf(battle, fighter).some((foe) => canAct(foe) && hasLine(battle.ground, foe, fighter));
   if (!seen) fighter.hidden = total;
   return { is: 'hide', who: fighter.id, total: seen ? 0 : total };

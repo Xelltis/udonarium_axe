@@ -121,6 +121,11 @@ export function feetLeft(battle: Battle, fighter: Fighter): number {
   return Math.max(0, speed + fighter.spent.dashed - fighter.spent.feet);
 }
 
+/** Whether a creature finds out one who goes unseen, being sharper than the other is quiet; `duller` so much less so. */
+export function findsOut(fighter: Fighter, { hidden }: Fighter, duller = 0): boolean {
+  return hidden === undefined || hidden < fighter.creature.passivePerception - duller;
+}
+
 /** Whether a creature can see another, for the light, for what hides it, and for what is between. */
 export function canSee(battle: Battle, fighter: Fighter, other: Fighter): boolean {
   const feet = feetBetween(battle.ground.grid, fighter, other);
@@ -131,7 +136,7 @@ export function canSee(battle: Battle, fighter: Fighter, other: Fighter): boolea
   if (hasCondition(fighter, 'blinded')) return false;
   if (feet <= (senses.truesight ?? 0)) return true;
   if (hasCondition(other, 'invisible')) return false;
-  if (other.hidden !== undefined) return false;
+  if (!findsOut(fighter, other)) return false;
   if (!groundIs(battle.ground, other.at, GROUND.dark)) return true;
   return feet <= (senses.darkvision ?? 0);
 }

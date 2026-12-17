@@ -24,8 +24,8 @@ interface FightBadge {
 
 /**
  * Has a piece show how it stands in a fight: its hit points on its sheet, whether it lies on the ground,
- * and a badge for each condition and each spell it is under. Badges somebody else gave it are left alone,
- * and stand for one of the rules' that goes by the same name.
+ * and a badge for each condition and each spell it is under, and for one of the party who goes unseen.
+ * Badges somebody else gave it are left alone, and stand for one of the rules' that goes by the same name.
  */
 export function dressFighter(
   piece: GameCharacter,
@@ -68,7 +68,7 @@ function isLaidByRules(row: DataElement): boolean {
 
 /** The badges a fighter is to wear, by their names. */
 function badgesOf(
-  { effects, holding, id }: Fighter,
+  { effects, holding, hidden, id, side }: Fighter,
   isFriend: (id: string) => boolean,
   words: RulesWords
 ): Map<string, FightBadge> {
@@ -90,6 +90,10 @@ function badgesOf(
       color: helps ? 'blue' : 'purple',
       kind: helps ? 'buff' : 'debuff',
     });
+  }
+  if (hidden !== undefined && side === 'party') {
+    const { name, info } = words.hiding(hidden);
+    add(name, { info, icon: '🌘', color: 'gray', kind: 'buff' });
   }
   if (holding) add(words.holding(holding), { info: '', icon: '🕯️', color: 'gray', kind: 'buff' });
   return badges;

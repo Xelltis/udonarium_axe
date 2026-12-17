@@ -2,9 +2,9 @@ import type { Battle, Beat } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { conditionsOf, feetLeft, hasCondition, speedOf } from '@axe/domain/rules5e/conditions';
 import { bring, grant } from '@axe/domain/rules5e/harm';
-import type { CreatureAction } from '@axe/domain/rules5e/rules-data';
+import { CLANKING, type CreatureAction } from '@axe/domain/rules5e/rules-data';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
-import { doPlain, perform, standUp, usesOf } from '@axe/domain/rules5e/uses';
+import { doPlain, perform, rollToHide, standUp, usesOf } from '@axe/domain/rules5e/uses';
 import { walk } from '@axe/domain/rules5e/walking';
 import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
 
@@ -263,6 +263,14 @@ describe('what a turn is spent on', () => {
     a.spent.action = undefined;
     doPlain(battle, a, 'escape', 'action', rolls([12, 20]));
     expect(hasCondition(a, 'grappled')).toBe(false);
+  });
+
+  it('rolls twice for the worse to go unseen in armour that clanks', () => {
+    const [plain, loud] = [undefined, [CLANKING]].map((tags) =>
+      fighterIn(battleOf([['a', dummy({ tags, skills: { stealth: 3 } }), 1, 1]]), 'a')
+    );
+    expect(rollToHide(plain, rolls([15, 20], [4, 20]))).toBe(18);
+    expect(rollToHide(loud, rolls([15, 20], [4, 20]))).toBe(7);
   });
 
   it('hides only from those who have no clear line', () => {

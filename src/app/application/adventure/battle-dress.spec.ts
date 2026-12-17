@@ -68,6 +68,15 @@ describe('battle-dress', () => {
     ]);
   });
 
+  it('shows that one of the party goes unseen and what it came to, and tells nothing of a foe that does', () => {
+    fighter.hidden = 0;
+    dress();
+    expect(badges()).toEqual([['隠れている', '隠密 0', 'buff']]);
+    fighter = { ...fighter, side: 'foes' };
+    dress();
+    expect(badges()).toEqual([]);
+  });
+
   it('shows a spell its caster keeps up, until it ends', () => {
     fighter.holding = 'bless';
     dress();

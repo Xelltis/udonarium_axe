@@ -296,7 +296,7 @@ export interface HandOrderEvent {
 }
 
 /** What the party of an adventure may be had to do while no fight is on. */
-export const PARTY_DOINGS = ['shortRest', 'longRest'] as const;
+export const PARTY_DOINGS = ['shortRest', 'longRest', 'sneak', 'walkOpenly'] as const;
 export type PartyDoing = (typeof PARTY_DOINGS)[number];
 
 /** What the party of an adventure is to do, asked of the seat that runs it, as {@link HandOrderEvent} is. */
@@ -304,6 +304,8 @@ export interface PartyOrderEvent {
   /** The adventure, by its identifier. */
   readonly run: string;
   readonly doing: PartyDoing;
+  /** Who of them is to, by the mark of their piece, where it is not all of them. */
+  readonly who?: string;
 }
 
 /**
@@ -813,9 +815,9 @@ function isName(one: unknown): one is string {
 
 /** What the party is to do, as another peer sent it, or null for anything else. */
 function readPartyOrder(data: unknown): PartyOrderEvent | null {
-  const { run, doing } = (data ?? {}) as Record<string, unknown>;
+  const { run, doing, who } = (data ?? {}) as Record<string, unknown>;
   const known = PARTY_DOINGS.find((one) => one === doing);
-  return isName(run) && known ? { run, doing: known } : null;
+  return isName(run) && known ? { run, doing: known, ...(isName(who) ? { who } : {}) } : null;
 }
 
 /** What a hand asks for, as another peer sent it, or null for anything else. */

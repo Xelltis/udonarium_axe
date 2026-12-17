@@ -9491,7 +9491,9 @@
           "hardToHit": "공격받으면 불리",
           "resists": "{{kinds}}에 저항"
         },
-        "holding": "집중: {{spell}}"
+        "holding": "집중: {{spell}}",
+        "hiding": "숨어 있음",
+        "hidingAt": "은신 {{total}}"
       },
       "sheet": {
         "initiative": "이니셔티브",
@@ -9549,7 +9551,9 @@
         "shortRest": "짧은 휴식을 취했습니다",
         "longRest": "긴 휴식을 취했습니다. 주문과 히트 다이스가 돌아왔습니다",
         "rested": "{{name}}: HP {{before}}→{{after}}",
-        "restedOnDice": "{{name}}: HP {{before}}→{{after}}(히트 다이스 {{spent}}개, {{left}}개 남음)"
+        "restedOnDice": "{{name}}: HP {{before}}→{{after}}(히트 다이스 {{spent}}개, {{left}}개 남음)",
+        "sneaks": "{{name}}이(가) 숨어서 나아갑니다(은신 {{total}})",
+        "walksOpenly": "{{name}}이(가) 숨기를 그만두었습니다"
       },
       "noWay": "그곳으로는 걸어서 갈 수 없습니다",
       "title": "던전 탐험",
@@ -9642,7 +9646,10 @@
         "longRest": "긴 휴식",
         "longRestNote": "HP·주문·히트 다이스가 모두 돌아옵니다",
         "noRest": "전투 중에는 쉴 수 없습니다",
-        "hitDice": "히트 다이스 {{left}}/{{most}}"
+        "hitDice": "히트 다이스 {{left}}/{{most}}",
+        "sneak": "숨어서 나아가기",
+        "sneaking": "숨어 있음(은신 {{total}})",
+        "sneakNote": "은신을 한 번 굴려, 적의 수동 지각보다 낮지 않으면 들키지 않습니다. 걸음이 느려집니다."
       },
       "tale": {
         "comma": ", ",
@@ -9700,7 +9707,8 @@
       },
       "menu": {
         "byHand": "이 적은 직접 움직이기",
-        "byItself": "맡기기(자동으로 행동)"
+        "byItself": "맡기기(자동으로 행동)",
+        "sneak": "숨어서 나아가기"
       },
       "hand": {
         "label": "{{name}}의 행동",

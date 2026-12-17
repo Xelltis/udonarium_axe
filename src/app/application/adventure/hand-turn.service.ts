@@ -1,7 +1,6 @@
 import { computed, DestroyRef, effect, inject, Injectable, linkedSignal, signal } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { seatToAsk } from '@axe/application/adventure/adventure-seat.service';
 import { HAND_END } from '@axe/application/adventure/adventure-turn.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -14,6 +13,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight } from '@axe/domain/adventure/run-records';
+import { seatToAsk } from '@axe/domain/adventure/run-seat';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type { Battle } from '@axe/domain/rules5e/battle';

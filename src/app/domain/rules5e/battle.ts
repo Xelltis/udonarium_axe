@@ -96,6 +96,8 @@ export interface Fighter extends Footing {
   dodging?: boolean;
   /** What its hiding came to, while nobody has found it. */
   hidden?: number;
+  /** What it rolled to go quietly, which it goes by each time it does until there is a fight or a rest. */
+  crept?: number;
   /** How often each thing that runs out was used. */
   used: Record<string, number>;
   /** The spell it is holding by concentrating. */

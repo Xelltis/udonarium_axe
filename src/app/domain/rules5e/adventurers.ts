@@ -12,7 +12,7 @@ import type {
   SpellKnown,
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
-import { modifierOf, proficiencyOf } from '@axe/domain/rules5e/rules-data';
+import { CLANKING, modifierOf, proficiencyOf } from '@axe/domain/rules5e/rules-data';
 import { Draw, rollDie } from '@axe/domain/rules5e/rules-dice';
 
 /** The four who go down into a dungeon when nobody brings a character of their own. */
@@ -180,7 +180,7 @@ function fighter({ level, edition, mod, skill }: Numbers): Made {
   };
   return {
     ac: 19,
-    tags: ['shield'],
+    tags: ['shield', CLANKING],
     skills: { athletics: mod[0] + skill, perception: mod[4] + skill },
     actions: [...(level >= 5 ? [twice] : []), ...blows],
     bonus: [
@@ -268,7 +268,7 @@ function cleric(numbers: Numbers): Made {
     level >= (newer ? 3 : 1) ? [{ name: 'Disciple of Life', text: '', does: 'discipleOfLife' }] : [];
   return {
     ac: 18,
-    tags: ['shield'],
+    tags: ['shield', CLANKING],
     skills: { religion: mod[3] + skill, insight: mod[4] + skill, perception: mod[4] + skill },
     actions: [
       weapon(
@@ -446,6 +446,7 @@ export function clearAfterFight(fighter: Fighter): void {
   fighter.reacted = undefined;
   fighter.dodging = undefined;
   fighter.hidden = undefined;
+  fighter.crept = undefined;
   fighter.saved = undefined;
   fighter.failed = undefined;
   fighter.steady = undefined;

@@ -89,6 +89,11 @@ export class RulesWords {
     return this.t(`${GROUP}.holding`, { spell: this.doing(spell) });
   }
 
+  /** The badge of one who goes unseen, and what that came to. */
+  hiding(total: number): { name: string; info: string } {
+    return { name: this.t(`${GROUP}.hiding`), info: this.t(`${GROUP}.hidingAt`, { total }) };
+  }
+
   /** What a boon or a bane does, as short as a badge has room for, or nothing where its name says it all. */
   boon(boon: BoonGiven): string {
     const said = (key: string, params: Record<string, unknown> = {}) => this.t(`${GROUP}.boon.${key}`, params);
