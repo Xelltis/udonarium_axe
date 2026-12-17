@@ -72,7 +72,7 @@ export class DungeonRunSetupComponent {
   protected readonly adventure = inject(AdventureRunService);
 
   protected readonly zones = ADVENTURE_ZONE_IDS.map((id) => ({ id, floors: adventureZoneOf(id).floors }));
-  protected readonly roles = ADVENTURER_ROLES.map((id) => ({ id, picture: lookOf({ id, type: 'humanoid' }).url }));
+  protected readonly roles = ADVENTURER_ROLES.map((id) => ({ id, picture: lookOf({ id }).url }));
   protected readonly rooms = RUN_ROOMS;
   protected readonly mostTraps = MOST_RUN_TRAPS;
   protected readonly mostHeroes = MOST_HEROES;

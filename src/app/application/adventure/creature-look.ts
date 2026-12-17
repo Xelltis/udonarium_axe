@@ -13,7 +13,6 @@ export interface CreatureLook {
 const FIGURES: Readonly<Record<string, BundledPieceModel>> = {
   goblin: 'goblin',
   orc: 'orc',
-  golem: 'golem',
   knight: 'knight',
   fighter: 'knight',
   cleric: 'warrior',
@@ -21,13 +20,47 @@ const FIGURES: Readonly<Record<string, BundledPieceModel>> = {
   wizard: 'wizard',
 };
 
+/** The creatures that are drawn as another is: the same one by its name in the other edition, or one of its kin. */
+const DRAWN_AS: Readonly<Record<string, string>> = {
+  androsphinx: 'sphinx-male',
+  'animated-flying-sword': 'flying-sword',
+  'animated-rug-of-smothering': 'rug-of-smothering',
+  'azer-sentinel': 'azer',
+  'bugbear-stalker': 'bugbear',
+  'bugbear-warrior': 'bugbear',
+  'centaur-trooper': 'centaur',
+  'cult-fanatic': 'cultist-fanatic',
+  'giant-poisonous-snake': 'giant-venomous-snake',
+  'giant-sea-horse': 'giant-seahorse',
+  'gnoll-warrior': 'gnoll',
+  gynosphinx: 'sphinx-female',
+  'half-red-dragon-veteran': 'half-dragon',
+  'hobgoblin-warrior': 'hobgoblin',
+  'kobold-warrior': 'kobold',
+  'merfolk-skirmisher': 'merfolk',
+  'minotaur-of-baphomet': 'minotaur',
+  'poisonous-snake': 'venomous-snake',
+  'priest-acolyte': 'acolyte',
+  quipper: 'piranha',
+  'sahuagin-warrior': 'sahuagin',
+  'sea-horse': 'seahorse',
+  'shrieker-fungus': 'shrieker',
+  'sphinx-of-lore': 'sphinx-female',
+  'sphinx-of-valor': 'sphinx-male',
+  'succubus-incubus': 'succubus',
+  'swarm-of-poisonous-snakes': 'swarm-of-venomous-snakes',
+  'swarm-of-quippers': 'swarm-of-piranhas',
+  tough: 'thug',
+  'warrior-veteran': 'veteran',
+};
+
 /**
- * What a creature is drawn as: the bundled figure of its kind where there is one, and a round piece
- * with the crest of its type where there is none, rather than the figure of something it is not.
+ * What a creature is drawn as: the bundled figure of its kind where there is one, and a picture of it
+ * where there is none, rather than the figure of something it is not.
  */
-export function lookOf({ id, type }: Pick<Creature, 'id' | 'type'>): CreatureLook {
+export function lookOf({ id }: Pick<Creature, 'id'>): CreatureLook {
   const word = id.split('-').find((part) => part in FIGURES);
-  if (!word) return { url: `./assets/images/creatures/${type}.webp` };
+  if (!word) return { url: `./assets/images/foes/${DRAWN_AS[id] ?? id}.webp` };
   const model = FIGURES[word];
   return { url: `./assets/images/piece_${model}_3d.webp`, model };
 }
