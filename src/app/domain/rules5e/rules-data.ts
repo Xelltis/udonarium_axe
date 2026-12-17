@@ -376,6 +376,8 @@ export const CLANKING = 'clanking';
 export interface Creature {
   id: string;
   name: string;
+  /** What people an adventurer is of, and what it was before. */
+  origin?: string;
   size: CreatureSize;
   type: CreatureType;
   swarm?: boolean;
@@ -470,12 +472,16 @@ export interface Spell {
   text: string;
 }
 
-/** The names of the books in another language, by the id of a monster or a spell, or by the English name. */
+/**
+ * The names of the books in another language, by the id of a monster or a spell, or by the English name,
+ * and what is told of the adventurers here, by the English of it.
+ */
 export interface RulesNames {
   monsters: Record<string, string>;
   actions: Record<string, string>;
   traits: Record<string, string>;
   spells: Record<string, string>;
+  told: Record<string, string>;
 }
 
 /** The modifier of a score. */

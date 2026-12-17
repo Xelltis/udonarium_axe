@@ -19,11 +19,11 @@ import {
   readRunOptions,
   type RunFight,
 } from '@axe/domain/adventure/run-records';
-import { clearAfterFight } from '@axe/domain/rules5e/adventurers';
 import { type BattleSide, type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { budgetOf } from '@axe/domain/rules5e/encounter';
 import { type InitiativeRoll, orderOf, rollInitiative } from '@axe/domain/rules5e/initiative';
+import { clearAfterFight } from '@axe/domain/rules5e/resting';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 
 /**

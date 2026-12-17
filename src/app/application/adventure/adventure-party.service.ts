@@ -15,8 +15,8 @@ import { keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight } from '@axe/domain/adventure/run-records';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import type { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { hitDiceLeft, restLong, restShort } from '@axe/domain/rules5e/adventurers';
 import { isUp } from '@axe/domain/rules5e/battle';
+import { hitDiceLeft, restLong, restShort } from '@axe/domain/rules5e/resting';
 import { rollToHide } from '@axe/domain/rules5e/uses';
 
 /** The effect those who come round at a rest are shown in. */

@@ -6,6 +6,7 @@ import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { changeRunOptions, readFightersKept, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
@@ -72,6 +73,16 @@ describe('AdventureFightService', () => {
     fights.begin(floor.run, ['G'], { ambush: true });
     expect(said[1]).toContain('\n敵は最初の手番に動けません\n');
     expect(readFightersKept(floor.run.fighters)[floor.piece('G').sceneKey].effects).toHaveLength(1);
+  });
+
+  it('tells the room of a die for who acts first that was rolled again', async () => {
+    const floor = await laid('a.........G');
+    const key = { edition: '5.2.1', role: 'rogue', level: 1 } as const;
+    floor.piece('a').rulesKey = writeRulesKey(key);
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    fights.draw = rolls([1, 20], [16, 20]);
+    fights.begin(floor.run, ['G']);
+    expect(said[0]).toMatch(/\na \d+（16\+\d）、幸運で出目1を振り直し/);
   });
 
   it('is a fight like any other for an adventure that does not go by ambushes', async () => {
@@ -147,7 +158,7 @@ describe('AdventureFightService', () => {
     fights.finish(floor.run, 'party');
     expect(floor.run.fight).toBe('');
     expect(rulesFieldOf(floor.piece('a'), 'order')!.value).toBe('');
-    expect(Number(rulesFieldOf(floor.piece('a'), 'initiative')!.value)).toBe(1);
+    expect(Number(rulesFieldOf(floor.piece('a'), 'initiative')!.value)).toBe(3);
     expect(said.at(-1)).toMatch(/^戦闘に勝ちました\n/);
   });
 

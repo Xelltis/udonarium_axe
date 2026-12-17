@@ -9047,12 +9047,14 @@
           "sphere": "半径{{size}}フィートの球",
           "cube": "一辺{{size}}フィートの立方体"
         },
-        "casts": "難易度{{dc}}・命中{{bonus}}：{{spells}}",
+        "casts": "難易度{{dc}}・命中{{bonus}}",
         "limit": {
           "recharge": "1d6で{{least}}以上なら戻る",
           "perDay": "1日{{times}}回",
           "perRest": "休憩ごとに{{times}}回",
-          "cost": "{{cost}}回ぶん使う"
+          "cost": "{{cost}}回ぶん使う",
+          "perRestOne": "1日{{times}}回・短い休憩で1回戻る",
+          "pool": "{{pool}}を使う"
         },
         "boon": {
           "ac": "AC{{by}}",
@@ -9072,7 +9074,10 @@
         "ambushed": {
           "slow": "敵はイニシアチブを不利で振ります",
           "still": "敵は最初の手番に動けません"
-        }
+        },
+        "castsAtWill": "いつでも：{{spells}}",
+        "castsPerDay": "1日{{times}}回：{{spells}}",
+        "castsOfSlot": "{{level}}環（{{slots}}枠）：{{spells}}"
       },
       "sheet": {
         "initiative": "イニシアチブ",
@@ -9102,12 +9107,15 @@
         "bonusActions": "ボーナス行動",
         "reactions": "反応",
         "legendary": "伝説的行動",
-        "entry": "■{{name}}：{{line}}",
-        "bareEntry": "■{{name}}",
+        "entry": "**{{name}}**：{{line}}",
+        "bareEntry": "**{{name}}**",
         "comma": "、",
         "basic": "基本",
         "limited": "{{name}}（{{limit}}）",
-        "order": "行動順"
+        "order": "行動順",
+        "origin": "生まれと育ち",
+        "level": "レベル",
+        "levelIs": "{{level}}（習熟ボーナス{{skill}}）"
       },
       "floorName": "{{zone}} 地下{{floor}}階",
       "zone": {

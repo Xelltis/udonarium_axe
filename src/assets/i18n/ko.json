@@ -9472,12 +9472,14 @@
           "sphere": "반경 {{size}}피트 구",
           "cube": "한 변 {{size}}피트 정육면체"
         },
-        "casts": "난이도 {{dc}}·명중 {{bonus}}: {{spells}}",
+        "casts": "난이도 {{dc}}·명중 {{bonus}}",
         "limit": {
           "recharge": "1d6이 {{least}} 이상이면 회복",
           "perDay": "1일 {{times}}회",
           "perRest": "휴식마다 {{times}}회",
-          "cost": "{{cost}}회분 사용"
+          "cost": "{{cost}}회분 사용",
+          "perRestOne": "1일 {{times}}회·짧은 휴식마다 1회 회복",
+          "pool": "{{pool}} 사용"
         },
         "boon": {
           "ac": "AC {{by}}",
@@ -9497,11 +9499,14 @@
         "ambushed": {
           "slow": "적은 우선권을 불리점으로 굴립니다",
           "still": "적은 첫 차례에 움직이지 못합니다"
-        }
+        },
+        "castsAtWill": "언제든지: {{spells}}",
+        "castsPerDay": "1일 {{times}}회: {{spells}}",
+        "castsOfSlot": "{{level}}레벨({{slots}}칸): {{spells}}"
       },
       "sheet": {
         "initiative": "이니셔티브",
-        "speed": "Speed",
+        "speed": "이동력",
         "cells": "칸",
         "abilities": "능력",
         "scores": "능력치",
@@ -9527,12 +9532,15 @@
         "bonusActions": "추가 행동",
         "reactions": "반응",
         "legendary": "전설적 행동",
-        "entry": "■{{name}}: {{line}}",
-        "bareEntry": "■{{name}}",
+        "entry": "**{{name}}**: {{line}}",
+        "bareEntry": "**{{name}}**",
         "comma": ", ",
         "basic": "기본",
         "limited": "{{name}}({{limit}})",
-        "order": "행동 순서"
+        "order": "행동 순서",
+        "origin": "출신",
+        "level": "레벨",
+        "levelIs": "{{level}}(숙련 보너스 {{skill}})"
       },
       "floorName": "{{zone}} 지하 {{floor}}층",
       "zone": {

@@ -25,6 +25,7 @@ import {
   type Creature,
   type CreatureAction,
   modifierOf,
+  proficiencyOf,
 } from '@axe/domain/rules5e/rules-data';
 
 const GROUP = 'feature.dungeonRun.sheet';
@@ -175,14 +176,14 @@ function abilitiesOf(creature: Creature, t: TranslateFn, words: RulesWords): Imp
       { label: t(`${GROUP}.scores`), fields: scores },
       {
         label: t(`${GROUP}.more`),
-        fields: [{ label: t(`${GROUP}.saves`), value: saves, kind: 'text' }, ...moreOf(creature, t, words)],
+        fields: moreOf(creature, saves, t, words),
       },
     ],
   };
 }
 
 /** What else of a creature a fight may turn on, a line each, those it has nothing to say in left out. */
-function moreOf(creature: Creature, t: TranslateFn, words: RulesWords): ImportedField[] {
+function moreOf(creature: Creature, saves: string, t: TranslateFn, words: RulesWords): ImportedField[] {
   const kinds = (list: readonly string[] | undefined): string =>
     (list ?? [])
       .map((one) => (one === 'nonmagical' ? t(`${GROUP}.nonmagical`) : words.damage(one as never)))
@@ -190,6 +191,13 @@ function moreOf(creature: Creature, t: TranslateFn, words: RulesWords): Imported
   const senses = Object.entries(creature.senses ?? {}).map(([sense, feet]) => t(`${GROUP}.sense.${sense}`, { feet }));
   const skills = Object.entries(creature.skills ?? {}).map(([skill, bonus]) => `${words.skill(skill)}${signed(bonus)}`);
   const lines: readonly (readonly [string, string])[] = [
+    ...(creature.origin
+      ? [
+          ['origin', words.told(creature.origin)] as const,
+          ['level', t(`${GROUP}.levelIs`, { level: creature.cr, skill: signed(proficiencyOf(creature.cr)) })] as const,
+        ]
+      : []),
+    ['saves', saves],
     ['skills', skills.join(' ')],
     ['senses', [...senses, t(`${GROUP}.passive`, { value: creature.passivePerception })].join(t(`${GROUP}.comma`))],
     ['resists', kinds(creature.resists)],
@@ -209,12 +217,14 @@ function moreOf(creature: Creature, t: TranslateFn, words: RulesWords): Imported
 function doingsOf(creature: Creature, t: TranslateFn, words: RulesWords): ImportedSection[] {
   const entry = (name: string, line: string, text: string): string =>
     [t(`${GROUP}.${line ? 'entry' : 'bareEntry'}`, { name, line }), text].filter((one) => one).join('\n');
-  const traits = (creature.traits ?? []).map(({ name, text }) => entry(words.trait(name), '', text));
+  const traits = (creature.traits ?? []).map(({ name, text, dice = '' }) =>
+    entry(words.trait(name), dice, words.told(text))
+  );
   const told = (list: readonly CreatureAction[] | undefined) =>
     (list ?? []).map((action) => {
       const limit = words.limit(action);
       const name = words.action(action.name);
-      return entry(limit ? t(`${GROUP}.limited`, { name, limit }) : name, words.line(action), action.text);
+      return entry(limit ? t(`${GROUP}.limited`, { name, limit }) : name, words.line(action), words.told(action.text));
     });
   const notes: readonly (readonly [string, readonly string[]])[] = [
     ['traits', traits],
@@ -225,7 +235,12 @@ function doingsOf(creature: Creature, t: TranslateFn, words: RulesWords): Import
   ];
   const fields: ImportedField[] = notes
     .filter(([, lines]) => lines.length > 0)
-    .map(([label, lines]) => ({ label: t(`${GROUP}.${label}`), value: lines.join('\n'), kind: 'note' }));
+    .map(([label, lines]) => ({
+      label: t(`${GROUP}.${label}`),
+      value: lines.join('\n\n'),
+      kind: 'note',
+      formatted: true,
+    }));
   if (fields.length < 1) return [];
   return [{ label: t(`${GROUP}.doings`), groups: [{ label: t(`${GROUP}.basic`), fields }] }];
 }

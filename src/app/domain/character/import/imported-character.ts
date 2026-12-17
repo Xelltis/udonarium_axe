@@ -17,6 +17,8 @@ export interface ImportedField {
   label: string;
   value: string | number;
   kind: ImportedFieldKind;
+  /** Whether a note is drawn with formatting, all of it in sight, rather than as typed. */
+  formatted?: boolean;
 }
 
 export interface ImportedGroup {

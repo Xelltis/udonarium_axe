@@ -73,7 +73,7 @@ describe('AdventurePartyService', () => {
     ]);
     expect(fire.mock.calls.map(([, targets]) => targets.map(({ name }) => name))).toEqual([['a', 'b']]);
     expect(readFightersKept(floor.run.fighters)).toEqual({
-      [hurt.sceneKey]: { used: { hitDice: 1 } },
+      [hurt.sceneKey]: { used: { hitDice: 1, 'Second Wind': 1 } },
       [down.sceneKey]: { used: { hitDice: 1 } },
       [whole.sceneKey]: {},
     });

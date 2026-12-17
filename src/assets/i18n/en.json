@@ -9047,12 +9047,14 @@
           "sphere": "{{size}}-ft.-radius sphere",
           "cube": "{{size}}-ft. cube"
         },
-        "casts": "DC {{dc}}, {{bonus}} to hit: {{spells}}",
+        "casts": "DC {{dc}}, {{bonus}} to hit",
         "limit": {
           "recharge": "recharge {{least}}+",
           "perDay": "{{times}}/day",
           "perRest": "{{times}} per rest",
-          "cost": "costs {{cost}}"
+          "cost": "costs {{cost}}",
+          "perRestOne": "{{times}}/day, 1 back per short rest",
+          "pool": "uses {{pool}}"
         },
         "boon": {
           "ac": "AC {{by}}",
@@ -9072,7 +9074,10 @@
         "ambushed": {
           "slow": "the foes roll initiative with disadvantage",
           "still": "the foes cannot act on their first turn"
-        }
+        },
+        "castsAtWill": "At will: {{spells}}",
+        "castsPerDay": "{{times}}/day: {{spells}}",
+        "castsOfSlot": "Level {{level}} ({{slots}} slots): {{spells}}"
       },
       "sheet": {
         "initiative": "Initiative",
@@ -9102,12 +9107,15 @@
         "bonusActions": "Bonus Actions",
         "reactions": "Reactions",
         "legendary": "Legendary Actions",
-        "entry": "■ {{name}}: {{line}}",
-        "bareEntry": "■ {{name}}",
+        "entry": "**{{name}}**: {{line}}",
+        "bareEntry": "**{{name}}**",
         "comma": ", ",
         "basic": "Basics",
         "limited": "{{name}} ({{limit}})",
-        "order": "Turn order"
+        "order": "Turn order",
+        "origin": "Origin",
+        "level": "Level",
+        "levelIs": "{{level}} (proficiency bonus {{skill}})"
       },
       "floorName": "{{zone}}, Floor {{floor}}",
       "zone": {

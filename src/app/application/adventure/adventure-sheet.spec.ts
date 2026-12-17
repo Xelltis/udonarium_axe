@@ -14,7 +14,7 @@ import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { ADVENTURER_ROLES, adventurerOf } from '@axe/domain/rules5e/adventurers';
-import { type Creature, RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
+import { type Creature, RULES_EDITIONS, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { provideTranslocoTesting } from '@axe/testing/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
@@ -51,10 +51,10 @@ describe('makeCreaturePiece', () => {
       'true',
     ]);
     expect(valueOf(piece, '行動')).toContain(
-      '■爪：近接命中+4、間合い5フィート、1d4+2斬撃、難易度10の耐久力セーヴ、失敗すると麻痺'
+      '**爪**：近接命中+4、間合い5フィート、1d4+2斬撃、難易度10の耐久力セーヴ、失敗すると麻痺'
     );
     expect(valueOf(piece, '行動')).toContain('Constitution Saving Throw: DC 10');
-    expect(valueOf(piece, '行動')).toContain('■連続攻撃：かみつきを2回');
+    expect(valueOf(piece, '行動')).toContain('**連続攻撃**：かみつきを2回');
     expect(valueOf(piece, '免疫')).toBe('毒、魅了、消耗、毒に侵されている');
     const palette = piece.chatPalette!.getPalette().map((line) => `${line}`);
     expect(palette).toContain('1d20+4 かみつき');
@@ -113,8 +113,8 @@ describe('makeCreaturePiece', () => {
     expect(piece.rulesKey).toBe(writeRulesKey(key));
     expect(piece.name).toBe('僧侶');
     expect(valueOf(piece, '技能')).toContain('宗教+');
-    expect(valueOf(piece, '行動')).toContain('■呪文：難易度13・命中+5：聖なる炎、');
-    expect(valueOf(piece, '行動')).toContain('■不死者を退ける（休憩ごとに1回）：周囲30フィート');
+    expect(valueOf(piece, '行動')).toContain('**呪文**：難易度13・命中+5\nいつでも：聖なる炎、');
+    expect(valueOf(piece, '行動')).toContain('**不死者を退ける（神の力を使う、休憩ごとに1回）**：周囲30フィート');
   });
 
   it('lends a piece an item for its place in the round, and takes away no more than it lent', () => {
@@ -185,7 +185,44 @@ describe('makeCreaturePiece', () => {
   it('says how often something may be done', () => {
     const { monster } = rulesShelf('5.2.1');
     const dragon = pieceOf(monster('young-red-dragon'));
-    expect(valueOf(dragon, '行動')).toContain('（1d6で5以上なら戻る）：30フィートの円錐、難易度17の敏捷力セーヴ');
+    expect(valueOf(dragon, '行動')).toContain('（1d6で5以上なら戻る）**：30フィートの円錐、難易度17の敏捷力セーヴ');
+    const often = (edition: RulesEdition) => valueOf(pieceOf(adventurerOf('fighter', 1, edition)), 'ボーナス行動');
+    expect(often('5.2.1')).toContain('息を整える（1日2回・短い休憩で1回戻る）');
+    expect(often('5.1')).toContain('息を整える（休憩ごとに1回）');
+  });
+
+  it('lists spells by how often they may be cast, with the slots there are, and what is drawn from one store', () => {
+    const cleric = pieceOf(adventurerOf('cleric', 2, '5.2.1'));
+    expect(valueOf(cleric, '行動')).toContain(
+      [
+        '**呪文**：難易度13・命中+5',
+        'いつでも：聖なる炎、瀕死の手当て、導き、明かり、奇跡のわざ',
+        '1日1回：癒やしの言葉',
+        '1環（3枠）：癒やしの言葉、祝福、傷の治療、導きの矢、信仰の盾、命令',
+        '',
+        '**不死者を退ける（神の力を使う、1日2回・短い休憩で1回戻る）**：',
+      ].join('\n')
+    );
+  });
+
+  it('keeps what is told at length in sight on the sheet, each with a gap after the one before', () => {
+    const hero = pieceOf(adventurerOf('fighter', 3, '5.2.1'));
+    for (const name of ['特徴', '行動', 'ボーナス行動']) {
+      expect(DataElement.findElementByReference(hero.rootDataElement!, name)!.isFormatted, name).toBe(true);
+    }
+    expect(`${valueOf(hero, '特徴')}`.split('\n\n').every((told) => told.startsWith('**'))).toBe(true);
+    expect(`${valueOf(hero, '特徴')}`.split('\n\n').length).toBeGreaterThan(2);
+  });
+
+  it('tells where an adventurer comes from and what is ruled by hand, in the words of the screen', () => {
+    const hero = pieceOf(adventurerOf('fighter', 2, '5.2.1'));
+    expect(valueOf(hero, '生まれと育ち')).toBe('人間・元兵士');
+    expect(valueOf(hero, 'レベル')).toBe('2（習熟ボーナス+2）');
+    expect(valueOf(pieceOf(adventurerOf('fighter', 5, '5.2.1')), 'レベル')).toBe('5（習熟ボーナス+3）');
+    expect(valueOf(pieceOf(adventurerOf('rogue', 5, '5.2.1')), '特徴')).toContain('**急所攻撃**：3d6\nターンに1回');
+    expect(valueOf(hero, '特徴')).toMatch(/\*\*戦術の頭\*\*\n能力値判定に失敗したとき、.*手で裁きます。/);
+    expect(valueOf(hero, 'ボーナス行動')).toContain('自分のターンに、もう1回行動します。');
+    expect(valueOf(pieceOf(rulesShelf('5.2.1').monster('ghoul')), '生まれと育ち')).toBeUndefined();
   });
 });
 

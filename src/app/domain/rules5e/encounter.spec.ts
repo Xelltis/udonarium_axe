@@ -1,18 +1,16 @@
 import {
   ADVENTURER_ROLES,
   adventurerOf,
-  clearAfterFight,
+  type AdventurerRole,
   HEALING_POTION,
-  hitDiceLeft,
   levelOf,
   MOST_LEVEL,
   nextLevelXp,
-  restLong,
-  restShort,
   withPotions,
 } from '@axe/domain/rules5e/adventurers';
 import { budgetOf, canBeMet, ENCOUNTER_GRADES, pickEncounter, xpEach } from '@axe/domain/rules5e/encounter';
-import { CELLS_OF_SIZE, RULES_EDITIONS, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import { clearAfterFight, hitDiceLeft, restLong, restShort } from '@axe/domain/rules5e/resting';
+import { CELLS_OF_SIZE, RULES_EDITIONS, type RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
 import { usesOf } from '@axe/domain/rules5e/uses';
 import { battleOf, fighterIn, rolls, rulesNames, rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
 
@@ -102,15 +100,15 @@ describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
       edition === '5.2.1'
         ? [
             [12, 49],
-            [10, 38],
+            [11, 43],
             [10, 43],
             [8, 32],
           ]
         : [
             [12, 44],
+            [11, 43],
             [10, 38],
-            [10, 38],
-            [8, 32],
+            [7, 27],
           ]
     );
     const slots = (level: number): unknown => {
@@ -148,7 +146,37 @@ describe('growing and resting', () => {
     restShort(a, rolls());
     expect(a.hp).toBeGreaterThan(1);
     expect(hitDiceLeft(a)).toBeLessThan(3);
-    expect(a.used['Second Wind']).toBeUndefined();
+    expect(a.used['Second Wind']).toBe(1);
+  });
+
+  it('has a short rest give back one use of what the later rules say so of, and all of it by the earlier ones', () => {
+    const rested = (role: AdventurerRole, edition: RulesEdition, used: Record<string, number>) => {
+      const battle = battleOf([['a', adventurerOf(role, 5, edition), 1, 1]], { edition });
+      const a = fighterIn(battle, 'a');
+      a.used = { ...used };
+      restShort(a, rolls());
+      return a.used;
+    };
+    expect(rested('fighter', '5.2.1', { 'Second Wind': 3, 'Action Surge': 1 })).toEqual({ 'Second Wind': 2 });
+    expect(rested('fighter', '5.1', { 'Second Wind': 1, 'Action Surge': 1 })).toEqual({});
+    expect(rested('cleric', '5.2.1', { 'Channel Divinity': 2 })).toEqual({ 'Channel Divinity': 1 });
+    expect(rested('cleric', '5.1', { 'Channel Divinity': 1 })).toEqual({});
+  });
+
+  it('has a wizard alone get slots back at a short rest, by half its level and once a day', () => {
+    const battle = battleOf([
+      ['a', adventurerOf('wizard', 5, '5.2.1'), 1, 1],
+      ['b', adventurerOf('cleric', 5, '5.2.1'), 2, 1],
+    ]);
+    const [a, b] = ['a', 'b'].map((id) => fighterIn(battle, id));
+    a.used = { 'slot:1': 4, 'slot:2': 3 };
+    b.used = { 'slot:1': 4, 'slot:2': 3 };
+    restShort(a, rolls());
+    restShort(b, rolls());
+    expect(a.used).toMatchObject({ 'slot:1': 3, 'slot:2': 2 });
+    expect(b.used).toEqual({ 'slot:1': 4, 'slot:2': 3 });
+    restShort(a, rolls());
+    expect(a.used).toMatchObject({ 'slot:1': 3, 'slot:2': 2 });
   });
 
   it('gives back at a long rest what was drained, and leaves what a hand made of the rest', () => {

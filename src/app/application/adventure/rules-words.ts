@@ -17,9 +17,13 @@ import type {
   RulesNames,
   SaveAsked,
   Spell,
+  SpellKnown,
+  SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
 
 const GROUP = 'feature.dungeonRun.rules';
+/** The words for how often something may be done, by what a short rest brings back of it. */
+const PER = { all: 'perRest', one: 'perRestOne', none: 'perDay' } as const;
 
 /**
  * The words the rules of an adventure are told in: the names of the books in the language the screen is
@@ -48,6 +52,11 @@ export class RulesWords {
   /** The name of what a creature always has about it. */
   trait(name: string): string {
     return this.names?.traits[name] ?? name;
+  }
+
+  /** What is told of one of the ready adventurers, or of something it has or does, by the English of it. */
+  told(text: string): string {
+    return this.names?.told?.[text] ?? text;
   }
 
   /** The name of a spell by its id. */
@@ -133,16 +142,21 @@ export class RulesWords {
     perDay,
     shortRest,
     cost,
-  }: Pick<CreatureAction, 'recharge' | 'perDay' | 'shortRest' | 'cost'>): string {
+    pool,
+  }: Pick<CreatureAction, 'recharge' | 'perDay' | 'shortRest' | 'cost' | 'pool'>): string {
     const said = (key: string, params: Record<string, unknown>) => this.t(`${GROUP}.limit.${key}`, params);
     return this.joined([
+      pool === undefined ? '' : said('pool', { pool: this.action(pool) }),
       recharge === undefined ? '' : said('recharge', { least: recharge }),
-      perDay === undefined ? '' : said(shortRest ? 'perRest' : 'perDay', { times: perDay }),
+      perDay === undefined ? '' : said(PER[shortRest ?? 'none'], { times: perDay }),
       cost === undefined || cost < 2 ? '' : said('cost', { cost }),
     ]);
   }
 
-  /** What an action does in one line, or nothing for one the rules tell only in words. */
+  /**
+   * What an action does in one line, or nothing for one the rules tell only in words. A list of spells has
+   * a line more for those that are cast at will, for those cast so many times a day, and for each level of slot.
+   */
   line(action: CreatureAction): string {
     switch (action.kind) {
       case 'attack':
@@ -156,16 +170,25 @@ export class RulesWords {
           )
         );
       case 'spells':
-        return this.t(`${GROUP}.casts`, {
-          dc: action.dc ?? 0,
-          bonus: signed(action.bonus ?? 0),
-          spells: action.spells.map(({ spell }) => this.spell(spell)).join(this.t(`${GROUP}.comma`)),
-        });
+        return this.casts(action);
       case 'heal':
         return action.dice ? this.t(`${GROUP}.heals`, { dice: action.dice }) : '';
       default:
         return '';
     }
+  }
+
+  private casts({ dc = 0, bonus = 0, spells, slots = {} }: SpellsAction): string {
+    const kindOf = ({ perDay, slot }: SpellKnown): string => `${perDay ?? ''}/${slot ?? ''}`;
+    const lines = [...new Set(spells.map(kindOf))].map((kind) => {
+      const of = spells.filter((one) => kindOf(one) === kind);
+      const [{ perDay, slot = 0 }] = of;
+      const names = of.map(({ spell }) => this.spell(spell)).join(this.t(`${GROUP}.comma`));
+      if (perDay) return this.t(`${GROUP}.castsPerDay`, { times: perDay, spells: names });
+      if (slot) return this.t(`${GROUP}.castsOfSlot`, { level: slot, slots: slots[slot] ?? 0, spells: names });
+      return this.t(`${GROUP}.castsAtWill`, { spells: names });
+    });
+    return [this.t(`${GROUP}.casts`, { dc, bonus: signed(bonus) }), ...lines].join('\n');
   }
 
   private reach({ to, bonus, reach, range }: AttackAction): string[] {

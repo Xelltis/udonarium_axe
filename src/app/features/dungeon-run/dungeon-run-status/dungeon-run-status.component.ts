@@ -22,7 +22,8 @@ import {
   type RunOptions,
 } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { hitDiceAt, levelOf, nextLevelXp, xpAtLevel } from '@axe/domain/rules5e/adventurers';
+import { levelOf, nextLevelXp, xpAtLevel } from '@axe/domain/rules5e/adventurers';
+import { hitDiceAt } from '@axe/domain/rules5e/resting';
 import { asRulesEdition } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { OwnHeroFormComponent } from '@axe/features/dungeon-run/own-hero-form/own-hero-form.component';

@@ -74,14 +74,14 @@ describe('what a hand may have a fighter do', () => {
     setOut(hero('wizard', 3), [5, 5], [10, 5]);
     const missiles = uses().filter(({ name }) => name === 'magic-missile');
     expect(missiles.map(({ slot, most, left }) => ({ slot, most, left }))).toEqual([
-      { slot: 1, most: 3, left: 3 },
+      { slot: 1, most: 3, left: 4 },
       { slot: 2, most: 4, left: 2 },
     ]);
     expect(uses().some(({ name }) => name === 'shield' || name === 'counterspell')).toBe(false);
     order({ key: 'action/spell/magic-missile/1', targets: ['foe1'] });
-    expect(useOf('action/spell/magic-missile/1')).toMatchObject({ left: 2, isReady: false });
+    expect(useOf('action/spell/magic-missile/1')).toMatchObject({ left: 3, isReady: false });
     mover.spent = freshTurn();
-    mover.used['slot:1'] = 3;
+    mover.used['slot:1'] = 4;
     expect(useOf('action/spell/magic-missile/1')).toMatchObject({ left: 0, isReady: false });
   });
 
@@ -179,13 +179,13 @@ describe('what a hand may have a fighter do', () => {
   it('is turned on nobody who is down, out of it, or not of the kind it is for', () => {
     setOut(hero('cleric', 3), [5, 5], [6, 5], [6, 6]);
     const [first, second] = [fighterIn(battle, 'foe1'), fighterIn(battle, 'foe2')];
-    const mace = () => prospects('action/blow/Mace').map(({ who }) => who);
-    expect(mace()).toEqual(['foe1', 'foe2']);
+    const hammer = () => prospects('action/blow/Warhammer').map(({ who }) => who);
+    expect(hammer()).toEqual(['foe1', 'foe2']);
     first.hp = 0;
-    expect(mace()).toEqual(['foe2']);
+    expect(hammer()).toEqual(['foe2']);
     first.hp = 20;
     first.gone = true;
-    expect(mace()).toEqual(['foe2']);
+    expect(hammer()).toEqual(['foe2']);
     first.gone = undefined;
 
     const hold = () => prospects('action/spell/hold-person/2').map(({ who }) => who);

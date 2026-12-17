@@ -152,7 +152,7 @@ describe('TurnHandBandComponent', () => {
       expect.arrayContaining(['action/spell/fire-bolt/0', 'action/spell/sleep/1'])
     );
     expect(idsOf('turn-hand-use-')).not.toContain('action/plain/dodge');
-    expect(words('turn-hand-use-action/spell/sleep/1')).toBe('1環 残り1');
+    expect(words('turn-hand-use-action/spell/sleep/1')).toBe('1環 残り2');
     await press('turn-hand-spell-list');
     expect(idsOf('turn-hand-use-')).toContain('action/plain/dodge');
   });

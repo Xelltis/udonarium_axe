@@ -16,6 +16,7 @@ import {
   DataElementRole,
   DataElementType,
 } from '@axe/domain/data/data-element';
+import { FORMATTED_TEXT } from '@axe/domain/data/formatted-text';
 import { createSkillGapTableElement } from '@axe/domain/data/skill-gap-table';
 
 const SECTION_RESOURCE = 'リソース';
@@ -200,6 +201,7 @@ export class ImportedCharacterFactory {
     } else if (field.kind === 'note') {
       attributes[DataElementAttribute.FIELD_TYPE] = DataElementFieldType.LONG_TEXT;
       attributes['type'] = DataElementType.NOTE;
+      if (field.formatted) attributes[DataElementAttribute.TEXT_FORMAT] = FORMATTED_TEXT;
     } else {
       attributes[DataElementAttribute.FIELD_TYPE] = DataElementFieldType.TEXT;
     }
