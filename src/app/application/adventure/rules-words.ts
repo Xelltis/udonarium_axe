@@ -1,6 +1,7 @@
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
+import type { SpellCast, SpellScaled } from '@axe/domain/rules5e/blows';
 import { magicItemOf, potionOf } from '@axe/domain/rules5e/magic-items';
 import type {
   Ability,
@@ -21,6 +22,7 @@ import type {
   SpellKnown,
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
+import { moreDice } from '@axe/domain/rules5e/rules-dice';
 
 const GROUP = 'feature.dungeonRun.rules';
 /** The words for how often something may be done, by what a short rest brings back of it. */
@@ -205,7 +207,7 @@ export class RulesWords {
       case 'multi':
         return this.joined(
           action.steps.map(({ times, of }) =>
-            this.t(`${GROUP}.times`, { times, of: of.map((one) => this.action(one)).join(this.t(`${GROUP}.or`)) })
+            this.t(`${GROUP}.times`, { times, of: of.map((one) => this.action(one)).join(this.or) })
           )
         );
       case 'spells':
@@ -215,6 +217,71 @@ export class RulesWords {
       default:
         return '';
     }
+  }
+
+  /**
+   * What a spell does as somebody casts it, in one line: at the level it is cast at, and with the attack it
+   * makes in the shape of any other.
+   */
+  casting({ spell, dc, plus }: SpellCast, size: SpellScaled, blow: AttackAction): string {
+    const said = (key: string, params: Record<string, unknown> = {}) => this.t(`${GROUP}.casting.${key}`, params);
+    const { fail, dice = '', rays, darts, tempHp } = size;
+    const does = (): string[] => {
+      switch (spell.kind) {
+        case 'attack': {
+          const line = this.line(blow);
+          if (rays > 1) return [this.t(`${GROUP}.times`, { of: line, times: rays })];
+          return [line, ...this.save(spell.burst && { ...spell.burst, dc })];
+        }
+        case 'save':
+          return this.save({ save: spell.save ?? 'dex', dc, area: spell.area, fail, half: spell.half });
+        case 'sleep':
+          return [spell.area ? this.area(spell.area) : '', said('sleeps', { dice })];
+        case 'darts':
+          return [said('darts', { count: darts, harm: (spell.damage ?? []).map((one) => this.harm(one)).join() })];
+        case 'heal':
+          return [this.t(`${GROUP}.heals`, { dice: spell.plusAbility ? moreDice(dice, `${plus}`) : dice })];
+        case 'gives':
+          return [this.gives({ ...spell.gives }, tempHp)];
+        case 'step':
+          return [said('step', { feet: spell.distance })];
+        case 'cure':
+          return [said('cures', { what: (spell.conditions ?? []).map((one) => this.condition(one)).join(this.or) })];
+        case 'raise':
+          return [said('raises', { hp: spell.hp ?? 1 })];
+        case 'steady':
+          return [said('steadies')];
+        case 'word':
+          return spell.kills
+            ? [said('kills', { hp: spell.hpAtMost })]
+            : [said('word', { hp: spell.hpAtMost, what: this.joined(this.effect(spell.fail)) })];
+        default:
+          return [];
+      }
+    };
+    return this.joined([...does(), spell.concentration ? said('holds') : '']);
+  }
+
+  /** Everything a boon does, with what a badge has no room for. */
+  private gives(boon: BoonGiven, more: number): string {
+    const said = (key: string, by: unknown = '') => this.t(`${GROUP}.gives.${key}`, { by });
+    const kinds = (boon.resistsOneOf ?? []).map((kind) => this.damage(kind)).join(this.t(`${GROUP}.comma`));
+    return this.joined([
+      boon.hp ? said('hp', boon.hp) : '',
+      boon.tempHp ? said('tempHp', more > 0 ? moreDice(boon.tempHp, `${more}`) : boon.tempHp) : '',
+      boon.acBase ? said('acBase', boon.acBase) : '',
+      boon.acLeast ? said('acLeast', boon.acLeast) : '',
+      this.boon(boon),
+      boon.fly ? said('fly') : '',
+      boon.dash ? said('dash') : '',
+      boon.extraAttack ? said('extraAttack') : '',
+      boon.images ? said('images', boon.images) : '',
+      boon.sanctuary ? said('sanctuary') : '',
+      ...(boon.conditions ?? []).map((one) => this.condition(one)),
+      boon.burnsToucher ? said('burnsToucher', boon.burnsToucher) : '',
+      kinds === '' ? '' : this.t(`${GROUP}.gives.resistsOneOf`, { kinds }),
+      boon.wardedFrom ? said('wardedFrom') : '',
+    ]);
   }
 
   private casts({ dc = 0, bonus = 0, spells, slots = {} }: SpellsAction): string {
@@ -233,7 +300,11 @@ export class RulesWords {
   private reach({ to, bonus, reach, range }: AttackAction): string[] {
     const parts = [this.t(`${GROUP}.toHit`, { to: this.t(`${GROUP}.to.${to}`), bonus: signed(bonus) })];
     if (reach) parts.push(this.t(`${GROUP}.reach`, { feet: reach }));
-    if (range) parts.push(this.t(`${GROUP}.range`, { near: range[0], far: range[1] }));
+    if (range) {
+      const [near, far] = range;
+      const isOne = near === far;
+      parts.push(isOne ? this.t(`${GROUP}.rangeOne`, { feet: near }) : this.t(`${GROUP}.range`, { near, far }));
+    }
     return parts;
   }
 
@@ -260,6 +331,10 @@ export class RulesWords {
     const harm = (hit?.damage ?? []).filter((one) => !one.instead).map((one) => this.harm(one));
     const given = (hit?.conditions ?? []).map((one: ConditionGiven) => this.condition(one.is));
     return [...(harm.length > 0 ? [harm.join(this.t(`${GROUP}.plus`))] : []), ...given];
+  }
+
+  private get or(): string {
+    return this.t(`${GROUP}.or`);
   }
 
   private joined(parts: readonly string[]): string {

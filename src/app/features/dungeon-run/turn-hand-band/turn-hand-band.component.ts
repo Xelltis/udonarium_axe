@@ -10,42 +10,66 @@ import {
   untracked,
 } from '@angular/core';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { type HandTurn, HandTurnService, isSamePoint, NOWHERE } from '@axe/application/adventure/hand-turn.service';
+import { HandTurnService, isSamePoint, NOWHERE } from '@axe/application/adventure/hand-turn.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { type TurnAim, type TurnAiming, TurnAimService } from '@axe/application/turn/turn-aim.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import type { GameCharacter } from '@axe/domain/character/game-character';
+import { initialOf } from '@axe/domain/character/piece-gauge';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import { shotsFor } from '@axe/domain/rules5e/blows';
 import type { HandUse, Prospect } from '@axe/domain/rules5e/hand';
 import { HandMarksService } from '@axe/features/dungeon-run/hand-marks.service';
 import { HandPressService, type HandSpot } from '@axe/features/dungeon-run/hand-press.service';
+import { deedPicture } from '@axe/features/dungeon-run/turn-hand-band/deed-picture';
+import {
+  type HandSpread,
+  type HandTile,
+  NOTHING_SPREAD,
+  type SayOfHand,
+  slotName,
+  type SpellTile,
+  spreadOf,
+  toldOfTile,
+} from '@axe/features/dungeon-run/turn-hand-band/hand-tiles';
 import { ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
+import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive';
+import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
+import { SafePipe } from '@axe/ui/pipes/safe.pipe';
+import { Z_POINTER_PEEK, Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
-/** Something to take up, under the name it goes by on the screen. */
-interface UseChip {
-  readonly use: HandUse;
+/** The lists there are besides what stands in the row, in the order they are opened from there. */
+const HAND_LISTS = ['spells', 'items'] as const;
+type HandList = (typeof HAND_LISTS)[number];
+
+/** What opens a list. */
+interface ListTile {
+  readonly what: HandList;
   readonly name: string;
+  readonly picture: string;
+  /** Whether there is anything in it that can be done. */
+  readonly isReady: boolean;
+  /** Whether what has been taken up came out of it. */
+  readonly isArmed: boolean;
 }
 
-/** A spell with the levels it may be cast at, each a thing to take up. */
-interface SpellChip {
+/** The tile being told of, or the one there is to choose, and where the foot of what is told of it stands. */
+interface PeekPlace {
   readonly key: string;
-  readonly name: string;
-  readonly isBonus: boolean;
-  readonly isReady: boolean;
-  readonly levels: readonly HandUse[];
+  readonly left: number;
+  readonly top: number;
 }
 
 /** Somebody what has been taken up may be turned on, and what that is likely to come to. */
 interface TargetChip {
   readonly who: string;
+  /** The identifier of their piece. */
+  readonly piece: string;
   readonly name: string;
-  readonly odds: string;
   readonly cells: number;
-  readonly isDaring: boolean;
+  readonly aim: TurnAim;
 }
 
 /** What is told beside the pointer of what it points at. */
@@ -56,6 +80,8 @@ interface HandTip {
   readonly isDaring: boolean;
 }
 
+/** How wide what is told of a tile is drawn, in pixels. */
+const PEEK_WIDTH_PX = 224;
 /** Enough room for a tip beside the pointer, in pixels, for it to keep to the table's part of the screen. */
 const TIP_WIDTH_PX = 232;
 const TIP_HEIGHT_PX = 124;
@@ -63,43 +89,75 @@ const TIP_HEIGHT_PX = 124;
 const TIP_GAP_PX = 8;
 
 /**
- * The band a hand plays a turn from: what is left to walk, what there is to do, and whatever has been taken
- * up with those it may be turned on and what that would come to. What is chosen here may be pointed at here
- * as well as on the table, so that a blow is two presses on any screen.
+ * What a hand plays a turn from, drawn over the foot of the table with nothing behind it: who is up, what is
+ * left to walk, a picture for everything there is to do, and the ending of the turn. What has been taken up
+ * stands out in the row, with what there is to do next over it.
+ *
+ * Whom it is turned on is chosen among the faces of the turn order or on the table. Only those who have no
+ * face there, being in no fight yet or the turn order being put away, are laid out here to be chosen.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'turn-hand-band',
   templateUrl: './turn-hand-band.component.html',
   host: { class: 'contents' },
-  imports: [NgTemplateOutlet, ClearBandDirective, TableToolDirective, TranslocoModule],
+  imports: [
+    NgTemplateOutlet,
+    ClearBandDirective,
+    FacePictureDirective,
+    FadedEndsDirective,
+    TableToolDirective,
+    SafePipe,
+    TranslocoModule,
+  ],
   providers: [HandMarksService, HandPressService],
 })
 export class TurnHandBandComponent {
   protected readonly hand = inject(HandTurnService);
   private readonly adventure = inject(AdventureRunService);
+  private readonly aims = inject(TurnAimService);
   private readonly press = inject(HandPressService);
   private readonly dock = inject(PanelDockService);
   private readonly t = inject(TRANSLATE_FN);
 
   protected readonly zIndex = Z_TABLE_BANDS;
-  /** How a button looks while it is chosen, and while it is not. */
-  protected readonly on = 'bg-ui-accent-solid border-transparent text-white';
-  protected readonly off = 'border-ui-border-panel text-ui-text hover:bg-ui-hover bg-transparent';
+  protected readonly peekLayer = Z_POINTER_PEEK;
+  protected readonly peekWidth = PEEK_WIDTH_PX;
+  protected readonly endPicture = deedPicture('end');
+  protected readonly scrollPicture = deedPicture('scroll');
   protected readonly turn = this.hand.laidOut;
   protected readonly armed = this.hand.armed;
-  /**
-   * What is laid out to choose from in place of everything else: the spells, what the party carries, or on a
-   * narrow screen what anybody may do, which a wide one has room for beside the rest.
-   */
-  protected readonly listing = signal<'spells' | 'items' | 'plain' | null>(null);
+  private readonly say: SayOfHand = (key, params = {}) => this.t(`feature.dungeonRun.hand.${key}`, params);
+
+  /** Everything there is to do in the turn, as it is drawn. */
+  protected readonly spread = computed<HandSpread>(() => {
+    const turn = this.turn();
+    return turn ? spreadOf(turn, this.say) : NOTHING_SPREAD;
+  });
+  private readonly spells = computed(() => this.spread().spells.flatMap(({ tiles }) => tiles));
+  /** The list that is out over the rest: the spells, or what the party carries. */
+  protected readonly listing = signal<HandList | null>(null);
+  /** What opens a list, which shows in its place what has been taken up out of it. */
+  protected readonly lists = computed<readonly ListTile[]>(() => {
+    const tiles = { spells: this.spells(), items: this.spread().items };
+    return HAND_LISTS.filter((what) => tiles[what].length > 0).map((what): ListTile => {
+      const armedTile = tiles[what].find((tile) => this.isArmed(tile));
+      return {
+        what,
+        name: armedTile?.name ?? this.say(what),
+        picture: armedTile?.picture ?? deedPicture(what),
+        isReady: tiles[what].some(({ isReady }) => isReady),
+        isArmed: armedTile !== undefined,
+      };
+    });
+  });
 
   protected readonly cellsLeft = computed(() => cellsOf(this.turn()?.feet ?? 0));
-  /** How much of what it may walk in a turn is left, as a share of it. */
-  protected readonly shareLeft = computed(() => {
-    const turn = this.turn();
-    const speed = turn?.current.fighter.creature.speed.walk ?? 0;
-    return turn && speed > 0 ? Math.min(1, turn.feet / speed) : 0;
+  /** The cells it may walk in a turn, each of them to be walked yet or not: more than that where it dashed. */
+  protected readonly steps = computed<readonly boolean[]>(() => {
+    const left = this.cellsLeft();
+    const whole = cellsOf(this.turn()?.current.fighter.creature.speed.walk ?? 0);
+    return Array.from({ length: Math.max(left, whole) }, (_, at) => at < left);
   });
 
   /** What a turn has to spend besides its feet, and whether it still has it. */
@@ -107,8 +165,8 @@ export class TurnHandBandComponent {
     const spent = this.turn()?.current.fighter.spent;
     return (['action', 'bonus'] as const).map((key) => {
       const isReady = spent?.[key] !== true;
-      const name = this.said(key);
-      return { key, name, isReady, said: this.said(isReady ? 'ready' : 'spent', { what: name }) };
+      const name = this.say(key);
+      return { key, name, isReady, said: this.say(isReady ? 'ready' : 'spent', { what: name }) };
     });
   });
   /** Whether there is nothing left to do but to be done. */
@@ -117,44 +175,29 @@ export class TurnHandBandComponent {
     return turn !== null && turn.uses.every(({ isReady }) => !isReady);
   });
 
-  protected readonly deeds = computed(() => this.chips(({ sort }) => sort === 'blow' || sort === 'deed'));
-  protected readonly plain = computed(() => this.chips(({ sort }) => sort === 'plain'));
-  protected readonly items = computed(() => this.chips(({ sort }) => sort === 'item'));
-  protected readonly hasItemReady = computed(() => this.items().some(({ use }) => use.isReady));
-
-  protected readonly spells = computed<readonly SpellChip[]>(() => {
-    const turn = this.turn();
-    if (!turn) return [];
-    const levels = new Map<string, HandUse[]>();
-    for (const use of turn.uses) {
-      if (use.sort !== 'spell') continue;
-      const key = `${use.as}/${use.name}`;
-      levels.set(key, [...(levels.get(key) ?? []), use]);
-    }
-    return [...levels].map(([key, uses]) => ({
-      key,
-      name: turn.board.words.spell(uses[0].name),
-      isBonus: uses[0].as === 'bonus',
-      isReady: uses.some(({ isReady }) => isReady),
-      levels: uses,
-    }));
+  /** Who is up, as the one whose turn it is stands at the head of the band. */
+  protected readonly face = computed(() => {
+    const piece = this.turn()?.current.piece;
+    return piece ? { name: piece.name, image: piece.imageFile.url, initial: initialOf(piece.name) } : null;
   });
-
-  protected readonly hasSpellReady = computed(() => this.spells().some(({ isReady }) => isReady));
 
   protected readonly armedName = computed(() => {
     const turn = this.turn();
     const armed = this.armed();
-    return turn && armed ? nameOf(turn, armed) : '';
+    if (!turn || !armed) return '';
+    const { words } = turn.board;
+    return armed.sort === 'spell' ? words.spell(armed.name) : words.action(armed.name);
   });
 
-  /** The levels what has been taken up may be cast at, where there is more than the one. */
+  /**
+   * The levels what has been taken up may be cast at, where there is more than the one, or where the one
+   * is not the level it is written at.
+   */
   protected readonly armedLevels = computed<readonly HandUse[]>(() => {
-    const armed = this.armed();
-    if (armed?.sort !== 'spell') return [];
-    const levels = this.spells().find(({ key }) => key === `${armed.as}/${armed.name}`)?.levels ?? [];
-    const ready = levels.filter(({ isReady }) => isReady);
-    return ready.length > 1 ? ready : [];
+    const spell = this.spells().find((tile) => this.isArmed(tile));
+    if (!spell) return [];
+    const ready = spell.ways.filter(({ isReady }) => isReady);
+    return ready.length > 1 || (ready[0]?.slot ?? spell.level) !== spell.level ? ready : [];
   });
 
   /** Those it may be turned on, the nearest first, and after them those only reached by drawing a blow. */
@@ -163,13 +206,19 @@ export class TurnHandBandComponent {
       .prospects()
       .map((prospect) => ({
         who: prospect.who,
+        piece: this.pieceOf(prospect.who)?.identifier ?? '',
         name: this.nameOfPiece(prospect.who),
-        odds: this.oddsOf(prospect),
         cells: cellsOf(prospect.feet),
-        isDaring: prospect.isDaring,
+        aim: this.aimOf(prospect),
       }))
-      .sort((a, b) => Number(a.isDaring) - Number(b.isDaring) || a.cells - b.cells)
+      .sort((a, b) => Number(a.aim.isDaring) - Number(b.aim.isDaring) || a.cells - b.cells)
   );
+
+  /** Those of them who have no face in the turn order to be chosen by. */
+  protected readonly faceless = computed(() => {
+    const faces = this.aims.faces();
+    return this.targets().filter(({ piece }) => !faces.has(piece));
+  });
 
   /** Whom what is put at a place would take in as it is pointed now, in a line, or null for nowhere. */
   protected readonly caught = computed<{ readonly said: string; readonly isOfFriends: boolean } | null>(() => {
@@ -178,16 +227,18 @@ export class TurnHandBandComponent {
     const friends = taken.caught.filter(({ isFriend }) => isFriend).length;
     const foes = taken.caught.length - friends;
     const key = friends > 0 ? 'caught' : foes > 0 ? 'caughtFoes' : 'caughtNone';
-    return { said: this.said(key, { foes, friends }), isOfFriends: friends > 0 };
+    return { said: this.say(key, { foes, friends }), isOfFriends: friends > 0 };
+  });
+
+  /** The one pressed once, on whom what has been taken up is turned at the next press. */
+  protected readonly pressed = computed(() => {
+    const { who } = this.press.pressed();
+    return this.targets().find((one) => one.who === who) ?? null;
   });
 
   /** What there is to do next with what has been taken up. */
   protected readonly hint = computed(() => {
-    const pressed = this.press.pressed();
-    if (!isSamePoint(pressed, NOWHERE)) {
-      const isDaring = this.targets().some((one) => one.who === pressed.who && one.isDaring);
-      return `feature.dungeonRun.hand.${isDaring ? 'againDaring' : 'again'}`;
-    }
+    if (!isSamePoint(this.press.pressed(), NOWHERE)) return 'feature.dungeonRun.hand.again';
     const asks = this.armed()?.asks;
     const hints = { place: 'choosePlace', around: 'choosePlace', ally: 'chooseAlly', foe: 'chooseWhom', nothing: '' };
     const isAlone = (asks === 'foe' || asks === 'ally') && this.targets().length < 1;
@@ -207,7 +258,7 @@ export class TurnHandBandComponent {
     if (prospect) {
       if (spot.isFinger) return null;
       const lines = [this.oddsOf(prospect)];
-      if (prospect.feet > 0) lines.push(this.said('walks', { cells: cellsOf(prospect.feet) }));
+      if (prospect.feet > 0) lines.push(this.say('walks', { cells: cellsOf(prospect.feet) }));
       return { spot, title: this.nameOfPiece(prospect.who), lines, isDaring: prospect.isDaring };
     }
     const caught = this.caught();
@@ -216,8 +267,8 @@ export class TurnHandBandComponent {
     const feet = turn.reach.feetTo(cell);
     return {
       spot,
-      title: this.said('walks', { cells: cellsOf(feet) }),
-      lines: [this.said('stays', { cells: cellsOf(turn.feet - feet) })],
+      title: this.say('walks', { cells: cellsOf(feet) }),
+      lines: [this.say('stays', { cells: cellsOf(turn.feet - feet) })],
       isDaring: turn.reach.isDaring(cell),
     };
   });
@@ -235,54 +286,106 @@ export class TurnHandBandComponent {
     };
   });
 
+  private readonly peeked = signal<PeekPlace | null>(null);
+  /** The tile pointed at, or the one there is to choose, with what is told of it. */
+  protected readonly peek = computed(() => {
+    const place = this.peeked();
+    const turn = this.turn();
+    if (!place || !turn) return null;
+    const { own, items, plain } = this.spread();
+    const target = this.targets().find(({ who }) => `target-${who}` === place.key);
+    if (target) return { place, name: target.name, lines: target.aim.told };
+    const tile = [...own, ...items, ...plain, ...this.spells()].find(({ key }) => key === place.key);
+    return tile ? { place, name: tile.name, lines: toldOfTile(turn, tile, this.say) } : null;
+  });
+
   /** The same for the faces of the turn order, while what has been taken up waits for whom to be turned on. */
   private readonly aiming = computed<TurnAiming | null>(() => {
     const turn = this.turn();
     if (!turn || !this.armed() || this.hand.isBusy()) return null;
-    const pieces = new Map(turn.board.cast.map(({ mark, piece }) => [mark, piece.identifier]));
-    const marks = new Map([...pieces].map(([mark, identifier]) => [identifier, mark]));
-    const targets = new Map<string, TurnAim>();
-    for (const prospect of this.hand.prospects()) {
-      const identifier = pieces.get(prospect.who);
-      if (identifier) targets.set(identifier, this.aimOf(prospect));
-    }
+    const marks = new Map(turn.board.cast.map(({ mark, piece }) => [piece.identifier, mark]));
     const at = (identifier: string | null) => (identifier === null ? null : (marks.get(identifier) ?? null));
     return {
-      targets,
+      targets: new Map(this.targets().map(({ piece, aim }) => [piece, aim])),
       press: (identifier) => this.press.press({ who: at(identifier), cell: null }, false),
       point: (identifier) => this.point(at(identifier)),
     };
   });
 
+  /** Whose turn it is and what has been taken up in it, as one word that changes as either does. */
+  private readonly atHand = computed(
+    () => `${this.turn()?.current.mark}/${this.armed()?.key ?? ''}/${this.hand.isBusy()}`
+  );
+
   constructor() {
     inject(HandMarksService);
-    const aims = inject(TurnAimService);
-    effect(() => aims.set(this.aiming()));
-    inject(DestroyRef).onDestroy(() => aims.set(null));
+    effect(() => this.aims.set(this.aiming()));
+    inject(DestroyRef).onDestroy(() => this.aims.set(null));
     effect(() => {
-      const isOthers = this.turn() === null || this.armed() !== null || this.hand.isBusy();
-      if (isOthers) untracked(() => this.listing.set(null));
+      this.atHand();
+      untracked(() => this.putAway());
     });
   }
 
-  protected choose(use: HandUse, event: Event): void {
+  /** Takes up what a tile is of, or has the one whose turn it is get up; what cannot be done is left alone. */
+  protected pressTile({ use }: HandTile, event: Event): void {
     event.stopPropagation();
-    this.hand.choose(use);
+    this.peeked.set(null);
+    if (use) this.hand.choose(use);
+    else this.hand.stand();
   }
 
-  protected list(what: 'spells' | 'items' | 'plain', event: Event): void {
+  protected castAt(level: HandUse, event: Event): void {
     event.stopPropagation();
-    this.listing.update((now) => (now === what ? null : what));
+    if (level.key !== this.armed()?.key) this.hand.choose(level);
+  }
+
+  protected openList({ what, isReady }: ListTile, event: Event): void {
+    event.stopPropagation();
+    if (isReady) this.listing.update((now) => (now === what ? null : what));
+  }
+
+  /** Whether what a tile is of is what has been taken up, at whatever level it is to be cast. */
+  protected isArmed(tile: HandTile): boolean {
+    const key = this.armed()?.key;
+    if (key === undefined) return false;
+    return 'ways' in tile ? (tile as SpellTile).ways.some((way) => way.key === key) : tile.use?.key === key;
+  }
+
+  /** What a tile is called by whoever hears the screen read. */
+  protected labelOf({ name, isBonus, count, note }: HandTile): string {
+    const more = [isBonus ? this.say('bonus') : '', count === null ? '' : this.say('uses', { count }), note];
+    return [name, ...more].filter((one) => one !== '').join(' ');
+  }
+
+  protected onOver({ key }: Pick<HandTile, 'key'>, event: PointerEvent): void {
+    if (event.pointerType !== 'touch') this.peekAt(key, event.currentTarget as HTMLElement);
+  }
+
+  protected onOverTarget(who: string, event: PointerEvent): void {
+    this.point(who);
+    this.onOver({ key: `target-${who}` }, event);
+  }
+
+  protected leaveTarget(): void {
+    this.point(null);
+    this.leave();
+  }
+
+  /** Tells of a tile the keys have come to, and not of one a press has put the focus on. */
+  protected onFocus({ key }: HandTile, event: FocusEvent): void {
+    const element = event.currentTarget as HTMLElement;
+    if (element.matches(':focus-visible')) this.peekAt(key, element);
   }
 
   protected pressTarget(who: string, event: Event): void {
     event.stopPropagation();
+    this.leave();
     this.press.press({ who, cell: null }, false);
   }
 
-  /** The level a spell is cast at, or that it takes no slot. */
-  protected slotName({ slot }: HandUse): string {
-    return slot ? this.said('slot', { level: slot }) : this.said('noSlot');
+  protected slotNameOf(use: HandUse): string {
+    return slotName(use, this.say);
   }
 
   protected point(who: string | null): void {
@@ -310,11 +413,6 @@ export class TurnHandBandComponent {
     this.hand.putDown();
   }
 
-  protected stand(event: Event): void {
-    event.stopPropagation();
-    this.hand.stand();
-  }
-
   protected end(event: Event): void {
     event.stopPropagation();
     this.hand.end();
@@ -326,13 +424,30 @@ export class TurnHandBandComponent {
     if (piece) this.adventure.setActsByItself(piece, true);
   }
 
-  private chips(isOne: (use: HandUse) => boolean): UseChip[] {
-    const turn = this.turn();
-    return turn ? turn.uses.filter(isOne).map((use) => ({ use, name: nameOf(turn, use) })) : [];
+  private peekAt(key: string, element: HTMLElement): void {
+    const { left, width, top } = element.getBoundingClientRect();
+    const range = this.dock.tableRange();
+    const least = range.left + TIP_GAP_PX;
+    const most = range.right - PEEK_WIDTH_PX - TIP_GAP_PX;
+    const middle = left + (width - PEEK_WIDTH_PX) / 2;
+    this.peeked.set({ key, left: Math.max(least, Math.min(most, middle)), top: top - TIP_GAP_PX });
+  }
+
+  protected putAway(): void {
+    this.peeked.set(null);
+    this.listing.set(null);
+  }
+
+  protected leave(): void {
+    this.peeked.set(null);
+  }
+
+  private pieceOf(mark: string): GameCharacter | undefined {
+    return this.turn()?.board.cast.find((one) => one.mark === mark)?.piece;
   }
 
   private nameOfPiece(mark: string): string {
-    return this.turn()?.board.cast.find((one) => one.mark === mark)?.piece.name ?? '';
+    return this.pieceOf(mark)?.name ?? '';
   }
 
   /** What a use is likely to come to against somebody, for the face it has in the turn order. */
@@ -341,13 +456,13 @@ export class TurnHandBandComponent {
     const shorts = {
       hit: `${Math.round(chance * 100)}%`,
       fails: `${Math.round(chance * 100)}%`,
-      sure: this.said('sureShort'),
+      sure: this.say('sureShort'),
       heals: `+${Math.round(amount)}`,
       helps: '',
     };
     const told = [this.oddsOf(prospect)];
-    if (feet > 0) told.push(this.said('walks', { cells: cellsOf(feet) }));
-    if (isDaring) told.push(this.said('daring'));
+    if (feet > 0) told.push(this.say('walks', { cells: cellsOf(feet) }));
+    if (isDaring) told.push(this.say('daring'));
     const isPicked = this.hand.picked().includes(prospect.who);
     return { short: shorts[is], told: told.filter((line) => line !== ''), isDaring, isPicked };
   }
@@ -356,29 +471,21 @@ export class TurnHandBandComponent {
   private oddsOf({ who, is, chance, amount, times: whole }: Prospect): string {
     const picked = this.hand.isPicking() ? this.hand.picked() : [who];
     const times = picked.includes(who) ? shotsFor(whole, picked.length, picked.indexOf(who)) : 1;
-    const average = this.said(times > 1 ? 'averageTimes' : 'average', { amount: Math.round(amount), times });
+    const average = this.say(times > 1 ? 'averageTimes' : 'average', { amount: Math.round(amount), times });
     const harm = amount > 0 ? [average] : [];
     const percent = Math.round(chance * 100);
     switch (is) {
       case 'hit':
       case 'fails':
-        return [this.said(is, { percent }), ...harm].join('・');
+        return [this.say(is, { percent }), ...harm].join('・');
       case 'sure':
-        return [this.said('sure'), ...harm].join('・');
+        return [this.say('sure'), ...harm].join('・');
       case 'heals':
-        return this.said('heals', { amount: Math.round(amount) });
+        return this.say('heals', { amount: Math.round(amount) });
       case 'helps':
         return '';
     }
   }
-
-  private said(key: string, params: Record<string, number | string> = {}): string {
-    return this.t(`feature.dungeonRun.hand.${key}`, params);
-  }
-}
-
-function nameOf({ board: { words } }: HandTurn, { sort, name }: HandUse): string {
-  return sort === 'spell' ? words.spell(name) : words.action(name);
 }
 
 function cellsOf(feet: number): number {

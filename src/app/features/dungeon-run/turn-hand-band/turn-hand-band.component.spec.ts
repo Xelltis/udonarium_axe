@@ -53,7 +53,16 @@ describe('TurnHandBandComponent', () => {
   }
 
   const found = (id: string) => fixture.nativeElement.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
-  const words = (id: string) => found(id)!.textContent!.replace(/\s+/g, ' ').trim();
+  /** The words an element says, those of each of its parts apart from the next. */
+  const wordsOf = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue!.replace(/\s+/g, ' ').trim();
+    if (node instanceof Element && node.getAttribute('aria-hidden') === 'true') return '';
+    const parts = [...node.childNodes].map(wordsOf);
+    return parts.filter((part) => part !== '').join(' ');
+  };
+  const words = (id: string) => wordsOf(found(id)!);
+  const toldOf = (letter: string) => found(`turn-hand-target-${markOf(letter)}`)!.getAttribute('aria-label')!;
+  const isLeftAlone = (id: string) => found(id)!.getAttribute('aria-disabled') === 'true';
   const press = (id: string) => {
     found(id)!.click();
     return settled();
@@ -66,8 +75,10 @@ describe('TurnHandBandComponent', () => {
 
   it('tells whose turn it is and what is left of it, and is not there for a tool in hand or a turn of somebody else', async () => {
     await begun(['a....G']);
-    expect(words('turn-hand-name')).toContain('aの手番');
+    expect(found('turn-hand')!.getAttribute('aria-label')).toBe('aの行動');
+    expect(words('turn-hand-name')).toBe('a');
     expect(words('turn-hand-feet')).toContain('残り6マス');
+    expect(found('turn-hand-feet')!.querySelectorAll('[data-left]')).toHaveLength(6);
     expect(found('turn-hand-action')!.getAttribute('aria-label')).toBe('行動：まだ使える');
     const ruler = TestBed.inject(RulerService);
     ruler.inHand.set(true);
@@ -86,7 +97,7 @@ describe('TurnHandBandComponent', () => {
     expect(idsOf('turn-hand-use-')).toEqual(
       expect.arrayContaining([LONGSWORD, 'action/plain/dodge', 'action/plain/dash'])
     );
-    const isAboveAll = () => found('turn-hand-end')!.className.includes('bg-ui-accent-solid');
+    const isAboveAll = () => found('turn-hand-end')!.hasAttribute('data-done');
     expect(isAboveAll()).toBe(false);
     const read = hand.turn()!;
     const spent = { ...read, uses: read.uses.map((use) => ({ ...use, isReady: false })) };
@@ -101,8 +112,10 @@ describe('TurnHandBandComponent', () => {
     await begun(['a..G..']);
     await press(`turn-hand-use-${LONGSWORD}`);
     expect(asked).toEqual([]);
-    expect([found('turn-hand-uses'), words('turn-hand-hint')]).toEqual([null, '相手を選んでください']);
-    expect(words(`turn-hand-target-${markOf('G')}`)).toMatch(/^G 命中\d+%・平均\d+ 2マス歩く/);
+    expect(found(`turn-hand-use-${LONGSWORD}`)!.getAttribute('aria-pressed')).toBe('true');
+    expect(words('turn-hand-armed')).toBe('長剣 相手を選んでください やめる');
+    expect(words(`turn-hand-target-${markOf('G')}`)).toMatch(/^G \d+%$/);
+    expect(toldOf('G')).toMatch(/^G 命中\d+%・平均\d+ 2マス歩く$/);
     await press(`turn-hand-target-${markOf('G')}`);
     expect(asked).toMatchObject([{ key: LONGSWORD, targets: [markOf('G')], to: 2 }]);
   });
@@ -112,7 +125,10 @@ describe('TurnHandBandComponent', () => {
     await press(`turn-hand-use-${LONGSWORD}`);
     expect(idsOf('turn-hand-target-')).toEqual([markOf('G'), markOf('H')]);
     await press(`turn-hand-target-${markOf('H')}`);
-    expect([asked, words('turn-hand-hint')]).toEqual([[], '離れるときに攻撃を受けます。もう一度押すと実行します']);
+    expect(asked).toEqual([]);
+    expect(words('turn-hand-hint')).toMatch(
+      /^H 命中\d+%・平均\d+・\d+マス歩く・離れるときに攻撃を受けます もう一度押すと実行します$/
+    );
     const { targets } = TestBed.inject(TurnAimService).aiming()!;
     const told = (letter: string) => targets.get(floor.piece(letter).identifier)!.told.join();
     expect([told('G'), told('H')].map((one) => one.includes('離れるときに攻撃を受けます'))).toEqual([false, true]);
@@ -136,11 +152,22 @@ describe('TurnHandBandComponent', () => {
     expect(idsOf('turn-hand-target-')).toEqual([markOf('G'), markOf('H')]);
   });
 
-  it('goes back to what there is to do as it is put down', async () => {
-    await begun(['a..G..']);
+  it('leaves to the turn order those who have a face there', async () => {
+    await begun(['a..G.H', '......']);
+    TestBed.inject(TurnAimService).showFaces([floor.piece('G').identifier]);
     await press(`turn-hand-use-${LONGSWORD}`);
-    await press('turn-hand-cancel');
-    expect([hand.armed(), found('turn-hand-uses') !== null]).toEqual([null, true]);
+    expect(idsOf('turn-hand-target-')).toEqual([markOf('H')]);
+    expect(TestBed.inject(TurnAimService).aiming()!.targets.size).toBe(2);
+  });
+
+  it('lets go of what was taken up, by its own button as by pressing it again', async () => {
+    await begun(['a..G..']);
+    for (const undone of ['turn-hand-cancel', `turn-hand-use-${LONGSWORD}`]) {
+      await press(`turn-hand-use-${LONGSWORD}`);
+      expect(hand.armed()?.key).toBe(LONGSWORD);
+      await press(undone);
+      expect([hand.armed(), found('turn-hand-armed')]).toEqual([null, null]);
+    }
   });
 
   it('says there is nobody to turn it on where there is not', async () => {
@@ -149,30 +176,58 @@ describe('TurnHandBandComponent', () => {
     expect(words('turn-hand-hint')).toBe('歩いて届く相手がいません');
   });
 
-  it('lays the spells out in place of the rest, each at the levels it may be cast at', async () => {
+  it('lays the spells out over the rest, by the level they are written at', async () => {
     await begun(['a......', '......G'], 'a', { role: 'wizard' });
     expect(idsOf('turn-hand-use-').some((key) => key.includes('/spell/'))).toBe(false);
     await press('turn-hand-spell-list');
     expect(found('turn-hand-spell-list')!.getAttribute('aria-expanded')).toBe('true');
-    expect(idsOf('turn-hand-use-')).toEqual(
+    const spells = [...found('turn-hand-spells')!.querySelectorAll<HTMLElement>('[data-testid^="turn-hand-use-"]')];
+    expect(spells.map(({ dataset }) => dataset['testid']!.slice('turn-hand-use-'.length))).toEqual(
       expect.arrayContaining(['action/spell/fire-bolt/0', 'action/spell/sleep/1'])
     );
-    expect(idsOf('turn-hand-use-')).not.toContain('action/plain/dodge');
-    expect(words('turn-hand-use-action/spell/sleep/1')).toBe('1環 残り2');
-    await press('turn-hand-spell-list');
+    const shelves = [...fixture.nativeElement.querySelectorAll('[data-testid="turn-hand-shelf"]')];
+    expect(shelves.map(wordsOf)).toEqual(['初級 何度でも', '1環 あと2回']);
     expect(idsOf('turn-hand-use-')).toContain('action/plain/dodge');
+    await press('turn-hand-spell-list');
+    expect(found('turn-hand-spells')).toBeNull();
   });
 
-  it('names a spell cast without a slot for that, beside the levels it may be cast at', async () => {
+  it('keeps one list out at a time, and puts it away as something is taken up', async () => {
+    await begun(['a......', '......G'], 'a', { role: 'wizard' });
+    floor.run.pouch = writeRunPouch({ gold: 0, items: { 'potion-of-healing': 1 }, worn: {} });
+    rulesFieldOf(floor.piece('a'), 'hp')!.currentValue = 2;
+    await settled();
+    await press('turn-hand-spell-list');
+    await press('turn-hand-item-list');
+    expect([found('turn-hand-spells'), found('turn-hand-items') !== null]).toEqual([null, true]);
+    await press('turn-hand-spell-list');
+    await press('turn-hand-use-action/spell/fire-bolt/0');
+    expect(found('turn-hand-spells')).toBeNull();
+    expect(words('turn-hand-spell-list')).toContain('炎の矢');
+  });
+
+  it('takes a spell up the cheapest way there is to cast it, and has the others chosen over the row', async () => {
     await begun(['a......', '......G'], 'a', { role: 'cleric' });
     await press('turn-hand-spell-list');
-    expect(words('turn-hand-use-bonus/spell/healing-word/0')).toBe('枠なし 残り1');
+    const healing = idsOf('turn-hand-use-').filter((key) => key.includes('healing-word'));
+    expect(healing).toEqual(['bonus/spell/healing-word/0']);
     expect(found('turn-hand-use-bonus/spell/healing-word/0')!.getAttribute('aria-label')).toBe(
-      '癒やしの言葉 枠なし 残り1'
+      '癒やしの言葉 ボーナス 残り1'
     );
-    expect(words('turn-hand-use-bonus/spell/healing-word/1')).toBe('1環 残り2');
     await press('turn-hand-use-bonus/spell/healing-word/0');
-    expect(words('turn-hand-level-0')).toBe('枠なし');
+    expect(idsOf('turn-hand-level-').map((level) => words(`turn-hand-level-${level}`))).toEqual(['枠なし', '1環']);
+    await press('turn-hand-level-1');
+    expect(hand.armed()?.key).toBe('bonus/spell/healing-word/1');
+    expect(found('turn-hand-level-1')!.getAttribute('aria-pressed')).toBe('true');
+    await press('turn-hand-level-1');
+    expect(hand.armed()?.key).toBe('bonus/spell/healing-word/1');
+  });
+
+  it('asks for no level where there is but the one a spell is written at', async () => {
+    await begun(['a......', '......G'], 'a', { role: 'wizard' });
+    await press('turn-hand-spell-list');
+    await press('turn-hand-use-action/spell/sleep/1');
+    expect(idsOf('turn-hand-level-')).toEqual([]);
   });
 
   it('lays out what the party carries at a list of its own, while they carry anything', async () => {
@@ -188,22 +243,30 @@ describe('TurnHandBandComponent', () => {
     expect(idsOf('turn-hand-use-').some((key) => key.includes('/pouch/'))).toBe(false);
 
     await press('turn-hand-item-list');
-    expect(idsOf('turn-hand-use-')).toEqual([
-      'action/pouch/spell-scroll/magic-missile',
-      'bonus/pouch/potion-of-healing',
-    ]);
-    expect(words('turn-hand-use-bonus/pouch/potion-of-healing')).toBe('▲ 回復の薬 残り2');
+    const pouch = ['action/pouch/spell-scroll/magic-missile', 'bonus/pouch/potion-of-healing'];
+    expect(idsOf('turn-hand-use-').filter((key) => key.includes('/pouch/'))).toEqual(pouch);
+    expect(words('turn-hand-use-bonus/pouch/potion-of-healing')).toBe('2 回復の薬');
+    expect(found('turn-hand-use-bonus/pouch/potion-of-healing')!.getAttribute('aria-label')).toBe(
+      '回復の薬 ボーナス 残り2'
+    );
+    const within = (key: string, id: string) =>
+      found(`turn-hand-use-${key}`)!.querySelector(`[data-testid="${id}"]`) !== null;
+    expect(pouch.map((key) => within(key, 'turn-hand-of-scroll'))).toEqual([true, false]);
+    expect(pouch.map((key) => within(key, 'turn-hand-of-bonus'))).toEqual([false, true]);
     await press('turn-hand-use-bonus/pouch/potion-of-healing');
     expect(words('turn-hand-hint')).toBe('だれに使いますか');
     await press(`turn-hand-target-${markOf('b')}`);
     expect(asked).toMatchObject([{ key: 'bonus/pouch/potion-of-healing', targets: [markOf('b')] }]);
   });
 
-  it('says what something that cannot be done yet is waiting for', async () => {
+  it('says what something that cannot be done yet is waiting for, and leaves a press on it alone', async () => {
     await begun(['aG.....'], 'a', { role: 'rogue' });
     const offHand = 'turn-hand-use-action/blow/Off-Hand Dagger';
     expect(words(offHand)).toBe('逆手の短剣 攻撃の後');
-    expect((found(offHand) as HTMLButtonElement).disabled).toBe(true);
+    expect(isLeftAlone(offHand)).toBe(true);
+    expect(isLeftAlone('turn-hand-use-action/plain/dodge')).toBe(false);
+    await press(offHand);
+    expect([hand.armed(), asked]).toEqual([null, []]);
   });
 
   it('puts a spell where it is pointed, telling how many that would catch', async () => {
@@ -222,15 +285,16 @@ describe('TurnHandBandComponent', () => {
     await begun(['a......', '.G...H.'], 'a', { role: 'wizard' });
     await press('turn-hand-spell-list');
     await press('turn-hand-use-action/spell/magic-missile/1');
-    const oddsOf = (letter: string) => words(`turn-hand-target-${markOf(letter)}`);
-    expect([oddsOf('G'), oddsOf('H')]).toEqual(['G 必ず当たる・平均4×3', 'H 必ず当たる・平均4×3']);
+    expect(words(`turn-hand-target-${markOf('G')}`)).toBe('G 必中');
+    expect([toldOf('G'), toldOf('H')]).toEqual(['G 必ず当たる・平均4×3', 'H 必ず当たる・平均4×3']);
     await press('turn-hand-share');
     expect((found('turn-hand-do') as HTMLButtonElement).disabled).toBe(true);
     await press(`turn-hand-target-${markOf('G')}`);
     await press(`turn-hand-target-${markOf('H')}`);
     expect(asked).toEqual([]);
     expect(found(`turn-hand-target-${markOf('G')}`)!.getAttribute('aria-pressed')).toBe('true');
-    expect([oddsOf('G'), oddsOf('H')]).toEqual(['G 必ず当たる・平均4×2', 'H 必ず当たる・平均4']);
+    expect(words('turn-hand-do')).toBe('選んだ相手に使う（2）');
+    expect([toldOf('G'), toldOf('H')]).toEqual(['G 必ず当たる・平均4×2', 'H 必ず当たる・平均4']);
     await press('turn-hand-do');
     expect(asked).toMatchObject([{ key: 'action/spell/magic-missile/1', targets: [markOf('G'), markOf('H')] }]);
   });
@@ -242,6 +306,43 @@ describe('TurnHandBandComponent', () => {
     expect(hand.pointed()).toEqual({ who: markOf('G'), cell: null });
     found(`turn-hand-target-${markOf('G')}`)!.dispatchEvent(new PointerEvent('pointerleave'));
     expect(hand.pointed()).toEqual(NOWHERE);
+  });
+
+  describe('what is told over something to press', () => {
+    const over = (id: string, pointerType: string) => {
+      found(id)!.dispatchEvent(new PointerEvent('pointerenter', { pointerType }));
+      return settled();
+    };
+    const away = (id: string) => {
+      found(id)!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+      return settled();
+    };
+    const linesOf = () => [...found('turn-hand-peek')!.children].map(wordsOf);
+
+    it('is its name, what it takes of the turn and what it does, for a mouse over it', async () => {
+      await begun(['a..G..']);
+      await over(`turn-hand-use-${LONGSWORD}`, 'mouse');
+      const [name, takes, does] = linesOf();
+      expect([name, takes]).toEqual(['長剣', '行動']);
+      expect(does).toMatch(/命中\+\d+.*斬撃/);
+      await away(`turn-hand-use-${LONGSWORD}`);
+      expect(found('turn-hand-peek')).toBeNull();
+    });
+
+    it('is nothing for a finger, which would lie over it', async () => {
+      await begun(['a..G..']);
+      await over(`turn-hand-use-${LONGSWORD}`, 'touch');
+      expect(found('turn-hand-peek')).toBeNull();
+    });
+
+    it('is the odds on somebody there is to choose, and goes as they are chosen', async () => {
+      await begun(['a.....', 'G....H']);
+      await press(`turn-hand-use-${LONGSWORD}`);
+      await over(`turn-hand-target-${markOf('H')}`, 'mouse');
+      expect(linesOf()).toEqual(['H', expect.stringMatching(/^命中/), '4マス歩く', '離れるときに攻撃を受けます']);
+      await press(`turn-hand-target-${markOf('H')}`);
+      expect(found('turn-hand-peek')).toBeNull();
+    });
   });
 
   describe('what is told beside the pointer', () => {
@@ -270,9 +371,7 @@ describe('TurnHandBandComponent', () => {
     it('is how far a walk is and what it leaves, clear over a finger', async () => {
       await begun(['a....', 'G....']);
       await touch();
-      expect(words('turn-hand-tip')).toBe(
-        '2マス歩く残り4マスwarning 離れるときに攻撃を受けます もう一度押すと実行します'
-      );
+      expect(words('turn-hand-tip')).toBe('2マス歩く 残り4マス 離れるときに攻撃を受けます もう一度押すと実行します');
       expect(parseFloat(found('turn-hand-tip')!.style.top)).toBeLessThan(200 - 124);
     });
 
@@ -282,8 +381,7 @@ describe('TurnHandBandComponent', () => {
       pressedAt.mockReturnValue({ target: { id: floor.piece('H').identifier, layer: 'character' } } as never);
       await touch();
       expect([asked, found('turn-hand-tip')]).toEqual([[], null]);
-      expect(words('turn-hand-hint')).toContain('もう一度押すと実行します');
-      expect(found(`turn-hand-target-${markOf('H')}`)!.className).toContain('bg-ui-accent-solid');
+      expect(words('turn-hand-hint')).toMatch(/^H 命中.* もう一度押すと実行します$/);
     });
   });
 

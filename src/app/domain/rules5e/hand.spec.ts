@@ -16,6 +16,7 @@ import {
   type Prospect,
   prospectsOf,
   takenBy,
+  useBehind,
 } from '@axe/domain/rules5e/hand';
 import type { AttackAction, Creature } from '@axe/domain/rules5e/rules-data';
 import { actionNamed } from '@axe/domain/rules5e/uses';
@@ -55,6 +56,27 @@ describe('what a hand may have a fighter do', () => {
     order({ key: 'action/blow/Javelin', targets: ['foe1'] });
     expect(useOf(BLADE)).toMatchObject({ times: 2, isReady: false });
     expect(order({ key: BLADE, targets: ['foe1'] })).toBeNull();
+  });
+
+  it('tells a blow struck from afar from any other, and what takes nothing of the turn', () => {
+    setOut(hero('rogue', 2), [5, 5], [6, 5]);
+    expect(useOf('action/blow/Shortbow').isFar).toBe(true);
+    expect(useOf('action/blow/Shortsword').isFar).toBeUndefined();
+    setOut(hero('wizard', 3), [5, 5], [6, 5]);
+    expect(useOf('action/spell/fire-bolt/0').isFar).toBeUndefined();
+    setOut(hero('fighter', 2), [5, 5], [6, 5]);
+    expect(useOf('bonus/deed/Action Surge').isFree).toBe(true);
+    expect([useOf(BLADE).isFree, useOf('bonus/deed/Second Wind').isFree]).toEqual([undefined, undefined]);
+  });
+
+  it('gives back what is behind a use for it to be told of, done already or not', () => {
+    setOut(hero('wizard', 3), [5, 5], [9, 5]);
+    const missile = 'action/spell/magic-missile/2';
+    expect(useBehind(battle, mover, missile)?.cast).toMatchObject({ level: 2, slot: 2 });
+    mover.spent.action = true;
+    expect(useOf(missile).isReady).toBe(false);
+    expect(useBehind(battle, mover, missile)?.cast).toMatchObject({ level: 2 });
+    expect(useBehind(battle, mover, 'action/blow/Nothing')).toBeUndefined();
   });
 
   it('tells how often what runs out may still be done, and what only the rest of the turn brings', () => {

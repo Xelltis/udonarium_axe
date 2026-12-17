@@ -1,6 +1,9 @@
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
-import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
+import { fighterFrom } from '@axe/domain/rules5e/battle';
+import { attackOfSpell, scaled, type SpellCast } from '@axe/domain/rules5e/blows';
+import type { Spell } from '@axe/domain/rules5e/rules-data';
+import { dummy, rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
 
 describe('RulesWords', () => {
@@ -31,6 +34,39 @@ describe('RulesWords', () => {
       ['potion-of-resistance/fire', 'weapon-1/Longsword', 'ring-of-protection'].map((id) => plain.item(id))
     ).toEqual(['Potion of Resistance (fire)', 'Longsword +1', 'Ring of Protection']);
     expect([words.item('nothing'), words.itemDoes('nothing')]).toEqual(['nothing', '']);
+  });
+
+  describe('the casting of a spell', () => {
+    const caster = fighterFrom('me', 'party', dummy({ cr: 1 }), 0, 1);
+    const NOT_DONE = ['text', 'dispel', 'counter'];
+
+    function castingOf(told: RulesWords, spell: Spell, level = spell.level): string {
+      const cast: SpellCast = { spell, known: { spell: spell.id }, level, dc: 13, bonus: 5, plus: 3 };
+      return told.casting(cast, scaled(caster, cast), attackOfSpell(caster, cast));
+    }
+
+    it.each(['ja', 'en', 'ko'] as const)('is told in a line for every spell a fight does, in %s', (language) => {
+      const translate = createSyncTranslate(language);
+      for (const edition of ['5.1', '5.2.1'] as const) {
+        const { spells, spellOf: found } = rulesShelf(edition);
+        const told = new RulesWords(translate, rulesNames(), found);
+        for (const spell of spells.filter(({ kind }) => !NOT_DONE.includes(kind))) {
+          const line = castingOf(told, spell);
+          expect(line, `${edition} ${spell.id}`).not.toBe('');
+          expect(line, `${edition} ${spell.id}`).not.toMatch(/feature\.|\{\{|undefined|NaN|object/);
+        }
+      }
+    });
+
+    it('says what it does at the level it is cast at', () => {
+      const line = (id: string, level?: number) => castingOf(words, spellOf(id)!, level);
+      expect(line('magic-missile')).toBe('必ず当たる矢が3本、1本につき1d4+1力場');
+      expect(line('magic-missile', 3)).toContain('5本');
+      expect(line('fireball')).toContain('敏捷力');
+      expect(line('cure-wounds')).toBe('2d8+3回復');
+      expect(line('bless')).toContain('集中が要る');
+      expect(line('misty-step')).toBe('30フィートまで瞬間移動');
+    });
   });
 
   it('tells what something magic does, a healing potion by its dice', () => {

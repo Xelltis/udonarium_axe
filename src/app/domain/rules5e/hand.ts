@@ -53,6 +53,10 @@ export interface HandUse {
   readonly left?: number;
   /** The level of the slot a spell takes. */
   readonly slot?: number;
+  /** Whether it is a blow struck from afar and nothing else. */
+  readonly isFar?: boolean;
+  /** Whether it takes neither the action of the turn nor the bonus action. */
+  readonly isFree?: boolean;
   /** Whether it can be done now; one whose action is spent, or that is used up, is still told of. */
   readonly isReady: boolean;
   /** What it only waits for before it can be done: a blow of a light weapon, or the action of the turn. */
@@ -130,13 +134,21 @@ const UNASKED = ['counter', 'text', 'dispel'];
  */
 export function handUsesOf(battle: Battle, fighter: Fighter): HandUse[] {
   const now = foundIn(battle, fighter);
+  return [...everythingIn(battle, fighter, now)].map(([key, found]) => told(battle, fighter, key, found, now.has(key)));
+}
+
+/** What is behind a key of {@link handUsesOf}, whether or not it can still be done, for it to be told of. */
+export function useBehind(battle: Battle, fighter: Fighter, key: string): Use | undefined {
+  return everythingIn(battle, fighter, foundIn(battle, fighter)).get(key)?.use;
+}
+
+/** What a fighter can do as it is now, and what it could have done with its whole turn before it. */
+function everythingIn(battle: Battle, fighter: Fighter, now: Map<string, Found>): Map<string, Found> {
   const fresh = { ...freshTurn(), light: true };
   const whole = foundIn(battle, { ...fighter, spent: fresh, used: {} });
   const acted = foundIn(battle, { ...fighter, spent: { ...fresh, action: true }, used: {} });
   const later = [...acted].filter(([, { use }]) => use?.action.kind === 'surge');
-  return [...new Map([...whole, ...later, ...now])].map(([key, found]) =>
-    told(battle, fighter, key, found, now.has(key))
-  );
+  return new Map([...whole, ...later, ...now]);
 }
 
 /** What something that cannot be done yet only waits for, if it is not that it has been done or is used up. */
@@ -230,6 +242,8 @@ function told(battle: Battle, fighter: Fighter, key: string, { first, use, plain
     times: Math.max(1, times),
     ...left,
     ...(cast?.slot && !standing ? { slot: cast.slot } : {}),
+    ...(action.kind === 'attack' && action.to === 'ranged' ? { isFar: true } : {}),
+    ...(action.free ? { isFree: true } : {}),
     isReady,
     ...(isReady ? {} : awaited(fighter, use, left.left)),
   };
