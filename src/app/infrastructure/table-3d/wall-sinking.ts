@@ -15,6 +15,8 @@ export class WallSinking {
   /** The cells whose walls have begun to sink and are not all the way up again, each with how far it has sunk. */
   private readonly sunk = new Map<number, number>();
   private lastMs: number | null = null;
+  /** Whether the walls went to where they are at once, with nobody told yet that they moved. */
+  private jumped = false;
 
   /** Whether no wall has sunk at all. */
   get level(): boolean {
@@ -31,17 +33,19 @@ export class WallSinking {
     if (was && low && !sameCellGrid(was.grid, low.grid)) {
       this.sunk.clear();
       for (const cell of low.cells) this.sunk.set(cell, 1);
+      this.jumped = true;
     }
     if (low) this.grid = low.grid;
   }
 
   /**
    * Moves the walls on to a moment, in milliseconds, or at once to where they are to be where nothing
-   * is to move by itself; answers whether any moved.
+   * is to move by itself; answers whether any moved, those that went at once as they were set among them.
    */
   advance(timeMs: number, moving: boolean): boolean {
     const step = moving ? Math.max(0, timeMs - (this.lastMs ?? timeMs)) / WALL_SINK_MS : 1;
-    let moved = false;
+    let moved = this.jumped;
+    this.jumped = false;
     for (const cell of this.low?.cells ?? []) {
       const at = this.sunk.get(cell) ?? 0;
       if (at >= 1) continue;

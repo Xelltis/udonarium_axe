@@ -71,4 +71,16 @@ describe('WallSinking', () => {
     expect(sinking.shareOver([middle(8, 2)])).toBe(1);
     expect(sinking.shareOver([middle(1, 1)])).toBe(0);
   });
+
+  it('says once that they moved as they went at once to where they are to be, for them to be drawn there', () => {
+    const sinking = new WallSinking();
+    sinking.set(low([1, 1]));
+    sinking.advance(0, false);
+    expect(sinking.advance(10, true)).toBe(false);
+    const wider = cellGridOf(9, 4, 50, GridType.SQUARE);
+    sinking.set({ grid: wider, cells: new Set([cellIndexOf(wider, 8, 2)]) });
+
+    expect(sinking.advance(20, true)).toBe(true);
+    expect(sinking.advance(30, true)).toBe(false);
+  });
 });
