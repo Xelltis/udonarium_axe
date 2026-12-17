@@ -60,6 +60,7 @@ const BUNDLED_MAP_MODELS: Readonly<Record<string, readonly string[]>> = {
   aged_lectern: ['aa6f25b729be583d'],
   aged_pew: ['c657de7cc8b745dd'],
   aged_powderKeg_open: ['fff3749ecc24fe21'],
+  aged_sarcophagus_open: ['f9e56a74f44bb3b0'],
   aged_shrine_open: ['bcc54554a6054c5f'],
   aged_storageJars: ['ea8c6600c99ea870'],
   aged_storageJars_open: ['cfa6bc1ce44996c8'],
