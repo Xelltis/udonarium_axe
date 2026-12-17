@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -66,6 +67,8 @@ const TOP_PX = 62;
 /** How wide what is told of a face is drawn, and how far it keeps from the face and the edge of the table. */
 const PEEK_WIDTH_PX = 216;
 const PEEK_GAP_PX = 8;
+/** How much of the line is left to be seen past a face it is slid to, clear of its fading end. */
+const AIMED_GAP_PX = 36;
 /** How long faces take to close up, and to come in anew. */
 const SLIDE_MS = 280;
 const COME_IN_MS = 200;
@@ -229,6 +232,13 @@ export class TurnBarComponent {
   });
 
   private readonly faces = computed(() => this.entries().filter((entry) => entry.kind === 'turn'));
+  /** Those somebody is being chosen among now, as one word that changes as they do. */
+  private readonly aimedAt = computed(() =>
+    this.faces()
+      .flatMap(({ key, aim }) => (aim ? [key] : []))
+      .join('/')
+  );
+
   /** The ring about the piece on the table whose face is pointed at. */
   private readonly ring = computed<readonly FloorMarkLayer[]>(() => {
     const piece = this.peek()?.card.piece;
@@ -247,6 +257,11 @@ export class TurnBarComponent {
 
   constructor() {
     layFloorMarks('turn-bar', this.ring);
+    effect(() => {
+      const faces = this.shows() ? this.faces().filter(({ card }) => card !== null) : [];
+      this.aims.showFaces(faces.map(({ identifier }) => identifier));
+    });
+    inject(DestroyRef).onDestroy(() => this.aims.showFaces([]));
     effect((onCleanup) => {
       if (!this.peeked()) return;
       const putAway = (event: Event) => {
@@ -263,6 +278,9 @@ export class TurnBarComponent {
     afterRenderEffect(() => {
       const line = this.faces().map(({ key }) => key);
       untracked(() => this.settle(line));
+    });
+    afterRenderEffect(() => {
+      if (this.aimedAt() !== '') untracked(() => this.bringAimed());
     });
   }
 
@@ -381,6 +399,26 @@ export class TurnBarComponent {
       if (this.stood.size > 0 && this.motion.enabled()) this.move(face, this.stood.get(key), at, isDown);
     }
     this.stood = stands;
+  }
+
+  /** Slides the line to the first of those somebody is being chosen among, where none of them is to be seen. */
+  private bringAimed(): void {
+    const row = this.row()?.nativeElement;
+    const aimed = row ? [...row.querySelectorAll<HTMLElement>('[data-aimed]')] : [];
+    if (!row || aimed.length < 1) return;
+    const behavior = this.motion.enabled() ? 'smooth' : 'auto';
+    if (this.isInColumn()) {
+      aimed[0].scrollIntoView?.({ block: 'nearest', behavior });
+      return;
+    }
+    const { scrollLeft, clientWidth } = row;
+    const isSeen = ({ offsetLeft, offsetWidth }: HTMLElement): boolean =>
+      offsetLeft >= scrollLeft && offsetLeft + offsetWidth <= scrollLeft + clientWidth;
+    if (aimed.some(isSeen)) return;
+    const { offsetLeft, offsetWidth } = aimed[0];
+    const left =
+      offsetLeft < scrollLeft ? offsetLeft - AIMED_GAP_PX : offsetLeft + offsetWidth + AIMED_GAP_PX - clientWidth;
+    row.scrollTo({ left, behavior });
   }
 
   private move(face: HTMLElement, from: number | undefined, to: number, isDown: boolean): void {

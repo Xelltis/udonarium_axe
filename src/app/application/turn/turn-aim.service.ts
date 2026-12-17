@@ -24,7 +24,8 @@ export interface TurnAiming {
 
 /**
  * What whoever plays a turn is choosing somebody for, for the turn order to show over the faces and to be
- * answered from there. Whatever plays the turn puts it here, and takes it back.
+ * answered from there. Whatever plays the turn puts it here, and takes it back. The turn order in its turn
+ * puts here whose faces it shows, so that whoever has none may be chosen somewhere else.
  */
 @Injectable({ providedIn: 'root' })
 export class TurnAimService {
@@ -32,7 +33,19 @@ export class TurnAimService {
   /** What somebody is being chosen for now, or null for nothing. */
   readonly aiming = this.held.asReadonly();
 
+  private readonly shown = signal<ReadonlySet<string>>(new Set(), { equal: isSameSet });
+  /** Those whose faces stand in the turn order on this screen, by the identifiers of their pieces. */
+  readonly faces = this.shown.asReadonly();
+
   set(aiming: TurnAiming | null): void {
     this.held.set(aiming);
   }
+
+  showFaces(identifiers: readonly string[]): void {
+    this.shown.set(new Set(identifiers));
+  }
+}
+
+function isSameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return a.size === b.size && [...a].every((one) => b.has(one));
 }

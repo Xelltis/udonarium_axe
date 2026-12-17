@@ -280,6 +280,60 @@ describe('TurnBarComponent', () => {
     });
   });
 
+  it('tells whose faces it shows, for as long as it shows them', async () => {
+    const shownFaces = () => [...TestBed.inject(TurnAimService).faces()].sort();
+    vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((one) => one !== pieces[1]);
+    await shown();
+    expect(shownFaces()).toEqual([]);
+    turnOf(pieces[1]);
+    await settled();
+    expect(shownFaces()).toEqual([pieces[0].identifier, pieces[2].identifier].sort());
+    TestBed.inject(WidgetVisibilityService).turnBar.set(false);
+    await settled();
+    expect(shownFaces()).toEqual([]);
+    TestBed.inject(WidgetVisibilityService).turnBar.set(true);
+    await settled();
+    expect(shownFaces()).toHaveLength(2);
+    fixture.destroy();
+    expect(shownFaces()).toEqual([]);
+  });
+
+  describe('a line longer than there is room for', () => {
+    let slideTo: ReturnType<typeof vi.fn>;
+
+    /** Has the line be as wide as one face, each face standing 100 px from the last. */
+    async function narrow(): Promise<void> {
+      turnOf(pieces[0]);
+      await shown();
+      const row = faces()[0].parentElement!;
+      Object.defineProperty(row, 'clientWidth', { value: 100 });
+      slideTo = vi.fn();
+      row.scrollTo = slideTo as unknown as typeof row.scrollTo;
+      for (const [index, face] of faces().entries()) {
+        Object.defineProperties(face, { offsetLeft: { value: index * 100 }, offsetWidth: { value: 60 } });
+      }
+    }
+
+    function aimAt(...those: GameCharacter[]): Promise<void> {
+      const aim = { short: '75%', told: [], isDaring: false, isPicked: false };
+      const targets = new Map(those.map(({ identifier }) => [identifier, aim]));
+      TestBed.inject(TurnAimService).set({ targets, press: () => undefined, point: () => undefined });
+      return settled();
+    }
+
+    it('is slid to the first of those to be chosen where none of them is to be seen', async () => {
+      await narrow();
+      await aimAt(pieces[1], pieces[2]);
+      expect(slideTo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ left: 96 }));
+    });
+
+    it('stays as it is where one of them is', async () => {
+      await narrow();
+      await aimAt(pieces[0], pieces[2]);
+      expect(slideTo).not.toHaveBeenCalled();
+    });
+  });
+
   it('parts the sides where the round goes by them', async () => {
     Config.instance.turnOrderMode = 'faction';
     Config.instance.factionOrder = heroes.identifier;

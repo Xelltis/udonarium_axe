@@ -99,6 +99,7 @@
               [attr.data-turn-face]="entry.key"
               [attr.data-now]="entry.isNow || null"
               [attr.data-done]="entry.isDone || null"
+              [attr.data-aimed]="entry.aim ? '' : null"
               [attr.aria-current]="entry.isNow ? 'step' : null"
               [attr.aria-label]="labelOf(entry)"
               (click)="press(entry, $event)"
