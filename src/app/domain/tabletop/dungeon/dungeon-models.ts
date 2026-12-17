@@ -29,7 +29,19 @@ export const DUNGEON_STAIR_IDS = ['stone_stairsUp', 'stone_stairsDown'] as const
 
 export type DungeonStairId = (typeof DUNGEON_STAIR_IDS)[number];
 
-export type DungeonModelId = DungeonKitId | DungeonStairId | `aged_${AgedFurnishing}`;
+/** The furniture of an old dark place that is bundled again as it is once somebody has been at it. */
+export const OPENED_FURNISHINGS = [
+  'barrel',
+  'bookshelf',
+  'crate',
+  'storageJars',
+  'treasureChest',
+  'wardrobe',
+] as const satisfies readonly AgedFurnishing[];
+
+export type OpenedFurnishing = (typeof OPENED_FURNISHINGS)[number];
+
+export type DungeonModelId = DungeonKitId | DungeonStairId | `aged_${AgedFurnishing}` | `aged_${OpenedFurnishing}_open`;
 
 function agedModelId(piece: AgedFurnishing): DungeonModelId {
   return `aged_${piece}`;
@@ -40,11 +52,31 @@ export const AGED_MODELS: Readonly<Partial<Record<FurnishingId, DungeonModelId>>
   AGED_FURNISHINGS.map((piece) => [piece, agedModelId(piece)])
 );
 
+/** How a piece of furniture stands once it has been opened or broken open. */
+export interface OpenedLook {
+  readonly model: DungeonModelId;
+  /** How tall it stands then, in cells. */
+  readonly height: number;
+  /** Whether it is only a wreck by then, for anybody to walk over. */
+  readonly isWreck: boolean;
+}
+
+/** How the furniture that may be opened stands once it has been, of what is bundled so. */
+export const OPENED_LOOKS: Readonly<Partial<Record<FurnishingId, OpenedLook>>> = {
+  barrel: { model: 'aged_barrel_open', height: 0.29, isWreck: true },
+  bookshelf: { model: 'aged_bookshelf_open', height: 1.8, isWreck: false },
+  crate: { model: 'aged_crate_open', height: 0.25, isWreck: true },
+  storageJars: { model: 'aged_storageJars_open', height: 0.34, isWreck: true },
+  treasureChest: { model: 'aged_treasureChest_open', height: 0.65, isWreck: false },
+  wardrobe: { model: 'aged_wardrobe_open', height: 1.7, isWreck: false },
+} satisfies Record<OpenedFurnishing, OpenedLook>;
+
 /** The 3D models bundled with the app for the dungeons alone. */
 export const DUNGEON_MODEL_IDS: readonly DungeonModelId[] = [
   ...DUNGEON_KIT_IDS,
   ...DUNGEON_STAIR_IDS,
   ...AGED_FURNISHINGS.map(agedModelId),
+  ...OPENED_FURNISHINGS.map((piece): DungeonModelId => `aged_${piece}_open`),
 ];
 
 /** Whether a bundled model's name is one of a dungeon's. */

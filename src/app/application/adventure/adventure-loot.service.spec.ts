@@ -5,6 +5,7 @@ import { AdventurePartyService } from '@axe/application/adventure/adventure-part
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import type { PieceWordEvent } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -18,7 +19,8 @@ import { type Surprise, surpriseIn } from '@axe/domain/adventure/run-surprise';
 import { type OpenedKind, readRunThings } from '@axe/domain/adventure/run-things';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { Terrain } from '@axe/domain/tabletop/terrain';
+import { terrainBlocksMovement } from '@axe/domain/tabletop/move/blocked-cells';
+import { Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import {
   ADVENTURE_PROVIDERS,
   floorInFight,
@@ -106,6 +108,60 @@ describe('AdventureLootService', () => {
     expect(Math.max(...lengths)).toBeLessThanOrEqual(400);
   });
 
+  describe('as what it is opened from looks', () => {
+    /** The block of the first thing of a floor, standing as a model as the furniture of a place does. */
+    function modelled({ table }: LittleFloor): Terrain {
+      const [block] = table.terrains as Terrain[];
+      block.modelIdentifier = 'shut';
+      return block;
+    }
+
+    it('leaves a chest standing open, in the way as it was', async () => {
+      const floor = await laid('a$.');
+      const block = modelled(floor);
+      open(floor, 'a', 't0');
+      await vi.waitFor(() => expect(block.modelIdentifier).toBe('held aged_treasureChest_open'));
+      expect([block.height, block.mode]).toEqual([0.65, TerrainViewState.ALL]);
+    });
+
+    it('leaves a barrel broken on the floor, to be walked over', async () => {
+      const floor = await laid('a%.');
+      const block = modelled(floor);
+      open(floor, 'a', 't0');
+      await vi.waitFor(() => expect(block.modelIdentifier).toBe('held aged_barrel_open'));
+      expect([block.height, terrainBlocksMovement(block)]).toEqual([0.29, false]);
+    });
+
+    it('leaves it as it was where its look cannot be read', async () => {
+      const asked = vi.spyOn(TestBed.inject(BundledModelIntakeService), 'identifierOf').mockResolvedValue('');
+      const floor = await laid('a%.');
+      const block = modelled(floor);
+      open(floor, 'a', 't0');
+      await turn();
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect([block.modelIdentifier, block.mode]).toEqual(['shut', TerrainViewState.ALL]);
+    });
+
+    it('leaves one that stands as no model as it was', async () => {
+      const floor = await laid('a%.');
+      open(floor, 'a', 't0');
+      await turn();
+      const [block] = floor.table.terrains as Terrain[];
+      expect([opened(floor), block.modelIdentifier, block.mode]).toEqual([[true], '', TerrainViewState.ALL]);
+    });
+
+    it('changes nothing of one that is gone by the time its look is read', async () => {
+      const floor = await laid('a%.');
+      const block = modelled(floor);
+      open(floor, 'a', 't0');
+      block.destroy();
+      await turn();
+      expect([opened(floor), block.modelIdentifier]).toEqual([[true], 'shut']);
+    });
+
+    const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
+  });
+
   it('opens nothing twice, nor what nobody named is near enough to, up for or there to', async () => {
     const floor = await laid('a$.b.%', '......');
     open(floor, 'a', 't1');
@@ -127,7 +183,11 @@ describe('AdventureLootService', () => {
     for (const block of floor.table.terrains) if (block instanceof Terrain) block.blocksSight = block.name === '壁';
     open(floor, 'a', 't0');
     expect(opened(floor)).toEqual([false]);
+    for (const block of floor.table.terrains) if (block.name === '壁') block.destroy();
+    open(floor, 'a', 't0');
+    expect(opened(floor)).toEqual([true]);
 
+    floor.run.destroy();
     const other = await laid('a$.');
     other.table.terrains[0].destroy();
     open(other, 'a', 't0');

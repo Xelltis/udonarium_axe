@@ -156,6 +156,8 @@ Comment: 地下の迷宮の壁の3Dモデル。大聖堂の壁（wall_cathedral.
  形は本プロジェクトで作成し、Blenderで陰と細かな凹凸を絵に焼き込んだ（MIT）。石・板・鉄の絵は、
  ambientCGの素材の色と高さの画像を縮めて色を寄せ、石の形に切り分けて目地を描き足したもの（CC0）。
  Rock023・Rock030・Rock048・Planks037A・Metal063から。
+ aged_で始まる家具は、models/props/の同じ名前の家具に陰と汚れを焼き込んで暗くしたもので、帰属と許諾は
+ もとのモデルと同じ。_openで終わる家具は開けたあとと壊れたあとの姿で、同じ絵を使って本プロジェクトで組んだ（MIT）。
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 

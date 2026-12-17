@@ -61,7 +61,13 @@ export const ADVENTURE_PROVIDERS = [
   ...TEST_PROVIDERS,
   ...provideTranslocoTesting(),
   { provide: SCENE_IMAGE_EXPORTER, useValue: () => Promise.reject(new Error('nothing to draw on')) },
-  { provide: BundledModelIntakeService, useValue: { identifiersOf: () => Promise.resolve(new Map()) } },
+  {
+    provide: BundledModelIntakeService,
+    useValue: {
+      identifiersOf: () => Promise.resolve(new Map()),
+      identifierOf: (name: string) => Promise.resolve(`held ${name}`),
+    },
+  },
   {
     provide: RulesLibraryService,
     useValue: {

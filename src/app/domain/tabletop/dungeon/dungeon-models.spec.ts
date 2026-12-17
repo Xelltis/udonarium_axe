@@ -1,8 +1,10 @@
 import { readdirSync } from 'node:fs';
 
 import { DUNGEON_ATMOSPHERES } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
-import { AGED_MODELS, DUNGEON_MODEL_IDS } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import type { FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { AGED_MODELS, DUNGEON_MODEL_IDS, OPENED_LOOKS } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import { FURNISHING_MODELS } from '@axe/domain/tabletop/dungeon/furnishing-models';
+import { FURNISHING_SHAPES } from '@axe/domain/tabletop/dungeon/room-furnishing';
 
 describe('the bundled models of the stone of a dungeon', () => {
   it('has every model it names bundled, and nothing bundled it does not name', () => {
@@ -11,6 +13,14 @@ describe('the bundled models of the stone of a dungeon', () => {
 
   it('has an old one only of furniture that has a model', () => {
     for (const piece of Object.keys(AGED_MODELS)) expect(Object.keys(FURNISHING_MODELS)).toContain(piece);
+  });
+
+  it('leaves nothing that is opened taller than it stood, but for a lid thrown up, and a wreck low enough to walk over', () => {
+    for (const [piece, look] of Object.entries(OPENED_LOOKS)) {
+      const { height = 1 } = FURNISHING_SHAPES[piece as FurnishingId];
+      expect(look.height, piece).toBeLessThanOrEqual(height + 0.1);
+      if (look.isWreck) expect(look.height, piece).toBeLessThan(0.35);
+    }
   });
 
   it('keeps every piece of wooden or metal furniture of an old place as an old one', () => {
