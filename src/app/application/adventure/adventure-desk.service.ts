@@ -11,6 +11,7 @@ import { AdventureTallyService } from '@axe/application/adventure/adventure-tall
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
+import { fightSidesOf } from '@axe/application/adventure/fight-sides';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
@@ -166,7 +167,11 @@ export class AdventureDeskService {
   private watchFor(run: DungeonRun | null): void {
     const fight = run && readRunFight(run.fight);
     const fights = fight !== null;
-    if (run && fight && this.seen?.run === run.identifier && !this.seen.fights) this.call.call(fight);
+    if (run && fight && this.seen?.run === run.identifier && !this.seen.fights) {
+      const board = this.boards.read(run);
+      const sides = board ? fightSidesOf(board, fight, (mark) => this.boards.isKnown(board, mark)) : undefined;
+      this.call.call({ ambush: fight.ambush, sides });
+    }
     this.seen = run && { run: run.identifier, fights };
     this.call.expect(run !== null);
   }

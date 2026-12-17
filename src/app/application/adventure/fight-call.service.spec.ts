@@ -36,6 +36,14 @@ describe('FightCallService', () => {
     expect(call.ambush()).toBe(false);
   });
 
+  it('tells who meets whom, and nobody of the fight before where it is not told', () => {
+    const sides = { heroes: ['ann.webp'], foes: [{ picture: '', name: 'Kobold', count: 2 }] };
+    call.call({ sides });
+    expect(call.sides()).toEqual(sides);
+    call.call();
+    expect(call.sides()).toEqual({ heroes: [], foes: [] });
+  });
+
   it('tells whether one may begin any moment', () => {
     expect(call.near()).toBe(false);
     call.expect(true);

@@ -211,6 +211,9 @@ describe('AdventureDeskService', () => {
     bring(heroesIn(run)[0], run, foesIn(run)[0][0]);
     await settled();
     expect(call.calling()).toBe(true);
+    expect(call.sides().heroes).toHaveLength(heroesIn(run).length);
+    const inIt = readRunFight(run.fight)!.order.length - heroesIn(run).length;
+    expect(call.sides().foes.reduce((sum, { count }) => sum + count, 0)).toBe(inIt);
     await settled(FIGHT_TOLD_MS + 200);
     expect(call.calling()).toBe(false);
 
