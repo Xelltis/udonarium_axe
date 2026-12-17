@@ -163,6 +163,30 @@ describe('TurnOrderService', () => {
     expect(service.orderedCharacters()).toEqual([visible]);
   });
 
+  it('follows whose turns come as the round is written, and tells none before the first', async () => {
+    const told = () =>
+      service.coming().map(({ identifier, round }) => [chars.findIndex((c) => c.identifier === identifier), round]);
+    expect([service.isRunning(), told()]).toEqual([false, []]);
+    service.next();
+    await Promise.resolve();
+    expect(told()).toEqual([
+      [0, 1],
+      [1, 1],
+      [2, 1],
+    ]);
+    service.next();
+    service.next();
+    await Promise.resolve();
+    expect([service.isRunning(), told()]).toEqual([
+      true,
+      [
+        [1, 1],
+        [2, 1],
+        [0, 2],
+      ],
+    ]);
+  });
+
   describe('a piece riding a mount', () => {
     function riding(): { knight: GameCharacter; horse: GameCharacter; squire: GameCharacter; crate: GameCharacter } {
       orderedSpy.mockRestore();

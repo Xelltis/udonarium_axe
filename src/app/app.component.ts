@@ -167,6 +167,7 @@ import { ConnectionQualityComponent } from '@axe/features/widgets/connection-qua
 import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digital-clock.component';
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
+import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
 import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
@@ -195,6 +196,7 @@ import { version as APP_VERSION } from '@pkg';
     DigitalClockComponent,
     GameClockWidgetComponent,
     CompassComponent,
+    TurnBarComponent,
     VoteWidgetComponent,
     HotbarBarComponent,
     MobileShellComponent,
@@ -307,6 +309,7 @@ export class AppComponent {
     this.objectChange.trackMyCursor();
     return PeerCursor.myRole === PeerRole.Player && this.widgets.plToolbar();
   });
+  protected readonly turnOrder = inject(TurnOrderService);
   protected readonly viewport = inject(ViewportService);
   protected readonly mobile = inject(MobileLayoutService);
   protected readonly overlayMode = inject(OverlayModeService);
@@ -419,7 +422,6 @@ export class AppComponent {
     inject(ChatFontService);
     inject(GravityService);
     inject(LegacyScratchMaskMigrationService);
-    inject(TurnOrderService);
     inject(SkinService);
 
     this.fileArchiver.onCodeUnavailable = inject(LOAD_FAILURE_NOTICE);

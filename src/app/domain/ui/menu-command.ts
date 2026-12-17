@@ -134,6 +134,7 @@ export const MENU_TOGGLES = [
   'widgetMiniPlayer',
   'widgetHotbar',
   'widgetPlaceDock',
+  'widgetTurnBar',
 ] as const;
 
 export type MenuToggleName = (typeof MENU_TOGGLES)[number];
@@ -465,6 +466,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'maker',
     testId: 'seat-widget-placeDock',
   }),
+  widget('widgetTurnBar', 'hourglass_top', 'app.fab.turnBar', { testId: 'seat-widget-turnBar' }),
 
   cycle('viewMode', 'view_in_ar', 'app.fab.viewPerspective', { testId: 'seat-view' }),
   cycle('theme', 'brightness_auto', 'common.theme.auto', { testId: 'seat-theme' }),

@@ -560,6 +560,8 @@ export class MenuCommandService {
         return this.widgets.hotbar();
       case 'widgetPlaceDock':
         return this.widgets.placeDock();
+      case 'widgetTurnBar':
+        return this.widgets.turnBar();
     }
   }
 
@@ -744,6 +746,9 @@ export class MenuCommandService {
         return;
       case 'widgetGameClock':
         this.widgets.toggleGameClock();
+        return;
+      case 'widgetTurnBar':
+        this.widgets.toggleTurnBar();
         return;
       case 'widgetCompass':
         this.widgets.toggleCompass();

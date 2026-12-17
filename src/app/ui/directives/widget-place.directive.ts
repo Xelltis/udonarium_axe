@@ -99,10 +99,7 @@ export class WidgetPlaceDirective {
     });
     this.draggable?.onend.subscribe(() => this.rememberDrop());
     this.draggable?.oncancel.subscribe(() => this.rememberDrop());
-    this.draggable?.onsettle.subscribe(() => {
-      if (!this.enabled() || this.toolDock?.placesItself()) return;
-      this.place(this.name());
-    });
+    this.draggable?.onsettle.subscribe(() => this.settle());
   }
 
   /**
@@ -117,6 +114,11 @@ export class WidgetPlaceDirective {
     if (!this.enabled() || this.dock.docked() || this.toolDock?.docking()) return;
     rememberWidget(this.layout, this.name(), this.element);
     this.markPut();
+  }
+
+  /** Puts the widget where it belongs again, for a host whose widget has grown or shrunk. */
+  settle(): void {
+    if (this.enabled() && !this.toolDock?.placesItself()) this.place(this.name());
   }
 
   private place(name: string): void {

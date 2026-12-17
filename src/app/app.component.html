@@ -159,6 +159,11 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when widgets.turnBar() && turnOrder.isRunning()) {
+    <turn-bar />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when voteCalled()) {
     <vote-widget />
   } @error {

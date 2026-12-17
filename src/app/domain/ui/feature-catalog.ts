@@ -193,7 +193,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'buff#状態異常を登録して表から付ける',
   }),
   entry('character', 'turnOrder', 'hourglass_top', {
-    commands: ['turnIndicator', 'turnNext', 'turnPrev', 'turnFocus'],
+    commands: ['turnIndicator', 'turnNext', 'turnPrev', 'turnFocus', 'widgetTurnBar'],
     manual: 'turn-order',
     way: true,
   }),

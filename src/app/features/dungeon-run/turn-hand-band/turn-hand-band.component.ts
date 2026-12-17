@@ -1,8 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { type HandTurn, HandTurnService, isSamePoint, NOWHERE } from '@axe/application/adventure/hand-turn.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { type TurnAim, type TurnAiming, TurnAimService } from '@axe/application/turn/turn-aim.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import { shotsFor } from '@axe/domain/rules5e/blows';
@@ -225,8 +235,30 @@ export class TurnHandBandComponent {
     };
   });
 
+  /** The same for the faces of the turn order, while what has been taken up waits for whom to be turned on. */
+  private readonly aiming = computed<TurnAiming | null>(() => {
+    const turn = this.turn();
+    if (!turn || !this.armed() || this.hand.isBusy()) return null;
+    const pieces = new Map(turn.board.cast.map(({ mark, piece }) => [mark, piece.identifier]));
+    const marks = new Map([...pieces].map(([mark, identifier]) => [identifier, mark]));
+    const targets = new Map<string, TurnAim>();
+    for (const prospect of this.hand.prospects()) {
+      const identifier = pieces.get(prospect.who);
+      if (identifier) targets.set(identifier, this.aimOf(prospect));
+    }
+    const at = (identifier: string | null) => (identifier === null ? null : (marks.get(identifier) ?? null));
+    return {
+      targets,
+      press: (identifier) => this.press.press({ who: at(identifier), cell: null }, false),
+      point: (identifier) => this.point(at(identifier)),
+    };
+  });
+
   constructor() {
     inject(HandMarksService);
+    const aims = inject(TurnAimService);
+    effect(() => aims.set(this.aiming()));
+    inject(DestroyRef).onDestroy(() => aims.set(null));
     effect(() => {
       const isOthers = this.turn() === null || this.armed() !== null || this.hand.isBusy();
       if (isOthers) untracked(() => this.listing.set(null));
@@ -301,6 +333,23 @@ export class TurnHandBandComponent {
 
   private nameOfPiece(mark: string): string {
     return this.turn()?.board.cast.find((one) => one.mark === mark)?.piece.name ?? '';
+  }
+
+  /** What a use is likely to come to against somebody, for the face it has in the turn order. */
+  private aimOf(prospect: Prospect): TurnAim {
+    const { is, chance, amount, feet, isDaring } = prospect;
+    const shorts = {
+      hit: `${Math.round(chance * 100)}%`,
+      fails: `${Math.round(chance * 100)}%`,
+      sure: this.said('sureShort'),
+      heals: `+${Math.round(amount)}`,
+      helps: '',
+    };
+    const told = [this.oddsOf(prospect)];
+    if (feet > 0) told.push(this.said('walks', { cells: cellsOf(feet) }));
+    if (isDaring) told.push(this.said('daring'));
+    const isPicked = this.hand.picked().includes(prospect.who);
+    return { short: shorts[is], told: told.filter((line) => line !== ''), isDaring, isPicked };
   }
 
   /** What a use is likely to come to against somebody, in a line. */

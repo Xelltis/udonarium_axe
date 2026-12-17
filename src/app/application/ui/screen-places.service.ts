@@ -15,6 +15,7 @@ import {
 } from '@axe/domain/ui/panel-places';
 import { isStandingRoomPanel } from '@axe/domain/ui/room-panel';
 import { type PlaceCorner, type PlaceSize, roomiestPlace } from '@axe/domain/ui/roomiest-place';
+import type { ScreenBox } from '@axe/domain/ui/screen-box';
 import { panelFrameBoxes, screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 
 /** How far a panel opening keeps from the panels and the tools round it, in px. */
@@ -58,11 +59,23 @@ export class ScreenPlacesService {
    * be clear of them, where it covers the least.
    */
   clearAcross(size: PlaceSize, top: number): number {
+    return this.across(size, top, [...panelFrameBoxes(this.document), ...screenEdgeBoxes(this.document)]);
+  }
+
+  /**
+   * The same for a tool over the table, which keeps clear of the other tools that stay out and not of the
+   * panels, as those come and go over it.
+   */
+  clearAcrossTools(tool: HTMLElement, top: number): number {
+    const size = { width: tool.offsetWidth, height: tool.offsetHeight };
+    return this.across(size, top, screenEdgeBoxes(this.document, true, tool));
+  }
+
+  private across(size: PlaceSize, top: number, under: readonly ScreenBox[]): number {
     const { left, right } = this.dock.tableRange();
-    const taken = { under: [...panelFrameBoxes(this.document), ...screenEdgeBoxes(this.document)], over: [] };
     const line = { left, right, top, bottom: top + size.height };
     const middle = { left: (left + right - size.width) / 2, top };
-    return roomiestPlace(size, line, taken, middle, OPENING_GAP_PX).left;
+    return roomiestPlace(size, line, { under, over: [] }, middle, OPENING_GAP_PX).left;
   }
 
   /** Where a room's panel opened by its name was left in this browser; null where it never was. */

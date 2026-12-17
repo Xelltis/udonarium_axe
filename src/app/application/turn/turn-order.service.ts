@@ -15,6 +15,7 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { sameList } from '@axe/core/util/same-list';
 import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { ExpiredBuffEntry, formatExpiredBuffs } from '@axe/domain/character/buff-expiry';
 import { BuffSnapshotEntry } from '@axe/domain/character/buff-manager';
@@ -54,6 +55,7 @@ import {
   TurnTable,
 } from '@axe/domain/tabletop/turn-machine';
 import { FactionPhaseMode, TurnOrderMode } from '@axe/domain/tabletop/turn-order-mode';
+import { comingTurns, QueuedTurn } from '@axe/domain/tabletop/turn-queue';
 import { buildTurnRoster, mayHoldTurn, mayInterruptTurn, TurnRoster } from '@axe/domain/tabletop/turn-roster';
 import { describeSide, normalizeFactionOrder, SideGroup, sideOfPiece } from '@axe/domain/tabletop/turn-side';
 import { readTurnHolding, TurnHolding, TurnPhase, TurnState, writeTurnHolding } from '@axe/domain/tabletop/turn-state';
@@ -284,6 +286,26 @@ export class TurnOrderService {
       buffDecay: turnState.buffDecay,
     };
   });
+
+  /** Whether the round is being gone round, from its first beginning until the turn order is stopped. */
+  readonly isRunning = computed(() => this.progress().phase !== 'idle');
+
+  /**
+   * The turns from the one being taken on, everybody the round goes round once (see `comingTurns`), worked
+   * out again as the round is written or as who it goes round, or how, changes. Nothing before the first
+   * round.
+   */
+  readonly coming = computed<readonly QueuedTurn[]>(
+    () => {
+      this.progress();
+      if (!this.isRunning()) return [];
+      this.inventory.inventoryVersion();
+      this.objectChange.versionOf('Config')();
+      this.objectChange.collectionOf('party')();
+      return comingTurns(this.snapshot(), this.turnTable());
+    },
+    { equal: (a, b) => sameList(a, b, (x, y) => x.identifier === y.identifier && x.round === y.round) }
+  );
 
   /**
    * Whether the piece may wait to step in later: a round is under way, the round reaches it, and it

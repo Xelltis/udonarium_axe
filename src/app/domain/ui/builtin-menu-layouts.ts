@@ -89,6 +89,7 @@ const FAB: MenuLayout = {
       'widgetClock',
       'widgetGameClock',
       'widgetCompass',
+      'widgetTurnBar',
       'widgetRecording',
       'widgetConnectionQuality',
       'widgetMiniPlayer',

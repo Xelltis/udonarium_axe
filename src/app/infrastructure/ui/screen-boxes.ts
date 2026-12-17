@@ -19,13 +19,13 @@ export const SCREEN_EDGE_PASSING = 'passing';
 /**
  * The boxes of what is marked as standing at the edges of the screen, as they are drawn now; one
  * drawn at no size is left out, and with `lasting` one out only while it is used (see
- * `SCREEN_EDGE_PASSING`).
+ * `SCREEN_EDGE_PASSING`). One of them looking for room of its own leaves itself out as `besides`.
  */
-export function screenEdgeBoxes(document: Document, lasting = false): ScreenBox[] {
+export function screenEdgeBoxes(document: Document, lasting = false, besides?: Element): ScreenBox[] {
   const marked = lasting
     ? `[${SCREEN_EDGE_ATTRIBUTE}]:not([${SCREEN_EDGE_ATTRIBUTE}='${SCREEN_EDGE_PASSING}'])`
     : `[${SCREEN_EDGE_ATTRIBUTE}]`;
-  return boxesOf(document, marked);
+  return boxesOf(document, marked, besides);
 }
 
 /**
@@ -39,9 +39,10 @@ export function panelFrameBoxes(document: Document): ScreenBox[] {
   return boxesOf(document, `[${PANEL_FRAME_ATTRIBUTE}]`);
 }
 
-/** The boxes of what a selector picks out, as drawn now; one drawn at no size is left out. */
-function boxesOf(document: Document, selector: string): ScreenBox[] {
+/** The boxes of what a selector picks out, but for one, as drawn now; one drawn at no size is left out. */
+function boxesOf(document: Document, selector: string, besides?: Element): ScreenBox[] {
   return Array.from(document.querySelectorAll(selector))
+    .filter((element) => element !== besides)
     .map((element) => element.getBoundingClientRect())
     .filter((rect) => rect.width >= 1 && rect.height >= 1)
     .map(({ left, top, right, bottom }) => ({ left, top, right, bottom }));

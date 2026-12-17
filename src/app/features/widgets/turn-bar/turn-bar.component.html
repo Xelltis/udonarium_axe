@@ -1,0 +1,368 @@
+@if (shows()) {
+  <div
+    #bar
+    class="docked:text-ui-text docked:pointer-events-auto docked:text-shadow-none docked-column:flex-col docked-column:items-stretch docked-column:w-48 pointer-events-none fixed top-0 left-0 z-100 box-border flex items-start gap-1 text-white select-none [text-shadow:0_0_2px_#000,0_0_2px_#000,0_0_4px_#000,0_1px_6px_#000]"
+    [class.top-11!]="mobile.isActive()"
+    [class.left-0!]="mobile.isActive()"
+    [class.w-full!]="mobile.isActive()"
+    [class.justify-center]="mobile.isActive()"
+    [class.px-2]="mobile.isActive()"
+    appDraggable
+    appTableTool
+    data-testid="turn-bar"
+    [draggable.disable]="mobile.isActive()"
+    [draggable.unhandle]="'button'"
+    [appWidgetPlace]="widgetName"
+    [appToolDock]="widgetName"
+    [toolDock.enabled]="!mobile.isActive()"
+    [toolDock.head]="dockHead"
+    [widgetFallback]="fallback"
+    [widgetPlaceEnabled]="!mobile.isActive()"
+  >
+    <div
+      class="group docked-column:size-auto! docked-column:flex-row docked-column:items-baseline docked-column:gap-1.5 docked-column:px-2 docked-column:pt-1 docked-column:justify-start pointer-events-auto relative mt-1 flex shrink-0 cursor-grab flex-col items-center justify-center leading-none active:cursor-grabbing"
+      data-testid="turn-bar-round"
+      [class.h-15]="!mobile.isActive()"
+      [class.w-11]="!mobile.isActive()"
+      [class.h-12]="mobile.isActive()"
+      [class.w-9]="mobile.isActive()"
+    >
+      <span class="docked-column:text-[11px] text-[10px] font-bold whitespace-nowrap">{{
+        'feature.turnBar.round' | transloco
+      }}</span>
+      <span class="text-xl/tight font-bold tabular-nums">{{ round() }}</span>
+      @if (!mobile.isActive()) {
+        <button
+          type="button"
+          data-tool-own-head
+          class="absolute -top-1 -left-1 m-0 hidden size-5 cursor-pointer items-center justify-center rounded-full border-none bg-black/70 p-0 text-white group-hover:flex hover:bg-black"
+          data-testid="turn-bar-close"
+          [title]="'feature.turnBar.hide' | transloco"
+          [attr.aria-label]="'feature.turnBar.hide' | transloco"
+          (click)="close()"
+        >
+          <i class="material-icons text-[13px]!" aria-hidden="true">close</i>
+        </button>
+      }
+    </div>
+
+    <div
+      #row
+      class="docked-column:flex-col docked-column:gap-0.5 docked-column:items-stretch docked-column:overflow-visible relative flex min-w-0 scrollbar-none items-start gap-1.5 overflow-x-auto overflow-y-hidden px-1 pt-1 pb-2 [&::-webkit-scrollbar]:hidden"
+      role="group"
+      data-testid="turn-bar-line"
+      [attr.aria-label]="'feature.turnBar.label' | transloco"
+      [style.mask-image]="fade()"
+      (wheel)="onWheel($event)"
+      (scroll)="onSlid()"
+    >
+      @for (entry of entries(); track entry.key) {
+        @switch (entry.kind) {
+          @case ('round') {
+            <div
+              class="docked-column:h-auto! docked-column:flex-row docked-column:py-1 pointer-events-auto flex shrink-0 flex-col items-center justify-center gap-1 px-0.5 leading-none"
+              role="separator"
+              data-testid="turn-bar-next-round"
+              [style.height.px]="sizeOf(false).height"
+            >
+              <span
+                class="docked-column:h-px docked-column:w-auto docked:bg-ui-border-panel docked:shadow-none w-px flex-1 bg-white/60 shadow-[0_0_3px_#000]"
+              ></span>
+              <span class="docked-column:text-[11px] text-[10px] font-bold whitespace-nowrap">{{
+                'feature.turnBar.round' | transloco
+              }}</span>
+              <span class="text-sm leading-none font-bold tabular-nums">{{ entry.round }}</span>
+              <span
+                class="docked-column:h-px docked-column:w-auto docked:bg-ui-border-panel docked:shadow-none w-px flex-1 bg-white/60 shadow-[0_0_3px_#000]"
+              ></span>
+            </div>
+          }
+          @case ('side') {
+            <div
+              class="docked-column:h-auto! docked-column:max-w-none docked-column:my-0.5 docked-column:ml-1 pointer-events-auto flex max-w-18 shrink-0 items-center border-0 border-l-3 border-solid pl-1.5 text-[11px]/tight font-bold"
+              data-testid="turn-bar-side"
+              [style.height.px]="sizeOf(false).height"
+              [style.border-color]="entry.color"
+            >
+              <span class="line-clamp-3 break-all">{{ entry.name }}</span>
+            </div>
+          }
+          @case ('turn') {
+            @let size = sizeOf(entry.isNow);
+            @let card = entry.card;
+            <button
+              type="button"
+              class="docked-column:w-full docked-column:flex-row docked-column:gap-2 docked-column:rounded-none docked-column:px-2 docked-column:py-0.5 docked-column:hover:bg-ui-menu-hover pointer-events-auto relative m-0 flex shrink-0 cursor-pointer flex-col items-center gap-1 rounded-md border-none bg-transparent p-0 text-inherit shadow-none text-shadow-[inherit] hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white"
+              [class.cursor-default!]="!card"
+              [class.bg-ui-accent-bg!]="entry.isNow && isInColumn()"
+              [attr.data-turn-face]="entry.key"
+              [attr.data-now]="entry.isNow || null"
+              [attr.data-done]="entry.isDone || null"
+              [attr.aria-current]="entry.isNow ? 'step' : null"
+              [attr.aria-label]="labelOf(entry)"
+              (click)="press(entry, $event)"
+              (pointerenter)="onOver(entry, $event)"
+              (pointerleave)="onOut($event)"
+              (focus)="onFocus(entry, $event)"
+              (blur)="leave()"
+            >
+              <span class="relative block shrink-0">
+                <span
+                  class="relative block overflow-hidden rounded-[7px] border-2 border-solid [box-shadow:0_2px_6px_#0009]"
+                  data-testid="turn-bar-frame"
+                  [class.shadow-none]="isInColumn()"
+                  [class.[box-shadow:0_0_0_2px_#0008,0_0_14px_2px_#ffd16699]]="entry.isNow && !isInColumn()"
+                  [class.outline-2]="entry.aim"
+                  [class.outline-offset-1]="entry.aim"
+                  [class.outline-solid]="entry.aim"
+                  [class.outline-[#8fd0ff]]="entry.aim && !entry.aim.isDaring"
+                  [class.outline-amber-500]="entry.aim?.isDaring"
+                  [style.width.px]="size.width"
+                  [style.height.px]="size.height"
+                  [style.border-color]="frameColourOf(card, entry.isNow)"
+                  [style.background]="faceGroundOf(card)"
+                >
+                  @if (card?.image; as image) {
+                    @let look = pictureOf(image);
+                    <img
+                      class="absolute inset-0 size-full object-cover"
+                      alt=""
+                      draggable="false"
+                      [class.brightness-50]="entry.isDone"
+                      [class.grayscale]="entry.isDone || card?.isDown"
+                      [style.object-position]="look.position"
+                      [style.transform]="look.transform"
+                      [style.transform-origin]="look.position"
+                      [src]="image | safe: 'resourceUrl'"
+                      (load)="onPicture(image, $event)"
+                    />
+                  } @else {
+                    <span
+                      class="absolute inset-0 grid place-items-center text-xl font-bold text-white"
+                      [class.opacity-50]="entry.isDone"
+                      aria-hidden="true"
+                      >{{ card ? card.initial : '?' }}</span
+                    >
+                  }
+                  @if (card?.isDown) {
+                    <span
+                      class="absolute inset-0 grid place-items-center text-[26px] leading-none text-white"
+                      data-testid="turn-bar-down"
+                      aria-hidden="true"
+                      >{{ skull }}</span
+                    >
+                  } @else if (entry.isDone) {
+                    <i
+                      class="material-icons absolute inset-0 grid! place-items-center text-[20px]! text-white"
+                      data-testid="turn-bar-done"
+                      aria-hidden="true"
+                      >hourglass_bottom</i
+                    >
+                  } @else if (entry.isHeld) {
+                    <i
+                      class="material-icons absolute inset-0 grid! place-items-center text-[24px]! text-white"
+                      data-testid="turn-bar-held"
+                      aria-hidden="true"
+                      >pause</i
+                    >
+                  }
+                  @if (!isInColumn() && card?.gauges?.[0]; as first) {
+                    <span
+                      class="absolute inset-x-0.5 bottom-0.5 block h-1 overflow-hidden rounded-full bg-black/75"
+                      data-testid="turn-bar-gauge"
+                    >
+                      <span
+                        class="block h-full rounded-full"
+                        [attr.data-kept]="first.kept || null"
+                        [style.width.%]="first.gauge.ratio * 100"
+                        [style.background]="first.kept ? keptStripes : first.gauge.color"
+                      ></span>
+                    </span>
+                  }
+                </span>
+                @if (entry.companions.length > 0) {
+                  <span
+                    class="absolute -right-1 bottom-1.5 flex flex-col items-end -space-y-1.5"
+                    data-testid="turn-bar-companions"
+                  >
+                    @for (companion of entry.companions; track companion.identifier) {
+                      <span
+                        class="grid size-5 place-items-center overflow-hidden rounded-full border border-solid border-white/70 bg-[#14171d] text-[10px] text-white"
+                      >
+                        @if (companion.imageFile.url) {
+                          <img
+                            class="size-full object-cover object-top"
+                            alt=""
+                            [src]="companion.imageFile.url | safe: 'resourceUrl'"
+                          />
+                        } @else {
+                          <i class="material-icons text-[12px]!" aria-hidden="true">person</i>
+                        }
+                      </span>
+                    }
+                  </span>
+                }
+                @if (entry.aim?.isPicked) {
+                  <i
+                    class="material-icons bg-ui-accent-solid absolute -top-1 -right-1 rounded-full p-0.5 text-[12px]! text-white"
+                    data-testid="turn-bar-picked"
+                    aria-hidden="true"
+                    >check</i
+                  >
+                }
+              </span>
+
+              @if (isInColumn()) {
+                <span class="flex min-w-0 flex-1 flex-col items-start gap-1 text-left">
+                  <span
+                    class="max-w-full truncate text-[12px]"
+                    data-testid="turn-bar-name"
+                    [class.font-bold]="entry.isNow"
+                    [class.text-ui-dim]="entry.isDone"
+                    >{{ card ? card.name : ('feature.turnOrder.unseenTurn' | transloco) }}</span
+                  >
+                  @if (card?.gauges?.[0]; as first) {
+                    <span class="flex w-full items-center gap-1.5" data-testid="turn-bar-gauge">
+                      <span class="bg-ui-elevated relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
+                        <span
+                          class="absolute inset-y-0 left-0 rounded-full"
+                          [attr.data-kept]="first.kept || null"
+                          [style.width.%]="first.gauge.ratio * 100"
+                          [style.background]="first.kept ? keptStripes : first.gauge.color"
+                        ></span>
+                      </span>
+                      <span class="text-ui-muted shrink-0 text-[10px] leading-none tabular-nums">{{
+                        first.numbers
+                      }}</span>
+                    </span>
+                  }
+                  <ng-container *ngTemplateOutlet="under; context: { $implicit: entry }" />
+                </span>
+              } @else {
+                <ng-container *ngTemplateOutlet="under; context: { $implicit: entry }" />
+                @if (entry.isNow) {
+                  <span
+                    class="flex max-w-full justify-center text-[13px] leading-tight font-bold whitespace-nowrap"
+                    data-testid="turn-bar-name"
+                    [style.width.px]="size.width"
+                  >
+                    <span class="w-max max-w-40 shrink-0 truncate px-1">{{
+                      card ? card.name : ('feature.turnOrder.unseenTurn' | transloco)
+                    }}</span>
+                  </span>
+                }
+              }
+            </button>
+          }
+        }
+      }
+    </div>
+  </div>
+
+  <ng-template #under let-entry>
+    @if (entry.aim?.short; as short) {
+      <span
+        class="docked:text-ui-accent text-[12px] leading-none font-bold text-[#8fd0ff] tabular-nums"
+        data-testid="turn-bar-aim"
+        [class.text-amber-400!]="entry.aim.isDaring"
+        >{{ short }}</span
+      >
+    }
+    @if (entry.card?.marks?.length) {
+      <span
+        class="flex flex-wrap justify-center gap-0.5 text-shadow-none"
+        data-testid="turn-bar-marks"
+        [style.max-width.px]="isInColumn() ? null : sizeOf(entry.isNow).width"
+      >
+        @for (mark of entry.card.marks; track mark.identifier) {
+          <span
+            class="grid size-3.5 place-items-center overflow-hidden rounded-full text-[9px] leading-none text-white"
+            [style.background]="mark.color"
+          >
+            @if (mark.iconUrl) {
+              <img class="size-full object-contain" alt="" [src]="mark.iconUrl | safe: 'resourceUrl'" />
+            } @else {
+              {{ mark.icon }}
+            }
+          </span>
+        }
+      </span>
+    }
+  </ng-template>
+
+  @if (peek(); as peek) {
+    <div
+      class="bg-ui-panel border-ui-border-panel text-ui-text shadow-ui-md pointer-events-none fixed box-border flex flex-col gap-0.5 rounded-xl border border-solid px-2.5 py-2 text-xs/normal"
+      data-testid="turn-bar-peek"
+      aria-hidden="true"
+      [style.left.px]="peek.place.left"
+      [style.top.px]="peek.place.top"
+      [style.width.px]="peekWidth"
+      [style.translate]="peek.place.isAbove ? '0 -100%' : null"
+      [style.z-index]="peekLayer"
+    >
+      <span class="truncate text-[13px] font-bold">{{ peek.card.name }}</span>
+      @if (peek.face.isNow) {
+        <span class="text-ui-accent text-[11px]">{{ 'feature.turnOrder.peekCurrent' | transloco }}</span>
+      } @else if (peek.face.isNext) {
+        <span class="text-ui-accent text-[11px]">{{ 'feature.turnOrder.peekNext' | transloco }}</span>
+      }
+      @if (peek.face.isDone) {
+        <span class="text-ui-muted text-[11px]">{{ 'feature.turnOrder.acted' | transloco }}</span>
+      } @else if (peek.face.isHeld) {
+        <span class="text-ui-muted text-[11px]">{{ 'feature.turnOrder.held' | transloco }}</span>
+      }
+      @if (peek.card.isDown) {
+        <span class="text-ui-danger text-[11px]">{{ 'feature.turnBar.down' | transloco }}</span>
+      }
+      @for (row of peek.card.gauges; track row.gauge.identifier) {
+        <span class="flex items-center gap-1.5 text-[11px]" data-testid="turn-bar-peek-gauge">
+          <span class="text-ui-muted max-w-16 shrink-0 truncate">{{ row.gauge.name }}</span>
+          <span class="bg-ui-elevated relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
+            <span
+              class="absolute inset-y-0 left-0 rounded-full"
+              [style.width.%]="row.gauge.ratio * 100"
+              [style.background]="row.kept ? keptStripes : row.gauge.color"
+            ></span>
+          </span>
+          <span class="shrink-0 tabular-nums">{{ row.numbers }}</span>
+        </span>
+      }
+      @for (mark of peek.card.marks; track mark.identifier) {
+        <span class="flex items-center gap-1.5 text-[11px]" data-testid="turn-bar-peek-mark">
+          <span
+            class="grid size-3.5 shrink-0 place-items-center overflow-hidden rounded-full text-[9px] leading-none text-white"
+            [style.background]="mark.color"
+          >
+            @if (mark.iconUrl) {
+              <img class="size-full object-contain" alt="" [src]="mark.iconUrl | safe: 'resourceUrl'" />
+            } @else {
+              {{ mark.icon }}
+            }
+          </span>
+          <span class="min-w-0 truncate">{{ mark.name }}</span>
+          @if (mark.rounds !== null) {
+            <span class="text-ui-muted ml-auto shrink-0 tabular-nums">{{
+              'feature.turnBar.rounds' | transloco: { count: mark.rounds }
+            }}</span>
+          }
+        </span>
+      }
+      @if (peek.face.companions.length > 0) {
+        <span class="text-ui-muted text-[11px]">{{
+          'feature.turnOrder.peekWith' | transloco: { names: companionNames(peek.face.companions) }
+        }}</span>
+      }
+      @for (line of peek.face.aim?.told ?? []; track $index) {
+        <span class="text-[11px]" [class]="$last && peek.face.aim?.isDaring ? 'text-amber-500' : 'text-ui-accent'">{{
+          line
+        }}</span>
+      }
+      @if (!peek.place.isPressed) {
+        <span class="text-ui-dim text-[10px]">{{
+          (peek.face.aim ? 'feature.turnBar.aimAt' : 'feature.turnBar.goTo') | transloco
+        }}</span>
+      }
+    </div>
+  }
+}

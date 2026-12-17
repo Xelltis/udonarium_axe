@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HandTurnService, NOWHERE } from '@axe/application/adventure/hand-turn.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { TurnAimService } from '@axe/application/turn/turn-aim.service';
 import { handOrder$, type HandOrderEvent } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
@@ -112,6 +113,9 @@ describe('TurnHandBandComponent', () => {
     expect(idsOf('turn-hand-target-')).toEqual([markOf('G'), markOf('H')]);
     await press(`turn-hand-target-${markOf('H')}`);
     expect([asked, words('turn-hand-hint')]).toEqual([[], '離れるときに攻撃を受けます。もう一度押すと実行します']);
+    const { targets } = TestBed.inject(TurnAimService).aiming()!;
+    const told = (letter: string) => targets.get(floor.piece(letter).identifier)!.told.join();
+    expect([told('G'), told('H')].map((one) => one.includes('離れるときに攻撃を受けます'))).toEqual([false, true]);
     await press(`turn-hand-target-${markOf('H')}`);
     expect(asked).toMatchObject([{ key: LONGSWORD, targets: [markOf('H')] }]);
   });
@@ -281,6 +285,25 @@ describe('TurnHandBandComponent', () => {
       expect(words('turn-hand-hint')).toContain('もう一度押すと実行します');
       expect(found(`turn-hand-target-${markOf('H')}`)!.className).toContain('bg-ui-accent-solid');
     });
+  });
+
+  it('tells the turn order whom what is taken up may be turned on, and is answered from there', async () => {
+    await begun(['a.G..G', '......', '.....H']);
+    const aims = TestBed.inject(TurnAimService);
+    expect(aims.aiming()).toBeNull();
+    await press(`turn-hand-use-${LONGSWORD}`);
+    const { targets } = aims.aiming()!;
+    const near = targets.get(floor.piece('G').identifier)!;
+    expect(near.short).toMatch(/^\d+%$/);
+    expect(near.told[0]).toContain(`命中${near.short}`);
+    aims.aiming()!.point(floor.piece('G').identifier);
+    expect(hand.pointed().who).toBe(markOf('G'));
+    aims.aiming()!.point(null);
+    expect(hand.pointed()).toEqual(NOWHERE);
+    aims.aiming()!.press(floor.piece('G').identifier);
+    expect(asked).toHaveLength(1);
+    fixture.destroy();
+    expect(aims.aiming()).toBeNull();
   });
 
   it('has the turn end, and has the one whose turn it is see to itself', async () => {

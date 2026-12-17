@@ -8519,7 +8519,7 @@
         "turnOrder": {
           "name": "Turn order",
           "summary": "Lines the pieces up by initiative and shows the whole room whose turn it is.",
-          "way": "Switch the “Inventory” to “Round” with the button on its title bar and it becomes the turn order. Typing &T in chat works it too.",
+          "way": "Switch the “Inventory” to “Round” with the button on its title bar, and start from there. Once it runs, the faces stand over the table in the order they come up; “Turn order bar” under “Widgets” hides them. Typing &T in chat works it too.",
           "keywords": "initiative turn round combat battle order"
         },
         "viewGather": {
@@ -9405,7 +9405,8 @@
         "noSlot": "No slot",
         "afterBlow": "after a blow",
         "afterAction": "after your action",
-        "items": "Items"
+        "items": "Items",
+        "sureShort": "Sure"
       },
       "notItsTurn": "In a fight a piece moves in its own turn",
       "tooFar": "It cannot walk that far in what is left of its turn",
@@ -9512,6 +9513,15 @@
         "readers": "Can be read by: {{names}}",
         "noReader": "Nobody here can read it"
       }
+    },
+    "turnBar": {
+      "label": "Turn order bar",
+      "round": "Round",
+      "hide": "Hide the turn order bar (“Turn order bar” under “Widgets” brings it back)",
+      "down": "Down",
+      "rounds": "{{count}} rounds left",
+      "goTo": "Press to look at the piece",
+      "aimAt": "Press to choose them"
     }
   },
   "app": {
@@ -9541,6 +9551,7 @@
       "clock": "Clock",
       "gameClock": "Time in the story",
       "compass": "Compass",
+      "turnBar": "Turn order bar",
       "connectionQuality": "Connection quality",
       "miniPlayer": "Mini player",
       "visualNovel": "Novel mode",

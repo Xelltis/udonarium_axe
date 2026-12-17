@@ -21,12 +21,13 @@ describe('ScreenPlacesService', () => {
     vi.restoreAllMocks();
   });
 
-  function mark(attribute: string, rect: DOMRect): void {
+  function mark(attribute: string, rect: DOMRect): HTMLElement {
     const made = document.createElement('div');
     made.setAttribute(attribute, '');
     vi.spyOn(made, 'getBoundingClientRect').mockReturnValue(rect);
     document.body.appendChild(made);
     added.push(made);
+    return made;
   }
 
   describe('where a panel opens', () => {
@@ -75,6 +76,16 @@ describe('ScreenPlacesService', () => {
       expect(acrossAt(400)).toBe(440);
       mark(SCREEN_EDGE_ATTRIBUTE, new DOMRect(0, 650, 250, 60));
       expect(acrossAt(600)).toBe(288);
+    });
+
+    it('is the middle for a tool as well, beside another tool and over the panels', () => {
+      const tool = mark(SCREEN_EDGE_ATTRIBUTE, new DOMRect(0, 60, 400, 100));
+      Object.defineProperties(tool, { offsetWidth: { value: 400 }, offsetHeight: { value: 100 } });
+      const across = () => TestBed.inject(ScreenPlacesService).clearAcrossTools(tool, 60);
+      mark(PANEL_FRAME_ATTRIBUTE, new DOMRect(500, 60, 300, 300));
+      expect(across()).toBe(440);
+      mark(SCREEN_EDGE_ATTRIBUTE, new DOMRect(800, 100, 400, 80));
+      expect(across()).toBe(384);
     });
   });
 
