@@ -3,6 +3,7 @@ import {
   isBy,
   isOpenable,
   isPartyAtStairs,
+  isTouched,
   isWonder,
   readRunThings,
   type RunThing,
@@ -17,12 +18,13 @@ describe('run-things', () => {
   const stairs: RunThing = { id: 'stairs', kind: 'stairs', x: 5, y: 1, w: 1, h: 1, done: false };
 
   it('counts the way down among the things of a floor, unless the way in is the only way there is', () => {
-    expect(thingsOfLayout({ entrance: { x: 0, y: 1 }, exit: { x: 5, y: 1 } })).toEqual([stairs]);
-    expect(thingsOfLayout({ entrance: { x: 5, y: 1 }, exit: { x: 5, y: 1 } })).toEqual([]);
+    const floor = { doorLeaves: [], width: 8 };
+    expect(thingsOfLayout({ ...floor, entrance: { x: 0, y: 1 }, exit: { x: 5, y: 1 } })).toEqual([stairs]);
+    expect(thingsOfLayout({ ...floor, entrance: { x: 5, y: 1 }, exit: { x: 5, y: 1 } })).toEqual([]);
   });
 
   it('counts what may be opened among them, with the springs and the shrines, and not what holds something else up', () => {
-    const way = { entrance: { x: 0, y: 1 }, exit: { x: 0, y: 1 } };
+    const way = { entrance: { x: 0, y: 1 }, exit: { x: 0, y: 1 }, doorLeaves: [], width: 8 };
     const piece = (of: Partial<DungeonFurnishing>): DungeonFurnishing => ({
       piece: 'barrel',
       x: 3,
@@ -52,6 +54,25 @@ describe('run-things', () => {
     expect([...things, stairs].map(isOpenable)).toEqual([true, true, false, false, false]);
     expect([...things, stairs].map(isWonder)).toEqual([false, false, true, true, false]);
     expect(readRunThings(JSON.stringify(things))).toEqual(things);
+  });
+
+  it('writes down which doors a lever opens, all of them that are locked, and reads them again', () => {
+    const leaf = { w: 1, h: 2, across: 'x' as const, rooms: [1], mirrored: false };
+    const lever = { piece: 'lever' as const, x: 1, y: 1, w: 1, h: 1, spin: 0 };
+    const things = thingsOfLayout({
+      entrance: { x: 0, y: 0 },
+      exit: { x: 0, y: 0 },
+      furnishings: [lever],
+      doorLeaves: [
+        { ...leaf, x: 3, y: 1, locked: true },
+        { ...leaf, x: 5, y: 1, locked: false },
+      ],
+      width: 8,
+    });
+    expect(things).toEqual([{ id: 'f0', kind: 'lever', x: 1, y: 1, w: 1, h: 1, done: false, opens: [11, 19] }]);
+    expect(things.map((one) => [isTouched(one), isOpenable(one), isWonder(one)])).toEqual([[true, false, false]]);
+    expect(readRunThings(JSON.stringify(things))).toEqual(things);
+    expect(readRunThings(JSON.stringify([{ ...things[0], opens: [-1, 'x', 2.5, 4] }]))[0].opens).toEqual([4]);
   });
 
   it('reads the things written down, and leaves out what it cannot make anything of', () => {

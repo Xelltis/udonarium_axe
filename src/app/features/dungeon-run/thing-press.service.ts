@@ -1,10 +1,11 @@
 import { computed, DestroyRef, inject, Injectable } from '@angular/core';
 import { AtHandService, type SnareAtHand } from '@axe/application/adventure/at-hand.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { DoorService } from '@axe/application/tabletop/door.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
-import { isWonder } from '@axe/domain/adventure/run-things';
+import { isOpenable } from '@axe/domain/adventure/run-things';
 import { MAP_PICK_LAYERS } from '@axe/domain/tabletop/pick/faint-pick';
 import { isOnTable, SLOP_PX, TABLE_LAYER } from '@axe/features/dungeon-run/table-press';
 import { type FloorMarkLayer, floorMarkLayersOf, layFloorMarks } from '@axe/ui/tabletop/floor-marks';
@@ -22,15 +23,16 @@ interface Pressed {
 }
 
 /**
- * Presses on the chests and whatever else of a floor may be opened, on its springs and its shrines, on the traps the party knows of, and on the
- * kegs of powder that foes stand by: one that somebody this seat plays is near enough to is opened, seen to or lit
- * by them, and one farther off says that they have to come nearer. A keg that would catch one of the party too is
- * lit in the band alone, which says whom. Those in reach are framed on the floor, and the pointer is a hand over
- * them.
+ * Presses on the chests and whatever else of a floor may be opened, on its springs, its shrines and its lever, on
+ * the traps the party knows of, and on the kegs of powder that foes stand by: one that somebody this seat plays is
+ * near enough to is opened, seen to or lit by them, and one farther off says that they have to come nearer. A keg
+ * that would catch one of the party too is lit in the band alone, which says whom, and a door the lever holds shut
+ * says that a lever does. Those in reach are framed on the floor, and the pointer is a hand over them.
  */
 @Injectable()
 export class ThingPressService {
   private readonly atHand = inject(AtHandService);
+  private readonly doors = inject(DoorService);
   private readonly pick = inject(TablePickService);
   private readonly snackbar = inject(SnackbarService);
   private readonly tabletop = inject(TabletopService);
@@ -108,9 +110,11 @@ export class ThingPressService {
     const target = this.pick.pressedAt(clientX, clientY)?.target;
     const thing = things.find(({ block }) => block.identifier === target?.id);
     if (thing) {
-      const otherwise = isWonder(thing.thing) ? `open.far.${thing.thing.kind}` : 'open.tooFar';
+      const otherwise = isOpenable(thing.thing) ? 'open.tooFar' : `open.far.${thing.thing.kind}`;
       return this.pressed(thing.by !== null, () => this.atHand.openThing(thing), otherwise);
     }
+    const door = this.atHand.barred().find(({ identifier }) => identifier === target?.id);
+    if (door && this.doors.refusalOf(door) === 'locked') return this.pressed(false, () => {}, 'open.barred');
     const keg = target && kegs.find(({ block }) => block?.identifier === target.id);
     if (keg)
       return this.pressed(keg.friends === '', () => this.atHand.light(keg), 'keg.friendsToo', { names: keg.friends });

@@ -187,6 +187,7 @@ export const FURNISHING_IDS = [
   'skeleton',
   'stoneHeap',
   'powderKeg',
+  'lever',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

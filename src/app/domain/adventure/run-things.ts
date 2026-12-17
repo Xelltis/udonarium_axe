@@ -1,6 +1,7 @@
 import { listOf, parsed, recordOf, whole } from '@axe/domain/adventure/run-text';
 import { type BattleGround, hasLine } from '@axe/domain/rules5e/battle-ground';
 import type { DungeonLayout, FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { lockedCells } from '@axe/domain/tabletop/dungeon/locked-by-lever';
 import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
 import type { Terrain } from '@axe/domain/tabletop/terrain';
 
@@ -20,8 +21,8 @@ export type OpenedKind = (typeof OPENED_KINDS)[number];
 export const WONDER_KINDS = ['holyFountain', 'shrine'] as const satisfies readonly FurnishingId[];
 export type WonderKind = (typeof WONDER_KINDS)[number];
 
-/** The furniture of a floor somebody may put a hand to. */
-export const TOUCHED_KINDS = [...OPENED_KINDS, ...WONDER_KINDS] as const;
+/** The furniture of a floor somebody may put a hand to: what is in the first is opened, and a lever opens a door elsewhere. */
+export const TOUCHED_KINDS = [...OPENED_KINDS, ...WONDER_KINDS, 'lever'] as const satisfies readonly FurnishingId[];
 export type TouchedKind = (typeof TOUCHED_KINDS)[number];
 
 /** What there is on a floor for the party to do something with. */
@@ -43,6 +44,8 @@ export interface RunThing {
   readonly h: number;
   /** Whether what there was to do with it has been done. */
   readonly done: boolean;
+  /** For a lever, the cells of the doors it unlocks and opens. */
+  readonly opens?: readonly number[];
 }
 
 /** How near the stairs, in cells, somebody has to be to go down them with the rest. */
@@ -58,17 +61,25 @@ export function isWonder(thing: RunThing): thing is RunThing & { readonly kind: 
   return (WONDER_KINDS as readonly string[]).includes(thing.kind);
 }
 
+/** Whether something of a floor is there for somebody to put a hand to. */
+export function isTouched(thing: RunThing): thing is RunThing & { readonly kind: TouchedKind } {
+  return (TOUCHED_KINDS as readonly string[]).includes(thing.kind);
+}
+
 /** The things of a floor just laid out. A piece with another stacked on it is left out, as it holds that up. */
 export function thingsOfLayout({
   entrance,
   exit,
   furnishings = [],
-}: Pick<DungeonLayout, 'entrance' | 'exit' | 'furnishings'>): RunThing[] {
+  doorLeaves,
+  width,
+}: Pick<DungeonLayout, 'entrance' | 'exit' | 'furnishings' | 'doorLeaves' | 'width'>): RunThing[] {
   const hasStairs = exit.x !== entrance.x || exit.y !== entrance.y;
   const stairs: RunThing = { id: 'stairs', kind: 'stairs', x: exit.x, y: exit.y, w: 1, h: 1, done: false };
   const touched = furnishings.flatMap(({ piece, stack, x, y, w, h }, at): RunThing[] => {
     const kind = TOUCHED_KINDS.find((one) => one === piece);
-    return kind && !stack?.length ? [{ id: `f${at}`, kind, x, y, w, h, done: false }] : [];
+    const opens = kind === 'lever' ? { opens: lockedCells({ doorLeaves, width }) } : {};
+    return kind && !stack?.length ? [{ id: `f${at}`, kind, x, y, w, h, done: false, ...opens }] : [];
   });
   return [...(hasStairs ? [stairs] : []), ...touched];
 }
@@ -93,8 +104,18 @@ export function readRunThings(raw: unknown): RunThing[] {
     if (!kind || typeof read['id'] !== 'string') return [];
     const cell = (key: string): number => whole(read[key], 0, 9999, 0);
     const span = (key: string): number => whole(read[key], 1, 99, 1);
+    const opens = listOf(read['opens']).filter((at): at is number => Number.isInteger(at) && (at as number) >= 0);
     return [
-      { id: read['id'], kind, x: cell('x'), y: cell('y'), w: span('w'), h: span('h'), done: read['done'] === true },
+      {
+        id: read['id'],
+        kind,
+        x: cell('x'),
+        y: cell('y'),
+        w: span('w'),
+        h: span('h'),
+        done: read['done'] === true,
+        ...(opens.length > 0 ? { opens } : {}),
+      },
     ];
   });
 }

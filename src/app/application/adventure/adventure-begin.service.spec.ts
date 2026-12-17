@@ -7,6 +7,7 @@ import { RulesLibraryService } from '@axe/application/adventure/rules-library.se
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { DUNGEON_GRID_SIZE } from '@axe/application/tabletop/dungeon-build.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -21,7 +22,8 @@ import type { RunCast } from '@axe/domain/adventure/run-board';
 import { DEFAULT_RUN_OPTIONS, readRunBands } from '@axe/domain/adventure/run-records';
 import { foesOf, heroesOf } from '@axe/domain/adventure/run-sides';
 import { readRunSnares } from '@axe/domain/adventure/run-snares';
-import { blockOf, stairsOf } from '@axe/domain/adventure/run-things';
+import { blockOf, readRunThings, stairsOf } from '@axe/domain/adventure/run-things';
+import { groundOfTable } from '@axe/domain/adventure/table-ground';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
@@ -29,10 +31,12 @@ import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { feetBetween, footprintOf, hasLine, hasRoom } from '@axe/domain/rules5e/battle-ground';
+import { feetBetween, footprintOf, hasLine, hasRoom, reachOf } from '@axe/domain/rules5e/battle-ground';
+import { cellCenterOf, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
 import { adventureFloor } from '@axe/testing/adventure-floors';
 import { A_WISH, ADVENTURE_PROVIDERS, foesIn, guestOf, heroesIn } from '@axe/testing/adventure-room';
@@ -129,11 +133,27 @@ describe('AdventureBeginService', () => {
     reset.mockRestore();
   });
 
-  it('leaves no door of the floor locked while there are no keys to find', async () => {
+  it('locks no door of the floor but those its lever opens, and has nobody wait behind them', async () => {
     const run = await begins.begin(A_WISH);
-    const doors = run.table!.children.filter((child): child is Terrain => child instanceof Terrain && child.isDoor);
-    expect(doors.length).toBeGreaterThan(0);
-    expect(doors.filter((door) => door.isDoorLocked)).toEqual([]);
+    const table = run.table!;
+    const doors = table.terrains.filter(({ isDoor }) => isDoor);
+    const lever = readRunThings(run.things).find(({ kind }) => kind === 'lever')!;
+    const grid = cellGridOf(table.width, table.height, DUNGEON_GRID_SIZE, table.gridType);
+    const held = lever.opens!.map((cell) => {
+      const { x, y } = cellCenterOf(grid, cell);
+      return doors.find((door) => terrainCovers(door, DUNGEON_GRID_SIZE, x, y))!;
+    });
+    expect(doors.filter(({ isDoorLocked }) => isDoorLocked)).toEqual(doors.filter((door) => held.includes(door)));
+    expect(held.every(({ isDoorLocked }) => isDoorLocked)).toBe(true);
+    expect(doors.length).toBeGreaterThan(held.length);
+    expect(blockOf(table.terrains, lever, DUNGEON_GRID_SIZE)?.name).toBe('レバー');
+
+    const at = ({ location }: GameCharacter): number => cellIndexAt(grid, location.x + 1, location.y + 1);
+    const [hero] = heroesIn(run);
+    const { feet } = reachOf(groundOfTable(grid, table.terrains), { at: at(hero), span: 1, opens: true }, Infinity);
+    const foes = foesIn(run).flat();
+    expect(foes.length).toBeGreaterThan(0);
+    expect(foes.filter((foe) => feet[at(foe)] === Infinity)).toEqual([]);
   });
 
   it('sets out the same floor from the same seed', async () => {

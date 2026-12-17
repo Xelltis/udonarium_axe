@@ -3953,6 +3953,7 @@
           "skeleton": "해골",
           "stoneHeap": "무너진 돌",
           "powderKeg": "화약통",
+          "lever": "레버",
           "fountain": "분수",
           "marketStallFruit": "노점(과일)",
           "marketStallCloth": "노점(천)",
@@ -6429,6 +6430,7 @@
         "model_prop_skeleton": "해골",
         "model_prop_stoneHeap": "무너진 돌",
         "model_prop_powderKeg": "화약통",
+        "model_prop_lever": "레버",
         "model_prop_ladder": "철 사다리",
         "model_log_wall": "통나무 벽",
         "model_plank_wall": "판자 벽",
@@ -9662,6 +9664,7 @@
         },
         "found": "{{opened}}. 찾은 것: {{what}}",
         "foundNothing": "{{opened}}. 안에는 아무것도 없었습니다",
+        "pulled": "{{name}} 님이 레버를 당겼습니다. 어딘가에서 무거운 문이 열리는 소리가 났습니다",
         "putOn": "{{name}}이(가) {{what}}을(를) 장비했습니다",
         "takeOff": "{{name}}이(가) {{what}}을(를) 해제했습니다",
         "lurking": {
@@ -9844,7 +9847,8 @@
         "disarmed": "함정 해제",
         "botched": "해제 실패",
         "lurking": "매복이다!",
-        "unneeded": "지금은 필요 없음"
+        "unneeded": "지금은 필요 없음",
+        "pulled": "어딘가의 문이 열렸다!"
       },
       "move": {
         "turn": "{{name}}의 차례",
@@ -10012,14 +10016,18 @@
         "storageJars": "항아리 깨기",
         "holyFountain": "샘물 마시기",
         "shrine": "사당에 기도하기",
+        "lever": "레버 당기기",
         "tooFar": "가까이 가면 열 수 있습니다",
+        "barred": "잠겨 있습니다. 이 층 어딘가에 있는 레버로 열립니다",
         "far": {
           "holyFountain": "가까이 가면 마실 수 있습니다",
-          "shrine": "가까이 가면 기도할 수 있습니다"
+          "shrine": "가까이 가면 기도할 수 있습니다",
+          "lever": "가까이 가면 당길 수 있습니다"
         },
         "about": {
           "holyFountain": "근처에 있는 동료 모두의 상처가 낫고 독도 사라집니다",
-          "shrine": "좋은 가호나 나쁜 저주 중 하나를 받습니다"
+          "shrine": "좋은 가호나 나쁜 저주 중 하나를 받습니다",
+          "lever": "이 층 어딘가에서 잠긴 문이 열립니다"
         },
         "once": "효과는 한 번뿐입니다"
       },

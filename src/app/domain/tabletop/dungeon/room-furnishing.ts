@@ -328,6 +328,7 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     whole: true,
   },
   shrine: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 1.9, fill: 0.8, blocksSight: false, whole: true },
+  lever: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 0.84, fill: 0.7, blocksSight: false, whole: true },
   holyFountain: {
     skin: { side: 'wall_ashlar', top: 'stone_tile' },
     height: 0.9,

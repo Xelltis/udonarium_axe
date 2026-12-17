@@ -3953,6 +3953,7 @@
           "skeleton": "骸骨",
           "stoneHeap": "崩れた石",
           "powderKeg": "火薬の樽",
+          "lever": "レバー",
           "fountain": "噴水",
           "marketStallFruit": "露店（果物）",
           "marketStallCloth": "露店（布）",
@@ -6429,6 +6430,7 @@
         "model_prop_skeleton": "骸骨",
         "model_prop_stoneHeap": "崩れた石",
         "model_prop_powderKeg": "火薬の樽",
+        "model_prop_lever": "レバー",
         "model_prop_ladder": "鉄のはしご",
         "model_log_wall": "丸太の壁",
         "model_plank_wall": "板の壁",
@@ -9237,6 +9239,7 @@
         },
         "found": "{{opened}}。見つけた物：{{what}}",
         "foundNothing": "{{opened}}。中には何もありませんでした",
+        "pulled": "{{name}}がレバーを引きました。どこかで重い扉の開く音がしました",
         "putOn": "{{name}}が{{what}}を装備しました",
         "takeOff": "{{name}}が{{what}}を外しました",
         "lurking": {
@@ -9419,7 +9422,8 @@
         "disarmed": "罠を外した",
         "botched": "外しそこねた",
         "lurking": "待ち伏せ！",
-        "unneeded": "今は要らない"
+        "unneeded": "今は要らない",
+        "pulled": "どこかの扉が開いた！"
       },
       "move": {
         "turn": "{{name}}の手番",
@@ -9587,14 +9591,18 @@
         "storageJars": "壺を割る",
         "holyFountain": "泉の水を飲む",
         "shrine": "祠に祈る",
+        "lever": "レバーを引く",
         "tooFar": "近づくと開けられます",
+        "barred": "鍵がかかっています。この階のどこかにあるレバーで開きます",
         "far": {
           "holyFountain": "近づくと水を飲めます",
-          "shrine": "近づくと祈れます"
+          "shrine": "近づくと祈れます",
+          "lever": "近づくと引けます"
         },
         "about": {
           "holyFountain": "近くにいる仲間みんなの傷が癒え、毒も消えます",
-          "shrine": "よい加護か、悪い呪いのどちらかを受けます"
+          "shrine": "よい加護か、悪い呪いのどちらかを受けます",
+          "lever": "この階のどこかで、鍵のかかった扉が開きます"
         },
         "once": "効き目があるのは1度だけです"
       },

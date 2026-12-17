@@ -199,6 +199,16 @@ describe('ExploreBandComponent', () => {
       expect(asked.mock.calls).toEqual([['open', floor.piece('a').sceneKey, 't0']]);
     });
 
+    it('offers a lever to whoever is by it, and tells what it does', async () => {
+      const asked = ask();
+      await about('!a..=');
+      expect(tiles()).toEqual(['レバーを引く']);
+      expect(pictureOf('open-lever')).toBe('./assets/images/deeds/explore/open-lever.webp');
+      expect(told('open-lever')).toEqual(['レバーを引く', 'この階のどこかで、鍵のかかった扉が開きます', 'aが行います']);
+      found('open-lever')!.click();
+      expect(asked.mock.calls).toEqual([['open', floor.piece('a').sceneKey, 't0']]);
+    });
+
     it('has whoever is nearest to it open what several are by', async () => {
       const asked = ask();
       await about('a..', 'b$.');

@@ -18,6 +18,7 @@ import {
 } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import { cellAt, clampCorridorWidth, DungeonCell, DungeonLayout } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { buriedRock, generateHalls } from '@axe/domain/tabletop/dungeon/halls';
+import { lockByLever } from '@axe/domain/tabletop/dungeon/locked-by-lever';
 import { furnishRooms } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { assignRoomRoles, assignRoomSets } from '@axe/domain/tabletop/dungeon/room-roles';
 import { fitBoardTo, generateRoomsAndMazes } from '@axe/domain/tabletop/dungeon/rooms-and-mazes';
@@ -67,6 +68,11 @@ export interface DungeonRequest {
   doubleDoorPercent?: number;
   /** How many traps are set about the place. Left out, none: a dungeon is trapped on request. */
   trapCount?: number;
+  /**
+   * Whether a room off the way is locked, and opened with a lever that stands in another, rather than the last
+   * room with a key. Left out, it is the last room, as nothing on a table works a lever by itself.
+   */
+  lever?: boolean;
 }
 
 /** How wide a passage may be cut, at its narrowest and at its widest. */
@@ -271,6 +277,7 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
   // its seed exactly as it always has - and so that a trap is never set under the furniture.
   const traps = clampTrapCount(request.trapCount);
   if (traps > 0) layout.traps = placeTraps(layout, traps, rng);
+  if (request.lever) lockByLever(layout, rng);
   if (atmosphere.waterways) {
     layout.relief = reliefOfWaterways(layout, atmosphere.waterways, request.gridType ?? GridType.SQUARE);
   }

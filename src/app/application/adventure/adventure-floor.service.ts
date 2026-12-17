@@ -129,8 +129,6 @@ export class AdventureFloorService {
     run.tableIdentifier = table.identifier;
 
     const terrains = table.children.filter((child): child is Terrain => child instanceof Terrain);
-    for (const terrain of terrains) if (terrain.isDoorLocked) terrain.isDoorLocked = false;
-
     const slow = table.children.filter((child): child is TableMoveCost => child instanceof TableMoveCost);
     const grid = cellGridOf(table.width, table.height, DUNGEON_GRID_SIZE, table.gridType);
     const ground = groundOfTable(grid, terrains, slow);
@@ -193,6 +191,7 @@ export function settingsOf({ zone, floor, seed, options }: FloorWish): MapSettin
     atmosphere: adventureZoneOf(zone).atmosphere,
     roomCount: options.rooms,
     trapCount: 0,
+    lever: true,
     seed: seed + floor * 7919,
   };
 }

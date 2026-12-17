@@ -101,16 +101,17 @@ interface RoomForFoes {
  * Four rooms in ten have somebody in them, or fewer where there is no keeping so many apart: a band is neither
  * near another nor in sight of it. The deepest has the one that keeps the floor, the treasure is guarded before
  * any of the rest, and one of those is harder than the others. Nobody stands where the party sees them from where
- * it comes in, unless asleep in a room that is seen all over, nor on a stair, nor in a room they are too big to
- * have come into; and nobody walks a round that would take them into sight of it. The same draws set out the
- * same foes.
+ * it comes in, unless asleep in a room that is seen all over, nor on a stair, nor where the party cannot come to
+ * them, as in a room locked off, nor in a room they are too big to have come into; and nobody walks a round that
+ * would take them into sight of it. The same draws set out the same foes.
  */
 export function planBands(wanted: BandsWanted): PlannedBand[] {
   const { layout, levels, draw } = wanted;
   if (levels.length < 1) return [];
+  const { feet } = reachOf(wanted.ground, { at: wanted.start[0], span: 1, opens: true }, Infinity);
   const rooms = layout.rooms
     .filter((room) => room.role !== DungeonRoomRole.Entrance)
-    .map((room) => roomForFoes(wanted, room))
+    .map((room) => roomForFoes(wanted, room, (cell) => feet[cell] < Infinity))
     .filter(({ cells }) => cells.length >= FEWEST_CELLS);
   const grades = GRADES[wanted.grade];
   const most = Math.max(1, Math.round(layout.rooms.length * MET_SHARE));
@@ -151,10 +152,14 @@ export function planBands(wanted: BandsWanted): PlannedBand[] {
 }
 
 /**
- * The cells of a room somebody may be set out on: clear of the doorways where there are enough of those,
- * and for the one that keeps the floor, in sight of the way in where it has no others.
+ * The cells of a room somebody may be set out on, of those the party comes to: clear of the doorways where there
+ * are enough of those, and for the one that keeps the floor, in sight of the way in where it has no others.
  */
-function roomForFoes({ layout, ground, start }: BandsWanted, room: DungeonRoom): RoomForFoes {
+function roomForFoes(
+  { layout, ground, start }: BandsWanted,
+  room: DungeonRoom,
+  isCome: (cell: number) => boolean
+): RoomForFoes {
   const { grid } = ground;
   const stairs = [layout.entrance, layout.exit].map(({ x, y }) => y * layout.width + x);
   const isSeen = (cell: number): boolean =>
@@ -166,7 +171,7 @@ function roomForFoes({ layout, ground, start }: BandsWanted, room: DungeonRoom):
   const isBesideDoor = (cell: number): boolean =>
     [cell - 1, cell + 1, cell - grid.cols, cell + grid.cols].some((beside) => groundIs(ground, beside, GROUND.door));
   const free = roomCells(layout, room).filter(
-    (cell) => hasRoom(ground, { at: cell, span: 1 }) && !stairs.includes(cell)
+    (cell) => isCome(cell) && hasRoom(ground, { at: cell, span: 1 }) && !stairs.includes(cell)
   );
   const unseen = free.filter((cell) => !isSeen(cell));
   const clear = unseen.filter((cell) => !isBesideDoor(cell));

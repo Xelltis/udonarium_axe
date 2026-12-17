@@ -103,7 +103,13 @@ const THINGS: Readonly<Record<string, TouchedKind>> = {
   '%': 'barrel',
   '~': 'holyFountain',
   '&': 'shrine',
+  '!': 'lever',
 };
+
+/** The cells some rows of text have a letter on. */
+function cellsOf(rows: readonly string[], letter: string): number[] {
+  return [...rows.join('')].flatMap((one, at) => (one === letter ? [at] : []));
+}
 
 /** A little floor of a few rows of text, for a test to say what stands where. */
 export interface LittleFloor {
@@ -118,8 +124,8 @@ export interface LittleFloor {
 
 /**
  * Lays out a floor from rows of text: `#` is a wall, `+` a shut door, `$` a chest and `%` a barrel, both with
- * something in them, `~` a spring, `&` a shrine, `*` a keg of powder, a small letter one of the party, and a capital one a foe, each foe a band of
- * its own, awake. The party are fighters of the first level and the foes of the kind given.
+ * something in them, `~` a spring, `&` a shrine, `*` a keg of powder, `=` a door locked by the lever `!`, a small
+ * letter one of the party, and a capital one a foe, each foe a band of its own, awake. The party are fighters of the first level and the foes of the kind given.
  */
 export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): LittleFloor {
   const table = new GameTable();
@@ -134,19 +140,25 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
   rows.forEach((row, down) =>
     [...row].forEach((letter, across) => {
       const at = { name: 'table', x: across * 50, y: down * 50 };
-      if (letter === '#' || letter === '+') {
+      if ('#+='.includes(letter)) {
         const block = Terrain.create('壁', 1, 1, 2, '', '');
         block.location = at;
         table.appendChild(block);
-        if (letter === '+') {
+        if (letter !== '#') {
           block.setDoor(DoorStyle.SWING, false);
           doors.push(block);
+        }
+        if (letter === '=') {
+          block.isDoorLocked = true;
+          block.name = TestBed.inject(TRANSLATE_FN)('feature.tabletop.dungeonGenerator.piece.doorLocked');
         }
       } else if (letter in THINGS) {
         const block = Terrain.create('物', 1, 1, 1, '', '');
         block.location = at;
         table.appendChild(block);
-        things.push({ id: `t${things.length}`, kind: THINGS[letter], x: across, y: down, w: 1, h: 1, done: false });
+        const kind = THINGS[letter];
+        const opens = kind === 'lever' ? { opens: cellsOf(rows, '=') } : {};
+        things.push({ id: `t${things.length}`, kind, x: across, y: down, w: 1, h: 1, done: false, ...opens });
       } else if (letter === '*') {
         const block = Terrain.create('樽', 1, 1, 0.89, '', '');
         block.location = at;

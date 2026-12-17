@@ -3953,6 +3953,7 @@
           "skeleton": "Skeleton",
           "stoneHeap": "Fallen stones",
           "powderKeg": "Powder keg",
+          "lever": "Lever",
           "fountain": "Fountain",
           "marketStallFruit": "Market stall (fruit)",
           "marketStallCloth": "Market stall (cloth)",
@@ -6429,6 +6430,7 @@
         "model_prop_skeleton": "Skeleton",
         "model_prop_stoneHeap": "Fallen stones",
         "model_prop_powderKeg": "Powder keg",
+        "model_prop_lever": "Lever",
         "model_prop_ladder": "Iron ladder",
         "model_log_wall": "Log wall",
         "model_plank_wall": "Plank wall",
@@ -9237,6 +9239,7 @@
         },
         "found": "{{opened}}. Found: {{what}}",
         "foundNothing": "{{opened}}. There is nothing inside",
+        "pulled": "{{name}} pulled the lever. A heavy door opened somewhere",
         "putOn": "{{name}} now uses the {{what}}",
         "takeOff": "{{name}} puts the {{what}} away",
         "lurking": {
@@ -9419,7 +9422,8 @@
         "disarmed": "Trap disarmed",
         "botched": "Disarming failed",
         "lurking": "Ambush!",
-        "unneeded": "Not needed now"
+        "unneeded": "Not needed now",
+        "pulled": "A door opened!"
       },
       "move": {
         "turn": "{{name}}’s turn",
@@ -9587,14 +9591,18 @@
         "storageJars": "Break the jars",
         "holyFountain": "Drink from the spring",
         "shrine": "Pray at the shrine",
+        "lever": "Pull the lever",
         "tooFar": "Get closer to open it",
+        "barred": "It is locked. A lever somewhere on this floor opens it",
         "far": {
           "holyFountain": "Get closer to drink from it",
-          "shrine": "Get closer to pray at it"
+          "shrine": "Get closer to pray at it",
+          "lever": "Get closer to pull it"
         },
         "about": {
           "holyFountain": "Heals every ally nearby and cures poison",
-          "shrine": "Grants a blessing or lays a curse"
+          "shrine": "Grants a blessing or lays a curse",
+          "lever": "Opens a locked door somewhere on this floor"
         },
         "once": "It works only once"
       },

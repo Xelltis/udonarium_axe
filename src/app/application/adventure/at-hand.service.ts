@@ -14,7 +14,7 @@ import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { boundsOfSnare } from '@axe/domain/adventure/run-snares';
-import { blockOf } from '@axe/domain/adventure/run-things';
+import { blockOf, readRunThings } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { initialOf } from '@axe/domain/character/piece-gauge';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -52,7 +52,7 @@ export interface FirstStrike {
   readonly does: string;
 }
 
-/** Something that may be opened, drunk of or prayed at, and who of those this seat plays is near enough to, or null where nobody is. */
+/** Something that may be opened, drunk of, prayed at or pulled, and who of those this seat plays is near enough to, or null where nobody is. */
 export interface ThingAtHand extends Untouched {
   readonly by: string | null;
   /** The name they go by here, or nothing where nobody is. */
@@ -282,6 +282,17 @@ export class AtHandService {
     { equal: isSameKegs }
   );
 
+  /** The doors a lever of the floor nobody has pulled yet is there to open. */
+  readonly barred = computed<readonly Terrain[]>(
+    () => {
+      const board = this.open();
+      if (!board) return [];
+      const cells = readRunThings(board.run.things).flatMap(({ done, opens = [] }) => (done ? [] : opens));
+      return [...new Set(cells.flatMap((cell) => this.boards.doorAt(board, cell) ?? []))];
+    },
+    { equal: (a, b) => a.length === b.length && a.every((door, at) => door === b[at]) }
+  );
+
   /** What somebody this seat plays could put a hand to from where they stand now, the nearest to whoever would first. */
   readonly inReach = computed(() =>
     this.things()
@@ -306,7 +317,7 @@ export class AtHandService {
     this.adventure.ask('strikeFirst', id);
   }
 
-  /** Asks for something to be opened, drunk of or prayed at by whoever is near enough, and answers whether anybody is. */
+  /** Asks for something to be opened, drunk of, prayed at or pulled by whoever is near enough, and answers whether anybody is. */
   openThing({ thing, by }: ThingAtHand): boolean {
     if (by === null) return false;
     this.adventure.ask('open', by, thing.id);

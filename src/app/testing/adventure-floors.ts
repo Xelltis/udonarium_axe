@@ -14,12 +14,12 @@ export interface AdventureFloor {
 
 /** Lays a floor out from a seed, with nothing put on a table. */
 export function adventureFloor(seed: number, atmosphere: DungeonAtmosphereId = 'cathedral', rooms = 8): AdventureFloor {
-  const { layout, blocks } = planDungeon({ atmosphere, roomCount: rooms, seed });
+  const { layout, blocks } = planDungeon({ atmosphere, roomCount: rooms, seed, lever: true });
   const ground = openGround(layout.width, layout.height);
   for (const block of blocks.blocks) {
     if (block.floorOnly || (block.kind !== 'wall' && block.kind !== 'prop' && block.kind !== 'door')) continue;
     const opaque = block.blocksSight ? GROUND.opaque : 0;
-    const kind = block.kind === 'door' ? GROUND.door | opaque : GROUND.solid | opaque;
+    const kind = block.kind === 'door' && !block.locked ? GROUND.door | opaque : GROUND.solid | opaque;
     for (let row = block.rect.y; row < block.rect.y + block.rect.h; row++) {
       for (let col = block.rect.x; col < block.rect.x + block.rect.w; col++) {
         ground.cells[row * layout.width + col] |= kind;

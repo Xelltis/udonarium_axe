@@ -35,6 +35,7 @@ export const OPENED_FURNISHINGS = [
   'bookshelf',
   'crate',
   'holyFountain',
+  'lever',
   'powderKeg',
   'sarcophagus',
   'shrine',
@@ -56,7 +57,7 @@ export const AGED_MODELS: Readonly<Partial<Record<FurnishingId, DungeonModelId>>
   AGED_FURNISHINGS.map((piece) => [piece, agedModelId(piece)])
 );
 
-/** How a piece of furniture stands once it has been opened or broken open, drunk dry or prayed at. */
+/** How a piece of furniture stands once it has been opened or broken open, drunk dry, prayed at or thrown over. */
 export interface OpenedLook {
   readonly model: DungeonModelId;
   /** How tall it stands then, in cells. */
@@ -71,6 +72,7 @@ export const OPENED_LOOKS: Readonly<Partial<Record<FurnishingId, OpenedLook>>> =
   bookshelf: { model: 'aged_bookshelf_open', height: 1.8, isWreck: false },
   crate: { model: 'aged_crate_open', height: 0.25, isWreck: true },
   holyFountain: { model: 'aged_holyFountain_open', height: 0.9, isWreck: false },
+  lever: { model: 'aged_lever_open', height: 0.84, isWreck: false },
   powderKeg: { model: 'aged_powderKeg_open', height: 0.29, isWreck: true },
   sarcophagus: { model: 'aged_sarcophagus_open', height: 0.75, isWreck: false },
   shrine: { model: 'aged_shrine_open', height: 1.9, isWreck: false },

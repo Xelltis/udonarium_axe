@@ -43,6 +43,8 @@ export interface MapSettings {
   readonly models: boolean;
   readonly roomCount: number;
   readonly trapCount: number;
+  /** Whether a room of a dungeon is locked by a lever, which only an adventure has anybody to pull. */
+  readonly lever?: boolean;
   readonly seed: number;
   readonly gridType: GridType;
   readonly placeDoors: boolean;
@@ -151,6 +153,7 @@ export type DungeonShapeSettings = Pick<
   | 'door'
   | 'doubleDoors'
   | 'trapCount'
+  | 'lever'
   | 'gridType'
   | 'placeDoors'
   | 'placeStairs'
@@ -171,6 +174,7 @@ export function dungeonPlanOf(settings: DungeonShapeSettings): DungeonPlan {
       doorWidth: mapDoorWidthOf(settings),
       doubleDoorPercent: mapDoubleDoorsOf(settings),
       trapCount: settings.trapCount,
+      lever: settings.lever,
       gridType: settings.gridType,
     },
     {

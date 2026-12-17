@@ -57,16 +57,20 @@ describe('the bands of a floor', () => {
     }
   });
 
-  it('keeps the bands of a floor out of hearing and out of sight of one another, the treasure guarded where it can be', () => {
+  it('keeps the bands of a floor out of hearing and out of sight of one another, the treasure guarded or locked off', () => {
     let met = 0;
     let rooms = 0;
-    let guarded = 0;
+    let kept = 0;
     for (const seed of SEEDS) {
       const { wanted, bands } = floorOf(seed, {}, 16);
-      const { ground, layout } = wanted;
+      const { ground, layout, start } = wanted;
       met += bands.length;
       rooms += layout.rooms.length;
-      if (bands.some((band) => layout.rooms[band.room].role === DungeonRoomRole.Treasure)) guarded++;
+      const treasure = layout.rooms.find(({ role }) => role === DungeonRoomRole.Treasure);
+      const party = reachOf(ground, { at: start[0], span: 1, opens: true }, Infinity);
+      const isLocked = treasure && roomCells(layout, treasure).every((cell) => party.feet[cell] === Infinity);
+      if (isLocked || bands.some(({ room }) => room === treasure?.index)) kept++;
+      expect(bands.flatMap(({ foes }) => foes).filter(({ at }) => party.feet[at] === Infinity)).toEqual([]);
       for (const band of bands) {
         const others = bands.filter((other) => other !== band).flatMap((other) => other.foes);
         for (const foe of band.foes) {
@@ -83,7 +87,7 @@ describe('the bands of a floor', () => {
       }
     }
     expect(met / rooms).toBeGreaterThan(0.33);
-    expect(guarded).toBeGreaterThan(SEEDS.length / 2);
+    expect(kept).toBeGreaterThan(SEEDS.length / 2);
   });
 
   it('stands each on free floor of its own room, two never on one cell, off the doors and the stairs', () => {

@@ -107,6 +107,31 @@ describe('ThingPressService', () => {
     expect(show.mock.calls).toEqual([['近づくと祈れます'], ['近づくと水を飲めます']]);
   });
 
+  it('pulls a lever at a press on it, and says of a door it holds shut that a lever opens it', async () => {
+    await about('!a..=.+..!');
+    press(0, 0);
+    expect([ask.mock.calls, show.mock.calls]).toEqual([[['open', floor.piece('a').sceneKey, 't0']], []]);
+    press(9, 0);
+    press(4, 0);
+    const barred = '鍵がかかっています。この階のどこかにあるレバーで開きます';
+    expect(show.mock.calls).toEqual([['近づくと引けます'], [barred]]);
+    expect(leftToTable).toEqual([]);
+
+    press(6, 0);
+    expect([show.mock.calls.length, leftToTable.length]).toEqual([2, 1]);
+    floor.run.things = floor.run.things.replaceAll('"done":false', '"done":true');
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    press(4, 0);
+    expect([show.mock.calls.length, leftToTable.length]).toEqual([2, 2]);
+  });
+
+  it('leaves a door its lever holds shut to the table once the master unlocks it by hand', async () => {
+    await about('!a..=.');
+    floor.doors[0].isDoorLocked = false;
+    press(4, 0);
+    expect([show.mock.calls.length, leftToTable.length]).toEqual([0, 1]);
+  });
+
   it('sees to a trap at a press on its mark by whoever is by it, or says to come nearer', async () => {
     await about('a.....', '......');
     const trap = (id: string, cells: number[], over = {}) => ({
