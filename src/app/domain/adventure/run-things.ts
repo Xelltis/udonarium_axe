@@ -9,6 +9,7 @@ import type { Terrain } from '@axe/domain/tabletop/terrain';
 export const OPENED_KINDS = [
   'treasureChest',
   'sarcophagus',
+  'coffin',
   'bookshelf',
   'wardrobe',
   'barrel',

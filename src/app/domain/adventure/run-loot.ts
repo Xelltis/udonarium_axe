@@ -26,6 +26,7 @@ interface Holding {
 const HOLDINGS: Readonly<Record<OpenedKind, Holding>> = {
   treasureChest: { gold: [1, '4d6', 5], potion: 0.8, gear: 0.2, scroll: 0.15 },
   sarcophagus: { gold: [0.7, '2d6', 5], potion: 0.1, gear: 0.08, scroll: 0.05 },
+  coffin: { gold: [0.5, '2d6', 2], potion: 0.1, gear: 0.04, scroll: 0.03 },
   bookshelf: { gold: [0, '1', 1], potion: 0, gear: 0, scroll: 0.3 },
   wardrobe: { gold: [0.4, '2d6', 1], potion: 0.2, gear: 0.05, scroll: 0 },
   barrel: { gold: [0.35, '2d4', 1], potion: 0.12, gear: 0, scroll: 0 },

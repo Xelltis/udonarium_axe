@@ -160,6 +160,8 @@
       "bar_terrazzo": "黒いテラゾー床",
       "flagstone_worn": "古びた石畳",
       "flagstone_inlaid": "模様を敷いた石床",
+      "burial_cobbles": "墓地の石敷き",
+      "grave_slabs": "墓碑を敷いた床",
       "wall_facade_concrete": "コンクリートのビル外壁",
       "wall_sf_glass": "光の帯が走る黒ガラス",
       "wall_sf_panel": "光る継ぎ目の白パネル",
@@ -3786,7 +3788,8 @@
           "containerWarehouse": "コンテナ倉庫",
           "sewer": "下水道",
           "wizardTower": "魔術師の塔",
-          "cathedral": "大聖堂"
+          "cathedral": "大聖堂",
+          "ossuary": "納骨堂"
         },
         "role": {
           "entrance": "入口の間",
@@ -3857,6 +3860,20 @@
             "shrine": "祠の間",
             "vestry": "聖具室",
             "store": "貯蔵庫"
+          },
+          "ossuary": {
+            "entrance": "下り口の間",
+            "hall": "列柱の墓室",
+            "treasure": "副葬の間",
+            "boss": "墓守の玄室",
+            "deadEnd": "塞がれた墓",
+            "chamber": "墓室",
+            "burial": "棺の間",
+            "charnel": "骨積みの間",
+            "spring": "清めの泉",
+            "shrine": "祠の間",
+            "offerings": "供物置き場",
+            "tomb": "墓所"
           }
         },
         "piece": {
@@ -3994,7 +4011,8 @@
           "stump": "折れた柱",
           "window": "壁（窓）",
           "grate": "鉄格子",
-          "ruin": "崩れた壁"
+          "ruin": "崩れた壁",
+          "coffin": "木の棺"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -6431,6 +6449,7 @@
         "model_prop_stoneHeap": "崩れた石",
         "model_prop_powderKeg": "火薬の樽",
         "model_prop_lever": "レバー",
+        "model_prop_coffin": "木の棺",
         "model_prop_ladder": "鉄のはしご",
         "model_log_wall": "丸太の壁",
         "model_plank_wall": "板の壁",
@@ -9195,7 +9214,8 @@
       },
       "floorName": "{{zone}} 地下{{floor}}階",
       "zone": {
-        "cathedral": "大聖堂"
+        "cathedral": "大聖堂",
+        "catacombs": "地下墓地"
       },
       "side": {
         "heroes": "冒険者",
@@ -9231,6 +9251,7 @@
         "opened": {
           "treasureChest": "{{name}}が宝箱を開けました",
           "sarcophagus": "{{name}}が石棺の蓋をずらしました",
+          "coffin": "{{name}}が棺の蓋をはね上げました",
           "bookshelf": "{{name}}が本棚を調べました",
           "wardrobe": "{{name}}が衣装棚を開けました",
           "barrel": "{{name}}が樽を壊しました",
@@ -9244,7 +9265,8 @@
         "takeOff": "{{name}}が{{what}}を外しました",
         "lurking": {
           "treasureChest": "宝箱の正体は{{who}}でした",
-          "sarcophagus": "石棺から{{who}}が起き上がりました"
+          "sarcophagus": "石棺から{{who}}が起き上がりました",
+          "coffin": "棺から{{who}}が起き上がりました"
         },
         "felled": "戦わずに敵の一団を倒しました"
       },
@@ -9584,6 +9606,7 @@
       "open": {
         "treasureChest": "宝箱を開ける",
         "sarcophagus": "石棺を開ける",
+        "coffin": "棺を開ける",
         "bookshelf": "本棚を調べる",
         "wardrobe": "衣装棚を開ける",
         "barrel": "樽を壊す",

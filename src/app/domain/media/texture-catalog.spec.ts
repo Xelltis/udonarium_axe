@@ -62,7 +62,12 @@ describe('the texture catalog', () => {
   });
 
   it('lays a tile over two cells, and one drawn wide over the cells it was drawn over', () => {
-    expect(TEXTURE_IDS.filter((id) => tileCellsOf(id) !== 2)).toEqual(['flagstone_worn', 'flagstone_inlaid']);
+    expect(TEXTURE_IDS.filter((id) => tileCellsOf(id) !== 2)).toEqual([
+      'flagstone_worn',
+      'flagstone_inlaid',
+      'burial_cobbles',
+      'grave_slabs',
+    ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);
   });

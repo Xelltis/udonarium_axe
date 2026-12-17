@@ -15,10 +15,11 @@ describe('the bundled models of the stone of a dungeon', () => {
     for (const piece of Object.keys(AGED_MODELS)) expect(Object.keys(FURNISHING_MODELS)).toContain(piece);
   });
 
-  it('leaves nothing that is opened taller than it stood, but for a lid thrown up, and a wreck low enough to walk over', () => {
+  it('leaves nothing that is opened tall enough to bar what it stood under, nor taller than it stood but for a lid, and a wreck low enough to walk over', () => {
     for (const [piece, look] of Object.entries(OPENED_LOOKS)) {
       const { height = 1 } = FURNISHING_SHAPES[piece as FurnishingId];
-      expect(look.height, piece).toBeLessThanOrEqual(height + 0.1);
+      if (height < 1) expect(look.height, piece).toBeLessThan(1);
+      else expect(look.height, piece).toBeLessThanOrEqual(height + 0.1);
       if (look.isWreck) expect(look.height, piece).toBeLessThan(0.35);
     }
   });
@@ -34,6 +35,7 @@ describe('the bundled models of the stone of a dungeon', () => {
       'powderKeg',
       'fallenPillar',
       'magicCircle',
+      'coffin',
     ];
     for (const { aged, furnishings } of Object.values(DUNGEON_ATMOSPHERES)) {
       if (!aged) continue;

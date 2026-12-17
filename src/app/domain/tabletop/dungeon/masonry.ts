@@ -11,6 +11,13 @@ import {
   type DungeonStone,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 
+/**
+ * The ways the rooms of a floor of masonry are laid: halls opening straight into one another, or vaults with
+ * passages between them.
+ */
+export const MASONRY_PLANS = ['halls', 'vaults'] as const;
+export type MasonryPlan = (typeof MASONRY_PLANS)[number];
+
 /** What a floor of masonry is asked for: the board, how many rooms, and the seed it is to be written down with. */
 export interface MasonryRequest {
   /** The most board there is to dig, of which no more is kept than the place takes up. */
@@ -200,6 +207,21 @@ export abstract class Masonry {
         return seen.slice(0, this.rng() < SECOND_STUMP_CHANCE ? 2 : 1);
       })
     );
+  }
+
+  /**
+   * Leaves off the arches and the doors that no longer have stone to stand against at both their ends, as
+   * where a passage was dug past one of them. The way itself stays open.
+   */
+  protected settleOpenings(): void {
+    const isStone = ({ x, y }: DungeonPoint): boolean => this.cells[this.at(x, y)] === DungeonCell.Rock;
+    const stands = (opening: Opening): boolean =>
+      isStone(shifted(opening, opening.along, -1)) &&
+      isStone(shifted(opening, opening.along, Math.max(opening.w, opening.h)));
+    for (const opening of this.openings.filter((one) => !stands(one))) {
+      this.openings.splice(this.openings.indexOf(opening), 1);
+      for (const { x, y } of cellsIn(opening)) this.cells[this.at(x, y)] = DungeonCell.Corridor;
+    }
   }
 
   /** Which room each cell is the floor of, or -1. */
@@ -393,14 +415,57 @@ export abstract class Masonry {
 }
 
 /**
- * A floor with the rock past its outer walls cut away. It is cut to the even lines its walls stand on,
- * so on a board of hexes no cell of it lies differently for it.
+ * A floor of rooms with passages between them, each passage one from a room to another or to a place where
+ * passages cross, which is no room. A passage is ground of its own beside a wall, as a room is, so that the
+ * walls between the two may fall in or be opened too.
+ */
+export abstract class TunnelledMasonry extends Masonry {
+  protected readonly passages: (readonly [DungeonRect, DungeonRect])[] = [];
+
+  protected override groundAt(map: Int16Array, x: number, y: number): number {
+    const inside = x >= 0 && y >= 0 && x < this.width && y < this.height;
+    if (inside && this.cells[this.at(x, y)] === DungeonCell.Corridor) return this.rooms.length;
+    return super.groundAt(map, x, y);
+  }
+
+  /** The rooms a passage leads from one to the other of, by way of any crossings between. */
+  protected override joins(): [number, number][] {
+    const beside = (place: DungeonRect): DungeonRect[] =>
+      this.passages.flatMap(([one, two]) => (one === place ? [two] : two === place ? [one] : []));
+    return this.rooms.flatMap((room, index) => {
+      const seen = new Set([room]);
+      const queue = beside(room);
+      const found: [number, number][] = [];
+      for (const place of queue) {
+        if (seen.has(place)) continue;
+        seen.add(place);
+        const next = this.rooms.indexOf(place);
+        if (next < 0) queue.push(...beside(place));
+        else if (next > index) found.push([index, next]);
+      }
+      return found;
+    });
+  }
+}
+
+/**
+ * A floor with the rock past its outer walls cut away, a wall left about all that is dug. It is cut to even
+ * lines, so on a board of hexes no cell of it lies differently for it.
  */
 export function trimmed(layout: DungeonLayout): DungeonLayout {
-  const left = Math.min(...layout.rooms.map((room) => room.x)) - 1;
-  const top = Math.min(...layout.rooms.map((room) => room.y)) - 1;
-  const width = Math.max(...layout.rooms.map((room) => room.x + room.w)) + 1 - left;
-  const height = Math.max(...layout.rooms.map((room) => room.y + room.h)) + 1 - top;
+  const dug = { left: layout.width, top: layout.height, right: 0, bottom: 0 };
+  layout.cells.forEach((cell, at) => {
+    if (cell === DungeonCell.Rock) return;
+    const [x, y] = [at % layout.width, Math.floor(at / layout.width)];
+    dug.left = Math.min(dug.left, x);
+    dug.top = Math.min(dug.top, y);
+    dug.right = Math.max(dug.right, x);
+    dug.bottom = Math.max(dug.bottom, y);
+  });
+  const left = Math.max(0, dug.left - 1) & ~1;
+  const top = Math.max(0, dug.top - 1) & ~1;
+  const width = Math.min(layout.width, dug.right + 2) - left;
+  const height = Math.min(layout.height, dug.bottom + 2) - top;
   const cells = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
     const from = (y + top) * layout.width + left;

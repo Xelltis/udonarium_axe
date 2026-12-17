@@ -24,6 +24,7 @@ import {
   DungeonCell,
   reachableCells,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { MASONRY_PLANS } from '@axe/domain/tabletop/dungeon/masonry';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { MAP_MAX_TERRAINS, syncObjectCount } from '@axe/domain/tabletop/map-blocks';
 
@@ -402,7 +403,7 @@ describe('the atmosphere table', () => {
     }
   });
 
-  it('carries the shape its algorithm needs, and a place of halls none', () => {
+  it('carries the shape its algorithm needs, and a place of masonry none', () => {
     for (const id of DUNGEON_ATMOSPHERE_IDS) {
       const atmosphere = DUNGEON_ATMOSPHERES[id];
       expect(atmosphere.cave !== undefined).toBe(atmosphere.algorithm === 'cave');
@@ -410,9 +411,9 @@ describe('the atmosphere table', () => {
     }
   });
 
-  it('has passages and pairs of doors to set everywhere but in a place of halls', () => {
+  it('has passages and pairs of doors to set everywhere but in a place of masonry', () => {
     for (const id of DUNGEON_ATMOSPHERE_IDS) {
-      const separate = DUNGEON_ATMOSPHERES[id].algorithm !== 'halls';
+      const separate = !(MASONRY_PLANS as readonly string[]).includes(DUNGEON_ATMOSPHERES[id].algorithm);
       expect(cutsCorridors(DUNGEON_ATMOSPHERES[id])).toBe(separate);
       expect(hangsDoorPairs(DUNGEON_ATMOSPHERES[id])).toBe(separate);
     }

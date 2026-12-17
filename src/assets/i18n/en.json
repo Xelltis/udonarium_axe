@@ -160,6 +160,8 @@
       "bar_terrazzo": "Black terrazzo",
       "flagstone_worn": "Worn flagstones",
       "flagstone_inlaid": "Inlaid flagstones",
+      "burial_cobbles": "Burial cobbles",
+      "grave_slabs": "Grave slabs",
       "wall_facade_concrete": "Concrete office facade",
       "wall_sf_glass": "Light-banded black glass",
       "wall_sf_panel": "Glowing white panels",
@@ -3786,7 +3788,8 @@
           "containerWarehouse": "Container warehouse",
           "sewer": "Sewer",
           "wizardTower": "Wizard's tower",
-          "cathedral": "Cathedral"
+          "cathedral": "Cathedral",
+          "ossuary": "Ossuary"
         },
         "role": {
           "entrance": "Entrance hall",
@@ -3857,6 +3860,20 @@
             "shrine": "Shrine room",
             "vestry": "Vestry",
             "store": "Store"
+          },
+          "ossuary": {
+            "entrance": "Stairhead",
+            "hall": "Pillared vault",
+            "treasure": "Grave-goods vault",
+            "boss": "Warden's crypt",
+            "deadEnd": "Walled-up tomb",
+            "chamber": "Vault",
+            "burial": "Coffin room",
+            "charnel": "Charnel room",
+            "spring": "Spring of cleansing",
+            "shrine": "Shrine room",
+            "offerings": "Store of offerings",
+            "tomb": "Tomb"
           }
         },
         "piece": {
@@ -3994,7 +4011,8 @@
           "stump": "Broken pier",
           "window": "Wall with a window",
           "grate": "Iron grate",
-          "ruin": "Broken wall"
+          "ruin": "Broken wall",
+          "coffin": "Wooden coffin"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -6431,6 +6449,7 @@
         "model_prop_stoneHeap": "Fallen stones",
         "model_prop_powderKeg": "Powder keg",
         "model_prop_lever": "Lever",
+        "model_prop_coffin": "Wooden coffin",
         "model_prop_ladder": "Iron ladder",
         "model_log_wall": "Log wall",
         "model_plank_wall": "Plank wall",
@@ -9195,7 +9214,8 @@
       },
       "floorName": "{{zone}}, Floor {{floor}}",
       "zone": {
-        "cathedral": "The Cathedral"
+        "cathedral": "The Cathedral",
+        "catacombs": "The Catacombs"
       },
       "side": {
         "heroes": "Adventurers",
@@ -9231,6 +9251,7 @@
         "opened": {
           "treasureChest": "{{name}} opens a chest",
           "sarcophagus": "{{name}} slides the lid off a sarcophagus",
+          "coffin": "{{name}} throws back the lid of a coffin",
           "bookshelf": "{{name}} searches a bookshelf",
           "wardrobe": "{{name}} opens a wardrobe",
           "barrel": "{{name}} breaks a barrel",
@@ -9244,7 +9265,8 @@
         "takeOff": "{{name}} puts the {{what}} away",
         "lurking": {
           "treasureChest": "The chest turns out to be a {{who}}",
-          "sarcophagus": "Out of the sarcophagus: {{who}}"
+          "sarcophagus": "Out of the sarcophagus: {{who}}",
+          "coffin": "Out of the coffin: {{who}}"
         },
         "felled": "A whole band of foes is down without a fight"
       },
@@ -9584,6 +9606,7 @@
       "open": {
         "treasureChest": "Open the chest",
         "sarcophagus": "Open the sarcophagus",
+        "coffin": "Open the coffin",
         "bookshelf": "Search the bookshelf",
         "wardrobe": "Open the wardrobe",
         "barrel": "Break the barrel",

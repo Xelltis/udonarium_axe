@@ -1,7 +1,7 @@
 import type { FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 
 /** The bundled 3D models the walls, the arches and the doors of a place are drawn out of. */
-export const DUNGEON_KIT_IDS = ['wall_cathedral'] as const;
+export const DUNGEON_KIT_IDS = ['wall_cathedral', 'wall_ossuary'] as const;
 
 export type DungeonKitId = (typeof DUNGEON_KIT_IDS)[number];
 
@@ -33,6 +33,7 @@ export type DungeonStairId = (typeof DUNGEON_STAIR_IDS)[number];
 export const OPENED_FURNISHINGS = [
   'barrel',
   'bookshelf',
+  'coffin',
   'crate',
   'holyFountain',
   'lever',
@@ -70,6 +71,7 @@ export interface OpenedLook {
 export const OPENED_LOOKS: Readonly<Partial<Record<FurnishingId, OpenedLook>>> = {
   barrel: { model: 'aged_barrel_open', height: 0.29, isWreck: true },
   bookshelf: { model: 'aged_bookshelf_open', height: 1.8, isWreck: false },
+  coffin: { model: 'aged_coffin_open', height: 0.62, isWreck: false },
   crate: { model: 'aged_crate_open', height: 0.25, isWreck: true },
   holyFountain: { model: 'aged_holyFountain_open', height: 0.9, isWreck: false },
   lever: { model: 'aged_lever_open', height: 0.84, isWreck: false },

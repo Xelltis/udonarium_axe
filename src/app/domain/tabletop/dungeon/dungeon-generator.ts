@@ -17,16 +17,17 @@ import {
   MAX_MERGE_SPAN,
 } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import { cellAt, clampCorridorWidth, DungeonCell, DungeonLayout } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import { generateHalls } from '@axe/domain/tabletop/dungeon/halls';
+import { generateHalls, hallBoardFor } from '@axe/domain/tabletop/dungeon/halls';
 import { lockByLever } from '@axe/domain/tabletop/dungeon/locked-by-lever';
-import { buriedRock } from '@axe/domain/tabletop/dungeon/masonry';
+import { buriedRock, MASONRY_PLANS, type MasonryPlan, type MasonryRequest } from '@axe/domain/tabletop/dungeon/masonry';
 import { furnishRooms } from '@axe/domain/tabletop/dungeon/room-furnishing';
-import { assignRoomRoles, assignRoomSets } from '@axe/domain/tabletop/dungeon/room-roles';
+import { assignRoomRoles, assignRoomSets, waysByDoor, waysByPassage } from '@axe/domain/tabletop/dungeon/room-roles';
 import { fitBoardTo, generateRoomsAndMazes } from '@axe/domain/tabletop/dungeon/rooms-and-mazes';
 import { cutWaterways, reliefOfWaterways } from '@axe/domain/tabletop/dungeon/sewer-channels';
 import { standStairsByWalls } from '@axe/domain/tabletop/dungeon/stairs-by-walls';
 import { clampTrapCount, placeTraps } from '@axe/domain/tabletop/dungeon/trap-placing';
 import { openTunnelMouth } from '@axe/domain/tabletop/dungeon/tunnel-mouth';
+import { generateVaults, vaultBoardFor } from '@axe/domain/tabletop/dungeon/vaults';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { MapBlocks } from '@axe/domain/tabletop/map-blocks';
@@ -93,31 +94,45 @@ export function clampRoomCount(roomCount: number): number {
   return clamp(Math.round(roomCount), MIN_ROOM_COUNT, MAX_ROOM_COUNT);
 }
 
-/** The board a place of halls is dug on, for the fewest rooms it is asked for and for each one more. */
-const HALLS_BOARD = { width: 21, height: 15, widerBy: 1.4, tallerBy: 1.1 };
+/** How each plan of masonry is dug, and the board it is dug on. */
+const MASONRIES: Readonly<
+  Record<
+    MasonryPlan,
+    { dig: (request: MasonryRequest, rng: () => number) => DungeonLayout; board: (rooms: number) => DungeonBoardSize }
+  >
+> = {
+  halls: { dig: generateHalls, board: hallBoardFor },
+  vaults: { dig: generateVaults, board: vaultBoardFor },
+};
 
-/** What an atmosphere digs with: the shape of its cave, the plan of its rooms, or halls, which need no plan. */
+/** What an atmosphere digs with: the shape of its cave, the plan of its rooms, or a plan of masonry, which needs no more. */
 type Digging =
-  | { cave: CaveShape; rooms?: undefined; halls?: undefined }
-  | { cave?: undefined; rooms: RoomPlan; halls?: undefined }
-  | { cave?: undefined; rooms?: undefined; halls: true };
+  | { cave: CaveShape; rooms?: undefined; masonry?: undefined }
+  | { cave?: undefined; rooms: RoomPlan; masonry?: undefined }
+  | { cave?: undefined; rooms?: undefined; masonry: MasonryPlan };
+
+/** The plan of masonry an atmosphere is dug to, or null for one dug another way. */
+function masonryOf({ algorithm }: DungeonAtmosphere): MasonryPlan | null {
+  return MASONRY_PLANS.find((plan) => plan === algorithm) ?? null;
+}
 
 /** What the atmosphere digs with. Every atmosphere in the catalogue has what its algorithm asks for. */
 function diggingOf(atmosphere: DungeonAtmosphere): Digging {
-  if (atmosphere.algorithm === 'halls') return { halls: true };
+  const masonry = masonryOf(atmosphere);
+  if (masonry) return { masonry };
   if (atmosphere.algorithm === 'cave' && atmosphere.cave) return { cave: atmosphere.cave };
   if (atmosphere.rooms) return { rooms: atmosphere.rooms };
   throw new Error(`The ${atmosphere.id} atmosphere has neither a cave shape nor a room plan`);
 }
 
-/** Whether a place has passages for anyone to say the width of: a place of halls has none. */
+/** Whether a place has passages for anyone to say the width of: a place of masonry has none, or has them as they come. */
 export function cutsCorridors(atmosphere: DungeonAtmosphere): boolean {
-  return atmosphere.algorithm !== 'halls';
+  return masonryOf(atmosphere) === null;
 }
 
-/** Whether doors are hung in pairs here as often as is asked: a place of halls hangs one door to an opening, leaves and all. */
+/** Whether doors are hung in pairs here as often as is asked: a place of masonry hangs one door to an opening, leaves and all. */
 export function hangsDoorPairs(atmosphere: DungeonAtmosphere): boolean {
-  return atmosphere.algorithm !== 'halls';
+  return masonryOf(atmosphere) === null;
 }
 
 /** How wide a passage this atmosphere cuts when the room has not said otherwise. */
@@ -143,7 +158,7 @@ export function corridorWidthsFor(atmosphere: DungeonAtmosphere, asked?: Corrido
  * How many cells wide and high the board for a dungeon of this many rooms is.
  *
  * A cave gets a smaller board than rooms and mazes, wider passages get a larger one, and neither side goes
- * past the most one scratch mask can cover. A place of halls is dug on a board of this size and keeps no
+ * past the most one scratch mask can cover. A place of masonry is dug on a board of this size and keeps no
  * more of it than it takes up.
  */
 export function boardSizeFor(
@@ -152,11 +167,10 @@ export function boardSizeFor(
   corridorWidth = defaultCorridorWidth(atmosphere)
 ): DungeonBoardSize {
   const rooms = clampRoomCount(roomCount);
-  if (atmosphere.algorithm === 'halls') {
-    return {
-      width: Math.min(MAX_BOARD_WIDTH, Math.round(HALLS_BOARD.width + rooms * HALLS_BOARD.widerBy)),
-      height: Math.min(MAX_BOARD_HEIGHT, Math.round(HALLS_BOARD.height + rooms * HALLS_BOARD.tallerBy)),
-    };
+  const masonry = masonryOf(atmosphere);
+  if (masonry) {
+    const { width, height } = MASONRIES[masonry].board(rooms);
+    return { width: Math.min(MAX_BOARD_WIDTH, width), height: Math.min(MAX_BOARD_HEIGHT, height) };
   }
   if (atmosphere.algorithm === 'cave') {
     return {
@@ -182,7 +196,7 @@ export function boardSizeFor(
 }
 
 /**
- * Lays out a whole dungeon floor for a request: rooms and mazes or a cave as the atmosphere says, then the
+ * Lays out a whole dungeon floor for a request: rooms and mazes, a cave or masonry as the atmosphere says, then the
  * tunnel mouth when asked for, the room roles, the doors, the water of a place with water run through it,
  * and the furniture of a furnished place.
  *
@@ -207,8 +221,8 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
   const rng = seededRandom(request.seed);
   const digging = diggingOf(atmosphere);
 
-  const layout = digging.halls
-    ? generateHalls({ width, height, roomCount: rooms, seed: request.seed }, rng)
+  const layout = digging.masonry
+    ? MASONRIES[digging.masonry].dig({ width, height, roomCount: rooms, seed: request.seed }, rng)
     : digging.cave
       ? generateCave(
           {
@@ -252,8 +266,9 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
 
   // Cut before the roles are given out, so depth is counted from the mouth the party walks in by.
   if ((request.entrance ?? atmosphere.entrance) === 'tunnel') openTunnelMouth(layout);
-  assignRoomRoles(layout);
-  if (atmosphere.roomSets) assignRoomSets(layout, atmosphere.roomSets, digging.halls ? request.seed : 0);
+  const hasPassages = digging.masonry !== undefined && digging.masonry !== 'halls';
+  assignRoomRoles(layout, hasPassages ? waysByPassage : waysByDoor);
+  if (atmosphere.roomSets) assignRoomSets(layout, atmosphere.roomSets, digging.masonry ? request.seed : 0);
   // Hung last, so that widening an opening cannot leave the room a key opens standing ajar.
   hangDoors(
     layout,
@@ -264,8 +279,8 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
     },
     rng
   );
-  if (digging.halls) {
-    settleHalls(layout);
+  if (digging.masonry) {
+    settleMasonry(layout);
     standStairsByWalls(layout);
   }
   if (atmosphere.hiddenDoors) hideDoorsOf(layout, 0);
@@ -286,11 +301,11 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
 }
 
 /**
- * Puts a place of halls right once its doors are hung: an arch a door was hung in, as the way into a
+ * Puts a place of masonry right once its doors are hung: an arch a door was hung in, as the way into a
  * room a key opens is, is no longer one, stone cut away for a door wears no look, and the rock no part
  * of the place touches is none of it.
  */
-function settleHalls(layout: DungeonLayout): void {
+function settleMasonry(layout: DungeonLayout): void {
   layout.arches = layout.arches?.filter((arch) => cellAt(layout, arch.x, arch.y) === DungeonCell.Corridor);
   layout.stones = layout.stones?.filter((stone) => cellAt(layout, stone.x, stone.y) === DungeonCell.Rock);
   layout.outside = buriedRock(layout);

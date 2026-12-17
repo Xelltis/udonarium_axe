@@ -16,7 +16,7 @@ import {
 import { FURNISHING_SHAPES } from '@axe/domain/tabletop/dungeon/room-furnishing';
 
 /** What makes a room worth the trouble of opening, the best first. */
-const WORTH_OPENING: readonly FurnishingId[] = ['treasureChest', 'sarcophagus', 'wardrobe', 'bookshelf'];
+const WORTH_OPENING: readonly FurnishingId[] = ['treasureChest', 'sarcophagus', 'coffin', 'wardrobe', 'bookshelf'];
 
 /** How far a lever stands from the door it opens, in steps, where there is room for it so far off. */
 const STEPS_OFF = 12;

@@ -14,6 +14,8 @@ import {
   trimmed,
 } from '@axe/domain/tabletop/dungeon/masonry';
 
+/** The board a place of halls is dug on, for the fewest rooms it is asked for and for each one more. */
+const BOARD = { width: 21, height: 15, widerBy: 1.4, tallerBy: 1.1 };
 /** How long a side of a great hall is, and where its piers stand in from its walls. */
 const HALL_SIDE = 9;
 const HALL_PIER_INSET = 2;
@@ -39,6 +41,14 @@ const BUD_ARCH_CHANCE = 0.3;
 const PART_ARCADE_CHANCE = 0.25;
 const PART_GRATE_CHANCE = 0.25;
 const PART_OPEN_CHANCE = 1 / 6;
+
+/** The board a floor of halls is dug on. */
+export function hallBoardFor(roomCount: number): { width: number; height: number } {
+  return {
+    width: Math.round(BOARD.width + roomCount * BOARD.widerBy),
+    height: Math.round(BOARD.height + roomCount * BOARD.tallerBy),
+  };
+}
 
 /**
  * Digs the floor of a place of halls, as a cathedral has under it.

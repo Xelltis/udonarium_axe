@@ -13,6 +13,7 @@ export type Surprise = 'needle' | 'ambush';
 const ODDS: Partial<Readonly<Record<OpenedKind, Readonly<Record<Surprise, number>>>>> = {
   treasureChest: { needle: 0.06, ambush: 0.04 },
   sarcophagus: { needle: 0.05, ambush: 0.15 },
+  coffin: { needle: 0, ambush: 0.15 },
 };
 
 /** The thing a monster takes the shape of, which is met in its place and not beside it. */

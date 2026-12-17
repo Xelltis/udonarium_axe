@@ -6,7 +6,7 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
+import { LAST_FLOOR, zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { changeRunOptions, readFightersKept, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
@@ -212,6 +212,7 @@ describe('AdventureFightService', () => {
       rulesFieldOf(floor.piece(letter), 'hp')!.currentValue = 0;
       fights.finish(run, 'party');
     };
+    run.zone = zoneOfFloor(LAST_FLOOR).id;
     run.floor = LAST_FLOOR;
     beat('G');
     expect(run.end).toBeNull();
@@ -222,7 +223,7 @@ describe('AdventureFightService', () => {
     rulesFieldOf(floor.piece('H'), 'hp')!.currentValue = 5;
     beat('H');
     expect([run.end, readRunTally(run.tally)]).toEqual(['won', expect.objectContaining({ foes: 2, bosses: 1 })]);
-    expect(said.at(-1)).toMatch(/^大聖堂 地下4階を攻略しました！\n.*倒した敵 2体（ボス 1）/);
+    expect(said.at(-1)).toMatch(new RegExp(`^地下墓地 地下${LAST_FLOOR}階を攻略しました！\n.*倒した敵 2体（ボス 1）`));
   });
 
   describe('bands that come to harm with no fight on', () => {

@@ -179,6 +179,7 @@ const FURNISHING: readonly Row[] = [
   ['prop_stoneHeap', 0.841, 0.862, 0.265, 0.86, false, false],
   ['prop_powderKeg', 0.747, 0.72, 0.893, 0.89, true, false],
   ['prop_lever', 1.0, 1.0, 0.84, 1.0, true, false],
+  ['prop_coffin', 1.0, 2.0, 0.42, 2.0, true, false],
 ];
 
 /**

@@ -2,6 +2,7 @@ import { clamp } from '@axe/core/util/clamp';
 import { DungeonPropId, TextureId, WallTextureId } from '@axe/domain/media/texture-catalog';
 import type { DungeonRoomRoleValue, FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import type { DungeonKitId, DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import type { MasonryPlan } from '@axe/domain/tabletop/dungeon/masonry';
 import { FurnishingPlan } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { RoomShape } from '@axe/domain/tabletop/dungeon/room-shapes';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
@@ -23,6 +24,7 @@ export const DUNGEON_ATMOSPHERE_IDS = [
   'sewer',
   'wizardTower',
   'cathedral',
+  'ossuary',
 ] as const;
 
 export type DungeonAtmosphereId = (typeof DUNGEON_ATMOSPHERE_IDS)[number];
@@ -87,6 +89,7 @@ export const DUNGEON_ROLE_NAMINGS = [
   'sewer',
   'wizardTower',
   'cathedral',
+  'ossuary',
 ] as const;
 
 export type DungeonRoleNaming = (typeof DUNGEON_ROLE_NAMINGS)[number];
@@ -129,8 +132,8 @@ export interface WaterwayPlan {
 
 export interface DungeonAtmosphere {
   id: DungeonAtmosphereId;
-  /** How it is dug: rooms with a maze of passages between them, a cave, or halls opening into one another. */
-  algorithm: 'rooms' | 'cave' | 'halls';
+  /** How it is dug: rooms with a maze of passages between them, a cave, or masonry laid to one plan or another. */
+  algorithm: 'rooms' | 'cave' | MasonryPlan;
   defaultWall: WallTextureId;
   defaultFloor: TextureId;
   wallHeight: number;
@@ -737,6 +740,110 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       { piece: 'skeleton', arrangement: 'scatter', roles: ['chamber'], every: 15, set: 'shrine' },
       { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 45 },
       { piece: 'powderKeg', arrangement: 'corners', roles: ['chamber', 'deadEnd'], every: 40, set: 'store' },
+    ],
+  },
+  /**
+   * The vaults under a hill where a town laid its dead for longer than it can remember, and does no more.
+   *
+   * Rooms with low round arches and walls set with skulls lie apart from one another, and passages wind between
+   * them; here and there two rows of piers hold up a long hall. It is paved with stones set in trodden earth,
+   * and the halls and the rooms farthest in with the slabs of graves. The small rooms are kept in turn for
+   * coffins and for bones, with a spring, a shrine and a store of what was brought for the dead among them, and
+   * the dead ends are the tombs of those who could pay for one.
+   */
+  ossuary: {
+    id: 'ossuary',
+    algorithm: 'vaults',
+    defaultWall: 'wall_rubble',
+    defaultFloor: 'burial_cobbles',
+    wallHeight: 2.5,
+    darkness: 0.78,
+    ambientColor: '#090c0a',
+    weatherKind: '',
+    weatherDensity: 0,
+    gridShow: false,
+    torches: 20,
+    entrance: 'stair',
+    doorStyle: 'swing',
+    wallKit: 'wall_ossuary',
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    aged: true,
+    skyKind: 'dark',
+    roleFloors: { hall: 'grave_slabs', treasure: 'grave_slabs', boss: 'grave_slabs' },
+    lighting: { wall: ['sconce'], open: ['brazier', 'stand'] },
+    roleNames: 'ossuary',
+    roomSets: {
+      chamber: ['burial', 'charnel', 'spring', 'burial', 'offerings', 'shrine', 'charnel'],
+      deadEnd: ['tomb', 'burial', 'shrine', 'tomb', 'charnel', 'spring'],
+    },
+    furnishings: [
+      {
+        piece: 'fallenPillar',
+        arrangement: 'fallen',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 0,
+      },
+      { piece: 'magicCircle', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'holyFountain', arrangement: 'centre', roles: ['chamber', 'deadEnd'], every: 0, set: 'spring' },
+      {
+        piece: 'shrine',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber', 'deadEnd'],
+        every: 40,
+        most: 1,
+        set: 'shrine',
+      },
+      { piece: 'sarcophagus', arrangement: 'wall', farFirst: true, roles: ['deadEnd'], every: 7, most: 2, set: 'tomb' },
+      { piece: 'sarcophagus', arrangement: 'wall', farFirst: true, roles: ['treasure'], every: 40, most: 1 },
+      {
+        piece: 'coffin',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber', 'deadEnd'],
+        every: 5,
+        most: 4,
+        set: 'burial',
+      },
+      { piece: 'coffin', arrangement: 'wall', farFirst: true, roles: ['hall'], every: 30, most: 2 },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 12 },
+      { piece: 'gargoyle', arrangement: 'corners', roles: ['treasure', 'boss'], every: 30 },
+      { piece: 'candelabra', arrangement: 'corners', roles: ['entrance', 'boss'], every: 14 },
+      {
+        piece: 'candelabra',
+        arrangement: 'corners',
+        roles: ['chamber', 'deadEnd'],
+        every: 18,
+        set: ['burial', 'tomb', 'shrine'],
+      },
+      { piece: 'boneHeap', arrangement: 'corners', roles: ['chamber', 'deadEnd'], every: 5, set: 'charnel' },
+      { piece: 'boneHeap', arrangement: 'scatter', roles: ['chamber', 'deadEnd'], every: 12, set: 'charnel' },
+      {
+        piece: 'storageJars',
+        arrangement: 'corners',
+        roles: ['chamber'],
+        every: 5,
+        pieces: ['storageJars', 'storageJars', 'barrel', 'crate'],
+        set: 'offerings',
+      },
+      {
+        piece: 'storageJars',
+        arrangement: 'corners',
+        roles: ['hall', 'deadEnd'],
+        every: 26,
+        pieces: ['storageJars', 'boneHeap'],
+      },
+      {
+        piece: 'stoneHeap',
+        arrangement: 'corners',
+        roles: ['hall', 'entrance', 'boss'],
+        every: 26,
+        pieces: ['stoneHeap', 'boneHeap'],
+      },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd', 'hall', 'boss'], every: 28 },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['chamber'], every: 16, set: ['shrine', 'charnel'] },
+      { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 50 },
+      { piece: 'powderKeg', arrangement: 'corners', roles: ['chamber'], every: 30, set: 'offerings' },
     ],
   },
 };

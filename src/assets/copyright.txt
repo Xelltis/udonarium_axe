@@ -91,6 +91,17 @@ Comment: 大聖堂の床の石畳2種。石の割り付けと目地、縁の欠�
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
+Files: images/tiles/burial_cobbles.webp images/tiles/grave_slabs.webp
+Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・骨・墓石の彫り・湿りの絵）
+ ambientCG (ambientcg.com)（岩の写真）
+License: MIT and CC0-1.0
+Comment: 地下墓地の床2種（踏み固めた土に大小の石を埋めた床と、墓石を並べた床）。石の割り付けと目地、
+ 散らばった骨、墓石の十字や髑髏や読めない銘の彫り、湿りと汚れは本プロジェクトで作成した（MIT）。
+ 石の肌は、ambientCGのRock030とRock048の色と高さの画像（1K-JPG）を縮めて色を寄せ、石の形に
+ 切り分けたもの（CC0）。どちらも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
 Files: models/nature/*
 Copyright: 2026 SavageChieftain / Xelltis（形）
  ambientCG (ambientcg.com)（樹皮・葉・岩・板・鉄の写真）
@@ -122,12 +133,12 @@ Comment: ダンジョンの家具（木箱・スツール・事務机・賭博�
  望遠鏡・天蓋の寝台・衣装棚・宝箱・燭台・ガーゴイル像・書き物机・壺）、城下町の家の中の物（寝台・
  木のテーブル・椅子・食器棚・暖炉・金床・鍛冶炉・武器掛け・パン窯・粉袋・長椅子・祭壇・二段寝台・
  チェスト・雑貨棚・酒場のカウンター）、火薬の樽、レバー、大聖堂の迷宮の物（石棺・祠・
- 泉・骨の山・骸骨・石の山）の3Dモデルも含む。角を丸めた箱・円柱・回転体・波板を組んだもので、
+ 泉・骨の山・骸骨・石の山）、地下墓地の迷宮の物（木の棺）の3Dモデルも含む。角を丸めた箱・円柱・回転体・波板を組んだもので、
  形は本プロジェクトで作成した（MIT）。絵はambientCGの素材の色の画像（1K-JPG）を
  縮めたもの（CC0）。Planks021・
  Planks037A・CorrugatedSteel005・Metal029・Metal063・Leather037・Fabric030・Concrete042A・
  Rust009・Rock048・PaintedMetal004・PaintedMetal006・Bark001から。鉄のはしごの絵はMetal063にRust009を
- まだらに混ぜたもの。大聖堂の迷宮の物は、Blenderで陰と細かな凹凸を絵に焼き込んだもので、
+ まだらに混ぜたもの。大聖堂と地下墓地の迷宮の物は、Blenderで陰と細かな凹凸を絵に焼き込んだもので、
  Rock023・Rock030・Rock048・Planks037A・Metal063から。火薬の樽の導火線はFabric030、帯の赤い板と
  炎の印は本プロジェクトで描いた（MIT）。排水管の口のぬめりと壁を伝う汚れの絵は本プロジェクトで
  描いた（MIT）。
@@ -168,6 +179,8 @@ Copyright: 2026 SavageChieftain / Xelltis（形・石積みと彫りの絵）
 License: MIT and CC0-1.0
 Comment: 地下の迷宮の壁の3Dモデル。大聖堂の壁（wall_cathedral.glb）は、石積みの柱と、そこから隣の
  マスへ伸ばす壁、尖頭アーチの窓・鉄格子・崩れた壁、1〜3マスの広いアーチ、扉の枠と板の扉の組。
+ 納骨堂の壁（wall_ossuary.glb）は、粗い石を積んだ柱と壁に、骨を積んだ壁龕と、壁の上の溝に並べた
+ 髑髏を付けたもので、鉄格子・崩れた壁・1〜3マスの低い丸アーチ・扉の枠と板の扉も同じように組む。
  形は本プロジェクトで作成し、Blenderで陰と細かな凹凸を絵に焼き込んだ（MIT）。石・板・鉄の絵は、
  ambientCGの素材の色と高さの画像を縮めて色を寄せ、石の形に切り分けて目地を描き足したもの（CC0）。
  Rock023・Rock030・Rock048・Planks037A・Metal063から。
