@@ -3,8 +3,9 @@ import { RulesLibraryService, type RulesShelf } from '@axe/application/adventure
 import type { RulesWords } from '@axe/application/adventure/rules-words';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { battleOf, castOf, type RunCast } from '@axe/domain/adventure/run-board';
+import { readRunFight } from '@axe/domain/adventure/run-records';
 import { darkenGround, groundOfTable } from '@axe/domain/adventure/table-ground';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME, saidNameOf } from '@axe/domain/character/hidden-name';
@@ -78,6 +79,14 @@ export class AdventureBoardService {
     );
     for (const { mark, fighter } of cast) if (this.isSeen(board, fighter)) seen.add(mark);
     return board;
+  }
+
+  /**
+   * Whether the party still goes about the floor a board was read off, with no fight on: whoever walks about
+   * it goes no farther once they do not.
+   */
+  isExplored({ run, table }: AdventureBoard): boolean {
+    return DungeonRun.current() === run && !run.isLost && run.table === table && !readRunFight(run.fight);
   }
 
   /** Whether anybody of the party, the fallen with them, sees somebody where they stand now, which the party always are. */

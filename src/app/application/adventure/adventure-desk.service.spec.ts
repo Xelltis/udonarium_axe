@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { AdventureBeginService, heroesOf } from '@axe/application/adventure/adventure-begin.service';
+import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureDeskService, LOOK_MS, ROUND_EVERY_MS } from '@axe/application/adventure/adventure-desk.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
@@ -23,6 +24,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { DEFAULT_RUN_OPTIONS, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
+import { heroesOf } from '@axe/domain/adventure/run-sides';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -306,6 +308,29 @@ describe('AdventureDeskService', () => {
     expect(round).not.toHaveBeenCalled();
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('has nothing more happen once the whole party fell, and goes on where they won', async () => {
+    const run = await went();
+    run.over = 'lost';
+    bring(heroesIn(run)[0], run, foesIn(run)[0][0]);
+    await settled();
+    expect(run.fight).toBe('');
+    run.over = 'won';
+    await settled();
+    expect(run.fight).not.toBe('');
+  });
+
+  it('keeps the time played, on the seat that runs the adventure', async () => {
+    vi.spyOn(TestBed.inject(AdventurePatrolService), 'round').mockResolvedValue();
+    const beat = vi.spyOn(TestBed.inject(AdventureTallyService), 'beat');
+    const run = await went();
+    await settled(ROUND_EVERY_MS);
+    expect(beat).toHaveBeenCalledWith(run);
+    beat.mockClear();
+    vi.spyOn(seat, 'runs').mockReturnValue(false);
+    await settled(ROUND_EVERY_MS * 2);
+    expect(beat).not.toHaveBeenCalled();
   });
 
   it('does nothing on a seat that does not run it', async () => {

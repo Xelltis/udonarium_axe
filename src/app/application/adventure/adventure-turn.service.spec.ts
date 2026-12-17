@@ -124,7 +124,8 @@ describe('AdventureTurnService', () => {
     fights.startRounds();
     await turn.play(floor.run);
     expect(Number(hpOf(floor.piece('a')).currentValue)).toBe(0);
-    expect([floor.run.fight, turns.phase, said.at(-1)]).toEqual(['', 'idle', '冒険者が全員倒れました']);
+    expect([floor.run.fight, turns.phase, said.at(-2)]).toEqual(['', 'idle', '冒険者が全員倒れました']);
+    expect([floor.run.end, said.at(-1)]).toEqual(['lost', expect.stringContaining('全滅しました')]);
     expect(floor.piece('a').downed).toBe('1');
   });
 

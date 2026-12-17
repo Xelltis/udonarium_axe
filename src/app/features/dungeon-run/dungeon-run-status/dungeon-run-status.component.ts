@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { isOwnHero } from '@axe/application/adventure/own-heroes.service';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import type { PartyDoing } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
 import { readBrought } from '@axe/domain/adventure/brought';
 import { readOwnSheet } from '@axe/domain/adventure/own-hero';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
@@ -21,12 +23,14 @@ import {
   RUN_PACES,
   type RunOptions,
 } from '@axe/domain/adventure/run-records';
+import { stairsOf } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { levelOf, nextLevelXp, xpAtLevel } from '@axe/domain/rules5e/adventurers';
 import { hitDiceAt } from '@axe/domain/rules5e/resting';
 import { asRulesEdition } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { OwnHeroFormComponent } from '@axe/features/dungeon-run/own-hero-form/own-hero-form.component';
+import { RunAgainComponent } from '@axe/features/dungeon-run/run-again/run-again.component';
 import { RunChoiceComponent } from '@axe/features/dungeon-run/run-choice/run-choice.component';
 import { RunSwitchesComponent } from '@axe/features/dungeon-run/run-switches/run-switches.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -58,11 +62,12 @@ interface HeroStanding {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'dungeon-run-status',
   templateUrl: './dungeon-run-status.component.html',
-  imports: [OwnHeroFormComponent, TranslocoModule, RunChoiceComponent, RunSwitchesComponent],
+  imports: [OwnHeroFormComponent, TranslocoModule, RunAgainComponent, RunChoiceComponent, RunSwitchesComponent],
 })
 export class DungeonRunStatusComponent {
   private readonly adventure = inject(AdventureRunService);
   private readonly begins = inject(AdventureBeginService);
+  private readonly names = inject(PieceNameService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly store = inject(ObjectStore);
   private readonly confirm = inject(ConfirmService);
@@ -80,8 +85,19 @@ export class DungeonRunStatusComponent {
   protected readonly isPaused = computed(() => this.run()?.isPaused ?? false);
   protected readonly isFighting = computed(() => readRunFight(this.run()?.fight) !== null);
   protected readonly state = computed(() => {
+    const ended = this.adventure.ended();
+    if (ended && !this.isFighting()) return ended;
     if (this.isPaused()) return 'paused';
     return this.isFighting() ? 'fighting' : 'exploring';
+  });
+
+  /** How the adventure ended, or null while it goes on. */
+  protected readonly ended = this.adventure.ended;
+  /** The floor below, where there are stairs down to it. */
+  protected readonly below = computed(() => {
+    const run = this.run();
+    if (!run || !stairsOf(run.things)) return null;
+    return { floor: run.floor + 1, zone: zoneOfFloor(run.floor + 1).id };
   });
 
   /** The one whose numbers are open to be changed, by their mark. */
@@ -125,7 +141,7 @@ export class DungeonRunStatusComponent {
       return [
         {
           mark,
-          name: piece.name,
+          name: this.names.shown(piece),
           picture: piece.imageFile?.url ?? '',
           hp: Math.max(0, Number(hp?.currentValue) || 0),
           most: Math.max(1, Number(hp?.value) || 1),
@@ -159,6 +175,23 @@ export class DungeonRunStatusComponent {
   protected pause(): void {
     const run = this.run();
     if (run) this.adventure.pause(run, !run.isPaused);
+  }
+
+  /** Has the party go down to the next floor, once whoever leads is sure of leaving this one. */
+  protected async descend(): Promise<void> {
+    const run = this.run();
+    const below = this.below();
+    if (!run || !below || !this.leads()) return;
+    const zone = this.t(`feature.dungeonRun.zone.${below.zone}`);
+    const place = this.t('feature.dungeonRun.floorName', { zone, floor: below.floor });
+    const isSure = await this.confirm.ask({
+      title: this.t('feature.dungeonRun.status.descend'),
+      message: this.t(`feature.dungeonRun.status.${this.options().keepsFloors ? 'descendAskKept' : 'descendAsk'}`, {
+        place,
+      }),
+      okLabel: this.t('feature.dungeonRun.status.descend'),
+    });
+    if (isSure) this.adventure.ask('descend');
   }
 
   protected async end(): Promise<void> {

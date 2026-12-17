@@ -1,7 +1,10 @@
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { readRunBegan } from '@axe/domain/adventure/run-began';
 import { readMarks, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
+import { readRunTally } from '@axe/domain/adventure/run-tally';
+import { readRunThings, stairsOf } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { Room } from '@axe/domain/peer/room';
@@ -81,6 +84,28 @@ describe('DungeonRun', () => {
     expect(back.table === floor).toBe(false);
   });
 
+  it('comes back with what the party has done, how it ended, and where it was begun', () => {
+    const run = begun('run-1');
+    const tally = { foes: 7, bosses: 1, floors: 1, ms: 120_000 };
+    const things = [{ id: 'stairs', kind: 'stairs', x: 4, y: 9, w: 1, h: 1, done: false }];
+    const began = { zone: 'cathedral', floor: 1, heroes: [{ role: 'rogue', level: 2, name: '"影" & 風' }], own: ['x'] };
+    run.tally = JSON.stringify(tally);
+    run.things = JSON.stringify(things);
+    run.began = JSON.stringify(began);
+    run.clock = 1_700_000_000_000;
+    run.over = 'won';
+
+    loadRoom(new Room().innerXml());
+
+    const back = DungeonRun.current()!;
+    expect([back.end, back.isLost, Number(back.clock)]).toEqual(['won', false, 1_700_000_000_000]);
+    expect([readRunTally(back.tally), readRunThings(back.things), readRunBegan(back.began)]).toEqual([
+      tally,
+      things,
+      began,
+    ]);
+  });
+
   it('still points at its pieces once the room is read back', () => {
     const run = begun('run-1');
     run.heroes = '["hero-1"]';
@@ -110,10 +135,25 @@ describe('DungeonRun', () => {
 
   it('reads fields that are missing or empty as saying nothing', () => {
     const run = new DungeonRun();
-    run.parseAttributes(savedAttributes({ identifier: 'run-2', zone: '', floor: '', xp: '', bands: '' }));
+    run.parseAttributes(
+      savedAttributes({
+        identifier: 'run-2',
+        zone: '',
+        floor: '',
+        xp: '',
+        bands: '',
+        things: '',
+        tally: '',
+        clock: '',
+        over: '',
+        began: '',
+      })
+    );
     run.initialize();
     expect(run.identifier).toBe('run-2');
     expect([run.isPaused, run.heroes, run.experience, run.table, run.home]).toEqual([false, '', 0, null, null]);
+    expect([run.end, run.isLost, stairsOf(run.things), readRunTally(run.tally).ms]).toEqual([null, false, null, 0]);
+    expect(readRunBegan(run.began).floor).toBe(1);
     expect(DungeonRun.current()).toBe(run);
   });
 
@@ -130,6 +170,11 @@ describe('DungeonRun', () => {
       bands: _bands,
       fight: _fight,
       xp: _xp,
+      over: _over,
+      tally: _tally,
+      things: _things,
+      began: _began,
+      clock: _clock,
       ...older
     } = run.toContext().syncData as Record<string, unknown>;
     const other = new DungeonRun('run-5');
@@ -140,6 +185,8 @@ describe('DungeonRun', () => {
       readRunBands(other.bands),
       readRunFight(other.fight),
       other.table,
-    ]).toEqual([false, 0, [], null, null]);
+      other.end,
+      readRunThings(other.things),
+    ]).toEqual([false, 0, [], null, null, null, []]);
   });
 });

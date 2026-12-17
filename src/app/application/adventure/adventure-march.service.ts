@@ -7,7 +7,7 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { stepsUnseen, type Watcher } from '@axe/domain/adventure/lookout';
 import { planMarch } from '@axe/domain/adventure/march';
 import type { RunCast } from '@axe/domain/adventure/run-board';
-import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
+import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
 import { footprintOf } from '@axe/domain/rules5e/battle-ground';
@@ -101,13 +101,14 @@ export class AdventureMarchService {
   }
 
   private async walk(
-    { run, table, grid }: AdventureBoard,
+    board: AdventureBoard,
     { mark, piece, fighter }: RunCast,
     way: readonly number[],
     isStill: () => boolean
   ): Promise<void> {
+    const { table, grid } = board;
     for (let step = 1; step < way.length; step++) {
-      if (!isStill() || readRunFight(run.fight) || isCarried(mark)) return;
+      if (!isStill() || !this.boards.isExplored(board) || isCarried(mark)) return;
       await GameObject.unwatched(() => this.steps.step(piece, table, grid, way[step], step === way.length - 1));
       if (fighter.hidden !== undefined) await new Promise((rest) => setTimeout(rest, MOVE_STEP_MS));
     }

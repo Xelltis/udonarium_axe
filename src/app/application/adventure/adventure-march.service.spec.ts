@@ -10,6 +10,7 @@ import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { changeRunOptions } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { GameTable } from '@axe/domain/tabletop/game-table';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 
 describe('AdventureMarchService', () => {
@@ -91,6 +92,18 @@ describe('AdventureMarchService', () => {
       [6, 0],
     ]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('has nobody walk on, the one put down or those behind, once the party is on another floor', async () => {
+    await floorOf('cba.......');
+    walk('a', 8);
+    await steps(3);
+    const other = new GameTable();
+    other.initialize();
+    const stood = ['a', 'b', 'c'].map(at);
+    floor.run.tableIdentifier = other.identifier;
+    await steps(12);
+    expect(['a', 'b', 'c'].map(at)).toEqual(stood);
   });
 
   it('lets one turn back in a passage through those behind it', async () => {

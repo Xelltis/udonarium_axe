@@ -1,6 +1,7 @@
 import type { RunWish } from '@axe/application/adventure/adventure-begin.service';
-import type { ReadyHero } from '@axe/application/adventure/adventure-cast';
+import { MAP_SEED_LIMIT } from '@axe/application/tabletop/map-generation/map-settings';
 import { ADVENTURE_ZONE_IDS, type AdventureZoneId, adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
+import type { ReadyHero } from '@axe/domain/adventure/run-began';
 import { DEFAULT_RUN_OPTIONS, readRunGrade, readRunOptions, type RunOptions } from '@axe/domain/adventure/run-records';
 import { ADVENTURER_ROLES, type AdventurerRole, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import type { EncounterGrade } from '@axe/domain/rules5e/encounter';
@@ -61,6 +62,11 @@ export function readRunDraft(
     own,
     options: readRunOptions(JSON.stringify(read['options'] ?? null)),
   };
+}
+
+/** A seed drawn at random, of those a map may be made by. */
+export function anySeed(): number {
+  return Math.floor(Math.random() * MAP_SEED_LIMIT);
 }
 
 /** How many go down in all. */

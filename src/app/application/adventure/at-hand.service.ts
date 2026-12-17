@@ -1,5 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
@@ -10,6 +11,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -18,7 +20,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 export const SIGHT_MS = 150;
 
 /** What of the room changing has the board looked over. */
-const LOOKED_FOR = [GameCharacter, Terrain, PeerCursor, DungeonRun].map(({ aliasName }) => aliasName);
+const LOOKED_FOR = [GameCharacter, DataElement, Terrain, PeerCursor, DungeonRun].map(({ aliasName }) => aliasName);
 
 /** A band the party sees that has not noticed them. */
 export interface UnawareBand {
@@ -38,13 +40,15 @@ function isSameStrike(a: FirstStrike | null, b: FirstStrike | null): boolean {
 }
 
 /**
- * The foes the party sees before they are seen, and the striking of them. The seat that runs the adventure
- * is asked for it, and goes by the same sight as this does.
+ * What there is for the party to do where they stand while no fight is on, besides going about: foes to
+ * strike who have not noticed them, and stairs to go down. The seat that runs the adventure is asked for it,
+ * and goes by the same rules as this does.
  */
 @Injectable()
-export class FirstStrikeService {
+export class AtHandService {
   private readonly adventure = inject(AdventureRunService);
   private readonly boards = inject(AdventureBoardService);
+  private readonly descent = inject(AdventureDescentService);
   private readonly lookout = inject(AdventureLookoutService);
   private readonly names = inject(PieceNameService);
   private readonly tools = inject(TableToolInHandService);
@@ -54,14 +58,29 @@ export class FirstStrikeService {
   private readonly board = signal<AdventureBoard | null>(null);
   private timer: ReturnType<typeof setTimeout> | null = null;
 
+  /** The floor as it stands, for a seat that may do anything on it now; null where the foes are held, or a tool has the presses on the table. */
+  private readonly open = computed(() => {
+    const board = this.board();
+    return board && !board.run.isPaused && !board.run.isLost && !this.tools.isInHand() ? board : null;
+  });
+
+  /** The floor the party may go down to now, all of them being by the stairs, or null while they are not. */
+  readonly below = computed(() => {
+    const board = this.open();
+    const mine = PeerCursor.myCursor;
+    return board && mine && this.descent.isGathered(board) && this.descent.mayAsk(board, mine)
+      ? board.run.floor + 1
+      : null;
+  });
+
   /**
    * What this seat may strike first now, or null where there is nothing: nobody in sight who has not noticed,
-   * none of the party up who is this seat's to play, the foes held, or a tool that has the presses on the table.
+   * or none of the party up who is this seat's to play.
    */
   readonly strike = computed<FirstStrike | null>(
     () => {
-      const board = this.board();
-      if (!board || board.run.isPaused || this.tools.isInHand()) return null;
+      const board = this.open();
+      if (!board) return null;
       const mayPlay = board.cast.some(
         ({ band, fighter, piece }) => !band && isUp(fighter) && this.adventure.mayPlay(piece)
       );
@@ -92,6 +111,11 @@ export class FirstStrikeService {
   /** Asks for the party to come at a band that has not noticed them. */
   at({ id }: UnawareBand): void {
     this.adventure.ask('strikeFirst', id);
+  }
+
+  /** Asks for the party to go down the stairs. */
+  goDown(): void {
+    this.adventure.ask('descend');
   }
 
   private stir(): void {

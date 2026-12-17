@@ -1,4 +1,5 @@
 import { BAND_MOODS, type BandMood } from '@axe/domain/adventure/adventure-bands';
+import { listOf, parsed, recordOf, strings, whole } from '@axe/domain/adventure/run-text';
 import type { Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
 import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter';
 
@@ -47,6 +48,10 @@ export const DEFAULT_RUN_OPTIONS: RunOptions = {
 /** The fewest and the most rooms a floor may be asked for, and the most traps. */
 export const RUN_ROOMS = { least: 5, most: 14 } as const;
 export const MOST_RUN_TRAPS = 8;
+
+/** How an adventure comes to an end by itself: its last foe beaten, or the whole party down. */
+export const RUN_ENDS = ['won', 'lost'] as const;
+export type RunEnd = (typeof RUN_ENDS)[number];
 
 /** A band of foes of the floor, as the run keeps it. */
 export interface RunBand {
@@ -128,6 +133,11 @@ export function readRunGrade(raw: unknown): EncounterGrade {
   return ENCOUNTER_GRADES.find((grade) => grade === raw) ?? 'moderate';
 }
 
+/** Reads how an adventure ended, or null for one that goes on. */
+export function readRunEnd(raw: unknown): RunEnd | null {
+  return RUN_ENDS.find((end) => end === raw) ?? null;
+}
+
 /** Reads a list of the marks pieces go by. */
 export function readMarks(raw: unknown): string[] {
   return strings(parsed(raw));
@@ -205,31 +215,4 @@ export function writeRunClaim({ seat, count }: RunClaim): string {
 export function readRunClaim(raw: unknown): RunClaim | null {
   const found = /^(\d+):(.+)$/.exec(typeof raw === 'string' ? raw : '');
   return found ? { count: Number(found[1]), seat: found[2] } : null;
-}
-
-function parsed(raw: unknown): unknown {
-  if (typeof raw !== 'string' || raw === '') return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-function recordOf(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-}
-
-function listOf(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function strings(value: unknown): string[] {
-  return listOf(value).filter((one): one is string => typeof one === 'string' && one !== '');
-}
-
-function whole(value: unknown, least: number, most: number, otherwise: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(most, Math.max(least, Math.round(value)))
-    : otherwise;
 }

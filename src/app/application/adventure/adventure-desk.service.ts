@@ -1,5 +1,4 @@
 import { computed, DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
-import { heroesOf } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
@@ -7,6 +6,7 @@ import { AdventurePartyService } from '@axe/application/adventure/adventure-part
 import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
@@ -23,6 +23,7 @@ import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { readMarks, readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
+import { heroesOf } from '@axe/domain/adventure/run-sides';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -60,6 +61,7 @@ export class AdventureDeskService {
   private readonly turn = inject(AdventureTurnService);
   private readonly patrol = inject(AdventurePatrolService);
   private readonly party = inject(AdventurePartyService);
+  private readonly tallies = inject(AdventureTallyService);
   private readonly moves = inject(MoveWardenService);
   private readonly warden = inject(AdventureWardenService);
   private readonly vision = inject(VisionService);
@@ -180,7 +182,7 @@ export class AdventureDeskService {
     const run = DungeonRun.current();
     if (!run || !this.seat.runs()) return;
     this.takeInPlayers(run);
-    if (run.isPaused) return;
+    if (run.isPaused || run.isLost) return;
     if (readRunFight(run.fight)) {
       if (this.turns.phase === 'idle') this.openRounds();
       else void this.turn.play(run);
@@ -191,10 +193,15 @@ export class AdventureDeskService {
     if (roused.length > 0) this.fights.begin(run, roused);
   }
 
-  /** Has the bands that keep a round walk on a little; one that comes in sight of the party is seen to as it does. */
+  /**
+   * Has the bands that keep a round walk on a little, and the time played written down. One that comes in sight
+   * of the party is seen to as it does.
+   */
   private walkRounds(): void {
     const run = DungeonRun.current();
-    if (run) void this.patrol.round(run);
+    if (!run) return;
+    if (this.seat.runs()) this.tallies.beat(run);
+    void this.patrol.round(run);
   }
 
   /** Begins the rounds of a fight once the room has been told of it, unless they have begun. */

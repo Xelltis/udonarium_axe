@@ -9143,7 +9143,15 @@
         "sneaks": "{{name}} goes quietly (Stealth {{total}})",
         "walksOpenly": "{{name}} no longer goes quietly",
         "ambush": "The party struck first, unnoticed",
-        "still": "Nobody has been hurt for {{rounds}} rounds. The adventure is on hold; move the pieces, then go on."
+        "still": "Nobody has been hurt for {{rounds}} rounds. The adventure is on hold; move the pieces, then go on.",
+        "descending": "The party goes down the stairs…",
+        "noFloor": "The next floor could not be built. Go down the stairs again.",
+        "over": {
+          "won": "{{zone}}, floor {{floor}} is won!",
+          "lost": "The party fell in {{zone}}, floor {{floor}}",
+          "left": "The party left the dungeon in {{zone}}, floor {{floor}}"
+        },
+        "result": "Time {{time}} · Foes felled {{foes}} (bosses {{bosses}}) · Seed {{seed}}"
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",
@@ -9218,7 +9226,9 @@
       "state": {
         "exploring": "Exploring",
         "fighting": "Fighting",
-        "paused": "Paused"
+        "paused": "Paused",
+        "won": "Won",
+        "lost": "Lost"
       },
       "status": {
         "chosen": "{{grade}} · SRD {{edition}} · Seed {{seed}}",
@@ -9242,7 +9252,12 @@
         "sneaking": "Unseen (Stealth {{total}})",
         "sneakNote": "Rolls Stealth once. A foe whose passive Perception is no higher does not notice them. They walk more slowly.",
         "xpTotal": "Experience {{total}}",
-        "endAskOwn": "Characters of your own go back to where they were."
+        "endAskOwn": "Characters of your own go back to where they were.",
+        "descend": "Go down to the next floor",
+        "descendNote": "Those farther off come along as well",
+        "descendAsk": "Go down to {{place}}? There is no way back to this floor.",
+        "descendAskKept": "Go down to {{place}}? The table of this floor stays.",
+        "noDescend": "No going down while a fight is on"
       },
       "tale": {
         "comma": ", ",
@@ -9399,6 +9414,27 @@
         "armWrong": "Write the damage like \"1d8+3\".",
         "armNote": "Up to 2 cells is a melee attack, 3 or more a ranged one. Play spells and the like by hand.",
         "blows": "Attacks in one action"
+      },
+      "stairs": {
+        "here": "You have come to the stairs",
+        "down": "Go down to {{place}}"
+      },
+      "result": {
+        "won": "The dungeon is won!",
+        "lost": "The party has fallen",
+        "hours": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min",
+        "time": "Time",
+        "foes": "Foes felled",
+        "bosses": "Bosses felled",
+        "floors": "Floors gone down",
+        "seed": "Seed",
+        "same": "The same dungeon",
+        "other": "A new dungeon",
+        "leave": "Leave the dungeon",
+        "waiting": "What comes next is for the game master to say",
+        "asBegun": "Begins again in {{place}}, with those who went down and at the level they began at.",
+        "again": "Go again"
       }
     }
   },

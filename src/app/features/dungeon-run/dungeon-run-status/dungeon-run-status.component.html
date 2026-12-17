@@ -12,7 +12,7 @@
           class="shrink-0 rounded-full border border-solid px-2.5 py-0.5 text-[12px] font-semibold"
           data-testid="run-state"
           [class]="
-            state() === 'fighting'
+            state() === 'fighting' || state() === 'lost'
               ? 'border-ui-danger text-ui-danger'
               : state() === 'paused'
                 ? 'border-ui-border-panel text-ui-muted'
@@ -137,8 +137,28 @@
       </ul>
     </section>
 
-    @if (leads()) {
+    @if (ended()) {
+      <run-again />
+    }
+    @if (leads() && ended() !== 'lost') {
       <section class="flex flex-col gap-3">
+        @if (below()) {
+          <button
+            class="rounded-ui border-ui-accent bg-ui-accent-bg text-ui-text hover:bg-ui-hover m-0 flex cursor-pointer flex-col items-start gap-0.5 border border-solid px-2.5 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
+            type="button"
+            data-testid="run-descend"
+            [disabled]="isFighting()"
+            (click)="descend()"
+          >
+            <span class="flex items-center gap-1.5 font-semibold">
+              <i class="material-icons text-ui-accent text-[17px]!" aria-hidden="true">stairs</i>
+              {{ 'feature.dungeonRun.status.descend' | transloco }}
+            </span>
+            <span class="text-ui-dim text-[11px]/snug">{{
+              'feature.dungeonRun.status.' + (isFighting() ? 'noDescend' : 'descendNote') | transloco
+            }}</span>
+          </button>
+        }
         <div class="flex flex-col gap-1.5">
           <p class="text-ui-muted m-0 text-xs font-semibold">{{ 'feature.dungeonRun.status.rest' | transloco }}</p>
           <div class="grid grid-cols-2 gap-1.5">
@@ -183,15 +203,17 @@
           }
           <run-switches [options]="options()" (changed)="change($event)" />
         </div>
-        <button
-          class="rounded-ui border-ui-danger text-ui-danger hover:bg-ui-danger m-0 flex cursor-pointer items-center justify-center gap-1.5 border border-solid bg-transparent px-3 py-2 font-semibold hover:text-white"
-          type="button"
-          data-testid="run-end"
-          (click)="end()"
-        >
-          <i class="material-icons text-[18px]!" aria-hidden="true">logout</i>
-          {{ 'feature.dungeonRun.status.end' | transloco }}
-        </button>
+        @if (!ended()) {
+          <button
+            class="rounded-ui border-ui-danger text-ui-danger hover:bg-ui-danger m-0 flex cursor-pointer items-center justify-center gap-1.5 border border-solid bg-transparent px-3 py-2 font-semibold hover:text-white"
+            type="button"
+            data-testid="run-end"
+            (click)="end()"
+          >
+            <i class="material-icons text-[18px]!" aria-hidden="true">logout</i>
+            {{ 'feature.dungeonRun.status.end' | transloco }}
+          </button>
+        }
       </section>
     }
   </div>

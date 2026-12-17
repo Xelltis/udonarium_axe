@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
@@ -30,6 +31,7 @@ const RESTED_IN = 'EffectPreset_heal_2';
 export class AdventurePartyService {
   private readonly adventure = inject(AdventureRunService);
   private readonly boards = inject(AdventureBoardService);
+  private readonly descent = inject(AdventureDescentService);
   private readonly fights = inject(AdventureFightService);
   private readonly lookout = inject(AdventureLookoutService);
   private readonly presets = inject(EffectLibraryService);
@@ -38,8 +40,12 @@ export class AdventurePartyService {
 
   /** Does what a seat asks for, unless that seat may not, or a fight is going on. */
   obey(run: DungeonRun, { doing, who }: Omit<PartyOrderEvent, 'run'>, seat: PeerCursor): void {
-    const board = readRunFight(run.fight) ? null : this.boards.read(run);
+    const board = run.isLost || readRunFight(run.fight) ? null : this.boards.read(run);
     if (!board) return;
+    if (doing === 'descend') {
+      if (this.descent.mayAsk(board, seat)) void this.descent.descend(run);
+      return;
+    }
     if (doing === 'shortRest' || doing === 'longRest') {
       if (this.adventure.mayLead(seat)) this.rest(board, doing);
       return;

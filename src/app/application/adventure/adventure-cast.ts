@@ -8,6 +8,7 @@ import type { ImageStorage } from '@axe/core/storage/image-storage';
 import type { PlannedBand } from '@axe/domain/adventure/adventure-bands';
 import { settleOwnSheet } from '@axe/domain/adventure/own-hero';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
+import type { ReadyHero } from '@axe/domain/adventure/run-began';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
 import type { AdventurerRole } from '@axe/domain/rules5e/adventurers';
@@ -20,14 +21,6 @@ export interface CastTools {
   readonly words: RulesWords;
   readonly t: TranslateFn;
   readonly images: ImageStorage;
-}
-
-/** One of the party to be made ready for an adventure. */
-export interface ReadyHero {
-  readonly role: AdventurerRole;
-  readonly level: number;
-  /** The name it goes by, or empty for that of its role. */
-  readonly name?: string;
 }
 
 /** How far one of the party makes out the ground about it with no light to see by, in cells, at the least. */

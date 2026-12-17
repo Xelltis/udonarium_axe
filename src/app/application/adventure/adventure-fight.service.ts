@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureGrowthService } from '@axe/application/adventure/adventure-growth.service';
+import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { withAgain } from '@axe/application/adventure/battle-tale';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
@@ -8,6 +9,7 @@ import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-me
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { hardestOf } from '@axe/domain/adventure/adventure-bands';
+import { LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { AT_HAND_FEET, type Comer, comingIn, hearsFight, makesOut } from '@axe/domain/adventure/lookout';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
@@ -19,6 +21,7 @@ import {
   readRunOptions,
   type RunFight,
 } from '@axe/domain/adventure/run-records';
+import { readRunTally } from '@axe/domain/adventure/run-tally';
 import { type BattleSide, type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { budgetOf } from '@axe/domain/rules5e/encounter';
@@ -34,6 +37,7 @@ import type { Draw } from '@axe/domain/rules5e/rules-dice';
 export class AdventureFightService {
   private readonly board = inject(AdventureBoardService);
   private readonly growth = inject(AdventureGrowthService);
+  private readonly tallies = inject(AdventureTallyService);
   private readonly turns = inject(TurnOrderService);
   private readonly chat = inject(ChatMessageService);
 
@@ -81,7 +85,7 @@ export class AdventureFightService {
   /**
    * Ends the fight going on, which a side has won: the room's round with it, and whatever does not outlast
    * a fight taken off the party, what they rolled for who goes first with it, who are given what it was
-   * worth where they won it.
+   * worth where they won it. The adventure is over with one they lost, and with the last boss there is.
    */
   finish(run: DungeonRun, winner: BattleSide): void {
     const board = this.board.read(run);
@@ -107,6 +111,10 @@ export class AdventureFightService {
     );
     this.stopRounds();
     this.chat.sendSystemNotice('adventure', encodeI18nList(told, '\n'));
+    if (winner === 'foes') this.tallies.close(run, 'lost');
+    else if (run.floor >= LAST_FLOOR && this.tallies.now(run).bosses > readRunTally(run.tally).bosses) {
+      this.tallies.close(run, 'won');
+    }
   }
 
   /**

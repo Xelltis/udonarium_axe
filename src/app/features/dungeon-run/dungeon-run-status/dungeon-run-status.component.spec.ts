@@ -7,7 +7,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { typeOwnNumber } from '@axe/domain/adventure/own-hero';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { readRunOptions } from '@axe/domain/adventure/run-records';
+import { changeRunOptions, readRunOptions } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -207,11 +207,63 @@ describe('DungeonRunStatusComponent', () => {
     expect(store.get(run.identifier)).toBe(run);
   });
 
+  it('has the party go down once whoever leads is sure, where there are stairs and no fight is on', async () => {
+    const asked = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockReturnValue();
+    ask.mockResolvedValueOnce(false);
+    await press('run-descend');
+    expect(asked).not.toHaveBeenCalled();
+    await press('run-descend');
+    expect(asked.mock.calls).toEqual([['descend']]);
+    run.options = changeRunOptions(run.options, { keepsFloors: true });
+    await settled();
+    await press('run-descend');
+    expect(ask.mock.calls.map(([{ message }]) => message)).toEqual([
+      '大聖堂 地下2階へ降りますか？いまの階には戻れません。',
+      '大聖堂 地下2階へ降りますか？いまの階には戻れません。',
+      '大聖堂 地下2階へ降りますか？いまの階の卓は残ります。',
+    ]);
+
+    run.fight = JSON.stringify({ bands: ['0'], order: [heroesIn(run)[0].sceneKey] });
+    await settled();
+    expect((all('run-descend')[0] as HTMLButtonElement).disabled).toBe(true);
+    run.fight = '';
+    run.things = '';
+    await settled();
+    expect(all('run-descend')).toHaveLength(0);
+    asked.mockRestore();
+  });
+
+  it('offers what comes next once it is over, and nothing of going on where they all fell', async () => {
+    run.over = 'won';
+    await settled();
+    expect([said('run-state'), all('run-again').length, all('run-longRest').length, all('run-end').length]).toEqual([
+      ['攻略'],
+      1,
+      1,
+      0,
+    ]);
+    run.over = 'lost';
+    await settled();
+    expect([said('run-state'), all('run-again').length, all('run-longRest').length]).toEqual([['全滅'], 1, 0]);
+    run.over = 'what';
+    await settled();
+    expect([said('run-state'), all('run-again').length, all('run-end').length]).toEqual([['探索中'], 0, 1]);
+  });
+
+  it('gives away no name that is kept from the reader', async () => {
+    heroesIn(run)[0].hideName = true;
+    await settled();
+    expect(said('run-hero-name')[0]).toBe('戦士');
+    PeerCursor.myCursor.role = PeerRole.Player;
+    await settled();
+    expect(said('run-hero-name')[0]).toBe('？？？');
+  });
+
   it('only tells of it to a seat that does not lead it', async () => {
     barred.set('master');
     await settled();
     expect(said('run-hero')).toHaveLength(4);
-    for (const id of ['run-pause', 'run-end', 'run-shortRest', 'run-pace-quick', 'run-surprise'])
+    for (const id of ['run-pause', 'run-end', 'run-shortRest', 'run-pace-quick', 'run-surprise', 'run-descend'])
       expect(all(id)).toHaveLength(0);
   });
 });

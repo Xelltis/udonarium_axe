@@ -4,6 +4,7 @@ import { GameObject } from '@axe/core/sync/game-object';
 import type { SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { parseAttributesKeepingIdentifier, toAttributesKeepingIdentifier } from '@axe/core/sync/persisted-identifier';
+import { readRunEnd, type RunEnd } from '@axe/domain/adventure/run-records';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 
 /**
@@ -59,6 +60,16 @@ export class DungeonRun extends GameObject {
   @SyncVar() fighters = '';
   /** The fight going on, as `readRunFight` reads it; empty while there is none. */
   @SyncVar() fight = '';
+  /** What of the floor there is to do something with, as `readRunThings` reads it. */
+  @SyncVar() things = '';
+  /** What the party has done on the floors it has left behind, and how long it has played, as `readRunTally` reads it. */
+  @SyncVar() tally = '';
+  /** When the time played was written down last, in ms since the epoch. */
+  @SyncVar() clock = 0;
+  /** How it ended, as `readRunEnd` reads it; empty while it goes on. */
+  @SyncVar() over = '';
+  /** Where it was begun and with whom, as `readRunBegan` reads it. */
+  @SyncVar() began = '';
   /** What it changed of the room's settings, as `readRoomBefore` reads it, for the room to be given them back. */
   @SyncVar() before = '';
 
@@ -89,6 +100,16 @@ export class DungeonRun extends GameObject {
   /** Whether everything that moves by itself is stopped. */
   get isPaused(): boolean {
     return this.paused === '1';
+  }
+
+  /** How it ended, or null while it goes on. */
+  get end(): RunEnd | null {
+    return readRunEnd(this.over);
+  }
+
+  /** Whether the whole party fell, after which nothing more happens on it. One that was won may be gone about still. */
+  get isLost(): boolean {
+    return this.end === 'lost';
   }
 
   /** What a save writes of it, with its identifier, and its tables by the names they go by now. */

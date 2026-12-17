@@ -7,6 +7,7 @@ import {
   readRoomBefore,
   readRunBands,
   readRunClaim,
+  readRunEnd,
   readRunFight,
   readRunGrade,
   readRunOptions,
@@ -88,6 +89,10 @@ describe('what a dungeon run keeps as text', () => {
       sortMore: '',
       turnOrderMode: '',
     });
+  });
+
+  it('reads how an adventure ended, and anything it does not know as going on', () => {
+    expect(['won', 'lost', '', 'left', 1, undefined].map(readRunEnd)).toEqual(['won', 'lost', null, null, null, null]);
   });
 
   it('reads the claim of a seat as it was written', () => {

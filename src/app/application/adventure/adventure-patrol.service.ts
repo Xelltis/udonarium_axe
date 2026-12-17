@@ -2,10 +2,10 @@ import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { GameObject } from '@axe/core/sync/game-object';
-import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { planRound } from '@axe/domain/adventure/patrol';
 import type { RunCast } from '@axe/domain/adventure/run-board';
-import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
+import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { actsByItself } from '@axe/domain/adventure/turn-hand';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
@@ -34,9 +34,9 @@ export class AdventurePatrolService {
 
   /** Has every band that keeps a round walk on a little. */
   async round(run: DungeonRun): Promise<void> {
-    if (this.isWalking || !this.mayGoOn(run)) return;
+    if (this.isWalking || run.isPaused || !this.seat.runs()) return;
     const board = this.boards.read(run);
-    if (!board) return;
+    if (!board || !this.mayGoOn(board)) return;
     this.isWalking = true;
     try {
       const taken = new Set(
@@ -64,7 +64,7 @@ export class AdventurePatrolService {
     this.boards.shade(board, ways.flat());
     const last = Math.max(...ways.map(({ length }) => length)) - 1;
     for (let step = 1; step <= last; step++) {
-      if (!this.mayGoOn(run)) return;
+      if (!this.mayGoOn(board)) return;
       const moves = members.flatMap(({ piece, fighter: walker }, index) => {
         const at = ways[index][step];
         if (at === undefined) return [];
@@ -78,8 +78,8 @@ export class AdventurePatrolService {
     }
   }
 
-  private mayGoOn(run: DungeonRun): boolean {
-    return DungeonRun.current() === run && !run.isPaused && !readRunFight(run.fight) && this.seat.runs();
+  private mayGoOn(board: AdventureBoard): boolean {
+    return !board.run.isPaused && this.seat.runs() && this.boards.isExplored(board);
   }
 
   private isInstant(run: DungeonRun): boolean {

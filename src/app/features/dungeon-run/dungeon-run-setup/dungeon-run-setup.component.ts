@@ -5,6 +5,7 @@ import { AdventureRunService } from '@axe/application/adventure/adventure-run.se
 import { lookOf } from '@axe/application/adventure/creature-look';
 import { OwnHeroesService } from '@axe/application/adventure/own-heroes.service';
 import {
+  anySeed,
   heroCountOf,
   MOST_HEROES,
   readRunDraft,
@@ -160,10 +161,6 @@ export class DungeonRunSetupComponent {
   private isHere(identifier: string): boolean {
     return this.ownHeroes.find(identifier) !== null;
   }
-}
-
-function anySeed(): number {
-  return Math.floor(Math.random() * MAP_SEED_LIMIT);
 }
 
 function named<T extends string>(values: readonly T[], of: string): RunChoiceOption<T>[] {

@@ -5,6 +5,7 @@ import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { changeRunOptions, readRunBands } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { GameTable } from '@axe/domain/tabletop/game-table';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 
 describe('AdventurePatrolService', () => {
@@ -73,6 +74,22 @@ describe('AdventurePatrolService', () => {
     const rolled = vi.spyOn(patrol, 'draw');
     await patrol.round(floor.run);
     expect(rolled).not.toHaveBeenCalled();
+    expect(acrossOf(floor, 'G')).toBe(2);
+  });
+
+  it('goes no farther once the party has gone on to another floor, or has fallen', async () => {
+    const floor = await laid('aG......');
+    void patrol.round(floor.run);
+    await vi.advanceTimersByTimeAsync(0);
+    const other = new GameTable();
+    other.initialize();
+    floor.run.tableIdentifier = other.identifier;
+    await vi.advanceTimersByTimeAsync(ROUND_STEP_MS * 5);
+    expect(acrossOf(floor, 'G')).toBe(2);
+
+    floor.run.tableIdentifier = floor.table.identifier;
+    floor.run.over = 'lost';
+    await patrol.round(floor.run);
     expect(acrossOf(floor, 'G')).toBe(2);
   });
 

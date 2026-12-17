@@ -74,7 +74,7 @@ export class AdventureLookoutService {
     this.march.leave(walker);
     if (cells.length > 0) this.lead(board, walker, cells[cells.length - 1], companions);
     for (const [index, cell] of cells.entries()) {
-      if (readRunFight(board.run.fight)) break;
+      if (!this.boards.isExplored(board)) break;
       await this.steps.step(walker.piece, board.table, board.grid, cell, index === cells.length - 1);
       if (walker.fighter.hidden !== undefined) await new Promise((rest) => setTimeout(rest, MOVE_STEP_MS));
     }

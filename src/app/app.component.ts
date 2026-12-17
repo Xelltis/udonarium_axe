@@ -91,9 +91,10 @@ import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
 import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon-run-event-handler.service';
+import { ExploreBandComponent } from '@axe/features/dungeon-run/explore-band/explore-band.component';
 import { FightCallComponent } from '@axe/features/dungeon-run/fight-call/fight-call.component';
 import { FightPaceBandComponent } from '@axe/features/dungeon-run/fight-pace-band/fight-pace-band.component';
-import { FirstStrikeBandComponent } from '@axe/features/dungeon-run/first-strike-band/first-strike-band.component';
+import { RunResultComponent } from '@axe/features/dungeon-run/run-result/run-result.component';
 import { TurnHandBandComponent } from '@axe/features/dungeon-run/turn-hand-band/turn-hand-band.component';
 import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-event-handler.service';
 import { FeatureGuideEventHandlerService } from '@axe/features/feature-guide/feature-guide-event-handler.service';
@@ -225,7 +226,8 @@ import { version as APP_VERSION } from '@pkg';
     ChohanTableShowComponent,
     FightCallComponent,
     FightPaceBandComponent,
-    FirstStrikeBandComponent,
+    ExploreBandComponent,
+    RunResultComponent,
     TurnHandBandComponent,
     SicboTableShowComponent,
     ReloadNoticeDirective,

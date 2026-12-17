@@ -72,8 +72,11 @@ export class AdventureRunService {
   /** Whether a fight of the adventure is going on. */
   readonly isFighting = computed(() => (this.run()?.fight ?? '') !== '');
 
+  /** How the adventure ended, or null while it goes on, and with none. */
+  readonly ended = computed(() => this.run()?.end ?? null);
+
   /** Whether the party goes about a floor with no fight on. */
-  readonly isExploring = computed(() => this.run() !== null && !this.isFighting());
+  readonly isExploring = computed(() => this.run() !== null && !this.isFighting() && this.ended() !== 'lost');
 
   /** The piece whose turn it is in a fight of the adventure, '' while it is nobody's; null with no fight on. */
   readonly inTurn = computed<string | null>(() => {

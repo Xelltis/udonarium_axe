@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
@@ -103,6 +104,27 @@ describe('AdventurePartyService', () => {
     rulesFieldOf(fighting.piece('a'), 'hp')!.currentValue = 5;
     rest(fighting, 'longRest');
     expect(hpOf(fighting.piece('a'))).toBe(5);
+  });
+
+  it('goes down the stairs for a seat that may say so, with no fight on and not after they all fell', async () => {
+    const descent = TestBed.inject(AdventureDescentService);
+    const descend = vi.spyOn(descent, 'descend').mockResolvedValue(true);
+    const mayAsk = vi.spyOn(descent, 'mayAsk').mockReturnValue(false);
+    const floor = await worn();
+    rest(floor, 'descend');
+    expect(descend).not.toHaveBeenCalled();
+    mayAsk.mockReturnValue(true);
+    floor.run.over = 'lost';
+    rest(floor, 'descend');
+    rest(floor, 'longRest');
+    expect([descend.mock.calls.length, hpOf(floor.piece('a'))]).toEqual([0, 5]);
+    floor.run.over = 'won';
+    rest(floor, 'descend');
+    expect(descend.mock.calls).toEqual([[floor.run]]);
+
+    descend.mockClear();
+    rest(await floorInFight(['a.G']), 'descend');
+    expect(descend).not.toHaveBeenCalled();
   });
 
   describe('going quietly', () => {

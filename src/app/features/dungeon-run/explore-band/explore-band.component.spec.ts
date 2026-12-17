@@ -1,23 +1,24 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { SIGHT_MS } from '@axe/application/adventure/first-strike.service';
+import { SIGHT_MS } from '@axe/application/adventure/at-hand.service';
 import { TableToolInHandService } from '@axe/application/tabletop/table-tool-in-hand.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { changeRunOptions } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { FirstStrikeBandComponent } from '@axe/features/dungeon-run/first-strike-band/first-strike-band.component';
+import { ExploreBandComponent } from '@axe/features/dungeon-run/explore-band/explore-band.component';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 
-describe('FirstStrikeBandComponent', () => {
-  let fixture: ComponentFixture<FirstStrikeBandComponent>;
+describe('ExploreBandComponent', () => {
+  let fixture: ComponentFixture<ExploreBandComponent>;
   let floor: LittleFloor;
   let store: ObjectStore;
 
   beforeEach(() => {
     vi.useFakeTimers();
-    TestBed.configureTestingModule({ imports: [FirstStrikeBandComponent], providers: ADVENTURE_PROVIDERS });
+    TestBed.configureTestingModule({ imports: [ExploreBandComponent], providers: ADVENTURE_PROVIDERS });
     store = TestBed.inject(ObjectStore);
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.Player;
@@ -45,7 +46,7 @@ describe('FirstStrikeBandComponent', () => {
     const [first, second, third] = JSON.parse(floor.run.bands) as { id: string; pieces: string[] }[];
     floor.run.bands = JSON.stringify([{ ...first, pieces: [...first.pieces, ...second.pieces] }, third]);
     ['屍鬼 1', '屍鬼 2', '影'].forEach((name, at) => (floor.piece('BCD'[at]).name = name));
-    fixture = TestBed.createComponent(FirstStrikeBandComponent);
+    fixture = TestBed.createComponent(ExploreBandComponent);
     await settled();
   }
 
@@ -111,9 +112,60 @@ describe('FirstStrikeBandComponent', () => {
 
     fixture.destroy();
     vi.spyOn(TestBed.inject(TableToolInHandService), 'isInHand').mockReturnValue(true);
-    fixture = TestBed.createComponent(FirstStrikeBandComponent);
+    fixture = TestBed.createComponent(ExploreBandComponent);
     await settled();
     expect(found('first-strike')).toBeNull();
+  });
+
+  describe('by the stairs', () => {
+    /** A floor with stairs at `x`, where `a` stands by them and `b` at a distance, nobody else about. */
+    async function atStairs(): Promise<void> {
+      floor = littleFloor(['a....b....']);
+      floor.run.things = JSON.stringify([{ id: 'stairs', kind: 'stairs', x: 1, y: 0, w: 1, h: 1, done: false }]);
+      fixture = TestBed.createComponent(ExploreBandComponent);
+      await settled();
+    }
+
+    it('offers them once everybody on their feet is there', async () => {
+      const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
+      await atStairs();
+      expect(found('explore-band')).toBeNull();
+      floor.piece('b').location = { name: 'table', x: 200, y: 0 };
+      await settled();
+      expect([said('by-stairs'), found('first-strike')]).toEqual([
+        'stairs 階段に着きました arrow_downward 大聖堂 地下2階へ降りる',
+        null,
+      ]);
+      found('go-down')!.click();
+      expect(ask.mock.calls).toEqual([['descend']]);
+
+      floor.piece('b').location = { name: 'table', x: 450, y: 0 };
+      await settled();
+      expect(found('by-stairs')).toBeNull();
+      rulesFieldOf(floor.piece('b'), 'hp')!.currentValue = 0;
+      await settled();
+      expect(found('by-stairs')).not.toBeNull();
+    });
+
+    it('stands back while the foes are held, for one who only watches, and after the whole party fell', async () => {
+      await atStairs();
+      floor.piece('b').location = { name: 'table', x: 200, y: 0 };
+      const { run } = floor;
+      const shows = async (): Promise<boolean> => {
+        await settled();
+        return found('by-stairs') !== null;
+      };
+      expect(await shows()).toBe(true);
+      run.paused = '1';
+      expect(await shows()).toBe(false);
+      run.paused = '';
+      run.over = 'lost';
+      expect(await shows()).toBe(false);
+      run.over = 'won';
+      expect(await shows()).toBe(true);
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      expect(await shows()).toBe(false);
+    });
   });
 
   it('leaves no clock running behind it', async () => {

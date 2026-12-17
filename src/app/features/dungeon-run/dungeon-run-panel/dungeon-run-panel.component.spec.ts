@@ -15,7 +15,7 @@ describe('DungeonRunPanelComponent', () => {
       providers: [
         ...TEST_PROVIDERS,
         ...provideTranslocoTesting(),
-        { provide: AdventureRunService, useValue: { run, barred: signal(null) } },
+        { provide: AdventureRunService, useValue: { run, barred: signal(null), ended: signal(null) } },
       ],
     });
     const fixture = TestBed.createComponent(DungeonRunPanelComponent);

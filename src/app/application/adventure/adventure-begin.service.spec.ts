@@ -1,19 +1,26 @@
 import { TestBed } from '@angular/core/testing';
-import { AdventureBeginService, foesOf, heroesOf } from '@axe/application/adventure/adventure-begin.service';
+import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureFloorService } from '@axe/application/adventure/adventure-floor.service';
 import { RulesLibraryService } from '@axe/application/adventure/rules-library.service';
+import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { SIGHT_FEET } from '@axe/domain/adventure/adventure-bands';
-import { adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
+import { adventureZoneOf, LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
 import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { typeOwnNumber } from '@axe/domain/adventure/own-hero';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { readRunBegan } from '@axe/domain/adventure/run-began';
 import type { RunCast } from '@axe/domain/adventure/run-board';
-import { readRunBands } from '@axe/domain/adventure/run-records';
+import { DEFAULT_RUN_OPTIONS, readRunBands } from '@axe/domain/adventure/run-records';
+import { foesOf, heroesOf } from '@axe/domain/adventure/run-sides';
+import { blockOf, stairsOf } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
@@ -26,6 +33,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
+import { adventureFloor } from '@axe/testing/adventure-floors';
 import { A_WISH, ADVENTURE_PROVIDERS, foesIn, guestOf, heroesIn } from '@axe/testing/adventure-room';
 
 describe('AdventureBeginService', () => {
@@ -307,6 +315,94 @@ describe('AdventureBeginService', () => {
     });
 
     const named = (piece: GameCharacter, name: string) => piece.detailDataElement!.getFirstElementByName(name)!;
+  });
+
+  it('has stairs down on the floor, and none of them on the deepest there is', async () => {
+    const blocksOf = (run: DungeonRun) =>
+      run.table!.children.filter((child): child is Terrain => child instanceof Terrain);
+    const run = await begins.begin(A_WISH);
+    const stairs = stairsOf(run.things)!;
+    expect(blockOf(blocksOf(run), stairs, 50)!.name).toBe('出口');
+
+    const deepest = await begins.begin({ ...A_WISH, floor: LAST_FLOOR });
+    expect(stairsOf(deepest.things)).toBeNull();
+    const { layout } = adventureFloor(A_WISH.seed + LAST_FLOOR * 7919, 'cathedral', DEFAULT_RUN_OPTIONS.rooms);
+    expect(blockOf(blocksOf(deepest), { ...layout.exit, w: 1, h: 1 }, 50)).toBeNull();
+  });
+
+  describe('beginning again', () => {
+    const told: string[] = [];
+    beforeEach(() => {
+      told.length = 0;
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockImplementation((_, text) => {
+        told.push(decodeI18nMessage(text, TestBed.inject(TRANSLATE_FN)).split('\n')[0]);
+        return null;
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const lost = (run: DungeonRun): void => {
+      run.floor = 3;
+      run.xp = 5000;
+      run.over = 'lost';
+    };
+
+    it('is the same floor with the same people as they set out, those brought along whole again', async () => {
+      const guest = guestOf('勇者');
+      const heroes = [{ role: 'fighter', level: 2, name: 'ガルド' } as const, { role: 'cleric', level: 2 } as const];
+      const run = await begins.begin({ ...A_WISH, grade: 'high', heroes, own: [guest.identifier] });
+      const places = (one: DungeonRun) => foesIn(one).map((band) => band.map(({ name, location }) => [name, location]));
+      const before = places(run);
+      lost(run);
+      rulesFieldOf(guest, 'hp')!.currentValue = 0;
+      guest.downed = '1';
+      told.length = 0;
+
+      const next = await begins.beginAgain(run, run.seed);
+
+      expect(store.getObjects(DungeonRun)).toEqual([next]);
+      expect([next.floor, next.seed, next.grade, next.xp, next.end]).toEqual([1, A_WISH.seed, 'high', 300, null]);
+      expect(heroesIn(next).map(({ name }) => name)).toEqual(['勇者', 'ガルド', '僧侶']);
+      expect(heroesIn(next)[0]).toBe(guest);
+      expect([rulesFieldOf(guest, 'hp')!.currentValue, guest.downed]).toEqual([20, '']);
+      expect(places(next)).toEqual(before);
+      expect(told).toEqual(['大聖堂の地下1階に降りました']);
+      expect(readRunBegan(next.began)).toEqual(
+        readRunBegan(JSON.stringify({ zone: 'cathedral', floor: 1, heroes, own: [guest.sceneKey] }))
+      );
+    });
+
+    it('is another dungeon by another seed, and leaves everything as it was where it cannot be built', async () => {
+      const run = await begins.begin(A_WISH);
+      lost(run);
+      vi.spyOn(TestBed.inject(AdventureFloorService), 'build').mockRejectedValueOnce(new Error('too much'));
+      await expect(begins.beginAgain(run, 5)).rejects.toThrow('too much');
+      expect([DungeonRun.current(), run.end, heroesIn(run).length]).toEqual([run, 'lost', 4]);
+
+      const first = foesIn(run)
+        .flat()
+        .map(({ location }) => location);
+      const next = await begins.beginAgain(run, 5);
+      expect(next.seed).toBe(5);
+      expect(
+        foesIn(next)
+          .flat()
+          .map(({ location }) => location)
+      ).not.toEqual(first);
+    });
+
+    it('tells the room what came of an adventure left before it was over, and nothing twice', async () => {
+      const left = await begins.begin(A_WISH);
+      told.length = 0;
+      begins.end(left);
+      expect(told).toEqual(['大聖堂 地下1階で、ダンジョン探索を終えました']);
+
+      const over = await begins.begin(A_WISH);
+      lost(over);
+      told.length = 0;
+      begins.end(over);
+      expect(told).toEqual([]);
+    });
   });
 
   it('gives the party a light where none of them would have carried one', async () => {

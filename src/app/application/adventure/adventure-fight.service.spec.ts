@@ -5,9 +5,11 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { changeRunOptions, readFightersKept, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
+import { readRunTally } from '@axe/domain/adventure/run-tally';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 import { rolls } from '@axe/testing/rules5e-fights';
@@ -166,7 +168,39 @@ describe('AdventureFightService', () => {
     const floor = await laid('abG#####', '..#####I');
     const alone = await xpOf(floor, 'party');
     expect([floor.run.xp, alone]).toEqual([25, '戦闘に勝ちました\n経験点：1人25点（合計25点）\nレベル2まであと275点']);
-    expect(await xpOf(floor, 'foes')).toBe('冒険者が全員倒れました');
-    expect(floor.run.xp).toBe(25);
+    await xpOf(floor, 'foes');
+    expect([said.at(-2), floor.run.xp]).toEqual(['冒険者が全員倒れました', 25]);
+  });
+
+  it('is the end of the adventure where the party lost it', async () => {
+    const floor = await laid('aG');
+    fights.begin(floor.run, ['G']);
+    fights.finish(floor.run, 'foes');
+    expect([floor.run.end, said.at(-1)]).toEqual([
+      'lost',
+      '大聖堂 地下1階で全滅しました\n時間 1分・倒した敵 0体（ボス 0）・シード 0',
+    ]);
+  });
+
+  it('is the end of it where the last boss there is fell in it, and not before', async () => {
+    const floor = await laid('aGH');
+    const { run } = floor;
+    run.bands = JSON.stringify(readRunBands(run.bands).map((band) => ({ ...band, boss: band.id === 'H' })));
+    const beat = (letter: string): void => {
+      fights.begin(run, [letter]);
+      rulesFieldOf(floor.piece(letter), 'hp')!.currentValue = 0;
+      fights.finish(run, 'party');
+    };
+    run.floor = LAST_FLOOR;
+    beat('G');
+    expect(run.end).toBeNull();
+    run.floor = LAST_FLOOR - 1;
+    beat('H');
+    expect(run.end).toBeNull();
+    run.floor = LAST_FLOOR;
+    rulesFieldOf(floor.piece('H'), 'hp')!.currentValue = 5;
+    beat('H');
+    expect([run.end, readRunTally(run.tally)]).toEqual(['won', expect.objectContaining({ foes: 2, bosses: 1 })]);
+    expect(said.at(-1)).toMatch(/^大聖堂 地下4階を攻略しました！\n.*倒した敵 2体（ボス 1）/);
   });
 });
