@@ -17,8 +17,9 @@ import {
   MAX_MERGE_SPAN,
 } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import { cellAt, clampCorridorWidth, DungeonCell, DungeonLayout } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import { buriedRock, generateHalls } from '@axe/domain/tabletop/dungeon/halls';
+import { generateHalls } from '@axe/domain/tabletop/dungeon/halls';
 import { lockByLever } from '@axe/domain/tabletop/dungeon/locked-by-lever';
+import { buriedRock } from '@axe/domain/tabletop/dungeon/masonry';
 import { furnishRooms } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { assignRoomRoles, assignRoomSets } from '@axe/domain/tabletop/dungeon/room-roles';
 import { fitBoardTo, generateRoomsAndMazes } from '@axe/domain/tabletop/dungeon/rooms-and-mazes';

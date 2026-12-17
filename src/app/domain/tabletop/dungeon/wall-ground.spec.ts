@@ -1,6 +1,6 @@
 import { hexSideStepsAt } from '@axe/domain/tabletop/cell-steps';
 import { DungeonCell, type DungeonLayout, type DungeonStone } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import { buriedRock } from '@axe/domain/tabletop/dungeon/halls';
+import { buriedRock } from '@axe/domain/tabletop/dungeon/masonry';
 import { groundAlongWalls } from '@axe/domain/tabletop/dungeon/wall-ground';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { isFlatTopGrid } from '@axe/domain/tabletop/hex-geometry';

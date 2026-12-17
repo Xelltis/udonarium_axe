@@ -7,7 +7,8 @@ import {
   type DungeonRect,
   reachableCells,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import { archesAcross, buriedRock, generateHalls } from '@axe/domain/tabletop/dungeon/halls';
+import { generateHalls } from '@axe/domain/tabletop/dungeon/halls';
+import { archesAcross, buriedRock } from '@axe/domain/tabletop/dungeon/masonry';
 
 const SEEDS = Array.from({ length: 40 }, (_, index) => index * 37 + 1);
 const ROOM_COUNTS = [3, 5, 8, 14, 20];
