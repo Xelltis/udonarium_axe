@@ -1,6 +1,7 @@
 import {
   ADVENTURER_ROLES,
   adventurerOf,
+  clearAfterFight,
   HEALING_POTION,
   hitDiceLeft,
   levelOf,
@@ -143,6 +144,17 @@ describe('growing and resting', () => {
     expect(a.hp).toBeGreaterThan(1);
     expect(hitDiceLeft(a)).toBeLessThan(3);
     expect(a.used['Second Wind']).toBeUndefined();
+  });
+
+  it('gives back at a long rest what was drained, and leaves what a hand made of the rest', () => {
+    const battle = battleOf([['a', adventurerOf('fighter', 1, '5.2.1'), 1, 1]]);
+    const a = fighterIn(battle, 'a');
+    Object.assign(a, { hp: 4, maxHp: 8, maxHpLost: 7 });
+    a.effects.push({ name: 'Aid', from: 'b', boon: { hp: 5 } });
+    clearAfterFight(a);
+    expect([a.hp, a.maxHp]).toEqual([3, 3]);
+    restLong(a);
+    expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([10, 10, undefined]);
   });
 
   it('has everything back after a long rest but the potions drunk', () => {

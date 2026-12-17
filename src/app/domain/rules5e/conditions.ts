@@ -150,6 +150,12 @@ export function isCharmedBy(fighter: Fighter, other: Fighter): boolean {
   return fighter.effects.some((one) => one.condition === 'charmed' && one.from === other.id);
 }
 
+/** Takes back what effects that are over had added to the most hit points a creature has. */
+export function takeBackLent(fighter: Fighter, over: readonly EffectOn[]): void {
+  for (const { boon } of over) fighter.maxHp -= boon?.hp ?? 0;
+  fighter.hp = Math.min(fighter.hp, fighter.maxHp);
+}
+
 /**
  * Takes effects off a creature, telling of the ones that mattered.
  *
@@ -159,6 +165,7 @@ export function dropEffects(fighter: Fighter, which: (effect: EffectOn) => boole
   const dropped = fighter.effects.filter(which);
   if (dropped.length === 0) return [];
   fighter.effects = fighter.effects.filter((one) => !dropped.includes(one));
+  takeBackLent(fighter, dropped);
   const beats: Beat[] = [];
   const told = new Set<string>();
   for (const one of dropped) {

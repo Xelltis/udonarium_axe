@@ -84,6 +84,8 @@ export interface Fighter extends Footing {
   creature: Creature;
   hp: number;
   maxHp: number;
+  /** How much of its most hit points was taken from it, which a long rest gives back. */
+  maxHpLost?: number;
   tempHp: number;
   initiative: number;
   effects: EffectOn[];

@@ -134,6 +134,7 @@ export function keptOf(fighter: Fighter): FighterKept {
 }
 
 const KEPT_AS_IS = [
+  'maxHpLost',
   'reacted',
   'dodging',
   'hidden',

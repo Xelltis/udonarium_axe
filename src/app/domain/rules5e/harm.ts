@@ -281,7 +281,9 @@ export function bring(
 export function grant(battle: Battle, target: Fighter, boon: BoonGiven, from: EffectFrom, draw: Draw): Beat[] {
   if (target.dead || target.gone) return [];
   const beats: Beat[] = [];
-  target.effects = target.effects.filter((one) => !(one.name === from.name && one.boon));
+  const same = (one: EffectOn): boolean => one.name === from.name && one.boon !== undefined;
+  const had = target.effects.find(same)?.boon?.hp ?? 0;
+  target.effects = target.effects.filter((one) => !same(one));
   if (boon.tempHp) {
     const amount = rollDice(boon.tempHp, draw).total;
     if (amount > target.tempHp) {
@@ -289,10 +291,9 @@ export function grant(battle: Battle, target: Fighter, boon: BoonGiven, from: Ef
       beats.push({ is: 'shielded', who: target.id, amount, tempHp: amount });
     }
   }
-  if (boon.hp) {
-    target.maxHp += boon.hp;
-    beats.push(...heal(battle, target, boon.hp, from.name, from.by));
-  }
+  const more = (boon.hp ?? 0) - had;
+  target.maxHp += more;
+  if (more > 0) beats.push(...heal(battle, target, more, from.name, from.by));
   const lasting = lastingOf(battle, boon.until ?? 'spell', from, target);
   target.effects.push({
     name: from.name,
@@ -414,7 +415,11 @@ export function inflict(
     const before = target.hp + target.tempHp;
     beats.push(...hurt(battle, target, parts, { by: attacker.id, name: from.name, ...when }, draw));
     const taken = before - target.hp - target.tempHp;
-    if (effect.maxHpDown && taken > 0 && !target.dead) target.maxHp = Math.max(1, target.maxHp - taken);
+    if (effect.maxHpDown && taken > 0 && !target.dead) {
+      const lost = Math.min(taken, target.maxHp - 1);
+      target.maxHp -= lost;
+      target.maxHpLost = (target.maxHpLost ?? 0) + lost;
+    }
     if (effect.drain && taken > 0) beats.push(...heal(battle, attacker, taken, from.name, attacker.id));
     if (effect.killsAtMost && !target.dead && target.hp <= effect.killsAtMost) beats.push(...die(battle, target, draw));
   }

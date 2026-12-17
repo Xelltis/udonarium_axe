@@ -1,5 +1,6 @@
 import type { Fighter } from '@axe/domain/rules5e/battle';
 import { freshTurn } from '@axe/domain/rules5e/battle';
+import { takeBackLent } from '@axe/domain/rules5e/conditions';
 import type {
   AttackAction,
   Creature,
@@ -422,16 +423,18 @@ export function restShort(fighter: Fighter, draw: Draw): number {
 /** A long rest, after which nothing is spent and nothing is missing. */
 export function restLong(fighter: Fighter): void {
   if (fighter.dead) return;
+  clearAfterFight(fighter);
   const potions = fighter.used[HEALING_POTION];
-  fighter.maxHp = fighter.creature.hp;
+  fighter.maxHp += fighter.maxHpLost ?? 0;
+  fighter.maxHpLost = undefined;
   fighter.hp = fighter.maxHp;
   fighter.tempHp = 0;
   fighter.used = potions ? { [HEALING_POTION]: potions } : {};
-  clearAfterFight(fighter);
 }
 
 /** Takes off a fighter what does not outlast the fight it came in. */
 export function clearAfterFight(fighter: Fighter): void {
+  takeBackLent(fighter, fighter.effects);
   fighter.effects = [];
   fighter.holding = undefined;
   fighter.spent = freshTurn();

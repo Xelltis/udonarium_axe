@@ -1,7 +1,7 @@
 import { isDown, isUp } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
-import { conditionsOf, hasCondition } from '@axe/domain/rules5e/conditions';
-import { bring, grant, heal, hurt, saveAgainstDeath, shove } from '@axe/domain/rules5e/harm';
+import { conditionsOf, dropEffects, hasCondition } from '@axe/domain/rules5e/conditions';
+import { bring, grant, heal, hurt, inflict, saveAgainstDeath, shove } from '@axe/domain/rules5e/harm';
 import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
 
 const FROM = { by: 'foe', name: 'Club' };
@@ -142,6 +142,41 @@ describe('what puts somebody right', () => {
     grant(battle, a, { tempHp: '5' }, { name: 'false-life', by: 'a' }, rolls());
     expect(a.tempHp).toBe(8);
     expect(a.effects).toHaveLength(1);
+  });
+});
+
+describe('what is added to the most hit points somebody has, or taken from it', () => {
+  const aid = { hp: 5 };
+  const by = { by: 'a', name: 'Aid' };
+
+  it('is lent for as long as the spell lasts, and once however often it is cast', () => {
+    const battle = battleOf([['a', dummy(), 1, 1]]);
+    const a = fighterIn(battle, 'a');
+    grant(battle, a, aid, by, rolls());
+    expect([a.hp, a.maxHp]).toEqual([25, 25]);
+    a.hp = 10;
+    grant(battle, a, aid, by, rolls());
+    expect([a.hp, a.maxHp]).toEqual([10, 25]);
+    grant(battle, a, { hp: 10 }, by, rolls());
+    expect([a.hp, a.maxHp]).toEqual([15, 30]);
+    a.hp = 28;
+    dropEffects(a, ({ name }) => name === 'Aid');
+    expect([a.hp, a.maxHp]).toEqual([20, 20]);
+  });
+
+  it('is taken by what drains it, down to one at the least, and kept count of', () => {
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', dummy(), 2, 1],
+    ]);
+    const a = fighterIn(battle, 'a');
+    const drains = { damage: [{ dice: '1d1+6', type: 'necrotic' as const }], maxHpDown: true };
+    inflict(battle, fighterIn(battle, 'foe'), a, drains, FROM, {}, rolls());
+    expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([13, 13, 7]);
+    inflict(battle, fighterIn(battle, 'foe'), a, drains, FROM, {}, rolls());
+    expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([6, 6, 14]);
+    inflict(battle, fighterIn(battle, 'foe'), a, drains, FROM, {}, rolls());
+    expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([0, 1, 19]);
   });
 });
 
