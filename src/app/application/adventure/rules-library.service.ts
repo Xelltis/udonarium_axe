@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import type { RulesKey } from '@axe/domain/adventure/rules-key';
+import type { BookKey } from '@axe/domain/adventure/rules-key';
 import { adventurerOf } from '@axe/domain/rules5e/adventurers';
 import type { Creature, RulesEdition, RulesNames, Spell } from '@axe/domain/rules5e/rules-data';
 import { TranslocoService } from '@jsverse/transloco';
@@ -14,7 +14,7 @@ export interface RulesShelf {
   readonly edition: RulesEdition;
   readonly monsters: readonly Creature[];
   /** The creature a piece is, a monster of the edition or an adventurer, or undefined for one it does not have. */
-  creatureOf(key: RulesKey): Creature | undefined;
+  creatureOf(key: BookKey): Creature | undefined;
   spellOf(id: string): Spell | undefined;
 }
 

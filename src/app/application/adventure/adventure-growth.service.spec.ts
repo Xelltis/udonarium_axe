@@ -104,6 +104,20 @@ describe('AdventureGrowthService', () => {
     expect(await rewarded(floor, ['G'])).toEqual(['経験点：1人450点（合計6950点）']);
   });
 
+  it('says nothing of a next level where nobody is to grow, and grows nobody of somebody’s own', async () => {
+    const floor = littleFloor(['ab.G'], 'ogre');
+    const [own, ready] = ['a', 'b'].map(floor.piece);
+    own.rulesKey = writeRulesKey({ edition: '5.2.1', own: true });
+    floor.run.xp = 250;
+    expect((await rewarded(floor, ['G'])).slice(1)).toEqual([
+      'レベル2になりました',
+      'b：最大HP 12→20',
+      'レベル3まであと425点',
+    ]);
+    ready.rulesKey = own.rulesKey;
+    expect(await rewarded(floor, ['G'])).toEqual(['経験点：1人225点（合計700点）']);
+  });
+
   it('gives nothing for nobody beaten', async () => {
     const floor = littleFloor(['a.G']);
     expect(await rewarded(floor, ['gone'])).toEqual([]);

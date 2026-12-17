@@ -6,6 +6,7 @@ import {
   RULES_FIELDS,
   rulesFieldOf,
   rulesSectionsOf,
+  unmarkRulesField,
 } from '@axe/domain/adventure/rules-fields';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import type { GameCharacter } from '@axe/domain/character/game-character';
@@ -84,6 +85,29 @@ export function makeCreaturePiece(
   writeSections(piece, creature, t, words);
   piece.rulesKey = writeRulesKey(key);
   return piece;
+}
+
+/**
+ * Gives a character of somebody's own an item for what it rolls for who acts first, in a section of its
+ * own, so that nothing of its sheet is written over. One copied off a piece the rules made has that item
+ * already. {@link takeOrderItemAway} takes away what was given.
+ */
+export function addOrderItem(piece: GameCharacter, t: TranslateFn): void {
+  const label = t(`${GROUP}.order`);
+  const other = rulesFieldOf(piece, 'order');
+  if (other?.name === label) return;
+  if (other) unmarkRulesField(other, 'order');
+  const fields: ImportedField[] = [{ label, value: '', kind: 'number' }];
+  const [section] = ImportedCharacterFactory.writeSections(piece, [
+    { label: t('feature.dungeonRun.title'), groups: [{ label: t(`${GROUP}.basic`), fields }] },
+  ]);
+  markRulesSection(section, 'lent');
+  markRulesField(section.children[0].children[0], 'order');
+}
+
+/** Takes away what {@link addOrderItem} gave a piece. */
+export function takeOrderItemAway(piece: GameCharacter): void {
+  for (const section of rulesSectionsOf(piece, 'lent')) section.destroy();
 }
 
 /**

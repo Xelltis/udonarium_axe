@@ -35,24 +35,28 @@
       @let grown = growth();
       <div class="flex flex-col gap-1" data-testid="run-growth">
         <p class="m-0 flex items-baseline justify-between gap-2">
-          <span class="font-bold" data-testid="run-level">{{
-            'feature.dungeonRun.status.level' | transloco: { level: grown.level }
-          }}</span>
+          @if (grown.isShared) {
+            <span class="font-bold" data-testid="run-level">{{
+              'feature.dungeonRun.status.level' | transloco: { level: grown.level }
+            }}</span>
+          }
           <span class="text-ui-muted text-right text-[12px] tabular-nums" data-testid="run-xp">{{
-            (grown.next === null ? 'feature.dungeonRun.status.xpMost' : 'feature.dungeonRun.status.xp')
+            'feature.dungeonRun.status.' + (!grown.isShared ? 'xpTotal' : grown.next === null ? 'xpMost' : 'xp')
               | transloco: { total: grown.total, next: grown.next }
           }}</span>
         </p>
-        <span class="bg-ui-input block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
-          <span
-            class="bg-ui-accent block h-full rounded-full transition-[width] duration-300"
-            [style.width.%]="grown.done * 100"
-          ></span>
-        </span>
+        @if (grown.isShared) {
+          <span class="bg-ui-input block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+            <span
+              class="bg-ui-accent block h-full rounded-full transition-[width] duration-300"
+              [style.width.%]="grown.done * 100"
+            ></span>
+          </span>
+        }
       </div>
       <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
         @for (hero of heroes(); track hero.mark) {
-          <li class="flex items-center gap-2" data-testid="run-hero">
+          <li class="flex flex-wrap items-center gap-2" data-testid="run-hero">
             <img
               class="size-8 shrink-0 rounded-full bg-black/20 object-cover object-top"
               [class.grayscale]="hero.hp < 1"
@@ -80,9 +84,26 @@
                     'feature.dungeonRun.status.hitDice' | transloco: dice
                   }}</span>
                 }
-                @if (hero.sneaks !== null) {
+                @if (hero.own) {
                   <button
                     class="m-0 ml-auto inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-solid px-2 py-0 text-[11px]/snug"
+                    type="button"
+                    data-testid="run-numbers"
+                    [class]="
+                      opened() === hero.mark
+                        ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                        : 'border-ui-border-panel text-ui-muted hover:bg-ui-hover bg-transparent'
+                    "
+                    [attr.aria-expanded]="opened() === hero.mark"
+                    (click)="openNumbers(hero.mark)"
+                  >
+                    <i class="material-icons text-[13px]!" aria-hidden="true">tune</i>
+                    {{ 'feature.dungeonRun.own.numbers' | transloco }}
+                  </button>
+                }
+                @if (hero.sneaks !== null) {
+                  <button
+                    class="m-0 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-solid px-2 py-0 text-[11px]/snug"
                     type="button"
                     [class]="
                       hero.sneaks
@@ -92,6 +113,7 @@
                     [attr.aria-pressed]="hero.sneaks"
                     [attr.data-testid]="'run-sneak-' + $index"
                     [title]="'feature.dungeonRun.status.sneakNote' | transloco"
+                    [class.ml-auto]="!hero.own"
                     (click)="sneak(hero)"
                   >
                     <i class="material-icons text-[13px]!" aria-hidden="true">visibility_off</i>
@@ -104,6 +126,12 @@
                 }
               </p>
             </div>
+            @if (hero.own && opened() === hero.mark) {
+              <own-hero-form
+                class="border-ui-border-panel bg-ui-input rounded-ui w-full border border-solid p-2"
+                [piece]="hero.own"
+              />
+            }
           </li>
         }
       </ul>

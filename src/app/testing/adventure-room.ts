@@ -16,6 +16,7 @@ import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { changeRunOptions, DEFAULT_RUN_OPTIONS, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { markProtocols } from '@axe/domain/peer/protocol-marks';
@@ -39,6 +40,7 @@ export const A_WISH: RunWish = {
   grade: 'moderate',
   options: DEFAULT_RUN_OPTIONS,
   heroes: (['fighter', 'cleric', 'rogue', 'wizard'] as const).map((role) => ({ role, level: 1 })),
+  own: [],
 };
 
 /** The rules of an edition as the app has them once it has read them. */
@@ -184,4 +186,21 @@ export async function floorInFight(
   await TestBed.inject(AdventureTurnService).play(floor.run);
   await new Promise<void>((done) => queueMicrotask(done));
   return floor;
+}
+
+/** A character with a sheet that has never heard of these rules, at home on the table of the room. */
+export function guestOf(name: string, hp = 20): GameCharacter {
+  const piece = GameCharacter.create(name, 1, '');
+  for (const child of [...piece.detailDataElement!.children]) child.destroy();
+  const group = DataElement.create('基本', '', { role: 'group' });
+  group.appendChild(DataElement.create('HP', hp, { type: 'numberResource', currentValue: `${hp - 3}` }));
+  group.appendChild(DataElement.create('AC', 16, {}));
+  group.appendChild(DataElement.create('イニシアチブ', '+4', {}));
+  const section = DataElement.create('能力', '', { role: 'section' });
+  section.appendChild(group);
+  piece.detailDataElement!.appendChild(section);
+  piece.chatPalette!.setPalette('1d20+5 長剣\n1d8+3 長剣');
+  piece.location = { name: 'table', x: 350, y: 100 };
+  piece.posZ = 25;
+  return piece;
 }

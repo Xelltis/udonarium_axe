@@ -1,0 +1,162 @@
+@for (hero of brought(); track hero.piece.identifier) {
+  @let identifier = hero.piece.identifier;
+  @let numbers = hero.sheet.numbers;
+  @let isOpen = opened() === identifier;
+  <article
+    class="bg-ui-input rounded-ui flex flex-col gap-1 border border-solid px-2 py-1.5"
+    data-testid="own-hero"
+    [class]="hero.isReady ? 'border-ui-border-panel' : 'border-ui-danger'"
+  >
+    <div class="flex items-center gap-2">
+      <ng-container
+        [ngTemplateOutlet]="face"
+        [ngTemplateOutletContext]="{ name: hero.piece.name, url: pictureOf(hero.piece) }"
+      />
+      <span class="min-w-0 flex-1 truncate font-semibold" data-testid="own-hero-name">{{ hero.piece.name }}</span>
+      <button
+        class="rounded-ui-sm m-0 flex h-7 shrink-0 cursor-pointer items-center gap-1 border border-solid px-2 py-0 text-[12px]"
+        type="button"
+        data-testid="own-hero-numbers"
+        [class]="
+          isOpen
+            ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+            : 'border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover'
+        "
+        [attr.aria-expanded]="isOpen"
+        (click)="toggle(identifier)"
+      >
+        <i class="material-icons text-[15px]!" aria-hidden="true">tune</i>
+        {{ 'feature.dungeonRun.own.numbers' | transloco }}
+      </button>
+      <button
+        class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40"
+        type="button"
+        data-testid="own-hero-leave"
+        [title]="'feature.dungeonRun.own.leave' | transloco: { name: hero.piece.name }"
+        [attr.aria-label]="'feature.dungeonRun.own.leave' | transloco: { name: hero.piece.name }"
+        [disabled]="disabled()"
+        (click)="leave(identifier)"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+      </button>
+    </div>
+    @if (hero.isReady) {
+      <p class="text-ui-muted m-0 text-[11.5px]/snug tabular-nums" data-testid="own-hero-line">
+        {{
+          'feature.dungeonRun.own.line'
+            | transloco
+              : {
+                  level: numbers.level,
+                  hp: hero.hp,
+                  most: numbers.hp,
+                  ac: numbers.ac,
+                  initiative: signed(numbers.initiative),
+                  speed: numbers.speed,
+                }
+        }}
+      </p>
+      <p class="text-ui-dim m-0 text-[11.5px]/snug" data-testid="own-hero-arms">
+        @for (arm of hero.sheet.arms; track $index) {
+          <span class="mr-2 inline-block">{{
+            'feature.dungeonRun.own.arm'
+              | transloco
+                : {
+                    name: arm.name,
+                    bonus: signed(arm.bonus),
+                    damage: arm.damage,
+                    kind: 'feature.dungeonRun.rules.damage.' + arm.kind | transloco,
+                  }
+          }}</span>
+        } @empty {
+          {{ 'feature.dungeonRun.own.bareHands' | transloco }}
+        }
+      </p>
+    } @else {
+      <p class="text-ui-danger m-0 text-[11.5px]/snug" role="alert" data-testid="own-hero-no-hp">
+        {{ 'feature.dungeonRun.own.noHp' | transloco }}
+      </p>
+    }
+    @if (isOpen) {
+      <own-hero-form class="border-ui-border-panel mt-1 border-0 border-t border-solid pt-2" [piece]="hero.piece" />
+    }
+  </article>
+}
+
+<button
+  class="rounded-ui text-ui-text hover:bg-ui-hover m-0 flex cursor-pointer items-center justify-center gap-1.5 border border-dashed bg-transparent px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
+  type="button"
+  data-testid="own-bring"
+  [class]="isChoosing() ? 'border-ui-accent' : 'border-ui-border-panel'"
+  [attr.aria-expanded]="isChoosing()"
+  [disabled]="disabled() || isFull()"
+  (click)="toggleChoosing()"
+>
+  <i class="material-icons text-[18px]!" aria-hidden="true">{{ isChoosing() ? 'expand_less' : 'person_add' }}</i>
+  {{ 'feature.dungeonRun.own.bring' | transloco }}
+</button>
+
+@if (isChoosing()) {
+  <div
+    #list
+    class="border-ui-border-panel bg-ui-input rounded-ui flex flex-col gap-1 border border-solid p-1.5"
+    data-testid="own-offered"
+  >
+    @if (hasMany()) {
+      <input
+        class="border-ui-border-panel bg-ui-panel text-ui-text focus:border-ui-accent rounded-ui-sm m-0 border border-solid px-2 py-1.5 text-[13px] outline-none"
+        type="search"
+        name="own-find"
+        data-testid="own-find"
+        [placeholder]="'feature.dungeonRun.own.find' | transloco"
+        [attr.aria-label]="'feature.dungeonRun.own.find' | transloco"
+        [ngModel]="wanted()"
+        (ngModelChange)="wanted.set($event)"
+      />
+    }
+    <ul class="m-0 flex max-h-56 list-none flex-col overflow-y-auto p-0">
+      @for (one of offered(); track one.identifier) {
+        <li>
+          <button
+            class="rounded-ui-sm text-ui-text hover:bg-ui-hover m-0 flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-1.5 py-1 text-left"
+            type="button"
+            data-testid="own-offer"
+            [disabled]="disabled()"
+            (click)="bring(one.identifier)"
+          >
+            <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="one" />
+            <span class="min-w-0 flex-1 truncate" data-testid="own-offer-name">{{ one.name }}</span>
+            @if (one.isMine) {
+              <span class="text-ui-accent shrink-0 text-[11px]">{{ 'feature.dungeonRun.own.mine' | transloco }}</span>
+            }
+          </button>
+        </li>
+      } @empty {
+        <li class="text-ui-muted px-1.5 py-2 text-xs/snug" data-testid="own-nobody">
+          {{ 'feature.dungeonRun.own.' + (wanted().trim() ? 'notFound' : 'nobody') | transloco }}
+        </li>
+      }
+    </ul>
+  </div>
+}
+@if (brought().length > 0) {
+  <p class="text-ui-dim m-0 text-[11px]/snug" data-testid="own-note">
+    {{ 'feature.dungeonRun.own.note' | transloco }}
+  </p>
+}
+
+<ng-template #face let-name="name" let-url="url">
+  @if (url) {
+    <img
+      class="size-8 shrink-0 rounded-full bg-black/20 object-cover object-top"
+      [src]="url | safe: 'resourceUrl'"
+      alt=""
+      draggable="false"
+    />
+  } @else {
+    <span
+      class="bg-ui-elevated text-ui-text flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold"
+      aria-hidden="true"
+      >{{ name.slice(0, 1) }}</span
+    >
+  }
+</ng-template>

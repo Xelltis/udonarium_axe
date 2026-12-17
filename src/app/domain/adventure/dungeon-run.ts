@@ -49,6 +49,8 @@ export class DungeonRun extends GameObject {
 
   /** The marks of the pieces that go down it, as `readMarks` reads them. */
   @SyncVar() heroes = '';
+  /** The pieces of them somebody brought of their own, and how they stood before it, as `readBrought` reads them. */
+  @SyncVar() brought = '';
   /** The experience each of the party has come to, that of the level they began at counted in. */
   @SyncVar() xp = 0;
   /** The bands of the floor, as `readRunBands` reads them. */

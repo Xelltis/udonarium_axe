@@ -1,6 +1,7 @@
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { ownCreatureOf } from '@axe/domain/adventure/own-hero';
 import { type RulesField, rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { readRulesKey, type RulesKey } from '@axe/domain/adventure/rules-key';
+import { type BookKey, readRulesKey } from '@axe/domain/adventure/rules-key';
 import {
   type FighterKept,
   readFightersKept,
@@ -27,7 +28,7 @@ import { type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 
 /** What the rules know that a piece does not say itself. */
 export interface BoardRules {
-  creatureOf(key: RulesKey): Creature | undefined;
+  creatureOf(key: BookKey): Creature | undefined;
   spellOf(id: string): Spell | undefined;
 }
 
@@ -59,17 +60,28 @@ export function castOf(
   const cast: RunCast[] = [];
   const take = (mark: string, side: BattleSide, band: RunBand | null): void => {
     const piece = named.get(mark);
-    const key = piece && readRulesKey(piece.rulesKey);
-    const creature = key && rules.creatureOf(key);
+    const creature = piece && creatureOfPiece(piece, rules);
     if (!piece || !creature || piece.location.name !== 'table') return;
     const at = cellOf(piece, grid);
     if (at < 0) return;
-    const fighter = fighterOfPiece(piece, mark, side, asTheSheetHasIt(piece, creature), at, kept[mark]);
+    const fighter = fighterOfPiece(piece, mark, side, creature, at, kept[mark]);
     cast.push({ mark, piece, band, fighter });
   };
   for (const mark of readMarks(run.heroes)) take(mark, 'party', null);
   for (const band of readRunBands(run.bands)) for (const mark of band.pieces) take(mark, 'foes', band);
   return cast;
+}
+
+/**
+ * What a piece is by the rules as its sheet stands now, or undefined for one they say nothing of: one of
+ * the books' with the numbers changed by hand, or a character of somebody's own.
+ */
+export function creatureOfPiece(piece: GameCharacter, rules: Pick<BoardRules, 'creatureOf'>): Creature | undefined {
+  const key = readRulesKey(piece.rulesKey);
+  if (!key) return undefined;
+  if ('own' in key) return ownCreatureOf(piece);
+  const creature = rules.creatureOf(key);
+  return creature && asTheSheetHasIt(piece, creature);
 }
 
 /** The cell of a grid a piece stands on by its top left corner, or -1 for one off the board. */

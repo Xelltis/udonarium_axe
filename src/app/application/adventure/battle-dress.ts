@@ -54,6 +54,11 @@ export function dressFighter(
   });
 }
 
+/** Takes every badge the rules gave a piece off it again. */
+export function undressFighter(piece: GameCharacter): void {
+  if (piece.buffs.list().some(isLaidByRules)) piece.buffs.removeWhere(isLaidByRules);
+}
+
 /** Has a piece lie down or stand up as its fighter does. */
 export function layDown(piece: GameCharacter, fighter: Fighter): void {
   const downed = fighter.side === 'party' && fighter.hp <= 0 ? '1' : '';

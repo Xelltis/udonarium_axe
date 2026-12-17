@@ -9231,7 +9231,9 @@
         "hitDice": "Hit Dice {{left}}/{{most}}",
         "sneak": "Go quietly",
         "sneaking": "Unseen (Stealth {{total}})",
-        "sneakNote": "Rolls Stealth once. A foe whose passive Perception is no higher does not notice them. They walk more slowly."
+        "sneakNote": "Rolls Stealth once. A foe whose passive Perception is no higher does not notice them. They walk more slowly.",
+        "xpTotal": "Experience {{total}}",
+        "endAskOwn": "Characters of your own go back to where they were."
       },
       "tale": {
         "comma": ", ",
@@ -9344,6 +9346,46 @@
         "several": "{{name}} ×{{count}}",
         "strikeWhom": "Strike first at:",
         "strikeOne": "Strike first at {{names}}"
+      },
+      "own": {
+        "bring": "Bring a character of your own",
+        "find": "Find by name",
+        "mine": "Yours",
+        "nobody": "There is nobody to bring. Make a character piece and it will be listed here.",
+        "notFound": "There is no character of that name.",
+        "note": "Characters of your own fight by the numbers on their sheets and do not level up by themselves. When the run ends they go back to where they stood, with the hit points they have left.",
+        "leave": "Leave {{name}} behind",
+        "numbers": "Numbers",
+        "line": "Level {{level}} · HP {{hp}}/{{most}} · AC {{ac}} · Initiative {{initiative}} · Moves {{speed}} cells",
+        "arm": "{{name}} ({{bonus}}, {{damage}} {{kind}})",
+        "bareHands": "With no attack, they fight with bare hands.",
+        "noHp": "No hit points were found, so they cannot go in. Choose the item that holds them under \"Numbers\".",
+        "field": {
+          "hp": "HP",
+          "level": "Level",
+          "ac": "AC",
+          "initiative": "Initiative",
+          "speed": "Movement",
+          "stealth": "Stealth"
+        },
+        "untold": "Worked out by the rules",
+        "untoldHp": "Choose one",
+        "typed": "Write a number…",
+        "cells": "{{count}} cells",
+        "more": "Ability scores and saves",
+        "arms": "Attacks ({{count}}/{{most}})",
+        "armName": "Name of the attack",
+        "armBonus": "To hit",
+        "armDamage": "Damage",
+        "armKind": "Type",
+        "armCells": "Reach",
+        "armRemove": "Remove {{name}}",
+        "armTake": "Add from the chat palette",
+        "armAdd": "Write an attack",
+        "armNew": "Attack",
+        "armWrong": "Write the damage like \"1d8+3\".",
+        "armNote": "Up to 2 cells is a melee attack, 3 or more a ranged one. Play spells and the like by hand.",
+        "blows": "Attacks in one action"
       }
     }
   },

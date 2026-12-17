@@ -1,0 +1,202 @@
+<div class="flex flex-col gap-1">
+  @for (row of first(); track row.field) {
+    <ng-container [ngTemplateOutlet]="number" [ngTemplateOutletContext]="{ $implicit: row }" />
+  }
+  <button
+    class="text-ui-accent m-0 flex cursor-pointer items-center gap-0.5 self-start border-0 bg-transparent p-0 text-[12.5px]"
+    type="button"
+    data-testid="own-more"
+    [attr.aria-expanded]="showsMore()"
+    (click)="showsMore.set(!showsMore())"
+  >
+    <i class="material-icons text-[18px]!" aria-hidden="true">{{ showsMore() ? 'expand_more' : 'chevron_right' }}</i>
+    {{ 'feature.dungeonRun.own.more' | transloco }}
+  </button>
+  @if (showsMore()) {
+    @for (row of more(); track row.field) {
+      <ng-container [ngTemplateOutlet]="number" [ngTemplateOutletContext]="{ $implicit: row }" />
+    }
+  }
+</div>
+
+<div class="flex flex-col gap-1.5" role="group" [attr.aria-labelledby]="id + '-arms'">
+  @let arms = sheet().arms;
+  <p class="text-ui-muted m-0 text-xs font-semibold" [id]="id + '-arms'">
+    {{ 'feature.dungeonRun.own.arms' | transloco: { count: arms.length, most: mostArms } }}
+  </p>
+  @for (arm of arms; track $index) {
+    @let at = $index;
+    <div
+      class="border-ui-border-panel bg-ui-panel rounded-ui-sm flex flex-col gap-1.5 border border-solid p-1.5"
+      data-testid="own-arm"
+    >
+      <div class="flex items-center gap-1.5">
+        <input
+          class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm m-0 h-7 min-w-0 flex-1 border border-solid px-1.5 py-0 text-[12.5px] outline-none"
+          type="text"
+          maxlength="40"
+          data-testid="own-arm-name"
+          [name]="id + '-name-' + at"
+          [attr.aria-label]="'feature.dungeonRun.own.armName' | transloco"
+          [value]="arm.name"
+          (change)="editArm(at, 'name', $event)"
+        />
+        <button
+          class="rounded-ui-sm text-ui-muted hover:bg-ui-hover m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0"
+          type="button"
+          data-testid="own-arm-drop"
+          [title]="'feature.dungeonRun.own.armRemove' | transloco: { name: arm.name }"
+          [attr.aria-label]="'feature.dungeonRun.own.armRemove' | transloco: { name: arm.name }"
+          (click)="dropArm(at)"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+        </button>
+      </div>
+      <div class="grid grid-cols-[3.75rem_minmax(0,1fr)_minmax(0,1fr)_3.75rem] gap-1.5">
+        <label class="flex min-w-0 flex-col gap-0.5">
+          <span class="text-ui-dim text-[11px]">{{ 'feature.dungeonRun.own.armBonus' | transloco }}</span>
+          <input
+            class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm m-0 h-7 w-full min-w-0 border border-solid px-1.5 py-0 text-[12.5px] outline-none"
+            type="number"
+            data-testid="own-arm-bonus"
+            [name]="id + '-bonus-' + at"
+            [value]="arm.bonus"
+            (change)="editArm(at, 'bonus', $event)"
+          />
+        </label>
+        <label class="flex min-w-0 flex-col gap-0.5">
+          <span class="text-ui-dim text-[11px]">{{ 'feature.dungeonRun.own.armDamage' | transloco }}</span>
+          <input
+            class="bg-ui-input text-ui-text rounded-ui-sm m-0 h-7 w-full min-w-0 border border-solid px-1.5 py-0 text-[12.5px] outline-none"
+            type="text"
+            maxlength="40"
+            data-testid="own-arm-damage"
+            [class]="wrong() === at ? 'border-ui-danger' : 'border-ui-border-panel focus:border-ui-accent'"
+            [name]="id + '-damage-' + at"
+            [attr.aria-invalid]="wrong() === at"
+            [value]="arm.damage"
+            (change)="editArm(at, 'damage', $event)"
+          />
+        </label>
+        <label class="flex min-w-0 flex-col gap-0.5">
+          <span class="text-ui-dim text-[11px]">{{ 'feature.dungeonRun.own.armKind' | transloco }}</span>
+          <select
+            class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm m-0 h-7 w-full min-w-0 border border-solid px-1 py-0 text-[12.5px] outline-none"
+            data-testid="own-arm-kind"
+            [name]="id + '-kind-' + at"
+            [ngModel]="arm.kind"
+            (ngModelChange)="setKind(at, $event)"
+          >
+            @for (kind of kinds; track kind) {
+              <option [ngValue]="kind">{{ 'feature.dungeonRun.rules.damage.' + kind | transloco }}</option>
+            }
+          </select>
+        </label>
+        <label class="flex min-w-0 flex-col gap-0.5">
+          <span class="text-ui-dim truncate text-[11px]">{{ 'feature.dungeonRun.own.armCells' | transloco }}</span>
+          <input
+            class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm m-0 h-7 w-full min-w-0 border border-solid px-1.5 py-0 text-[12.5px] outline-none"
+            type="number"
+            min="1"
+            data-testid="own-arm-cells"
+            [max]="mostCells"
+            [name]="id + '-cells-' + at"
+            [value]="arm.cells"
+            (change)="editArm(at, 'cells', $event)"
+          />
+        </label>
+      </div>
+      @if (wrong() === at) {
+        <p class="text-ui-danger m-0 text-[11.5px]/snug" role="alert" data-testid="own-arm-wrong">
+          {{ 'feature.dungeonRun.own.armWrong' | transloco }}
+        </p>
+      }
+    </div>
+  } @empty {
+    <p class="text-ui-muted m-0 text-xs/snug" data-testid="own-bare-hands">
+      {{ 'feature.dungeonRun.own.bareHands' | transloco }}
+    </p>
+  }
+  @if (arms.length < mostArms) {
+    <div class="flex flex-wrap gap-1.5">
+      @if (offered().length > 0) {
+        <select
+          class="border-ui-border-panel bg-ui-panel text-ui-text focus:border-ui-accent rounded-ui-sm m-0 h-8 min-w-40 flex-1 cursor-pointer border border-solid px-1.5 py-0 text-[12.5px] outline-none"
+          data-testid="own-arm-take"
+          [name]="id + '-take'"
+          [attr.aria-label]="'feature.dungeonRun.own.armTake' | transloco"
+          [ngModel]="null"
+          (ngModelChange)="takeArm($event)"
+        >
+          <option [ngValue]="null">{{ 'feature.dungeonRun.own.armTake' | transloco }}</option>
+          @for (arm of offered(); track arm.name) {
+            <option [ngValue]="arm">{{ arm.name }} ({{ arm.damage }})</option>
+          }
+        </select>
+      }
+      <button
+        class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex h-8 flex-1 cursor-pointer items-center justify-center gap-1 border border-solid px-2 py-0 text-[12.5px] whitespace-nowrap"
+        type="button"
+        data-testid="own-arm-add"
+        (click)="addArm()"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">add</i>
+        {{ 'feature.dungeonRun.own.armAdd' | transloco }}
+      </button>
+    </div>
+  }
+  <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.dungeonRun.own.armNote' | transloco }}</p>
+</div>
+
+<run-choice
+  labelKey="feature.dungeonRun.own.blows"
+  testIdPrefix="own-blows"
+  [options]="blows"
+  [value]="sheet().blows"
+  (chosen)="setBlows($event)"
+/>
+
+<ng-template #number let-row>
+  @let groups = groupsFor(row.field);
+  <div
+    class="grid grid-cols-[5.25rem_minmax(0,1fr)_3.5rem] items-center gap-1.5"
+    [attr.data-testid]="'own-number-' + row.field"
+  >
+    <label class="truncate" [for]="id + '-' + row.field" [title]="labelOf(row.field)">{{ labelOf(row.field) }}</label>
+    <select
+      class="border-ui-border-panel bg-ui-panel text-ui-text focus:border-ui-accent rounded-ui-sm m-0 h-7 w-full min-w-0 cursor-pointer border border-solid px-1 py-0 text-[12.5px] outline-none"
+      [id]="id + '-' + row.field"
+      [name]="id + '-' + row.field"
+      [ngModel]="row.from"
+      (ngModelChange)="choose(row, $event)"
+    >
+      @if (row.from === untold) {
+        <option [ngValue]="untold">
+          {{ 'feature.dungeonRun.own.' + (row.field === 'hp' ? 'untoldHp' : 'untold') | transloco }}
+        </option>
+      }
+      @for (group of groups; track group.section) {
+        <optgroup [label]="group.section">
+          @for (one of group.items; track one.item.identifier) {
+            <option [ngValue]="one.item.identifier">{{ one.name }} ({{ one.text }})</option>
+          }
+        </optgroup>
+      }
+      @if (row.field !== 'hp') {
+        <option [ngValue]="typed">{{ 'feature.dungeonRun.own.typed' | transloco }}</option>
+      }
+    </select>
+    @if (row.from === typed) {
+      <input
+        class="border-ui-border-panel bg-ui-panel text-ui-text focus:border-ui-accent rounded-ui-sm m-0 h-7 w-full min-w-0 border border-solid px-1.5 py-0 text-right text-[12.5px] outline-none"
+        type="number"
+        [name]="id + '-typed-' + row.field"
+        [attr.aria-label]="labelOf(row.field)"
+        [value]="row.value"
+        (change)="type(row.field, $event)"
+      />
+    } @else {
+      <span class="text-right font-semibold tabular-nums" data-testid="own-number-value">{{ shown(row) }}</span>
+    }
+  </div>
+</ng-template>

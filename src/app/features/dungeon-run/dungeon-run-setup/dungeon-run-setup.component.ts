@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { lookOf } from '@axe/application/adventure/creature-look';
+import { OwnHeroesService } from '@axe/application/adventure/own-heroes.service';
 import {
   heroCountOf,
   MOST_HEROES,
@@ -10,6 +11,7 @@ import {
   type RunDraft,
   wishOf,
   withHeroes,
+  withOwn,
 } from '@axe/application/adventure/run-draft';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { MAP_SEED_LIMIT } from '@axe/application/tabletop/map-generation/map-settings';
@@ -29,6 +31,7 @@ import {
 import { ADVENTURER_ROLES, type AdventurerRole, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
+import { OwnHeroesComponent } from '@axe/features/dungeon-run/own-heroes/own-heroes.component';
 import { RunChoiceComponent, type RunChoiceOption } from '@axe/features/dungeon-run/run-choice/run-choice.component';
 import { RunSwitchesComponent } from '@axe/features/dungeon-run/run-switches/run-switches.component';
 import { UiRangeNumberFieldComponent } from '@axe/ui/components/range-number-field/range-number-field.component';
@@ -50,12 +53,20 @@ const RULES_NOTICES: Readonly<Record<string, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'dungeon-run-setup',
   templateUrl: './dungeon-run-setup.component.html',
-  imports: [FormsModule, TranslocoModule, RunChoiceComponent, RunSwitchesComponent, UiRangeNumberFieldComponent],
+  imports: [
+    FormsModule,
+    OwnHeroesComponent,
+    TranslocoModule,
+    RunChoiceComponent,
+    RunSwitchesComponent,
+    UiRangeNumberFieldComponent,
+  ],
   host: { class: 'block h-full' },
 })
 export class DungeonRunSetupComponent {
   private readonly begins = inject(AdventureBeginService);
   private readonly panel = inject(PanelService);
+  private readonly ownHeroes = inject(OwnHeroesService);
   protected readonly permission = inject(RolePermissionService);
   protected readonly adventure = inject(AdventureRunService);
 
@@ -72,18 +83,33 @@ export class DungeonRunSetupComponent {
   protected readonly editions = RULES_EDITIONS.map((value) => ({ value, label: value }));
   protected readonly levels = counted(1, MOST_LEVEL);
 
-  protected readonly draft = signal(readRunDraft(readLocal(STORAGE_KEYS.dungeonRun)));
+  private readonly chosen = signal(readRunDraft(readLocal(STORAGE_KEYS.dungeonRun), (one) => this.isHere(one)));
+  /** What was chosen, without those of somebody's own who have left the room since. */
+  protected readonly draft = computed((): RunDraft => {
+    const chosen = this.chosen();
+    const own = chosen.own.filter((one) => this.isHere(one));
+    return own.length === chosen.own.length ? chosen : { ...chosen, own };
+  });
   protected readonly seed = signal(anySeed());
   protected readonly busy = signal(false);
   protected readonly progress = signal(0);
   protected readonly hasFailed = signal(false);
 
   protected readonly floors = computed(() => counted(...adventureZoneOf(this.draft().zone).floors));
-  protected readonly heroCount = computed(() => heroCountOf(this.draft().party));
+  protected readonly heroCount = computed(() => heroCountOf(this.draft()));
+  /** Whether those chosen can go: somebody does, and nobody goes who has no hit points to lose. */
+  protected readonly isPartyReady = computed(
+    () =>
+      this.heroCount() > 0 &&
+      this.draft().own.every((one) => {
+        const piece = this.ownHeroes.find(one);
+        return piece !== null && this.ownHeroes.standing(piece).isReady;
+      })
+  );
   protected readonly notice = computed(() => RULES_NOTICES[this.draft().edition]);
 
   protected choose(change: Partial<RunDraft>): void {
-    this.draft.update((draft) => ({ ...draft, ...change }));
+    this.chosen.set({ ...this.draft(), ...change });
     writeLocal(STORAGE_KEYS.dungeonRun, JSON.stringify(this.draft()));
   }
 
@@ -96,7 +122,11 @@ export class DungeonRunSetupComponent {
   }
 
   protected heroes(role: AdventurerRole, change: 1 | -1): void {
-    this.choose({ party: withHeroes(this.draft().party, role, change) });
+    this.choose(withHeroes(this.draft(), role, change));
+  }
+
+  protected bring({ identifier, comes }: { identifier: string; comes: boolean }): void {
+    this.choose(withOwn(this.draft(), identifier, comes));
   }
 
   protected setSeed(value: number | null): void {
@@ -112,7 +142,7 @@ export class DungeonRunSetupComponent {
    * screen, which is in nobody's way and goes on to tell of it.
    */
   protected async enter(): Promise<void> {
-    if (this.busy() || this.adventure.barred()) return;
+    if (this.busy() || this.adventure.barred() || !this.isPartyReady()) return;
     this.busy.set(true);
     this.hasFailed.set(false);
     this.progress.set(0);
@@ -125,6 +155,10 @@ export class DungeonRunSetupComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private isHere(identifier: string): boolean {
+    return this.ownHeroes.find(identifier) !== null;
   }
 }
 

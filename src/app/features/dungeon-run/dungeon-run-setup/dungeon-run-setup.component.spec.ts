@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdventureBeginService, type RunWish } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureRunService, type LeadBar } from '@axe/application/adventure/adventure-run.service';
+import { OwnHeroesService } from '@axe/application/adventure/own-heroes.service';
 import { DEFAULT_RUN_DRAFT, readRunDraft } from '@axe/application/adventure/run-draft';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -16,12 +17,31 @@ describe('DungeonRunSetupComponent', () => {
   const dockedAt = signal<'left' | null>(null);
   const begin = vi.fn<(wish: RunWish, onProgress: (done: number) => void) => Promise<unknown>>();
   const close = vi.fn();
+  /** Those of somebody's own who are in the room, and whether each has hit points to lose. */
+  const here = signal<Readonly<Record<string, boolean>>>({});
+  const heroOf = (identifier: string) => ({ identifier, name: identifier, owner: '', imageFile: null });
+  const ownHeroes = {
+    all: () => Object.keys(here()).map(heroOf),
+    find: (identifier: string) => (identifier in here() ? heroOf(identifier) : null),
+    standing: (piece: { identifier: string }) => ({
+      piece,
+      hp: 9,
+      isReady: here()[piece.identifier],
+      sheet: {
+        numbers: { hp: 9, level: 1, ac: 10, initiative: 0, speed: 6, stealth: 0, scores: [], saves: [] },
+        picks: new Map(),
+        arms: [],
+        blows: 1,
+      },
+    }),
+  };
 
   beforeEach(() => {
     localStorage.clear();
     barred.set(null);
     isGameMaster.set(true);
     dockedAt.set(null);
+    here.set({});
     begin.mockReset().mockResolvedValue({});
     close.mockReset();
     TestBed.configureTestingModule({
@@ -31,6 +51,7 @@ describe('DungeonRunSetupComponent', () => {
         { provide: AdventureBeginService, useValue: { begin } },
         { provide: AdventureRunService, useValue: { barred } },
         { provide: RolePermissionService, useValue: { isGameMaster } },
+        { provide: OwnHeroesService, useValue: ownHeroes },
       ],
     });
     const panel = TestBed.inject(PanelService);
@@ -64,7 +85,7 @@ describe('DungeonRunSetupComponent', () => {
     await settled();
   }
 
-  const kept = () => readRunDraft(localStorage.getItem(STORAGE_KEYS.dungeonRun));
+  const kept = () => readRunDraft(localStorage.getItem(STORAGE_KEYS.dungeonRun), () => true);
 
   it('goes down with what it comes with at one press', async () => {
     await open();
@@ -124,6 +145,45 @@ describe('DungeonRunSetupComponent', () => {
     expect(said('run-hero-count')).toContain('1人');
     expect(find('run-fewer-wizard').disabled).toBe(true);
     expect(kept().party).toEqual({ fighter: 0, cleric: 0, rogue: 0, wizard: 1 });
+  });
+
+  it('takes a character of somebody’s own along, who stays chosen for the next time', async () => {
+    here.set({ ally: true, friend: true });
+    await open();
+    await press('own-bring');
+    await press('own-offer');
+    expect(said('run-hero-count')).toContain('5人');
+    await press('run-enter');
+    expect(begin.mock.calls[0][0]).toMatchObject({ own: ['ally'] });
+    expect(begin.mock.calls[0][0].heroes).toHaveLength(4);
+
+    fixture.destroy();
+    await open();
+    expect(said('own-hero-name')).toBe('ally');
+    for (const role of ['fighter', 'cleric', 'rogue', 'wizard']) await press(`run-fewer-${role}`);
+    expect([said('run-hero-count').includes('1人'), find('run-level-1')]).toEqual([true, null]);
+    await press('own-hero-leave');
+    expect(kept().own).toEqual(['ally']);
+  });
+
+  it('lets nobody in while one of them has no hit points to lose, nor once nobody is left to go', async () => {
+    here.set({ ally: false });
+    await open();
+    await press('own-bring');
+    await press('own-offer');
+    expect(find('run-enter').disabled).toBe(true);
+    here.set({ ally: true });
+    await settled();
+    expect(find('run-enter').disabled).toBe(false);
+
+    for (const role of ['fighter', 'cleric', 'rogue', 'wizard']) await press(`run-fewer-${role}`);
+    here.set({});
+    await settled();
+    expect(said('run-hero-count')).toContain('0人');
+    expect(find('run-enter').disabled).toBe(true);
+    await press('run-more-cleric');
+    expect(find('run-enter').disabled).toBe(false);
+    expect(kept()).toMatchObject({ own: [], party: { fighter: 0, cleric: 1, rogue: 0, wizard: 0 } });
   });
 
   it('says what each grade is like as it is chosen, and gives what the rules chosen ask to have said', async () => {

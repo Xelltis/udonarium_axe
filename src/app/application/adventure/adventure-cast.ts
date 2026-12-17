@@ -1,4 +1,4 @@
-import { makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
+import { addOrderItem, makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
 import { lookOf } from '@axe/application/adventure/creature-look';
 import type { RulesShelf } from '@axe/application/adventure/rules-library.service';
 import type { RulesWords } from '@axe/application/adventure/rules-words';
@@ -6,7 +6,8 @@ import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { BUNDLED_PIECE_MODELS } from '@axe/core/storage/bundled-models';
 import type { ImageStorage } from '@axe/core/storage/image-storage';
 import type { PlannedBand } from '@axe/domain/adventure/adventure-bands';
-import type { RulesKey } from '@axe/domain/adventure/rules-key';
+import { settleOwnSheet } from '@axe/domain/adventure/own-hero';
+import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
 import type { AdventurerRole } from '@axe/domain/rules5e/adventurers';
@@ -29,7 +30,7 @@ export interface ReadyHero {
   readonly name?: string;
 }
 
-/** How far one of the party makes out the ground about it with no light to see by, in cells. */
+/** How far one of the party makes out the ground about it with no light to see by, in cells, at the least. */
 const HERO_SIGHT_CELLS = 1;
 
 /** Who of the party carries the light: one with a hand free for it, who stands by the others. */
@@ -49,6 +50,29 @@ export function makeHeroes(heroes: readonly ReadyHero[], party: string, tools: C
   });
 }
 
+/**
+ * Has a character somebody brings of their own be one of the party: played by its sheet, with an item for
+ * what it rolls for who acts first, and eyes to open the map by. Whoever asks has taken down before how it
+ * stood (see `takeDownPiece`).
+ */
+export function bringHero(piece: GameCharacter, party: string, { shelf, t }: CastTools): void {
+  settleOwnSheet(piece);
+  addOrderItem(piece, t);
+  piece.rulesKey = writeRulesKey({ edition: shelf.edition, own: true });
+  piece.partyIdentifier = party;
+  piece.visionRange = Math.max(Number(piece.visionRange) || 0, HERO_SIGHT_CELLS);
+}
+
+/** Has the last of a party carry a torch, where none of them has a light. */
+export function lightTheWay(party: readonly GameCharacter[]): void {
+  if (party.length > 0 && !party.some(({ lightEnabled }) => lightEnabled)) giveTorch(party[party.length - 1]);
+}
+
+function giveTorch(piece: GameCharacter): void {
+  applyLightPreset(piece, LightPreset.TORCH);
+  piece.lightEnabled = true;
+}
+
 function makeHero({ role, level, name }: ReadyHero, number: number, party: string, tools: CastTools): GameCharacter {
   const key: RulesKey = { edition: tools.shelf.edition, role, level };
   const creature = tools.shelf.creatureOf(key)!;
@@ -56,10 +80,7 @@ function makeHero({ role, level, name }: ReadyHero, number: number, party: strin
   const hero = make(creature, key, name?.trim() || (number > 0 ? `${called} ${number}` : called), tools);
   hero.partyIdentifier = party;
   hero.visionRange = HERO_SIGHT_CELLS;
-  if (role === LIGHT_BEARER) {
-    applyLightPreset(hero, LightPreset.TORCH);
-    hero.lightEnabled = true;
-  }
+  if (role === LIGHT_BEARER) giveTorch(hero);
   return hero;
 }
 

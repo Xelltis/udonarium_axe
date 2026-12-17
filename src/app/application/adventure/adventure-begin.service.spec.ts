@@ -1,24 +1,32 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBeginService, foesOf, heroesOf } from '@axe/application/adventure/adventure-begin.service';
+import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { RulesLibraryService } from '@axe/application/adventure/rules-library.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { SIGHT_FEET } from '@axe/domain/adventure/adventure-bands';
 import { adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
 import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { typeOwnNumber } from '@axe/domain/adventure/own-hero';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunBands } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { feetBetween, footprintOf, hasLine, hasRoom } from '@axe/domain/rules5e/battle-ground';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
-import { A_WISH, ADVENTURE_PROVIDERS, foesIn, heroesIn } from '@axe/testing/adventure-room';
+import { A_WISH, ADVENTURE_PROVIDERS, foesIn, guestOf, heroesIn } from '@axe/testing/adventure-room';
 
 describe('AdventureBeginService', () => {
   let begins: AdventureBeginService;
@@ -167,6 +175,144 @@ describe('AdventureBeginService', () => {
     expect(store.getObjects<DungeonRun>(DungeonRun)).toEqual([second]);
     expect(store.get(floor)).toBeNull();
     expect(second.home).toBe(home);
+  });
+
+  describe('with characters of somebody’s own', () => {
+    const sectionsOf = (piece: GameCharacter) =>
+      piece.detailDataElement!.children.map((child) => (child as DataElement).name);
+
+    it('stands them with the party, played by their sheets and writing nothing over them', async () => {
+      const guest = guestOf('勇者');
+      const run = await begins.begin({ ...A_WISH, heroes: A_WISH.heroes.slice(0, 2), own: [guest.identifier] });
+
+      expect(heroesIn(run).map(({ name }) => name)).toEqual(['勇者', '戦士', '僧侶']);
+      expect([guest.partyIdentifier, guest.visionRange, guest.posZ]).toEqual([heroesOf(run), 1, 0]);
+      const boards = TestBed.inject(AdventureBoardService);
+      await boards.prepare(run);
+      const [{ piece, fighter }] = boards.read(run)!.cast;
+      expect(piece).toBe(guest);
+      expect(fighter).toMatchObject({ hp: 17, maxHp: 20, side: 'party' });
+      expect(fighter.creature).toMatchObject({ id: 'own', ac: 16, initiative: 4 });
+
+      const fights = TestBed.inject(AdventureFightService);
+      fights.draw = () => 0.99;
+      fights.begin(run, ['0']);
+      expect([named(guest, '行動順').value, named(guest, 'イニシアチブ').value]).toEqual([24, '+4']);
+      expect(TestBed.inject(TurnOrderService).orderedCharacters()[0]).toBe(guest);
+    });
+
+    it('sends them back as they stood, but for the hit points they came out with', async () => {
+      const guest = guestOf('勇者');
+      guest.partyIdentifier = 'らいおん隊';
+      guest.autoPlay = '';
+      const before = guest.toContext().syncData;
+      const sections = sectionsOf(guest);
+      const run = await begins.begin({ ...A_WISH, heroes: [], own: [guest.identifier] });
+      expect(guest.lightEnabled).toBe(true);
+      expect(sectionsOf(guest)).toContain('ダンジョン探索');
+      guest.autoPlay = '1';
+      guest.downed = '1';
+      guest.prone = '1';
+      named(guest, 'HP').currentValue = 2;
+      guest.addBuffDataElement();
+      guest.buffs.addRound('士気', '', 3);
+      guest.buffs.addRound('毒', '', 0);
+      guest.buffs.find('毒')!.setAttribute('cs-rules-field', 'effect');
+
+      begins.end(run);
+
+      const after = guest.toContext().syncData;
+      const settled = { sceneKey: guest.sceneKey, rulesOwn: guest.rulesOwn };
+      expect(after).toEqual({ ...before, attributes: { ...(before['attributes'] as object), ...settled } });
+      expect(sectionsOf(guest)).toEqual(sections);
+      expect(guest.buffs.list().map(({ name }) => name)).toEqual(['士気']);
+      expect(named(guest, 'HP').currentValue).toBe(2);
+      expect(store.getObjects<GameCharacter>(GameCharacter)).toEqual([guest]);
+    });
+
+    it('brings one who waits off the table, and sends them back there', async () => {
+      const guest = guestOf('勇者');
+      guest.setLocation('common');
+      const run = await begins.begin({ ...A_WISH, own: [guest.identifier] });
+      expect(guest.location.name).toBe('table');
+      begins.end(run);
+      expect(guest.location.name).toBe('common');
+    });
+
+    it('takes them along from one adventure to the next, and home from where they first came', async () => {
+      const guest = guestOf('勇者');
+      const wish = { ...A_WISH, own: [guest.identifier] };
+      await begins.begin(wish);
+      const second = await begins.begin(wish);
+      expect(heroesIn(second)[0]).toBe(guest);
+      expect(guest.detailDataElement!.getElementsByName('行動順')).toHaveLength(1);
+      begins.end(second);
+      expect([guest.location.x, guest.location.y, guest.rulesKey]).toEqual([350, 100, '']);
+      expect(guest.detailDataElement!.getElementsByName('行動順')).toHaveLength(0);
+    });
+
+    it('stands a big one where there is room for all of it, and nobody in its way', async () => {
+      const guest = guestOf('巨人');
+      guest.size = 2;
+      const run = await begins.begin({ ...A_WISH, own: [guest.identifier] });
+      const boards = TestBed.inject(AdventureBoardService);
+      await boards.prepare(run);
+      const { battle, cast } = boards.read(run)!;
+      const party = cast.filter(({ band }) => !band).map(({ fighter }) => fighter);
+      expect(party.find(({ span }) => span === 2)).toBeDefined();
+      for (const one of party) expect(hasRoom(battle.ground, one)).toBe(true);
+      const stoodOn = party.flatMap((one) => footprintOf(battle.ground.grid, one));
+      expect(new Set(stoodOn).size).toBe(4 + 4);
+    });
+
+    it('keeps the foes out of sight of all of a big one, not of one corner of it', async () => {
+      const guest = guestOf('巨人');
+      guest.size = 3;
+      const run = await begins.begin({ ...A_WISH, seed: 1, heroes: [], own: [guest.identifier] });
+      const boards = TestBed.inject(AdventureBoardService);
+      await boards.prepare(run);
+      const { battle, cast } = boards.read(run)!;
+      const stoodOn = footprintOf(battle.ground.grid, cast.find(({ piece }) => piece === guest)!.fighter);
+      const awake = cast.filter(({ band }) => band && band.mood !== 'asleep');
+      expect(awake.length).toBeGreaterThan(0);
+      const isSeen = ({ fighter }: RunCast) =>
+        stoodOn.some((at) => {
+          const [here, there] = [at, fighter.at].map((cell) => ({ at: cell, span: 1 }));
+          return feetBetween(battle.ground.grid, here, there) <= SIGHT_FEET && hasLine(battle.ground, here, there);
+        });
+      expect(awake.filter(isSeen)).toEqual([]);
+    });
+
+    it('counts their level with the rest for how hard its fights are, and gives them no experience of their own', async () => {
+      const guest = guestOf('勇者');
+      typeOwnNumber(guest, 'level', 9);
+      const worth = (run: DungeonRun) =>
+        foesIn(run)
+          .flat()
+          .reduce((sum, foe) => sum + Number(rulesFieldOf(foe, 'hp')!.value), 0);
+      const alone = await begins.begin({ ...A_WISH, heroes: A_WISH.heroes.slice(0, 1) });
+      const few = worth(alone);
+      const run = await begins.begin({ ...A_WISH, heroes: [], own: [guest.identifier] });
+      expect(run.xp).toBe(0);
+      expect(worth(run)).toBeGreaterThan(few * 3);
+    });
+
+    it('goes nowhere where there is nobody left to go', async () => {
+      const guest = guestOf('勇者');
+      const beginning = begins.begin({ ...A_WISH, heroes: [], own: [guest.identifier] });
+      guest.destroy();
+      await expect(beginning).rejects.toThrow('nobody left');
+      expect(store.getObjects<GameTable>(GameTable)).toEqual([home]);
+      expect(DungeonRun.current()).toBeNull();
+    });
+
+    const named = (piece: GameCharacter, name: string) => piece.detailDataElement!.getFirstElementByName(name)!;
+  });
+
+  it('gives the party a light where none of them would have carried one', async () => {
+    const heroes = (['fighter', 'wizard'] as const).map((role) => ({ role, level: 1 }));
+    const run = await begins.begin({ ...A_WISH, heroes });
+    expect(heroesIn(run).map(({ lightEnabled }) => lightEnabled)).toEqual([false, true]);
   });
 
   it('leaves the room as it was where the rules cannot be read', async () => {

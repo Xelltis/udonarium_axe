@@ -9656,7 +9656,9 @@
         "hitDice": "히트 다이스 {{left}}/{{most}}",
         "sneak": "숨어서 나아가기",
         "sneaking": "숨어 있음(은신 {{total}})",
-        "sneakNote": "은신을 한 번 굴려, 적의 수동 지각보다 낮지 않으면 들키지 않습니다. 걸음이 느려집니다."
+        "sneakNote": "은신을 한 번 굴려, 적의 수동 지각보다 낮지 않으면 들키지 않습니다. 걸음이 느려집니다.",
+        "xpTotal": "경험치 {{total}}",
+        "endAskOwn": "내 캐릭터는 원래 자리로 돌아갑니다."
       },
       "tale": {
         "comma": ", ",
@@ -9769,6 +9771,46 @@
         "several": "{{name}}×{{count}}",
         "strikeWhom": "선공할 상대:",
         "strikeOne": "{{names}}에게 선공하기"
+      },
+      "own": {
+        "bring": "내 캐릭터 데려가기",
+        "find": "이름으로 찾기",
+        "mine": "내 말",
+        "nobody": "데려갈 수 있는 캐릭터가 없습니다. 캐릭터 말을 만들면 여기에 나옵니다.",
+        "notFound": "그 이름의 캐릭터가 없습니다.",
+        "note": "내 캐릭터는 시트의 수치로 싸우며 레벨이 저절로 오르지 않습니다. 탐색이 끝나면 원래 자리로 돌아가고 줄어든 HP는 그대로 남습니다.",
+        "leave": "{{name}} 빼기",
+        "numbers": "수치",
+        "line": "레벨 {{level}} · HP {{hp}}/{{most}} · AC {{ac}} · 이니셔티브 {{initiative}} · 이동 {{speed}}칸",
+        "arm": "{{name}} ({{bonus}}, {{damage}} {{kind}})",
+        "bareHands": "공격이 없어서 맨손으로 싸웁니다.",
+        "noHp": "HP 항목을 찾지 못해 던전에 들어갈 수 없습니다. \"수치\"에서 HP 항목을 골라 주세요.",
+        "field": {
+          "hp": "HP",
+          "level": "레벨",
+          "ac": "AC",
+          "initiative": "이니셔티브",
+          "speed": "이동",
+          "stealth": "은신"
+        },
+        "untold": "규칙대로 계산",
+        "untoldHp": "골라 주세요",
+        "typed": "수치를 쓰기…",
+        "cells": "{{count}}칸",
+        "more": "능력치와 내성",
+        "arms": "공격 ({{count}}/{{most}})",
+        "armName": "공격 이름",
+        "armBonus": "명중",
+        "armDamage": "피해",
+        "armKind": "종류",
+        "armCells": "닿는 칸",
+        "armRemove": "{{name}} 지우기",
+        "armTake": "채팅 팔레트에서 추가",
+        "armAdd": "공격 적기",
+        "armNew": "공격",
+        "armWrong": "피해는 \"1d8+3\"처럼 적어 주세요.",
+        "armNote": "2칸까지는 근접, 3칸부터는 원거리 공격입니다. 주문 등 여기에 없는 것은 직접 처리해 주세요.",
+        "blows": "행동 한 번에 공격하는 횟수"
       }
     }
   },

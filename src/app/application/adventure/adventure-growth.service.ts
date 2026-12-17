@@ -8,6 +8,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { callPieceWord } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { readRulesKey } from '@axe/domain/adventure/rules-key';
+import { creatureOfPiece } from '@axe/domain/adventure/run-board';
 import { readMarks, readRunBands } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
@@ -47,10 +48,9 @@ export class AdventureGrowthService {
     const piecesOf = (marks: readonly string[]): GameCharacter[] => marks.flatMap((mark) => named.get(mark) ?? []);
     const party = piecesOf(readMarks(run.heroes));
     const beaten = readRunBands(run.bands).filter(({ id }) => bands.includes(id));
-    const creatures = piecesOf(beaten.flatMap(({ pieces }) => pieces)).flatMap((piece) => {
-      const key = readRulesKey(piece.rulesKey);
-      return (key && shelf.creatureOf(key)) ?? [];
-    });
+    const creatures = piecesOf(beaten.flatMap(({ pieces }) => pieces)).flatMap(
+      (piece) => creatureOfPiece(piece, shelf) ?? []
+    );
     const each = xpEach(creatures, party.length);
     if (each < 1) return [];
     const total = run.experience + each;
@@ -67,7 +67,8 @@ export class AdventureGrowthService {
         lines.push(say('said.grownOne', { name: saidNameOf(piece), before, after }));
       }
     }
-    if (next !== null) lines.push(say('said.toNext', { level: level + 1, left: next - total }));
+    if (next !== null && party.some(growsWithThem))
+      lines.push(say('said.toNext', { level: level + 1, left: next - total }));
     return lines;
   }
 
@@ -97,6 +98,12 @@ export class AdventureGrowthService {
     const preset = this.presets.get(GROWN_IN);
     if (preset && higher.size > 0) this.casts.fire(preset, [...higher], null);
   }
+}
+
+/** Whether one of the party grows as the party comes to a new level, which one of somebody's own does not. */
+function growsWithThem(piece: GameCharacter): boolean {
+  const key = readRulesKey(piece.rulesKey);
+  return key !== null && 'role' in key;
 }
 
 function say(key: string, params: Record<string, unknown>): string {

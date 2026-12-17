@@ -5,6 +5,7 @@ import { AdventureRunService, type LeadBar } from '@axe/application/adventure/ad
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { typeOwnNumber } from '@axe/domain/adventure/own-hero';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -12,7 +13,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DungeonRunStatusComponent } from '@axe/features/dungeon-run/dungeon-run-status/dungeon-run-status.component';
-import { A_WISH, ADVENTURE_PROVIDERS, heroesIn } from '@axe/testing/adventure-room';
+import { A_WISH, ADVENTURE_PROVIDERS, guestOf, heroesIn } from '@axe/testing/adventure-room';
 
 describe('DungeonRunStatusComponent', () => {
   let fixture: ComponentFixture<DungeonRunStatusComponent>;
@@ -96,6 +97,34 @@ describe('DungeonRunStatusComponent', () => {
     ]);
   });
 
+  it('tells the experience alone of a party that does not grow, and has the numbers of its own looked into', async () => {
+    const guest = guestOf('勇者');
+    typeOwnNumber(guest, 'level', 3);
+    expect(all('run-numbers')).toHaveLength(0);
+    run = await TestBed.inject(AdventureBeginService).begin({ ...A_WISH, heroes: [], own: [guest.identifier] });
+    run.xp = 600;
+    await settled();
+    expect([said('run-level'), said('run-xp'), all('run-growth')[0].querySelector('[style]')]).toEqual([
+      [],
+      ['経験点 600'],
+      null,
+    ]);
+    expect([said('run-hero-name'), said('run-hit-dice')]).toEqual([['勇者'], ['ヒットダイス 3/3']]);
+
+    await press('run-numbers');
+    expect(all('own-hero-form')).toHaveLength(1);
+    await press('run-numbers');
+    expect(all('own-hero-form')).toHaveLength(0);
+
+    ask.mockResolvedValueOnce(false);
+    await press('run-end');
+    expect(ask.mock.calls[0][0].message).toContain('自分のキャラは、元の場所に戻ります');
+
+    PeerCursor.myCursor.role = PeerRole.Guest;
+    await settled();
+    expect(all('run-numbers')).toHaveLength(0);
+  });
+
   it('has the party rest while no fight is on, and tells how many hit dice each has left', async () => {
     const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockReturnValue();
     await press('run-shortRest');
@@ -164,6 +193,7 @@ describe('DungeonRunStatusComponent', () => {
     await press('run-end');
     const [asked, askedKept] = ask.mock.calls.map(([{ message }]) => message);
     expect(askedKept).not.toBe(asked);
+    expect(asked).not.toContain('自分のキャラ');
     expect(store.get(run.identifier)).toBeNull();
     expect(all('run-status')).toHaveLength(0);
   });

@@ -1,12 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { isOwnHero } from '@axe/application/adventure/own-heroes.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import type { PartyDoing } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { readBrought } from '@axe/domain/adventure/brought';
+import { readOwnSheet } from '@axe/domain/adventure/own-hero';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { readRulesKey } from '@axe/domain/adventure/rules-key';
 import {
@@ -22,6 +25,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { hitDiceAt, levelOf, nextLevelXp, xpAtLevel } from '@axe/domain/rules5e/adventurers';
 import { asRulesEdition } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
+import { OwnHeroFormComponent } from '@axe/features/dungeon-run/own-hero-form/own-hero-form.component';
 import { RunChoiceComponent } from '@axe/features/dungeon-run/run-choice/run-choice.component';
 import { RunSwitchesComponent } from '@axe/features/dungeon-run/run-switches/run-switches.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -33,12 +37,16 @@ interface HeroStanding {
   readonly picture: string;
   readonly hp: number;
   readonly most: number;
+  /** Whether they grow as the party comes to a new level, which one of somebody's own does not. */
+  readonly grows: boolean;
   /** The hit dice they have left to spend at a rest, of how many; null for one who goes by no level. */
   readonly dice: { readonly left: number; readonly most: number } | null;
   /** Whether they go quietly; null where this seat has no say in it. */
   readonly sneaks: boolean | null;
   /** What their going unseen came to, while they do. */
   readonly unseen: number | null;
+  /** The piece of one somebody brought of their own, where this seat may say what they are played by. */
+  readonly own: GameCharacter | null;
 }
 
 /**
@@ -49,7 +57,7 @@ interface HeroStanding {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'dungeon-run-status',
   templateUrl: './dungeon-run-status.component.html',
-  imports: [TranslocoModule, RunChoiceComponent, RunSwitchesComponent],
+  imports: [OwnHeroFormComponent, TranslocoModule, RunChoiceComponent, RunSwitchesComponent],
 })
 export class DungeonRunStatusComponent {
   private readonly adventure = inject(AdventureRunService);
@@ -75,13 +83,22 @@ export class DungeonRunStatusComponent {
     return this.isFighting() ? 'fighting' : 'exploring';
   });
 
+  /** The one whose numbers are open to be changed, by their mark. */
+  protected readonly opened = signal<string | null>(null);
+
   /** What level the party have come to, and how far along it they are. */
   protected readonly growth = computed(() => {
     const total = this.run()?.experience ?? 0;
     const level = levelOf(total);
     const next = nextLevelXp(level);
     const begins = xpAtLevel(level);
-    return { level, total, next, done: next === null ? 1 : (total - begins) / (next - begins) };
+    return {
+      level,
+      total,
+      next,
+      isShared: this.heroes().some(({ grows }) => grows),
+      done: next === null ? 1 : (total - begins) / (next - begins),
+    };
   });
 
   /** The rests the party may take, and what each is called and does. */
@@ -102,7 +119,8 @@ export class DungeonRunStatusComponent {
       this.objectChange.versionOf(piece.identifier)();
       const hp = rulesFieldOf(piece, 'hp');
       const key = readRulesKey(piece.rulesKey);
-      const level = key && 'role' in key ? key.level : 0;
+      const isOwn = isOwnHero(piece);
+      const level = isOwn ? readOwnSheet(piece).numbers.level : key && 'role' in key ? key.level : 0;
       return [
         {
           mark,
@@ -111,8 +129,10 @@ export class DungeonRunStatusComponent {
           hp: Math.max(0, Number(hp?.currentValue) || 0),
           most: Math.max(1, Number(hp?.value) || 1),
           dice: level > 0 ? { left: hitDiceAt(level, kept[mark]?.used), most: level } : null,
+          grows: key !== null && 'role' in key,
           sneaks: this.adventure.sneaks(piece),
           unseen: kept[mark]?.hidden ?? null,
+          own: isOwn && this.permission.canHandle(piece) ? piece : null,
         },
       ];
     });
@@ -131,6 +151,10 @@ export class DungeonRunStatusComponent {
     this.adventure.ask(sneaks ? 'walkOpenly' : 'sneak', mark);
   }
 
+  protected openNumbers(mark: string): void {
+    this.opened.update((now) => (now === mark ? null : mark));
+  }
+
   protected pause(): void {
     const run = this.run();
     if (run) this.adventure.pause(run, !run.isPaused);
@@ -139,9 +163,11 @@ export class DungeonRunStatusComponent {
   protected async end(): Promise<void> {
     const run = this.run();
     if (!run || !this.leads()) return;
+    const asked = [this.options().keepsFloors ? 'endAskKept' : 'endAsk'];
+    if (readBrought(run.brought).length > 0) asked.push('endAskOwn');
     const isSure = await this.confirm.ask({
       title: this.t('feature.dungeonRun.status.end'),
-      message: this.t(`feature.dungeonRun.status.${this.options().keepsFloors ? 'endAskKept' : 'endAsk'}`),
+      message: asked.map((key) => this.t(`feature.dungeonRun.status.${key}`)).join('\n'),
       okLabel: this.t('feature.dungeonRun.status.end'),
       danger: true,
     });

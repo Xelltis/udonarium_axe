@@ -149,6 +149,11 @@ export class GameCharacter extends OwnedTabletopObject {
   /** What the piece is by the rules an adventure is played by, as `readRulesKey` reads it; empty for any other. */
   @SyncVar() rulesKey: string = '';
   /**
+   * What somebody wrote for an adventure to play the piece by besides what its sheet says, as
+   * `readOwnSheet` reads it; empty for a piece nobody has said anything of.
+   */
+  @SyncVar() rulesOwn: string = '';
+  /**
    * Whether the piece takes its turns in an adventure by itself: `1` where it does, `0` where somebody
    * plays it by hand, and empty where nobody has said, which a foe reads as the first and one of the
    * party as the second.

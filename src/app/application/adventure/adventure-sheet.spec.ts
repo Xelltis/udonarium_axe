@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { growSheet, makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
+import {
+  addOrderItem,
+  growSheet,
+  makeCreaturePiece,
+  takeOrderItemAway,
+} from '@axe/application/adventure/adventure-sheet';
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { TRANSLATE_FN, type TranslateFn } from '@axe/application/i18n/translate.token';
 import { SUPPORTED_LANGS } from '@axe/application/i18n/transloco.config';
@@ -110,6 +115,30 @@ describe('makeCreaturePiece', () => {
     expect(valueOf(piece, '技能')).toContain('宗教+');
     expect(valueOf(piece, '行動')).toContain('■呪文：難易度13・命中+5：聖なる炎、');
     expect(valueOf(piece, '行動')).toContain('■不死者を退ける（休憩ごとに1回）：周囲30フィート');
+  });
+
+  it('lends a piece an item for its place in the round, and takes away no more than it lent', () => {
+    const order = () => rulesFieldOf(piece, 'order');
+    const piece = GameCharacter.create('旅人', 1, '');
+    const before = namesAndValues(piece.detailDataElement!);
+    addOrderItem(piece, t);
+    addOrderItem(piece, t);
+    expect([order()!.name, piece.detailDataElement!.getElementsByName('行動順')]).toEqual(['行動順', [order()]]);
+    takeOrderItemAway(piece);
+    expect([order(), namesAndValues(piece.detailDataElement!)]).toEqual([null, before]);
+  });
+
+  it('leaves a piece copied off one the rules made its own item, unless it goes by another name', () => {
+    const piece = pieceOf(rulesShelf('5.2.1').monster('skeleton'));
+    const before = namesAndValues(piece.detailDataElement!);
+    addOrderItem(piece, t);
+    expect(namesAndValues(piece.detailDataElement!)).toEqual(before);
+    takeOrderItemAway(piece);
+    expect(namesAndValues(piece.detailDataElement!)).toEqual(before);
+
+    rulesFieldOf(piece, 'order')!.name = 'Turn order';
+    addOrderItem(piece, t);
+    expect(rulesFieldOf(piece, 'order')!.name).toBe('行動順');
   });
 
   it('writes a sheet anew for a higher level, on top of what somebody has changed of it', () => {

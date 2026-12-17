@@ -114,14 +114,17 @@
           </li>
         }
       </ul>
-      <run-choice
-        labelKey="feature.dungeonRun.setup.level"
-        testIdPrefix="run-level"
-        [options]="levels"
-        [value]="draft().level"
-        [disabled]="busy()"
-        (chosen)="choose({ level: $event })"
-      />
+      <own-heroes [own]="draft().own" [disabled]="busy()" (changed)="bring($event)" />
+      @if (heroCount() > draft().own.length) {
+        <run-choice
+          labelKey="feature.dungeonRun.setup.level"
+          testIdPrefix="run-level"
+          [options]="levels"
+          [value]="draft().level"
+          [disabled]="busy()"
+          (chosen)="choose({ level: $event })"
+        />
+      }
     </section>
 
     <section class="flex flex-col gap-3">
@@ -251,8 +254,8 @@
       class="rounded-ui border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover relative m-0 w-full cursor-pointer overflow-hidden border border-solid px-4 py-2.5 text-[15px] font-bold text-white disabled:cursor-not-allowed"
       type="button"
       data-testid="run-enter"
-      [class.opacity-50]="adventure.barred()"
-      [disabled]="busy() || adventure.barred()"
+      [class.opacity-50]="adventure.barred() || !isPartyReady()"
+      [disabled]="busy() || adventure.barred() || !isPartyReady()"
       (click)="enter()"
     >
       @if (busy()) {
