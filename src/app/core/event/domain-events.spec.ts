@@ -4,6 +4,7 @@ import {
   alarmTimeUp$,
   callDiceThrow,
   callHandOrder,
+  callPartyOrder,
   diceThrow$,
   emitAlarmPop,
   emitAlarmTimeUp,
@@ -20,6 +21,7 @@ import {
   handOrder$,
   messageAdded$,
   modelMotion$,
+  partyOrder$,
   pieceWord$,
   revealSealedDice$,
   selectFile$,
@@ -227,6 +229,25 @@ describe('domain-events emit→subscribe wiring', () => {
       { ...order, from: 'peer-a' },
       { ...order, targets: Array(40).fill('foe'), from: 'peer-a' },
     ]);
+  });
+
+  it('tells of what the party is to do and of whose seat it was, and of nothing it does not know', () => {
+    const asked: unknown[] = [];
+    const unsub = partyOrder$.subscribe((event) => asked.push(event));
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'shortRest', more: 1 }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'dance' }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: '', doing: 'longRest' }, 'peer-a');
+    localDispatch('PARTY_ORDER', null, 'peer-a');
+    expect(asked).toEqual([{ run: 'run', doing: 'shortRest', from: 'peer-a' }]);
+
+    const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
+    callPartyOrder({ run: 'run', doing: 'longRest' }, null);
+    expect([asked.length, send.mock.calls.length]).toEqual([2, 0]);
+    callPartyOrder({ run: 'run', doing: 'longRest' }, 'peer-b');
+    unsub();
+    expect(asked).toHaveLength(2);
+    expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'PARTY_ORDER' }), 'peer-b']]);
+    send.mockRestore();
   });
 
   it('asks the seat that runs an adventure alone, which may be this one', () => {

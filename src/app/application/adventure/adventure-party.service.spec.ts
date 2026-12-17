@@ -1,0 +1,127 @@
+import { TestBed } from '@angular/core/testing';
+import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { EffectCastService } from '@axe/application/effect/effect-cast.service';
+import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { type PartyDoing, partyOrder$ } from '@axe/core/event/domain-events';
+import { Network } from '@axe/core/network/network';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { readFightersKept, writeRunClaim } from '@axe/domain/adventure/run-records';
+import type { GameCharacter } from '@axe/domain/character/game-character';
+import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-presets';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { ADVENTURE_PROVIDERS, floorInFight, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+
+describe('AdventurePartyService', () => {
+  let party: AdventurePartyService;
+  let store: ObjectStore;
+  let said: string[];
+  const fire = vi.fn<EffectCastService['fire']>();
+
+  beforeEach(() => {
+    fire.mockReset().mockReturnValue(null);
+    TestBed.configureTestingModule({
+      providers: [...ADVENTURE_PROVIDERS, { provide: EffectCastService, useValue: { fire } }],
+    });
+    createDefaultEffectPresets();
+    PeerCursor.createMyCursor();
+    store = TestBed.inject(ObjectStore);
+    party = TestBed.inject(AdventurePartyService);
+    TestBed.inject(AdventureFightService).draw = () => 0.5;
+    said = [];
+    vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockImplementation((_, text) => {
+      said.push(decodeI18nMessage(text, TestBed.inject(TRANSLATE_FN)));
+      return null;
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    PeerCursor.myCursor = null!;
+    for (const object of store.getObjects()) store.remove(object);
+    store.clearDeleteHistory();
+  });
+
+  const hpOf = (piece: GameCharacter) => Number(rulesFieldOf(piece, 'hp')!.currentValue);
+
+  async function worn(): Promise<LittleFloor> {
+    const floor = littleFloor(['abc..#G']);
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    const [hurt, down] = ['a', 'b'].map(floor.piece);
+    rulesFieldOf(hurt, 'hp')!.currentValue = 5;
+    rulesFieldOf(down, 'hp')!.currentValue = 0;
+    down.downed = '1';
+    floor.run.fighters = JSON.stringify({ [hurt.sceneKey]: { used: { 'Second Wind': 2 } } });
+    return floor;
+  }
+
+  const rest = ({ run }: LittleFloor, doing: PartyDoing) => party.obey(run, { doing }, PeerCursor.myCursor);
+
+  it('rests for a while on the hit dice of those who need it, and gets the fallen up', async () => {
+    const floor = await worn();
+    const [hurt, down, whole] = ['a', 'b', 'c'].map(floor.piece);
+    rest(floor, 'shortRest');
+
+    expect([hurt, down, whole].map(hpOf)).toEqual([12, 9, 12]);
+    expect(down.downed).toBe('');
+    expect(said).toEqual([
+      '短い休憩を取りました\na：HP 5→12（ヒットダイス 1個、残り0個）\nb：HP 0→9（ヒットダイス 1個、残り0個）',
+    ]);
+    expect(fire.mock.calls.map(([, targets]) => targets.map(({ name }) => name))).toEqual([['a', 'b']]);
+    expect(readFightersKept(floor.run.fighters)).toEqual({
+      [hurt.sceneKey]: { used: { hitDice: 1 } },
+      [down.sceneKey]: { used: { hitDice: 1 } },
+      [whole.sceneKey]: {},
+    });
+  });
+
+  it('has everything back after a night of it, and says so even where nobody was hurt', async () => {
+    const floor = await worn();
+    rest(floor, 'longRest');
+    expect(['a', 'b', 'c'].map(floor.piece).map(hpOf)).toEqual([12, 12, 12]);
+    expect(said.at(-1)).toBe('長い休憩を取りました。呪文とヒットダイスが戻りました\na：HP 5→12\nb：HP 0→12');
+    expect(readFightersKept(floor.run.fighters)[floor.piece('a').sceneKey]).toEqual({});
+
+    fire.mockClear();
+    rest(floor, 'longRest');
+    expect(said.at(-1)).toBe('長い休憩を取りました。呪文とヒットダイスが戻りました');
+    expect(fire).not.toHaveBeenCalled();
+  });
+
+  it('does not rest in a fight, or for a seat that may not lead', async () => {
+    const floor = await worn();
+    const mayLead = vi.spyOn(TestBed.inject(AdventureRunService), 'mayLead').mockReturnValue(false);
+    rest(floor, 'longRest');
+    expect(hpOf(floor.piece('a'))).toBe(5);
+    mayLead.mockRestore();
+
+    const fighting = await floorInFight(['a.G']);
+    rulesFieldOf(fighting.piece('a'), 'hp')!.currentValue = 5;
+    rest(fighting, 'longRest');
+    expect(hpOf(fighting.piece('a'))).toBe(5);
+  });
+
+  it('asks the seat that runs the adventure', async () => {
+    const floor = await worn();
+    TestBed.inject(AdventureSeatService).claim(floor.run);
+    const asked: unknown[] = [];
+    const unsub = partyOrder$.subscribe(({ from: _from, ...order }) => asked.push(order));
+    const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
+    const order = { run: floor.run.identifier, doing: 'shortRest' };
+    party.ask('shortRest');
+    expect([asked, send.mock.calls]).toEqual([[order], []]);
+
+    floor.run.claim = writeRunClaim({ seat: 'peer-b', count: 2 });
+    send.mockClear();
+    party.ask('shortRest');
+    unsub();
+    expect(asked).toHaveLength(1);
+    expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'PARTY_ORDER', data: order }), 'peer-b']]);
+  });
+});

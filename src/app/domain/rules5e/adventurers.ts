@@ -384,11 +384,16 @@ const HIT_DICE = 'hitDice';
 
 /** How many hit dice one who goes by levels has left to spend at a rest. */
 export function hitDiceLeft(fighter: Fighter): number {
-  return Math.max(0, Math.floor(fighter.creature.cr) - (fighter.used[HIT_DICE] ?? 0));
+  return hitDiceAt(fighter.creature.cr, fighter.used);
+}
+
+/** How many hit dice one of a level has left, by what they have used. */
+export function hitDiceAt(level: number, used: Readonly<Record<string, number>> = {}): number {
+  return Math.max(0, Math.floor(level) - (used[HIT_DICE] ?? 0));
 }
 
 /**
- * A short rest: hit dice are spent while a whole one's worth is missing, and what comes back with
+ * A short rest: hit dice are spent while at least half of what one is worth is missing, and what comes back with
  * an hour's rest comes back. A wizard regains some slots by it, once a day.
  */
 export function restShort(fighter: Fighter, draw: Draw): number {
@@ -397,7 +402,7 @@ export function restShort(fighter: Fighter, draw: Draw): number {
   const die = Number(/d(\d+)/.exec(fighter.creature.hitDice)?.[1] ?? 8);
   const con = modifierOf(fighter.creature.scores[2]);
   if (fighter.hp <= 0) fighter.hp = 1;
-  while (hitDiceLeft(fighter) > 0 && fighter.maxHp - fighter.hp >= (die + 1) / 2 + con) {
+  while (hitDiceLeft(fighter) > 0 && fighter.maxHp - fighter.hp >= ((die + 1) / 2 + con) / 2) {
     fighter.used[HIT_DICE] = (fighter.used[HIT_DICE] ?? 0) + 1;
     fighter.hp = Math.min(fighter.maxHp, fighter.hp + Math.max(1, rollDie(die, draw) + con));
   }

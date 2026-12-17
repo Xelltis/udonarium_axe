@@ -60,7 +60,14 @@
               alt=""
               draggable="false"
             />
-            <span class="min-w-0 flex-1 truncate font-semibold">{{ hero.name }}</span>
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="truncate font-semibold" data-testid="run-hero-name">{{ hero.name }}</span>
+              @if (hero.dice; as dice) {
+                <span class="text-ui-dim truncate text-[11px] tabular-nums" data-testid="run-hit-dice">{{
+                  'feature.dungeonRun.status.hitDice' | transloco: dice
+                }}</span>
+              }
+            </span>
             <span class="bg-ui-input h-2 w-[38%] shrink-0 overflow-hidden rounded-full" aria-hidden="true">
               <span
                 class="block h-full rounded-full transition-[width] duration-300"
@@ -76,6 +83,28 @@
 
     @if (leads()) {
       <section class="flex flex-col gap-3">
+        <div class="flex flex-col gap-1.5">
+          <p class="text-ui-muted m-0 text-xs font-semibold">{{ 'feature.dungeonRun.status.rest' | transloco }}</p>
+          <div class="grid grid-cols-2 gap-1.5">
+            @for (rest of rests; track rest.doing) {
+              <button
+                class="rounded-ui border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 flex cursor-pointer flex-col items-start gap-0.5 border border-solid px-2.5 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
+                type="button"
+                [attr.data-testid]="'run-' + rest.doing"
+                [disabled]="isFighting()"
+                (click)="this.rest(rest.doing)"
+              >
+                <span class="flex items-center gap-1.5 font-semibold">
+                  <i class="material-icons text-[17px]!" aria-hidden="true">{{ rest.icon }}</i>
+                  {{ 'feature.dungeonRun.status.' + rest.doing | transloco }}
+                </span>
+                <span class="text-ui-dim text-[11px]/snug">{{
+                  'feature.dungeonRun.status.' + (isFighting() ? 'noRest' : rest.doing + 'Note') | transloco
+                }}</span>
+              </button>
+            }
+          </div>
+        </div>
         <button
           class="rounded-ui border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 flex cursor-pointer items-center justify-center gap-1.5 border border-solid px-3 py-2 font-semibold"
           type="button"

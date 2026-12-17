@@ -14,6 +14,13 @@ export function seatIdOf(cursor: Pick<PeerCursor, 'peerId' | 'identifier'>): str
   return cursor.peerId || cursor.identifier;
 }
 
+/** The seat anything of an adventure is asked of, or null where that is this one or nobody has said that they run it. */
+export function seatToAsk(run: DungeonRun): string | null {
+  const seat = readRunClaim(run.claim)?.seat;
+  const mine = PeerCursor.myCursor && seatIdOf(PeerCursor.myCursor);
+  return !seat || seat === mine ? null : seat;
+}
+
 /**
  * Which seat runs the adventure the room is on, so that everything in it that happens by itself happens
  * once. A seat says so on the adventure itself before it does anything, and waits a moment to see that

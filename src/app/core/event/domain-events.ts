@@ -295,6 +295,17 @@ export interface HandOrderEvent {
   readonly to?: number;
 }
 
+/** What the party of an adventure may be had to do while no fight is on. */
+export const PARTY_DOINGS = ['shortRest', 'longRest'] as const;
+export type PartyDoing = (typeof PARTY_DOINGS)[number];
+
+/** What the party of an adventure is to do, asked of the seat that runs it, as {@link HandOrderEvent} is. */
+export interface PartyOrderEvent {
+  /** The adventure, by its identifier. */
+  readonly run: string;
+  readonly doing: PartyDoing;
+}
+
 /**
  * Where a switch brings every screen's view: to a piece, or to a point on a table, across, down and
  * up from its top left corner in table pixels.
@@ -331,6 +342,8 @@ export const effectCast$ = new EventChannel<EffectCastEvent>();
 export const modelMotion$ = new EventChannel<SentEvent<ModelMotionEvent>>();
 /** The seat that runs an adventure is asked to have somebody do something in their turn. */
 export const handOrder$ = new EventChannel<SentEvent<HandOrderEvent>>();
+/** The seat that runs an adventure is asked to have its party do something while no fight is on. */
+export const partyOrder$ = new EventChannel<SentEvent<PartyOrderEvent>>();
 export const battleCutIn$ = new EventChannel<BattleCutInEvent>();
 /** Every screen darkens for a moment, as a scene changes under the dark. */
 export const sceneFade$ = new EventChannel<void>();
@@ -618,6 +631,12 @@ export function callHandOrder(event: HandOrderEvent, seat: string | null) {
   else networkSend('HAND_ORDER', event, seat);
 }
 
+/** Asks the seat that runs an adventure to have its party do something; null where that is this one. */
+export function callPartyOrder(event: PartyOrderEvent, seat: string | null) {
+  if (seat === null) localDispatch('PARTY_ORDER', event);
+  else networkSend('PARTY_ORDER', event, seat);
+}
+
 /** Darkens every screen for a moment, this one included, while a scene is put on under the dark. */
 export function callSceneFade() {
   networkSend('SCENE_FADE', null);
@@ -770,6 +789,11 @@ networkMessage$.subscribe((msg) => {
       if (order) handOrder$.emit({ ...order, from: msg.sendFrom });
       break;
     }
+    case 'PARTY_ORDER': {
+      const order = readPartyOrder(msg.data);
+      if (order) partyOrder$.emit({ ...order, from: msg.sendFrom });
+      break;
+    }
     case 'RESOURCE_CHANGE':
       resourceChange$.emit(msg.data as ResourceChangeEvent);
       break;
@@ -783,11 +807,20 @@ networkMessage$.subscribe((msg) => {
   }
 });
 
+function isName(one: unknown): one is string {
+  return typeof one === 'string' && one.length > 0 && one.length <= MAX_HAND_NAME;
+}
+
+/** What the party is to do, as another peer sent it, or null for anything else. */
+function readPartyOrder(data: unknown): PartyOrderEvent | null {
+  const { run, doing } = (data ?? {}) as Record<string, unknown>;
+  const known = PARTY_DOINGS.find((one) => one === doing);
+  return isName(run) && known ? { run, doing: known } : null;
+}
+
 /** What a hand asks for, as another peer sent it, or null for anything else. */
 function readHandOrder(data: unknown): HandOrderEvent | null {
   const { run, who, nth, key, targets, at, to } = (data ?? {}) as Record<string, unknown>;
-  const isName = (one: unknown): one is string =>
-    typeof one === 'string' && one.length > 0 && one.length <= MAX_HAND_NAME;
   const isCell = (one: unknown): one is number => Number.isInteger(one) && (one as number) >= 0;
   if (!isName(run) || !isName(who) || !isName(key) || !isCell(nth)) return null;
   return {

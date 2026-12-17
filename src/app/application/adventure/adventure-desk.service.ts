@@ -3,6 +3,7 @@ import { heroesOf } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
+import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
@@ -16,7 +17,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
-import { handOrder$ } from '@axe/core/event/domain-events';
+import { handOrder$, partyOrder$ } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -58,6 +59,7 @@ export class AdventureDeskService {
   private readonly turns = inject(TurnOrderService);
   private readonly turn = inject(AdventureTurnService);
   private readonly patrol = inject(AdventurePatrolService);
+  private readonly party = inject(AdventurePartyService);
   private readonly moves = inject(MoveWardenService);
   private readonly warden = inject(AdventureWardenService);
   private readonly vision = inject(VisionService);
@@ -106,9 +108,10 @@ export class AdventureDeskService {
       if (LOOKED_FOR.includes(event.aliasName)) this.stir();
     }, destroyRef);
     handOrder$.subscribe(({ run: id, from, ...order }) => {
-      const run = DungeonRun.current();
-      const seat = from === getMyPeerId() ? PeerCursor.myCursor : PeerCursor.findByPeerId(from);
-      if (run?.identifier === id && seat && this.seat.runs()) void this.turn.obey(run, order, seat);
+      this.onAsked(id, from, (run, seat) => void this.turn.obey(run, order, seat));
+    }, destroyRef);
+    partyOrder$.subscribe(({ run: id, from, ...order }) => {
+      this.onAsked(id, from, (run, seat) => this.party.obey(run, order, seat));
     }, destroyRef);
     destroyRef.onDestroy(() => {
       for (const timer of [this.lookTimer, this.openingTimer]) if (timer !== null) clearTimeout(timer);
@@ -116,6 +119,13 @@ export class AdventureDeskService {
       this.vision.exploresWith.set(null);
       this.viewMode.suggest(null);
     });
+  }
+
+  /** Sees to what a seat asks for, on the seat that runs the adventure it is asked of. */
+  private onAsked(id: string, from: string, see: (run: DungeonRun, seat: PeerCursor) => void): void {
+    const run = DungeonRun.current();
+    const seat = from === getMyPeerId() ? PeerCursor.myCursor : PeerCursor.findByPeerId(from);
+    if (run?.identifier === id && seat && this.seat.runs()) see(run, seat);
   }
 
   /**

@@ -1,13 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
+import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import type { PartyDoing } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { readRulesKey } from '@axe/domain/adventure/rules-key';
 import {
+  readFightersKept,
   readMarks,
   readRunFight,
   readRunGrade,
@@ -16,7 +20,7 @@ import {
   type RunOptions,
 } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { levelOf, nextLevelXp, xpAtLevel } from '@axe/domain/rules5e/adventurers';
+import { hitDiceAt, levelOf, nextLevelXp, xpAtLevel } from '@axe/domain/rules5e/adventurers';
 import { asRulesEdition } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { RunChoiceComponent } from '@axe/features/dungeon-run/run-choice/run-choice.component';
@@ -30,6 +34,8 @@ interface HeroStanding {
   readonly picture: string;
   readonly hp: number;
   readonly most: number;
+  /** The hit dice they have left to spend at a rest, of how many; null for one who goes by no level. */
+  readonly dice: { readonly left: number; readonly most: number } | null;
 }
 
 /**
@@ -45,6 +51,7 @@ interface HeroStanding {
 export class DungeonRunStatusComponent {
   private readonly adventure = inject(AdventureRunService);
   private readonly begins = inject(AdventureBeginService);
+  private readonly party = inject(AdventurePartyService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly store = inject(ObjectStore);
   private readonly confirm = inject(ConfirmService);
@@ -60,9 +67,10 @@ export class DungeonRunStatusComponent {
   protected readonly grade = computed(() => readRunGrade(this.run()?.grade));
   protected readonly edition = computed(() => asRulesEdition(this.run()?.edition));
   protected readonly isPaused = computed(() => this.run()?.isPaused ?? false);
+  protected readonly isFighting = computed(() => readRunFight(this.run()?.fight) !== null);
   protected readonly state = computed(() => {
     if (this.isPaused()) return 'paused';
-    return readRunFight(this.run()?.fight) ? 'fighting' : 'exploring';
+    return this.isFighting() ? 'fighting' : 'exploring';
   });
 
   /** What level the party have come to, and how far along it they are. */
@@ -74,16 +82,25 @@ export class DungeonRunStatusComponent {
     return { level, total, next, done: next === null ? 1 : (total - begins) / (next - begins) };
   });
 
+  /** The rests the party may take, and what each is called and does. */
+  protected readonly rests = [
+    { doing: 'shortRest', icon: 'local_cafe' },
+    { doing: 'longRest', icon: 'hotel' },
+  ] as const;
+
   protected readonly heroes = computed((): HeroStanding[] => {
     const run = this.run();
     if (!run) return [];
     this.objectChange.collectionOf(GameCharacter.aliasName)();
+    const kept = readFightersKept(run.fighters);
     const named = piecesByKey(this.store.getObjects<GameCharacter>(GameCharacter));
     return readMarks(run.heroes).flatMap((mark) => {
       const piece = named.get(mark);
       if (!piece) return [];
       this.objectChange.versionOf(piece.identifier)();
       const hp = rulesFieldOf(piece, 'hp');
+      const key = readRulesKey(piece.rulesKey);
+      const level = key && 'role' in key ? key.level : 0;
       return [
         {
           mark,
@@ -91,6 +108,7 @@ export class DungeonRunStatusComponent {
           picture: piece.imageFile?.url ?? '',
           hp: Math.max(0, Number(hp?.currentValue) || 0),
           most: Math.max(1, Number(hp?.value) || 1),
+          dice: level > 0 ? { left: hitDiceAt(level, kept[mark]?.used), most: level } : null,
         },
       ];
     });
@@ -99,6 +117,10 @@ export class DungeonRunStatusComponent {
   protected change(options: Partial<RunOptions>): void {
     const run = this.run();
     if (run) this.adventure.change(run, options);
+  }
+
+  protected rest(doing: PartyDoing): void {
+    this.party.ask(doing);
   }
 
   protected pause(): void {

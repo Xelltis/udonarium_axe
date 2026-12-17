@@ -98,6 +98,13 @@ export class AdventureRunService {
     return { isFoe: band !== null, actsByItself: actsByItself({ piece, band }) };
   }
 
+  /** Whether a seat may lead the adventure, its own seat where none is named: see {@link barred}. */
+  mayLead(seat: PeerCursor = PeerCursor.myCursor): boolean {
+    if (!seat) return false;
+    const reader: PlayReader = { role: seat.role, userId: seat.userId, inRoom: this.isInRoom() };
+    return seat.isGameMaster || (!this.isMasterHere() && mayEditBoard(this.permission.limits(), reader));
+  }
+
   /**
    * Whether a seat may play the turns of a piece that are left to a hand, its own seat where none is named:
    * those of a foe whoever leads, and those of one of the party the game master, and whoever may handle the
@@ -106,14 +113,11 @@ export class AdventureRunService {
   mayPlay(piece: GameCharacter, seat: PeerCursor = PeerCursor.myCursor): boolean {
     const run = this.run();
     if (!run || !seat || !piece.sceneKey) return false;
-    const reader: PlayReader = { role: seat.role, userId: seat.userId, inRoom: this.isInRoom() };
-    const limits = this.permission.limits();
-    if (readRunBands(run.bands).some(({ pieces }) => pieces.includes(piece.sceneKey))) {
-      return seat.isGameMaster || (!this.isMasterHere() && mayEditBoard(limits, reader));
-    }
+    if (readRunBands(run.bands).some(({ pieces }) => pieces.includes(piece.sceneKey))) return this.mayLead(seat);
     if (!readMarks(run.heroes).includes(piece.sceneKey)) return false;
     if (seat.isGameMaster) return true;
-    if (!mayHandle(limits, reader, limitSubjectOf(piece))) return false;
+    const reader: PlayReader = { role: seat.role, userId: seat.userId, inRoom: this.isInRoom() };
+    if (!mayHandle(this.permission.limits(), reader, limitSubjectOf(piece))) return false;
     const isAnothers = piece.owner !== '' && piece.owner !== seat.userId;
     return !isAnothers || !PeerCursor.linkedCursors().some(({ userId }) => userId === piece.owner);
   }

@@ -3,6 +3,7 @@ import { AdventureBeginService, heroesOf } from '@axe/application/adventure/adve
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureDeskService, LOOK_MS, ROUND_EVERY_MS } from '@axe/application/adventure/adventure-desk.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
@@ -16,7 +17,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
-import { callHandOrder } from '@axe/core/event/domain-events';
+import { callHandOrder, callPartyOrder } from '@axe/core/event/domain-events';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
@@ -119,6 +120,17 @@ describe('AdventureDeskService', () => {
     localDispatch('HAND_ORDER', { run: run.identifier, ...order }, 'nobody-here');
     vi.spyOn(seat, 'runs').mockReturnValue(false);
     callHandOrder({ run: run.identifier, ...order }, null);
+    expect(obey).toHaveBeenCalledTimes(1);
+  });
+
+  it('has the party do what a seat asks for, on the seat that runs the adventure', async () => {
+    const run = await went();
+    const obey = vi.spyOn(TestBed.inject(AdventurePartyService), 'obey').mockReturnValue();
+    callPartyOrder({ run: run.identifier, doing: 'shortRest' }, null);
+    expect(obey.mock.calls).toEqual([[run, { doing: 'shortRest' }, PeerCursor.myCursor]]);
+    callPartyOrder({ run: 'another', doing: 'shortRest' }, null);
+    vi.spyOn(seat, 'runs').mockReturnValue(false);
+    callPartyOrder({ run: run.identifier, doing: 'shortRest' }, null);
     expect(obey).toHaveBeenCalledTimes(1);
   });
 

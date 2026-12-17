@@ -9120,7 +9120,11 @@
         "xp": "経験点：1人{{each}}点（合計{{total}}点）",
         "grown": "レベル{{level}}になりました",
         "grownOne": "{{name}}：最大HP {{before}}→{{after}}",
-        "toNext": "レベル{{level}}まであと{{left}}点"
+        "toNext": "レベル{{level}}まであと{{left}}点",
+        "shortRest": "短い休憩を取りました",
+        "longRest": "長い休憩を取りました。呪文とヒットダイスが戻りました",
+        "rested": "{{name}}：HP {{before}}→{{after}}",
+        "restedOnDice": "{{name}}：HP {{before}}→{{after}}（ヒットダイス {{spent}}個、残り{{left}}個）"
       },
       "noWay": "そこへは歩いて行けません",
       "title": "ダンジョン探索",
@@ -9206,7 +9210,14 @@
         "endAskKept": "探索を終えて、元の卓に戻りますか？ダンジョンの卓は残り、冒険者・敵のコマは消えます。",
         "level": "レベル{{level}}",
         "xp": "経験点 {{total}}/{{next}}",
-        "xpMost": "経験点 {{total}}（これ以上は上がりません）"
+        "xpMost": "経験点 {{total}}（これ以上は上がりません）",
+        "rest": "休憩",
+        "shortRest": "短い休憩",
+        "shortRestNote": "ヒットダイスを使ってHPを回復します",
+        "longRest": "長い休憩",
+        "longRestNote": "HP・呪文・ヒットダイスがすべて戻ります",
+        "noRest": "戦闘中は休めません",
+        "hitDice": "ヒットダイス {{left}}/{{most}}"
       },
       "tale": {
         "comma": "、",

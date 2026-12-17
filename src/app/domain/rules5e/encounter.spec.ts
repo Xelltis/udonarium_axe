@@ -137,7 +137,12 @@ describe('growing and resting', () => {
     const battle = battleOf([['a', adventurerOf('fighter', 3, '5.2.1'), 1, 1]]);
     const a = fighterIn(battle, 'a');
     restShort(a, rolls());
+    a.hp = a.maxHp - 3;
+    restShort(a, rolls());
     expect(hitDiceLeft(a)).toBe(3);
+    a.hp = a.maxHp - 4;
+    restShort(a, rolls());
+    expect([hitDiceLeft(a), a.hp]).toEqual([2, a.maxHp]);
     a.hp = 0;
     a.used['Second Wind'] = 2;
     restShort(a, rolls());

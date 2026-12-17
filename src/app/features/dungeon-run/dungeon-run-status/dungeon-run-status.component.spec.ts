@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
+import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventureRunService, type LeadBar } from '@axe/application/adventure/adventure-run.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -68,16 +69,16 @@ describe('DungeonRunStatusComponent', () => {
     expect(said('run-hero')).toHaveLength(4);
     const fighter = heroesIn(run)[0];
     const hp = rulesFieldOf(fighter, 'hp')!;
-    expect(said('run-hero')[0]).toBe(`戦士${hp.value}/${hp.value}`);
+    expect(said('run-hero')[0]).toBe(`戦士ヒットダイス 1/1${hp.value}/${hp.value}`);
 
     hp.currentValue = 3;
     await settled();
-    expect(said('run-hero')[0]).toBe(`戦士3/${hp.value}`);
+    expect(said('run-hero')[0]).toBe(`戦士ヒットダイス 1/13/${hp.value}`);
 
     hp.currentValue = -4;
     fighter.name = 'ガルド';
     await settled();
-    expect(said('run-hero')[0]).toBe(`ガルド0/${hp.value}`);
+    expect(said('run-hero')[0]).toBe(`ガルドヒットダイス 1/10/${hp.value}`);
   });
 
   it('tells what level the party have come to and how far the next one is, as far as they grow', async () => {
@@ -93,6 +94,23 @@ describe('DungeonRunStatusComponent', () => {
       '経験点 7000（これ以上は上がりません）',
       '100%',
     ]);
+  });
+
+  it('has the party rest while no fight is on, and tells how many hit dice each has left', async () => {
+    const ask = vi.spyOn(TestBed.inject(AdventurePartyService), 'ask').mockReturnValue();
+    await press('run-shortRest');
+    await press('run-longRest');
+    expect(ask.mock.calls).toEqual([['shortRest'], ['longRest']]);
+
+    const [fighter] = heroesIn(run);
+    fighter.rulesKey = '5.2.1/@fighter/3';
+    run.fighters = JSON.stringify({ [fighter.sceneKey]: { used: { hitDice: 2 } } });
+    run.fight = JSON.stringify({ bands: ['0'], order: [fighter.sceneKey] });
+    await settled();
+    expect(said('run-hit-dice')).toEqual(['ヒットダイス 1/3', ...Array(3).fill('ヒットダイス 1/1')]);
+    await press('run-longRest');
+    expect(ask).toHaveBeenCalledTimes(2);
+    ask.mockRestore();
   });
 
   it('says whether the room explores, fights or waits', async () => {
@@ -144,6 +162,7 @@ describe('DungeonRunStatusComponent', () => {
     barred.set('master');
     await settled();
     expect(said('run-hero')).toHaveLength(4);
-    for (const id of ['run-pause', 'run-end', 'run-pace-quick', 'run-surprise']) expect(all(id)).toHaveLength(0);
+    for (const id of ['run-pause', 'run-end', 'run-shortRest', 'run-pace-quick', 'run-surprise'])
+      expect(all(id)).toHaveLength(0);
   });
 });
