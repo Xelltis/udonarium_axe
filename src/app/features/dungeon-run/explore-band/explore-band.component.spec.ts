@@ -117,6 +117,66 @@ describe('ExploreBandComponent', () => {
     expect(found('first-strike')).toBeNull();
   });
 
+  describe('by something to open', () => {
+    const ask = () => vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
+    const opens = () =>
+      [...fixture.nativeElement.querySelectorAll('[data-testid^="open-"]')].map((one: HTMLElement) =>
+        one.textContent!.replace(/\s+/g, ' ').trim()
+      );
+    async function about(...rows: string[]): Promise<void> {
+      floor = littleFloor(rows);
+      fixture = TestBed.createComponent(ExploreBandComponent);
+      await settled();
+    }
+
+    it('offers those of one kind at one button, which opens the nearest of them by whoever is by it', async () => {
+      const asked = ask();
+      await about('$$..', '.a.%', '..b.', '$...');
+      expect(opens()).toEqual(['lock_open 宝箱を開ける ×2', 'gavel 樽を壊す']);
+      expect(found('explore-band')).not.toBeNull();
+      found('open-treasureChest')!.click();
+      found('open-barrel')!.click();
+      expect(asked.mock.calls).toEqual([
+        ['open', floor.piece('a').sceneKey, 't1'],
+        ['open', floor.piece('b').sceneKey, 't2'],
+      ]);
+    });
+
+    it('has whoever is nearest to it open what several are by', async () => {
+      const asked = ask();
+      await about('a..', 'b$.');
+      found('open-treasureChest')!.click();
+      expect(asked.mock.calls).toEqual([['open', floor.piece('b').sceneKey, 't0']]);
+    });
+
+    it('offers nothing that is open, gone from the table, out of reach or beside somebody who is down', async () => {
+      await about('$a..%b$');
+      const things = JSON.parse(floor.run.things) as { id: string; done: boolean }[];
+      floor.run.things = JSON.stringify(things.map((one) => (one.id === 't0' ? { ...one, done: true } : one)));
+      await settled();
+      expect(opens()).toEqual(['gavel 樽を壊す', 'lock_open 宝箱を開ける']);
+
+      floor.table.terrains.find(({ location }) => location.x === 200)!.destroy();
+      await settled();
+      expect(opens()).toEqual(['lock_open 宝箱を開ける']);
+      rulesFieldOf(floor.piece('b'), 'hp')!.currentValue = 0;
+      await settled();
+      expect(found('explore-band')).toBeNull();
+    });
+
+    it('is for a seat that plays one of those by it, and not while the foes are held', async () => {
+      await about('$a');
+      expect(opens()).toHaveLength(1);
+      floor.run.paused = '1';
+      await settled();
+      expect(opens()).toEqual([]);
+      floor.run.paused = '';
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      await settled();
+      expect(opens()).toEqual([]);
+    });
+  });
+
   describe('by the stairs', () => {
     /** A floor with stairs at `x`, where `a` stands by them and `b` at a distance, nobody else about. */
     async function atStairs(): Promise<void> {

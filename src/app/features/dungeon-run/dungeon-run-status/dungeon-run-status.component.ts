@@ -32,6 +32,7 @@ import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { OwnHeroFormComponent } from '@axe/features/dungeon-run/own-hero-form/own-hero-form.component';
 import { RunAgainComponent } from '@axe/features/dungeon-run/run-again/run-again.component';
 import { RunChoiceComponent } from '@axe/features/dungeon-run/run-choice/run-choice.component';
+import { RunPouchComponent } from '@axe/features/dungeon-run/run-pouch/run-pouch.component';
 import { RunSwitchesComponent } from '@axe/features/dungeon-run/run-switches/run-switches.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -62,7 +63,14 @@ interface HeroStanding {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'dungeon-run-status',
   templateUrl: './dungeon-run-status.component.html',
-  imports: [OwnHeroFormComponent, TranslocoModule, RunAgainComponent, RunChoiceComponent, RunSwitchesComponent],
+  imports: [
+    OwnHeroFormComponent,
+    TranslocoModule,
+    RunAgainComponent,
+    RunChoiceComponent,
+    RunPouchComponent,
+    RunSwitchesComponent,
+  ],
 })
 export class DungeonRunStatusComponent {
   private readonly adventure = inject(AdventureRunService);

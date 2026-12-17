@@ -4,6 +4,8 @@ import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { handOrder$, type HandOrderEvent } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { writeRunPouch } from '@axe/domain/adventure/run-pouch';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TurnHandBandComponent } from '@axe/features/dungeon-run/turn-hand-band/turn-hand-band.component';
@@ -167,6 +169,30 @@ describe('TurnHandBandComponent', () => {
     expect(words('turn-hand-use-bonus/spell/healing-word/1')).toBe('1環 残り2');
     await press('turn-hand-use-bonus/spell/healing-word/0');
     expect(words('turn-hand-level-0')).toBe('枠なし');
+  });
+
+  it('lays out what the party carries at a list of its own, while they carry anything', async () => {
+    await begun(['ab.....', '......G'], 'a', { role: 'wizard' });
+    expect(found('turn-hand-item-list')).toBeNull();
+    floor.run.pouch = writeRunPouch({
+      gold: 5,
+      items: { 'potion-of-healing': 2, 'spell-scroll/magic-missile': 1, 'shield-1': 1 },
+      worn: {},
+    });
+    rulesFieldOf(floor.piece('b'), 'hp')!.currentValue = 5;
+    await settled();
+    expect(idsOf('turn-hand-use-').some((key) => key.includes('/pouch/'))).toBe(false);
+
+    await press('turn-hand-item-list');
+    expect(idsOf('turn-hand-use-')).toEqual([
+      'action/pouch/spell-scroll/magic-missile',
+      'bonus/pouch/potion-of-healing',
+    ]);
+    expect(words('turn-hand-use-bonus/pouch/potion-of-healing')).toBe('▲ 回復の薬 残り2');
+    await press('turn-hand-use-bonus/pouch/potion-of-healing');
+    expect(words('turn-hand-hint')).toBe('だれに使いますか');
+    await press(`turn-hand-target-${markOf('b')}`);
+    expect(asked).toMatchObject([{ key: 'bonus/pouch/potion-of-healing', targets: [markOf('b')] }]);
   });
 
   it('says what something that cannot be done yet is waiting for', async () => {

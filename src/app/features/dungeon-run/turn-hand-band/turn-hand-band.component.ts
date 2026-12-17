@@ -79,10 +79,10 @@ export class TurnHandBandComponent {
   protected readonly turn = this.hand.laidOut;
   protected readonly armed = this.hand.armed;
   /**
-   * What is laid out to choose from in place of everything else: the spells, or on a narrow screen what
-   * anybody may do, which a wide one has room for beside the rest.
+   * What is laid out to choose from in place of everything else: the spells, what the party carries, or on a
+   * narrow screen what anybody may do, which a wide one has room for beside the rest.
    */
-  protected readonly listing = signal<'spells' | 'plain' | null>(null);
+  protected readonly listing = signal<'spells' | 'items' | 'plain' | null>(null);
 
   protected readonly cellsLeft = computed(() => cellsOf(this.turn()?.feet ?? 0));
   /** How much of what it may walk in a turn is left, as a share of it. */
@@ -109,6 +109,8 @@ export class TurnHandBandComponent {
 
   protected readonly deeds = computed(() => this.chips(({ sort }) => sort === 'blow' || sort === 'deed'));
   protected readonly plain = computed(() => this.chips(({ sort }) => sort === 'plain'));
+  protected readonly items = computed(() => this.chips(({ sort }) => sort === 'item'));
+  protected readonly hasItemReady = computed(() => this.items().some(({ use }) => use.isReady));
 
   protected readonly spells = computed<readonly SpellChip[]>(() => {
     const turn = this.turn();
@@ -236,7 +238,7 @@ export class TurnHandBandComponent {
     this.hand.choose(use);
   }
 
-  protected list(what: 'spells' | 'plain', event: Event): void {
+  protected list(what: 'spells' | 'items' | 'plain', event: Event): void {
     event.stopPropagation();
     this.listing.update((now) => (now === what ? null : what));
   }

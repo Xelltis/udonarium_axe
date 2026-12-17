@@ -6,6 +6,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readMarks } from '@axe/domain/adventure/run-records';
 import { hoursAndMinutes } from '@axe/domain/adventure/run-tally';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -55,6 +56,7 @@ export class RunResultComponent {
         { key: 'foes', count: foes },
         { key: 'bosses', count: bosses },
         { key: 'floors', count: floors },
+        { key: 'gold', count: readRunPouch(run.pouch).gold },
       ],
     };
   });

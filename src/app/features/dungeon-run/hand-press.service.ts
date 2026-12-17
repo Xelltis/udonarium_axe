@@ -4,17 +4,11 @@ import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { isTypingTarget } from '@axe/core/input/typing-target';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { isElementNode } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { MAP_PICK_LAYERS } from '@axe/domain/tabletop/pick/faint-pick';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { HUD_CONTROLS } from '@axe/ui/tabletop/hud-controls';
-
-/** The layer of the page the table is drawn in. */
-const TABLE_LAYER = '#app-table-layer';
-/** How far a press may move and still be one, rather than the table being turned under the hand, in pixels. */
-const SLOP_PX = 8;
+import { isOnTable, SLOP_PX } from '@axe/features/dungeon-run/table-press';
 
 /** Where on the page a hand points at something, for what it would come to to be told beside it. */
 export interface HandSpot {
@@ -124,7 +118,7 @@ export class HandPressService {
   private passOver(event: PointerEvent): void {
     if (event.buttons !== 0 || !this.isListening()) return;
     const { clientX: x, clientY: y } = event;
-    const at = this.isOnTable(event.target, x, y) ? this.pointAt(x, y) : null;
+    const at = isOnTable(this.pick, event.target, x, y) ? this.pointAt(x, y) : null;
     if (!at || !this.meansSomething(at)) {
       if (this.where() === null) return;
       this.where.set(null);
@@ -150,7 +144,7 @@ export class HandPressService {
     this.down = null;
     if (!down || event.detail < 1 || !this.isListening()) return;
     const { x, y, isFinger } = down;
-    if (!this.isOnTable(down.on, x, y)) return;
+    if (!isOnTable(this.pick, down.on, x, y)) return;
     const at = this.pointAt(x, y);
     if (!at || !this.meansSomething(at)) return;
     event.preventDefault();
@@ -160,7 +154,7 @@ export class HandPressService {
   };
 
   private readonly onContextMenu = (event: MouseEvent): void => {
-    if (!this.holdsSomething() || !this.isOnTable(event.target, event.clientX, event.clientY)) return;
+    if (!this.holdsSomething() || !isOnTable(this.pick, event.target, event.clientX, event.clientY)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     this.hand.putDown();
@@ -226,11 +220,5 @@ export class HandPressService {
     const { x, y } = this.pick.landingAt(clientX, clientY);
     const cell = cellIndexAt(board.grid, x, y);
     return cell < 0 ? null : { who: null, cell };
-  }
-
-  /** Whether a press is on the table itself rather than on a control over it. */
-  private isOnTable(on: EventTarget | null, clientX: number, clientY: number): boolean {
-    if (!isElementNode(on) || !on.closest(TABLE_LAYER) || on.closest(HUD_CONTROLS)) return false;
-    return this.pick.faceAt(clientX, clientY, { stopsAt: () => true }) !== null;
   }
 }

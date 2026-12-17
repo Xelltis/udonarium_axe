@@ -1,6 +1,7 @@
 @let strike = this.strike();
 @let below = this.below();
-@if (strike || below) {
+@let things = this.things();
+@if (strike || below || things.length > 0) {
   <div
     class="bg-ui-panel shadow-ui-md text-ui-text table-centre-x table-bottom-28 max-sm:table-bottom-14 pointer-events-none fixed flex w-max max-w-[min(94vw,var(--axe-table-width),40rem)] -translate-x-1/2 flex-col gap-1.5 rounded-2xl px-3 py-2 text-sm opacity-95"
     data-testid="explore-band"
@@ -54,6 +55,31 @@
             </button>
           }
         </div>
+      </section>
+    }
+    @if (things.length > 0) {
+      <section
+        class="flex max-h-[26vh] flex-wrap items-center gap-1.5 overflow-y-auto"
+        data-testid="things-at-hand"
+        role="group"
+        [attr.aria-label]="'feature.dungeonRun.open.near' | transloco"
+      >
+        @for (one of things; track one.kind) {
+          <button
+            type="button"
+            class="bg-ui-accent-solid pointer-events-auto inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full border-none px-3.5 py-1 text-left text-[0.93em]/snug font-bold text-white max-sm:min-h-11"
+            [attr.data-testid]="'open-' + one.kind"
+            (click)="open(one.first, $event)"
+          >
+            <i class="material-icons shrink-0 text-[17px]!" aria-hidden="true">{{ icons[one.kind] }}</i>
+            {{ 'feature.dungeonRun.open.' + one.kind | transloco }}
+            @if (one.count > 1) {
+              <span class="tabular-nums opacity-85">{{
+                'feature.dungeonRun.pouch.count' | transloco: { count: one.count }
+              }}</span>
+            }
+          </button>
+        }
       </section>
     }
     @if (below) {

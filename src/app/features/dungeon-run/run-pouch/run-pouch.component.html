@@ -1,0 +1,118 @@
+<section class="flex flex-col gap-2" data-testid="run-pouch">
+  <p class="m-0 flex items-baseline justify-between gap-2">
+    <span class="font-bold">{{ 'feature.dungeonRun.pouch.title' | transloco }}</span>
+    <span class="text-ui-muted text-right text-[12px] tabular-nums" data-testid="run-gold">{{
+      'feature.dungeonRun.pouch.gold' | transloco: { count: gold() }
+    }}</span>
+  </p>
+
+  @if (wearers().length > 0) {
+    <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="run-worn">
+      <li class="text-ui-dim text-[11px]">{{ 'feature.dungeonRun.pouch.worn' | transloco }}</li>
+      @for (one of wearers(); track one.mark) {
+        <li class="flex flex-wrap items-center gap-1 text-[12px]">
+          <span class="max-w-32 truncate font-semibold">{{ one.name }}</span>
+          @for (worn of one.worn; track worn.id) {
+            <span
+              class="border-ui-border-panel bg-ui-input inline-flex max-w-full items-center gap-0.5 rounded-full border border-solid py-0.5 pr-0.5 pl-2"
+              [class.pr-2]="!one.isMine || isFighting()"
+              [title]="worn.does"
+            >
+              <span class="min-w-0 truncate">{{ worn.name }}</span>
+              @if (one.isMine && !isFighting()) {
+                <button
+                  class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0"
+                  type="button"
+                  [attr.aria-label]="'feature.dungeonRun.pouch.takeOff' | transloco: { what: worn.name }"
+                  [attr.data-testid]="'run-take-off-' + worn.id"
+                  (click)="takeOff(one, worn.id)"
+                >
+                  <i class="material-icons text-[15px]!" aria-hidden="true">close</i>
+                </button>
+              }
+            </span>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  @if (items().length > 0) {
+    <ul class="m-0 flex list-none flex-col gap-1 p-0">
+      @for (item of items(); track item.id) {
+        @let isTaken = taken()?.id === item.id;
+        <li
+          class="rounded-ui border border-solid"
+          [class]="isTaken ? 'border-ui-accent bg-ui-accent-bg' : 'border-ui-border-panel bg-ui-input'"
+        >
+          @if (item.sort !== 'scroll' && !isFighting()) {
+            <button
+              class="text-ui-text rounded-ui hover:bg-ui-hover m-0 flex w-full cursor-pointer flex-col items-start gap-0.5 border-none bg-transparent px-2.5 py-1.5 text-left"
+              type="button"
+              [attr.aria-expanded]="isTaken"
+              [attr.data-testid]="'run-item-' + item.id"
+              (click)="choose(item)"
+            >
+              <ng-container *ngTemplateOutlet="told; context: { $implicit: item, isOpen: isTaken, canOpen: true }" />
+            </button>
+          } @else {
+            <div class="flex flex-col gap-0.5 px-2.5 py-1.5" [attr.data-testid]="'run-item-' + item.id">
+              <ng-container *ngTemplateOutlet="told; context: { $implicit: item, isOpen: false, canOpen: false }" />
+            </div>
+          }
+          @if (isTaken && choices().length > 0) {
+            <div #whoFor class="flex flex-col gap-1 px-2.5 pb-2" data-testid="run-item-for">
+              <span class="text-ui-muted text-[11px]">{{
+                'feature.dungeonRun.pouch.' + (item.sort === 'potion' ? 'whoDrinks' : 'whoWears') | transloco
+              }}</span>
+              <div class="grid grid-cols-2 gap-1">
+                @for (one of choices(); track one.mark) {
+                  <button
+                    class="rounded-ui border-ui-border-panel bg-ui-panel text-ui-text enabled:hover:bg-ui-hover m-0 flex min-h-9 min-w-0 flex-col items-start justify-center border border-solid px-2 py-1 text-left enabled:cursor-pointer disabled:opacity-50"
+                    type="button"
+                    data-testid="run-item-who"
+                    [disabled]="!one.isOpen"
+                    (click)="give(one)"
+                  >
+                    <span class="max-w-full truncate font-semibold">{{ one.name }}</span>
+                    @if (one.note) {
+                      <span class="text-ui-dim max-w-full truncate text-[11px]">{{ one.note }}</span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    @if (isFighting()) {
+      <p class="text-ui-dim m-0 text-[11.5px]/snug">{{ 'feature.dungeonRun.pouch.inFight' | transloco }}</p>
+    }
+  } @else if (gold() < 1 && wearers().length < 1) {
+    <p class="text-ui-dim m-0 text-[11.5px]/snug" data-testid="run-pouch-empty">
+      {{ 'feature.dungeonRun.pouch.empty' | transloco }}
+    </p>
+  }
+</section>
+
+<ng-template #told let-item let-isOpen="isOpen" let-canOpen="canOpen">
+  <span class="flex w-full items-center gap-1.5">
+    <i class="material-icons text-ui-accent text-[16px]!" aria-hidden="true">{{ iconOf(item) }}</i>
+    <span class="min-w-0 flex-1 text-[12px] font-semibold">{{ item.said }}</span>
+    @if (item.count > 1) {
+      <span class="shrink-0 tabular-nums">{{
+        'feature.dungeonRun.pouch.count' | transloco: { count: item.count }
+      }}</span>
+    }
+    @if (canOpen) {
+      <i class="material-icons text-ui-muted text-[18px]!" aria-hidden="true">{{
+        isOpen ? 'expand_less' : 'expand_more'
+      }}</i>
+    }
+  </span>
+  <span class="text-ui-dim text-[11px]/snug">{{ item.does }}</span>
+  @if (item.readers) {
+    <span class="text-ui-dim text-[11px]/snug">{{ item.readers }}</span>
+  }
+</ng-template>

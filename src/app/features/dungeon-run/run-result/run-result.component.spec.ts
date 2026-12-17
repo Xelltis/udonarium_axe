@@ -18,6 +18,7 @@ describe('RunResultComponent', () => {
     store = TestBed.inject(ObjectStore);
     floor = littleFloor(['ab..G']);
     Object.assign(floor.run, { over: 'lost', floor: 3, seed: 991 });
+    floor.run.pouch = JSON.stringify({ gold: 633, items: {}, worn: {} });
     floor.run.tally = JSON.stringify({ foes: 21, bosses: 2, floors: 2, ms: 78 * 60_000 });
     rulesFieldOf(floor.piece('a'), 'hp')!.currentValue = 0;
     fixture = TestBed.createComponent(RunResultComponent);
@@ -43,8 +44,8 @@ describe('RunResultComponent', () => {
 
   it('tells where it ended and what the party did, and who of them still stands', () => {
     expect(
-      ['title', 'place', 'time', 'foes', 'bosses', 'floors', 'seed'].map((one) => said(`run-result-${one}`)[0])
-    ).toEqual(['全滅しました', '大聖堂 地下3階', '1時間18分', '21', '2', '2', 'シード 991']);
+      ['title', 'place', 'time', 'foes', 'bosses', 'floors', 'gold', 'seed'].map((one) => said(`run-result-${one}`)[0])
+    ).toEqual(['全滅しました', '大聖堂 地下3階', '1時間18分', '21', '2', '2', '633', 'シード 991']);
     expect(said('run-result-hero')).toEqual(['a', 'b']);
     expect(all('run-result-hero').map((one) => one.querySelector('img')!.classList.contains('grayscale'))).toEqual([
       true,

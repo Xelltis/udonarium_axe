@@ -190,7 +190,7 @@
             <ng-container [ngTemplateOutlet]="useChip" [ngTemplateOutletContext]="{ $implicit: chip }" />
           }
         }
-        @if (spells().length > 0 && listing() !== 'plain') {
+        @if (spells().length > 0 && (listing() === null || listing() === 'spells')) {
           <button
             type="button"
             class="inline-flex min-h-9 cursor-pointer items-center gap-0.5 rounded-full border border-solid pr-2 pl-3 text-[0.86em] whitespace-nowrap disabled:cursor-default disabled:opacity-40"
@@ -206,7 +206,27 @@
             }}</i>
           </button>
         }
-        @if (listing() === 'spells') {
+        @if (items().length > 0 && (listing() === null || listing() === 'items')) {
+          <button
+            type="button"
+            class="inline-flex min-h-9 cursor-pointer items-center gap-0.5 rounded-full border border-solid pr-2 pl-3 text-[0.86em] whitespace-nowrap disabled:cursor-default disabled:opacity-40"
+            [class]="listing() === 'items' ? on : off"
+            [attr.aria-expanded]="listing() === 'items'"
+            data-testid="turn-hand-item-list"
+            [disabled]="!hasItemReady()"
+            (click)="list('items', $event)"
+          >
+            {{ 'feature.dungeonRun.hand.items' | transloco }}
+            <i class="material-icons text-[18px]!" aria-hidden="true">{{
+              listing() === 'items' ? 'expand_more' : 'expand_less'
+            }}</i>
+          </button>
+        }
+        @if (listing() === 'items') {
+          @for (chip of items(); track chip.use.key) {
+            <ng-container [ngTemplateOutlet]="useChip" [ngTemplateOutletContext]="{ $implicit: chip }" />
+          }
+        } @else if (listing() === 'spells') {
           @for (spell of spells(); track spell.key) {
             @if (spell.levels.length === 1 && !spell.levels[0].slot) {
               <button

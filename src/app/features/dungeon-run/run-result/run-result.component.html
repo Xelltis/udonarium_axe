@@ -42,7 +42,7 @@
           </dd>
         </div>
         @for (one of result.counts; track one.key) {
-          <div class="bg-ui-input rounded-ui flex flex-col px-3 py-1.5">
+          <div class="bg-ui-input rounded-ui flex flex-col px-3 py-1.5 last:odd:col-span-2">
             <dt class="text-ui-muted text-[11.5px]">{{ 'feature.dungeonRun.result.' + one.key | transloco }}</dt>
             <dd class="m-0 text-base font-bold tabular-nums" [attr.data-testid]="'run-result-' + one.key">
               {{ one.count }}
