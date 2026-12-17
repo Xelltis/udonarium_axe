@@ -18,14 +18,15 @@ import {
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { seededRandom } from '@axe/core/util/seeded-random';
+import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
 import { planBands } from '@axe/domain/adventure/adventure-bands';
 import { type AdventureZoneId, adventureZoneOf, LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { musterParty } from '@axe/domain/adventure/muster';
-import { creatureOfPiece } from '@axe/domain/adventure/run-board';
-import { readRunGrade, type RunBand, type RunOptions } from '@axe/domain/adventure/run-records';
+import { creatureOfPiece, keepSnares } from '@axe/domain/adventure/run-board';
+import { readRunGrade, readRunOptions, type RunBand, type RunOptions } from '@axe/domain/adventure/run-records';
 import { foesOf } from '@axe/domain/adventure/run-sides';
+import { levelOf, placeSnares } from '@axe/domain/adventure/run-snares';
 import { blockOf, type RunThing, thingsOfLayout } from '@axe/domain/adventure/run-things';
 import { groundOfTable } from '@axe/domain/adventure/table-ground';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -141,14 +142,16 @@ export class AdventureFloorService {
       hero.posZ = 0;
     });
 
+    const start = stands.flatMap((at, index) => footprintOf(grid, { at, span: spans[index] }));
+    const levels = heroes.map((hero) => creatureOfPiece(hero, tools.shelf)?.cr ?? 1);
     const planned = planBands({
       layout,
       ground,
       zone,
       monsters: tools.shelf.monsters,
-      levels: heroes.map((hero) => creatureOfPiece(hero, tools.shelf)?.cr ?? 1),
+      levels,
       grade: readRunGrade(run.grade),
-      start: stands.flatMap((at, index) => footprintOf(grid, { at, span: spans[index] })),
+      start,
       draw: seededRandom(run.seed + run.floor),
     });
     const foes = makeFoes(planned, grid.cols, DUNGEON_GRID_SIZE, foesOf(run), tools);
@@ -163,6 +166,17 @@ export class AdventureFloorService {
         roused: false,
       }))
     );
+
+    const snares = placeSnares({
+      layout,
+      ground,
+      count: readRunOptions(run.options).traps,
+      level: levelOf(levels),
+      edition: tools.shelf.edition,
+      start,
+      draw: seededRandom(seedOf(`${run.seed}/${run.floor}/snares`)),
+    });
+    keepSnares(run, snares);
 
     const things = thingsOfLayout(layout);
     const isLeftOut = ({ kind }: RunThing): boolean => kind === 'stairs' && run.floor >= LAST_FLOOR;

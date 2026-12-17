@@ -6,6 +6,7 @@ import { AdventurePartyService } from '@axe/application/adventure/adventure-part
 import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
 import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
@@ -59,6 +60,7 @@ export class AdventureDeskService {
   private readonly fights = inject(AdventureFightService);
   private readonly turns = inject(TurnOrderService);
   private readonly turn = inject(AdventureTurnService);
+  private readonly snares = inject(AdventureSnareService);
   private readonly patrol = inject(AdventurePatrolService);
   private readonly party = inject(AdventurePartyService);
   private readonly tallies = inject(AdventureTallyService);
@@ -182,15 +184,18 @@ export class AdventureDeskService {
     const run = DungeonRun.current();
     if (!run || !this.seat.runs()) return;
     this.takeInPlayers(run);
+    const board = this.boards.read(run);
+    if (board) this.snares.mark(board);
     if (run.isPaused || run.isLost) return;
     if (readRunFight(run.fight)) {
       if (this.turns.phase === 'idle') this.openRounds();
       else void this.turn.play(run);
       return;
     }
-    const board = this.boards.read(run);
-    const roused = board ? this.lookout.noticing(board) : [];
+    if (!board) return;
+    const roused = this.lookout.noticing(board);
     if (roused.length > 0) this.fights.begin(run, roused);
+    else this.snares.look(board);
   }
 
   /**

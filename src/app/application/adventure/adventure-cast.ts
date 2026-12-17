@@ -79,20 +79,22 @@ function makeHero({ role, level, name }: ReadyHero, number: number, party: strin
 
 /**
  * Makes the foes of a floor, band by band, where they are set out. Those of one kind are numbered through
- * the whole floor, so that a line of chat names one of them and no other.
+ * the whole floor, so that a line of chat names one of them and no other: on from those there before, where
+ * some come later, whose kinds are told one by one.
  *
  * Nobody is told of them until they are met: they are in no list of pieces and take no turns, and their
  * eyes open nobody's map.
  */
 export function makeFoes(
-  bands: readonly PlannedBand[],
+  bands: readonly Pick<PlannedBand, 'foes'>[],
   columns: number,
   cellPx: number,
   party: string,
-  tools: CastTools
+  tools: CastTools,
+  before: readonly string[] = []
 ): GameCharacter[][] {
-  const many = countsOf(bands);
-  const told = new Map<string, number>();
+  const told = countsOf(before);
+  const many = countsOf([...before, ...bands.flatMap(({ foes }) => foes.map(({ creature }) => creature.id))]);
   return bands.map(({ foes }) =>
     foes.map(({ creature, at }) => {
       const number = (told.get(creature.id) ?? 0) + 1;
@@ -124,9 +126,8 @@ function registerPicture(url: string, images: ImageStorage): string {
   return image.identifier;
 }
 
-function countsOf(bands: readonly PlannedBand[]): Map<string, number> {
+function countsOf(kinds: readonly string[]): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const { foes } of bands)
-    for (const { creature } of foes) counts.set(creature.id, (counts.get(creature.id) ?? 0) + 1);
+  for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   return counts;
 }

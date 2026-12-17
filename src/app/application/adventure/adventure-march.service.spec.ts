@@ -191,6 +191,21 @@ describe('AdventureMarchService', () => {
     expect([before <= 2, at('b')[0] <= 2]).toEqual([true, true]);
   });
 
+  it('has them go round the traps they know of, and stop on one they do not', async () => {
+    await floorOf('ba........', '..........');
+    floor.run.snares = JSON.stringify([{ id: 't0', kind: 'pit', tier: 0, cells: [3], known: true }]);
+    carry('a', 8);
+    await steps(12);
+    expect([at('a'), at('b')[0] > 5]).toEqual([[8, 0], true]);
+
+    floor.run.snares = JSON.stringify([{ id: 't0', kind: 'pit', tier: 0, cells: [3, 13], look: [1, 1] }]);
+    floor.piece('a').location = { ...floor.piece('a').location, x: 250 };
+    floor.piece('b').location = { ...floor.piece('b').location, x: 0, y: 0 };
+    carry('a', 8);
+    await steps(12);
+    expect(at('b')[0]).toBe(3);
+  });
+
   it('leaves off as a fight begins, and once one of them is taken up or moved by itself', async () => {
     await floorOf('cba.........');
     carry('a', 9);

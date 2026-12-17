@@ -37,6 +37,8 @@ Comment: 本プロジェクトで作成した素材です。作り方は次の�
  images/battle/*.webpはAdobe Fireflyによる生成で、WebPにしたもの。
  images/battle/thumb/*.webpはその縮小版。
  images/adventure/*.webpは、本アプリのダンジョン探索で作った卓を写したもの。
+ images/snares/*.webpは、ローカルのComfyUIでFLUX.2 klein 4BとZ-Image-Turboによって生成した絵
+ （どちらもApache License 2.0のモデル）に、縁取りや槍を描き足したもの。wire.webpは作図。
  images/deeds/とその中のweapons・spells・potionsの*.webpは、ローカルのComfyUIでFLUX.2 klein 4B
  （Black Forest Labs、Apache License 2.0）を使って生成し、128×128に縮めたもの。
 

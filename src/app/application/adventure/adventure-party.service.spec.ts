@@ -12,6 +12,7 @@ import type { PartyDoing } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { readFightersKept, readRunFight } from '@axe/domain/adventure/run-records';
+import { readRunSnares } from '@axe/domain/adventure/run-snares';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-presets';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -91,6 +92,20 @@ describe('AdventurePartyService', () => {
     rest(floor, 'longRest');
     expect(said.at(-1)).toBe('長い休憩を取りました。呪文とヒットダイスが戻りました');
     expect(fire).not.toHaveBeenCalled();
+  });
+
+  it('has one see to a trap they stand by, and not while the foes are held', async () => {
+    const floor = littleFloor(['a..']);
+    floor.run.snares = JSON.stringify([{ id: 't0', kind: 'pit', tier: 0, cells: [1], known: true }]);
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    const see = () =>
+      party.obey(floor.run, { doing: 'disarm', who: floor.piece('a').sceneKey, what: 't0' }, PeerCursor.myCursor);
+    floor.run.paused = '1';
+    see();
+    expect(readRunSnares(floor.run.snares)[0].off).toBeUndefined();
+    floor.run.paused = '';
+    see();
+    expect([readRunSnares(floor.run.snares)[0].off, said]).toEqual([true, ['aが罠「落とし穴」を外した']]);
   });
 
   it('does not rest in a fight, or for a seat that may not lead', async () => {

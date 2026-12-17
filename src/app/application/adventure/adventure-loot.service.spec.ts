@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -7,15 +8,25 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import type { PieceWordEvent } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { readRunPouch } from '@axe/domain/adventure/run-pouch';
-import { changeRunOptions } from '@axe/domain/adventure/run-records';
-import { readRunThings } from '@axe/domain/adventure/run-things';
+import { changeRunOptions, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
+import { readRunSnares } from '@axe/domain/adventure/run-snares';
+import { type Surprise, surpriseIn } from '@axe/domain/adventure/run-surprise';
+import { type OpenedKind, readRunThings } from '@axe/domain/adventure/run-things';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { ADVENTURE_PROVIDERS, floorInFight, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+import {
+  ADVENTURE_PROVIDERS,
+  floorInFight,
+  type LittleFloor,
+  littleFloor,
+  piecesOf,
+} from '@axe/testing/adventure-room';
+import { rolls } from '@axe/testing/rules5e-fights';
 
 describe('AdventureLootService', () => {
   let party: AdventurePartyService;
@@ -84,7 +95,7 @@ describe('AdventureLootService', () => {
   it('tells of what is in the fullest of chests in no more words than may be shown over a piece', async () => {
     const floor = await laid('a$b');
     floor.piece('b').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'wizard', level: 1 });
-    floor.run.options = changeRunOptions('', { treasure: 'much' });
+    floor.run.options = changeRunOptions('', { treasure: 'much', traps: 0 });
     for (let seed = 1; seed <= 300; seed++) {
       floor.run.seed = seed;
       floor.run.pouch = '';
@@ -121,6 +132,91 @@ describe('AdventureLootService', () => {
     other.table.terrains[0].destroy();
     open(other, 'a', 't0');
     expect(opened(other)).toEqual([false]);
+  });
+
+  describe('with something waiting in it', () => {
+    /** Lays a floor whose one thing to open is of a kind, with a seed that has something wait in it. */
+    async function waiting(kind: OpenedKind, what: Surprise, level: number, ...rows: string[]): Promise<LittleFloor> {
+      const floor = await laid(...rows);
+      floor.run.things = floor.run.things.replace('treasureChest', kind);
+      const party = [...rows.join('')].filter((letter) => /[a-z]/.test(letter));
+      for (const letter of party)
+        floor.piece(letter).rulesKey = writeRulesKey({ edition: '5.2.1', role: 'rogue', level });
+      const asked = {
+        thing: { id: 't0', kind },
+        floor: 1,
+        traps: 2,
+        edition: '5.2.1' as const,
+        levels: party.map(() => level),
+      };
+      floor.run.seed = Array.from({ length: 999 }, (_, at) => at).find(
+        (seed) => surpriseIn({ ...asked, seed }) === what
+      )!;
+      TestBed.inject(AdventureFightService).draw = () => 0.5;
+      return floor;
+    }
+    const lurking = (run: DungeonRun) => {
+      const band = readRunBands(run.bands).find(({ id }) => id === 'in-t0');
+      return band?.pieces.length ? piecesOf(band.pieces) : [];
+    };
+
+    it('has a needle seen to by one who notices it, and what is in it is theirs all the same', async () => {
+      const floor = await waiting('treasureChest', 'needle', 1, 'a$.');
+      TestBed.inject(AdventureFightService).draw = rolls([12, 20], [1, 20], [10, 20]);
+      open(floor, 'a', 't0');
+      expect(said[0]).toBe('aが罠「毒針」に気づいた\naが罠「毒針」を17で外した（難易度15）');
+      expect(said[1].startsWith('aが宝箱を開けました。見つけた物：')).toBe(true);
+      expect(readRunPouch(floor.run.pouch).gold).toBeGreaterThan(0);
+      expect(readRunSnares(floor.run.snares)).toEqual([]);
+    });
+
+    it('sticks it in one who does not, who has what is in it too', async () => {
+      const floor = await waiting('treasureChest', 'needle', 1, 'a$.');
+      floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'wizard', level: 1 });
+      const hp = () => Number(rulesFieldOf(floor.piece('a'), 'hp')!.currentValue);
+      const before = hp();
+      open(floor, 'a', 't0');
+      expect(hp()).toBeLessThan(before);
+      expect(said[0].startsWith('aが罠「毒針」にかかった')).toBe(true);
+      expect(readRunPouch(floor.run.pouch).gold).toBeGreaterThan(0);
+    });
+
+    it('has the dead of a coffin rise beside it, numbered on from those of their kind, and the fight begin', async () => {
+      const floor = await waiting('sarcophagus', 'ambush', 1, 'a$b.#S', 'c.d.#T', '....#U');
+      const before = ['S', 'T', 'U'].map(floor.piece);
+      ['skeleton', 'zombie', 'shadow'].forEach((monster, nth) => {
+        before[nth].rulesKey = writeRulesKey({ edition: '5.2.1', monster });
+      });
+      open(floor, 'a', 't0');
+      const risen = lurking(floor.run);
+      expect([risen.length > 0, risen.filter(({ name }) => !/ [23]$/.test(name))]).toEqual([true, []]);
+      expect(readRunFight(floor.run.fight)?.bands).toEqual(['in-t0']);
+      const spots = [...risen, ...['a', 'b', 'c', 'd'].map(floor.piece)].map((piece) => floor.standing(piece).join());
+      expect(new Set(spots).size).toBe(risen.length + 4);
+      expect(spots).not.toContain('1,0');
+      expect(risen.every(({ isNpc, sceneKey }) => isNpc && sceneKey !== '')).toBe(true);
+      expect(said.some((line) => line.startsWith('石棺から'))).toBe(true);
+      expect(opened(floor)).toEqual([true]);
+      expect(readRunPouch(floor.run.pouch).gold).toBeGreaterThan(0);
+    });
+
+    it('has a chest that was none of it bite, with nothing to be had but the fight', async () => {
+      const floor = await waiting('treasureChest', 'ambush', 4, 'a$..');
+      floor.run.heroes = JSON.stringify([floor.piece('a').sceneKey]);
+      open(floor, 'a', 't0');
+      expect(lurking(floor.run).map((piece) => [piece.name, ...floor.standing(piece)])).toEqual([['ミミック', 1, 0]]);
+      expect(floor.table.terrains).toEqual([]);
+      expect(readRunFight(floor.run.fight)?.bands).toEqual(['in-t0']);
+      expect(said.filter((line) => line.startsWith('宝箱の正体'))).toEqual(['宝箱の正体はミミックでした']);
+      expect([floor.run.pouch, opened(floor)]).toEqual(['', [true]]);
+    });
+
+    it('has nothing wait in anything on a floor asked to have no traps', async () => {
+      const floor = await waiting('sarcophagus', 'ambush', 1, 'a$...', '.....');
+      floor.run.options = changeRunOptions('', { traps: 0 });
+      open(floor, 'a', 't0');
+      expect([lurking(floor.run), floor.run.fight]).toEqual([[], '']);
+    });
   });
 
   it('opens nothing for a seat that may not play who is to, while the foes are held, and in a fight', async () => {

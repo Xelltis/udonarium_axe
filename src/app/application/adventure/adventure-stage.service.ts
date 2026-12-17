@@ -16,6 +16,7 @@ import {
   lookOfAttack,
   lookOfCondition,
   lookOfDeath,
+  lookOfSnare,
   lookOfUse,
   scenesOf,
 } from '@axe/domain/adventure/beat-look';
@@ -101,6 +102,7 @@ export class AdventureStageService {
       const preset = look && this.presets.get(look.preset);
       const pieces = head.is === 'use' ? head.targets.flatMap((id) => castNamed(board, id)?.piece ?? []) : [];
       if (preset && pieces.length > 0) this.casts.fire(preset, pieces, null);
+      if (head.is === 'sprung') this.goOff(board, head);
       const show = this.showing(board, true, false);
       this.write(() => [head, ...then].forEach(show));
     }
@@ -147,6 +149,8 @@ export class AdventureStageService {
       const door = this.boards.doorAt(board, head.cell);
       if (door) this.write(() => this.doors.setOpenByMechanism(door, true));
     }
+    const sprung = tempo && head.is === 'sprung' ? this.goOff(board, head) : null;
+    if (tempo && sprung) await wait(landsIn(sprung, tempo));
     if (tempo && (head.is === 'attack' || head.is === 'use')) await this.strike(board, scene, who, tempo);
     const cutDown = head.is === 'attack' && head.crit && head.types[0] === 'slashing';
     const show = this.showing(board, tempo !== null, cutDown);
@@ -169,19 +173,34 @@ export class AdventureStageService {
     }
   }
 
+  /** Sets off the effect of a trap over the ground it strikes or at whoever set it off, and answers which. */
+  private goOff(board: AdventureBoard, { who, name, cells }: Extract<Beat, { is: 'sprung' }>): EffectPreset | null {
+    const look = lookOfSnare(name);
+    const preset = look && this.presets.get(look.preset);
+    const piece = castNamed(board, who)?.piece;
+    if (!look || !preset || !piece) return null;
+    if (look.on === 'who' || cells.length < 1) {
+      this.casts.fire(preset, [piece], null);
+      return preset;
+    }
+    const middles = cells.map((cell) => cellCenterOf(board.grid, cell));
+    const middle = (of: (at: { x: number; y: number }) => number): number =>
+      middles.reduce((sum, at) => sum + of(at), 0) / middles.length;
+    this.casts.fireAt(preset, { x: middle(({ x }) => x), y: middle(({ y }) => y), z: 0 }, null);
+    return preset;
+  }
+
   /** Sets off the effect of a blow or a spell, and waits until it lands. */
   private async strike(board: AdventureBoard, { head, then }: BattleScene, who: RunCast, tempo: Tempo): Promise<void> {
     if (head.is !== 'attack' && head.is !== 'use') return;
     const targets = (head.is === 'attack' ? [head.target] : head.targets).flatMap((id) => castNamed(board, id) ?? []);
     const helps = targets.length > 0 && targets.every(({ fighter }) => fighter.side === who.fighter.side);
-    const lands = (preset: EffectPreset) =>
-      Math.min(tempo.lands, effectBlowsOf(preset)[0]?.atMs ?? preset.duration / 3);
     const look =
       head.is === 'attack' ? { preset: lookOfAttack(head), on: 'targets' as const } : lookOfUse(head, then, helps);
     const preset = look && this.presets.get(look.preset);
     if (!look || !preset) return;
     const cell = head.is === 'use' ? head.aim : undefined;
-    this.aim(board, who, targets, tempo.aim + lands(preset));
+    this.aim(board, who, targets, tempo.aim + landsIn(preset, tempo));
     await wait(tempo.aim);
     if (look.on === 'aim' && cell !== undefined) {
       const { x, y } = cellCenterOf(board.grid, cell);
@@ -196,7 +215,7 @@ export class AdventureStageService {
         struck.includes(who) ? null : who.piece
       );
     }
-    await wait(lands(preset));
+    await wait(landsIn(preset, tempo));
   }
 
   /** Shows who somebody in sight takes aim at, of those in sight; one who strikes out of the dark gives nothing away. */
@@ -275,6 +294,11 @@ function castNamed({ cast }: AdventureBoard, id: string): RunCast | undefined {
 
 function friendsOf({ cast }: AdventureBoard, { side }: Fighter): (id: string) => boolean {
   return (id) => cast.some(({ mark, fighter }) => mark === id && fighter.side === side);
+}
+
+/** How long it takes an effect to land, as far as that is waited for, in ms. */
+function landsIn(preset: EffectPreset, tempo: Tempo): number {
+  return Math.min(tempo.lands, effectBlowsOf(preset)[0]?.atMs ?? preset.duration / 3);
 }
 
 function wait(ms: number): Promise<void> {

@@ -8,9 +8,12 @@ import { stepsUnseen, type Watcher } from '@axe/domain/adventure/lookout';
 import { planMarch } from '@axe/domain/adventure/march';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
+import { stepsToSnare } from '@axe/domain/adventure/run-snares';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
 import { footprintOf } from '@axe/domain/rules5e/battle-ground';
+import { shutBySnares } from '@axe/domain/rules5e/snares';
+import { holdOn } from '@axe/domain/rules5e/uses';
 
 /**
  * The rest of the party going along with the one of them a hand moves while no fight is on, so that four
@@ -62,7 +65,7 @@ export class AdventureMarchService {
     if (companions.length < 1) return;
     const { battle, grid, cast } = board;
     const others = cast.filter((one) => one.mark !== mark && !companions.includes(one) && !one.fighter.dead);
-    const shut = new Set<number>();
+    const shut = shutBySnares(battle, fighter);
     for (let cell = 0; cell < battle.ground.cells.length; cell++)
       if (!this.vision.isCellShown(grid, cell)) shut.add(cell);
     const ways = planMarch(
@@ -78,17 +81,19 @@ export class AdventureMarchService {
     await Promise.all(companions.map((one, index) => this.send(board, one, ways[index])));
   }
 
-  /** How many steps of a way one takes before the next would have them noticed. */
+  /** How many steps of a way one takes before the next would have them noticed, or a trap ends their walk. */
   private unnoticed(
     board: AdventureBoard,
     { piece, fighter }: RunCast,
     way: readonly number[],
     watchers: readonly Watcher[]
   ): number {
-    if (way.length < 2) return 0;
+    if (way.length < 2 || holdOn(fighter)) return 0;
     if (!piece.lightEnabled) this.boards.shade(board, way);
+    const party = board.cast.flatMap(({ band, fighter: one }) => (band ? [] : [one]));
+    const trapped = stepsToSnare(board.battle, fighter, way, party) ?? way.length - 1;
     const seen = stepsUnseen(board.battle, watchers, fighter, way);
-    return seen === null ? way.length - 1 : seen - 1;
+    return Math.min(trapped, seen === null ? way.length - 1 : seen - 1);
   }
 
   /** Sends one along a way, once the step of the last way they are on is done. */

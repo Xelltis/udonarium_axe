@@ -319,6 +319,26 @@ describe('AdventureStageService', () => {
     expect(casts).toEqual([{ preset: 'EffectPreset_burst_2', at: ['225,25'], by: 'a' }]);
   });
 
+  it('sets a trap off over the ground it strikes or at whoever it is, and writes the harm as it lands', async () => {
+    const { floor, board } = await laid('plain', 'a...G..');
+    const [who, before] = [idOf(floor, 'a'), hpOf(floor, 'a')];
+    const sprung = (name: string): Beat[] => [
+      { is: 'sprung', who, name, at: 1, cells: [1, 2, 3] },
+      { is: 'hurt', who, name, amount: 2, parts: [], hp: before - 2, tempHp: 0 },
+    ];
+    fighterOf(board, who).hp = before - 2;
+    void stage.show(board, sprung('snare-roof'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect([casts, hpOf(floor, 'a')]).toEqual([
+      [{ preset: 'EffectPreset_rubble_2', at: ['125,25'], by: undefined }],
+      before,
+    ]);
+    await vi.advanceTimersByTimeAsync(TEMPOS.plain!.lands);
+    expect(hpOf(floor, 'a')).toBe(before - 2);
+    stage.showAtOnce(board, sprung('snare-spikes'));
+    expect(casts[1]).toEqual({ preset: 'EffectPreset_slash_iai', at: ['a'], by: undefined });
+  });
+
   it('keeps what it writes out of what a hand can take back', async () => {
     const { floor, board } = await laid('instant', 'aG....');
     const beats = blowOf(floor, board, 0);

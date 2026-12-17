@@ -1,5 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { AtHandService, type ThingAtHand, type UnawareBand } from '@axe/application/adventure/at-hand.service';
+import {
+  AtHandService,
+  type SnareAtHand,
+  type ThingAtHand,
+  type UnawareBand,
+} from '@axe/application/adventure/at-hand.service';
 import { zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
 import type { OpenedKind } from '@axe/domain/adventure/run-things';
 import { ThingPressService } from '@axe/features/dungeon-run/thing-press.service';
@@ -21,8 +26,8 @@ const ICONS: Readonly<Record<OpenedKind, string>> = {
 
 /**
  * The band at the foot of the table for what the party may do where they stand while no fight is on: what
- * strikes foes who have not noticed them, and what that is good for, what there is to open beside them, and
- * the stairs they have come to. It stands where the bands of a fight do, and goes as one begins.
+ * strikes foes who have not noticed them, and what that is good for, the traps they know of and stand by, what
+ * there is to open beside them, and the stairs they have come to. It stands where the bands of a fight do, and goes as one begins.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,6 +49,11 @@ export class ExploreBandComponent {
     for (const one of this.atHand.inReach()) kinds.set(one.thing.kind, [...(kinds.get(one.thing.kind) ?? []), one]);
     return [...kinds].map(([kind, all]) => ({ kind, count: all.length, first: all[0] }));
   });
+  /** The traps to see to, the first of each kind, as one is seen to after another. */
+  protected readonly snares = computed(() => {
+    const near = this.atHand.snares().filter(({ by }) => by !== null);
+    return near.filter(({ snare: { kind } }, at) => near.findIndex((one) => one.snare.kind === kind) === at);
+  });
   protected readonly below = computed(() => {
     const floor = this.atHand.below();
     return floor === null ? null : { floor, zone: zoneOfFloor(floor).id };
@@ -61,6 +71,11 @@ export class ExploreBandComponent {
   protected open(thing: ThingAtHand, event: Event): void {
     event.stopPropagation();
     this.atHand.openThing(thing);
+  }
+
+  protected seeTo(snare: SnareAtHand, event: Event): void {
+    event.stopPropagation();
+    this.atHand.seeTo(snare);
   }
 
   protected goDown(event: Event): void {

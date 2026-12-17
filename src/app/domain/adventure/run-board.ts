@@ -12,6 +12,7 @@ import {
   type RunBand,
   type RunFight,
 } from '@axe/domain/adventure/run-records';
+import { readRunSnares } from '@axe/domain/adventure/run-snares';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import {
   type Battle,
@@ -25,6 +26,7 @@ import { type BattleGround, FEET_A_CELL } from '@axe/domain/rules5e/battle-groun
 import { FALLEN } from '@axe/domain/rules5e/harm';
 import { withGear } from '@axe/domain/rules5e/magic-items';
 import { asRulesEdition, CELLS_OF_SIZE, type Creature, type Spell } from '@axe/domain/rules5e/rules-data';
+import { groundAfter, type Snare } from '@axe/domain/rules5e/snares';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 
@@ -111,12 +113,14 @@ export function battleOf(
   const fight = readRunFight(run.fight);
   const fighters = cast.map(({ fighter }) => fighter);
   const byMark = new Map(fighters.map((fighter) => [fighter.id, fighter]));
+  const snares = readRunSnares(run.snares);
   return {
     edition: asRulesEdition(run.edition),
-    ground,
+    ground: groundAfter(ground, snares),
     fighters: fight ? fight.order.flatMap((mark) => byMark.get(mark) ?? []) : fighters,
     about: fight ? fighters.filter(({ id }) => !fight.order.includes(id)) : [],
     standing: fight ? fight.standing.map((one) => ({ ...one })) : [],
+    snares,
     pouch: { ...readRunPouch(run.pouch).items },
     round,
     turn: fight?.who ?? '',
@@ -129,7 +133,14 @@ export function keepBattle(run: DungeonRun, battle: Battle, fight: RunFight): vo
   const text = JSON.stringify({ ...fight, standing: battle.standing } satisfies RunFight);
   keepFighters(run, battle.fighters);
   if (battle.pouch) keepPouch(run, { ...readRunPouch(run.pouch), items: battle.pouch });
+  if (battle.snares) keepSnares(run, battle.snares);
   if (run.fight !== text) run.fight = text;
+}
+
+/** Writes down how the traps of a floor stand. */
+export function keepSnares(run: DungeonRun, snares: readonly Snare[]): void {
+  const text = snares.length > 0 ? JSON.stringify(snares) : '';
+  if (run.snares !== text) run.snares = text;
 }
 
 /** Writes down what the party carries. */

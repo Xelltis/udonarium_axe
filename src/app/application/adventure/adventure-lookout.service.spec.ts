@@ -2,10 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { MOVE_STEP_MS, PieceStepService } from '@axe/application/tabletop/piece-step.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { spring } from '@axe/domain/rules5e/snares';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+import { rolls } from '@axe/testing/rules5e-fights';
 
 describe('AdventureLookoutService', () => {
   let lookout: AdventureLookoutService;
@@ -85,6 +88,49 @@ describe('AdventureLookoutService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('on ground with traps', () => {
+    const boards = () => TestBed.inject(AdventureBoardService);
+    const dropped = async (snares: object[], from: number, to: number, ...rows: string[]) => {
+      const floor = await floorOf(...rows);
+      floor.run.snares = JSON.stringify(snares.map((one, nth) => ({ id: `t${nth}`, kind: 'pit', tier: 0, ...one })));
+      const { piece } = floor;
+      piece('a').location = { ...piece('a').location, x: to * 50 };
+      const board = boards().read(floor.run)!;
+      const one = board.cast.find((other) => other.piece === piece('a'))!;
+      return { floor, board, put: () => lookout.setDown(board, [{ ...one, from }]) };
+    };
+
+    it('stops one carried across a trap on it, and one who sees it there before it', async () => {
+      const blind = await dropped([{ cells: [3], look: [1, 1] }], 0, 5, 'a.....');
+      blind.put();
+      expect(blind.floor.standing(blind.floor.piece('a'))).toEqual([3, 0]);
+      const sharp = await dropped([{ cells: [3], look: [20, 20] }], 0, 5, 'a.....');
+      sharp.put();
+      expect(sharp.floor.standing(sharp.floor.piece('a'))).toEqual([2, 0]);
+    });
+
+    it('takes one round a trap they know of, or leaves them where there is no way round it', async () => {
+      const round = await dropped([{ cells: [3], known: true }], 0, 5, 'a.....', '......');
+      round.put();
+      expect(round.floor.standing(round.floor.piece('a'))).toEqual([5, 0]);
+      const stuck = await dropped([{ cells: [3], known: true }], 0, 5, 'a.....');
+      stuck.put();
+      expect(stuck.floor.standing(stuck.floor.piece('a'))).toEqual([0, 0]);
+    });
+
+    it('moves nobody who is caught, and says so', async () => {
+      const show = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => undefined);
+      const { floor, board, put } = await dropped([], 0, 3, 'a.....');
+      const { fighter } = board.cast[0];
+      const { draw } = { draw: rolls([1, 20], [1, 20]) };
+      spring(board.battle, { id: 'n', kind: 'net', cells: [], tier: 0 }, fighter, draw);
+      put();
+      expect(floor.standing(floor.piece('a'))).toEqual([0, 0]);
+      expect(show.mock.calls).toEqual([['網にかかっていて動けません。もうすぐ抜け出しを試します']]);
+      vi.restoreAllMocks();
+    });
   });
 
   it('tells which bands make out somebody, those already roused and whoever is carried left out', async () => {

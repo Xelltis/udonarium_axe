@@ -6,6 +6,7 @@ import { AdventureLookoutService } from '@axe/application/adventure/adventure-lo
 import { AdventureLootService } from '@axe/application/adventure/adventure-loot.service';
 import { AdventurePouchService } from '@axe/application/adventure/adventure-pouch.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
@@ -38,6 +39,7 @@ export class AdventurePartyService {
   private readonly lookout = inject(AdventureLookoutService);
   private readonly loot = inject(AdventureLootService);
   private readonly pouch = inject(AdventurePouchService);
+  private readonly snares = inject(AdventureSnareService);
   private readonly presets = inject(EffectLibraryService);
   private readonly casts = inject(EffectCastService);
   private readonly chat = inject(ChatMessageService);
@@ -67,6 +69,9 @@ export class AdventurePartyService {
     switch (doing) {
       case 'open':
         if (!board.run.isPaused) this.loot.open(board, one, what);
+        break;
+      case 'disarm':
+        if (!board.run.isPaused) this.snares.seeTo(board, one, what);
         break;
       case 'drink':
         this.pouch.drink(board, one, what);

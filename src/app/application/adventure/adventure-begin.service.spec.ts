@@ -20,6 +20,7 @@ import { readRunBegan } from '@axe/domain/adventure/run-began';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { DEFAULT_RUN_OPTIONS, readRunBands } from '@axe/domain/adventure/run-records';
 import { foesOf, heroesOf } from '@axe/domain/adventure/run-sides';
+import { readRunSnares } from '@axe/domain/adventure/run-snares';
 import { blockOf, stairsOf } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -328,6 +329,17 @@ describe('AdventureBeginService', () => {
     expect(stairsOf(deepest.things)).toBeNull();
     const { layout } = adventureFloor(A_WISH.seed + LAST_FLOOR * 7919, 'cathedral', DEFAULT_RUN_OPTIONS.rooms);
     expect(blockOf(blocksOf(deepest), { ...layout.exit, w: 1, h: 1 }, 50)).toBeNull();
+  });
+
+  it('sets as many traps as were asked for, the foes standing where they would without any', async () => {
+    const run = await begins.begin({ ...A_WISH, options: { ...DEFAULT_RUN_OPTIONS, traps: 3 } });
+    const spots = () => foesIn(DungeonRun.current()!).map((band) => band.map(({ location: { x, y } }) => [x, y]));
+    const [snares, before] = [readRunSnares(run.snares), spots()];
+    expect(snares).toHaveLength(3);
+    expect(snares.every(({ known, look }) => !known && look?.length === 2)).toBe(true);
+
+    const other = await begins.begin({ ...A_WISH, options: { ...DEFAULT_RUN_OPTIONS, traps: 0 } });
+    expect([other.snares, spots()]).toEqual(['', before]);
   });
 
   describe('beginning again', () => {

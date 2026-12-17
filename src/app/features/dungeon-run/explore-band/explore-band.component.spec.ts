@@ -5,6 +5,7 @@ import { TableToolInHandService } from '@axe/application/tabletop/table-tool-in-
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { changeRunOptions } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -174,6 +175,46 @@ describe('ExploreBandComponent', () => {
       PeerCursor.myCursor.role = PeerRole.Guest;
       await settled();
       expect(opens()).toEqual([]);
+    });
+  });
+
+  describe('by a trap they know of', () => {
+    const trap = (over: object) => ({ id: 't0', kind: 'net', tier: 0, cells: [1], known: true, ...over });
+    async function about(edition: string, snares: object[], ...rows: string[]): Promise<void> {
+      floor = littleFloor(rows);
+      floor.run.edition = edition;
+      floor.run.snares = JSON.stringify(snares);
+      fixture = TestBed.createComponent(ExploreBandComponent);
+      await settled();
+    }
+    const labels = () =>
+      [...fixture.nativeElement.querySelectorAll('[data-testid^="disarm-"]')].map((one: HTMLElement) =>
+        one.textContent!.replace(/\s+/g, ' ').trim()
+      );
+
+    it('offers to see to it, by whoever has the best hand for it', async () => {
+      const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
+      await about('5.2.1', [trap({}), trap({ id: 't1', kind: 'pit', cells: [3] })], 'a.b..');
+      expect(labels()).toEqual(['pan_tool 網の罠を外す', 'pan_tool 落とし穴の蓋を固める']);
+      floor.piece('b').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'rogue', level: 1 });
+      await settled();
+      found('disarm-net')!.click();
+      expect(ask.mock.calls).toEqual([['disarm', floor.piece('b').sceneKey, 't0']]);
+    });
+
+    it('says what it takes where it takes a roll, and offers one of a kind once', async () => {
+      await about('5.1', [trap({}), trap({ id: 't1', cells: [5] })], 'a..', '...');
+      expect(labels()).toEqual(['pan_tool 網の罠を外す 判定あり・難易度15']);
+    });
+
+    it('offers none that nobody stands by, knows of or has to see to any more', async () => {
+      await about(
+        '5.2.1',
+        [trap({ cells: [4] }), trap({ id: 't1', known: false }), trap({ id: 't2', off: true })],
+        'a.....'
+      );
+      expect(labels()).toEqual([]);
+      expect(found('explore-band')).toBeNull();
     });
   });
 

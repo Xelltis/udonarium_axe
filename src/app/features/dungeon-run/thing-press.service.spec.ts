@@ -66,6 +66,7 @@ describe('ThingPressService', () => {
       const pressed = under && { target: { id: under.identifier, layer: 'terrain' } };
       return (pressed ?? null) as ReturnType<TablePickService['pressedAt']>;
     });
+    vi.spyOn(pick, 'landingAt').mockImplementation((x, y) => ({ x, y, z: 0 }));
     vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(ask);
     TestBed.inject(ThingPressService);
     await vi.advanceTimersByTimeAsync(SIGHT_MS);
@@ -95,6 +96,37 @@ describe('ThingPressService', () => {
     await about('$a..%');
     press(4, 0);
     expect([ask.mock.calls, show.mock.calls]).toEqual([[], [['近づくと開けられます']]]);
+  });
+
+  it('sees to a trap at a press on its mark by whoever is by it, or says to come nearer', async () => {
+    await about('a.....', '......');
+    const trap = (id: string, cells: number[], over = {}) => ({
+      id,
+      kind: 'net',
+      tier: 0,
+      cells,
+      known: true,
+      ...over,
+    });
+    floor.run.snares = JSON.stringify([trap('t0', [1, 2, 7, 8]), trap('t1', [4]), trap('t2', [5], { known: false })]);
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    press(2, 1);
+    expect([ask.mock.calls, show.mock.calls]).toEqual([[['disarm', floor.piece('a').sceneKey, 't0']], []]);
+    press(4, 0);
+    expect([ask.mock.calls.length, show.mock.calls]).toEqual([1, [['近づくと罠を外せます']]]);
+    press(5, 0);
+    press(3, 0);
+    expect([ask.mock.calls.length, show.mock.calls.length, leftToTable.length]).toEqual([1, 1, 2]);
+  });
+
+  it('leaves to the table a press on somebody who stands on a trap', async () => {
+    await about('ab');
+    floor.run.snares = JSON.stringify([{ id: 't0', kind: 'statue', tier: 0, cells: [1], known: true }]);
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    const piece = { target: { id: floor.piece('b').identifier, layer: 'character' } };
+    vi.spyOn(TestBed.inject(TablePickService), 'pressedAt').mockReturnValue(piece as never);
+    press(1, 0);
+    expect([ask.mock.calls, leftToTable]).toEqual([[], ['click']]);
   });
 
   it('leaves to the table a drag, a press on anything else, and one on what is open', async () => {

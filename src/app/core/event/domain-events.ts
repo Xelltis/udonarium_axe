@@ -304,6 +304,7 @@ export const PARTY_DOINGS = [
   'strikeFirst',
   'descend',
   'open',
+  'disarm',
   'drink',
   'putOn',
   'takeOff',
@@ -320,7 +321,7 @@ export interface PartyOrderEvent {
    * it falls on, by its name.
    */
   readonly who?: string;
-  /** What they do it with: what of the floor is opened, or what they drink, put on or take off, by what each goes by. */
+  /** What they do it with: what of the floor is opened, which trap is seen to, or what they drink, put on or take off, by what each goes by. */
   readonly what?: string;
 }
 

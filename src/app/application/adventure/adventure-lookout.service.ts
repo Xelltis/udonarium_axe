@@ -15,9 +15,12 @@ import {
 } from '@axe/domain/adventure/lookout';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
+import { stepsToSnare } from '@axe/domain/adventure/run-snares';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { GROUND, groundIs, reachOf, wayTo } from '@axe/domain/rules5e/battle-ground';
+import { shutBySnares } from '@axe/domain/rules5e/snares';
+import { holdOn } from '@axe/domain/rules5e/uses';
 
 /** One a hand has carried, with the cell it was taken up from. */
 export interface Carried extends RunCast {
@@ -55,7 +58,9 @@ export class AdventureLookoutService {
     for (const { from, ...one } of moved) {
       const to = one.fighter.at;
       this.march.leave(one);
-      const way = wayTo(reachOf(board.battle.ground, { at: from, span: one.fighter.span, opens: true }, Infinity), to);
+      const walker = { at: from, span: one.fighter.span, opens: true };
+      const shut = shutBySnares(board.battle, one.fighter);
+      const way = wayTo(reachOf(board.battle.ground, walker, Infinity, { shut }), to);
       const steps = way.length > 1 ? this.stepsOf(board, one, way, companions) : 0;
       if (way.length < 2) isStuck = true;
       if (way.length < 2 || steps < way.length - 1) this.boards.stand(board, one.piece, way[steps] ?? from);
@@ -132,7 +137,13 @@ export class AdventureLookoutService {
     companions: readonly RunCast[]
   ): number {
     const { battle } = board;
+    if (holdOn(fighter)) {
+      this.snackbar.show(this.t('feature.dungeonRun.snare.held'));
+      return 0;
+    }
     let steps = way.length - 1;
+    const party = board.cast.flatMap(({ band, fighter: one }) => (band ? [] : [one]));
+    steps = Math.min(steps, stepsToSnare(battle, fighter, way, party) ?? steps);
     const door = way.findIndex((cell) => groundIs(battle.ground, cell, GROUND.door));
     if (door > 0) steps = Math.min(steps, door - 1);
     const unseen = way.findIndex((cell, at) => at > 0 && !this.vision.isCellShown(board.grid, cell));

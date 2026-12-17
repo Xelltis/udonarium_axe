@@ -3,6 +3,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { readRunBegan } from '@axe/domain/adventure/run-began';
 import { readMarks, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
+import { readRunSnares } from '@axe/domain/adventure/run-snares';
 import { readRunTally } from '@axe/domain/adventure/run-tally';
 import { readRunThings, stairsOf } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -92,6 +93,10 @@ describe('DungeonRun', () => {
     run.tally = JSON.stringify(tally);
     run.things = JSON.stringify(things);
     run.began = JSON.stringify(began);
+    const snares = [
+      { id: 't0', kind: 'net', cells: [12, 13], tier: 1, look: [3, 18], known: true, sprung: 1, last: 'afoot' },
+    ];
+    run.snares = JSON.stringify(snares);
     run.clock = 1_700_000_000_000;
     run.over = 'won';
 
@@ -104,6 +109,7 @@ describe('DungeonRun', () => {
       things,
       began,
     ]);
+    expect(readRunSnares(back.snares)).toEqual(snares);
   });
 
   it('still points at its pieces once the room is read back', () => {
@@ -143,6 +149,7 @@ describe('DungeonRun', () => {
         xp: '',
         bands: '',
         things: '',
+        snares: '',
         tally: '',
         clock: '',
         over: '',
@@ -154,6 +161,7 @@ describe('DungeonRun', () => {
     expect([run.isPaused, run.heroes, run.experience, run.table, run.home]).toEqual([false, '', 0, null, null]);
     expect([run.end, run.isLost, stairsOf(run.things), readRunTally(run.tally).ms]).toEqual([null, false, null, 0]);
     expect(readRunBegan(run.began).floor).toBe(1);
+    expect(readRunSnares(run.snares)).toEqual([]);
     expect(DungeonRun.current()).toBe(run);
   });
 
@@ -173,6 +181,7 @@ describe('DungeonRun', () => {
       over: _over,
       tally: _tally,
       things: _things,
+      snares: _snares,
       began: _began,
       clock: _clock,
       ...older
@@ -187,6 +196,7 @@ describe('DungeonRun', () => {
       other.table,
       other.end,
       readRunThings(other.things),
-    ]).toEqual([false, 0, [], null, null, null, []]);
+      readRunSnares(other.snares),
+    ]).toEqual([false, 0, [], null, null, null, [], []]);
   });
 });

@@ -1,4 +1,4 @@
-import { seededRandom } from '@axe/core/util/seeded-random';
+import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
 import type { Loot } from '@axe/domain/adventure/run-pouch';
 import type { RunTreasure } from '@axe/domain/adventure/run-records';
 import type { OpenedKind, RunThing } from '@axe/domain/adventure/run-things';
@@ -126,11 +126,4 @@ function rarityAt(floor: number, draw: Draw): Rarity {
   const odds = RARITY_ODDS[Math.min(RARITY_ODDS.length, Math.ceil(Math.max(1, floor) / FLOORS_A_LOT)) - 1];
   let left = draw();
   return RARITIES.find((_, at) => (left -= odds[at]) < 0) ?? 'common';
-}
-
-/** A seed told by a name, the same for the same name wherever it is worked out. */
-function seedOf(name: string): number {
-  let seed = 0x811c9dc5;
-  for (let at = 0; at < name.length; at++) seed = Math.imul(seed ^ name.charCodeAt(at), 0x01000193) >>> 0;
-  return seed;
 }

@@ -25,12 +25,15 @@ import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { DEFAULT_RUN_OPTIONS, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
 import { heroesOf } from '@axe/domain/adventure/run-sides';
+import { readRunSnares } from '@axe/domain/adventure/run-snares';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { markProtocols } from '@axe/domain/peer/protocol-marks';
 import { reachOf } from '@axe/domain/rules5e/battle-ground';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
+import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { A_WISH, ADVENTURE_PROVIDERS, foesIn, heroesIn } from '@axe/testing/adventure-room';
@@ -273,6 +276,30 @@ describe('AdventureDeskService', () => {
     TableSelecter.instance.viewTableIdentifier = run.tableIdentifier;
     await settled();
     expect(look.mode()).toBe('isometric');
+  });
+
+  it('has a trap go off under who comes to stand on it, and marks it on the floor', async () => {
+    const run = await went();
+    const { grid, cast } = TestBed.inject(AdventureBoardService).read(run)!;
+    const { piece, fighter } = cast[0];
+    run.snares = JSON.stringify([{ id: 't0', kind: 'pit', tier: 0, cells: [fighter.at], look: [1, 1] }]);
+    run.paused = '1';
+    await settled();
+    expect(readRunSnares(run.snares)[0].sprung).toBeUndefined();
+    const marks = () => run.table!.children.filter((child): child is FloorPicture => child instanceof FloorPicture);
+    const before = marks().length;
+
+    run.paused = '';
+    await settled();
+    expect(readRunSnares(run.snares)[0]).toMatchObject({ known: true, sprung: 1 });
+    expect(said.some((line) => line.startsWith(`${piece.name}が罠「落とし穴」にかかった`))).toBe(true);
+    const { col, row } = cellColRow(grid, fighter.at);
+    expect(marks().filter(({ location }) => location.x === col * 50 && location.y === row * 50)).toHaveLength(1);
+
+    run.snares = JSON.stringify([]);
+    run.paused = '1';
+    await settled();
+    expect(marks()).toHaveLength(before);
   });
 
   it('begins nothing while it is paused, nor for a piece somebody is still carrying', async () => {

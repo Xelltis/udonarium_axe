@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { AdventureBoard } from '@axe/application/adventure/adventure-board.service';
+import { AdventureSurpriseService } from '@axe/application/adventure/adventure-surprise.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { callPieceWord } from '@axe/core/event/domain-events';
@@ -37,6 +38,7 @@ export interface Unopened {
 @Injectable({ providedIn: 'root' })
 export class AdventureLootService {
   private readonly chat = inject(ChatMessageService);
+  private readonly surprises = inject(AdventureSurpriseService);
 
   /** What of a floor nobody has opened yet, of which one that is gone from the table is none. */
   unopened({ run, table, grid }: AdventureBoard): Unopened[] {
@@ -55,13 +57,22 @@ export class AdventureLootService {
   /**
    * Has one of the party open something, puts what there is in it in the pouch, and tells the room: over the
    * one who did of what is magic, or of the gold where nothing is, as little has room there, and of all of it
-   * in the chat.
+   * in the chat. Whatever waits in it for whoever opens it does so first, and one that only looked like a
+   * chest has nothing in it.
    */
-  open(board: AdventureBoard, { piece, fighter }: RunCast, id: string): void {
-    const { run, cast, shelf, words } = board;
+  open(board: AdventureBoard, one: RunCast, id: string): void {
+    const { run } = board;
     const found = this.unopened(board).find(({ thing }) => thing.id === id);
-    if (!found || !this.reaches(board, found, fighter)) return;
-    const { thing } = found;
+    if (!found || !this.reaches(board, found, one.fighter)) return;
+    const opened = readRunThings(run.things).map((other) => (other.id === id ? { ...other, done: true } : other));
+    GameObject.unwatched(() => (run.things = JSON.stringify(opened)));
+    this.surprises.prick(board, one, found);
+    if (!this.surprises.rouse(board, one, found)) this.take(board, one, found);
+  }
+
+  /** Puts what there is in something in the pouch of the party, and tells the room. */
+  private take(board: AdventureBoard, { piece }: RunCast, { thing }: Unopened): void {
+    const { run, cast, shelf, words } = board;
     const pouch = readRunPouch(run.pouch);
     const loot = lootOf({
       thing,
@@ -73,14 +84,7 @@ export class AdventureLootService {
       spells: shelf.spells,
       had: [...Object.keys(pouch.items), ...Object.values(pouch.worn).flat()],
     });
-    GameObject.unwatched(() =>
-      GameObject.batch(() => {
-        run.things = JSON.stringify(
-          readRunThings(run.things).map((one) => (one.id === id ? { ...one, done: true } : one))
-        );
-        keepPouch(run, intoPouch(pouch, loot));
-      })
-    );
+    GameObject.unwatched(() => keepPouch(run, intoPouch(pouch, loot)));
 
     const said = words.said();
     const items = loot.items.map((what) => said.item(what));

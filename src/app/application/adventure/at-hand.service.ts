@@ -4,6 +4,7 @@ import { AdventureDescentService } from '@axe/application/adventure/adventure-de
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureLootService, type Unopened } from '@axe/application/adventure/adventure-loot.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -12,10 +13,13 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
+import { boundsOfSnare } from '@axe/domain/adventure/run-snares';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
+import { modifierOf } from '@axe/domain/rules5e/rules-data';
+import { disarmDcOf, isSet, type Snare } from '@axe/domain/rules5e/snares';
 import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
@@ -45,6 +49,16 @@ export interface ThingAtHand extends Unopened {
   readonly far: number;
 }
 
+/** A trap the party knows of, and who of those this seat plays would see to it, or null where nobody stands by it. */
+export interface SnareAtHand {
+  readonly snare: Snare;
+  readonly by: string | null;
+  /** What a roll to see to it has to come to, or null where it takes none. */
+  readonly dc: number | null;
+  /** The cells it lies on: those at its top left corner, and how many it is across and down. */
+  readonly on: ReturnType<typeof boundsOfSnare>;
+}
+
 function isSameStrike(a: FirstStrike | null, b: FirstStrike | null): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
@@ -57,6 +71,12 @@ function isSameThings(a: readonly ThingAtHand[], b: readonly ThingAtHand[]): boo
         thing.id === b[at].thing.id && block === b[at].block && by === b[at].by && far === b[at].far
     )
   );
+}
+
+/** How good a hand somebody has for a trap, for the best of those who stand by it to see to it. */
+function deftness({ fighter: { creature } }: RunCast): number {
+  const skill = creature.skills?.['sleight-of-hand'];
+  return skill === undefined ? modifierOf(creature.scores[1]) - 10 : skill;
 }
 
 /** How far somebody stands from the middle of something, for the nearest of several to be told. */
@@ -78,6 +98,7 @@ export class AtHandService {
   private readonly descent = inject(AdventureDescentService);
   private readonly lookout = inject(AdventureLookoutService);
   private readonly loot = inject(AdventureLootService);
+  private readonly traps = inject(AdventureSnareService);
   private readonly names = inject(PieceNameService);
   private readonly tools = inject(TableToolInHandService);
   private readonly vision = inject(VisionService);
@@ -146,6 +167,31 @@ export class AtHandService {
     { equal: isSameThings }
   );
 
+  /**
+   * The traps the party knows of that may go off still, each with who would see to it: of those this seat plays
+   * who stand by it, the one with the best hand for it. Nothing where this seat plays none of the party who is up.
+   */
+  readonly snares = computed<readonly SnareAtHand[]>(
+    () => {
+      const board = this.open();
+      const mine = board?.cast.filter(
+        ({ band, fighter, piece }) => !band && isUp(fighter) && this.adventure.mayPlay(piece)
+      );
+      if (!board || !mine || mine.length < 1) return [];
+      const { edition, snares = [] } = board.battle;
+      return snares
+        .filter((snare) => snare.known && isSet(edition, snare))
+        .map((snare) => {
+          const [best] = mine
+            .filter((one) => this.traps.reaches(board, snare, one))
+            .sort((a, b) => deftness(b) - deftness(a));
+          const on = boundsOfSnare(board.grid, snare);
+          return { snare, by: best?.mark ?? null, dc: disarmDcOf(edition, snare.kind), on };
+        });
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+  );
+
   /** What somebody this seat plays could open from where they stand now, the nearest to whoever would first. */
   readonly inReach = computed(() =>
     this.things()
@@ -174,6 +220,13 @@ export class AtHandService {
   openThing({ thing, by }: ThingAtHand): boolean {
     if (by === null) return false;
     this.adventure.ask('open', by, thing.id);
+    return true;
+  }
+
+  /** Asks for a trap to be seen to by whoever stands by it, and answers whether anybody does. */
+  seeTo({ snare, by }: SnareAtHand): boolean {
+    if (by === null) return false;
+    this.adventure.ask('disarm', by, snare.id);
     return true;
   }
 
