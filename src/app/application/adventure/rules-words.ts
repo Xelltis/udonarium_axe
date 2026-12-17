@@ -1,5 +1,6 @@
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
+import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import type {
   Ability,
   AttackAction,
@@ -18,8 +19,6 @@ import type {
 } from '@axe/domain/rules5e/rules-data';
 
 const GROUP = 'feature.dungeonRun.rules';
-/** What a cell measures in feet, by which a change of speed is told. */
-const FEET_A_CELL = 5;
 
 /**
  * The words the rules of an adventure are told in: the names of the books in the language the screen is

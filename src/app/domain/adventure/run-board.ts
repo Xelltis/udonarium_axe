@@ -19,7 +19,7 @@ import {
   fighterFrom,
   freshTurn,
 } from '@axe/domain/rules5e/battle';
-import type { BattleGround } from '@axe/domain/rules5e/battle-ground';
+import { type BattleGround, FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import { FALLEN } from '@axe/domain/rules5e/harm';
 import { asRulesEdition, CELLS_OF_SIZE, type Creature, type Spell } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
@@ -64,7 +64,8 @@ export function castOf(
     if (!piece || !creature || piece.location.name !== 'table') return;
     const at = cellOf(piece, grid);
     if (at < 0) return;
-    cast.push({ mark, piece, band, fighter: fighterOfPiece(piece, mark, side, creature, at, kept[mark]) });
+    const fighter = fighterOfPiece(piece, mark, side, asTheSheetHasIt(piece, creature), at, kept[mark]);
+    cast.push({ mark, piece, band, fighter });
   };
   for (const mark of readMarks(run.heroes)) take(mark, 'party', null);
   for (const band of readRunBands(run.bands)) for (const mark of band.pieces) take(mark, 'foes', band);
@@ -146,6 +147,15 @@ const KEPT_AS_IS = [
   'gone',
   'idle',
 ] as const satisfies readonly (keyof FighterKept)[];
+
+/** A creature with the armour class and the speed of its sheet, where somebody has changed them by hand. */
+function asTheSheetHasIt(piece: GameCharacter, creature: Creature): Creature {
+  const ac = numberOf(rulesFieldOf(piece, 'ac')?.value, creature.ac);
+  const told = Math.floor(creature.speed.walk / FEET_A_CELL);
+  const cells = Math.max(0, numberOf(rulesFieldOf(piece, 'speed')?.value, told));
+  if (ac === creature.ac && cells === told) return creature;
+  return { ...creature, ac, speed: cells === told ? creature.speed : { ...creature.speed, walk: cells * FEET_A_CELL } };
+}
 
 function fighterOfPiece(
   piece: GameCharacter,

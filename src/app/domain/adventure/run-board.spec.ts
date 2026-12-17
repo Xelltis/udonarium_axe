@@ -84,6 +84,27 @@ describe('run-board', () => {
     expect(castOf(run, everybody(), ground.grid, rules)[0].fighter.hp).toBe(0);
   });
 
+  it('goes by the armour class and the speed of the sheet, where somebody has changed them by hand', () => {
+    const hero = piece('戦士', 3, 4);
+    const run = runOf([hero], []);
+    const creature = () => castOf(run, everybody(), ground.grid, rules)[0].fighter.creature;
+    const written = creature();
+    const ac = DataElement.create('AC', `${written.ac}`, {});
+    const speed = DataElement.create('Speed', `${written.speed.walk / 5}`, {});
+    markRulesField(ac, 'ac');
+    markRulesField(speed, 'speed');
+    hero.detailDataElement!.appendChild(ac);
+    hero.detailDataElement!.appendChild(speed);
+    expect(creature()).toEqual(written);
+
+    ac.value = '19';
+    speed.value = '4';
+    expect(creature()).toEqual({ ...written, ac: 19, speed: { ...written.speed, walk: 20 } });
+    ac.value = '';
+    speed.value = 'ゆっくり';
+    expect(creature()).toEqual(written);
+  });
+
   it('keeps a fight so that it is read back as it stood, and nothing of what is as it began', () => {
     const hero = piece('戦士', 3, 4);
     const foe = piece('屍鬼', 7, 4);
