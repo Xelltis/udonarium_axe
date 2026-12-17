@@ -29,10 +29,10 @@ describe('run-board', () => {
     made.rulesKey = writeRulesKey({ edition: '5.2.1', monster });
     const hp = DataElement.create('HP', 22, { type: 'numberResource', currentValue: '9' });
     markRulesField(hp, 'hp');
-    const initiative = DataElement.create('Initiative', '', {});
-    markRulesField(initiative, 'initiative');
+    const order = DataElement.create('Order', '', {});
+    markRulesField(order, 'order');
     made.detailDataElement!.appendChild(hp);
-    made.detailDataElement!.appendChild(initiative);
+    made.detailDataElement!.appendChild(order);
     return made;
   }
 
@@ -84,7 +84,7 @@ describe('run-board', () => {
     expect(castOf(run, everybody(), ground.grid, rules)[0].fighter.hp).toBe(0);
   });
 
-  it('goes by the armour class and the speed of the sheet, where somebody has changed them by hand', () => {
+  it('goes by the armour class, the initiative and the speed of the sheet, where somebody has changed them by hand', () => {
     const hero = piece('戦士', 3, 4);
     const run = runOf([hero], []);
     const creature = () => castOf(run, everybody(), ground.grid, rules)[0].fighter.creature;
@@ -92,15 +92,21 @@ describe('run-board', () => {
     const ac = DataElement.create('AC', `${written.ac}`, {});
     const speed = DataElement.create('Speed', `${written.speed.walk / 5}`, {});
     markRulesField(ac, 'ac');
+    const initiative = DataElement.create('Initiative', `${written.initiative}`, {});
     markRulesField(speed, 'speed');
+    markRulesField(initiative, 'initiative');
     hero.detailDataElement!.appendChild(ac);
+    hero.detailDataElement!.appendChild(initiative);
     hero.detailDataElement!.appendChild(speed);
     expect(creature()).toEqual(written);
 
     ac.value = '19';
     speed.value = '4';
     expect(creature()).toEqual({ ...written, ac: 19, speed: { ...written.speed, walk: 20 } });
+    initiative.value = '+7';
+    expect(creature().initiative).toBe(7);
     ac.value = '';
+    initiative.value = '';
     speed.value = 'ゆっくり';
     expect(creature()).toEqual(written);
   });

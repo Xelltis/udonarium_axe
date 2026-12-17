@@ -68,7 +68,7 @@ describe('AdventureTurnService', () => {
     TestBed.tick();
     await TestBed.inject(AdventureBoardService).prepare(floor.run);
     const summary = DataSummarySetting.instance;
-    summary.sortTag = TestBed.inject(TRANSLATE_FN)('feature.dungeonRun.sheet.initiative');
+    summary.sortTag = TestBed.inject(TRANSLATE_FN)('feature.dungeonRun.sheet.order');
     summary.sortOrder = SortOrder.DESC;
     fights.begin(floor.run, [readRunBands(floor.run.bands)[0].id]);
     return floor;
@@ -77,8 +77,8 @@ describe('AdventureTurnService', () => {
   const hpOf = (piece: GameCharacter) => rulesFieldOf(piece, 'hp')!;
   /** Has one of them go before all the rest. */
   const first = (floor: LittleFloor, letter: string) => {
-    for (const one of store.getObjects(GameCharacter)) rulesFieldOf(one, 'initiative')!.value = 5;
-    rulesFieldOf(floor.piece(letter), 'initiative')!.value = 20;
+    for (const one of store.getObjects(GameCharacter)) rulesFieldOf(one, 'order')!.value = 5;
+    rulesFieldOf(floor.piece(letter), 'order')!.value = 20;
   };
 
   it('plays a foe’s turn to its end and hands the round on to one a hand plays', async () => {

@@ -1,6 +1,12 @@
 import { RulesWords, signed } from '@axe/application/adventure/rules-words';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
-import { markRulesField, markRulesSection, rulesFieldOf, rulesSectionsOf } from '@axe/domain/adventure/rules-fields';
+import {
+  markRulesField,
+  markRulesSection,
+  RULES_FIELDS,
+  rulesFieldOf,
+  rulesSectionsOf,
+} from '@axe/domain/adventure/rules-fields';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import {
@@ -49,6 +55,7 @@ export function makeCreaturePiece(
     ac: 'AC',
     initiative: t(`${GROUP}.initiative`),
     speed: t(`${GROUP}.speed`),
+    order: t(`${GROUP}.order`),
   };
   const piece = ImportedCharacterFactory.create(
     {
@@ -60,13 +67,14 @@ export function makeCreaturePiece(
         { label: label.ac, value: `${creature.ac}` },
         { label: label.initiative, value: `${creature.initiative}` },
         { label: label.speed, value: `${Math.floor(creature.speed.walk / FEET_A_CELL)}` },
+        { label: label.order, value: '' },
       ],
       commands: paletteOf(creature, t, words),
     },
     imageIdentifier
   );
   const root = piece.rootDataElement;
-  for (const field of ['hp', 'ac', 'initiative', 'speed'] as const) {
+  for (const field of RULES_FIELDS) {
     const element = root && DataElement.findElementByReference(root, label[field]);
     if (!element) continue;
     markRulesField(element, field);
@@ -101,7 +109,7 @@ export function growSheet(
   const ac = rulesFieldOf(piece, 'ac');
   if (ac) ac.value = (Number(ac.value) || from.ac) + to.ac - from.ac;
   const initiative = rulesFieldOf(piece, 'initiative');
-  if (initiative) initiative.value = to.initiative;
+  if (initiative) initiative.value = (Number(initiative.value) || 0) + to.initiative - from.initiative;
   for (const section of rulesSectionsOf(piece)) section.destroy();
   writeSections(piece, to, t, words);
 

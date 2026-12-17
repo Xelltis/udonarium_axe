@@ -1,8 +1,11 @@
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 
-/** The items of a sheet the rules read and write as a fight goes on. */
-export const RULES_FIELDS = ['hp', 'ac', 'initiative', 'speed'] as const;
+/**
+ * The items of a sheet the rules read and write as a fight goes on: `initiative` is what is added to the
+ * roll for who acts first, and `order` what that roll came to, which the round of the room goes by.
+ */
+export const RULES_FIELDS = ['hp', 'ac', 'initiative', 'speed', 'order'] as const;
 export type RulesField = (typeof RULES_FIELDS)[number];
 
 /**

@@ -175,11 +175,11 @@ export async function floorInFight(
   TestBed.tick();
   await TestBed.inject(AdventureBoardService).prepare(floor.run);
   const summary = DataSummarySetting.instance;
-  summary.sortTag = TestBed.inject(TRANSLATE_FN)('feature.dungeonRun.sheet.initiative');
+  summary.sortTag = TestBed.inject(TRANSLATE_FN)('feature.dungeonRun.sheet.order');
   summary.sortOrder = SortOrder.DESC;
   fights.begin(floor.run, [readRunBands(floor.run.bands)[0].id]);
-  for (const one of ObjectStore.instance.getObjects(GameCharacter)) rulesFieldOf(one, 'initiative')!.value = 5;
-  rulesFieldOf(floor.piece(goes), 'initiative')!.value = 20;
+  for (const one of ObjectStore.instance.getObjects(GameCharacter)) rulesFieldOf(one, 'order')!.value = 5;
+  rulesFieldOf(floor.piece(goes), 'order')!.value = 20;
   fights.startRounds();
   await TestBed.inject(AdventureTurnService).play(floor.run);
   await new Promise<void>((done) => queueMicrotask(done));

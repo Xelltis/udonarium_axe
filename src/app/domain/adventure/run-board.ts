@@ -1,5 +1,5 @@
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { type RulesField, rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { readRulesKey, type RulesKey } from '@axe/domain/adventure/rules-key';
 import {
   type FighterKept,
@@ -150,13 +150,17 @@ const KEPT_AS_IS = [
   'idle',
 ] as const satisfies readonly (keyof FighterKept)[];
 
-/** A creature with the armour class and the speed of its sheet, where somebody has changed them by hand. */
+/** A creature with the armour class, the initiative and the speed of its sheet, where somebody has changed them by hand. */
 function asTheSheetHasIt(piece: GameCharacter, creature: Creature): Creature {
-  const ac = numberOf(rulesFieldOf(piece, 'ac')?.value, creature.ac);
+  const read = (field: RulesField, otherwise: number): number => numberOf(rulesFieldOf(piece, field)?.value, otherwise);
   const told = Math.floor(creature.speed.walk / FEET_A_CELL);
-  const cells = Math.max(0, numberOf(rulesFieldOf(piece, 'speed')?.value, told));
-  if (ac === creature.ac && cells === told) return creature;
-  return { ...creature, ac, speed: cells === told ? creature.speed : { ...creature.speed, walk: cells * FEET_A_CELL } };
+  const cells = Math.max(0, read('speed', told));
+  return {
+    ...creature,
+    ac: read('ac', creature.ac),
+    initiative: read('initiative', creature.initiative),
+    speed: cells === told ? creature.speed : { ...creature.speed, walk: cells * FEET_A_CELL },
+  };
 }
 
 function fighterOfPiece(
@@ -168,7 +172,6 @@ function fighterOfPiece(
   kept: FighterKept = {}
 ): Fighter {
   const hp = rulesFieldOf(piece, 'hp');
-  const initiative = rulesFieldOf(piece, 'initiative');
   const whole = numberOf(hp?.value, creature.hp);
   const fresh = fighterFrom(mark, side, creature, at, CELLS_OF_SIZE[creature.size]);
   return asTheHandHasIt(piece, {
@@ -179,7 +182,7 @@ function fighterOfPiece(
     spent: { ...freshTurn(), ...structuredClone(kept.spent ?? {}) },
     hp: Math.max(0, numberOf(hp?.currentValue, whole)),
     maxHp: whole,
-    initiative: numberOf(initiative?.value, fresh.initiative),
+    initiative: numberOf(rulesFieldOf(piece, 'order')?.value, fresh.initiative),
   });
 }
 

@@ -9106,7 +9106,8 @@
         "bareEntry": "■ {{name}}",
         "comma": ", ",
         "basic": "Basics",
-        "limited": "{{name}} ({{limit}})"
+        "limited": "{{name}} ({{limit}})",
+        "order": "Turn order"
       },
       "floorName": "{{zone}}, Floor {{floor}}",
       "zone": {

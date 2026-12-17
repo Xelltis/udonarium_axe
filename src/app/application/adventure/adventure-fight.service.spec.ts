@@ -106,10 +106,11 @@ describe('AdventureFightService', () => {
   it('puts everybody back as they go about once a fight is over', async () => {
     const floor = await laid('aG');
     fights.begin(floor.run, ['G']);
-    expect(Number(rulesFieldOf(floor.piece('a'), 'initiative')!.value)).toBeGreaterThan(10);
+    expect(Number(rulesFieldOf(floor.piece('a'), 'order')!.value)).toBeGreaterThan(10);
     fights.finish(floor.run, 'party');
     expect(floor.run.fight).toBe('');
-    expect(Number(rulesFieldOf(floor.piece('a'), 'initiative')!.value)).toBeLessThan(10);
+    expect(rulesFieldOf(floor.piece('a'), 'order')!.value).toBe('');
+    expect(Number(rulesFieldOf(floor.piece('a'), 'initiative')!.value)).toBe(1);
     expect(said.at(-1)).toMatch(/^戦闘に勝ちました\n/);
   });
 

@@ -139,7 +139,7 @@ describe('AdventureBeginService', () => {
 
     const run = await begins.begin(A_WISH);
     expect([guest, die, shared].map(({ location }) => location.name)).toEqual([AWAY_LOCATION, AWAY_LOCATION, 'common']);
-    expect(DataSummarySetting.instance.sortTag).toBe('イニシアチブ');
+    expect(DataSummarySetting.instance.sortTag).toBe('行動順');
     const floor = run.tableIdentifier;
 
     begins.end(run);

@@ -9106,7 +9106,8 @@
         "bareEntry": "■{{name}}",
         "comma": "、",
         "basic": "基本",
-        "limited": "{{name}}（{{limit}}）"
+        "limited": "{{name}}（{{limit}}）",
+        "order": "行動順"
       },
       "floorName": "{{zone}} 地下{{floor}}階",
       "zone": {

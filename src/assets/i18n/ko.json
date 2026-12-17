@@ -9531,7 +9531,8 @@
         "bareEntry": "■{{name}}",
         "comma": ", ",
         "basic": "기본",
-        "limited": "{{name}}({{limit}})"
+        "limited": "{{name}}({{limit}})",
+        "order": "행동 순서"
       },
       "floorName": "{{zone}} 지하 {{floor}}층",
       "zone": {

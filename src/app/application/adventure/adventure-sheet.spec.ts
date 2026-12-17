@@ -124,6 +124,7 @@ describe('makeCreaturePiece', () => {
     hp.value = from.hp + 3;
     hp.currentValue = 4;
     rulesFieldOf(piece, 'ac')!.value = from.ac + 1;
+    rulesFieldOf(piece, 'initiative')!.value = from.initiative + 2;
     const palette = piece.chatPalette!;
     palette.setPalette(`//わたしの行\n${palette.getPalette().join('\n')}\n2d6 わたしの技`);
 
@@ -132,7 +133,7 @@ describe('makeCreaturePiece', () => {
     expect(grown).toEqual({ before: from.hp + 3, after: to.hp + 3 });
     expect([Number(hp.value), Number(hp.currentValue)]).toEqual([to.hp + 3, 4 + to.hp - from.hp]);
     expect(Number(rulesFieldOf(piece, 'ac')!.value)).toBe(to.ac + 1);
-    expect(Number(rulesFieldOf(piece, 'initiative')!.value)).toBe(to.initiative);
+    expect(Number(rulesFieldOf(piece, 'initiative')!.value)).toBe(to.initiative + 2);
     expect(piece.rulesKey).toBe('5.2.1/@cleric/5');
     for (const name of ['行動', '技能', '能力値']) expect(valueOf(piece, name)).toEqual(valueOf(asIfNew, name));
     expect(valueOf(piece, '行動')).not.toEqual(valueOf(pieceOf(from, keyAt(1)), '行動'));

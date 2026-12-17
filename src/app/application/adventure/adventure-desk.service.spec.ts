@@ -150,7 +150,7 @@ describe('AdventureDeskService', () => {
     const inIt = [...heroesIn(run), ...roused.flatMap(({ id }) => foesIn(run)[Number(id)])];
     expect(fight.order).toHaveLength(inIt.length);
     expect(inIt.every((piece) => !piece.hideInventory)).toBe(true);
-    expect(rulesFieldOf(hero, 'initiative')!.value).toBe(12);
+    expect(rulesFieldOf(hero, 'order')!.value).toBe(12);
     expect(said).toHaveLength(1);
     expect(said[0].split('\n')).toHaveLength(inIt.length + 1);
     expect(said[0]).toContain('戦士 12（11+1）');

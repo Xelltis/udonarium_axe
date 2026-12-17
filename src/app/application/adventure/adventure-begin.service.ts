@@ -212,7 +212,7 @@ export class AdventureBeginService {
         roused: false,
       }))
     );
-    run.before = JSON.stringify(takeRoomOver(this.t('feature.dungeonRun.sheet.initiative')));
+    run.before = JSON.stringify(takeRoomOver(this.t('feature.dungeonRun.sheet.order')));
     run.initialize();
     this.fights.stopRounds();
     return run;
@@ -261,16 +261,16 @@ export function settingsOf({
 }
 
 /** Has the room list its pieces by who acts first, and answers what it listed them by. */
-function takeRoomOver(initiative: string): RoomBefore {
+function takeRoomOver(order: string): RoomBefore {
   const setting = DataSummarySetting.instance;
   const { sortTag, sortOrder, sortTag2nd, sortOrder2nd, sortMore, dataTag } = setting;
   const { turnOrderMode } = Config.instance;
-  setting.sortTag = initiative;
+  setting.sortTag = order;
   setting.sortOrder = 'DESC' as SortOrder;
   setting.sortTag2nd = 'name';
   setting.sortOrder2nd = 'ASC' as SortOrder;
   setting.sortMore = '';
-  setting.dataTag = `HP AC ${initiative}`;
+  setting.dataTag = `HP AC ${order}`;
   Config.instance.turnOrderMode = 'initiative';
   return { sortTag, sortOrder, sortTag2nd, sortOrder2nd, sortMore, dataTag, turnOrderMode };
 }

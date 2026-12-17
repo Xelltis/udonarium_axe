@@ -65,8 +65,8 @@ export class AdventureFightService {
 
   /**
    * Ends the fight going on, which a side has won: the room's round with it, and whatever does not outlast
-   * a fight taken off the party, who are given what it was worth where they won it. Who goes first the
-   * next time is rolled for anew.
+   * a fight taken off the party, what they rolled for who goes first with it, who are given what it was
+   * worth where they won it.
    */
   finish(run: DungeonRun, winner: BattleSide): void {
     const board = this.board.read(run);
@@ -79,8 +79,8 @@ export class AdventureFightService {
         for (const { piece, fighter } of party) {
           clearAfterFight(fighter);
           dressFighter(piece, fighter, () => true, board.words);
-          const initiative = rulesFieldOf(piece, 'initiative');
-          if (initiative) initiative.value = fighter.creature.initiative;
+          const order = rulesFieldOf(piece, 'order');
+          if (order) order.value = '';
         }
         keepFighters(
           run,
@@ -113,8 +113,8 @@ export class AdventureFightService {
     const fighters = entering.map(({ fighter }) => fighter);
     const rolls = rollInitiative(battle, fighters, ambush ? 'foes' : null, this.draw);
     for (const { piece, fighter, band } of entering) {
-      const initiative = rulesFieldOf(piece, 'initiative');
-      if (initiative) initiative.value = fighter.initiative;
+      const order = rulesFieldOf(piece, 'order');
+      if (order) order.value = fighter.initiative;
       if (band && piece.hideInventory) piece.hideInventory = false;
     }
     run.bands = JSON.stringify(
