@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureMarchService } from '@axe/application/adventure/adventure-march.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { MOVE_STEP_MS, PieceStepService } from '@axe/application/tabletop/piece-step.service';
@@ -34,6 +35,7 @@ export interface Carried extends RunCast {
 @Injectable({ providedIn: 'root' })
 export class AdventureLookoutService {
   private readonly boards = inject(AdventureBoardService);
+  private readonly march = inject(AdventureMarchService);
   private readonly vision = inject(VisionService);
   private readonly doors = inject(DoorService);
   private readonly steps = inject(PieceStepService);
@@ -42,23 +44,35 @@ export class AdventureLookoutService {
 
   /**
    * Puts those of the party a hand has just put down, each told with the cell it was taken up from, where
-   * their walk there would have ended.
+   * their walk there would have ended. The rest of the party goes along with the first of them.
    */
   setDown(board: AdventureBoard, moved: readonly Carried[]): void {
     let isStuck = false;
+    const [first] = moved;
+    const companions = first
+      ? this.march.companions(board, first).filter(({ mark }) => !moved.some((one) => one.mark === mark))
+      : [];
     for (const { from, ...one } of moved) {
       const to = one.fighter.at;
+      this.march.leave(one);
       const way = wayTo(reachOf(board.battle.ground, { at: from, span: one.fighter.span, opens: true }, Infinity), to);
-      const steps = way.length > 1 ? this.stepsOf(board, one, way) : 0;
+      const steps = way.length > 1 ? this.stepsOf(board, one, way, companions) : 0;
       if (way.length < 2) isStuck = true;
       if (way.length < 2 || steps < way.length - 1) this.boards.stand(board, one.piece, way[steps] ?? from);
+      if (one.mark === first.mark && steps > 0) this.lead(board, one, way[steps], companions);
     }
     if (isStuck) this.snackbar.show(this.t('feature.dungeonRun.noWay'));
   }
 
-  /** Walks one of the party as far along a way as it goes, twice as long if quietly; answers whether that was anywhere. */
+  /**
+   * Walks one of the party as far along a way as it goes, twice as long if quietly, with the rest going along;
+   * answers whether that was anywhere.
+   */
   async walk(board: AdventureBoard, walker: RunCast, way: readonly number[]): Promise<boolean> {
-    const cells = way.slice(1, this.stepsOf(board, walker, way) + 1);
+    const companions = this.march.companions(board, walker);
+    const cells = way.slice(1, this.stepsOf(board, walker, way, companions) + 1);
+    this.march.leave(walker);
+    if (cells.length > 0) this.lead(board, walker, cells[cells.length - 1], companions);
     for (const [index, cell] of cells.entries()) {
       if (readRunFight(board.run.fight)) break;
       await this.steps.step(walker.piece, board.table, board.grid, cell, index === cells.length - 1);
@@ -95,8 +109,21 @@ export class AdventureLookoutService {
     return [...bands].map(([id, seen]) => ({ id, seen }));
   }
 
-  /** How many steps of a way one of the party takes, opening the door that stops it. */
-  private stepsOf(board: AdventureBoard, { fighter, piece }: RunCast, way: readonly number[]): number {
+  /** Has the rest go along with one of the party to the cell they end on. */
+  private lead(board: AdventureBoard, leader: RunCast, at: number, companions: readonly RunCast[]): void {
+    void this.march.follow(board, leader, at, companions, this.watchersOf(board));
+  }
+
+  /**
+   * How many steps of a way one of the party takes, opening the door that stops it. Those who go along make
+   * room as it comes.
+   */
+  private stepsOf(
+    board: AdventureBoard,
+    { fighter, piece }: RunCast,
+    way: readonly number[],
+    companions: readonly RunCast[]
+  ): number {
     const { battle } = board;
     let steps = way.length - 1;
     const door = way.findIndex((cell) => groundIs(battle.ground, cell, GROUND.door));
@@ -109,7 +136,9 @@ export class AdventureLookoutService {
       if (seen !== null) steps = seen;
     }
     const others = new Set(
-      board.cast.filter((one) => one.piece !== piece && !one.fighter.dead).map((one) => one.fighter.at)
+      board.cast
+        .filter((one) => one.piece !== piece && !one.fighter.dead && !companions.includes(one))
+        .map((one) => one.fighter.at)
     );
     while (steps > 0 && others.has(way[steps])) steps--;
     const shut = door > 0 && steps === door - 1 ? this.boards.doorAt(board, way[door]) : null;

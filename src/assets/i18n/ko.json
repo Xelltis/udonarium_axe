@@ -9627,7 +9627,8 @@
         "stopsAtNotice": "적에게 들킨 칸에서 말을 멈춥니다",
         "surprise": "들키기 전에 공격하면 기습이 됩니다",
         "strikesTheFallen": "적이 쓰러진 모험가도 노립니다",
-        "keepsFloors": "지나온 층의 테이블을 남겨 둡니다"
+        "keepsFloors": "지나온 층의 테이블을 남겨 둡니다",
+        "marchesTogether": "한 명을 움직이면 다른 모험가도 따라간다(숨어서 나아가는 사람은 숨어 있는 사람만 따라감)"
       },
       "state": {
         "exploring": "탐험 중",

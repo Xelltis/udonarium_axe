@@ -9202,7 +9202,8 @@
         "stopsAtNotice": "敵に気づかれたマスで、コマを止める",
         "surprise": "気づかれる前に攻めると、不意打ちになる",
         "strikesTheFallen": "敵が、倒れた冒険者も狙う",
-        "keepsFloors": "通り過ぎた階の卓を残す"
+        "keepsFloors": "通り過ぎた階の卓を残す",
+        "marchesTogether": "1人を動かすと、ほかの冒険者もついていく（隠れて進む人には、隠れている人だけ）"
       },
       "state": {
         "exploring": "探索中",

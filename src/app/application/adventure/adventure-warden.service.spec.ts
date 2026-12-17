@@ -95,6 +95,7 @@ describe('AdventureWardenService', () => {
 
   it('puts nobody on top of another', async () => {
     const floor = await floorOf('a..b..');
+    floor.run.options = JSON.stringify({ ...DEFAULT_RUN_OPTIONS, marchesTogether: false });
     carry(floor.piece('a'), 3, 0);
     expect(floor.standing(floor.piece('a'))).toEqual([2, 0]);
   });

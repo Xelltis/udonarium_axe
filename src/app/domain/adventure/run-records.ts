@@ -19,6 +19,8 @@ export interface RunOptions {
   readonly traps: number;
   readonly treasure: RunTreasure;
   readonly pace: RunPace;
+  /** Whether the rest of the party goes along with the one who is moved. */
+  readonly marchesTogether: boolean;
   /** Whether a piece is stopped where somebody first notices it. */
   readonly stopsAtNotice: boolean;
   /** Whether those who were not noticed catch the others off their guard. */
@@ -35,6 +37,7 @@ export const DEFAULT_RUN_OPTIONS: RunOptions = {
   traps: 2,
   treasure: 'plain',
   pace: 'plain',
+  marchesTogether: true,
   stopsAtNotice: true,
   surprise: true,
   strikesTheFallen: false,
@@ -107,6 +110,7 @@ export function readRunOptions(raw: unknown): RunOptions {
     traps: whole(read['traps'], 0, MOST_RUN_TRAPS, DEFAULT_RUN_OPTIONS.traps),
     treasure: RUN_TREASURES.find((one) => one === read['treasure']) ?? DEFAULT_RUN_OPTIONS.treasure,
     pace: RUN_PACES.find((one) => one === read['pace']) ?? DEFAULT_RUN_OPTIONS.pace,
+    marchesTogether: flag('marchesTogether'),
     stopsAtNotice: flag('stopsAtNotice'),
     surprise: flag('surprise'),
     strikesTheFallen: flag('strikesTheFallen'),

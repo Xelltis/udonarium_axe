@@ -9202,7 +9202,8 @@
         "stopsAtNotice": "Stop a piece where a foe notices it",
         "surprise": "Striking before being noticed catches foes off guard",
         "strikesTheFallen": "Foes strike at the fallen too",
-        "keepsFloors": "Keep the tables of the floors gone through"
+        "keepsFloors": "Keep the tables of the floors gone through",
+        "marchesTogether": "Move one of the party and the rest go along (only those going quietly follow one who does)"
       },
       "state": {
         "exploring": "Exploring",

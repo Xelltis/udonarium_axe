@@ -3,7 +3,13 @@ import type { RunOptions } from '@axe/domain/adventure/run-records';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** What an adventure either has or has not, in the order they are listed. */
-export const RUN_SWITCHES = ['stopsAtNotice', 'surprise', 'strikesTheFallen', 'keepsFloors'] as const;
+export const RUN_SWITCHES = [
+  'marchesTogether',
+  'stopsAtNotice',
+  'surprise',
+  'strikesTheFallen',
+  'keepsFloors',
+] as const;
 export type RunSwitch = (typeof RUN_SWITCHES)[number] | 'masterExplores';
 
 /** What an adventure either has or has not, each a line to tick. */

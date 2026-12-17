@@ -128,9 +128,12 @@ export class AdventureRunService {
     if (!readMarks(run.heroes).includes(piece.sceneKey)) return false;
     if (seat.isGameMaster) return true;
     const reader: PlayReader = { role: seat.role, userId: seat.userId, inRoom: this.isInRoom() };
-    if (!mayHandle(this.permission.limits(), reader, limitSubjectOf(piece))) return false;
-    const isAnothers = piece.owner !== '' && piece.owner !== seat.userId;
-    return !isAnothers || !PeerCursor.linkedCursors().some(({ userId }) => userId === piece.owner);
+    return mayHandle(this.permission.limits(), reader, limitSubjectOf(piece)) && !this.isAnothers(piece, seat);
+  }
+
+  /** Whether a piece is somebody's who is in the room and not at a seat, its own seat where none is named. */
+  isAnothers({ owner }: GameCharacter, seat: PeerCursor = PeerCursor.myCursor): boolean {
+    return owner !== '' && owner !== seat?.userId && PeerCursor.linkedCursors().some(({ userId }) => userId === owner);
   }
 
   private isInRoom(): boolean {
