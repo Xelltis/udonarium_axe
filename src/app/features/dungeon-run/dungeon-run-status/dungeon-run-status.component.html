@@ -31,7 +31,25 @@
       <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.dungeonRun.status.hint' | transloco }}</p>
     </section>
 
-    <section>
+    <section class="flex flex-col gap-2.5">
+      @let grown = growth();
+      <div class="flex flex-col gap-1" data-testid="run-growth">
+        <p class="m-0 flex items-baseline justify-between gap-2">
+          <span class="font-bold" data-testid="run-level">{{
+            'feature.dungeonRun.status.level' | transloco: { level: grown.level }
+          }}</span>
+          <span class="text-ui-muted text-right text-[12px] tabular-nums" data-testid="run-xp">{{
+            (grown.next === null ? 'feature.dungeonRun.status.xpMost' : 'feature.dungeonRun.status.xp')
+              | transloco: { total: grown.total, next: grown.next }
+          }}</span>
+        </p>
+        <span class="bg-ui-input block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+          <span
+            class="bg-ui-accent block h-full rounded-full transition-[width] duration-300"
+            [style.width.%]="grown.done * 100"
+          ></span>
+        </span>
+      </div>
       <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
         @for (hero of heroes(); track hero.mark) {
           <li class="flex items-center gap-2" data-testid="run-hero">

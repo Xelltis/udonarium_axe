@@ -9541,7 +9541,11 @@
         "joined": "적이 합류했습니다",
         "initiative": "{{name}} {{total}}({{roll}})",
         "partyWon": "전투에서 이겼습니다",
-        "foesWon": "모험가가 모두 쓰러졌습니다"
+        "foesWon": "모험가가 모두 쓰러졌습니다",
+        "xp": "경험치: 1인당 {{each}}점(합계 {{total}}점)",
+        "grown": "레벨 {{level}}이(가) 되었습니다",
+        "grownOne": "{{name}}: 최대 HP {{before}}→{{after}}",
+        "toNext": "레벨 {{level}}까지 {{left}}점 남음"
       },
       "noWay": "그곳으로는 걸어서 갈 수 없습니다",
       "title": "던전 탐험",
@@ -9624,7 +9628,10 @@
         "resume": "적을 다시 움직이기",
         "end": "탐험 마치기",
         "endAsk": "탐험을 마치고 원래 테이블로 돌아갈까요? 던전 테이블과 모험가·적의 말은 사라집니다.",
-        "endAskKept": "탐험을 마치고 원래 테이블로 돌아갈까요? 던전 테이블은 남고, 모험가·적의 말은 사라집니다."
+        "endAskKept": "탐험을 마치고 원래 테이블로 돌아갈까요? 던전 테이블은 남고, 모험가·적의 말은 사라집니다.",
+        "level": "레벨 {{level}}",
+        "xp": "경험치 {{total}}/{{next}}",
+        "xpMost": "경험치 {{total}}(더 오르지 않습니다)"
       },
       "tale": {
         "comma": ", ",
@@ -9669,7 +9676,9 @@
         "saved": "내성 성공",
         "unhurt": "효과 없음",
         "deathSave": "죽음 내성 성공 {{saved}}·실패 {{failed}}",
-        "hidden": "숨었다"
+        "hidden": "숨었다",
+        "xp": "경험치 +{{each}}",
+        "level": "레벨 {{level}}!"
       },
       "move": {
         "turn": "{{name}}의 차례",

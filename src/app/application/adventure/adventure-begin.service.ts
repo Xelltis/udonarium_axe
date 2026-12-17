@@ -40,6 +40,7 @@ import { Party, PARTY_COLORS } from '@axe/domain/party/party';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { xpAtLevel } from '@axe/domain/rules5e/adventurers';
 import type { EncounterGrade } from '@axe/domain/rules5e/encounter';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { markForScenes, piecesByKey } from '@axe/domain/scene/scene-cast';
@@ -200,6 +201,7 @@ export class AdventureBeginService {
 
     const everybody = this.store.getObjects<GameCharacter>(GameCharacter);
     run.heroes = JSON.stringify(markForScenes(heroes, everybody));
+    run.xp = xpAtLevel(Math.min(...wish.heroes.map(({ level }) => level)));
     run.bands = JSON.stringify(
       planned.map(({ room, mood, boss }, index): RunBand => ({
         id: `${index}`,

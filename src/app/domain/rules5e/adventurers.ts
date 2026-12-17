@@ -31,6 +31,11 @@ export function levelOf(xp: number): number {
   return level;
 }
 
+/** The experience a level begins at, that of the highest here for one past it. */
+export function xpAtLevel(level: number): number {
+  return LEVEL_XP[Math.min(LEVEL_XP.length, Math.max(1, Math.floor(level))) - 1];
+}
+
 /** The experience the next level begins at, or null for one who grows no further. */
 export function nextLevelXp(level: number): number | null {
   return LEVEL_XP[level] ?? null;

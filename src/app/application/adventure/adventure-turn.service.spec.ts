@@ -106,7 +106,7 @@ describe('AdventureTurnService', () => {
     expect(floor.run.fight).toBe('');
     expect(turns.phase).toBe('idle');
     expect(floor.piece('G').location.name).toBe('graveyard');
-    expect(said.at(-1)).toBe('戦闘に勝ちました');
+    expect(said.at(-1)).toContain('戦闘に勝ちました\n');
     expect(readFightersKept(floor.run.fighters)[floor.piece('a').sceneKey].effects ?? []).toEqual([]);
   });
 

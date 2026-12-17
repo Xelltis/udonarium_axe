@@ -78,6 +78,14 @@ describe('AdventureBeginService', () => {
     expect(run.table!.fogColor).toBe(adventureZoneOf(A_WISH.zone).fog);
   });
 
+  it('has the party begin with the experience of the level they begin at, that of the lowest of them', async () => {
+    const run = await begins.begin({ ...A_WISH, heroes: A_WISH.heroes.map((hero) => ({ ...hero, level: 3 })) });
+    expect(run.xp).toBe(900);
+    const [first, ...others] = A_WISH.heroes;
+    const heroes = [{ ...first, level: 2 }, ...others.map((hero) => ({ ...hero, level: 4 }))];
+    expect((await begins.begin({ ...A_WISH, heroes })).xp).toBe(300);
+  });
+
   it('goes on the adventure another seat began while this one was still building, and leaves no floor of its own', async () => {
     const beginning = begins.begin(A_WISH);
     const theirs = new DungeonRun();

@@ -1,6 +1,6 @@
 import { RulesWords, signed } from '@axe/application/adventure/rules-words';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
-import { markRulesField } from '@axe/domain/adventure/rules-fields';
+import { markRulesField, markRulesSection, rulesFieldOf, rulesSectionsOf } from '@axe/domain/adventure/rules-fields';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@axe/domain/character/import/imported-character';
 import { ImportedCharacterFactory } from '@axe/domain/character/import/imported-character-factory';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
+import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import {
   ABILITIES,
   CELLS_OF_SIZE,
@@ -20,9 +21,6 @@ import {
 } from '@axe/domain/rules5e/rules-data';
 
 const GROUP = 'feature.dungeonRun.sheet';
-
-/** What a cell measures in feet, by which the speeds of the books are told in cells. */
-const FEET_A_CELL = 5;
 
 /** What a sheet is written from besides the creature itself. */
 export interface SheetAsked {
@@ -63,7 +61,6 @@ export function makeCreaturePiece(
         { label: label.initiative, value: `${creature.initiative}` },
         { label: label.speed, value: `${Math.floor(creature.speed.walk / FEET_A_CELL)}` },
       ],
-      sections: [abilitiesOf(creature, t, words), ...doingsOf(creature, t, words)],
       commands: paletteOf(creature, t, words),
     },
     imageIdentifier
@@ -76,8 +73,51 @@ export function makeCreaturePiece(
     if (field === 'hp') dressGauge(element);
     if (field === 'speed') element.setAttribute(DataElementAttribute.UNIT, t(`${GROUP}.cells`));
   }
+  writeSections(piece, creature, t, words);
   piece.rulesKey = writeRulesKey(key);
   return piece;
+}
+
+/**
+ * Writes the sheet of one who has grown: what they gained goes on top of what somebody may have changed by
+ * hand, their hit points with it unless they are down, and whatever is told of them is told anew. The
+ * lines of the palette that were not of the rules' making stay as they are, after those that are.
+ * Answers the most hit points they had before it and have with it.
+ */
+export function growSheet(
+  piece: GameCharacter,
+  from: Creature,
+  to: Creature,
+  { key, t, words }: Pick<SheetAsked, 'key' | 't' | 'words'>
+): { before: number; after: number } {
+  const hp = rulesFieldOf(piece, 'hp');
+  const before = Number(hp?.value) || from.hp;
+  const after = before + to.hp - from.hp;
+  if (hp) {
+    const now = Number(hp.currentValue) || 0;
+    hp.value = after;
+    if (now > 0) hp.currentValue = now + after - before;
+  }
+  const ac = rulesFieldOf(piece, 'ac');
+  if (ac) ac.value = (Number(ac.value) || from.ac) + to.ac - from.ac;
+  const initiative = rulesFieldOf(piece, 'initiative');
+  if (initiative) initiative.value = to.initiative;
+  for (const section of rulesSectionsOf(piece)) section.destroy();
+  writeSections(piece, to, t, words);
+
+  const palette = piece.chatPalette;
+  if (palette) {
+    const told = new Set(paletteOf(from, t, words).split('\n'));
+    const others = palette.getPalette().filter((line) => !told.has(line));
+    palette.setPalette([paletteOf(to, t, words), ...others].join('\n'));
+  }
+  piece.rulesKey = writeRulesKey(key);
+  return { before, after };
+}
+
+function writeSections(piece: GameCharacter, creature: Creature, t: TranslateFn, words: RulesWords): void {
+  const sections = [abilitiesOf(creature, t, words), ...doingsOf(creature, t, words)];
+  for (const section of ImportedCharacterFactory.writeSections(piece, sections)) markRulesSection(section);
 }
 
 function dressGauge(element: DataElement): void {

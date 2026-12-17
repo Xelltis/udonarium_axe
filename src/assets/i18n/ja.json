@@ -9116,7 +9116,11 @@
         "joined": "敵が加わりました",
         "initiative": "{{name}} {{total}}（{{roll}}）",
         "partyWon": "戦闘に勝ちました",
-        "foesWon": "冒険者が全員倒れました"
+        "foesWon": "冒険者が全員倒れました",
+        "xp": "経験点：1人{{each}}点（合計{{total}}点）",
+        "grown": "レベル{{level}}になりました",
+        "grownOne": "{{name}}：最大HP {{before}}→{{after}}",
+        "toNext": "レベル{{level}}まであと{{left}}点"
       },
       "noWay": "そこへは歩いて行けません",
       "title": "ダンジョン探索",
@@ -9199,7 +9203,10 @@
         "resume": "敵を再開",
         "end": "探索を終える",
         "endAsk": "探索を終えて、元の卓に戻りますか？ダンジョンの卓と、冒険者・敵のコマは消えます。",
-        "endAskKept": "探索を終えて、元の卓に戻りますか？ダンジョンの卓は残り、冒険者・敵のコマは消えます。"
+        "endAskKept": "探索を終えて、元の卓に戻りますか？ダンジョンの卓は残り、冒険者・敵のコマは消えます。",
+        "level": "レベル{{level}}",
+        "xp": "経験点 {{total}}/{{next}}",
+        "xpMost": "経験点 {{total}}（これ以上は上がりません）"
       },
       "tale": {
         "comma": "、",
@@ -9244,7 +9251,9 @@
         "saved": "セーヴ成功",
         "unhurt": "効かない",
         "deathSave": "死亡セーヴ 成功{{saved}}・失敗{{failed}}",
-        "hidden": "隠れた"
+        "hidden": "隠れた",
+        "xp": "経験点+{{each}}",
+        "level": "レベル{{level}}！"
       },
       "move": {
         "turn": "{{name}}の手番",

@@ -80,6 +80,21 @@ describe('DungeonRunStatusComponent', () => {
     expect(said('run-hero')[0]).toBe(`ガルド0/${hp.value}`);
   });
 
+  it('tells what level the party have come to and how far the next one is, as far as they grow', async () => {
+    const width = () => all('run-growth')[0].querySelector<HTMLElement>('[style]')!.style.width;
+    expect([...said('run-level'), ...said('run-xp'), width()]).toEqual(['レベル1', '経験点 0/300', '0%']);
+    run.xp = 600;
+    await settled();
+    expect([...said('run-level'), ...said('run-xp'), width()]).toEqual(['レベル2', '経験点 600/900', '50%']);
+    run.xp = 7000;
+    await settled();
+    expect([...said('run-level'), ...said('run-xp'), width()]).toEqual([
+      'レベル5',
+      '経験点 7000（これ以上は上がりません）',
+      '100%',
+    ]);
+  });
+
   it('says whether the room explores, fights or waits', async () => {
     expect(said('run-state')).toEqual(['探索中']);
     run.fight = JSON.stringify({ bands: ['0'], order: [heroesIn(run)[0].sceneKey] });

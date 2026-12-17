@@ -21,6 +21,22 @@ export function markRulesField(element: DataElement, field: RulesField): void {
   element.setAttribute(DataElementAttribute.RULES_FIELD, field);
 }
 
+/** What marks a section of a sheet as written out from the rules, to be written anew when they say otherwise. */
+const WRITTEN_BY_RULES = 'section';
+
+/** Marks a section of a sheet as one written out from the rules. */
+export function markRulesSection(section: DataElement): void {
+  section.setAttribute(DataElementAttribute.RULES_FIELD, WRITTEN_BY_RULES);
+}
+
+/** The sections of a piece's sheet written out from the rules, by their marks. */
+export function rulesSectionsOf(piece: Pick<GameCharacter, 'detailDataElement'>): DataElement[] {
+  return (piece.detailDataElement?.children ?? []).filter(
+    (child): child is DataElement =>
+      child instanceof DataElement && child.getAttribute(DataElementAttribute.RULES_FIELD) === WRITTEN_BY_RULES
+  );
+}
+
 function markedBelow(root: DataElement, field: RulesField): DataElement | null {
   for (const child of root.children) {
     if (!(child instanceof DataElement)) continue;

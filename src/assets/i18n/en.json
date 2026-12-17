@@ -9116,7 +9116,11 @@
         "joined": "More foes join the fight",
         "initiative": "{{name}} {{total}} ({{roll}})",
         "partyWon": "The fight is won",
-        "foesWon": "Every adventurer is down"
+        "foesWon": "Every adventurer is down",
+        "xp": "Experience: {{each}} each ({{total}} in all)",
+        "grown": "The party reaches level {{level}}",
+        "grownOne": "{{name}}: hit point maximum {{before}} to {{after}}",
+        "toNext": "{{left}} more to level {{level}}"
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",
@@ -9199,7 +9203,10 @@
         "resume": "Let the foes go on",
         "end": "End the adventure",
         "endAsk": "End the adventure and go back to the table you were on? The dungeon, the adventurers and the foes will go.",
-        "endAskKept": "End the adventure and go back to the table you were on? The dungeon stays; the adventurers and the foes will go."
+        "endAskKept": "End the adventure and go back to the table you were on? The dungeon stays; the adventurers and the foes will go.",
+        "level": "Level {{level}}",
+        "xp": "Experience {{total}} / {{next}}",
+        "xpMost": "Experience {{total}} (as high as it goes)"
       },
       "tale": {
         "comma": ", ",
@@ -9244,7 +9251,9 @@
         "saved": "Saved",
         "unhurt": "No effect",
         "deathSave": "Death saves: {{saved}} made, {{failed}} failed",
-        "hidden": "Hidden"
+        "hidden": "Hidden",
+        "xp": "+{{each}} XP",
+        "level": "Level {{level}}!"
       },
       "move": {
         "turn": "{{name}}’s turn",

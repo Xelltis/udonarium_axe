@@ -61,7 +61,7 @@ export class ImportedCharacterFactory {
     const usedNames = new Set<string>();
     ImportedCharacterFactory.appendStatuses(character, imported.statuses, usedNames);
     ImportedCharacterFactory.appendParams(character, imported, usedNames);
-    ImportedCharacterFactory.appendSections(character, imported.sections);
+    ImportedCharacterFactory.writeSections(character, imported.sections);
     ImportedCharacterFactory.appendSkillTables(character, imported.skillTables);
 
     if (imported.color !== '') character.chatColorCode = [imported.color, ...DEFAULT_CHAT_COLOR_CODES];
@@ -143,9 +143,11 @@ export class ImportedCharacterFactory {
 
   /**
    * Spreads the system's own data, such as the skills, combos and weapons, into sections, groups and fields on the sheet.
-   * Each element takes a generated identifier, so many fields of one name do not collide.
+   * Each element takes a generated identifier, so many fields of one name do not collide. Answers the sections written,
+   * one with nothing in it left out.
    */
-  private static appendSections(character: GameCharacter, sections: ImportedSection[]): void {
+  static writeSections(character: GameCharacter, sections: readonly ImportedSection[]): DataElement[] {
+    const written: DataElement[] = [];
     for (const section of sections) {
       if (section.groups.length === 0) continue;
       const sectionElement = DataElement.create(section.label, '', {
@@ -153,6 +155,7 @@ export class ImportedCharacterFactory {
       });
       sectionElement.setAttribute('cs-colspan', '2');
       character.detailDataElement!.appendChild(sectionElement);
+      written.push(sectionElement);
 
       for (const group of section.groups) {
         const groupElement = DataElement.create(group.label, '', {
@@ -164,6 +167,7 @@ export class ImportedCharacterFactory {
         }
       }
     }
+    return written;
   }
 
   /**

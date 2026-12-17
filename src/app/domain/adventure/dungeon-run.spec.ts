@@ -60,6 +60,7 @@ describe('DungeonRun', () => {
     run.zone = 'cathedral';
     run.floor = 3;
     run.seed = 4041;
+    run.xp = 340;
     run.claim = '3:somebody';
     run.paused = '1';
 
@@ -67,12 +68,13 @@ describe('DungeonRun', () => {
 
     const back = DungeonRun.current()!;
     expect(back === run).toBe(false);
-    expect([back.identifier, back.zone, back.floor, back.seed, back.isPaused]).toEqual([
+    expect([back.identifier, back.zone, back.floor, back.seed, back.isPaused, back.experience]).toEqual([
       'run-1',
       'cathedral',
       3,
       4041,
       true,
+      340,
     ]);
     expect(back.claim).toBe('');
     expect([back.table?.name, back.home?.name]).toEqual(['大聖堂', '酒場']);
@@ -108,10 +110,10 @@ describe('DungeonRun', () => {
 
   it('reads fields that are missing or empty as saying nothing', () => {
     const run = new DungeonRun();
-    run.parseAttributes(savedAttributes({ identifier: 'run-2', zone: '', floor: '', bands: '' }));
+    run.parseAttributes(savedAttributes({ identifier: 'run-2', zone: '', floor: '', xp: '', bands: '' }));
     run.initialize();
     expect(run.identifier).toBe('run-2');
-    expect([run.isPaused, run.heroes, run.table, run.home]).toEqual([false, '', null, null]);
+    expect([run.isPaused, run.heroes, run.experience, run.table, run.home]).toEqual([false, '', 0, null, null]);
     expect(DungeonRun.current()).toBe(run);
   });
 
@@ -127,15 +129,17 @@ describe('DungeonRun', () => {
       paused: _paused,
       bands: _bands,
       fight: _fight,
+      xp: _xp,
       ...older
     } = run.toContext().syncData as Record<string, unknown>;
     const other = new DungeonRun('run-5');
     other.apply({ ...other.toContext(), majorVersion: 2, syncData: older });
-    expect([other.isPaused, readRunBands(other.bands), readRunFight(other.fight), other.table]).toEqual([
-      false,
-      [],
-      null,
-      null,
-    ]);
+    expect([
+      other.isPaused,
+      other.experience,
+      readRunBands(other.bands),
+      readRunFight(other.fight),
+      other.table,
+    ]).toEqual([false, 0, [], null, null]);
   });
 });

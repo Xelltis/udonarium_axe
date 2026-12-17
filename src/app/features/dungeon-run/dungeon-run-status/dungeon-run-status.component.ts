@@ -16,6 +16,7 @@ import {
   type RunOptions,
 } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { levelOf, nextLevelXp, xpAtLevel } from '@axe/domain/rules5e/adventurers';
 import { asRulesEdition } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { RunChoiceComponent } from '@axe/features/dungeon-run/run-choice/run-choice.component';
@@ -62,6 +63,15 @@ export class DungeonRunStatusComponent {
   protected readonly state = computed(() => {
     if (this.isPaused()) return 'paused';
     return readRunFight(this.run()?.fight) ? 'fighting' : 'exploring';
+  });
+
+  /** What level the party have come to, and how far along it they are. */
+  protected readonly growth = computed(() => {
+    const total = this.run()?.experience ?? 0;
+    const level = levelOf(total);
+    const next = nextLevelXp(level);
+    const begins = xpAtLevel(level);
+    return { level, total, next, done: next === null ? 1 : (total - begins) / (next - begins) };
   });
 
   protected readonly heroes = computed((): HeroStanding[] => {

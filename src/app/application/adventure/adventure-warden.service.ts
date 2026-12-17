@@ -3,8 +3,8 @@ import { type AdventureBoard, AdventureBoardService } from '@axe/application/adv
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { HandTurnService } from '@axe/application/adventure/hand-turn.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import type { MoveWarden } from '@axe/application/tabletop/move-warden.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import type { MoveWarden } from '@axe/application/tabletop/move-warden.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import type { RunCast } from '@axe/domain/adventure/run-board';

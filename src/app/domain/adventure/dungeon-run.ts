@@ -49,6 +49,8 @@ export class DungeonRun extends GameObject {
 
   /** The marks of the pieces that go down it, as `readMarks` reads them. */
   @SyncVar() heroes = '';
+  /** The experience each of the party has come to, that of the level they began at counted in. */
+  @SyncVar() xp = 0;
   /** The bands of the floor, as `readRunBands` reads them. */
   @SyncVar() bands = '';
   /** What is kept of everybody who has fought in it, as `readFightersKept` reads it. */
@@ -75,6 +77,11 @@ export class DungeonRun extends GameObject {
   /** The table the room goes back to, or null where the room has it no longer. */
   get home(): GameTable | null {
     return tableOf(this.homeIdentifier, this.homeName);
+  }
+
+  /** What each of the party has come to, nothing where a save or an older seat says nothing a number in it. */
+  get experience(): number {
+    return Math.max(0, Math.floor(Number(this.xp) || 0));
   }
 
   /** Whether everything that moves by itself is stopped. */

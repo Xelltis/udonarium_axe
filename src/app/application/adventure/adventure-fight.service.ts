@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureGrowthService } from '@axe/application/adventure/adventure-growth.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -22,6 +23,7 @@ import type { Draw } from '@axe/domain/rules5e/rules-dice';
 @Injectable({ providedIn: 'root' })
 export class AdventureFightService {
   private readonly board = inject(AdventureBoardService);
+  private readonly growth = inject(AdventureGrowthService);
   private readonly turns = inject(TurnOrderService);
   private readonly chat = inject(ChatMessageService);
 
@@ -63,11 +65,14 @@ export class AdventureFightService {
 
   /**
    * Ends the fight going on, which a side has won: the room's round with it, and whatever does not outlast
-   * a fight taken off the party. Who goes first the next time is rolled for anew.
+   * a fight taken off the party, who are given what it was worth where they won it. Who goes first the
+   * next time is rolled for anew.
    */
   finish(run: DungeonRun, winner: BattleSide): void {
     const board = this.board.read(run);
-    if (!board || !readRunFight(run.fight)) return;
+    const fight = readRunFight(run.fight);
+    if (!board || !fight) return;
+    const told = [encodeI18nMessage(`feature.dungeonRun.said.${winner}Won`)];
     GameObject.unwatched(() =>
       GameObject.batch(() => {
         const party = board.cast.filter(({ band }) => !band);
@@ -82,10 +87,11 @@ export class AdventureFightService {
           party.map(({ fighter }) => fighter)
         );
         run.fight = '';
+        if (winner === 'party') told.push(...this.growth.reward(board, fight.bands));
       })
     );
     this.stopRounds();
-    this.chat.sendSystemNotice('adventure', encodeI18nMessage(`feature.dungeonRun.said.${winner}Won`));
+    this.chat.sendSystemNotice('adventure', encodeI18nList(told, '\n'));
   }
 
   /**

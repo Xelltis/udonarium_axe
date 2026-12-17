@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
+import { growSheet, makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { TRANSLATE_FN, type TranslateFn } from '@axe/application/i18n/translate.token';
 import { SUPPORTED_LANGS } from '@axe/application/i18n/transloco.config';
@@ -110,6 +110,46 @@ describe('makeCreaturePiece', () => {
     expect(valueOf(piece, '技能')).toContain('宗教+');
     expect(valueOf(piece, '行動')).toContain('■呪文：難易度13・命中+5：聖なる炎、');
     expect(valueOf(piece, '行動')).toContain('■不死者を退ける（休憩ごとに1回）：周囲30フィート');
+  });
+
+  it('writes a sheet anew for a higher level, on top of what somebody has changed of it', () => {
+    const [from, to] = [1, 5].map((level) => adventurerOf('cleric', level, '5.2.1'));
+    const keyAt = (level: number): RulesKey => ({ edition: '5.2.1', role: 'cleric', level });
+    const piece = pieceOf(from, keyAt(1));
+    const asIfNew = pieceOf(to, keyAt(5));
+    const namesOf = (one: GameCharacter) => one.detailDataElement!.children.map((child) => (child as DataElement).name);
+    const own = DataElement.create('持ち物', '', {});
+    piece.detailDataElement!.appendChild(own);
+    const hp = rulesFieldOf(piece, 'hp')!;
+    hp.value = from.hp + 3;
+    hp.currentValue = 4;
+    rulesFieldOf(piece, 'ac')!.value = from.ac + 1;
+    const palette = piece.chatPalette!;
+    palette.setPalette(`//わたしの行\n${palette.getPalette().join('\n')}\n2d6 わたしの技`);
+
+    const grown = growSheet(piece, from, to, { key: keyAt(5), t, words });
+
+    expect(grown).toEqual({ before: from.hp + 3, after: to.hp + 3 });
+    expect([Number(hp.value), Number(hp.currentValue)]).toEqual([to.hp + 3, 4 + to.hp - from.hp]);
+    expect(Number(rulesFieldOf(piece, 'ac')!.value)).toBe(to.ac + 1);
+    expect(Number(rulesFieldOf(piece, 'initiative')!.value)).toBe(to.initiative);
+    expect(piece.rulesKey).toBe('5.2.1/@cleric/5');
+    for (const name of ['行動', '技能', '能力値']) expect(valueOf(piece, name)).toEqual(valueOf(asIfNew, name));
+    expect(valueOf(piece, '行動')).not.toEqual(valueOf(pieceOf(from, keyAt(1)), '行動'));
+    expect([...namesOf(piece)].sort()).toEqual([...namesOf(asIfNew), '持ち物'].sort());
+    expect(piece.chatPalette!.getPalette().map(String)).toEqual([
+      ...asIfNew.chatPalette!.getPalette().map(String),
+      '//わたしの行',
+      '2d6 わたしの技',
+    ]);
+  });
+
+  it('leaves one who is down without hit points as they grow', () => {
+    const [from, to] = [1, 2].map((level) => adventurerOf('fighter', level, '5.2.1'));
+    const piece = pieceOf(from, { edition: '5.2.1', role: 'fighter', level: 1 });
+    rulesFieldOf(piece, 'hp')!.currentValue = 0;
+    growSheet(piece, from, to, { key: { edition: '5.2.1', role: 'fighter', level: 2 }, t, words });
+    expect(Number(rulesFieldOf(piece, 'hp')!.currentValue)).toBe(0);
   });
 
   it('says how often something may be done', () => {

@@ -41,6 +41,12 @@ describe('AdventureFightService', () => {
     return floor;
   }
 
+  async function xpOf({ run }: LittleFloor, winner: 'party' | 'foes'): Promise<string> {
+    fights.begin(run, ['G']);
+    fights.finish(run, winner);
+    return said.at(-1)!;
+  }
+
   const rousedOn = ({ run }: LittleFloor) => readRunBands(run.bands).flatMap(({ id, roused }) => (roused ? [id] : []));
 
   it('brings in those who hear the party, and not those who only hear the foes they fight', async () => {
@@ -78,6 +84,14 @@ describe('AdventureFightService', () => {
     fights.finish(floor.run, 'party');
     expect(floor.run.fight).toBe('');
     expect(Number(rulesFieldOf(floor.piece('a'), 'initiative')!.value)).toBeLessThan(10);
-    expect(said.at(-1)).toBe('戦闘に勝ちました');
+    expect(said.at(-1)).toMatch(/^戦闘に勝ちました\n/);
+  });
+
+  it('gives the party alone what a fight they won was worth, and only for those they fought', async () => {
+    const floor = await laid('abG#####', '..#####I');
+    const alone = await xpOf(floor, 'party');
+    expect([floor.run.xp, alone]).toEqual([25, '戦闘に勝ちました\n経験点：1人25点（合計25点）\nレベル2まであと275点']);
+    expect(await xpOf(floor, 'foes')).toBe('冒険者が全員倒れました');
+    expect(floor.run.xp).toBe(25);
   });
 });
