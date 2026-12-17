@@ -11,10 +11,14 @@ export const FIGHT_TOLD_MS = 1200;
 export class FightCallService {
   private readonly isCalling = signal(false);
   private readonly isNear = signal(false);
+  private readonly isAmbush = signal(false);
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   /** Whether a fight has just begun. */
   readonly calling = this.isCalling.asReadonly();
+
+  /** Whether the one that has begun did so with the party striking first. */
+  readonly ambush = this.isAmbush.asReadonly();
 
   /** Whether one may begin any moment, for what tells of it to be read before it does. */
   readonly near = this.isNear.asReadonly();
@@ -28,9 +32,10 @@ export class FightCallService {
     this.isNear.set(isNear);
   }
 
-  /** Tells of a fight that has just begun. */
-  call(): void {
+  /** Tells of a fight that has just begun, as a strike out of nowhere where it was one. */
+  call({ ambush = false } = {}): void {
     this.stop();
+    this.isAmbush.set(ambush);
     this.isCalling.set(true);
     this.timer = setTimeout(() => {
       this.timer = null;

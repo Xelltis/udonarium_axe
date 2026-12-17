@@ -296,7 +296,7 @@ export interface HandOrderEvent {
 }
 
 /** What the party of an adventure may be had to do while no fight is on. */
-export const PARTY_DOINGS = ['shortRest', 'longRest', 'sneak', 'walkOpenly'] as const;
+export const PARTY_DOINGS = ['shortRest', 'longRest', 'sneak', 'walkOpenly', 'strikeFirst'] as const;
 export type PartyDoing = (typeof PARTY_DOINGS)[number];
 
 /** What the party of an adventure is to do, asked of the seat that runs it, as {@link HandOrderEvent} is. */
@@ -304,7 +304,10 @@ export interface PartyOrderEvent {
   /** The adventure, by its identifier. */
   readonly run: string;
   readonly doing: PartyDoing;
-  /** Who of them is to, by the mark of their piece, where it is not all of them. */
+  /**
+   * Who of them is to, by the mark of their piece, where it is not all of them; for a first strike the band
+   * it falls on, by its name.
+   */
   readonly who?: string;
 }
 

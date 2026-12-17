@@ -1,0 +1,48 @@
+@if (strike(); as strike) {
+  @let hasSeveral = strike.bands.length > 1;
+  <div
+    class="bg-ui-panel shadow-ui-md text-ui-text table-centre-x table-bottom-28 max-sm:table-bottom-14 pointer-events-none fixed flex w-max max-w-[min(94vw,var(--axe-table-width),40rem)] -translate-x-1/2 flex-col gap-1.5 rounded-2xl px-3 py-2 text-sm opacity-95"
+    data-testid="first-strike"
+    appTableTool
+    appClearBand
+    role="group"
+    [attr.aria-label]="'feature.dungeonRun.firstStrike.unaware' | transloco"
+    [style.zIndex]="zIndex"
+  >
+    <p class="m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1">
+      <span class="inline-flex items-center gap-1.5 font-bold">
+        <i class="material-icons text-ui-accent text-[18px]!" aria-hidden="true">visibility_off</i>
+        {{ 'feature.dungeonRun.firstStrike.unaware' | transloco }}
+      </span>
+      @if (strike.does; as what) {
+        <span class="text-ui-muted text-[0.86em]" [class.max-sm:hidden]="hasSeveral" data-testid="first-strike-note">{{
+          'feature.dungeonRun.firstStrike.note' | transloco: { what }
+        }}</span>
+      }
+    </p>
+    <div class="pointer-events-auto flex max-h-[26vh] flex-wrap items-center gap-1.5 overflow-y-auto">
+      @if (hasSeveral) {
+        <span class="px-1 font-bold whitespace-nowrap" data-testid="first-strike-verb">{{
+          'feature.dungeonRun.firstStrike.strikeWhom' | transloco
+        }}</span>
+      }
+      @for (band of strike.bands; track band.id) {
+        <button
+          type="button"
+          class="bg-ui-accent-solid inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full border-none px-3.5 py-1 text-left text-[0.93em]/snug text-white max-sm:min-h-11"
+          [attr.aria-label]="'feature.dungeonRun.firstStrike.strikeOne' | transloco: { names: band.names }"
+          [attr.data-testid]="'first-strike-' + band.id"
+          (click)="press(band, $event)"
+        >
+          <i class="material-icons shrink-0 text-[17px]!" aria-hidden="true">flash_on</i>
+          @if (!hasSeveral) {
+            <span class="shrink-0 font-bold whitespace-nowrap">{{
+              'feature.dungeonRun.firstStrike.strike' | transloco
+            }}</span>
+          }
+          <span class="min-w-0">{{ band.names }}</span>
+        </button>
+      }
+    </div>
+  </div>
+}

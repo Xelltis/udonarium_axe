@@ -9493,7 +9493,11 @@
         },
         "holding": "집중: {{spell}}",
         "hiding": "숨어 있음",
-        "hidingAt": "은신 {{total}}"
+        "hidingAt": "은신 {{total}}",
+        "ambushed": {
+          "slow": "적은 우선권을 불리점으로 굴립니다",
+          "still": "적은 첫 차례에 움직이지 못합니다"
+        }
       },
       "sheet": {
         "initiative": "이니셔티브",
@@ -9553,7 +9557,8 @@
         "rested": "{{name}}: HP {{before}}→{{after}}",
         "restedOnDice": "{{name}}: HP {{before}}→{{after}}(히트 다이스 {{spent}}개, {{left}}개 남음)",
         "sneaks": "{{name}}이(가) 숨어서 나아갑니다(은신 {{total}})",
-        "walksOpenly": "{{name}}이(가) 숨기를 그만두었습니다"
+        "walksOpenly": "{{name}}이(가) 숨기를 그만두었습니다",
+        "ambush": "적을 기습했습니다"
       },
       "noWay": "그곳으로는 걸어서 갈 수 없습니다",
       "title": "던전 탐험",
@@ -9753,7 +9758,16 @@
         "againDaring": "벗어날 때 공격을 받습니다. 한 번 더 누르면 실행합니다"
       },
       "notItsTurn": "전투 중에는 그 말의 차례에 움직일 수 있습니다",
-      "tooFar": "이번 차례에 남은 이동으로는 거기까지 걸어갈 수 없습니다"
+      "tooFar": "이번 차례에 남은 이동으로는 거기까지 걸어갈 수 없습니다",
+      "ambushCall": "기습",
+      "firstStrike": {
+        "unaware": "적이 아직 눈치채지 못했습니다",
+        "note": "선공하면 기습: {{what}}",
+        "strike": "선공하기",
+        "several": "{{name}}×{{count}}",
+        "strikeWhom": "선공할 상대:",
+        "strikeOne": "{{names}}에게 선공하기"
+      }
     }
   },
   "app": {

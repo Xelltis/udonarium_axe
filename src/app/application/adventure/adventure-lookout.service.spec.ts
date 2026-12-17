@@ -40,6 +40,23 @@ describe('AdventureLookoutService', () => {
     expect(noticing()).toEqual(['C']);
   });
 
+  it('tells of the bands in sight of the party that have not noticed them, with those of each that are seen', async () => {
+    const floor = await floorOf('a.........BC#D', '............#.');
+    const bands = JSON.parse(floor.run.bands) as { id: string; pieces: string[] }[];
+    bands[0].pieces.push(...bands[2].pieces);
+    floor.run.bands = JSON.stringify(bands.slice(0, 2));
+    const unaware = () =>
+      lookout
+        .unaware(TestBed.inject(AdventureBoardService).read(floor.run)!)
+        .map(({ id, seen }) => [id, seen.map(({ piece }) => piece.name)]);
+    expect(unaware()).toEqual([
+      ['B', ['B']],
+      ['C', ['C']],
+    ]);
+    floor.run.bands = floor.run.bands.replace('"id":"B"', '"roused":true,"id":"B"');
+    expect(unaware()).toEqual([['C', ['C']]]);
+  });
+
   it('takes twice as long over every cell for one who goes quietly', async () => {
     const floor = await floorOf('a....');
     const boards = TestBed.inject(AdventureBoardService);

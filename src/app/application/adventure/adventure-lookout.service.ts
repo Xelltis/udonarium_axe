@@ -84,6 +84,17 @@ export class AdventureLookoutService {
     return [...bands];
   }
 
+  /** The bands the party sees and has not been noticed by, each by its name and with those of it that are seen. */
+  unaware({ cast, seen }: AdventureBoard): { readonly id: string; readonly seen: readonly RunCast[] }[] {
+    const bands = new Map<string, RunCast[]>();
+    for (const one of cast) {
+      const { band, fighter, mark } = one;
+      if (!band || band.roused || !isUp(fighter) || !seen.has(mark)) continue;
+      bands.set(band.id, [...(bands.get(band.id) ?? []), one]);
+    }
+    return [...bands].map(([id, seen]) => ({ id, seen }));
+  }
+
   /** How many steps of a way one of the party takes, opening the door that stops it. */
   private stepsOf(board: AdventureBoard, { fighter, piece }: RunCast, way: readonly number[]): number {
     const { battle } = board;

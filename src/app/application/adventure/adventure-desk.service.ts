@@ -160,8 +160,9 @@ export class AdventureDeskService {
 
   /** Tells this seat of a fight it saw begin, and not of one that was going on as it came. */
   private watchFor(run: DungeonRun | null): void {
-    const fights = run !== null && readRunFight(run.fight) !== null;
-    if (run && fights && this.seen?.run === run.identifier && !this.seen.fights) this.call.call();
+    const fight = run && readRunFight(run.fight);
+    const fights = fight !== null;
+    if (run && fight && this.seen?.run === run.identifier && !this.seen.fights) this.call.call(fight);
     this.seen = run && { run: run.identifier, fights };
     this.call.expect(run !== null);
   }

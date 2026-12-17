@@ -1,0 +1,128 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { SIGHT_MS } from '@axe/application/adventure/first-strike.service';
+import { TableToolInHandService } from '@axe/application/tabletop/table-tool-in-hand.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { changeRunOptions } from '@axe/domain/adventure/run-records';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { FirstStrikeBandComponent } from '@axe/features/dungeon-run/first-strike-band/first-strike-band.component';
+import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+
+describe('FirstStrikeBandComponent', () => {
+  let fixture: ComponentFixture<FirstStrikeBandComponent>;
+  let floor: LittleFloor;
+  let store: ObjectStore;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ imports: [FirstStrikeBandComponent], providers: ADVENTURE_PROVIDERS });
+    store = TestBed.inject(ObjectStore);
+    PeerCursor.createMyCursor();
+    PeerCursor.myCursor.role = PeerRole.Player;
+    vi.spyOn(PeerCursor, 'linkedCursors').mockReturnValue([PeerCursor.myCursor]);
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    PeerCursor.myCursor = null!;
+    for (const object of store.getObjects()) store.remove(object);
+    store.clearDeleteHistory();
+  });
+
+  async function settled(): Promise<void> {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    fixture.detectChanges();
+  }
+
+  /** A floor where `B` and `C` are one band and `D` another, each too far off to notice `a`. */
+  async function shown(): Promise<void> {
+    floor = littleFloor(['a.........BC.D']);
+    const [first, second, third] = JSON.parse(floor.run.bands) as { id: string; pieces: string[] }[];
+    floor.run.bands = JSON.stringify([{ ...first, pieces: [...first.pieces, ...second.pieces] }, third]);
+    ['屍鬼 1', '屍鬼 2', '影'].forEach((name, at) => (floor.piece('BCD'[at]).name = name));
+    fixture = TestBed.createComponent(FirstStrikeBandComponent);
+    await settled();
+  }
+
+  const found = (id: string) => fixture.nativeElement.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+  const said = (id: string) => found(id)?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('offers each band in sight to be struck, those of one name counted up', async () => {
+    const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
+    await shown();
+    expect([said('first-strike-B'), said('first-strike-D')]).toEqual(['flash_on屍鬼×2', 'flash_on影']);
+    expect(said('first-strike-note')).toBe('先手を打てば不意打ち：敵はイニシアチブを不利で振ります');
+    found('first-strike-B')!.click();
+    expect(ask).toHaveBeenCalledWith('strikeFirst', 'B');
+    expect([said('first-strike-verb'), found('first-strike-B')!.getAttribute('aria-label')]).toEqual([
+      '先手を打つ相手：',
+      '屍鬼×2に先手を打つ',
+    ]);
+  });
+
+  it('promises nothing of it on an adventure that does not go by ambushes', async () => {
+    await shown();
+    floor.run.options = changeRunOptions('', { surprise: false });
+    await settled();
+    expect([found('first-strike') !== null, found('first-strike-note')]).toEqual([true, null]);
+  });
+
+  it('tells of nobody this reader is not shown, and gives away no name that is kept from them', async () => {
+    await shown();
+    floor.piece('B').hideName = true;
+    await settled();
+    expect(said('first-strike-B')).toBe('flash_on？？？、屍鬼 2');
+
+    vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(({ name }) => name === '影');
+    floor.piece('a').hideName = true;
+    await settled();
+    expect([found('first-strike-B'), said('first-strike-D')]).toEqual([null, 'flash_on先手を打つ影']);
+  });
+
+  it('follows who is in sight, and goes while there is nobody', async () => {
+    await shown();
+    floor.run.bands = floor.run.bands.replace('"id":"B"', '"roused":true,"id":"B"');
+    await settled();
+    expect([found('first-strike-B'), found('first-strike-D') !== null]).toEqual([null, true]);
+    floor.run.bands = floor.run.bands.replace('"id":"D"', '"roused":true,"id":"D"');
+    await settled();
+    expect(found('first-strike')).toBeNull();
+  });
+
+  it('stands back while the foes are held, for a tool in the hand, and for a seat with nobody to play', async () => {
+    await shown();
+    floor.run.paused = '1';
+    await settled();
+    expect(found('first-strike')).toBeNull();
+    floor.run.paused = '';
+    await settled();
+    expect(found('first-strike')).not.toBeNull();
+
+    PeerCursor.myCursor.role = PeerRole.Guest;
+    await settled();
+    expect(found('first-strike')).toBeNull();
+    PeerCursor.myCursor.role = PeerRole.Player;
+    await settled();
+
+    fixture.destroy();
+    vi.spyOn(TestBed.inject(TableToolInHandService), 'isInHand').mockReturnValue(true);
+    fixture = TestBed.createComponent(FirstStrikeBandComponent);
+    await settled();
+    expect(found('first-strike')).toBeNull();
+  });
+
+  it('leaves no clock running behind it', async () => {
+    await shown();
+    const before = vi.getTimerCount();
+    floor.piece('a').hideName = true;
+    await vi.advanceTimersByTimeAsync(SIGHT_MS / 2);
+    expect(vi.getTimerCount()).toBeGreaterThan(before);
+    fixture.destroy();
+    expect(vi.getTimerCount()).toBe(before);
+  });
+});

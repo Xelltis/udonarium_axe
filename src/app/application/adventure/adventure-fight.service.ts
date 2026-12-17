@@ -32,9 +32,9 @@ export class AdventureFightService {
 
   /**
    * Begins a fight between the party and some bands, with those who hear the party joining in. Everybody
-   * rolls for who goes first at once, a side `caught` off its guard the worse for it.
+   * rolls for who goes first at once, the foes the worse for it in an ambush, where the adventure goes by those.
    */
-  begin(run: DungeonRun, roused: readonly string[], caught: 'party' | 'foes' | null = null): void {
+  begin(run: DungeonRun, roused: readonly string[], { ambush = false } = {}): void {
     const board = this.board.read(run);
     if (!board || readRunFight(run.fight)) return;
     const party = board.cast.filter(({ band, fighter }) => !band && !fighter.dead);
@@ -47,7 +47,7 @@ export class AdventureFightService {
     ];
     GameObject.unwatched(() =>
       GameObject.batch(() => {
-        this.enter(board, all, bands, readRunOptions(run.options).surprise ? caught : null);
+        this.enter(board, all, bands, ambush && readRunOptions(run.options).surprise);
       })
     );
   }
@@ -60,7 +60,7 @@ export class AdventureFightService {
       ({ band, fighter }) => band && !band.roused && roused.includes(band.id) && isUp(fighter)
     );
     if (entering.length < 1) return;
-    GameObject.unwatched(() => GameObject.batch(() => this.enter(board, entering, roused, null)));
+    GameObject.unwatched(() => GameObject.batch(() => this.enter(board, entering, roused, false)));
   }
 
   /**
@@ -108,15 +108,10 @@ export class AdventureFightService {
   }
 
   /** Brings some of those on the floor into the fight, each with a roll for when they act. */
-  private enter(
-    board: AdventureBoard,
-    entering: readonly RunCast[],
-    bands: readonly string[],
-    caught: 'party' | 'foes' | null
-  ): void {
+  private enter(board: AdventureBoard, entering: readonly RunCast[], bands: readonly string[], ambush: boolean): void {
     const { run, battle } = board;
     const fighters = entering.map(({ fighter }) => fighter);
-    const rolls = rollInitiative(battle, fighters, caught, this.draw);
+    const rolls = rollInitiative(battle, fighters, ambush ? 'foes' : null, this.draw);
     for (const { piece, fighter, band } of entering) {
       const initiative = rulesFieldOf(piece, 'initiative');
       if (initiative) initiative.value = fighter.initiative;
@@ -129,12 +124,12 @@ export class AdventureFightService {
     const order = orderOf({ fighters: [...(going ? battle.fighters : []), ...fighters] }).map(({ id }) => id);
     const fight: RunFight = going
       ? { ...going, bands: [...going.bands, ...bands], order }
-      : { bands, order, standing: [], who: '', round: 0, nth: 0, busy: false };
+      : { bands, order, standing: [], who: '', round: 0, nth: 0, busy: false, ambush };
     keepBattle(run, { ...battle, fighters }, fight);
-    this.tell(board, rolls, going === null);
+    this.tell(board, rolls, going ? 'joined' : ambush ? 'ambush' : 'fight');
   }
 
-  private tell(board: AdventureBoard, rolls: readonly InitiativeRoll[], begins: boolean): void {
+  private tell(board: AdventureBoard, rolls: readonly InitiativeRoll[], what: 'fight' | 'ambush' | 'joined'): void {
     const lines = [...rolls]
       .sort((a, b) => b.total - a.total)
       .map(({ who, faces, bonus, total }) =>
@@ -144,8 +139,9 @@ export class AdventureFightService {
           roll: `${faces.join('/')}${bonus < 0 ? '−' : '+'}${Math.abs(bonus)}`,
         })
       );
-    const head = encodeI18nMessage(`feature.dungeonRun.said.${begins ? 'fight' : 'joined'}`);
-    this.chat.sendSystemNotice('adventure', encodeI18nList([head, ...lines], '\n'));
+    const heads = [encodeI18nMessage(`feature.dungeonRun.said.${what}`)];
+    if (what === 'ambush') heads.push(board.words.said().ambushed(board.shelf.edition));
+    this.chat.sendSystemNotice('adventure', encodeI18nList([...heads, ...lines], '\n'));
   }
 
   /** Puts an end to the rounds going on, saying nothing of it in a room that has none. */

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { FightCallService } from '@axe/application/adventure/fight-call.service';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -20,4 +21,5 @@ import { TranslocoModule } from '@jsverse/transloco';
 })
 export class FightCallComponent {
   protected readonly layer = Z_TABLE_BANDS;
+  protected readonly isAmbush = inject(FightCallService).ambush;
 }

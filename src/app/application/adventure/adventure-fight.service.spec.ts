@@ -6,9 +6,10 @@ import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
+import { changeRunOptions, readFightersKept, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+import { rolls } from '@axe/testing/rules5e-fights';
 
 describe('AdventureFightService', () => {
   let fights: AdventureFightService;
@@ -54,6 +55,31 @@ describe('AdventureFightService', () => {
     fights.begin(floor.run, ['G']);
     expect(rousedOn(floor)).toContain('H');
     expect(rousedOn(floor)).not.toContain('I');
+  });
+
+  it('has the foes roll for the worse in an ambush, and loses them their first turn by the earlier rules', async () => {
+    const floor = littleFloor(['a.........G'], 'skeleton');
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    fights.draw = rolls([1, 20], [20, 20], [1, 20]);
+    fights.begin(floor.run, ['G'], { ambush: true });
+    expect(readRunFight(floor.run.fight)!.ambush).toBe(true);
+    expect(said[0]).toMatch(/^敵の不意を打ちました\n敵はイニシアチブを不利で振ります\n/);
+    expect(said[0]).toMatch(/G \d+（20\/1\+\d）/);
+
+    floor.run.fight = '';
+    floor.run.edition = '5.1';
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    fights.begin(floor.run, ['G'], { ambush: true });
+    expect(said[1]).toContain('\n敵は最初の手番に動けません\n');
+    expect(readFightersKept(floor.run.fighters)[floor.piece('G').sceneKey].effects).toHaveLength(1);
+  });
+
+  it('is a fight like any other for an adventure that does not go by ambushes', async () => {
+    const floor = await laid('a.........G');
+    floor.run.options = changeRunOptions('', { surprise: false });
+    fights.begin(floor.run, ['G'], { ambush: true });
+    expect(readRunFight(floor.run.fight)!.ambush).toBe(false);
+    expect(said[0]).toMatch(/^戦闘開始\n/);
   });
 
   it('has only those who have made the party out join a fight going on', async () => {

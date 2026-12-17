@@ -214,6 +214,14 @@ describe('AdventureDeskService', () => {
     expect(call.near()).toBe(false);
   });
 
+  it('calls out an ambush as one', async () => {
+    const run = await went();
+    run.fight = JSON.stringify({ bands: ['0'], order: [heroesIn(run)[0].sceneKey], ambush: true });
+    await settled();
+    const call = TestBed.inject(FightCallService);
+    expect([call.calling(), call.ambush()]).toEqual([true, true]);
+  });
+
   it('calls out nothing of a fight that came with the room', async () => {
     const called = vi.spyOn(TestBed.inject(FightCallService), 'call');
     const first = await begins.begin(A_WISH);

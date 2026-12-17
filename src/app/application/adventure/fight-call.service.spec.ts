@@ -29,6 +29,13 @@ describe('FightCallService', () => {
     expect(call.calling()).toBe(true);
   });
 
+  it('tells of a strike out of nowhere as one, and of the next fight as it is', () => {
+    call.call({ ambush: true });
+    expect(call.ambush()).toBe(true);
+    call.call();
+    expect(call.ambush()).toBe(false);
+  });
+
   it('tells whether one may begin any moment', () => {
     expect(call.near()).toBe(false);
     call.expect(true);

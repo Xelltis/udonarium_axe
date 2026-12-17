@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
@@ -30,6 +31,7 @@ export class AdventurePartyService {
   private readonly adventure = inject(AdventureRunService);
   private readonly boards = inject(AdventureBoardService);
   private readonly fights = inject(AdventureFightService);
+  private readonly lookout = inject(AdventureLookoutService);
   private readonly presets = inject(EffectLibraryService);
   private readonly casts = inject(EffectCastService);
   private readonly chat = inject(ChatMessageService);
@@ -42,8 +44,18 @@ export class AdventurePartyService {
       if (this.adventure.mayLead(seat)) this.rest(board, doing);
       return;
     }
+    if (doing === 'strikeFirst') {
+      if (who && this.mayStrike(board, who, seat)) this.fights.begin(run, [who], { ambush: true });
+      return;
+    }
     const one = board.cast.find(({ mark, band }) => !band && mark === who);
     if (one && this.adventure.mayPlay(one.piece, seat)) this.goQuietly(board, one, doing === 'sneak');
+  }
+
+  /** Whether a seat may have the party come at a band: one they see, unnoticed by it, with one of them up who is the seat's to play. */
+  private mayStrike(board: AdventureBoard, band: string, seat: PeerCursor): boolean {
+    if (board.run.isPaused || !this.lookout.unaware(board).some(({ id }) => id === band)) return false;
+    return board.cast.some((one) => !one.band && isUp(one.fighter) && this.adventure.mayPlay(one.piece, seat));
   }
 
   /**

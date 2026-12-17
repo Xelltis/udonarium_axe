@@ -13,6 +13,7 @@ import type {
   DamageRoll,
   EffectArea,
   HitEffect,
+  RulesEdition,
   RulesNames,
   SaveAsked,
   Spell,
@@ -92,6 +93,11 @@ export class RulesWords {
   /** The badge of one who goes unseen, and what that came to. */
   hiding(total: number): { name: string; info: string } {
     return { name: this.t(`${GROUP}.hiding`), info: this.t(`${GROUP}.hidingAt`, { total }) };
+  }
+
+  /** What it does to foes to be struck first by a party they had not noticed, as an edition has it. */
+  ambushed(edition: RulesEdition): string {
+    return this.t(`${GROUP}.ambushed.${edition === '5.1' ? 'still' : 'slow'}`);
   }
 
   /** What a boon or a bane does, as short as a badge has room for, or nothing where its name says it all. */

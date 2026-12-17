@@ -9068,7 +9068,11 @@
         },
         "holding": "Concentrating: {{spell}}",
         "hiding": "Unseen",
-        "hidingAt": "Stealth {{total}}"
+        "hidingAt": "Stealth {{total}}",
+        "ambushed": {
+          "slow": "the foes roll initiative with disadvantage",
+          "still": "the foes cannot act on their first turn"
+        }
       },
       "sheet": {
         "initiative": "Initiative",
@@ -9128,7 +9132,8 @@
         "rested": "{{name}}: {{before}} to {{after}} hit points",
         "restedOnDice": "{{name}}: {{before}} to {{after}} hit points (Hit Dice: {{spent}} spent, {{left}} left)",
         "sneaks": "{{name}} goes quietly (Stealth {{total}})",
-        "walksOpenly": "{{name}} no longer goes quietly"
+        "walksOpenly": "{{name}} no longer goes quietly",
+        "ambush": "The party struck first, unnoticed"
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",
@@ -9328,7 +9333,16 @@
         "againDaring": "Draws an attack on the way. Press again to do it"
       },
       "notItsTurn": "In a fight a piece moves in its own turn",
-      "tooFar": "It cannot walk that far in what is left of its turn"
+      "tooFar": "It cannot walk that far in what is left of its turn",
+      "ambushCall": "Ambush!",
+      "firstStrike": {
+        "unaware": "These foes have not noticed you",
+        "note": "Strike first to ambush them: {{what}}",
+        "strike": "Strike first",
+        "several": "{{name}} ×{{count}}",
+        "strikeWhom": "Strike first at:",
+        "strikeOne": "Strike first at {{names}}"
+      }
     }
   },
   "app": {

@@ -144,6 +144,15 @@ describe('AdventureRunService', () => {
     expect([adventure.isFighting(), adventure.leadsFight()]).toEqual([true, false]);
   });
 
+  it('goes about a floor for as long as there is an adventure and no fight', () => {
+    expect(adventure.isExploring()).toBe(false);
+    const run = begun();
+    expect(adventure.isExploring()).toBe(true);
+    run.fight = '{"order":[]}';
+    TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+    expect(adventure.isExploring()).toBe(false);
+  });
+
   it('tells whose turn it is while a fight goes on, and of nobody’s otherwise', () => {
     const run = begun();
     const turns = TurnState.instance;

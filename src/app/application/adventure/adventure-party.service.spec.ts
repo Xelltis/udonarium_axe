@@ -10,7 +10,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import type { PartyDoing } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { readFightersKept } from '@axe/domain/adventure/run-records';
+import { readFightersKept, readRunFight } from '@axe/domain/adventure/run-records';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-presets';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -148,6 +148,47 @@ describe('AdventurePartyService', () => {
       vi.spyOn(TestBed.inject(AdventureRunService), 'mayLead').mockReturnValue(false);
       go(floor, 'sneak', floor.piece('a').sceneKey);
       expect(said).toHaveLength(1);
+    });
+  });
+
+  describe('striking first', () => {
+    async function spied(): Promise<LittleFloor> {
+      const floor = littleFloor(['a.........G#H']);
+      await TestBed.inject(AdventureBoardService).prepare(floor.run);
+      return floor;
+    }
+    const strike = ({ run }: LittleFloor, who?: string) =>
+      party.obey(run, { doing: 'strikeFirst', ...(who ? { who } : {}) }, PeerCursor.myCursor);
+
+    it('begins a fight with a band in sight that has not noticed the party, out of nowhere', async () => {
+      const floor = await spied();
+      strike(floor, 'G');
+      expect(readRunFight(floor.run.fight)).toMatchObject({ bands: ['G'], ambush: true });
+    });
+
+    it('falls on nobody out of sight or roused, nor while the foes are held', async () => {
+      const floor = await spied();
+      strike(floor, 'H');
+      strike(floor);
+      floor.run.paused = '1';
+      strike(floor, 'G');
+      floor.run.paused = '';
+      floor.run.bands = floor.run.bands.replace('"id":"G"', '"roused":true,"id":"G"');
+      strike(floor, 'G');
+      expect(floor.run.fight).toBe('');
+    });
+
+    it('is for a seat that may play one of the party who is up', async () => {
+      const floor = littleFloor(['ab........G']);
+      await TestBed.inject(AdventureBoardService).prepare(floor.run);
+      vi.spyOn(TestBed.inject(AdventureRunService), 'mayPlay').mockImplementation((piece) => piece.name === 'a');
+      const hp = rulesFieldOf(floor.piece('a'), 'hp')!;
+      hp.currentValue = 0;
+      strike(floor, 'G');
+      expect(floor.run.fight).toBe('');
+      hp.currentValue = 5;
+      strike(floor, 'G');
+      expect(floor.run.fight).not.toBe('');
     });
   });
 });

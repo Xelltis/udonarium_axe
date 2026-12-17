@@ -9068,7 +9068,11 @@
         },
         "holding": "集中：{{spell}}",
         "hiding": "隠れている",
-        "hidingAt": "隠密 {{total}}"
+        "hidingAt": "隠密 {{total}}",
+        "ambushed": {
+          "slow": "敵はイニシアチブを不利で振ります",
+          "still": "敵は最初の手番に動けません"
+        }
       },
       "sheet": {
         "initiative": "イニシアチブ",
@@ -9128,7 +9132,8 @@
         "rested": "{{name}}：HP {{before}}→{{after}}",
         "restedOnDice": "{{name}}：HP {{before}}→{{after}}（ヒットダイス {{spent}}個、残り{{left}}個）",
         "sneaks": "{{name}}は隠れて進みます（隠密 {{total}}）",
-        "walksOpenly": "{{name}}は隠れるのをやめました"
+        "walksOpenly": "{{name}}は隠れるのをやめました",
+        "ambush": "敵の不意を打ちました"
       },
       "noWay": "そこへは歩いて行けません",
       "title": "ダンジョン探索",
@@ -9328,7 +9333,16 @@
         "againDaring": "離れるときに攻撃を受けます。もう一度押すと実行します"
       },
       "notItsTurn": "戦闘中は、そのコマの手番に動かせます",
-      "tooFar": "この手番の残りでは、そこまで歩けません"
+      "tooFar": "この手番の残りでは、そこまで歩けません",
+      "ambushCall": "不意打ち",
+      "firstStrike": {
+        "unaware": "敵はまだ気づいていません",
+        "note": "先手を打てば不意打ち：{{what}}",
+        "strike": "先手を打つ",
+        "several": "{{name}}×{{count}}",
+        "strikeWhom": "先手を打つ相手：",
+        "strikeOne": "{{names}}に先手を打つ"
+      }
     }
   },
   "app": {

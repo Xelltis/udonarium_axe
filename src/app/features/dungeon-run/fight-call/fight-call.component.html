@@ -18,5 +18,5 @@
   class="animate-fight-words relative m-0 -rotate-3 pl-[0.14em] text-center text-[clamp(3.4rem,13vmin,7.5rem)] leading-none font-black tracking-[0.14em] whitespace-nowrap text-white [text-shadow:0_0_0.5em_#ff3b1f,0_0.06em_0_#7a0d06]"
   role="status"
 >
-  {{ 'feature.dungeonRun.fightCall' | transloco }}
+  {{ (isAmbush() ? 'feature.dungeonRun.ambushCall' : 'feature.dungeonRun.fightCall') | transloco }}
 </p>
