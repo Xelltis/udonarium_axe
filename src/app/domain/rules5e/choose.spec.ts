@@ -149,6 +149,59 @@ describe('what somebody does left to itself', () => {
     expect(feetBetween(battle.ground.grid, fighterIn(battle, 'a'), fighterIn(battle, 'foe'))).toBeGreaterThan(10);
   });
 
+  it('neither ends nor goes on over somebody about who is no part of the fight', () => {
+    const ground = openGround(20, 3);
+    for (const row of [0, 2]) for (let col = 0; col < 20; col++) ground.cells[row * 20 + col] = GROUND.solid;
+    const battle = battleOf(
+      [
+        ['a', dummy(), 2, 1],
+        ['foe', dummy(), 8, 1],
+      ],
+      { ground }
+    );
+    battle.about = battleOf([['foe2', dummy(), 4, 1]], { ground }).fighters;
+    const beats = turnOf(battle, 'a');
+    expect(beats.some((beat) => beat.is === 'walk')).toBe(false);
+    expect(fighterIn(battle, 'a').at).toBe(22);
+  });
+
+  it('turns no area on somebody about who is no part of the fight', () => {
+    const wizard = adventurerOf('wizard', 5, '5.2.1');
+    const actions = wizard.actions!.map((one) =>
+      one.kind === 'spells' ? { ...one, spells: one.spells.filter(({ spell }) => spell === 'fireball') } : one
+    );
+    const fight = (about: boolean): Beat[] => {
+      const battle = battleOf([
+        ['a', { ...wizard, actions }, 1, 10],
+        ['foe', dummy({ hp: 60 }), 12, 10],
+        ['foe2', dummy({ hp: 60 }), 13, 10],
+      ]);
+      if (about) battle.about = battleOf([['foe3', dummy(), 12, 11]]).fighters;
+      return turnOf(battle, 'a');
+    };
+    const isThrown = (beats: Beat[]): boolean => beats.some((beat) => beat.is === 'use' && beat.spell === 'fireball');
+    expect([isThrown(fight(false)), isThrown(fight(true))]).toEqual([true, false]);
+  });
+
+  it('ends no walk where it would bring others upon its side, unless there is nowhere else to go', () => {
+    const battle = battleOf([
+      ['a', dummy(), 2, 5],
+      ['foe', dummy({ hp: 60 }), 18, 5],
+    ]);
+    battle.rouses = (_fighter, cell) => cell % 20 === 8 || cell % 20 === 14;
+    turnOf(battle, 'a');
+    expect(fighterIn(battle, 'a').at % 20).not.toBe(14);
+    expect(fighterIn(battle, 'a').at % 20).toBeGreaterThan(8);
+
+    const other = battleOf([
+      ['a', dummy(), 2, 5],
+      ['foe', dummy({ hp: 60 }), 18, 5],
+    ]);
+    other.rouses = () => true;
+    turnOf(other, 'a');
+    expect(fighterIn(other, 'a').at % 20).toBe(8);
+  });
+
   it('takes a legendary action at the end of somebody else’s turn, three and no more', () => {
     const battle = battleOf([
       ['a', dummy({ hp: 999 }), 2, 10],

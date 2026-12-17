@@ -1,5 +1,5 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterOf, foesOf, friendsOf, isDown, isUp } from '@axe/domain/rules5e/battle';
+import { fighterOf, foesOf, friendsOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import {
   coverBetween,
   feetBetween,
@@ -404,12 +404,19 @@ function bestArea(
   if (near.length === 0) return NOTHING;
   let best = NOTHING;
   for (const at of aimsOf(battle, fighter, area, near)) {
-    const { caught } = caughtIn(battle, fighter, area, at, asked, foesOnly);
-    if (!caught.some((one) => one.side !== fighter.side)) continue;
+    const { cells, caught } = caughtIn(battle, fighter, area, at, asked, foesOnly);
+    if (!caught.some((one) => one.side !== fighter.side) || isAnyAboutOn(battle, cells)) continue;
     const worth = worthOfSaves(battle, fighter, asked, caught, dc, against, temper, plus);
     if (worth > best.worth) best = { worth, aim: { at, targets: caught.map((one) => one.id) } };
   }
   return best;
+}
+
+/** Whether somebody who is no part of the fight stands on one of some cells, whom an area would bring into it. */
+function isAnyAboutOn({ ground, about = [] }: Battle, cells: readonly number[]): boolean {
+  if (about.length < 1) return false;
+  const within = new Set(cells);
+  return about.some((one) => isUp(one) && footprintOf(ground.grid, one).some((cell) => within.has(cell)));
 }
 
 /** Cells worth turning an area at: each enemy, half way between two of them, and beside them. */
@@ -612,6 +619,7 @@ function standsOf(
     let cost = reach.feet[cell] * 0.03 + reach.dread[cell] * 0.5;
     if (cell !== fighter.at) cost += fighter.spent.walks;
     if (zones.some((zone) => footprintOf(grid, spot).some((one) => zone.has(one)))) cost += 8;
+    if (battle.rouses?.(fighter, cell)) cost += 8;
     if (temper.keepsAway) {
       for (const foe of foes) {
         const away = feetBetween(grid, spot, foe);
@@ -796,7 +804,20 @@ function approach(battle: Battle, fighter: Fighter, feet: number, draw: Draw): B
   const way = wayToFoe(battle, fighter);
   if (way.length < 2) return [];
   fighter.spent.walks++;
-  return walk(battle, fighter, way, feet, draw);
+  return walk(battle, fighter, quietly(battle, fighter, way, feet), feet, draw);
+}
+
+/**
+ * So much of a way as ends where it brings nobody else upon the side of whoever walks it: none of it where
+ * they have come some way this turn, and otherwise the whole, for them not to stand there for ever.
+ */
+function quietly(battle: Battle, fighter: Fighter, way: number[], feet: number): number[] {
+  if (!battle.rouses) return way;
+  const { feet: spent, stops } = reachFor(battle, fighter, feet, 0);
+  for (let at = way.length - 1; at > 0; at--) {
+    if (spent[way[at]] <= feet && stops(way[at]) && !battle.rouses(fighter, way[at])) return way.slice(0, at + 1);
+  }
+  return fighter.spent.feet > 0 ? way.slice(0, 1) : way;
 }
 
 /** The cell nearest an enemy that a leap through the air or out of the world gets to. */
@@ -820,9 +841,7 @@ function leapAim(battle: Battle, fighter: Fighter, use: Use): Aim | null {
 function isFree(battle: Battle, fighter: Fighter, cell: number): boolean {
   const { grid } = battle.ground;
   const cells = new Set(footprintOf(grid, { at: cell, span: fighter.span }));
-  return !battle.fighters.some(
-    (one) => one.id !== fighter.id && !one.dead && !one.gone && footprintOf(grid, one).some((other) => cells.has(other))
-  );
+  return !othersAbout(battle, fighter).some((one) => footprintOf(grid, one).some((other) => cells.has(other)));
 }
 
 /**

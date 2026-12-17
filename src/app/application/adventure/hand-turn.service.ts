@@ -16,7 +16,7 @@ import { readRunFight } from '@axe/domain/adventure/run-records';
 import { seatToAsk } from '@axe/domain/adventure/run-seat';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import type { Battle } from '@axe/domain/rules5e/battle';
+import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { feetLeft } from '@axe/domain/rules5e/conditions';
 import {
   HAND_STAND,
@@ -71,7 +71,10 @@ function isSameAt(a: HandAt | null, b: HandAt | null): boolean {
 /** A turn this seat's hand plays, as everything stands now. */
 export interface HandTurn {
   readonly board: AdventureBoard;
-  /** The fight with only those in it this reader may know of. */
+  /**
+   * The fight with only those in it this reader may know of, and for one of the party, the foes about who
+   * are no part of it as well: struck at, they come into it.
+   */
   readonly battle: Battle;
   readonly current: RunCast;
   readonly nth: number;
@@ -354,11 +357,14 @@ export class HandTurnService {
     for (const { piece } of board.cast) this.objectChange.versionOf(piece.identifier)();
     const { fighter } = current;
     const isHero = current.band === null;
+    const isTold = (one: Fighter): boolean =>
+      one.side === fighter.side || !isHero || this.boards.isKnown(board, one.id);
+    const { fighters, about = [] } = board.battle;
+    const toStrike = isHero ? about.map((one) => ({ ...one, reacted: true })) : [];
     const battle: Battle = {
       ...board.battle,
-      fighters: board.battle.fighters.filter(
-        (one) => one.side === fighter.side || !isHero || this.boards.isKnown(board, one.id)
-      ),
+      fighters: [...fighters, ...toStrike].filter(isTold),
+      about: isHero ? [] : about,
     };
     const whole = handReach(battle, fighter);
     const reach = { ...whole, cells: whole.cells.filter((cell) => this.vision.isCellShown(board.grid, cell)) };

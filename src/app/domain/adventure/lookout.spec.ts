@@ -1,5 +1,13 @@
 import type { BandMood } from '@axe/domain/adventure/adventure-bands';
-import { hearsFight, makesOut, NOTICED_IN_FIGHT_FEET, stepsUnseen } from '@axe/domain/adventure/lookout';
+import {
+  AT_HAND_FEET,
+  type Comer,
+  comingIn,
+  hearsFight,
+  makesOut,
+  NOTICED_IN_FIGHT_FEET,
+  stepsUnseen,
+} from '@axe/domain/adventure/lookout';
 import type { Battle } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
@@ -102,5 +110,27 @@ describe('lookout', () => {
       cells[at(4)] = GROUND.door | GROUND.opaque;
     };
     expect(hears(4, 10, doorway)).toBe(true);
+  });
+
+  it('wakes a sleeper no farther off than is asked for', () => {
+    expect([seen(apart(2), 'asleep', AT_HAND_FEET), seen(apart(3), 'asleep', AT_HAND_FEET)]).toEqual([true, false]);
+  });
+
+  describe('those who would come into a fight', () => {
+    const comer = (id: string, worth: number, isAtHand = false): Comer => ({ id, worth, isAtHand });
+
+    it('come as many as leave it no harder than it may be, each in its turn', () => {
+      expect(comingIn([comer('a', 200), comer('b', 150), comer('c', 100)], 0, 300)).toEqual(['a', 'c']);
+      expect(comingIn([comer('a', 200)], 100, 300)).toEqual(['a']);
+      expect(comingIn([comer('a', 200)], 101, 300)).toEqual([]);
+    });
+
+    it('are never nobody where a fight is to begin, however much the first is worth', () => {
+      expect(comingIn([comer('a', 900), comer('b', 10)], 0, 300)).toEqual(['a']);
+    });
+
+    it('do not hold back from somebody right before them', () => {
+      expect(comingIn([comer('a', 200, true), comer('b', 10)], 250, 300)).toEqual(['a']);
+    });
   });
 });

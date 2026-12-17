@@ -23,7 +23,8 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { markProtocols } from '@axe/domain/peer/protocol-marks';
 import type { Beat } from '@axe/domain/rules5e/battle';
-import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+import { HAND_WALK } from '@axe/domain/rules5e/hand';
+import { ADVENTURE_PROVIDERS, floorInFight, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 import { seededDraw } from '@axe/testing/rules5e-fights';
 
 describe('AdventureTurnService', () => {
@@ -79,6 +80,7 @@ describe('AdventureTurnService', () => {
     return floor;
   }
 
+  const nowOf = ({ run }: LittleFloor) => readRunFight(run.fight)!;
   const hpOf = (piece: GameCharacter) => rulesFieldOf(piece, 'hp')!;
   /** Has one of them go before all the rest. */
   const first = (floor: LittleFloor, letter: string) => {
@@ -315,6 +317,31 @@ describe('AdventureTurnService', () => {
     await turn.play(floor.run);
     expect(floor.run.isPaused).toBe(false);
     expect(longest).toBeGreaterThan(STILL_ROUNDS + 2);
+  });
+
+  it('keeps one who goes by itself out of the sight of a band that is no part of the fight', async () => {
+    const floor = await fought(['a...............G', '..........H......']);
+    first(floor, 'a');
+    floor.piece('a').autoPlay = '1';
+    fights.startRounds();
+    const { sceneKey } = floor.piece('a');
+    vi.spyOn(turns, 'next').mockImplementation(() => void (floor.run.paused = '1'));
+    await turn.play(floor.run);
+    expect(shown.flat().some((beat) => beat.is === 'walk' && beat.who === sceneKey)).toBe(true);
+    expect(10 - floor.standing(floor.piece('a'))[0]).toBeGreaterThan(5);
+  });
+
+  it('brings a band it strikes at into the fight, and none it only walks by', async () => {
+    const floor = await floorInFight(['a.G....H']);
+    const walk = { who: nowOf(floor).who, nth: nowOf(floor).nth, key: HAND_WALK, to: 1 };
+    await turn.obey(floor.run, walk, PeerCursor.myCursor);
+    expect(readRunBands(floor.run.bands)[1].roused).toBeFalsy();
+
+    const { who, nth } = nowOf(floor);
+    const javelin = { who, nth, key: 'action/blow/Javelin', targets: [floor.piece('H').sceneKey] };
+    await turn.obey(floor.run, javelin, PeerCursor.myCursor);
+    expect(readRunBands(floor.run.bands)[1].roused).toBe(true);
+    expect(shown.flat().find((beat) => beat.is === 'attack')).toMatchObject({ target: floor.piece('H').sceneKey });
   });
 
   it('plays nothing once the room is on another adventure', async () => {

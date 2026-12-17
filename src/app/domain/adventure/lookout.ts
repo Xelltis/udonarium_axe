@@ -11,6 +11,8 @@ import { canSee, findsOut } from '@axe/domain/rules5e/conditions';
 export const NOTICED_FEET = 40;
 /** The same while a fight is going on, which hides much of what goes on about it. */
 export const NOTICED_IN_FIGHT_FEET = 25;
+/** The feet within which one of the party has as good as walked into a band that is holding back from a fight. */
+export const AT_HAND_FEET = 10;
 /** The feet within which somebody going by wakes a sleeper. */
 const WAKES_FEET = 15;
 /** How much less a sleeper makes out than one awake. */
@@ -42,7 +44,7 @@ export function makesOut(
   if (!isUp(foe) || !isUp(hero)) return false;
   if (!findsOut(foe, hero, mood === 'asleep' ? ASLEEP_LESS : 0)) return false;
   const feet = feetBetween(battle.ground.grid, foe, hero);
-  if (mood === 'asleep') return feet <= WAKES_FEET && hasLine(battle.ground, foe, hero);
+  if (mood === 'asleep') return feet <= Math.min(within, WAKES_FEET) && hasLine(battle.ground, foe, hero);
   return feet <= within && canSee(battle, foe, { ...hero, hidden: undefined });
 }
 
@@ -74,4 +76,30 @@ export function hearsFight(battle: Battle, { fighter: foe, mood }: Watcher, from
   if (!(near <= HEARD_FEET)) return false;
   const sharpness = foe.creature.passivePerception - (mood === 'asleep' ? ASLEEP_LESS : 0);
   return sharpness >= HEARD_FROM + near / FEET_A_CELL / 2;
+}
+
+/** A band that would come into a fight. */
+export interface Comer {
+  readonly id: string;
+  /** What beating it is worth. */
+  readonly worth: number;
+  /** Whether one of the party stands right before it. */
+  readonly isAtHand: boolean;
+}
+
+/**
+ * Those of the bands that would come into a fight that do so now, each in its turn: as many as leave the
+ * enemies on their feet worth no more than `most` together, `standing` being what those in it already are.
+ * The rest hold back until there are fewer, for a fight to be as hard as it is meant to be and no harder.
+ * Somebody always begins one, and nobody holds back from whoever has walked right up to them.
+ */
+export function comingIn(comers: readonly Comer[], standing: number, most: number): string[] {
+  let worth = standing;
+  return comers
+    .filter((comer) => {
+      const comes = worth <= 0 || comer.isAtHand || worth + comer.worth <= most;
+      if (comes) worth += comer.worth;
+      return comes;
+    })
+    .map(({ id }) => id);
 }

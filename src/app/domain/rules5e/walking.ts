@@ -1,5 +1,5 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
-import { foesOf, isUp } from '@axe/domain/rules5e/battle';
+import { foesOf, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import {
   FEET_A_CELL,
   feetBetween,
@@ -33,8 +33,7 @@ export function moverOf(fighter: Fighter): Mover {
 export function othersInTheWay(battle: Battle, fighter: Fighter): { shut: Set<number>; taken: Set<number> } {
   const shut = new Set<number>();
   const taken = new Set<number>();
-  for (const other of battle.fighters) {
-    if (other.id === fighter.id || other.dead || other.gone) continue;
+  for (const other of othersAbout(battle, fighter)) {
     const through = other.side === fighter.side || !isUp(other) || hasCondition(other, 'incapacitated');
     for (const cell of footprintOf(battle.ground.grid, other)) {
       taken.add(cell);

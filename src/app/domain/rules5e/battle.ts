@@ -141,12 +141,16 @@ export interface Battle {
   edition: RulesEdition;
   ground: BattleGround;
   fighters: Fighter[];
+  /** Those about who are no part of it, whom nobody turns on and nobody walks over either. */
+  about?: readonly Fighter[];
   standing: StandingSpell[];
   round: number;
   /** Whose turn it is. */
   turn: string;
   /** The spell of an id, in the edition the fight is fought by. */
   spellOf: (id: string) => Spell | undefined;
+  /** Whether somebody who ended a walk on a cell would bring more enemies upon its side, where there are any to. */
+  rouses?: (fighter: Fighter, cell: number) => boolean;
 }
 
 /** What somebody's roll against a difficulty came to. */
@@ -268,6 +272,11 @@ export function isUp(fighter: Fighter): boolean {
 /** Whether a fighter lies dying or steady, and may still be brought back up. */
 export function isDown(fighter: Fighter): boolean {
   return !fighter.dead && !fighter.gone && fighter.hp <= 0;
+}
+
+/** Everybody else who takes up room on the board, whether they have a part in the fight or not. */
+export function othersAbout(battle: Battle, fighter: Fighter): Fighter[] {
+  return [...battle.fighters, ...(battle.about ?? [])].filter((one) => one.id !== fighter.id && !one.dead && !one.gone);
 }
 
 /** Everybody a fighter is against who is up. */

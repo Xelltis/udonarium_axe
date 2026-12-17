@@ -19,9 +19,9 @@ import { readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
 import { actsByItself } from '@axe/domain/adventure/turn-hand';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import type { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { type Beat, isUp, winnerOf } from '@axe/domain/rules5e/battle';
-import { takeLegendary, takeStep } from '@axe/domain/rules5e/choose';
-import { doByHand } from '@axe/domain/rules5e/hand';
+import { type Beat, type Fighter, isUp, winnerOf } from '@axe/domain/rules5e/battle';
+import { standingAt, takeLegendary, takeStep } from '@axe/domain/rules5e/choose';
+import { doByHand, type HandOrder, takenBy } from '@axe/domain/rules5e/hand';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 
 /** How many things somebody does by itself in one turn at the most, so that no turn can go on for ever. */
@@ -112,7 +112,17 @@ export class AdventureTurnService {
     const current = board.cast.find(({ piece }) => piece.identifier === this.turns.currentIdentifier);
     if (current?.mark !== who || actsByItself(current) || !this.adventure.mayPlay(current.piece, seat)) return false;
     if (order.key === HAND_END) return this.press();
-    const beats = doByHand(board.battle, current.fighter, order, this.fights.draw);
+    const struckAt = current.band ? [] : bandsStruckAt(board, current.fighter, order);
+    if (struckAt.length > 0) this.fights.join(run, struckAt, { struckAt: true });
+    return this.doOrder(run, who, order);
+  }
+
+  /** Does what a hand asks for, as the fight stands now. */
+  private async doOrder(run: DungeonRun, who: string, order: HandOrder): Promise<boolean> {
+    const fight = readRunFight(run.fight);
+    const board = fight && this.boards.read(run);
+    const current = board?.cast.find(({ mark }) => mark === who);
+    const beats = board && current && doByHand(board.battle, current.fighter, order, this.fights.draw);
     if (!beats) return false;
     await this.show(board, fight, beats);
     return true;
@@ -151,6 +161,7 @@ export class AdventureTurnService {
 
     if (!isUp(current.fighter)) return this.press();
     if (!actsByItself(current)) return false;
+    if (!current.band) board.battle.rouses = this.lookout.wouldRouse(board);
     const beats = this.steps < MOST_STEPS ? takeStep(board.battle, current.fighter, this.fights.draw) : null;
     if (!beats) return this.press();
     this.steps++;
@@ -216,4 +227,18 @@ export class AdventureTurnService {
 /** Whether no hand has anything to do for one of an adventure, being no part of the fight or acting by itself. */
 function isSeenToByItself({ battle }: AdventureBoard, one: RunCast): boolean {
   return !battle.fighters.includes(one.fighter) || !isUp(one.fighter) || actsByItself(one);
+}
+
+/** The bands that are no part of the fight yet and are struck at by what a hand asks for, by their names. */
+function bandsStruckAt({ battle, cast }: AdventureBoard, fighter: Fighter, order: HandOrder): string[] {
+  const { key, targets = [], at, to = fighter.at } = order;
+  const { fighters, about = [] } = battle;
+  const all = { ...battle, fighters: [...fighters, ...about] };
+  const taken = standingAt(fighter, to, () => takenBy(all, fighter, key, at ?? to));
+  const struck = new Set([...targets, ...(taken?.caught ?? []).map(({ who }) => who)]);
+  return [
+    ...new Set(
+      cast.flatMap(({ mark, band, fighter: one }) => (band && about.includes(one) && struck.has(mark) ? [band.id] : []))
+    ),
+  ];
 }

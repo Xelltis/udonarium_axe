@@ -1,5 +1,5 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterOf, isDown, isUp } from '@axe/domain/rules5e/battle';
+import { fighterOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, footprintOf, GROUND, groundIs } from '@axe/domain/rules5e/battle-ground';
 import { rollSave } from '@axe/domain/rules5e/battle-rolls';
 import {
@@ -464,11 +464,7 @@ export const LOSES_ACTION = 'loses action';
 /** Moves a creature straight away from another, or toward it, until something is in the way. */
 export function shove(battle: Battle, from: Fighter, target: Fighter, feet: number): Beat[] {
   const { grid } = battle.ground;
-  const taken = new Set<number>();
-  for (const other of battle.fighters) {
-    if (other.id === target.id || other.dead || other.gone) continue;
-    for (const cell of footprintOf(grid, other)) taken.add(cell);
-  }
+  const taken = new Set(othersAbout(battle, target).flatMap((other) => footprintOf(grid, other)));
   const midOf = (one: Fighter, at: number): { x: number; y: number } => ({
     x: (at % grid.cols) + one.span / 2,
     y: Math.floor(at / grid.cols) + one.span / 2,

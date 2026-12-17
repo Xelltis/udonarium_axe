@@ -16,7 +16,7 @@ import {
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { isUp } from '@axe/domain/rules5e/battle';
+import { type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { GROUND, groundIs, reachOf, wayTo } from '@axe/domain/rules5e/battle-ground';
 
 /** One a hand has carried, with the cell it was taken up from. */
@@ -96,6 +96,13 @@ export class AdventureLookoutService {
       if (party.some((hero) => makesOut(board.battle, watcher, hero.fighter, within))) bands.add(band.id);
     }
     return [...bands];
+  }
+
+  /** Whether a band that is no part of the fight going on would make one of the party out on a cell. */
+  wouldRouse(board: AdventureBoard): (hero: Fighter, cell: number) => boolean {
+    const watchers = this.watchersOf(board);
+    return (hero, at) =>
+      watchers.some((watcher) => makesOut(board.battle, watcher, { ...hero, at }, NOTICED_IN_FIGHT_FEET));
   }
 
   /** The bands the party sees and has not been noticed by, each by its name and with those of it that are seen. */

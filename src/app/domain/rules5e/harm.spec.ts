@@ -204,5 +204,9 @@ describe('what is brought on somebody', () => {
     expect(foe.at).toBe(14);
     shove(battle, fighterIn(battle, 'a'), foe, -10);
     expect(foe.at).toBe(12);
+
+    battle.about = battleOf([['foe2', dummy(), 3, 1]], { ground }).fighters;
+    shove(battle, fighterIn(battle, 'a'), foe, 10);
+    expect(foe.at).toBe(12);
   });
 });

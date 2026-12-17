@@ -82,6 +82,11 @@ const GRADES: Readonly<
   high: { usual: 'high', hard: 'high', boss: 'high' },
 };
 
+/** How hard the hardest fight is of a floor asked to be so hard. */
+export function hardestOf(grade: EncounterGrade): EncounterGrade {
+  return GRADES[grade].boss;
+}
+
 interface RoomForFoes {
   readonly room: DungeonRoom;
   readonly cells: readonly number[];

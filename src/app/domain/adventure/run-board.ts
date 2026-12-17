@@ -105,6 +105,7 @@ export function battleOf(
     edition: asRulesEdition(run.edition),
     ground,
     fighters: fight ? fight.order.flatMap((mark) => byMark.get(mark) ?? []) : fighters,
+    about: fight ? fighters.filter(({ id }) => !fight.order.includes(id)) : [],
     standing: fight ? fight.standing.map((one) => ({ ...one })) : [],
     round,
     turn: fight?.who ?? '',

@@ -94,6 +94,43 @@ describe('AdventureFightService', () => {
     expect(readRunFight(floor.run.fight)!.order).toHaveLength(3);
   });
 
+  it('begins with the nearest of those who make the party out, the rest held back where it would be too much', async () => {
+    const floor = await laid('a....I.H.G');
+    fights.begin(floor.run, ['G', 'H', 'I']);
+    expect(rousedOn(floor)).toEqual(['I', 'H']);
+  });
+
+  it('is harder to begin with for an adventure that is to be so for more of them', async () => {
+    const floor = await laid('ab...I.H.G');
+    floor.run.grade = 'low';
+    fights.begin(floor.run, ['G', 'H', 'I']);
+    expect(rousedOn(floor)).toEqual(['I', 'H', 'G']);
+  });
+
+  it('is joined by those held back once there are fewer, and at once by those somebody has walked up to', async () => {
+    const floor = await laid('a..GHI....J');
+    fights.begin(floor.run, ['G', 'H']);
+    expect(rousedOn(floor)).toEqual(['G', 'H']);
+    fights.join(floor.run, ['J']);
+    expect(rousedOn(floor)).toEqual(['G', 'H']);
+    rulesFieldOf(floor.piece('G'), 'hp')!.currentValue = 0;
+    fights.join(floor.run, ['J']);
+    expect(rousedOn(floor)).toEqual(['G', 'H', 'J']);
+
+    fights.join(floor.run, ['I']);
+    expect(rousedOn(floor)).not.toContain('I');
+    floor.piece('a').location = { name: 'table', x: 150, y: 0 };
+    fights.join(floor.run, ['I']);
+    expect(rousedOn(floor)).toContain('I');
+  });
+
+  it('is joined by whoever is struck at, however much that comes to', async () => {
+    const floor = await laid('a..GH.....J');
+    fights.begin(floor.run, ['G', 'H']);
+    fights.join(floor.run, ['J'], { struckAt: true });
+    expect(rousedOn(floor)).toEqual(['G', 'H', 'J']);
+  });
+
   it('names those who join out of sight by nothing but marks, and those in sight by their names', async () => {
     const floor = await laid('H+a.G');
     fights.begin(floor.run, ['G']);

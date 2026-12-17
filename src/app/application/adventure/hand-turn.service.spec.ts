@@ -173,6 +173,18 @@ describe('HandTurnService', () => {
     expect(reach.cells).not.toContain(1);
   });
 
+  it('may strike at a foe in sight that is no part of the fight, without fear of being struck by it in passing', async () => {
+    const floor = await floorInFight(['a.G....H.I']);
+    const known = vi.spyOn(TestBed.inject(AdventureBoardService), 'isKnown');
+    known.mockImplementation((_board, who) => who !== floor.piece('I').sceneKey);
+    floor.run.fight = JSON.stringify({ ...now(floor), nth: now(floor).nth + 1 });
+    await settled();
+    hand.choose(useOf('action/blow/Javelin'));
+    expect(hand.prospects().map(({ who }) => who)).toContain(floor.piece('H').sceneKey);
+    expect(hand.turn()!.battle.fighters.map(({ id }) => id)).not.toContain(floor.piece('I').sceneKey);
+    expect(hand.turn()!.battle.fighters.find(({ id }) => id === floor.piece('H').sceneKey)!.reacted).toBe(true);
+  });
+
   it('says so where nothing comes of what was asked for, and lets something else be asked', async () => {
     const floor = await floorInFight(['a..G..']);
     const show = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => undefined);

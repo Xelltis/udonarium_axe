@@ -148,6 +148,18 @@ describe('run-board', () => {
     expect(read()).toEqual(battle);
   });
 
+  it('has those who are no part of the fight stand about, and nobody where none is going on', () => {
+    const hero = piece('戦士', 3, 4);
+    const foe = piece('屍鬼', 7, 4);
+    const other = piece('骸骨', 9, 4);
+    const run = runOf([hero], [foe, other]);
+    const about = () =>
+      battleOf(run, castOf(run, everybody(), ground.grid, rules), ground, rules, 1).about!.map(({ id }) => id);
+    expect(about()).toEqual([]);
+    run.fight = JSON.stringify({ bands: ['0'], order: [hero.sceneKey, foe.sceneKey], standing: [], who: '' });
+    expect(about()).toEqual([other.sceneKey]);
+  });
+
   it('does not let what a fight does reach what was kept before it is written down', () => {
     const hero = piece('戦士', 3, 4);
     const run = runOf([hero], []);

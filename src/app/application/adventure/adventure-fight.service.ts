@@ -6,13 +6,22 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { GameObject } from '@axe/core/sync/game-object';
+import { hardestOf } from '@axe/domain/adventure/adventure-bands';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import { hearsFight } from '@axe/domain/adventure/lookout';
+import { AT_HAND_FEET, type Comer, comingIn, hearsFight, makesOut } from '@axe/domain/adventure/lookout';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { keepBattle, keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
-import { readRunBands, readRunFight, readRunOptions, type RunFight } from '@axe/domain/adventure/run-records';
+import {
+  readRunBands,
+  readRunFight,
+  readRunGrade,
+  readRunOptions,
+  type RunFight,
+} from '@axe/domain/adventure/run-records';
 import { clearAfterFight } from '@axe/domain/rules5e/adventurers';
-import { type BattleSide, isUp } from '@axe/domain/rules5e/battle';
+import { type BattleSide, type Fighter, isUp } from '@axe/domain/rules5e/battle';
+import { feetBetween } from '@axe/domain/rules5e/battle-ground';
+import { budgetOf } from '@axe/domain/rules5e/encounter';
 import { type InitiativeRoll, orderOf, rollInitiative } from '@axe/domain/rules5e/initiative';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 
@@ -31,8 +40,9 @@ export class AdventureFightService {
   draw: Draw = Math.random;
 
   /**
-   * Begins a fight between the party and some bands, with those who hear the party joining in. Everybody
-   * rolls for who goes first at once, the foes the worse for it in an ambush, where the adventure goes by those.
+   * Begins a fight between the party and some bands, with those who hear the party joining in, as many of
+   * them as a fight may have at once. Everybody rolls for who goes first at once, the foes the worse for it
+   * in an ambush, where the adventure goes by those.
    */
   begin(run: DungeonRun, roused: readonly string[], { ambush = false } = {}): void {
     const board = this.board.read(run);
@@ -40,7 +50,7 @@ export class AdventureFightService {
     const party = board.cast.filter(({ band, fighter }) => !band && !fighter.dead);
     const met = board.cast.filter(({ band, fighter }) => band && roused.includes(band.id) && isUp(fighter));
     if (met.length < 1 || !party.some(({ fighter }) => isUp(fighter))) return;
-    const bands = [...new Set([...roused, ...this.within(board, party)])];
+    const bands = this.comingIn(board, roused, this.within(board, party));
     const all = [
       ...party,
       ...board.cast.filter(({ band, fighter }) => band && bands.includes(band.id) && isUp(fighter)),
@@ -52,15 +62,19 @@ export class AdventureFightService {
     );
   }
 
-  /** Brings more bands into the fight going on, each rolling for when they act. */
-  join(run: DungeonRun, roused: readonly string[]): void {
+  /**
+   * Brings more bands into the fight going on, each rolling for when they act: as many as it may have at
+   * once of those who have made the party out, and every one that has been struck at.
+   */
+  join(run: DungeonRun, roused: readonly string[], { struckAt = false } = {}): void {
     const board = this.board.read(run);
     if (!board || roused.length < 1 || !readRunFight(run.fight)) return;
+    const bands = struckAt ? roused : this.comingIn(board, roused);
     const entering = board.cast.filter(
-      ({ band, fighter }) => band && !band.roused && roused.includes(band.id) && isUp(fighter)
+      ({ band, fighter }) => band && !band.roused && bands.includes(band.id) && isUp(fighter)
     );
     if (entering.length < 1) return;
-    GameObject.unwatched(() => GameObject.batch(() => this.enter(board, entering, roused, false)));
+    GameObject.unwatched(() => GameObject.batch(() => this.enter(board, entering, bands, false)));
   }
 
   /**
@@ -92,6 +106,44 @@ export class AdventureFightService {
     );
     this.stopRounds();
     this.chat.sendSystemNotice('adventure', encodeI18nList(told, '\n'));
+  }
+
+  /**
+   * Those of some bands that come into the fight now, the nearest to the party before the rest, and those
+   * who have made the party out before those who only hear them.
+   */
+  private comingIn(
+    { run, battle, cast }: AdventureBoard,
+    roused: readonly string[],
+    hearing: readonly string[] = []
+  ): string[] {
+    const party = cast.filter(({ band, fighter }) => !band && !fighter.dead).map(({ fighter }) => fighter);
+    const heroes = party.filter(isUp);
+    const going = readRunFight(run.fight);
+    const comerOf = (id: string): Comer & { readonly feet: number } => {
+      const watchers = cast.flatMap(({ band, fighter }) =>
+        band?.id === id && isUp(fighter) ? [{ fighter, mood: band.mood }] : []
+      );
+      const near = (feet: number): boolean =>
+        watchers.some((watcher) => heroes.some((hero) => makesOut(battle, watcher, hero, feet)));
+      return {
+        id,
+        worth: worthOf(watchers.map(({ fighter }) => fighter)),
+        isAtHand: near(AT_HAND_FEET),
+        feet: Math.min(
+          ...watchers.flatMap(({ fighter }) => heroes.map((hero) => feetBetween(battle.ground.grid, fighter, hero)))
+        ),
+      };
+    };
+    const inTurn = (bands: readonly string[]): Comer[] => bands.map(comerOf).sort((a, b) => a.feet - b.feet);
+    return comingIn(
+      [...inTurn(roused), ...inTurn(hearing.filter((id) => !roused.includes(id)))],
+      going ? worthOf(battle.fighters.filter((one) => one.side === 'foes' && isUp(one))) : 0,
+      budgetOf(
+        party.map(({ creature }) => creature.cr),
+        hardestOf(readRunGrade(run.grade))
+      )
+    );
   }
 
   /**
@@ -154,4 +206,8 @@ export class AdventureFightService {
     this.turns.next();
     if (!this.turns.currentIdentifier) this.turns.next();
   }
+}
+
+function worthOf(foes: readonly Fighter[]): number {
+  return foes.reduce((sum, { creature }) => sum + creature.xp, 0);
 }
