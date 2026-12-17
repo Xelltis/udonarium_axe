@@ -1,6 +1,7 @@
 import {
   blockOf,
   isBy,
+  isOpenable,
   isPartyAtStairs,
   readRunThings,
   type RunThing,
@@ -8,6 +9,7 @@ import {
   thingsOfLayout,
 } from '@axe/domain/adventure/run-things';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
+import type { DungeonFurnishing } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 describe('run-things', () => {
@@ -16,6 +18,34 @@ describe('run-things', () => {
   it('counts the way down among the things of a floor, unless the way in is the only way there is', () => {
     expect(thingsOfLayout({ entrance: { x: 0, y: 1 }, exit: { x: 5, y: 1 } })).toEqual([stairs]);
     expect(thingsOfLayout({ entrance: { x: 5, y: 1 }, exit: { x: 5, y: 1 } })).toEqual([]);
+  });
+
+  it('counts what may be opened among them, and not what holds something else up', () => {
+    const way = { entrance: { x: 0, y: 1 }, exit: { x: 0, y: 1 } };
+    const piece = (of: Partial<DungeonFurnishing>): DungeonFurnishing => ({
+      piece: 'barrel',
+      x: 3,
+      y: 4,
+      w: 1,
+      h: 1,
+      spin: 0,
+      ...of,
+    });
+    const things = thingsOfLayout({
+      ...way,
+      furnishings: [
+        piece({ piece: 'candelabra' }),
+        piece({ piece: 'sarcophagus', h: 2 }),
+        piece({ piece: 'crate', stack: ['barrel'] }),
+        piece({}),
+      ],
+    });
+    expect(things).toEqual([
+      { id: 'f1', kind: 'sarcophagus', x: 3, y: 4, w: 1, h: 2, done: false },
+      { id: 'f3', kind: 'barrel', x: 3, y: 4, w: 1, h: 1, done: false },
+    ]);
+    expect([...things, stairs].map(isOpenable)).toEqual([true, true, false]);
+    expect(readRunThings(JSON.stringify(things))).toEqual(things);
   });
 
   it('reads the things written down, and leaves out what it cannot make anything of', () => {

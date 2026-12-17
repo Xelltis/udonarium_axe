@@ -15,6 +15,7 @@ export interface RulesShelf {
   readonly monsters: readonly Creature[];
   /** The creature a piece is, a monster of the edition or an adventurer, or undefined for one it does not have. */
   creatureOf(key: BookKey): Creature | undefined;
+  readonly spells: readonly Spell[];
   spellOf(id: string): Spell | undefined;
 }
 
@@ -66,6 +67,7 @@ export class RulesLibraryService {
       monsters,
       creatureOf: (key) =>
         'monster' in key ? creatures.get(key.monster) : adventurerOf(key.role, key.level, key.edition),
+      spells,
       spellOf: (id) => cast.get(id),
     };
   }

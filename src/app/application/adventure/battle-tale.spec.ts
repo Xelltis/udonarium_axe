@@ -123,6 +123,24 @@ describe('battle-tale', () => {
     ]);
   });
 
+  it('tells whether a scroll could be read, and what came of one that was', () => {
+    const name = 'spell-scroll/fireball';
+    const tried = (made: boolean): Beat => ({
+      is: 'save',
+      who: 'c',
+      name,
+      ability: 'int',
+      dc: 13,
+      roll: roll(made ? 15 : 8),
+      made,
+    });
+    const read: Beat = { is: 'use', who: 'c', name, as: 'action', targets: ['g'] };
+    expect(told(read, tried(false))).toEqual([
+      '神官の火球の巻物 → グール、神官は火球の巻物を8で読み取れず、巻物は崩れた（難易度13）',
+    ]);
+    expect(told(read, tried(true))[0]).toContain('神官は火球の巻物を15で読み取った（難易度13）');
+  });
+
   it('says nothing of what is seen on the table, or of a power that has not come back', () => {
     expect(
       told(

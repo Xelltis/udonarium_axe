@@ -3,6 +3,7 @@ import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { markRulesField, rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { battleOf, castOf, cellOf, keepBattle } from '@axe/domain/adventure/run-board';
+import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readFightersKept, readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -205,6 +206,25 @@ describe('run-board', () => {
     expect(read()).toMatchObject({ dead: true, effects: [] });
     hp.currentValue = '5';
     expect(read().dead).toBeUndefined();
+  });
+
+  it('has them wear what they put on, and the fight take what it uses out of the pouch and leave the rest', () => {
+    const [hero, other] = [piece('戦士', 3, 4), piece('盗賊', 4, 4)];
+    const run = runOf([hero, other], [piece('屍鬼', 7, 4)]);
+    const worn = { [hero.sceneKey]: ['ring-of-protection'] };
+    run.pouch = JSON.stringify({ gold: 12, items: { 'potion-of-healing': 2 }, worn });
+    const fight = { bands: ['0'], order: [hero.sceneKey], standing: [], who: hero.sceneKey, round: 1, nth: 0 };
+    run.fight = JSON.stringify(fight);
+    const cast = castOf(run, everybody(), ground.grid, rules);
+    const bare = dummy({}).ac;
+    expect(cast.map(({ fighter }) => fighter.creature.ac)).toEqual([bare + 1, bare, bare]);
+
+    const battle = battleOf(run, cast, ground, rules, 1);
+    expect(battle.pouch).toEqual({ 'potion-of-healing': 2 });
+    battle.pouch!['potion-of-healing'] = 1;
+    expect(readRunPouch(run.pouch).items).toEqual({ 'potion-of-healing': 2 });
+    keepBattle(run, battle, readRunFight(run.fight)!);
+    expect(readRunPouch(run.pouch)).toEqual({ gold: 12, items: { 'potion-of-healing': 1 }, worn });
   });
 
   it('finds the cell a piece is nearest to', () => {

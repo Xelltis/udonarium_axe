@@ -9077,7 +9077,32 @@
         },
         "castsAtWill": "At will: {{spells}}",
         "castsPerDay": "{{times}}/day: {{spells}}",
-        "castsOfSlot": "Level {{level}} ({{slots}} slots): {{spells}}"
+        "castsOfSlot": "Level {{level}} ({{slots}} slots): {{spells}}",
+        "item": {
+          "plus": "{{name}} +{{plus}}",
+          "of": "{{name}} ({{of}})",
+          "scroll": "{{name}} ({{of}})"
+        },
+        "itemDoes": {
+          "potion-of-heroism": "10 temporary HP, +1d4 to attacks and saves, until the end of the next fight",
+          "potion-of-invisibility": "Invisible until you attack or cast a spell",
+          "potion-of-invulnerability": "Half of all damage for 10 rounds",
+          "potion-of-resistance": "Half of all {{of}} damage until the end of the next fight",
+          "potion-of-speed": "+2 AC, double speed and one more attack a turn for 10 rounds",
+          "spell-scroll": "Read in a turn to cast the spell, once, by a class that has it",
+          "weapon": "+{{plus}} to hit and damage with the {{of}}",
+          "flame-tongue": "The {{of}} deals 2d6 more fire damage",
+          "armour": "+{{plus}} AC",
+          "shield": "+{{plus}} AC",
+          "bracers-of-defense": "+2 AC, for one with neither armor nor shield",
+          "cloak-of-protection": "+1 to AC and saves",
+          "ring-of-protection": "+1 to AC and saves",
+          "ring-of-resistance": "Half of all {{of}} damage",
+          "stone-of-good-luck": "+1 to checks and saves",
+          "periapt-of-proof-against-poison": "No poison damage, and never poisoned",
+          "boots-of-elvenkind": "Advantage on Stealth checks",
+          "wand-of-the-war-mage": "+{{plus}} to hit with spells"
+        }
       },
       "sheet": {
         "initiative": "Initiative",
@@ -9151,7 +9176,20 @@
           "lost": "The party fell in {{zone}}, floor {{floor}}",
           "left": "The party left the dungeon in {{zone}}, floor {{floor}}"
         },
-        "result": "Time {{time}} · Foes felled {{foes}} (bosses {{bosses}}) · Seed {{seed}}"
+        "result": "Time {{time}} · Foes felled {{foes}} (bosses {{bosses}}) · Gold {{gold}} gp · Seed {{seed}}",
+        "opened": {
+          "treasureChest": "{{name}} opens a chest",
+          "sarcophagus": "{{name}} slides the lid off a sarcophagus",
+          "bookshelf": "{{name}} searches a bookshelf",
+          "wardrobe": "{{name}} opens a wardrobe",
+          "barrel": "{{name}} breaks a barrel",
+          "crate": "{{name}} breaks a crate",
+          "storageJars": "{{name}} breaks some jars"
+        },
+        "found": "{{opened}}. Found: {{what}}",
+        "foundNothing": "{{opened}}. There is nothing inside",
+        "putOn": "{{name}} now uses the {{what}}",
+        "takeOff": "{{name}} puts the {{what}} away"
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",
@@ -9295,7 +9333,9 @@
         "recharge": "{{who}} can use {{what}} again",
         "hide": "{{who}} hides (Stealth {{total}})",
         "lose": "{{who}} loses {{what}}",
-        "again": "{{line}}, {{by}} reroll of a {{from}}"
+        "again": "{{line}}, {{by}} reroll of a {{from}}",
+        "scrollRead": "{{who}} makes out the {{what}} with {{total}} (DC {{dc}})",
+        "scrollLost": "{{who}} cannot make out the {{what}} with {{total}}, and it crumbles (DC {{dc}})"
       },
       "over": {
         "miss": "Miss",
@@ -9305,7 +9345,9 @@
         "deathSave": "Death saves: {{saved}} made, {{failed}} failed",
         "hidden": "Hidden",
         "xp": "+{{each}} XP",
-        "level": "Level {{level}}!"
+        "level": "Level {{level}}!",
+        "unread": "Illegible",
+        "empty": "Empty"
       },
       "move": {
         "turn": "{{name}}’s turn",
@@ -9362,7 +9404,8 @@
         "againDaring": "Draws an attack on the way. Press again to do it",
         "noSlot": "No slot",
         "afterBlow": "after a blow",
-        "afterAction": "after your action"
+        "afterAction": "after your action",
+        "items": "Items"
       },
       "notItsTurn": "In a fight a piece moves in its own turn",
       "tooFar": "It cannot walk that far in what is left of its turn",
@@ -9434,7 +9477,40 @@
         "leave": "Leave the dungeon",
         "waiting": "What comes next is for the game master to say",
         "asBegun": "Begins again in {{place}}, with those who went down and at the level they began at.",
-        "again": "Go again"
+        "again": "Go again",
+        "gold": "Gold found"
+      },
+      "open": {
+        "treasureChest": "Open the chest",
+        "sarcophagus": "Open the sarcophagus",
+        "bookshelf": "Search the bookshelf",
+        "wardrobe": "Open the wardrobe",
+        "barrel": "Break the barrel",
+        "crate": "Break the crate",
+        "storageJars": "Break the jars",
+        "tooFar": "Get closer to open it",
+        "near": "There is something to look into"
+      },
+      "pouch": {
+        "gold": "{{count}} gp",
+        "title": "Belongings",
+        "empty": "What you find in chests, sarcophagi, bookshelves and the like goes here.",
+        "inFight": "In a fight, use these from “Items” in a turn. Equipment cannot be changed.",
+        "count": "×{{count}}",
+        "whoDrinks": "Who is it for?",
+        "whoWears": "Who uses it?",
+        "hp": "HP {{hp}}/{{most}}",
+        "full": "HP is full",
+        "swaps": "puts away the {{what}}",
+        "refused": {
+          "unsuited": "of no use",
+          "worn": "in use",
+          "attuned": "attuned to {{most}} already"
+        },
+        "worn": "Worn",
+        "takeOff": "Put the {{what}} away",
+        "readers": "Can be read by: {{names}}",
+        "noReader": "Nobody here can read it"
       }
     }
   },

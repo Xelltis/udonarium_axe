@@ -9077,7 +9077,32 @@
         },
         "castsAtWill": "いつでも：{{spells}}",
         "castsPerDay": "1日{{times}}回：{{spells}}",
-        "castsOfSlot": "{{level}}環（{{slots}}枠）：{{spells}}"
+        "castsOfSlot": "{{level}}環（{{slots}}枠）：{{spells}}",
+        "item": {
+          "plus": "{{name}}+{{plus}}",
+          "of": "{{name}}（{{of}}）",
+          "scroll": "{{of}}の巻物"
+        },
+        "itemDoes": {
+          "potion-of-heroism": "一時的なHP10と、命中・セーヴに+1d4。次の戦闘の終わりまで",
+          "potion-of-invisibility": "姿が見えなくなる。攻撃するか呪文を唱えるまで",
+          "potion-of-invulnerability": "すべてのダメージを半分にする。10ラウンドのあいだ",
+          "potion-of-resistance": "{{of}}のダメージを半分にする。次の戦闘の終わりまで",
+          "potion-of-speed": "AC+2、移動2倍、1ターンに攻撃をもう1回。10ラウンドのあいだ",
+          "spell-scroll": "手番に読むと呪文になる。その呪文を使う職だけが読めて、一度でなくなる",
+          "weapon": "{{of}}の命中とダメージに+{{plus}}",
+          "flame-tongue": "{{of}}が当たると、火のダメージ2d6が加わる",
+          "armour": "AC+{{plus}}",
+          "shield": "AC+{{plus}}",
+          "bracers-of-defense": "AC+2。鎧も盾も使わない人だけ",
+          "cloak-of-protection": "ACとセーヴに+1",
+          "ring-of-protection": "ACとセーヴに+1",
+          "ring-of-resistance": "{{of}}のダメージを半分にする",
+          "stone-of-good-luck": "判定とセーヴに+1",
+          "periapt-of-proof-against-poison": "毒のダメージも、毒に侵されることも防ぐ",
+          "boots-of-elvenkind": "隠密の判定が有利になる",
+          "wand-of-the-war-mage": "呪文の命中に+{{plus}}"
+        }
       },
       "sheet": {
         "initiative": "イニシアチブ",
@@ -9151,7 +9176,20 @@
           "lost": "{{zone}} 地下{{floor}}階で全滅しました",
           "left": "{{zone}} 地下{{floor}}階で、ダンジョン探索を終えました"
         },
-        "result": "時間 {{time}}・倒した敵 {{foes}}体（ボス {{bosses}}）・シード {{seed}}"
+        "result": "時間 {{time}}・倒した敵 {{foes}}体（ボス {{bosses}}）・金貨 {{gold}}枚・シード {{seed}}",
+        "opened": {
+          "treasureChest": "{{name}}が宝箱を開けました",
+          "sarcophagus": "{{name}}が石棺の蓋をずらしました",
+          "bookshelf": "{{name}}が本棚を調べました",
+          "wardrobe": "{{name}}が衣装棚を開けました",
+          "barrel": "{{name}}が樽を壊しました",
+          "crate": "{{name}}が木箱を壊しました",
+          "storageJars": "{{name}}が壺を割りました"
+        },
+        "found": "{{opened}}。見つけた物：{{what}}",
+        "foundNothing": "{{opened}}。中には何もありませんでした",
+        "putOn": "{{name}}が{{what}}を装備しました",
+        "takeOff": "{{name}}が{{what}}を外しました"
       },
       "noWay": "そこへは歩いて行けません",
       "title": "ダンジョン探索",
@@ -9295,7 +9333,9 @@
         "recharge": "{{who}}の{{what}}がまた使えるようになった",
         "hide": "{{who}}が隠れた（隠密{{total}}）",
         "lose": "{{who}}の{{what}}が途切れた",
-        "again": "{{line}}、{{by}}で出目{{from}}を振り直し"
+        "again": "{{line}}、{{by}}で出目{{from}}を振り直し",
+        "scrollRead": "{{who}}は{{what}}を{{total}}で読み取った（難易度{{dc}}）",
+        "scrollLost": "{{who}}は{{what}}を{{total}}で読み取れず、巻物は崩れた（難易度{{dc}}）"
       },
       "over": {
         "miss": "外れ",
@@ -9305,7 +9345,9 @@
         "deathSave": "死亡セーヴ 成功{{saved}}・失敗{{failed}}",
         "hidden": "隠れた",
         "xp": "経験点+{{each}}",
-        "level": "レベル{{level}}！"
+        "level": "レベル{{level}}！",
+        "unread": "読み取れない",
+        "empty": "空っぽ"
       },
       "move": {
         "turn": "{{name}}の手番",
@@ -9362,7 +9404,8 @@
         "againDaring": "離れるときに攻撃を受けます。もう一度押すと実行します",
         "noSlot": "枠なし",
         "afterBlow": "攻撃の後",
-        "afterAction": "行動の後"
+        "afterAction": "行動の後",
+        "items": "道具"
       },
       "notItsTurn": "戦闘中は、そのコマの手番に動かせます",
       "tooFar": "この手番の残りでは、そこまで歩けません",
@@ -9434,7 +9477,40 @@
         "leave": "ダンジョンを出る",
         "waiting": "次を決めるのは、部屋のGMです",
         "asBegun": "始めたときと同じ顔ぶれ・同じレベルで、{{place}}から始めます。",
-        "again": "もう一度挑む"
+        "again": "もう一度挑む",
+        "gold": "手に入れた金貨"
+      },
+      "open": {
+        "treasureChest": "宝箱を開ける",
+        "sarcophagus": "石棺を開ける",
+        "bookshelf": "本棚を調べる",
+        "wardrobe": "衣装棚を開ける",
+        "barrel": "樽を壊す",
+        "crate": "木箱を壊す",
+        "storageJars": "壺を割る",
+        "tooFar": "近づくと開けられます",
+        "near": "調べられる物があります"
+      },
+      "pouch": {
+        "gold": "金貨{{count}}枚",
+        "title": "持ち物",
+        "empty": "宝箱・石棺・本棚などを開けると、見つけた物がここに入ります。",
+        "inFight": "戦闘中は、手番の「道具」から使います。装備は変えられません。",
+        "count": "×{{count}}",
+        "whoDrinks": "だれに使いますか",
+        "whoWears": "だれが装備しますか",
+        "hp": "HP {{hp}}/{{most}}",
+        "full": "HPは満タン",
+        "swaps": "{{what}}を外す",
+        "refused": {
+          "unsuited": "使えない",
+          "worn": "装備中",
+          "attuned": "同調は{{most}}つまで"
+        },
+        "worn": "装備中",
+        "takeOff": "{{what}}を外す",
+        "readers": "読める人：{{names}}",
+        "noReader": "読める人がいません"
       }
     }
   },

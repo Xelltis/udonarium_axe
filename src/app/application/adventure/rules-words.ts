@@ -1,6 +1,7 @@
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
+import { magicItemOf, potionOf } from '@axe/domain/rules5e/magic-items';
 import type {
   Ability,
   AttackAction,
@@ -44,9 +45,43 @@ export class RulesWords {
     return this.names?.monsters[id] ?? name;
   }
 
-  /** The name of something a creature does. */
+  /** The name of something a creature does, or of something magic it does it with. */
   action(name: string): string {
-    return this.names?.actions[name] ?? name;
+    return magicItemOf(name) ? this.item(name) : (this.names?.actions[name] ?? name);
+  }
+
+  /**
+   * The name of something magic by what it goes by, with its bonus and with what tells it from others of
+   * the name, as `Longsword +1`.
+   */
+  item(id: string): string {
+    const item = magicItemOf(id);
+    if (!item) return id;
+    const of = this.toldBy(id);
+    const name = this.names?.items[item.base] ?? item.name;
+    if (item.sort === 'scroll') return this.t(`${GROUP}.item.scroll`, { name, of });
+    if (item.base === 'weapon') return this.t(`${GROUP}.item.plus`, { name: of, plus: item.plus });
+    if (item.plus > 0) return this.t(`${GROUP}.item.plus`, { name, plus: item.plus });
+    return of === '' ? name : this.t(`${GROUP}.item.of`, { name, of });
+  }
+
+  /** What something magic does, in a line. */
+  itemDoes(id: string): string {
+    const item = magicItemOf(id);
+    if (!item) return '';
+    if (item.sort === 'potion') {
+      const drunk = potionOf(item);
+      if (drunk.kind === 'heal') return this.line(drunk);
+    }
+    return this.t(`${GROUP}.itemDoes.${item.base}`, { of: this.toldBy(id), plus: item.plus });
+  }
+
+  /** What tells something magic from others of the name: a kind of harm, a blow or a spell. */
+  private toldBy(id: string): string {
+    const { of = '', toldBy } = magicItemOf(id) ?? {};
+    if (toldBy === 'harm') return this.damage(of as DamageKind);
+    if (toldBy === 'spell') return this.spell(of);
+    return toldBy === 'blow' ? (this.names?.actions[of] ?? of) : '';
   }
 
   /** The name of what a creature always has about it. */
@@ -64,9 +99,13 @@ export class RulesWords {
     return this.names?.spells[id] ?? this.spellNamed(id)?.name ?? id;
   }
 
-  /** The name of whatever a fight tells something came of: a spell by its id, an action or a trait by its English name. */
+  /**
+   * The name of whatever a fight tells something came of: a spell or something magic by what it goes by, an
+   * action or a trait by its English name.
+   */
   doing(name: string): string {
     if (this.spellNamed(name)) return this.spell(name);
+    if (magicItemOf(name)) return this.item(name);
     return this.names?.actions[name] ?? this.trait(name);
   }
 

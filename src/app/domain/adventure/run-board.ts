@@ -2,6 +2,7 @@ import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { ownCreatureOf } from '@axe/domain/adventure/own-hero';
 import { type RulesField, rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { type BookKey, readRulesKey } from '@axe/domain/adventure/rules-key';
+import { readRunPouch, type RunPouch, wornBy, writeRunPouch } from '@axe/domain/adventure/run-pouch';
 import {
   type FighterKept,
   readFightersKept,
@@ -22,6 +23,7 @@ import {
 } from '@axe/domain/rules5e/battle';
 import { type BattleGround, FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import { FALLEN } from '@axe/domain/rules5e/harm';
+import { withGear } from '@axe/domain/rules5e/magic-items';
 import { asRulesEdition, CELLS_OF_SIZE, type Creature, type Spell } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -57,10 +59,11 @@ export function castOf(
 ): RunCast[] {
   const named = piecesByKey(pieces);
   const kept = readFightersKept(run.fighters);
+  const pouch = readRunPouch(run.pouch);
   const cast: RunCast[] = [];
   const take = (mark: string, side: BattleSide, band: RunBand | null): void => {
     const piece = named.get(mark);
-    const creature = piece && creatureOfPiece(piece, rules);
+    const creature = piece && creatureOfPiece(piece, rules, wornBy(pouch, mark));
     if (!piece || !creature || piece.location.name !== 'table') return;
     const at = cellOf(piece, grid);
     if (at < 0) return;
@@ -73,15 +76,22 @@ export function castOf(
 }
 
 /**
- * What a piece is by the rules as its sheet stands now, or undefined for one they say nothing of: one of
- * the books' with the numbers changed by hand, or a character of somebody's own.
+ * What a piece is by the rules as its sheet stands now and with what it wears, or undefined for one they say
+ * nothing of: one of the books' with the numbers changed by hand, or a character of somebody's own.
+ *
+ * The sheet of one of the books' is written with what it wears on it, so the numbers read off it count that
+ * already. Nobody writes over the sheet of somebody's own, so what they wear is added to what that says.
  */
-export function creatureOfPiece(piece: GameCharacter, rules: Pick<BoardRules, 'creatureOf'>): Creature | undefined {
+export function creatureOfPiece(
+  piece: GameCharacter,
+  rules: Pick<BoardRules, 'creatureOf'>,
+  worn: readonly string[] = []
+): Creature | undefined {
   const key = readRulesKey(piece.rulesKey);
   if (!key) return undefined;
-  if ('own' in key) return ownCreatureOf(piece);
+  if ('own' in key) return withGear(ownCreatureOf(piece), worn);
   const creature = rules.creatureOf(key);
-  return creature && asTheSheetHasIt(piece, creature);
+  return creature && asTheSheetHasIt(piece, withGear(creature, worn));
 }
 
 /** The cell of a grid a piece stands on by its top left corner, or -1 for one off the board. */
@@ -107,17 +117,25 @@ export function battleOf(
     fighters: fight ? fight.order.flatMap((mark) => byMark.get(mark) ?? []) : fighters,
     about: fight ? fighters.filter(({ id }) => !fight.order.includes(id)) : [],
     standing: fight ? fight.standing.map((one) => ({ ...one })) : [],
+    pouch: { ...readRunPouch(run.pouch).items },
     round,
     turn: fight?.who ?? '',
     spellOf: rules.spellOf,
   };
 }
 
-/** Writes down what is to be kept of everybody in a fight, and of the fight itself. */
+/** Writes down what is to be kept of everybody in a fight, of what they share, and of the fight itself. */
 export function keepBattle(run: DungeonRun, battle: Battle, fight: RunFight): void {
   const text = JSON.stringify({ ...fight, standing: battle.standing } satisfies RunFight);
   keepFighters(run, battle.fighters);
+  if (battle.pouch) keepPouch(run, { ...readRunPouch(run.pouch), items: battle.pouch });
   if (run.fight !== text) run.fight = text;
+}
+
+/** Writes down what the party carries. */
+export function keepPouch(run: DungeonRun, pouch: RunPouch): void {
+  const text = writeRunPouch(pouch);
+  if (run.pouch !== text) run.pouch = text;
 }
 
 /** Writes down what is to be kept of some of those an adventure is about. */

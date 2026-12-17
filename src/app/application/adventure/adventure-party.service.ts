@@ -3,13 +3,15 @@ import { type AdventureBoard, AdventureBoardService } from '@axe/application/adv
 import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
+import { AdventureLootService } from '@axe/application/adventure/adventure-loot.service';
+import { AdventurePouchService } from '@axe/application/adventure/adventure-pouch.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
-import { callPieceWord, type PartyOrderEvent } from '@axe/core/event/domain-events';
+import { callPieceWord, type PartyDoing, type PartyOrderEvent } from '@axe/core/event/domain-events';
 import { GameObject } from '@axe/core/sync/game-object';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
@@ -34,12 +36,14 @@ export class AdventurePartyService {
   private readonly descent = inject(AdventureDescentService);
   private readonly fights = inject(AdventureFightService);
   private readonly lookout = inject(AdventureLookoutService);
+  private readonly loot = inject(AdventureLootService);
+  private readonly pouch = inject(AdventurePouchService);
   private readonly presets = inject(EffectLibraryService);
   private readonly casts = inject(EffectCastService);
   private readonly chat = inject(ChatMessageService);
 
   /** Does what a seat asks for, unless that seat may not, or a fight is going on. */
-  obey(run: DungeonRun, { doing, who }: Omit<PartyOrderEvent, 'run'>, seat: PeerCursor): void {
+  obey(run: DungeonRun, { doing, who, what = '' }: Omit<PartyOrderEvent, 'run'>, seat: PeerCursor): void {
     const board = run.isLost || readRunFight(run.fight) ? null : this.boards.read(run);
     if (!board) return;
     if (doing === 'descend') {
@@ -55,7 +59,27 @@ export class AdventurePartyService {
       return;
     }
     const one = board.cast.find(({ mark, band }) => !band && mark === who);
-    if (one && this.adventure.mayPlay(one.piece, seat)) this.goQuietly(board, one, doing === 'sneak');
+    if (one && this.adventure.mayPlay(one.piece, seat)) this.have(board, one, doing, what);
+  }
+
+  /** Has one of the party do something. Nothing is opened while the foes are held, as something may wait in it. */
+  private have(board: AdventureBoard, one: RunCast, doing: PartyDoing, what: string): void {
+    switch (doing) {
+      case 'open':
+        if (!board.run.isPaused) this.loot.open(board, one, what);
+        break;
+      case 'drink':
+        this.pouch.drink(board, one, what);
+        break;
+      case 'putOn':
+        this.pouch.putOn(board, one, what);
+        break;
+      case 'takeOff':
+        this.pouch.takeOff(board, one, what);
+        break;
+      default:
+        this.goQuietly(board, one, doing === 'sneak');
+    }
   }
 
   /** Whether a seat may have the party come at a band: one they see, unnoticed by it, with one of them up who is the seat's to play. */

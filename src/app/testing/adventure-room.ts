@@ -15,6 +15,7 @@ import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { changeRunOptions, DEFAULT_RUN_OPTIONS, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
+import type { RunThing } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
@@ -45,11 +46,12 @@ export const A_WISH: RunWish = {
 
 /** The rules of an edition as the app has them once it has read them. */
 export function shelfOf(edition: RulesEdition): RulesShelf {
-  const { monsters, monster, spellOf } = rulesShelf(edition);
+  const { monsters, monster, spells, spellOf } = rulesShelf(edition);
   return {
     edition,
     monsters,
     creatureOf: (key) => ('monster' in key ? monster(key.monster) : adventurerOf(key.role, key.level, key.edition)),
+    spells,
     spellOf,
   };
 }
@@ -98,8 +100,8 @@ export interface LittleFloor {
 }
 
 /**
- * Lays out a floor from rows of text: `#` is a wall, `+` a shut door, a small letter one of the party,
- * and a capital one a foe, each foe a band of its own, awake. The party are fighters of the first level
+ * Lays out a floor from rows of text: `#` is a wall, `+` a shut door, `$` a chest and `%` a barrel, both with
+ * something in them, a small letter one of the party, and a capital one a foe, each foe a band of its own, awake. The party are fighters of the first level
  * and the foes of the kind given.
  */
 export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): LittleFloor {
@@ -109,6 +111,7 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
   table.gridSize = 50;
   table.initialize();
   const doors: Terrain[] = [];
+  const things: RunThing[] = [];
   const pieces = new Map<string, GameCharacter>();
   rows.forEach((row, down) =>
     [...row].forEach((letter, across) => {
@@ -121,6 +124,12 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
           block.setDoor(DoorStyle.SWING, false);
           doors.push(block);
         }
+      } else if (letter === '$' || letter === '%') {
+        const block = Terrain.create('物', 1, 1, 1, '', '');
+        block.location = at;
+        table.appendChild(block);
+        const kind = letter === '$' ? 'treasureChest' : 'barrel';
+        things.push({ id: `t${things.length}`, kind, x: across, y: down, w: 1, h: 1, done: false });
       } else if (/[a-z]/i.test(letter)) {
         const isFoe = letter === letter.toUpperCase();
         const key: RulesKey = isFoe
@@ -146,6 +155,7 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
       .filter(({ letter }) => letter === letter.toUpperCase())
       .map(({ letter, mark }) => ({ id: letter, room: 0, mood: 'guard', pieces: [mark] }))
   );
+  run.things = things.length > 0 ? JSON.stringify(things) : '';
   run.initialize();
   TableSelecter.instance.viewTableIdentifier = table.identifier;
   return {

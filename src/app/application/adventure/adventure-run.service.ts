@@ -161,10 +161,11 @@ export class AdventureRunService {
     return readFightersKept(run.fighters)[piece.sceneKey]?.hidden !== undefined;
   }
 
-  /** Asks the seat that runs the adventure to have the party, or the one of them named, do something. */
-  ask(doing: PartyDoing, who?: string): void {
+  /** Asks the seat that runs the adventure to have the party, or the one of them named, do something, with something named too. */
+  ask(doing: PartyDoing, who?: string, what?: string): void {
     const run = this.run();
-    if (run) callPartyOrder({ run: run.identifier, doing, ...(who ? { who } : {}) }, seatToAsk(run));
+    if (!run) return;
+    callPartyOrder({ run: run.identifier, doing, ...(who ? { who } : {}), ...(what ? { what } : {}) }, seatToAsk(run));
   }
 
   /** Changes some of what was chosen for an adventure while it goes on. */

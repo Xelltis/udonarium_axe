@@ -1,11 +1,23 @@
 import { listOf, parsed, recordOf, whole } from '@axe/domain/adventure/run-text';
 import { type BattleGround, hasLine } from '@axe/domain/rules5e/battle-ground';
-import type { DungeonLayout } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import type { DungeonLayout, FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
 import type { Terrain } from '@axe/domain/tabletop/terrain';
 
+/** The furniture of a floor that may be opened, broken open or gone through for what is in it. */
+export const OPENED_KINDS = [
+  'treasureChest',
+  'sarcophagus',
+  'bookshelf',
+  'wardrobe',
+  'barrel',
+  'crate',
+  'storageJars',
+] as const satisfies readonly FurnishingId[];
+export type OpenedKind = (typeof OPENED_KINDS)[number];
+
 /** What there is on a floor for the party to do something with. */
-export const RUN_THING_KINDS = ['stairs'] as const;
+export const RUN_THING_KINDS = ['stairs', ...OPENED_KINDS] as const;
 export type RunThingKind = (typeof RUN_THING_KINDS)[number];
 
 /**
@@ -28,10 +40,24 @@ export interface RunThing {
 /** How near the stairs, in cells, somebody has to be to go down them with the rest. */
 const BY_THE_STAIRS = 3;
 
-/** The things of a floor just laid out. */
-export function thingsOfLayout({ entrance, exit }: Pick<DungeonLayout, 'entrance' | 'exit'>): RunThing[] {
+/** Whether something of a floor may be opened. */
+export function isOpenable(thing: RunThing): thing is RunThing & { readonly kind: OpenedKind } {
+  return (OPENED_KINDS as readonly string[]).includes(thing.kind);
+}
+
+/** The things of a floor just laid out. A piece with another stacked on it is left out, as it holds that up. */
+export function thingsOfLayout({
+  entrance,
+  exit,
+  furnishings = [],
+}: Pick<DungeonLayout, 'entrance' | 'exit' | 'furnishings'>): RunThing[] {
   const hasStairs = exit.x !== entrance.x || exit.y !== entrance.y;
-  return hasStairs ? [{ id: 'stairs', kind: 'stairs', x: exit.x, y: exit.y, w: 1, h: 1, done: false }] : [];
+  const stairs: RunThing = { id: 'stairs', kind: 'stairs', x: exit.x, y: exit.y, w: 1, h: 1, done: false };
+  const opened = furnishings.flatMap(({ piece, stack, x, y, w, h }, at): RunThing[] => {
+    const kind = OPENED_KINDS.find((one) => one === piece);
+    return kind && !stack?.length ? [{ id: `f${at}`, kind, x, y, w, h, done: false }] : [];
+  });
+  return [...(hasStairs ? [stairs] : []), ...opened];
 }
 
 /** The block a thing stands as, the one nearest the floor about its middle, or null where it is gone. */
@@ -71,7 +97,12 @@ export function isBy(
   const gap = (from: number, span: number, at: number, length: number): number =>
     Math.max(0, at - (from + span - 1), from - (at + length - 1));
   if (Math.max(gap(col, who.span, thing.x, thing.w), gap(row, who.span, thing.y, thing.h)) > within) return false;
-  return hasLine(ground, who, { at: thing.y * ground.grid.cols + thing.x, span: 1 });
+  return cellsOf(ground, thing).some((at) => hasLine(ground, who, { at, span: 1 }));
+}
+
+/** The cells a thing stands on. */
+function cellsOf({ grid: { cols } }: BattleGround, { x, y, w, h }: RunThing): number[] {
+  return Array.from({ length: w * h }, (_, at) => (y + Math.floor(at / w)) * cols + x + (at % w));
 }
 
 /** The stairs down of a floor, or null where it has none. */

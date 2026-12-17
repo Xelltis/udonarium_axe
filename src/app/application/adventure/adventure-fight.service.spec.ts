@@ -178,7 +178,7 @@ describe('AdventureFightService', () => {
     fights.finish(floor.run, 'foes');
     expect([floor.run.end, said.at(-1)]).toEqual([
       'lost',
-      '大聖堂 地下1階で全滅しました\n時間 1分・倒した敵 0体（ボス 0）・シード 0',
+      '大聖堂 地下1階で全滅しました\n時間 1分・倒した敵 0体（ボス 0）・金貨 0枚・シード 0',
     ]);
   });
 

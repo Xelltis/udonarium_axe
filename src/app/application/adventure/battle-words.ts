@@ -2,6 +2,7 @@ import type { RulesWords } from '@axe/application/adventure/rules-words';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { PieceWordTone } from '@axe/core/event/domain-events';
 import type { Beat } from '@axe/domain/rules5e/battle';
+import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 
 const GROUP = 'feature.dungeonRun.over';
 
@@ -24,6 +25,9 @@ export function wordOver(beat: Beat, words: RulesWords): WordOver | null {
       if (beat.hit && !beat.crit) return null;
       return { who: beat.target, word: say(beat.hit ? 'crit' : 'miss'), tone: beat.hit ? 'strong' : 'plain' };
     case 'save':
+      if (magicItemOf(beat.name)?.sort === 'scroll') {
+        return beat.made ? null : { who: beat.who, word: say('unread'), tone: 'bad' };
+      }
       return beat.made ? { who: beat.who, word: say('saved'), tone: 'good' } : null;
     case 'hurt':
       return beat.amount < 1 ? { who: beat.who, word: say('unhurt'), tone: 'plain' } : null;

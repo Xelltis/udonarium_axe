@@ -85,11 +85,27 @@ export class AdventureStageService {
       await this.play(board, scene, isOpen ? tempo : null);
       if (tempo && isOpen && scene.then.length > 0 && scene !== open.at(-1)) await wait(tempo.rest);
     }
-    this.write(() => {
-      for (const { piece, fighter } of board.cast) dressFighter(piece, fighter, friendsOf(board, fighter), board.words);
-    });
+    this.dress(board);
     this.tell(board, open);
     if (tempo && open.length > 0) await wait(tempo.rest);
+  }
+
+  /**
+   * Shows what somebody did with no fight on, whose fighters the rules have already changed: what it looks
+   * like and all that came of it at once, as nobody waits for their turn.
+   */
+  showAtOnce(board: AdventureBoard, beats: readonly Beat[]): void {
+    const scenes = scenesOf(beats);
+    for (const { head, then } of scenes) {
+      const look = head.is === 'use' && lookOfUse(head, then, true);
+      const preset = look && this.presets.get(look.preset);
+      const pieces = head.is === 'use' ? head.targets.flatMap((id) => castNamed(board, id)?.piece ?? []) : [];
+      if (preset && pieces.length > 0) this.casts.fire(preset, pieces, null);
+      const show = this.showing(board, true, false);
+      this.write(() => [head, ...then].forEach(show));
+    }
+    this.dress(board);
+    this.tell(board, scenes);
   }
 
   /** Has somebody who is dead go down and off the table, unless that is being shown. */
@@ -229,6 +245,13 @@ export class AdventureStageService {
     }
     const targets = head.is === 'attack' ? [head.target] : head.is === 'use' ? head.targets : [];
     return [head.who, ...targets, ...then.map(({ who }) => who)].some((id) => this.boards.isKnown(board, id));
+  }
+
+  /** Writes how everybody of a board stands now on their sheets. */
+  private dress(board: AdventureBoard): void {
+    this.write(() => {
+      for (const { piece, fighter } of board.cast) dressFighter(piece, fighter, friendsOf(board, fighter), board.words);
+    });
   }
 
   private tell(board: AdventureBoard, scenes: readonly BattleScene[]): void {

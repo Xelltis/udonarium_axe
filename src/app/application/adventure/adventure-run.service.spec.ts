@@ -103,15 +103,17 @@ describe('AdventureRunService', () => {
     run.claim = writeRunClaim({ seat: seatIdOf(PeerCursor.myCursor), count: 1 });
     adventure.ask('shortRest');
     adventure.ask('sneak', 'hero');
+    adventure.ask('drink', 'hero', 'potion-of-healing');
     expect(asked).toEqual([
       { run: run.identifier, doing: 'shortRest' },
       { run: run.identifier, doing: 'sneak', who: 'hero' },
+      { run: run.identifier, doing: 'drink', who: 'hero', what: 'potion-of-healing' },
     ]);
     run.claim = writeRunClaim({ seat: 'peer-b', count: 2 });
     send.mockClear();
     adventure.ask('longRest');
     unsub();
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(3);
     expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'PARTY_ORDER' }), 'peer-b']]);
   });
 

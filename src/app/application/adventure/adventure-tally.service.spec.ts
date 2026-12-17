@@ -91,10 +91,13 @@ describe('AdventureTallyService', () => {
   it('ends an adventure once, and leaves what came of it as it was', () => {
     const { run } = floor;
     run.tally = JSON.stringify({ foes: 4, bosses: 1, floors: 1, ms: 65 * BEAT_MS });
+    run.pouch = JSON.stringify({ gold: 351, items: {}, worn: {} });
     fell('H');
     tallies.close(run, 'lost');
     expect([run.end, run.isLost]).toEqual(['lost', true]);
-    expect(said).toEqual(['大聖堂 地下1階で全滅しました\n時間 1時間5分・倒した敵 5体（ボス 1）・シード 77']);
+    expect(said).toEqual([
+      '大聖堂 地下1階で全滅しました\n時間 1時間5分・倒した敵 5体（ボス 1）・金貨 351枚・シード 77',
+    ]);
 
     fell('G');
     vi.advanceTimersByTime(BEAT_MS);
@@ -108,7 +111,7 @@ describe('AdventureTallyService', () => {
     tallies.tell(floor.run, 'left');
     expect([floor.run.end, said]).toEqual([
       null,
-      ['大聖堂 地下1階で、ダンジョン探索を終えました\n時間 1分・倒した敵 0体（ボス 0）・シード 77'],
+      ['大聖堂 地下1階で、ダンジョン探索を終えました\n時間 1分・倒した敵 0体（ボス 0）・金貨 0枚・シード 77'],
     ]);
   });
 });

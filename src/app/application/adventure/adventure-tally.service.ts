@@ -5,6 +5,7 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readRunBands, type RunEnd } from '@axe/domain/adventure/run-records';
 import {
   BEAT_MS,
@@ -74,6 +75,7 @@ export class AdventureTallyService {
   tell(run: DungeonRun, how: RunEnd | 'left'): void {
     const { foes, bosses, ms } = this.now(run);
     const zone = encodeI18nMessage(`feature.dungeonRun.zone.${adventureZoneOf(run.zone).id}`);
+    const { gold } = readRunPouch(run.pouch);
     const { hours, minutes } = hoursAndMinutes(ms);
     const time = encodeI18nMessage(`feature.dungeonRun.result.${hours > 0 ? 'hours' : 'minutes'}`, { hours, minutes });
     this.chat.sendSystemNotice(
@@ -81,7 +83,7 @@ export class AdventureTallyService {
       encodeI18nList(
         [
           encodeI18nMessage(`feature.dungeonRun.said.over.${how}`, { zone, floor: run.floor }),
-          encodeI18nMessage('feature.dungeonRun.said.result', { time, foes, bosses, seed: run.seed }),
+          encodeI18nMessage('feature.dungeonRun.said.result', { time, foes, bosses, gold, seed: run.seed }),
         ],
         '\n'
       )

@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
+import { AdventureLootService, type Unopened } from '@axe/application/adventure/adventure-loot.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -9,11 +10,13 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { TableToolInHandService } from '@axe/application/tabletop/table-tool-in-hand.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
+import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 /** How long after something changes the board is looked over for who is in sight, with all that changes meanwhile. */
@@ -35,14 +38,38 @@ export interface FirstStrike {
   readonly does: string;
 }
 
+/** Something that may be opened, and who of those this seat plays is near enough to, or null where nobody is. */
+export interface ThingAtHand extends Unopened {
+  readonly by: string | null;
+  /** How far they stand from the middle of it, in cells. */
+  readonly far: number;
+}
+
 function isSameStrike(a: FirstStrike | null, b: FirstStrike | null): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
+function isSameThings(a: readonly ThingAtHand[], b: readonly ThingAtHand[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      ({ thing, block, by, far }, at) =>
+        thing.id === b[at].thing.id && block === b[at].block && by === b[at].by && far === b[at].far
+    )
+  );
+}
+
+/** How far somebody stands from the middle of something, for the nearest of several to be told. */
+function farFrom({ grid }: AdventureBoard, { thing: { x, y, w, h } }: Unopened, { fighter }: RunCast): number {
+  const { col, row } = cellColRow(grid, fighter.at);
+  const half = (fighter.span - 1) / 2;
+  return Math.hypot(col + half - (x + (w - 1) / 2), row + half - (y + (h - 1) / 2));
+}
+
 /**
  * What there is for the party to do where they stand while no fight is on, besides going about: foes to
- * strike who have not noticed them, and stairs to go down. The seat that runs the adventure is asked for it,
- * and goes by the same rules as this does.
+ * strike who have not noticed them, things to open, and stairs to go down. The seat that runs the adventure
+ * is asked for it, and goes by the same rules as this does.
  */
 @Injectable()
 export class AtHandService {
@@ -50,6 +77,7 @@ export class AtHandService {
   private readonly boards = inject(AdventureBoardService);
   private readonly descent = inject(AdventureDescentService);
   private readonly lookout = inject(AdventureLookoutService);
+  private readonly loot = inject(AdventureLootService);
   private readonly names = inject(PieceNameService);
   private readonly tools = inject(TableToolInHandService);
   private readonly vision = inject(VisionService);
@@ -96,6 +124,35 @@ export class AtHandService {
     { equal: isSameStrike }
   );
 
+  /**
+   * What of the floor nobody has opened yet, each with who would open it: the nearest of those this seat plays
+   * who reach it. Nothing where this seat plays none of the party who is up.
+   */
+  readonly things = computed<readonly ThingAtHand[]>(
+    () => {
+      const board = this.open();
+      const mine = board?.cast.filter(
+        ({ band, fighter, piece }) => !band && isUp(fighter) && this.adventure.mayPlay(piece)
+      );
+      if (!board || !mine || mine.length < 1) return [];
+      return this.loot.unopened(board).map((one) => {
+        const [nearest] = mine
+          .filter(({ fighter }) => this.loot.reaches(board, one, fighter))
+          .map((who) => ({ by: who.mark, far: farFrom(board, one, who) }))
+          .sort((a, b) => a.far - b.far);
+        return { ...one, ...(nearest ?? { by: null, far: Infinity }) };
+      });
+    },
+    { equal: isSameThings }
+  );
+
+  /** What somebody this seat plays could open from where they stand now, the nearest to whoever would first. */
+  readonly inReach = computed(() =>
+    this.things()
+      .filter(({ by }) => by !== null)
+      .sort((a, b) => a.far - b.far)
+  );
+
   constructor() {
     const destroyRef = inject(DestroyRef);
     inject(ObjectChangeService).objectChanged$.subscribe(({ aliasName }) => {
@@ -111,6 +168,13 @@ export class AtHandService {
   /** Asks for the party to come at a band that has not noticed them. */
   at({ id }: UnawareBand): void {
     this.adventure.ask('strikeFirst', id);
+  }
+
+  /** Asks for something to be opened by whoever is near enough, and answers whether anybody is. */
+  openThing({ thing, by }: ThingAtHand): boolean {
+    if (by === null) return false;
+    this.adventure.ask('open', by, thing.id);
+    return true;
   }
 
   /** Asks for the party to go down the stairs. */

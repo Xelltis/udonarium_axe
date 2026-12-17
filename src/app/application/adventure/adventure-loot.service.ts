@@ -1,0 +1,108 @@
+import { inject, Injectable } from '@angular/core';
+import type { AdventureBoard } from '@axe/application/adventure/adventure-board.service';
+import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { callPieceWord } from '@axe/core/event/domain-events';
+import { GameObject } from '@axe/core/sync/game-object';
+import { keepPouch, type RunCast } from '@axe/domain/adventure/run-board';
+import { lootOf } from '@axe/domain/adventure/run-loot';
+import { intoPouch, readRunPouch } from '@axe/domain/adventure/run-pouch';
+import { readRunOptions } from '@axe/domain/adventure/run-records';
+import {
+  blockOf,
+  isBy,
+  isOpenable,
+  type OpenedKind,
+  readRunThings,
+  type RunThing,
+} from '@axe/domain/adventure/run-things';
+import { saidNameOf } from '@axe/domain/character/hidden-name';
+import { type Fighter, isUp } from '@axe/domain/rules5e/battle';
+import type { Terrain } from '@axe/domain/tabletop/terrain';
+
+/** How near something, in cells, one has to be to open it. */
+const IN_REACH = 1;
+
+/** Something of a floor that is there to be opened still, and the block it stands as. */
+export interface Unopened {
+  readonly thing: RunThing & { readonly kind: OpenedKind };
+  readonly block: Terrain;
+}
+
+/**
+ * The chests, the coffins and whatever else of a floor has something in it. Only the seat that runs the
+ * adventure opens any of it, on the word of whoever plays the one who does, and what there is in it is
+ * worked out only then.
+ */
+@Injectable({ providedIn: 'root' })
+export class AdventureLootService {
+  private readonly chat = inject(ChatMessageService);
+
+  /** What of a floor nobody has opened yet, of which one that is gone from the table is none. */
+  unopened({ run, table, grid }: AdventureBoard): Unopened[] {
+    return readRunThings(run.things).flatMap((thing) => {
+      if (thing.done || !isOpenable(thing)) return [];
+      const block = blockOf(table.terrains, thing, grid.sizePx);
+      return block ? [{ thing, block }] : [];
+    });
+  }
+
+  /** Whether one of the party can open something from where they stand. */
+  reaches({ battle }: AdventureBoard, { thing }: Unopened, who: Fighter): boolean {
+    return isUp(who) && isBy(battle.ground, thing, who, IN_REACH);
+  }
+
+  /**
+   * Has one of the party open something, puts what there is in it in the pouch, and tells the room: over the
+   * one who did of what is magic, or of the gold where nothing is, as little has room there, and of all of it
+   * in the chat.
+   */
+  open(board: AdventureBoard, { piece, fighter }: RunCast, id: string): void {
+    const { run, cast, shelf, words } = board;
+    const found = this.unopened(board).find(({ thing }) => thing.id === id);
+    if (!found || !this.reaches(board, found, fighter)) return;
+    const { thing } = found;
+    const pouch = readRunPouch(run.pouch);
+    const loot = lootOf({
+      thing,
+      floor: run.floor,
+      seed: Number(run.seed) || 0,
+      treasure: readRunOptions(run.options).treasure,
+      edition: shelf.edition,
+      party: cast.flatMap(({ band, fighter: one }) => (band ? [] : [one.creature])),
+      spells: shelf.spells,
+      had: [...Object.keys(pouch.items), ...Object.values(pouch.worn).flat()],
+    });
+    GameObject.unwatched(() =>
+      GameObject.batch(() => {
+        run.things = JSON.stringify(
+          readRunThings(run.things).map((one) => (one.id === id ? { ...one, done: true } : one))
+        );
+        keepPouch(run, intoPouch(pouch, loot));
+      })
+    );
+
+    const said = words.said();
+    const items = loot.items.map((what) => said.item(what));
+    const gold = loot.gold > 0 ? [encodeI18nMessage('feature.dungeonRun.pouch.gold', { count: loot.gold })] : [];
+    const over = items.length > 0 ? items : gold;
+    callPieceWord({
+      identifier: piece.identifier,
+      word: over.length > 0 ? inALine(over) : encodeI18nMessage('feature.dungeonRun.over.empty'),
+      tone: over.length > 0 ? 'good' : 'plain',
+    });
+    const told = {
+      opened: say(`opened.${thing.kind}`, { name: saidNameOf(piece) }),
+      what: inALine([...gold, ...items]),
+    };
+    this.chat.sendSystemNotice('adventure', say(over.length > 0 ? 'found' : 'foundNothing', told));
+  }
+}
+
+function inALine(parts: readonly string[]): string {
+  return encodeI18nList(parts, encodeI18nMessage('feature.dungeonRun.rules.comma'));
+}
+
+function say(key: string, params: Record<string, unknown>): string {
+  return encodeI18nMessage(`feature.dungeonRun.said.${key}`, params);
+}

@@ -9,11 +9,13 @@ import { callPieceWord } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { readRulesKey } from '@axe/domain/adventure/rules-key';
 import { creatureOfPiece } from '@axe/domain/adventure/run-board';
+import { readRunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
 import { readMarks, readRunBands } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { levelOf, nextLevelXp } from '@axe/domain/rules5e/adventurers';
 import { xpEach } from '@axe/domain/rules5e/encounter';
+import { withGear } from '@axe/domain/rules5e/magic-items';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 
 /** The effect one of the party grows in. */
@@ -72,8 +74,9 @@ export class AdventureGrowthService {
     return lines;
   }
 
-  /** Writes the sheets of those of the party below a level for that level, and answers who they were. */
-  private grow({ shelf, words }: AdventureBoard, party: readonly GameCharacter[], level: number): Grown[] {
+  /** Writes the sheets of those of the party below a level for that level, with what they wear, and answers who they were. */
+  private grow({ run, shelf, words }: AdventureBoard, party: readonly GameCharacter[], level: number): Grown[] {
+    const pouch = readRunPouch(run.pouch);
     return party.flatMap((piece) => {
       const key = readRulesKey(piece.rulesKey);
       if (!key || !('role' in key) || key.level >= level) return [];
@@ -81,7 +84,9 @@ export class AdventureGrowthService {
       const from = shelf.creatureOf(key);
       const to = shelf.creatureOf(reached);
       if (!from || !to) return [];
-      const { before, after } = growSheet(piece, from, to, { key: reached, t: this.t, words });
+      const worn = wornBy(pouch, piece.sceneKey);
+      const told = { key: reached, t: this.t, words };
+      const { before, after } = growSheet(piece, withGear(from, worn), withGear(to, worn), told);
       return [{ piece, before, after }];
     });
   }

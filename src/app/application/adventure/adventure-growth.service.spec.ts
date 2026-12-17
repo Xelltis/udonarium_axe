@@ -97,6 +97,18 @@ describe('AdventureGrowthService', () => {
     ]);
   });
 
+  it('goes by what they wear as they grow, for the sheet to go on having it', async () => {
+    const floor = littleFloor(['a.G'], 'ogre');
+    const grown = floor.piece('a');
+    const sword = () => grown.chatPalette!.getPalette().filter((line) => /^1d20\+\d+ 長剣$/.test(line));
+    const palette = grown.chatPalette!;
+    palette.setPalette(palette.getPalette().join('\n').replace('1d20+5 長剣', '1d20+6 長剣'));
+    expect(sword()).toEqual(['1d20+6 長剣']);
+    floor.run.pouch = JSON.stringify({ gold: 0, items: {}, worn: { [grown.sceneKey]: ['weapon-1/Longsword'] } });
+    expect(await rewarded(floor, ['G'])).toContain('a：最大HP 12→20');
+    expect(sword()).toEqual(['1d20+6 長剣']);
+  });
+
   it('says nothing more of a next level to a party that grows no further', async () => {
     const floor = littleFloor(['a.G'], 'ogre');
     floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'fighter', level: 5 });

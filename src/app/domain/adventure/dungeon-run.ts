@@ -62,6 +62,8 @@ export class DungeonRun extends GameObject {
   @SyncVar() fight = '';
   /** What of the floor there is to do something with, as `readRunThings` reads it. */
   @SyncVar() things = '';
+  /** What the party carries between them, and what each of them wears, as `readRunPouch` reads it. */
+  @SyncVar() pouch = '';
   /** What the party has done on the floors it has left behind, and how long it has played, as `readRunTally` reads it. */
   @SyncVar() tally = '';
   /** When the time played was written down last, in ms since the epoch. */

@@ -2,6 +2,7 @@ import type { RulesWords } from '@axe/application/adventure/rules-words';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { BattleScene } from '@axe/domain/adventure/beat-look';
 import type { Beat, RolledAgain } from '@axe/domain/rules5e/battle';
+import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 
 const GROUP = 'feature.dungeonRun.tale';
 /** What parts the things told in one line. */
@@ -56,7 +57,8 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
       });
     case 'use': {
       const others = beat.targets.filter((target) => target !== beat.who).map(nameOf);
-      const said = { who: nameOf(beat.who), what: words.doing(beat.spell ?? beat.name) };
+      const what = words.doing(magicItemOf(beat.name) ? beat.name : (beat.spell ?? beat.name));
+      const said = { who: nameOf(beat.who), what };
       return others.length > 0 ? say('useAt', { ...said, targets: encodeI18nList(others, COMMA) }) : say('use', said);
     }
     case 'hurt':
@@ -66,6 +68,11 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
     case 'shielded':
       return say('shielded', { who: nameOf(beat.who), amount: beat.tempHp });
     case 'save':
+      if (magicItemOf(beat.name)?.sort === 'scroll') {
+        const { total } = beat.roll;
+        const said = { who: nameOf(beat.who), what: words.doing(beat.name), total, dc: beat.dc };
+        return say(beat.made ? 'scrollRead' : 'scrollLost', said);
+      }
       return say(beat.chosen ? 'saveChosen' : beat.made ? 'saveMade' : 'saveFailed', {
         who: nameOf(beat.who),
         ability: words.ability(beat.ability),

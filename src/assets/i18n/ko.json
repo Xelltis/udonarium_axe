@@ -9502,7 +9502,32 @@
         },
         "castsAtWill": "언제든지: {{spells}}",
         "castsPerDay": "1일 {{times}}회: {{spells}}",
-        "castsOfSlot": "{{level}}레벨({{slots}}칸): {{spells}}"
+        "castsOfSlot": "{{level}}레벨({{slots}}칸): {{spells}}",
+        "item": {
+          "plus": "{{name}} +{{plus}}",
+          "of": "{{name}} ({{of}})",
+          "scroll": "{{of}} 두루마리"
+        },
+        "itemDoes": {
+          "potion-of-heroism": "임시 HP 10과 명중·내성에 +1d4. 다음 전투가 끝날 때까지",
+          "potion-of-invisibility": "공격하거나 주문을 쓸 때까지 모습이 보이지 않음",
+          "potion-of-invulnerability": "10라운드 동안 모든 피해를 절반으로",
+          "potion-of-resistance": "다음 전투가 끝날 때까지 {{of}} 피해를 절반으로",
+          "potion-of-speed": "10라운드 동안 AC+2, 이동 2배, 턴마다 공격 1회 추가",
+          "spell-scroll": "차례에 읽으면 주문이 됨. 그 주문을 쓰는 직업만 읽을 수 있고 한 번이면 사라짐",
+          "weapon": "{{of}}의 명중과 피해에 +{{plus}}",
+          "flame-tongue": "{{of}}이(가) 맞으면 화염 피해 2d6 추가",
+          "armour": "AC+{{plus}}",
+          "shield": "AC+{{plus}}",
+          "bracers-of-defense": "AC+2. 갑옷과 방패를 쓰지 않는 사람만",
+          "cloak-of-protection": "AC와 내성에 +1",
+          "ring-of-protection": "AC와 내성에 +1",
+          "ring-of-resistance": "{{of}} 피해를 절반으로",
+          "stone-of-good-luck": "판정과 내성에 +1",
+          "periapt-of-proof-against-poison": "독 피해도 중독도 막음",
+          "boots-of-elvenkind": "은신 판정이 유리해짐",
+          "wand-of-the-war-mage": "주문 명중에 +{{plus}}"
+        }
       },
       "sheet": {
         "initiative": "이니셔티브",
@@ -9576,7 +9601,20 @@
           "lost": "{{zone}} 지하 {{floor}}층에서 전멸했습니다",
           "left": "{{zone}} 지하 {{floor}}층에서 던전 탐험을 마쳤습니다"
         },
-        "result": "시간 {{time}} · 쓰러뜨린 적 {{foes}}마리(보스 {{bosses}}) · 시드 {{seed}}"
+        "result": "시간 {{time}} · 쓰러뜨린 적 {{foes}}마리(보스 {{bosses}}) · 금화 {{gold}}닢 · 시드 {{seed}}",
+        "opened": {
+          "treasureChest": "{{name}}이(가) 보물 상자를 열었습니다",
+          "sarcophagus": "{{name}}이(가) 석관 뚜껑을 밀어냈습니다",
+          "bookshelf": "{{name}}이(가) 책장을 조사했습니다",
+          "wardrobe": "{{name}}이(가) 옷장을 열었습니다",
+          "barrel": "{{name}}이(가) 통을 부쉈습니다",
+          "crate": "{{name}}이(가) 나무 상자를 부쉈습니다",
+          "storageJars": "{{name}}이(가) 항아리를 깼습니다"
+        },
+        "found": "{{opened}}. 찾은 것: {{what}}",
+        "foundNothing": "{{opened}}. 안에는 아무것도 없었습니다",
+        "putOn": "{{name}}이(가) {{what}}을(를) 장비했습니다",
+        "takeOff": "{{name}}이(가) {{what}}을(를) 해제했습니다"
       },
       "noWay": "그곳으로는 걸어서 갈 수 없습니다",
       "title": "던전 탐험",
@@ -9720,7 +9758,9 @@
         "recharge": "{{who}}의 {{what}} 다시 사용 가능",
         "hide": "{{who}} 숨음(은신 {{total}})",
         "lose": "{{who}}의 {{what}} 끊어짐",
-        "again": "{{line}}, {{by}}(으)로 주사위 {{from}} 다시 굴림"
+        "again": "{{line}}, {{by}}(으)로 주사위 {{from}} 다시 굴림",
+        "scrollRead": "{{who}}은(는) {{what}}을(를) {{total}}로 읽어냄(난이도 {{dc}})",
+        "scrollLost": "{{who}}은(는) {{what}}을(를) {{total}}로 읽지 못했고, 두루마리는 바스러짐(난이도 {{dc}})"
       },
       "over": {
         "miss": "빗나감",
@@ -9730,7 +9770,9 @@
         "deathSave": "죽음 내성 성공 {{saved}}·실패 {{failed}}",
         "hidden": "숨었다",
         "xp": "경험치 +{{each}}",
-        "level": "레벨 {{level}}!"
+        "level": "레벨 {{level}}!",
+        "unread": "읽을 수 없음",
+        "empty": "비어 있음"
       },
       "move": {
         "turn": "{{name}}의 차례",
@@ -9787,7 +9829,8 @@
         "againDaring": "벗어날 때 공격을 받습니다. 한 번 더 누르면 실행합니다",
         "noSlot": "슬롯 없이",
         "afterBlow": "공격 후",
-        "afterAction": "행동 후"
+        "afterAction": "행동 후",
+        "items": "도구"
       },
       "notItsTurn": "전투 중에는 그 말의 차례에 움직일 수 있습니다",
       "tooFar": "이번 차례에 남은 이동으로는 거기까지 걸어갈 수 없습니다",
@@ -9859,7 +9902,40 @@
         "leave": "던전에서 나가기",
         "waiting": "다음은 방의 GM이 정합니다",
         "asBegun": "처음과 같은 인원·같은 레벨로 {{place}}부터 시작합니다.",
-        "again": "다시 도전"
+        "again": "다시 도전",
+        "gold": "얻은 금화"
+      },
+      "open": {
+        "treasureChest": "보물 상자 열기",
+        "sarcophagus": "석관 열기",
+        "bookshelf": "책장 조사하기",
+        "wardrobe": "옷장 열기",
+        "barrel": "통 부수기",
+        "crate": "나무 상자 부수기",
+        "storageJars": "항아리 깨기",
+        "tooFar": "가까이 가면 열 수 있습니다",
+        "near": "살펴볼 수 있는 것이 있습니다"
+      },
+      "pouch": {
+        "gold": "금화 {{count}}닢",
+        "title": "소지품",
+        "empty": "보물 상자·석관·책장 등을 열면 찾은 것이 여기에 들어갑니다.",
+        "inFight": "전투 중에는 차례의 ‘도구’에서 씁니다. 장비는 바꿀 수 없습니다.",
+        "count": "×{{count}}",
+        "whoDrinks": "누구에게 쓰시겠습니까?",
+        "whoWears": "누가 장비하시겠습니까?",
+        "hp": "HP {{hp}}/{{most}}",
+        "full": "HP가 가득함",
+        "swaps": "{{what}} 해제",
+        "refused": {
+          "unsuited": "쓸 수 없음",
+          "worn": "장비 중",
+          "attuned": "조율은 {{most}}개까지"
+        },
+        "worn": "장비 중",
+        "takeOff": "{{what}} 해제",
+        "readers": "읽을 수 있는 사람: {{names}}",
+        "noReader": "읽을 수 있는 사람이 없습니다"
       }
     }
   },
