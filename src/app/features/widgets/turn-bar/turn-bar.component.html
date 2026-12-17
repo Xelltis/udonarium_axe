@@ -52,7 +52,8 @@
       role="group"
       data-testid="turn-bar-line"
       [attr.aria-label]="'feature.turnBar.label' | transloco"
-      [style.mask-image]="fade()"
+      [appFadedEnds]="entries()"
+      [fadesEnds]="!isInColumn()"
       (wheel)="onWheel($event)"
       (scroll)="onSlid()"
     >
@@ -123,18 +124,14 @@
                   [style.background]="faceGroundOf(card)"
                 >
                   @if (card?.image; as image) {
-                    @let look = pictureOf(image);
                     <img
+                      appFacePicture
                       class="absolute inset-0 size-full object-cover"
                       alt=""
                       draggable="false"
                       [class.brightness-50]="entry.isDone"
                       [class.grayscale]="entry.isDone || card?.isDown"
-                      [style.object-position]="look.position"
-                      [style.transform]="look.transform"
-                      [style.transform-origin]="look.position"
                       [src]="image | safe: 'resourceUrl'"
-                      (load)="onPicture(image, $event)"
                     />
                   } @else {
                     <span

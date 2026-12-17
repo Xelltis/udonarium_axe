@@ -46,12 +46,13 @@ import {
   faceSizeOf,
   frameColourOf,
   NOW_COLOUR,
-  pictureLookOf,
   PLAIN_COLOUR,
   type TurnCard,
   type TurnMark,
 } from '@axe/features/widgets/turn-bar/turn-bar-card';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive';
+import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { type WidgetFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
@@ -125,6 +126,8 @@ interface PeekPlace {
     WidgetPlaceDirective,
     ToolDockDirective,
     TableToolDirective,
+    FacePictureDirective,
+    FadedEndsDirective,
     SafePipe,
     TranslocoModule,
   ],
@@ -181,8 +184,6 @@ export class TurnBarComponent {
     return side === 'left' || side === 'right';
   });
 
-  /** How much taller than wide each picture is, once it has been loaded. */
-  private readonly ratios = signal<ReadonlyMap<string, number>>(new Map());
   /** What each piece shows, read again only as that piece, or what its card reads, changes. */
   private cards = new Map<GameCharacter, Signal<TurnCard>>();
 
@@ -228,7 +229,6 @@ export class TurnBarComponent {
   });
 
   private readonly faces = computed(() => this.entries().filter((entry) => entry.kind === 'turn'));
-
   /** The ring about the piece on the table whose face is pointed at. */
   private readonly ring = computed<readonly FloorMarkLayer[]>(() => {
     const piece = this.peek()?.card.piece;
@@ -239,19 +239,6 @@ export class TurnBarComponent {
     const r = pieceCentreOffsetPx(piece, this.tabletop.gridSize()) * RING_AT;
     const stroke = { colour: NOW_COLOUR, widthPx: RING_PX };
     return [{ heightPx: z + RING_LIFT, marks: [{ kind: 'circle', x, y, r, stroke }] }];
-  });
-
-  /** How far the line is slid along, for its ends to fade where there is more past them. */
-  private readonly slid = signal(
-    { before: false, after: false },
-    {
-      equal: (a, b) => a.before === b.before && a.after === b.after,
-    }
-  );
-  protected readonly fade = computed(() => {
-    const { before, after } = this.slid();
-    if (this.isInColumn() || (!before && !after)) return null;
-    return `linear-gradient(to right, ${before ? 'transparent, #000 28px' : '#000'}, ${after ? '#000 calc(100% - 28px), transparent' : '#000'})`;
   });
 
   /** Where each face stood when it was last drawn, and who was up then. */
@@ -273,13 +260,6 @@ export class TurnBarComponent {
         window.removeEventListener('resize', putAway);
       });
     });
-    effect((onCleanup) => {
-      const row = this.row()?.nativeElement;
-      if (!row || typeof ResizeObserver === 'undefined') return;
-      const watch = new ResizeObserver(() => this.measureEnds(row));
-      watch.observe(row);
-      onCleanup(() => watch.disconnect());
-    });
     afterRenderEffect(() => {
       const line = this.faces().map(({ key }) => key);
       untracked(() => this.settle(line));
@@ -288,17 +268,6 @@ export class TurnBarComponent {
 
   protected sizeOf(isNow: boolean): { readonly width: number; readonly height: number } {
     return faceSizeOf(isNow, this.mobile.isActive(), this.isInColumn());
-  }
-
-  protected pictureOf(url: string): { readonly position: string; readonly transform: string } {
-    return pictureLookOf(this.ratios().get(url));
-  }
-
-  /** Keeps how a picture is shaped, once it is there to be measured. */
-  protected onPicture(url: string, event: Event): void {
-    const { naturalWidth, naturalHeight } = event.target as HTMLImageElement;
-    if (naturalWidth < 1 || this.ratios().has(url)) return;
-    this.ratios.update((ratios) => new Map(ratios).set(url, naturalHeight / naturalWidth));
   }
 
   /** What a face is called by whoever hears the screen read: its name and how it stands in the round. */
@@ -362,10 +331,7 @@ export class TurnBarComponent {
   }
 
   protected onSlid(): void {
-    const row = this.row()?.nativeElement;
-    if (!row) return;
     this.peeked.set(null);
-    this.measureEnds(row);
   }
 
   protected close(): void {
@@ -406,7 +372,6 @@ export class TurnBarComponent {
       row.scrollLeft = 0;
       row.scrollTop = 0;
     }
-    this.measureEnds(row);
     const isDown = this.isInColumn();
     const stands = new Map<string, number>();
     for (const face of row.querySelectorAll<HTMLElement>('[data-turn-face]')) {
@@ -429,11 +394,6 @@ export class TurnBarComponent {
       duration: SLIDE_MS,
       easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
     });
-  }
-
-  private measureEnds(row: HTMLElement): void {
-    const left = row.scrollWidth - row.clientWidth - row.scrollLeft;
-    this.slid.set({ before: row.scrollLeft > 1, after: left > 1 });
   }
 
   /** What one piece shows, worked out again only as the piece, the files, its party or the room's bars change. */

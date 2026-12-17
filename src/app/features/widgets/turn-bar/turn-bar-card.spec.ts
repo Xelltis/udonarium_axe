@@ -2,7 +2,6 @@ import {
   faceSizeOf,
   frameColourOf,
   NOW_COLOUR,
-  pictureLookOf,
   PLAIN_COLOUR,
   type TurnCard,
 } from '@axe/features/widgets/turn-bar/turn-bar-card';
@@ -21,11 +20,5 @@ describe('a face of the turn order', () => {
     expect(frameColourOf(card, false)).toBe('#7dd3fc');
     expect(frameColourOf({ color: '' } as TurnCard, false)).toBe(PLAIN_COLOUR);
     expect(frameColourOf(null, false)).toBe(PLAIN_COLOUR);
-  });
-
-  it('draws near to the head of a whole figure, and any other picture as it is', () => {
-    expect(pictureLookOf(1.5).transform).not.toBe('none');
-    expect(pictureLookOf(1).transform).toBe('none');
-    expect(pictureLookOf(undefined).transform).toBe('none');
   });
 });
