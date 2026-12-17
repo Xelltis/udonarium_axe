@@ -1,5 +1,6 @@
 import { type AdventurerRole, featuresOf } from '@axe/domain/rules5e/adventurer-features';
 import { castingOfRole } from '@axe/domain/rules5e/adventurer-spells';
+import { ARMOURED } from '@axe/domain/rules5e/magic-items';
 import type {
   AttackAction,
   Creature,
@@ -248,7 +249,7 @@ function fighter({ level, edition, mod, skill }: Numbers): Made {
   };
   return {
     ac: level >= 5 ? 20 : 19,
-    tags: ['shield', CLANKING],
+    tags: ['shield', ARMOURED, CLANKING],
     skills: {
       athletics: mod[0] + skill,
       intimidation: mod[5] + skill,
@@ -265,7 +266,7 @@ function cleric(numbers: Numbers): Made {
   const { level, edition, mod, skill } = numbers;
   return {
     ac: 18,
-    tags: ['shield', CLANKING],
+    tags: ['shield', ARMOURED, CLANKING],
     skills: {
       insight: mod[4] + skill,
       medicine: mod[4] + skill,
@@ -386,6 +387,7 @@ function rogue({ level, edition, mod, skill }: Numbers): Made {
   const bonus = [...(newer ? [] : [dagger]), ...(level >= 2 ? CUNNING : []), ...(newer && level >= 3 ? [AIM] : [])];
   return {
     ac: (level >= 3 ? 12 : 11) + mod[1],
+    tags: [ARMOURED],
     skills: {
       acrobatics: mod[1] + skill,
       insight: mod[4] + skill,
@@ -417,22 +419,4 @@ function wizard(numbers: Numbers): Made {
       castingOfRole('wizard', numbers),
     ],
   };
-}
-
-/** A potion anybody may drink or pour into somebody else. */
-export const HEALING_POTION = 'Potion of Healing';
-
-/** The same creature with so many healing potions in its pack. */
-export function withPotions(creature: Creature, count: number, edition: RulesEdition): Creature {
-  if (count <= 0) return creature;
-  const potion: CreatureAction = {
-    kind: 'heal',
-    name: HEALING_POTION,
-    text: 'Drunk, or given to somebody within 5 feet.',
-    dice: '2d4+2',
-    range: 5,
-    perDay: count,
-  };
-  const list = edition === '5.2.1' ? 'bonus' : 'actions';
-  return { ...creature, [list]: [...(creature[list] ?? []), potion] };
 }

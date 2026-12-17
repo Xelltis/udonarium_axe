@@ -39,9 +39,11 @@ export interface HandUse {
   /** What tells it from everything else the fighter can do, the same wherever the same fight is read. */
   readonly key: string;
   readonly as: 'action' | 'bonus';
-  readonly sort: 'blow' | 'spell' | 'deed' | 'plain';
-  /** The English name of it, or the id of the spell. */
+  readonly sort: 'blow' | 'spell' | 'deed' | 'item' | 'plain';
+  /** The English name of it, the id of the spell, or what something out of the pouch goes by. */
   readonly name: string;
+  /** The spell of a scroll, by its id. */
+  readonly scroll?: string;
   readonly asks: HandAsks;
   /** The most it may be turned on at once. */
   readonly most: number;
@@ -132,7 +134,9 @@ export function handUsesOf(battle: Battle, fighter: Fighter): HandUse[] {
   const whole = foundIn(battle, { ...fighter, spent: fresh, used: {} });
   const acted = foundIn(battle, { ...fighter, spent: { ...fresh, action: true }, used: {} });
   const later = [...acted].filter(([, { use }]) => use?.action.kind === 'surge');
-  return [...new Map([...whole, ...later, ...now])].map(([key, found]) => told(fighter, key, found, now.has(key)));
+  return [...new Map([...whole, ...later, ...now])].map(([key, found]) =>
+    told(battle, fighter, key, found, now.has(key))
+  );
 }
 
 /** What something that cannot be done yet only waits for, if it is not that it has been done or is used up. */
@@ -175,6 +179,7 @@ function foundIn(battle: Battle, fighter: Fighter): Map<string, Found> {
 }
 
 function keyOf({ as, action, cast, standing }: Use): string {
+  if (action.pouch) return `${as}/pouch/${action.name}`;
   if (standing) return `${as}/standing/${standing.spell}`;
   if (cast) return `${as}/spell/${cast.spell.id}/${cast.slot ?? 0}`;
   return `${as}/${action.kind === 'attack' ? 'blow' : 'deed'}/${action.name}`;
@@ -190,7 +195,7 @@ function timesOf({ steps = [] }: Use, name: string): number {
   return steps.reduce((sum, { times, of }) => sum + (of.includes(name) ? times : 0), 0);
 }
 
-function told(fighter: Fighter, key: string, { first, use, plain }: Found, isReady: boolean): HandUse {
+function told(battle: Battle, fighter: Fighter, key: string, { first, use, plain }: Found, isReady: boolean): HandUse {
   if (plain || !use) {
     const name = plain ? PLAIN_NAMES[plain] : '';
     return {
@@ -212,12 +217,15 @@ function told(fighter: Fighter, key: string, { first, use, plain }: Found, isRea
     : first
       ? timesOf(first, action.name)
       : 1;
-  const left = leftOf(fighter, action, standing ? undefined : cast);
+  const left = action.pouch
+    ? { left: battle.pouch?.[action.name] ?? 0 }
+    : leftOf(fighter, action, standing ? undefined : cast);
   return {
     key,
     as,
-    sort: cast ? 'spell' : action.kind === 'attack' ? 'blow' : 'deed',
-    name: cast ? cast.spell.id : action.name,
+    sort: action.pouch ? 'item' : cast ? 'spell' : action.kind === 'attack' ? 'blow' : 'deed',
+    name: cast && !action.pouch ? cast.spell.id : action.name,
+    ...(cast && action.pouch ? { scroll: cast.spell.id } : {}),
     ...askedBy(fighter, use),
     times: Math.max(1, times),
     ...left,
@@ -257,6 +265,8 @@ function askedBy(fighter: Fighter, use: Use): { asks: HandAsks; most: number } {
       return action.area ? { asks: asksOfArea(action.area), most: 1 } : { asks: 'foe', most: action.targets ?? 1 };
     case 'heal':
       return { asks: action.on === 'self' ? 'nothing' : 'ally', most: 1 };
+    case 'gives':
+      return { asks: action.range === undefined ? 'nothing' : 'ally', most: 1 };
     case 'step':
       return { asks: 'place', most: 1 };
     default:
@@ -293,7 +303,7 @@ export function handReach(battle: Battle, fighter: Fighter): HandReach {
 export function prospectsOf(battle: Battle, fighter: Fighter, key: string, reach: HandReach): Prospect[] {
   const found = foundIn(battle, fighter).get(key);
   if (!found) return [];
-  const { asks } = told(fighter, key, found, true);
+  const { asks } = told(battle, fighter, key, found, true);
   if (asks !== 'foe' && asks !== 'ally') return [];
   const near = [...reach.cells].sort((a, b) => weightOf(reach, a) - weightOf(reach, b));
   return battle.fighters.flatMap((target): Prospect[] => {
@@ -351,7 +361,8 @@ function reaches(battle: Battle, fighter: Fighter, { use }: Found, target: Fight
   }
   if (cast) return within(Math.max(5, rangeOfSpell(cast.spell)));
   if (action.kind === 'attack') return outlookOf(battle, fighter, action, target).reaches;
-  if (action.kind === 'save' || action.kind === 'heal') return within(Math.max(5, action.range ?? 5));
+  if (action.kind === 'save' || action.kind === 'heal' || action.kind === 'gives')
+    return within(Math.max(5, action.range ?? 5));
   return false;
 }
 
@@ -509,7 +520,7 @@ function walkTo(battle: Battle, fighter: Fighter, cell: number, draw: Draw): Bea
 /** Whether what an order names is there to be done, and whom or what it is turned on is in reach of it. */
 function isMetBy(battle: Battle, fighter: Fighter, order: HandOrder, found: Found): boolean {
   const { key, targets = [], at, to = fighter.at } = order;
-  const { asks, most } = told(fighter, key, found, true);
+  const { asks, most } = told(battle, fighter, key, found, true);
   if (asks === 'nothing' || asks === 'around') return true;
   return standingAt(fighter, to, () => {
     if (asks === 'place') return at !== undefined && takenBy(battle, fighter, key, at) !== null;

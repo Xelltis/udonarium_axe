@@ -148,6 +148,8 @@ export interface Battle {
   /** Those about who are no part of it, whom nobody turns on and nobody walks over either. */
   about?: readonly Fighter[];
   standing: StandingSpell[];
+  /** What the party carries between them that may be used up, by what each thing goes by, and how many of it. */
+  pouch?: Record<string, number>;
   round: number;
   /** Whose turn it is. */
   turn: string;

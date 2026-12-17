@@ -1,4 +1,4 @@
-import { ADVENTURER_ROLES, adventurerOf, withPotions } from '@axe/domain/rules5e/adventurers';
+import { ADVENTURER_ROLES, adventurerOf } from '@axe/domain/rules5e/adventurers';
 import type { Battle, Beat } from '@axe/domain/rules5e/battle';
 import { feetBetween, GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { takeLegendary, takeStep, temperOf } from '@axe/domain/rules5e/choose';
@@ -64,6 +64,28 @@ describe('what somebody does left to itself', () => {
     bring(battle, b, { is: 'unconscious' }, { name: 'fallen', by: 'b' });
     turnOf(battle, 'a');
     expect(b.hp).toBeGreaterThan(0);
+  });
+
+  it('spends of what the party carries only what gives hit points back', () => {
+    const strong = { 'spell-scroll/fireball': 1, 'potion-of-heroism': 1, 'potion-of-speed': 1 };
+    const left = (hp: number): Record<string, number> => {
+      const battle = battleOf(
+        [
+          ['a', adventurerOf('wizard', 5, '5.2.1'), 3, 5],
+          ['b', adventurerOf('fighter', 5, '5.2.1'), 4, 5],
+          ['foe', dummy({ hp: 200 }), 12, 5],
+        ],
+        { pouch: { ...strong, 'potion-of-healing': 1 } }
+      );
+      const b = fighterIn(battle, 'b');
+      b.hp = hp;
+      if (hp === 0) bring(battle, b, { is: 'unconscious' }, { name: 'fallen', by: 'b' });
+      turnOf(battle, 'a');
+      turnOf(battle, 'b');
+      return battle.pouch!;
+    };
+    expect(left(44)).toEqual({ ...strong, 'potion-of-healing': 1 });
+    expect(left(0)).toEqual(strong);
   });
 
   it('opens a door between it and somebody, where it has the wits for it', () => {
@@ -227,10 +249,14 @@ describe('a fight fought out by itself', () => {
       for (let row = 0; row < 20; row++)
         if (row < 7 || row > 11) ground.cells[row * 20 + 10] = GROUND.solid | GROUND.opaque;
       const party = ADVENTURER_ROLES.map(
-        (role, seat) => [role, withPotions(adventurerOf(role, 5, edition), 1, edition), 2, 4 + seat * 2] as const
+        (role, seat) => [role, adventurerOf(role, 5, edition), 2, 4 + seat * 2] as const
       );
       const extra = monsters.filter((one) => one.cr === 0.5 && (one.actions?.length ?? 0) > 0)[at];
-      const battle = battleOf([...party, ['foe1', monster(id), 15, 8], ['foe2', extra, 15, 13]], { ground, edition });
+      const battle = battleOf([...party, ['foe1', monster(id), 15, 8], ['foe2', extra, 15, 13]], {
+        ground,
+        edition,
+        pouch: { 'potion-of-healing': 4 },
+      });
       const beats = fightOut(battle, seededDraw(at + 1));
       expect(battle.round, id).toBeLessThan(30);
       expect(beats.length, id).toBeGreaterThan(10);

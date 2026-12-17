@@ -16,6 +16,7 @@ import {
   attackOfSpell,
   caughtIn,
   choosesWhom,
+  isMagical,
   isOfKind,
   isPotent,
   rangeOfSpell,
@@ -172,8 +173,7 @@ export function outlookOf(
   const cover = coverBetween(battle.ground, attacker, target);
   const mode = modeOfBlow(battle, attacker, target, range);
   const chance = chanceToHit(attacker, action.bonus, armourOf(target) + cover, mode);
-  const magical =
-    more.magical === true || traitOf(attacker, 'magicWeapons') !== undefined || hasBoon(attacker, 'weapon');
+  const magical = more.magical === true || isMagical(attacker, action);
   const harm = averageHarm(battle, action.hit ?? {}, attacker, target, {
     advantage: mode === 'advantage',
     far: range.far,
@@ -330,12 +330,13 @@ export function bestAim(battle: Battle, fighter: Fighter, use: Use, temper: Temp
         ...(action.on === 'others' ? [] : [fighter]),
         ...(action.on === 'self' ? [] : alliesToHelp(battle, fighter)),
       ];
+      const thrift = action.pouch ? amount * 0.15 : 0;
       return pickOne(
         whom.filter((one) => feetBetween(battle.ground.grid, fighter, one) <= Math.max(5, action.range ?? 5)),
         (one) =>
           healingOf(battle, fighter, action, one, amount).reduce(
             (sum, share) => sum + worthOfHealing(share.target, share.amount),
-            0
+            -thrift
           )
       );
     }
@@ -652,6 +653,14 @@ function isWide(use: Use): boolean {
   return action.kind === 'save' && action.area !== undefined;
 }
 
+/**
+ * What a fighter turns to by itself, out of everything it can do: of what its side carries in its pouch only
+ * what gives hit points back, the rest being for whoever plays it to spend.
+ */
+function ownUsesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' | 'legendary'): Use[] {
+  return usesOf(battle, fighter, as).filter(({ action }) => !action.pouch || action.kind === 'heal');
+}
+
 /** The best thing to do one way, among everything a fighter can do from wherever it can get to. */
 export function bestPlan(
   battle: Battle,
@@ -660,7 +669,7 @@ export function bestPlan(
   feet: number,
   temper: Temper
 ): Plan | null {
-  const uses = usesOf(battle, fighter, as);
+  const uses = ownUsesOf(battle, fighter, as);
   if (uses.length === 0) return null;
   const reach = reachFor(battle, fighter, feet, dreadOf(battle, fighter));
   const stands = standsOf(battle, fighter, reach, feet, temper);
@@ -767,7 +776,7 @@ function instead(battle: Battle, fighter: Fighter, feet: number, draw: Draw): Be
   if (holdOn(fighter) && speedOf(battle, fighter) === 0) return doPlain(battle, fighter, 'escape', 'action', draw);
   const nearer = approach(battle, fighter, feet, draw);
   if (nearer.length > 0) return nearer;
-  const step = usesOf(battle, fighter, 'bonus').find(
+  const step = ownUsesOf(battle, fighter, 'bonus').find(
     (use) => use.cast?.spell.kind === 'step' || use.action.kind === 'move' || use.action.kind === 'step'
   );
   const hasWay = speedOf(battle, fighter) > 0 && wayToFoe(battle, fighter).length > 1;
@@ -864,7 +873,7 @@ function drawOff(battle: Battle, fighter: Fighter, feet: number, temper: Temper,
   const { grid } = battle.ground;
   const foes = foesOf(battle, fighter);
   const beside = foes.some((foe) => canAct(foe) && feetBetween(grid, foe, fighter) <= 5);
-  const slip = usesOf(battle, fighter, 'bonus').find((use) => use.action.kind === 'slip');
+  const slip = ownUsesOf(battle, fighter, 'bonus').find((use) => use.action.kind === 'slip');
   if (slip && beside && feet >= 10 && fighter.hp < fighter.maxHp) return perform(battle, fighter, slip, {}, draw);
   const flees = (temper.keepsAway && seesFoe(battle, fighter, foes, Infinity)) || fighter.spent.slipped === true;
   if (!flees) {

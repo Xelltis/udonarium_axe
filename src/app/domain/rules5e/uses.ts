@@ -2,10 +2,24 @@ import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { fighterOf, foesOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import { feetBetween, hasLine, standsBetween } from '@axe/domain/rules5e/battle-ground';
 import { rollAgain } from '@axe/domain/rules5e/battle-rolls';
-import { Aim, attackOfSpell, castsOf, castSpell, doSave, isReady, spend, strike, Use } from '@axe/domain/rules5e/blows';
+import {
+  Aim,
+  attackOfSpell,
+  castingOf,
+  castsOf,
+  castSpell,
+  doSave,
+  highestSlotOf,
+  isReady,
+  spend,
+  strike,
+  Use,
+} from '@axe/domain/rules5e/blows';
 import { canAct, dropEffects, feetLeft, hasBoon, hasCondition, speedOf, traitOf } from '@axe/domain/rules5e/conditions';
 import { grant, heal } from '@axe/domain/rules5e/harm';
+import { magicItemOf, potionOf, pouchUsesOf, SOFT_FOOTED, takeOutOfPouch } from '@axe/domain/rules5e/magic-items';
 import type {
+  Ability,
   ActionStep,
   AttackAction,
   CreatureAction,
@@ -13,7 +27,7 @@ import type {
   SmallAction,
 } from '@axe/domain/rules5e/rules-data';
 import { CLANKING, CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
-import { Draw, rollD20, rollDice } from '@axe/domain/rules5e/rules-dice';
+import { Draw, modeOf, rollD20, rollDice } from '@axe/domain/rules5e/rules-dice';
 
 /** An action by the name it goes by, out of everything a creature can do. */
 export function actionNamed(fighter: Fighter, name: string): CreatureAction | undefined {
@@ -97,6 +111,7 @@ export function usesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' 
         .filter((one) => one.kind !== 'gives' || !one.gives?.attacksWell || spent.feet === 0)
         .flatMap((one) => spreadOut(fighter, one, as)),
       ...castsOf(battle, fighter, 'bonus'),
+      ...fromPouch(battle, fighter, 'bonus'),
       ...weapons,
       ...(traitOf(fighter, 'nimbleEscape') ? [{ as, action: SLIP }] : []),
       ...(traitOf(fighter, 'aggressive') || hasBoon(fighter, 'dash') ? [{ as, action: DASH }] : []),
@@ -112,7 +127,55 @@ export function usesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' 
   return [
     ...(creature.actions ?? []).filter((one) => one.kind !== 'spells').flatMap((one) => spreadOut(fighter, one, as)),
     ...castsOf(battle, fighter, 'action'),
+    ...fromPouch(battle, fighter, 'action'),
   ];
+}
+
+/** What a fighter may do one way with what its side carries in its pouch. */
+function fromPouch(battle: Battle, fighter: Fighter, as: 'action' | 'bonus'): Use[] {
+  return pouchUsesOf(battle, fighter, as).map(({ action, scroll }) => {
+    if (!scroll || action.kind !== 'spells') return { as, action };
+    const { dc = 13, bonus = 5, spells } = action;
+    const { plus } = castingOf(fighter, action);
+    return { as, action, cast: { spell: scroll, known: spells[0], level: scroll.level, dc, bonus, plus } };
+  });
+}
+
+/**
+ * Whether the spell of a scroll comes off for who reads it: always where they could cast one of its level
+ * themselves, and otherwise as they make a check against how high it is. The scroll is gone either way.
+ */
+function readsScroll(fighter: Fighter, { action, cast }: Use, draw: Draw): { beats: Beat[]; comesOff: boolean } {
+  const level = cast?.spell.level ?? 0;
+  if (!action.pouch || !cast || level <= highestSlotOf(fighter)) return { beats: [], comesOff: true };
+  const dc = 10 + level;
+  const { faces, face, again } = rollAgain(fighter, 'plain', rollD20('plain', draw), draw);
+  const total = face + cast.plus;
+  const made = total >= dc;
+  const roll = { faces, mode: 'plain' as const, bonus: cast.plus, total, ...(again ? { again } : {}) };
+  const ability = castingAbilityOf(fighter);
+  return { beats: [{ is: 'save', who: fighter.id, name: action.name, ability, dc, roll, made }], comesOff: made };
+}
+
+function castingAbilityOf({ creature: { actions } }: Fighter): Ability {
+  for (const action of actions ?? []) if (action.kind === 'spells' && action.ability) return action.ability;
+  return 'int';
+}
+
+/**
+ * Has somebody drink a potion out of the pouch with no fight on, or have it poured into them where they lie:
+ * it takes nothing of a turn. Nothing comes of what is no potion, nor of one that could heal nobody.
+ */
+export function drink(battle: Battle, who: Fighter, id: string, draw: Draw): Beat[] {
+  const item = magicItemOf(id);
+  if (item?.sort !== 'potion' || who.dead || who.gone) return [];
+  const action = potionOf(item);
+  if (action.kind === 'heal' && who.hp >= who.maxHp) return [];
+  const { spent } = who;
+  who.spent = { ...spent };
+  const beats = perform(battle, who, { as: 'action', action }, { targets: [who.id] }, draw);
+  who.spent = spent;
+  return beats;
 }
 
 /** Running, and slipping out of reach, as a bonus action. */
@@ -164,6 +227,7 @@ function takeOff(fighter: Fighter, name: string): void {
 export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Draw): Beat[] {
   const { action, as } = use;
   const { spent } = fighter;
+  if (action.pouch && !takeOutOfPouch(battle, action.name)) return [];
   if (as === 'action') {
     if (use.pending) takeOff(fighter, action.name);
     else if (spent.action) spent.hasted = true;
@@ -181,7 +245,10 @@ export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, dr
     return strikeFrom(battle, fighter, use, target, draw);
   }
   if (!use.cast || action.kind === 'spells') spend(fighter, use);
-  if (use.cast) return castSpell(battle, fighter, use, aim, draw);
+  if (use.cast) {
+    const { beats, comesOff } = readsScroll(fighter, use, draw);
+    return comesOff ? [...beats, ...castSpell(battle, fighter, use, aim, draw)] : beats;
+  }
   const target = fighterOf(battle, aim.targets?.[0] ?? '');
   switch (action.kind) {
     case 'multi':
@@ -207,12 +274,15 @@ export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, dr
       return [{ is: 'use', who: fighter.id, name: action.name, as, targets: [] }];
     case 'hide':
       return [{ is: 'use', who: fighter.id, name: action.name, as, targets: [] }, hide(battle, fighter, draw)];
-    case 'gives':
+    case 'gives': {
       if (action.gives?.attacksWell) spent.feet = Math.max(spent.feet, 10000);
+      const whom = action.range !== undefined && target ? target : fighter;
+      const from = { name: action.name, by: fighter.id, turns: action.lasts ?? 600 };
       return [
-        { is: 'use', who: fighter.id, name: action.name, as, targets: [fighter.id] },
-        ...grant(battle, fighter, action.gives ?? {}, { name: action.name, by: fighter.id, turns: 600 }, draw),
+        { is: 'use', who: fighter.id, name: action.name, as, targets: [whom.id] },
+        ...grant(battle, whom, action.gives ?? {}, from, draw),
       ];
+    }
     case 'step': {
       const from = fighter.at;
       if (aim.at === undefined) return [];
@@ -308,10 +378,11 @@ export function doPlain(
   }
 }
 
-/** What somebody's going unseen comes to, rolled for the worse in armour that clanks. */
+/** What somebody's going unseen comes to, rolled for the worse in armour that clanks and for the better on soft feet. */
 export function rollToHide(fighter: Fighter, draw: Draw): number {
   const { skills, scores, tags } = fighter.creature;
-  const mode = tags?.includes(CLANKING) ? 'disadvantage' : 'plain';
+  const has = (tag: string): number => (tags?.includes(tag) ? 1 : 0);
+  const mode = modeOf(has(SOFT_FOOTED), has(CLANKING));
   const { face } = rollAgain(fighter, mode, rollD20(mode, draw), draw);
   return face + (skills?.['stealth'] ?? modifierOf(scores[1]));
 }

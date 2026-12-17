@@ -228,6 +228,8 @@ interface ActionBase {
   shortRest?: 'all' | 'one';
   /** Whether it takes neither an action nor a bonus action. */
   free?: boolean;
+  /** Whether it is something out of the pouch a side shares, which holds one fewer for it. */
+  pouch?: boolean;
   form?: string;
 }
 
@@ -246,6 +248,8 @@ export interface AttackAction extends ActionBase {
   light?: boolean;
   /** Whether it is that blow, there to be struck only once one with a light weapon has been. */
   offHand?: boolean;
+  /** Whether what it is struck with is magic. */
+  magical?: boolean;
 }
 
 export interface SaveAction extends ActionBase, SaveAsked {
@@ -292,6 +296,8 @@ export interface SmallAction extends ActionBase {
   shared?: boolean;
   range?: number;
   gives?: BoonGiven;
+  /** How many rounds what it gives lasts. */
+  lasts?: number;
   ac?: number;
   steps?: ActionStep[];
 }
@@ -482,6 +488,8 @@ export interface RulesNames {
   traits: Record<string, string>;
   spells: Record<string, string>;
   told: Record<string, string>;
+  /** What is magic, by what it goes by without its bonus and without what tells it from others of the name. */
+  items: Record<string, string>;
 }
 
 /** The modifier of a score. */

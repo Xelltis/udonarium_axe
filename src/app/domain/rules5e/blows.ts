@@ -146,8 +146,7 @@ export function strike(
   if (hitsImage(target, draw)) return [...beats, { is: 'boon', who: target.id, name: 'mirror-image', on: false }];
   const spared = action.spares?.some((kind) => isOfKind(target, kind)) ?? false;
   const small = fits(target, action.maxSize);
-  const magical =
-    more.magical === true || traitOf(attacker, 'magicWeapons') !== undefined || hasBoon(attacker, 'weapon');
+  const magical = more.magical === true || isMagical(attacker, action);
   const effect = withSneak(
     battle,
     attacker,
@@ -206,6 +205,11 @@ export function strike(
   }
   if (!range.far) beats.push(...burnToucher(battle, attacker, target, draw));
   return beats;
+}
+
+/** Whether a blow is struck with magic, by what it is struck with or by who strikes it. */
+export function isMagical(attacker: Fighter, { magical }: AttackAction): boolean {
+  return magical === true || traitOf(attacker, 'magicWeapons') !== undefined || hasBoon(attacker, 'weapon');
 }
 
 /** Whether the dice of the next blow somebody lands are thrown twice, which those of a spell never are. */
@@ -402,6 +406,12 @@ export function castsOf(battle: Battle, fighter: Fighter, as: Use['as']): Use[] 
     }
   }
   return found;
+}
+
+/** The highest level of slot a fighter has any of, spent or not. */
+export function highestSlotOf({ creature: { actions } }: Fighter): number {
+  const levels = (actions ?? []).flatMap((action) => (action.kind === 'spells' ? Object.keys(action.slots ?? {}) : []));
+  return Math.max(0, ...levels.map(Number));
 }
 
 /** The levels of slot still left that are enough for a spell. */

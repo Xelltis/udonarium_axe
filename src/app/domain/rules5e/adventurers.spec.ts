@@ -1,5 +1,5 @@
 import { type CasterRole, spellsReadyOf } from '@axe/domain/rules5e/adventurer-spells';
-import { ADVENTURER_ROLES, adventurerOf, MOST_LEVEL, withPotions } from '@axe/domain/rules5e/adventurers';
+import { ADVENTURER_ROLES, adventurerOf, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import { type AttackAction, type Creature, RULES_EDITIONS, type SpellsAction } from '@axe/domain/rules5e/rules-data';
 import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 
@@ -65,7 +65,7 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
     const lost: string[] = [];
     for (const role of ADVENTURER_ROLES) {
       for (const level of LEVELS) {
-        const made = withPotions(of(role, level), 1, edition);
+        const made = of(role, level);
         const doings = [...(made.actions ?? []), ...(made.bonus ?? [])];
         const texts = [made.origin ?? '', ...[...(made.traits ?? []), ...doings].map(({ text }) => text)];
         for (const text of texts) if (text && !told[text]) lost.push(text);

@@ -1,4 +1,3 @@
-import { HEALING_POTION } from '@axe/domain/rules5e/adventurers';
 import type { Fighter } from '@axe/domain/rules5e/battle';
 import { freshTurn } from '@axe/domain/rules5e/battle';
 import { takeBackLent } from '@axe/domain/rules5e/conditions';
@@ -66,12 +65,11 @@ function recoverSlots(fighter: Fighter): void {
 export function restLong(fighter: Fighter): void {
   if (fighter.dead) return;
   clearAfterFight(fighter);
-  const potions = fighter.used[HEALING_POTION];
   fighter.maxHp += fighter.maxHpLost ?? 0;
   fighter.maxHpLost = undefined;
   fighter.hp = fighter.maxHp;
   fighter.tempHp = 0;
-  fighter.used = potions ? { [HEALING_POTION]: potions } : {};
+  fighter.used = {};
 }
 
 /** Takes off a fighter what does not outlast the fight it came in. */

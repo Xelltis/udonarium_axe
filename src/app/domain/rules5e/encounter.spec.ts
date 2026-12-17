@@ -2,11 +2,9 @@ import {
   ADVENTURER_ROLES,
   adventurerOf,
   type AdventurerRole,
-  HEALING_POTION,
   levelOf,
   MOST_LEVEL,
   nextLevelXp,
-  withPotions,
 } from '@axe/domain/rules5e/adventurers';
 import { budgetOf, canBeMet, ENCOUNTER_GRADES, pickEncounter, xpEach } from '@axe/domain/rules5e/encounter';
 import { clearAfterFight, hitDiceLeft, restLong, restShort } from '@axe/domain/rules5e/resting';
@@ -190,11 +188,11 @@ describe('growing and resting', () => {
     expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([10, 10, undefined]);
   });
 
-  it('has everything back after a long rest but the potions drunk', () => {
-    const battle = battleOf([['a', withPotions(adventurerOf('wizard', 3, '5.2.1'), 2, '5.2.1'), 1, 1]]);
+  it('has everything back after a long rest', () => {
+    const battle = battleOf([['a', adventurerOf('wizard', 3, '5.2.1'), 1, 1]]);
     const a = fighterIn(battle, 'a');
-    Object.assign(a, { hp: 1, used: { 'slot:1': 3, [HEALING_POTION]: 1 } });
+    Object.assign(a, { hp: 1, used: { 'slot:1': 3 } });
     restLong(a);
-    expect([a.hp, a.used]).toEqual([a.maxHp, { [HEALING_POTION]: 1 }]);
+    expect([a.hp, a.used]).toEqual([a.maxHp, {}]);
   });
 });

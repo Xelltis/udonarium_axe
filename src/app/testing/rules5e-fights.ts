@@ -101,7 +101,7 @@ export function dummy(over: Partial<Creature> = {}): Creature {
 /** A fight on open ground, each fighter given by its id, its side, its numbers, and where it stands. */
 export function battleOf(
   fighters: readonly (readonly [id: string, creature: Creature, col: number, row: number])[],
-  over: { edition?: RulesEdition; ground?: BattleGround } = {}
+  over: { edition?: RulesEdition; ground?: BattleGround; pouch?: Record<string, number> } = {}
 ): Battle {
   const edition = over.edition ?? '5.2.1';
   const ground = over.ground ?? openGround(20, 20);
@@ -118,6 +118,7 @@ export function battleOf(
       )
     ),
     standing: [],
+    ...(over.pouch ? { pouch: over.pouch } : {}),
     round: 1,
     turn: fighters[0]?.[0] ?? '',
     spellOf: rulesShelf(edition).spellOf,
