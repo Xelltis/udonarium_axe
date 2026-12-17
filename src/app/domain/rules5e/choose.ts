@@ -1,6 +1,14 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { fighterOf, foesOf, friendsOf, isDown, isUp } from '@axe/domain/rules5e/battle';
-import { coverBetween, feetBetween, footprintOf, hasLine, Reach, wayTo } from '@axe/domain/rules5e/battle-ground';
+import {
+  coverBetween,
+  feetBetween,
+  Footing,
+  footprintOf,
+  hasLine,
+  Reach,
+  wayTo,
+} from '@axe/domain/rules5e/battle-ground';
 import { chanceToHit, chanceToSave, modeOfBlow, rangeOfBlow, SaveAgainst } from '@axe/domain/rules5e/battle-rolls';
 import {
   Aim,
@@ -752,7 +760,13 @@ function instead(battle: Battle, fighter: Fighter, feet: number, draw: Draw): Be
   return doPlain(battle, fighter, 'dodge', 'action', draw);
 }
 
-/** The way to beside the nearest enemy, however far it is. */
+/** How near an enemy somebody who keeps away goes to have it in sight, so that it has something to strike with next. */
+const NEAR_ENOUGH_FEET = 30;
+
+/**
+ * The way to beside the nearest enemy, however far it is; or for one who keeps away, only as far along it
+ * as has an enemy in sight and near enough to be struck from there.
+ */
 function wayToFoe(battle: Battle, fighter: Fighter): number[] {
   const { grid } = battle.ground;
   const reach = reachFor(battle, fighter, Infinity, 0);
@@ -764,7 +778,17 @@ function wayToFoe(battle: Battle, fighter: Fighter): number[] {
     const spot = { at: cell, span: fighter.span };
     if (foes.some((foe) => feetBetween(grid, spot, foe) <= 5 && hasLine(battle.ground, spot, foe))) best = cell;
   }
-  return best < 0 ? [] : wayTo(reach, best);
+  const way = best < 0 ? [] : wayTo(reach, best);
+  if (!temperOf(fighter).keepsAway) return way;
+  const enough = way.findIndex(
+    (cell, at) => (at === 0 || reach.stops(cell)) && seesFoe(battle, { at: cell, span: fighter.span }, foes)
+  );
+  return enough < 0 ? way : way.slice(0, enough + 1);
+}
+
+/** Whether there is an enemy in sight of a place, and no farther off than is near enough. */
+function seesFoe({ ground }: Battle, from: Footing, foes: readonly Fighter[], feet = NEAR_ENOUGH_FEET): boolean {
+  return foes.some((foe) => feetBetween(ground.grid, from, foe) <= feet && hasLine(ground, from, foe));
 }
 
 function approach(battle: Battle, fighter: Fighter, feet: number, draw: Draw): Beat[] {
@@ -801,7 +825,10 @@ function isFree(battle: Battle, fighter: Fighter, cell: number): boolean {
   );
 }
 
-/** The end of a turn with feet to spare: away from the enemy for one who strikes from afar, nearer for the rest. */
+/**
+ * The end of a turn with feet to spare: away from the enemy for one who strikes from afar and has one in
+ * sight, nearer for the rest.
+ */
 function drawOff(battle: Battle, fighter: Fighter, feet: number, temper: Temper, draw: Draw): Beat[] | null {
   if (feet < 5 || fighter.spent.walks >= MOST_WALKS) return null;
   const { grid } = battle.ground;
@@ -809,7 +836,7 @@ function drawOff(battle: Battle, fighter: Fighter, feet: number, temper: Temper,
   const beside = foes.some((foe) => canAct(foe) && feetBetween(grid, foe, fighter) <= 5);
   const slip = usesOf(battle, fighter, 'bonus').find((use) => use.action.kind === 'slip');
   if (slip && beside && feet >= 10 && fighter.hp < fighter.maxHp) return perform(battle, fighter, slip, {}, draw);
-  const flees = temper.keepsAway || fighter.spent.slipped === true;
+  const flees = (temper.keepsAway && seesFoe(battle, fighter, foes, Infinity)) || fighter.spent.slipped === true;
   if (!flees) {
     const struck = foes.some((foe) => feetBetween(grid, foe, fighter) <= 10);
     if (struck) return null;

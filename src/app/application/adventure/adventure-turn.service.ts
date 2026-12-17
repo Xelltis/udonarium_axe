@@ -5,11 +5,14 @@ import { AdventureLookoutService } from '@axe/application/adventure/adventure-lo
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
+import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import type { HandOrderEvent } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { waitZeroTimeout } from '@axe/core/util/zero-timeout';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { keepBattle, type RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
@@ -23,6 +26,8 @@ import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 
 /** How many things somebody does by itself in one turn at the most, so that no turn can go on for ever. */
 export const MOST_STEPS = 40;
+/** How many rounds go by with nobody hurt before a fight everybody sees to by themselves is held. */
+export const STILL_ROUNDS = 10;
 /** How many presses of the round it takes at the most to come to somebody's turn, past the ends of two rounds. */
 const MOST_PRESSES = 8;
 
@@ -47,6 +52,7 @@ export class AdventureTurnService {
   private readonly seat = inject(AdventureSeatService);
   private readonly stage = inject(AdventureStageService);
   private readonly turns = inject(TurnOrderService);
+  private readonly chat = inject(ChatMessageService);
   private readonly store = inject(ObjectStore);
 
   private isPlaying = false;
@@ -54,12 +60,12 @@ export class AdventureTurnService {
   private steps = 0;
   /** How often the round was pressed since it last came to somebody of the fight; past the most, it is left to a hand. */
   private presses = 0;
+  /** How many rounds have begun since anybody of the fight was last hurt. */
+  private still = 0;
 
   /** Plays the fight of an adventure on until it is over, stopped, or somebody's whose turn is played by hand. */
   play(run: DungeonRun): Promise<void> {
-    return this.playing(async () => {
-      while (await this.goOn(run));
-    });
+    return this.playing(() => this.playOn(run));
   }
 
   /**
@@ -68,8 +74,13 @@ export class AdventureTurnService {
    */
   obey(run: DungeonRun, order: Omit<HandOrderEvent, 'run'>, seat: PeerCursor): Promise<void> {
     return this.playing(async () => {
-      if (await this.carryOut(run, order, seat)) while (await this.goOn(run));
+      if (await this.carryOut(run, order, seat)) await this.playOn(run);
     });
+  }
+
+  /** Does one thing after another, the rest of the app let in between any two however little time they take. */
+  private async playOn(run: DungeonRun): Promise<void> {
+    while (await this.goOn(run)) await waitZeroTimeout();
   }
 
   private async playing(work: () => Promise<void>): Promise<void> {
@@ -132,7 +143,11 @@ export class AdventureTurnService {
     }
     this.presses = 0;
     if (current.fighter.dead) return this.press();
-    if (fight.who !== current.mark || fight.round !== board.battle.round) return this.open(board, fight, current);
+    if (fight.who !== current.mark || fight.round !== board.battle.round) {
+      if (fight.round !== board.battle.round) this.still = fight.who === '' ? 0 : this.still + 1;
+      if (this.still >= STILL_ROUNDS && board.cast.every((one) => isSeenToByItself(board, one))) return this.hold(run);
+      return this.open(board, fight, current);
+    }
 
     if (!isUp(current.fighter)) return this.press();
     if (!actsByItself(current)) return false;
@@ -163,7 +178,22 @@ export class AdventureTurnService {
     return true;
   }
 
+  /**
+   * Holds a fight in which nobody gets at anybody, as across a gap neither side can cross: left to
+   * themselves they would stand there for ever.
+   */
+  private hold(run: DungeonRun): false {
+    this.still = 0;
+    this.adventure.pause(run, true);
+    this.chat.sendSystemNotice(
+      'adventure',
+      encodeI18nMessage('feature.dungeonRun.said.still', { rounds: STILL_ROUNDS })
+    );
+    return false;
+  }
+
   private async show(board: AdventureBoard, fight: RunFight, beats: readonly Beat[]): Promise<void> {
+    if (beats.some((beat) => beat.is === 'hurt' && beat.amount > 0)) this.still = 0;
     const going = { ...fight, nth: fight.nth + 1, busy: true };
     GameObject.unwatched(() => GameObject.batch(() => keepBattle(board.run, board.battle, going)));
     await this.stage.show(board, beats);
@@ -181,4 +211,9 @@ export class AdventureTurnService {
     this.turns.next({ trusted: true });
     return true;
   }
+}
+
+/** Whether no hand has anything to do for one of an adventure, being no part of the fight or acting by itself. */
+function isSeenToByItself({ battle }: AdventureBoard, one: RunCast): boolean {
+  return !battle.fighters.includes(one.fighter) || !isUp(one.fighter) || actsByItself(one);
 }

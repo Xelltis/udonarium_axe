@@ -9134,7 +9134,8 @@
         "restedOnDice": "{{name}}: {{before}} to {{after}} hit points (Hit Dice: {{spent}} spent, {{left}} left)",
         "sneaks": "{{name}} goes quietly (Stealth {{total}})",
         "walksOpenly": "{{name}} no longer goes quietly",
-        "ambush": "The party struck first, unnoticed"
+        "ambush": "The party struck first, unnoticed",
+        "still": "Nobody has been hurt for {{rounds}} rounds. The adventure is on hold; move the pieces, then go on."
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",

@@ -1,6 +1,6 @@
 import { ADVENTURER_ROLES, adventurerOf, withPotions } from '@axe/domain/rules5e/adventurers';
 import type { Battle, Beat } from '@axe/domain/rules5e/battle';
-import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
+import { feetBetween, GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { takeLegendary, takeStep, temperOf } from '@axe/domain/rules5e/choose';
 import { bring } from '@axe/domain/rules5e/harm';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
@@ -98,6 +98,55 @@ describe('what somebody does left to itself', () => {
     expect(temperOf(fighterIn(battleOf([['foe', monster('mage'), 1, 1]]), 'foe')).keepsAway).toBe(true);
     expect(temperOf(fighterIn(battleOf([['foe', monster('ogre'), 1, 1]]), 'foe')).keepsAway).toBe(false);
     expect(temperOf(fighterIn(battleOf([['foe', monster('skeleton'), 1, 1]]), 'foe')).keepsAway).toBe(false);
+  });
+
+  it('goes on round to somebody out of sight, though its strength is from afar, and stops short of them', () => {
+    const ground = openGround(20, 20);
+    for (let row = 0; row < 19; row++) ground.cells[row * 20 + 10] = GROUND.solid | GROUND.opaque;
+    const battle = battleOf(
+      [
+        ['a', adventurerOf('wizard', 1, '5.2.1'), 2, 0],
+        ['foe', dummy({ hp: 60 }), 18, 0],
+      ],
+      { ground }
+    );
+    const wizard = fighterIn(battle, 'a');
+    const isStriking = (beats: readonly Beat[]): boolean => beats.some(({ is }) => is === 'attack' || is === 'save');
+    const gone: number[] = [];
+    let turns = 0;
+    for (let strikes = false; !strikes && turns < 6; turns++) {
+      const beats = turnOf(battle, 'a', turns);
+      strikes = isStriking(beats);
+      if (!strikes) gone.push(wizard.spent.feet);
+    }
+    expect(turns).toBeLessThan(6);
+    expect(gone.slice(0, -1).every((feet) => feet === 60)).toBe(true);
+    expect(feetBetween(ground.grid, wizard, fighterIn(battle, 'foe'))).toBeGreaterThanOrEqual(30);
+  });
+
+  it('comes round to somebody no nearer than it has to, where its strength is from afar', () => {
+    const ground = openGround(20, 20);
+    for (let row = 0; row < 9; row++) ground.cells[row * 20 + 10] = GROUND.solid | GROUND.opaque;
+    const battle = battleOf(
+      [
+        ['a', adventurerOf('wizard', 1, '5.2.1'), 9, 2],
+        ['foe', dummy({ hp: 60 }), 12, 2],
+      ],
+      { ground }
+    );
+    turnOf(battle, 'a');
+    const [wizard, foe] = [fighterIn(battle, 'a'), fighterIn(battle, 'foe')];
+    expect(feetBetween(ground.grid, wizard, foe)).toBe(30);
+    expect(wizard.spent.feet).toBeLessThan(60);
+  });
+
+  it('draws off from somebody in sight once it has struck, where its strength is from afar', () => {
+    const battle = battleOf([
+      ['a', adventurerOf('wizard', 1, '5.2.1'), 8, 5],
+      ['foe', dummy({ hp: 60 }), 10, 5],
+    ]);
+    turnOf(battle, 'a');
+    expect(feetBetween(battle.ground.grid, fighterIn(battle, 'a'), fighterIn(battle, 'foe'))).toBeGreaterThan(10);
   });
 
   it('takes a legendary action at the end of somebody else’s turn, three and no more', () => {

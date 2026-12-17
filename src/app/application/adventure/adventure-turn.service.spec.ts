@@ -3,7 +3,12 @@ import { AdventureBoardService } from '@axe/application/adventure/adventure-boar
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
-import { AdventureTurnService, HAND_END, MOST_STEPS } from '@axe/application/adventure/adventure-turn.service';
+import {
+  AdventureTurnService,
+  HAND_END,
+  MOST_STEPS,
+  STILL_ROUNDS,
+} from '@axe/application/adventure/adventure-turn.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -263,6 +268,53 @@ describe('AdventureTurnService', () => {
     const ofTheFoe = steps.mock.calls.filter(([, beats]) => beats[0]?.who === floor.piece('G').sceneKey);
     expect(ofTheFoe).toHaveLength(MOST_STEPS + 1);
     expect(turns.currentIdentifier).toBe(floor.piece('a').identifier);
+  });
+
+  it('holds a fight nobody can get at anybody in, and says so', async () => {
+    const floor = await fought(['a..#..G', '...#...']);
+    floor.piece('a').autoPlay = '1';
+    fights.startRounds();
+    await turn.play(floor.run);
+    expect(floor.run.isPaused).toBe(true);
+    expect(turns.round).toBe(STILL_ROUNDS + 1);
+    expect(said.at(-1)).toContain(`${STILL_ROUNDS}ラウンドのあいだ、だれも傷つきませんでした`);
+
+    floor.run.paused = '';
+    await turn.play(floor.run);
+    expect(floor.run.isPaused).toBe(true);
+    expect(turns.round).toBeGreaterThan(STILL_ROUNDS + 5);
+  });
+
+  it('leaves a fight nobody is hurt in to a hand that has a turn in it', async () => {
+    const floor = await fought(['a..#..G', '...#...']);
+    fights.startRounds();
+    for (let round = 0; round < STILL_ROUNDS + 3; round++) {
+      await turn.play(floor.run);
+      const { who, nth } = readRunFight(floor.run.fight)!;
+      await turn.obey(floor.run, { who, nth, key: HAND_END }, PeerCursor.myCursor);
+    }
+    expect(floor.run.isPaused).toBe(false);
+    expect(turns.round).toBeGreaterThan(STILL_ROUNDS + 1);
+  });
+
+  it('lets a fight somebody is hurt in go on, however long it takes', async () => {
+    const floor = await fought(['aG']);
+    fights.draw = seededDraw(5);
+    floor.piece('a').autoPlay = '1';
+    for (const letter of ['a', 'G']) {
+      const hp = hpOf(floor.piece(letter));
+      hp.value = hp.currentValue = 100;
+    }
+    fights.startRounds();
+    let longest = 0;
+    const next = turns.next.bind(turns);
+    vi.spyOn(turns, 'next').mockImplementation(() => {
+      next();
+      longest = Math.max(longest, turns.round);
+    });
+    await turn.play(floor.run);
+    expect(floor.run.isPaused).toBe(false);
+    expect(longest).toBeGreaterThan(STILL_ROUNDS + 2);
   });
 
   it('plays nothing once the room is on another adventure', async () => {

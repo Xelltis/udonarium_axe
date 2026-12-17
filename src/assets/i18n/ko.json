@@ -9559,7 +9559,8 @@
         "restedOnDice": "{{name}}: HP {{before}}→{{after}}(히트 다이스 {{spent}}개, {{left}}개 남음)",
         "sneaks": "{{name}}이(가) 숨어서 나아갑니다(은신 {{total}})",
         "walksOpenly": "{{name}}이(가) 숨기를 그만두었습니다",
-        "ambush": "적을 기습했습니다"
+        "ambush": "적을 기습했습니다",
+        "still": "{{rounds}}라운드 동안 아무도 다치지 않았습니다. 탐험을 일시 정지했습니다. 말을 옮긴 뒤 다시 시작해 주세요."
       },
       "noWay": "그곳으로는 걸어서 갈 수 없습니다",
       "title": "던전 탐험",
