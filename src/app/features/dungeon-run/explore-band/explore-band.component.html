@@ -1,172 +1,100 @@
-@let strike = this.strike();
-@let below = this.below();
-@let things = this.things();
-@let snares = this.snares();
-@let kegs = this.kegs();
-@if (strike || below || kegs.length > 0 || things.length > 0 || snares.length > 0) {
-  <div
-    class="bg-ui-panel shadow-ui-md text-ui-text table-centre-x table-bottom-28 max-sm:table-bottom-14 pointer-events-none fixed flex w-max max-w-[min(94vw,var(--axe-table-width),40rem)] -translate-x-1/2 flex-col gap-1.5 rounded-2xl px-3 py-2 text-sm opacity-95"
-    data-testid="explore-band"
-    appTableTool
-    appClearBand
-    [style.zIndex]="zIndex"
-  >
-    @if (strike) {
-      @let hasSeveral = strike.bands.length > 1;
-      <section
-        class="flex flex-col gap-1.5"
-        data-testid="first-strike"
-        role="group"
-        [attr.aria-label]="'feature.dungeonRun.firstStrike.unaware' | transloco"
-      >
-        <p class="m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1">
-          <span class="inline-flex items-center gap-1.5 font-bold">
-            <i class="material-icons text-ui-accent text-[18px]!" aria-hidden="true">visibility_off</i>
-            {{ 'feature.dungeonRun.firstStrike.unaware' | transloco }}
-          </span>
-          @if (strike.does; as what) {
-            <span
-              class="text-ui-muted text-[0.86em]"
-              [class.max-sm:hidden]="hasSeveral"
-              data-testid="first-strike-note"
-              >{{ 'feature.dungeonRun.firstStrike.note' | transloco: { what } }}</span
-            >
-          }
+@if (groups(); as groups) {
+  @if (groups.length > 0) {
+    <div
+      class="table-centre-x table-bottom-28 max-sm:table-bottom-14 pointer-events-none fixed flex w-max max-w-[min(96vw,var(--axe-table-width),max(24rem,var(--axe-band-room,100vw)))] -translate-x-1/2 flex-col gap-2 text-[11px] text-[#f3ead9] select-none [text-shadow:0_0_2px_#000,0_0_2px_#000,0_0_4px_#000,0_1px_6px_#000] max-sm:w-[calc(var(--axe-table-width)-1rem)] max-sm:max-w-none max-sm:gap-1.5"
+      data-testid="explore-band"
+      appTableTool
+      appClearBand
+      role="group"
+      [attr.aria-label]="label()"
+      [style.zIndex]="zIndex"
+    >
+      @if (unaware(); as unaware) {
+        <p
+          class="m-0 flex items-center justify-center gap-1.5 text-[12.5px] font-bold"
+          data-testid="explore-band-unaware"
+        >
+          <i class="material-icons text-[17px]! text-[#ffd166]" aria-hidden="true">visibility_off</i>
+          {{ unaware }}
         </p>
-        <div class="pointer-events-auto flex max-h-[26vh] flex-wrap items-center gap-1.5 overflow-y-auto">
-          @if (hasSeveral) {
-            <span class="px-1 font-bold whitespace-nowrap" data-testid="first-strike-verb">{{
-              'feature.dungeonRun.firstStrike.strikeWhom' | transloco
-            }}</span>
+      }
+      <div
+        class="flex gap-y-1.5 max-sm:pointer-events-auto max-sm:scrollbar-none max-sm:justify-center-safe max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1 sm:flex-wrap sm:justify-center"
+        data-testid="explore-band-tiles"
+        [appFadedEnds]="groups"
+      >
+        @for (group of groups; track group[0].key) {
+          @if (!$first) {
+            <span class="tight-band:h-8.5 mx-1 mt-1.5 h-10.5 w-px shrink-0 bg-[#c9a86a66]" role="separator"></span>
           }
-          @for (band of strike.bands; track band.id) {
+          @for (tile of group; track tile.key) {
             <button
-              type="button"
-              class="bg-ui-accent-solid inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full border-none px-3.5 py-1 text-left text-[0.93em]/snug text-white max-sm:min-h-11"
-              [attr.aria-label]="'feature.dungeonRun.firstStrike.strikeOne' | transloco: { names: band.names }"
-              [attr.data-testid]="'first-strike-' + band.id"
-              (click)="press(band, $event)"
+              class="mx-px"
+              deedTile
+              [attr.aria-label]="tile.label"
+              [attr.data-testid]="tile.key"
+              [name]="tile.name"
+              [picture]="tile.picture"
+              (click)="press(tile, $event)"
+              (pointerenter)="tellOf(tile, $event)"
+              (pointerleave)="leave()"
+              (focus)="tellOf(tile, $event)"
+              (blur)="leave()"
             >
-              <i class="material-icons shrink-0 text-[17px]!" aria-hidden="true">flash_on</i>
-              @if (!hasSeveral) {
-                <span class="shrink-0 font-bold whitespace-nowrap">{{
-                  'feature.dungeonRun.firstStrike.strike' | transloco
+              @if (tile.face; as face) {
+                <span
+                  onPicture
+                  class="absolute -right-1 -bottom-1 grid size-6.5 place-items-center overflow-hidden rounded-full border-[1.5px] border-solid border-[#ff9c94] bg-[linear-gradient(#7a2d33,#1d0d10)] text-[11px] shadow-[0_1px_4px_#000c]"
+                >
+                  @if (face.image) {
+                    <img
+                      appFacePicture
+                      class="absolute inset-0 size-full object-cover"
+                      alt=""
+                      draggable="false"
+                      [src]="face.image | safe: 'resourceUrl'"
+                    />
+                  } @else {
+                    {{ face.initial }}
+                  }
+                </span>
+              }
+              @if (tile.warning) {
+                <i
+                  onPicture
+                  class="material-icons absolute top-0.5 left-0.5 text-[16px]! text-amber-400"
+                  aria-hidden="true"
+                  >warning</i
+                >
+              }
+              @if (tile.count && tile.count > 1) {
+                <span onPicture class="absolute right-1 bottom-1 text-[12px] tabular-nums">×{{ tile.count }}</span>
+              }
+              @if (tile.whom) {
+                <span class="line-clamp-3 max-w-full leading-tight text-[#ffb3ad]" data-testid="deed-whom">{{
+                  tile.whom
                 }}</span>
               }
-              <span class="min-w-0">{{ band.names }}</span>
+              @if (tile.note) {
+                <span
+                  class="max-w-full leading-tight wrap-anywhere break-keep text-[#ffd166]"
+                  data-testid="deed-note"
+                  >{{ tile.note }}</span
+                >
+              }
+              @if (tile.warning) {
+                <span class="line-clamp-3 max-w-full leading-tight text-amber-400" data-testid="deed-warning">{{
+                  tile.warning
+                }}</span>
+              }
             </button>
           }
-        </div>
-      </section>
-    }
-    @if (kegs.length > 0) {
-      <section
-        class="flex flex-col gap-1.5"
-        data-testid="kegs-at-hand"
-        role="group"
-        [attr.aria-label]="'feature.dungeonRun.keg.near' | transloco"
-      >
-        <p class="m-0 inline-flex items-center gap-1.5 px-1 font-bold">
-          <i class="material-icons text-ui-accent text-[18px]!" aria-hidden="true">local_fire_department</i>
-          {{ 'feature.dungeonRun.keg.near' | transloco }}
-        </p>
-        <div class="pointer-events-auto flex max-h-[26vh] flex-wrap items-center gap-1.5 overflow-y-auto">
-          @for (one of kegs; track one.keg.id) {
-            <button
-              type="button"
-              class="bg-ui-accent-solid inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-2xl border-none px-3.5 py-1 text-left text-[0.93em]/snug text-white max-sm:min-h-11"
-              [attr.aria-label]="'feature.dungeonRun.keg.lightOn' | transloco: { names: one.foes }"
-              [attr.data-testid]="'light-' + one.keg.id"
-              (click)="light(one, $event)"
-            >
-              <i class="material-icons shrink-0 text-[17px]!" aria-hidden="true">local_fire_department</i>
-              <span class="shrink-0 font-bold whitespace-nowrap">{{ 'feature.dungeonRun.keg.light' | transloco }}</span>
-              <span class="flex min-w-0 flex-col">
-                <span>{{ one.foes }}</span>
-                @if (one.friends; as names) {
-                  <span class="inline-flex items-center gap-1 text-[0.9em] font-bold" data-testid="keg-friends">
-                    <i class="material-icons shrink-0 text-[15px]!" aria-hidden="true">warning</i>
-                    {{ 'feature.dungeonRun.keg.friends' | transloco: { names } }}
-                  </span>
-                }
-              </span>
-            </button>
-          }
-        </div>
-      </section>
-    }
-    @if (snares.length > 0) {
-      <section
-        class="flex max-h-[26vh] flex-wrap items-center gap-1.5 overflow-y-auto"
-        data-testid="snares-at-hand"
-        role="group"
-        [attr.aria-label]="'feature.dungeonRun.snare.near' | transloco"
-      >
-        @for (one of snares; track one.snare.id) {
-          <button
-            type="button"
-            class="bg-ui-accent-solid pointer-events-auto inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full border-none px-3.5 py-1 text-left text-[0.93em]/snug font-bold text-white max-sm:min-h-11"
-            [attr.data-testid]="'disarm-' + one.snare.kind"
-            (click)="seeTo(one, $event)"
-          >
-            <i class="material-icons shrink-0 text-[17px]!" aria-hidden="true">pan_tool</i>
-            {{ 'feature.dungeonRun.snare.seeTo.' + one.snare.kind | transloco }}
-            @if (one.dc; as dc) {
-              <span class="font-normal">{{ 'feature.dungeonRun.snare.roll' | transloco: { dc } }}</span>
-            }
-          </button>
         }
-      </section>
-    }
-    @if (things.length > 0) {
-      <section
-        class="flex max-h-[26vh] flex-wrap items-center gap-1.5 overflow-y-auto"
-        data-testid="things-at-hand"
-        role="group"
-        [attr.aria-label]="'feature.dungeonRun.open.near' | transloco"
-      >
-        @for (one of things; track one.kind) {
-          <button
-            type="button"
-            class="bg-ui-accent-solid pointer-events-auto inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full border-none px-3.5 py-1 text-left text-[0.93em]/snug font-bold text-white max-sm:min-h-11"
-            [attr.data-testid]="'open-' + one.kind"
-            (click)="open(one.first, $event)"
-          >
-            <i class="material-icons shrink-0 text-[17px]!" aria-hidden="true">{{ icons[one.kind] }}</i>
-            {{ 'feature.dungeonRun.open.' + one.kind | transloco }}
-            @if (one.count > 1) {
-              <span class="tabular-nums opacity-85">{{
-                'feature.dungeonRun.pouch.count' | transloco: { count: one.count }
-              }}</span>
-            }
-          </button>
-        }
-      </section>
-    }
-    @if (below) {
-      <section class="flex flex-wrap items-center gap-x-2 gap-y-1.5" data-testid="by-stairs">
-        <span class="inline-flex items-center gap-1.5 px-1 font-bold">
-          <i class="material-icons text-ui-accent text-[18px]!" aria-hidden="true">stairs</i>
-          {{ 'feature.dungeonRun.stairs.here' | transloco }}
-        </span>
-        <button
-          type="button"
-          class="bg-ui-accent-solid pointer-events-auto inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full border-none px-3.5 py-1 text-left text-[0.93em]/snug font-bold text-white max-sm:min-h-11"
-          data-testid="go-down"
-          (click)="goDown($event)"
-        >
-          <i class="material-icons shrink-0 text-[17px]!" aria-hidden="true">arrow_downward</i>
-          {{
-            'feature.dungeonRun.stairs.down'
-              | transloco
-                : {
-                    place:
-                      'feature.dungeonRun.floorName'
-                      | transloco: { zone: 'feature.dungeonRun.zone.' + below.zone | transloco, floor: below.floor },
-                  }
-          }}
-        </button>
-      </section>
-    }
-  </div>
+      </div>
+    </div>
+  }
+}
+
+@if (peek(); as peek) {
+  <deed-peek data-testid="explore-peek" [lines]="peek.lines" [name]="peek.name" [place]="peek.place" />
 }

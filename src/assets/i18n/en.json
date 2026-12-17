@@ -9485,12 +9485,17 @@
       "notItsTurn": "In a fight a piece moves in its own turn",
       "tooFar": "It cannot walk that far in what is left of its turn",
       "ambushCall": "Ambush!",
+      "explore": {
+        "label": "What you can do now",
+        "by": "{{name}} will do it"
+      },
       "firstStrike": {
         "unaware": "These foes have not noticed you",
-        "note": "Strike first to ambush them: {{what}}",
+        "note": "Takes them by surprise",
         "strike": "Strike first",
+        "ambush": "Ambush them",
+        "begin": "Opens the fight on your terms",
         "several": "{{name}} ×{{count}}",
-        "strikeWhom": "Strike first at:",
         "strikeOne": "Strike first at {{names}}"
       },
       "own": {
@@ -9534,8 +9539,9 @@
         "blows": "Attacks in one action"
       },
       "stairs": {
-        "here": "You have come to the stairs",
-        "down": "Go down to {{place}}"
+        "down": "Go down to {{place}}",
+        "go": "Go downstairs",
+        "all": "Everybody goes down together"
       },
       "result": {
         "won": "The dungeon is won!",
@@ -9563,8 +9569,7 @@
         "barrel": "Break the barrel",
         "crate": "Break the crate",
         "storageJars": "Break the jars",
-        "tooFar": "Get closer to open it",
-        "near": "There is something to look into"
+        "tooFar": "Get closer to open it"
       },
       "pouch": {
         "gold": "{{count}} gp",
@@ -9590,8 +9595,7 @@
       "snare": {
         "held": "Caught in a net and cannot move. Another try to get loose is coming",
         "tooFar": "Get closer to disarm it",
-        "near": "There is a trap to disarm",
-        "roll": "takes a check, DC {{dc}}",
+        "roll": "DC {{dc}} check",
         "seeTo": {
           "roof": "Disarm the collapsing ceiling",
           "net": "Disarm the net",
@@ -9603,11 +9607,9 @@
         }
       },
       "keg": {
-        "near": "Foes stand by a powder keg",
-        "light": "Light it",
         "lightOn": "Light the powder keg and catch {{names}} in the blast",
         "friends": "{{names}} would be caught too",
-        "friendsToo": "The blast would catch {{names}} too. To light it all the same, press “Light it”"
+        "friendsToo": "The blast would catch {{names}} too. To light it all the same, press “Light a Powder Keg”"
       }
     },
     "turnBar": {

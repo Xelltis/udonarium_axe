@@ -128,7 +128,7 @@ describe('ThingPressService', () => {
     press(6, 0);
     expect([ask.mock.calls.length, show.mock.calls]).toEqual([
       1,
-      [['aも爆発に巻き込まれます。それでもつけるときは「火をつける」を押してください']],
+      [['aも爆発に巻き込まれます。それでもつけるときは「火薬の樽に火をつける」を押してください']],
     ]);
   });
 

@@ -16,6 +16,7 @@ import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { boundsOfSnare } from '@axe/domain/adventure/run-snares';
 import { blockOf } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { initialOf } from '@axe/domain/character/piece-gauge';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
@@ -31,9 +32,16 @@ export const SIGHT_MS = 150;
 /** What of the room changing has the board looked over. */
 const LOOKED_FOR = [GameCharacter, DataElement, Terrain, PeerCursor, DungeonRun].map(({ aliasName }) => aliasName);
 
+/** The face of one of some foes, for them to be told by: its picture, or where it has none, what its name begins with. */
+export interface FoeFace {
+  readonly image: string;
+  readonly initial: string;
+}
+
 /** A band the party sees that has not noticed them. */
 export interface UnawareBand {
   readonly id: string;
+  readonly face: FoeFace;
   /** Those of it this reader is shown, under the names they go by here, as `Zombie ×2, Ghoul`. */
   readonly names: string;
 }
@@ -47,6 +55,8 @@ export interface FirstStrike {
 /** Something that may be opened, and who of those this seat plays is near enough to, or null where nobody is. */
 export interface ThingAtHand extends Unopened {
   readonly by: string | null;
+  /** The name they go by here, or nothing where nobody is. */
+  readonly byName: string;
   /** How far they stand from the middle of it, in cells. */
   readonly far: number;
 }
@@ -55,6 +65,8 @@ export interface ThingAtHand extends Unopened {
 export interface SnareAtHand {
   readonly snare: Snare;
   readonly by: string | null;
+  /** The name they go by here, or nothing where nobody stands by it. */
+  readonly byName: string;
   /** What a roll to see to it has to come to, or null where it takes none. */
   readonly dc: number | null;
   /** The cells it lies on: those at its top left corner, and how many it is across and down. */
@@ -65,6 +77,10 @@ export interface SnareAtHand {
 export interface KegAtHand {
   readonly keg: Snare;
   readonly by: string;
+  /** The name they go by here. */
+  readonly byName: string;
+  /** The face of one of the foes it would catch. */
+  readonly face: FoeFace;
   /** Those it would catch, under the names they go by here, as `Zombie ×2, Ghoul`. */
   readonly foes: string;
   /** Those of the party it would catch, or nothing where it would catch none of them. */
@@ -78,8 +94,8 @@ export interface KegAtHand {
 }
 
 function isSameKegs(a: readonly KegAtHand[], b: readonly KegAtHand[]): boolean {
-  const told = ({ keg: { id }, by, foes, friends, blast }: KegAtHand): string =>
-    [id, by, foes, friends, blast].join('/');
+  const told = ({ keg: { id }, by, byName, face, foes, friends, blast }: KegAtHand): string =>
+    [id, by, byName, face.image, foes, friends, blast].join('/');
   return a.length === b.length && a.every((one, at) => told(one) === told(b[at]) && one.block === b[at].block);
 }
 
@@ -91,8 +107,12 @@ function isSameThings(a: readonly ThingAtHand[], b: readonly ThingAtHand[]): boo
   return (
     a.length === b.length &&
     a.every(
-      ({ thing, block, by, far }, at) =>
-        thing.id === b[at].thing.id && block === b[at].block && by === b[at].by && far === b[at].far
+      ({ thing, block, by, byName, far }, at) =>
+        thing.id === b[at].thing.id &&
+        block === b[at].block &&
+        by === b[at].by &&
+        byName === b[at].byName &&
+        far === b[at].far
     )
   );
 }
@@ -165,7 +185,8 @@ export class AtHandService {
       if (!board) return null;
       const bands = this.lookout.unaware(board).flatMap(({ id, seen }) => {
         const shown = seen.filter(({ piece }) => this.vision.mayBeListed(piece));
-        return shown.length > 0 ? [{ id, names: this.namesOf(shown.map(({ piece }) => piece)) }] : [];
+        const pieces = shown.map(({ piece }) => piece);
+        return pieces.length > 0 ? [{ id, face: this.faceOf(pieces[0]), names: this.namesOf(pieces) }] : [];
       });
       if (bands.length < 1) return null;
       const isWorse = readRunOptions(board.run.options).surprise;
@@ -186,9 +207,9 @@ export class AtHandService {
       return this.loot.unopened(board).map((one) => {
         const [nearest] = mine
           .filter(({ fighter }) => this.loot.reaches(board, one, fighter))
-          .map((who) => ({ by: who.mark, far: farFrom(board, one, who) }))
+          .map((who) => ({ by: who.mark, byName: this.names.shown(who.piece), far: farFrom(board, one, who) }))
           .sort((a, b) => a.far - b.far);
-        return { ...one, ...(nearest ?? { by: null, far: Infinity }) };
+        return { ...one, ...(nearest ?? { by: null, byName: '', far: Infinity }) };
       });
     },
     { equal: isSameThings }
@@ -211,7 +232,8 @@ export class AtHandService {
             .filter((one) => this.traps.reaches(board, snare, one))
             .sort((a, b) => deftness(b) - deftness(a));
           const on = boundsOfSnare(board.grid, snare);
-          return { snare, by: best?.mark ?? null, dc: disarmDcOf(edition, snare.kind), on };
+          const byName = best ? this.names.shown(best.piece) : '';
+          return { snare, by: best?.mark ?? null, byName, dc: disarmDcOf(edition, snare.kind), on };
         });
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
@@ -243,6 +265,8 @@ export class AtHandService {
           {
             keg,
             by: by.mark,
+            byName: this.names.shown(by.piece),
+            face: this.faceOf(foes[0].piece),
             foes: this.namesOf(foes.map(({ piece }) => piece)),
             friends: this.namesOf(caught.friends.map(({ piece }) => piece)),
             blast: blastsFrom(battle, [from])
@@ -316,6 +340,10 @@ export class AtHandService {
   private look(): void {
     const run = this.adventure.run();
     this.board.set(run && this.boards.read(run));
+  }
+
+  private faceOf(piece: GameCharacter): FoeFace {
+    return { image: piece.imageFile.url, initial: initialOf(this.names.shown(piece)) };
   }
 
   /** The names of some pieces in a line, those told apart by nothing but a number counted up. */

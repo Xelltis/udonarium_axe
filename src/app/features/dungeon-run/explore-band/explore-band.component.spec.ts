@@ -3,6 +3,7 @@ import { AdventureRunService } from '@axe/application/adventure/adventure-run.se
 import { SIGHT_MS } from '@axe/application/adventure/at-hand.service';
 import { TableToolInHandService } from '@axe/application/tabletop/table-tool-in-hand.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
@@ -11,6 +12,8 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ExploreBandComponent } from '@axe/features/dungeon-run/explore-band/explore-band.component';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+import { TranslocoService } from '@jsverse/transloco';
+import { firstValueFrom } from 'rxjs';
 
 describe('ExploreBandComponent', () => {
   let fixture: ComponentFixture<ExploreBandComponent>;
@@ -52,38 +55,72 @@ describe('ExploreBandComponent', () => {
   }
 
   const found = (id: string) => fixture.nativeElement.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
-  const said = (id: string) => found(id)?.textContent?.replace(/\s+/g, ' ').trim();
+  const WORDS =
+    '[data-testid="deed-name"],[data-testid="deed-whom"],[data-testid="deed-note"],[data-testid="deed-warning"]';
+  /** What is written under the picture of a tile. */
+  const wordsOf = (tile: Element) =>
+    [...tile.querySelectorAll(WORDS)].map((one) => one.textContent!.trim()).join(' / ');
+  const said = (id: string) => (found(id) ? wordsOf(found(id)!) : undefined);
+  const tiles = () => [...fixture.nativeElement.querySelectorAll('button')].map((one: HTMLElement) => wordsOf(one));
+  const pictureOf = (id: string) => found(id)!.querySelector('img')!.getAttribute('src');
+  /** What is told of a tile as a mouse comes over it. */
+  const told = (id: string) => {
+    found(id)!.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    fixture.detectChanges();
+    const peek = found('explore-peek')?.querySelector('[role="tooltip"]');
+    return peek ? [...peek.children].map((one) => one.textContent!.trim()) : null;
+  };
 
   it('offers each band in sight to be struck, those of one name counted up', async () => {
     const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
     await shown();
-    expect([said('first-strike-B'), said('first-strike-D')]).toEqual(['flash_on屍鬼×2', 'flash_on影']);
-    expect(said('first-strike-note')).toBe('先手を打てば不意打ち：敵はイニシアチブを不利で振ります');
+    expect(found('explore-band-unaware')!.textContent).toContain('敵はまだ気づいていません');
+    expect(tiles()).toEqual(['不意を打つ / 屍鬼×2', '不意を打つ / 影']);
+    expect(pictureOf('first-strike-B')).toBe('./assets/images/deeds/explore/ambush.webp');
+    expect(told('first-strike-B')).toEqual([
+      '不意を打つ',
+      '屍鬼×2',
+      '不意打ちになります',
+      '敵はイニシアチブを不利で振ります',
+    ]);
+    expect(found('first-strike-B')!.getAttribute('aria-label')).toBe(
+      '屍鬼×2に先手を打つ 不意打ちになります 敵はイニシアチブを不利で振ります'
+    );
     found('first-strike-B')!.click();
     expect(ask).toHaveBeenCalledWith('strikeFirst', 'B');
-    expect([said('first-strike-verb'), found('first-strike-B')!.getAttribute('aria-label')]).toEqual([
-      '先手を打つ相手：',
-      '屍鬼×2に先手を打つ',
-    ]);
+    fixture.detectChanges();
+    expect(found('explore-peek')).toBeNull();
+  });
+
+  it('shows the face of a foe of each band, or where it has no picture, what its name begins with', async () => {
+    await shown();
+    const face = () => found('first-strike-B')!.querySelector('[onPicture]')!;
+    expect(face().textContent!.trim()).toBe('屍');
+    const picture = ImageStorage.instance.add('ghoul.webp');
+    const held = floor.piece('B').imageDataElement!.getFirstElementByName('imageIdentifier')!;
+    held.value = picture.identifier;
+    await settled();
+    expect(face().querySelector('img')!.getAttribute('src')).toBe(picture.url);
   });
 
   it('promises nothing of it on an adventure that does not go by ambushes', async () => {
     await shown();
     floor.run.options = changeRunOptions('', { surprise: false });
     await settled();
-    expect([found('first-strike') !== null, found('first-strike-note')]).toEqual([true, null]);
+    expect(said('first-strike-D')).toBe('先手を打つ / 影');
+    expect(told('first-strike-D')).toEqual(['先手を打つ', '影', 'こちらから仕掛けて、戦闘を始めます']);
   });
 
   it('tells of nobody this reader is not shown, and gives away no name that is kept from them', async () => {
     await shown();
     floor.piece('B').hideName = true;
     await settled();
-    expect(said('first-strike-B')).toBe('flash_on？？？、屍鬼 2');
+    expect(said('first-strike-B')).toBe('不意を打つ / ？？？、屍鬼 2');
 
     vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(({ name }) => name === '影');
     floor.piece('a').hideName = true;
     await settled();
-    expect([found('first-strike-B'), said('first-strike-D')]).toEqual([null, 'flash_on先手を打つ影']);
+    expect([found('first-strike-B'), said('first-strike-D')]).toEqual([null, '不意を打つ / 影']);
   });
 
   it('follows who is in sight, and goes while there is nobody', async () => {
@@ -93,21 +130,21 @@ describe('ExploreBandComponent', () => {
     expect([found('first-strike-B'), found('first-strike-D') !== null]).toEqual([null, true]);
     floor.run.bands = floor.run.bands.replace('"id":"D"', '"roused":true,"id":"D"');
     await settled();
-    expect(found('first-strike')).toBeNull();
+    expect(found('explore-band')).toBeNull();
   });
 
   it('stands back while the foes are held, for a tool in the hand, and for a seat with nobody to play', async () => {
     await shown();
     floor.run.paused = '1';
     await settled();
-    expect(found('first-strike')).toBeNull();
+    expect(found('explore-band')).toBeNull();
     floor.run.paused = '';
     await settled();
-    expect(found('first-strike')).not.toBeNull();
+    expect(found('explore-band')).not.toBeNull();
 
     PeerCursor.myCursor.role = PeerRole.Guest;
     await settled();
-    expect(found('first-strike')).toBeNull();
+    expect(found('explore-band')).toBeNull();
     PeerCursor.myCursor.role = PeerRole.Player;
     await settled();
 
@@ -115,15 +152,11 @@ describe('ExploreBandComponent', () => {
     vi.spyOn(TestBed.inject(TableToolInHandService), 'isInHand').mockReturnValue(true);
     fixture = TestBed.createComponent(ExploreBandComponent);
     await settled();
-    expect(found('first-strike')).toBeNull();
+    expect(found('explore-band')).toBeNull();
   });
 
   describe('by something to open', () => {
     const ask = () => vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
-    const opens = () =>
-      [...fixture.nativeElement.querySelectorAll('[data-testid^="open-"]')].map((one: HTMLElement) =>
-        one.textContent!.replace(/\s+/g, ' ').trim()
-      );
     async function about(...rows: string[]): Promise<void> {
       floor = littleFloor(rows);
       fixture = TestBed.createComponent(ExploreBandComponent);
@@ -133,8 +166,17 @@ describe('ExploreBandComponent', () => {
     it('offers those of one kind at one button, which opens the nearest of them by whoever is by it', async () => {
       const asked = ask();
       await about('$$..', '.a.%', '..b.', '$...');
-      expect(opens()).toEqual(['lock_open 宝箱を開ける ×2', 'gavel 樽を壊す']);
-      expect(found('explore-band')).not.toBeNull();
+      expect(tiles()).toEqual(['宝箱を開ける', '樽を壊す']);
+      expect([pictureOf('open-treasureChest'), pictureOf('open-barrel')]).toEqual(
+        ['treasure-chest', 'barrel'].map((kind) => `./assets/images/deeds/explore/open-${kind}.webp`)
+      );
+      expect(['open-treasureChest', 'open-barrel'].map((id) => found(id)!.textContent!.includes('×'))).toEqual([
+        true,
+        false,
+      ]);
+      expect(found('open-treasureChest')!.getAttribute('aria-label')).toBe('宝箱を開ける ×2');
+      expect(told('open-barrel')).toEqual(['樽を壊す', 'bが行います']);
+      expect(found('explore-band-unaware')).toBeNull();
       found('open-treasureChest')!.click();
       found('open-barrel')!.click();
       expect(asked.mock.calls).toEqual([
@@ -155,11 +197,11 @@ describe('ExploreBandComponent', () => {
       const things = JSON.parse(floor.run.things) as { id: string; done: boolean }[];
       floor.run.things = JSON.stringify(things.map((one) => (one.id === 't0' ? { ...one, done: true } : one)));
       await settled();
-      expect(opens()).toEqual(['gavel 樽を壊す', 'lock_open 宝箱を開ける']);
+      expect(tiles()).toEqual(['樽を壊す', '宝箱を開ける']);
 
       floor.table.terrains.find(({ location }) => location.x === 200)!.destroy();
       await settled();
-      expect(opens()).toEqual(['lock_open 宝箱を開ける']);
+      expect(tiles()).toEqual(['宝箱を開ける']);
       rulesFieldOf(floor.piece('b'), 'hp')!.currentValue = 0;
       await settled();
       expect(found('explore-band')).toBeNull();
@@ -167,14 +209,14 @@ describe('ExploreBandComponent', () => {
 
     it('is for a seat that plays one of those by it, and not while the foes are held', async () => {
       await about('$a');
-      expect(opens()).toHaveLength(1);
+      expect(tiles()).toHaveLength(1);
       floor.run.paused = '1';
       await settled();
-      expect(opens()).toEqual([]);
+      expect(tiles()).toEqual([]);
       floor.run.paused = '';
       PeerCursor.myCursor.role = PeerRole.Guest;
       await settled();
-      expect(opens()).toEqual([]);
+      expect(tiles()).toEqual([]);
     });
   });
 
@@ -187,15 +229,12 @@ describe('ExploreBandComponent', () => {
       fixture = TestBed.createComponent(ExploreBandComponent);
       await settled();
     }
-    const labels = () =>
-      [...fixture.nativeElement.querySelectorAll('[data-testid^="disarm-"]')].map((one: HTMLElement) =>
-        one.textContent!.replace(/\s+/g, ' ').trim()
-      );
 
     it('offers to see to it, by whoever has the best hand for it', async () => {
       const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
       await about('5.2.1', [trap({}), trap({ id: 't1', kind: 'pit', cells: [3] })], 'a.b..');
-      expect(labels()).toEqual(['pan_tool 網の罠を外す', 'pan_tool 落とし穴の蓋を固める']);
+      expect(tiles()).toEqual(['網の罠を外す', '落とし穴の蓋を固める']);
+      expect(pictureOf('disarm-pit')).toBe('./assets/images/deeds/explore/disarm-pit.webp');
       floor.piece('b').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'rogue', level: 1 });
       await settled();
       found('disarm-net')!.click();
@@ -204,7 +243,9 @@ describe('ExploreBandComponent', () => {
 
     it('says what it takes where it takes a roll, and offers one of a kind once', async () => {
       await about('5.1', [trap({}), trap({ id: 't1', cells: [5] })], 'a..', '...');
-      expect(labels()).toEqual(['pan_tool 網の罠を外す 判定あり・難易度15']);
+      expect(tiles()).toEqual(['網の罠を外す / 難易度15の判定']);
+      expect(told('disarm-net')).toEqual(['網の罠を外す', '難易度15の判定', 'aが行います']);
+      expect(found('disarm-net')!.getAttribute('aria-label')).toBe('網の罠を外す 難易度15の判定');
     });
 
     it('offers none that nobody stands by, knows of or has to see to any more', async () => {
@@ -213,7 +254,7 @@ describe('ExploreBandComponent', () => {
         [trap({ cells: [4] }), trap({ id: 't1', known: false }), trap({ id: 't2', off: true })],
         'a.....'
       );
-      expect(labels()).toEqual([]);
+      expect(tiles()).toEqual([]);
       expect(found('explore-band')).toBeNull();
     });
   });
@@ -230,13 +271,16 @@ describe('ExploreBandComponent', () => {
     it('offers to light it, by the nearest who is out of the blast, with whom it would catch', async () => {
       const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
       await about('a.b..c*GH', '.........');
-      expect(said('light-k0')).toBe('local_fire_department火をつける屍鬼×2warning cも巻き込まれます');
-      expect(found('light-k0')!.getAttribute('aria-label')).toBe('火薬の樽に火をつけて、屍鬼×2を爆発に巻き込む');
+      expect(said('light-k0')).toBe('火薬の樽に火をつける / 屍鬼×2 / cも巻き込まれます');
+      expect(told('light-k0')!.slice(-2)).toEqual(['bが行います', 'cも巻き込まれます']);
+      expect(found('light-k0')!.getAttribute('aria-label')).toBe(
+        '火薬の樽に火をつけて、屍鬼×2を爆発に巻き込む cも巻き込まれます'
+      );
       found('light-k0')!.click();
       expect(ask.mock.calls).toEqual([['light', floor.piece('b').sceneKey, 'k0']]);
       floor.piece('c').location = { name: 'table', x: 0, y: 50 };
       await settled();
-      expect(said('light-k0')).toBe('local_fire_department火をつける屍鬼×2');
+      expect(said('light-k0')).toBe('火薬の樽に火をつける / 屍鬼×2');
     });
 
     it('offers those that set one another off as one, and each of the others', async () => {
@@ -250,11 +294,11 @@ describe('ExploreBandComponent', () => {
       expect([found('light-k0') !== null, found('light-k1')]).toEqual([true, null]);
       PeerCursor.myCursor.role = PeerRole.Guest;
       await settled();
-      expect(found('kegs-at-hand')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid^="light-"]')).toBeNull();
       PeerCursor.myCursor.role = PeerRole.Player;
       floor.run.snares = floor.run.snares.replace('"known":true', '"known":true,"sprung":1');
       await settled();
-      expect(found('kegs-at-hand')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid^="light-"]')).toBeNull();
     });
 
     it('gives away nobody this reader is not shown', async () => {
@@ -262,7 +306,7 @@ describe('ExploreBandComponent', () => {
       vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(({ name }) => name === '屍鬼 2');
       floor.piece('a').hideName = true;
       await settled();
-      expect(said('light-k0')).toBe('local_fire_department火をつける屍鬼 2');
+      expect(said('light-k0')).toBe('火薬の樽に火をつける / 屍鬼 2');
     });
   });
 
@@ -281,19 +325,18 @@ describe('ExploreBandComponent', () => {
       expect(found('explore-band')).toBeNull();
       floor.piece('b').location = { name: 'table', x: 200, y: 0 };
       await settled();
-      expect([said('by-stairs'), found('first-strike')]).toEqual([
-        'stairs 階段に着きました arrow_downward 大聖堂 地下2階へ降りる',
-        null,
-      ]);
+      expect(tiles()).toEqual(['階段を降りる / 大聖堂 地下2階']);
+      expect(told('go-down')).toEqual(['階段を降りる', '大聖堂 地下2階へ降りる', 'みんなで降ります']);
+      expect(pictureOf('go-down')).toBe('./assets/images/deeds/explore/descend.webp');
       found('go-down')!.click();
       expect(ask.mock.calls).toEqual([['descend']]);
 
       floor.piece('b').location = { name: 'table', x: 450, y: 0 };
       await settled();
-      expect(found('by-stairs')).toBeNull();
+      expect(found('go-down')).toBeNull();
       rulesFieldOf(floor.piece('b'), 'hp')!.currentValue = 0;
       await settled();
-      expect(found('by-stairs')).not.toBeNull();
+      expect(found('go-down')).not.toBeNull();
     });
 
     it('stands back while the foes are held, for one who only watches, and after the whole party fell', async () => {
@@ -302,7 +345,7 @@ describe('ExploreBandComponent', () => {
       const { run } = floor;
       const shows = async (): Promise<boolean> => {
         await settled();
-        return found('by-stairs') !== null;
+        return found('go-down') !== null;
       };
       expect(await shows()).toBe(true);
       run.paused = '1';
@@ -315,6 +358,31 @@ describe('ExploreBandComponent', () => {
       PeerCursor.myCursor.role = PeerRole.Guest;
       expect(await shows()).toBe(false);
     });
+  });
+
+  it('lays the kinds of what there is to do out apart from one another, and forgets one that has gone', async () => {
+    floor = littleFloor(['$a.......G', '.%........']);
+    floor.piece('G').name = '影';
+    fixture = TestBed.createComponent(ExploreBandComponent);
+    await settled();
+    expect(tiles()).toEqual(['不意を打つ / 影', '宝箱を開ける', '樽を壊す']);
+    expect(found('explore-band-tiles')!.querySelectorAll('[role="separator"]')).toHaveLength(1);
+
+    expect(told('first-strike-G')).not.toBeNull();
+    floor.run.bands = floor.run.bands.replace('"id":"G"', '"roused":true,"id":"G"');
+    await settled();
+    expect(found('explore-peek')).toBeNull();
+    expect(found('explore-band-tiles')!.querySelectorAll('[role="separator"]')).toHaveLength(0);
+  });
+
+  it('follows the reader to another language', async () => {
+    await shown();
+    const transloco = TestBed.inject(TranslocoService);
+    await firstValueFrom(transloco.load('en'));
+    transloco.setActiveLang('en');
+    await settled();
+    expect(said('first-strike-D')).toBe('Ambush them / 影');
+    transloco.setActiveLang('ja');
   });
 
   it('leaves no clock running behind it', async () => {

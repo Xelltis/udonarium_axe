@@ -88,6 +88,12 @@ export function deedPicture(name: string): string {
   return `${HOME}/${name}.webp`;
 }
 
+/** The picture of something there is to do between fights, and of doing it to a kind of thing or trap, as that is written. */
+export function exploringPicture(what: 'ambush' | 'descend' | 'open' | 'disarm', kind = ''): string {
+  const written = kind.replace(/[A-Z]/g, (capital) => `-${capital.toLowerCase()}`);
+  return deedPicture(`explore/${kind ? `${what}-${written}` : what}`);
+}
+
 /** The name a deed goes by as its picture is named: `Divine Spark (Harm)` as `divine-spark-harm`. */
 export function deedSlugOf(name: string): string {
   const slug = name
