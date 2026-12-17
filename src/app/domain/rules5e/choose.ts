@@ -9,7 +9,7 @@ import {
   Reach,
   wayTo,
 } from '@axe/domain/rules5e/battle-ground';
-import { chanceToHit, chanceToSave, modeOfBlow, rangeOfBlow, SaveAgainst } from '@axe/domain/rules5e/battle-rolls';
+import { chanceToHit, chanceToSave, modeOfBlow, rangeOfBlow, type SaveAgainst } from '@axe/domain/rules5e/battle-rolls';
 import {
   Aim,
   areaOfSpell,
@@ -17,9 +17,11 @@ import {
   caughtIn,
   choosesWhom,
   isOfKind,
+  isPotent,
   rangeOfSpell,
   scaled,
   SpellCast,
+  throwsTwice,
   Use,
 } from '@axe/domain/rules5e/blows';
 import {
@@ -32,7 +34,7 @@ import {
   speedOf,
   traitOf,
 } from '@axe/domain/rules5e/conditions';
-import { averageHarm, isProofAgainst } from '@axe/domain/rules5e/harm';
+import { againstOf, averageHarm, isKilledOutright, isProofAgainst } from '@axe/domain/rules5e/harm';
 import type {
   AttackAction,
   BoonGiven,
@@ -43,7 +45,7 @@ import type {
 } from '@axe/domain/rules5e/rules-data';
 import { averageOf, Draw } from '@axe/domain/rules5e/rules-dice';
 import { cellsOfStanding } from '@axe/domain/rules5e/standing-spells';
-import { actionNamed, doPlain, holdOn, perform, standUp, usesOf } from '@axe/domain/rules5e/uses';
+import { actionNamed, doPlain, healingOf, holdOn, perform, standUp, usesOf } from '@axe/domain/rules5e/uses';
 import { blowInPassing, reachFor, walk } from '@axe/domain/rules5e/walking';
 
 /** What a creature cares for when it picks whom to turn on. */
@@ -178,6 +180,7 @@ export function outlookOf(
     run: attacker.spent.run,
     magical,
     plus: more.plus,
+    twice: throwsTwice(attacker, more.magical === true),
   });
   const sneak = traitOf(attacker, 'sneakAttack');
   const sneaks =
@@ -211,16 +214,17 @@ function worthOfBlow(
   action: AttackAction,
   target: Fighter,
   temper: Temper,
-  more: { magical?: boolean; plus?: number } = {}
+  more: { magical?: boolean; plus?: number; grazes?: boolean } = {}
 ): number {
   if (isCharmedBy(attacker, target)) return 0;
   const outlook = outlookOf(battle, attacker, action, target, more);
   if (!outlook.reaches || outlook.chance <= 0) return 0;
   let worth =
     outlook.chance * (worthOfHarm(target, outlook.harm) + worthOfEffect(battle, action.hit, attacker, target));
+  if (more.grazes) worth += ((1 - outlook.chance) * outlook.harm) / 2;
   const { then } = action;
   if (then && !then.spares?.some((kind) => isOfKind(target, kind))) {
-    const save = saveOutlook(battle, attacker, then, target, then.dc ?? 10, { name: action.name });
+    const save = saveOutlook(battle, attacker, then, target, then.dc ?? 10, againstOf(then, action));
     worth += outlook.chance * (save.harm + save.fails * worthOfEffect(battle, then.fail, attacker, target));
   }
   return worth * likingFor(battle, attacker, target, temper);
@@ -249,7 +253,10 @@ function worthOfSaves(
   for (const target of targets) {
     if (!isUp(target)) continue;
     const { fails, harm } = saveOutlook(battle, source, asked, target, dc, against, plus);
-    const one = worthOfHarm(target, harm) + fails * worthOfEffect(battle, asked.fail, source, target);
+    const one =
+      asked.fail && isKilledOutright(asked.fail, target)
+        ? fails * worthOfHarm(target, target.hp + target.tempHp)
+        : worthOfHarm(target, harm) + fails * worthOfEffect(battle, asked.fail, source, target);
     if (target.side === source.side) worth -= one * 1.3;
     else worth += one * likingFor(battle, source, target, temper);
   }
@@ -282,10 +289,7 @@ export function bestAim(battle: Battle, fighter: Fighter, use: Use, temper: Temp
     case 'attack':
       return pickOne(foes, (target) => worthOfBlow(battle, fighter, action, target, temper));
     case 'save': {
-      const against = {
-        name: action.name,
-        brings: (action.fail?.conditions ?? []).map((one) => one.is),
-      };
+      const against = againstOf(action, action);
       if (action.area) return bestArea(battle, fighter, action.area, action, action.dc, against, temper, 0, false);
       const within = foes.filter(
         (one) =>
@@ -322,10 +326,17 @@ export function bestAim(battle: Battle, fighter: Fighter, use: Use, temper: Temp
     }
     case 'heal': {
       const amount = averageOf(action.dice ?? '1');
-      const whom = action.on === 'self' ? [fighter] : [fighter, ...alliesToHelp(battle, fighter)];
+      const whom = [
+        ...(action.on === 'others' ? [] : [fighter]),
+        ...(action.on === 'self' ? [] : alliesToHelp(battle, fighter)),
+      ];
       return pickOne(
         whom.filter((one) => feetBetween(battle.ground.grid, fighter, one) <= Math.max(5, action.range ?? 5)),
-        (one) => worthOfHealing(one, action.upToHalf ? Math.min(amount, Math.floor(one.maxHp / 2) - one.hp) : amount)
+        (one) =>
+          healingOf(battle, fighter, action, one, amount).reduce(
+            (sum, share) => sum + worthOfHealing(share.target, share.amount),
+            0
+          )
       );
     }
     case 'surge':
@@ -472,7 +483,7 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
   switch (spell.kind) {
     case 'attack': {
       const action = attackOfSpell(fighter, cast);
-      const more = { magical: true, plus };
+      const more = { magical: true, plus, grazes: isPotent(fighter, spell) };
       const best = pickOne(foes.filter(inReach), (one) => worthOfBlow(battle, fighter, action, one, temper, more));
       const lasting = spell.stays ? 2 : 1;
       return thrifty({ ...best, worth: best.worth * size.rays * lasting });
@@ -487,9 +498,9 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
       );
     }
     case 'save': {
-      const asked: SaveAsked = { ...spell, save: spell.save ?? 'dex', dc: cast.dc, fail: size.fail };
-      const brings = [...(size.fail.conditions ?? []), ...(spell.worse?.conditions ?? [])].map((one) => one.is);
-      const against = { name: spell.id, spell: true, eased: spell.eased, brings };
+      const half = spell.half || isPotent(fighter, spell);
+      const asked: SaveAsked = { ...spell, save: spell.save ?? 'dex', dc: cast.dc, fail: size.fail, half };
+      const against = againstOf(asked, { name: spell.id, spell: true, eased: spell.eased });
       const area = areaOfSpell(spell);
       if (!area) {
         return thrifty(

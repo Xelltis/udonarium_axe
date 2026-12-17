@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureGrowthService } from '@axe/application/adventure/adventure-growth.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
+import { withAgain } from '@axe/application/adventure/battle-tale';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
@@ -182,17 +183,19 @@ export class AdventureFightService {
   }
 
   private tell(board: AdventureBoard, rolls: readonly InitiativeRoll[], what: 'fight' | 'ambush' | 'joined'): void {
+    const words = board.words.said();
     const lines = [...rolls]
       .sort((a, b) => b.total - a.total)
-      .map(({ who, faces, bonus, total }) =>
-        encodeI18nMessage('feature.dungeonRun.said.initiative', {
+      .map(({ who, faces, bonus, total, again }) => {
+        const line = encodeI18nMessage('feature.dungeonRun.said.initiative', {
           name: this.board.saidName(board, who),
           total,
           roll: `${faces.join('/')}${bonus < 0 ? '−' : '+'}${Math.abs(bonus)}`,
-        })
-      );
+        });
+        return withAgain(line, again, words);
+      });
     const heads = [encodeI18nMessage(`feature.dungeonRun.said.${what}`)];
-    if (what === 'ambush') heads.push(board.words.said().ambushed(board.shelf.edition));
+    if (what === 'ambush') heads.push(words.ambushed(board.shelf.edition));
     this.chat.sendSystemNotice('adventure', encodeI18nList([...heads, ...lines], '\n'));
   }
 

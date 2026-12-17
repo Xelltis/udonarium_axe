@@ -109,6 +109,20 @@ describe('battle-tale', () => {
     ]);
   });
 
+  it('tells what a die was rolled again by, and what it had come up as', () => {
+    const again = { by: 'Heroic Inspiration', from: 3 };
+    expect(told(struck({ roll: { ...roll(20), again } }))[0]).toBe(
+      '戦士の長剣 → グール：20（AC12）命中、英雄的ひらめきで出目3を振り直し'
+    );
+    const save = { who: 'f', name: 'x', ability: 'wis', dc: 12, made: true } as const;
+    expect(told({ is: 'save', ...save, roll: { ...roll(14), again: { by: 'Luck', from: 1 } } })[0]).toBe(
+      '戦士は判断力セーヴ14で成功（難易度12）、幸運で出目1を振り直し'
+    );
+    expect(told({ is: 'deathSave', who: 'f', face: 12, saved: 1, failed: 0, again })).toEqual([
+      '戦士の死亡セーヴ 12（成功1・失敗0）、英雄的ひらめきで出目3を振り直し',
+    ]);
+  });
+
   it('says nothing of what is seen on the table, or of a power that has not come back', () => {
     expect(
       told(

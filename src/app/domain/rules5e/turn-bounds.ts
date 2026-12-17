@@ -16,6 +16,10 @@ export function beginTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] 
   fighter.dodging = undefined;
   fighter.legendaryUsed = undefined;
   for (const standing of battle.standing) standing.caught = undefined;
+  for (const { spent } of battle.fighters) {
+    spent.sneaked = undefined;
+    spent.savaged = undefined;
+  }
   const beats: Beat[] = [{ is: 'turn', who: fighter.id, round: battle.round }];
   for (const other of battle.fighters) {
     beats.push(...dropEffects(other, (one) => one.until === 'sourceStart' && one.from === fighter.id));
@@ -119,9 +123,11 @@ function shakeOff(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
   for (const [key, one] of asked) {
     if (!one.save || !isUp(fighter)) continue;
     const spell = battle.spellOf(one.name) !== undefined;
-    const save = rollSave(battle, fighter, one.save.ability, one.save.dc, { name: one.name, spell, grave: true }, draw);
-    beats.push(save.beat);
     const same = (other: EffectOn): boolean => `${other.from} ${other.name}` === key && other.save !== undefined;
+    const brings = fighter.effects.filter(same).flatMap(({ condition }) => condition ?? []);
+    const against = { name: one.name, spell, brings, grave: true };
+    const save = rollSave(battle, fighter, one.save.ability, one.save.dc, against, draw);
+    beats.push(save.beat);
     if (save.made) {
       beats.push(...dropEffects(fighter, same));
       continue;

@@ -7,15 +7,26 @@ import {
   caughtIn,
   choosesWhom,
   isOfKind,
+  isPotent,
   rangeOfSpell,
   scaled,
   type Use,
 } from '@axe/domain/rules5e/blows';
 import { bestAim, dreadOf, outlookOf, saveOutlook, standingAt, temperOf } from '@axe/domain/rules5e/choose';
 import { canAct, feetLeft, hasCondition } from '@axe/domain/rules5e/conditions';
+import { againstOf } from '@axe/domain/rules5e/harm';
 import type { CreatureAction, EffectArea, PlainAction, SaveAsked } from '@axe/domain/rules5e/rules-data';
 import { averageOf, type Draw } from '@axe/domain/rules5e/rules-dice';
-import { actionNamed, doPlain, holdOn, perform, PLAIN_NAMES, standUp, usesOf } from '@axe/domain/rules5e/uses';
+import {
+  actionNamed,
+  doPlain,
+  holdOn,
+  isOffHand,
+  perform,
+  PLAIN_NAMES,
+  standUp,
+  usesOf,
+} from '@axe/domain/rules5e/uses';
 import { othersInTheWay, reachFor, walk } from '@axe/domain/rules5e/walking';
 
 /** What has to be pointed at before a use is done. */
@@ -115,7 +126,7 @@ const UNASKED = ['counter', 'text', 'dispel'];
  */
 export function handUsesOf(battle: Battle, fighter: Fighter): HandUse[] {
   const now = foundIn(battle, fighter);
-  const whole = foundIn(battle, { ...fighter, spent: freshTurn(), used: {} });
+  const whole = foundIn(battle, { ...fighter, spent: { ...freshTurn(), light: true }, used: {} });
   return [...new Map([...whole, ...now])].map(([key, found]) => told(fighter, key, found, now.has(key)));
 }
 
@@ -138,6 +149,7 @@ function foundIn(battle: Battle, fighter: Fighter): Map<string, Found> {
         const action = actionNamed(fighter, name);
         const key = action && keyOf({ as, action });
         if (!action || !key || action.kind === 'multi' || action.kind === 'spells' || found.has(key)) continue;
+        if (isOffHand(action) && !fighter.spent.light) continue;
         found.set(key, { first: mostBlows(several, name), use: { as, action } });
       }
     }
@@ -297,6 +309,7 @@ function weightOf(reach: HandReach, cell: number): number {
 /** Whether somebody is of those a use is meant for, however far off. */
 function isMeant(fighter: Fighter, { use }: Found, asks: HandAsks, target: Fighter): boolean {
   if (target.gone || target.idle || (asks === 'foe') === (target.side === fighter.side)) return false;
+  if (use?.action.kind === 'heal' && use.action.on === 'others' && target === fighter) return false;
   const spell = use?.standing ? undefined : use?.cast?.spell;
   if (spell?.kind === 'raise') return target.dead === true;
   if (spell?.kind === 'steady') return isDown(target) && !target.steady;
@@ -340,7 +353,7 @@ function outlook(battle: Battle, fighter: Fighter, { use }: Found, target: Fight
     return { is: 'hit', chance, amount: harm, times: 1 };
   }
   if (action.kind === 'save') {
-    return saved(battle, fighter, action, target, action.dc ?? 10, { name: action.name });
+    return saved(battle, fighter, action, target, action.dc ?? 10, action);
   }
   if (action.kind === 'heal') return healed(target, averageOf(action.dice ?? '1'), action.upToHalf);
   if (!cast) return helps;
@@ -357,7 +370,8 @@ function outlook(battle: Battle, fighter: Fighter, { use }: Found, target: Fight
     case 'darts':
       return { is: 'sure', chance: 1, amount: averageOf(spell.damage?.[0].dice ?? '1d4+1'), times: size.darts };
     case 'save': {
-      const asked = { ...spell, save: spell.save ?? ('dex' as const), dc: cast.dc, fail: size.fail };
+      const half = spell.half || isPotent(fighter, spell);
+      const asked = { ...spell, save: spell.save ?? ('dex' as const), dc: cast.dc, fail: size.fail, half };
       return saved(battle, fighter, asked, target, cast.dc, { name: spell.id, spell: true, eased: spell.eased }, plus);
     }
     case 'heal':
@@ -373,10 +387,10 @@ function saved(
   asked: SaveAsked,
   target: Fighter,
   dc: number,
-  against: Parameters<typeof saveOutlook>[5],
+  from: Parameters<typeof againstOf>[1],
   plus = 0
 ): Outlook {
-  const { fails, harm } = saveOutlook(battle, fighter, asked, target, dc, against, plus);
+  const { fails, harm } = saveOutlook(battle, fighter, asked, target, dc, againstOf(asked, from), plus);
   return { is: 'fails', chance: fails, amount: harm, times: 1 };
 }
 

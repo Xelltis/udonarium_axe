@@ -1,4 +1,6 @@
-import type { Battle, BattleSide, Fighter } from '@axe/domain/rules5e/battle';
+import type { Battle, BattleSide, Fighter, RolledAgain } from '@axe/domain/rules5e/battle';
+import { rollAgain } from '@axe/domain/rules5e/battle-rolls';
+import { traitOf } from '@axe/domain/rules5e/conditions';
 import { LOSES_TURN } from '@axe/domain/rules5e/harm';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { type Draw, modeOf, rollD20, type RollMode } from '@axe/domain/rules5e/rules-dice';
@@ -10,6 +12,7 @@ export interface InitiativeRoll {
   readonly mode: RollMode;
   readonly bonus: number;
   readonly total: number;
+  readonly again?: RolledAgain;
 }
 
 /**
@@ -26,15 +29,15 @@ export function rollInitiative(
 ): InitiativeRoll[] {
   return fighters.map((fighter) => {
     const isCaught = fighter.side === caught;
-    const { faces, face } = rollD20(modeOf(0, isCaught && edition === '5.2.1' ? 1 : 0), draw);
+    const mode = modeOf(traitOf(fighter, 'quickToAct') ? 1 : 0, isCaught && edition === '5.2.1' ? 1 : 0);
+    const { faces, face, again } = rollAgain(fighter, mode, rollD20(mode, draw), draw);
     const bonus = fighter.creature.initiative;
     fighter.initiative = face + bonus;
     if (isCaught && edition === '5.1') {
       fighter.effects.push({ name: LOSES_TURN, from: fighter.id, until: 'targetEnd' });
       fighter.reacted = true;
     }
-    const mode = faces.length > 1 ? 'disadvantage' : 'plain';
-    return { who: fighter.id, faces, mode, bonus, total: fighter.initiative };
+    return { who: fighter.id, faces, mode, bonus, total: fighter.initiative, ...(again ? { again } : {}) };
   });
 }
 

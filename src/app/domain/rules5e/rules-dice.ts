@@ -46,6 +46,27 @@ export function averageOf(text: string, times = 1): number {
   return Math.max(0, (dice.count * times * (dice.sides + 1)) / 2 + dice.plus);
 }
 
+/** What dice come to on the average where they are thrown twice and the better sum is kept. */
+export function averageOfBetter(text: string, times = 1): number {
+  const dice = diceOf(text);
+  if (!dice) return 0;
+  let chances = [1];
+  for (let at = 0; at < dice.count * times; at++) {
+    const next = new Array<number>(chances.length + dice.sides).fill(0);
+    chances.forEach((chance, sum) => {
+      for (let face = 1; face <= dice.sides; face++) next[sum + face] += chance / dice.sides;
+    });
+    chances = next;
+  }
+  let average = 0;
+  let below = 0;
+  chances.forEach((chance, sum) => {
+    average += sum * ((below + chance) ** 2 - below ** 2);
+    below += chance;
+  });
+  return Math.max(0, average + dice.plus);
+}
+
 /** Dice with more of the same kind added to them; dice of another kind are left as they were. */
 export function moreDice(text: string, more: string, times = 1): string {
   const dice = diceOf(text);

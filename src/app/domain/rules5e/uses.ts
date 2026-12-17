@@ -1,12 +1,19 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterOf, foesOf, isUp } from '@axe/domain/rules5e/battle';
-import { hasLine } from '@axe/domain/rules5e/battle-ground';
+import { fighterOf, foesOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
+import { feetBetween, hasLine, standsBetween } from '@axe/domain/rules5e/battle-ground';
+import { rollAgain } from '@axe/domain/rules5e/battle-rolls';
 import { Aim, attackOfSpell, castsOf, castSpell, doSave, isReady, spend, strike, Use } from '@axe/domain/rules5e/blows';
 import { canAct, dropEffects, feetLeft, hasBoon, hasCondition, speedOf, traitOf } from '@axe/domain/rules5e/conditions';
 import { grant, heal } from '@axe/domain/rules5e/harm';
-import type { ActionStep, AttackAction, CreatureAction, PlainAction } from '@axe/domain/rules5e/rules-data';
-import { CLANKING, modifierOf } from '@axe/domain/rules5e/rules-data';
-import { Draw, rollD20, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
+import type {
+  ActionStep,
+  AttackAction,
+  CreatureAction,
+  PlainAction,
+  SmallAction,
+} from '@axe/domain/rules5e/rules-data';
+import { CLANKING, CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
+import { Draw, rollD20, rollDice } from '@axe/domain/rules5e/rules-dice';
 
 /** An action by the name it goes by, out of everything a creature can do. */
 export function actionNamed(fighter: Fighter, name: string): CreatureAction | undefined {
@@ -39,9 +46,14 @@ const WORKING: readonly CreatureAction['kind'][] = [
   'hide',
 ];
 
+/** Whether something is the blow of a second weapon, which is never struck on its own. */
+export function isOffHand(action: CreatureAction): boolean {
+  return action.kind === 'attack' && action.offHand === true;
+}
+
 /** One use, or the several an attack may be struck by or a list of spells holds. */
 function spreadOut(fighter: Fighter, action: CreatureAction, as: Use['as']): Use[] {
-  if (!isReady(fighter, action)) return [];
+  if (!isReady(fighter, action) || (isOffHand(action) && (as !== 'bonus' || !fighter.spent.light))) return [];
   if (action.kind === 'multi') {
     if (action.after === 'bloodiedHit' && !fighter.spent.blooded) return [];
     return [action.steps, ...(action.or ? [action.or] : [])]
@@ -94,7 +106,7 @@ export function usesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' 
   if (spent.action) {
     if (!hasBoon(fighter, 'extraAttack') || spent.hasted) return [];
     return (creature.actions ?? [])
-      .filter((one) => one.kind === 'attack' && isReady(fighter, one))
+      .filter((one) => one.kind === 'attack' && !isOffHand(one) && isReady(fighter, one))
       .map((action) => ({ as, action }));
   }
   return [
@@ -178,16 +190,16 @@ export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, dr
       spent.swapSpells = spellsNamedIn(battle, fighter, action.text);
       return [];
     case 'attack':
+      if (as === 'action' && action.light) spent.light = true;
       return target ? strike(battle, fighter, action, target, draw) : [];
     case 'save':
       return doSave(battle, fighter, action, aim, as, draw);
     case 'heal': {
       const whom = action.on === 'self' || !target ? fighter : target;
-      const rolled = rollDice(action.dice ?? '1', draw).total;
-      const amount = action.upToHalf ? Math.min(rolled, Math.max(0, Math.floor(whom.maxHp / 2) - whom.hp)) : rolled;
+      const shares = healingOf(battle, fighter, action, whom, rollDice(action.dice ?? '1', draw).total);
       return [
-        { is: 'use', who: fighter.id, name: action.name, as, targets: [whom.id] },
-        ...heal(battle, whom, amount, action.name, fighter.id),
+        { is: 'use', who: fighter.id, name: action.name, as, targets: shares.map(({ target: { id } }) => id) },
+        ...shares.flatMap(({ target: one, amount }) => heal(battle, one, amount, action.name, fighter.id)),
       ];
     }
     case 'surge':
@@ -219,6 +231,32 @@ export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, dr
     default:
       return [];
   }
+}
+
+/**
+ * Whom so much healing comes to, and how much of it, done for somebody: all of it to them, or for what is
+ * shared out, what they have no need of to the others in range it does anything for, the worst off first.
+ */
+export function healingOf(
+  { fighters, ground }: Battle,
+  fighter: Fighter,
+  { upToHalf, shared, range = 5 }: SmallAction,
+  first: Fighter,
+  total: number
+): { target: Fighter; amount: number }[] {
+  const room = ({ hp, maxHp }: Fighter): number => Math.max(0, (upToHalf ? Math.floor(maxHp / 2) : maxHp) - hp);
+  if (!shared) return [{ target: first, amount: upToHalf ? Math.min(total, room(first)) : total }];
+  const others = fighters
+    .filter((one) => one !== first && one.side === fighter.side && (isUp(one) || isDown(one)) && !one.idle)
+    .filter((one) => feetBetween(ground.grid, fighter, one) <= range)
+    .filter((one) => one === fighter || hasLine(ground, fighter, one))
+    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+  let left = total;
+  return [first, ...others].flatMap((target) => {
+    const amount = Math.min(left, room(target));
+    left -= amount;
+    return amount > 0 ? [{ target, amount }] : [];
+  });
 }
 
 /** A blow struck by a weapon that hovers somewhere else than its caster. */
@@ -271,17 +309,31 @@ export function doPlain(
 }
 
 /** What somebody's going unseen comes to, rolled for the worse in armour that clanks. */
-export function rollToHide({ creature: { skills, scores, tags } }: Fighter, draw: Draw): number {
-  const { face } = rollD20(tags?.includes(CLANKING) ? 'disadvantage' : 'plain', draw);
+export function rollToHide(fighter: Fighter, draw: Draw): number {
+  const { skills, scores, tags } = fighter.creature;
+  const mode = tags?.includes(CLANKING) ? 'disadvantage' : 'plain';
+  const { face } = rollAgain(fighter, mode, rollD20(mode, draw), draw);
   return face + (skills?.['stealth'] ?? modifierOf(scores[1]));
 }
 
 /** Hides a fighter nobody of the other side has a clear line to; it comes to nothing for one who is seen. */
 function hide(battle: Battle, fighter: Fighter, draw: Draw): Beat {
   const total = rollToHide(fighter, draw);
-  const seen = foesOf(battle, fighter).some((foe) => canAct(foe) && hasLine(battle.ground, foe, fighter));
+  const seen = foesOf(battle, fighter).some(
+    (foe) => canAct(foe) && hasLine(battle.ground, foe, fighter) && !isBehindSomebody(battle, fighter, foe)
+  );
   if (!seen) fighter.hidden = total;
   return { is: 'hide', who: fighter.id, total: seen ? 0 : total };
+}
+
+/** Whether one who is quiet by nature is out of an enemy's sight behind somebody larger. */
+function isBehindSomebody(battle: Battle, fighter: Fighter, foe: Fighter): boolean {
+  if (!traitOf(fighter, 'naturallyStealthy')) return false;
+  const sizeOf = ({ creature: { size } }: Fighter): number => CREATURE_SIZES.indexOf(size);
+  return othersAbout(battle, fighter).some(
+    (one) =>
+      one !== foe && isUp(one) && sizeOf(one) > sizeOf(fighter) && standsBetween(battle.ground.grid, foe, fighter, one)
+  );
 }
 
 /** The spells an attack of several may be given up for, where its words name them. */
@@ -314,7 +366,7 @@ function breakLoose(fighter: Fighter, draw: Draw): Beat[] {
     skills?.['athletics'] ?? modifierOf(scores[0]),
     skills?.['acrobatics'] ?? modifierOf(scores[1])
   );
-  const face = rollDie(20, draw);
+  const { faces, face, again } = rollAgain(fighter, 'plain', rollD20('plain', draw), draw);
   const total = face + bonus;
   const holds = fighter.effects
     .filter((one) => one.escape !== undefined)
@@ -330,7 +382,7 @@ function breakLoose(fighter: Fighter, draw: Draw): Beat[] {
       name: hold.name,
       ability,
       dc: hold.escape ?? 10,
-      roll: { faces: [face], mode: 'plain', bonus, total },
+      roll: { faces, mode: 'plain', bonus, total, ...(again ? { again } : {}) },
       made,
     },
   ];

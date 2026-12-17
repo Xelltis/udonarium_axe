@@ -191,10 +191,10 @@ function fighter({ level, edition, mod, skill }: Numbers): Made {
         dice: `1d10+${level}`,
         on: 'self',
         perDay: newer ? (level >= 4 ? 3 : 2) : 1,
-        shortRest: true,
+        shortRest: 'all',
       },
       ...(level >= 2
-        ? [{ kind: 'surge' as const, name: 'Action Surge', text: '', perDay: 1, shortRest: true, free: true }]
+        ? [{ kind: 'surge' as const, name: 'Action Surge', text: '', perDay: 1, shortRest: 'all' as const, free: true }]
         : []),
     ],
     ...(level >= 3 ? { traits: [{ name: 'Improved Critical', text: '', does: 'sharpCrit' as const }] } : {}),
@@ -248,7 +248,7 @@ function cleric(numbers: Numbers): Made {
       },
       pool: 'Channel Divinity',
       perDay: uses,
-      shortRest: true,
+      shortRest: 'all',
     });
   }
   if (level >= (newer ? 3 : 2)) {
@@ -261,7 +261,7 @@ function cleric(numbers: Numbers): Made {
       upToHalf: true,
       pool: 'Channel Divinity',
       perDay: uses,
-      shortRest: true,
+      shortRest: 'all',
     });
   }
   const life: CreatureTrait[] =

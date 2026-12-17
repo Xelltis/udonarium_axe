@@ -1,7 +1,7 @@
 import type { RulesWords } from '@axe/application/adventure/rules-words';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { BattleScene } from '@axe/domain/adventure/beat-look';
-import type { Beat } from '@axe/domain/rules5e/battle';
+import type { Beat, RolledAgain } from '@axe/domain/rules5e/battle';
 
 const GROUP = 'feature.dungeonRun.tale';
 /** What parts the things told in one line. */
@@ -31,7 +31,19 @@ export function taleOf({ head, then }: BattleScene, names: TaleNames): string {
   return say('then', { begins, came: encodeI18nList(came, COMMA) });
 }
 
-function told(beat: Beat, about: string, { nameOf, isHero, words }: TaleNames): string {
+function told(beat: Beat, about: string, names: TaleNames): string {
+  const line = toldOnce(beat, about, names);
+  const { words } = names;
+  if (beat.is === 'attack' || beat.is === 'save') return withAgain(line, beat.roll.again, words);
+  return beat.is === 'deathSave' ? withAgain(line, beat.again, words) : line;
+}
+
+/** A line of a roll, told with the die of it that was rolled again and by what. */
+export function withAgain(line: string, again: RolledAgain | undefined, words: RulesWords): string {
+  return again ? say('again', { line, by: words.doing(again.by), from: again.from }) : line;
+}
+
+function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleNames): string {
   switch (beat.is) {
     case 'attack':
       return say('attack', {

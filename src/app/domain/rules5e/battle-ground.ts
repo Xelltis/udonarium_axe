@@ -109,8 +109,8 @@ export interface InTheWay {
   shut?: ReadonlySet<number>;
   /** Cells somebody stands on that may be passed through but not stopped on. */
   taken?: ReadonlySet<number>;
-  /** Whether passing through somebody's space is as slow as rough ground. */
-  slowThrough?: boolean;
+  /** Cells somebody stands on that are as slow to pass through as rough ground. */
+  slow?: ReadonlySet<number>;
   /** What else counts against a step from one cell to another, in feet; it costs no movement. */
   dread?: (from: number, to: number) => number;
 }
@@ -172,7 +172,7 @@ export function reachOf(ground: BattleGround, mover: Mover, feet: number, way: I
       }
       const slow =
         (!mover.flies && !mover.sureFooted && footprint(next).some((one) => (cells[one] & GROUND.rough) !== 0)) ||
-        (way.slowThrough === true && anyOf(way.taken, next));
+        anyOf(way.slow, next);
       const cost = spent[at] + (slow ? 2 : 1) * FEET_A_CELL;
       if (cost > feet) continue;
       const feared = way.dread?.(at, next) ?? 0;
@@ -325,6 +325,20 @@ function drawLine(ground: BattleGround, from: Footing, to: Footing): boolean {
   const starts = spotsOf(ground.grid, from);
   const ends = spotsOf(ground.grid, to);
   return starts.some((start) => ends.some((end) => !crosses(ground, start, end, GROUND.opaque)));
+}
+
+/** Whether a creature stands between two others, on the line from the middle of the one to that of the other. */
+export function standsBetween(grid: CellGrid, from: Footing, to: Footing, other: Footing): boolean {
+  const [start] = spotsOf(grid, from);
+  const [end] = spotsOf(grid, to);
+  const cells = new Set(footprintOf(grid, other));
+  const steps = Math.ceil(Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y)) * 4);
+  for (let at = 1; at < steps; at++) {
+    const col = Math.floor(start.x + ((end.x - start.x) * at) / steps);
+    const row = Math.floor(start.y + ((end.y - start.y) * at) / steps);
+    if (cells.has(cellIndexOf(grid, col, row))) return true;
+  }
+  return false;
 }
 
 /**

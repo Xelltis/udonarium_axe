@@ -9271,7 +9271,8 @@
         "deathSaveStruck": "{{who}}の死亡セーヴに失敗が付いた（成功{{saved}}・失敗{{failed}}）",
         "recharge": "{{who}}の{{what}}がまた使えるようになった",
         "hide": "{{who}}が隠れた（隠密{{total}}）",
-        "lose": "{{who}}の{{what}}が途切れた"
+        "lose": "{{who}}の{{what}}が途切れた",
+        "again": "{{line}}、{{by}}で出目{{from}}を振り直し"
       },
       "over": {
         "miss": "外れ",

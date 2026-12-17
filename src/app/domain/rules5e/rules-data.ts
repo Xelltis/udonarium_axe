@@ -159,6 +159,8 @@ export interface HitEffect {
   slowed?: boolean;
   /** Dies outright with this many hit points or fewer. */
   killsAtMost?: number;
+  /** Dies outright where it is this hard to beat or less. */
+  killsOfChallenge?: number;
   /** What is added after a run straight at the target. */
   charged?: { moved: number; damage?: DamageRoll[]; conditions?: ConditionGiven[]; push?: number };
   gives?: BoonGiven;
@@ -222,8 +224,8 @@ interface ActionBase {
   cost?: number;
   /** What it shares its uses with, where several things are drawn from one store. */
   pool?: string;
-  /** Whether a short rest brings its uses back; a long one always does. */
-  shortRest?: boolean;
+  /** Whether a short rest brings its uses back, all of them or one; a long one always brings them all. */
+  shortRest?: 'all' | 'one';
   /** Whether it takes neither an action nor a bonus action. */
   free?: boolean;
   form?: string;
@@ -240,6 +242,10 @@ export interface AttackAction extends ActionBase {
   then?: SaveAsked;
   maxSize?: CreatureSize;
   spares?: string[];
+  /** Whether it is struck with a light weapon, which leaves the other hand a blow. */
+  light?: boolean;
+  /** Whether it is that blow, there to be struck only once one with a light weapon has been. */
+  offHand?: boolean;
 }
 
 export interface SaveAction extends ActionBase, SaveAsked {
@@ -278,9 +284,12 @@ export interface SmallAction extends ActionBase {
   feet?: number;
   distance?: number;
   dice?: string;
-  on?: 'self';
+  /** Whether it is done for nobody else, or for anybody but oneself. */
+  on?: 'self' | 'others';
   /** Whether it brings nobody past half of all they have. */
   upToHalf?: boolean;
+  /** Whether what one has no need of goes to the others in range it does anything for. */
+  shared?: boolean;
   range?: number;
   gives?: BoonGiven;
   ac?: number;
@@ -297,18 +306,27 @@ export type TraitName =
   | 'charge'
   | 'deathBurst'
   | 'discipleOfLife'
+  | 'dwarvenResilience'
   | 'evasion'
+  | 'feyAncestry'
   | 'flyby'
+  | 'halflingNimbleness'
   | 'hurtsToucher'
   | 'incorporeal'
+  | 'inspired'
   | 'legendaryResistance'
+  | 'luck'
   | 'magicResistance'
   | 'magicWeapons'
+  | 'naturallyStealthy'
   | 'nimbleEscape'
   | 'packTactics'
+  | 'potentCantrip'
+  | 'quickToAct'
   | 'reckless'
-  | 'sculptSpells'
   | 'regeneration'
+  | 'savageAttacker'
+  | 'sculptSpells'
   | 'sharpCrit'
   | 'sneakAttack'
   | 'spiderClimb'

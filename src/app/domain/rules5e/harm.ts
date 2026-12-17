@@ -1,7 +1,7 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
 import { fighterOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, footprintOf, GROUND, groundIs } from '@axe/domain/rules5e/battle-ground';
-import { rollSave } from '@axe/domain/rules5e/battle-rolls';
+import { rollAgain, rollSave, type SaveAgainst } from '@axe/domain/rules5e/battle-rolls';
 import {
   boonsOf,
   dropEffects,
@@ -22,7 +22,7 @@ import type {
   HitEffect,
   SaveAsked,
 } from '@axe/domain/rules5e/rules-data';
-import { averageOf, Draw, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
+import { averageOf, averageOfBetter, Draw, rollD20, rollDice } from '@axe/domain/rules5e/rules-dice';
 
 /** So much damage of one kind. */
 export interface DamagePart {
@@ -323,6 +323,8 @@ export interface EffectWhen {
   magical?: boolean;
   /** Damage added to the first roll: what a spell adds for its caster's ability. */
   plus?: number;
+  /** Whether the first roll is thrown twice and the better kept. */
+  twice?: boolean;
 }
 
 function holds(battle: Battle, roll: DamageRoll, attacker: Fighter, target: Fighter, when: EffectWhen): boolean {
@@ -378,7 +380,8 @@ export function averageHarm(
   let sum = 0;
   rolls.forEach((roll, at) => {
     const type = kindFor(target, roll.type, first, when.magical ?? false);
-    const average = averageOf(roll.dice, when.crit ? 2 : 1) + (at === 0 ? (when.plus ?? 0) : 0);
+    const averageEach = at === 0 && when.twice ? averageOfBetter : averageOf;
+    const average = averageEach(roll.dice, when.crit ? 2 : 1) + (at === 0 ? (when.plus ?? 0) : 0);
     sum += average * takesAs(target, type, when.magical ?? false);
   });
   return sum;
@@ -405,7 +408,9 @@ export function inflict(
   const rolls = rollsOf(battle, effect, attacker, target, when);
   const first = firstKind(rolls);
   const parts: DamagePart[] = rolls.map((roll, at) => {
-    const rolled = rollDice(roll.dice, draw, when.crit ? 2 : 1).total + (at === 0 ? (when.plus ?? 0) : 0);
+    const throwIt = (): number => rollDice(roll.dice, draw, when.crit ? 2 : 1).total;
+    const thrown = at === 0 && when.twice ? Math.max(throwIt(), throwIt()) : throwIt();
+    const rolled = thrown + (at === 0 ? (when.plus ?? 0) : 0);
     return {
       type: kindFor(target, roll.type, first, when.magical ?? false),
       amount: Math.floor(rolled * (when.share ?? 1)),
@@ -424,6 +429,7 @@ export function inflict(
     if (effect.killsAtMost && !target.dead && target.hp <= effect.killsAtMost) beats.push(...die(battle, target, draw));
   }
   if (target.dead || target.hp <= 0) return beats;
+  if (isKilledOutright(effect, target)) return [...beats, ...die(battle, target, draw)];
   const given = [...(effect.conditions ?? [])];
   if (effect.charged && (when.run ?? 0) >= effect.charged.moved) given.push(...(effect.charged.conditions ?? []));
   for (const one of given) beats.push(...bring(battle, target, one, from, worse));
@@ -455,6 +461,11 @@ export function inflict(
     });
   }
   return beats;
+}
+
+/** Whether an effect is the end of a creature for being no harder to beat than it is. */
+export function isKilledOutright({ killsOfChallenge }: HitEffect, { creature }: Fighter): boolean {
+  return killsOfChallenge !== undefined && creature.cr <= killsOfChallenge;
 }
 
 /** The names of the effects that take a turn, or the action of one, away. */
@@ -510,6 +521,15 @@ export interface AskedBy extends Partial<EffectFrom> {
   dc?: number;
 }
 
+/** What a save is rolled against: what asks for it, and what failing it brings. */
+export function againstOf(
+  { fail, worse }: Pick<SaveAsked, 'fail' | 'worse'>,
+  { name, spell, eased }: Pick<AskedBy, 'name' | 'spell' | 'eased'>
+): SaveAgainst {
+  const brings = [...(fail?.conditions ?? []), ...(worse?.conditions ?? [])].map(({ is }) => is);
+  return { name, spell, eased, brings, deals: kindsOf(fail) };
+}
+
 /** Asks every one of some creatures for a save, and deals each what it comes to. */
 export function askSaves(
   battle: Battle,
@@ -532,15 +552,8 @@ export function askSaves(
   for (const roll of asked.fail?.damage ?? []) shared.set(roll, rollDice(roll.dice, draw).total);
   for (const target of targets) {
     if (target.dead || target.gone) continue;
-    const brings = [...(asked.fail?.conditions ?? []), ...(asked.worse?.conditions ?? [])].map((one) => one.is);
-    const save = rollSave(
-      battle,
-      target,
-      asked.save,
-      dc,
-      { name: from.name, spell: from.spell, eased: from.eased, brings, grave: isGrave(target, asked) },
-      draw
-    );
+    const against = { ...againstOf(asked, from), grave: isGrave(target, asked) };
+    const save = rollSave(battle, target, asked.save, dc, against, draw);
     beats.push(save.beat);
     const spry = asked.save === 'dex' && asked.half === true && traitOf(target, 'evasion') !== undefined;
     if (!save.made) {
@@ -602,23 +615,15 @@ function isGrave(target: Fighter, asked: SaveAsked): boolean {
 /** A death save, rolled at the start of the turn of one who is down. */
 export function saveAgainstDeath(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
   if (!isDown(fighter) || fighter.steady || fighter.side !== 'party') return [];
-  const face = rollDie(20, draw);
+  const { face, again } = rollAgain(fighter, 'plain', rollD20('plain', draw), draw, 10);
+  const rolled = { is: 'deathSave' as const, who: fighter.id, face, ...(again ? { again } : {}) };
   if (face === 20) {
-    return [
-      { is: 'deathSave', who: fighter.id, face, saved: fighter.saved ?? 0, failed: fighter.failed ?? 0 },
-      ...heal(battle, fighter, 1, FALLEN),
-    ];
+    return [{ ...rolled, saved: fighter.saved ?? 0, failed: fighter.failed ?? 0 }, ...heal(battle, fighter, 1, FALLEN)];
   }
   if (face >= 10) fighter.saved = (fighter.saved ?? 0) + 1;
   else fighter.failed = (fighter.failed ?? 0) + (face === 1 ? 2 : 1);
   const beats: Beat[] = [
-    {
-      is: 'deathSave',
-      who: fighter.id,
-      face,
-      saved: Math.min(3, fighter.saved ?? 0),
-      failed: Math.min(3, fighter.failed ?? 0),
-    },
+    { ...rolled, saved: Math.min(3, fighter.saved ?? 0), failed: Math.min(3, fighter.failed ?? 0) },
   ];
   if ((fighter.failed ?? 0) >= 3) {
     fighter.dead = true;

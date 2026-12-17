@@ -9271,7 +9271,8 @@
         "deathSaveStruck": "{{who}} is struck while down ({{saved}} made, {{failed}} failed)",
         "recharge": "{{who}} can use {{what}} again",
         "hide": "{{who}} hides (Stealth {{total}})",
-        "lose": "{{who}} loses {{what}}"
+        "lose": "{{who}} loses {{what}}",
+        "again": "{{line}}, {{by}} reroll of a {{from}}"
       },
       "over": {
         "miss": "Miss",

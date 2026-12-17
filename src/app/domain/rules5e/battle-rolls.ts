@@ -1,4 +1,4 @@
-import type { Battle, Beat, Fighter, RollShown } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat, Fighter, RolledAgain, RollShown } from '@axe/domain/rules5e/battle';
 import { foesOf, friendsOf } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import {
@@ -13,7 +13,7 @@ import {
   traitOf,
 } from '@axe/domain/rules5e/conditions';
 import { boonsOf, exhaustionOf } from '@axe/domain/rules5e/conditions';
-import type { Ability, AttackAction, ConditionName } from '@axe/domain/rules5e/rules-data';
+import type { Ability, AttackAction, ConditionName, DamageKind } from '@axe/domain/rules5e/rules-data';
 import {
   chanceOfFace,
   diceOf,
@@ -22,6 +22,7 @@ import {
   modeOf,
   rollD20,
   rollDice,
+  rollDie,
   RollMode,
 } from '@axe/domain/rules5e/rules-dice';
 
@@ -33,7 +34,9 @@ export interface SaveAgainst {
   /** Whether it is easier on one who is being fought. */
   eased?: boolean;
   /** Conditions it may bring. */
-  brings?: ConditionName[];
+  brings?: readonly ConditionName[];
+  /** Kinds of damage it may deal. */
+  deals?: readonly DamageKind[];
   /** What cover adds, to a save of dexterity. */
   cover?: number;
   /** Whether failing it is bad enough to choose not to. */
@@ -53,10 +56,49 @@ export function saveOddsOf(
   if (against.spell && traitOf(fighter, 'magicResistance')) better++;
   if (against.eased) better++;
   if (against.brings?.includes('frightened') && traitOf(fighter, 'brave')) better++;
+  if (against.brings?.includes('charmed') && traitOf(fighter, 'feyAncestry')) better++;
+  if (isPoison(battle, against) && traitOf(fighter, 'dwarvenResilience')) better++;
   if (ability === 'dex' && fighter.dodging && canAct(fighter)) better++;
   if (ability === 'dex' && hasCondition(fighter, 'restrained')) worse++;
   const bonus = saveBonusOf(fighter, ability) + (ability === 'dex' ? (against.cover ?? 0) : 0);
   return { mode: modeOf(better, worse), bonus, lost };
+}
+
+/** Whether a save is against poison: what poisons, and by the earlier rules whatever deals its kind of harm too. */
+function isPoison({ edition }: Battle, { brings, deals }: SaveAgainst): boolean {
+  return brings?.includes('poisoned') === true || (edition === '5.1' && deals?.includes('poison') === true);
+}
+
+/** The least chance of it coming off at which somebody spends what lets them roll a die again. */
+const WORTH_ANOTHER = 0.4;
+
+/** A d20 somebody rolled, with the die of it that was rolled again. */
+export interface TestRoll {
+  faces: number[];
+  face: number;
+  again?: RolledAgain;
+}
+
+/**
+ * Has somebody roll again what they may of a d20 they rolled to see whether something comes off: one with
+ * luck a 1, and one who is inspired a die that fell short of `least`, once between two long rests, where
+ * the next is likely enough to do. The new die stands, whatever it is.
+ */
+export function rollAgain(fighter: Fighter, mode: RollMode, rolled: TestRoll, draw: Draw, least = 0): TestRoll {
+  const { face } = rolled;
+  const luck = face === 1 ? traitOf(fighter, 'luck') : undefined;
+  const inspired = luck || face >= least ? undefined : traitOf(fighter, 'inspired');
+  const isWorthIt = inspired && !fighter.used[inspired.name] && chanceOfFace(least, 'plain') >= WORTH_ANOTHER;
+  const by = luck ?? (isWorthIt ? inspired : undefined);
+  if (!by) return rolled;
+  if (by === inspired) fighter.used[by.name] = 1;
+  const at = rolled.faces.indexOf(face);
+  const faces = rolled.faces.map((one, index) => (index === at ? rollDie(20, draw) : one));
+  return {
+    faces,
+    face: mode === 'advantage' ? Math.max(...faces) : Math.min(...faces),
+    again: { by: by.name, from: face },
+  };
 }
 
 /** What boons that add or take away a die come to for one roll. */
@@ -102,8 +144,10 @@ export function rollSave(
   draw: Draw
 ): { made: boolean; by: number; beat: Beat } {
   const { mode, bonus, lost } = saveOddsOf(battle, fighter, ability, against);
-  const { faces, face } = rollD20(mode, draw);
+  const rolled = rollD20(mode, draw);
   const added = bonus + boonDice(fighter, draw);
+  const least = against.grave && !lost ? dc - added : 0;
+  const { faces, face, again } = rollAgain(fighter, mode, rolled, draw, least);
   const total = face + added;
   let made = !lost && total >= dc;
   let chosen = false;
@@ -119,7 +163,7 @@ export function rollSave(
     name: against.name,
     ability,
     dc,
-    roll: { faces, mode, bonus: added, total },
+    roll: { faces, mode, bonus: added, total, ...(again ? { again } : {}) },
     made,
     ...(chosen ? { chosen } : {}),
   };
@@ -215,13 +259,15 @@ export function rollAttack(
   critFrom: number,
   draw: Draw
 ): { hit: boolean; crit: boolean; roll: RollShown } {
-  const { faces, face } = rollD20(mode, draw);
+  const rolled = rollD20(mode, draw);
   const added = bonus + attackBonusOf(attacker) + boonDice(attacker, draw);
+  const least = Math.min(critFrom, Math.max(2, ac - added));
+  const { faces, face, again } = rollAgain(attacker, mode, rolled, draw, least);
   const crit = face >= critFrom;
   return {
     hit: face !== 1 && (crit || face + added >= ac),
     crit,
-    roll: { faces, mode, bonus: added, total: face + added },
+    roll: { faces, mode, bonus: added, total: face + added, ...(again ? { again } : {}) },
   };
 }
 

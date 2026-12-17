@@ -13,7 +13,7 @@ import {
 } from '@axe/domain/rules5e/battle-ground';
 import { strike } from '@axe/domain/rules5e/blows';
 import { canAct, canSee, flies, hasCondition, letGo, speedOf, traitOf } from '@axe/domain/rules5e/conditions';
-import type { AttackAction } from '@axe/domain/rules5e/rules-data';
+import { type AttackAction, CREATURE_SIZES } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { averageOf } from '@axe/domain/rules5e/rules-dice';
 import { enterStanding, slowsHere } from '@axe/domain/rules5e/standing-spells';
@@ -29,18 +29,34 @@ export function moverOf(fighter: Fighter): Mover {
   };
 }
 
-/** Who is in a fighter's way, and who may be walked past. */
-export function othersInTheWay(battle: Battle, fighter: Fighter): { shut: Set<number>; taken: Set<number> } {
+/** The cells others stand on: those a fighter may not pass, those it may pass but slowly, and all of them, for it to stop on none. */
+export function othersInTheWay(
+  battle: Battle,
+  fighter: Fighter
+): { shut: Set<number>; slow: Set<number>; taken: Set<number> } {
   const shut = new Set<number>();
+  const slow = new Set<number>();
   const taken = new Set<number>();
   for (const other of othersAbout(battle, fighter)) {
-    const through = other.side === fighter.side || !isUp(other) || hasCondition(other, 'incapacitated');
+    const isFriend = other.side === fighter.side;
+    const isSmallFry = battle.edition !== '5.1' && other.creature.size === 'tiny';
+    const isLetBy = isFriend || isSmallFry || !isUp(other) || hasCondition(other, 'incapacitated');
+    const isShut = !isLetBy && !slipsPast(fighter, other);
+    const isSlow = battle.edition === '5.1' || !(isFriend || isSmallFry);
     for (const cell of footprintOf(battle.ground.grid, other)) {
       taken.add(cell);
-      if (!through) shut.add(cell);
+      if (isShut) shut.add(cell);
+      if (isSlow) slow.add(cell);
     }
   }
-  return { shut, taken };
+  return { shut, slow, taken };
+}
+
+/** Whether a creature gets by an enemy for their sizes: by one two sizes off its own, or for the nimble by any larger one. */
+function slipsPast(fighter: Fighter, other: Fighter): boolean {
+  const sizeOf = ({ creature: { size } }: Fighter): number => CREATURE_SIZES.indexOf(size);
+  const larger = sizeOf(other) - sizeOf(fighter);
+  return Math.abs(larger) >= 2 || (larger > 0 && traitOf(fighter, 'halflingNimbleness') !== undefined);
 }
 
 /** The blow a creature strikes at one who leaves its reach: the hardest of those it strikes from up close. */
@@ -66,7 +82,7 @@ export function watchersOf(battle: Battle, fighter: Fighter): { foe: Fighter; re
 /** Every cell a fighter can get to within so many feet, the blows it would draw weighed in. */
 export function reachFor(battle: Battle, fighter: Fighter, feet: number, dreadEach = 12): Reach {
   const { grid } = battle.ground;
-  const { shut, taken } = othersInTheWay(battle, fighter);
+  const others = othersInTheWay(battle, fighter);
   const watchers = dreadEach > 0 ? watchersOf(battle, fighter) : [];
   const dread =
     watchers.length === 0
@@ -79,16 +95,16 @@ export function reachFor(battle: Battle, fighter: Fighter, feet: number, dreadEa
           }
           return sum;
         };
-  const way: InTheWay = { shut, taken, slowThrough: battle.edition === '5.1', ...(dread ? { dread } : {}) };
+  const way: InTheWay = { ...others, ...(dread ? { dread } : {}) };
   return reachOf(battle.ground, moverOf(fighter), feet, way);
 }
 
 /** The feet one step of a way costs. */
-function stepFeet(battle: Battle, fighter: Fighter, to: number, taken: ReadonlySet<number>): number {
+function stepFeet(battle: Battle, fighter: Fighter, to: number, slow: ReadonlySet<number>): number {
   const cells = footprintOf(battle.ground.grid, { at: to, span: fighter.span });
   const { flies: up, sureFooted } = moverOf(fighter);
   const rough = !up && !sureFooted && cells.some((cell) => groundIs(battle.ground, cell, GROUND.rough));
-  const through = battle.edition === '5.1' && cells.some((cell) => taken.has(cell));
+  const through = cells.some((cell) => slow.has(cell));
   const thick = cells.some((cell) => slowsHere(battle, fighter, cell));
   return rough || through || thick ? FEET_A_CELL * 2 : FEET_A_CELL;
 }
@@ -129,9 +145,8 @@ export function walk(battle: Battle, fighter: Fighter, way: number[], feetAllowe
     pieceFeet = 0;
   };
   for (let at = 1; at < way.length; at++) {
-    const { taken } = othersInTheWay(battle, fighter);
     const next = way[at];
-    const feet = stepFeet(battle, fighter, next, taken);
+    const feet = stepFeet(battle, fighter, next, othersInTheWay(battle, fighter).slow);
     if (feet > left || speedOf(battle, fighter) === 0 || !canAct(fighter)) break;
     const drawn = watchersOf(battle, fighter).filter(
       ({ foe, reach }) =>

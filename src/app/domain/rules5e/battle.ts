@@ -67,8 +67,12 @@ export interface TurnSpent {
   slot?: boolean;
   /** Whether it struck recklessly, and is struck at as easily. */
   reckless?: boolean;
-  /** Whether the dice of a sneak attack were dealt. */
+  /** Whether the dice of a sneak attack were dealt, which they may be once in anybody's turn. */
   sneaked?: boolean;
+  /** Whether the dice of a blow were thrown twice for the better, which they may be as often. */
+  savaged?: boolean;
+  /** Whether it struck with a light weapon, for the other hand to strike after it. */
+  light?: boolean;
   /** Whether it struck the one blow more that being hastened gives. */
   hasted?: boolean;
   /** Whether it hurt somebody who was already down to half. */
@@ -153,12 +157,19 @@ export interface Battle {
   rouses?: (fighter: Fighter, cell: number) => boolean;
 }
 
+/** A die that was rolled again: what it was rolled again by, and what it had come up as. */
+export interface RolledAgain {
+  by: string;
+  from: number;
+}
+
 /** What somebody's roll against a difficulty came to. */
 export interface RollShown {
   faces: number[];
   mode: RollMode;
   bonus: number;
   total: number;
+  again?: RolledAgain;
 }
 
 /**
@@ -224,7 +235,7 @@ export type Beat =
   | { is: 'boon'; who: string; name: string; on: boolean }
   | { is: 'down' | 'dead' | 'up' | 'steady' | 'gone' | 'back'; who: string }
   /** A death save, its face nothing where it was failed by being struck. */
-  | { is: 'deathSave'; who: string; face: number; saved: number; failed: number }
+  | { is: 'deathSave'; who: string; face: number; saved: number; failed: number; again?: RolledAgain }
   | { is: 'recharge'; who: string; name: string; face: number; ready: boolean }
   | { is: 'hide'; who: string; total: number }
   | { is: 'lose'; who: string; spell: string };
