@@ -5,10 +5,11 @@ export type HintBandPlace = 'top' | 'bottom';
 
 /**
  * The band at the foot of the screen, where a piece in hand or a turn under way speaks from. It is
- * drawn over the panels, where the planned move's band is, so the two never talk over each other.
+ * drawn over the panels, where the planned move's band is, so the two never talk over each other, and
+ * over a band of the fight standing there.
  */
 const BOTTOM_BAND =
-  'bg-ui-panel shadow-ui-md text-ui-muted pointer-events-none absolute bottom-28 left-1/2 z-160 flex max-w-[min(92vw,var(--axe-table-width))] -translate-x-1/2 items-center gap-2 rounded-full px-4 py-1.5 text-[0.86em] leading-snug opacity-95';
+  'bg-ui-panel shadow-ui-md text-ui-muted pointer-events-none fixed table-centre-x table-over-band-28 z-160 flex max-w-[min(92vw,var(--axe-table-width))] -translate-x-1/2 items-center gap-2 rounded-full px-4 py-1.5 text-[0.86em] leading-snug opacity-95';
 
 /** The band at the head of the screen, where picking a target is explained. */
 const TOP_BAND =

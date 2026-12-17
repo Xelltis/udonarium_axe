@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
-import { ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
+import { BAND_TOP_PROPERTY, ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
 
 @Component({
   imports: [ClearBandDirective],
@@ -31,6 +31,7 @@ describe('ClearBandDirective', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  const top = () => document.documentElement.style.getPropertyValue(BAND_TOP_PROPERTY);
   const left = () => (fixture.nativeElement.querySelector('div') as HTMLElement).style.left;
 
   it('stands the middle of the band where it is clear at the height it is at', () => {
@@ -49,6 +50,19 @@ describe('ClearBandDirective', () => {
     clearAcross.mockReturnValue(60);
     document.dispatchEvent(new Event('pointerup'));
     expect(left()).toBe('260px');
+  });
+
+  it('says how far up from the foot of the screen it is clear of, for as long as it stands', async () => {
+    const div = fixture.nativeElement.querySelector('div') as HTMLElement;
+    div.style.bottom = '112px';
+    window.dispatchEvent(new Event('resize'));
+    expect(top()).toBe('200px');
+    box = new DOMRect(0, 560, 400, 120);
+    fixture.componentInstance.said.set('taller');
+    await fixture.whenStable();
+    expect(top()).toBe('240px');
+    fixture.destroy();
+    expect(top()).toBe('');
   });
 
   it('leaves it where it is while it is not drawn', () => {

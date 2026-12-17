@@ -275,6 +275,16 @@ body {
   bottom: calc(max(var(--axe-table-bottom, 0px), var(--axe-chat-lift, 0px)) + --spacing(--value(integer)));
 }
 
+/* The same as table-bottom-*, but a step up from a band of the fight standing at the foot of the table, which says
+   in --axe-band-top how far up from the foot of the screen it is clear of: table-over-band-28 stands right over it,
+   and table-over-band-40 as far above that as table-bottom-40 stands above table-bottom-28. */
+@utility table-over-band-* {
+  bottom: max(
+    calc(max(var(--axe-table-bottom, 0px), var(--axe-chat-lift, 0px)) + --spacing(--value(integer))),
+    calc(var(--axe-band-top, 0px) + --spacing(--value(integer)) - --spacing(28))
+  );
+}
+
 /* Stands a fixed box so far down from the top of the table's part of the screen, under the band docked at the
    top where there is one: table-top-2 stands it as low as top-2 does with nothing docked. */
 @utility table-top-* {
