@@ -157,6 +157,25 @@ describe('TurnHandBandComponent', () => {
     expect(idsOf('turn-hand-use-')).toContain('action/plain/dodge');
   });
 
+  it('names a spell cast without a slot for that, beside the levels it may be cast at', async () => {
+    await begun(['a......', '......G'], 'a', { role: 'cleric' });
+    await press('turn-hand-spell-list');
+    expect(words('turn-hand-use-bonus/spell/healing-word/0')).toBe('枠なし 残り1');
+    expect(found('turn-hand-use-bonus/spell/healing-word/0')!.getAttribute('aria-label')).toBe(
+      '癒やしの言葉 枠なし 残り1'
+    );
+    expect(words('turn-hand-use-bonus/spell/healing-word/1')).toBe('1環 残り2');
+    await press('turn-hand-use-bonus/spell/healing-word/0');
+    expect(words('turn-hand-level-0')).toBe('枠なし');
+  });
+
+  it('says what something that cannot be done yet is waiting for', async () => {
+    await begun(['aG.....'], 'a', { role: 'rogue' });
+    const offHand = 'turn-hand-use-action/blow/Off-Hand Dagger';
+    expect(words(offHand)).toBe('逆手の短剣 攻撃の後');
+    expect((found(offHand) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('puts a spell where it is pointed, telling how many that would catch', async () => {
     await begun(['a......', '......G'], 'a', { role: 'wizard' });
     await press('turn-hand-spell-list');

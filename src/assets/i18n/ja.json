@@ -9344,7 +9344,10 @@
         "far": "{{cells}}マス",
         "others": "ほか",
         "averageTimes": "平均{{amount}}×{{times}}",
-        "againDaring": "離れるときに攻撃を受けます。もう一度押すと実行します"
+        "againDaring": "離れるときに攻撃を受けます。もう一度押すと実行します",
+        "noSlot": "枠なし",
+        "afterBlow": "攻撃の後",
+        "afterAction": "行動の後"
       },
       "notItsTurn": "戦闘中は、そのコマの手番に動かせます",
       "tooFar": "この手番の残りでは、そこまで歩けません",

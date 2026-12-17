@@ -53,6 +53,8 @@ export interface HandUse {
   readonly slot?: number;
   /** Whether it can be done now; one whose action is spent, or that is used up, is still told of. */
   readonly isReady: boolean;
+  /** What it only waits for before it can be done: a blow of a light weapon, or the action of the turn. */
+  readonly after?: 'blow' | 'action';
 }
 
 /** What a hand asks of a fighter whose turn it is. */
@@ -126,8 +128,18 @@ const UNASKED = ['counter', 'text', 'dispel'];
  */
 export function handUsesOf(battle: Battle, fighter: Fighter): HandUse[] {
   const now = foundIn(battle, fighter);
-  const whole = foundIn(battle, { ...fighter, spent: { ...freshTurn(), light: true }, used: {} });
-  return [...new Map([...whole, ...now])].map(([key, found]) => told(fighter, key, found, now.has(key)));
+  const fresh = { ...freshTurn(), light: true };
+  const whole = foundIn(battle, { ...fighter, spent: fresh, used: {} });
+  const acted = foundIn(battle, { ...fighter, spent: { ...fresh, action: true }, used: {} });
+  const later = [...acted].filter(([, { use }]) => use?.action.kind === 'surge');
+  return [...new Map([...whole, ...later, ...now])].map(([key, found]) => told(fighter, key, found, now.has(key)));
+}
+
+/** What something that cannot be done yet only waits for, if it is not that it has been done or is used up. */
+function awaited({ spent }: Fighter, { action, as }: Use, left: number | undefined): Pick<HandUse, 'after'> {
+  if (left === 0 || spent.action) return {};
+  if (action.kind === 'surge') return { after: 'action' };
+  return isOffHand(action) && !(as === 'bonus' && spent.bonus) ? { after: 'blow' } : {};
 }
 
 /** Every use there is for a fighter as it is now, by what it goes by. */
@@ -200,6 +212,7 @@ function told(fighter: Fighter, key: string, { first, use, plain }: Found, isRea
     : first
       ? timesOf(first, action.name)
       : 1;
+  const left = leftOf(fighter, action, standing ? undefined : cast);
   return {
     key,
     as,
@@ -207,9 +220,10 @@ function told(fighter: Fighter, key: string, { first, use, plain }: Found, isRea
     name: cast ? cast.spell.id : action.name,
     ...askedBy(fighter, use),
     times: Math.max(1, times),
-    ...leftOf(fighter, action, standing ? undefined : cast),
+    ...left,
     ...(cast?.slot && !standing ? { slot: cast.slot } : {}),
     isReady,
+    ...(isReady ? {} : awaited(fighter, use, left.left)),
   };
 }
 

@@ -60,14 +60,57 @@ describe('what a hand may have a fighter do', () => {
   it('tells how often what runs out may still be done, and what only the rest of the turn brings', () => {
     setOut(hero('fighter', 2), [5, 5], [6, 5]);
     expect(useOf('bonus/deed/Second Wind')).toMatchObject({ as: 'bonus', asks: 'nothing', left: 2 });
-    expect(uses().some(({ key }) => key === 'bonus/deed/Action Surge')).toBe(false);
+    expect(useOf('bonus/deed/Action Surge')).toMatchObject({ left: 1, isReady: false, after: 'action' });
+    expect(order({ key: 'bonus/deed/Action Surge' })).toBeNull();
     mover.hp = 3;
     expect(kinds(order({ key: 'bonus/deed/Second Wind' }))).toEqual(['use', 'heal']);
     expect(useOf('bonus/deed/Second Wind')).toMatchObject({ left: 1, isReady: false });
     order({ key: BLADE, targets: ['foe1'] });
     expect(useOf('bonus/deed/Action Surge')).toMatchObject({ left: 1, isReady: true });
+    expect(useOf('bonus/deed/Action Surge').after).toBeUndefined();
     order({ key: 'bonus/deed/Action Surge' });
     expect(useOf(BLADE).isReady).toBe(true);
+    expect(useOf('bonus/deed/Action Surge')).toMatchObject({ left: 0, isReady: false });
+    expect(useOf('bonus/deed/Action Surge').after).toBeUndefined();
+  });
+
+  it.each([
+    ['5.2.1', 'action', 'action/plain/dodge'],
+    ['5.1', 'bonus', 'action/plain/dodge'],
+    ['5.1', 'bonus', 'bonus/deed/Cunning Action: Dash'],
+  ] as const)(
+    'says a second weapon waits for a blow of the first while one may come, %s %s %s',
+    (edition, as, other) => {
+      const offHand = `${as}/blow/Off-Hand Dagger`;
+      setOut(adventurerOf('rogue', 2, edition), [5, 5], [6, 5]);
+      expect(useOf(offHand)).toMatchObject({ isReady: false, after: 'blow' });
+      order({ key: 'action/blow/Shortsword', targets: ['foe1'] });
+      expect(useOf(offHand)).toMatchObject({ isReady: true });
+      expect(useOf(offHand).after).toBeUndefined();
+
+      setOut(adventurerOf('rogue', 2, edition), [5, 5], [6, 5]);
+      expect(order({ key: other })).not.toBeNull();
+      expect(useOf(offHand)).toMatchObject({ isReady: false });
+      expect(useOf(offHand).after).toBeUndefined();
+    }
+  );
+
+  it('has a second weapon wait on where it is part of the action and only the bonus action is gone', () => {
+    setOut(hero('rogue', 2), [5, 5], [6, 5]);
+    order({ key: 'bonus/deed/Cunning Action: Dash' });
+    expect(mover.spent.bonus).toBe(true);
+    expect(useOf('action/blow/Off-Hand Dagger')).toMatchObject({ isReady: false, after: 'blow' });
+  });
+
+  it('waits for nothing once it can be done, though the action be given back', () => {
+    const rogue = adventurerOf('rogue', 2, '5.1');
+    const surge = { kind: 'surge', name: 'Action Surge', text: '', free: true } as const;
+    setOut({ ...rogue, bonus: [...(rogue.bonus ?? []), surge] }, [5, 5], [6, 5]);
+    order({ key: 'action/blow/Shortsword', targets: ['foe1'] });
+    order({ key: 'bonus/deed/Action Surge' });
+    expect(mover.spent.action).toBeUndefined();
+    expect(useOf('bonus/blow/Off-Hand Dagger')).toMatchObject({ isReady: true });
+    expect(useOf('bonus/blow/Off-Hand Dagger').after).toBeUndefined();
   });
 
   it('lists a spell once for each level of slot it can take, with the slots left', () => {

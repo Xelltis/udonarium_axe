@@ -9769,7 +9769,10 @@
         "far": "{{cells}}칸",
         "others": "기타",
         "averageTimes": "평균 {{amount}}×{{times}}",
-        "againDaring": "벗어날 때 공격을 받습니다. 한 번 더 누르면 실행합니다"
+        "againDaring": "벗어날 때 공격을 받습니다. 한 번 더 누르면 실행합니다",
+        "noSlot": "슬롯 없이",
+        "afterBlow": "공격 후",
+        "afterAction": "행동 후"
       },
       "notItsTurn": "전투 중에는 그 말의 차례에 움직일 수 있습니다",
       "tooFar": "이번 차례에 남은 이동으로는 거기까지 걸어갈 수 없습니다",

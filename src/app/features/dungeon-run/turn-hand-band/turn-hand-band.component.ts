@@ -246,6 +246,11 @@ export class TurnHandBandComponent {
     this.press.press({ who, cell: null }, false);
   }
 
+  /** The level a spell is cast at, or that it takes no slot. */
+  protected slotName({ slot }: HandUse): string {
+    return slot ? this.said('slot', { level: slot }) : this.said('noSlot');
+  }
+
   protected point(who: string | null): void {
     this.hand.point(who === null ? NOWHERE : { who, cell: null });
   }

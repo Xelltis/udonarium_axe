@@ -18,10 +18,10 @@
             class="inline-flex min-h-8 cursor-pointer items-center rounded-full border border-solid px-2.5 text-[0.86em] whitespace-nowrap"
             [class]="level.key === armed.key ? on : off"
             [attr.aria-pressed]="level.key === armed.key"
-            [attr.data-testid]="'turn-hand-level-' + level.slot"
+            [attr.data-testid]="'turn-hand-level-' + (level.slot ?? 0)"
             (click)="level.key === armed.key ? $event.stopPropagation() : choose(level, $event)"
           >
-            {{ 'feature.dungeonRun.hand.slot' | transloco: { level: level.slot } }}
+            {{ slotName(level) }}
           </button>
         }
         <span class="text-ui-muted min-w-0 flex-1 text-[0.86em]" data-testid="turn-hand-hint">
@@ -239,7 +239,7 @@
                     [attr.aria-label]="
                       spell.name +
                       ' ' +
-                      ('feature.dungeonRun.hand.slot' | transloco: { level: level.slot }) +
+                      slotName(level) +
                       ' ' +
                       ('feature.dungeonRun.hand.uses' | transloco: { count: level.left })
                     "
@@ -247,7 +247,7 @@
                     [disabled]="!level.isReady"
                     (click)="choose(level, $event)"
                   >
-                    {{ 'feature.dungeonRun.hand.slot' | transloco: { level: level.slot } }}
+                    {{ slotName(level) }}
                     <span class="text-[0.86em] opacity-75">{{
                       'feature.dungeonRun.hand.uses' | transloco: { count: level.left }
                     }}</span>
@@ -286,6 +286,7 @@
     type="button"
     class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-solid px-3 text-[0.86em] whitespace-nowrap transition-[background,color] disabled:cursor-default disabled:opacity-40 max-sm:px-2.5"
     [class]="off"
+    [style.opacity]="chip.use.after ? 0.7 : null"
     [attr.data-testid]="'turn-hand-use-' + chip.use.key"
     [disabled]="!chip.use.isReady"
     (click)="choose(chip.use, $event)"
@@ -297,7 +298,11 @@
     @if (chip.use.times > 1) {
       <span class="text-[0.9em] opacity-80">×{{ chip.use.times }}</span>
     }
-    @if (chip.use.left !== undefined) {
+    @if (chip.use.after; as after) {
+      <span class="text-[0.86em]">{{
+        (after === 'blow' ? 'feature.dungeonRun.hand.afterBlow' : 'feature.dungeonRun.hand.afterAction') | transloco
+      }}</span>
+    } @else if (chip.use.left !== undefined) {
       <span class="text-[0.86em] opacity-75">{{
         'feature.dungeonRun.hand.uses' | transloco: { count: chip.use.left }
       }}</span>
