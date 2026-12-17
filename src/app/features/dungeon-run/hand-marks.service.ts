@@ -65,12 +65,12 @@ export class HandMarksService {
 
   /** How high whoever walks over each cell stands there, worked out for the cells asked about alone. */
   private readonly levels = computed(() => {
-    const turn = this.hand.turn();
+    const turn = this.hand.laidOut();
     return turn && levelsOf(turn);
   });
 
   private readonly reach = computed<readonly FloorMarkLayer[]>(() => {
-    const turn = this.hand.turn();
+    const turn = this.hand.laidOut();
     const levels = this.levels();
     if (!turn || !levels) return [];
     const { grid } = turn.board;
@@ -82,7 +82,7 @@ export class HandMarksService {
   });
 
   private readonly pointed = computed<readonly FloorMarkLayer[]>(() => {
-    const turn = this.hand.turn();
+    const turn = this.hand.laidOut();
     const levels = this.levels();
     if (!turn || !levels) return [];
     return floorMarkLayersOf([

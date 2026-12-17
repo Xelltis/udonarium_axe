@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { type HandTurn, HandTurnService, isSamePoint, NOWHERE } from '@axe/application/adventure/hand-turn.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import { shotsFor } from '@axe/domain/rules5e/blows';
 import type { HandUse, Prospect } from '@axe/domain/rules5e/hand';
@@ -45,9 +46,11 @@ interface HandTip {
   readonly isDaring: boolean;
 }
 
-/** Enough room for a tip beside the pointer, in pixels, for it to keep to the screen. */
+/** Enough room for a tip beside the pointer, in pixels, for it to keep to the table's part of the screen. */
 const TIP_WIDTH_PX = 232;
 const TIP_HEIGHT_PX = 124;
+/** The least between a tip and the edge of that, in pixels. */
+const TIP_GAP_PX = 8;
 
 /**
  * The band a hand plays a turn from: what is left to walk, what there is to do, and whatever has been taken
@@ -66,13 +69,14 @@ export class TurnHandBandComponent {
   protected readonly hand = inject(HandTurnService);
   private readonly adventure = inject(AdventureRunService);
   private readonly press = inject(HandPressService);
+  private readonly dock = inject(PanelDockService);
   private readonly t = inject(TRANSLATE_FN);
 
   protected readonly zIndex = Z_TABLE_BANDS;
   /** How a button looks while it is chosen, and while it is not. */
   protected readonly on = 'bg-ui-accent-solid border-transparent text-white';
   protected readonly off = 'border-ui-border-panel text-ui-text hover:bg-ui-hover bg-transparent';
-  protected readonly turn = this.hand.turn;
+  protected readonly turn = this.hand.laidOut;
   protected readonly armed = this.hand.armed;
   /**
    * What is laid out to choose from in place of everything else: the spells, or on a narrow screen what
@@ -206,15 +210,16 @@ export class TurnHandBandComponent {
     };
   });
 
-  /** Where the tip stands: beside a pointer, and clear over a finger, as far as the screen has room. */
+  /** Where the tip stands: beside a pointer, and clear over a finger, as far as the table's part of the screen has room. */
   protected readonly tipPlace = computed(() => {
     const spot = this.tip()?.spot;
     if (!spot) return null;
     const left = spot.isFinger ? spot.x - TIP_WIDTH_PX / 2 : spot.x + 18;
     const top = spot.isFinger ? spot.y - TIP_HEIGHT_PX - 44 : spot.y + 18;
+    const range = this.dock.tableRange();
     return {
-      left: Math.max(8, Math.min(left, window.innerWidth - TIP_WIDTH_PX - 8)),
-      top: Math.max(8, Math.min(top, window.innerHeight - TIP_HEIGHT_PX - 8)),
+      left: Math.max(range.left + TIP_GAP_PX, Math.min(left, range.right - TIP_WIDTH_PX - TIP_GAP_PX)),
+      top: Math.max(range.top + TIP_GAP_PX, Math.min(top, range.bottom - TIP_HEIGHT_PX - TIP_GAP_PX)),
     };
   });
 

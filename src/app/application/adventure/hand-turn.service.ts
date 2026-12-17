@@ -5,6 +5,7 @@ import { seatIdOf } from '@axe/application/adventure/adventure-seat.service';
 import { HAND_END } from '@axe/application/adventure/adventure-turn.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { TableToolInHandService } from '@axe/application/tabletop/table-tool-in-hand.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -96,6 +97,7 @@ export class HandTurnService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly snackbar = inject(SnackbarService);
   private readonly store = inject(ObjectStore);
+  private readonly tools = inject(TableToolInHandService);
   private readonly turns = inject(TurnOrderService);
   private readonly vision = inject(VisionService);
   private readonly t = inject(TRANSLATE_FN);
@@ -139,6 +141,12 @@ export class HandTurnService {
       return (at.isShowing || at.isCarried) && before?.current.mark === at.who ? before : this.read(at);
     },
   }).asReadonly();
+
+  /**
+   * The turn as it is laid out on the table to be played from: the same, but nobody's while a tool has the
+   * presses on the table, for what would be pressed, drawn or said of it to stand back for the tool.
+   */
+  readonly laidOut = computed(() => (this.tools.isInHand() ? null : this.turn()));
 
   /** Whether what was done last is still being shown, or what was asked for has yet to be done. */
   readonly isBusy = computed(() => {

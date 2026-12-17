@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HandTurnService, NOWHERE } from '@axe/application/adventure/hand-turn.service';
-import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
+import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { handOrder$, type HandOrderEvent } from '@axe/core/event/domain-events';
@@ -228,10 +228,33 @@ describe('HandPressService', () => {
     expect(aim.isAiming()).toBe(false);
   });
 
-  it('hears nothing while a way is being planned over the table', async () => {
-    await begun(['a.....#G']);
-    vi.spyOn(TestBed.inject(MovePlannerService), 'isPlanning').mockReturnValue(true);
-    pressAt([2, 0]);
-    expect([asked, leftToTable]).toEqual([[], ['click']]);
+  it('leaves the table, its keys and the pointer to a tool taken up, and has them back as it is put away', async () => {
+    await begun(['a..G..']);
+    const ruler = TestBed.inject(RulerService);
+    const { isAiming } = TestBed.inject(TableAimService);
+    take('action/blow/Longsword');
+    expect(isAiming()).toBe(true);
+
+    ruler.inHand.set(true);
+    TestBed.tick();
+    expect(isAiming()).toBe(false);
+    passOver(3, 0);
+    pressAt([3, 0]);
+    sent('contextmenu', middle(3, 0));
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    table.dispatchEvent(escape);
+    expect([escape.defaultPrevented, press.spot(), asked, leftToTable]).toEqual([
+      false,
+      null,
+      [],
+      ['click', 'contextmenu'],
+    ]);
+    expect(hand.armed()?.key).toBe('action/blow/Longsword');
+
+    ruler.inHand.set(false);
+    TestBed.tick();
+    expect(isAiming()).toBe(true);
+    sent('contextmenu', middle(2, 0));
+    expect(hand.armed()).toBeNull();
   });
 });

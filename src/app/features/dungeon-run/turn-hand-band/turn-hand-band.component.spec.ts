@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HandTurnService, NOWHERE } from '@axe/application/adventure/hand-turn.service';
+import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { handOrder$, type HandOrderEvent } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -60,11 +61,18 @@ describe('TurnHandBandComponent', () => {
     );
   const markOf = (letter: string) => floor.piece(letter).sceneKey;
 
-  it('tells whose turn it is and what is left of it, and is not there for a turn of somebody else', async () => {
+  it('tells whose turn it is and what is left of it, and is not there for a tool in hand or a turn of somebody else', async () => {
     await begun(['a....G']);
     expect(words('turn-hand-name')).toContain('aの手番');
     expect(words('turn-hand-feet')).toContain('残り6マス');
     expect(found('turn-hand-action')!.getAttribute('aria-label')).toBe('行動：まだ使える');
+    const ruler = TestBed.inject(RulerService);
+    ruler.inHand.set(true);
+    await settled();
+    expect(found('turn-hand')).toBeNull();
+    ruler.inHand.set(false);
+    await settled();
+    expect(found('turn-hand')).not.toBeNull();
     floor.piece('a').autoPlay = '1';
     await settled();
     expect(found('turn-hand')).toBeNull();
@@ -79,7 +87,7 @@ describe('TurnHandBandComponent', () => {
     expect(isAboveAll()).toBe(false);
     const read = hand.turn()!;
     const spent = { ...read, uses: read.uses.map((use) => ({ ...use, isReady: false })) };
-    Object.assign(hand, { turn: () => spent });
+    Object.assign(hand, { turn: () => spent, laidOut: () => spent });
     fixture.destroy();
     fixture = TestBed.createComponent(TurnHandBandComponent);
     await settled();

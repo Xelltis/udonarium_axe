@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HandTurnService, NOWHERE } from '@axe/application/adventure/hand-turn.service';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
+import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -51,6 +52,20 @@ describe('HandMarksService', () => {
     floor.piece('a').autoPlay = '1';
     await new Promise<void>((done) => queueMicrotask(done));
     expect(laid('hand-reach')).toEqual([]);
+  });
+
+  it('takes up all it laid while a tool is in hand', async () => {
+    await begun(['a....G#H']);
+    take('action/blow/Longsword');
+    hand.point({ who: floor.piece('G').sceneKey, cell: null });
+    const all = () => ['hand-reach', 'hand-pointed'].map(laid);
+    const before = all();
+    expect(before.every((one) => one.length > 0)).toBe(true);
+    const ruler = TestBed.inject(RulerService);
+    ruler.inHand.set(true);
+    expect(all()).toEqual([[], []]);
+    ruler.inHand.set(false);
+    expect(all()).toEqual(before);
   });
 
   it('draws the way to the cell pointed at, and none to one that cannot be walked to', async () => {

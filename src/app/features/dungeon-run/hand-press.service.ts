@@ -1,6 +1,5 @@
 import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { type HandPoint, HandTurnService, isSamePoint, NOWHERE } from '@axe/application/adventure/hand-turn.service';
-import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { isTypingTarget } from '@axe/core/input/typing-target';
@@ -49,7 +48,6 @@ interface Press {
 export class HandPressService {
   private readonly hand = inject(HandTurnService);
   private readonly aim = inject(TableAimService);
-  private readonly movePlanner = inject(MovePlannerService);
   private readonly pick = inject(TablePickService);
   private readonly store = inject(ObjectStore);
 
@@ -67,10 +65,10 @@ export class HandPressService {
   constructor() {
     effect(() => {
       this.hand.armed();
-      const isWaiting = this.hand.turn() !== null && !this.hand.isBusy();
+      const isWaiting = this.isListening();
       untracked(() => this.forget(isWaiting));
     });
-    effect(() => this.aim.set(this.hand.armed() !== null));
+    effect(() => this.aim.set(this.holdsSomething()));
     const listeners: readonly [string, (event: never) => void][] = [
       ['pointermove', this.onPointerMove],
       ['pointerdown', this.onPointerDown],
@@ -111,7 +109,7 @@ export class HandPressService {
 
   /** Follows the pointer over the table, once a frame however often it tells of itself. */
   private readonly onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerType === 'touch' || !this.hand.turn()) return;
+    if (event.pointerType === 'touch' || !this.hand.laidOut()) return;
     this.passed = event;
     this.frame ??= requestAnimationFrame(() => {
       this.frame = null;
@@ -162,28 +160,33 @@ export class HandPressService {
   };
 
   private readonly onContextMenu = (event: MouseEvent): void => {
-    if (!this.hand.armed() || !this.isOnTable(event.target, event.clientX, event.clientY)) return;
+    if (!this.holdsSomething() || !this.isOnTable(event.target, event.clientX, event.clientY)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     this.hand.putDown();
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' || !this.hand.armed() || isTypingTarget(event.target)) return;
+    if (event.key !== 'Escape' || !this.holdsSomething() || isTypingTarget(event.target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     this.hand.putDown();
   };
 
-  /** Whether the hand has something to wait for on the table, nobody planning a way over it meanwhile. */
+  /** Whether a press on the table is the hand's to hear: its turn is laid out, and nothing of it going on. */
   private isListening(): boolean {
-    return this.hand.turn() !== null && !this.hand.isBusy() && !this.movePlanner.isPlanning();
+    return this.hand.laidOut() !== null && !this.hand.isBusy();
+  }
+
+  /** Whether something taken up waits to be pointed, with the table the hand's to point it at. */
+  private holdsSomething(): boolean {
+    return this.hand.laidOut() !== null && this.hand.armed() !== null;
   }
 
   /** Whether a press there is the hand's: on ground to walk to, or on whom or what something taken up is for. */
   private meansSomething({ who, cell }: HandPoint): boolean {
     const armed = this.hand.armed();
-    if (!armed) return who === null && cell !== null && this.hand.turn()!.reach.cells.includes(cell);
+    if (!armed) return who === null && cell !== null && this.hand.laidOut()!.reach.cells.includes(cell);
     if (armed.asks === 'place') return cell !== null && this.hand.takenAt(cell) !== null;
     if (armed.asks === 'around') return cell !== null && (this.hand.taken()?.cells.includes(cell) ?? false);
     return this.hand.prospects().some((one) => one.who === who);
@@ -194,7 +197,7 @@ export class HandPressService {
     const armed = this.hand.armed();
     if (armed && this.hand.isPicking()) return true;
     if (isUnseen) return false;
-    if (!armed) return !this.hand.turn()!.reach.isDaring(cell!);
+    if (!armed) return !this.hand.laidOut()!.reach.isDaring(cell!);
     if (armed.asks !== 'place' && armed.asks !== 'around') {
       return !this.hand.prospects().find((one) => one.who === who)!.isDaring;
     }
@@ -211,7 +214,7 @@ export class HandPressService {
 
   /** What of the adventure is at a point of the page, or null for a thing of the table that is none of it. */
   private pointAt(clientX: number, clientY: number): HandPoint | null {
-    const { board } = this.hand.turn()!;
+    const { board } = this.hand.laidOut()!;
     const hit = this.pick.pressedAt(clientX, clientY);
     const thing = hit && this.store.get(hit.target.id);
     if (thing instanceof GameCharacter) {
