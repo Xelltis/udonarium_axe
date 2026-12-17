@@ -9553,6 +9553,15 @@
           "burnsToucher": "가까이서 맞힌 상대에게 {{by}} 피해",
           "resistsOneOf": "{{kinds}} 중 하나에 저항",
           "wardedFrom": "언데드나 악마 등에게 공격받으면 불리"
+        },
+        "snare": {
+          "roof": "무너지는 천장",
+          "net": "떨어지는 그물",
+          "statue": "불을 뿜는 석상",
+          "pit": "함정 구덩이",
+          "spikes": "창이 박힌 구덩이",
+          "darts": "독화살 함정",
+          "needle": "독침"
         }
       },
       "sheet": {
@@ -9640,7 +9649,11 @@
         "found": "{{opened}}. 찾은 것: {{what}}",
         "foundNothing": "{{opened}}. 안에는 아무것도 없었습니다",
         "putOn": "{{name}}이(가) {{what}}을(를) 장비했습니다",
-        "takeOff": "{{name}}이(가) {{what}}을(를) 해제했습니다"
+        "takeOff": "{{name}}이(가) {{what}}을(를) 해제했습니다",
+        "lurking": {
+          "treasureChest": "보물 상자의 정체는 {{who}}였습니다",
+          "sarcophagus": "석관에서 {{who}} 나타남"
+        }
       },
       "noWay": "그곳으로는 걸어서 갈 수 없습니다",
       "title": "던전 탐험",
@@ -9786,7 +9799,13 @@
         "lose": "{{who}}의 {{what}} 끊어짐",
         "again": "{{line}}, {{by}}(으)로 주사위 {{from}} 다시 굴림",
         "scrollRead": "{{who}}은(는) {{what}}을(를) {{total}}로 읽어냄(난이도 {{dc}})",
-        "scrollLost": "{{who}}은(는) {{what}}을(를) {{total}}로 읽지 못했고, 두루마리는 바스러짐(난이도 {{dc}})"
+        "scrollLost": "{{who}}은(는) {{what}}을(를) {{total}}로 읽지 못했고, 두루마리는 바스러짐(난이도 {{dc}})",
+        "snareShot": "{{what}} → {{target}}: {{total}}(AC {{ac}}) {{result}}",
+        "sprung": "{{who}}이(가) 함정 「{{what}}」에 걸림",
+        "spotted": "{{who}}이(가) 함정 「{{what}}」을(를) 알아챔",
+        "disarmed": "{{who}}이(가) 함정 「{{what}}」을(를) 해제함",
+        "disarmedBy": "{{who}}이(가) 함정 「{{what}}」을(를) {{total}}로 해제함(난이도 {{dc}})",
+        "botched": "{{who}}이(가) 함정 「{{what}}」을(를) {{total}}로 해제하지 못함(난이도 {{dc}})"
       },
       "over": {
         "miss": "빗나감",
@@ -9798,7 +9817,12 @@
         "xp": "경험치 +{{each}}",
         "level": "레벨 {{level}}!",
         "unread": "읽을 수 없음",
-        "empty": "비어 있음"
+        "empty": "비어 있음",
+        "sprung": "{{what}}!",
+        "spotted": "함정이다!",
+        "disarmed": "함정 해제",
+        "botched": "해제 실패",
+        "lurking": "매복이다!"
       },
       "move": {
         "turn": "{{name}}의 차례",
@@ -9980,6 +10004,21 @@
         "takeOff": "{{what}} 해제",
         "readers": "읽을 수 있는 사람: {{names}}",
         "noReader": "읽을 수 있는 사람이 없습니다"
+      },
+      "snare": {
+        "held": "그물에 걸려 움직일 수 없습니다. 곧 빠져나오려고 시도합니다",
+        "tooFar": "가까이 가면 함정을 해제할 수 있습니다",
+        "near": "해제할 수 있는 함정이 있습니다",
+        "roll": "판정 필요·난이도 {{dc}}",
+        "seeTo": {
+          "roof": "무너지는 천장 함정 해제",
+          "net": "그물 함정 해제",
+          "statue": "불을 뿜는 석상 함정 해제",
+          "pit": "구덩이 뚜껑 고정",
+          "spikes": "창 구덩이 뚜껑 고정",
+          "darts": "독화살 함정 해제",
+          "needle": "독침 함정 해제"
+        }
       }
     },
     "turnBar": {

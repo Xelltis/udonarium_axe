@@ -9128,6 +9128,15 @@
           "burnsToucher": "{{by}} damage to whoever strikes from close by",
           "resistsOneOf": "resists one of {{kinds}}",
           "wardedFrom": "attacked with disadvantage by undead, fiends and the like"
+        },
+        "snare": {
+          "roof": "collapsing ceiling",
+          "net": "falling net",
+          "statue": "fire-breathing statue",
+          "pit": "pit trap",
+          "spikes": "spiked pit",
+          "darts": "poison darts",
+          "needle": "poison needle"
         }
       },
       "sheet": {
@@ -9215,7 +9224,11 @@
         "found": "{{opened}}. Found: {{what}}",
         "foundNothing": "{{opened}}. There is nothing inside",
         "putOn": "{{name}} now uses the {{what}}",
-        "takeOff": "{{name}} puts the {{what}} away"
+        "takeOff": "{{name}} puts the {{what}} away",
+        "lurking": {
+          "treasureChest": "The chest turns out to be a {{who}}",
+          "sarcophagus": "Out of the sarcophagus: {{who}}"
+        }
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",
@@ -9361,7 +9374,13 @@
         "lose": "{{who}} loses {{what}}",
         "again": "{{line}}, {{by}} reroll of a {{from}}",
         "scrollRead": "{{who}} makes out the {{what}} with {{total}} (DC {{dc}})",
-        "scrollLost": "{{who}} cannot make out the {{what}} with {{total}}, and it crumbles (DC {{dc}})"
+        "scrollLost": "{{who}} cannot make out the {{what}} with {{total}}, and it crumbles (DC {{dc}})",
+        "snareShot": "{{what}} → {{target}}: {{total}} against AC {{ac}}, {{result}}",
+        "sprung": "{{who}} sets off a trap: {{what}}",
+        "spotted": "{{who}} notices a trap: {{what}}",
+        "disarmed": "{{who}} disarms a trap: {{what}}",
+        "disarmedBy": "{{who}} disarms a trap with {{total}}: {{what}} (DC {{dc}})",
+        "botched": "{{who}} fails to disarm a trap with {{total}}: {{what}} (DC {{dc}})"
       },
       "over": {
         "miss": "Miss",
@@ -9373,7 +9392,12 @@
         "xp": "+{{each}} XP",
         "level": "Level {{level}}!",
         "unread": "Illegible",
-        "empty": "Empty"
+        "empty": "Empty",
+        "sprung": "{{what}}!",
+        "spotted": "A trap!",
+        "disarmed": "Trap disarmed",
+        "botched": "Disarming failed",
+        "lurking": "Ambush!"
       },
       "move": {
         "turn": "{{name}}’s turn",
@@ -9555,6 +9579,21 @@
         "takeOff": "Put the {{what}} away",
         "readers": "Can be read by: {{names}}",
         "noReader": "Nobody here can read it"
+      },
+      "snare": {
+        "held": "Caught in a net and cannot move. Another try to get loose is coming",
+        "tooFar": "Get closer to disarm it",
+        "near": "There is a trap to disarm",
+        "roll": "takes a check, DC {{dc}}",
+        "seeTo": {
+          "roof": "Disarm the collapsing ceiling",
+          "net": "Disarm the net",
+          "statue": "Disarm the fire-breathing statue",
+          "pit": "Wedge the lid of the pit",
+          "spikes": "Wedge the lid of the spiked pit",
+          "darts": "Disarm the poison darts",
+          "needle": "Disarm the poison needle"
+        }
       }
     },
     "turnBar": {

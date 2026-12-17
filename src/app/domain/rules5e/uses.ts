@@ -431,7 +431,8 @@ export function holdOn(fighter: Fighter): { dc: number; names: string[] } | null
   return { dc: Math.min(...holds.map((one) => one.escape ?? 10)), names: holds.map((one) => one.name) };
 }
 
-function breakLoose(fighter: Fighter, draw: Draw): Beat[] {
+/** Has a fighter try to break loose of what it is easiest to of all that holds it. */
+export function breakLoose(fighter: Fighter, draw: Draw): Beat[] {
   const { scores, skills } = fighter.creature;
   const bonus = Math.max(
     skills?.['athletics'] ?? modifierOf(scores[0]),

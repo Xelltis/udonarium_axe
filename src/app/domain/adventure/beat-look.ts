@@ -1,5 +1,6 @@
 import type { Beat } from '@axe/domain/rules5e/battle';
 import type { ConditionName, DamageKind } from '@axe/domain/rules5e/rules-data';
+import { snareCalled, type SnareKind } from '@axe/domain/rules5e/snares';
 
 type AttackBeat = Extract<Beat, { is: 'attack' }>;
 type UseBeat = Extract<Beat, { is: 'use' }>;
@@ -135,6 +136,24 @@ export function lookOfCondition(condition: ConditionName): string | null {
   return key ? preset(key) : null;
 }
 
+/** What a trap goes off with: over the ground it strikes, or at whoever set it off; nothing for a net, which holds them. */
+const SNARE_LOOKS: Readonly<Record<SnareKind, { readonly key: string; readonly on: 'ground' | 'who' } | null>> = {
+  roof: { key: 'rubble_2', on: 'ground' },
+  net: null,
+  statue: { key: 'burst_2', on: 'ground' },
+  pit: { key: 'impact_1', on: 'who' },
+  spikes: { key: 'slash_iai', on: 'who' },
+  darts: { key: 'arrow_1', on: 'who' },
+  needle: { key: 'miasma_2', on: 'who' },
+};
+
+/** The effect a trap goes off with, and where it is played, or null for one that has none. */
+export function lookOfSnare(name: string): { readonly preset: string; readonly on: 'ground' | 'who' } | null {
+  const kind = snareCalled(name);
+  const look = kind && SNARE_LOOKS[kind];
+  return look ? { preset: preset(look.key), on: look.on } : null;
+}
+
 /** What the badge of a condition is marked with, and the effect it takes hold with. */
 export const CONDITION_LOOKS: Readonly<
   Record<ConditionName, { readonly icon: string; readonly color: string; readonly effect?: string } | null>
@@ -172,6 +191,9 @@ const HEADS: ReadonlySet<Beat['is']> = new Set([
   'deathSave',
   'recharge',
   'hide',
+  'sprung',
+  'spotted',
+  'disarm',
 ]);
 
 /**

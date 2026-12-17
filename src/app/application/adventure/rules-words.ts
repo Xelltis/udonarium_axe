@@ -23,6 +23,7 @@ import type {
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
 import { moreDice } from '@axe/domain/rules5e/rules-dice';
+import { snareCalled, type SnareKind } from '@axe/domain/rules5e/snares';
 
 const GROUP = 'feature.dungeonRun.rules';
 /** The words for how often something may be done, by what a short rest brings back of it. */
@@ -108,7 +109,14 @@ export class RulesWords {
   doing(name: string): string {
     if (this.spellNamed(name)) return this.spell(name);
     if (magicItemOf(name)) return this.item(name);
+    const snare = snareCalled(name);
+    if (snare) return this.snare(snare);
     return this.names?.actions[name] ?? this.trait(name);
+  }
+
+  /** The name of a kind of trap. */
+  snare(kind: SnareKind): string {
+    return this.t(`${GROUP}.snare.${kind}`);
   }
 
   /**

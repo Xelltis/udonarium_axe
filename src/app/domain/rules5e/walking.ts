@@ -16,6 +16,7 @@ import { canAct, canSee, flies, hasCondition, letGo, speedOf, traitOf } from '@a
 import { type AttackAction, CREATURE_SIZES } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { averageOf } from '@axe/domain/rules5e/rules-dice';
+import { shutBySnares, spotSnares, stepOnSnares } from '@axe/domain/rules5e/snares';
 import { enterStanding, slowsHere } from '@axe/domain/rules5e/standing-spells';
 
 /** How a fighter gets about. */
@@ -29,12 +30,15 @@ export function moverOf(fighter: Fighter): Mover {
   };
 }
 
-/** The cells others stand on: those a fighter may not pass, those it may pass but slowly, and all of them, for it to stop on none. */
+/**
+ * The cells others stand on: those a fighter may not pass, those it may pass but slowly, and all of them, for it
+ * to stop on none. The traps it knows of it does not pass either.
+ */
 export function othersInTheWay(
   battle: Battle,
   fighter: Fighter
 ): { shut: Set<number>; slow: Set<number>; taken: Set<number> } {
-  const shut = new Set<number>();
+  const shut = shutBySnares(battle, fighter);
   const slow = new Set<number>();
   const taken = new Set<number>();
   for (const other of othersAbout(battle, fighter)) {
@@ -146,6 +150,13 @@ export function walk(battle: Battle, fighter: Fighter, way: number[], feetAllowe
   };
   for (let at = 1; at < way.length; at++) {
     const next = way[at];
+    const spotted = spotSnares(battle, [fighter]);
+    if (spotted.length > 0) {
+      tell();
+      beats.push(...spotted);
+    }
+    const shut = shutBySnares(battle, fighter);
+    if (shut.size > 0 && footprintOf(grid, { at: next, span: fighter.span }).some((cell) => shut.has(cell))) break;
     const feet = stepFeet(battle, fighter, next, othersInTheWay(battle, fighter).slow);
     if (feet > left || speedOf(battle, fighter) === 0 || !canAct(fighter)) break;
     const drawn = watchersOf(battle, fighter).filter(
@@ -169,7 +180,8 @@ export function walk(battle: Battle, fighter: Fighter, way: number[], feetAllowe
       tell();
       beats.push(...openDoor(battle, fighter, next));
     }
-    const turn = next - fighter.at;
+    const before = fighter.at;
+    const turn = next - before;
     straight = turn === heading ? straight + FEET_A_CELL : FEET_A_CELL;
     heading = turn;
     fighter.at = next;
@@ -182,6 +194,12 @@ export function walk(battle: Battle, fighter: Fighter, way: number[], feetAllowe
       tell();
       beats.push(...caught);
       if (!isUp(fighter)) break;
+    }
+    const sprung = stepOnSnares(battle, fighter, before, draw);
+    if (sprung.beats.length > 0) {
+      tell();
+      beats.push(...sprung.beats);
+      if (sprung.ends) break;
     }
   }
   const { taken } = othersInTheWay(battle, fighter);

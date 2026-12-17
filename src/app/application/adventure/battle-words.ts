@@ -37,6 +37,12 @@ export function wordOver(beat: Beat, words: RulesWords): WordOver | null {
       return beat.saved > 0 || beat.failed > 0
         ? { who: beat.who, word: say('deathSave', { saved: beat.saved, failed: beat.failed }), tone: 'plain' }
         : null;
+    case 'sprung':
+      return { who: beat.who, word: say('sprung', { what: words.doing(beat.name) }), tone: 'bad' };
+    case 'spotted':
+      return { who: beat.who, word: say('spotted'), tone: 'good' };
+    case 'disarm':
+      return { who: beat.who, word: say(beat.made ? 'disarmed' : 'botched'), tone: beat.made ? 'good' : 'bad' };
     case 'hide':
       return { who: beat.who, word: say('hidden'), tone: 'plain' };
     default:

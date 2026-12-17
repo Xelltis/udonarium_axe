@@ -3,12 +3,14 @@ import {
   lookOfAttack,
   lookOfCondition,
   lookOfDeath,
+  lookOfSnare,
   lookOfUse,
   scenesOf,
 } from '@axe/domain/adventure/beat-look';
 import { DEFAULT_EFFECT_PRESET_SEEDS } from '@axe/domain/effect/builtin-effect-presets';
 import type { Beat } from '@axe/domain/rules5e/battle';
 import { CONDITION_NAMES, DAMAGE_KINDS, type DamageKind, type EffectArea } from '@axe/domain/rules5e/rules-data';
+import { calledSnare, SNARE_KINDS } from '@axe/domain/rules5e/snares';
 
 const use = (over: Partial<Extract<Beat, { is: 'use' }>> = {}): Extract<Beat, { is: 'use' }> => ({
   is: 'use',
@@ -47,6 +49,7 @@ describe('beat-look', () => {
         lookOfAttack({ ...blow('Thing', kind), far: true }),
         ...areas.map((area) => lookOfUse(use({ types: [kind], area, aim: 3 }), [], false)?.preset),
       ]),
+      ...SNARE_KINDS.flatMap((kind) => lookOfSnare(calledSnare(kind))?.preset ?? []),
       ...['Greataxe', 'Claw', 'Slam', 'Bite'].map((name) => lookOfAttack(blow(name, 'slashing'))),
       ...CONDITION_NAMES.map(lookOfCondition),
       lookOfDeath(true),
@@ -91,6 +94,11 @@ describe('beat-look', () => {
 
   it('marks every condition but lying down, which the piece shows by itself', () => {
     expect(CONDITION_NAMES.filter((one) => !CONDITION_LOOKS[one])).toEqual(['prone']);
+  });
+
+  it('has a trap go off with an effect of its own, but for a net, and nothing else with any', () => {
+    expect(SNARE_KINDS.filter((kind) => !lookOfSnare(calledSnare(kind)))).toEqual(['net']);
+    expect(lookOfSnare('Club')).toBeNull();
   });
 
   it('parts what happened into what was done and what came of each', () => {

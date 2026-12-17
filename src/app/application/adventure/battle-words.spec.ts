@@ -55,6 +55,23 @@ describe('wordOver', () => {
     expect(over(save(0, 0))).toBeNull();
   });
 
+  it('tells of a trap over the one who noticed it, saw to it or set it off', () => {
+    const who = 'f';
+    expect(
+      [
+        { is: 'spotted' as const, who, name: 'snare-pit', cells: [] },
+        { is: 'disarm' as const, who, name: 'snare-pit', made: true },
+        { is: 'disarm' as const, who, name: 'snare-net', made: false },
+        { is: 'sprung' as const, who, name: 'snare-net', at: 0, cells: [] },
+      ].map(over)
+    ).toEqual([
+      [who, '罠だ！', 'good'],
+      [who, '罠を外した', 'good'],
+      [who, '外しそこねた', 'bad'],
+      [who, '落ちてくる網！', 'bad'],
+    ]);
+  });
+
   it('tells of one who hides, and of nothing done by those who only walk', () => {
     expect(over({ is: 'hide', who: 'a', total: 14 })).toEqual(['a', '隠れた', 'plain']);
     expect(over({ is: 'walk', who: 'a', way: [0, 1], feet: 5, how: 'walk' })).toBeNull();

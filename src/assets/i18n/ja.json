@@ -9128,6 +9128,15 @@
           "burnsToucher": "近くから当てた相手に{{by}}ダメージ",
           "resistsOneOf": "{{kinds}}のどれかに抵抗",
           "wardedFrom": "アンデッドや悪魔などに攻撃されると不利"
+        },
+        "snare": {
+          "roof": "崩れる天井",
+          "net": "落ちてくる網",
+          "statue": "火を吐く像",
+          "pit": "落とし穴",
+          "spikes": "槍の落とし穴",
+          "darts": "毒矢の罠",
+          "needle": "毒針"
         }
       },
       "sheet": {
@@ -9215,7 +9224,11 @@
         "found": "{{opened}}。見つけた物：{{what}}",
         "foundNothing": "{{opened}}。中には何もありませんでした",
         "putOn": "{{name}}が{{what}}を装備しました",
-        "takeOff": "{{name}}が{{what}}を外しました"
+        "takeOff": "{{name}}が{{what}}を外しました",
+        "lurking": {
+          "treasureChest": "宝箱の正体は{{who}}でした",
+          "sarcophagus": "石棺から{{who}}が起き上がりました"
+        }
       },
       "noWay": "そこへは歩いて行けません",
       "title": "ダンジョン探索",
@@ -9361,7 +9374,13 @@
         "lose": "{{who}}の{{what}}が途切れた",
         "again": "{{line}}、{{by}}で出目{{from}}を振り直し",
         "scrollRead": "{{who}}は{{what}}を{{total}}で読み取った（難易度{{dc}}）",
-        "scrollLost": "{{who}}は{{what}}を{{total}}で読み取れず、巻物は崩れた（難易度{{dc}}）"
+        "scrollLost": "{{who}}は{{what}}を{{total}}で読み取れず、巻物は崩れた（難易度{{dc}}）",
+        "snareShot": "{{what}} → {{target}}：{{total}}（AC{{ac}}）{{result}}",
+        "sprung": "{{who}}が罠「{{what}}」にかかった",
+        "spotted": "{{who}}が罠「{{what}}」に気づいた",
+        "disarmed": "{{who}}が罠「{{what}}」を外した",
+        "disarmedBy": "{{who}}が罠「{{what}}」を{{total}}で外した（難易度{{dc}}）",
+        "botched": "{{who}}は罠「{{what}}」を{{total}}で外しそこねた（難易度{{dc}}）"
       },
       "over": {
         "miss": "外れ",
@@ -9373,7 +9392,12 @@
         "xp": "経験点+{{each}}",
         "level": "レベル{{level}}！",
         "unread": "読み取れない",
-        "empty": "空っぽ"
+        "empty": "空っぽ",
+        "sprung": "{{what}}！",
+        "spotted": "罠だ！",
+        "disarmed": "罠を外した",
+        "botched": "外しそこねた",
+        "lurking": "待ち伏せ！"
       },
       "move": {
         "turn": "{{name}}の手番",
@@ -9555,6 +9579,21 @@
         "takeOff": "{{what}}を外す",
         "readers": "読める人：{{names}}",
         "noReader": "読める人がいません"
+      },
+      "snare": {
+        "held": "網にかかっていて動けません。もうすぐ抜け出しを試します",
+        "tooFar": "近づくと罠を外せます",
+        "near": "外せる罠があります",
+        "roll": "判定あり・難易度{{dc}}",
+        "seeTo": {
+          "roof": "崩れる天井の罠を外す",
+          "net": "網の罠を外す",
+          "statue": "火を吐く像の罠を外す",
+          "pit": "落とし穴の蓋を固める",
+          "spikes": "槍の落とし穴の蓋を固める",
+          "darts": "毒矢の罠を外す",
+          "needle": "毒針の罠を外す"
+        }
       }
     },
     "turnBar": {

@@ -14,6 +14,7 @@ import type {
   Spell,
 } from '@axe/domain/rules5e/rules-data';
 import type { RollMode } from '@axe/domain/rules5e/rules-dice';
+import type { Snare } from '@axe/domain/rules5e/snares';
 
 /** The two sides of a fight. */
 export type BattleSide = 'party' | 'foes';
@@ -148,6 +149,8 @@ export interface Battle {
   /** Those about who are no part of it, whom nobody turns on and nobody walks over either. */
   about?: readonly Fighter[];
   standing: StandingSpell[];
+  /** The traps of the ground, those gone off and those the party knows nothing of with them. */
+  snares?: Snare[];
   /** What the party carries between them that may be used up, by what each thing goes by, and how many of it. */
   pouch?: Record<string, number>;
   round: number;
@@ -240,7 +243,13 @@ export type Beat =
   | { is: 'deathSave'; who: string; face: number; saved: number; failed: number; again?: RolledAgain }
   | { is: 'recharge'; who: string; name: string; face: number; ready: boolean }
   | { is: 'hide'; who: string; total: number }
-  | { is: 'lose'; who: string; spell: string };
+  | { is: 'lose'; who: string; spell: string }
+  /** A trap going off under somebody: where it comes from, and the cells it strikes. */
+  | { is: 'sprung'; who: string; name: string; at: number; cells: number[] }
+  /** Somebody noticing a trap before it goes off. */
+  | { is: 'spotted'; who: string; name: string; cells: number[] }
+  /** Somebody seeing to a trap, with the roll where that takes one. */
+  | { is: 'disarm'; who: string; name: string; dc?: number; roll?: RollShown; made: boolean };
 
 /** The fighter of an id. */
 export function fighterOf(battle: Battle, id: string): Fighter | undefined {

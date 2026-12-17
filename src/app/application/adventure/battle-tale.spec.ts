@@ -141,6 +141,26 @@ describe('battle-tale', () => {
     expect(told(read, tried(true))[0]).toContain('神官は火球の巻物を15で読み取った（難易度13）');
   });
 
+  it('tells of a trap noticed, seen to, and gone off with what came of it', () => {
+    const beats: Beat[] = [
+      { is: 'spotted', who: 'f', name: 'snare-pit', cells: [3] },
+      { is: 'disarm', who: 'f', name: 'snare-pit', made: true },
+      { is: 'disarm', who: 'f', name: 'snare-net', dc: 15, roll: roll(17), made: true },
+      { is: 'disarm', who: 'f', name: 'snare-needle', dc: 15, roll: roll(4), made: false },
+      { is: 'sprung', who: 'f', name: 'snare-needle', at: 3, cells: [3] },
+      hurt('f', { type: 'poison', amount: 6 }),
+      struck({ who: 'c', target: 'c', name: 'snare-darts', roll: roll(11), hit: false }),
+    ];
+    expect(told(...beats)).toEqual([
+      '戦士が罠「落とし穴」に気づいた',
+      '戦士が罠「落とし穴」を外した',
+      '戦士が罠「落ちてくる網」を17で外した（難易度15）',
+      '戦士は罠「毒針」を4で外しそこねた（難易度15）',
+      '戦士が罠「毒針」にかかった、戦士に6ダメージ（毒6）',
+      '毒矢の罠 → 神官：11（AC12）外れ',
+    ]);
+  });
+
   it('says nothing of what is seen on the table, or of a power that has not come back', () => {
     expect(
       told(

@@ -3,6 +3,7 @@ import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-me
 import type { BattleScene } from '@axe/domain/adventure/beat-look';
 import type { Beat, RolledAgain } from '@axe/domain/rules5e/battle';
 import { magicItemOf } from '@axe/domain/rules5e/magic-items';
+import { snareCalled } from '@axe/domain/rules5e/snares';
 
 const GROUP = 'feature.dungeonRun.tale';
 /** What parts the things told in one line. */
@@ -47,7 +48,7 @@ export function withAgain(line: string, again: RolledAgain | undefined, words: R
 function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleNames): string {
   switch (beat.is) {
     case 'attack':
-      return say('attack', {
+      return say(snareCalled(beat.name) ? 'snareShot' : 'attack', {
         who: nameOf(beat.who),
         what: words.doing(beat.name),
         target: nameOf(beat.target),
@@ -102,6 +103,16 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
       });
     case 'recharge':
       return beat.ready ? say('recharge', { who: nameOf(beat.who), what: words.doing(beat.name) }) : '';
+    case 'sprung':
+    case 'spotted':
+      return say(beat.is, { who: nameOf(beat.who), what: words.doing(beat.name) });
+    case 'disarm':
+      return say(beat.roll ? (beat.made ? 'disarmedBy' : 'botched') : 'disarmed', {
+        who: nameOf(beat.who),
+        what: words.doing(beat.name),
+        total: beat.roll?.total ?? 0,
+        dc: beat.dc ?? 0,
+      });
     case 'hide':
       return say('hide', { who: nameOf(beat.who), total: beat.total });
     case 'lose':
