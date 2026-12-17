@@ -1,4 +1,4 @@
-import { type PlaceTaken, roomiestPlace } from '@axe/domain/ui/roomiest-place';
+import { type PlaceTaken, roomiestPlace, widestAcross } from '@axe/domain/ui/roomiest-place';
 import type { ScreenBox } from '@axe/domain/ui/screen-box';
 
 const AREA: ScreenBox = { left: 0, top: 0, right: 1280, bottom: 800 };
@@ -81,5 +81,25 @@ describe('roomiestPlace()', () => {
     const second = box(placed.left, placed.top, placed.left + 400, placed.top + 300);
     const overlaps = second.left < first.right && first.left < second.right && second.top < first.bottom;
     expect(overlaps && first.top < second.bottom).toBe(false);
+  });
+});
+
+describe('widestAcross()', () => {
+  const line = box(0, 600, 1280, 760);
+
+  it('is all of it where nothing stands in it', () => {
+    expect(widestAcross(line, [])).toBe(1280);
+    expect(widestAcross(line, [box(0, 0, 1280, 600), box(0, 760, 1280, 800)])).toBe(1280);
+  });
+
+  it('is the widest of what is left between and beside what stands anywhere in it, a gap from each', () => {
+    const taken = [box(900, 300, 1280, 800), box(0, 700, 300, 720)];
+    expect(widestAcross(line, taken)).toBe(600);
+    expect(widestAcross(line, taken, 8)).toBe(584);
+    expect(widestAcross(line, [box(300, 0, 500, 800), box(350, 0, 400, 800)])).toBe(780);
+  });
+
+  it('is nothing where there is none left', () => {
+    expect(widestAcross(line, [box(-20, 0, 700, 800), box(650, 0, 1400, 800)])).toBe(0);
   });
 });

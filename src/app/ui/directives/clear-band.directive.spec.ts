@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
-import { BAND_TOP_PROPERTY, ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
+import { BAND_ROOM_PROPERTY, BAND_TOP_PROPERTY, ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
 
 @Component({
   imports: [ClearBandDirective],
@@ -15,13 +15,15 @@ class HostComponent {
 describe('ClearBandDirective', () => {
   let fixture: ComponentFixture<HostComponent>;
   let clearAcross: ReturnType<typeof vi.fn>;
+  let roomAcross: ReturnType<typeof vi.fn>;
   let box: DOMRect;
 
   beforeEach(async () => {
     clearAcross = vi.fn(() => 120);
+    roomAcross = vi.fn(() => 900);
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [{ provide: ScreenPlacesService, useValue: { clearAcross } }],
+      providers: [{ provide: ScreenPlacesService, useValue: { clearAcross, roomAcross } }],
     });
     box = new DOMRect(0, 600, 400, 80);
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => box);
@@ -32,11 +34,32 @@ describe('ClearBandDirective', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const top = () => document.documentElement.style.getPropertyValue(BAND_TOP_PROPERTY);
-  const left = () => (fixture.nativeElement.querySelector('div') as HTMLElement).style.left;
+  const band = () => fixture.nativeElement.querySelector('div') as HTMLElement;
+  const left = () => band().style.left;
 
   it('stands the middle of the band where it is clear at the height it is at', () => {
     expect(clearAcross).toHaveBeenLastCalledWith({ width: 400, height: 80 }, 600);
     expect(left()).toBe('320px');
+  });
+
+  it('stands clear by its foot, whatever opens over that', async () => {
+    box = new DOMRect(0, 280, 400, 400);
+    fixture.componentInstance.said.set('opened');
+    await fixture.whenStable();
+    expect(clearAcross).toHaveBeenLastCalledWith({ width: 400, height: 160 }, 520);
+    expect(left()).toBe('320px');
+  });
+
+  it('says how wide it may be there, and marks it where that is little', async () => {
+    const room = () => band().style.getPropertyValue(BAND_ROOM_PROPERTY);
+    expect(roomAcross).toHaveBeenLastCalledWith(160, 520);
+    expect([room(), band().hasAttribute('data-band-narrow')]).toEqual(['900px', false]);
+    roomAcross.mockReturnValue(380);
+    window.dispatchEvent(new Event('resize'));
+    expect([room(), band().hasAttribute('data-band-narrow')]).toEqual(['380px', true]);
+    roomAcross.mockReturnValue(900);
+    window.dispatchEvent(new Event('resize'));
+    expect(band().hasAttribute('data-band-narrow')).toBe(false);
   });
 
   it('measures it again as what it says changes, as the window is resized and as a pointer is let go', async () => {

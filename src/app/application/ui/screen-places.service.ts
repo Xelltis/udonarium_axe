@@ -14,7 +14,13 @@ import {
   writePanelPlaces,
 } from '@axe/domain/ui/panel-places';
 import { isStandingRoomPanel } from '@axe/domain/ui/room-panel';
-import { type PlaceCorner, type PlaceSize, roomiestPlace } from '@axe/domain/ui/roomiest-place';
+import {
+  PLACE_STEP_PX,
+  type PlaceCorner,
+  type PlaceSize,
+  roomiestPlace,
+  widestAcross,
+} from '@axe/domain/ui/roomiest-place';
 import type { ScreenBox } from '@axe/domain/ui/screen-box';
 import { panelFrameBoxes, screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 
@@ -59,7 +65,14 @@ export class ScreenPlacesService {
    * be clear of them, where it covers the least.
    */
   clearAcross(size: PlaceSize, top: number): number {
-    return this.across(size, top, [...panelFrameBoxes(this.document), ...screenEdgeBoxes(this.document)]);
+    return this.across(size, top, this.standing());
+  }
+
+  /** How wide something so high may be at a height of the screen for `clearAcross` to find it a clear place there. */
+  roomAcross(height: number, top: number): number {
+    const { left, right } = this.dock.tableRange();
+    const room = widestAcross({ left, right, top, bottom: top + height }, this.standing(), OPENING_GAP_PX);
+    return room < right - left ? Math.max(0, room - PLACE_STEP_PX) : room;
   }
 
   /**
@@ -69,6 +82,11 @@ export class ScreenPlacesService {
   clearAcrossTools(tool: HTMLElement, top: number): number {
     const size = { width: tool.offsetWidth, height: tool.offsetHeight };
     return this.across(size, top, screenEdgeBoxes(this.document, true, tool));
+  }
+
+  /** The panels standing on the screen, and the tools over the table. */
+  private standing(): ScreenBox[] {
+    return [...panelFrameBoxes(this.document), ...screenEdgeBoxes(this.document)];
   }
 
   private across(size: PlaceSize, top: number, under: readonly ScreenBox[]): number {

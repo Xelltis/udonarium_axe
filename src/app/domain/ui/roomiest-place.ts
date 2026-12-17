@@ -73,6 +73,21 @@ export function roomiestPlace(
   return best;
 }
 
+/** How wide the widest stretch across an area is that none of the boxes stands anywhere in, kept `gap` clear of. */
+export function widestAcross(area: ScreenBox, taken: readonly ScreenBox[], gap = 0): number {
+  const inTheWay = taken
+    .map((box) => widened(box, gap))
+    .filter(({ top, bottom }) => top < area.bottom && bottom > area.top)
+    .sort((a, b) => a.left - b.left);
+  let widest = 0;
+  let from = area.left;
+  for (const { left, right } of inTheWay) {
+    widest = Math.max(widest, Math.min(left, area.right) - from);
+    from = Math.max(from, right);
+  }
+  return Math.max(widest, area.right - from);
+}
+
 /** A box grown by `gap` on every side. */
 function widened(box: ScreenBox, gap: number): ScreenBox {
   return { left: box.left - gap, top: box.top - gap, right: box.right + gap, bottom: box.bottom + gap };

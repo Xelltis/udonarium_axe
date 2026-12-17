@@ -78,6 +78,19 @@ describe('ScreenPlacesService', () => {
       expect(acrossAt(600)).toBe(288);
     });
 
+    it('tells a band how wide it may be and still be found a clear place', () => {
+      const places = TestBed.inject(ScreenPlacesService);
+      expect(places.roomAcross(100, 600)).toBe(1280);
+
+      mark(PANEL_FRAME_ATTRIBUTE, new DOMRect(0, 560, 500, 200));
+      mark(SCREEN_EDGE_ATTRIBUTE, new DOMRect(1100, 400, 180, 400));
+      const room = places.roomAcross(100, 600);
+      expect(room).toBeGreaterThan(550);
+      const left = places.clearAcross({ width: room, height: 100 }, 600);
+      expect([left >= 508, left + room <= 1092]).toEqual([true, true]);
+      expect(places.roomAcross(100, 100)).toBe(1280);
+    });
+
     it('is the middle for a tool as well, beside another tool and over the panels', () => {
       const tool = mark(SCREEN_EDGE_ATTRIBUTE, new DOMRect(0, 60, 400, 100));
       Object.defineProperties(tool, { offsetWidth: { value: 400 }, offsetHeight: { value: 100 } });

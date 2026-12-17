@@ -367,6 +367,10 @@ body {
 
 @custom-variant low (&:where([data-panel-low] *));
 
+/* A band at the foot of the table draws what it holds small under tight-band: while the windows floating there
+   leave it little room to stand in. ClearBandDirective marks the band. */
+@custom-variant tight-band (&:where([data-band-narrow] *));
+
 /* A panel whose parts stand one under another as sections marks the box holding them data-panel-sections, each
    child of it a section. Parts that stand loose among them are gathered into a box of their own marked
    data-panel-section, drawn as nothing (contents) until it is laid out low. Laid out low, as in a band at the top or
