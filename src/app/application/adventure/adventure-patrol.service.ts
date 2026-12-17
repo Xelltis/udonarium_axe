@@ -93,7 +93,7 @@ function patrolsOf({ cast }: AdventureBoard): RunCast[][] {
   const bands = new Map<string, RunCast[]>();
   for (const one of cast) {
     const { band, fighter } = one;
-    if (!band || band.mood !== 'patrol' || band.roused || !isUp(fighter)) continue;
+    if (!band || band.mood !== 'patrol' || band.roused || band.stung || !isUp(fighter)) continue;
     bands.set(band.id, [...(bands.get(band.id) ?? []), one]);
   }
   return [...bands.values()].filter((members) => members.every((one) => actsByItself(one) && !carried.has(one.mark)));

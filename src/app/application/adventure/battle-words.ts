@@ -3,6 +3,7 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { PieceWordTone } from '@axe/core/event/domain-events';
 import type { Beat } from '@axe/domain/rules5e/battle';
 import { magicItemOf } from '@axe/domain/rules5e/magic-items';
+import { snareCalled } from '@axe/domain/rules5e/snares';
 
 const GROUP = 'feature.dungeonRun.over';
 
@@ -38,6 +39,7 @@ export function wordOver(beat: Beat, words: RulesWords): WordOver | null {
         ? { who: beat.who, word: say('deathSave', { saved: beat.saved, failed: beat.failed }), tone: 'plain' }
         : null;
     case 'sprung':
+      if (snareCalled(beat.name) === 'keg') return null;
       return { who: beat.who, word: say('sprung', { what: words.doing(beat.name) }), tone: 'bad' };
     case 'spotted':
       return { who: beat.who, word: say('spotted'), tone: 'good' };

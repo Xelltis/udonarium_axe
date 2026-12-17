@@ -197,7 +197,7 @@ export class AdventureDeskService {
       else void this.turn.play(run);
       return;
     }
-    if (!board) return;
+    if (!board || this.fights.sendOn(run)) return;
     const roused = this.lookout.noticing(board);
     if (roused.length > 0) this.fights.begin(run, roused);
     else this.snares.look(board);

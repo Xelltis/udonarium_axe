@@ -344,6 +344,13 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     blocksSight: false,
     spin: 180,
   },
+  powderKeg: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.89,
+    fill: 0.75,
+    blocksSight: false,
+    spin: 180,
+  },
 };
 
 /** How long and how wide a shipping container stands on the floor, in cells. */

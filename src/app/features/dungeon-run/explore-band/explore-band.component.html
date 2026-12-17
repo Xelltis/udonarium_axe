@@ -2,7 +2,8 @@
 @let below = this.below();
 @let things = this.things();
 @let snares = this.snares();
-@if (strike || below || things.length > 0 || snares.length > 0) {
+@let kegs = this.kegs();
+@if (strike || below || kegs.length > 0 || things.length > 0 || snares.length > 0) {
   <div
     class="bg-ui-panel shadow-ui-md text-ui-text table-centre-x table-bottom-28 max-sm:table-bottom-14 pointer-events-none fixed flex w-max max-w-[min(94vw,var(--axe-table-width),40rem)] -translate-x-1/2 flex-col gap-1.5 rounded-2xl px-3 py-2 text-sm opacity-95"
     data-testid="explore-band"
@@ -53,6 +54,42 @@
                 }}</span>
               }
               <span class="min-w-0">{{ band.names }}</span>
+            </button>
+          }
+        </div>
+      </section>
+    }
+    @if (kegs.length > 0) {
+      <section
+        class="flex flex-col gap-1.5"
+        data-testid="kegs-at-hand"
+        role="group"
+        [attr.aria-label]="'feature.dungeonRun.keg.near' | transloco"
+      >
+        <p class="m-0 inline-flex items-center gap-1.5 px-1 font-bold">
+          <i class="material-icons text-ui-accent text-[18px]!" aria-hidden="true">local_fire_department</i>
+          {{ 'feature.dungeonRun.keg.near' | transloco }}
+        </p>
+        <div class="pointer-events-auto flex max-h-[26vh] flex-wrap items-center gap-1.5 overflow-y-auto">
+          @for (one of kegs; track one.keg.id) {
+            <button
+              type="button"
+              class="bg-ui-accent-solid inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-2xl border-none px-3.5 py-1 text-left text-[0.93em]/snug text-white max-sm:min-h-11"
+              [attr.aria-label]="'feature.dungeonRun.keg.lightOn' | transloco: { names: one.foes }"
+              [attr.data-testid]="'light-' + one.keg.id"
+              (click)="light(one, $event)"
+            >
+              <i class="material-icons shrink-0 text-[17px]!" aria-hidden="true">local_fire_department</i>
+              <span class="shrink-0 font-bold whitespace-nowrap">{{ 'feature.dungeonRun.keg.light' | transloco }}</span>
+              <span class="flex min-w-0 flex-col">
+                <span>{{ one.foes }}</span>
+                @if (one.friends; as names) {
+                  <span class="inline-flex items-center gap-1 text-[0.9em] font-bold" data-testid="keg-friends">
+                    <i class="material-icons shrink-0 text-[15px]!" aria-hidden="true">warning</i>
+                    {{ 'feature.dungeonRun.keg.friends' | transloco: { names } }}
+                  </span>
+                }
+              </span>
             </button>
           }
         </div>

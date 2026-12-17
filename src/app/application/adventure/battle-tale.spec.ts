@@ -161,6 +161,20 @@ describe('battle-tale', () => {
     ]);
   });
 
+  it('tells of a keg lit and gone up with whom it caught, and of no trap', () => {
+    const beats: Beat[] = [
+      { is: 'use', who: 'f', name: 'light-keg', as: 'action', targets: [], aim: 4, types: ['fire'] },
+      { is: 'sprung', who: 'f', name: 'snare-keg', at: 4, cells: [3, 4, 5] },
+      hurt('c', { type: 'fire', amount: 6 }),
+      { is: 'sprung', who: 'f', name: 'snare-keg', at: 6, cells: [5, 6, 7] },
+    ];
+    expect(told(...beats)).toEqual([
+      '戦士が火薬の樽に火をつけた',
+      '火薬の樽が爆発した、神官に6ダメージ（火6）',
+      '火薬の樽が爆発した',
+    ]);
+  });
+
   it('says nothing of what is seen on the table, or of a power that has not come back', () => {
     expect(
       told(

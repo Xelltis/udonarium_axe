@@ -17,6 +17,7 @@ import { canAct, feetLeft, hasCondition } from '@axe/domain/rules5e/conditions';
 import { againstOf } from '@axe/domain/rules5e/harm';
 import type { CreatureAction, EffectArea, PlainAction, SaveAsked } from '@axe/domain/rules5e/rules-data';
 import { averageOf, type Draw } from '@axe/domain/rules5e/rules-dice';
+import { blastsFrom, isFiery, kegsInReach, standingOn } from '@axe/domain/rules5e/snares';
 import {
   actionNamed,
   doPlain,
@@ -438,22 +439,33 @@ function healed(target: Fighter, amount: number, upToHalf = false): Outlook {
   return { is: 'heals', chance: 1, amount: Math.max(0, Math.min(amount, most - target.hp)), times: 1 };
 }
 
-/** What a use takes in when it is turned on a cell from where the fighter stands, or null where it cannot be. */
+/**
+ * What a use takes in when it is turned on a cell from where the fighter stands, with whatever kegs of powder it
+ * sets off, or null where it cannot be.
+ */
 export function takenBy(battle: Battle, fighter: Fighter, key: string, at: number): Taken | null {
   const use = foundIn(battle, fighter).get(key)?.use;
   if (!use || at < 0 || at >= battle.ground.cells.length) return null;
   const { action, cast } = use;
   const steps = stepOf(use);
   if (steps !== null) return mayStepTo(battle, fighter, at, steps) ? { cells: [at], caught: [] } : null;
-  const area = cast ? areaOfSpell(cast.spell) : action.kind === 'save' ? action.area : undefined;
-  if (!area || !mayBePutAt(battle, fighter, area, at)) return null;
+  const area = areaOf(use);
+  if (!area || !mayBePutAt(battle, fighter, use, area, at)) return null;
+  const isKeg = action.kind === 'save' && action.keg === true;
   const asked = cast ? (cast.spell.kind === 'sleep' ? {} : cast.spell) : (action as SaveAsked);
   const chooses = cast !== undefined && choosesWhom(fighter, cast.spell, area);
-  const { cells, caught } = caughtIn(battle, fighter, area, at, asked, chooses);
+  const own = isKeg ? { cells: [at], caught: [] } : caughtIn(battle, fighter, area, at, asked, chooses);
+  const isFire = isFiery(cast ? scaled(fighter, cast).fail : (action as SaveAsked).fail);
+  const burnt = isFire ? blastsFrom(battle, own.cells).flatMap(({ cells }) => cells) : [];
+  const caught = new Set([...own.caught, ...standingOn(battle, burnt)]);
   return {
-    cells,
-    caught: caught.map(({ id, side }) => ({ who: id, isFriend: side === fighter.side })),
+    cells: [...new Set([...own.cells, ...burnt])],
+    caught: [...caught].map(({ id, side }) => ({ who: id, isFriend: side === fighter.side })),
   };
+}
+
+function areaOf({ action, cast }: Use): EffectArea | undefined {
+  return cast ? areaOfSpell(cast.spell) : action.kind === 'save' ? action.area : undefined;
 }
 
 /**
@@ -463,13 +475,12 @@ export function takenBy(battle: Battle, fighter: Fighter, key: string, at: numbe
 export function cellsToPutAt(battle: Battle, fighter: Fighter, key: string): number[] {
   const use = foundIn(battle, fighter).get(key)?.use;
   if (!use) return [];
-  const { action, cast } = use;
   const { cells } = battle.ground;
   const inReach = (isOne: (cell: number) => boolean): number[] => [...cells.keys()].filter(isOne);
   const steps = stepOf(use);
   if (steps !== null) return inReach((cell) => mayStepTo(battle, fighter, cell, steps));
-  const area = cast ? areaOfSpell(cast.spell) : action.kind === 'save' ? action.area : undefined;
-  return area && isThrown(area) ? inReach((cell) => mayBePutAt(battle, fighter, area, cell)) : [];
+  const area = areaOf(use);
+  return area && isThrown(area) ? inReach((cell) => mayBePutAt(battle, fighter, use, area, cell)) : [];
 }
 
 /** The cell a use does the most good put at or turned toward, for a hand to begin from, or null where none does any. */
@@ -489,7 +500,9 @@ function isThrown({ shape, range = 0 }: EffectArea): boolean {
 }
 
 /** Whether an area may be put at a cell, or turned toward it. */
-function mayBePutAt({ ground }: Battle, fighter: Fighter, area: EffectArea, at: number): boolean {
+function mayBePutAt(battle: Battle, fighter: Fighter, { action }: Use, area: EffectArea, at: number): boolean {
+  const { ground } = battle;
+  if (action.kind === 'save' && action.keg) return kegsInReach(battle, fighter).some(({ from }) => from === at);
   if (asksOfArea(area) === 'around') return true;
   if (!isThrown(area)) return at !== fighter.at;
   const spot = { at, span: 1 };

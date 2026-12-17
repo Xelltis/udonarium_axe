@@ -3954,6 +3954,7 @@
           "boneHeap": "뼈 무더기",
           "skeleton": "해골",
           "stoneHeap": "무너진 돌",
+          "powderKeg": "화약통",
           "fountain": "분수",
           "marketStallFruit": "노점(과일)",
           "marketStallCloth": "노점(천)",
@@ -6429,6 +6430,7 @@
         "model_prop_boneHeap": "뼈 무더기",
         "model_prop_skeleton": "해골",
         "model_prop_stoneHeap": "무너진 돌",
+        "model_prop_powderKeg": "화약통",
         "model_prop_ladder": "철 사다리",
         "model_log_wall": "통나무 벽",
         "model_plank_wall": "판자 벽",
@@ -9561,7 +9563,11 @@
           "pit": "함정 구덩이",
           "spikes": "창이 박힌 구덩이",
           "darts": "독화살 함정",
-          "needle": "독침"
+          "needle": "독침",
+          "keg": "화약통"
+        },
+        "house": {
+          "light-keg": "화약통에 불붙이기"
         }
       },
       "sheet": {
@@ -9653,7 +9659,8 @@
         "lurking": {
           "treasureChest": "보물 상자의 정체는 {{who}}였습니다",
           "sarcophagus": "석관에서 {{who}} 나타남"
-        }
+        },
+        "felled": "싸우지 않고 적 무리를 쓰러뜨렸습니다"
       },
       "noWay": "그곳으로는 걸어서 갈 수 없습니다",
       "title": "던전 탐험",
@@ -9805,7 +9812,9 @@
         "spotted": "{{who}}이(가) 함정 「{{what}}」을(를) 알아챔",
         "disarmed": "{{who}}이(가) 함정 「{{what}}」을(를) 해제함",
         "disarmedBy": "{{who}}이(가) 함정 「{{what}}」을(를) {{total}}로 해제함(난이도 {{dc}})",
-        "botched": "{{who}}이(가) 함정 「{{what}}」을(를) {{total}}로 해제하지 못함(난이도 {{dc}})"
+        "botched": "{{who}}이(가) 함정 「{{what}}」을(를) {{total}}로 해제하지 못함(난이도 {{dc}})",
+        "lightsKeg": "{{who}}이(가) 화약통에 불을 붙임",
+        "blast": "화약통이 폭발함"
       },
       "over": {
         "miss": "빗나감",
@@ -9893,7 +9902,8 @@
           "divine-spark-healing": "6칸 안의 동료 한 명의 HP를 회복합니다",
           "preserve-life": "6칸 안의 동료에게 회복할 HP를 나눕니다. 최대 HP의 절반까지만 회복합니다",
           "turn-undead": "6칸 안의 언데드를 겁먹게 하여 움직이지 못하게 합니다",
-          "steady-aim": "아직 걷지 않았을 때 쓸 수 있습니다. 다음 공격이 유리해지고, 이번 차례에는 더 걸을 수 없습니다"
+          "steady-aim": "아직 걷지 않았을 때 쓸 수 있습니다. 다음 공격이 유리해지고, 이번 차례에는 더 걸을 수 없습니다",
+          "light-keg": "불을 날려 통을 폭발시킵니다. 통에서 2칸 안에 있으면 아군도 휘말립니다"
         },
         "cantrips": "초급",
         "always": "몇 번이든",
@@ -10019,6 +10029,13 @@
           "darts": "독화살 함정 해제",
           "needle": "독침 함정 해제"
         }
+      },
+      "keg": {
+        "near": "화약통 곁에 적이 있습니다",
+        "light": "불붙이기",
+        "lightOn": "화약통에 불을 붙여 {{names}}을(를) 폭발에 휘말리게 하기",
+        "friends": "{{names}}도 휘말립니다",
+        "friendsToo": "{{names}}도 폭발에 휘말립니다. 그래도 붙이려면 「불붙이기」를 누르세요"
       }
     },
     "turnBar": {

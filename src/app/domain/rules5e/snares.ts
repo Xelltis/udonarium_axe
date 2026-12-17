@@ -4,31 +4,41 @@ import {
   type BattleGround,
   cellsOfArea,
   feetBetween,
+  type Footing,
   footprintOf,
   GROUND,
   hasLine,
 } from '@axe/domain/rules5e/battle-ground';
 import { armourOf, flies, hasCondition, speedOf } from '@axe/domain/rules5e/conditions';
-import { askSaves, bring, type DamagePart, hurt } from '@axe/domain/rules5e/harm';
-import { type Creature, modifierOf, type RulesEdition, type SaveAsked } from '@axe/domain/rules5e/rules-data';
+import { askSaves, bring, type DamagePart, hurt, kindsOf } from '@axe/domain/rules5e/harm';
+import type { HouseName } from '@axe/domain/rules5e/house-names';
+import {
+  type Creature,
+  type HitEffect,
+  modifierOf,
+  type RulesEdition,
+  type SaveAction,
+  type SaveAsked,
+} from '@axe/domain/rules5e/rules-data';
 import { type Draw, rollD20, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
 
 /**
  * The traps the rules tell of: a ceiling that comes down, a net, a statue that breathes fire, a pit under a
- * lid with and without spikes, darts out of the walls, and a needle in a lock.
+ * lid with and without spikes, darts out of the walls, and a needle in a lock. A keg of powder is kept among
+ * them, as it goes off like one: at a light put to it, and at any fire that comes over it.
  */
-export const SNARE_KINDS = ['roof', 'net', 'statue', 'pit', 'spikes', 'darts', 'needle'] as const;
+export const SNARE_KINDS = ['roof', 'net', 'statue', 'pit', 'spikes', 'darts', 'needle', 'keg'] as const;
 export type SnareKind = (typeof SNARE_KINDS)[number];
 
 /** A trap that has been set. */
 export interface Snare {
   id: string;
   kind: SnareKind;
-  /** The cells that set it off where one of the party steps on them; none for what is set on a lock. */
+  /** The cells that set it off where one of the party steps on them; none for what is set on a lock, and for a keg. */
   cells: number[];
   /** The cells it comes down on, where they are not those that set it off. */
   over?: number[];
-  /** The cell of the statue it comes out of. */
+  /** The cell of the statue it comes out of, or of the keg. */
   from?: number;
   /** How hard it strikes, by the level of those it was set for, from 0 to 3. */
   tier: number;
@@ -67,6 +77,7 @@ const RULES: Readonly<Record<RulesEdition, Readonly<Record<SnareKind, SnareRules
     spikes: { notice: 15, times: 1 },
     darts: { notice: 15, times: 1 },
     needle: { notice: 20, disarm: 15, times: 1 },
+    keg: { notice: 0, times: 1 },
   },
   '5.2.1': {
     roof: { notice: 11, times: 1 },
@@ -76,6 +87,7 @@ const RULES: Readonly<Record<RulesEdition, Readonly<Record<SnareKind, SnareRules
     spikes: { notice: 15, times: 1 },
     darts: { notice: 15, times: 3 },
     needle: { notice: 15, disarm: 15, times: 1 },
+    keg: { notice: 0, times: 1 },
   },
 };
 
@@ -97,6 +109,20 @@ const SPIKES: Readonly<Record<RulesEdition, readonly string[]>> = {
   '5.1': ['2d10', '2d10', '4d10', '10d10'],
   '5.2.1': ['2d8', '3d8', '8d8', '13d8'],
 };
+
+/** What putting a light to a keg of powder goes by. */
+const LIGHT_KEG: HouseName = 'light-keg';
+/** How far about it a keg of powder goes up, and how far off one may be lit from, in feet. */
+const BLAST_FEET = 10;
+const LIT_FROM_FEET = 60;
+const BLASTS = ['3d6', '6d6', '10d6', '14d6'];
+const BLAST_DC = [12, 14, 16, 18];
+
+/** A keg of powder that goes up, and the cells that takes in. */
+export interface Blast {
+  readonly keg: Snare;
+  readonly cells: readonly number[];
+}
 
 /** How hard the traps set for a party of a level strike. */
 export function tierOf(level: number): number {
@@ -121,6 +147,78 @@ export function isSet(edition: RulesEdition, { kind, sprung = 0, off }: Snare): 
 /** What a roll to see to a trap of a kind has to come to, or null where it takes none. */
 export function disarmDcOf(edition: RulesEdition, kind: SnareKind): number | null {
   return RULES[edition][kind].disarm ?? null;
+}
+
+/** A keg of powder that stands on a cell, as strong as one for a party of a tier is. */
+export function kegAt(id: string, at: number, tier: number): Snare {
+  return { id, kind: 'keg', cells: [], from: at, tier, known: true };
+}
+
+/** What those about a keg that goes up are asked for, and what it does to them. */
+export function blastAsked({ tier }: Snare): SaveAsked & { dc: number; fail: HitEffect } {
+  const nth = tierWithin(tier);
+  return { save: 'dex', dc: BLAST_DC[nth], half: true, fail: { damage: [{ dice: BLASTS[nth], type: 'fire' }] } };
+}
+
+/** The kegs somebody could put a light to from where they stand, the nearest first. */
+export function kegsInReach({ edition, ground, snares = [] }: Battle, who: Footing): Snare[] {
+  const feetTo = ({ from = -1 }: Snare): number => feetBetween(ground.grid, who, { at: from, span: 1 });
+  return snares
+    .filter((snare) => snare.kind === 'keg' && snare.from !== undefined && isSet(edition, snare))
+    .filter((keg) => feetTo(keg) <= LIT_FROM_FEET && hasLine(ground, who, { at: keg.from!, span: 1 }))
+    .sort((a, b) => feetTo(a) - feetTo(b));
+}
+
+/** Putting a light to a keg of powder from afar, as something to do in a turn. */
+export function lightingOf(keg: Snare): SaveAction {
+  return {
+    kind: 'save',
+    name: LIGHT_KEG,
+    text: '',
+    keg: true,
+    ...blastAsked(keg),
+    area: { shape: 'sphere', size: BLAST_FEET, range: LIT_FROM_FEET },
+  };
+}
+
+/** Puts a light to the keg of powder on a cell, which goes up with whatever others that sets off. */
+export function lightKeg(battle: Battle, who: Fighter, at: number, draw: Draw): Beat[] {
+  return [
+    { is: 'use', who: who.id, name: LIGHT_KEG, as: 'action', targets: [], aim: at, types: ['fire'] },
+    ...burn(battle, [at], who, draw),
+  ];
+}
+
+/** The kegs that go up where fire comes over some cells: those that stand there, and those the fire of these comes over. */
+export function blastsFrom({ edition, ground, snares = [] }: Battle, cells: readonly number[]): Blast[] {
+  const kegs = snares.filter((snare) => snare.kind === 'keg' && isSet(edition, snare));
+  const blasts: Blast[] = [];
+  const burning = new Set(cells);
+  for (const cell of burning) {
+    for (const keg of kegs) {
+      if (keg.from !== cell || blasts.some((blast) => blast.keg === keg)) continue;
+      const blast = { keg, cells: cellsOfBlast(ground, cell) };
+      blasts.push(blast);
+      for (const one of blast.cells) burning.add(one);
+    }
+  }
+  return blasts;
+}
+
+/** Those who are up and stand on one of some cells. */
+export function standingOn({ fighters, ground }: Battle, cells: readonly number[]): Fighter[] {
+  const struck = new Set(cells);
+  return fighters.filter((one) => isUp(one) && footprintOf(ground.grid, one).some((cell) => struck.has(cell)));
+}
+
+/** Whether something burns what it touches. */
+export function isFiery(effect: HitEffect | undefined): boolean {
+  return kindsOf(effect).includes('fire');
+}
+
+/** Has the kegs go up that fire somebody brought comes to, one after another. */
+export function burn(battle: Battle, cells: readonly number[], who: Fighter, draw: Draw): Beat[] {
+  return blastsFrom(battle, cells).flatMap(({ keg }) => spring(battle, keg, who, draw));
 }
 
 /** Whether a trap has left a hole in the floor that nobody walks over. */
@@ -224,13 +322,10 @@ export function stepOnSnares(
 export function spring(battle: Battle, snare: Snare, who: Fighter, draw: Draw): Beat[] {
   const { edition } = battle;
   const isOld = edition === '5.1';
-  const tier = Math.min(TIERS.length, Math.max(0, snare.tier));
+  const tier = tierWithin(snare.tier);
   const source = standInFor(snare, who);
   const cells = cellsStruck(battle, snare, who, tier);
-  const caught = (): Fighter[] =>
-    battle.fighters.filter(
-      (one) => isUp(one) && footprintOf(battle.ground.grid, one).some((cell) => cells.includes(cell))
-    );
+  const caught = (): Fighter[] => standingOn(battle, cells);
   const ask = (targets: Fighter[], asked: SaveAsked): Beat[] =>
     askSaves(battle, source, targets, asked, { name: source.creature.id }, draw);
   const crush = (low: string): string => (tier === 0 ? low : CRUSHES[tier - 1]);
@@ -275,6 +370,8 @@ export function spring(battle: Battle, snare: Snare, who: Fighter, draw: Draw): 
         });
       case 'needle':
         return prick(battle, source, who, tier, ask, draw);
+      case 'keg':
+        return ask(caught(), blastAsked(snare));
     }
   };
   const beats: Beat[] = [
@@ -283,7 +380,7 @@ export function spring(battle: Battle, snare: Snare, who: Fighter, draw: Draw): 
   ];
   for (const one of battle.fighters)
     for (const effect of one.effects) if (effect.from === source.id) effect.from = one.id;
-  return beats;
+  return snare.kind === 'statue' ? [...beats, ...burn(battle, cells, who, draw)] : beats;
 }
 
 /** What somebody's hand at a trap comes to: it is seen to, or goes off where that takes a roll and the roll fails. */
@@ -380,10 +477,21 @@ function prick(
 
 /** The cells a trap strikes as it goes off. */
 function cellsStruck({ edition, ground }: Battle, snare: Snare, who: Fighter, tier: number): number[] {
+  if (snare.kind === 'keg' && snare.from !== undefined) return cellsOfBlast(ground, snare.from);
   if (snare.kind !== 'statue' || snare.from === undefined)
     return snare.over ?? (snare.cells.length > 0 ? snare.cells : [who.at]);
   const size = (edition === '5.1' ? [30, 30, 60, 120] : [15, 30, 60, 120])[tier];
   return cellsOfArea(ground, { shape: 'cone', size }, { at: snare.from, span: 1 }, snare.cells[0]);
+}
+
+/** The cells a keg that stands on one of them goes up over. */
+function cellsOfBlast(ground: BattleGround, at: number): number[] {
+  return cellsOfArea(ground, { shape: 'sphere', size: BLAST_FEET }, { at, span: 1 }, at);
+}
+
+/** How hard a trap strikes, of as many ways as there are. */
+function tierWithin(tier: number): number {
+  return Math.min(TIERS.length, Math.max(0, tier));
 }
 
 /** What tells one turn of a fight from another, and all the time there is no fight from any. */

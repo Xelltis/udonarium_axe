@@ -7,6 +7,7 @@ import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import {
   isSet,
+  kegAt,
   lookRolled,
   noticesSnare,
   type Snare,
@@ -111,6 +112,16 @@ export function placeSnares(wanted: SnaresWanted): Snare[] {
     }
   }
   return set;
+}
+
+/** The kegs of powder that stand about a floor, as strong as a party of a level is a match for; one with something on it holds that up. */
+export function kegsOfLayout(
+  { width, furnishings = [] }: Pick<DungeonLayout, 'width' | 'furnishings'>,
+  level: number
+): Snare[] {
+  return furnishings.flatMap(({ piece, stack, x, y }, nth) =>
+    piece === 'powderKeg' && !stack?.length ? [kegAt(`k${nth}`, y * width + x, tierOf(level))] : []
+  );
 }
 
 /**

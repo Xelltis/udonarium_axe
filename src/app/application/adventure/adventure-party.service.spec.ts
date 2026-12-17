@@ -27,7 +27,7 @@ describe('AdventurePartyService', () => {
   beforeEach(() => {
     fire.mockReset().mockReturnValue(null);
     TestBed.configureTestingModule({
-      providers: [...ADVENTURE_PROVIDERS, { provide: EffectCastService, useValue: { fire } }],
+      providers: [...ADVENTURE_PROVIDERS, { provide: EffectCastService, useValue: { fire, fireAt: vi.fn() } }],
     });
     createDefaultEffectPresets();
     PeerCursor.createMyCursor();
@@ -106,6 +106,19 @@ describe('AdventurePartyService', () => {
     floor.run.paused = '';
     see();
     expect([readRunSnares(floor.run.snares)[0].off, said]).toEqual([true, ['aが罠「落とし穴」を外した']]);
+  });
+
+  it('has one light a keg some foe stands by, and not while the foes are held', async () => {
+    const floor = littleFloor(['a....G*']);
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    const light = () =>
+      party.obey(floor.run, { doing: 'light', who: floor.piece('a').sceneKey, what: 'k0' }, PeerCursor.myCursor);
+    floor.run.paused = '1';
+    light();
+    expect(readRunSnares(floor.run.snares)[0].sprung).toBeUndefined();
+    floor.run.paused = '';
+    light();
+    expect(readRunSnares(floor.run.snares)[0].sprung).toBe(1);
   });
 
   it('does not rest in a fight, or for a seat that may not lead', async () => {

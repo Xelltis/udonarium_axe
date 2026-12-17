@@ -54,10 +54,12 @@ describe('what a dungeon run keeps as text', () => {
 
   it('reads the bands, leaving out one with no name or nobody in it', () => {
     const band = { id: 'a', room: 3, mood: 'patrol', boss: true, pieces: ['x', 'y'], roused: true };
-    const raw = JSON.stringify([band, { id: 'b', pieces: [] }, { pieces: ['z'] }, { id: 'c', pieces: ['z', ''] }, 4]);
-    expect(readRunBands(raw)).toEqual([
+    const stung = { ...band, id: 'd', roused: false, stung: true };
+    const others = [{ id: 'b', pieces: [] }, { pieces: ['z'] }, { id: 'c', pieces: ['z', ''], stung: '' }, 4];
+    expect(readRunBands(JSON.stringify([band, ...others, stung]))).toEqual([
       band,
       { id: 'c', room: 0, mood: 'guard', boss: false, pieces: ['z'], roused: false },
+      stung,
     ]);
   });
 

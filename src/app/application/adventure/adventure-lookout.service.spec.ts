@@ -58,6 +58,8 @@ describe('AdventureLookoutService', () => {
     ]);
     floor.run.bands = floor.run.bands.replace('"id":"B"', '"roused":true,"id":"B"');
     expect(unaware()).toEqual([['C', ['C']]]);
+    floor.run.bands = floor.run.bands.replace('"id":"C"', '"stung":true,"id":"C"');
+    expect(unaware()).toEqual([]);
   });
 
   it('takes twice as long over every cell for one who goes quietly', async () => {

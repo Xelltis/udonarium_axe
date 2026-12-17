@@ -218,6 +218,54 @@ describe('ExploreBandComponent', () => {
     });
   });
 
+  describe('in sight of foes by a keg of powder', () => {
+    async function about(...rows: string[]): Promise<void> {
+      floor = littleFloor(rows);
+      for (const letter of 'GHI')
+        if (floor.piece(letter)) floor.piece(letter).name = `屍鬼 ${letter.charCodeAt(0) - 70}`;
+      fixture = TestBed.createComponent(ExploreBandComponent);
+      await settled();
+    }
+
+    it('offers to light it, by the nearest who is out of the blast, with whom it would catch', async () => {
+      const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
+      await about('a.b..c*GH', '.........');
+      expect(said('light-k0')).toBe('local_fire_department火をつける屍鬼×2warning cも巻き込まれます');
+      expect(found('light-k0')!.getAttribute('aria-label')).toBe('火薬の樽に火をつけて、屍鬼×2を爆発に巻き込む');
+      found('light-k0')!.click();
+      expect(ask.mock.calls).toEqual([['light', floor.piece('b').sceneKey, 'k0']]);
+      floor.piece('c').location = { name: 'table', x: 0, y: 50 };
+      await settled();
+      expect(said('light-k0')).toBe('local_fire_department火をつける屍鬼×2');
+    });
+
+    it('offers those that set one another off as one, and each of the others', async () => {
+      await about('a..G*.*...*H');
+      const lights = [...fixture.nativeElement.querySelectorAll('[data-testid^="light-"]')] as HTMLElement[];
+      expect(lights.map(({ dataset }) => dataset['testid'])).toEqual(['light-k0', 'light-k2']);
+    });
+
+    it('offers none with no foe by it, gone up already, or for a seat with nobody to play', async () => {
+      await about('a....G*...*');
+      expect([found('light-k0') !== null, found('light-k1')]).toEqual([true, null]);
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      await settled();
+      expect(found('kegs-at-hand')).toBeNull();
+      PeerCursor.myCursor.role = PeerRole.Player;
+      floor.run.snares = floor.run.snares.replace('"known":true', '"known":true,"sprung":1');
+      await settled();
+      expect(found('kegs-at-hand')).toBeNull();
+    });
+
+    it('gives away nobody this reader is not shown', async () => {
+      await about('a....G*H');
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(({ name }) => name === '屍鬼 2');
+      floor.piece('a').hideName = true;
+      await settled();
+      expect(said('light-k0')).toBe('local_fire_department火をつける屍鬼 2');
+    });
+  });
+
   describe('by the stairs', () => {
     /** A floor with stairs at `x`, where `a` stands by them and `b` at a distance, nobody else about. */
     async function atStairs(): Promise<void> {

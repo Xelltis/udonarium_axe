@@ -63,12 +63,14 @@ describe('wordOver', () => {
         { is: 'disarm' as const, who, name: 'snare-pit', made: true },
         { is: 'disarm' as const, who, name: 'snare-net', made: false },
         { is: 'sprung' as const, who, name: 'snare-net', at: 0, cells: [] },
+        { is: 'sprung' as const, who, name: 'snare-keg', at: 0, cells: [] },
       ].map(over)
     ).toEqual([
       [who, '罠だ！', 'good'],
       [who, '罠を外した', 'good'],
       [who, '外しそこねた', 'bad'],
       [who, '落ちてくる網！', 'bad'],
+      null,
     ]);
   });
 

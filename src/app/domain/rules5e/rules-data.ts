@@ -255,6 +255,8 @@ export interface AttackAction extends ActionBase {
 export interface SaveAction extends ActionBase, SaveAsked {
   kind: 'save';
   dc: number;
+  /** Whether it is done to a keg of powder, and put at the cell of one alone. */
+  keg?: boolean;
 }
 
 /** The actions anybody may take. */

@@ -34,10 +34,11 @@ export const OPENED_FURNISHINGS = [
   'barrel',
   'bookshelf',
   'crate',
+  'powderKeg',
   'storageJars',
   'treasureChest',
   'wardrobe',
-] as const satisfies readonly AgedFurnishing[];
+] as const satisfies readonly FurnishingId[];
 
 export type OpenedFurnishing = (typeof OPENED_FURNISHINGS)[number];
 
@@ -66,6 +67,7 @@ export const OPENED_LOOKS: Readonly<Partial<Record<FurnishingId, OpenedLook>>> =
   barrel: { model: 'aged_barrel_open', height: 0.29, isWreck: true },
   bookshelf: { model: 'aged_bookshelf_open', height: 1.8, isWreck: false },
   crate: { model: 'aged_crate_open', height: 0.25, isWreck: true },
+  powderKeg: { model: 'aged_powderKeg_open', height: 0.29, isWreck: true },
   storageJars: { model: 'aged_storageJars_open', height: 0.34, isWreck: true },
   treasureChest: { model: 'aged_treasureChest_open', height: 0.65, isWreck: false },
   wardrobe: { model: 'aged_wardrobe_open', height: 1.7, isWreck: false },

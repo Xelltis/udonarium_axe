@@ -34,6 +34,7 @@ import type {
 } from '@axe/domain/rules5e/rules-data';
 import { CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
 import { Draw, moreDice, rollDice, rollDie, type RollMode } from '@axe/domain/rules5e/rules-dice';
+import { burn, isFiery } from '@axe/domain/rules5e/snares';
 
 /** What somebody can do, out of everything written for it. */
 export interface Use {
@@ -682,9 +683,10 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
     }
     case 'save':
       if (area) {
-        const { caught } = caughtIn(battle, caster, area, at, spell, choosesWhom(caster, spell, area));
+        const { cells, caught } = caughtIn(battle, caster, area, at, spell, choosesWhom(caster, spell, area));
         const chosen = spell.targets ? caught.filter((one) => one.side !== caster.side).slice(0, size.targets) : caught;
         beats.push(...askSaves(battle, caster, chosen, asked, from, draw));
+        if (isFiery(asked.fail)) beats.push(...burn(battle, cells, caster, draw));
       } else beats.push(...askSaves(battle, caster, targets, asked, from, draw));
       break;
     case 'darts': {
@@ -806,7 +808,10 @@ function lull(
   return beats;
 }
 
-/** Makes a creature's action other than an attack, a spell, or one of several blows. */
+/**
+ * Makes a creature's action other than an attack, a spell, or one of several blows. Any keg of powder its fire
+ * comes over goes up.
+ */
 export function doSave(
   battle: Battle,
   fighter: Fighter,
@@ -834,5 +839,6 @@ export function doSave(
     },
     ...dropEffects(fighter, (one) => one.boon?.endsOnAct === true),
     ...askSaves(battle, fighter, chosen, action, { name: action.name }, draw),
+    ...(found && isFiery(action.fail) ? burn(battle, found.cells, fighter, draw) : []),
   ];
 }

@@ -337,6 +337,8 @@ describe('AdventureStageService', () => {
     expect(hpOf(floor, 'a')).toBe(before - 2);
     stage.showAtOnce(board, sprung('snare-spikes'));
     expect(casts[1]).toEqual({ preset: 'EffectPreset_slash_iai', at: ['a'], by: undefined });
+    stage.showAtOnce(board, sprung('snare-keg'));
+    expect(casts[2]).toEqual({ preset: 'EffectPreset_nova_3', at: ['75,25'], by: undefined });
   });
 
   it('keeps what it writes out of what a hand can take back', async () => {

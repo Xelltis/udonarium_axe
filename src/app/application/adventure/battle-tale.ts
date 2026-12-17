@@ -2,12 +2,14 @@ import type { RulesWords } from '@axe/application/adventure/rules-words';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { BattleScene } from '@axe/domain/adventure/beat-look';
 import type { Beat, RolledAgain } from '@axe/domain/rules5e/battle';
+import type { HouseName } from '@axe/domain/rules5e/house-names';
 import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 import { snareCalled } from '@axe/domain/rules5e/snares';
 
 const GROUP = 'feature.dungeonRun.tale';
 /** What parts the things told in one line. */
 const COMMA = encodeI18nMessage(`${GROUP}.comma`);
+const LIGHT_KEG: HouseName = 'light-keg';
 
 /** What a tale of a fight takes its names from. */
 export interface TaleNames {
@@ -57,6 +59,7 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
         result: say(beat.crit ? 'crit' : beat.hit ? 'hit' : 'miss'),
       });
     case 'use': {
+      if (beat.name === LIGHT_KEG) return say('lightsKeg', { who: nameOf(beat.who) });
       const others = beat.targets.filter((target) => target !== beat.who).map(nameOf);
       const what = words.doing(magicItemOf(beat.name) ? beat.name : (beat.spell ?? beat.name));
       const said = { who: nameOf(beat.who), what };
@@ -104,8 +107,10 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
     case 'recharge':
       return beat.ready ? say('recharge', { who: nameOf(beat.who), what: words.doing(beat.name) }) : '';
     case 'sprung':
+      if (snareCalled(beat.name) === 'keg') return say('blast');
+      return say('sprung', { who: nameOf(beat.who), what: words.doing(beat.name) });
     case 'spotted':
-      return say(beat.is, { who: nameOf(beat.who), what: words.doing(beat.name) });
+      return say('spotted', { who: nameOf(beat.who), what: words.doing(beat.name) });
     case 'disarm':
       return say(beat.roll ? (beat.made ? 'disarmedBy' : 'botched') : 'disarmed', {
         who: nameOf(beat.who),

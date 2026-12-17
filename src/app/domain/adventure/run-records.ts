@@ -64,6 +64,8 @@ export interface RunBand {
   readonly pieces: readonly string[];
   /** Whether it has been roused, and fights. */
   readonly roused: boolean;
+  /** Whether it has come to harm with no fight on, and is about to come at the party for it. */
+  readonly stung?: boolean;
 }
 
 /** The fight going on. */
@@ -157,6 +159,7 @@ export function readRunBands(raw: unknown): RunBand[] {
         boss: read['boss'] === true,
         pieces,
         roused: read['roused'] === true,
+        ...(read['stung'] === true && { stung: true }),
       },
     ];
   });

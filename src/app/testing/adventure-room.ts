@@ -23,6 +23,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { markProtocols } from '@axe/domain/peer/protocol-marks';
 import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventurers';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
+import { kegAt, type Snare } from '@axe/domain/rules5e/snares';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { markForScenes } from '@axe/domain/scene/scene-cast';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -107,8 +108,8 @@ export interface LittleFloor {
 
 /**
  * Lays out a floor from rows of text: `#` is a wall, `+` a shut door, `$` a chest and `%` a barrel, both with
- * something in them, a small letter one of the party, and a capital one a foe, each foe a band of its own, awake. The party are fighters of the first level
- * and the foes of the kind given.
+ * something in them, `*` a keg of powder, a small letter one of the party, and a capital one a foe, each foe a band of
+ * its own, awake. The party are fighters of the first level and the foes of the kind given.
  */
 export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): LittleFloor {
   const table = new GameTable();
@@ -118,6 +119,7 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
   table.initialize();
   const doors: Terrain[] = [];
   const things: RunThing[] = [];
+  const kegs: Snare[] = [];
   const pieces = new Map<string, GameCharacter>();
   rows.forEach((row, down) =>
     [...row].forEach((letter, across) => {
@@ -136,6 +138,13 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
         table.appendChild(block);
         const kind = letter === '$' ? 'treasureChest' : 'barrel';
         things.push({ id: `t${things.length}`, kind, x: across, y: down, w: 1, h: 1, done: false });
+      } else if (letter === '*') {
+        const block = Terrain.create('樽', 1, 1, 0.89, '', '');
+        block.location = at;
+        block.blocksSight = false;
+        block.modelIdentifier = 'held prop_powderKeg';
+        table.appendChild(block);
+        kegs.push(kegAt(`k${kegs.length}`, down * row.length + across, 0));
       } else if (/[a-z]/i.test(letter)) {
         const isFoe = letter === letter.toUpperCase();
         const key: RulesKey = isFoe
@@ -162,6 +171,7 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
       .map(({ letter, mark }) => ({ id: letter, room: 0, mood: 'guard', pieces: [mark] }))
   );
   run.things = things.length > 0 ? JSON.stringify(things) : '';
+  run.snares = kegs.length > 0 ? JSON.stringify(kegs) : '';
   run.initialize();
   TableSelecter.instance.viewTableIdentifier = table.identifier;
   return {

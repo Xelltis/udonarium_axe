@@ -1,5 +1,5 @@
 import { computed, DestroyRef, inject, Injectable } from '@angular/core';
-import { AtHandService, type SnareAtHand, type ThingAtHand } from '@axe/application/adventure/at-hand.service';
+import { AtHandService, type SnareAtHand } from '@axe/application/adventure/at-hand.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -13,10 +13,19 @@ const FRAME_ROOM_PX = 5;
 const FRAME_LIFT_PX = 4;
 const FRAME_COLOUR = 'rgb(255, 208, 92)';
 
+/** What a press on something of a floor comes to. */
+interface Pressed {
+  /** Whether it has something done, and does not only say why it has not. */
+  readonly isInReach: boolean;
+  readonly press: () => void;
+}
+
 /**
- * Presses on the chests and whatever else of a floor may be opened, and on the traps the party knows of: one
- * that somebody this seat plays is near enough to is opened or seen to by them, and one farther off says that
- * they have to come nearer. Those in reach are framed on the floor, and the pointer is a hand over them.
+ * Presses on the chests and whatever else of a floor may be opened, on the traps the party knows of, and on the
+ * kegs of powder that foes stand by: one that somebody this seat plays is near enough to is opened, seen to or lit
+ * by them, and one farther off says that they have to come nearer. A keg that would catch one of the party too is
+ * lit in the band alone, which says whom. Those in reach are framed on the floor, and the pointer is a hand over
+ * them.
  */
 @Injectable()
 export class ThingPressService {
@@ -36,7 +45,8 @@ export class ThingPressService {
     const cellPx = this.tabletop.gridSize();
     const things = this.atHand.inReach().map(({ thing, block }) => frameOf(thing, block.posZ, cellPx));
     const snares = this.snaresInReach().map(({ on }) => frameOf(on, 0, cellPx));
-    return floorMarkLayersOf([...things, ...snares]);
+    const kegs = this.atHand.kegs().map(({ on, block }) => frameOf(on, block?.posZ ?? 0, cellPx));
+    return floorMarkLayersOf([...things, ...snares, ...kegs]);
   });
 
   private readonly snaresInReach = computed(() => this.atHand.snares().filter(({ by }) => by !== null));
@@ -66,7 +76,7 @@ export class ThingPressService {
       const { passed } = this;
       if (!passed || passed.buttons !== 0) return;
       const one = this.thingAt(passed.target, passed.clientX, passed.clientY);
-      this.showHand(one?.by ? document.querySelector<HTMLElement>(TABLE_LAYER) : null);
+      this.showHand(one?.isInReach ? document.querySelector<HTMLElement>(TABLE_LAYER) : null);
     });
   };
 
@@ -87,21 +97,31 @@ export class ThingPressService {
     if (!one) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const isDone = 'snare' in one ? this.atHand.seeTo(one) : this.atHand.openThing(one);
-    if (!isDone) this.snackbar.show(this.t(`feature.dungeonRun.${'snare' in one ? 'snare' : 'open'}.tooFar`));
+    one.press();
   };
 
-  /** What there is to open or to see to at a point of the page, or null where something else takes a press there. */
-  private thingAt(on: EventTarget | null, clientX: number, clientY: number): ThingAtHand | SnareAtHand | null {
-    const [things, snares] = [this.atHand.things(), this.atHand.snares()];
-    if (things.length + snares.length < 1 || !isOnTable(this.pick, on, clientX, clientY)) return null;
+  /** What a press at a point of the page comes to, or null where something else takes it. */
+  private thingAt(on: EventTarget | null, clientX: number, clientY: number): Pressed | null {
+    const [things, snares, kegs] = [this.atHand.things(), this.atHand.snares(), this.atHand.kegs()];
+    if (things.length + snares.length + kegs.length < 1 || !isOnTable(this.pick, on, clientX, clientY)) return null;
     const target = this.pick.pressedAt(clientX, clientY)?.target;
     const thing = things.find(({ block }) => block.identifier === target?.id);
-    if (thing || (target && !MAP_PICK_LAYERS.includes(target.layer))) return thing ?? null;
+    if (thing) return this.pressed(thing.by !== null, () => this.atHand.openThing(thing), 'open.tooFar');
+    const keg = target && kegs.find(({ block }) => block?.identifier === target.id);
+    if (keg)
+      return this.pressed(keg.friends === '', () => this.atHand.light(keg), 'keg.friendsToo', { names: keg.friends });
+    if (target && !MAP_PICK_LAYERS.includes(target.layer)) return null;
     const at = this.pick.landingAt(clientX, clientY);
     const [col, row] = [at.x, at.y].map((px) => Math.floor(px / this.tabletop.gridSize()));
     const isOver = ({ on: { x, y, w, h } }: SnareAtHand): boolean => col >= x && col < x + w && row >= y && row < y + h;
-    return snares.find(isOver) ?? null;
+    const snare = snares.find(isOver);
+    return snare ? this.pressed(snare.by !== null, () => this.atHand.seeTo(snare), 'snare.tooFar') : null;
+  }
+
+  /** A press that does something, or else says why it has not. */
+  private pressed(isInReach: boolean, does: () => void, otherwise: string, params = {}): Pressed {
+    const says = (): void => this.snackbar.show(this.t(`feature.dungeonRun.${otherwise}`, params));
+    return { isInReach, press: isInReach ? does : says };
   }
 
   private showHand(over: HTMLElement | null): void {

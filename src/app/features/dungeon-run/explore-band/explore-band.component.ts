@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
   AtHandService,
+  type KegAtHand,
   type SnareAtHand,
   type ThingAtHand,
   type UnawareBand,
@@ -26,7 +27,7 @@ const ICONS: Readonly<Record<OpenedKind, string>> = {
 
 /**
  * The band at the foot of the table for what the party may do where they stand while no fight is on: what
- * strikes foes who have not noticed them, and what that is good for, the traps they know of and stand by, what
+ * strikes foes who have not noticed them, and what that is good for, the kegs of powder foes stand by, the traps they know of and stand by, what
  * there is to open beside them, and the stairs they have come to. It stands where the bands of a fight do, and goes as one begins.
  */
 @Component({
@@ -54,6 +55,11 @@ export class ExploreBandComponent {
     const near = this.atHand.snares().filter(({ by }) => by !== null);
     return near.filter(({ snare: { kind } }, at) => near.findIndex((one) => one.snare.kind === kind) === at);
   });
+  /** The kegs of powder to light, one for each blast, as kegs that set one another off all go up together. */
+  protected readonly kegs = computed(() => {
+    const kegs = this.atHand.kegs();
+    return kegs.filter(({ blast }, at) => kegs.findIndex((one) => one.blast === blast) === at);
+  });
   protected readonly below = computed(() => {
     const floor = this.atHand.below();
     return floor === null ? null : { floor, zone: zoneOfFloor(floor).id };
@@ -76,6 +82,11 @@ export class ExploreBandComponent {
   protected seeTo(snare: SnareAtHand, event: Event): void {
     event.stopPropagation();
     this.atHand.seeTo(snare);
+  }
+
+  protected light(keg: KegAtHand, event: Event): void {
+    event.stopPropagation();
+    this.atHand.light(keg);
   }
 
   protected goDown(event: Event): void {

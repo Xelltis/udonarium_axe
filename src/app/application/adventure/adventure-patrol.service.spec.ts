@@ -93,17 +93,22 @@ describe('AdventurePatrolService', () => {
     expect(acrossOf(floor, 'G')).toBe(2);
   });
 
-  it('leaves alone those who keep no round, are roused, are held by a hand or are played by one', async () => {
-    const floor = await laid('a.......', 'G.......', 'H.......', 'I.......', 'J.......');
+  it('leaves alone those who keep no round, are roused or hurt, are held by a hand or are played by one', async () => {
+    const floor = await laid('a.......', 'G.......', 'H.......', 'I.......', 'J.......', 'K.......');
     const bands = readRunBands(floor.run.bands);
     floor.run.bands = JSON.stringify(
-      bands.map((band) => ({ ...band, mood: band.id === 'G' ? 'guard' : band.mood, roused: band.id === 'H' }))
+      bands.map((band) => ({
+        ...band,
+        mood: band.id === 'G' ? 'guard' : band.mood,
+        roused: band.id === 'H',
+        stung: band.id === 'K',
+      }))
     );
     floor.piece('I').autoPlay = '0';
     PeerCursor.myCursor.carrying = floor.piece('J').sceneKey;
     floor.run.options = changeRunOptions('', { pace: 'instant' });
     await patrol.round(floor.run);
-    expect(['G', 'H', 'I', 'J'].map((letter) => acrossOf(floor, letter))).toEqual([0, 0, 0, 0]);
+    expect(['G', 'H', 'I', 'J', 'K'].map((letter) => acrossOf(floor, letter))).toEqual([0, 0, 0, 0, 0]);
   });
 
   it('keeps about the place a band was first seen at, round after round', async () => {

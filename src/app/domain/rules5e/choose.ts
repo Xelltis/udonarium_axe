@@ -45,6 +45,15 @@ import type {
   SaveAsked,
 } from '@axe/domain/rules5e/rules-data';
 import { averageOf, Draw } from '@axe/domain/rules5e/rules-dice';
+import {
+  type Blast,
+  blastAsked,
+  blastsFrom,
+  calledSnare,
+  isFiery,
+  kegsInReach,
+  standingOn,
+} from '@axe/domain/rules5e/snares';
 import { cellsOfStanding } from '@axe/domain/rules5e/standing-spells';
 import { actionNamed, doPlain, healingOf, holdOn, perform, standUp, usesOf } from '@axe/domain/rules5e/uses';
 import { blowInPassing, reachFor, walk } from '@axe/domain/rules5e/walking';
@@ -290,6 +299,7 @@ export function bestAim(battle: Battle, fighter: Fighter, use: Use, temper: Temp
       return pickOne(foes, (target) => worthOfBlow(battle, fighter, action, target, temper));
     case 'save': {
       const against = againstOf(action, action);
+      if (action.keg) return bestKeg(battle, fighter, temper);
       if (action.area) return bestArea(battle, fighter, action.area, action, action.dc, against, temper, 0, false);
       const within = foes.filter(
         (one) =>
@@ -417,11 +427,36 @@ function bestArea(
   let best = NOTHING;
   for (const at of aimsOf(battle, fighter, area, near)) {
     const { cells, caught } = caughtIn(battle, fighter, area, at, asked, foesOnly);
-    if (!caught.some((one) => one.side !== fighter.side) || isAnyAboutOn(battle, cells)) continue;
-    const worth = worthOfSaves(battle, fighter, asked, caught, dc, against, temper, plus);
+    const blasts = isFiery(asked.fail) ? blastsFrom(battle, cells) : [];
+    const struck = [...cells, ...blasts.flatMap((blast) => blast.cells)];
+    if (!caught.some((one) => one.side !== fighter.side) || isAnyAboutOn(battle, struck)) continue;
+    const own = worthOfSaves(battle, fighter, asked, caught, dc, against, temper, plus);
+    const worth = own + worthOfBlasts(battle, fighter, blasts, temper);
     if (worth > best.worth) best = { worth, aim: { at, targets: caught.map((one) => one.id) } };
   }
   return best;
+}
+
+/** The keg of powder that is best lit from where a fighter stands. */
+function bestKeg(battle: Battle, fighter: Fighter, temper: Temper): Looked {
+  let best = NOTHING;
+  for (const { from = -1 } of kegsInReach(battle, fighter)) {
+    const blasts = blastsFrom(battle, [from]);
+    const struck = blasts.flatMap(({ cells }) => cells);
+    if (isAnyAboutOn(battle, struck)) continue;
+    const worth = worthOfBlasts(battle, fighter, blasts, temper);
+    if (worth > best.worth) best = { worth, aim: { at: from } };
+  }
+  return best;
+}
+
+/** What kegs of powder going up come to, for the one who has them do so. */
+function worthOfBlasts(battle: Battle, fighter: Fighter, blasts: readonly Blast[], temper: Temper): number {
+  return blasts.reduce((sum, { keg, cells }) => {
+    const asked = blastAsked(keg);
+    const against = againstOf(asked, { name: calledSnare(keg.kind) });
+    return sum + worthOfSaves(battle, fighter, asked, standingOn(battle, cells), asked.dc, against, temper);
+  }, 0);
 }
 
 /** Whether somebody who is no part of the fight stands on one of some cells, whom an area would bring into it. */

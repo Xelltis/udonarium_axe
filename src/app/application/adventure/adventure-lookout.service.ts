@@ -115,7 +115,7 @@ export class AdventureLookoutService {
     const bands = new Map<string, RunCast[]>();
     for (const one of cast) {
       const { band, fighter, mark } = one;
-      if (!band || band.roused || !isUp(fighter) || !seen.has(mark)) continue;
+      if (!band || band.roused || band.stung || !isUp(fighter) || !seen.has(mark)) continue;
       bands.set(band.id, [...(bands.get(band.id) ?? []), one]);
     }
     return [...bands].map(([id, seen]) => ({ id, seen }));

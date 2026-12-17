@@ -67,6 +67,7 @@ const DEEDS: readonly string[] = [
   'escape',
   'help',
   'hide',
+  'light-keg',
   'preserve-life',
   'second-wind',
   'steady-aim',

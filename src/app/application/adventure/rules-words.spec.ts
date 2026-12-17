@@ -2,6 +2,7 @@ import { RulesWords } from '@axe/application/adventure/rules-words';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { fighterFrom } from '@axe/domain/rules5e/battle';
 import { attackOfSpell, scaled, type SpellCast } from '@axe/domain/rules5e/blows';
+import { HOUSE_NAMES } from '@axe/domain/rules5e/house-names';
 import type { Spell } from '@axe/domain/rules5e/rules-data';
 import { dummy, rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
@@ -34,6 +35,15 @@ describe('RulesWords', () => {
       ['potion-of-resistance/fire', 'weapon-1/Longsword', 'ring-of-protection'].map((id) => plain.item(id))
     ).toEqual(['Potion of Resistance (fire)', 'Longsword +1', 'Ring of Protection']);
     expect([words.item('nothing'), words.itemDoes('nothing')]).toEqual(['nothing', '']);
+  });
+
+  it('names in every language what no book has a name for', () => {
+    for (const name of HOUSE_NAMES)
+      for (const language of ['ja', 'en', 'ko'] as const) {
+        const own = new RulesWords(createSyncTranslate(language), null, spellOf);
+        expect([own.action(name), own.doing(name)].filter((said) => said === name || said.includes('.'))).toEqual([]);
+      }
+    expect([words.action('light-keg'), words.doing('snare-keg')]).toEqual(['火薬の樽に火をつける', '火薬の樽']);
   });
 
   describe('the casting of a spell', () => {

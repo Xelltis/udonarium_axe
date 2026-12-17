@@ -73,6 +73,9 @@ export class AdventurePartyService {
       case 'disarm':
         if (!board.run.isPaused) this.snares.seeTo(board, one, what);
         break;
+      case 'light':
+        if (!board.run.isPaused) this.snares.light(board, one, what);
+        break;
       case 'drink':
         this.pouch.drink(board, one, what);
         break;

@@ -735,6 +735,8 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       },
       { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd', 'hall'], every: 30 },
       { piece: 'skeleton', arrangement: 'scatter', roles: ['chamber'], every: 15, set: 'shrine' },
+      { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 45 },
+      { piece: 'powderKeg', arrangement: 'corners', roles: ['chamber', 'deadEnd'], every: 40, set: 'store' },
     ],
   },
 };

@@ -3954,6 +3954,7 @@
           "boneHeap": "骨の山",
           "skeleton": "骸骨",
           "stoneHeap": "崩れた石",
+          "powderKeg": "火薬の樽",
           "fountain": "噴水",
           "marketStallFruit": "露店（果物）",
           "marketStallCloth": "露店（布）",
@@ -6429,6 +6430,7 @@
         "model_prop_boneHeap": "骨の山",
         "model_prop_skeleton": "骸骨",
         "model_prop_stoneHeap": "崩れた石",
+        "model_prop_powderKeg": "火薬の樽",
         "model_prop_ladder": "鉄のはしご",
         "model_log_wall": "丸太の壁",
         "model_plank_wall": "板の壁",
@@ -9136,7 +9138,11 @@
           "pit": "落とし穴",
           "spikes": "槍の落とし穴",
           "darts": "毒矢の罠",
-          "needle": "毒針"
+          "needle": "毒針",
+          "keg": "火薬の樽"
+        },
+        "house": {
+          "light-keg": "火薬の樽に火をつける"
         }
       },
       "sheet": {
@@ -9228,7 +9234,8 @@
         "lurking": {
           "treasureChest": "宝箱の正体は{{who}}でした",
           "sarcophagus": "石棺から{{who}}が起き上がりました"
-        }
+        },
+        "felled": "戦わずに敵の一団を倒しました"
       },
       "noWay": "そこへは歩いて行けません",
       "title": "ダンジョン探索",
@@ -9380,7 +9387,9 @@
         "spotted": "{{who}}が罠「{{what}}」に気づいた",
         "disarmed": "{{who}}が罠「{{what}}」を外した",
         "disarmedBy": "{{who}}が罠「{{what}}」を{{total}}で外した（難易度{{dc}}）",
-        "botched": "{{who}}は罠「{{what}}」を{{total}}で外しそこねた（難易度{{dc}}）"
+        "botched": "{{who}}は罠「{{what}}」を{{total}}で外しそこねた（難易度{{dc}}）",
+        "lightsKeg": "{{who}}が火薬の樽に火をつけた",
+        "blast": "火薬の樽が爆発した"
       },
       "over": {
         "miss": "外れ",
@@ -9468,7 +9477,8 @@
           "divine-spark-healing": "6マス以内の仲間1人のHPを回復します",
           "preserve-life": "6マス以内の仲間に、回復するHPを分けます。最大HPの半分までしか戻りません",
           "turn-undead": "6マス以内のアンデッドを、おびえさせて動けなくします",
-          "steady-aim": "まだ歩いていないときに使えます。次の攻撃が有利になり、この手番はもう歩けません"
+          "steady-aim": "まだ歩いていないときに使えます。次の攻撃が有利になり、この手番はもう歩けません",
+          "light-keg": "火を放って樽を爆発させます。樽から2マス以内にいる者は、味方も巻き込まれます"
         },
         "cantrips": "初級",
         "always": "何度でも",
@@ -9594,6 +9604,13 @@
           "darts": "毒矢の罠を外す",
           "needle": "毒針の罠を外す"
         }
+      },
+      "keg": {
+        "near": "火薬の樽のそばに敵がいます",
+        "light": "火をつける",
+        "lightOn": "火薬の樽に火をつけて、{{names}}を爆発に巻き込む",
+        "friends": "{{names}}も巻き込まれます",
+        "friendsToo": "{{names}}も爆発に巻き込まれます。それでもつけるときは「火をつける」を押してください"
       }
     },
     "turnBar": {

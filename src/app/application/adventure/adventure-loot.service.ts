@@ -1,12 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import type { AdventureBoard } from '@axe/application/adventure/adventure-board.service';
+import { AdventureLeavingsService } from '@axe/application/adventure/adventure-leavings.service';
 import { AdventureSurpriseService } from '@axe/application/adventure/adventure-surprise.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
-import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import { callPieceWord } from '@axe/core/event/domain-events';
 import { GameObject } from '@axe/core/sync/game-object';
-import { ObjectStore } from '@axe/core/sync/object-store';
 import { keepPouch, type RunCast } from '@axe/domain/adventure/run-board';
 import { lootOf } from '@axe/domain/adventure/run-loot';
 import { intoPouch, readRunPouch } from '@axe/domain/adventure/run-pouch';
@@ -21,8 +20,7 @@ import {
 } from '@axe/domain/adventure/run-things';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { type Fighter, isUp } from '@axe/domain/rules5e/battle';
-import { OPENED_LOOKS } from '@axe/domain/tabletop/dungeon/dungeon-models';
-import { type Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import type { Terrain } from '@axe/domain/tabletop/terrain';
 
 /** How near something, in cells, one has to be to open it. */
 const IN_REACH = 1;
@@ -41,8 +39,7 @@ export interface Unopened {
 @Injectable({ providedIn: 'root' })
 export class AdventureLootService {
   private readonly chat = inject(ChatMessageService);
-  private readonly models = inject(BundledModelIntakeService);
-  private readonly store = inject(ObjectStore);
+  private readonly leavings = inject(AdventureLeavingsService);
   private readonly surprises = inject(AdventureSurpriseService);
 
   /** What of a floor nobody has opened yet, of which one that is gone from the table is none. */
@@ -73,26 +70,8 @@ export class AdventureLootService {
     GameObject.unwatched(() => (run.things = JSON.stringify(opened)));
     this.surprises.prick(board, one, found);
     if (this.surprises.rouse(board, one, found)) return;
-    void this.leaveOpen(found);
+    void this.leavings.leave(found.thing.kind, found.block);
     this.take(board, one, found);
-  }
-
-  /**
-   * Has the block something stands as look as it does once it has been opened, or lie there broken for
-   * anybody to walk over, as soon as that look is read. One whose look cannot be read stays as it was.
-   */
-  private async leaveOpen({ thing, block }: Unopened): Promise<void> {
-    const look = OPENED_LOOKS[thing.kind];
-    if (!look || !block.modelIdentifier) return;
-    const model = await this.models.identifierOf(look.model);
-    if (!model || this.store.get(block.identifier) !== block) return;
-    GameObject.unwatched(() =>
-      GameObject.batch(() => {
-        block.modelIdentifier = model;
-        block.height = look.height;
-        if (look.isWreck) block.mode = TerrainViewState.FLOOR;
-      })
-    );
   }
 
   /** Puts what there is in something in the pouch of the party, and tells the room. */

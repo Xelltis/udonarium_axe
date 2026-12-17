@@ -173,12 +173,16 @@ export class AdventureStageService {
     }
   }
 
-  /** Sets off the effect of a trap over the ground it strikes or at whoever set it off, and answers which. */
-  private goOff(board: AdventureBoard, { who, name, cells }: Extract<Beat, { is: 'sprung' }>): EffectPreset | null {
+  /** Sets off the effect of a trap over the ground it strikes, where it stands or at whoever set it off, and answers which. */
+  private goOff(board: AdventureBoard, { who, name, at, cells }: Extract<Beat, { is: 'sprung' }>): EffectPreset | null {
     const look = lookOfSnare(name);
     const preset = look && this.presets.get(look.preset);
     const piece = castNamed(board, who)?.piece;
     if (!look || !preset || !piece) return null;
+    if (look.on === 'there') {
+      this.casts.fireAt(preset, { ...cellCenterOf(board.grid, at), z: 0 }, null);
+      return preset;
+    }
     if (look.on === 'who' || cells.length < 1) {
       this.casts.fire(preset, [piece], null);
       return preset;

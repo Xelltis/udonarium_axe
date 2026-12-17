@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureGrowthService } from '@axe/application/adventure/adventure-growth.service';
 import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
@@ -10,7 +10,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { hardestOf } from '@axe/domain/adventure/adventure-bands';
 import { LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
-import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { AT_HAND_FEET, type Comer, comingIn, hearsFight, makesOut } from '@axe/domain/adventure/lookout';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { keepBattle, keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
@@ -19,6 +19,7 @@ import {
   readRunFight,
   readRunGrade,
   readRunOptions,
+  type RunBand,
   type RunFight,
 } from '@axe/domain/adventure/run-records';
 import { readRunTally } from '@axe/domain/adventure/run-tally';
@@ -28,6 +29,9 @@ import { budgetOf } from '@axe/domain/rules5e/encounter';
 import { type InitiativeRoll, orderOf, rollInitiative } from '@axe/domain/rules5e/initiative';
 import { clearAfterFight } from '@axe/domain/rules5e/resting';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+
+/** How long what hurt a band with no fight on is there to be seen before they come at the party, in ms. */
+export const HARM_SEEN_MS = 1200;
 
 /**
  * Fights of an adventure: who is in one, what they roll for who goes first, and the room's round handed
@@ -44,13 +48,20 @@ export class AdventureFightService {
   /** Where the dice come from, for a test to load them. */
   draw: Draw = Math.random;
 
+  /** What has bands that came to harm come at the party, while that is about to happen. */
+  private coming: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.coming !== null && clearTimeout(this.coming));
+  }
+
   /**
    * Begins a fight between the party and some bands, with those who hear the party joining in, as many of
    * them as a fight may have at once. Everybody rolls for who goes first at once, the foes the worse for it
-   * in an ambush, where the adventure goes by those.
+   * in an ambush, where the adventure goes by those. None begins while bands that came to harm are about to.
    */
   begin(run: DungeonRun, roused: readonly string[], { ambush = false } = {}): void {
-    const board = this.board.read(run);
+    const board = this.coming === null ? this.board.read(run) : null;
     if (!board || readRunFight(run.fight)) return;
     const party = board.cast.filter(({ band, fighter }) => !band && !fighter.dead);
     const met = board.cast.filter(({ band, fighter }) => band && roused.includes(band.id) && isUp(fighter));
@@ -65,6 +76,43 @@ export class AdventureFightService {
         this.enter(board, all, bands, ambush && readRunOptions(run.options).surprise);
       })
     );
+  }
+
+  /**
+   * Sees to bands that have come to harm with no fight on, at the hand of a party they had not noticed: those with
+   * anybody left come at the party once there has been time to see what hurt them, and those with nobody left are
+   * beaten there and then.
+   */
+  harmed(run: DungeonRun, bands: readonly string[]): void {
+    const board = this.board.read(run);
+    if (!board) return;
+    const left = bands.filter((id) => board.cast.some(({ band, fighter }) => band?.id === id && isUp(fighter)));
+    const beaten = bands.filter((id) => !left.includes(id));
+    if (beaten.length > 0) {
+      const told = [encodeI18nMessage('feature.dungeonRun.said.felled')];
+      GameObject.unwatched(() => GameObject.batch(() => told.push(...this.growth.reward(board, beaten))));
+      this.chat.sendSystemNotice('adventure', encodeI18nList(told, '\n'));
+      this.winOnTheLastFloor(run);
+    }
+    if (left.length < 1) return;
+    const hurt = readRunBands(run.bands).map((band) => (left.includes(band.id) ? { ...band, stung: true } : band));
+    GameObject.unwatched(() => (run.bands = JSON.stringify(hurt)));
+    this.sendOn(run);
+  }
+
+  /**
+   * Has the bands that came to harm come at the party in a moment, and answers whether there are any. It may be asked
+   * again and again, by a seat that took the adventure over from another as by the one that saw them hurt.
+   */
+  sendOn(run: DungeonRun): boolean {
+    if (stungOf(run).length < 1) return false;
+    this.coming ??= setTimeout(() => {
+      this.coming = null;
+      if (DungeonRun.current() !== run || run.isPaused || run.isLost) return;
+      this.begin(run, stungOf(run), { ambush: true });
+      if (!readRunFight(run.fight)) GameObject.unwatched(() => (run.bands = JSON.stringify(calmed(run))));
+    }, HARM_SEEN_MS);
+    return true;
   }
 
   /**
@@ -112,9 +160,13 @@ export class AdventureFightService {
     this.stopRounds();
     this.chat.sendSystemNotice('adventure', encodeI18nList(told, '\n'));
     if (winner === 'foes') this.tallies.close(run, 'lost');
-    else if (run.floor >= LAST_FLOOR && this.tallies.now(run).bosses > readRunTally(run.tally).bosses) {
-      this.tallies.close(run, 'won');
-    }
+    else this.winOnTheLastFloor(run);
+  }
+
+  /** Has the adventure over and won once the boss of the last floor there is has fallen. */
+  private winOnTheLastFloor(run: DungeonRun): void {
+    if (run.floor < LAST_FLOOR || this.tallies.now(run).bosses <= readRunTally(run.tally).bosses) return;
+    this.tallies.close(run, 'won');
   }
 
   /**
@@ -178,9 +230,7 @@ export class AdventureFightService {
       if (order) order.value = fighter.initiative;
       if (band && piece.hideInventory) piece.hideInventory = false;
     }
-    run.bands = JSON.stringify(
-      readRunBands(run.bands).map((band) => (bands.includes(band.id) ? { ...band, roused: true } : band))
-    );
+    run.bands = JSON.stringify(calmed(run).map((band) => (bands.includes(band.id) ? { ...band, roused: true } : band)));
     const going = readRunFight(run.fight);
     const order = orderOf({ fighters: [...(going ? battle.fighters : []), ...fighters] }).map(({ id }) => id);
     const fight: RunFight = going
@@ -217,6 +267,16 @@ export class AdventureFightService {
     this.turns.next();
     if (!this.turns.currentIdentifier) this.turns.next();
   }
+}
+
+/** The bands that came to harm and have yet to come at the party for it, by their names. */
+function stungOf(run: DungeonRun): string[] {
+  return readRunBands(run.bands).flatMap(({ id, stung, roused }) => (stung && !roused ? [id] : []));
+}
+
+/** The bands of a floor with none of them about to come at the party. */
+function calmed(run: DungeonRun): RunBand[] {
+  return readRunBands(run.bands).map(({ stung: _stung, ...band }) => band);
 }
 
 function worthOf(foes: readonly Fighter[]): number {

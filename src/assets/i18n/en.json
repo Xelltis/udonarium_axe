@@ -3954,6 +3954,7 @@
           "boneHeap": "Heap of bones",
           "skeleton": "Skeleton",
           "stoneHeap": "Fallen stones",
+          "powderKeg": "Powder keg",
           "fountain": "Fountain",
           "marketStallFruit": "Market stall (fruit)",
           "marketStallCloth": "Market stall (cloth)",
@@ -6429,6 +6430,7 @@
         "model_prop_boneHeap": "Heap of bones",
         "model_prop_skeleton": "Skeleton",
         "model_prop_stoneHeap": "Fallen stones",
+        "model_prop_powderKeg": "Powder keg",
         "model_prop_ladder": "Iron ladder",
         "model_log_wall": "Log wall",
         "model_plank_wall": "Plank wall",
@@ -9136,7 +9138,11 @@
           "pit": "pit trap",
           "spikes": "spiked pit",
           "darts": "poison darts",
-          "needle": "poison needle"
+          "needle": "poison needle",
+          "keg": "powder keg"
+        },
+        "house": {
+          "light-keg": "Light a Powder Keg"
         }
       },
       "sheet": {
@@ -9228,7 +9234,8 @@
         "lurking": {
           "treasureChest": "The chest turns out to be a {{who}}",
           "sarcophagus": "Out of the sarcophagus: {{who}}"
-        }
+        },
+        "felled": "A whole band of foes is down without a fight"
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",
@@ -9380,7 +9387,9 @@
         "spotted": "{{who}} notices a trap: {{what}}",
         "disarmed": "{{who}} disarms a trap: {{what}}",
         "disarmedBy": "{{who}} disarms a trap with {{total}}: {{what}} (DC {{dc}})",
-        "botched": "{{who}} fails to disarm a trap with {{total}}: {{what}} (DC {{dc}})"
+        "botched": "{{who}} fails to disarm a trap with {{total}}: {{what}} (DC {{dc}})",
+        "lightsKeg": "{{who}} sets light to a powder keg",
+        "blast": "A powder keg blows up"
       },
       "over": {
         "miss": "Miss",
@@ -9468,7 +9477,8 @@
           "divine-spark-healing": "Gives hit points back to a friend within 6 cells",
           "preserve-life": "Shares out hit points among friends within 6 cells, none of them past half their maximum",
           "turn-undead": "Frightens the undead within 6 cells out of doing anything",
-          "steady-aim": "For a turn in which you have not walked. Your next attack is at an advantage, and you walk no more this turn"
+          "steady-aim": "For a turn in which you have not walked. Your next attack is at an advantage, and you walk no more this turn",
+          "light-keg": "Sets fire to a keg from afar. The blast catches everybody within 2 cells of it, friends too"
         },
         "cantrips": "Cantrips",
         "always": "At will",
@@ -9594,6 +9604,13 @@
           "darts": "Disarm the poison darts",
           "needle": "Disarm the poison needle"
         }
+      },
+      "keg": {
+        "near": "Foes stand by a powder keg",
+        "light": "Light it",
+        "lightOn": "Light the powder keg and catch {{names}} in the blast",
+        "friends": "{{names}} would be caught too",
+        "friendsToo": "The blast would catch {{names}} too. To light it all the same, press “Light it”"
       }
     },
     "turnBar": {

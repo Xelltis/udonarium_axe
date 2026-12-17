@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
-import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureFightService, HARM_SEEN_MS } from '@axe/application/adventure/adventure-fight.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -33,6 +33,7 @@ describe('AdventureFightService', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     PeerCursor.myCursor = null!;
     for (const object of store.getObjects()) store.remove(object);
@@ -202,5 +203,82 @@ describe('AdventureFightService', () => {
     beat('H');
     expect([run.end, readRunTally(run.tally)]).toEqual(['won', expect.objectContaining({ foes: 2, bosses: 1 })]);
     expect(said.at(-1)).toMatch(/^大聖堂 地下4階を攻略しました！\n.*倒した敵 2体（ボス 1）/);
+  });
+
+  describe('bands that come to harm with no fight on', () => {
+    const fell = (floor: LittleFloor, letter: string) => (rulesFieldOf(floor.piece(letter), 'hp')!.currentValue = 0);
+
+    it('come at the party in a moment, those with nobody left beaten there and then', async () => {
+      const floor = await laid('a..G#####', '...H#####');
+      vi.useFakeTimers();
+      fell(floor, 'H');
+      fights.harmed(floor.run, ['G', 'H']);
+      expect([floor.run.fight, floor.run.xp, said]).toEqual([
+        '',
+        50,
+        ['戦わずに敵の一団を倒しました\n経験点：1人50点（合計50点）\nレベル2まであと250点'],
+      ]);
+      fights.begin(floor.run, ['G']);
+      expect(floor.run.fight).toBe('');
+      vi.advanceTimersByTime(HARM_SEEN_MS);
+      expect(readRunFight(floor.run.fight)).toMatchObject({ bands: ['G'], ambush: true });
+    });
+
+    it('come at it none the less where another seat has taken the adventure over, or it was held meanwhile', async () => {
+      const floor = await laid('a..G#H');
+      const stung = () => readRunBands(floor.run.bands).flatMap((band) => (band.stung ? [band.id] : []));
+      vi.useFakeTimers();
+      expect(fights.sendOn(floor.run)).toBe(false);
+      floor.run.paused = '1';
+      fights.harmed(floor.run, ['G']);
+      vi.advanceTimersByTime(HARM_SEEN_MS);
+      expect([floor.run.fight, stung()]).toEqual(['', ['G']]);
+      floor.run.paused = '';
+      expect([fights.sendOn(floor.run), fights.sendOn(floor.run), vi.getTimerCount()]).toEqual([true, true, 1]);
+      vi.advanceTimersByTime(HARM_SEEN_MS);
+      expect(readRunFight(floor.run.fight)).toMatchObject({ bands: ['G'], ambush: true });
+      expect([stung(), fights.sendOn(floor.run)]).toEqual([[], false]);
+    });
+
+    it('are waited for no longer where nobody is left of them when they would come', async () => {
+      const floor = await laid('a..G');
+      vi.useFakeTimers();
+      fights.harmed(floor.run, ['G']);
+      fell(floor, 'G');
+      vi.advanceTimersByTime(HARM_SEEN_MS);
+      expect([floor.run.fight, fights.sendOn(floor.run)]).toEqual(['', false]);
+    });
+
+    it('come at nobody once the adventure is another or over', async () => {
+      const floor = await laid('a..G');
+      vi.useFakeTimers();
+      fights.harmed(floor.run, ['G']);
+      floor.run.over = 'lost';
+      vi.advanceTimersByTime(HARM_SEEN_MS);
+      expect(floor.run.fight).toBe('');
+      floor.run.over = '';
+      fights.harmed(floor.run, ['G']);
+      const { run } = floor;
+      run.destroy();
+      vi.advanceTimersByTime(HARM_SEEN_MS);
+      expect(run.fight).toBe('');
+    });
+
+    it('end the adventure where the last boss there is was one of them', async () => {
+      const floor = await laid('a..G');
+      floor.run.bands = JSON.stringify(readRunBands(floor.run.bands).map((band) => ({ ...band, boss: true })));
+      floor.run.floor = LAST_FLOOR;
+      fell(floor, 'G');
+      fights.harmed(floor.run, ['G']);
+      expect(floor.run.end).toBe('won');
+    });
+
+    it('leave no clock running behind them', async () => {
+      const floor = await laid('a..G');
+      vi.useFakeTimers();
+      fights.harmed(floor.run, ['G']);
+      TestBed.resetTestingModule();
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

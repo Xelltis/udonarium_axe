@@ -28,6 +28,7 @@ import type {
 } from '@axe/domain/rules5e/rules-data';
 import { CLANKING, CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
 import { Draw, modeOf, rollD20, rollDice } from '@axe/domain/rules5e/rules-dice';
+import { kegsInReach, lightingOf, lightKeg } from '@axe/domain/rules5e/snares';
 
 /** An action by the name it goes by, out of everything a creature can do. */
 export function actionNamed(fighter: Fighter, name: string): CreatureAction | undefined {
@@ -128,7 +129,14 @@ export function usesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' 
     ...(creature.actions ?? []).filter((one) => one.kind !== 'spells').flatMap((one) => spreadOut(fighter, one, as)),
     ...castsOf(battle, fighter, 'action'),
     ...fromPouch(battle, fighter, 'action'),
+    ...kegsToLight(battle, fighter),
   ];
+}
+
+/** Putting a light to a keg of powder, for one of the party who has one in sight: no foe thinks of it. */
+function kegsToLight(battle: Battle, fighter: Fighter): Use[] {
+  const [nearest] = fighter.side === 'party' ? kegsInReach(battle, fighter) : [];
+  return nearest ? [{ as: 'action', action: lightingOf(nearest) }] : [];
 }
 
 /** What a fighter may do one way with what its side carries in its pouch. */
@@ -260,6 +268,7 @@ export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, dr
       if (as === 'action' && action.light) spent.light = true;
       return target ? strike(battle, fighter, action, target, draw) : [];
     case 'save':
+      if (action.keg) return aim.at === undefined ? [] : lightKeg(battle, fighter, aim.at, draw);
       return doSave(battle, fighter, action, aim, as, draw);
     case 'heal': {
       const whom = action.on === 'self' || !target ? fighter : target;

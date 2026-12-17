@@ -119,6 +119,25 @@ describe('ThingPressService', () => {
     expect([ask.mock.calls.length, show.mock.calls.length, leftToTable.length]).toEqual([1, 1, 2]);
   });
 
+  it('lights a keg foes stand by, but says whom of the party it would catch where it would', async () => {
+    await about('a....G*...', '..........');
+    press(6, 0);
+    expect([ask.mock.calls, show.mock.calls]).toEqual([[['light', floor.piece('a').sceneKey, 'k0']], []]);
+    floor.piece('a').location = { ...floor.piece('a').location, x: 4 * CELL };
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    press(6, 0);
+    expect([ask.mock.calls.length, show.mock.calls]).toEqual([
+      1,
+      [['aも爆発に巻き込まれます。それでもつけるときは「火をつける」を押してください']],
+    ]);
+  });
+
+  it('leaves to the table a press on a keg with no foe by it', async () => {
+    await about('a....*....G');
+    press(5, 0);
+    expect([ask.mock.calls, show.mock.calls, leftToTable]).toEqual([[], [], ['click']]);
+  });
+
   it('leaves to the table a press on somebody who stands on a trap', async () => {
     await about('ab');
     floor.run.snares = JSON.stringify([{ id: 't0', kind: 'statue', tier: 0, cells: [1], known: true }]);
@@ -167,5 +186,11 @@ describe('ThingPressService', () => {
       [{ kind: 'line', points: [{ x: -5, y: -5 }, {}, { x: 55, y: 55 }, {}] }],
       [],
     ]);
+  });
+
+  it('frames on the floor a keg that foes stand by', async () => {
+    await about('a....G*..*', '..........');
+    const [{ marks }] = TestBed.inject(ThingPressService)['frames']();
+    expect(marks).toMatchObject([{ kind: 'line', points: [{ x: 295, y: -5 }, {}, { x: 355, y: 55 }, {}] }]);
   });
 });

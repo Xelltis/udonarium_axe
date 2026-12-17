@@ -333,13 +333,26 @@ describe('AdventureBeginService', () => {
 
   it('sets as many traps as were asked for, the foes standing where they would without any', async () => {
     const run = await begins.begin({ ...A_WISH, options: { ...DEFAULT_RUN_OPTIONS, traps: 3 } });
+    const trapsOf = ({ snares }: DungeonRun) => readRunSnares(snares).filter(({ kind }) => kind !== 'keg');
     const spots = () => foesIn(DungeonRun.current()!).map((band) => band.map(({ location: { x, y } }) => [x, y]));
-    const [snares, before] = [readRunSnares(run.snares), spots()];
+    const [snares, before] = [trapsOf(run), spots()];
     expect(snares).toHaveLength(3);
     expect(snares.every(({ known, look }) => !known && look?.length === 2)).toBe(true);
 
     const other = await begins.begin({ ...A_WISH, options: { ...DEFAULT_RUN_OPTIONS, traps: 0 } });
-    expect([other.snares, spots()]).toEqual(['', before]);
+    expect([trapsOf(other), spots()]).toEqual([[], before]);
+  });
+
+  it('keeps every keg of powder there is on the floor, however many traps were asked for', async () => {
+    const run = await begins.begin({ ...A_WISH, options: { ...DEFAULT_RUN_OPTIONS, traps: 0 } });
+    const { furnishings = [], width } = adventureFloor(
+      A_WISH.seed + 7919,
+      'cathedral',
+      DEFAULT_RUN_OPTIONS.rooms
+    ).layout;
+    const stood = furnishings.flatMap(({ piece, x, y }) => (piece === 'powderKeg' ? [y * width + x] : []));
+    expect(stood.length).toBeGreaterThan(0);
+    expect(readRunSnares(run.snares).map(({ kind, from }) => [kind, from])).toEqual(stood.map((at) => ['keg', at]));
   });
 
   describe('beginning again', () => {

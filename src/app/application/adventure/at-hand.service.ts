@@ -14,12 +14,14 @@ import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { boundsOfSnare } from '@axe/domain/adventure/run-snares';
+import { blockOf } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
+import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { modifierOf } from '@axe/domain/rules5e/rules-data';
-import { disarmDcOf, isSet, type Snare } from '@axe/domain/rules5e/snares';
+import { blastsFrom, disarmDcOf, isSet, type Snare } from '@axe/domain/rules5e/snares';
 import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
@@ -59,6 +61,28 @@ export interface SnareAtHand {
   readonly on: ReturnType<typeof boundsOfSnare>;
 }
 
+/** A keg of powder that foes stand by, who of those this seat plays would light it, and whom that would catch. */
+export interface KegAtHand {
+  readonly keg: Snare;
+  readonly by: string;
+  /** Those it would catch, under the names they go by here, as `Zombie ×2, Ghoul`. */
+  readonly foes: string;
+  /** Those of the party it would catch, or nothing where it would catch none of them. */
+  readonly friends: string;
+  /** What tells one blast from another: kegs that set one another off go up together, whichever is lit. */
+  readonly blast: string;
+  /** The cell it stands on, at its top left corner, and how many it is across and down. */
+  readonly on: ReturnType<typeof boundsOfSnare>;
+  /** The block it stands as, or null where that is gone. */
+  readonly block: Terrain | null;
+}
+
+function isSameKegs(a: readonly KegAtHand[], b: readonly KegAtHand[]): boolean {
+  const told = ({ keg: { id }, by, foes, friends, blast }: KegAtHand): string =>
+    [id, by, foes, friends, blast].join('/');
+  return a.length === b.length && a.every((one, at) => told(one) === told(b[at]) && one.block === b[at].block);
+}
+
 function isSameStrike(a: FirstStrike | null, b: FirstStrike | null): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
@@ -88,7 +112,7 @@ function farFrom({ grid }: AdventureBoard, { thing: { x, y, w, h } }: Unopened, 
 
 /**
  * What there is for the party to do where they stand while no fight is on, besides going about: foes to
- * strike who have not noticed them, things to open, and stairs to go down. The seat that runs the adventure
+ * strike who have not noticed them, kegs to light beside them, things to open, and stairs to go down. The seat that runs the adventure
  * is asked for it, and goes by the same rules as this does.
  */
 @Injectable()
@@ -113,6 +137,15 @@ export class AtHandService {
     return board && !board.run.isPaused && !board.run.isLost && !this.tools.isInHand() ? board : null;
   });
 
+  /** The same with those of the party who are up and this seat's to play, or null where there are none. */
+  private readonly about = computed(() => {
+    const board = this.open();
+    const mine = board?.cast.filter(
+      ({ band, fighter, piece }) => !band && isUp(fighter) && this.adventure.mayPlay(piece)
+    );
+    return board && mine && mine.length > 0 ? { board, mine } : null;
+  });
+
   /** The floor the party may go down to now, all of them being by the stairs, or null while they are not. */
   readonly below = computed(() => {
     const board = this.open();
@@ -128,12 +161,8 @@ export class AtHandService {
    */
   readonly strike = computed<FirstStrike | null>(
     () => {
-      const board = this.open();
+      const board = this.about()?.board;
       if (!board) return null;
-      const mayPlay = board.cast.some(
-        ({ band, fighter, piece }) => !band && isUp(fighter) && this.adventure.mayPlay(piece)
-      );
-      if (!mayPlay) return null;
       const bands = this.lookout.unaware(board).flatMap(({ id, seen }) => {
         const shown = seen.filter(({ piece }) => this.vision.mayBeListed(piece));
         return shown.length > 0 ? [{ id, names: this.namesOf(shown.map(({ piece }) => piece)) }] : [];
@@ -151,11 +180,9 @@ export class AtHandService {
    */
   readonly things = computed<readonly ThingAtHand[]>(
     () => {
-      const board = this.open();
-      const mine = board?.cast.filter(
-        ({ band, fighter, piece }) => !band && isUp(fighter) && this.adventure.mayPlay(piece)
-      );
-      if (!board || !mine || mine.length < 1) return [];
+      const at = this.about();
+      if (!at) return [];
+      const { board, mine } = at;
       return this.loot.unopened(board).map((one) => {
         const [nearest] = mine
           .filter(({ fighter }) => this.loot.reaches(board, one, fighter))
@@ -173,14 +200,12 @@ export class AtHandService {
    */
   readonly snares = computed<readonly SnareAtHand[]>(
     () => {
-      const board = this.open();
-      const mine = board?.cast.filter(
-        ({ band, fighter, piece }) => !band && isUp(fighter) && this.adventure.mayPlay(piece)
-      );
-      if (!board || !mine || mine.length < 1) return [];
+      const at = this.about();
+      if (!at) return [];
+      const { board, mine } = at;
       const { edition, snares = [] } = board.battle;
       return snares
-        .filter((snare) => snare.known && isSet(edition, snare))
+        .filter((snare) => snare.known && snare.cells.length > 0 && isSet(edition, snare))
         .map((snare) => {
           const [best] = mine
             .filter((one) => this.traps.reaches(board, snare, one))
@@ -190,6 +215,47 @@ export class AtHandService {
         });
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+  );
+
+  /**
+   * The kegs of powder that would catch foes in sight as they go up, each with who would light it: of those this
+   * seat plays who can, the nearest who is out of the blast, or failing that the nearest.
+   */
+  readonly kegs = computed<readonly KegAtHand[]>(
+    () => {
+      const at = this.about();
+      if (!at) return [];
+      const { board, mine } = at;
+      const { battle, grid, table } = board;
+      return (battle.snares ?? []).flatMap((keg) => {
+        const { from = -1 } = keg;
+        const caught = keg.kind === 'keg' && isSet(battle.edition, keg) ? this.traps.caughtBy(board, keg) : null;
+        const foes = caught?.foes.filter(({ piece }) => this.vision.mayBeListed(piece)) ?? [];
+        if (!caught || foes.length < 1) return [];
+        const feet = ({ fighter }: RunCast): number => feetBetween(grid, fighter, { at: from, span: 1 });
+        const [by] = mine
+          .filter((one) => this.traps.mayLight(board, keg, one))
+          .sort((a, b) => Number(caught.friends.includes(a)) - Number(caught.friends.includes(b)) || feet(a) - feet(b));
+        if (!by) return [];
+        const { col: x, row: y } = cellColRow(grid, from);
+        const on = { x, y, w: 1, h: 1 };
+        return [
+          {
+            keg,
+            by: by.mark,
+            foes: this.namesOf(foes.map(({ piece }) => piece)),
+            friends: this.namesOf(caught.friends.map(({ piece }) => piece)),
+            blast: blastsFrom(battle, [from])
+              .map((one) => one.keg.id)
+              .sort()
+              .join(),
+            on,
+            block: blockOf(table.terrains, on, grid.sizePx),
+          },
+        ];
+      });
+    },
+    { equal: isSameKegs }
   );
 
   /** What somebody this seat plays could open from where they stand now, the nearest to whoever would first. */
@@ -228,6 +294,11 @@ export class AtHandService {
     if (by === null) return false;
     this.adventure.ask('disarm', by, snare.id);
     return true;
+  }
+
+  /** Asks for a keg of powder to be lit. */
+  light({ keg, by }: KegAtHand): void {
+    this.adventure.ask('light', by, keg.id);
   }
 
   /** Asks for the party to go down the stairs. */

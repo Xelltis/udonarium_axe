@@ -2,6 +2,7 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import type { SpellCast, SpellScaled } from '@axe/domain/rules5e/blows';
+import { type HouseName, isHouseName } from '@axe/domain/rules5e/house-names';
 import { magicItemOf, potionOf } from '@axe/domain/rules5e/magic-items';
 import type {
   Ability,
@@ -50,6 +51,7 @@ export class RulesWords {
 
   /** The name of something a creature does, or of something magic it does it with. */
   action(name: string): string {
+    if (isHouseName(name)) return this.house(name);
     return magicItemOf(name) ? this.item(name) : (this.names?.actions[name] ?? name);
   }
 
@@ -111,7 +113,13 @@ export class RulesWords {
     if (magicItemOf(name)) return this.item(name);
     const snare = snareCalled(name);
     if (snare) return this.snare(snare);
+    if (isHouseName(name)) return this.house(name);
     return this.names?.actions[name] ?? this.trait(name);
+  }
+
+  /** The name of what no book has one for. */
+  private house(name: HouseName): string {
+    return this.t(`${GROUP}.house.${name}`);
   }
 
   /** The name of a kind of trap. */

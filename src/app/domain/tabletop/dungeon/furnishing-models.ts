@@ -81,6 +81,7 @@ export const FURNISHING_MODEL_IDS = [
   'prop_boneHeap',
   'prop_skeleton',
   'prop_stoneHeap',
+  'prop_powderKeg',
   'door_wood',
   'door_steel',
   'door_iron_grate',

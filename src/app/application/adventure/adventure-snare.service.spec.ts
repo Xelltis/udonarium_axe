@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 
 import { TestBed } from '@angular/core/testing';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
-import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureFightService, HARM_SEEN_MS } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureSnareService, STRUGGLE_MS } from '@axe/application/adventure/adventure-snare.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -10,13 +10,14 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { readFightersKept } from '@axe/domain/adventure/run-records';
+import { readFightersKept, readRunFight } from '@axe/domain/adventure/run-records';
 import { readRunSnares } from '@axe/domain/adventure/run-snares';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { SNARE_KINDS } from '@axe/domain/rules5e/snares';
 import { holdOn } from '@axe/domain/rules5e/uses';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
+import { TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 import { rolls } from '@axe/testing/rules5e-fights';
 
@@ -140,7 +141,7 @@ describe('AdventureSnareService', () => {
     const used = new Set<string>();
     for (const kind of SNARE_KINDS.filter((one) => one !== 'needle'))
       for (const sprung of [0, 1]) {
-        await laid(['a...', '....'], { kind, cells: [2], known: true, sprung });
+        await laid(['a...', '....'], { kind, cells: kind === 'keg' ? [] : [2], from: 2, known: true, sprung });
         service.mark(board());
         const pictures = floor.table.children.filter((child): child is FloorPicture => child instanceof FloorPicture);
         for (const { imageIdentifier } of pictures) used.add(imageIdentifier.replace('./assets/', 'src/assets/'));
@@ -194,6 +195,112 @@ describe('AdventureSnareService', () => {
     come([6, 6]);
     service.look(board());
     expect([hpOf('b'), floor.run.isLost]).toEqual([0, true]);
+  });
+
+  describe('a keg of powder', () => {
+    const low = () => (TestBed.inject(AdventureFightService).draw = () => 0.3);
+    async function about(...rows: string[]): Promise<void> {
+      floor = littleFloor(rows);
+      await TestBed.inject(AdventureBoardService).prepare(floor.run);
+      vi.useFakeTimers();
+      low();
+    }
+    const light = (letter: string, id = 'k0') => service.light(board(), one(letter), id);
+    const keg = () => floor.table.terrains.at(-1)!;
+
+    it('goes up over the foes by it, lies there scorched and in pieces, and brings on a fight they did not see coming', async () => {
+      await about('a.....G*..', '..........');
+      const before = hpOf('G');
+      light('a');
+      expect([before - hpOf('G'), kept()[0].sprung]).toEqual([6, 1]);
+      expect(said).toEqual([
+        'aが火薬の樽に火をつけた\n火薬の樽が爆発した、Gは敏捷力セーヴ9で失敗（難易度12）、Gに6ダメージ（火6）',
+      ]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect([keg().modelIdentifier, keg().mode, marks()]).toEqual([
+        'held aged_powderKeg_open',
+        TerrainViewState.FLOOR,
+        [['scorch', 6, -1]],
+      ]);
+      expect(floor.run.fight).toBe('');
+      await vi.advanceTimersByTimeAsync(HARM_SEEN_MS);
+      expect(readRunFight(floor.run.fight)).toMatchObject({ bands: ['G'], ambush: true });
+    });
+
+    it('is worth what they are where nobody is left of them, with no fight', async () => {
+      await about('a.....G*');
+      rulesFieldOf(floor.piece('G'), 'hp')!.currentValue = 5;
+      light('a');
+      await vi.advanceTimersByTimeAsync(HARM_SEEN_MS);
+      expect([floor.run.fight, floor.run.xp]).toEqual(['', 50]);
+      expect(said.at(-1)).toMatch(/^戦わずに敵の一団を倒しました\n経験点：1人50点/);
+    });
+
+    it('is lit only with a foe in sight by it, by somebody who can, and from where it is seen', async () => {
+      await about('a.*....*G..#*H', '...........#..');
+      light('a');
+      light('a', 'k2');
+      rulesFieldOf(floor.piece('a'), 'hp')!.currentValue = 0;
+      light('a', 'k1');
+      expect([said, kept().map(({ sprung }) => sprung)]).toEqual([[], [undefined, undefined, undefined]]);
+      rulesFieldOf(floor.piece('a'), 'hp')!.currentValue = 10;
+      light('a', 'k1');
+      expect(kept().map(({ sprung }) => sprung)).toEqual([undefined, 1, undefined]);
+    });
+
+    it('ends the adventure where none of the party is left, and no fight follows', async () => {
+      await about('a*G');
+      rulesFieldOf(floor.piece('a'), 'hp')!.currentValue = 2;
+      light('a');
+      await vi.advanceTimersByTimeAsync(HARM_SEEN_MS);
+      expect([floor.run.end, floor.run.fight]).toEqual(['lost', '']);
+    });
+
+    it('stands as it did until a fight has shown it go up', async () => {
+      await about('a.....G*');
+      TestBed.inject(AdventureFightService).begin(floor.run, ['G']);
+      const fight = readRunFight(floor.run.fight)!;
+      floor.run.snares = JSON.stringify([{ ...kept()[0], sprung: 1 }]);
+      floor.run.fight = JSON.stringify({ ...fight, busy: true });
+      service.mark(board());
+      await vi.advanceTimersByTimeAsync(0);
+      expect([keg().mode === TerrainViewState.FLOOR, marks()]).toEqual([false, []]);
+      floor.run.fight = JSON.stringify({ ...fight, busy: false });
+      service.mark(board());
+      await vi.advanceTimersByTimeAsync(0);
+      expect([keg().mode === TerrainViewState.FLOOR, marks().length]).toEqual([true, 1]);
+    });
+  });
+
+  it('has foes it comes down on come at the party for it', async () => {
+    await laid(['aG..'], { kind: 'roof', cells: [0, 1] });
+    TestBed.inject(AdventureFightService).draw = () => 0.3;
+    service.look(board());
+    await vi.advanceTimersByTimeAsync(HARM_SEEN_MS);
+    expect(readRunFight(floor.run.fight)).toMatchObject({ bands: ['G'], ambush: true });
+  });
+
+  it('has foes it comes down on held by it still as they do', async () => {
+    await laid(['aG..'], { kind: 'net', cells: [0, 1] });
+    floor.run.edition = '5.1';
+    floor.piece('G').rulesKey = floor.piece('G').rulesKey.replace('goblin-warrior', 'goblin').replace('5.2.1', '5.1');
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    TestBed.inject(AdventureFightService).draw = () => 0.1;
+    service.look(board());
+    expect(readFightersKept(floor.run.fighters)[floor.piece('G').sceneKey].effects).toMatchObject([
+      { condition: 'restrained' },
+      { condition: 'prone' },
+    ]);
+  });
+
+  it('tells of nobody the party does not see, of those a keg would catch', async () => {
+    await laid(['a.G*H'], { kind: 'keg', cells: [], from: 3, known: true });
+    const caught = (seen: readonly string[]) => {
+      const about = { ...board(), seen: new Set(seen.map((letter) => floor.piece(letter).sceneKey)) };
+      const [keg] = about.battle.snares!;
+      return service.caughtBy(about, keg)?.foes.map(({ piece }) => piece.name);
+    };
+    expect([caught(['a', 'G']), caught(['a'])]).toEqual([['G'], undefined]);
   });
 
   it('leaves no clock running behind it', async () => {

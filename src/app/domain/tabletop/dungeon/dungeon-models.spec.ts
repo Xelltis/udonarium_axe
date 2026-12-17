@@ -31,6 +31,7 @@ describe('the bundled models of the stone of a dungeon', () => {
       'boneHeap',
       'skeleton',
       'stoneHeap',
+      'powderKeg',
       'fallenPillar',
       'magicCircle',
     ];

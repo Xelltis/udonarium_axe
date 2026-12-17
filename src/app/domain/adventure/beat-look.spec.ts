@@ -96,9 +96,16 @@ describe('beat-look', () => {
     expect(CONDITION_NAMES.filter((one) => !CONDITION_LOOKS[one])).toEqual(['prone']);
   });
 
+  it('sends a bolt to the cell of what is nobody, and none for a spell that came to nothing', () => {
+    const lit = use({ name: 'light-keg', targets: [], aim: 7, types: ['fire'] });
+    expect(lookOfUse(lit, [], false)).toMatchObject({ on: 'aim' });
+    expect(lookOfUse({ ...lit, spell: 'fire-bolt' }, [], false)?.on).not.toBe('aim');
+  });
+
   it('has a trap go off with an effect of its own, but for a net, and nothing else with any', () => {
     expect(SNARE_KINDS.filter((kind) => !lookOfSnare(calledSnare(kind)))).toEqual(['net']);
     expect(lookOfSnare('Club')).toBeNull();
+    expect(lookOfSnare('snare-keg')?.on).toBe('there');
   });
 
   it('parts what happened into what was done and what came of each', () => {

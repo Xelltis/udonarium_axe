@@ -26,7 +26,7 @@ import { musterParty } from '@axe/domain/adventure/muster';
 import { creatureOfPiece, keepSnares } from '@axe/domain/adventure/run-board';
 import { readRunGrade, readRunOptions, type RunBand, type RunOptions } from '@axe/domain/adventure/run-records';
 import { foesOf } from '@axe/domain/adventure/run-sides';
-import { levelOf, placeSnares } from '@axe/domain/adventure/run-snares';
+import { kegsOfLayout, levelOf, placeSnares } from '@axe/domain/adventure/run-snares';
 import { blockOf, type RunThing, thingsOfLayout } from '@axe/domain/adventure/run-things';
 import { groundOfTable } from '@axe/domain/adventure/table-ground';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -167,16 +167,17 @@ export class AdventureFloorService {
       }))
     );
 
+    const level = levelOf(levels);
     const snares = placeSnares({
       layout,
       ground,
       count: readRunOptions(run.options).traps,
-      level: levelOf(levels),
+      level,
       edition: tools.shelf.edition,
       start,
       draw: seededRandom(seedOf(`${run.seed}/${run.floor}/snares`)),
     });
-    keepSnares(run, snares);
+    keepSnares(run, [...snares, ...kegsOfLayout(layout, level)]);
 
     const things = thingsOfLayout(layout);
     const isLeftOut = ({ kind }: RunThing): boolean => kind === 'stairs' && run.floor >= LAST_FLOOR;
