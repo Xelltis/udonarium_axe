@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, linkedSignal, signal } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { seatIdOf } from '@axe/application/adventure/adventure-seat.service';
@@ -56,6 +56,15 @@ interface HandAt {
   readonly who: string;
   readonly nth: number;
   readonly isShowing: boolean;
+  /** Whether the hand has the piece off the table now. */
+  readonly isCarried: boolean;
+}
+
+function isSameAt(a: HandAt | null, b: HandAt | null): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.run === b.run && a.who === b.who && a.nth === b.nth && a.isShowing === b.isShowing && a.isCarried === b.isCarried
+  );
 }
 
 /** A turn this seat's hand plays, as everything stands now. */
@@ -113,20 +122,21 @@ export class HandTurnService {
       if (fight.who !== piece.sceneKey || fight.round !== Math.max(1, TurnState.instance.round)) return null;
       const hand = this.adventure.handOn(piece);
       if (!hand || hand.actsByItself || !this.adventure.mayPlay(piece)) return null;
-      return { run, who: fight.who, nth: fight.nth, isShowing: fight.busy };
+      return { run, who: fight.who, nth: fight.nth, isShowing: fight.busy, isCarried: this.isCarried(piece) };
     },
-    {
-      equal: (a, b) => a?.run === b?.run && a?.who === b?.who && a?.nth === b?.nth && a?.isShowing === b?.isShowing,
-    }
+    { equal: isSameAt }
   );
 
-  /** The turn this seat's hand plays, as it stood before whatever is still being shown; null for nobody's. */
+  /**
+   * The turn this seat's hand plays, as it stood before whatever is still being shown, and, while the hand
+   * carries the piece, before it took it up; null for nobody's.
+   */
   readonly turn = linkedSignal<HandAt | null, HandTurn | null>({
     source: this.at,
     computation: (at, previous) => {
       if (!at) return null;
       const before = previous?.value;
-      return at.isShowing && before?.current.mark === at.who ? before : this.read(at);
+      return (at.isShowing || at.isCarried) && before?.current.mark === at.who ? before : this.read(at);
     },
   }).asReadonly();
 
@@ -174,8 +184,19 @@ export class HandTurnService {
     return asks === 'place' && cell !== null ? this.takenAt(cell) : null;
   });
 
+  /** Those waiting for whatever is being done to be over. */
+  private waiting: (() => void)[] = [];
+
   constructor() {
+    effect(() => {
+      if (!this.isBusy()) for (const tell of this.waiting.splice(0)) tell();
+    });
     inject(DestroyRef).onDestroy(() => this.stopWaiting());
+  }
+
+  /** Settles once nothing asked for is yet to be done, nor anything done being shown. */
+  quiet(): Promise<void> {
+    return this.isBusy() ? new Promise((tell) => this.waiting.push(tell)) : Promise.resolve();
   }
 
   /**
@@ -272,6 +293,13 @@ export class HandTurnService {
   /** Has the turn done with. */
   end(): void {
     this.ask({ key: HAND_END });
+  }
+
+  private isCarried({ sceneKey }: GameCharacter): boolean {
+    const mine = PeerCursor.myCursor;
+    if (!mine) return false;
+    this.objectChange.versionOf(mine.identifier)();
+    return mine.carrying === sceneKey;
   }
 
   private ask(order: HandOrder): void {

@@ -9298,7 +9298,9 @@
         "others": "ほか",
         "averageTimes": "平均{{amount}}×{{times}}",
         "againDaring": "離れるときに攻撃を受けます。もう一度押すと実行します"
-      }
+      },
+      "notItsTurn": "戦闘中は、そのコマの手番に動かせます",
+      "tooFar": "この手番の残りでは、そこまで歩けません"
     }
   },
   "app": {

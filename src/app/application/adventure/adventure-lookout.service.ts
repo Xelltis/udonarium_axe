@@ -2,11 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DoorService } from '@axe/application/tabletop/door.service';
-import type { MoveWarden } from '@axe/application/tabletop/move-warden.service';
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
-import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import {
   makesOut,
   NOTICED_FEET,
@@ -16,11 +14,14 @@ import {
 } from '@axe/domain/adventure/lookout';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
-import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
 import { GROUND, groundIs, reachOf, wayTo } from '@axe/domain/rules5e/battle-ground';
-import { cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
+
+/** One a hand has carried, with the cell it was taken up from. */
+export interface Carried extends RunCast {
+  readonly from: number;
+}
 
 /**
  * The party going about a floor while no fight is on: a piece put down or walked along a way goes as far
@@ -31,7 +32,7 @@ import { cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid'
  * have come; whether a foe has made anybody out is then for the seat that runs the adventure to say.
  */
 @Injectable({ providedIn: 'root' })
-export class AdventureLookoutService implements MoveWarden {
+export class AdventureLookoutService {
   private readonly boards = inject(AdventureBoardService);
   private readonly vision = inject(VisionService);
   private readonly doors = inject(DoorService);
@@ -39,32 +40,14 @@ export class AdventureLookoutService implements MoveWarden {
   private readonly snackbar = inject(SnackbarService);
   private readonly t = inject(TRANSLATE_FN);
 
-  /** Where everybody stood as the hand took a piece up, by the marks of their pieces. */
-  private lifting = new Map<string, number>();
-
-  lifted(piece: GameCharacter): void {
-    const board = this.board();
-    const taken = board?.cast.find((one) => one.piece === piece);
-    if (!board || !taken) return;
-    this.lifting = new Map(board.cast.map(({ mark, fighter }) => [mark, fighter.at]));
-    const mine = PeerCursor.myCursor;
-    if (mine) mine.carrying = taken.mark;
-  }
-
-  released(): void {
-    const mine = PeerCursor.myCursor;
-    if (mine?.carrying) mine.carrying = '';
-    this.lifting.clear();
-  }
-
-  setDown(pieces: readonly GameCharacter[]): void {
-    const board = this.board();
-    if (!board || this.goesAsItLikes(board) || readRunFight(board.run.fight)) return;
+  /**
+   * Puts those of the party a hand has just put down, each told with the cell it was taken up from, where
+   * their walk there would have ended.
+   */
+  setDown(board: AdventureBoard, moved: readonly Carried[]): void {
     let isStuck = false;
-    for (const one of board.cast) {
-      const from = this.lifting.get(one.mark);
+    for (const { from, ...one } of moved) {
       const to = one.fighter.at;
-      if (one.band || !pieces.includes(one.piece) || from === undefined || from === to) continue;
       const way = wayTo(reachOf(board.battle.ground, { at: from, span: one.fighter.span, opens: true }, Infinity), to);
       const steps = way.length > 1 ? this.stepsOf(board, one, way) : 0;
       if (way.length < 2) isStuck = true;
@@ -73,12 +56,14 @@ export class AdventureLookoutService implements MoveWarden {
     if (isStuck) this.snackbar.show(this.t('feature.dungeonRun.noWay'));
   }
 
-  walk(piece: GameCharacter, way: readonly CellPoint[]): Promise<void> | null {
-    const board = this.board();
-    const walker = board?.cast.find((one) => one.piece === piece);
-    if (!board || !walker || walker.band || this.goesAsItLikes(board) || readRunFight(board.run.fight)) return null;
-    const cells = way.map(({ x, y }) => cellIndexAt(board.grid, x, y));
-    return this.walkOn(board, piece, cells.slice(1, this.stepsOf(board, walker, cells) + 1));
+  /** Walks one of the party as far along a way as it goes, and answers whether that was anywhere. */
+  async walk(board: AdventureBoard, walker: RunCast, way: readonly number[]): Promise<boolean> {
+    const cells = way.slice(1, this.stepsOf(board, walker, way) + 1);
+    for (const [index, cell] of cells.entries()) {
+      if (readRunFight(board.run.fight)) break;
+      await this.steps.step(walker.piece, board.table, board.grid, cell, index === cells.length - 1);
+    }
+    return cells.length > 0;
   }
 
   /**
@@ -96,13 +81,6 @@ export class AdventureLookoutService implements MoveWarden {
       if (party.some((hero) => makesOut(board.battle, watcher, hero.fighter, within))) bands.add(band.id);
     }
     return [...bands];
-  }
-
-  private async walkOn(board: AdventureBoard, piece: GameCharacter, cells: readonly number[]): Promise<void> {
-    for (const [index, cell] of cells.entries()) {
-      if (readRunFight(board.run.fight)) return;
-      await this.steps.step(piece, board.table, board.grid, cell, index === cells.length - 1);
-    }
   }
 
   /** How many steps of a way one of the party takes, opening the door that stops it. */
@@ -129,15 +107,5 @@ export class AdventureLookoutService implements MoveWarden {
 
   private watchersOf({ cast }: AdventureBoard): Watcher[] {
     return cast.flatMap(({ band, fighter }) => (band && !band.roused ? [{ fighter, mood: band.mood }] : []));
-  }
-
-  /** Whether this seat moves pieces about as it likes: a game master who leads the adventure rather than going on it. */
-  private goesAsItLikes({ run }: AdventureBoard): boolean {
-    return PeerCursor.isMyselfGameMaster && !readRunOptions(run.options).masterExplores;
-  }
-
-  private board(): AdventureBoard | null {
-    const run = DungeonRun.current();
-    return run && this.boards.read(run);
   }
 }

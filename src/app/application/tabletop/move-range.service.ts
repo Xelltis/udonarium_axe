@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -76,6 +77,7 @@ export class MoveRangeService {
   private readonly selection = inject(SelectionSignalService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly zones = inject(EngagementZoneService);
+  private readonly warden = inject(MoveWardenService);
 
   private readonly held = signal<MoveRangeView | null>(null);
 
@@ -84,7 +86,8 @@ export class MoveRangeService {
    *
    * A piece being carried always shows its reach. A piece merely chosen shows what the table
    * was told to keep showing - the reach, the ground held against it, or neither - so that a
-   * reader can weigh a move before they lift anything.
+   * reader can weigh a move before they lift anything. Neither shows one whoever keeps watch over
+   * how pieces get about has a say of its own in (see `MoveWarden.saysHowFar`).
    */
   readonly range = computed<MoveRangeView | null>(() => {
     const carried = this.held();
@@ -114,7 +117,7 @@ export class MoveRangeService {
     if (!chosen) return null;
 
     const character = this.objectStore.get<GameCharacter>(chosen.identifier);
-    if (!(character instanceof GameCharacter)) return null;
+    if (!(character instanceof GameCharacter) || this.isLeftToWarden(character)) return null;
 
     const built = this.reachEntry(character)?.built ?? null;
     if (!built) return null;
@@ -123,7 +126,12 @@ export class MoveRangeService {
 
   /** Shows the reach of a piece that has just been picked up, for as long as it is carried. */
   show(character: GameCharacter, kindName = ''): void {
-    this.held.set(this.build(character, false, kindName)?.view ?? null);
+    const built = this.isLeftToWarden(character) ? null : this.build(character, false, kindName);
+    this.held.set(built?.view ?? null);
+  }
+
+  private isLeftToWarden(character: GameCharacter): boolean {
+    return this.warden.current?.saysHowFar(character) ?? false;
   }
 
   /** Stops showing a carried piece's reach, leaving whatever the picked piece shows. */

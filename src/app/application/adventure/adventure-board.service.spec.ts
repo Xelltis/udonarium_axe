@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
-import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
+import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -96,13 +96,13 @@ describe('AdventureBoardService', () => {
   it('lets one of the party by in the dark who carries no light, and not one who does', async () => {
     const floor = await inTheDark(['a.b.......', '..#######.', '..#B......'], 'b');
     floor.run.bands = floor.run.bands.replace('goblin', 'bandit');
-    const lookout = TestBed.inject(AdventureLookoutService);
+    const warden = TestBed.inject(AdventureWardenService);
     const carried = (letter: string) => {
       const piece = floor.piece(letter);
-      lookout.lifted(piece);
+      warden.lifted(piece);
       piece.location = { ...piece.location, x: 9 * 50, y: 2 * 50 };
-      lookout.setDown([piece]);
-      lookout.released();
+      warden.setDown([piece]);
+      warden.released();
       return floor.standing(piece);
     };
     floor.piece('B').rulesKey = '5.2.1/bandit';

@@ -6,10 +6,12 @@ import { AdventureFightService } from '@axe/application/adventure/adventure-figh
 import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
+import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
@@ -94,6 +96,16 @@ describe('AdventureDeskService', () => {
     expect(seat.runs()).toBe(true);
     expect(run.claim).toMatch(/^1:/);
     expect(run.fight).toBe('');
+  });
+
+  it('has a say in how pieces get about for as long as there is an adventure', async () => {
+    const moves = TestBed.inject(MoveWardenService);
+    expect(moves.current).toBeNull();
+    const run = await went();
+    expect(moves.current).toBe(TestBed.inject(AdventureWardenService));
+    run.destroy();
+    await settled();
+    expect(moves.current).toBeNull();
   });
 
   it('has what a hand asks for done, on the seat that runs the adventure and of that adventure alone', async () => {

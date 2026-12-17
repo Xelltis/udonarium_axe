@@ -123,13 +123,14 @@ describe('MovePlanService', () => {
       released: () => undefined,
       setDown: () => undefined,
       walk,
+      saysHowFar: () => false,
     });
 
     it('has them walk the piece along the way drawn, and closes once they have', async () => {
       const walked: { x: number; y: number }[][] = [];
       TestBed.inject(MoveWardenService).current = say((_, way) => {
         walked.push([...way]);
-        return Promise.resolve();
+        return Promise.resolve(true);
       });
       const piece = pieceAt(5, 5, 4);
       service.begin(piece);

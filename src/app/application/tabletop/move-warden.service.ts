@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import type { CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 
@@ -14,14 +14,26 @@ export interface MoveWarden {
   /** Puts pieces a hand has just put down where they may come to stand, before anything follows from it. */
   setDown(pieces: readonly GameCharacter[]): void;
   /**
-   * Walks a piece along a way it was given, the first point of which is where it stands; null for a piece
-   * it has no say in, which walks as any does.
+   * Walks a piece along a way it was given, the first point of which is where it stands, and answers whether
+   * it goes anywhere; null for a piece it has no say in, which walks as any does.
    */
-  walk(piece: GameCharacter, way: readonly CellPoint[]): Promise<void> | null;
+  walk(piece: GameCharacter, way: readonly CellPoint[]): Promise<boolean> | null;
+  /**
+   * Whether it has its own say in how far a piece goes just now, which what the rules of the room reach is
+   * then not drawn over. Read within a computation, it is followed.
+   */
+  saysHowFar(piece: GameCharacter): boolean;
 }
 
 /** Holds whoever has a say in how pieces get about now; nobody, in a room on no adventure. */
 @Injectable({ providedIn: 'root' })
 export class MoveWardenService {
-  current: MoveWarden | null = null;
+  private readonly held = signal<MoveWarden | null>(null);
+
+  get current(): MoveWarden | null {
+    return this.held();
+  }
+  set current(warden: MoveWarden | null) {
+    this.held.set(warden);
+  }
 }

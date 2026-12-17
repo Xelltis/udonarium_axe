@@ -9298,7 +9298,9 @@
         "others": "Others",
         "averageTimes": "{{amount}} on average ×{{times}}",
         "againDaring": "Draws an attack on the way. Press again to do it"
-      }
+      },
+      "notItsTurn": "In a fight a piece moves in its own turn",
+      "tooFar": "It cannot walk that far in what is left of its turn"
     }
   },
   "app": {

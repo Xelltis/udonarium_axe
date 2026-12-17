@@ -7,6 +7,7 @@ import { AdventurePatrolService } from '@axe/application/adventure/adventure-pat
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
+import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
@@ -57,7 +58,8 @@ export class AdventureDeskService {
   private readonly turns = inject(TurnOrderService);
   private readonly turn = inject(AdventureTurnService);
   private readonly patrol = inject(AdventurePatrolService);
-  private readonly warden = inject(MoveWardenService);
+  private readonly moves = inject(MoveWardenService);
+  private readonly warden = inject(AdventureWardenService);
   private readonly vision = inject(VisionService);
   private readonly tabletop = inject(TabletopService);
   private readonly viewMode = inject(ViewModePreferenceService);
@@ -132,7 +134,7 @@ export class AdventureDeskService {
   }
 
   private follow(run: DungeonRun | null): void {
-    this.warden.current = run ? this.lookout : null;
+    this.moves.current = run ? this.warden : null;
     this.watchFor(run);
     if (!run && this.rounds !== null) {
       clearInterval(this.rounds);
