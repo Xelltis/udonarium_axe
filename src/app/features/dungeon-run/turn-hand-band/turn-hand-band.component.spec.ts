@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HandTurnService, NOWHERE } from '@axe/application/adventure/hand-turn.service';
+import { RollShowService } from '@axe/application/adventure/roll-show.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TurnAimService } from '@axe/application/turn/turn-aim.service';
-import { handOrder$, type HandOrderEvent } from '@axe/core/event/domain-events';
+import { handOrder$, type HandOrderEvent, rollsShown$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRunPouch } from '@axe/domain/adventure/run-pouch';
@@ -72,6 +73,23 @@ describe('TurnHandBandComponent', () => {
       one.dataset['testid']!.slice(start.length)
     );
   const markOf = (letter: string) => floor.piece(letter).sceneKey;
+
+  it('makes way for the dice of what was asked for while it is done, and comes back as it can be played again', async () => {
+    await begun(['a....G']);
+    const isOut = () => found('turn-hand')!.classList.contains('opacity-0');
+    const busy = (is: boolean) => {
+      floor.run.fight = JSON.stringify({ ...JSON.parse(floor.run.fight), busy: is });
+      return settled();
+    };
+    const roll = { who: '', at: '', isFoe: false, dice: [{ sides: 20, face: 4 }], plus: 0, total: 4, of: '' };
+    rollsShown$.emit({ what: '', rolls: [roll], goesOn: false, ms: 800 });
+    await settled();
+    expect([TestBed.inject(RollShowService).show() !== null, isOut()]).toEqual([true, false]);
+    await busy(true);
+    expect(isOut()).toBe(true);
+    await busy(false);
+    expect(isOut()).toBe(false);
+  });
 
   it('tells whose turn it is and what is left of it, and is not there for a tool in hand or a turn of somebody else', async () => {
     await begun(['a....G']);

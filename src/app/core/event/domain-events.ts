@@ -1,4 +1,5 @@
 import { EventChannel, StickyEventChannel } from '@axe/core/event/event-channel';
+import { readRollsShown, type RollsShownEvent } from '@axe/core/event/rolls-shown';
 import { localDispatch, networkMessage$, networkSend } from '@axe/core/network/network-messaging';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
 import { ArchiveEntries } from '@axe/core/storage/room-archive';
@@ -387,6 +388,8 @@ export const focusViews$ = new EventChannel<FocusViewsEvent>();
 export const aimTaken$ = new EventChannel<AimTakenEvent>();
 /** A word is shown over a piece for a moment, on every screen. */
 export const pieceWord$ = new EventChannel<PieceWordEvent>();
+/** The dice somebody rolled are shown for a moment, on every screen. */
+export const rollsShown$ = new EventChannel<RollsShownEvent>();
 export const diceRolled$ = new EventChannel<DiceRolledEvent>();
 export const diceThrow$ = new EventChannel<DiceThrowEvent>();
 export const diceBotCatalog$ = new EventChannel<void>();
@@ -645,6 +648,11 @@ export function callPieceWord(event: PieceWordEvent) {
   networkSend('PIECE_WORD', event);
 }
 
+/** Shows every screen, this one included, the dice somebody rolled as they fall. Nothing of it is kept. */
+export function callRollsShown(event: RollsShownEvent) {
+  networkSend('ROLLS_SHOWN', event);
+}
+
 /** Asks the seat that runs an adventure to have somebody do something in their turn; null where that is this one. */
 export function callHandOrder(event: HandOrderEvent, seat: string | null) {
   if (seat === null) localDispatch('HAND_ORDER', event);
@@ -802,6 +810,11 @@ networkMessage$.subscribe((msg) => {
       if (typeof identifier !== 'string' || typeof word !== 'string' || word.length < 1) break;
       const meant = PIECE_WORD_TONES.find((one) => one === tone) ?? 'plain';
       if (word.length <= MAX_PIECE_WORD) pieceWord$.emit({ identifier, word, tone: meant });
+      break;
+    }
+    case 'ROLLS_SHOWN': {
+      const shown = readRollsShown(msg.data);
+      if (shown) rollsShown$.emit(shown);
       break;
     }
     case 'HAND_ORDER': {

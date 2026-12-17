@@ -1,6 +1,7 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureGrowthService } from '@axe/application/adventure/adventure-growth.service';
+import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
 import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { withAgain } from '@axe/application/adventure/battle-tale';
@@ -12,6 +13,7 @@ import { hardestOf } from '@axe/domain/adventure/adventure-bands';
 import { LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { AT_HAND_FEET, type Comer, comingIn, hearsFight, makesOut } from '@axe/domain/adventure/lookout';
+import { initiativeSeen } from '@axe/domain/adventure/rolls-seen';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { keepBattle, keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
 import {
@@ -41,12 +43,16 @@ export const HARM_SEEN_MS = 1200;
 export class AdventureFightService {
   private readonly board = inject(AdventureBoardService);
   private readonly growth = inject(AdventureGrowthService);
+  private readonly rolls = inject(AdventureRollsService);
   private readonly tallies = inject(AdventureTallyService);
   private readonly turns = inject(TurnOrderService);
   private readonly chat = inject(ChatMessageService);
 
   /** Where the dice come from, for a test to load them. */
   draw: Draw = Math.random;
+
+  /** What was rolled for who goes first in the fight that has just begun, until the room is shown it. */
+  private rolled: readonly InitiativeRoll[] = [];
 
   /** What has bands that came to harm come at the party, while that is about to happen. */
   private coming: ReturnType<typeof setTimeout> | null = null;
@@ -237,6 +243,7 @@ export class AdventureFightService {
       ? { ...going, bands: [...going.bands, ...bands], order }
       : { bands, order, standing: [], who: '', round: 0, nth: 0, busy: false, ambush };
     keepBattle(run, { ...battle, fighters }, fight);
+    if (!going) this.rolled = rolls;
     this.tell(board, rolls, going ? 'joined' : ambush ? 'ambush' : 'fight');
   }
 
@@ -255,6 +262,17 @@ export class AdventureFightService {
     const heads = [encodeI18nMessage(`feature.dungeonRun.said.${what}`)];
     if (what === 'ambush') heads.push(words.ambushed(board.shelf.edition));
     this.chat.sendSystemNotice('adventure', encodeI18nList([...heads, ...lines], '\n'));
+  }
+
+  /**
+   * Shows the room the dice rolled for who goes first in the fight that has just begun, and answers how long they are
+   * to be watched, in ms. It is nothing for a seat that did not roll them, having taken the adventure over since.
+   */
+  showOrder(run: DungeonRun): number {
+    const board = this.board.read(run);
+    const rolls = this.rolled.map(initiativeSeen);
+    this.rolled = [];
+    return board ? this.rolls.test(board, rolls) : 0;
   }
 
   /** Puts an end to the rounds going on, saying nothing of it in a room that has none. */

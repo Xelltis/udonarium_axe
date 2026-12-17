@@ -7,6 +7,7 @@ import { makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { RulesLibraryService, type RulesShelf } from '@axe/application/adventure/rules-library.service';
 import { RulesWords } from '@axe/application/adventure/rules-words';
+import { DICE_ENGINE_LOADER } from '@axe/application/dice/dice-render.service';
 import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
@@ -62,6 +63,7 @@ export const ADVENTURE_PROVIDERS = [
   ...TEST_PROVIDERS,
   ...provideTranslocoTesting(),
   { provide: SCENE_IMAGE_EXPORTER, useValue: () => Promise.reject(new Error('nothing to draw on')) },
+  { provide: DICE_ENGINE_LOADER, useValue: () => new Promise(() => undefined) },
   {
     provide: BundledModelIntakeService,
     useValue: {

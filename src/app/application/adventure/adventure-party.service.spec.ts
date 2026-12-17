@@ -3,6 +3,7 @@ import { AdventureBoardService } from '@axe/application/adventure/adventure-boar
 import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
+import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
@@ -79,6 +80,21 @@ describe('AdventurePartyService', () => {
       [down.sceneKey]: { used: { hitDice: 1 } },
       [whole.sceneKey]: {},
     });
+  });
+
+  it('shows the hit dice those who needed it rolled, and none for a night', async () => {
+    const floor = await worn();
+    const sum = vi.spyOn(TestBed.inject(AdventureRollsService), 'sum').mockReturnValue(0);
+    const [hurt, down] = ['a', 'b'].map((letter) => floor.piece(letter).sceneKey);
+    rest(floor, 'shortRest');
+    const [, rolled, goesOn] = sum.mock.calls[0];
+    expect(rolled.map(({ who, to, dice, total }) => [who, to, dice.length, total])).toEqual([
+      [hurt, 'heal', 1, 8],
+      [down, 'heal', 1, 8],
+    ]);
+    expect(goesOn).toBe(false);
+    rest(floor, 'longRest');
+    expect(sum.mock.calls[1][1]).toEqual([]);
   });
 
   it('has everything back after a night of it, and says so even where nobody was hurt', async () => {
@@ -164,11 +180,15 @@ describe('AdventurePartyService', () => {
     it('rolls once for it, for the worse in armour that clanks, and goes by that until a rest', async () => {
       const faces = [0.9, 0.4, 0.95, 0.95];
       TestBed.inject(AdventureFightService).draw = () => faces.shift()!;
+      const shown = vi.spyOn(TestBed.inject(AdventureRollsService), 'test').mockReturnValue(1);
       const floor = await worn();
       const { piece } = floor;
       go(floor, 'sneak', piece('c').sceneKey);
       expect(keptOf(floor, 'c')).toMatchObject({ hidden: 10, crept: 10 });
       expect(said).toEqual(['cは隠れて進みます（隠密 10）']);
+      expect(shown.mock.calls.map(([, rolled]) => rolled.map(({ to, total }) => [to, total]))).toEqual([
+        [['hide', 10]],
+      ]);
       expect(piece('c').buffs.find('隠れている')?.currentValue).toBe('隠密 10');
 
       go(floor, 'sneak', piece('c').sceneKey);
@@ -179,6 +199,7 @@ describe('AdventurePartyService', () => {
       expect(piece('c').buffs.find('隠れている')).toBeFalsy();
       go(floor, 'sneak', piece('c').sceneKey);
       expect(keptOf(floor, 'c')).toMatchObject({ hidden: 10 });
+      expect(shown.mock.calls.filter(([, rolled]) => rolled.length > 0)).toHaveLength(1);
 
       TestBed.inject(AdventureFightService).draw = () => 0.95;
       rest(floor, 'shortRest');

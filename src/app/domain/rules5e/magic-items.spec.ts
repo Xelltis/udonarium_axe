@@ -136,7 +136,7 @@ describe('what there is to wear', () => {
     const faces = (role: AdventurerRole, worn: string[]): number => {
       const battle = battleOf([['a', withGear(hero(role), worn), 1, 1]]);
       const creature = fighterIn(battle, 'a').creature;
-      return rollToHide(fighterIn(battle, 'a'), rolls([4, 20], [15, 20])) - (creature.skills!['stealth'] ?? 1);
+      return rollToHide(fighterIn(battle, 'a'), rolls([4, 20], [15, 20])).total - (creature.skills!['stealth'] ?? 1);
     };
     expect(faces('fighter', [])).toBe(4);
     expect(faces('fighter', ['boots-of-elvenkind'])).toBe(4);

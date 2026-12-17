@@ -54,6 +54,7 @@
 :root.motion-reduced
   :is(
     .animate-bounce-in,
+    .animate-roll-came,
     .animate-stamp-pop,
     .animate-stamp-shiver,
     .animate-stamp-slam,
@@ -336,6 +337,17 @@
   100% {
     opacity: 0;
     transform: translateY(-1.7em) scale(0.95);
+  }
+}
+/* What a roll came to, brought down hard as its dice come to rest. */
+@keyframes rollCame {
+  from {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 .dice-rolling {

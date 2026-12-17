@@ -9610,6 +9610,34 @@
         "lightOn": "火薬の樽に火をつけて、{{names}}を爆発に巻き込む",
         "friends": "{{names}}も巻き込まれます",
         "friendsToo": "{{names}}も爆発に巻き込まれます。それでもつけるときは「火薬の樽に火をつける」を押してください"
+      },
+      "roll": {
+        "attack": "攻撃",
+        "save": "{{ability}}セーヴ",
+        "saveFrom": "{{what}}：{{ability}}セーヴ",
+        "death": "死亡セーヴ",
+        "disarm": "「{{what}}」を外す",
+        "hide": "隠れる",
+        "initiative": "イニシアチブ",
+        "harm": "ダメージ",
+        "harmOf": "{{what}}のダメージ",
+        "heal": "回復",
+        "shield": "一時HP",
+        "of": {
+          "harm": "{{kinds}}ダメージ",
+          "heal": "回復",
+          "shield": "一時HP"
+        },
+        "againstArmour": "対 AC{{against}}",
+        "against": "対 難易度{{against}}",
+        "end": {
+          "hit": "命中",
+          "miss": "外れ",
+          "crit": "クリティカル！",
+          "fumble": "大失敗",
+          "made": "成功",
+          "failed": "失敗"
+        }
       }
     },
     "turnBar": {

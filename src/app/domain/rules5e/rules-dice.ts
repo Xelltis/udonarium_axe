@@ -8,6 +8,15 @@ export interface DiceRoll {
   plus: number;
 }
 
+/** Dice of one kind that were thrown: the face each came up as, and what is added to them. */
+export interface DiceThrown {
+  readonly sides: number;
+  readonly faces: readonly number[];
+  readonly plus: number;
+  /** Whether they are taken away from what they go with. */
+  readonly less?: boolean;
+}
+
 const DICE = /^(\d+)(?:d(\d+)(?:([+-])(\d+))?)?$/;
 
 /** Reads dice as the books write them, or null for what is not dice. */
@@ -30,13 +39,20 @@ export function rollDie(sides: number, draw: Draw): number {
   return 1 + Math.min(sides - 1, Math.floor(draw() * sides));
 }
 
-/** The faces that came up and the sum of them with what is added, never less than zero. */
-export function rollDice(text: string, draw: Draw, times = 1): { faces: number[]; total: number } {
+/** The dice thrown and the sum of them with what is added, never less than zero. */
+export function rollDice(text: string, draw: Draw, times = 1): DiceThrown & { readonly total: number } {
   const dice = diceOf(text);
-  if (!dice) return { faces: [], total: 0 };
+  if (!dice) return { sides: 0, faces: [], plus: 0, total: 0 };
+  const { sides, plus } = dice;
   const faces: number[] = [];
-  for (let at = 0; at < dice.count * times; at++) faces.push(rollDie(dice.sides, draw));
-  return { faces, total: Math.max(0, faces.reduce((sum, face) => sum + face, 0) + dice.plus) };
+  for (let at = 0; at < dice.count * times; at++) faces.push(rollDie(sides, draw));
+  return { sides, faces, plus, total: Math.max(0, faces.reduce((sum, face) => sum + face, 0) + plus) };
+}
+
+/** The dice of some rolls that had any, as they are told of with what came of them; nothing where none had. */
+export function thrownOf(...rolls: readonly (DiceThrown | undefined)[]): { thrown?: readonly DiceThrown[] } {
+  const thrown = rolls.filter((roll): roll is DiceThrown => roll !== undefined && roll.faces.length > 0);
+  return thrown.length > 0 ? { thrown } : {};
 }
 
 /** What dice come to on the average, the dice thrown more than once over where asked. */

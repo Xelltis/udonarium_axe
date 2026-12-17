@@ -72,6 +72,13 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when adventure.isExploring() || adventure.isFighting()) {
+    @if (adventure.isExploring() || adventure.isFighting()) {
+      <roll-show />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when adventure.ended()) {
     @if (adventure.ended()) {
       <run-result />

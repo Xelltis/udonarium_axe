@@ -18,7 +18,11 @@ function told<K extends Beat['is']>(beats: Beat[], is: K): Extract<Beat, { is: K
 }
 
 /** A caster with the spells named, and slots for them. */
-function caster(spells: SpellsAction['spells'], more: Partial<Creature> = {}): Creature {
+function caster(
+  spells: SpellsAction['spells'],
+  more: Partial<Creature> = {},
+  slots: SpellsAction['slots'] = { '1': 2, '3': 1 }
+): Creature {
   const casting: SpellsAction = {
     kind: 'spells',
     name: 'Spellcasting',
@@ -27,7 +31,7 @@ function caster(spells: SpellsAction['spells'], more: Partial<Creature> = {}): C
     dc: 13,
     bonus: 5,
     spells,
-    slots: { '1': 2, '3': 1 },
+    slots,
   };
   return dummy({ scores: [10, 10, 10, 16, 10, 10], actions: [casting], ...more });
 }
@@ -297,6 +301,26 @@ describe('a spell cast', () => {
     expect(told(beats, 'hurt')).toEqual([]);
     expect(fighterIn(battle, 'a').used['slot:3']).toBe(0);
     expect(fighterIn(battle, 'foe').used['slot:3']).toBe(1);
+  });
+
+  it('is broken off by the earlier rules at once where it is no higher, and otherwise by a roll that is told of', () => {
+    const countered = (face: number, slot: number) => {
+      const battle = battleOf(
+        [
+          ['a', caster([{ spell: 'fireball', slot: 4 }], {}, { '4': 1 }), 1, 1],
+          ['foe', caster([{ spell: 'counterspell', slot }], { hp: 100 }, { [slot]: 1 }), 10, 1],
+        ],
+        { edition: '5.1' }
+      );
+      const beats = castNamed(battle, 'a', 'fireball', [], rolls([face, 20]), 30);
+      const rolled = told(beats, 'save').filter(({ name }) => name === 'Counterspell');
+      return [rolled.map(({ who, dc, roll, made }) => [who, dc, roll!.total, made]), told(beats, 'hurt').length > 0];
+    };
+    const [[[who, dc, total, made]]] = countered(19, 3) as [[string, number, number, boolean][], boolean];
+    expect([who, dc, made]).toEqual(['foe', 14, true]);
+    expect(total).toBeGreaterThan(19);
+    expect(countered(2, 3)).toEqual([[['foe', 14, total - 17, false]], true]);
+    expect(countered(2, 4)).toEqual([[], false]);
   });
 
   it('stays where it was cast, and catches whoever is in it', () => {

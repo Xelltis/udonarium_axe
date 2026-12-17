@@ -83,10 +83,11 @@ function comeDue(battle: Battle, fighter: Fighter, which: (one: EffectOn) => boo
     hurt(
       battle,
       fighter,
-      (one.later ?? []).map((roll) => ({
-        type: Array.isArray(roll.type) ? roll.type[0] : roll.type === 'same' ? ('force' as const) : roll.type,
-        amount: rollDice(roll.dice, draw).total,
-      })),
+      (one.later ?? []).map((roll) => {
+        const thrown = rollDice(roll.dice, draw);
+        const type = Array.isArray(roll.type) ? roll.type[0] : roll.type === 'same' ? ('force' as const) : roll.type;
+        return { type, amount: thrown.total, thrown };
+      }),
       { by: one.from, name: one.name, magical: true },
       draw
     )

@@ -269,8 +269,8 @@ describe('what a turn is spent on', () => {
     const [plain, loud] = [undefined, [CLANKING]].map((tags) =>
       fighterIn(battleOf([['a', dummy({ tags, skills: { stealth: 3 } }), 1, 1]]), 'a')
     );
-    expect(rollToHide(plain, rolls([15, 20], [4, 20]))).toBe(18);
-    expect(rollToHide(loud, rolls([15, 20], [4, 20]))).toBe(7);
+    expect(rollToHide(plain, rolls([15, 20], [4, 20]))).toMatchObject({ faces: [15], bonus: 3, total: 18 });
+    expect(rollToHide(loud, rolls([15, 20], [4, 20]))).toMatchObject({ faces: [15, 4], total: 7 });
   });
 
   it('hides only from those who have no clear line', () => {

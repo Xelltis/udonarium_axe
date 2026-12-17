@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterEveryRender, DestroyRef, Directive, ElementRef, inject } from '@angular/core';
+import { afterEveryRender, DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 
 /** The style property that says how far up from the foot of the screen whatever stands over the band is clear of it. */
@@ -35,7 +35,8 @@ interface Standing {
  * keeps its height, stands clear by its foot whatever opens over it, and goes back to the middle once there is room. How high it goes is written on the
  * page's root, for what else speaks from the foot of the table to stand over it, as `table-over-band-*` does.
  * How wide it may be there is written on the band itself, for one that can lay itself out narrower to do so,
- * and whether that is little, for it to draw what is in it small.
+ * and whether that is little, for it to draw what is in it small. What stands over a band keeps clear in the same
+ * way, as `over`, and says nothing of how high it goes, as that is the band's to say.
  *
  * It is measured again after every render, as it changes size, as the window is resized, and as a pointer
  * is let go, which is when a window that was dragged stays where it is. The band is to be centred on its own left edge, as
@@ -50,9 +51,14 @@ export class ClearBandDirective {
   private readonly places = inject(ScreenPlacesService);
   private readonly root = inject(DOCUMENT).documentElement;
 
+  /** Whether it is a band itself, or stands over the one there is. */
+  readonly appClearBand = input<'' | 'over'>('');
+
   constructor() {
     afterEveryRender({ earlyRead: () => this.find(), write: (standing) => this.stand(standing) });
-    inject(DestroyRef).onDestroy(() => this.root.style.removeProperty(BAND_TOP_PROPERTY));
+    inject(DestroyRef).onDestroy(() => {
+      if (this.appClearBand() !== 'over') this.root.style.removeProperty(BAND_TOP_PROPERTY);
+    });
     if (typeof ResizeObserver === 'undefined') return;
     const watch = new ResizeObserver(() => this.stand(this.find()));
     watch.observe(this.element);
@@ -77,7 +83,7 @@ export class ClearBandDirective {
     write(this.element.style, 'left', standing.middle);
     write(this.element.style, BAND_ROOM_PROPERTY, standing.room);
     this.element.toggleAttribute(NARROW_ATTRIBUTE, standing.room < NARROW_PX);
-    write(this.root.style, BAND_TOP_PROPERTY, standing.top);
+    if (this.appClearBand() !== 'over') write(this.root.style, BAND_TOP_PROPERTY, standing.top);
   }
 }
 

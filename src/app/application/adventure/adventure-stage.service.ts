@@ -1,5 +1,6 @@
-import { inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
 import { dressFighter, layDown } from '@axe/application/adventure/battle-dress';
 import { taleOf } from '@axe/application/adventure/battle-tale';
 import { wordOver } from '@axe/application/adventure/battle-words';
@@ -20,6 +21,7 @@ import {
   lookOfUse,
   scenesOf,
 } from '@axe/domain/adventure/beat-look';
+import { type RolledPart, rolledPartsOf } from '@axe/domain/adventure/rolls-seen';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunOptions, type RunPace } from '@axe/domain/adventure/run-records';
@@ -49,16 +51,26 @@ export const TEMPOS: Readonly<Record<RunPace, Tempo | null>> = {
   instant: null,
 };
 
+/** How long dice rolled with no fight on are left to be read before the next of them fall, in ms. */
+const AT_ONCE_READ_MS = 500;
 /** How much before its end the effect of a fall is taken for over, so that the piece is not seen standing again. */
 const FALL_ENDS_MS = 120;
+
+/** What a blow or a spell looks like, at whom. */
+interface Strike {
+  readonly targets: readonly RunCast[];
+  readonly preset: EffectPreset;
+  /** Sets its effect off, and answers which it was, or none where there is nobody in sight to show it at. */
+  readonly goOff: () => EffectPreset | null;
+}
 
 /** What is done to show one thing that came of another, once it lands. */
 type Showing = (beat: Beat) => void;
 
 /**
  * Shows on the table what the rules say has happened in a fight, one thing after another: pieces walking,
- * doors opening, effects going off, hit points going down as they land, and the fallen going to the
- * graveyard, with a line of it all in the chat.
+ * doors opening, dice falling, effects going off, hit points going down as they land, and the fallen going to
+ * the graveyard, with a line of it all in the chat.
  *
  * Only the seat that runs the adventure shows anything, by writing it to the room, so that every seat sees
  * the same. How long it takes is the pace chosen for the adventure; a page nobody is looking at, whose
@@ -67,6 +79,7 @@ type Showing = (beat: Beat) => void;
 @Injectable({ providedIn: 'root' })
 export class AdventureStageService {
   private readonly boards = inject(AdventureBoardService);
+  private readonly rolls = inject(AdventureRollsService);
   private readonly doors = inject(DoorService);
   private readonly presets = inject(EffectLibraryService);
   private readonly casts = inject(EffectCastService);
@@ -75,6 +88,19 @@ export class AdventureStageService {
 
   /** The pieces whose fall is still being shown, by their identifiers, and what ends it. */
   private readonly falling = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /** What shows the next of the dice rolled with no fight on, while there are any to come. */
+  private nextDice: ReturnType<typeof setTimeout> | null = null;
+
+  /** What is still to be said over those whose dice are falling. */
+  private readonly unsaid = new Set<ReturnType<typeof setTimeout>>();
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      if (this.nextDice !== null) clearTimeout(this.nextDice);
+      for (const timer of [...this.unsaid, ...this.falling.values()]) clearTimeout(timer);
+    });
+  }
 
   /** Shows what has happened to those of a board, whose fighters the rules have already changed. */
   async show(board: AdventureBoard, beats: readonly Beat[]): Promise<void> {
@@ -93,21 +119,43 @@ export class AdventureStageService {
 
   /**
    * Shows what somebody did with no fight on, whose fighters the rules have already changed: what it looks
-   * like and all that came of it at once, as nobody waits for their turn.
+   * like and all that came of it at once, as nobody waits for their turn. Only the dice of it fall one lot
+   * after another, with what is said over those who rolled them waiting till they have. The chat is told of it
+   * unless it is asked not to be, as of what it is told of in other words.
    */
-  showAtOnce(board: AdventureBoard, beats: readonly Beat[]): void {
+  showAtOnce(board: AdventureBoard, beats: readonly Beat[], { isTold = true } = {}): void {
     const scenes = scenesOf(beats);
+    const falls = this.rolls.tempoOf(board)?.test ?? 0;
+    this.rollAtOnce(board, scenes);
     for (const { head, then } of scenes) {
       const look = head.is === 'use' && lookOfUse(head, then, true);
       const preset = look && this.presets.get(look.preset);
       const pieces = head.is === 'use' ? head.targets.flatMap((id) => castNamed(board, id)?.piece ?? []) : [];
       if (preset && pieces.length > 0) this.casts.fire(preset, pieces, null);
       if (head.is === 'sprung') this.goOff(board, head);
-      const show = this.showing(board, true, false);
+      const show = this.showing(board, true, false, falls);
       this.write(() => [head, ...then].forEach(show));
     }
     this.dress(board);
-    this.tell(board, scenes);
+    if (isTold) this.tell(board, scenes);
+  }
+
+  /** Shows the dice of things done with no fight on, one lot after another until others are rolled. */
+  private rollAtOnce(board: AdventureBoard, scenes: readonly BattleScene[]): void {
+    const lots = scenes
+      .flatMap(rolledPartsOf)
+      .flatMap(({ tests, sums }) => [
+        () => this.rolls.test(board, tests),
+        () => this.rolls.sum(board, sums, tests.length > 0),
+      ]);
+    const showFrom = (at: number): void => {
+      this.nextDice = null;
+      const watched = lots[at]?.() ?? 0;
+      if (watched > 0) this.nextDice = setTimeout(() => showFrom(at + 1), watched + AT_ONCE_READ_MS);
+      else if (at < lots.length) showFrom(at + 1);
+    };
+    if (this.nextDice !== null) clearTimeout(this.nextDice);
+    showFrom(0);
   }
 
   /** Has somebody who is dead go down and off the table, unless that is being shown. */
@@ -141,7 +189,7 @@ export class AdventureStageService {
   }
 
   private async play(board: AdventureBoard, scene: BattleScene, tempo: Tempo | null): Promise<void> {
-    const { head, then } = scene;
+    const { head } = scene;
     const who = castNamed(board, head.who);
     if (!who) return;
     if (head.is === 'walk') await this.walk(board, who, head.way, tempo);
@@ -149,12 +197,44 @@ export class AdventureStageService {
       const door = this.boards.doorAt(board, head.cell);
       if (door) this.write(() => this.doors.setOpenByMechanism(door, true));
     }
-    const sprung = tempo && head.is === 'sprung' ? this.goOff(board, head) : null;
-    if (tempo && sprung) await wait(landsIn(sprung, tempo));
-    if (tempo && (head.is === 'attack' || head.is === 'use')) await this.strike(board, scene, who, tempo);
     const cutDown = head.is === 'attack' && head.crit && head.types[0] === 'slashing';
     const show = this.showing(board, tempo !== null, cutDown);
-    this.write(() => [head, ...then].forEach(show));
+    if (head.is === 'sprung') show(head);
+    for (const [nth, part] of rolledPartsOf(scene).entries()) {
+      const isFirst = nth < 1;
+      if (tempo && !isFirst) await wait(tempo.rest);
+      if (tempo) await this.comesOff(board, isFirst ? scene : null, part, who, tempo);
+      const beats = isFirst && head.is !== 'sprung' ? [head, ...part.beats] : part.beats;
+      this.write(() => beats.forEach(show));
+    }
+  }
+
+  /**
+   * Shows part of a thing done up to where what came of it is known: whoever does it taking aim as the dice
+   * are rolled for whether it comes off, and then its effect, with the dice of how much it does. A part that is
+   * only what came of the thing done has no effect of its own.
+   */
+  private async comesOff(
+    board: AdventureBoard,
+    scene: BattleScene | null,
+    part: RolledPart,
+    who: RunCast,
+    tempo: Tempo
+  ): Promise<void> {
+    const watched = this.rolls.test(board, part.tests);
+    const head = scene?.head;
+    const strike = scene && this.strikeOf(board, scene, who);
+    if (strike) {
+      const aimed = Math.max(tempo.aim, watched);
+      this.aim(board, who, strike.targets, aimed + landsIn(strike.preset, tempo));
+      await wait(aimed);
+    } else if (watched > 0) await wait(watched);
+    const preset = strike ? strike.goOff() : head?.is === 'sprung' ? this.goOff(board, head) : null;
+    const lands = Math.max(
+      preset ? landsIn(preset, tempo) : 0,
+      this.rolls.sum(board, part.sums, part.tests.length > 0)
+    );
+    if (lands > 0) await wait(lands);
   }
 
   /** Walks a piece along a way, only as long as any of it is in sight of the party. */
@@ -194,32 +274,33 @@ export class AdventureStageService {
     return preset;
   }
 
-  /** Sets off the effect of a blow or a spell, and waits until it lands. */
-  private async strike(board: AdventureBoard, { head, then }: BattleScene, who: RunCast, tempo: Tempo): Promise<void> {
-    if (head.is !== 'attack' && head.is !== 'use') return;
+  /** The effect a blow or a spell goes off with, at whom, and what sets it off; none for one that has none. */
+  private strikeOf(board: AdventureBoard, { head, then }: BattleScene, who: RunCast): Strike | null {
+    if (head.is !== 'attack' && head.is !== 'use') return null;
     const targets = (head.is === 'attack' ? [head.target] : head.targets).flatMap((id) => castNamed(board, id) ?? []);
     const helps = targets.length > 0 && targets.every(({ fighter }) => fighter.side === who.fighter.side);
     const look =
       head.is === 'attack' ? { preset: lookOfAttack(head), on: 'targets' as const } : lookOfUse(head, then, helps);
     const preset = look && this.presets.get(look.preset);
-    if (!look || !preset) return;
+    if (!look || !preset) return null;
     const cell = head.is === 'use' ? head.aim : undefined;
-    this.aim(board, who, targets, tempo.aim + landsIn(preset, tempo));
-    await wait(tempo.aim);
-    if (look.on === 'aim' && cell !== undefined) {
-      const { x, y } = cellCenterOf(board.grid, cell);
-      this.casts.fireAt(preset, { x, y, z: 0 }, who.piece);
-    } else {
+    const goOff = (): EffectPreset | null => {
+      if (look.on === 'aim' && cell !== undefined) {
+        const { x, y } = cellCenterOf(board.grid, cell);
+        this.casts.fireAt(preset, { x, y, z: 0 }, who.piece);
+        return preset;
+      }
       const all = look.on === 'self' || targets.length < 1 ? [who] : targets;
       const struck = all.filter(({ mark }) => this.boards.isKnown(board, mark));
-      if (struck.length < 1) return;
+      if (struck.length < 1) return null;
       this.casts.fire(
         preset,
         struck.map(({ piece }) => piece),
         struck.includes(who) ? null : who.piece
       );
-    }
-    await wait(landsIn(preset, tempo));
+      return preset;
+    };
+    return { targets, preset, goOff };
   }
 
   /** Shows who somebody in sight takes aim at, of those in sight; one who strikes out of the dark gives nothing away. */
@@ -229,14 +310,20 @@ export class AdventureStageService {
     callAimTaken({ by: who.piece.identifier, at: at.map(({ piece }) => piece.identifier), ms });
   }
 
-  /** What is written of each thing that came of another, with effects of its own where they are to be seen. */
-  private showing(board: AdventureBoard, isShown: boolean, cutDown: boolean): Showing {
+  /**
+   * What is written of each thing that came of another, with effects of its own where they are to be seen. What
+   * is said over one who rolled for it waits for as long as the dice fall.
+   */
+  private showing(board: AdventureBoard, isShown: boolean, cutDown: boolean, falls = 0): Showing {
     const words = board.words.said();
     return (beat) => {
       const over = isShown ? wordOver(beat, words) : null;
       const under = over && castNamed(board, over.who);
       if (under && this.boards.isKnown(board, under.mark)) {
-        callPieceWord({ identifier: under.piece.identifier, word: over.word, tone: over.tone });
+        const call = (): void =>
+          callPieceWord({ identifier: under.piece.identifier, word: over.word, tone: over.tone });
+        if (falls > 0 && 'roll' in beat && beat.roll) this.sayIn(falls, call);
+        else call();
       }
       const cast = castNamed(board, beat.who);
       if (!cast) return;
@@ -253,6 +340,14 @@ export class AdventureStageService {
         if (preset) this.casts.fire(preset, [piece], null);
       }
     };
+  }
+
+  private sayIn(ms: number, call: () => void): void {
+    const timer = setTimeout(() => {
+      this.unsaid.delete(timer);
+      call();
+    }, ms);
+    this.unsaid.add(timer);
   }
 
   /**

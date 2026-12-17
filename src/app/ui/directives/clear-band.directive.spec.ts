@@ -6,10 +6,14 @@ import { BAND_ROOM_PROPERTY, BAND_TOP_PROPERTY, ClearBandDirective } from '@axe/
 @Component({
   imports: [ClearBandDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<div appClearBand>{{ said() }}</div>`,
+  template: `<div appClearBand>{{ said() }}</div>
+    @if (hasOver()) {
+      <p appClearBand="over"></p>
+    }`,
 })
 class HostComponent {
   readonly said = signal('');
+  readonly hasOver = signal(false);
 }
 
 describe('ClearBandDirective', () => {
@@ -86,6 +90,21 @@ describe('ClearBandDirective', () => {
     expect(top()).toBe('240px');
     fixture.destroy();
     expect(top()).toBe('');
+  });
+
+  it('has what stands over the band keep clear as it does, and leave it to the band to say how high it goes', async () => {
+    band().style.bottom = '112px';
+    window.dispatchEvent(new Event('resize'));
+    const { hasOver } = fixture.componentInstance;
+    box = new DOMRect(0, 300, 200, 100);
+    hasOver.set(true);
+    await fixture.whenStable();
+    const over = fixture.nativeElement.querySelector('p') as HTMLElement;
+    expect([over.style.left, top()]).toEqual(['220px', '220px']);
+    box = new DOMRect(0, 0, 0, 0);
+    hasOver.set(false);
+    await fixture.whenStable();
+    expect(top()).toBe('220px');
   });
 
   it('leaves it where it is while it is not drawn', () => {

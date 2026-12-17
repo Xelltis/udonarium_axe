@@ -3,9 +3,11 @@ import { fighterOf, isDown, isUp } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, coverBetween, feetBetween, footprintOf } from '@axe/domain/rules5e/battle-ground';
 import {
   BlowRange,
+  castingAbilityOf,
   hasFriendBeside,
   modeOfBlow,
   rangeOfBlow,
+  rollAgain,
   rollAttack,
   rollSave,
 } from '@axe/domain/rules5e/battle-rolls';
@@ -33,7 +35,7 @@ import type {
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
 import { CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
-import { Draw, moreDice, rollDice, rollDie, type RollMode } from '@axe/domain/rules5e/rules-dice';
+import { Draw, moreDice, rollD20, rollDice, rollDie, type RollMode } from '@axe/domain/rules5e/rules-dice';
 import { burn, isFiery } from '@axe/domain/rules5e/snares';
 
 /** What somebody can do, out of everything written for it. */
@@ -302,10 +304,16 @@ function burnToucher(battle: Battle, attacker: Fighter, target: Fighter, draw: D
   }
   for (const boon of boonsOf(target)) {
     if (!boon.burnsToucher) continue;
-    const amount = rollDice(boon.burnsToucher, draw).total;
+    const thrown = rollDice(boon.burnsToucher, draw);
     const type = boon.resists?.[0] === 'fire' ? 'cold' : 'fire';
     beats.push(
-      ...hurt(battle, attacker, [{ type, amount }], { by: target.id, name: 'fire-shield', magical: true }, draw)
+      ...hurt(
+        battle,
+        attacker,
+        [{ type, amount: thrown.total, thrown }],
+        { by: target.id, name: 'fire-shield', magical: true },
+        draw
+      )
     );
   }
   return beats;
@@ -583,8 +591,16 @@ function countered(battle: Battle, caster: Fighter, cast: SpellCast, draw: Draw)
       },
     ];
     if (battle.edition === '5.1') {
-      const stopped = cast.level <= use.cast.level || rollDie(20, draw) + use.cast.plus >= 10 + cast.level;
-      return { beats, stopped };
+      if (cast.level <= use.cast.level) return { beats, stopped: true };
+      const bonus = use.cast.plus;
+      const { faces, face, again } = rollAgain(other, 'plain', rollD20('plain', draw), draw);
+      const total = face + bonus;
+      const dc = 10 + cast.level;
+      const roll = { faces, mode: 'plain' as const, bonus, total, ...(again ? { again } : {}) };
+      const made = total >= dc;
+      const name = use.cast.spell.name;
+      beats.push({ is: 'save', who: other.id, name, ability: castingAbilityOf(other), dc, roll, made });
+      return { beats, stopped: made };
     }
     const save = rollSave(battle, caster, 'con', use.cast.dc, { name: use.cast.spell.name, spell: true }, draw);
     beats.push(save.beat);
@@ -691,10 +707,10 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       break;
     case 'darts': {
       for (const [index, target] of targets.entries()) {
-        const parts = Array.from({ length: shotsFor(size.darts, targets.length, index) }, () => ({
-          type: 'force' as const,
-          amount: rollDice(spell.damage?.[0].dice ?? '1d4+1', draw).total,
-        }));
+        const parts = Array.from({ length: shotsFor(size.darts, targets.length, index) }, () => {
+          const thrown = rollDice(spell.damage?.[0].dice ?? '1d4+1', draw);
+          return { type: 'force' as const, amount: thrown.total, thrown };
+        });
         beats.push(...hurt(battle, target, parts, { by: caster.id, name: spell.id, magical: true }, draw));
       }
       break;
@@ -702,8 +718,10 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
     case 'heal':
       for (const target of targets) {
         const gentle = traitOf(caster, 'discipleOfLife') && cast.slot ? 2 + cast.slot : 0;
-        const amount = rollDice(size.dice ?? '1d8', draw).total + (spell.plusAbility ? cast.plus : 0) + gentle;
-        beats.push(...heal(battle, target, amount, spell.id, caster.id));
+        const thrown = rollDice(size.dice ?? '1d8', draw);
+        const plus = (spell.plusAbility ? cast.plus : 0) + gentle;
+        const told = { ...thrown, plus: thrown.plus + plus };
+        beats.push(...heal(battle, target, thrown.total + plus, spell.id, caster.id, told));
       }
       break;
     case 'gives': {

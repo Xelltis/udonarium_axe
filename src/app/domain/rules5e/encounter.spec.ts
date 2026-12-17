@@ -8,7 +8,13 @@ import {
 } from '@axe/domain/rules5e/adventurers';
 import { budgetOf, canBeMet, ENCOUNTER_GRADES, pickEncounter, xpEach } from '@axe/domain/rules5e/encounter';
 import { clearAfterFight, hitDiceLeft, restLong, restShort } from '@axe/domain/rules5e/resting';
-import { CELLS_OF_SIZE, RULES_EDITIONS, type RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import {
+  CELLS_OF_SIZE,
+  modifierOf,
+  RULES_EDITIONS,
+  type RulesEdition,
+  SpellsAction,
+} from '@axe/domain/rules5e/rules-data';
 import { usesOf } from '@axe/domain/rules5e/uses';
 import { battleOf, fighterIn, rolls, rulesNames, rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
 
@@ -145,6 +151,21 @@ describe('growing and resting', () => {
     expect(a.hp).toBeGreaterThan(1);
     expect(hitDiceLeft(a)).toBeLessThan(3);
     expect(a.used['Second Wind']).toBe(1);
+  });
+
+  it('tells what was rolled on the hit dice a short rest took, one bad roll on poor health still worth a point', () => {
+    const battle = battleOf([['a', adventurerOf('fighter', 3, '5.2.1'), 1, 1]]);
+    const a = fighterIn(battle, 'a');
+    const con = modifierOf(a.creature.scores[2]);
+    expect(restShort(a, rolls())).toBeNull();
+    a.hp = a.maxHp - 12;
+    expect(restShort(a, rolls([4, 10], [7, 10]))).toEqual({ sides: 10, faces: [4, 7], plus: 2 * con });
+    expect(a.hp).toBe(Math.min(a.maxHp, a.maxHp - 1 + 2 * con));
+    a.creature = { ...a.creature, scores: [10, 10, 6, 10, 10, 10] };
+    a.hp = a.maxHp - 2;
+    expect(restShort(a, rolls([1, 10]))).toEqual({ sides: 10, faces: [1], plus: 0 });
+    a.dead = true;
+    expect(restShort(a, rolls())).toBeNull();
   });
 
   it('has a short rest give back one use of what the later rules say so of, and all of it by the earlier ones', () => {

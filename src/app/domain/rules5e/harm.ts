@@ -22,12 +22,22 @@ import type {
   HitEffect,
   SaveAsked,
 } from '@axe/domain/rules5e/rules-data';
-import { averageOf, averageOfBetter, Draw, rollD20, rollDice } from '@axe/domain/rules5e/rules-dice';
+import {
+  averageOf,
+  averageOfBetter,
+  type DiceThrown,
+  Draw,
+  rollD20,
+  rollDice,
+  thrownOf,
+} from '@axe/domain/rules5e/rules-dice';
 
 /** So much damage of one kind. */
 export interface DamagePart {
   type: DamageKind;
   amount: number;
+  /** The dice it was rolled on, where it was. */
+  thrown?: DiceThrown;
 }
 
 /** Where harm comes from. */
@@ -95,6 +105,7 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
       parts: shown,
       hp: target.hp,
       tempHp: target.tempHp,
+      ...thrownOf(...parts.map(({ thrown }) => thrown)),
     },
   ];
   if (sum <= 0) return beats;
@@ -183,13 +194,28 @@ export function kindsOf(effect: HitEffect | undefined): DamageKind[] {
 }
 
 /** Gives a creature hit points back, up to all it has, and puts one who is down back up. */
-export function heal(battle: Battle, target: Fighter, amount: number, name: string, by?: string): Beat[] {
+export function heal(
+  battle: Battle,
+  target: Fighter,
+  amount: number,
+  name: string,
+  by?: string,
+  thrown?: DiceThrown
+): Beat[] {
   if (target.dead || target.gone || amount <= 0) return [];
   const wasDown = target.hp <= 0;
   const before = target.hp;
   target.hp = Math.min(target.maxHp, target.hp + amount);
   const beats: Beat[] = [
-    { is: 'heal', who: target.id, ...(by ? { by } : {}), name, amount: target.hp - before, hp: target.hp },
+    {
+      is: 'heal',
+      who: target.id,
+      ...(by ? { by } : {}),
+      name,
+      amount: target.hp - before,
+      hp: target.hp,
+      ...thrownOf(thrown),
+    },
   ];
   if (!wasDown) return beats;
   target.saved = undefined;
@@ -285,10 +311,11 @@ export function grant(battle: Battle, target: Fighter, boon: BoonGiven, from: Ef
   const had = target.effects.find(same)?.boon?.hp ?? 0;
   target.effects = target.effects.filter((one) => !same(one));
   if (boon.tempHp) {
-    const amount = rollDice(boon.tempHp, draw).total;
+    const thrown = rollDice(boon.tempHp, draw);
+    const amount = thrown.total;
     if (amount > target.tempHp) {
       target.tempHp = amount;
-      beats.push({ is: 'shielded', who: target.id, amount, tempHp: amount });
+      beats.push({ is: 'shielded', who: target.id, amount, tempHp: amount, ...thrownOf(thrown) });
     }
   }
   const more = (boon.hp ?? 0) - had;
@@ -325,7 +352,11 @@ export interface EffectWhen {
   plus?: number;
   /** Whether the first roll is thrown twice and the better kept. */
   twice?: boolean;
+  /** The rolls already thrown, for everybody caught by them to be dealt the same. */
+  shared?: ReadonlyMap<DamageRoll, DamageThrown>;
 }
+
+type DamageThrown = ReturnType<typeof rollDice>;
 
 function holds(battle: Battle, roll: DamageRoll, attacker: Fighter, target: Fighter, when: EffectWhen): boolean {
   const key = roll.when ?? roll.instead;
@@ -393,6 +424,14 @@ function firstKind(rolls: DamageRoll[]): DamageKind {
   return type === undefined || type === 'same' ? 'bludgeoning' : type;
 }
 
+/** A roll of an effect thrown: twice the dice of it for a telling blow, or all of it twice for the better. */
+function thrownFor({ dice }: DamageRoll, crit: boolean, twice: boolean, draw: Draw): DamageThrown {
+  const once = rollDice(dice, draw, crit ? 2 : 1);
+  if (!twice) return once;
+  const again = rollDice(dice, draw, crit ? 2 : 1);
+  return again.total > once.total ? again : once;
+}
+
 /** Deals an effect to a creature: its damage, its conditions, and everything else it brings. */
 export function inflict(
   battle: Battle,
@@ -408,12 +447,12 @@ export function inflict(
   const rolls = rollsOf(battle, effect, attacker, target, when);
   const first = firstKind(rolls);
   const parts: DamagePart[] = rolls.map((roll, at) => {
-    const throwIt = (): number => rollDice(roll.dice, draw, when.crit ? 2 : 1).total;
-    const thrown = at === 0 && when.twice ? Math.max(throwIt(), throwIt()) : throwIt();
-    const rolled = thrown + (at === 0 ? (when.plus ?? 0) : 0);
+    const thrown = when.shared?.get(roll) ?? thrownFor(roll, when.crit ?? false, at === 0 && when.twice === true, draw);
+    const plus = at === 0 ? (when.plus ?? 0) : 0;
     return {
       type: kindFor(target, roll.type, first, when.magical ?? false),
-      amount: Math.floor(rolled * (when.share ?? 1)),
+      amount: Math.floor((thrown.total + plus) * (when.share ?? 1)),
+      thrown: plus === 0 ? thrown : { ...thrown, plus: thrown.plus + plus },
     };
   });
   if (parts.length > 0) {
@@ -548,8 +587,8 @@ export function askSaves(
     turns: from.turns,
     held: from.held,
   };
-  const shared = new Map<DamageRoll, number>();
-  for (const roll of asked.fail?.damage ?? []) shared.set(roll, rollDice(roll.dice, draw).total);
+  const shared = new Map<DamageRoll, DamageThrown>();
+  for (const roll of asked.fail?.damage ?? []) shared.set(roll, rollDice(roll.dice, draw));
   for (const target of targets) {
     if (target.dead || target.gone) continue;
     const against = { ...againstOf(asked, from), grave: isGrave(target, asked) };
@@ -560,38 +599,17 @@ export function askSaves(
       const atOnce = asked.worse && asked.worseBy !== undefined && save.by >= asked.worseBy;
       const effect = atOnce && asked.worse ? mergeOf(asked.fail ?? {}, asked.worse) : (asked.fail ?? {});
       const later = asked.worse && asked.worseBy === undefined ? asked.worse : undefined;
-      const when = { magical: true, plus: from.plus, ...(spry ? { share: 0.5 } : {}) };
-      beats.push(...inflict(battle, source, target, fixed(effect, shared), effectFrom, when, draw, later));
+      const when = { magical: true, plus: from.plus, shared, ...(spry ? { share: 0.5 } : {}) };
+      beats.push(...inflict(battle, source, target, effect, effectFrom, when, draw, later));
     } else if (asked.half && !spry) {
-      beats.push(
-        ...inflict(
-          battle,
-          source,
-          target,
-          { damage: fixed(asked.fail ?? {}, shared).damage },
-          effectFrom,
-          { magical: true, share: 0.5, plus: from.plus },
-          draw
-        )
-      );
+      const when = { magical: true, plus: from.plus, shared, share: 0.5 };
+      beats.push(...inflict(battle, source, target, { damage: asked.fail?.damage }, effectFrom, when, draw));
     }
     if (asked.both && !target.dead && target.hp > 0) {
       beats.push(...inflict(battle, source, target, asked.both, effectFrom, { magical: true }, draw));
     }
   }
   return beats;
-}
-
-/** An effect whose dice are already thrown, so that everybody caught by it is dealt the same. */
-function fixed(effect: HitEffect, shared: Map<DamageRoll, number>): HitEffect {
-  if (!effect.damage) return effect;
-  return {
-    ...effect,
-    damage: effect.damage.map((roll) => {
-      const thrown = shared.get(roll);
-      return thrown === undefined ? roll : { ...roll, dice: `${thrown}` };
-    }),
-  };
 }
 
 function mergeOf(fail: HitEffect, worse: HitEffect): HitEffect {

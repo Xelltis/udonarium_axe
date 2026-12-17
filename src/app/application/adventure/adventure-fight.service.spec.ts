@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService, HARM_SEEN_MS } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -86,6 +87,25 @@ describe('AdventureFightService', () => {
     fights.draw = rolls([1, 20], [16, 20]);
     fights.begin(floor.run, ['G']);
     expect(said[0]).toMatch(/\na \d+（16\+\d）、幸運で出目1を振り直し/);
+  });
+
+  it('shows the dice for who acts first once, and none of them for those who join later', async () => {
+    const floor = await laid('a..G.......H');
+    const shown = vi.spyOn(TestBed.inject(AdventureRollsService), 'test').mockReturnValue(900);
+    const seen = () => shown.mock.calls.map(([, rolled]) => rolled.map(({ who, to, total }) => [who, to, total]));
+    const [hero, foe] = [floor.piece('a').sceneKey, floor.piece('G').sceneKey];
+    fights.begin(floor.run, ['G']);
+    expect(fights.showOrder(floor.run)).toBe(900);
+    expect(seen()[0].map(([who, to]) => [who, to])).toEqual([
+      [hero, 'initiative'],
+      [foe, 'initiative'],
+    ]);
+    const order = readRunFight(floor.run.fight)!.order;
+    expect(order).toHaveLength(2);
+    fights.join(floor.run, ['H'], { struckAt: true });
+    expect(readRunFight(floor.run.fight)!.order).toHaveLength(3);
+    fights.showOrder(floor.run);
+    expect(seen()[1]).toEqual([]);
   });
 
   it('is a fight like any other for an adventure that does not go by ambushes', async () => {

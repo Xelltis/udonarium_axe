@@ -13,7 +13,7 @@ import type {
   RulesEdition,
   Spell,
 } from '@axe/domain/rules5e/rules-data';
-import type { RollMode } from '@axe/domain/rules5e/rules-dice';
+import type { DiceThrown, RollMode } from '@axe/domain/rules5e/rules-dice';
 import type { Snare } from '@axe/domain/rules5e/snares';
 
 /** The two sides of a fight. */
@@ -175,13 +175,16 @@ export interface RollShown {
   bonus: number;
   total: number;
   again?: RolledAgain;
+  /** The dice that what is laid on somebody adds to the roll or takes from it, which `bonus` counts in. */
+  boons?: readonly DiceThrown[];
 }
 
 /**
  * One thing that happens in a fight, in the order it happens.
  *
  * The rules change the fight as they go and tell of it in these; whoever shows the fight plays them
- * one after another.
+ * one after another. Where dice came to a thing they are told of with it, the same ones with each thing
+ * that one throw of them came to.
  */
 export type Beat =
   | { is: 'turn'; who: string; round: number }
@@ -233,16 +236,25 @@ export type Beat =
       parts: { type: DamageKind; amount: number; as?: 'half' | 'none' | 'twice' }[];
       hp: number;
       tempHp: number;
+      thrown?: readonly DiceThrown[];
     }
-  | { is: 'heal'; who: string; by?: string; name: string; amount: number; hp: number }
-  | { is: 'shielded'; who: string; amount: number; tempHp: number }
+  | {
+      is: 'heal';
+      who: string;
+      by?: string;
+      name: string;
+      amount: number;
+      hp: number;
+      thrown?: readonly DiceThrown[];
+    }
+  | { is: 'shielded'; who: string; amount: number; tempHp: number; thrown?: readonly DiceThrown[] }
   | { is: 'condition'; who: string; name: string; condition: ConditionName; on: boolean }
   | { is: 'boon'; who: string; name: string; on: boolean }
   | { is: 'down' | 'dead' | 'up' | 'steady' | 'gone' | 'back'; who: string }
   /** A death save, its face nothing where it was failed by being struck. */
   | { is: 'deathSave'; who: string; face: number; saved: number; failed: number; again?: RolledAgain }
   | { is: 'recharge'; who: string; name: string; face: number; ready: boolean }
-  | { is: 'hide'; who: string; total: number }
+  | { is: 'hide'; who: string; total: number; roll?: RollShown }
   | { is: 'lose'; who: string; spell: string }
   /** A trap going off under somebody: where it comes from, and the cells it strikes. */
   | { is: 'sprung'; who: string; name: string; at: number; cells: number[] }

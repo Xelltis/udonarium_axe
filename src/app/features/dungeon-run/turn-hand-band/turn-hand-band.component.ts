@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { HandTurnService, isSamePoint, NOWHERE } from '@axe/application/adventure/hand-turn.service';
+import { RollShowService } from '@axe/application/adventure/roll-show.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { type TurnAim, type TurnAiming, TurnAimService } from '@axe/application/turn/turn-aim.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
@@ -119,6 +120,7 @@ const TIP_GAP_PX = 8;
 })
 export class TurnHandBandComponent {
   protected readonly hand = inject(HandTurnService);
+  private readonly rolls = inject(RollShowService);
   private readonly adventure = inject(AdventureRunService);
   private readonly aims = inject(TurnAimService);
   private readonly press = inject(HandPressService);
@@ -130,6 +132,8 @@ export class TurnHandBandComponent {
   protected readonly scrollPicture = deedPicture('scroll');
   protected readonly turn = this.hand.laidOut;
   protected readonly armed = this.hand.armed;
+  /** Whether it makes way for the dice of what was asked for, which fall where it stands. */
+  protected readonly givesWay = computed(() => this.hand.isBusy() && this.rolls.show() !== null);
   private readonly say: SayOfHand = (key, params = {}) => this.t(`feature.dungeonRun.hand.${key}`, params);
 
   /** Everything there is to do in the turn, as it is drawn. */

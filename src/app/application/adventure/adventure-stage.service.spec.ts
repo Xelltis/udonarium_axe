@@ -1,11 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { ROLL_TEMPOS } from '@axe/application/adventure/adventure-rolls.service';
 import { AdventureStageService, TEMPOS } from '@axe/application/adventure/adventure-stage.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import type { AimTakenEvent, PieceWordEvent } from '@axe/core/event/domain-events';
+import type { RollsShownEvent } from '@axe/core/event/rolls-shown';
 import { Network } from '@axe/core/network/network';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -17,7 +19,11 @@ import { effectBlowsOf } from '@axe/domain/effect/effect-blows';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type { Beat } from '@axe/domain/rules5e/battle';
+import type { DiceThrown } from '@axe/domain/rules5e/rules-dice';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+
+/** The dice of a blow of a longsword. */
+const THROWN: DiceThrown = { sides: 8, faces: [6], plus: 3 };
 
 describe('AdventureStageService', () => {
   let stage: AdventureStageService;
@@ -26,6 +32,7 @@ describe('AdventureStageService', () => {
   let said: string[];
   let aims: AimTakenEvent[];
   let words: string[];
+  let rolls: RollsShownEvent[];
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: ADVENTURE_PROVIDERS });
@@ -37,10 +44,12 @@ describe('AdventureStageService', () => {
     said = [];
     aims = [];
     words = [];
+    rolls = [];
     const t = TestBed.inject(TRANSLATE_FN);
     vi.spyOn(Network.instance, 'send').mockImplementation((sent) => {
       const { eventName, data } = sent as { eventName: string; data: unknown };
       if (eventName === 'AIM_TAKEN') aims.push(data as AimTakenEvent);
+      if (eventName === 'ROLLS_SHOWN') rolls.push(data as RollsShownEvent);
       const { word, identifier } = data as PieceWordEvent;
       if (eventName === 'PIECE_WORD') words.push(`${decodeI18nMessage(word, t)} over ${identifier}`);
     });
@@ -94,26 +103,27 @@ describe('AdventureStageService', () => {
     const types = ['slashing' as const];
     return [
       { is: 'attack', who, target, name: 'Longsword', roll, ac: 15, hit: true, crit, far: false, types },
-      { is: 'hurt', who: target, by: who, name: 'Longsword', amount, parts: [], hp, tempHp: 0 },
+      { is: 'hurt', who: target, by: who, name: 'Longsword', amount, parts: [], hp, tempHp: 0, thrown: [THROWN] },
       ...(hp <= 0 ? [{ is: 'dead' as const, who: target }] : []),
     ];
   }
 
-  it('writes the harm of a blow only as it lands, after aim was taken and its effect set off', async () => {
+  it('writes the harm of a blow only as it lands, after its die has fallen and its effect was set off', async () => {
     const { floor, board } = await laid('plain', 'aG....');
-    const { aim, rest } = TEMPOS.plain!;
+    const { rest } = TEMPOS.plain!;
+    const { test, read, sum } = ROLL_TEMPOS.plain!;
     const whole = hpOf(floor, 'G');
     let isDone = false;
     void stage.show(board, blowOf(floor, board, 3)).then(() => (isDone = true));
 
-    await vi.advanceTimersByTimeAsync(aim - 10);
+    await vi.advanceTimersByTimeAsync(test + read - 10);
     expect(casts).toEqual([]);
     await vi.advanceTimersByTimeAsync(20);
     expect(casts).toEqual([{ preset: 'EffectPreset_slash_1', at: ['G'], by: 'a' }]);
     expect(hpOf(floor, 'G')).toBe(whole);
 
     const lands = effectBlowsOf(store.get<EffectPreset>('EffectPreset_slash_1')!)[0].atMs;
-    await vi.advanceTimersByTimeAsync(lands);
+    await vi.advanceTimersByTimeAsync(Math.max(lands, sum));
     expect(hpOf(floor, 'G')).toBe(3);
     expect(isDone).toBe(false);
     expect(said).toHaveLength(1);
@@ -134,11 +144,98 @@ describe('AdventureStageService', () => {
     expect(words).toEqual([`外れ over ${ids[1]}`]);
   });
 
+  it('has the dice of a blow fall first, and those of what it did as it lands, going on from them', async () => {
+    const { floor, board } = await laid('plain', 'aG....');
+    const [hero, foe] = [floor.piece('a').identifier, floor.piece('G').identifier];
+    void stage.show(board, blowOf(floor, board, 3));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rolls).toHaveLength(1);
+    expect(rolls[0]).toMatchObject({ goesOn: false, ms: ROLL_TEMPOS.plain!.test });
+    expect(rolls[0].rolls).toEqual([
+      expect.objectContaining({ who: hero, at: foe, isFoe: false, total: 20, against: 15, isArmour: true, end: 'hit' }),
+    ]);
+    const { test, read, sum } = ROLL_TEMPOS.plain!;
+    await vi.advanceTimersByTimeAsync(test + read);
+    expect(rolls).toHaveLength(2);
+    expect(rolls[1]).toMatchObject({ goesOn: true, ms: sum, rolls: [{ dice: [{ sides: 8, face: 6 }], total: 9 }] });
+  });
+
+  it('has what a blow carries rolled against in its turn, once there has been time to see what the blow did', async () => {
+    const { floor, board } = await laid('plain', 'aG....');
+    const target = idOf(floor, 'G');
+    const roll = { faces: [4], mode: 'plain' as const, bonus: 1, total: 5 };
+    const beats: Beat[] = [
+      ...blowOf(floor, board, 3),
+      { is: 'save', who: target, name: 'Longsword', ability: 'con', dc: 12, roll, made: false },
+      { is: 'condition', who: target, name: 'Longsword', condition: 'poisoned', on: true },
+    ];
+    void stage.show(board, beats);
+    const { test, read, sum } = ROLL_TEMPOS.plain!;
+    await vi.advanceTimersByTimeAsync(test + read + sum + 200);
+    expect([hpOf(floor, 'G'), rolls.length]).toEqual([3, 2]);
+    await vi.advanceTimersByTimeAsync(TEMPOS.plain!.rest);
+    expect(rolls).toHaveLength(3);
+    expect(words).toEqual([]);
+    await vi.advanceTimersByTimeAsync(test + read);
+    expect(words).toEqual([`毒に侵されている over ${floor.piece('G').identifier}`]);
+  });
+
+  it('has the dice of what is done with no fight on fall one lot after another, and the word of it wait', async () => {
+    const { floor, board } = await laid('plain', 'a.....');
+    const who = idOf(floor, 'a');
+    const roll = { faces: [18], mode: 'plain' as const, bonus: 4, total: 22 };
+    const thrown = [{ sides: 4, faces: [2, 3], plus: 2 }];
+    const { test } = ROLL_TEMPOS.plain!;
+    stage.showAtOnce(board, [
+      { is: 'disarm', who, name: 'snare-darts', dc: 12, roll, made: true },
+      { is: 'use', who, name: 'potion-of-healing', as: 'bonus', targets: [who] },
+      { is: 'heal', who, by: who, name: 'potion-of-healing', amount: 7, hp: 12, thrown },
+    ]);
+    expect(rolls.map(({ rolls: [{ total }] }) => total)).toEqual([22]);
+    await vi.advanceTimersByTimeAsync(test - 10);
+    expect(words).toEqual([]);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(words).toEqual([`罠を外した over ${floor.piece('a').identifier}`]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(rolls.map(({ rolls: [{ total }] }) => total)).toEqual([22, 7]);
+  });
+
+  it('gives up the dice still to come of one thing for those of the next', async () => {
+    const { floor, board } = await laid('plain', 'a.....');
+    const who = idOf(floor, 'a');
+    const heal = (total: number): Beat[] => [
+      { is: 'use', who, name: 'potion-of-healing', as: 'bonus', targets: [who] },
+      {
+        is: 'heal',
+        who,
+        by: who,
+        name: 'potion-of-healing',
+        amount: total,
+        hp: 12,
+        thrown: [{ sides: 4, faces: [total], plus: 0 }],
+      },
+    ];
+    stage.showAtOnce(board, [...heal(1), ...heal(2)]);
+    stage.showAtOnce(board, heal(3));
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(rolls.map(({ rolls: [{ total }] }) => total)).toEqual([1, 3]);
+  });
+
+  it('leaves no clock running behind it', async () => {
+    const { floor, board } = await laid('plain', 'a.....');
+    const who = idOf(floor, 'a');
+    const roll = { faces: [18], mode: 'plain' as const, bonus: 4, total: 22 };
+    stage.showAtOnce(board, [{ is: 'disarm', who, name: 'snare-darts', dc: 12, roll, made: true }]);
+    expect(vi.getTimerCount()).toBeGreaterThan(1);
+    TestBed.resetTestingModule();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('shows neither an aim nor a word where nothing is to take time', async () => {
     const { floor, board } = await laid('instant', 'aG....');
     await stage.show(board, [{ ...blowOf(floor, board, 5)[0], hit: false } as Beat]);
     await vi.advanceTimersByTimeAsync(100);
-    expect([aims, words]).toEqual([[], []]);
+    expect([aims, words, rolls]).toEqual([[], [], []]);
   });
 
   it('gives away neither who strikes out of the dark nor anything of one hit there', async () => {

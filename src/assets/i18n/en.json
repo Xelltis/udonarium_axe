@@ -9610,6 +9610,34 @@
         "lightOn": "Light the powder keg and catch {{names}} in the blast",
         "friends": "{{names}} would be caught too",
         "friendsToo": "The blast would catch {{names}} too. To light it all the same, press “Light a Powder Keg”"
+      },
+      "roll": {
+        "attack": "Attack",
+        "save": "{{ability}} save",
+        "saveFrom": "{{what}}: {{ability}} save",
+        "death": "Death save",
+        "disarm": "Disarming {{what}}",
+        "hide": "Hiding",
+        "initiative": "Initiative",
+        "harm": "Damage",
+        "harmOf": "{{what}}: damage",
+        "heal": "Healing",
+        "shield": "Temporary HP",
+        "of": {
+          "harm": "{{kinds}} damage",
+          "heal": "healed",
+          "shield": "temporary HP"
+        },
+        "againstArmour": "vs AC {{against}}",
+        "against": "vs DC {{against}}",
+        "end": {
+          "hit": "Hit",
+          "miss": "Miss",
+          "crit": "Critical hit!",
+          "fumble": "Critical miss",
+          "made": "Success",
+          "failed": "Failure"
+        }
       }
     },
     "turnBar": {

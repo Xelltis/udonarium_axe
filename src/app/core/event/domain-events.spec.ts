@@ -24,6 +24,7 @@ import {
   partyOrder$,
   pieceWord$,
   revealSealedDice$,
+  rollsShown$,
   selectFile$,
   selectGameTable$,
   sendMessage$,
@@ -208,6 +209,57 @@ describe('domain-events emit→subscribe wiring', () => {
       { by: 'piece-1', at: ['piece-2'], ms: 900 },
       { by: 'piece-1', at: Array(40).fill('piece-2'), ms: 10_000 },
     ]);
+  });
+
+  it('shows the dice somebody rolled, and nothing it cannot read of them', () => {
+    const shown: unknown[] = [];
+    const unsub = rollsShown$.subscribe((event) => shown.push(event));
+    const roll = { who: 'a', at: 'b', isFoe: false, dice: [{ sides: 20, face: 14 }], plus: 5, total: 19, of: '' };
+    const event = { what: 'Longsword', rolls: [roll], goesOn: false, ms: 800 };
+    const readIn = (data: unknown): void => localDispatch('ROLLS_SHOWN', data, 'peer-gm');
+
+    readIn({ ...event, rolls: [{ ...roll, against: 13, isArmour: true, end: 'hit' }] });
+    readIn({ ...event, goesOn: true, ms: 1e9, rolls: [roll, { ...roll, total: 'many' }, null] });
+    readIn({
+      ...event,
+      rolls: [
+        {
+          ...roll,
+          dice: [
+            { sides: 20, face: 21 },
+            { sides: 7, face: 1 },
+            { sides: 6, face: 2.5 },
+            { sides: 4, face: 3, as: 'less' },
+            { sides: 4, face: 1, as: 'more' },
+          ],
+          end: 'won',
+        },
+      ],
+    });
+    readIn({ ...event, rolls: Array(99).fill({ ...roll, dice: Array(99).fill({ sides: 6, face: 1 }) }) });
+    for (const bad of [{ rolls: [] }, { rolls: [{ ...roll, who: 7 }] }, { what: 'a'.repeat(9999) }, { ms: -1 }]) {
+      readIn({ ...event, ...bad });
+    }
+    readIn(null);
+    unsub();
+
+    expect(shown).toHaveLength(4);
+    expect(shown[0]).toEqual({ ...event, rolls: [{ ...roll, against: 13, isArmour: true, end: 'hit' }] });
+    expect(shown[1]).toEqual({ ...event, goesOn: true, ms: 5000 });
+    expect(shown[2]).toEqual({
+      ...event,
+      rolls: [
+        {
+          ...roll,
+          dice: [
+            { sides: 4, face: 3, as: 'less' },
+            { sides: 4, face: 1 },
+          ],
+        },
+      ],
+    });
+    const most = (shown[3] as { rolls: { dice: unknown[] }[] }).rolls;
+    expect([most.length, most[0].dice.length]).toEqual([40, 60]);
   });
 
   it('tells of what a hand asks for in its turn and of whose seat it was, and of nothing it cannot read', () => {

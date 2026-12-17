@@ -5,16 +5,19 @@ import { AdventureFightService } from '@axe/application/adventure/adventure-figh
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureLootService } from '@axe/application/adventure/adventure-loot.service';
 import { AdventurePouchService } from '@axe/application/adventure/adventure-pouch.service';
+import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
+import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
-import { callPieceWord, type PartyDoing, type PartyOrderEvent } from '@axe/core/event/domain-events';
+import type { PartyDoing, PartyOrderEvent } from '@axe/core/event/domain-events';
 import { GameObject } from '@axe/core/sync/game-object';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { restSeen } from '@axe/domain/adventure/rolls-seen';
 import { keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight } from '@axe/domain/adventure/run-records';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
@@ -39,7 +42,9 @@ export class AdventurePartyService {
   private readonly lookout = inject(AdventureLookoutService);
   private readonly loot = inject(AdventureLootService);
   private readonly pouch = inject(AdventurePouchService);
+  private readonly rolls = inject(AdventureRollsService);
   private readonly snares = inject(AdventureSnareService);
+  private readonly stage = inject(AdventureStageService);
   private readonly presets = inject(EffectLibraryService);
   private readonly casts = inject(EffectCastService);
   private readonly chat = inject(ChatMessageService);
@@ -100,13 +105,17 @@ export class AdventurePartyService {
    * Has one of the party go quietly from here on, or openly again. What they roll for it stands until there
    * is a fight or a rest, so that nothing is gained by stopping and beginning anew.
    */
-  private goQuietly(board: AdventureBoard, { piece, fighter }: RunCast, quietly: boolean): void {
+  private goQuietly(board: AdventureBoard, { mark, piece, fighter }: RunCast, quietly: boolean): void {
     if (!isUp(fighter) || (fighter.hidden !== undefined) === quietly) return;
-    fighter.crept ??= rollToHide(fighter, this.fights.draw);
-    fighter.hidden = quietly ? fighter.crept : undefined;
+    const roll = fighter.crept === undefined ? rollToHide(fighter, this.fights.draw) : null;
+    const total = fighter.crept ?? roll!.total;
+    fighter.crept = total;
+    fighter.hidden = quietly ? total : undefined;
     this.write(board, [{ piece, fighter }]);
-    if (quietly) callPieceWord({ identifier: piece.identifier, word: over('hidden'), tone: 'plain' });
-    const told = { name: saidNameOf(piece), total: fighter.crept };
+    if (quietly) {
+      this.stage.showAtOnce(board, [{ is: 'hide', who: mark, total, ...(roll ? { roll } : {}) }], { isTold: false });
+    }
+    const told = { name: saidNameOf(piece), total };
     this.chat.sendSystemNotice('adventure', say(quietly ? 'sneaks' : 'walksOpenly', told));
   }
 
@@ -114,11 +123,16 @@ export class AdventurePartyService {
   private rest(board: AdventureBoard, kind: 'shortRest' | 'longRest'): void {
     const party = board.cast.filter(({ band }) => !band);
     const before = new Map(party.map(({ mark, fighter }) => [mark, { hp: fighter.hp, dice: hitDiceLeft(fighter) }]));
-    for (const { fighter } of party) {
-      if (kind === 'longRest') restLong(fighter);
-      else restShort(fighter, this.fights.draw);
-    }
+    const rolled = party.flatMap(({ mark, fighter }) => {
+      if (kind === 'longRest') {
+        restLong(fighter);
+        return [];
+      }
+      const thrown = restShort(fighter, this.fights.draw);
+      return thrown ? [restSeen(mark, thrown)] : [];
+    });
     this.write(board, party);
+    this.rolls.sum(board, rolled, false);
 
     const better = party.filter(({ mark, fighter }) => fighter.hp > before.get(mark)!.hp);
     const preset = this.presets.get(RESTED_IN);
@@ -155,10 +169,6 @@ export class AdventurePartyService {
       })
     );
   }
-}
-
-function over(key: string): string {
-  return encodeI18nMessage(`feature.dungeonRun.over.${key}`);
 }
 
 function say(key: string, params: Record<string, unknown> = {}): string {

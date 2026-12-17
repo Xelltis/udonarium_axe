@@ -1,7 +1,7 @@
-import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat, Fighter, RollShown } from '@axe/domain/rules5e/battle';
 import { fighterOf, foesOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import { feetBetween, hasLine, standsBetween } from '@axe/domain/rules5e/battle-ground';
-import { rollAgain } from '@axe/domain/rules5e/battle-rolls';
+import { castingAbilityOf, rollAgain } from '@axe/domain/rules5e/battle-rolls';
 import {
   Aim,
   attackOfSpell,
@@ -19,7 +19,6 @@ import { canAct, dropEffects, feetLeft, hasBoon, hasCondition, speedOf, traitOf 
 import { grant, heal } from '@axe/domain/rules5e/harm';
 import { magicItemOf, potionOf, pouchUsesOf, SOFT_FOOTED, takeOutOfPouch } from '@axe/domain/rules5e/magic-items';
 import type {
-  Ability,
   ActionStep,
   AttackAction,
   CreatureAction,
@@ -165,11 +164,6 @@ function readsScroll(fighter: Fighter, { action, cast }: Use, draw: Draw): { bea
   return { beats: [{ is: 'save', who: fighter.id, name: action.name, ability, dc, roll, made }], comesOff: made };
 }
 
-function castingAbilityOf({ creature: { actions } }: Fighter): Ability {
-  for (const action of actions ?? []) if (action.kind === 'spells' && action.ability) return action.ability;
-  return 'int';
-}
-
 /**
  * Has somebody drink a potion out of the pouch with no fight on, or have it poured into them where they lie:
  * it takes nothing of a turn. Nothing comes of what is no potion, nor of one that could heal nobody.
@@ -272,10 +266,11 @@ export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, dr
       return doSave(battle, fighter, action, aim, as, draw);
     case 'heal': {
       const whom = action.on === 'self' || !target ? fighter : target;
-      const shares = healingOf(battle, fighter, action, whom, rollDice(action.dice ?? '1', draw).total);
+      const thrown = rollDice(action.dice ?? '1', draw);
+      const shares = healingOf(battle, fighter, action, whom, thrown.total);
       return [
         { is: 'use', who: fighter.id, name: action.name, as, targets: shares.map(({ target: { id } }) => id) },
-        ...shares.flatMap(({ target: one, amount }) => heal(battle, one, amount, action.name, fighter.id)),
+        ...shares.flatMap(({ target: one, amount }) => heal(battle, one, amount, action.name, fighter.id, thrown)),
       ];
     }
     case 'surge':
@@ -387,23 +382,24 @@ export function doPlain(
   }
 }
 
-/** What somebody's going unseen comes to, rolled for the worse in armour that clanks and for the better on soft feet. */
-export function rollToHide(fighter: Fighter, draw: Draw): number {
+/** What somebody's going unseen is rolled as, for the worse in armour that clanks and for the better on soft feet. */
+export function rollToHide(fighter: Fighter, draw: Draw): RollShown {
   const { skills, scores, tags } = fighter.creature;
   const has = (tag: string): number => (tags?.includes(tag) ? 1 : 0);
   const mode = modeOf(has(SOFT_FOOTED), has(CLANKING));
-  const { face } = rollAgain(fighter, mode, rollD20(mode, draw), draw);
-  return face + (skills?.['stealth'] ?? modifierOf(scores[1]));
+  const { faces, face, again } = rollAgain(fighter, mode, rollD20(mode, draw), draw);
+  const bonus = skills?.['stealth'] ?? modifierOf(scores[1]);
+  return { faces, mode, bonus, total: face + bonus, ...(again ? { again } : {}) };
 }
 
 /** Hides a fighter nobody of the other side has a clear line to; it comes to nothing for one who is seen. */
 function hide(battle: Battle, fighter: Fighter, draw: Draw): Beat {
-  const total = rollToHide(fighter, draw);
+  const roll = rollToHide(fighter, draw);
   const seen = foesOf(battle, fighter).some(
     (foe) => canAct(foe) && hasLine(battle.ground, foe, fighter) && !isBehindSomebody(battle, fighter, foe)
   );
-  if (!seen) fighter.hidden = total;
-  return { is: 'hide', who: fighter.id, total: seen ? 0 : total };
+  if (!seen) fighter.hidden = roll.total;
+  return { is: 'hide', who: fighter.id, total: seen ? 0 : roll.total, ...(seen ? {} : { roll }) };
 }
 
 /** Whether one who is quiet by nature is out of an enemy's sight behind somebody larger. */

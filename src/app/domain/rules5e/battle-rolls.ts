@@ -17,6 +17,7 @@ import type { Ability, AttackAction, ConditionName, DamageKind } from '@axe/doma
 import {
   chanceOfFace,
   diceOf,
+  type DiceThrown,
   Draw,
   hitChance,
   modeOf,
@@ -101,15 +102,18 @@ export function rollAgain(fighter: Fighter, mode: RollMode, rolled: TestRoll, dr
   };
 }
 
-/** What boons that add or take away a die come to for one roll. */
-function boonDice(fighter: Fighter, draw: Draw): number {
+/** What boons that add or take away a die come to for one roll, and the dice of them. */
+function boonDice(fighter: Fighter, draw: Draw): { sum: number; told: Pick<RollShown, 'boons'> } {
   let sum = 0;
+  const boons: DiceThrown[] = [];
   for (const boon of boonsOf(fighter)) {
     if (!boon.rolls) continue;
-    const down = boon.rolls.startsWith('-');
-    sum += (down ? -1 : 1) * rollDice(boon.rolls.replace(/^[+-]/, ''), draw).total;
+    const less = boon.rolls.startsWith('-');
+    const { total, sides, faces, plus } = rollDice(boon.rolls.replace(/^[+-]/, ''), draw);
+    sum += less ? -total : total;
+    boons.push({ sides, faces, plus, ...(less ? { less } : {}) });
   }
-  return sum;
+  return { sum, told: boons.length > 0 ? { boons } : {} };
 }
 
 /** What boons that add or take away a die come to on the average. */
@@ -145,7 +149,8 @@ export function rollSave(
 ): { made: boolean; by: number; beat: Beat } {
   const { mode, bonus, lost } = saveOddsOf(battle, fighter, ability, against);
   const rolled = rollD20(mode, draw);
-  const added = bonus + boonDice(fighter, draw);
+  const boons = boonDice(fighter, draw);
+  const added = bonus + boons.sum;
   const least = against.grave && !lost ? dc - added : 0;
   const { faces, face, again } = rollAgain(fighter, mode, rolled, draw, least);
   const total = face + added;
@@ -163,7 +168,7 @@ export function rollSave(
     name: against.name,
     ability,
     dc,
-    roll: { faces, mode, bonus: added, total, ...(again ? { again } : {}) },
+    roll: { faces, mode, bonus: added, total, ...(again ? { again } : {}), ...boons.told },
     made,
     ...(chosen ? { chosen } : {}),
   };
@@ -260,18 +265,25 @@ export function rollAttack(
   draw: Draw
 ): { hit: boolean; crit: boolean; roll: RollShown } {
   const rolled = rollD20(mode, draw);
-  const added = bonus + attackBonusOf(attacker) + boonDice(attacker, draw);
+  const boons = boonDice(attacker, draw);
+  const added = bonus + attackBonusOf(attacker) + boons.sum;
   const least = Math.min(critFrom, Math.max(2, ac - added));
   const { faces, face, again } = rollAgain(attacker, mode, rolled, draw, least);
   const crit = face >= critFrom;
   return {
     hit: face !== 1 && (crit || face + added >= ac),
     crit,
-    roll: { faces, mode, bonus: added, total: face + added, ...(again ? { again } : {}) },
+    roll: { faces, mode, bonus: added, total: face + added, ...(again ? { again } : {}), ...boons.told },
   };
 }
 
 /** The chance an attack hits. */
 export function chanceToHit(attacker: Fighter, bonus: number, ac: number, mode: RollMode): number {
   return hitChance(bonus + attackBonusOf(attacker) + boonAverage(attacker), ac, mode);
+}
+
+/** The ability somebody casts by, intelligence for one who casts nothing. */
+export function castingAbilityOf({ creature: { actions } }: Fighter): Ability {
+  for (const action of actions ?? []) if (action.kind === 'spells' && action.ability) return action.ability;
+  return 'int';
 }

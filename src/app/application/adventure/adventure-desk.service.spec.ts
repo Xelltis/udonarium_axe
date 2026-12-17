@@ -5,6 +5,7 @@ import { AdventureDeskService, LOOK_MS, ROUND_EVERY_MS } from '@axe/application/
 import { AdventureFightService, HARM_SEEN_MS } from '@axe/application/adventure/adventure-fight.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
+import { ROLL_TEMPOS } from '@axe/application/adventure/adventure-rolls.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
@@ -19,6 +20,8 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { callHandOrder, callPartyOrder } from '@axe/core/event/domain-events';
+import type { RollsShownEvent } from '@axe/core/event/rolls-shown';
+import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
@@ -37,6 +40,9 @@ import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { A_WISH, ADVENTURE_PROVIDERS, foesIn, heroesIn } from '@axe/testing/adventure-room';
+
+/** How long the dice rolled for who goes first are watched before the first turn, with a little over. */
+const DICE_MS = ROLL_TEMPOS.plain!.test + ROLL_TEMPOS.plain!.readMany + 200;
 
 describe('AdventureDeskService', () => {
   let begins: AdventureBeginService;
@@ -164,14 +170,24 @@ describe('AdventureDeskService', () => {
     expect(said).toHaveLength(1);
   });
 
-  it('gives the first turn once the room has been told, to whoever rolled highest', async () => {
+  it('gives the first turn once the room has been told and the dice have been seen, to whoever rolled highest', async () => {
     const run = await went();
+    const rolls: RollsShownEvent[] = [];
+    vi.spyOn(Network.instance, 'send').mockImplementation((sent) => {
+      const { eventName, data } = sent as { eventName: string; data: unknown };
+      if (eventName === 'ROLLS_SHOWN') rolls.push(data as RollsShownEvent);
+    });
     const turns = TestBed.inject(TurnOrderService);
     bring(heroesIn(run)[0], run, foesIn(run)[0][0]);
     await settled();
     expect(turns.round).toBe(0);
 
-    await settled(FIGHT_TOLD_MS + 200);
+    await settled(FIGHT_TOLD_MS);
+    expect([turns.round, rolls.length]).toEqual([0, 1]);
+    const inIt = readRunFight(run.fight)!.order.length;
+    expect(rolls[0].rolls.length).toBeGreaterThanOrEqual(heroesIn(run).length);
+    expect(rolls[0].rolls.length).toBeLessThanOrEqual(inIt);
+    await settled(DICE_MS);
 
     expect(turns.round).toBe(1);
     expect(turns.currentIdentifier).toBe(turns.orderedCharacters()[0].identifier);
@@ -188,7 +204,7 @@ describe('AdventureDeskService', () => {
     expect(readRunFight(run.fight)).not.toBeNull();
     expect(play).not.toHaveBeenCalled();
 
-    await settled(FIGHT_TOLD_MS + 200);
+    await settled(FIGHT_TOLD_MS + DICE_MS);
     expect(play).toHaveBeenCalledWith(run);
     await settled();
     play.mockClear();

@@ -31,7 +31,7 @@ describe('the dice of the rules', () => {
   });
 
   it('throws the dice twice over for a critical hit, and adds what is added once', () => {
-    expect(rollDice('1d8+3', rolls([5, 8], [7, 8]), 2)).toEqual({ faces: [5, 7], total: 15 });
+    expect(rollDice('1d8+3', rolls([5, 8], [7, 8]), 2)).toEqual({ sides: 8, faces: [5, 7], plus: 3, total: 15 });
     expect(averageOf('1d8+3', 2)).toBe(12);
   });
 

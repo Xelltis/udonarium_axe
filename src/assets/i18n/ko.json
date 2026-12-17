@@ -10035,6 +10035,34 @@
         "lightOn": "화약통에 불을 붙여 {{names}}을(를) 폭발에 휘말리게 하기",
         "friends": "{{names}}도 휘말립니다",
         "friendsToo": "{{names}}도 폭발에 휘말립니다. 그래도 붙이려면 「화약통에 불붙이기」를 누르세요"
+      },
+      "roll": {
+        "attack": "공격",
+        "save": "{{ability}} 내성",
+        "saveFrom": "{{what}}: {{ability}} 내성",
+        "death": "사망 내성",
+        "disarm": "「{{what}}」 해제",
+        "hide": "숨기",
+        "initiative": "우선권",
+        "harm": "피해",
+        "harmOf": "{{what}}의 피해",
+        "heal": "회복",
+        "shield": "임시 HP",
+        "of": {
+          "harm": "{{kinds}} 피해",
+          "heal": "회복",
+          "shield": "임시 HP"
+        },
+        "againstArmour": "대 AC {{against}}",
+        "against": "대 난이도 {{against}}",
+        "end": {
+          "hit": "명중",
+          "miss": "빗나감",
+          "crit": "치명타!",
+          "fumble": "대실패",
+          "made": "성공",
+          "failed": "실패"
+        }
       }
     },
     "turnBar": {

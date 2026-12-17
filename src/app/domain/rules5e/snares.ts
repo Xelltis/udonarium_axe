@@ -14,6 +14,7 @@ import { askSaves, bring, type DamagePart, hurt, kindsOf } from '@axe/domain/rul
 import type { HouseName } from '@axe/domain/rules5e/house-names';
 import {
   type Creature,
+  type DamageKind,
   type HitEffect,
   modifierOf,
   type RulesEdition,
@@ -403,10 +404,16 @@ export function disarm(battle: Battle, snare: Snare, who: Fighter, draw: Draw): 
   return made ? [tried] : [tried, ...spring(battle, snare, who, draw)];
 }
 
+/** Harm of one kind rolled for, with twice the dice of it for a telling blow. */
+function rolledPart(type: DamageKind, dice: string, draw: Draw, crit = false): DamagePart {
+  const thrown = rollDice(dice, draw, crit ? 2 : 1);
+  return { type, amount: thrown.total, thrown };
+}
+
 /** Somebody going down a hole in the floor, who lies at the bottom of it in a fight. */
 function fallIn(battle: Battle, kind: SnareKind, who: Fighter, tier: number, draw: Draw): Beat[] {
-  const parts: DamagePart[] = [{ type: 'bludgeoning', amount: rollDice(FALLS[tier], draw).total }];
-  if (kind === 'spikes') parts.push({ type: 'piercing', amount: rollDice(SPIKES[battle.edition][tier], draw).total });
+  const parts = [rolledPart('bludgeoning', FALLS[tier], draw)];
+  if (kind === 'spikes') parts.push(rolledPart('piercing', SPIKES[battle.edition][tier], draw));
   const name = calledSnare(kind);
   const beats = hurt(battle, who, parts, { name }, draw);
   if (isUp(who) && battle.turn !== '' && !hasCondition(who, 'prone'))
@@ -438,8 +445,8 @@ function shootDarts(battle: Battle, source: Fighter, draw: Draw): Beat[] {
       types: ['piercing', 'poison'],
     });
     if (!hit) continue;
-    const amount = rollDice('1d4', draw, crit ? 2 : 1).total;
-    beats.push(...hurt(battle, target, [{ type: 'piercing', amount }], { name: source.creature.id, crit }, draw));
+    const parts = [rolledPart('piercing', '1d4', draw, crit)];
+    beats.push(...hurt(battle, target, parts, { name: source.creature.id, crit }, draw));
     if (!isUp(target)) continue;
     const poison: SaveAsked = { save: 'con', dc: 15, half: true, fail: { damage: [{ dice: '2d10', type: 'poison' }] } };
     beats.push(...askSaves(battle, source, [target], poison, { name: source.creature.id }, draw));
@@ -467,10 +474,7 @@ function prick(
       fail: { damage: [{ dice, type: 'poison' }], conditions: [sick] },
     });
   }
-  const parts: DamagePart[] = [
-    { type: 'piercing', amount: 1 },
-    { type: 'poison', amount: rollDice('2d10', draw).total },
-  ];
+  const parts: DamagePart[] = [{ type: 'piercing', amount: 1 }, rolledPart('poison', '2d10', draw)];
   const beats = hurt(battle, who, parts, { name: source.creature.id }, draw);
   return isUp(who) ? [...beats, ...ask([who], { save: 'con', dc: 15, fail: { conditions: [sick] } })] : beats;
 }

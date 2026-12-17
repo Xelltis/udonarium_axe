@@ -214,14 +214,23 @@ export class AdventureDeskService {
     void this.patrol.round(run);
   }
 
-  /** Begins the rounds of a fight once the room has been told of it, unless they have begun. */
+  /** Begins the rounds of a fight once the room has been told of it and seen who goes first, unless they have begun. */
   private openRounds(): void {
     if (this.openingTimer !== null) return;
     this.openingTimer = setTimeout(() => {
-      this.openingTimer = null;
-      const run = DungeonRun.current();
-      if (run && readRunFight(run.fight) && this.seat.runs() && this.turns.phase === 'idle') this.fights.startRounds();
+      const run = this.runToOpen();
+      const watched = run ? this.fights.showOrder(run) : 0;
+      this.openingTimer = setTimeout(() => {
+        this.openingTimer = null;
+        if (this.runToOpen()) this.fights.startRounds();
+      }, watched);
     }, FIGHT_TOLD_MS);
+  }
+
+  /** The adventure with a fight on whose rounds this seat has yet to begin, or null where there is none. */
+  private runToOpen(): DungeonRun | null {
+    const run = DungeonRun.current();
+    return run && readRunFight(run.fight) && this.seat.runs() && this.turns.phase === 'idle' ? run : null;
   }
 
   /** Has every player who has come since see what the party sees. */
