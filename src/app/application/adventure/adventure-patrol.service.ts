@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { GameObject } from '@axe/core/sync/game-object';
+import { cellsTooNear } from '@axe/domain/adventure/bands-apart';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { planRound } from '@axe/domain/adventure/patrol';
 import type { RunCast } from '@axe/domain/adventure/run-board';
@@ -56,7 +57,12 @@ export class AdventurePatrolService {
     this.posts.set(key, post);
     const walkers = members.map((one) => one.fighter);
     for (const one of walkers) for (const cell of footprintOf(grid, one)) taken.delete(cell);
-    const ways = planRound(battle.ground, walkers, taken, post, this.draw);
+    const others = board.cast.filter((one) => one.band && one.band.id !== band?.id && !one.fighter.dead);
+    const near = cellsTooNear(
+      battle.ground,
+      others.map((one) => one.fighter.at)
+    );
+    const ways = planRound(battle.ground, walkers, new Set([...taken, ...near]), post, this.draw);
     ways.forEach((way, index) => {
       const at = way.at(-1) ?? walkers[index].at;
       for (const cell of footprintOf(grid, { at, span: walkers[index].span })) taken.add(cell);

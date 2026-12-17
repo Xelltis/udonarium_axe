@@ -34,8 +34,8 @@ export interface RunOptions {
 
 export const DEFAULT_RUN_OPTIONS: RunOptions = {
   masterExplores: true,
-  rooms: 8,
-  traps: 2,
+  rooms: 16,
+  traps: 4,
   treasure: 'plain',
   pace: 'plain',
   marchesTogether: true,
@@ -46,7 +46,7 @@ export const DEFAULT_RUN_OPTIONS: RunOptions = {
 };
 
 /** The fewest and the most rooms a floor may be asked for, and the most traps. */
-export const RUN_ROOMS = { least: 5, most: 14 } as const;
+export const RUN_ROOMS = { least: 5, most: 20 } as const;
 export const MOST_RUN_TRAPS = 8;
 
 /** How an adventure comes to an end by itself: its last foe beaten, or the whole party down. */

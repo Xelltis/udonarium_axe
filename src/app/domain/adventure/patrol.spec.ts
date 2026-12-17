@@ -42,6 +42,17 @@ describe('planRound', () => {
     }
   });
 
+  it('keeps the rest of a band within the beat as well, however far out the first has stopped', () => {
+    const ground = openGround(40, 1);
+    const members = [
+      { at: 14, span: 1 },
+      { at: 13, span: 1 },
+      { at: 12, span: 1 },
+    ];
+    const ends = planRound(ground, members, none, 10, () => 0.999).map((way) => way.at(-1));
+    expect(ends).toEqual([18, 17, 16]);
+  });
+
   it('opens no shut door, and stays where there is nowhere to go', () => {
     const ground = openGround(COLS, 16);
     for (let row = 0; row < 16; row++) for (const col of [3, 5]) ground.cells[at(col, row)] |= GROUND.solid;

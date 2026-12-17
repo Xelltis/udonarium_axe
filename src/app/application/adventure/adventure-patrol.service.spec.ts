@@ -3,6 +3,7 @@ import { AdventureBoardService } from '@axe/application/adventure/adventure-boar
 import { AdventurePatrolService, ROUND_STEP_MS } from '@axe/application/adventure/adventure-patrol.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { changeRunOptions, readRunBands } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -116,5 +117,19 @@ describe('AdventurePatrolService', () => {
     floor.run.options = changeRunOptions('', { pace: 'instant' });
     for (let go = 0; go < 6; go++) await patrol.round(floor.run);
     expect(acrossOf(floor, 'G')).toBeLessThanOrEqual(10);
+  });
+
+  it('stops short of where it would be heard or seen by another band, as long as that one lives', async () => {
+    const floor = await laid(`a#G${'.'.repeat(13)}H`);
+    floor.run.options = changeRunOptions('', { pace: 'instant' });
+    floor.run.bands = JSON.stringify(
+      readRunBands(floor.run.bands).map((band) => ({ ...band, mood: band.id === 'H' ? 'guard' : band.mood }))
+    );
+    await patrol.round(floor.run);
+    expect([acrossOf(floor, 'G'), acrossOf(floor, 'H')]).toEqual([4, 16]);
+
+    rulesFieldOf(floor.piece('H'), 'hp')!.currentValue = '0';
+    await patrol.round(floor.run);
+    expect(acrossOf(floor, 'G')).toBeGreaterThan(4);
   });
 });

@@ -1,4 +1,5 @@
 import type { AdventureZone } from '@axe/domain/adventure/adventure-zone';
+import { cellsTooNear } from '@axe/domain/adventure/bands-apart';
 import { roundSees } from '@axe/domain/adventure/patrol';
 import {
   type BattleGround,
@@ -59,8 +60,8 @@ export interface BandsWanted {
   readonly draw: Draw;
 }
 
-/** The share of the rooms somebody is met in. */
-const MET_SHARE = 0.6;
+/** The share of the rooms somebody is met in, where they can all be kept apart. */
+const MET_SHARE = 0.4;
 /** The most of a band there is room for, however big the room. */
 const MOST_FOES = 8;
 /** The cells of a room one of a band wants about it. */
@@ -97,10 +98,12 @@ interface RoomForFoes {
 /**
  * Sets out the foes of a floor, a band to a room, each worth as much as a fight is meant to be.
  *
- * Six rooms in ten have somebody in them. The deepest has the one that keeps the floor, the treasure
- * is always guarded, and one of the rest is harder than the others. Nobody stands where the party
- * sees them from where it comes in, unless asleep in a room that is seen all over, nor on a stair, nor
- * in a room they are too big to have come into; and nobody walks a round that would take them there. The same draws set out the same foes.
+ * Four rooms in ten have somebody in them, or fewer where there is no keeping so many apart: a band is neither
+ * near another nor in sight of it. The deepest has the one that keeps the floor, the treasure is guarded before
+ * any of the rest, and one of those is harder than the others. Nobody stands where the party sees them from where
+ * it comes in, unless asleep in a room that is seen all over, nor on a stair, nor in a room they are too big to
+ * have come into; and nobody walks a round that would take them into sight of it. The same draws set out the
+ * same foes.
  */
 export function planBands(wanted: BandsWanted): PlannedBand[] {
   const { layout, levels, draw } = wanted;
@@ -109,14 +112,18 @@ export function planBands(wanted: BandsWanted): PlannedBand[] {
     .filter((room) => room.role !== DungeonRoomRole.Entrance)
     .map((room) => roomForFoes(wanted, room))
     .filter(({ cells }) => cells.length >= FEWEST_CELLS);
-  const met = roomsMet(rooms, Math.max(1, Math.round(layout.rooms.length * MET_SHARE)), draw);
   const grades = GRADES[wanted.grade];
-  const plain = met.filter(({ room }) => room.role !== DungeonRoomRole.Boss);
-  const hard = plain[Math.floor(draw() * plain.length)];
-  return met.flatMap((where) => {
-    const boss = where.room.role === DungeonRoomRole.Boss;
-    const grade = boss ? grades.boss : where === hard ? grades.hard : grades.usual;
-    const stands = standsBySpan(wanted.ground, where.cells);
+  const most = Math.max(1, Math.round(layout.rooms.length * MET_SHARE));
+  const hard = 1 + Math.floor(draw() * (most - 1));
+  const bands: PlannedBand[] = [];
+  const crowded = new Set<number>();
+  for (const { room, cells, seen } of inTurn(rooms, draw)) {
+    if (bands.length >= most) break;
+    const where = { room, seen, cells: cells.filter((cell) => !crowded.has(cell)) };
+    if (where.cells.length < FEWEST_CELLS) continue;
+    const boss = room.role === DungeonRoomRole.Boss;
+    const grade = boss ? grades.boss : bands.length === hard ? grades.hard : grades.usual;
+    const stands = standsBySpan(wanted.ground, where.cells, roomCells(wanted.layout, room));
     const band = pickEncounter(
       wanted.monsters,
       {
@@ -131,10 +138,16 @@ export function planBands(wanted: BandsWanted): PlannedBand[] {
       draw
     );
     const foes = setOut(wanted.ground, where, stands, band, boss, draw);
-    if (foes.length < 1) return [];
+    if (foes.length < 1) continue;
     const mood = moodOf(where, () => roundSees(wanted.ground, foes[0].at, wanted.start), draw);
-    return [{ room: where.room.index, mood, boss, foes }];
-  });
+    bands.push({ room: room.index, mood, boss, foes });
+    const about = cellsTooNear(
+      wanted.ground,
+      foes.map(({ at }) => at)
+    );
+    for (const cell of about) crowded.add(cell);
+  }
+  return bands;
 }
 
 /**
@@ -162,21 +175,29 @@ function roomForFoes({ layout, ground, start }: BandsWanted, room: DungeonRoom):
   return { room, cells: free, seen: true };
 }
 
-/** The rooms somebody is met in: the one that keeps the floor, the treasure's, and so many of the rest. */
-function roomsMet(rooms: readonly RoomForFoes[], most: number, draw: Draw): RoomForFoes[] {
+/** The rooms in the turn somebody is set out in them: the one that keeps the floor, the treasure's, and the rest anyhow. */
+function inTurn(rooms: readonly RoomForFoes[], draw: Draw): RoomForFoes[] {
   const rest = [...rooms];
-  const met: RoomForFoes[] = [];
+  const turns: RoomForFoes[] = [];
   for (const role of [DungeonRoomRole.Boss, DungeonRoomRole.Treasure]) {
     const at = rest.findIndex(({ room }) => room.role === role);
-    if (at >= 0) met.push(...rest.splice(at, 1));
+    if (at >= 0) turns.push(...rest.splice(at, 1));
   }
-  while (met.length < most && rest.length > 0) met.push(...rest.splice(Math.floor(draw() * rest.length), 1));
-  return met;
+  while (rest.length > 0) turns.push(...rest.splice(Math.floor(draw() * rest.length), 1));
+  return turns;
 }
 
-/** Where creatures of each size could have come to stand in a room by one of its ways in, by how many cells across they are. */
-function standsBySpan(ground: BattleGround, cells: readonly number[]): ReadonlyMap<number, ReadonlySet<number>> {
+/**
+ * Where creatures of each size could have come to stand on some cells of a room by one of its ways in, by how many
+ * cells across they are.
+ */
+function standsBySpan(
+  ground: BattleGround,
+  cells: readonly number[],
+  room: readonly number[]
+): ReadonlyMap<number, ReadonlySet<number>> {
   const within = new Set(cells);
+  const inside = new Set(room);
   const stands = new Map<number, ReadonlySet<number>>([[1, within]]);
   for (const span of [2, 3]) {
     const fits = new Set(
@@ -192,7 +213,7 @@ function standsBySpan(ground: BattleGround, cells: readonly number[]): ReadonlyM
       const reached = [...fits].filter((cell) => feet[cell] < Infinity);
       let past = 0;
       for (let cell = 0; cell < feet.length && past < WAY_OUT_CELLS; cell++) {
-        if (feet[cell] < Infinity && !within.has(cell)) past++;
+        if (feet[cell] < Infinity && !inside.has(cell)) past++;
       }
       for (const cell of reached) {
         fits.delete(cell);

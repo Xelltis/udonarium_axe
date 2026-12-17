@@ -20,8 +20,8 @@ export const BEAT_FEET = 40;
 
 /**
  * The ways the members of a band walk in the next go of their round, in the order they are given: the
- * first to somewhere near that is still within the band's beat, the rest to stand about it. No shut door
- * is opened, and nobody ends where another of the floor stands. The ways are empty where there is
+ * first to somewhere near that is still within the band's beat, the rest to stand about it and within that beat
+ * as well. No shut door is opened, and nobody ends on a cell that is taken. The ways are empty where there is
  * nowhere to go.
  */
 export function planRound(
@@ -43,7 +43,7 @@ export function planRound(
   for (const member of rest) {
     const { feet, ...way } = reachOf(ground, member, ROUND_FEET * 2, { taken: held });
     const near = (cell: number) => feetBetween(ground.grid, { at: cell, span: member.span }, { at: goal, span: 1 });
-    const stands = cellsWhere({ feet, ...way }, () => true);
+    const stands = cellsWhere({ feet, ...way }, (cell) => beat[cell] <= BEAT_FEET);
     const end = stands.reduce(
       (best, cell) => (near(cell) < near(best) || (near(cell) === near(best) && feet[cell] < feet[best]) ? cell : best),
       stands[0] ?? member.at

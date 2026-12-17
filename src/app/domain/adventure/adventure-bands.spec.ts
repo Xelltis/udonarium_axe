@@ -12,8 +12,12 @@ import { rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
 /** The last of them have the room that keeps the floor beside the one the party comes in on, seen into through its wall. */
 const SEEDS = [...Array.from({ length: 24 }, (_, at) => at + 1), 77, 87, 123, 158];
 
-function floorOf(seed: number, over: Partial<BandsWanted> = {}): { wanted: BandsWanted; bands: PlannedBand[] } {
-  const { layout, ground, start } = adventureFloor(seed);
+function floorOf(
+  seed: number,
+  over: Partial<BandsWanted> = {},
+  rooms?: number
+): { wanted: BandsWanted; bands: PlannedBand[] } {
+  const { layout, ground, start } = adventureFloor(seed, 'cathedral', rooms);
   const wanted: BandsWanted = {
     layout,
     ground,
@@ -38,12 +42,12 @@ describe('the zones of an adventure', () => {
 });
 
 describe('the bands of a floor', () => {
-  it('meets the party in about six rooms of ten, the last and the treasure among them, and never where it comes in', () => {
+  it('meets the party in four rooms of ten or a little fewer, the last among them, and never where it comes in', () => {
     for (const seed of SEEDS) {
       const { wanted, bands } = floorOf(seed);
       const roles = bands.map((band) => wanted.layout.rooms[band.room].role);
-      expect(bands.length, `seed ${seed}`).toBeGreaterThanOrEqual(3);
-      expect(bands.length, `seed ${seed}`).toBeLessThanOrEqual(5);
+      expect(bands.length, `seed ${seed}`).toBeGreaterThanOrEqual(2);
+      expect(bands.length, `seed ${seed}`).toBeLessThanOrEqual(3);
       expect(roles).toContain(DungeonRoomRole.Boss);
       expect(roles).not.toContain(DungeonRoomRole.Entrance);
       expect(new Set(bands.map((band) => band.room)).size).toBe(bands.length);
@@ -51,6 +55,35 @@ describe('the bands of a floor', () => {
         DungeonRoomRole.Boss,
       ]);
     }
+  });
+
+  it('keeps the bands of a floor out of hearing and out of sight of one another, the treasure guarded where it can be', () => {
+    let met = 0;
+    let rooms = 0;
+    let guarded = 0;
+    for (const seed of SEEDS) {
+      const { wanted, bands } = floorOf(seed, {}, 16);
+      const { ground, layout } = wanted;
+      met += bands.length;
+      rooms += layout.rooms.length;
+      if (bands.some((band) => layout.rooms[band.room].role === DungeonRoomRole.Treasure)) guarded++;
+      for (const band of bands) {
+        const others = bands.filter((other) => other !== band).flatMap((other) => other.foes);
+        for (const foe of band.foes) {
+          const here = { at: foe.at, span: 1 };
+          const { feet } = reachOf(ground, { ...here, opens: true }, Infinity);
+          for (const other of others) {
+            const there = { at: other.at, span: 1 };
+            expect(feet[other.at], `seed ${seed}`).toBeGreaterThanOrEqual(60);
+            expect(feetBetween(ground.grid, here, there) > 50 || !hasLine(ground, here, there), `seed ${seed}`).toBe(
+              true
+            );
+          }
+        }
+      }
+    }
+    expect(met / rooms).toBeGreaterThan(0.33);
+    expect(guarded).toBeGreaterThan(SEEDS.length / 2);
   });
 
   it('stands each on free floor of its own room, two never on one cell, off the doors and the stairs', () => {
@@ -96,7 +129,7 @@ describe('the bands of a floor', () => {
   it('has nobody on a round that would come upon the party before they have taken a step', () => {
     let rounds = 0;
     for (const seed of SEEDS) {
-      const { wanted, bands } = floorOf(seed);
+      const { wanted, bands } = floorOf(seed, {}, 16);
       const { ground, start } = wanted;
       const draw = seededDraw(seed);
       for (const { mood, foes } of bands) {
@@ -123,11 +156,15 @@ describe('the bands of a floor', () => {
   it('puts a big one only where it could have come in', () => {
     let big = 0;
     for (const seed of SEEDS) {
-      const { wanted, bands } = floorOf(seed, {
-        levels: [5, 5, 5, 5],
-        grade: 'high',
-        zone: { ...adventureZoneOf('cathedral'), types: ['giant', 'monstrosity'], also: [] },
-      });
+      const { wanted, bands } = floorOf(
+        seed,
+        {
+          levels: [5, 5, 5, 5],
+          grade: 'high',
+          zone: { ...adventureZoneOf('cathedral'), types: ['giant', 'monstrosity'], also: [] },
+        },
+        16
+      );
       for (const foe of bands.flatMap((band) => band.foes).filter(({ span }) => span > 1)) {
         big++;
         const { feet } = reachOf(wanted.ground, { at: foe.at, span: foe.span, opens: true }, Infinity);
