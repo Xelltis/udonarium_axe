@@ -291,27 +291,20 @@
             @for (list of lists(); track list.what) {
               @let isOut = listing() === list.what;
               <button
-                type="button"
-                class="group tight-band:w-13.5 tight-band:text-[10px] pointer-events-auto relative m-0 flex w-16 shrink-0 cursor-pointer flex-col items-center gap-1 border-none bg-transparent p-0 text-[10.5px] shadow-none text-shadow-[inherit] hover:bg-transparent hover:shadow-none aria-disabled:cursor-default"
-                [class]="isOut || list.isArmed ? 'text-[#ffd166]' : 'text-inherit'"
+                deedTile
                 [attr.aria-disabled]="!list.isReady || null"
                 [attr.aria-expanded]="isOut"
                 [attr.data-testid]="list.what === 'spells' ? 'turn-hand-spell-list' : 'turn-hand-item-list'"
+                [isUp]="isOut || list.isArmed"
+                [name]="list.name"
+                [picture]="list.picture"
                 (click)="openList(list, $event)"
               >
-                <ng-container
-                  [ngTemplateOutlet]="picture"
-                  [ngTemplateOutletContext]="{ $implicit: list.picture, isUp: isOut || list.isArmed }"
-                />
                 <i
-                  class="material-icons absolute -top-0.5 right-1.25 text-[17px]! text-[#ffd166]"
-                  [class.-translate-y-1]="isOut || list.isArmed"
+                  onPicture
+                  class="material-icons absolute -top-0.5 right-0 text-[17px]! text-[#ffd166]"
                   aria-hidden="true"
                   >{{ isOut ? 'expand_more' : 'expand_less' }}</i
-                >
-                <span
-                  class="tight-band:max-w-13 line-clamp-3 max-w-15.5 min-w-min leading-tight text-balance group-aria-disabled:opacity-40"
-                  >{{ list.name }}</span
                 >
               </button>
             }
@@ -352,68 +345,47 @@
   </div>
 }
 
-<ng-template #picture let-picture let-isUp="isUp">
-  <span
-    class="tight-band:size-11.5 relative block size-13.5 overflow-hidden rounded-[9px] border-solid bg-[#0a0b0f] transition-[border-color,box-shadow,translate] group-hover:group-not-aria-disabled:border-[#c9a86a] group-aria-disabled:opacity-40"
-    [class]="
-      isUp
-        ? '-translate-y-1 border-2 border-[#ffd166] shadow-[0_0_0_1px_#0008,0_0_12px_1px_#ffd166aa]'
-        : 'border border-[#6b5a3c] shadow-[0_2px_6px_#000a]'
-    "
-  >
-    <img class="size-full scale-118" alt="" draggable="false" loading="lazy" [src]="picture" />
-  </span>
-</ng-template>
-
 <ng-template #tile let-tile>
-  @let isUp = isArmed(tile);
   <button
-    type="button"
-    class="group tight-band:w-13.5 tight-band:text-[10px] pointer-events-auto relative m-0 flex w-16 shrink-0 cursor-pointer flex-col items-center gap-1 border-none bg-transparent p-0 text-[10.5px] shadow-none text-shadow-[inherit] hover:bg-transparent hover:shadow-none aria-disabled:cursor-default"
-    [class]="isUp ? 'text-[#ffd166]' : 'text-inherit'"
+    deedTile
     [attr.aria-disabled]="!tile.isReady || null"
     [attr.aria-label]="labelOf(tile)"
-    [attr.aria-pressed]="isUp || null"
+    [attr.aria-pressed]="isArmed(tile) || null"
     [attr.data-testid]="'turn-hand-' + tile.key"
+    [isUp]="isArmed(tile)"
+    [name]="tile.name"
+    [picture]="tile.picture"
     (click)="pressTile(tile, $event)"
-    (pointerenter)="onOver(tile, $event)"
+    (pointerenter)="tellOf(tile.key, $event)"
     (pointerleave)="leave()"
-    (focus)="onFocus(tile, $event)"
+    (focus)="tellOf(tile.key, $event)"
     (blur)="leave()"
   >
-    <span class="relative block">
-      <ng-container [ngTemplateOutlet]="picture" [ngTemplateOutletContext]="{ $implicit: tile.picture, isUp: isUp }" />
+    @if (tile.isBonus) {
       <span
-        class="absolute inset-0 text-[13px] leading-none font-bold text-white group-aria-disabled:opacity-40"
-        [class.-translate-y-1]="isUp"
-      >
-        @if (tile.isBonus) {
-          <span
-            class="absolute top-1 left-1 h-2.5 w-3 bg-[#ffa726] [clip-path:polygon(50%_0,100%_100%,0_100%)]"
-            data-testid="turn-hand-of-bonus"
-          ></span>
-        }
-        @if (tile.isScroll) {
-          <img
-            class="absolute bottom-0.5 left-0.5 size-5 rounded-sm"
-            alt=""
-            draggable="false"
-            data-testid="turn-hand-of-scroll"
-            [src]="scrollPicture"
-          />
-        }
-        @if (tile.times > 1) {
-          <span class="absolute bottom-1 left-1 text-[12px]">×{{ tile.times }}</span>
-        }
-        @if (tile.count !== null) {
-          <span class="absolute right-1 bottom-1 tabular-nums" data-testid="turn-hand-count">{{ tile.count }}</span>
-        }
-      </span>
-    </span>
-    <span
-      class="tight-band:max-w-13 line-clamp-3 max-w-15.5 min-w-min leading-tight text-balance group-aria-disabled:opacity-40"
-      >{{ tile.name }}</span
-    >
+        onPicture
+        class="absolute top-1 left-1 h-2.5 w-3 bg-[#ffa726] [clip-path:polygon(50%_0,100%_100%,0_100%)]"
+        data-testid="turn-hand-of-bonus"
+      ></span>
+    }
+    @if (tile.isScroll) {
+      <img
+        onPicture
+        class="absolute bottom-0.5 left-0.5 size-5 rounded-sm"
+        alt=""
+        draggable="false"
+        data-testid="turn-hand-of-scroll"
+        [src]="scrollPicture"
+      />
+    }
+    @if (tile.times > 1) {
+      <span onPicture class="absolute bottom-1 left-1 text-[12px]">×{{ tile.times }}</span>
+    }
+    @if (tile.count !== null) {
+      <span onPicture class="absolute right-1 bottom-1 tabular-nums" data-testid="turn-hand-count">{{
+        tile.count
+      }}</span>
+    }
     @if (tile.note) {
       <span class="max-w-full leading-tight text-[#ffd166]">{{ tile.note }}</span>
     }
@@ -421,20 +393,7 @@
 </ng-template>
 
 @if (peek(); as peek) {
-  <div
-    class="bg-ui-panel border-ui-border-panel text-ui-text shadow-ui-md pointer-events-none fixed box-border flex -translate-y-full flex-col gap-0.5 rounded-xl border border-solid px-2.5 py-2 text-xs/normal"
-    data-testid="turn-hand-peek"
-    role="tooltip"
-    [style.left.px]="peek.place.left"
-    [style.top.px]="peek.place.top"
-    [style.width.px]="peekWidth"
-    [style.z-index]="peekLayer"
-  >
-    <span class="text-[13px] font-bold">{{ peek.name }}</span>
-    @for (line of peek.lines; track $index) {
-      <span [class.text-ui-muted]="$first">{{ line }}</span>
-    }
-  </div>
+  <deed-peek data-testid="turn-hand-peek" [lines]="peek.lines" [name]="peek.name" [place]="peek.place" />
 }
 
 @if (tip(); as tip) {

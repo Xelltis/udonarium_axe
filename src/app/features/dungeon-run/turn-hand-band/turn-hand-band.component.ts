@@ -19,9 +19,15 @@ import { initialOf } from '@axe/domain/character/piece-gauge';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import { shotsFor } from '@axe/domain/rules5e/blows';
 import type { HandUse, Prospect } from '@axe/domain/rules5e/hand';
+import {
+  DeedPeekComponent,
+  type PeekPlace,
+  peekPlaceFor,
+} from '@axe/features/dungeon-run/deed-tile/deed-peek.component';
+import { deedPicture } from '@axe/features/dungeon-run/deed-tile/deed-picture';
+import { DeedTileComponent } from '@axe/features/dungeon-run/deed-tile/deed-tile.component';
 import { HandMarksService } from '@axe/features/dungeon-run/hand-marks.service';
 import { HandPressService, type HandSpot } from '@axe/features/dungeon-run/hand-press.service';
-import { deedPicture } from '@axe/features/dungeon-run/turn-hand-band/deed-picture';
 import {
   type HandSpread,
   type HandTile,
@@ -37,7 +43,7 @@ import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive'
 import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
-import { Z_POINTER_PEEK, Z_TABLE_BANDS } from '@axe/ui/z-layers';
+import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The lists there are besides what stands in the row, in the order they are opened from there. */
@@ -55,11 +61,10 @@ interface ListTile {
   readonly isArmed: boolean;
 }
 
-/** The tile being told of, or the one there is to choose, and where the foot of what is told of it stands. */
-interface PeekPlace {
+/** The tile being told of, or the one there is to choose, and where that stands. */
+interface Peeked {
   readonly key: string;
-  readonly left: number;
-  readonly top: number;
+  readonly place: PeekPlace;
 }
 
 /** Somebody what has been taken up may be turned on, and what that is likely to come to. */
@@ -80,8 +85,6 @@ interface HandTip {
   readonly isDaring: boolean;
 }
 
-/** How wide what is told of a tile is drawn, in pixels. */
-const PEEK_WIDTH_PX = 224;
 /** Enough room for a tip beside the pointer, in pixels, for it to keep to the table's part of the screen. */
 const TIP_WIDTH_PX = 232;
 const TIP_HEIGHT_PX = 124;
@@ -104,6 +107,8 @@ const TIP_GAP_PX = 8;
   imports: [
     NgTemplateOutlet,
     ClearBandDirective,
+    DeedPeekComponent,
+    DeedTileComponent,
     FacePictureDirective,
     FadedEndsDirective,
     TableToolDirective,
@@ -121,8 +126,6 @@ export class TurnHandBandComponent {
   private readonly t = inject(TRANSLATE_FN);
 
   protected readonly zIndex = Z_TABLE_BANDS;
-  protected readonly peekLayer = Z_POINTER_PEEK;
-  protected readonly peekWidth = PEEK_WIDTH_PX;
   protected readonly endPicture = deedPicture('end');
   protected readonly scrollPicture = deedPicture('scroll');
   protected readonly turn = this.hand.laidOut;
@@ -286,16 +289,17 @@ export class TurnHandBandComponent {
     };
   });
 
-  private readonly peeked = signal<PeekPlace | null>(null);
+  private readonly peeked = signal<Peeked | null>(null);
   /** The tile pointed at, or the one there is to choose, with what is told of it. */
   protected readonly peek = computed(() => {
-    const place = this.peeked();
+    const peeked = this.peeked();
     const turn = this.turn();
-    if (!place || !turn) return null;
+    if (!peeked || !turn) return null;
+    const { key: at, place } = peeked;
     const { own, items, plain } = this.spread();
-    const target = this.targets().find(({ who }) => `target-${who}` === place.key);
+    const target = this.targets().find(({ who }) => `target-${who}` === at);
     if (target) return { place, name: target.name, lines: target.aim.told };
-    const tile = [...own, ...items, ...plain, ...this.spells()].find(({ key }) => key === place.key);
+    const tile = [...own, ...items, ...plain, ...this.spells()].find(({ key }) => key === at);
     return tile ? { place, name: tile.name, lines: toldOfTile(turn, tile, this.say) } : null;
   });
 
@@ -358,24 +362,20 @@ export class TurnHandBandComponent {
     return [name, ...more].filter((one) => one !== '').join(' ');
   }
 
-  protected onOver({ key }: Pick<HandTile, 'key'>, event: PointerEvent): void {
-    if (event.pointerType !== 'touch') this.peekAt(key, event.currentTarget as HTMLElement);
+  /** Tells of what a pointer has come over, or the keys have come to. */
+  protected tellOf(key: string, event: PointerEvent | FocusEvent): void {
+    const place = peekPlaceFor(event, this.dock.tableRange());
+    if (place) this.peeked.set({ key, place });
   }
 
   protected onOverTarget(who: string, event: PointerEvent): void {
     this.point(who);
-    this.onOver({ key: `target-${who}` }, event);
+    this.tellOf(`target-${who}`, event);
   }
 
   protected leaveTarget(): void {
     this.point(null);
     this.leave();
-  }
-
-  /** Tells of a tile the keys have come to, and not of one a press has put the focus on. */
-  protected onFocus({ key }: HandTile, event: FocusEvent): void {
-    const element = event.currentTarget as HTMLElement;
-    if (element.matches(':focus-visible')) this.peekAt(key, element);
   }
 
   protected pressTarget(who: string, event: Event): void {
@@ -422,15 +422,6 @@ export class TurnHandBandComponent {
     event.stopPropagation();
     const piece = this.turn()?.current.piece;
     if (piece) this.adventure.setActsByItself(piece, true);
-  }
-
-  private peekAt(key: string, element: HTMLElement): void {
-    const { left, width, top } = element.getBoundingClientRect();
-    const range = this.dock.tableRange();
-    const least = range.left + TIP_GAP_PX;
-    const most = range.right - PEEK_WIDTH_PX - TIP_GAP_PX;
-    const middle = left + (width - PEEK_WIDTH_PX) / 2;
-    this.peeked.set({ key, left: Math.max(least, Math.min(most, middle)), top: top - TIP_GAP_PX });
   }
 
   protected putAway(): void {

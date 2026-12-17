@@ -317,7 +317,7 @@ describe('TurnHandBandComponent', () => {
       found(id)!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
       return settled();
     };
-    const linesOf = () => [...found('turn-hand-peek')!.children].map(wordsOf);
+    const linesOf = () => [...found('turn-hand-peek')!.firstElementChild!.children].map(wordsOf);
 
     it('is its name, what it takes of the turn and what it does, for a mouse over it', async () => {
       await begun(['a..G..']);

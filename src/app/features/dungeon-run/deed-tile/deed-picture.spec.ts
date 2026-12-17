@@ -11,7 +11,7 @@ import {
   isPicturedDeed,
   PICTURED,
   pictureOfUse,
-} from '@axe/features/dungeon-run/turn-hand-band/deed-picture';
+} from '@axe/features/dungeon-run/deed-tile/deed-picture';
 import { battleOf, dummy, fighterIn, rulesShelf } from '@axe/testing/rules5e-fights';
 
 const HOME = join(process.cwd(), 'src/assets/images/deeds');

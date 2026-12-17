@@ -6,7 +6,7 @@ import {
   deedSlugOf,
   isPicturedDeed,
   pictureOfUse,
-} from '@axe/features/dungeon-run/turn-hand-band/deed-picture';
+} from '@axe/features/dungeon-run/deed-tile/deed-picture';
 
 /** Says something of the turn in the language of the screen, by the end of its key. */
 export type SayOfHand = (key: string, params?: Record<string, number | string>) => string;
