@@ -9341,6 +9341,7 @@
         "edition": "Edition of the rules (SRD)",
         "seed": "Seed",
         "seedNote": "The same seed and settings make the same dungeon.",
+        "rulesChanged": "Udonarium Axe uses the monsters and spells of the SRD split into entries, with their numbers read out of the text.",
         "drawSeed": "Roll a new seed",
         "enter": "Go down into the dungeon",
         "building": "Building the dungeon ({{percent}}%)",

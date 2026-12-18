@@ -197,6 +197,11 @@ describe('DungeonRunSetupComponent', () => {
     expect(said('run-rules-notice')).toContain('System Reference Document 5.1 ');
   });
 
+  it('says beside the rules how they were changed to be used, as the licence they come under asks', async () => {
+    await open();
+    expect(said('run-rules-changed')).toContain('名前を日本語に訳して');
+  });
+
   it('lets nobody in who may not lead, and says why', async () => {
     barred.set('master');
     await open();

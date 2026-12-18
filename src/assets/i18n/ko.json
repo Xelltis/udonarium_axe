@@ -9766,6 +9766,7 @@
         "edition": "규칙의 판(SRD)",
         "seed": "시드",
         "seedNote": "시드와 설정이 같으면 같은 던전이 됩니다.",
+        "rulesChanged": "Udonarium Axe는 SRD의 몬스터와 주문을 항목별로 나누고 수치를 읽어 내어 사용합니다.",
         "drawSeed": "시드 다시 뽑기",
         "enter": "던전에 들어가기",
         "building": "던전을 만들고 있습니다({{percent}}%)",
