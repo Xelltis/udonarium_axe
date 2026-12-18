@@ -11,6 +11,7 @@ import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { TABLE_3D_ENGINES, TABLE_GRAPHICS, Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
+import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableVeilService } from '@axe/application/tabletop/table-veil.service';
@@ -664,6 +665,64 @@ describe('Table3dService', () => {
     scene.holdFlicker(null);
     TestBed.tick();
     expect(engine.flickeredAt.at(-1)).not.toBe(2000);
+  });
+
+  it('draws nothing for what moves by itself nor for a flickering light while something lies over the table, and goes on once nothing does', async () => {
+    const scene = service();
+    const torch = { sourceId: 'torch', animation: 'flicker' } as SceneLight;
+    vi.spyOn(TestBed.inject(LightSlotsService), 'lights').mockReturnValue([torch]);
+    scene.attach(document.createElement('canvas'));
+    await scene.whenIdle();
+    TestBed.tick();
+    await scene.whenIdle();
+    const engine = engines[0];
+    engine.moving = true;
+    const cover = TestBed.inject(TableCoverService);
+    const frames = (count: number) =>
+      new Promise((resolve) => {
+        const next = (left: number) => (left < 1 ? resolve(null) : requestAnimationFrame(() => next(left - 1)));
+        next(count);
+      });
+
+    cover.cover('call', true);
+    TestBed.tick();
+    await frames(2);
+    const [advanced, flickered] = [engine.advanced, engine.flickeredAt.length];
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    await frames(3);
+    expect([engine.advanced, engine.flickeredAt.length]).toEqual([advanced, flickered]);
+
+    cover.cover('call', false);
+    TestBed.tick();
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    await frames(3);
+    expect(engine.advanced).toBeGreaterThan(advanced + 2);
+    expect(engine.flickeredAt.length).toBeGreaterThan(flickered);
+  });
+
+  it('goes on drawing what moves by itself once nothing lies over the table, on a table with no light to flicker', async () => {
+    const scene = service();
+    scene.attach(document.createElement('canvas'));
+    await scene.whenIdle();
+    TestBed.tick();
+    await scene.whenIdle();
+    const engine = engines[0];
+    engine.moving = true;
+    const cover = TestBed.inject(TableCoverService);
+    const frames = (count: number) =>
+      new Promise((resolve) => {
+        const next = (left: number) => (left < 1 ? resolve(null) : requestAnimationFrame(() => next(left - 1)));
+        next(count);
+      });
+
+    cover.cover('call', true);
+    TestBed.tick();
+    await frames(3);
+    const advanced = engine.advanced;
+    cover.cover('call', false);
+    TestBed.tick();
+    await frames(4);
+    expect(engine.advanced).toBeGreaterThan(advanced + 2);
   });
 
   it('hands the engine the pieces again as one is moved, with the blocks’ faces as they were', async () => {

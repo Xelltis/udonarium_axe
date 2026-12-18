@@ -1,6 +1,7 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FightCallService } from '@axe/application/adventure/fight-call.service';
+import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import {
   crackOutline,
@@ -14,6 +15,9 @@ import { playFightSting } from '@axe/features/dungeon-run/fight-call/fight-sting
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoService } from '@jsverse/transloco';
 
+/** The name the start of a fight lies over the table by. */
+const COVER = 'fight-call';
+
 /** How much later each letter is slammed on than the one before it, and each foe seen than the one in front, in ms. */
 const LETTER_LATER_MS = 55;
 const FOE_LATER_MS = 40;
@@ -23,7 +27,8 @@ const FOE_LATER_MS = 40;
  * one half and their foes on the other, over whatever is open there, and letting every press through.
  *
  * Everything in it is measured by the table it stands over, so that it fills a narrow one as it does a wide
- * one. It is heard as well as seen, except on an overlay for streaming.
+ * one. It is heard as well as seen, except on an overlay for streaming. While it is there the table draws
+ * nothing for what moves on it by itself, for it to move smoothly over a table that is mostly hidden.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +81,9 @@ export class FightCallComponent {
   protected readonly names = computed(() => this.call.sides().foes);
 
   constructor() {
+    const cover = inject(TableCoverService);
+    cover.cover(COVER, true);
+    inject(DestroyRef).onDestroy(() => cover.cover(COVER, false));
     const overlay = inject(OverlayModeService);
     afterNextRender(() => {
       if (!overlay.active()) playFightSting({ sprung: this.call.sprung() });

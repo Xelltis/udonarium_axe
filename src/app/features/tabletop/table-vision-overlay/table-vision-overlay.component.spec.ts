@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { TableVeilService } from '@axe/application/tabletop/table-veil.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { PERF_HEX_SURFACE_CELLS, perfCounters } from '@axe/core/util/perf-counters';
@@ -167,6 +168,39 @@ describe('TableVisionOverlayComponent on a hex table', () => {
     await show(hexScene());
 
     expect(veil.glow()).toBeNull();
+  });
+
+  it('draws the glow of a flickering lamp again and again, but not while something lies over the table', async () => {
+    const veil = TestBed.inject(TableVeilService);
+    const cover = TestBed.inject(TableCoverService);
+    const lamp = {
+      x: 200,
+      y: 200,
+      z: 25,
+      brightPx: 100,
+      dimPx: 200,
+      color: '#ffaa55',
+      angle: 360,
+      direction: 0,
+      pitch: 0,
+      revealToAll: false,
+      castShadows: false,
+      ignoreOcclusion: false,
+      animation: 'flicker',
+      sourceId: 'lamp',
+      surface: 'floor' as const,
+    };
+    await show(hexScene({ lights: [lamp] }));
+    const drawn = () => veil.glow()!.revision;
+
+    cover.cover('call', true);
+    const held = drawn();
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    expect(drawn()).toBe(held);
+
+    cover.cover('call', false);
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    expect(drawn()).toBeGreaterThan(held);
   });
 
   it('lays no veil over a table without fog, nor holds a canvas of the board’s size for one', async () => {

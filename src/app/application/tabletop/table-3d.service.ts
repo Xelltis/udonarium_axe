@@ -30,6 +30,7 @@ import { SolidRangeService } from '@axe/application/tabletop/solid-range.service
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
+import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableVeilService } from '@axe/application/tabletop/table-veil.service';
@@ -177,6 +178,7 @@ export class Table3dService {
   private readonly waterCells = inject(WaterService);
   private readonly ambience = inject(AmbienceService);
   private readonly transient = inject(TransientPlacementService);
+  private readonly cover = inject(TableCoverService);
 
   /**
    * The light of the sky over the table at the story's hour, as the room's clock tells it, in the
@@ -992,6 +994,7 @@ export class Table3dService {
           this.drawSoon(engine);
           if (!lights.some((light) => flickers(light.animation))) return;
           const timer = setInterval(() => {
+            if (untracked(this.cover.covered)) return;
             engine.flicker(this.flickerClock.now());
             this.drawSoon(engine);
           }, FLICKER_INTERVAL_MS);
@@ -1028,6 +1031,7 @@ export class Table3dService {
       told(() => engine.setWeather(this.weatherFall())),
       told(() => engine.setSkyLight(this.skyLight())),
       told(() => engine.setSky(this.sky())),
+      told(() => this.cover.covered()),
       effect(
         () => {
           this.camera.version();
@@ -1092,13 +1096,14 @@ export class Table3dService {
   /**
    * Draws a frame, and asks for the next where anything moves by itself: at once for what moves fast,
    * and a while on where all that moves drifts slowly, as water does, so a table with nothing else
-   * moving on it is drawn thirty times a second rather than as often as the screen shows.
+   * moving on it is drawn thirty times a second rather than as often as the screen shows. Nothing
+   * is asked for while something lies over the table, and once nothing does it goes on from there.
    */
   private drawFrame(engine: Table3dEngine, time: number): void {
     this.frame = null;
     const moving = engine.advance(this.sceneHeldAt ?? time);
     engine.renderIfChanged();
-    if (moving !== false && !this.motionHeld) {
+    if (moving !== false && !this.motionHeld && !untracked(this.cover.covered)) {
       this.drawSoon(engine, true, moving === 'slowly' ? time + SLOW_MOTION_FRAME_MS : moving === true ? 0 : moving);
     }
     this.settleIfIdle();

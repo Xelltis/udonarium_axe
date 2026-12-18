@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { FightCallService, type FightSides } from '@axe/application/adventure/fight-call.service';
+import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { FightCallComponent } from '@axe/features/dungeon-run/fight-call/fight-call.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { provideTranslocoTesting } from '@axe/testing/transloco-testing';
@@ -35,6 +36,13 @@ describe('FightCallComponent', () => {
     TestBed.inject(FightCallService).call({ ambush: true });
     fixture.detectChanges();
     expect(status()).toBe('不意打ち');
+  });
+
+  it('lies over the table for as long as it is there', () => {
+    const cover = TestBed.inject(TableCoverService);
+    expect(cover.covered()).toBe(true);
+    fixture.destroy();
+    expect(cover.covered()).toBe(false);
   });
 
   it('says it once to a reader who listens, not letter by letter', () => {
