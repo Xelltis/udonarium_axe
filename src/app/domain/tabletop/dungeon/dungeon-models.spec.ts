@@ -36,6 +36,9 @@ describe('the bundled models of the stone of a dungeon', () => {
       'fallenPillar',
       'magicCircle',
       'coffin',
+      'stalagmites',
+      'mineCart',
+      'oreVein',
     ];
     for (const { aged, furnishings } of Object.values(DUNGEON_ATMOSPHERES)) {
       if (!aged) continue;

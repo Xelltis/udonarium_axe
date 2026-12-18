@@ -1,24 +1,27 @@
 import type { FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 
 /** The bundled 3D models the walls, the arches and the doors of a place are drawn out of. */
-export const DUNGEON_KIT_IDS = ['wall_cathedral', 'wall_ossuary'] as const;
+export const DUNGEON_KIT_IDS = ['wall_cathedral', 'wall_ossuary', 'wall_lavaMine'] as const;
 
 export type DungeonKitId = (typeof DUNGEON_KIT_IDS)[number];
 
 /** The furniture that has stood long in the dark: each of these is bundled a second time, dirty and dark. */
 export const AGED_FURNISHINGS = [
   'altar',
+  'anvil',
   'barrel',
   'bookPile',
   'bookshelf',
   'candelabra',
   'crate',
+  'forge',
   'gargoyle',
   'lectern',
   'pew',
   'storageJars',
   'treasureChest',
   'wardrobe',
+  'weaponRack',
   'writingDesk',
 ] as const satisfies readonly FurnishingId[];
 
@@ -37,6 +40,7 @@ export const OPENED_FURNISHINGS = [
   'crate',
   'holyFountain',
   'lever',
+  'mineCart',
   'powderKeg',
   'sarcophagus',
   'shrine',
@@ -75,6 +79,7 @@ export const OPENED_LOOKS: Readonly<Partial<Record<FurnishingId, OpenedLook>>> =
   crate: { model: 'aged_crate_open', height: 0.25, isWreck: true },
   holyFountain: { model: 'aged_holyFountain_open', height: 0.9, isWreck: false },
   lever: { model: 'aged_lever_open', height: 0.84, isWreck: false },
+  mineCart: { model: 'aged_mineCart_open', height: 0.63, isWreck: false },
   powderKeg: { model: 'aged_powderKeg_open', height: 0.29, isWreck: true },
   sarcophagus: { model: 'aged_sarcophagus_open', height: 0.75, isWreck: false },
   shrine: { model: 'aged_shrine_open', height: 1.9, isWreck: false },

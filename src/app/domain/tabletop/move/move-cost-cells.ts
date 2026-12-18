@@ -19,7 +19,10 @@ import { MOVE_COST_HALF_EXTRA, TableMoveCost } from '@axe/domain/tabletop/table-
  * A square of several cells charges the dearest of its cells, and a road through any of them makes
  * it a road, the same order of things over a larger piece of ground.
  */
-export function moveCostCells(grid: CellGrid, areas: readonly TableMoveCost[]): Float64Array | null {
+export function moveCostCells(
+  grid: CellGrid,
+  areas: readonly Pick<TableMoveCost, 'rect' | 'charge' | 'halves'>[]
+): Float64Array | null {
   if (areas.length < 1) return null;
   if (isSquareGrid(grid)) {
     const costs = moveCostCells(grid.fine, areas);

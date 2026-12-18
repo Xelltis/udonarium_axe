@@ -16,7 +16,14 @@ import {
 import { FURNISHING_SHAPES } from '@axe/domain/tabletop/dungeon/room-furnishing';
 
 /** What makes a room worth the trouble of opening, the best first. */
-const WORTH_OPENING: readonly FurnishingId[] = ['treasureChest', 'sarcophagus', 'coffin', 'wardrobe', 'bookshelf'];
+const WORTH_OPENING: readonly FurnishingId[] = [
+  'treasureChest',
+  'sarcophagus',
+  'coffin',
+  'mineCart',
+  'wardrobe',
+  'bookshelf',
+];
 
 /** How far a lever stands from the door it opens, in steps, where there is room for it so far off. */
 const STEPS_OFF = 12;
@@ -87,7 +94,7 @@ function shuffled<T>(all: readonly T[], rng: () => number): T[] {
     .map(({ one }) => one);
 }
 
-/** The floor of a place as it is walked from the way in, with its furniture in the way. */
+/** The floor of a place as it is walked from the way in, with its furniture and its dangerous ground in the way. */
 class Walks {
   private readonly blocked = new Set<number>();
   private readonly from: number;
@@ -101,6 +108,7 @@ class Walks {
       if (FURNISHING_SHAPES[piece].floor) continue;
       for (let at = 0; at < w * h; at++) this.blocked.add((y + Math.floor(at / w)) * width + x + (at % w));
     }
+    layout.cells.forEach((cell, at) => cell === DungeonCell.Hazard && this.blocked.add(at));
     this.isWall = plainWallOf(layout);
     const { x, y } = mouth ?? entrance;
     this.from = y * width + x;

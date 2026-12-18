@@ -10,6 +10,7 @@ export const OPENED_KINDS = [
   'treasureChest',
   'sarcophagus',
   'coffin',
+  'mineCart',
   'bookshelf',
   'wardrobe',
   'barrel',

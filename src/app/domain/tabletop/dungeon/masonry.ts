@@ -15,7 +15,7 @@ import {
  * The ways the rooms of a floor of masonry are laid: halls opening straight into one another, or vaults with
  * passages between them.
  */
-export const MASONRY_PLANS = ['halls', 'vaults'] as const;
+export const MASONRY_PLANS = ['halls', 'vaults', 'caverns'] as const;
 export type MasonryPlan = (typeof MASONRY_PLANS)[number];
 
 /** What a floor of masonry is asked for: the board, how many rooms, and the seed it is to be written down with. */

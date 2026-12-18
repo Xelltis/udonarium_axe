@@ -1,6 +1,7 @@
 import { clamp } from '@axe/core/util/clamp';
 import { seededRandom } from '@axe/core/util/seeded-random';
 import { generateCave } from '@axe/domain/tabletop/dungeon/cave-automata';
+import { cavernBoardFor, generateCaverns } from '@axe/domain/tabletop/dungeon/caverns';
 import { DoorWidths, hangDoors, hideDoorsOf } from '@axe/domain/tabletop/dungeon/door-hanging';
 import {
   atmosphereById,
@@ -18,6 +19,7 @@ import {
 } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import { cellAt, clampCorridorWidth, DungeonCell, DungeonLayout } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { generateHalls, hallBoardFor } from '@axe/domain/tabletop/dungeon/halls';
+import { pourLava } from '@axe/domain/tabletop/dungeon/lava-flows';
 import { lockByLever } from '@axe/domain/tabletop/dungeon/locked-by-lever';
 import { buriedRock, MASONRY_PLANS, type MasonryPlan, type MasonryRequest } from '@axe/domain/tabletop/dungeon/masonry';
 import { furnishRooms } from '@axe/domain/tabletop/dungeon/room-furnishing';
@@ -103,6 +105,7 @@ const MASONRIES: Readonly<
 > = {
   halls: { dig: generateHalls, board: hallBoardFor },
   vaults: { dig: generateVaults, board: vaultBoardFor },
+  caverns: { dig: generateCaverns, board: cavernBoardFor },
 };
 
 /** What an atmosphere digs with: the shape of its cave, the plan of its rooms, or a plan of masonry, which needs no more. */
@@ -206,6 +209,8 @@ export function boardSizeFor(
  * the ways out of its first room dressed as wall. The water is run after the doors are hung, so that no
  * channel comes up against one, and before the furniture, so that nothing stands in it; it takes nothing
  * from the seed's chance, and the ground is dug for it once everything that stands on the ground is placed.
+ * Lava that flows is let in once the stairs stand where they are going to, so it keeps clear of them, and
+ * before the furniture, the traps and the lever, so none of them is set in it or on a bridge over it.
  */
 export function generateDungeon(request: DungeonRequest): DungeonLayout {
   const atmosphere = atmosphereById(request.atmosphere);
@@ -283,6 +288,7 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
     settleMasonry(layout);
     standStairsByWalls(layout);
   }
+  if (atmosphere.hazard?.flows) pourLava(layout, rng);
   if (atmosphere.hiddenDoors) hideDoorsOf(layout, 0);
   if (atmosphere.waterways) cutWaterways(layout, atmosphere.waterways);
   if (atmosphere.furnishings) {

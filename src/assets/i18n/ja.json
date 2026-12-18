@@ -162,6 +162,9 @@
       "flagstone_inlaid": "模様を敷いた石床",
       "burial_cobbles": "墓地の石敷き",
       "grave_slabs": "墓碑を敷いた床",
+      "basalt_floor": "玄武岩の床",
+      "mine_planks": "坑道の板敷き",
+      "lava_crust": "固まりかけた溶岩",
       "wall_facade_concrete": "コンクリートのビル外壁",
       "wall_sf_glass": "光の帯が走る黒ガラス",
       "wall_sf_panel": "光る継ぎ目の白パネル",
@@ -3789,7 +3792,8 @@
           "sewer": "下水道",
           "wizardTower": "魔術師の塔",
           "cathedral": "大聖堂",
-          "ossuary": "納骨堂"
+          "ossuary": "納骨堂",
+          "lavaMine": "溶岩の坑道"
         },
         "role": {
           "entrance": "入口の間",
@@ -3874,6 +3878,18 @@
             "shrine": "祠の間",
             "offerings": "供物置き場",
             "tomb": "墓所"
+          },
+          "lavaMine": {
+            "entrance": "降り口の坑",
+            "hall": "大空洞",
+            "treasure": "鉱石の貯め場",
+            "boss": "溶岩の玉座",
+            "deadEnd": "掘り止まり",
+            "chamber": "採掘場",
+            "forge": "坑道の鍛冶場",
+            "store": "資材置き場",
+            "shrine": "坑夫の祠",
+            "remains": "落盤の跡"
           }
         },
         "piece": {
@@ -4012,7 +4028,10 @@
           "window": "壁（窓）",
           "grate": "鉄格子",
           "ruin": "崩れた壁",
-          "coffin": "木の棺"
+          "coffin": "木の棺",
+          "stalagmites": "石筍",
+          "mineCart": "鉱石の荷車",
+          "oreVein": "鉱脈"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -6450,6 +6469,9 @@
         "model_prop_powderKeg": "火薬の樽",
         "model_prop_lever": "レバー",
         "model_prop_coffin": "木の棺",
+        "model_prop_stalagmites": "石筍",
+        "model_prop_mineCart": "鉱石の荷車",
+        "model_prop_oreVein": "鉱脈",
         "model_prop_ladder": "鉄のはしご",
         "model_log_wall": "丸太の壁",
         "model_plank_wall": "板の壁",
@@ -9215,7 +9237,8 @@
       "floorName": "{{zone}} 地下{{floor}}階",
       "zone": {
         "cathedral": "大聖堂",
-        "catacombs": "地下墓地"
+        "catacombs": "地下墓地",
+        "caverns": "溶岩の洞窟"
       },
       "side": {
         "heroes": "冒険者",
@@ -9252,6 +9275,7 @@
           "treasureChest": "{{name}}が宝箱を開けました",
           "sarcophagus": "{{name}}が石棺の蓋をずらしました",
           "coffin": "{{name}}が棺の蓋をはね上げました",
+          "mineCart": "{{name}}が荷車をひっくり返しました",
           "bookshelf": "{{name}}が本棚を調べました",
           "wardrobe": "{{name}}が衣装棚を開けました",
           "barrel": "{{name}}が樽を壊しました",
@@ -9607,6 +9631,7 @@
         "treasureChest": "宝箱を開ける",
         "sarcophagus": "石棺を開ける",
         "coffin": "棺を開ける",
+        "mineCart": "荷車を探る",
         "bookshelf": "本棚を調べる",
         "wardrobe": "衣装棚を開ける",
         "barrel": "樽を壊す",

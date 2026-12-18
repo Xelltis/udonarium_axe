@@ -342,7 +342,7 @@ export class DungeonGeneratorComponent {
     const colors = previewColors(
       wall.kind === 'texture' ? wall.id : '',
       floor.kind === 'texture' ? floor.id : '',
-      this.field() ? '' : (this.plan().atmosphere.cave?.hazardFloor ?? '')
+      this.field() ? '' : (this.plan().atmosphere.hazard?.floor ?? '')
     );
     return buildMapPreview(size, this.blocks(), colors, this.gridType());
   });

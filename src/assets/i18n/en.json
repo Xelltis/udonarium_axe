@@ -162,6 +162,9 @@
       "flagstone_inlaid": "Inlaid flagstones",
       "burial_cobbles": "Burial cobbles",
       "grave_slabs": "Grave slabs",
+      "basalt_floor": "Basalt floor",
+      "mine_planks": "Mine planking",
+      "lava_crust": "Crusted lava",
       "wall_facade_concrete": "Concrete office facade",
       "wall_sf_glass": "Light-banded black glass",
       "wall_sf_panel": "Glowing white panels",
@@ -3789,7 +3792,8 @@
           "sewer": "Sewer",
           "wizardTower": "Wizard's tower",
           "cathedral": "Cathedral",
-          "ossuary": "Ossuary"
+          "ossuary": "Ossuary",
+          "lavaMine": "Lava mine"
         },
         "role": {
           "entrance": "Entrance hall",
@@ -3874,6 +3878,18 @@
             "shrine": "Shrine room",
             "offerings": "Store of offerings",
             "tomb": "Tomb"
+          },
+          "lavaMine": {
+            "entrance": "Shaft landing",
+            "hall": "Great cavern",
+            "treasure": "Ore hoard",
+            "boss": "Throne of lava",
+            "deadEnd": "Worked-out end",
+            "chamber": "Dig",
+            "forge": "Mine forge",
+            "store": "Supply store",
+            "shrine": "Miners' shrine",
+            "remains": "Cave-in"
           }
         },
         "piece": {
@@ -4012,7 +4028,10 @@
           "window": "Wall with a window",
           "grate": "Iron grate",
           "ruin": "Broken wall",
-          "coffin": "Wooden coffin"
+          "coffin": "Wooden coffin",
+          "stalagmites": "Stalagmites",
+          "mineCart": "Ore cart",
+          "oreVein": "Ore vein"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -6450,6 +6469,9 @@
         "model_prop_powderKeg": "Powder keg",
         "model_prop_lever": "Lever",
         "model_prop_coffin": "Wooden coffin",
+        "model_prop_stalagmites": "Stalagmites",
+        "model_prop_mineCart": "Ore cart",
+        "model_prop_oreVein": "Ore vein",
         "model_prop_ladder": "Iron ladder",
         "model_log_wall": "Log wall",
         "model_plank_wall": "Plank wall",
@@ -9215,7 +9237,8 @@
       "floorName": "{{zone}}, Floor {{floor}}",
       "zone": {
         "cathedral": "The Cathedral",
-        "catacombs": "The Catacombs"
+        "catacombs": "The Catacombs",
+        "caverns": "The Lava Caves"
       },
       "side": {
         "heroes": "Adventurers",
@@ -9252,6 +9275,7 @@
           "treasureChest": "{{name}} opens a chest",
           "sarcophagus": "{{name}} slides the lid off a sarcophagus",
           "coffin": "{{name}} throws back the lid of a coffin",
+          "mineCart": "{{name}} tips over an ore cart",
           "bookshelf": "{{name}} searches a bookshelf",
           "wardrobe": "{{name}} opens a wardrobe",
           "barrel": "{{name}} breaks a barrel",
@@ -9607,6 +9631,7 @@
         "treasureChest": "Open the chest",
         "sarcophagus": "Open the sarcophagus",
         "coffin": "Open the coffin",
+        "mineCart": "Search the cart",
         "bookshelf": "Search the bookshelf",
         "wardrobe": "Open the wardrobe",
         "barrel": "Break the barrel",

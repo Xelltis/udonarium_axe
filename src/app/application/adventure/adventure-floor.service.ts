@@ -37,6 +37,7 @@ import type { DungeonLayout } from '@axe/domain/tabletop/dungeon/dungeon-layout'
 import { cellColRow, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
+import { triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 /** Which floor is to be built. */
@@ -131,7 +132,7 @@ export class AdventureFloorService {
     const terrains = table.children.filter((child): child is Terrain => child instanceof Terrain);
     const slow = table.children.filter((child): child is TableMoveCost => child instanceof TableMoveCost);
     const grid = cellGridOf(table.width, table.height, DUNGEON_GRID_SIZE, table.gridType);
-    const ground = groundOfTable(grid, terrains, slow);
+    const ground = groundOfTable(grid, terrains, slow, triggersOn(table));
     const spans = heroes.map(({ size }) => Math.max(1, Math.round(size) || 1));
     const stands = musterParty(layout, ground, layout.mouth ?? layout.entrance, spans);
     heroes.forEach((hero, index) => {

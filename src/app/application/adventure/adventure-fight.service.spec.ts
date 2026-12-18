@@ -223,7 +223,8 @@ describe('AdventureFightService', () => {
     rulesFieldOf(floor.piece('H'), 'hp')!.currentValue = 5;
     beat('H');
     expect([run.end, readRunTally(run.tally)]).toEqual(['won', expect.objectContaining({ foes: 2, bosses: 1 })]);
-    expect(said.at(-1)).toMatch(new RegExp(`^地下墓地 地下${LAST_FLOOR}階を攻略しました！\n.*倒した敵 2体（ボス 1）`));
+    const zone = TestBed.inject(TRANSLATE_FN)(`feature.dungeonRun.zone.${zoneOfFloor(LAST_FLOOR).id}`);
+    expect(said.at(-1)).toMatch(new RegExp(`^${zone} 地下${LAST_FLOOR}階を攻略しました！\n.*倒した敵 2体（ボス 1）`));
   });
 
   describe('bands that come to harm with no fight on', () => {

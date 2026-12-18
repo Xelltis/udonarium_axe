@@ -2,7 +2,7 @@ import type { CreatureType } from '@axe/domain/rules5e/rules-data';
 import type { DungeonAtmosphereId } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 
 /** The places an adventure goes down through, the shallowest first. */
-export const ADVENTURE_ZONE_IDS = ['cathedral', 'catacombs'] as const;
+export const ADVENTURE_ZONE_IDS = ['cathedral', 'catacombs', 'caverns'] as const;
 export type AdventureZoneId = (typeof ADVENTURE_ZONE_IDS)[number];
 
 /** One of the places an adventure goes down through: how deep it lies, how it is built, and who haunts it. */
@@ -71,6 +71,52 @@ const ZONES: readonly AdventureZone[] = [
       'clay-golem',
       'spirit-naga',
       'mage',
+    ],
+  },
+  {
+    id: 'caverns',
+    floors: [9, 12],
+    atmosphere: 'lavaMine',
+    fog: '#0d0604',
+    types: [],
+    also: [
+      'fire',
+      'magma',
+      'magmin',
+      'steam',
+      'azer',
+      'salamander',
+      'earth',
+      'xorn',
+      'gargoyle',
+      'efreeti',
+      'red',
+      'wyvern',
+      'kobold',
+      'hell-hound',
+      'duergar',
+      'cultist',
+      'cult',
+      'ogre',
+      'troll',
+      'ettin',
+      'hill-giant',
+      'stone',
+      'minotaur',
+      'rust-monster',
+      'ankheg',
+      'bulette',
+      'grick',
+      'roper',
+      'basilisk',
+      'gorgon',
+      'chimera',
+      'shield-guardian',
+      'iron-golem',
+      'mimic',
+      'bat',
+      'bats',
+      'spider',
     ],
   },
 ];

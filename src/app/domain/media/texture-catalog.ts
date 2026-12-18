@@ -50,6 +50,9 @@ export const TEXTURE_IDS = [
   'flagstone_inlaid',
   'burial_cobbles',
   'grave_slabs',
+  'basalt_floor',
+  'mine_planks',
+  'lava_crust',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -103,6 +106,9 @@ export const TEXTURE_ASSET_URLS: Record<TextureId, string> = {
   flagstone_inlaid: 'assets/images/tiles/flagstone_inlaid.webp',
   burial_cobbles: 'assets/images/tiles/burial_cobbles.webp',
   grave_slabs: 'assets/images/tiles/grave_slabs.webp',
+  basalt_floor: 'assets/images/tiles/basalt_floor.webp',
+  mine_planks: 'assets/images/tiles/mine_planks.webp',
+  lava_crust: 'assets/images/tiles/lava_crust.webp',
 };
 
 /** How many cells of a map one tile of a floor covers where its fill is at its own size, and the floors drawn over more. */
@@ -112,6 +118,9 @@ const WIDE_TILE_CELLS: Readonly<Partial<Record<TextureId, number>>> = {
   flagstone_inlaid: 8,
   burial_cobbles: 8,
   grave_slabs: 8,
+  basalt_floor: 8,
+  mine_planks: 8,
+  lava_crust: 8,
 };
 
 /**
@@ -171,6 +180,9 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   flagstone_inlaid: '#4d4537',
   burial_cobbles: '#433c2f',
   grave_slabs: '#514f45',
+  basalt_floor: '#2a211d',
+  mine_planks: '#352417',
+  lava_crust: '#68240c',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */

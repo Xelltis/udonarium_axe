@@ -3,6 +3,7 @@ import { cellCount, type CellGrid, forEachCellInBox } from '@axe/domain/tabletop
 import { terrainBlocksMovement } from '@axe/domain/tabletop/move/blocked-cells';
 import { moveCostCells } from '@axe/domain/tabletop/move/move-cost-cells';
 import type { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
+import type { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import type { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
@@ -12,16 +13,19 @@ const TALL_CELLS = 1;
 
 /**
  * The ground a fight takes place on, read off a table: its walls, its shut doors, what stands in the
- * way, and the ground that is slow to cross.
+ * way, the ground that is slow to cross and the ground nobody walks into.
  *
  * A door that is shut may be opened by whoever has hands for it, and one that is locked is a wall.
  * What keeps nobody's eyes out, a grating or a row of pillars, is seen and shot through; what is no
- * taller than a table is in nobody's way but to walk through.
+ * taller than a table is in nobody's way but to walk through. Ground that burns whoever is still in
+ * it as their turn comes round, a pool of lava or a vent, is walked round as that table is, and seen
+ * and shot across.
  */
 export function groundOfTable(
   grid: CellGrid,
   terrains: readonly Terrain[],
-  slow: readonly TableMoveCost[] = []
+  slow: readonly TableMoveCost[] = [],
+  traps: readonly TableTrigger[] = []
 ): BattleGround {
   const cells = new Uint8Array(cellCount(grid));
   for (const terrain of terrains) {
@@ -32,7 +36,17 @@ export function groundOfTable(
   }
   const costs = moveCostCells(grid, slow);
   if (costs) for (let cell = 0; cell < cells.length; cell++) if (costs[cell] > 0) cells[cell] |= GROUND.rough;
+  const burning = moveCostCells(
+    grid,
+    traps.filter(burns).map(({ rect }) => ({ rect, charge: 1, halves: false }))
+  );
+  if (burning) for (let cell = 0; cell < cells.length; cell++) if (burning[cell] > 0) cells[cell] |= GROUND.solid;
   return { grid, cells };
+}
+
+function burns(trap: TableTrigger): boolean {
+  const amount = trap.amount.trim();
+  return trap.firesOn === 'turnStart' && trap.isArmed && amount.length > 0 && !amount.startsWith('-');
 }
 
 /** The same ground with those of its cells marked out, of the ones asked about, that are dark to eyes not made for it. */

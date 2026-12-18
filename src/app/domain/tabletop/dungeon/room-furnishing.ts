@@ -335,6 +335,27 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     cells: { w: 1, d: 2 },
     whole: true,
   },
+  stalagmites: {
+    skin: { side: 'wall_rubble', top: 'rubble_floor' },
+    height: 1.44,
+    fill: 0.89,
+    blocksSight: false,
+    spin: 180,
+  },
+  mineCart: {
+    skin: { side: 'wood_plank', top: 'rubble_floor' },
+    height: 0.82,
+    fill: 0.85,
+    blocksSight: false,
+    spin: 20,
+  },
+  oreVein: {
+    skin: { side: 'wall_obsidian', top: 'obsidian' },
+    height: 0.95,
+    fill: 0.92,
+    blocksSight: false,
+    spin: 180,
+  },
   shrine: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 1.9, fill: 0.8, blocksSight: false, whole: true },
   lever: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 0.84, fill: 0.7, blocksSight: false, whole: true },
   holyFountain: {

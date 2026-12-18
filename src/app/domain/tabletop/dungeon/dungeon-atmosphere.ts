@@ -25,6 +25,7 @@ export const DUNGEON_ATMOSPHERE_IDS = [
   'wizardTower',
   'cathedral',
   'ossuary',
+  'lavaMine',
 ] as const;
 
 export type DungeonAtmosphereId = (typeof DUNGEON_ATMOSPHERE_IDS)[number];
@@ -60,10 +61,22 @@ export interface CaveShape {
   birth: number;
   survive: number;
   tunnelWidth: number;
-  hazardFloor?: TextureId;
-  /** What those pools are, where they are dangerous ground and not only a picture of it. */
-  hazardKind?: HazardKind;
   hazardPoolsPerRoom: number;
+}
+
+/** Ground a place lays over some of its floor that nobody walks through unharmed, and what crosses it. */
+export interface DungeonHazard {
+  /** What it is painted with. */
+  floor: TextureId;
+  /** What it is, where it is dangerous ground and not only a picture of it. */
+  kind?: HazardKind;
+  /** What the bridges laid over it are floored with. Left out, the floor of the rest of the place. */
+  bridge?: TextureId;
+  /**
+   * Whether it is let in once the place is dug, in rivers across it and pools in its larger rooms, with
+   * bridges over it. Left out, it lies only where the digging leaves it.
+   */
+  flows?: boolean;
 }
 
 export const MIN_WALL_HEIGHT = 0.5;
@@ -90,6 +103,7 @@ export const DUNGEON_ROLE_NAMINGS = [
   'wizardTower',
   'cathedral',
   'ossuary',
+  'lavaMine',
 ] as const;
 
 export type DungeonRoleNaming = (typeof DUNGEON_ROLE_NAMINGS)[number];
@@ -148,6 +162,8 @@ export interface DungeonAtmosphere {
   doorStyle: DungeonDoorStyle;
   rooms?: RoomPlan;
   cave?: CaveShape;
+  /** The dangerous ground it lays in pools and rivers, where it lays any. */
+  hazard?: DungeonHazard;
   /**
    * The kit of parts its walls, its arches and its doors are drawn out of on a table that draws models,
    * for walls left as the place has them. Left out, its walls are blocks faced with their material.
@@ -296,10 +312,9 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       birth: 5,
       survive: 4,
       tunnelWidth: 2,
-      hazardFloor: 'lava',
-      hazardKind: 'lava',
       hazardPoolsPerRoom: 0.34,
     },
+    hazard: { floor: 'lava', kind: 'lava' },
   },
   iceCave: {
     id: 'iceCave',
@@ -844,6 +859,103 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       { piece: 'skeleton', arrangement: 'scatter', roles: ['chamber'], every: 16, set: ['shrine', 'charnel'] },
       { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 50 },
       { piece: 'powderKeg', arrangement: 'corners', roles: ['chamber'], every: 30, set: 'offerings' },
+    ],
+  },
+  lavaMine: {
+    id: 'lavaMine',
+    algorithm: 'caverns',
+    defaultWall: 'wall_obsidian',
+    defaultFloor: 'basalt_floor',
+    wallHeight: 3,
+    darkness: 0.8,
+    ambientColor: '#1a0904',
+    weatherKind: '',
+    weatherDensity: 0,
+    gridShow: false,
+    torches: 16,
+    entrance: 'stair',
+    doorStyle: 'swing',
+    door: 'door_wood',
+    wallKit: 'wall_lavaMine',
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    aged: true,
+    skyKind: 'dark',
+    hazard: { floor: 'lava_crust', kind: 'lava', bridge: 'mine_planks', flows: true },
+    lighting: { wall: ['sconce'], open: ['brazier'] },
+    roleNames: 'lavaMine',
+    roomSets: {
+      chamber: ['forge', 'store', 'shrine', 'store', 'forge', 'remains'],
+      deadEnd: ['store', 'remains', 'store', 'shrine'],
+    },
+    furnishings: [
+      { piece: 'magicCircle', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'forge', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 30, most: 1, set: 'forge' },
+      { piece: 'anvil', arrangement: 'scatter', roles: ['chamber'], every: 24, set: 'forge' },
+      {
+        piece: 'weaponRack',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 12,
+        most: 2,
+        set: 'forge',
+      },
+      {
+        piece: 'shrine',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber', 'deadEnd'],
+        every: 40,
+        most: 1,
+        set: 'shrine',
+      },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 12 },
+      {
+        piece: 'crate',
+        arrangement: 'corners',
+        roles: ['chamber', 'deadEnd'],
+        every: 6,
+        pieces: ['crate', 'crate', 'barrel', 'storageJars'],
+        set: 'store',
+      },
+      {
+        piece: 'mineCart',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber', 'deadEnd'],
+        every: 10,
+        most: 2,
+        set: 'store',
+      },
+      { piece: 'mineCart', arrangement: 'wall', roles: ['hall', 'entrance'], every: 30, most: 1 },
+      {
+        piece: 'oreVein',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber', 'deadEnd', 'hall'],
+        every: 16,
+        most: 2,
+      },
+      { piece: 'oreVein', arrangement: 'wall', farFirst: true, roles: ['treasure'], every: 10, most: 3 },
+      {
+        piece: 'stalagmites',
+        arrangement: 'scatter',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 26,
+      },
+      { piece: 'stalagmites', arrangement: 'corners', roles: ['hall', 'boss', 'chamber'], every: 30 },
+      { piece: 'crate', arrangement: 'corners', roles: ['hall', 'entrance'], every: 28, pieces: ['crate', 'barrel'] },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['chamber', 'deadEnd'], every: 14, set: 'remains' },
+      { piece: 'boneHeap', arrangement: 'corners', roles: ['chamber', 'deadEnd'], every: 12, set: 'remains' },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['hall', 'boss'], every: 40 },
+      {
+        piece: 'stoneHeap',
+        arrangement: 'corners',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 22,
+      },
+      { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 40 },
+      { piece: 'powderKeg', arrangement: 'corners', roles: ['chamber'], every: 26, set: 'store' },
     ],
   },
 };

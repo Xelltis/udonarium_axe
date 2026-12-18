@@ -17,6 +17,7 @@ import type { GameTable } from '@axe/domain/tabletop/game-table';
 import { walkedHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
@@ -69,7 +70,7 @@ export class AdventureBoardService {
     const cast = castOf(run, pieces, grid, shelf);
     const terrains = table.children.filter((child): child is Terrain => child instanceof Terrain);
     const slow = table.children.filter((child): child is TableMoveCost => child instanceof TableMoveCost);
-    const ground = groundOfTable(grid, terrains, slow);
+    const ground = groundOfTable(grid, terrains, slow, triggersOn(table));
     const battle = battleOf(run, cast, ground, shelf, Math.max(1, TurnState.instance.round));
     const seen = new Set<string>();
     const board = { run, table, grid, shelf, words, cast, battle, seen };

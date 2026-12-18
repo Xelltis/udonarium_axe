@@ -176,7 +176,7 @@ export class MapGenerationService {
    */
   private async paintFloor(plan: DungeonPlan | FieldPlan, settings: MapSettings): Promise<string> {
     const floor = mapFloorOf(settings);
-    const hazardId = (plan.atmosphere as { cave?: { hazardFloor?: string } }).cave?.hazardFloor ?? '';
+    const hazardId = (plan.atmosphere as { hazard?: { floor: string } }).hazard?.floor ?? '';
     const fine = plan.blocks.wallGround !== undefined;
     const scene = buildGroundScene(
       plan.layout,

@@ -39,7 +39,7 @@ function walkedFrom(layout: DungeonLayout, shut: readonly number[]): Set<number>
 }
 
 /**
- * Lays a floor out as it is drawn: `#` rock, `:` a corridor, `+` a door and anything else the floor of a room, `<`
+ * Lays a floor out as it is drawn: `#` rock, `:` a corridor, `+` a door, `~` dangerous ground and anything else the floor of a room, `<`
  * where the party comes in and `>` where it goes down. A room is given by its corner, its size and its role.
  */
 function drawn(
@@ -54,6 +54,7 @@ function drawn(
     '#': DungeonCell.Rock,
     ':': DungeonCell.Corridor,
     '+': DungeonCell.Door,
+    '~': DungeonCell.Hazard,
   };
   const isBeside = (at: number, [x, y, w, h]: (typeof rooms)[number]): boolean => {
     const [col, row] = [at % width, Math.floor(at / width)];
@@ -179,6 +180,29 @@ describe('lockByLever', () => {
     const open = drawn(walledUp, [way, hall, down, side], [chestAt(15, 1), chestAt(6, 5)]);
     lockByLever(open, () => 0);
     expect([lockedCells(open), leversOf(open)]).toEqual([[], []]);
+  });
+
+  it('takes no way across dangerous ground for a way into a room', () => {
+    const rows = [
+      '#################',
+      '#....#.....#....#',
+      '#<...+.....+..>.#',
+      '#....#.....#....#',
+      '########+####~###',
+      '#####.......~####',
+      '#####.......#####',
+      '#################',
+    ];
+    const rooms = [
+      [1, 1, 4, 3, DungeonRoomRole.Entrance],
+      [6, 1, 5, 3],
+      [12, 1, 4, 3, DungeonRoomRole.Boss],
+      [5, 5, 7, 2],
+    ] as const;
+    const floor = drawn(rows, rooms);
+    lockByLever(floor, () => 0);
+    expect(lockedCells(floor)).toEqual([4 * 17 + 8]);
+    expect(leversOf(floor)).toHaveLength(1);
   });
 
   it('takes what only lies on the floor for no bar to a way', () => {

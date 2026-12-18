@@ -3,12 +3,13 @@ import { type BattleGround, GROUND } from '@axe/domain/rules5e/battle-ground';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
+import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { afterEach, describe, expect, it } from 'vitest';
 
 describe('groundOfTable', () => {
   const GRID = cellGridOf(6, 4, 50, GridType.SQUARE);
-  const made: (Terrain | TableMoveCost)[] = [];
+  const made: (Terrain | TableMoveCost | TableTrigger)[] = [];
 
   afterEach(() => {
     for (const one of made.splice(0)) one.destroy();
@@ -80,6 +81,32 @@ describe('groundOfTable', () => {
     });
     const ground = groundOfTable(GRID, [], [mire, road]);
     expect([0, 1, 2].map((col) => at(ground, col, 3))).toEqual([GROUND.rough, 0, 0]);
+  });
+
+  it('walks round ground that burns whoever stays in it, and through ground that only hurts to cross', () => {
+    const traps = [
+      { moment: 'turnStart', amount: '2d6' },
+      { moment: 'turnStart', amount: '-1d6' },
+      { moment: 'turnStart', amount: '' },
+      { moment: 'enter', amount: '1d6' },
+      { moment: 'turnStart', amount: '1d6', repeat: 'once', spent: true },
+    ].map(({ moment, amount, repeat = '', spent = false }, col) => {
+      const trap = new TableTrigger();
+      trap.col = col;
+      trap.row = 2;
+      trap.width = 1;
+      trap.height = 2;
+      trap.moment = moment;
+      trap.amount = amount;
+      trap.repeat = repeat;
+      trap.spent = spent;
+      trap.initialize();
+      made.push(trap);
+      return trap;
+    });
+    const ground = groundOfTable(GRID, [], [], traps);
+    expect([0, 1, 2, 3, 4].map((col) => at(ground, col, 2))).toEqual([GROUND.solid, 0, 0, 0, 0]);
+    expect(at(ground, 0, 3)).toBe(GROUND.solid);
   });
 
   it('marks the dark on the floor alone, leaving the ground it was given as it was', () => {

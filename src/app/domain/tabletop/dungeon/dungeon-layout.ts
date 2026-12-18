@@ -189,6 +189,9 @@ export const FURNISHING_IDS = [
   'powderKeg',
   'lever',
   'coffin',
+  'stalagmites',
+  'mineCart',
+  'oreVein',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];
@@ -296,6 +299,8 @@ export interface DungeonLayout {
    * the place fills the board.
    */
   outside?: Uint8Array;
+  /** The floor laid over ground nobody walks on, each cell of it as 1, where there is any to cross. */
+  bridges?: Uint8Array;
   seed: number;
 }
 

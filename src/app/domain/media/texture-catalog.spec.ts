@@ -67,6 +67,9 @@ describe('the texture catalog', () => {
       'flagstone_inlaid',
       'burial_cobbles',
       'grave_slabs',
+      'basalt_floor',
+      'mine_planks',
+      'lava_crust',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

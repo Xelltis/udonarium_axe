@@ -459,7 +459,9 @@ function archBlocks(layout: DungeonLayout, kit: string): MapBlock[] {
 
 /**
  * The floor of a place split by what it is paved with, the floor of the place itself under an empty name:
- * the rooms playing a part a place paves otherwise, out to the walls round them, and all the rest.
+ * the bridges over its dangerous ground, the rooms playing a part a place paves otherwise, out to the walls
+ * round them, and all the rest. A bridge keeps its floor whatever the place is floored with, so it still
+ * reads as a way across.
  */
 function pavingOf(
   layout: DungeonLayout,
@@ -469,6 +471,13 @@ function pavingOf(
 ): Map<TextureId | '', Uint8Array> {
   const rest = floor.slice();
   const paving = new Map<TextureId | '', Uint8Array>([['', rest]]);
+  const bridged = atmosphere.hazard?.bridge;
+  const bridges = bridged ? layout.bridges : undefined;
+  if (bridged && bridges) {
+    const mask = bridges.map((bridge, cell) => (bridge && floor[cell] ? 1 : 0));
+    mask.forEach((bridge, cell) => bridge && (rest[cell] = 0));
+    paving.set(bridged, mask);
+  }
   if (!atmosphere.roleFloors || options.floorChosen) return paving;
   for (const room of layout.rooms) {
     const material = atmosphere.roleFloors[room.role];
@@ -478,7 +487,7 @@ function pavingOf(
     for (let y = room.y - 1; y <= room.y + room.h; y++) {
       for (let x = room.x - 1; x <= room.x + room.w; x++) {
         const cell = y * layout.width + x;
-        if (!floor[cell]) continue;
+        if (!floor[cell] || bridges?.[cell]) continue;
         mask[cell] = 1;
         rest[cell] = 0;
       }
@@ -539,7 +548,7 @@ export function layoutToBlocks(
   }
 
   const hazardMask = maskOfKind(layout, [DungeonCell.Hazard]);
-  const hazardKind = atmosphere.cave?.hazardKind;
+  const hazardKind = atmosphere.hazard?.kind;
   for (const rect of mergeMaskToRects(hazardMask, layout.width, layout.height, span)) {
     paint.push({ kind: 'hazard', rect, hazard: hazardKind });
     // The look goes over the patch rather than into the picture the table wears: a pool that

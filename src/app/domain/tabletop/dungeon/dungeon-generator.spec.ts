@@ -70,12 +70,16 @@ describe('boardSizeFor()', () => {
 });
 
 describe('generateDungeon()', () => {
-  it('sends each atmosphere to the shape it asks for', () => {
-    for (const id of DUNGEON_ATMOSPHERE_IDS.filter((each) => atmosphereById(each).algorithm !== 'halls')) {
+  it('sends each atmosphere to the shape it asks for, and a place of masonry to no more of it than it takes up', () => {
+    for (const id of DUNGEON_ATMOSPHERE_IDS) {
       const layout = generateDungeon({ atmosphere: id, roomCount: 8, seed: 7 });
       const size = boardSizeFor(atmosphereById(id), 8);
 
-      expect({ width: layout.width, height: layout.height }).toEqual(size);
+      if ((MASONRY_PLANS as readonly string[]).includes(atmosphereById(id).algorithm)) {
+        expect([layout.width <= size.width, layout.height <= size.height], id).toEqual([true, true]);
+      } else {
+        expect({ width: layout.width, height: layout.height }, id).toEqual(size);
+      }
     }
   });
 

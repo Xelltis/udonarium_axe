@@ -162,6 +162,9 @@
       "flagstone_inlaid": "무늬를 깐 돌바닥",
       "burial_cobbles": "묘지의 돌바닥",
       "grave_slabs": "묘비를 깐 바닥",
+      "basalt_floor": "현무암 바닥",
+      "mine_planks": "갱도의 널빤지",
+      "lava_crust": "굳어 가는 용암",
       "wall_facade_concrete": "콘크리트 빌딩 외벽",
       "wall_sf_glass": "빛줄기 흑유리",
       "wall_sf_panel": "빛나는 이음새 흰 패널",
@@ -3789,7 +3792,8 @@
           "sewer": "하수도",
           "wizardTower": "마법사의 탑",
           "cathedral": "대성당",
-          "ossuary": "납골당"
+          "ossuary": "납골당",
+          "lavaMine": "용암 갱도"
         },
         "role": {
           "entrance": "입구의 방",
@@ -3874,6 +3878,18 @@
             "shrine": "사당",
             "offerings": "공물 창고",
             "tomb": "묘소"
+          },
+          "lavaMine": {
+            "entrance": "내려오는 갱",
+            "hall": "대공동",
+            "treasure": "광석 저장고",
+            "boss": "용암의 옥좌",
+            "deadEnd": "막다른 갱",
+            "chamber": "채굴장",
+            "forge": "갱도 대장간",
+            "store": "자재 창고",
+            "shrine": "광부의 사당",
+            "remains": "낙반 흔적"
           }
         },
         "piece": {
@@ -4012,7 +4028,10 @@
           "window": "벽(창)",
           "grate": "쇠창살",
           "ruin": "무너진 벽",
-          "coffin": "나무 관"
+          "coffin": "나무 관",
+          "stalagmites": "석순",
+          "mineCart": "광석 수레",
+          "oreVein": "광맥"
         },
         "summary": {
           "title": "던전 개요",
@@ -6450,6 +6469,9 @@
         "model_prop_powderKeg": "화약통",
         "model_prop_lever": "레버",
         "model_prop_coffin": "나무 관",
+        "model_prop_stalagmites": "석순",
+        "model_prop_mineCart": "광석 수레",
+        "model_prop_oreVein": "광맥",
         "model_prop_ladder": "철 사다리",
         "model_log_wall": "통나무 벽",
         "model_plank_wall": "판자 벽",
@@ -9640,7 +9662,8 @@
       "floorName": "{{zone}} 지하 {{floor}}층",
       "zone": {
         "cathedral": "대성당",
-        "catacombs": "지하 묘지"
+        "catacombs": "지하 묘지",
+        "caverns": "용암 동굴"
       },
       "side": {
         "heroes": "모험가",
@@ -9677,6 +9700,7 @@
           "treasureChest": "{{name}}이(가) 보물 상자를 열었습니다",
           "sarcophagus": "{{name}}이(가) 석관 뚜껑을 밀어냈습니다",
           "coffin": "{{name}}이(가) 관 뚜껑을 젖혔습니다",
+          "mineCart": "{{name}}이(가) 광석 수레를 뒤엎었습니다",
           "bookshelf": "{{name}}이(가) 책장을 조사했습니다",
           "wardrobe": "{{name}}이(가) 옷장을 열었습니다",
           "barrel": "{{name}}이(가) 통을 부쉈습니다",
@@ -10032,6 +10056,7 @@
         "treasureChest": "보물 상자 열기",
         "sarcophagus": "석관 열기",
         "coffin": "관 열기",
+        "mineCart": "수레 뒤지기",
         "bookshelf": "책장 조사하기",
         "wardrobe": "옷장 열기",
         "barrel": "통 부수기",
