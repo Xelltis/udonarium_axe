@@ -1,5 +1,4 @@
 import {
-  boxesBesideStage,
   showsStagedPortraits,
   stageBalloonFootPx,
   stageBalloonRoom,
@@ -65,42 +64,18 @@ describe('portrait stage', () => {
     });
   });
 
-  describe('boxesBesideStage', () => {
-    const range = { left: 0, top: 0, right: 600, bottom: 800, width: 600, height: 800 };
-    const sheet = { left: 36, top: 128, right: 148, bottom: 494 };
-    const column = { left: 36, top: 128, right: 92, bottom: 790 };
-    const hotbar = { left: 8, top: 710, right: 596, bottom: 792 };
-
-    it('keeps the boxes reaching into the band the portraits stand in, and leaves those ending over their heads', () => {
-      expect(boxesBesideStage([sheet, column, hotbar], range, 200)).toEqual([column, hotbar]);
-    });
-
-    it('keeps every box while the portraits’ height is not known', () => {
-      expect(boxesBesideStage([sheet, column], range, 0)).toEqual([sheet, column]);
-    });
-  });
-
   describe('stageBalloonRoom', () => {
     const range = { left: 0, top: 0, right: 1244, bottom: 1080, width: 1244, height: 1080 };
     const stage = { left: 50, top: 880, right: 1194, bottom: 1080 };
-    const column = { left: 36, top: 128, right: 92, bottom: 802 };
-    const toolbar = { left: 8, top: 8, right: 832, bottom: 54 };
-    const hotbar = { left: 633, top: 844, right: 1236, bottom: 926 };
-    const measure = { stage, range, boxes: [column, toolbar, hotbar], width: 124, height: 94, reach: normal, gap: 8 };
+    const measure = { stage, range, head: 880, reach: normal, gap: 8 };
 
-    it('stands the balloon on the head, and keeps it on the stage under the bars at the top', () => {
-      const room = stageBalloonRoom({ ...measure, boxes: [toolbar, hotbar], centre: 500, head: 880 });
-      expect(room).toEqual({ left: 0, right: 1144, bottom: 8, top: 1080 - 62, foot: 212 });
+    it('stands the balloon on the head, and keeps it on the stage a gap in from the edges of the table', () => {
+      expect(stageBalloonRoom(measure)).toEqual({ left: 0, right: 1144, bottom: 8, top: 1080 - 8, foot: 212 });
     });
 
-    it('raises it over a bar standing at the foot under it, and leaves one standing beside it alone', () => {
-      expect(stageBalloonRoom({ ...measure, centre: 1100, head: 880 })).toMatchObject({ bottom: 244, foot: 256 });
-      expect(stageBalloonRoom({ ...measure, centre: 300, head: 880 })).toMatchObject({ bottom: 8, foot: 212 });
-    });
-
-    it('keeps it clear of a column standing beside it at its height, though the portrait stands under the column', () => {
-      expect(stageBalloonRoom({ ...measure, centre: 126, head: 880 }).left).toBe(92 + 8 - 50);
-      expect(stageBalloonRoom({ ...measure, centre: 126, head: 1000 }).left).toBe(0);
+    it('keeps it within the table beside a column docked over the stage', () => {
+      const docked = { ...range, left: 100, width: 1144 };
+      expect(stageBalloonRoom({ ...measure, range: docked }).left).toBe(100 + 8 - 50);
     });
   });
 });

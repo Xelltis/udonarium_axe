@@ -1,11 +1,4 @@
-import {
-  ApplicationRef,
-  ChangeDetectionStrategy,
-  Component,
-  createComponent as createAngularComponent,
-  EnvironmentInjector,
-  signal,
-} from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
@@ -61,16 +54,6 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { TranslocoService } from '@jsverse/transloco';
 import GameSystemClass from 'bcdice/lib/game_system';
-
-/** A menu that stands down the edge of the screen once it is brought out, drawn apart from novel mode. */
-@Component({
-  selector: 'vn-spec-standing-menu',
-  template: '@if (out()) {<nav data-screen-edge></nav>}',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-class StandingMenuComponent {
-  readonly out = signal(false);
-}
 
 describe('VisualNovelOverlayComponent', () => {
   let component: VisualNovelOverlayComponent;
@@ -597,100 +580,23 @@ describe('VisualNovelOverlayComponent', () => {
   });
 
   describe('the room the balloon is kept to', () => {
-    const stood: HTMLElement[] = [];
     const room = (side: string) =>
       (fixture.nativeElement.querySelector('[data-testid="vn-balloon"]') as HTMLElement).style.getPropertyValue(
         `--vn-room-${side}`
       );
 
-    /** Stands something marked as standing at an edge of the screen, drawn in the box given. */
-    function standAtEdge(rect: DOMRect): void {
-      const element = document.createElement('div');
-      element.setAttribute('data-screen-edge', '');
-      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(rect);
-      document.body.appendChild(element);
-      stood.push(element);
-    }
-
-    afterEach(() => {
-      for (const element of stood.splice(0)) element.remove();
-    });
-
-    it('keeps clear of what stands at the edges of the screen, the menu down the left among them, wherever the balloon is put', () => {
-      standAtEdge(new DOMRect(12, 70, 56, 540));
-      standAtEdge(new DOMRect(60, 8, 640, 44));
-      standAtEdge(new DOMRect(60, window.innerHeight - 95, 640, 83));
-
+    it('is the table a gap in from its edges, wherever the balloon is put', () => {
       for (const place of ['portrait', 'fixed'] as const) {
         TestBed.inject(VisualNovelSettingsService).setBalloonPlace(place);
         addMessage('こんにちは', 'アリス', addImage(), 0);
         createComponent();
 
-        expect(room('left')).toBe('76px');
+        expect(room('left')).toBe('8px');
         expect(room('right')).toBe(`${window.innerWidth - 8}px`);
-        expect(room('top')).toBe(`${window.innerHeight - 60}px`);
-        expect(room('bottom')).toBe('103px');
+        expect(room('top')).toBe(`${window.innerHeight - 8}px`);
+        expect(room('bottom')).toBe('8px');
         fixture.destroy();
       }
-    });
-
-    it('leaves the height over the balloon whole beside a widget in a far corner, and keeps under one over it', () => {
-      const corner = { left: window.innerWidth - 300, top: 62, width: 290, height: 99 };
-      standAtEdge(new DOMRect(corner.left, corner.top, corner.width, corner.height));
-
-      addMessage('こんにちは', 'アリス', addImage(), 0);
-      createComponent();
-      expect(room('top')).toBe(`${window.innerHeight - 8}px`);
-      expect(room('right')).toBe(`${window.innerWidth - 8}px`);
-      fixture.destroy();
-
-      addMessage('こんにちは', 'ボブ', addImage(), VN_STAGE_SLOT_COUNT - 1);
-      createComponent();
-      expect(room('top')).toBe(`${window.innerHeight - (corner.top + corner.height + 8)}px`);
-    });
-
-    it('keeps under what stands over any part of the balloon’s width, slid along into its room', () => {
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-        return this.dataset['testid'] === 'vn-balloon' ? 400 : 0;
-      });
-      standAtEdge(new DOMRect(380, 8, 100, 44));
-
-      addMessage('こんにちは', 'アリス', addImage(), 0);
-      createComponent();
-
-      expect(room('top')).toBe(`${window.innerHeight - 60}px`);
-    });
-
-    it('follows the menu brought out once the balloon is up, as the menu is drawn', () => {
-      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-        return this.localName === 'nav' ? new DOMRect(12, 70, 56, 540) : new DOMRect();
-      });
-      addMessage('こんにちは', 'アリス', addImage(), 0);
-      createComponent();
-      const menu = createAngularComponent(StandingMenuComponent, {
-        environmentInjector: TestBed.inject(EnvironmentInjector),
-      });
-      TestBed.inject(ApplicationRef).attachView(menu.hostView);
-      document.body.appendChild(menu.location.nativeElement);
-      TestBed.tick();
-      expect(room('left')).toBe('8px');
-
-      menu.instance.out.set(true);
-      TestBed.tick();
-
-      expect(room('left')).toBe('76px');
-      menu.destroy();
-      menu.location.nativeElement.remove();
-    });
-
-    it('follows the window resized once the balloon is up', () => {
-      addMessage('こんにちは', 'アリス', addImage(), 0);
-      createComponent();
-
-      standAtEdge(new DOMRect(12, 70, 56, 540));
-      window.dispatchEvent(new Event('resize'));
-
-      expect(room('left')).toBe('76px');
     });
 
     it('keeps to the table between the panels docked at its sides', () => {
@@ -717,17 +623,6 @@ describe('VisualNovelOverlayComponent', () => {
       const gaps = 2 * DOCK_ISLAND_GAP_PX;
       expect(room('bottom')).toBe(`${200 + gaps + 8}px`);
       expect(room('top')).toBe(`${screen.height - 150 - gaps - 8}px`);
-    });
-
-    it('takes in the bars novel mode itself stands at the edges of the screen, its line to type in among them', () => {
-      createComponent();
-      const host = fixture.nativeElement as HTMLElement;
-      const marked = (element: Element | null | undefined) => element?.closest('[data-screen-edge]') ?? null;
-      const icon = (name: string) => [...host.querySelectorAll('i.material-icons')].find((i) => i.textContent === name);
-
-      expect(marked(icon('history'))).not.toBeNull();
-      expect(marked(icon('close'))).not.toBeNull();
-      expect(marked(host.querySelector('[data-testid="vn-message"]'))).not.toBeNull();
     });
   });
 

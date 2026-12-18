@@ -6,9 +6,9 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
-import { PANEL_LEAST_HEIGHT_PX, PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import { OPENING_GAP_PX, ScreenPlacesService } from '@axe/application/ui/screen-places.service';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
@@ -22,18 +22,13 @@ import {
   StandingRoomPanelName,
   STATUS_AILMENT_PANEL,
 } from '@axe/domain/ui/room-panel';
-import { heightClearOver } from '@axe/domain/ui/screen-box';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
-import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 
 /**
  * How far down the first panel without a place of its own opens: clear of the toolbars along the
  * top of the screen, which stand over panels and would hide the buttons at the right of a title bar.
  */
 export const FIRST_PANEL_TOP = 64;
-
-/** How wide a panel given no size of its own is taken to open, for the tools it would open under. */
-const OPENING_WIDTH_PX = 400;
 
 /** How far in from the left of the screen the chat window the room opens with stands, clear of the menu down that side. */
 export const START_PANEL_LEFT = 80;
@@ -145,15 +140,14 @@ export function peerMenuStartPlace(
 /**
  * Where the guide to the features opens after the welcome: to the right of the chat window the room
  * opens with (see `startChatPlace`), at the height of the connection panel, as large as
- * `FEATURE_GUIDE_SIZE` or as the room before `toolsAt`, where the widgets down the right of the
- * screen start, leaves. Where that leaves it narrower than `FEATURE_GUIDE_LEAST_SIZE`, it stands over
- * the chat window instead, as wide as that room leaves from its left and as high as the room below
- * its top, the connection panel above it left in sight for the first of the first steps.
+ * `FEATURE_GUIDE_SIZE` or as the room the chat window leaves before the right of the screen leaves
+ * (see `START_RIGHT_TOOLS_PX`). Where that leaves it narrower than `FEATURE_GUIDE_LEAST_SIZE`, it
+ * stands over the chat window instead, as wide as that room leaves from its left and as high as the
+ * room below its top, the connection panel above it left in sight for the first of the first steps.
  */
 export function featureGuideStartPlace(
   view: { readonly width: number; readonly height: number },
-  sheetOut: boolean,
-  toolsAt: number
+  sheetOut: boolean
 ): StartPlace {
   const chat = startChatPlace(view, sheetOut);
   const top = FIRST_PANEL_TOP;
@@ -161,7 +155,7 @@ export function featureGuideStartPlace(
     FEATURE_GUIDE_LEAST_SIZE.height,
     Math.min(FEATURE_GUIDE_SIZE.height, view.height - top - START_CHAT_BOTTOM_GAP)
   );
-  const right = toolsAt - START_PANEL_GAP;
+  const right = view.width - START_RIGHT_TOOLS_PX;
   const besideChat = chat.left + chat.width + START_PANEL_GAP;
   const width = Math.min(FEATURE_GUIDE_SIZE.width, right - besideChat);
   if (width >= FEATURE_GUIDE_LEAST_SIZE.width) return { left: besideChat, top, width, height };
@@ -355,8 +349,7 @@ export class RoomPanelService {
    * Opens what follows the welcome as it is put away (see `WelcomeService`): on a phone's screen, the
    * guide to the features where its first steps are asked for (`firstSteps`), as panels open there;
    * on a wider one, the connection panel where the room opens with it, and the guide to the features
-   * to its right, before the widgets standing down the right of the screen (see
-   * `featureGuideStartPlace`).
+   * to its right (see `featureGuideStartPlace`).
    */
   afterWelcome(firstSteps: boolean): void {
     if (this.viewport.isCompact()) {
@@ -368,21 +361,8 @@ export class RoomPanelService {
     const sheetOut = this.menuState.open() && !this.menuState.narrow();
     this.openInTurn([
       ['peerMenu', { ...peerMenuStartPlace(view, sheetOut), returnsToDock: true }],
-      ['featureGuide', featureGuideStartPlace(view, sheetOut, this.toolsDownTheRight(view))],
+      ['featureGuide', featureGuideStartPlace(view, sheetOut)],
     ]);
-  }
-
-  /**
-   * Where across the screen the widgets standing down its right start, beside the rows the guide to
-   * the features opens over: the left edge of the nearest of those standing in its right half, or
-   * the right edge of the screen where none does.
-   */
-  private toolsDownTheRight(view: { readonly width: number }): number {
-    const bottom = FIRST_PANEL_TOP + FEATURE_GUIDE_SIZE.height;
-    const lefts = screenEdgeBoxes(this.document, true)
-      .filter((box) => box.left >= view.width / 2 && box.top < bottom && box.bottom > FIRST_PANEL_TOP)
-      .map((box) => box.left);
-    return Math.min(view.width, ...lefts);
   }
 
   /**
@@ -561,10 +541,7 @@ export class RoomPanelService {
    * A panel asked for nothing, opened by its name alone with no copy of it standing, opens where it
    * was left in this browser, at the size it was left at (see `ScreenPlacesService.recall`).
    * One never left, a second copy beside one standing, and one opened with something to set up open
-   * in the clear nearest a step down and across from the last (see `openingCorner` and
-   * `PanelOption.seeksRoom`), as much lower than it is drawn as the tools over the table put that
-   * step below where it would be without them, so that it reaches no further down than it would:
-   * what stands below it, as the chat, is left in view. It is no lower than it may be made. A panel
+   * a step down and across from the last (see `openingCorner`), over whatever stands there. A panel
    * asked for a place, as an arrangement of the windows and the panels the room opens with ask,
    * opens just there.
    */
@@ -575,12 +552,11 @@ export class RoomPanelService {
     host?: ViewContainerRef
   ): PanelOption {
     const panel = this.panelOf(name);
-    const given = { ...panel.option, ...extra };
     const byName = setup === undefined && asksOnlyForPlace(extra);
     const unplaced = extra.left === undefined && extra.top === undefined && host === undefined;
     const asksNothing = unplaced && setup === undefined && Object.keys(extra).length === 0;
     const kept = asksNothing && this.copiesOf(name).length === 0 ? this.places.recall(name) : null;
-    const { left, top, lowered } = this.openingCorner(given.width ?? OPENING_WIDTH_PX);
+    const { left, top } = this.openingCorner();
     const option: PanelOption = {
       title: this.t(panelLabelKey(name)),
       windowed: host !== undefined,
@@ -589,11 +565,7 @@ export class RoomPanelService {
       left,
       top,
       ...extra,
-      ...(kept ??
-        (extra.top === undefined && given.height !== undefined && lowered > 0
-          ? { height: Math.max(given.minHeight ?? PANEL_LEAST_HEIGHT_PX, given.height - lowered) }
-          : {})),
-      ...(unplaced && !kept ? { seeksRoom: true } : {}),
+      ...kept,
       ...(byName ? { reopenAs: name } : {}),
     };
     this.opened += 1;
@@ -601,31 +573,18 @@ export class RoomPanelService {
   }
 
   /**
-   * Where a panel this wide given no place opens: a step down and across from the last, counted
-   * from the top left of the table's part of the screen, and below the tools standing over the
-   * table across the width it opens at (see `heightClearOver`), which stand over panels and would hide
-   * what a panel opened under them shows. A tool off to the side of it is left out, and so is a
-   * part out only while it is used, as the menu's sheet the panel is opened from (see
-   * `SCREEN_EDGE_PASSING`). Its bar is kept within the table's part of the screen. `lowered` is how
-   * far below where it would open without the tools that is.
+   * Where a panel given no place opens: a step down and across from the last, counted from the top
+   * left of the table's part of the screen. Its bar is kept within the table's part of the screen.
    */
-  private openingCorner(width: number): { readonly left: number; readonly top: number; readonly lowered: number } {
+  private openingCorner(): { readonly left: number; readonly top: number } {
     const range = this.dock.tableRange();
     const left = Math.max(
       range.left,
       Math.min(range.left + 100 + ((this.opened % 20) + 1) * 5, range.right - FIRST_PANEL_TOP)
     );
-    const clear = heightClearOver(
-      range,
-      screenEdgeBoxes(this.document, true),
-      { left, right: left + width },
-      OPENING_GAP_PX
-    );
     const step = (this.opened % 10) * 20;
-    const onTable = (top: number) => Math.max(range.top, Math.min(top, range.bottom - FIRST_PANEL_TOP));
-    const usual = onTable(range.top + FIRST_PANEL_TOP + step);
-    const top = onTable(Math.max(range.top + FIRST_PANEL_TOP, clear.top) + step);
-    return { top, left, lowered: Math.max(0, top - usual) };
+    const top = Math.max(range.top, Math.min(range.top + FIRST_PANEL_TOP + step, range.bottom - FIRST_PANEL_TOP));
+    return { top, left };
   }
 
   /**

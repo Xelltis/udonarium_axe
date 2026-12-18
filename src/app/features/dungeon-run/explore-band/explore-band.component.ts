@@ -20,9 +20,9 @@ import {
 import { deedPicture, exploringPicture } from '@axe/features/dungeon-run/deed-tile/deed-picture';
 import { DeedTileComponent } from '@axe/features/dungeon-run/deed-tile/deed-tile.component';
 import { ThingPressService } from '@axe/features/dungeon-run/thing-press.service';
-import { ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
 import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive';
 import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
+import { FootBandDirective } from '@axe/ui/directives/foot-band.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
@@ -61,7 +61,7 @@ interface ExploreTile {
   templateUrl: './explore-band.component.html',
   host: { class: 'contents' },
   imports: [
-    ClearBandDirective,
+    FootBandDirective,
     DeedPeekComponent,
     DeedTileComponent,
     FacePictureDirective,

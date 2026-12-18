@@ -7,7 +7,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { readRunBands, readRunOptions, RUN_PACES, type RunPace } from '@axe/domain/adventure/run-records';
 import { actsByItself } from '@axe/domain/adventure/turn-hand';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
+import { FootBandDirective } from '@axe/ui/directives/foot-band.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -31,7 +31,7 @@ interface Mover {
   selector: 'fight-pace-band',
   templateUrl: './fight-pace-band.component.html',
   host: { class: 'contents' },
-  imports: [ClearBandDirective, TableToolDirective, TranslocoModule],
+  imports: [FootBandDirective, TableToolDirective, TranslocoModule],
 })
 export class FightPaceBandComponent {
   private readonly adventure = inject(AdventureRunService);

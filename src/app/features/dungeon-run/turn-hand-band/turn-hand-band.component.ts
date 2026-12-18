@@ -39,9 +39,9 @@ import {
   spreadOf,
   toldOfTile,
 } from '@axe/features/dungeon-run/turn-hand-band/hand-tiles';
-import { ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
 import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive';
 import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
+import { FootBandDirective } from '@axe/ui/directives/foot-band.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
@@ -107,7 +107,7 @@ const TIP_GAP_PX = 8;
   host: { class: 'contents' },
   imports: [
     NgTemplateOutlet,
-    ClearBandDirective,
+    FootBandDirective,
     DeedPeekComponent,
     DeedTileComponent,
     FacePictureDirective,

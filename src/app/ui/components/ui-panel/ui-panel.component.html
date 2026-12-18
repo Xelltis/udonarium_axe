@@ -33,7 +33,6 @@
   [style.max-width]="isFullScreen() && isSideways ? 'none' : null"
   [style.max-height]="isFullScreen() && isSideways ? 'none' : null"
   [attr.data-panel-rotation]="drawnRotation()"
-  [attr.data-panel-frame]="takesRoom ? '' : null"
   [attr.data-panel-docked]="isCompact() ? null : (docking()?.spot?.side ?? null)"
   [attr.data-panel-folded]="dockHead() && isMinimized() ? '' : null"
   [style.opacity]="panelOpacity() < 1 ? panelOpacity() : null"

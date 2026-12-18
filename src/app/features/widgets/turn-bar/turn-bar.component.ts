@@ -31,7 +31,6 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { WIDGET_TURN_BAR } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
@@ -61,13 +60,13 @@ import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive'
 import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
-import { type WidgetFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import { topMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { type FloorMarkLayer, layFloorMarks } from '@axe/ui/tabletop/floor-marks';
 import { Z_POINTER_PEEK } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
-/** How far down the table it first stands, clear of the toolbar at its top and beside whatever else is there. */
+/** How far down the table it first stands, below the toolbar at its top. */
 const TOP_PX = 62;
 /** How wide what is told of a face is drawn, and how far it keeps from the face and the edge of the table. */
 const PEEK_WIDTH_PX = 216;
@@ -158,7 +157,6 @@ export class TurnBarComponent {
   private readonly tabletop = inject(TabletopService);
   private readonly motion = inject(MotionService);
   private readonly dock = inject(PanelDockService);
-  private readonly screen = inject(ScreenPlacesService);
   private readonly t = inject(TRANSLATE_FN);
   protected readonly widgets = inject(WidgetVisibilityService);
   protected readonly mobile = inject(MobileLayoutService);
@@ -169,10 +167,7 @@ export class TurnBarComponent {
   private readonly toolDock = viewChild(ToolDockDirective);
 
   protected readonly widgetName = WIDGET_TURN_BAR;
-  protected readonly fallback: WidgetFallback = (bar, range) => {
-    const top = range.top + TOP_PX;
-    return { left: this.screen.clearAcrossTools(bar, top), top };
-  };
+  protected readonly fallback = topMiddleFallback(TOP_PX);
   protected readonly dockHead: DockToolHead = {
     icon: 'hourglass_top',
     label: 'feature.turnBar.label',

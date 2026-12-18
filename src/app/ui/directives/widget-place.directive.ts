@@ -59,14 +59,12 @@ function middleAcross(element: HTMLElement, range: TableRange): number {
  * drawn where docking says, and left alone here; where it was left before is kept, for it to come
  * back to.
  *
- * A widget is marked as standing at the edges of the screen (see `SCREEN_EDGE_ATTRIBUTE`), for what
- * is read in the middle of the screen to keep clear of. It is kept no wider than the table while it
- * is placed here; one whose place is left to its host, as the hotbar across a phone, is as wide as
+ * A widget is kept no wider than the table while it is placed here; one whose place is left to its host, as the hotbar across a phone, is as wide as
  * the host draws it.
  */
 @Directive({
   selector: '[appWidgetPlace]',
-  host: { 'data-screen-edge': '', '[attr.data-table-fit]': "enabled() ? '' : null" },
+  host: { '[attr.data-table-fit]': "enabled() ? '' : null" },
 })
 export class WidgetPlaceDirective {
   private readonly layout = inject(WidgetLayoutService);

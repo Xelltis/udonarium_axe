@@ -1,15 +1,12 @@
-import { DOCUMENT } from '@angular/common';
 import { afterEveryRender, computed, contentChild, Directive, ElementRef, inject, input } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import { heightClearOver, roomClearOf } from '@axe/domain/ui/screen-box';
 import { EMOTION_MARK_RISE_PX } from '@axe/domain/visual-novel/vn-balloon-reach';
 import { vnBalloonSpan } from '@axe/domain/visual-novel/vn-balloon-span';
 import { VnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
-import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
 
-/** How far a balloon keeps in from what stands at the edges of the screen, and from the edges themselves, in px. */
+/** How far a balloon keeps in from the edges of the table's part of the screen, in px. */
 const ROOM_GAP_PX = 8;
 
 /**
@@ -32,12 +29,9 @@ interface BalloonStand {
 /**
  * Puts the balloon of the line being read where its anchor says, kept to the room the screen leaves it.
  *
- * The room is the table's part of the screen (see `PanelDockService.tableRange`), less what stands
- * over it at the edges of the screen (see `SCREEN_EDGE_ATTRIBUTE`): across, whatever stands at its
- * sides; up and down, only what stands over or under the balloon where it is slid to across the
- * screen (see `heightClearOver`), so a widget in a far corner leaves the height over the balloon whole.
- * It is measured again after every render and as the window is resized: the menu brought out or put
- * away, a panel docked, a bar moved or the balloon grown wider is followed.
+ * The room is the table's part of the screen (see `PanelDockService.tableRange`), a gap in from its
+ * edges, over whatever else stands there. It is measured again after every render and as the window is
+ * resized: a panel docked or the balloon grown wider is followed.
  * `styles/visual-novel.css` (`.vn-balloon`) slides the box along into the room, raises it over what
  * stands at the foot, and keeps it under the room's top, the text of a line too long for it scrolling in
  * the box (see `VnMessageTextDirective`). The tail of its outline is pointed back to where the balloon
@@ -58,7 +52,6 @@ interface BalloonStand {
 })
 export class VnBalloonDirective {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly document = inject(DOCUMENT);
   private readonly dock = inject(PanelDockService);
   private written: RoomStyle | null = null;
 
@@ -87,18 +80,16 @@ export class VnBalloonDirective {
   private standNow(): BalloonStand {
     const range = this.dock.tableRange();
     const screen = this.dock.screen();
-    const boxes = screenEdgeBoxes(this.document);
-    const across = roomClearOf(range, boxes, ROOM_GAP_PX);
+    const across = { left: range.left + ROOM_GAP_PX, right: range.right - ROOM_GAP_PX };
     const speaker = (this.anchor().left / 100) * screen.width;
     const side = this.outline()?.reach().side ?? 0;
     const span = vnBalloonSpan(speaker, this.element.offsetWidth + 2 * side, across);
-    const height = heightClearOver(range, boxes, span, ROOM_GAP_PX);
     return {
       room: {
         left: `${across.left}px`,
         right: `${across.right}px`,
-        bottom: `${screen.height - height.bottom}px`,
-        top: `${screen.height - height.top}px`,
+        bottom: `${screen.height - (range.bottom - ROOM_GAP_PX)}px`,
+        top: `${screen.height - (range.top + ROOM_GAP_PX)}px`,
       },
       slid: speaker - (span.left + span.right) / 2,
     };

@@ -8,7 +8,6 @@ import type { RollEnd, ShownRoll } from '@axe/core/event/rolls-shown';
 import { RollFaceComponent } from '@axe/features/dungeon-run/roll-show/roll-face.component';
 import { rollSum } from '@axe/features/dungeon-run/roll-show/roll-sum';
 import { RollTrayComponent } from '@axe/features/dungeon-run/roll-show/roll-tray.component';
-import { ClearBandDirective } from '@axe/ui/directives/clear-band.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoService } from '@jsverse/transloco';
 
@@ -61,16 +60,15 @@ const MANY_SMALL: ManySizes = { drawn: 76, face: 32, height: 42, width: 50, more
  * come to rest. Where several roll at once, each has a die beside their face.
  *
  * It stands over the band there is at the foot of the table, but for a turn this seat plays: the band of that
- * makes way for it while what was asked for is done, and it goes as the band comes back. It keeps clear of the
- * windows floating there as the bands do. All it tells stands in the chat as well, so it is kept from those who
- * hear the screen read.
+ * makes way for it while what was asked for is done, and it goes as the band comes back. All it tells stands in
+ * the chat as well, so it is kept from those who hear the screen read.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'roll-show',
   templateUrl: './roll-show.component.html',
   host: { class: 'contents' },
-  imports: [ClearBandDirective, RollFaceComponent, RollTrayComponent],
+  imports: [RollFaceComponent, RollTrayComponent],
 })
 export class RollShowComponent {
   private readonly rolls = inject(RollShowService);

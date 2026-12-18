@@ -9,7 +9,6 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
-import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -391,30 +390,6 @@ describe('FabDrawerComponent', () => {
       expect(nav.querySelector('[data-testid="fab-entry-media"]')).toBeTruthy();
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       expect(toggle.getAttribute('aria-label')).toBe('メニューを開く');
-    });
-
-    it('stands at the edge of the screen while it is left out, lasting through the choices made in it as its button always does', () => {
-      const drawer = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="fab-menu"]')!;
-      const nav = drawer.querySelector('nav')!;
-      fixture.componentInstance.fabOpen.set(true);
-      fixture.detectChanges();
-      expect(nav.getAttribute('data-screen-edge')).toBe('');
-      expect(drawer.getAttribute('data-screen-edge')).toBe('');
-
-      fixture.componentInstance.fabOpen.set(false);
-      fixture.detectChanges();
-
-      expect(nav.hasAttribute('data-screen-edge')).toBe(false);
-      expect(drawer.hasAttribute('data-screen-edge')).toBe(true);
-    });
-
-    it('stands at the edge of the screen only in passing while it is out for the guide to the buttons alone', () => {
-      const nav = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="fab-menu"] nav')!;
-      fixture.componentInstance.fabOpen.set(false);
-      TestBed.inject(ButtonGuideService).show();
-      fixture.detectChanges();
-
-      expect(nav.getAttribute('data-screen-edge')).toBe('passing');
     });
   });
 
@@ -939,18 +914,6 @@ describe('FabDrawerComponent', () => {
       expect(bottom).toBeLessThan(window.innerHeight);
       expect(sheet()!.style.maxHeight).toBe(`${bottom - 100 - 12}px`);
       dockStandIns({});
-    });
-
-    it('stands at the edge of the screen while it is out, rather than the column it keeps out of sight, in passing till it is pinned', async () => {
-      await drawn({ open: true, narrow: false, pinned: false });
-
-      expect(sheet()!.closest('menu-sheet')!.getAttribute('data-screen-edge')).toBe('passing');
-      expect(root.querySelector('nav')!.hasAttribute('data-screen-edge')).toBe(false);
-
-      TestBed.inject(MenuStateService).setPinned(true);
-      await settle();
-
-      expect(sheet()!.closest('menu-sheet')!.getAttribute('data-screen-edge')).toBe('');
     });
 
     it('is made the narrow column of marks and back, kept for the next time', async () => {

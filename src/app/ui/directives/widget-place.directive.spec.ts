@@ -186,7 +186,6 @@ describe('WidgetPlaceDirective', () => {
     fixture.detectChanges();
 
     expect(box()!.hasAttribute('data-table-fit')).toBe(false);
-    expect(box()!.hasAttribute('data-screen-edge')).toBe(true);
   });
 
   describe('beside panels docked at the sides', () => {

@@ -1,7 +1,6 @@
 import type { TableRange } from '@axe/domain/ui/panel-dock';
-import { heightClearOver, roomClearOf, type ScreenBox } from '@axe/domain/ui/screen-box';
+import type { ScreenBox } from '@axe/domain/ui/screen-box';
 import type { VnBalloonReach } from '@axe/domain/visual-novel/vn-balloon-reach';
-import { vnBalloonSpan } from '@axe/domain/visual-novel/vn-balloon-span';
 
 /** What the reader has set of how a chat's portraits are shown, which the portraits of a docked chat follow. */
 export interface PortraitStageSettings {
@@ -42,28 +41,15 @@ export interface StageSpan {
 }
 
 /**
- * Where the stage stands across its room, the table's part of the screen clear of what stands at its
- * edges (see `roomClearOf`): in from each side by a share of the room's width, and by no less than
- * {@link STAGE_MARGIN_LEAST_PX}, so the portraits at either end stand clear of the menu, the docks and
- * the edges of the screen. A room too narrow for that keeps its whole width.
+ * Where the stage stands across its room, the table's part of the screen: in from each side by a share
+ * of the room's width, and by no less than {@link STAGE_MARGIN_LEAST_PX}, so the portraits at either end
+ * stand in from the docks and the edges of the screen. A room too narrow for that keeps its whole width.
  */
 export function stageSpanOf(room: StageSpan): StageSpan {
   const width = room.right - room.left;
   const margin = Math.max(STAGE_MARGIN_LEAST_PX, Math.round(width * STAGE_MARGIN_SHARE));
   if (width <= margin * 2) return { left: room.left, right: room.right };
   return { left: room.left + margin, right: room.right - margin };
-}
-
-/**
- * What stands at the edges of the screen beside the portraits: the boxes reaching into the band
- * `standingPx` tall at the foot of the table's part of the screen, where the portraits stand. Only
- * those hide a portrait, so the stage keeps clear of only those, and stands under a menu that ends
- * over the portraits' heads. With no height known, every box.
- */
-export function boxesBesideStage(boxes: readonly ScreenBox[], range: TableRange, standingPx: number): ScreenBox[] {
-  if (standingPx <= 0) return [...boxes];
-  const top = range.bottom - standingPx;
-  return boxes.filter((box) => box.bottom > top && box.top < range.bottom);
 }
 
 /** The least height a balloon's box keeps, as `.vn-balloon-box` keeps it (4.5rem). */
@@ -87,18 +73,11 @@ export interface StageBalloonMeasure {
   readonly stage: ScreenBox;
   /** The table's part of the screen (see `PanelDockService.tableRange`). */
   readonly range: TableRange;
-  /** What stands at the edges of the screen (see `screenEdgeBoxes`). */
-  readonly boxes: readonly ScreenBox[];
-  /** The middle of the speaker's picture across the screen. */
-  readonly centre: number;
   /** The top of the speaker's picture, its head. */
   readonly head: number;
-  /** The balloon's width, what its shape reaches to the sides and all, and its height. */
-  readonly width: number;
-  readonly height: number;
   /** How far the balloon's shape reaches out of its box. */
   readonly reach: VnBalloonReach;
-  /** How far the balloon keeps in from what stands at the edges, and from the edges themselves. */
+  /** How far the balloon keeps in from the edges of the table's part of the screen. */
   readonly gap: number;
 }
 
@@ -115,26 +94,15 @@ export interface StageBalloonRoom {
 }
 
 /**
- * The room a balloon over a speaker on the stage keeps to: up and down, the table's part of the screen
- * less what stands at its edges over or under the balloon, as the hotbar may at the foot and the bars
- * at the top; across, the stage less what stands at the edges beside the balloon where it stands, as
- * the menu's column may over the portraits' heads. A box standing over or under the balloon but not
- * beside it, or beside it but not over or under it, takes nothing that way.
+ * The room a balloon over a speaker on the stage keeps to: the table's part of the screen a gap in from
+ * its edges, over whatever else stands there, and across no further than the stage.
  */
 export function stageBalloonRoom(measure: StageBalloonMeasure): StageBalloonRoom {
-  const { stage, range, boxes, reach, gap } = measure;
-  const upright = heightClearOver(range, boxes, vnBalloonSpan(measure.centre, measure.width, stage), gap);
-  const top = stage.bottom - upright.top;
-  const bottom = Math.max(0, stage.bottom - upright.bottom);
+  const { stage, range, reach, gap } = measure;
+  const top = stage.bottom - (range.top + gap);
+  const bottom = Math.max(0, stage.bottom - (range.bottom - gap));
   const foot = Math.max(stageBalloonFootPx(stage.bottom - measure.head, top, reach), bottom + reach.below);
-  const zoneTop = stage.bottom - foot - measure.height - reach.above;
-  const zoneBottom = stage.bottom - foot + reach.below;
-  const across = roomClearOf(
-    range,
-    boxes.filter((box) => box.bottom > zoneTop && box.top < zoneBottom),
-    gap
-  );
   const width = stage.right - stage.left;
   const fromLeft = (x: number) => Math.min(width, Math.max(0, x - stage.left));
-  return { left: fromLeft(across.left), right: fromLeft(across.right), bottom, top, foot };
+  return { left: fromLeft(range.left + gap), right: fromLeft(range.right - gap), bottom, top, foot };
 }

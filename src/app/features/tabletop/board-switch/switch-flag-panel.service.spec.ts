@@ -23,9 +23,7 @@ describe('SwitchFlagPanelService', () => {
     TestBed.inject(SwitchFlagPanelService).open();
 
     const [load, option] = openLazy.mock.calls[0];
-    expect(option).toEqual(
-      expect.objectContaining({ title: 'フラグ', single: 'switch-flags', seeksRoom: true, left: 310, top: 340 })
-    );
+    expect(option).toEqual(expect.objectContaining({ title: 'フラグ', single: 'switch-flags', left: 310, top: 340 }));
     await expect(load()).resolves.toBe(SwitchFlagListComponent);
   });
 });
