@@ -130,21 +130,26 @@ describe('GmToolbarComponent', () => {
     }
   });
 
-  it('lets nothing be taken back while nothing was done, and takes it back once something was', () => {
+  it('lets nothing be taken back while nothing was done, and takes it back once something was, put on the bar', () => {
     PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
     const next = signal<string | null>(null);
     const undo = vi.fn();
     Object.assign(TestBed.inject(TableHistoryService), { nextUndo: next, undo });
-    fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('[data-testid="table-undo"]') as HTMLButtonElement;
+    TestBed.inject(MenuLayoutService).save('gmToolbar', { nodes: [{ id: 'undo', command: 'undo' }] });
+    try {
+      fixture.detectChanges();
+      const button = fixture.nativeElement.querySelector('[data-testid="table-undo"]') as HTMLButtonElement;
 
-    button.click();
-    expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual(['true', 0]);
+      button.click();
+      expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual(['true', 0]);
 
-    next.set('「ゴブリン」の移動');
-    fixture.detectChanges();
-    button.click();
-    expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual([null, 1]);
+      next.set('「ゴブリン」の移動');
+      fixture.detectChanges();
+      button.click();
+      expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual([null, 1]);
+    } finally {
+      TestBed.inject(MenuLayoutService).reset('gmToolbar');
+    }
   });
 
   it('draws what a small menu holds rather than falling over it', async () => {

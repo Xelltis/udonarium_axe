@@ -8,6 +8,7 @@ import {
   closePanels,
   dragAndLeave,
   expectChatText,
+  openFabGroup,
   openGroundAt,
   revealMenuEntry,
   rightClickPiece,
@@ -19,7 +20,7 @@ import { createNote, made, takeAway } from './piece-helpers';
 import { pinnedPiece, placeOf, settle } from './see-through-helpers';
 
 /**
- * Taking back what one did on the table and making it again, from the keys, the toolbar and the notice
+ * Taking back what one did on the table and making it again, from the keys, the menu and the notice
  * under the table.
  */
 
@@ -84,9 +85,9 @@ test.describe('taking back what was done on the table', () => {
       await expect.poll(() => placeOf(piece)).toBe(place);
     }
 
-    const button = page.locator('gm-toolbar').getByTestId('table-undo');
-    await expect(button).toHaveAttribute('title', '元に戻す：「キャラクターA」の移動');
-    await button.click();
+    const entry = (await openFabGroup(page, 'table')).getByTestId('table-undo');
+    await expect(entry).toHaveAttribute('aria-label', '元に戻す：「キャラクターA」の移動');
+    await entry.click();
     await expect.poll(() => placeOf(piece)).toBe(places[2]);
   });
 

@@ -103,36 +103,33 @@ describe('PlToolbarComponent', () => {
 
     fixture.nativeElement.querySelector('[data-testid="toolbar-scene-prepare"]').click();
     fixture.detectChanges();
-    expect(names()).toEqual([
-      '所有キャラクター一覧',
-      'コマを作る',
-      'キャラ取り込み',
-      'マイダイス',
-      '画像',
-      '元に戻す',
-      'やり直す',
-    ]);
+    expect(names()).toEqual(['所有キャラクター一覧', 'コマを作る', 'キャラ取り込み', 'マイダイス', '画像']);
 
     scenes.choose('all');
     fixture.detectChanges();
     expect(names()).toEqual([]);
   });
 
-  it('lets nothing be taken back while nothing was done, and takes it back once something was', () => {
+  it('lets nothing be taken back while nothing was done, and takes it back once something was, put on the bar', () => {
     const next = signal<string | null>(null);
     const undo = vi.fn();
     Object.assign(TestBed.inject(TableHistoryService), { nextUndo: next, undo });
-    setRole(PeerRole.Player);
-    fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('[data-testid="table-undo"]') as HTMLButtonElement;
+    TestBed.inject(MenuLayoutService).save('plToolbar', { nodes: [{ id: 'undo', command: 'undo' }] });
+    try {
+      setRole(PeerRole.Player);
+      fixture.detectChanges();
+      const button = fixture.nativeElement.querySelector('[data-testid="table-undo"]') as HTMLButtonElement;
 
-    button.click();
-    expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual(['true', 0]);
+      button.click();
+      expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual(['true', 0]);
 
-    next.set('「ゴブリン」の移動');
-    fixture.detectChanges();
-    button.click();
-    expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual([null, 1]);
+      next.set('「ゴブリン」の移動');
+      fixture.detectChanges();
+      button.click();
+      expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual([null, 1]);
+    } finally {
+      TestBed.inject(MenuLayoutService).reset('plToolbar');
+    }
   });
 
   it('opens the list of the characters you own', async () => {
