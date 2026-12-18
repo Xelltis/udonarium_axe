@@ -70,7 +70,7 @@ test.describe('lining up pieces', () => {
     await expect(chosenMarkOf(second)).toHaveCount(1);
 
     await notice.getByTestId('snackbar-action').click();
-    await expect(notice).toBeHidden();
+    await expect(notice).toContainText('移動を元に戻しました');
     const back = [await drawnAt(page, first), await drawnAt(page, second)];
     for (const [i, boxes] of back.entries()) {
       expect(footOf(boxes).x).toBeCloseTo(footOf(before[i]).x, 0);
