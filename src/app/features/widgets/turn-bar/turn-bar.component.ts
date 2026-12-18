@@ -52,6 +52,7 @@ import {
   frameColourOf,
   NOW_COLOUR,
   PLAIN_COLOUR,
+  turnBarLookOf,
   type TurnCard,
   type TurnMark,
 } from '@axe/features/widgets/turn-bar/turn-bar-card';
@@ -190,11 +191,14 @@ export class TurnBarComponent {
 
   protected readonly shows = computed(() => this.widgets.turnBar() && this.turnOrder.isRunning());
   protected readonly round = computed(() => this.turnOrder.progress().round);
+  /** The side the bar is drawn docked at; null while it floats. */
+  private readonly dockedSide = computed(() => this.toolDock()?.markedSide() ?? null);
   /** Whether it is docked in a column, where each face has a line of its own. */
   protected readonly isInColumn = computed(() => {
-    const side = this.toolDock()?.side() ?? null;
+    const side = this.dockedSide();
     return side === 'left' || side === 'right';
   });
+  protected readonly look = computed(() => turnBarLookOf(this.dockedSide() !== null, this.isInColumn()));
 
   /** What each piece shows, read again only as that piece, or what its card reads, changes. */
   private cards = new Map<GameCharacter, Signal<TurnCard>>();

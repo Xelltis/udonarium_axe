@@ -1,7 +1,8 @@
 @if (shows()) {
   <div
     #bar
-    class="docked:text-ui-text docked:pointer-events-auto docked:text-shadow-none docked-column:flex-col docked-column:items-stretch docked-column:w-48 pointer-events-none fixed top-0 left-0 z-100 box-border flex items-start gap-1 text-white select-none [text-shadow:0_0_2px_#000,0_0_2px_#000,0_0_4px_#000,0_1px_6px_#000]"
+    class="fixed top-0 left-0 z-100 box-border flex gap-1 select-none"
+    [class]="look().bar"
     [class.top-11!]="mobile.isActive()"
     [class.left-0!]="mobile.isActive()"
     [class.w-full!]="mobile.isActive()"
@@ -20,14 +21,15 @@
     [widgetPlaceEnabled]="!mobile.isActive()"
   >
     <div
-      class="group docked-column:size-auto! docked-column:flex-row docked-column:items-baseline docked-column:gap-1.5 docked-column:px-2 docked-column:pt-1 docked-column:justify-start pointer-events-auto relative mt-1 flex shrink-0 cursor-grab flex-col items-center justify-center leading-none active:cursor-grabbing"
+      class="group pointer-events-auto relative mt-1 flex shrink-0 cursor-grab leading-none active:cursor-grabbing"
+      [class]="look().round"
       data-testid="turn-bar-round"
       [class.h-15]="!mobile.isActive()"
       [class.w-11]="!mobile.isActive()"
       [class.h-12]="mobile.isActive()"
       [class.w-9]="mobile.isActive()"
     >
-      <span class="docked-column:text-[11px] text-[10px] font-bold whitespace-nowrap">{{
+      <span class="font-bold whitespace-nowrap" [class]="look().roundWord">{{
         'feature.turnBar.round' | transloco
       }}</span>
       <span class="text-xl/tight font-bold tabular-nums">{{ round() }}</span>
@@ -48,7 +50,8 @@
 
     <div
       #row
-      class="docked-column:flex-col docked-column:gap-0.5 docked-column:items-stretch docked-column:overflow-visible relative flex min-w-0 scrollbar-none items-start gap-1.5 overflow-x-auto overflow-y-hidden px-1 pt-1 pb-2 [&::-webkit-scrollbar]:hidden"
+      class="relative flex min-w-0 scrollbar-none px-1 pt-1 pb-2 [&::-webkit-scrollbar]:hidden"
+      [class]="look().line"
       role="group"
       data-testid="turn-bar-line"
       [attr.aria-label]="'feature.turnBar.label' | transloco"
@@ -61,28 +64,26 @@
         @switch (entry.kind) {
           @case ('round') {
             <div
-              class="docked-column:h-auto! docked-column:flex-row docked-column:py-1 pointer-events-auto flex shrink-0 flex-col items-center justify-center gap-1 px-0.5 leading-none"
+              class="pointer-events-auto flex shrink-0 items-center justify-center gap-1 px-0.5 leading-none"
               role="separator"
               data-testid="turn-bar-next-round"
-              [style.height.px]="sizeOf(false).height"
+              [class]="look().nextRound"
+              [style.height.px]="isInColumn() ? null : sizeOf(false).height"
             >
-              <span
-                class="docked-column:h-px docked-column:w-auto docked:bg-ui-border-panel docked:shadow-none w-px flex-1 bg-white/60 shadow-[0_0_3px_#000]"
-              ></span>
-              <span class="docked-column:text-[11px] text-[10px] font-bold whitespace-nowrap">{{
+              <span class="flex-1" [class]="look().stroke"></span>
+              <span class="font-bold whitespace-nowrap" [class]="look().roundWord">{{
                 'feature.turnBar.round' | transloco
               }}</span>
               <span class="text-sm leading-none font-bold tabular-nums">{{ entry.round }}</span>
-              <span
-                class="docked-column:h-px docked-column:w-auto docked:bg-ui-border-panel docked:shadow-none w-px flex-1 bg-white/60 shadow-[0_0_3px_#000]"
-              ></span>
+              <span class="flex-1" [class]="look().stroke"></span>
             </div>
           }
           @case ('side') {
             <div
-              class="docked-column:h-auto! docked-column:max-w-none docked-column:my-0.5 docked-column:ml-1 pointer-events-auto flex max-w-18 shrink-0 items-center border-0 border-l-3 border-solid pl-1.5 text-[11px]/tight font-bold"
+              class="pointer-events-auto flex shrink-0 items-center border-0 border-l-3 border-solid pl-1.5 text-[11px]/tight font-bold"
               data-testid="turn-bar-side"
-              [style.height.px]="sizeOf(false).height"
+              [class]="look().side"
+              [style.height.px]="isInColumn() ? null : sizeOf(false).height"
               [style.border-color]="entry.color"
             >
               <span class="line-clamp-3 break-all">{{ entry.name }}</span>
@@ -93,7 +94,8 @@
             @let card = entry.card;
             <button
               type="button"
-              class="docked-column:w-full docked-column:flex-row docked-column:gap-2 docked-column:rounded-none docked-column:px-2 docked-column:py-0.5 docked-column:hover:bg-ui-menu-hover pointer-events-auto relative m-0 flex shrink-0 cursor-pointer flex-col items-center gap-1 rounded-md border-none bg-transparent p-0 text-inherit shadow-none text-shadow-[inherit] hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white"
+              class="pointer-events-auto relative m-0 flex shrink-0 cursor-pointer items-center border-none bg-transparent text-inherit shadow-none text-shadow-[inherit] hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white"
+              [class]="look().face"
               [class.cursor-default!]="!card"
               [class.bg-ui-accent-bg!]="entry.isNow && isInColumn()"
               [attr.data-turn-face]="entry.key"
@@ -273,7 +275,8 @@
   <ng-template #under let-entry>
     @if (entry.aim?.short; as short) {
       <span
-        class="docked:text-ui-accent text-[12px] leading-none font-bold text-[#8fd0ff] tabular-nums"
+        class="text-[12px] leading-none font-bold tabular-nums"
+        [class]="look().aim"
         data-testid="turn-bar-aim"
         [class.text-amber-400!]="entry.aim.isDaring"
         >{{ short }}</span

@@ -141,6 +141,11 @@ export class ToolDockDirective implements DockTool, OnInit {
   readonly rotationDegrees = signal(0);
   /** The side the tool is docked at, read as a signal; null while it floats. */
   readonly side = computed<DockSide | null>(() => this.docking()?.spot.side ?? null);
+  /**
+   * The side the tool is drawn docked at, as its mark (`DOCKED_TOOL_ATTRIBUTE`) tells the page's style
+   * sheet: null while it floats, as it does wherever it was docked while the screen docks nothing.
+   */
+  readonly markedSide = computed<DockSide | null>(() => (this.dock.allowed() ? this.side() : null));
 
   private readonly laidOut = signal(0);
   private readonly laidOutWidth = signal(0);

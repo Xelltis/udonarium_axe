@@ -82,3 +82,50 @@ export function faceCoinOf(card: TurnCard | null): string | null {
 export function faceCoinSizeOf({ width }: FaceSize): number {
   return Math.round(width * 0.48);
 }
+
+/** The classes each part of the bar is drawn with, which differ by where it stands. */
+export interface TurnBarLook {
+  readonly bar: string;
+  readonly round: string;
+  /** The small word over a number of the round, in its box and between the rounds alike. */
+  readonly roundWord: string;
+  readonly line: string;
+  /** The mark where the next round begins. */
+  readonly nextRound: string;
+  /** Each of the two strokes beside the number of the next round. */
+  readonly stroke: string;
+  /** The name of a side whose phase it is. */
+  readonly side: string;
+  readonly face: string;
+  readonly aim: string;
+}
+
+/**
+ * The classes of the bar's parts where it stands: floating over the table, written light on dark with a
+ * shadow; docked, written in the island's own colours; and docked in a column, with a line for each face.
+ * They are chosen here rather than by variants of the page's style sheet, as no other tool draws them.
+ */
+export function turnBarLookOf(isDocked: boolean, isInColumn: boolean): TurnBarLook {
+  return {
+    bar:
+      (isDocked
+        ? 'pointer-events-auto text-ui-text text-shadow-none'
+        : 'pointer-events-none text-white [text-shadow:0_0_2px_#000,0_0_2px_#000,0_0_4px_#000,0_1px_6px_#000]') +
+      (isInColumn ? ' w-48 flex-col items-stretch' : ' items-start'),
+    round: isInColumn
+      ? 'size-auto! flex-row items-baseline justify-start gap-1.5 px-2 pt-1'
+      : 'flex-col items-center justify-center',
+    roundWord: isInColumn ? 'text-[11px]' : 'text-[10px]',
+    line: isInColumn
+      ? 'flex-col items-stretch gap-0.5 overflow-visible'
+      : 'items-start gap-1.5 overflow-x-auto overflow-y-hidden',
+    nextRound: isInColumn ? 'flex-row py-1' : 'flex-col',
+    stroke:
+      (isDocked ? 'bg-ui-border-panel' : 'bg-white/60 [box-shadow:0_0_3px_#000]') + (isInColumn ? ' h-px' : ' w-px'),
+    side: isInColumn ? 'my-0.5 ml-1 max-w-none' : 'max-w-18',
+    face: isInColumn
+      ? 'w-full flex-row gap-2 rounded-none px-2 py-0.5 hover:bg-ui-menu-hover'
+      : 'flex-col gap-1 rounded-md p-0',
+    aim: isDocked ? 'text-ui-accent' : 'text-[#8fd0ff]',
+  };
+}
