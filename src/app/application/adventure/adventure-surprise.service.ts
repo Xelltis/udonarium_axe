@@ -91,7 +91,7 @@ export class AdventureSurpriseService {
       'adventure',
       encodeI18nMessage(`feature.dungeonRun.said.lurking.${thing.kind}`, { who })
     );
-    this.fights.begin(run, [id]);
+    this.fights.begin(run, [id], { sprung: true });
     return isOneItself;
   }
 

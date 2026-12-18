@@ -84,6 +84,8 @@ export interface RunFight {
   readonly busy: boolean;
   /** Whether the party struck first, at foes who had not noticed them. */
   readonly ambush: boolean;
+  /** Whether it was the other way about, with foes lying in wait springing out at a party who had not seen them. */
+  readonly sprung: boolean;
 }
 
 /** What is kept of a fighter besides what its piece and its sheet say. */
@@ -181,6 +183,7 @@ export function readRunFight(raw: unknown): RunFight | null {
     nth: whole(read['nth'], 0, Number.MAX_SAFE_INTEGER, 0),
     busy: read['busy'] === true,
     ambush: read['ambush'] === true,
+    sprung: read['sprung'] === true,
   };
 }
 

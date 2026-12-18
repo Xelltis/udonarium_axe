@@ -78,7 +78,7 @@ export class FightCallComponent {
   constructor() {
     const overlay = inject(OverlayModeService);
     afterNextRender(() => {
-      if (!overlay.active()) playFightSting();
+      if (!overlay.active()) playFightSting({ sprung: this.call.sprung() });
     });
   }
 }

@@ -72,13 +72,15 @@ License: CC-BY-4.0
 Comment: 効果音提供 OtoLogic (https://otologic.jp) / CC BY 4.0
  配布元: https://otologic.jp/ 規約: https://otologic.jp/free/license.html
 
-Files: sounds/original/battle-start.mp3
-Copyright: 2026 SavageChieftain / Xelltis（和音・重ね方・響き）
+Files: sounds/original/battle-start.mp3 sounds/original/battle-ambushed.mp3
+Copyright: 2026 SavageChieftain / Xelltis（旋律・和音・重ね方・響き）
  Versilian Studios LLC（楽器の録音）
 License: MIT and CC0-1.0
-Comment: 戦闘開始の効果音。楽器の録音を重ね、響きを付けて本プロジェクトで組んだ（MIT）。
- 録音は、VSCO 2: Community Editionのホルン・トロンボーン・トランペット・チューバ・チェロ・バイオリン・
- ティンパニ・大太鼓・シンバルと、VCSLの銅鑼・シンバル・ブレーキドラム（どちらもCC0 1.0）。
+Comment: 戦闘開始の効果音2つ。battle-start.mp3は通常の戦闘開始、battle-ambushed.mp3は潜んでいた敵に
+ 不意を打たれたときの音。楽器の録音を重ね、響きを付けて本プロジェクトで組んだ（MIT）。
+ 録音は、VSCO 2: Community Editionのホルン・トロンボーン・トランペット・チューバ・バイオリン・ビオラ・
+ チェロ・コントラバス・ティンパニ・大太鼓・シンバルと、VCSLの銅鑼・シンバル・ブレーキドラム
+ （どちらもCC0 1.0）。
  配布元: https://github.com/sgossner/VSCO-2-CE / https://github.com/sgossner/VCSL
 
 Files: images/tiles/flagstone_worn.webp images/tiles/flagstone_inlaid.webp

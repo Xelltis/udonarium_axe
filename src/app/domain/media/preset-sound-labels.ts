@@ -11,6 +11,7 @@ const PRESET_SOUND_FILES: ReadonlySet<string> = new Set([
   'bash-large',
   'bash-medium',
   'bash-small',
+  'battle-ambushed',
   'battle-start',
   'beam-small',
   'book-stack1',

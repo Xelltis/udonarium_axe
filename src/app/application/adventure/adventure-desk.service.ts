@@ -170,7 +170,7 @@ export class AdventureDeskService {
     if (run && fight && this.seen?.run === run.identifier && !this.seen.fights) {
       const board = this.boards.read(run);
       const sides = board ? fightSidesOf(board, fight, (mark) => this.boards.isKnown(board, mark)) : undefined;
-      this.call.call({ ambush: fight.ambush, sides });
+      this.call.call({ ambush: fight.ambush, sprung: fight.sprung, sides });
     }
     this.seen = run && { run: run.identifier, fights };
     this.call.expect(run !== null);

@@ -238,12 +238,17 @@ describe('AdventureDeskService', () => {
     expect(call.near()).toBe(false);
   });
 
-  it('calls out an ambush as one', async () => {
+  it('calls out an ambush as one, and foes springing out at the party as such', async () => {
     const run = await went();
     run.fight = JSON.stringify({ bands: ['0'], order: [heroesIn(run)[0].sceneKey], ambush: true });
     await settled();
     const call = TestBed.inject(FightCallService);
-    expect([call.calling(), call.ambush()]).toEqual([true, true]);
+    expect([call.calling(), call.ambush(), call.sprung()]).toEqual([true, true, false]);
+    run.fight = '';
+    await settled();
+    run.fight = JSON.stringify({ bands: ['0'], order: [heroesIn(run)[0].sceneKey], sprung: true });
+    await settled();
+    expect([call.calling(), call.ambush(), call.sprung()]).toEqual([true, false, true]);
   });
 
   it('calls out nothing of a fight that came with the room', async () => {

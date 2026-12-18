@@ -35,6 +35,7 @@ export class FightCallService {
   private readonly isCalling = signal(false);
   private readonly isNear = signal(false);
   private readonly isAmbush = signal(false);
+  private readonly isSprung = signal(false);
   private readonly whoMeet = signal(NOBODY);
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -43,6 +44,9 @@ export class FightCallService {
 
   /** Whether the one that has begun did so with the party striking first. */
   readonly ambush = this.isAmbush.asReadonly();
+
+  /** Whether it did so with foes lying in wait springing out at the party. */
+  readonly sprung = this.isSprung.asReadonly();
 
   /** Who meets whom in it. */
   readonly sides = this.whoMeet.asReadonly();
@@ -60,10 +64,18 @@ export class FightCallService {
     this.isNear.set(isNear);
   }
 
-  /** Tells of a fight that has just begun between two sides, as a strike out of nowhere where it was one. */
-  call({ ambush = false, sides = NOBODY }: { ambush?: boolean; sides?: FightSides } = {}): void {
+  /**
+   * Tells of a fight that has just begun between two sides, as a strike out of nowhere where it was one, by
+   * the party or at them.
+   */
+  call({
+    ambush = false,
+    sprung = false,
+    sides = NOBODY,
+  }: { ambush?: boolean; sprung?: boolean; sides?: FightSides } = {}): void {
     this.stop();
     this.isAmbush.set(ambush);
+    this.isSprung.set(sprung);
     this.whoMeet.set(sides);
     this.isCalling.set(true);
     this.timer = setTimeout(() => {
@@ -72,10 +84,12 @@ export class FightCallService {
     }, FIGHT_TOLD_MS);
   }
 
-  /** Fetches the sound it is told of with, for it to be heard in time the first time too. */
+  /** Fetches the sounds it is told of with, for either to be heard in time the first time too. */
   private readSting(): void {
-    const sting = this.sounds.get(PresetSound.battleStart);
-    if (sting) AudioCache.streamUrlOf(sting);
+    for (const identifier of [PresetSound.battleStart, PresetSound.battleAmbushed]) {
+      const sting = this.sounds.get(identifier);
+      if (sting) AudioCache.streamUrlOf(sting);
+    }
   }
 
   private stop(): void {

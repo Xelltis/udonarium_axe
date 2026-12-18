@@ -250,7 +250,7 @@ describe('AdventureLootService', () => {
       open(floor, 'a', 't0');
       const risen = lurking(floor.run);
       expect([risen.length > 0, risen.filter(({ name }) => !/ [23]$/.test(name))]).toEqual([true, []]);
-      expect(readRunFight(floor.run.fight)?.bands).toEqual(['in-t0']);
+      expect(readRunFight(floor.run.fight)).toMatchObject({ bands: ['in-t0'], ambush: false, sprung: true });
       const spots = [...risen, ...['a', 'b', 'c', 'd'].map(floor.piece)].map((piece) => floor.standing(piece).join());
       expect(new Set(spots).size).toBe(risen.length + 4);
       expect(spots).not.toContain('1,0');

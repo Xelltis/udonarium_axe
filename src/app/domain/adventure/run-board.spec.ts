@@ -126,6 +126,7 @@ describe('run-board', () => {
       nth: 7,
       busy: false,
       ambush: true,
+      sprung: false,
     };
     run.fight = JSON.stringify(fight);
 

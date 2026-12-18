@@ -64,9 +64,10 @@ export class AdventureFightService {
   /**
    * Begins a fight between the party and some bands, with those who hear the party joining in, as many of
    * them as a fight may have at once. Everybody rolls for who goes first at once, the foes the worse for it
-   * in an ambush, where the adventure goes by those. None begins while bands that came to harm are about to.
+   * in an ambush, where the adventure goes by those. One that foes lying in wait spring out to begin is kept
+   * as such, for it to be told of as one. None begins while bands that came to harm are about to.
    */
-  begin(run: DungeonRun, roused: readonly string[], { ambush = false } = {}): void {
+  begin(run: DungeonRun, roused: readonly string[], { ambush = false, sprung = false } = {}): void {
     const board = this.coming === null ? this.board.read(run) : null;
     if (!board || readRunFight(run.fight)) return;
     const party = board.cast.filter(({ band, fighter }) => !band && !fighter.dead);
@@ -79,7 +80,7 @@ export class AdventureFightService {
     ];
     GameObject.unwatched(() =>
       GameObject.batch(() => {
-        this.enter(board, all, bands, ambush && readRunOptions(run.options).surprise);
+        this.enter(board, all, bands, { ambush: ambush && readRunOptions(run.options).surprise, sprung });
       })
     );
   }
@@ -133,7 +134,9 @@ export class AdventureFightService {
       ({ band, fighter }) => band && !band.roused && bands.includes(band.id) && isUp(fighter)
     );
     if (entering.length < 1) return;
-    GameObject.unwatched(() => GameObject.batch(() => this.enter(board, entering, bands, false)));
+    GameObject.unwatched(() =>
+      GameObject.batch(() => this.enter(board, entering, bands, { ambush: false, sprung: false }))
+    );
   }
 
   /**
@@ -227,7 +230,12 @@ export class AdventureFightService {
   }
 
   /** Brings some of those on the floor into the fight, each with a roll for when they act. */
-  private enter(board: AdventureBoard, entering: readonly RunCast[], bands: readonly string[], ambush: boolean): void {
+  private enter(
+    board: AdventureBoard,
+    entering: readonly RunCast[],
+    bands: readonly string[],
+    { ambush, sprung }: Pick<RunFight, 'ambush' | 'sprung'>
+  ): void {
     const { run, battle } = board;
     const fighters = entering.map(({ fighter }) => fighter);
     const rolls = rollInitiative(battle, fighters, ambush ? 'foes' : null, this.draw);
@@ -241,7 +249,7 @@ export class AdventureFightService {
     const order = orderOf({ fighters: [...(going ? battle.fighters : []), ...fighters] }).map(({ id }) => id);
     const fight: RunFight = going
       ? { ...going, bands: [...going.bands, ...bands], order }
-      : { bands, order, standing: [], who: '', round: 0, nth: 0, busy: false, ambush };
+      : { bands, order, standing: [], who: '', round: 0, nth: 0, busy: false, ambush, sprung };
     keepBattle(run, { ...battle, fighters }, fight);
     if (!going) this.rolled = rolls;
     this.tell(board, rolls, going ? 'joined' : ambush ? 'ambush' : 'fight');

@@ -7,21 +7,24 @@ import { playFightSting } from '@axe/features/dungeon-run/fight-call/fight-sting
 
 describe('playFightSting', () => {
   const sting = { identifier: 'sting' } as AudioFile;
+  const sprung = { identifier: 'sprung' } as AudioFile;
 
   beforeEach(() => {
-    PresetSound.battleStart = 'sting';
-    vi.spyOn(AudioStorage.instance, 'get').mockImplementation((identifier) => (identifier === 'sting' ? sting : null));
+    [PresetSound.battleStart, PresetSound.battleAmbushed] = ['sting', 'sprung'];
+    vi.spyOn(AudioStorage.instance, 'get').mockImplementation(
+      (identifier) => [sting, sprung].find((one) => one.identifier === identifier) ?? null
+    );
   });
 
   afterEach(() => {
-    PresetSound.battleStart = '';
+    [PresetSound.battleStart, PresetSound.battleAmbushed] = ['', ''];
     vi.restoreAllMocks();
   });
 
-  function playedWhile(state: AudioContextState) {
+  function playedWhile(state: AudioContextState, told: { sprung?: boolean } = {}) {
     const play = vi.spyOn(SoundEffects, 'playInTime').mockResolvedValue();
     vi.spyOn(AudioOutput, 'context', 'get').mockReturnValue({ state, currentTime: 1 } as AudioContext);
-    playFightSting();
+    playFightSting(told);
     return play;
   }
 
@@ -31,6 +34,10 @@ describe('playFightSting', () => {
 
   it('goes through the channel of the effects, in time with what is seen', () => {
     expect(playedWhile('running')).toHaveBeenCalledWith(sting, expect.any(Number), VolumeType.EFFECT, 0.5);
+  });
+
+  it('sounds a sting of its own for a fight that foes lying in wait sprang out to begin', () => {
+    expect(playedWhile('running', { sprung: true }).mock.calls.map(([played]) => played)).toEqual([sprung]);
   });
 
   it('stays silent where the sound is not among those of the tool', () => {

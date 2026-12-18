@@ -37,11 +37,13 @@ describe('FightCallService', () => {
     expect(call.calling()).toBe(true);
   });
 
-  it('tells of a strike out of nowhere as one, and of the next fight as it is', () => {
+  it('tells of a strike out of nowhere as one, by the party or at them, and of the next fight as it is', () => {
     call.call({ ambush: true });
-    expect(call.ambush()).toBe(true);
+    expect([call.ambush(), call.sprung()]).toEqual([true, false]);
+    call.call({ sprung: true });
+    expect([call.ambush(), call.sprung()]).toEqual([false, true]);
     call.call();
-    expect(call.ambush()).toBe(false);
+    expect([call.ambush(), call.sprung()]).toEqual([false, false]);
   });
 
   it('tells who meets whom, and nobody of the fight before where it is not told', () => {
@@ -58,18 +60,19 @@ describe('FightCallService', () => {
     expect(call.near()).toBe(true);
   });
 
-  it('fetches the sound it is told of with as one comes near, and only then', () => {
-    const sting = { identifier: 'sting' } as AudioFile;
-    PresetSound.battleStart = 'sting';
-    const get = vi.spyOn(AudioStorage.instance, 'get').mockReturnValue(sting);
+  it('fetches the sounds it is told of with as one comes near, and only then', () => {
+    const stings = ['sting', 'sprung'].map((identifier) => ({ identifier }) as AudioFile);
+    [PresetSound.battleStart, PresetSound.battleAmbushed] = ['sting', 'sprung'];
+    vi.spyOn(AudioStorage.instance, 'get').mockImplementation(
+      (identifier) => stings.find((sting) => sting.identifier === identifier) ?? null
+    );
     const fetched = vi.spyOn(AudioCache, 'streamUrlOf').mockReturnValue('');
     call.expect(false);
     expect(fetched).not.toHaveBeenCalled();
     call.expect(true);
     call.expect(true);
-    expect(get).toHaveBeenCalledWith('sting');
-    expect(fetched.mock.calls).toEqual([[sting]]);
-    PresetSound.battleStart = '';
+    expect(fetched.mock.calls).toEqual([[stings[0]], [stings[1]]]);
+    [PresetSound.battleStart, PresetSound.battleAmbushed] = ['', ''];
   });
 
   it('leaves no clock running behind it', () => {
