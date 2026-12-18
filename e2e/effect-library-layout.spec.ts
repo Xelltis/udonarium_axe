@@ -22,6 +22,9 @@ type Box = { x: number; y: number; width: number; height: number };
 /** How large the panel opens the first time, and the smallest it may be made. */
 const FIRST_SIZE = { width: 540, height: 720 };
 
+/** Where the list is carried to stand from the left of the screen, clear of the edges it would dock at. */
+const CLEAR_LEFT = 240;
+
 /** The key the size the panel was left at is kept under in the browser. */
 const SIZE_KEY = 'axe.effect.librarySize';
 
@@ -313,11 +316,12 @@ test.describe('the list of effects', () => {
     await waitAppReady(page);
     const panel = await openEffectLibrary(page);
     const frame = frameOf(page, panel);
-    // It may open against the right edge; it is carried off it first, to have room to be made wider.
+    // It is carried to stand clear of the edges first, neither docked at one nor short of room to be made wider.
     const bar = (await frame.getByTestId('panel-titlebar').first().boundingBox())!;
+    const shift = CLEAR_LEFT - (await frame.boundingBox())!.x;
     await page.mouse.move(bar.x + 40, bar.y + bar.height / 2);
     await page.mouse.down();
-    await page.mouse.move(bar.x + 40 - 300, bar.y + bar.height / 2, { steps: 8 });
+    await page.mouse.move(bar.x + 40 + shift, bar.y + bar.height / 2, { steps: 8 });
     await page.mouse.up();
     await panelAtRest(frame);
     const grip = (await frame.locator('.ui-resize-handler-se').boundingBox())!;
