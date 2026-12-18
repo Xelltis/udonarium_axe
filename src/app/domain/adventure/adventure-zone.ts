@@ -15,7 +15,10 @@ export interface AdventureZone {
   readonly fog: string;
   /** The kinds of creature met in it. */
   readonly types: readonly CreatureType[];
-  /** The whole words of a creature's id, or its tags, that let it in though its kind does not. */
+  /**
+   * A creature's whole id, whole words of it, or its tags, that let it in though its kind does not, each of
+   * them something a party can meet as the strongest of a band.
+   */
   readonly also: readonly string[];
 }
 
@@ -54,10 +57,8 @@ const ZONES: readonly AdventureZone[] = [
       'cult',
       'cultist',
       'spider',
-      'spiders',
       'centipede',
       'scorpion',
-      'crawler',
       'rat',
       'rats',
       'wererat',
@@ -68,8 +69,6 @@ const ZONES: readonly AdventureZone[] = [
       'gibbering-mouther',
       'otyugh',
       'flesh-golem',
-      'clay-golem',
-      'spirit-naga',
       'mage',
     ],
   },
@@ -89,7 +88,6 @@ const ZONES: readonly AdventureZone[] = [
       'earth',
       'xorn',
       'gargoyle',
-      'efreeti',
       'red',
       'wyvern',
       'kobold',
@@ -112,7 +110,6 @@ const ZONES: readonly AdventureZone[] = [
       'gorgon',
       'chimera',
       'shield-guardian',
-      'iron-golem',
       'mimic',
       'bat',
       'bats',

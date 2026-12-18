@@ -42,7 +42,7 @@ export interface EncounterWish {
   /** The levels of the party. */
   levels: readonly number[];
   types: readonly CreatureType[];
-  /** Whole words of a monster's id, or its tags, that let it in though its type does not. */
+  /** A monster's whole id, whole words of it, or its tags, that let it in though its type does not. */
   also?: readonly string[];
   /** The most cells across that have room where they are to stand. */
   span: number;
@@ -101,7 +101,7 @@ export function pickEncounter(monsters: readonly Creature[], wish: EncounterWish
 function isAlso(monster: Creature, words: readonly string[] | undefined): boolean {
   if (!words) return false;
   const parts = monster.id.split('-');
-  return words.some((word) => parts.includes(word) || (monster.tags?.includes(word) ?? false));
+  return words.some((word) => word === monster.id || parts.includes(word) || (monster.tags?.includes(word) ?? false));
 }
 
 function topOf(monsters: readonly Creature[]): Creature[] {

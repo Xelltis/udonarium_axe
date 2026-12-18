@@ -1,9 +1,10 @@
 import { type BandsWanted, planBands, type PlannedBand, SIGHT_FEET } from '@axe/domain/adventure/adventure-bands';
-import { adventureZoneOf, LAST_FLOOR, zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
+import { ADVENTURE_ZONE_IDS, adventureZoneOf, LAST_FLOOR, zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
 import { NOTICED_FEET } from '@axe/domain/adventure/lookout';
 import { planRound } from '@axe/domain/adventure/patrol';
+import { MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import { feetBetween, footprintOf, GROUND, groundIs, hasLine, reachOf } from '@axe/domain/rules5e/battle-ground';
-import { budgetOf } from '@axe/domain/rules5e/encounter';
+import { budgetOf, pickEncounter } from '@axe/domain/rules5e/encounter';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
 import { DungeonRoomRole, roomCells } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { adventureFloor } from '@axe/testing/adventure-floors';
@@ -38,6 +39,25 @@ describe('the zones of an adventure', () => {
     expect(zoneOfFloor(4).id).toBe('cathedral');
     expect(zoneOfFloor(LAST_FLOOR + 5)).toBe(zoneOfFloor(LAST_FLOOR));
     expect(adventureZoneOf('nowhere')).toBe(adventureZoneOf('cathedral'));
+  });
+
+  it('lets in by every word it names something the party can meet at the head of a band, by the one book or the other', () => {
+    const shelves = RULES_EDITIONS.map((edition) => rulesShelf(edition).monsters);
+    const metBy = (word: string): boolean =>
+      shelves.some(
+        (monsters) =>
+          pickEncounter(
+            monsters,
+            { budget: Number.MAX_SAFE_INTEGER, levels: [MOST_LEVEL], types: [], also: [word], span: 4, boss: true },
+            seededDraw(1)
+          ).length > 0
+      );
+    for (const zone of ADVENTURE_ZONE_IDS.map(adventureZoneOf)) {
+      expect(
+        zone.also.filter((word) => !metBy(word)),
+        zone.id
+      ).toEqual([]);
+    }
   });
 });
 
