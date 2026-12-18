@@ -166,7 +166,6 @@
       "mine_planks": "坑道の板敷き",
       "lava_crust": "固まりかけた溶岩",
       "black_slabs": "血に染みた黒い石の床",
-      "blood_sigils": "魔法陣を刻んだ床",
       "wall_facade_concrete": "コンクリートのビル外壁",
       "wall_sf_glass": "光の帯が走る黒ガラス",
       "wall_sf_panel": "光る継ぎ目の白パネル",
@@ -4051,7 +4050,9 @@
           "mineCart": "鉱石の荷車",
           "oreVein": "鉱脈",
           "tortureRack": "拷問台",
-          "hangingChains": "吊り鎖"
+          "hangingChains": "吊り鎖",
+          "bloodSigil": "血の魔法陣",
+          "throneSigil": "玉座の魔法陣"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -6494,6 +6495,8 @@
         "model_prop_oreVein": "鉱脈",
         "model_prop_tortureRack": "拷問台",
         "model_prop_hangingChains": "吊り鎖",
+        "model_prop_bloodSigil": "血の魔法陣",
+        "model_prop_throneSigil": "玉座の魔法陣",
         "model_prop_ladder": "鉄のはしご",
         "model_log_wall": "丸太の壁",
         "model_plank_wall": "板の壁",

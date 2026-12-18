@@ -166,7 +166,6 @@
       "mine_planks": "Mine planking",
       "lava_crust": "Crusted lava",
       "black_slabs": "Bloodstained black slabs",
-      "blood_sigils": "Sigil-carved floor",
       "wall_facade_concrete": "Concrete office facade",
       "wall_sf_glass": "Light-banded black glass",
       "wall_sf_panel": "Glowing white panels",
@@ -4051,7 +4050,9 @@
           "mineCart": "Ore cart",
           "oreVein": "Ore vein",
           "tortureRack": "Torture rack",
-          "hangingChains": "Hanging chains"
+          "hangingChains": "Hanging chains",
+          "bloodSigil": "Blood sigil",
+          "throneSigil": "Throne sigil"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -6494,6 +6495,8 @@
         "model_prop_oreVein": "Ore vein",
         "model_prop_tortureRack": "Torture rack",
         "model_prop_hangingChains": "Hanging chains",
+        "model_prop_bloodSigil": "Blood sigil",
+        "model_prop_throneSigil": "Throne sigil",
         "model_prop_ladder": "Iron ladder",
         "model_log_wall": "Log wall",
         "model_plank_wall": "Plank wall",

@@ -43,7 +43,10 @@ export interface FurnishingShape {
    * made facing south: a bed is one across and two deep. Left out, one each way.
    */
   cells?: { w: number; d: number };
-  /** Whether it lies on the floor as a picture walked over, as a circle drawn on it is. */
+  /**
+   * Whether it lies on the floor as a picture walked over, as a circle drawn on it is. Such a picture
+   * may be laid under the piers of its room, which stand on it.
+   */
   floor?: boolean;
 }
 
@@ -370,6 +373,24 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     fill: 0.8,
     blocksSight: false,
   },
+  bloodSigil: {
+    skin: { side: 'obsidian', top: 'blood_stone' },
+    height: 0.03,
+    fill: 1,
+    blocksSight: false,
+    cells: { w: 7, d: 7 },
+    whole: true,
+    floor: true,
+  },
+  throneSigil: {
+    skin: { side: 'obsidian', top: 'blood_stone' },
+    height: 0.03,
+    fill: 1,
+    blocksSight: false,
+    cells: { w: 5, d: 5 },
+    whole: true,
+    floor: true,
+  },
   shrine: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 1.9, fill: 0.8, blocksSight: false, whole: true },
   lever: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 0.84, fill: 0.7, blocksSight: false, whole: true },
   holyFountain: {
@@ -417,7 +438,8 @@ export const CONTAINER_WIDTH = 2;
  *   up out of the floor at one end and goes back into it at the other, with a valve every so often.
  * - `wall`: runs of pieces standing with their backs to the walls and facing into the room, the way
  *   shelves, cabinets and benches are lined up along a wall, some with a sign hung over them.
- * - `centre`: one piece in the middle of the room, lying along its length.
+ * - `centre`: one piece in the middle of the room, lying along its length, or the plan's piece to
+ *   lie there instead where the room has no room for it.
  * - `rows`: rows of seats facing the far end of the room from its way in, an aisle down the middle,
  *   the way pews face an altar, with the plan's back piece against that far wall facing them.
  */
@@ -453,6 +475,8 @@ export interface FurnishingPlan {
   above?: readonly FurnishingId[];
   /** What each one is picked from, where the pieces come in more than one kind. Left out, the piece alone. */
   pieces?: readonly FurnishingId[];
+  /** For a piece in the middle of a room, what lies there instead where the room has no room for it. */
+  instead?: FurnishingId;
   /**
    * The kinds of room it goes in, of the kinds the place keeps for the part the room plays, one or
    * several. Left out, any.
@@ -578,6 +602,8 @@ class Furnisher {
   private readonly ends: { x: number; y: number }[];
   /** The cells taken only by what is painted on the floor, which are walked over like any other. */
   private readonly painted: Uint8Array;
+  /** The cells the piers of the rooms stand on, standing or broken off. */
+  private readonly piers: Set<number>;
   private readonly plainWall: (x: number, y: number) => boolean;
   readonly placed: DungeonFurnishing[] = [];
 
@@ -588,6 +614,11 @@ class Furnisher {
   ) {
     this.taken = new Uint8Array(layout.width * layout.height);
     this.painted = new Uint8Array(layout.width * layout.height);
+    this.piers = new Set(
+      (layout.stones ?? [])
+        .filter(({ look }) => look === 'pier' || look === 'stump')
+        .map(({ x, y }) => y * layout.width + x)
+    );
     this.plainWall = plainWallOf(layout);
     this.ends = [layout.entrance, layout.exit, ...(layout.mouth ? [layout.mouth] : [])];
     for (const point of this.ends) this.taken[point.y * layout.width + point.x] = 1;
@@ -941,6 +972,14 @@ class Furnisher {
   centre(plan: FurnishingPlan, room: DungeonRoom): void {
     const pieces = plan.pieces ?? [plan.piece];
     const piece = pieces[Math.floor(this.rng() * pieces.length) % pieces.length];
+    if (!this.putInMiddle(piece, room) && plan.instead) this.putInMiddle(plan.instead, room);
+  }
+
+  /**
+   * Puts a piece down as near the middle of a room as there is room for it, as {@link centre} says,
+   * telling whether there was any.
+   */
+  private putInMiddle(piece: FurnishingId, room: DungeonRoom): boolean {
     const { w, d } = cellsTakenBy(piece);
     const turned = w !== d && room.w !== room.h && w > d !== room.w > room.h;
     const across = turned ? d : w;
@@ -956,10 +995,11 @@ class Furnisher {
     const spot =
       spots.find((at) => this.clearRect({ x: at.x, y: at.y, w: across, h: deep })) ??
       (FURNISHING_SHAPES[piece].floor
-        ? spots.find((at) => this.freeRect({ x: at.x, y: at.y, w: across, h: deep }))
+        ? spots.find((at) => this.paintable({ x: at.x, y: at.y, w: across, h: deep }))
         : undefined);
-    if (!spot) return;
+    if (!spot) return false;
     this.put(piece, spot.x, spot.y, across, deep, undefined, 0, turned ? 90 : 0);
+    return true;
   }
 
   /**
@@ -1122,11 +1162,17 @@ class Furnisher {
     }
   }
 
-  /** Whether nothing stands on any cell of a rectangle of the floor of a room. */
-  private freeRect(rect: DungeonRect): boolean {
-    return Array.from({ length: rect.w * rect.h }, (_, at) => at).every((at) =>
-      this.free(rect.x + (at % rect.w), rect.y + Math.floor(at / rect.w))
-    );
+  /**
+   * Whether a picture may be painted over a rectangle of the floor of a room: nothing stands on any
+   * cell of it, unless it is a pier of the room, which stands on what is painted under it.
+   */
+  private paintable(rect: DungeonRect): boolean {
+    return Array.from({ length: rect.w * rect.h }, (_, at) => at).every((at) => {
+      const x = rect.x + (at % rect.w);
+      const y = rect.y + Math.floor(at / rect.w);
+      const cell = y * this.layout.width + x;
+      return this.piers.has(cell) ? !this.taken[cell] : this.free(x, y);
+    });
   }
 
   /** Whether a whole rectangle is open floor, with open floor all round it and nowhere near the way in or out. */

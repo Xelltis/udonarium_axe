@@ -1095,3 +1095,89 @@ describe('the rooms of a cathedral', () => {
     }
   });
 });
+
+describe('a picture painted in the middle of a room', () => {
+  /**
+   * One room in solid rock, two cells in from every edge of the board, the way in and out on the middle
+   * of its top row, with a pier on each cell `piers` names and plain rock on each cell `rock` names,
+   * both from the room's corner.
+   */
+  function walled(
+    w: number,
+    h: number,
+    piers: readonly DungeonPoint[] = [],
+    rock: readonly DungeonPoint[] = []
+  ): DungeonLayout {
+    const width = w + 4;
+    const cells = new Uint8Array(width * (h + 4)).fill(DungeonCell.Rock);
+    for (let y = 2; y < 2 + h; y++) for (let x = 2; x < 2 + w; x++) cells[y * width + x] = DungeonCell.Room;
+    for (const { x, y } of [...piers, ...rock]) cells[(y + 2) * width + x + 2] = DungeonCell.Rock;
+    const end = { x: 2 + Math.floor(w / 2), y: 2 };
+    return {
+      width,
+      height: h + 4,
+      cells,
+      rooms: [{ index: 0, x: 2, y: 2, w, h, role: DungeonRoomRole.Chamber }],
+      doors: [],
+      entrance: end,
+      exit: end,
+      stones: piers.map(({ x, y }) => ({ x: x + 2, y: y + 2, look: 'pier' as const })),
+    } as unknown as DungeonLayout;
+  }
+
+  const PIERS = [
+    { x: 0, y: 1 },
+    { x: 0, y: 5 },
+    { x: 6, y: 1 },
+    { x: 6, y: 5 },
+  ];
+
+  it('lies under the piers of its room, which stand on it, but over no other rock', () => {
+    const plans = [{ piece: 'bloodSigil', arrangement: 'centre', roles: ['chamber'], every: 0 }] as const;
+
+    expect(furnishRooms(walled(7, 8, PIERS), plans, seededRandom(1))).toEqual([
+      expect.objectContaining({ piece: 'bloodSigil', x: 2, y: 3, w: 7, h: 7 }),
+    ]);
+    expect(furnishRooms(walled(7, 8, [], PIERS), plans, seededRandom(1))).toEqual([]);
+  });
+
+  it('gives way to what the plan puts there instead where the room has no room for it', () => {
+    const plans = [
+      { piece: 'throneSigil', arrangement: 'centre', roles: ['chamber'], every: 0, instead: 'magicCircle' },
+    ] as const;
+
+    expect(furnishRooms(walled(5, 5), plans, seededRandom(1))).toEqual([
+      expect.objectContaining({ piece: 'magicCircle', x: 3, y: 3, w: 3, h: 3 }),
+    ]);
+    expect(furnishRooms(walled(5, 7), plans, seededRandom(1))).toEqual([
+      expect.objectContaining({ piece: 'throneSigil', x: 2, y: 3, w: 5, h: 5 }),
+    ]);
+  });
+
+  it('cuts one sigil in the middle of the hall of a keep under its piers, and one in its throne room', () => {
+    let thrones = 0;
+    for (const gridType of [GridType.SQUARE, GridType.HEX_VERTICAL]) {
+      for (let seed = 1; seed <= 24; seed++) {
+        const layout = generateDungeon({ atmosphere: 'abyssKeep', roomCount: 10, seed, gridType });
+        const within = (room: DungeonRect) => (point: DungeonPoint) =>
+          point.x >= room.x && point.y >= room.y && point.x < room.x + room.w && point.y < room.y + room.h;
+        const painted = (room: DungeonRect) =>
+          (layout.furnishings ?? []).filter((piece) => FURNISHING_SHAPES[piece.piece].floor && within(room)(piece));
+        const hall = layout.rooms.find(({ role }) => role === DungeonRoomRole.Hall)!;
+        const [sigil, ...more] = painted(hall);
+        expect([sigil?.piece, more], `${gridType} ${seed}`).toEqual(['bloodSigil', []]);
+        expect([sigil.x - hall.x, sigil.y - hall.y], `${gridType} ${seed}`).toEqual([
+          (hall.w - 7) / 2,
+          (hall.h - 7) / 2,
+        ]);
+        const piers = (layout.stones ?? []).filter(({ look }) => look === 'pier' || look === 'stump');
+        expect(piers.filter(within(hall)).every(within(sigil)), `${gridType} ${seed}`).toBe(true);
+        const throneRoom = layout.rooms.find(({ role }) => role === DungeonRoomRole.Boss)!;
+        const drawn = painted(throneRoom).map(({ piece }) => piece);
+        expect([['throneSigil'], ['magicCircle']], `${gridType} ${seed}`).toContainEqual(drawn);
+        if (drawn[0] === 'throneSigil') thrones++;
+      }
+    }
+    expect(thrones).toBeGreaterThan(8);
+  });
+});

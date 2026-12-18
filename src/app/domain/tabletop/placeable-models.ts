@@ -185,6 +185,8 @@ const FURNISHING: readonly Row[] = [
   ['prop_oreVein', 0.894, 0.922, 0.949, 0.92, true, false],
   ['prop_tortureRack', 1.0, 2.0, 0.86, 2.0, true, false],
   ['prop_hangingChains', 0.958, 0.431, 2.16, 0.96, true, false],
+  ['prop_bloodSigil', 7.0, 7.0, 0.03, 7.0, false, false],
+  ['prop_throneSigil', 5.0, 5.0, 0.03, 5.0, false, false],
 ];
 
 /**

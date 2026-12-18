@@ -113,15 +113,13 @@ Comment: 溶岩の坑道の床3種（冷えて六角に割れた黒い岩の床�
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
-Files: images/tiles/black_slabs.webp images/tiles/blood_sigils.webp
-Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・血の染み・魔法陣の溝・骨の象嵌の絵）
+Files: images/tiles/black_slabs.webp
+Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・血の染みの絵）
  ambientCG (ambientcg.com)（岩の写真）
 License: MIT and CC0-1.0
-Comment: 奈落の城の床2種（磨いた黒い石の板を並べ、目地と角の鋲に血が溜まった床と、血を流す溝で
- 五芒星と八角の図を彫った円を2マスごとに並べ、骨を嵌めた床）。石の割り付けと目地、血の染み、
- 魔法陣の溝、骨の象嵌は本プロジェクトで作成した（MIT）。石の肌は、ambientCGのRock030とRock048の
- 色と高さの画像（1K-JPG）を縮めて色を寄せたもの（CC0）。どちらも8マスで一巡し、繰り返しても
- 継ぎ目が出ない。
+Comment: 奈落の城の床（磨いた黒い石の板を並べ、目地と角の鋲に血が溜まった床）。石の割り付けと目地、
+ 血の染みは本プロジェクトで作成した（MIT）。石の肌は、ambientCGのRock030とRock048の色と高さの
+ 画像（1K-JPG）を縮めて色を寄せたもの（CC0）。8マスで一巡し、繰り返しても継ぎ目が出ない。
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
@@ -157,14 +155,14 @@ Comment: ダンジョンの家具（木箱・スツール・事務机・賭博�
  木のテーブル・椅子・食器棚・暖炉・金床・鍛冶炉・武器掛け・パン窯・粉袋・長椅子・祭壇・二段寝台・
  チェスト・雑貨棚・酒場のカウンター）、火薬の樽、レバー、大聖堂の迷宮の物（石棺・祠・
  泉・骨の山・骸骨・石の山）、地下墓地の迷宮の物（木の棺）、溶岩の坑道の物（石筍・鉱石の荷車・鉱脈）、
- 奈落の城の物（拷問台・吊り鎖）の3Dモデルも含む。角を丸めた箱・円柱・回転体・波板を組んだもので、
+ 奈落の城の物（拷問台・吊り鎖・大広間と玉座の間の血の魔法陣）の3Dモデルも含む。角を丸めた箱・円柱・回転体・波板を組んだもので、
  形は本プロジェクトで作成した（MIT）。絵はambientCGの素材の色の画像（1K-JPG）を
  縮めたもの（CC0）。Planks021・
  Planks037A・CorrugatedSteel005・Metal029・Metal063・Leather037・Fabric030・Concrete042A・
  Rust009・Rock048・PaintedMetal004・PaintedMetal006・Bark001から。鉄のはしごの絵はMetal063にRust009を
  まだらに混ぜたもの。大聖堂と地下墓地と溶岩の坑道と奈落の城の迷宮の物は、Blenderで陰と細かな凹凸を
  絵に焼き込んだもので、Rock023・Rock030・Rock048・Planks037A・Metal063から。鉱脈の結晶の色と光と、
- 拷問台と吊り鎖の血の染みは本プロジェクトで作成した（MIT）。火薬の樽の導火線はFabric030、帯の赤い板と
+ 拷問台と吊り鎖の血の染み、床に彫って血を流した魔法陣の溝は本プロジェクトで作成した（MIT）。火薬の樽の導火線はFabric030、帯の赤い板と
  炎の印は本プロジェクトで描いた（MIT）。排水管の口のぬめりと壁を伝う汚れの絵は本プロジェクトで
  描いた（MIT）。
  ネオン看板の絵記号、画面・リールの絵、缶や瓶のラベル、ルーレットの盤面、本の背表紙、魔法陣と

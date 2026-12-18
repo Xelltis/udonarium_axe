@@ -194,6 +194,8 @@ export const FURNISHING_IDS = [
   'oreVein',
   'tortureRack',
   'hangingChains',
+  'bloodSigil',
+  'throneSigil',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

@@ -166,7 +166,6 @@
       "mine_planks": "갱도의 널빤지",
       "lava_crust": "굳어 가는 용암",
       "black_slabs": "피에 젖은 검은 돌바닥",
-      "blood_sigils": "마법진을 새긴 바닥",
       "wall_facade_concrete": "콘크리트 빌딩 외벽",
       "wall_sf_glass": "빛줄기 흑유리",
       "wall_sf_panel": "빛나는 이음새 흰 패널",
@@ -4051,7 +4050,9 @@
           "mineCart": "광석 수레",
           "oreVein": "광맥",
           "tortureRack": "고문대",
-          "hangingChains": "매달린 사슬"
+          "hangingChains": "매달린 사슬",
+          "bloodSigil": "피의 마법진",
+          "throneSigil": "옥좌의 마법진"
         },
         "summary": {
           "title": "던전 개요",
@@ -6494,6 +6495,8 @@
         "model_prop_oreVein": "광맥",
         "model_prop_tortureRack": "고문대",
         "model_prop_hangingChains": "매달린 사슬",
+        "model_prop_bloodSigil": "피의 마법진",
+        "model_prop_throneSigil": "옥좌의 마법진",
         "model_prop_ladder": "철 사다리",
         "model_log_wall": "통나무 벽",
         "model_plank_wall": "판자 벽",

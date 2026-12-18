@@ -989,7 +989,6 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
     aged: true,
     skyKind: 'dark',
-    roleFloors: { hall: 'blood_sigils', boss: 'blood_sigils' },
     lighting: { wall: ['sconce'], open: ['brazier'] },
     roleNames: 'abyssKeep',
     roomSets: {
@@ -997,7 +996,8 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       deadEnd: ['cells', 'store', 'cells', 'remains'],
     },
     furnishings: [
-      { piece: 'magicCircle', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'bloodSigil', arrangement: 'centre', roles: ['hall'], every: 0 },
+      { piece: 'throneSigil', arrangement: 'centre', roles: ['boss'], every: 0, instead: 'magicCircle' },
       { piece: 'cauldron', arrangement: 'centre', roles: ['chamber'], every: 0, set: 'cauldron' },
       {
         piece: 'tortureRack',

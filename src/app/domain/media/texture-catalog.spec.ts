@@ -71,7 +71,6 @@ describe('the texture catalog', () => {
       'mine_planks',
       'lava_crust',
       'black_slabs',
-      'blood_sigils',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

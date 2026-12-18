@@ -54,7 +54,6 @@ export const TEXTURE_IDS = [
   'mine_planks',
   'lava_crust',
   'black_slabs',
-  'blood_sigils',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -112,7 +111,6 @@ export const TEXTURE_ASSET_URLS: Record<TextureId, string> = {
   mine_planks: 'assets/images/tiles/mine_planks.webp',
   lava_crust: 'assets/images/tiles/lava_crust.webp',
   black_slabs: 'assets/images/tiles/black_slabs.webp',
-  blood_sigils: 'assets/images/tiles/blood_sigils.webp',
 };
 
 /** How many cells of a map one tile of a floor covers where its fill is at its own size, and the floors drawn over more. */
@@ -126,7 +124,6 @@ const WIDE_TILE_CELLS: Readonly<Partial<Record<TextureId, number>>> = {
   mine_planks: 8,
   lava_crust: 8,
   black_slabs: 8,
-  blood_sigils: 8,
 };
 
 /**
@@ -190,7 +187,6 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   mine_planks: '#352417',
   lava_crust: '#68240c',
   black_slabs: '#231a1c',
-  blood_sigils: '#261818',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
