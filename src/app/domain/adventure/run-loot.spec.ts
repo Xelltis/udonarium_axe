@@ -1,9 +1,11 @@
+import { ADVENTURE_ZONE_IDS, adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
 import { type LootAsked, lootOf } from '@axe/domain/adventure/run-loot';
 import type { Loot } from '@axe/domain/adventure/run-pouch';
-import { OPENED_KINDS } from '@axe/domain/adventure/run-things';
+import { isOpenable, OPENED_KINDS, thingsOfLayout } from '@axe/domain/adventure/run-things';
 import { ADVENTURER_ROLES, adventurerOf } from '@axe/domain/rules5e/adventurers';
 import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
+import { adventureFloor } from '@axe/testing/adventure-floors';
 import { dummy, rulesShelf } from '@axe/testing/rules5e-fights';
 
 const MANY = 600;
@@ -89,5 +91,20 @@ describe('lootOf', () => {
     const again = many({ party: [club], treasure: 'much', had: ['weapon-1/Club', 'cloak-of-protection'] });
     expect(sortsOf(again, 'gear')).not.toContain('weapon-1/Club');
     expect(sortsOf(again, 'gear')).not.toContain('cloak-of-protection');
+  });
+});
+
+describe('the things to open on the floors of each place', () => {
+  it('has about as many on a floor of every place, the deepest as many as the others', () => {
+    const seeds = [1, 2, 3, 4, 5, 6];
+    const counts = ADVENTURE_ZONE_IDS.map((id) => {
+      const { atmosphere } = adventureZoneOf(id);
+      const found = seeds.map(
+        (seed) => thingsOfLayout(adventureFloor(seed * 7919, atmosphere, 16).layout).filter(isOpenable).length
+      );
+      return found.reduce((sum, count) => sum + count, 0) / seeds.length;
+    });
+    const most = Math.max(...counts);
+    for (const count of counts) expect(count).toBeGreaterThan(most / 2);
   });
 });

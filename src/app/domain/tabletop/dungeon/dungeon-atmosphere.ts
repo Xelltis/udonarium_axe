@@ -968,7 +968,8 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
    * with their corners cut off. They open straight into one another under arches and by doors of iron. It is
    * paved in black slabs stained with blood, and the halls and the throne room with circles written in it.
    * The small rooms are kept in turn for torture, for a cauldron over a fire, for weapons, for an altar and
-   * for stores, chains hang from frames along the walls, and the dead ends are cells.
+   * for stores, chains hang from frames along the walls, and the dead ends are cells. The armoury keeps a chest,
+   * the dead of the keep lie in sarcophagi beside the altar and in coffins where their remains are heaped.
    */
   abyssKeep: {
     id: 'abyssKeep',
@@ -1027,7 +1028,25 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
         most: 3,
         set: 'armory',
       },
+      {
+        piece: 'treasureChest',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 30,
+        most: 1,
+        set: 'armory',
+      },
       { piece: 'altar', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 30, most: 1, set: 'altar' },
+      {
+        piece: 'sarcophagus',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 12,
+        most: 2,
+        set: 'altar',
+      },
       { piece: 'candelabra', arrangement: 'corners', roles: ['chamber'], every: 10, set: 'altar' },
       { piece: 'candelabra', arrangement: 'corners', roles: ['boss', 'entrance'], every: 16 },
       { piece: 'gargoyle', arrangement: 'corners', roles: ['entrance', 'hall', 'boss'], every: 30 },
@@ -1040,6 +1059,7 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
         pieces: ['crate', 'barrel', 'storageJars', 'barrel'],
         set: 'store',
       },
+      { piece: 'coffin', arrangement: 'wall', farFirst: true, roles: ['deadEnd'], every: 5, most: 3, set: 'remains' },
       { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd'], every: 10, set: ['cells', 'remains'] },
       { piece: 'boneHeap', arrangement: 'corners', roles: ['deadEnd'], every: 8, set: ['cells', 'remains'] },
       { piece: 'skeleton', arrangement: 'scatter', roles: ['chamber'], every: 18, set: 'torture' },
