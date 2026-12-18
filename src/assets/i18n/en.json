@@ -9283,7 +9283,7 @@
         "grownOne": "{{name}}: hit point maximum {{before}} to {{after}}",
         "toNext": "{{left}} more to level {{level}}",
         "shortRest": "The party takes a short rest",
-        "longRest": "The party takes a long rest. Spells and Hit Dice are back",
+        "longRest": "The party takes a long rest. All hit points, spells and Hit Dice are back",
         "rested": "{{name}}: {{before}} to {{after}} hit points",
         "restedOnDice": "{{name}}: {{before}} to {{after}} hit points (Hit Dice: {{spent}} spent, {{left}} left)",
         "sneaks": "{{name}} goes quietly (Stealth {{total}})",
@@ -9319,7 +9319,17 @@
           "sarcophagus": "Out of the sarcophagus: {{who}}",
           "coffin": "Out of the coffin: {{who}}"
         },
-        "felled": "A whole band of foes is down without a fight"
+        "felled": "A whole band of foes is down without a fight",
+        "longRestEarlier": "The party takes a long rest. All hit points and spells are back, and half the Hit Dice",
+        "restFallen": "{{name}} lay fallen, and had nothing of the rest",
+        "waited": "The party waited {{hours}} hours until a long rest could be taken",
+        "wanderedNot": "Wandering foes: a {{face}}, and nothing came",
+        "comeUpon": "In hour {{hour}} of the rest, {{name}} came upon the party",
+        "restCutShort": "The long rest was cut short. Having rested an hour or more, the party had what a short rest gives",
+        "restCut": "The long rest was cut short, and gave nothing",
+        "fallen": "{{name}} is unconscious, and comes round in {{hours}} hours",
+        "wakes": "{{name}} came round (1 hit point)",
+        "timeNow": "It is now day {{day}}, {{time}}"
       },
       "noWay": "There is no way there on foot",
       "title": "Dungeon adventure",
@@ -9748,7 +9758,8 @@
           "fumble": "Critical miss",
           "made": "Success",
           "failed": "Failure"
-        }
+        },
+        "wander": "Wandering foes (they come on a 1)"
       }
     },
     "turnBar": {

@@ -1,5 +1,6 @@
 import { computed, DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureClockService } from '@axe/application/adventure/adventure-clock.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
@@ -12,6 +13,8 @@ import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.
 import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
 import { fightSidesOf } from '@axe/application/adventure/fight-sides';
+import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { encodeI18nList } from '@axe/application/i18n/i18n-message';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
@@ -20,7 +23,6 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { handOrder$, partyOrder$ } from '@axe/core/event/domain-events';
-import { Logger } from '@axe/core/logging/logger';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
@@ -56,6 +58,8 @@ export class AdventureDeskService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly store = inject(ObjectStore);
   private readonly boards = inject(AdventureBoardService);
+  private readonly clock = inject(AdventureClockService);
+  private readonly chat = inject(ChatMessageService);
   private readonly seat = inject(AdventureSeatService);
   private readonly lookout = inject(AdventureLookoutService);
   private readonly fights = inject(AdventureFightService);
@@ -157,10 +161,7 @@ export class AdventureDeskService {
     }
     if (!run) return;
     this.rounds ??= setInterval(() => this.walkRounds(), ROUND_EVERY_MS);
-    void this.boards
-      .prepare(run)
-      .then(() => this.stir())
-      .catch((error: unknown) => Logger.warn('[Adventure] the rules could not be read', error));
+    void this.boards.ready(run).then((isReady) => isReady && this.stir());
   }
 
   /** Tells this seat of a fight it saw begin, and not of one that was going on as it came. */
@@ -191,6 +192,7 @@ export class AdventureDeskService {
     this.takeInPlayers(run);
     const board = this.boards.read(run);
     if (board) this.snares.mark(board);
+    if (board && !run.isLost) this.clock.walked(board);
     if (run.isPaused || run.isLost) return;
     if (readRunFight(run.fight)) {
       if (this.turns.phase === 'idle') this.openRounds();
@@ -198,6 +200,8 @@ export class AdventureDeskService {
       return;
     }
     if (!board || this.fights.sendOn(run)) return;
+    const fallen = this.clock.fallen(board);
+    if (fallen.length > 0) this.chat.sendSystemNotice('adventure', encodeI18nList(fallen, '\n'));
     const roused = this.lookout.noticing(board);
     if (roused.length > 0) this.fights.begin(run, roused);
     else this.snares.look(board);

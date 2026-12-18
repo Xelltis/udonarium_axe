@@ -135,7 +135,7 @@ describe('growing and resting', () => {
     expect([1, 4, 5].map(nextLevelXp)).toEqual([300, 6500, null]);
   });
 
-  it('spends hit dice at a short rest only for what is missing, and wakes one who was down', () => {
+  it('spends hit dice at a short rest only for what is missing, and nothing on one who lies fallen', () => {
     const battle = battleOf([['a', adventurerOf('fighter', 3, '5.2.1'), 1, 1]]);
     const a = fighterIn(battle, 'a');
     restShort(a, rolls());
@@ -147,9 +147,12 @@ describe('growing and resting', () => {
     expect([hitDiceLeft(a), a.hp]).toEqual([2, a.maxHp]);
     a.hp = 0;
     a.used['Second Wind'] = 2;
+    expect(restShort(a, rolls())).toBeNull();
+    expect([a.hp, hitDiceLeft(a), a.used['Second Wind']]).toEqual([0, 2, 2]);
+    a.hp = 1;
     restShort(a, rolls());
     expect(a.hp).toBeGreaterThan(1);
-    expect(hitDiceLeft(a)).toBeLessThan(3);
+    expect(hitDiceLeft(a)).toBeLessThan(2);
     expect(a.used['Second Wind']).toBe(1);
   });
 
@@ -205,15 +208,38 @@ describe('growing and resting', () => {
     a.effects.push({ name: 'Aid', from: 'b', boon: { hp: 5 } });
     clearAfterFight(a);
     expect([a.hp, a.maxHp]).toEqual([3, 3]);
-    restLong(a);
+    restLong(a, '5.2.1');
     expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([10, 10, undefined]);
   });
 
   it('has everything back after a long rest', () => {
     const battle = battleOf([['a', adventurerOf('wizard', 3, '5.2.1'), 1, 1]]);
     const a = fighterIn(battle, 'a');
-    Object.assign(a, { hp: 1, used: { 'slot:1': 3 } });
-    restLong(a);
+    Object.assign(a, { hp: 1, used: { 'slot:1': 3, hitDice: 3 } });
+    expect(restLong(a, '5.2.1')).toBe(true);
     expect([a.hp, a.used]).toEqual([a.maxHp, {}]);
+  });
+
+  it('has half the hit dice back after a long rest by the earlier rules, one at least, and the rest as by the later', () => {
+    const rested = (level: number, spent: number) => {
+      const battle = battleOf([['a', adventurerOf('fighter', level, '5.1'), 1, 1]], { edition: '5.1' });
+      const a = fighterIn(battle, 'a');
+      Object.assign(a, { hp: 1, used: { 'Second Wind': 1, hitDice: spent } });
+      restLong(a, '5.1');
+      return [a.hp === a.maxHp, hitDiceLeft(a), a.used['Second Wind'] ?? 0];
+    };
+    expect(rested(5, 5)).toEqual([true, 2, 0]);
+    expect(rested(5, 1)).toEqual([true, 5, 0]);
+    expect(rested(1, 1)).toEqual([true, 1, 0]);
+  });
+
+  it('has nothing of a long rest for one who lies fallen as it begins, by either edition', () => {
+    for (const edition of ['5.2.1', '5.1'] as const) {
+      const battle = battleOf([['a', adventurerOf('cleric', 3, edition), 1, 1]], { edition });
+      const a = fighterIn(battle, 'a');
+      Object.assign(a, { hp: 0, used: { 'slot:1': 2, hitDice: 1 } });
+      expect(restLong(a, edition)).toBe(false);
+      expect([a.hp, a.used]).toEqual([0, { 'slot:1': 2, hitDice: 1 }]);
+    }
   });
 });

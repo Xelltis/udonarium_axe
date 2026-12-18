@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { RulesLibraryService, type RulesShelf } from '@axe/application/adventure/rules-library.service';
 import type { RulesWords } from '@axe/application/adventure/rules-words';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { battleOf, castOf, type RunCast } from '@axe/domain/adventure/run-board';
@@ -57,6 +58,20 @@ export class AdventureBoardService {
     if (this.books.has(edition)) return;
     const [shelf, words] = await Promise.all([this.library.shelf(edition), this.library.words(edition)]);
     this.books.set(edition, { shelf, words });
+  }
+
+  /**
+   * Reads the rules an adventure is played by as {@link prepare} does, for whatever only looks on: where they
+   * cannot be read, says so in the log rather than failing. Answers whether they were read.
+   */
+  async ready(run: DungeonRun): Promise<boolean> {
+    try {
+      await this.prepare(run);
+      return true;
+    } catch (error: unknown) {
+      Logger.warn('[Adventure] the rules could not be read', error);
+      return false;
+    }
   }
 
   /** The adventure as it stands now, or null where its floor is gone or its rules are not read yet. */

@@ -1,33 +1,28 @@
 import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureClockService } from '@axe/application/adventure/adventure-clock.service';
 import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureLootService } from '@axe/application/adventure/adventure-loot.service';
 import { AdventurePouchService } from '@axe/application/adventure/adventure-pouch.service';
-import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
+import { AdventureRestService } from '@axe/application/adventure/adventure-rest.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { EffectCastService } from '@axe/application/effect/effect-cast.service';
-import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
-import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { PartyDoing, PartyOrderEvent } from '@axe/core/event/domain-events';
 import { GameObject } from '@axe/core/sync/game-object';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import { restSeen } from '@axe/domain/adventure/rolls-seen';
 import { keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight } from '@axe/domain/adventure/run-records';
+import { HANDLING_S } from '@axe/domain/adventure/run-time';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import type { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
-import { hitDiceLeft, restLong, restShort } from '@axe/domain/rules5e/resting';
 import { rollToHide } from '@axe/domain/rules5e/uses';
-
-/** The effect those who come round at a rest are shown in. */
-const RESTED_IN = 'EffectPreset_heal_2';
 
 /**
  * What the party of an adventure does while no fight is on besides going about. A seat asks for it, and
@@ -42,11 +37,10 @@ export class AdventurePartyService {
   private readonly lookout = inject(AdventureLookoutService);
   private readonly loot = inject(AdventureLootService);
   private readonly pouch = inject(AdventurePouchService);
-  private readonly rolls = inject(AdventureRollsService);
+  private readonly clock = inject(AdventureClockService);
+  private readonly rests = inject(AdventureRestService);
   private readonly snares = inject(AdventureSnareService);
   private readonly stage = inject(AdventureStageService);
-  private readonly presets = inject(EffectLibraryService);
-  private readonly casts = inject(EffectCastService);
   private readonly chat = inject(ChatMessageService);
 
   /** Does what a seat asks for, unless that seat may not, or a fight is going on. */
@@ -58,7 +52,7 @@ export class AdventurePartyService {
       return;
     }
     if (doing === 'shortRest' || doing === 'longRest') {
-      if (this.adventure.mayLead(seat)) this.rest(board, doing);
+      if (this.adventure.mayLead(seat)) this.rests.rest(board, doing);
       return;
     }
     if (doing === 'strikeFirst') {
@@ -73,10 +67,14 @@ export class AdventurePartyService {
   private have(board: AdventureBoard, one: RunCast, doing: PartyDoing, what: string): void {
     switch (doing) {
       case 'open':
-        if (!board.run.isPaused) this.loot.open(board, one, what);
+        if (board.run.isPaused) break;
+        this.loot.open(board, one, what);
+        this.clock.pass(board, HANDLING_S);
         break;
       case 'disarm':
-        if (!board.run.isPaused) this.snares.seeTo(board, one, what);
+        if (board.run.isPaused) break;
+        this.snares.seeTo(board, one, what);
+        this.clock.pass(board, HANDLING_S);
         break;
       case 'light':
         if (!board.run.isPaused) this.snares.light(board, one, what);
@@ -117,44 +115,6 @@ export class AdventurePartyService {
     }
     const told = { name: saidNameOf(piece), total };
     this.chat.sendSystemNotice('adventure', say(quietly ? 'sneaks' : 'walksOpenly', told));
-  }
-
-  /** Has the whole party rest, and tells what came back to whom. */
-  private rest(board: AdventureBoard, kind: 'shortRest' | 'longRest'): void {
-    const party = board.cast.filter(({ band }) => !band);
-    const before = new Map(party.map(({ mark, fighter }) => [mark, { hp: fighter.hp, dice: hitDiceLeft(fighter) }]));
-    const rolled = party.flatMap(({ mark, fighter }) => {
-      if (kind === 'longRest') {
-        restLong(fighter);
-        return [];
-      }
-      const thrown = restShort(fighter, this.fights.draw);
-      return thrown ? [restSeen(mark, thrown)] : [];
-    });
-    this.write(board, party);
-    this.rolls.sum(board, rolled, false);
-
-    const better = party.filter(({ mark, fighter }) => fighter.hp > before.get(mark)!.hp);
-    const preset = this.presets.get(RESTED_IN);
-    if (preset && better.length > 0) {
-      this.casts.fire(
-        preset,
-        better.map(({ piece }) => piece),
-        null
-      );
-    }
-    const lineOf = ({ mark, piece, fighter }: RunCast): string => {
-      const { hp, dice } = before.get(mark)!;
-      const left = hitDiceLeft(fighter);
-      return say(kind === 'shortRest' && left < dice ? 'restedOnDice' : 'rested', {
-        name: saidNameOf(piece),
-        before: hp,
-        after: fighter.hp,
-        spent: dice - left,
-        left,
-      });
-    };
-    this.chat.sendSystemNotice('adventure', encodeI18nList([say(kind), ...better.map(lineOf)], '\n'));
   }
 
   /** Writes how some of the party stand now, on their sheets and with the adventure. */

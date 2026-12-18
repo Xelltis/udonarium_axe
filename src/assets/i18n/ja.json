@@ -9283,7 +9283,7 @@
         "grownOne": "{{name}}：最大HP {{before}}→{{after}}",
         "toNext": "レベル{{level}}まであと{{left}}点",
         "shortRest": "短い休憩を取りました",
-        "longRest": "長い休憩を取りました。呪文とヒットダイスが戻りました",
+        "longRest": "長い休憩を取りました。HP・呪文・ヒットダイスがすべて戻りました",
         "rested": "{{name}}：HP {{before}}→{{after}}",
         "restedOnDice": "{{name}}：HP {{before}}→{{after}}（ヒットダイス {{spent}}個、残り{{left}}個）",
         "sneaks": "{{name}}は隠れて進みます（隠密 {{total}}）",
@@ -9319,7 +9319,17 @@
           "sarcophagus": "石棺から{{who}}が起き上がりました",
           "coffin": "棺から{{who}}が起き上がりました"
         },
-        "felled": "戦わずに敵の一団を倒しました"
+        "felled": "戦わずに敵の一団を倒しました",
+        "longRestEarlier": "長い休憩を取りました。HPと呪文がすべて、ヒットダイスが半分戻りました",
+        "restFallen": "{{name}}は倒れたままで、休憩の効果はありませんでした",
+        "waited": "長い休憩が取れるまで{{hours}}時間待ちました",
+        "wanderedNot": "うろつく敵の判定は{{face}}で、何も来ませんでした",
+        "comeUpon": "休んで{{hour}}時間目に、{{name}}がやって来ました",
+        "restCutShort": "長い休憩は途中で終わりました。1時間以上休んだので、短い休憩の効果を受けました",
+        "restCut": "長い休憩は途中で終わり、効果はありませんでした",
+        "fallen": "{{name}}は気を失っています。{{hours}}時間後に目を覚まします",
+        "wakes": "{{name}}が目を覚ましました（HP 1）",
+        "timeNow": "{{day}}日目 {{time}}になりました"
       },
       "noWay": "そこへは歩いて行けません",
       "title": "ダンジョン探索",
@@ -9748,7 +9758,8 @@
           "fumble": "大失敗",
           "made": "成功",
           "failed": "失敗"
-        }
+        },
+        "wander": "うろつく敵（1で来る）"
       }
     },
     "turnBar": {

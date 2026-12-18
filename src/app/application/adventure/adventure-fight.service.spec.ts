@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureClockService } from '@axe/application/adventure/adventure-clock.service';
 import { AdventureFightService, HARM_SEEN_MS } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
@@ -11,6 +12,7 @@ import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { changeRunOptions, readFightersKept, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
 import { readRunTally } from '@axe/domain/adventure/run-tally';
+import { HOUR_S, readRunTime, ROUND_S, RUN_DAWN_S } from '@axe/domain/adventure/run-time';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 import { rolls } from '@axe/testing/rules5e-fights';
@@ -197,6 +199,22 @@ describe('AdventureFightService', () => {
     expect(rulesFieldOf(floor.piece('a'), 'order')!.value).toBe('');
     expect(Number(rulesFieldOf(floor.piece('a'), 'initiative')!.value)).toBe(3);
     expect(said.at(-1)).toMatch(/^戦闘に勝ちました\n/);
+  });
+
+  it('has the rounds of a fight go by once it is over, and tells when those of the party who fell come round', async () => {
+    const floor = await laid('abG');
+    TestBed.inject(AdventureClockService).draw = () => 0.5;
+    fights.begin(floor.run, ['G']);
+    floor.run.fight = JSON.stringify({ ...JSON.parse(floor.run.fight), round: 3 });
+    const down = floor.piece('b');
+    rulesFieldOf(down, 'hp')!.currentValue = 0;
+    down.downed = '1';
+    fights.finish(floor.run, 'party');
+    expect(said.at(-1)).toMatch(/\nbは気を失っています。3時間後に目を覚まします$/);
+    expect(readRunTime(floor.run.storyTime)).toEqual({
+      now: RUN_DAWN_S + 3 * ROUND_S,
+      wakes: { [down.sceneKey]: RUN_DAWN_S + 3 * HOUR_S },
+    });
   });
 
   it('gives the party alone what a fight they won was worth, and only for those they fought', async () => {

@@ -70,6 +70,8 @@ export class DungeonRun extends GameObject {
   @SyncVar() tally = '';
   /** When the time played was written down last, in ms since the epoch. */
   @SyncVar() clock = 0;
+  /** The time in its story, as `readRunTime` reads it. */
+  @SyncVar() storyTime = '';
   /** How it ended, as `readRunEnd` reads it; empty while it goes on. */
   @SyncVar() over = '';
   /** Where it was begun and with whom, as `readRunBegan` reads it. */

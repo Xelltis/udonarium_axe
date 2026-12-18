@@ -5,7 +5,8 @@ import type { Ability, DamageKind } from '@axe/domain/rules5e/rules-data';
 import type { DiceThrown, RollMode } from '@axe/domain/rules5e/rules-dice';
 
 /** What dice are rolled for. */
-export type RollFor = 'attack' | 'save' | 'death' | 'disarm' | 'hide' | 'initiative' | 'harm' | 'heal' | 'shield';
+export type RollFor =
+  'attack' | 'save' | 'death' | 'disarm' | 'hide' | 'initiative' | 'harm' | 'heal' | 'shield' | 'wander';
 
 /** What became of a roll against a difficulty, a telling blow and a fumble among them. */
 export type RollCame = 'hit' | 'miss' | 'crit' | 'fumble' | 'made' | 'failed';

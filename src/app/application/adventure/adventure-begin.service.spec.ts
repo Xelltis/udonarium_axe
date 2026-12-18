@@ -28,7 +28,9 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
+import { DEFAULT_GAME_CLOCK } from '@axe/domain/game-clock/game-clock';
 import { Party } from '@axe/domain/party/party';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { feetBetween, footprintOf, hasLine, hasRoom, reachOf } from '@axe/domain/rules5e/battle-ground';
@@ -172,11 +174,14 @@ describe('AdventureBeginService', () => {
     const shared = GameCharacter.create('控え', 1, '');
     shared.setLocation('common');
     DataSummarySetting.instance.sortTag = '敏捷度';
+    const clock = { ...DEFAULT_GAME_CLOCK, day: 5, period: 2, periods: ['朝', '夜'] };
+    Config.instance.gameClock = clock;
     const parties = store.getObjects<Party>(Party).length;
 
     const run = await begins.begin(A_WISH);
     expect([guest, die, shared].map(({ location }) => location.name)).toEqual([AWAY_LOCATION, AWAY_LOCATION, 'common']);
     expect(DataSummarySetting.instance.sortTag).toBe('行動順');
+    expect(Config.instance.gameClock).toEqual({ ...clock, mode: 'hours', day: 1, minutes: 8 * 60 });
     const floor = run.tableIdentifier;
 
     begins.end(run);
@@ -187,6 +192,7 @@ describe('AdventureBeginService', () => {
       ['common', shared.location.x, shared.location.y],
     ]);
     expect(DataSummarySetting.instance.sortTag).toBe('敏捷度');
+    expect(Config.instance.gameClock).toEqual(clock);
     expect(DungeonRun.current()).toBeNull();
     expect(store.get(floor)).toBeNull();
     expect(store.getObjects<GameCharacter>(GameCharacter)).toHaveLength(2);

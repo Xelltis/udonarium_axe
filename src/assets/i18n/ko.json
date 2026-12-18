@@ -9708,7 +9708,7 @@
         "grownOne": "{{name}}: 최대 HP {{before}}→{{after}}",
         "toNext": "레벨 {{level}}까지 {{left}}점 남음",
         "shortRest": "짧은 휴식을 취했습니다",
-        "longRest": "긴 휴식을 취했습니다. 주문과 히트 다이스가 돌아왔습니다",
+        "longRest": "긴 휴식을 취했습니다. HP·주문·히트 다이스가 모두 돌아왔습니다",
         "rested": "{{name}}: HP {{before}}→{{after}}",
         "restedOnDice": "{{name}}: HP {{before}}→{{after}}(히트 다이스 {{spent}}개, {{left}}개 남음)",
         "sneaks": "{{name}}이(가) 숨어서 나아갑니다(은신 {{total}})",
@@ -9744,7 +9744,17 @@
           "sarcophagus": "석관에서 {{who}} 나타남",
           "coffin": "관에서 {{who}} 나타남"
         },
-        "felled": "싸우지 않고 적 무리를 쓰러뜨렸습니다"
+        "felled": "싸우지 않고 적 무리를 쓰러뜨렸습니다",
+        "longRestEarlier": "긴 휴식을 취했습니다. HP와 주문이 모두, 히트 다이스가 절반 돌아왔습니다",
+        "restFallen": "{{name}}은(는) 쓰러진 채여서 휴식의 효과가 없었습니다",
+        "waited": "긴 휴식을 취할 수 있을 때까지 {{hours}}시간 기다렸습니다",
+        "wanderedNot": "떠도는 적 판정은 {{face}}, 아무것도 오지 않았습니다",
+        "comeUpon": "휴식 {{hour}}시간째에 {{name}}이(가) 다가왔습니다",
+        "restCutShort": "긴 휴식이 도중에 끝났습니다. 1시간 이상 쉬었으므로 짧은 휴식의 효과를 받았습니다",
+        "restCut": "긴 휴식이 도중에 끝나 효과가 없었습니다",
+        "fallen": "{{name}}은(는) 의식을 잃었습니다. {{hours}}시간 뒤에 깨어납니다",
+        "wakes": "{{name}}이(가) 깨어났습니다(HP 1)",
+        "timeNow": "{{day}}일째 {{time}}이 되었습니다"
       },
       "noWay": "그곳으로는 걸어서 갈 수 없습니다",
       "title": "던전 탐험",
@@ -10173,7 +10183,8 @@
           "fumble": "대실패",
           "made": "성공",
           "failed": "실패"
-        }
+        },
+        "wander": "떠도는 적(1이면 옴)"
       }
     },
     "turnBar": {

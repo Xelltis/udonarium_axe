@@ -100,6 +100,8 @@ export interface RoomBefore {
   readonly sortMore: string;
   readonly dataTag: string;
   readonly turnOrderMode: string;
+  /** The room's clock as `writeGameClock` wrote it, which the adventure moves as its own; empty where it was not taken over. */
+  readonly gameClock: string;
 }
 
 /** The seat running an adventure, by its peer id, and which of the claims on it this is. */
@@ -209,6 +211,7 @@ export function readRoomBefore(raw: unknown): RoomBefore | null {
     sortMore: text('sortMore'),
     dataTag: text('dataTag'),
     turnOrderMode: text('turnOrderMode'),
+    gameClock: text('gameClock'),
   };
 }
 

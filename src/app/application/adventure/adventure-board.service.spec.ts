@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
+import { RulesLibraryService } from '@axe/application/adventure/rules-library.service';
+import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -23,6 +25,7 @@ describe('AdventureBoardService', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     PeerCursor.myCursor = null!;
     for (const object of store.getObjects()) store.remove(object);
     store.clearDeleteHistory();
@@ -51,6 +54,19 @@ describe('AdventureBoardService', () => {
     expect(boards.read(floor.run)?.cast).toHaveLength(1);
     floor.table.destroy();
     expect(boards.read(floor.run)).toBeNull();
+  });
+
+  it('answers whether the rules could be read for whatever only looks on, and says so in the log where not', async () => {
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+    const floor = littleFloor(['a..']);
+    const shelf = vi.spyOn(TestBed.inject(RulesLibraryService), 'shelf').mockRejectedValueOnce(new Error('offline'));
+    await expect(boards.ready(floor.run)).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledWith('[Adventure] the rules could not be read', expect.any(Error));
+    expect(boards.read(floor.run)).toBeNull();
+
+    shelf.mockRestore();
+    await expect(boards.ready(floor.run)).resolves.toBe(true);
+    expect(boards.read(floor.run)).not.toBeNull();
   });
 
   it('finds dark what no light reaches, where somebody stands, while the table is in view', async () => {

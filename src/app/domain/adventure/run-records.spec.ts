@@ -98,6 +98,7 @@ describe('what a dungeon run keeps as text', () => {
       sortOrder2nd: '',
       sortMore: '',
       turnOrderMode: '',
+      gameClock: '',
     });
   });
 

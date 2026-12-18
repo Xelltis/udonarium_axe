@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureClockService } from '@axe/application/adventure/adventure-clock.service';
 import { AdventureDeskService, LOOK_MS, ROUND_EVERY_MS } from '@axe/application/adventure/adventure-desk.service';
 import { AdventureFightService, HARM_SEEN_MS } from '@axe/application/adventure/adventure-fight.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
@@ -29,6 +30,7 @@ import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { DEFAULT_RUN_OPTIONS, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
 import { heroesOf } from '@axe/domain/adventure/run-sides';
 import { readRunSnares } from '@axe/domain/adventure/run-snares';
+import { HOUR_S, readRunTime, RUN_DAWN_S } from '@axe/domain/adventure/run-time';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -391,6 +393,26 @@ describe('AdventureDeskService', () => {
     vi.spyOn(seat, 'runs').mockReturnValue(false);
     await settled(ROUND_EVERY_MS * 2);
     expect(beat).not.toHaveBeenCalled();
+  });
+
+  it('has the time the party walks go by in the story, and tells of one of them who falls when they will come round', async () => {
+    TestBed.inject(AdventureClockService).draw = () => 0.5;
+    const run = await went();
+    const { grid, battle, cast } = TestBed.inject(AdventureBoardService).read(run)!;
+    const [hero, other] = heroesIn(run);
+    const from = cast.find(({ piece }) => piece === hero)!.fighter.at;
+    const { feet } = reachOf(battle.ground, { at: from, span: 1 }, 10);
+    const taken = new Set(cast.map(({ fighter }) => fighter.at));
+    const cell = feet.findIndex((one, at) => one === 10 && !taken.has(at));
+    hero.location = { ...hero.location, x: (cell % grid.cols) * 50, y: Math.floor(cell / grid.cols) * 50 };
+    await settled();
+    expect(readRunTime(run.storyTime).now).toBe(RUN_DAWN_S + 2);
+
+    rulesFieldOf(other, 'hp')!.currentValue = 0;
+    other.downed = '1';
+    await settled();
+    expect(said).toContain(`${other.name}は気を失っています。3時間後に目を覚まします`);
+    expect(readRunTime(run.storyTime).wakes).toEqual({ [other.sceneKey]: RUN_DAWN_S + 2 + 3 * HOUR_S });
   });
 
   it('does nothing on a seat that does not run it', async () => {

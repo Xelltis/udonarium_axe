@@ -30,8 +30,10 @@ import {
   type RunOptions,
 } from '@axe/domain/adventure/run-records';
 import { foesOf, heroesOf } from '@axe/domain/adventure/run-sides';
+import { dayOf, FRESH_RUN_TIME } from '@axe/domain/adventure/run-time';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataSummarySetting, type SortOrder } from '@axe/domain/data/data-summary-setting';
+import { readGameClock, writeGameClock } from '@axe/domain/game-clock/game-clock';
 import { Party, PARTY_COLORS } from '@axe/domain/party/party';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -227,11 +229,14 @@ function makeWhole(piece: GameCharacter): void {
   if (hp) hp.currentValue = hp.value;
 }
 
-/** Has the room list its pieces by who acts first, and answers what it listed them by. */
+/**
+ * Has the room list its pieces by who acts first, and its clock tell the hours of the adventure from the
+ * first morning, and answers what it listed them by and how its clock stood.
+ */
 function takeRoomOver(order: string): RoomBefore {
   const setting = DataSummarySetting.instance;
   const { sortTag, sortOrder, sortTag2nd, sortOrder2nd, sortMore, dataTag } = setting;
-  const { turnOrderMode } = Config.instance;
+  const { turnOrderMode, gameClock } = Config.instance;
   setting.sortTag = order;
   setting.sortOrder = 'DESC' as SortOrder;
   setting.sortTag2nd = 'name';
@@ -239,7 +244,18 @@ function takeRoomOver(order: string): RoomBefore {
   setting.sortMore = '';
   setting.dataTag = `HP AC ${order}`;
   Config.instance.turnOrderMode = 'initiative';
-  return { sortTag, sortOrder, sortTag2nd, sortOrder2nd, sortMore, dataTag, turnOrderMode };
+  const { day, minutes } = dayOf(FRESH_RUN_TIME.now);
+  Config.instance.gameClock = { ...gameClock, mode: 'hours', day, minutes };
+  return {
+    sortTag,
+    sortOrder,
+    sortTag2nd,
+    sortOrder2nd,
+    sortMore,
+    dataTag,
+    turnOrderMode,
+    gameClock: writeGameClock(gameClock),
+  };
 }
 
 function giveRoomBack(before: RoomBefore | null): void {
@@ -252,4 +268,5 @@ function giveRoomBack(before: RoomBefore | null): void {
   setting.sortMore = before.sortMore;
   setting.dataTag = before.dataTag;
   Config.instance.turnOrderMode = before.turnOrderMode === 'faction' ? 'faction' : 'initiative';
+  if (before.gameClock) Config.instance.gameClock = readGameClock(before.gameClock);
 }

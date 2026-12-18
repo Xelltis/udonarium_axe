@@ -1,7 +1,7 @@
 import type { Fighter } from '@axe/domain/rules5e/battle';
 import { freshTurn } from '@axe/domain/rules5e/battle';
 import { takeBackLent } from '@axe/domain/rules5e/conditions';
-import { modifierOf } from '@axe/domain/rules5e/rules-data';
+import { modifierOf, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { type DiceThrown, type Draw, rollDie } from '@axe/domain/rules5e/rules-dice';
 
 const ARCANE_RECOVERY = 'Arcane Recovery';
@@ -21,12 +21,14 @@ export function hitDiceAt(level: number, used: Readonly<Record<string, number>> 
  * A short rest: hit dice are spent while at least half of what one is worth is missing, and what comes back with
  * an hour's rest comes back, all of it or one use. A wizard regains some slots by it, once a day. It answers the
  * hit dice rolled, or null for one who spends none.
+ *
+ * One who lies fallen has nothing of it: by SRD 5.2.1 a rest is begun with a hit point at least, and by 5.1,
+ * which says nothing of it, one who is unconscious has no die to roll.
  */
 export function restShort(fighter: Fighter, draw: Draw): DiceThrown | null {
-  if (fighter.dead) return null;
+  if (fighter.dead || fighter.hp <= 0) return null;
   const die = Number(/d(\d+)/.exec(fighter.creature.hitDice)?.[1] ?? 8);
   const con = modifierOf(fighter.creature.scores[2]);
-  if (fighter.hp <= 0) fighter.hp = 1;
   const faces: number[] = [];
   let back = 0;
   while (hitDiceLeft(fighter) > 0 && fighter.maxHp - fighter.hp >= ((die + 1) / 2 + con) / 2) {
@@ -67,15 +69,22 @@ function recoverSlots(fighter: Fighter): void {
   }
 }
 
-/** A long rest, after which nothing is spent and nothing is missing. */
-export function restLong(fighter: Fighter): void {
-  if (fighter.dead) return;
+/**
+ * A long rest, after which nothing is missing and nothing is spent, but by SRD 5.1 the hit dice: half of
+ * them come back, one at least. It answers whether it did anything, which it does not for one who lies
+ * fallen as it begins, as a long rest is had with a hit point at least by both editions.
+ */
+export function restLong(fighter: Fighter, edition: RulesEdition): boolean {
+  if (fighter.dead || fighter.hp <= 0) return false;
   clearAfterFight(fighter);
   fighter.maxHp += fighter.maxHpLost ?? 0;
   fighter.maxHpLost = undefined;
   fighter.hp = fighter.maxHp;
   fighter.tempHp = 0;
-  fighter.used = {};
+  const level = Math.floor(fighter.creature.cr);
+  const spent = edition === '5.1' ? Math.max(0, (fighter.used[HIT_DICE] ?? 0) - Math.max(1, Math.floor(level / 2))) : 0;
+  fighter.used = spent > 0 ? { [HIT_DICE]: spent } : {};
+  return true;
 }
 
 /** Takes off a fighter what does not outlast the fight it came in. */

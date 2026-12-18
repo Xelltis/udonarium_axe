@@ -64,52 +64,6 @@ describe('AdventurePartyService', () => {
 
   const rest = ({ run }: LittleFloor, doing: PartyDoing) => party.obey(run, { doing }, PeerCursor.myCursor);
 
-  it('rests for a while on the hit dice of those who need it, and gets the fallen up', async () => {
-    const floor = await worn();
-    const [hurt, down, whole] = ['a', 'b', 'c'].map(floor.piece);
-    rest(floor, 'shortRest');
-
-    expect([hurt, down, whole].map(hpOf)).toEqual([12, 9, 12]);
-    expect(down.downed).toBe('');
-    expect(said).toEqual([
-      '短い休憩を取りました\na：HP 5→12（ヒットダイス 1個、残り0個）\nb：HP 0→9（ヒットダイス 1個、残り0個）',
-    ]);
-    expect(fire.mock.calls.map(([, targets]) => targets.map(({ name }) => name))).toEqual([['a', 'b']]);
-    expect(readFightersKept(floor.run.fighters)).toEqual({
-      [hurt.sceneKey]: { used: { hitDice: 1, 'Second Wind': 1 } },
-      [down.sceneKey]: { used: { hitDice: 1 } },
-      [whole.sceneKey]: {},
-    });
-  });
-
-  it('shows the hit dice those who needed it rolled, and none for a night', async () => {
-    const floor = await worn();
-    const sum = vi.spyOn(TestBed.inject(AdventureRollsService), 'sum').mockReturnValue(0);
-    const [hurt, down] = ['a', 'b'].map((letter) => floor.piece(letter).sceneKey);
-    rest(floor, 'shortRest');
-    const [, rolled, goesOn] = sum.mock.calls[0];
-    expect(rolled.map(({ who, to, dice, total }) => [who, to, dice.length, total])).toEqual([
-      [hurt, 'heal', 1, 8],
-      [down, 'heal', 1, 8],
-    ]);
-    expect(goesOn).toBe(false);
-    rest(floor, 'longRest');
-    expect(sum.mock.calls[1][1]).toEqual([]);
-  });
-
-  it('has everything back after a night of it, and says so even where nobody was hurt', async () => {
-    const floor = await worn();
-    rest(floor, 'longRest');
-    expect(['a', 'b', 'c'].map(floor.piece).map(hpOf)).toEqual([12, 12, 12]);
-    expect(said.at(-1)).toBe('長い休憩を取りました。呪文とヒットダイスが戻りました\na：HP 5→12\nb：HP 0→12');
-    expect(readFightersKept(floor.run.fighters)[floor.piece('a').sceneKey]).toEqual({});
-
-    fire.mockClear();
-    rest(floor, 'longRest');
-    expect(said.at(-1)).toBe('長い休憩を取りました。呪文とヒットダイスが戻りました');
-    expect(fire).not.toHaveBeenCalled();
-  });
-
   it('has one see to a trap they stand by, and not while the foes are held', async () => {
     const floor = littleFloor(['a..']);
     floor.run.snares = JSON.stringify([{ id: 't0', kind: 'pit', tier: 0, cells: [1], known: true }]);

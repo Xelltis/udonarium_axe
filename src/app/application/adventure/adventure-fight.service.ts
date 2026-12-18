@@ -1,5 +1,6 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureClockService } from '@axe/application/adventure/adventure-clock.service';
 import { AdventureGrowthService } from '@axe/application/adventure/adventure-growth.service';
 import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
 import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
@@ -25,6 +26,7 @@ import {
   type RunFight,
 } from '@axe/domain/adventure/run-records';
 import { readRunTally } from '@axe/domain/adventure/run-tally';
+import { ROUND_S } from '@axe/domain/adventure/run-time';
 import { type BattleSide, type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { budgetOf } from '@axe/domain/rules5e/encounter';
@@ -42,6 +44,7 @@ export const HARM_SEEN_MS = 1200;
 @Injectable({ providedIn: 'root' })
 export class AdventureFightService {
   private readonly board = inject(AdventureBoardService);
+  private readonly clock = inject(AdventureClockService);
   private readonly growth = inject(AdventureGrowthService);
   private readonly rolls = inject(AdventureRollsService);
   private readonly tallies = inject(AdventureTallyService);
@@ -166,6 +169,8 @@ export class AdventureFightService {
         if (winner === 'party') told.push(...this.growth.reward(board, fight.bands));
       })
     );
+    if (winner === 'party') told.push(...this.clock.fallen(board));
+    this.clock.pass(board, fight.round * ROUND_S);
     this.stopRounds();
     this.chat.sendSystemNotice('adventure', encodeI18nList(told, '\n'));
     if (winner === 'foes') this.tallies.close(run, 'lost');
