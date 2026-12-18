@@ -32,27 +32,30 @@ export class TableAmbienceService {
     return looks;
   }
 
-  /** The ones to draw: everything for the master, and whatever the rest have been shown. */
+  /**
+   * The ones to draw: everything for the master, and whatever the rest have been shown.
+   *
+   * A look laid wholly where the fog still lies over ground nobody has walked to is not shown however
+   * it was laid, as nothing else on the ground is (see `VisionService.isGroundShown`): the glow of a
+   * river of lava nobody has come to would draw the ground it runs through.
+   */
   shown(): TableAmbience[] {
     this.objectChange.trackMyCursor();
     const looks = this.all();
     if (this.rolePermission.canSeeHidden()) return looks;
-    if (looks.every((look) => look.shows === 'room')) return looks;
-    const seen = this.vision.overlayVision()?.visible ?? null;
     const table = this.tableSelecter.viewTable;
     if (!table || table.gridSize <= 0) return looks.filter((look) => look.shows !== 'master');
     const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
     const size = table.gridSize;
-    return looks.filter((look) => {
-      if (look.shows === 'room') return true;
-      if (look.shows === 'master') return false;
-      const rect = {
-        col: Math.round(look.location.x / size),
-        row: Math.round(look.location.y / size),
-        width: Math.max(1, Math.round(look.width)),
-        height: Math.max(1, Math.round(look.height)),
-      };
-      return groundInSight(grid, rect, seen);
+    const rectOf = (look: TableAmbience) => ({
+      col: Math.round(look.location.x / size),
+      row: Math.round(look.location.y / size),
+      width: Math.max(1, Math.round(look.width)),
+      height: Math.max(1, Math.round(look.height)),
     });
+    const reached = looks.filter((look) => look.shows !== 'master' && this.vision.isGroundShown(grid, rectOf(look)));
+    if (reached.every((look) => look.shows === 'room')) return reached;
+    const seen = this.vision.overlayVision()?.visible ?? null;
+    return reached.filter((look) => look.shows === 'room' || groundInSight(grid, rectOf(look), seen));
   }
 }
