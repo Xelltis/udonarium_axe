@@ -169,9 +169,23 @@ describe('AdventureFightService', () => {
     const floor = await laid('H+a.G');
     fights.begin(floor.run, ['G']);
     const lines = said[0].split('\n');
-    expect(lines.filter((line) => line.startsWith('a') || line.startsWith('G'))).toHaveLength(2);
-    expect(lines.filter((line) => line.startsWith('？？？'))).toHaveLength(1);
+    expect(lines.filter((line) => line.startsWith('a '))).toHaveLength(1);
+    expect(lines.filter((line) => /^(G、？？？|？？？、G) \d+/.test(line))).toHaveLength(1);
     expect(said[0]).not.toContain('H');
+  });
+
+  it('rolls once for the foes of one kind, naming them all on its line and showing its one die', async () => {
+    const floor = await laid('a..GH.......');
+    const shown = vi.spyOn(TestBed.inject(AdventureRollsService), 'test').mockReturnValue(900);
+    fights.draw = rolls([7, 20], [13, 20], [2, 20]);
+    fights.begin(floor.run, ['G', 'H']);
+
+    const lines = said[0].split('\n');
+    expect(lines.filter((line) => /^(G、H|H、G) \d+（13\+\d+）$/.test(line))).toHaveLength(1);
+    const [g, h] = ['G', 'H'].map((letter) => rulesFieldOf(floor.piece(letter), 'order')!.value);
+    expect(g).toBe(h);
+    fights.showOrder(floor.run);
+    expect(shown.mock.calls[0][1]).toHaveLength(2);
   });
 
   it('puts everybody back as they go about once a fight is over', async () => {

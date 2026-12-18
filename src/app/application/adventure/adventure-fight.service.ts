@@ -251,9 +251,11 @@ export class AdventureFightService {
     const words = board.words.said();
     const lines = [...rolls]
       .sort((a, b) => b.total - a.total)
-      .map(({ who, faces, bonus, total, again }) => {
+      .map(({ who, with: others = [], faces, bonus, total, again }) => {
+        const names = [who, ...others].map((one) => this.board.saidName(board, one));
         const line = encodeI18nMessage('feature.dungeonRun.said.initiative', {
-          name: this.board.saidName(board, who),
+          name:
+            names.length > 1 ? encodeI18nList(names, encodeI18nMessage('feature.dungeonRun.rules.comma')) : names[0],
           total,
           roll: `${faces.join('/')}${bonus < 0 ? '−' : '+'}${Math.abs(bonus)}`,
         });
