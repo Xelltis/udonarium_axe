@@ -55,9 +55,9 @@ function sameBoxes(a: readonly PanelObstacle[], b: readonly PanelObstacle[]): bo
  *
  * The tools are registered by `TableBoundDirective`, `WidgetPlaceDirective`, `TableAnchorDirective`
  * and `TableSpreadDirective`, and the panels by their frames (see `watchPanel`). They are spread again
- * after any of them is placed, grows or shrinks, after a panel moves, opens or closes, and as the
- * docked panels change. Nothing is spread on a screen without room for it, as a narrow one, where
- * the panels fill it (see `PanelDockService.roomy`), whether or not this browser docks.
+ * after any of them is placed, grows or shrinks, after a panel moves, opens, has flown in or closes,
+ * and as the docked panels change. Nothing is spread on a screen without room for it, as a narrow
+ * one, where the panels fill it (see `PanelDockService.roomy`), whether or not this browser docks.
  */
 @Injectable({ providedIn: 'root' })
 export class TableToolSpread {
@@ -107,7 +107,11 @@ export class TableToolSpread {
     };
   }
 
-  /** Takes a panel's frame in, for the tools to be drawn out of its way; returns what lets it go again. */
+  /**
+   * Takes a panel's frame in, for the tools to be drawn out of its way; returns what lets it go again.
+   * The frame is read again as it ends a motion of its own, as it flies in from smaller than it
+   * stands, which changes the box it is drawn in with neither its size nor its style.
+   */
   watchPanel(element: HTMLElement): () => void {
     this.panels.add(element);
     this.resized?.observe(element);
@@ -115,10 +119,15 @@ export class TableToolSpread {
       attributes: true,
       attributeFilter: ['style', DRAGGED_ATTRIBUTE, PANEL_FRAME_ATTRIBUTE, PANEL_DOCKED_ATTRIBUTE],
     });
+    const settled = (event: Event) => {
+      if (event.target === element) this.schedule();
+    };
+    element.addEventListener('animationend', settled);
     this.schedule();
     return () => {
       this.panels.delete(element);
       this.resized?.unobserve(element);
+      element.removeEventListener('animationend', settled);
       this.schedule();
     };
   }

@@ -179,6 +179,29 @@ describe('TableToolSpread', () => {
       expect(banner.style.translate).toBe('');
     });
 
+    it('draws a tool out of the way of a panel as it ends flying in, which grows it with nothing resized or restyled', () => {
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((step) => {
+        step(0);
+        return 0;
+      });
+      const banner = tool(390, 75, 520, 56);
+      const frame = document.createElement('div');
+      frame.setAttribute('data-panel-frame', '');
+      const drawn = vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(new DOMRect(42, 30, 336, 240));
+      document.body.append(frame);
+      tools.push(frame);
+      letGo.push(spread.watchPanel(frame));
+      expect(banner.style.translate).toBe('');
+
+      drawn.mockReturnValue(new DOMRect(0, 0, 420, 300));
+      frame.append(document.createElement('div'));
+      frame.firstElementChild!.dispatchEvent(new Event('animationend', { bubbles: true }));
+      expect(banner.style.translate).toBe('');
+      frame.dispatchEvent(new Event('animationend', { bubbles: true }));
+
+      expect(banner.style.translate).toBe(`${420 + SPREAD_GAP_PX - 390}px 0px`);
+    });
+
     it('leaves a tool drawn where it already stands alone, read as the browser writes the move back', () => {
       const banner = tool(390, 75, 520, 56);
       panel(0, 0, 420, 300);
