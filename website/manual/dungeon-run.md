@@ -25,7 +25,7 @@ GMがいる部屋ではGMが始めます。GMがいない部屋では、盤面�
 **細かい設定**を開くと、部屋の数、敵の動きの速さ、ルールの版などを選べます。
 **シード**はダンジョンの形を決める数です。同じシードと設定なら、同じダンジョンになります。
 
-ルールの版はD&Dの公開ルールであるSRDの5.2.1と5.1から選びます。版によって敵の強さと行動が変わります。
+ルールの版は、公開されているSRD（System Reference Document）の5.2.1と5.1から選びます。版によって敵の強さと行動が変わります。
 
 ### GMも探索する
 
@@ -58,7 +58,7 @@ GMがいる部屋ではGMが始めます。GMがいない部屋では、盤面�
 
 ## 使っているルールとデータ
 
-敵と呪文のデータは、Wizards of the Coastが公開しているSystem Reference Document（SRD）5.2.1と5.1のものです。どちらもクリエイティブ・コモンズ 表示4.0 国際（CC BY 4.0）で公開されています。日本語の名前はUdonarium Axeで付けました。
+敵と呪文のデータはSRD 5.2.1と5.1のもので、どちらもクリエイティブ・コモンズ 表示4.0 国際（CC BY 4.0）で公開されています。Udonarium Axeは、モンスターと呪文を項目ごとに分けて数値を読み出し、名前を日本語に訳して使っています。
 
 > This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 

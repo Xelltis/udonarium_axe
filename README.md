@@ -126,6 +126,6 @@ Lycorisはコードの継承元ではなく、ホットバーの着想を得た�
 
 [MIT License](LICENSE) — 上記すべての先行作品の著作権表示を含みます。
 
-同梱素材（画像・効果音）の帰属は[src/assets/copyright.txt](src/assets/copyright.txt)に
+同梱素材（画像・効果音・3Dモデル・ルールのデータ）の帰属は[src/assets/copyright.txt](src/assets/copyright.txt)に
 1ファイルでまとめています。形式はDebian machine-readable copyright format 1.0（DEP-5）で、
 ライセンス名にはSPDX短縮識別子を使っています。
