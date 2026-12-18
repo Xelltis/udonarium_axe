@@ -2286,6 +2286,7 @@
       "peekCurrent": "지금 차례",
       "peekNext": "다음 차례",
       "peekSide": "진영: {{name}}",
+      "partAlong": "{{body}}와 동시에 움직이는 부위",
       "peekWith": "함께 움직임: {{names}}",
       "peekGive": "누르면 이 말에게 차례를 넘깁니다",
       "peekGiveNow": "차례 넘기기",
@@ -8343,6 +8344,13 @@
         "attach": "{{body}}의 부위로 만들기",
         "someone": "부위",
         "detach": "{{body}}의 부위에서 떼기",
+        "turns": {
+          "togetherOn": "☑ 부위의 차례: 본체와 동시",
+          "togetherOff": "☐ 부위의 차례: 본체와 동시",
+          "ownOn": "☑ 부위의 차례: 부위마다",
+          "ownOff": "☐ 부위의 차례: 부위마다",
+          "ownHeld": "☑ 부위의 차례: 부위마다 (이전 버전을 쓰는 사람이 있어 본체와 동시에 움직입니다)"
+        },
         "editLook": "부위의 모습 편집",
         "look": {
           "title": "부위의 모습 - {{name}}",

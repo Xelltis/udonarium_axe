@@ -400,6 +400,50 @@ describe('TurnBarComponent', () => {
     expect(faceOf(pieces[0]).querySelector('[data-testid="turn-bar-companions"]')).not.toBeNull();
   });
 
+  describe('the parts of a body', () => {
+    let head: GameCharacter;
+
+    beforeEach(() => {
+      head = piece('頭', 3, { ridingOn: pieces[1].identifier, rideSeat: 'part' });
+    });
+
+    const partsFrame = () => found('turn-bar-parts');
+    const framed = () =>
+      [...(partsFrame()?.querySelectorAll<HTMLElement>('[data-turn-face]') ?? [])].map(
+        (face) => face.getAttribute('aria-label')!.split(' / ')[0]
+      );
+
+    it('lists the parts right after their body, in one frame, lit with it in its turn', async () => {
+      turnOf(pieces[1], { actedIdentifiers: [pieces[0].identifier] });
+      await shown();
+
+      expect(names()).toEqual(['グール', '頭', '盗賊', '戦士']);
+      expect(framed()).toEqual(['グール', '頭']);
+      expect(faceOf(head).getAttribute('aria-current')).toBe('step');
+      expect(faceOf(head).dataset['partFace']).toBe('true');
+      expect(faceOf(head).getAttribute('aria-label')).toContain('グールと同時に動く部位');
+      expect(partsFrame()!.style.borderColor).not.toBe('');
+      expect(faceOf(pieces[1]).querySelector('[data-testid="turn-bar-companions"]')).toBeNull();
+
+      turnOf(pieces[2], { actedIdentifiers: [pieces[0].identifier, pieces[1].identifier] });
+      await settled();
+
+      expect(faceOf(head).getAttribute('aria-current')).toBeNull();
+      expect(faceOf(head).dataset['done']).toBe('true');
+      expect(partsFrame()!.style.borderColor).toBe('');
+    });
+
+    it('lists each part as a turn of its own where its body has them take their own', async () => {
+      pieces[1].partTurns = 'own';
+      turnOf(pieces[0]);
+      await shown();
+
+      expect(names()).toEqual(['戦士', 'グール', '盗賊', '頭']);
+      expect(partsFrame()).toBeNull();
+      expect(faceOf(head).dataset['partFace']).toBeUndefined();
+    });
+  });
+
   it('stands across a small screen, with nothing on it to put it away or to drag it by', async () => {
     vi.spyOn(TestBed.inject(MobileLayoutService), 'isActive').mockReturnValue(true);
     turnOf(pieces[0]);

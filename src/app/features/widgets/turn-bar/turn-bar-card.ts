@@ -97,6 +97,8 @@ export interface TurnBarLook {
   /** The name of a side whose phase it is. */
   readonly side: string;
   readonly face: string;
+  /** The frame about a body and the parts listed along it, which act in its turn. */
+  readonly parts: string;
   readonly aim: string;
 }
 
@@ -126,6 +128,11 @@ export function turnBarLookOf(isDocked: boolean, isInColumn: boolean): TurnBarLo
     face: isInColumn
       ? 'w-full flex-row gap-2 rounded-none px-2 py-0.5 hover:bg-ui-menu-hover'
       : 'flex-col gap-1 rounded-md p-0',
+    parts:
+      (isDocked ? 'border-ui-border-panel' : 'border-white/60 [box-shadow:0_0_3px_#000]') +
+      (isInColumn
+        ? ' flex-col items-stretch gap-0.5 border-0 border-l-2 border-solid'
+        : ' items-start gap-1.5 rounded-[10px] border border-solid p-1'),
     aim: isDocked ? 'text-ui-accent' : 'text-[#8fd0ff]',
   };
 }

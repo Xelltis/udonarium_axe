@@ -2286,6 +2286,7 @@
       "peekCurrent": "Their turn now",
       "peekNext": "Up next",
       "peekSide": "Side: {{name}}",
+      "partAlong": "A part acting with {{body}}",
       "peekWith": "Moving with: {{names}}",
       "peekGive": "Press to give them the turn",
       "peekGiveNow": "Give the turn",
@@ -7918,6 +7919,13 @@
         "attach": "Make a part of {{body}}",
         "someone": "Part",
         "detach": "Stop being a part of {{body}}",
+        "turns": {
+          "togetherOn": "☑ Parts' turns: with the body",
+          "togetherOff": "☐ Parts' turns: with the body",
+          "ownOn": "☑ Parts' turns: each their own",
+          "ownOff": "☐ Parts' turns: each their own",
+          "ownHeld": "☑ Parts' turns: each their own (someone is on an older version, so they act with the body)"
+        },
         "editLook": "Edit how the parts look",
         "look": {
           "title": "How the parts look - {{name}}",

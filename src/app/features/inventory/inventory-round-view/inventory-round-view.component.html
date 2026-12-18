@@ -133,6 +133,19 @@
         (pointerleave)="onPointerLeave($event)"
         (keydown)="onKeyDown($event)"
       >
+        @for (frame of partsFrames(); track frame.key) {
+          <span
+            class="pointer-events-none absolute rounded-full border border-solid duration-200 ease-out motion-reduce:transition-none"
+            data-testid="turn-parts"
+            [class.border-ui-border-panel]="!frame.current"
+            [class.border-ui-accent]="frame.current"
+            [style.transition-property]="moving() ? 'top, left, width, height' : 'none'"
+            [style.top.px]="across() ? frame.across : frame.at"
+            [style.left.px]="across() ? frame.at : frame.across"
+            [style.width.px]="across() ? frame.length : frame.breadth"
+            [style.height.px]="across() ? frame.breadth : frame.length"
+          ></span>
+        }
         @for (one of laid(); track one.slot.key) {
           @if (one.kind === 'heading') {
             <span
@@ -161,10 +174,11 @@
               class="pointer-events-none absolute rounded-full border-none bg-transparent p-0 outline-offset-2 duration-200 ease-out motion-reduce:transition-none"
               [style.transition-property]="moving() ? 'top, left, width, height' : 'none'"
               [attr.data-turn-piece]="one.piece.identifier"
+              [attr.data-part-face]="one.partOf !== null || null"
               [attr.data-current]="one.current || null"
               [attr.data-next]="one.next || null"
               [attr.aria-current]="one.current ? 'step' : null"
-              [attr.aria-disabled]="!turns.mayGiveTurnTo(one.piece.identifier) || null"
+              [attr.aria-disabled]="!turns.mayGiveTurnTo(holderOf(one)) || null"
               [attr.aria-label]="pieceLabel(one)"
               [attr.tabindex]="tabStop() === one.piece.identifier ? 0 : -1"
               [style.top.px]="across() ? (stripHeightAcross - one.slot.size) / 2 : one.slot.at"
@@ -297,6 +311,11 @@
       </span>
       <span class="flex min-w-0 flex-col gap-0.5">
         <span class="truncate font-semibold" data-testid="turn-peek-name">{{ names.shown(one.piece) }}</span>
+        @if (one.partOf) {
+          <span class="text-ui-dim truncate text-[11px]" data-testid="turn-peek-part">{{
+            'feature.turnOrder.partAlong' | transloco: { body: names.shown(one.partOf) }
+          }}</span>
+        }
         @if (one.current) {
           <span class="text-ui-accent text-[11px]">{{ 'feature.turnOrder.peekCurrent' | transloco }}</span>
         } @else if (one.next) {
@@ -317,7 +336,7 @@
             'feature.turnOrder.peekWith' | transloco: { names: companionNames(one) }
           }}</span>
         }
-        @if (turns.mayGiveTurnTo(one.piece.identifier) && !one.current) {
+        @if (turns.mayGiveTurnTo(holderOf(one)) && !one.current) {
           @if (pinned()) {
             <button
               type="button"

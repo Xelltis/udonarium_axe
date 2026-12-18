@@ -367,12 +367,32 @@ export class TurnOrderService {
     return this.roster().companions;
   }
 
+  /** The parts listed right after their body, which act in its turn, under the body (see `TurnRoster.partsAlong`). */
+  partsAlongByBody(): ReadonlyMap<string, readonly GameCharacter[]> {
+    return this.roster().partsAlong;
+  }
+
+  /** The companions not listed as parts along their body, under the one whose turn they take theirs in. */
+  aboardByCarrier(): ReadonlyMap<string, readonly GameCharacter[]> {
+    return this.roster().aboard;
+  }
+
+  /**
+   * Whether somebody else in the room who may take turns runs a version that lists no part in the
+   * round, so that every body's parts act in its turn, whatever it has them take. Follows the seats
+   * coming and going.
+   */
+  readonly partTurnsHeldBack = computed(() =>
+    this.protocolMarks.seatsWithout('partTurnProtocol').some((cursor) => canRoleEdit(cursor.role))
+  );
+
   private roster(includeHidden = false): TurnRoster<GameCharacter> {
     const mode = this.turnOrderMode;
     return buildTurnRoster(this.allCharacters(), {
       mode,
       sideOrder: mode === 'faction' ? this.sideOrder() : [],
       includeHidden,
+      ownPartTurns: !this.partTurnsHeldBack(),
     });
   }
 

@@ -28,6 +28,7 @@ export class InventoryRoundService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly vision = inject(VisionService);
+  private readonly line = inject(TurnLineService);
 
   /** Where the round stands. */
   readonly progress = this.turnOrder.progress;
@@ -52,8 +53,11 @@ export class InventoryRoundService {
     return this.order().some((piece) => piece.identifier === next) ? next : '';
   });
 
-  /** The pieces this reader can see that take their turn in another's, under the one whose turn it is. */
-  readonly companions = inject(TurnLineService).companions;
+  /** The pieces this reader can see that take their turn in another's and are drawn on its face (see `TurnLineService.companions`). */
+  readonly companions = this.line.companions;
+
+  /** The parts this reader can see that are listed right after their body and act in its turn, under the body. */
+  readonly partsAlong = this.line.partsAlong;
 
   /** The pieces gathered under their sides, empty unless the round is taken side by side. */
   readonly sides = computed<InventoryRoundSide[]>(() => {

@@ -17,6 +17,7 @@ function piece(identifier: string, more: Partial<TurnPiece> = {}): TurnPiece {
     mountable: '',
     noTurn: false,
     hideInventory: false,
+    partTurns: '',
     ...more,
   };
 }
@@ -82,6 +83,82 @@ describe('the turn roster', () => {
 
     expect(ids(roster.order)).toEqual(['horse']);
     expect(roster.companions.size).toBe(0);
+  });
+
+  describe('the parts of a body', () => {
+    const dragon = (partTurns: string, more: Partial<TurnPiece> = {}) => [
+      piece('knight'),
+      piece('dragon', { partTurns, ...more }),
+      piece('head', { ridingOn: 'dragon', rideSeat: 'part' }),
+      piece('wing', { ridingOn: 'dragon', rideSeat: 'part', noTurn: true }),
+      piece('arm', { ridingOn: 'dragon', rideSeat: 'part' }),
+    ];
+
+    it('lists the parts that act in their body’s turn right after it, the rest of its companions aboard it', () => {
+      const roster = buildTurnRoster(dragon(''), { mode: 'initiative', sideOrder: [], ownPartTurns: true });
+
+      expect(ids(roster.order)).toEqual(['knight', 'dragon']);
+      expect(ids(roster.companions.get('dragon') ?? [])).toEqual(['head', 'wing', 'arm']);
+      expect(ids(roster.partsAlong.get('dragon') ?? [])).toEqual(['head', 'arm']);
+      expect(ids(roster.aboard.get('dragon') ?? [])).toEqual(['wing']);
+    });
+
+    it('goes round each part in its own turn, where the body has its parts take their own', () => {
+      const roster = buildTurnRoster(dragon('own'), { mode: 'initiative', sideOrder: [], ownPartTurns: true });
+
+      expect(ids(roster.order)).toEqual(['knight', 'dragon', 'head', 'arm']);
+      expect(roster.companions.size).toBe(0);
+      expect(roster.partsAlong.size).toBe(0);
+    });
+
+    it('has the parts act in their body’s turn, as one it does not know has them, where the round does not allow their own', () => {
+      const roster = buildTurnRoster(dragon('own'), { mode: 'initiative', sideOrder: [] });
+
+      expect(ids(roster.order)).toEqual(['knight', 'dragon']);
+      expect(ids(roster.partsAlong.get('dragon') ?? [])).toEqual(['head', 'arm']);
+    });
+
+    it('gathers a part taking its own turn under its own side, side by side', () => {
+      const pieces = [
+        piece('dragon', { partyIdentifier: 'red', partTurns: 'own' }),
+        piece('head', { ridingOn: 'dragon', rideSeat: 'part', partyIdentifier: 'blue' }),
+      ];
+      const roster = buildTurnRoster(pieces, {
+        mode: 'faction',
+        sideOrder: ['blue', 'red', UNASSIGNED_SIDE],
+        ownPartTurns: true,
+      });
+
+      expect(ids(roster.order)).toEqual(['head', 'dragon']);
+    });
+
+    it('lists the parts of a mount ridden in front as aboard the one riding it, not along the mount', () => {
+      const pieces = [
+        piece('wyvern', { mountable: '1' }),
+        piece('tail', { ridingOn: 'wyvern', rideSeat: 'part' }),
+        piece('rider', { ridingOn: 'wyvern', rideSeat: 'rider' }),
+      ];
+      const roster = buildTurnRoster(pieces, { mode: 'initiative', sideOrder: [], ownPartTurns: true });
+
+      expect(ids(roster.order)).toEqual(['rider']);
+      expect(ids(roster.aboard.get('rider') ?? [])).toEqual(['wyvern', 'tail']);
+      expect(roster.partsAlong.size).toBe(0);
+    });
+
+    it('keeps a part kept out of the inventory off the list, unless the hidden are asked for', () => {
+      const pieces = dragon('').map((one) => (one.identifier === 'arm' ? { ...one, hideInventory: true } : one));
+
+      expect(
+        ids(buildTurnRoster(pieces, { mode: 'initiative', sideOrder: [] }).partsAlong.get('dragon') ?? [])
+      ).toEqual(['head']);
+      expect(
+        ids(
+          buildTurnRoster(pieces, { mode: 'initiative', sideOrder: [], includeHidden: true }).partsAlong.get(
+            'dragon'
+          ) ?? []
+        )
+      ).toEqual(['head', 'arm']);
+    });
   });
 
   it('gathers the pieces under their sides in the order the sides are taken, side by side', () => {

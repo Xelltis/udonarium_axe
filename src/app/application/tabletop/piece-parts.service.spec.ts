@@ -284,6 +284,51 @@ describe('PiecePartsService', () => {
     expect(TestBed.inject(TurnOrderService).companionsOf(dragon.identifier)).toContain(head);
   });
 
+  it('gives each part a turn of its own once its body has them take their own, for one who may handle it', () => {
+    const dragon = pieceAt('ドラゴン', 4, 4, 3);
+    const head = pieceAt('頭', 5, 5);
+    parts.attach(head, dragon);
+    const turns = TestBed.inject(TurnOrderService);
+
+    expect(parts.setPartTurns(head, 'own')).toBe(false);
+    expect(parts.setPartTurns(dragon, 'own')).toBe(true);
+
+    expect(dragon.partTurns).toBe('own');
+    expect(turns.orderedCharacters()).toEqual([dragon, head]);
+    expect(turns.companionsOf(dragon.identifier)).toEqual([]);
+
+    parts.setPartTurns(dragon, 'together');
+    expect(dragon.partTurns).toBe('');
+    expect(turns.orderedCharacters()).toEqual([dragon]);
+
+    PeerCursor.myCursor.role = PeerRole.Guest;
+    expect(parts.setPartTurns(dragon, 'own')).toBe(false);
+    expect(dragon.partTurns).toBe('');
+  });
+
+  it('has the parts act in their body’s turn while one who may take turns runs a version that knows nothing of it', () => {
+    const dragon = pieceAt('ドラゴン', 4, 4, 3);
+    const head = pieceAt('頭', 5, 5);
+    parts.attach(head, dragon);
+    parts.setPartTurns(dragon, 'own');
+    const older = new PeerCursor('cursor-older');
+    Object.assign(older, { peerId: 'older', role: PeerRole.Player, partTurnProtocol: '' });
+    older.initialize();
+    const linked = vi.spyOn(PeerCursor, 'linkedCursors').mockReturnValue([PeerCursor.myCursor, older]);
+    const turns = TestBed.inject(TurnOrderService);
+
+    expect(turns.partTurnsHeldBack()).toBe(true);
+    expect(turns.orderedCharacters()).toEqual([dragon]);
+    expect(turns.companionsOf(dragon.identifier)).toEqual([head]);
+
+    older.role = PeerRole.Guest;
+    TestBed.inject(ObjectChangeService).notifyChanged(older.identifier);
+    linked.mockReturnValue([PeerCursor.myCursor, older]);
+
+    expect(turns.partTurnsHeldBack()).toBe(false);
+    expect(turns.orderedCharacters()).toEqual([dragon, head]);
+  });
+
   it('is bound to its body as one riding is to its mount, for the zones and every move', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const head = pieceAt('頭', 5, 5);

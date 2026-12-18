@@ -34,6 +34,7 @@ import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { ViewGatherService } from '@axe/application/tabletop/view-gather.service';
+import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { buildCastMenu } from '@axe/application/ui/cast-context-menu';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -55,6 +56,7 @@ import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { ASKED_ROLES } from '@axe/domain/tabletop/model-asked-roles';
 import { multiAngleFontScaleFactor } from '@axe/domain/tabletop/multi-angle-font-scale';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
+import { readPartTurns } from '@axe/domain/tabletop/ride/ride-rules';
 import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 import { buildAdventureContextMenu } from '@axe/features/character/game-character/adventure-context-menu';
 import { buildConditionContextMenu } from '@axe/features/character/game-character/condition-context-menu';
@@ -137,6 +139,7 @@ export class GameCharacterMenuService {
   private readonly ride = inject(RideService);
   private readonly castPlaces = inject(CastPlaceService);
   private readonly parts = inject(PiecePartsService);
+  private readonly turnOrder = inject(TurnOrderService);
   private readonly stealth = inject(StealthService);
   private readonly pictureEffects = inject(PictureEffectService);
   private readonly pictureEffectPanel = inject(PictureEffectPanelOpenerService);
@@ -436,12 +439,18 @@ export class GameCharacterMenuService {
   /** Taking a piece off the body it is a part of, or making it a part of one it stands on. */
   private partMenuOf(char: GameCharacter): ContextMenuAction[] {
     const body = this.parts.bodyOf(char);
+    const hasParts = this.parts.partsOf(char).length > 0;
+    const holder = body ?? (hasParts ? char : null);
+    const setsTurns = holder !== null && this.rolePermission.canHandle(holder);
     return buildPartContextMenu(
       {
         body: body ? this.shownName(body) : null,
         bodies: body ? [] : this.parts.bodiesFor(char).map((one) => ({ id: one.identifier, name: one.name })),
-        hasParts: this.parts.partsOf(char).length > 0,
+        hasParts,
         canEditLook: this.rolePermission.canEditTabletop(),
+        partTurns: setsTurns
+          ? { turns: readPartTurns(holder.partTurns), heldBack: this.turnOrder.partTurnsHeldBack() }
+          : null,
       },
       {
         attach: (bodyId) => {
@@ -450,6 +459,7 @@ export class GameCharacterMenuService {
         },
         detach: this.rolePermission.canEditTabletop() ? () => this.parts.detach(char) : undefined,
         editLook: () => this.showPartLook(body ?? char, body ? char : null),
+        setPartTurns: setsTurns ? (turns) => this.parts.setPartTurns(holder, turns) : undefined,
       },
       this.translateFn
     );

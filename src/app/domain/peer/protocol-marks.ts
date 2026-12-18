@@ -9,7 +9,8 @@ export type ProtocolMark =
   | 'floorPictureProtocol'
   | 'playLimitsProtocol'
   | 'doorLockProtocol'
-  | 'adventureProtocol';
+  | 'adventureProtocol'
+  | 'partTurnProtocol';
 
 /** Every protocol this version runs, in the order the marks are said. */
 export const PROTOCOL_MARKS: readonly ProtocolMark[] = [
@@ -21,6 +22,7 @@ export const PROTOCOL_MARKS: readonly ProtocolMark[] = [
   'playLimitsProtocol',
   'doorLockProtocol',
   'adventureProtocol',
+  'partTurnProtocol',
 ];
 
 /** Says every protocol this version runs on a cursor, each as `1`, writing only the marks not said yet. */

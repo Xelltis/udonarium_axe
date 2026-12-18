@@ -48,6 +48,8 @@ describe('a face of the turn order', () => {
       expect(look['bar']).toEqual(expect.arrayContaining(['pointer-events-none', 'text-white', 'items-start']));
       expect(look['face']).toEqual(expect.arrayContaining(['flex-col', 'rounded-md']));
       expect(look['stroke']).toEqual(expect.arrayContaining(['bg-white/60', 'w-px']));
+      expect(look['parts']).toEqual(expect.arrayContaining(['border-white/60', 'rounded-[10px]', 'border']));
+      expect(look['parts']).not.toEqual(expect.arrayContaining([expect.stringMatching(/^bg-/)]));
       expect(look['aim']).toEqual(['text-[#8fd0ff]']);
     });
 
@@ -65,6 +67,7 @@ describe('a face of the turn order', () => {
       expect(look['bar']).toEqual(expect.arrayContaining(['w-48', 'flex-col', 'items-stretch']));
       expect(look['face']).toEqual(expect.arrayContaining(['w-full', 'flex-row', 'rounded-none']));
       expect(look['line']).toEqual(expect.arrayContaining(['flex-col', 'overflow-visible']));
+      expect(look['parts']).toEqual(expect.arrayContaining(['flex-col', 'border-l-2', 'border-ui-border-panel']));
       expect(look['stroke']).toEqual(['bg-ui-border-panel', 'h-px']);
     });
 

@@ -94,6 +94,10 @@ interface FaceInLine extends TurnInLine {
   /** Whether it has had its turn in the round under way. */
   readonly isDone: boolean;
   readonly aim: TurnAim | null;
+  /** The parts listed right after the body this is the face of, each as it stands in the body's turn. */
+  readonly parts: readonly FaceInLine[];
+  /** The name of the body whose turn this part acts in, where it is a face of one listed along its body. */
+  readonly partOf: string | null;
 }
 
 type Entry =
@@ -177,6 +181,7 @@ export class TurnBarComponent {
   protected readonly peekLayer = Z_POINTER_PEEK;
   protected readonly peekWidth = PEEK_WIDTH_PX;
   protected readonly frameColourOf = frameColourOf;
+  protected readonly nowColour = NOW_COLOUR;
   protected readonly faceGroundOf = faceGroundOf;
   protected readonly skull = SKULL;
   protected readonly faceCoinOf = faceCoinOf;
@@ -201,8 +206,14 @@ export class TurnBarComponent {
   protected readonly entries = computed<readonly Entry[]>(() => {
     const { phase, round, held } = this.turnOrder.progress();
     const companions = this.line.companions();
+    const partsAlong = this.line.partsAlong();
     const targets = this.aims.aiming()?.targets;
     const kept = new Map<GameCharacter, Signal<TurnCard>>();
+    const cardOf = (piece: GameCharacter): Signal<TurnCard> => {
+      const card = this.cards.get(piece) ?? this.cardOf(piece);
+      kept.set(piece, card);
+      return card;
+    };
     const entries = this.line.entries().map((entry, index): Entry => {
       if (entry.kind === 'round') return { ...entry, key: 'round' };
       if (entry.kind === 'side') {
@@ -215,16 +226,30 @@ export class TurnBarComponent {
         };
       }
       const piece = entry.isUnseen ? null : this.line.pieceOf(entry.identifier);
-      const card = piece && (this.cards.get(piece) ?? this.cardOf(piece));
-      if (piece && card) kept.set(piece, card);
-      return {
+      const card = piece ? cardOf(piece)() : null;
+      const face: FaceInLine = {
         ...entry,
         key: entry.isUnseen ? UNSEEN_KEY : entry.identifier,
-        card: card?.() ?? null,
+        card,
         companions: entry.isUnseen ? [] : (companions.get(entry.identifier) ?? []),
         isHeld: !entry.isNow && held.has(entry.identifier),
         isDone: phase === 'acting' && entry.round > round,
         aim: entry.isUnseen ? null : (targets?.get(entry.identifier) ?? null),
+        parts: [],
+        partOf: null,
+      };
+      const parts = entry.isUnseen ? [] : (partsAlong.get(entry.identifier) ?? []);
+      return {
+        ...face,
+        parts: parts.map((part) => ({
+          ...face,
+          identifier: part.identifier,
+          key: part.identifier,
+          card: cardOf(part)(),
+          companions: [],
+          aim: targets?.get(part.identifier) ?? null,
+          partOf: card?.name ?? '',
+        })),
       };
     });
     this.cards = kept;
@@ -239,7 +264,9 @@ export class TurnBarComponent {
     return place && face?.card ? { place, face, card: face.card } : null;
   });
 
-  private readonly faces = computed(() => this.entries().filter((entry) => entry.kind === 'turn'));
+  private readonly faces = computed(() =>
+    this.entries().flatMap((entry) => (entry.kind === 'turn' ? [entry, ...entry.parts] : []))
+  );
   /** Those somebody is being chosen among now, as one word that changes as they do. */
   private readonly aimedAt = computed(() =>
     this.faces()
@@ -297,8 +324,9 @@ export class TurnBarComponent {
   }
 
   /** What a face is called by whoever hears the screen read: its name and how it stands in the round. */
-  protected labelOf({ card, isNow, isNext, isDone, isHeld, aim }: FaceInLine): string {
+  protected labelOf({ card, isNow, isNext, isDone, isHeld, aim, partOf }: FaceInLine): string {
     const said = [card?.name ?? this.t('feature.turnOrder.unseenTurn')];
+    if (partOf !== null) said.push(this.t('feature.turnOrder.partAlong', { body: partOf }));
     if (card?.creatureType) said.push(this.t(creatureTypeKey(card.creatureType)));
     if (isNow) said.push(this.t('feature.turnOrder.peekCurrent'));
     if (isNext) said.push(this.t('feature.turnOrder.peekNext'));

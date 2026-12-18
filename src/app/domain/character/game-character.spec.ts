@@ -13,6 +13,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { readPartTurns, writtenPartTurns } from '@axe/domain/tabletop/ride/ride-rules';
 import { LightCategory, LightPreset, VisionType } from '@axe/domain/tabletop/vision-types';
 
 describe('GameCharacter', () => {
@@ -242,6 +243,43 @@ describe('GameCharacter', () => {
       expect(xml).toMatch(/<data[^>]*name="inner-note"[^>]*>ロープ<\/data>/);
       expect(xml).toMatch(/<data[^>]*type="note"[^>]*name="inner-note"/);
       character.destroy();
+    });
+  });
+
+  describe('how the parts of it take their turns', () => {
+    const saved = (attributes: string) => `<character${attributes}>
+    <data name="character">
+    <data name="image"><data name="imageIdentifier" type="image"></data></data>
+    <data name="common"></data>
+    <data name="detail"></data>
+    </data>
+    </character>`;
+
+    it('saves each part taking its own turn and reads it back so', () => {
+      const body = GameCharacter.create('竜', 1, '');
+      body.partTurns = writtenPartTurns('own');
+
+      expect(ObjectSerializer.instance.toXml(body)).toMatch(/<character[^>]* partTurns="own"/);
+      const restored = ObjectSerializer.instance.parseXml(saved(' partTurns="own"')) as GameCharacter;
+
+      expect(readPartTurns(restored.partTurns)).toBe('own');
+      body.destroy();
+    });
+
+    it('reads a piece saved before parts took turns of their own as one whose parts act in its turn', () => {
+      const restored = ObjectSerializer.instance.parseXml(saved('')) as GameCharacter;
+
+      expect(restored.partTurns).toBe('');
+      expect(readPartTurns(restored.partTurns)).toBe('together');
+    });
+
+    it('reads an empty or unknown value as parts that act in its turn', () => {
+      expect(
+        readPartTurns((ObjectSerializer.instance.parseXml(saved(' partTurns=""')) as GameCharacter).partTurns)
+      ).toBe('together');
+      expect(
+        readPartTurns((ObjectSerializer.instance.parseXml(saved(' partTurns="each"')) as GameCharacter).partTurns)
+      ).toBe('together');
     });
   });
 

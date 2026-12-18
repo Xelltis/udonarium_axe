@@ -119,6 +119,12 @@ export class PeerCursor extends GameObject {
    * before that, whose seat sees the pieces of one move and runs none of it.
    */
   @SyncVar() adventureProtocol = '';
+  /**
+   * `1` once this peer's version lets a body have its parts each take a turn of their own (see
+   * `readPartTurns`). Empty on a cursor from a version before that, which lists no part in the round,
+   * so while one that may take turns is in the room the parts act in their body's turn.
+   */
+  @SyncVar() partTurnProtocol = '';
 
   /**
    * The mark of the piece of an adventure this peer is carrying by hand, which is nowhere until it is put

@@ -178,6 +178,11 @@ export class GameCharacter extends OwnedTabletopObject {
    */
   @SyncVar() rideSeat: string = '';
   /**
+   * For a body, how its parts take their turns, as `readPartTurns` reads it: `own` where each takes a
+   * turn of its own, empty where they act in the body's.
+   */
+  @SyncVar() partTurns: string = '';
+  /**
    * For a part, where its own picture is laid over its body's, as `partLayerOf` reads it: empty for
    * none. The body is drawn with the picture of each of its parts laid over its own, but a lost one.
    */

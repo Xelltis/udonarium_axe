@@ -90,187 +90,204 @@
             </div>
           }
           @case ('turn') {
-            @let size = sizeOf(entry.isNow);
-            @let card = entry.card;
-            <button
-              type="button"
-              class="pointer-events-auto relative m-0 flex shrink-0 cursor-pointer items-center border-none bg-transparent text-inherit shadow-none text-shadow-[inherit] hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white"
-              [class]="look().face"
-              [class.cursor-default!]="!card"
-              [class.bg-ui-accent-bg!]="entry.isNow && isInColumn()"
-              [attr.data-turn-face]="entry.key"
-              [attr.data-now]="entry.isNow || null"
-              [attr.data-done]="entry.isDone || null"
-              [attr.data-aimed]="entry.aim ? '' : null"
-              [attr.aria-current]="entry.isNow ? 'step' : null"
-              [attr.aria-label]="labelOf(entry)"
-              (click)="press(entry, $event)"
-              (pointerenter)="onOver(entry, $event)"
-              (pointerleave)="onOut($event)"
-              (focus)="onFocus(entry, $event)"
-              (blur)="leave()"
-            >
-              <span class="relative block shrink-0">
-                <span
-                  class="relative block overflow-hidden rounded-[7px] border-2 border-solid [box-shadow:0_2px_6px_#0009]"
-                  data-testid="turn-bar-frame"
-                  [class.shadow-none]="isInColumn()"
-                  [class.[box-shadow:0_0_0_2px_#0008,0_0_14px_2px_#ffd16699]]="entry.isNow && !isInColumn()"
-                  [class.outline-2]="entry.aim"
-                  [class.outline-offset-1]="entry.aim"
-                  [class.outline-solid]="entry.aim"
-                  [class.outline-[#8fd0ff]]="entry.aim && !entry.aim.isDaring"
-                  [class.outline-amber-500]="entry.aim?.isDaring"
-                  [style.width.px]="size.width"
-                  [style.height.px]="size.height"
-                  [style.border-color]="frameColourOf(card, entry.isNow)"
-                  [style.background]="faceGroundOf(card)"
-                >
-                  @if (card?.image; as image) {
-                    <img
-                      appFacePicture
-                      class="absolute inset-0 size-full object-cover"
-                      alt=""
-                      draggable="false"
-                      [class.brightness-50]="entry.isDone"
-                      [class.grayscale]="entry.isDone || card?.isDown"
-                      [src]="image | safe: 'resourceUrl'"
-                    />
-                  } @else {
-                    <span
-                      class="absolute inset-0 grid place-items-center text-xl font-bold text-white"
-                      [class.opacity-50]="entry.isDone"
-                      aria-hidden="true"
-                      >{{ card ? card.initial : '?' }}</span
-                    >
-                  }
-                  @if (card?.isDown) {
-                    <span
-                      class="absolute inset-0 grid place-items-center text-[26px] leading-none text-white"
-                      data-testid="turn-bar-down"
-                      aria-hidden="true"
-                      >{{ skull }}</span
-                    >
-                  } @else if (entry.isDone) {
-                    <i
-                      class="material-icons absolute inset-0 grid! place-items-center text-[20px]! text-white"
-                      data-testid="turn-bar-done"
-                      aria-hidden="true"
-                      >hourglass_bottom</i
-                    >
-                  } @else if (entry.isHeld) {
-                    <i
-                      class="material-icons absolute inset-0 grid! place-items-center text-[24px]! text-white"
-                      data-testid="turn-bar-held"
-                      aria-hidden="true"
-                      >pause</i
-                    >
-                  }
-                  @if (!isInColumn() && card?.gauges?.[0]; as first) {
-                    <span
-                      class="absolute inset-x-0.5 bottom-0.5 block h-1 overflow-hidden rounded-full bg-black/75"
-                      data-testid="turn-bar-gauge"
-                    >
-                      <span
-                        class="block h-full rounded-full"
-                        [attr.data-kept]="first.kept || null"
-                        [style.width.%]="first.gauge.ratio * 100"
-                        [style.background]="first.kept ? keptStripes : first.gauge.color"
-                      ></span>
-                    </span>
-                  }
-                </span>
-                @let coin = faceCoinOf(card);
-                @if (coin) {
-                  <img
-                    class="pointer-events-none absolute right-0.5 bottom-2 filter-[drop-shadow(0_1px_2px_#000)]"
-                    data-testid="turn-bar-type-coin"
-                    alt=""
-                    draggable="false"
-                    [style.width.px]="faceCoinSizeOf(size)"
-                    [style.height.px]="faceCoinSizeOf(size)"
-                    [src]="coin"
-                  />
+            @if (entry.parts.length > 0) {
+              <div
+                class="flex shrink-0"
+                data-testid="turn-bar-parts"
+                [class]="look().parts"
+                [style.border-color]="entry.isNow ? nowColour : null"
+              >
+                <ng-container *ngTemplateOutlet="face; context: { $implicit: entry }" />
+                @for (part of entry.parts; track part.key) {
+                  <ng-container *ngTemplateOutlet="face; context: { $implicit: part }" />
                 }
-                @if (entry.companions.length > 0) {
-                  <span
-                    class="absolute -right-1 bottom-1.5 flex flex-col items-end -space-y-1.5"
-                    data-testid="turn-bar-companions"
-                    [style.bottom.px]="coin ? faceCoinSizeOf(size) + 10 : null"
-                  >
-                    @for (companion of entry.companions; track companion.identifier) {
-                      <span
-                        class="grid size-5 place-items-center overflow-hidden rounded-full border border-solid border-white/70 bg-[#14171d] text-[10px] text-white"
-                      >
-                        @if (companion.imageFile.url) {
-                          <img
-                            class="size-full object-cover object-top"
-                            alt=""
-                            [src]="companion.imageFile.url | safe: 'resourceUrl'"
-                          />
-                        } @else {
-                          <i class="material-icons text-[12px]!" aria-hidden="true">person</i>
-                        }
-                      </span>
-                    }
-                  </span>
-                }
-                @if (entry.aim?.isPicked) {
-                  <i
-                    class="material-icons bg-ui-accent-solid absolute -top-1 -right-1 rounded-full p-0.5 text-[12px]! text-white"
-                    data-testid="turn-bar-picked"
-                    aria-hidden="true"
-                    >check</i
-                  >
-                }
-              </span>
-
-              @if (isInColumn()) {
-                <span class="flex min-w-0 flex-1 flex-col items-start gap-1 text-left">
-                  <span
-                    class="max-w-full truncate text-[12px]"
-                    data-testid="turn-bar-name"
-                    [class.font-bold]="entry.isNow"
-                    [class.text-ui-dim]="entry.isDone"
-                    >{{ card ? card.name : ('feature.turnOrder.unseenTurn' | transloco) }}</span
-                  >
-                  @if (card?.gauges?.[0]; as first) {
-                    <span class="flex w-full items-center gap-1.5" data-testid="turn-bar-gauge">
-                      <span class="bg-ui-elevated relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
-                        <span
-                          class="absolute inset-y-0 left-0 rounded-full"
-                          [attr.data-kept]="first.kept || null"
-                          [style.width.%]="first.gauge.ratio * 100"
-                          [style.background]="first.kept ? keptStripes : first.gauge.color"
-                        ></span>
-                      </span>
-                      <span class="text-ui-muted shrink-0 text-[10px] leading-none tabular-nums">{{
-                        first.numbers
-                      }}</span>
-                    </span>
-                  }
-                  <ng-container *ngTemplateOutlet="under; context: { $implicit: entry }" />
-                </span>
-              } @else {
-                <ng-container *ngTemplateOutlet="under; context: { $implicit: entry }" />
-                @if (entry.isNow) {
-                  <span
-                    class="flex max-w-full justify-center text-[13px] leading-tight font-bold whitespace-nowrap"
-                    data-testid="turn-bar-name"
-                    [style.width.px]="size.width"
-                  >
-                    <span class="w-max max-w-40 shrink-0 truncate px-1">{{
-                      card ? card.name : ('feature.turnOrder.unseenTurn' | transloco)
-                    }}</span>
-                  </span>
-                }
-              }
-            </button>
+              </div>
+            } @else {
+              <ng-container *ngTemplateOutlet="face; context: { $implicit: entry }" />
+            }
           }
         }
       }
     </div>
   </div>
+
+  <ng-template #face let-entry>
+    @let size = sizeOf(entry.isNow);
+    @let card = entry.card;
+    <button
+      type="button"
+      class="pointer-events-auto relative m-0 flex shrink-0 cursor-pointer items-center border-none bg-transparent text-inherit shadow-none text-shadow-[inherit] hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white"
+      [class]="look().face"
+      [class.cursor-default!]="!card"
+      [class.bg-ui-accent-bg!]="entry.isNow && isInColumn()"
+      [attr.data-turn-face]="entry.key"
+      [attr.data-part-face]="entry.partOf !== null || null"
+      [attr.data-now]="entry.isNow || null"
+      [attr.data-done]="entry.isDone || null"
+      [attr.data-aimed]="entry.aim ? '' : null"
+      [attr.aria-current]="entry.isNow ? 'step' : null"
+      [attr.aria-label]="labelOf(entry)"
+      (click)="press(entry, $event)"
+      (pointerenter)="onOver(entry, $event)"
+      (pointerleave)="onOut($event)"
+      (focus)="onFocus(entry, $event)"
+      (blur)="leave()"
+    >
+      <span class="relative block shrink-0">
+        <span
+          class="relative block overflow-hidden rounded-[7px] border-2 border-solid [box-shadow:0_2px_6px_#0009]"
+          data-testid="turn-bar-frame"
+          [class.shadow-none]="isInColumn()"
+          [class.[box-shadow:0_0_0_2px_#0008,0_0_14px_2px_#ffd16699]]="entry.isNow && !isInColumn()"
+          [class.outline-2]="entry.aim"
+          [class.outline-offset-1]="entry.aim"
+          [class.outline-solid]="entry.aim"
+          [class.outline-[#8fd0ff]]="entry.aim && !entry.aim.isDaring"
+          [class.outline-amber-500]="entry.aim?.isDaring"
+          [style.width.px]="size.width"
+          [style.height.px]="size.height"
+          [style.border-color]="frameColourOf(card, entry.isNow)"
+          [style.background]="faceGroundOf(card)"
+        >
+          @if (card?.image; as image) {
+            <img
+              appFacePicture
+              class="absolute inset-0 size-full object-cover"
+              alt=""
+              draggable="false"
+              [class.brightness-50]="entry.isDone"
+              [class.grayscale]="entry.isDone || card?.isDown"
+              [src]="image | safe: 'resourceUrl'"
+            />
+          } @else {
+            <span
+              class="absolute inset-0 grid place-items-center text-xl font-bold text-white"
+              [class.opacity-50]="entry.isDone"
+              aria-hidden="true"
+              >{{ card ? card.initial : '?' }}</span
+            >
+          }
+          @if (card?.isDown) {
+            <span
+              class="absolute inset-0 grid place-items-center text-[26px] leading-none text-white"
+              data-testid="turn-bar-down"
+              aria-hidden="true"
+              >{{ skull }}</span
+            >
+          } @else if (entry.isDone) {
+            <i
+              class="material-icons absolute inset-0 grid! place-items-center text-[20px]! text-white"
+              data-testid="turn-bar-done"
+              aria-hidden="true"
+              >hourglass_bottom</i
+            >
+          } @else if (entry.isHeld) {
+            <i
+              class="material-icons absolute inset-0 grid! place-items-center text-[24px]! text-white"
+              data-testid="turn-bar-held"
+              aria-hidden="true"
+              >pause</i
+            >
+          }
+          @if (!isInColumn() && card?.gauges?.[0]; as first) {
+            <span
+              class="absolute inset-x-0.5 bottom-0.5 block h-1 overflow-hidden rounded-full bg-black/75"
+              data-testid="turn-bar-gauge"
+            >
+              <span
+                class="block h-full rounded-full"
+                [attr.data-kept]="first.kept || null"
+                [style.width.%]="first.gauge.ratio * 100"
+                [style.background]="first.kept ? keptStripes : first.gauge.color"
+              ></span>
+            </span>
+          }
+        </span>
+        @let coin = faceCoinOf(card);
+        @if (coin) {
+          <img
+            class="pointer-events-none absolute right-0.5 bottom-2 filter-[drop-shadow(0_1px_2px_#000)]"
+            data-testid="turn-bar-type-coin"
+            alt=""
+            draggable="false"
+            [style.width.px]="faceCoinSizeOf(size)"
+            [style.height.px]="faceCoinSizeOf(size)"
+            [src]="coin"
+          />
+        }
+        @if (entry.companions.length > 0) {
+          <span
+            class="absolute -right-1 bottom-1.5 flex flex-col items-end -space-y-1.5"
+            data-testid="turn-bar-companions"
+            [style.bottom.px]="coin ? faceCoinSizeOf(size) + 10 : null"
+          >
+            @for (companion of entry.companions; track companion.identifier) {
+              <span
+                class="grid size-5 place-items-center overflow-hidden rounded-full border border-solid border-white/70 bg-[#14171d] text-[10px] text-white"
+              >
+                @if (companion.imageFile.url) {
+                  <img
+                    class="size-full object-cover object-top"
+                    alt=""
+                    [src]="companion.imageFile.url | safe: 'resourceUrl'"
+                  />
+                } @else {
+                  <i class="material-icons text-[12px]!" aria-hidden="true">person</i>
+                }
+              </span>
+            }
+          </span>
+        }
+        @if (entry.aim?.isPicked) {
+          <i
+            class="material-icons bg-ui-accent-solid absolute -top-1 -right-1 rounded-full p-0.5 text-[12px]! text-white"
+            data-testid="turn-bar-picked"
+            aria-hidden="true"
+            >check</i
+          >
+        }
+      </span>
+
+      @if (isInColumn()) {
+        <span class="flex min-w-0 flex-1 flex-col items-start gap-1 text-left">
+          <span
+            class="max-w-full truncate text-[12px]"
+            data-testid="turn-bar-name"
+            [class.font-bold]="entry.isNow"
+            [class.text-ui-dim]="entry.isDone"
+            >{{ card ? card.name : ('feature.turnOrder.unseenTurn' | transloco) }}</span
+          >
+          @if (card?.gauges?.[0]; as first) {
+            <span class="flex w-full items-center gap-1.5" data-testid="turn-bar-gauge">
+              <span class="bg-ui-elevated relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
+                <span
+                  class="absolute inset-y-0 left-0 rounded-full"
+                  [attr.data-kept]="first.kept || null"
+                  [style.width.%]="first.gauge.ratio * 100"
+                  [style.background]="first.kept ? keptStripes : first.gauge.color"
+                ></span>
+              </span>
+              <span class="text-ui-muted shrink-0 text-[10px] leading-none tabular-nums">{{ first.numbers }}</span>
+            </span>
+          }
+          <ng-container *ngTemplateOutlet="under; context: { $implicit: entry }" />
+        </span>
+      } @else {
+        <ng-container *ngTemplateOutlet="under; context: { $implicit: entry }" />
+        @if (entry.isNow) {
+          <span
+            class="flex max-w-full justify-center text-[13px] leading-tight font-bold whitespace-nowrap"
+            data-testid="turn-bar-name"
+            [style.width.px]="size.width"
+          >
+            <span class="w-max max-w-40 shrink-0 truncate px-1">{{
+              card ? card.name : ('feature.turnOrder.unseenTurn' | transloco)
+            }}</span>
+          </span>
+        }
+      }
+    </button>
+  </ng-template>
 
   <ng-template #under let-entry>
     @if (entry.aim?.short; as short) {
@@ -316,6 +333,11 @@
       [style.z-index]="peekLayer"
     >
       <span class="truncate text-[13px] font-bold">{{ peek.card.name }}</span>
+      @if (peek.face.partOf !== null) {
+        <span class="text-ui-muted text-[11px]" data-testid="turn-bar-peek-part">{{
+          'feature.turnOrder.partAlong' | transloco: { body: peek.face.partOf }
+        }}</span>
+      }
       @if (peek.card.creatureType; as type) {
         <span class="flex items-center gap-1.5 text-[11px]" data-testid="turn-bar-peek-type">
           <img class="size-4.5 shrink-0" alt="" [src]="coinOf(type)" />

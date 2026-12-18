@@ -58,6 +58,8 @@ const SCREEN_MARGIN = 40;
 const CROSS_SLACK = 72;
 /** How far a press of a key moves the end of the turn order. */
 const LENGTH_KEY_STEP = 16;
+/** How far the frame about a body and the parts listed along it stands out from their faces. */
+const PARTS_FRAME_PAD = 3;
 
 /** A piece laid along the turn order, with where it stands and what is told of it. */
 interface DockPiece {
@@ -71,6 +73,18 @@ interface DockPiece {
   readonly held: boolean;
   readonly side: string;
   readonly companions: readonly GameCharacter[];
+  /** The body whose turn this part acts in, where it is a face of one listed along its body; null otherwise. */
+  readonly partOf: GameCharacter | null;
+}
+
+/** The frame about a body and the parts listed along it, where it stands along the turn order and across it. */
+interface PartsFrame {
+  readonly key: string;
+  readonly at: number;
+  readonly length: number;
+  readonly across: number;
+  readonly breadth: number;
+  readonly current: boolean;
 }
 
 /** A side's heading laid along the turn order. */
@@ -159,21 +173,32 @@ export class InventoryRoundViewComponent {
     const progress = this.turns.progress();
     const next = this.turns.nextIdentifier();
     const companions = this.turns.companions();
+    const partsAlong = this.turns.partsAlong();
     const sides = this.turns.sides();
     const currentSide = this.turns.currentSide();
-    const piece = (character: GameCharacter, side: string) => ({
-      character,
-      side,
-      current: character.identifier === progress.currentIdentifier,
-      next: character.identifier === next,
-      acted: progress.acted.has(character.identifier),
-      held: progress.held.has(character.identifier),
-      companions: companions.get(character.identifier) ?? [],
-    });
-    if (sides.length < 1) return this.turns.order().map((character) => piece(character, ''));
+    const piece = (character: GameCharacter, side: string) => {
+      const body = {
+        character,
+        side,
+        current: character.identifier === progress.currentIdentifier,
+        next: character.identifier === next,
+        acted: progress.acted.has(character.identifier),
+        held: progress.held.has(character.identifier),
+        companions: companions.get(character.identifier) ?? [],
+        partOf: null as GameCharacter | null,
+      };
+      const parts = (partsAlong.get(character.identifier) ?? []).map((part) => ({
+        ...body,
+        character: part,
+        companions: [],
+        partOf: character,
+      }));
+      return [body, ...parts];
+    };
+    if (sides.length < 1) return this.turns.order().flatMap((character) => piece(character, ''));
     return sides.flatMap((group) => [
       { heading: group, current: group.side === currentSide },
-      ...group.members.map((member) => piece(member, group.name)),
+      ...group.members.flatMap((member) => piece(member, group.name)),
     ]);
   });
 
@@ -209,8 +234,30 @@ export class InventoryRoundViewComponent {
         held: entry.held,
         side: entry.side,
         companions: entry.companions,
+        partOf: entry.partOf,
       };
     });
+  });
+
+  /** The frames about each body and the parts listed along it, as their faces are laid. */
+  protected readonly partsFrames = computed<PartsFrame[]>(() => {
+    const across = this.across();
+    const frames: PartsFrame[] = [];
+    let group: DockPiece[] = [];
+    const close = () => {
+      if (group.length > 1) frames.push(this.frameAbout(group, across));
+      group = [];
+    };
+    for (const one of this.laid()) {
+      if (one.kind === 'piece' && one.partOf !== null && group[0]?.piece === one.partOf) {
+        group.push(one);
+        continue;
+      }
+      close();
+      if (one.kind === 'piece' && one.partOf === null) group = [one];
+    }
+    close();
+    return frames;
   });
 
   private readonly layout = computed(() => ({
@@ -437,9 +484,31 @@ export class InventoryRoundViewComponent {
       ?.focus();
   }
 
+  /** The frame about the faces of a body and its parts, standing a little out from the largest of them. */
+  private frameAbout(group: readonly DockPiece[], across: boolean): PartsFrame {
+    const first = group[0].slot;
+    const last = group[group.length - 1].slot;
+    const breadth = Math.max(...group.map((one) => one.slot.size)) + PARTS_FRAME_PAD * 2;
+    const room = across ? STRIP_HEIGHT_ACROSS : STRIP_WIDTH_DOWN;
+    return {
+      key: group[0].piece.identifier,
+      at: first.at - PARTS_FRAME_PAD,
+      length: last.at + last.size - first.at + PARTS_FRAME_PAD * 2,
+      across: (room - breadth) / 2,
+      breadth,
+      current: group[0].current,
+    };
+  }
+
+  /** The piece a face hands the turn to when pressed: its own, or for a part listed along its body, the body's. */
+  protected holderOf(one: DockPiece): string {
+    return (one.partOf ?? one.piece).identifier;
+  }
+
   /** What a face says of itself to a screen reader: its name, and how it stands. */
   protected pieceLabel(one: DockPiece): string {
     const told = [this.names.shown(one.piece)];
+    if (one.partOf) told.push(this.t('feature.turnOrder.partAlong', { body: this.names.shown(one.partOf) }));
     if (one.current) told.push(this.t('feature.turnOrder.peekCurrent'));
     else if (one.next) told.push(this.t('feature.turnOrder.peekNext'));
     if (one.acted && !one.current) told.push(this.t('feature.turnOrder.acted'));
@@ -458,10 +527,11 @@ export class InventoryRoundViewComponent {
    * (`InventoryRoundService.mayGiveTurnTo`) and it is not its turn already.
    */
   protected give(identifier: string): void {
-    if (!this.turns.mayGiveTurnTo(identifier)) return;
     const one = this.laid().find((laid) => laid.kind === 'piece' && laid.piece.identifier === identifier);
+    const holder = one?.kind === 'piece' ? this.holderOf(one) : identifier;
+    if (!this.turns.mayGiveTurnTo(holder)) return;
     if (one?.kind === 'piece' && one.current) return;
-    this.turns.giveTurnTo(identifier);
+    this.turns.giveTurnTo(holder);
   }
 
   /** Hands the turn to the face a touch left drawn out, from the press drawn out with it. */

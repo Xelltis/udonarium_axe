@@ -1,4 +1,4 @@
-import { isPartOf, turnCarriers } from '@axe/domain/tabletop/ride/ride-rules';
+import { isPartOf, readPartTurns, turnCarriers } from '@axe/domain/tabletop/ride/ride-rules';
 import { TurnOrderMode } from '@axe/domain/tabletop/turn-order-mode';
 import { groupBySide, SidedPiece, SideGroup } from '@axe/domain/tabletop/turn-side';
 import { TurnHolding, TurnPhase } from '@axe/domain/tabletop/turn-state';
@@ -11,6 +11,8 @@ export interface TurnPiece extends SidedPiece {
   readonly mountable: string;
   readonly noTurn: boolean;
   readonly hideInventory: boolean;
+  /** For a body, how its parts take their turns, as `readPartTurns` reads it. */
+  readonly partTurns: string;
 }
 
 /** The pieces the round goes round, worked out once for everything asked of them at a time. */
@@ -28,6 +30,14 @@ export interface TurnRoster<T extends TurnPiece> {
    * front, and whoever sits behind on it, act in the turn of the one riding in front.
    */
   readonly companions: ReadonlyMap<string, readonly T[]>;
+  /**
+   * The parts that act in their own body's turn, under the body, which is in the order: they are listed
+   * right after it, as pieces in the round, though their turn is the body's. A part kept out of the
+   * order of turns, or out of the inventory, is not.
+   */
+  readonly partsAlong: ReadonlyMap<string, readonly T[]>;
+  /** The companions that are not listed as parts along their body, under the one whose turn they take theirs in. */
+  readonly aboard: ReadonlyMap<string, readonly T[]>;
 }
 
 /** How the round is taken, for working out who it goes round. */
@@ -37,6 +47,11 @@ export interface TurnRosterTerms {
   readonly sideOrder: readonly string[];
   /** Whether the pieces kept out of the inventory are listed too, as the game master sees the round. */
   readonly includeHidden?: boolean;
+  /**
+   * Whether a body may have its parts each take a turn of their own, which the round allows only where
+   * every seat that may take turns runs a version that knows it; its parts act in its turn otherwise.
+   */
+  readonly ownPartTurns?: boolean;
 }
 
 /**
@@ -51,6 +66,7 @@ export function buildTurnRoster<T extends TurnPiece>(pieces: readonly T[], terms
       rideSeat: piece.rideSeat,
       mountable: piece.mountable === '1',
       takesTurns: !piece.noTurn && !piece.hideInventory,
+      partsOwnTurns: terms.ownPartTurns === true && readPartTurns(piece.partTurns) === 'own',
     }))
   );
   // A part is listed as its body is: kept out of the inventory with it, as it is drawn as the body.
@@ -66,14 +82,27 @@ export function buildTurnRoster<T extends TurnPiece>(pieces: readonly T[], terms
   const order = terms.mode === 'faction' ? sides.flatMap((group) => group.members) : taking;
 
   const companions = new Map<string, T[]>();
+  const partsAlong = new Map<string, T[]>();
+  const aboard = new Map<string, T[]>();
   for (const piece of pieces) {
     const carrier = carried.get(piece.identifier);
     if (!carrier) continue;
-    const under = companions.get(carrier);
-    if (under) under.push(piece);
-    else companions.set(carrier, [piece]);
+    const along =
+      carrier === piece.ridingOn &&
+      isPartOf({ id: piece.identifier, ridingOn: piece.ridingOn, rideSeat: piece.rideSeat }) &&
+      !piece.noTurn &&
+      (terms.includeHidden || !keptOut(piece));
+    gather(companions, carrier, piece);
+    gather(along ? partsAlong : aboard, carrier, piece);
   }
-  return { order, sides, companions };
+  return { order, sides, companions, partsAlong, aboard };
+}
+
+/** Puts a piece under a key, after those already there. */
+function gather<T>(groups: Map<string, T[]>, key: string, piece: T): void {
+  const under = groups.get(key);
+  if (under) under.push(piece);
+  else groups.set(key, [piece]);
 }
 
 /** Where the round stands, as far as who may wait or step in goes. */

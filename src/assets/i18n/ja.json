@@ -2286,6 +2286,7 @@
       "peekCurrent": "今の手番",
       "peekNext": "次の手番",
       "peekSide": "陣営: {{name}}",
+      "partAlong": "{{body}}と同時に動く部位",
       "peekWith": "一緒に動く: {{names}}",
       "peekGive": "押すとこのコマに手番を渡す",
       "peekGiveNow": "手番を渡す",
@@ -7918,6 +7919,13 @@
         "attach": "{{body}} の部位にする",
         "someone": "部位",
         "detach": "{{body}} の部位から外す",
+        "turns": {
+          "togetherOn": "☑ 部位の手番: 本体と同時",
+          "togetherOff": "☐ 部位の手番: 本体と同時",
+          "ownOn": "☑ 部位の手番: 部位ごと",
+          "ownOff": "☐ 部位の手番: 部位ごと",
+          "ownHeld": "☑ 部位の手番: 部位ごと（古い版の人がいるため、本体と同時に動きます）"
+        },
         "editLook": "部位の見た目を編集",
         "look": {
           "title": "部位の見た目 - {{name}}",

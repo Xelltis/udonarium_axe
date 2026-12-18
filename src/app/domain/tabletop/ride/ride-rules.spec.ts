@@ -11,6 +11,7 @@ import {
   isPartOf,
   mountHeightOf,
   pictureHeightOf,
+  readPartTurns,
   readSeatHeight,
   rideChangeRefusal,
   rideMoveRefusal,
@@ -24,6 +25,7 @@ import {
   turnCarrierOf,
   turnMarkOf,
   writeSeatHeight,
+  writtenPartTurns,
   writtenSeat,
 } from '@axe/domain/tabletop/ride/ride-rules';
 
@@ -70,6 +72,29 @@ describe('riding a mount', () => {
     expect(turnCarrierOf('wyvern', pieces)).toBe('knight');
     expect(turnCarrierOf('arm', pieces)).toBe('');
     expect(turnCarrierOf('stray', pieces)).toBe('');
+  });
+
+  it('leaves each part a turn of its own where its body has its parts take their own', () => {
+    const pieces = [
+      { id: 'dragon', ridingOn: '', rideSeat: '', mountable: false, partsOwnTurns: true },
+      { id: 'head', ridingOn: 'dragon', rideSeat: 'part', mountable: false },
+      { id: 'wyvern', ridingOn: '', rideSeat: '', mountable: true, partsOwnTurns: true },
+      { id: 'tail', ridingOn: 'wyvern', rideSeat: 'part', mountable: false },
+      { id: 'knight', ridingOn: 'wyvern', rideSeat: '', mountable: false },
+    ];
+
+    expect(turnCarrierOf('head', pieces)).toBe('');
+    expect(turnCarrierOf('tail', pieces)).toBe('');
+    expect(turnCarrierOf('wyvern', pieces)).toBe('knight');
+  });
+
+  it('reads how a body’s parts take their turns, together with it for anything but own', () => {
+    expect(readPartTurns('own')).toBe('own');
+    expect(readPartTurns('')).toBe('together');
+    expect(readPartTurns('each')).toBe('together');
+    expect(readPartTurns('OWN')).toBe('together');
+    expect(writtenPartTurns('own')).toBe('own');
+    expect(writtenPartTurns('together')).toBe('');
   });
 
   it('frees the front, a second rider behind one in front, and room for loads', () => {

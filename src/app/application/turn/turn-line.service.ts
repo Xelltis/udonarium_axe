@@ -36,17 +36,33 @@ export class TurnLineService {
     });
   });
 
-  /** The pieces this reader can see that take their turn in another's, under the one whose turn it is. */
-  readonly companions = computed<ReadonlyMap<string, GameCharacter[]>>(() => {
+  /**
+   * The pieces this reader can see that take their turn in another's and are drawn on its face, under
+   * the one whose turn it is: everyone who does but the parts listed along their body ({@link partsAlong}).
+   */
+  readonly companions = computed<ReadonlyMap<string, GameCharacter[]>>(() =>
+    this.listed(this.turnOrder.aboardByCarrier())
+  );
+
+  /**
+   * The parts this reader can see that are listed right after their body and act in its turn, under the
+   * body (see `TurnOrderService.partsAlongByBody`).
+   */
+  readonly partsAlong = computed<ReadonlyMap<string, GameCharacter[]>>(() =>
+    this.listed(this.turnOrder.partsAlongByBody())
+  );
+
+  /** The pieces under each key that this reader may be told of, leaving out a key with none. */
+  private listed(groups: ReadonlyMap<string, readonly GameCharacter[]>): ReadonlyMap<string, GameCharacter[]> {
     this.inventory.inventoryVersion();
     this.objectChange.trackMyCursor();
-    const companions = new Map<string, GameCharacter[]>();
-    for (const [carrier, pieces] of this.turnOrder.companionsByCarrier()) {
+    const shown = new Map<string, GameCharacter[]>();
+    for (const [key, pieces] of groups) {
       const listed = pieces.filter((piece) => this.vision.mayBeListed(piece));
-      if (listed.length > 0) companions.set(carrier, listed);
+      if (listed.length > 0) shown.set(key, listed);
     }
-    return companions;
-  });
+    return shown;
+  }
 
   /** The piece an identifier is of, or null for none. */
   pieceOf(identifier: string): GameCharacter | null {
