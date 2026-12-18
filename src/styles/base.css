@@ -298,9 +298,11 @@ body {
 }
 
 /* Puts a box's left edge at the middle of the table's part of the screen, for a box drawn centred on it with
-   -translate-x-1/2. */
+   -translate-x-1/2, as wide as what is in it up to its max-width: standing from the middle, it would otherwise be
+   laid out in the half of the screen right of it, and fold up there. */
 @utility table-centre-x {
   left: calc(50% + (var(--axe-table-left, 0px) - var(--axe-table-right, 0px)) / 2);
+  width: max-content;
 }
 
 /* Puts a box's top edge at the middle of the table's part of the screen, for a box drawn centred on it with
