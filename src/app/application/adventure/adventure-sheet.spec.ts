@@ -214,6 +214,16 @@ describe('makeCreaturePiece', () => {
     expect(`${valueOf(hero, '特徴')}`.split('\n\n').length).toBeGreaterThan(2);
   });
 
+  it('tells the kind of creature a monster is first of what else there is to tell, and an adventurer none', () => {
+    const ghoul = pieceOf(rulesShelf('5.2.1').monster('ghoul'));
+    const more = DataElement.findElementByReference(ghoul.rootDataElement!, 'そのほか')!;
+    expect([more.children[0]].map((one) => [(one as DataElement).name, (one as DataElement).value])).toEqual([
+      ['種別', 'アンデッド'],
+    ]);
+    expect(valueOf(pieceOf(rulesShelf('5.1').monster('adult-red-dragon')), '種別')).toBe('竜');
+    expect(valueOf(pieceOf(adventurerOf('fighter', 2, '5.2.1')), '種別')).toBeUndefined();
+  });
+
   it('tells where an adventurer comes from and what is ruled by hand, in the words of the screen', () => {
     const hero = pieceOf(adventurerOf('fighter', 2, '5.2.1'));
     expect(valueOf(hero, '生まれと育ち')).toBe('人間・元兵士');

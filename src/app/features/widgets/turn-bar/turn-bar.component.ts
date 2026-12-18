@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { creatureTypeKey, CreatureTypesService } from '@axe/application/adventure/creature-types.service';
 import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -40,9 +41,12 @@ import { toBuffBadges } from '@axe/domain/character/buff-badge';
 import { rosterGaugesOf } from '@axe/domain/character/character-roster';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { HIDDEN_GAUGE_STRIPES, initialOf, isGaugeSpent } from '@axe/domain/character/piece-gauge';
+import { creatureCoinUrl } from '@axe/domain/media/creature-coins';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import type { TurnInLine } from '@axe/domain/tabletop/turn-queue';
 import {
+  faceCoinOf,
+  faceCoinSizeOf,
   faceGroundOf,
   faceSizeOf,
   frameColourOf,
@@ -141,6 +145,7 @@ export class TurnBarComponent {
   private readonly aims = inject(TurnAimService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly names = inject(PieceNameService);
+  private readonly creatureTypes = inject(CreatureTypesService);
   private readonly parties = inject(PartyService);
   private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly disclosure = inject(DisclosureService);
@@ -178,6 +183,10 @@ export class TurnBarComponent {
   protected readonly frameColourOf = frameColourOf;
   protected readonly faceGroundOf = faceGroundOf;
   protected readonly skull = SKULL;
+  protected readonly faceCoinOf = faceCoinOf;
+  protected readonly faceCoinSizeOf = faceCoinSizeOf;
+  protected readonly creatureTypeKey = creatureTypeKey;
+  protected readonly coinOf = creatureCoinUrl;
 
   protected readonly shows = computed(() => this.widgets.turnBar() && this.turnOrder.isRunning());
   protected readonly round = computed(() => this.turnOrder.progress().round);
@@ -291,6 +300,7 @@ export class TurnBarComponent {
   /** What a face is called by whoever hears the screen read: its name and how it stands in the round. */
   protected labelOf({ card, isNow, isNext, isDone, isHeld, aim }: FaceInLine): string {
     const said = [card?.name ?? this.t('feature.turnOrder.unseenTurn')];
+    if (card?.creatureType) said.push(this.t(creatureTypeKey(card.creatureType)));
     if (isNow) said.push(this.t('feature.turnOrder.peekCurrent'));
     if (isNext) said.push(this.t('feature.turnOrder.peekNext'));
     if (isDone) said.push(this.t('feature.turnOrder.acted'));
@@ -454,6 +464,7 @@ export class TurnBarComponent {
           gauges,
           marks: piece.hideBuff ? [] : marksOf(piece),
           isDown: first !== undefined && isGaugeSpent(first.current, first.max, first.inverted),
+          creatureType: this.names.isKept(piece) ? null : this.creatureTypes.typeOf(piece.rulesKey),
         };
       },
       { equal: sameCard }
@@ -478,6 +489,7 @@ function sameCard(a: TurnCard, b: TurnCard): boolean {
     a.image === b.image &&
     a.color === b.color &&
     a.isDown === b.isDown &&
+    a.creatureType === b.creatureType &&
     sameList(a.gauges, b.gauges, (x, y) => x.numbers === y.numbers && sameFields(x.gauge, y.gauge)) &&
     sameEntries(a.marks, b.marks)
   );

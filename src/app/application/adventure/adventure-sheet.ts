@@ -196,7 +196,7 @@ function moreOf(creature: Creature, saves: string, t: TranslateFn, words: RulesW
           ['origin', words.told(creature.origin)] as const,
           ['level', t(`${GROUP}.levelIs`, { level: creature.cr, skill: signed(proficiencyOf(creature.cr)) })] as const,
         ]
-      : []),
+      : [['type', words.creatureType(creature.type)] as const]),
     ['saves', saves],
     ['skills', skills.join(' ')],
     ['senses', [...senses, t(`${GROUP}.passive`, { value: creature.passivePerception })].join(t(`${GROUP}.comma`))],

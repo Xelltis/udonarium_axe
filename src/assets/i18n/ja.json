@@ -9082,6 +9082,22 @@
           "stunned": "朦朧",
           "unconscious": "気絶"
         },
+        "creatureType": {
+          "aberration": "異形",
+          "beast": "獣",
+          "celestial": "天上の者",
+          "construct": "人造物",
+          "dragon": "竜",
+          "elemental": "精霊",
+          "fey": "妖精",
+          "fiend": "悪魔",
+          "giant": "巨人",
+          "humanoid": "人型",
+          "monstrosity": "怪物",
+          "ooze": "ウーズ",
+          "plant": "植物",
+          "undead": "アンデッド"
+        },
         "skill": {
           "acrobatics": "軽業",
           "arcana": "魔法の知識",
@@ -9239,6 +9255,7 @@
         "abilities": "能力",
         "scores": "能力値",
         "more": "そのほか",
+        "type": "種別",
         "saves": "セーヴ",
         "saveWith": "{{ability}}セーヴ",
         "skills": "技能",
@@ -9799,6 +9816,7 @@
       "round": "ラウンド",
       "hide": "行動順バーを隠す（「ウィジェット」の「行動順バー」で戻せます）",
       "down": "倒れている",
+      "creatureType": "種別",
       "rounds": "あと{{count}}ラウンド",
       "goTo": "押すとコマのいる所を見ます",
       "aimAt": "押すとこの相手を選びます"

@@ -178,10 +178,23 @@
                     </span>
                   }
                 </span>
+                @let coin = faceCoinOf(card);
+                @if (coin) {
+                  <img
+                    class="pointer-events-none absolute right-0.5 bottom-2 filter-[drop-shadow(0_1px_2px_#000)]"
+                    data-testid="turn-bar-type-coin"
+                    alt=""
+                    draggable="false"
+                    [style.width.px]="faceCoinSizeOf(size)"
+                    [style.height.px]="faceCoinSizeOf(size)"
+                    [src]="coin"
+                  />
+                }
                 @if (entry.companions.length > 0) {
                   <span
                     class="absolute -right-1 bottom-1.5 flex flex-col items-end -space-y-1.5"
                     data-testid="turn-bar-companions"
+                    [style.bottom.px]="coin ? faceCoinSizeOf(size) + 10 : null"
                   >
                     @for (companion of entry.companions; track companion.identifier) {
                       <span
@@ -300,6 +313,13 @@
       [style.z-index]="peekLayer"
     >
       <span class="truncate text-[13px] font-bold">{{ peek.card.name }}</span>
+      @if (peek.card.creatureType; as type) {
+        <span class="flex items-center gap-1.5 text-[11px]" data-testid="turn-bar-peek-type">
+          <img class="size-4.5 shrink-0" alt="" [src]="coinOf(type)" />
+          <span class="text-ui-muted">{{ 'feature.turnBar.creatureType' | transloco }}</span>
+          <span>{{ creatureTypeKey(type) | transloco }}</span>
+        </span>
+      }
       @if (peek.face.isNow) {
         <span class="text-ui-accent text-[11px]">{{ 'feature.turnOrder.peekCurrent' | transloco }}</span>
       } @else if (peek.face.isNext) {

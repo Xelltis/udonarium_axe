@@ -1,7 +1,9 @@
+import { creatureTypeKey } from '@axe/application/adventure/creature-types.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import type { SpellCast, SpellScaled } from '@axe/domain/rules5e/blows';
+import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import { type HouseName, isHouseName } from '@axe/domain/rules5e/house-names';
 import { magicItemOf, potionOf } from '@axe/domain/rules5e/magic-items';
 import type {
@@ -145,6 +147,10 @@ export class RulesWords {
 
   damage(kind: DamageKind): string {
     return this.t(`${GROUP}.damage.${kind}`);
+  }
+
+  creatureType(type: CreatureType): string {
+    return this.t(creatureTypeKey(type));
   }
 
   condition(name: ConditionName): string {

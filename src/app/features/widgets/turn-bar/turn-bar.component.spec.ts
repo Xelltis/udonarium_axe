@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { CreatureTypesService } from '@axe/application/adventure/creature-types.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
@@ -8,6 +9,7 @@ import { type TurnAiming, TurnAimService } from '@axe/application/turn/turn-aim.
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
@@ -145,6 +147,52 @@ describe('TurnBarComponent', () => {
     expect(faceOf(pieces[0]).querySelector<HTMLElement>('[data-testid="turn-bar-frame"]')!.style.borderColor).not.toBe(
       faceOf(pieces[1]).querySelector<HTMLElement>('[data-testid="turn-bar-frame"]')!.style.borderColor
     );
+  });
+
+  describe('a monster of the rules', () => {
+    const COIN = 'assets/images/creatures/undead.webp';
+    const coinOn = (one: GameCharacter) =>
+      faceOf(one).querySelector<HTMLImageElement>('[data-testid="turn-bar-type-coin"]');
+
+    beforeEach(() => {
+      pieces[1].rulesKey = '5.2.1/ghoul';
+      vi.spyOn(TestBed.inject(CreatureTypesService), 'typeOf').mockImplementation((key) =>
+        key === '5.2.1/ghoul' ? 'undead' : null
+      );
+    });
+
+    it('has the coin of its kind laid on its face, and its kind told of it, and nobody else', async () => {
+      turnOf(pieces[0]);
+      await shown();
+      expect(coinOn(pieces[1])!.getAttribute('src')).toBe(COIN);
+      expect(coinOn(pieces[1])!.style.width).toBe('22px');
+      expect(faceOf(pieces[1]).getAttribute('aria-label')).toContain('アンデッド');
+      expect([coinOn(pieces[0]), coinOn(pieces[2])]).toEqual([null, null]);
+      faceOf(pieces[1]).dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true }));
+      await settled();
+      const told = found('turn-bar-peek-type')!;
+      expect([...told.querySelectorAll('span')].map((one) => one.textContent!.trim())).toEqual(['種別', 'アンデッド']);
+      expect(told.querySelector('img')!.getAttribute('src')).toBe(COIN);
+    });
+
+    it('has no coin laid on a face that is the coin itself, and tells its kind all the same', async () => {
+      ImageStorage.instance.add(COIN);
+      pieces[1].imageDataElement!.getFirstElementByName('imageIdentifier')!.value = COIN;
+      turnOf(pieces[0]);
+      await shown();
+      expect(coinOn(pieces[1])).toBeNull();
+      expect(faceOf(pieces[1]).getAttribute('aria-label')).toContain('アンデッド');
+      ImageStorage.instance.delete(COIN);
+    });
+
+    it('tells nothing of the kind of one whose name is kept from this seat', async () => {
+      pieces[1].hideName = true;
+      PeerCursor.myCursor.role = PeerRole.Player;
+      turnOf(pieces[0]);
+      await shown();
+      expect(coinOn(pieces[1])).toBeNull();
+      expect(faceOf(pieces[1]).getAttribute('aria-label')).not.toContain('アンデッド');
+    });
   });
 
   it('shows nothing of what lasts on a piece that keeps it to itself', async () => {

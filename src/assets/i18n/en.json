@@ -9082,6 +9082,22 @@
           "stunned": "Stunned",
           "unconscious": "Unconscious"
         },
+        "creatureType": {
+          "aberration": "Aberration",
+          "beast": "Beast",
+          "celestial": "Celestial",
+          "construct": "Construct",
+          "dragon": "Dragon",
+          "elemental": "Elemental",
+          "fey": "Fey",
+          "fiend": "Fiend",
+          "giant": "Giant",
+          "humanoid": "Humanoid",
+          "monstrosity": "Monstrosity",
+          "ooze": "Ooze",
+          "plant": "Plant",
+          "undead": "Undead"
+        },
         "skill": {
           "acrobatics": "Acrobatics",
           "arcana": "Arcana",
@@ -9239,6 +9255,7 @@
         "abilities": "Abilities",
         "scores": "Scores",
         "more": "More",
+        "type": "Type",
         "saves": "Saves",
         "saveWith": "{{ability}} save",
         "skills": "Skills",
@@ -9799,6 +9816,7 @@
       "round": "Round",
       "hide": "Hide the turn order bar (“Turn order bar” under “Widgets” brings it back)",
       "down": "Down",
+      "creatureType": "Type",
       "rounds": "{{count}} rounds left",
       "goTo": "Press to look at the piece",
       "aimAt": "Press to choose them"

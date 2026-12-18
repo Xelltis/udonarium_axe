@@ -1,4 +1,6 @@
 import {
+  faceCoinOf,
+  faceCoinSizeOf,
   faceSizeOf,
   frameColourOf,
   NOW_COLOUR,
@@ -20,5 +22,19 @@ describe('a face of the turn order', () => {
     expect(frameColourOf(card, false)).toBe('#7dd3fc');
     expect(frameColourOf({ color: '' } as TurnCard, false)).toBe(PLAIN_COLOUR);
     expect(frameColourOf(null, false)).toBe(PLAIN_COLOUR);
+  });
+
+  it('has the coin of its kind laid on it, unless it is of no kind or is that coin already', () => {
+    const undead = 'assets/images/creatures/undead.webp';
+    expect(faceCoinOf({ creatureType: 'undead', image: 'ghoul.webp' } as TurnCard)).toBe(undead);
+    expect(faceCoinOf({ creatureType: 'undead', image: undead } as TurnCard)).toBeNull();
+    expect(faceCoinOf({ creatureType: null, image: 'fighter.webp' } as TurnCard)).toBeNull();
+    expect(faceCoinOf(null)).toBeNull();
+  });
+
+  it('has the coin about half as wide as the face it is laid on', () => {
+    expect(faceCoinSizeOf(faceSizeOf(false, false, false))).toBe(22);
+    expect(faceCoinSizeOf(faceSizeOf(false, true, false))).toBe(18);
+    expect(faceCoinSizeOf(faceSizeOf(false, false, true))).toBe(16);
   });
 });

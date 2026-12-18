@@ -1,5 +1,7 @@
 import type { RosterGauge } from '@axe/domain/character/character-roster';
 import type { GameCharacter } from '@axe/domain/character/game-character';
+import { creatureCoinUrl } from '@axe/domain/media/creature-coins';
+import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 
 /** The colour the frame of whoever is up stands in, and the ring about the piece a face points at. */
 export const NOW_COLOUR = '#ffd166';
@@ -29,6 +31,8 @@ export interface TurnCard {
   readonly marks: readonly TurnMark[];
   /** Whether the first of its bars has run out. */
   readonly isDown: boolean;
+  /** The kind of creature it is by the rules, or null for none, and for one whose name is kept from this reader. */
+  readonly creatureType: CreatureType | null;
 }
 
 /** How large a face stands, in pixels. */
@@ -62,4 +66,19 @@ export function frameColourOf(card: TurnCard | null, isNow: boolean): string {
 export function faceGroundOf(card: TurnCard | null): string {
   const colour = card?.color || PLAIN_COLOUR;
   return `linear-gradient(color-mix(in srgb, ${colour} 42%, #14171d), color-mix(in srgb, ${colour} 12%, #0b0d11))`;
+}
+
+/**
+ * The coin of the kind of creature a card is of, as it is laid on its face: none for one of no kind, nor for
+ * one whose face is that coin already.
+ */
+export function faceCoinOf(card: TurnCard | null): string | null {
+  if (!card?.creatureType) return null;
+  const coin = creatureCoinUrl(card.creatureType);
+  return card.image === coin ? null : coin;
+}
+
+/** How wide the coin laid on a face stands: about half as wide as the face, in pixels. */
+export function faceCoinSizeOf({ width }: FaceSize): number {
+  return Math.round(width * 0.48);
 }

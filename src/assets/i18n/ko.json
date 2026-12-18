@@ -9507,6 +9507,22 @@
           "stunned": "충격",
           "unconscious": "기절"
         },
+        "creatureType": {
+          "aberration": "기괴체",
+          "beast": "야수",
+          "celestial": "천상체",
+          "construct": "구조물",
+          "dragon": "용",
+          "elemental": "원소",
+          "fey": "요정",
+          "fiend": "악마",
+          "giant": "거인",
+          "humanoid": "인간형",
+          "monstrosity": "괴물",
+          "ooze": "점액체",
+          "plant": "식물",
+          "undead": "언데드"
+        },
         "skill": {
           "acrobatics": "곡예",
           "arcana": "비전학",
@@ -9664,6 +9680,7 @@
         "abilities": "능력",
         "scores": "능력치",
         "more": "그 밖",
+        "type": "유형",
         "saves": "내성",
         "saveWith": "{{ability}} 내성",
         "skills": "기능",
@@ -10224,6 +10241,7 @@
       "round": "라운드",
       "hide": "행동 순서 바 숨기기(\"위젯\"의 \"행동 순서 바\"로 되돌릴 수 있습니다)",
       "down": "쓰러져 있음",
+      "creatureType": "유형",
       "rounds": "{{count}}라운드 남음",
       "goTo": "누르면 말이 있는 곳을 봅니다",
       "aimAt": "누르면 이 상대를 선택합니다"
