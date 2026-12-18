@@ -27,7 +27,6 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TOOL_LIST_ATTRIBUTE } from '@axe/ui/directives/hang-to-room.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
-import { TABLE_ANCHOR_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 import type { MockInstance } from 'vitest';
 
 describe('FabDrawerComponent', () => {
@@ -745,7 +744,6 @@ describe('FabDrawerComponent', () => {
       expect(toggle().getAttribute('aria-expanded')).toBe('true');
       expect(sheet()).not.toBeNull();
       expect(root.querySelector('nav')!.classList).toContain('invisible');
-      expect(sheet()!.closest('menu-sheet')!.hasAttribute(TABLE_ANCHOR_ATTRIBUTE)).toBe(true);
 
       toggle().click();
       await settle();

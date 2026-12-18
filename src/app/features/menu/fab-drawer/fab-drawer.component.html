@@ -2,7 +2,6 @@
   #fabMenu
   class="group dense:w-11 docked-column:w-40 fixed top-0 left-0 z-200 flex w-14 cursor-grab justify-center active:cursor-grabbing"
   data-testid="fab-menu"
-  data-table-anchor
   [class.open]="fabOpen() || guide.shown() || dockedSide() !== null"
   [class.w-auto!]="dockedBand() !== null"
   [class.items-stretch]="dockedColumn()"
@@ -138,7 +137,6 @@
       <menu-sheet
         class="absolute top-0 z-20"
         [attr.data-screen-edge]="sheetEdge()"
-        [appTableAnchor]="pinned()"
         [ngClass]="fabSubmenuSide()"
         [class.top-auto]="sheetHangsUp()"
         [class.bottom-0]="sheetHangsUp()"

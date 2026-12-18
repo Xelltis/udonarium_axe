@@ -82,7 +82,11 @@ describe('MiniJukeboxComponent', () => {
     expect(player.style.top).toBe('736px');
   });
 
-  it('stands on the layer of the widgets, over the panels, with no number of a stack written over it', async () => {
+  it('is numbered among the panels, drawn in front of one brought forward before it once it is pressed', async () => {
+    const panel = document.createElement('div');
+    panel.setAttribute('data-window-stack', '');
+    panel.style.zIndex = '5';
+    document.body.append(panel);
     fixture.detectChanges();
     await fixture.whenStable();
     const player = fixture.nativeElement.querySelector('.player') as HTMLElement;
@@ -92,8 +96,8 @@ describe('MiniJukeboxComponent', () => {
       .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
 
-    expect(player.classList).toContain('z-100');
-    expect(player.style.zIndex).toBe('');
+    expect([panel.style.zIndex, player.style.zIndex]).toEqual(['1', '2']);
+    panel.remove();
   });
 
   it('opens where a hand last put it in this browser, and comes back there out of its icon', async () => {

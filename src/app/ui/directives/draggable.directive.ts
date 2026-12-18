@@ -3,14 +3,17 @@ import { PointerCoordinate } from '@axe/application/input/pointer-device.service
 import { CSSNumber } from '@axe/core/transform/css-number';
 import { debounce } from '@axe/core/util/debounce';
 import { InputHandler } from '@axe/ui/directives/input-handler';
-import { DRAGGED_ATTRIBUTE, shiftOf } from '@axe/ui/tool-spread-marks';
+import { stackOrderOf, Z_LAYER_ATTRIBUTE } from '@axe/ui/window-stack';
 
 const ORIENTATION_SETTLE_MS = 250;
 /** How long the window is left alone before the place it pushed something to is taken as final. */
 const RESIZE_SETTLE_MS = 400;
 
-/** Marks an element whose place in the stack was chosen for it, which bringing others forward leaves alone. */
-export const Z_LAYER_ATTRIBUTE = 'data-z-layer';
+/**
+ * Marks an element while a hand drags it, from the first move until it is let go: what measures the
+ * element leaves it alone meanwhile.
+ */
+export const DRAGGED_ATTRIBUTE = 'data-dragged';
 
 /**
  * Marks an element of a stack lifted to stand at least at this number in it, with whatever is
@@ -213,23 +216,10 @@ export class DraggableDirective {
     this.onstart.emit(e);
   }
 
-  /**
-   * Marks the element as dragged once the hand has moved it, and makes the way the tools over the
-   * table drew it out of one another's and the panels' way (see `TableToolSpread`) part of where it stands: it
-   * goes on from where it was seen, not from where it was put.
-   */
-  private takeUpShift(): void {
+  /** Marks the element as dragged once the hand has moved it (see `DRAGGED_ATTRIBUTE`). */
+  private markDragged(): void {
     const element = this.elementRef.nativeElement;
-    if (element.hasAttribute(DRAGGED_ATTRIBUTE)) return;
-    element.setAttribute(DRAGGED_ATTRIBUTE, '');
-    const shift = shiftOf(element);
-    if (shift.x === 0 && shift.y === 0) return;
-    element.style.translate = '';
-    this.startPosition = {
-      ...this.startPosition,
-      x: this.startPosition.x + shift.x,
-      y: this.startPosition.y + shift.y,
-    };
+    if (!element.hasAttribute(DRAGGED_ATTRIBUTE)) element.setAttribute(DRAGGED_ATTRIBUTE, '');
   }
 
   private onInputMove(e: MouseEvent | TouchEvent) {
@@ -255,7 +245,7 @@ export class DraggableDirective {
 
     if (trans.x ** 2 + trans.y ** 2 + trans.z ** 2 > 0) {
       this.elementRef.nativeElement.style.opacity = this.opacity() + '';
-      this.takeUpShift();
+      this.markDragged();
     }
 
     this.elementRef.nativeElement.style.willChange = 'top, left';
@@ -496,18 +486,8 @@ export class DraggableDirective {
     numberStack(this.stackOrder().filter((held) => held !== element));
   }
 
-  /**
-   * The elements of the stack, back to front, leaving out anything on a layer of its own: by their
-   * numbers, one not numbered yet at the back, and those of one number as the page draws them, in
-   * the order they stand in it. None where there is no stack.
-   */
+  /** The elements of the stack in the element's page, back to front (see `stackOrderOf`). */
   private stackOrder(): HTMLElement[] {
-    const selector = this.stackSelector();
-    if (selector.length < 1) return [];
-    return [...this.elementRef.nativeElement.ownerDocument.querySelectorAll<HTMLElement>(selector)]
-      .filter((element) => !element.hasAttribute(Z_LAYER_ATTRIBUTE))
-      .map((element, index) => ({ element, index, z: parseInt(element.style.zIndex) || 0 }))
-      .sort((a, b) => a.z - b.z || a.index - b.index)
-      .map(({ element }) => element);
+    return stackOrderOf(this.elementRef.nativeElement.ownerDocument, this.stackSelector());
   }
 }

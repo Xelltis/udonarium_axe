@@ -39,6 +39,7 @@ import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directiv
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { WINDOW_STACK_SELECTOR } from '@axe/ui/window-stack';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -83,6 +84,11 @@ export class MiniJukeboxComponent {
     label: 'app.fab.miniPlayer',
     hide: () => this.widgets.miniPlayer.set(false),
   };
+  /**
+   * What the player is numbered among as it is pressed: the panels, so that whichever of them and it
+   * was last pressed or opened is drawn in front.
+   */
+  protected readonly windowStack = WINDOW_STACK_SELECTOR;
   protected readonly playback = inject(JukeboxPlaybackService);
   protected readonly backgroundSounds = inject(BackgroundSoundPlaybackService);
   private readonly personalVolumes = inject(PersonalVolumeService);

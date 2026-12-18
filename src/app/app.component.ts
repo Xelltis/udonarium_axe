@@ -174,7 +174,6 @@ import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/pie
 import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
 import { SnackbarComponent } from '@axe/ui/components/snackbar/snackbar.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
-import { TableSpreadDirective } from '@axe/ui/directives/table-spread.directive';
 import { version as APP_VERSION } from '@pkg';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -236,7 +235,6 @@ import { version as APP_VERSION } from '@pkg';
     SicboTableShowComponent,
     ReloadNoticeDirective,
     NgComponentOutlet,
-    TableSpreadDirective,
   ],
 })
 export class AppComponent {

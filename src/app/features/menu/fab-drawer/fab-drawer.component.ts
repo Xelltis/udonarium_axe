@@ -46,9 +46,8 @@ import { SCREEN_EDGE_PASSING } from '@axe/infrastructure/ui/screen-boxes';
 import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submenu.component';
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
-import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { DraggableDirective, DRAGGED_ATTRIBUTE } from '@axe/ui/directives/draggable.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
-import { TableAnchorDirective } from '@axe/ui/directives/table-anchor.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
@@ -75,7 +74,6 @@ import {
   fabSubmenuAnchor,
   fabSubmenuFit,
 } from '@axe/ui/fab-drawer';
-import { DRAGGED_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** How far from the corner the button starts, before anybody has put it anywhere. */
@@ -96,7 +94,6 @@ const FAB_MARGIN_PX = 12;
     NgClass,
     DraggableDirective,
     TableToolDirective,
-    TableAnchorDirective,
     WidgetPlaceDirective,
     ToolDockDirective,
     UiFabSubmenuComponent,

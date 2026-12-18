@@ -1,6 +1,5 @@
 import { DOCK_ISLAND_GAP_PX, NO_DOCK_COLUMNS, type TableRange, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
-import { PUT_BY_HAND_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 import { ToolbarHome, toolbarLeft, toolbarRoom, toolbarTop } from '@axe/ui/toolbar-home';
 
 /** A window 1440 wide with nothing docked beside the table. */
@@ -116,13 +115,12 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('220px');
   });
 
-  it('puts a toolbar first where a hand last put it in this browser, marked as put there, and moved in from there as it must be', () => {
+  it('puts a toolbar first where a hand last put it in this browser, and moved in from there as it must be', () => {
     const home = new ToolbarHome(wholeWindow, () => false, { left: 206, top: 300 });
     const element = bar(1000);
 
     home.settle(element);
     expect([element.style.left, element.style.top]).toEqual(['206px', '300px']);
-    expect(element.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(true);
 
     widen(element, 1300);
     home.settle(element);
@@ -139,20 +137,6 @@ describe('ToolbarHome', () => {
     widen(element, 1000);
     home.settle(element);
     expect(element.style.left).toBe('206px');
-  });
-
-  it('marks a toolbar as standing where a hand put it only while it is drawn there, for the other tools to keep out of its way', () => {
-    const home = new ToolbarHome(wholeWindow);
-    const element = bar(1000);
-    home.settle(element);
-    expect(element.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(false);
-
-    drag(home, element, 206);
-    expect(element.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(true);
-
-    widen(element, 1300);
-    home.settle(element);
-    expect(element.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(false);
   });
 
   it('takes where a hand moves a toolbar to as where it was put from then on', () => {

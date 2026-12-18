@@ -7,8 +7,6 @@ import { Network } from '@axe/core/network/network';
 import { ReplayDetailLevel } from '@axe/domain/replay/replay-event';
 import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/replay-indicator.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { TableToolSpread } from '@axe/ui/table-tool-spread';
-import { TABLE_ANCHOR_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 
 describe('ReplayIndicatorComponent', () => {
   let fixture: ComponentFixture<ReplayIndicatorComponent>;
@@ -87,14 +85,11 @@ describe('ReplayIndicatorComponent', () => {
   });
 
   it('takes no place of its own, standing in the row of badges the screen puts at the top right', async () => {
-    const register = vi.spyOn(TableToolSpread.prototype, 'register');
     await setup();
     const box = pill()!.parentElement!;
 
     expect(box.classList).not.toContain('fixed');
     expect(box.classList).toContain('relative');
-    expect(register).not.toHaveBeenCalled();
-    expect(box.hasAttribute(TABLE_ANCHOR_ATTRIBUTE)).toBe(false);
   });
 
   it('offers nothing until it is pressed', async () => {

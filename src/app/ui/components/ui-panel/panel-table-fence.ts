@@ -1,17 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, signal } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import {
-  dockedFence,
-  fenceBelowToolbars,
-  fenceShift,
-  sizeWithinRoom,
-  type ViewSize,
-} from '@axe/ui/components/ui-panel/panel-geometry';
-import { TableToolSpread } from '@axe/ui/table-tool-spread';
-
-/** How far below a toolbar floating over its bar a frame is drawn, in px. */
-const TOOLBAR_GAP_PX = 8;
+import { dockedFence, fenceShift, sizeWithinRoom, type ViewSize } from '@axe/ui/components/ui-panel/panel-geometry';
 
 /** What a floating frame is drawn in to the table's part of the screen by. */
 export interface PanelTableFenceHost {
@@ -41,12 +31,10 @@ export interface PanelTableFenceHost {
 
 /**
  * Keeps a floating frame to the table's part of the screen, off the columns and the bands docked at
- * its edges and below the toolbars floating over its bar, and gives it back where it stood once they
- * leave it room. Made where services can be injected, as the frame's component makes its fields.
+ * its edges, and gives it back where it stood once they leave it room. Made where services can be injected, as the frame's component makes its fields.
  */
 export class PanelTableFence {
   private readonly dock = inject(PanelDockService);
-  private readonly toolSpread = inject(TableToolSpread);
   private readonly document = inject(DOCUMENT);
 
   /**
@@ -57,8 +45,7 @@ export class PanelTableFence {
   /** Where the frame was last drawn in to, to tell it from where something has moved it since. */
   private drawnInAt: { left: number; top: number } | null = null;
   /**
-   * How much room the table's part of the screen leaves the frame, below any toolbar over its bar, as
-   * it was last drawn in to it (see `keepToTable`); null until it first is.
+   * How much room the table's part of the screen leaves the frame, as it was last drawn in to it (see `keepToTable`); null until it first is.
    */
   private readonly tableRoom = signal<ViewSize | null>(null);
 
@@ -66,8 +53,7 @@ export class PanelTableFence {
 
   /**
    * Draws a floating frame in to the table's part of the screen, off the columns and the bands
-   * docked at its edges (see `dockedFence`), and down below a toolbar floating over its bar where it
-   * is drawn in (see `fenceBelowToolbars`), as it opens, as it is let go of, and as what is docked
+   * docked at its edges (see `dockedFence`), as it opens, as it is let go of, and as what is docked
    * changes, and draws it back where it stood once they leave it room there, unless something has
    * moved it from where it was drawn in the meantime. A frame wider or taller than the room left it is
    * drawn as wide or as tall as the room, and as large as it was left once the room comes back (see
@@ -94,14 +80,8 @@ export class PanelTableFence {
       const top = from.top + (laidHeight - height) / 2;
       return { left, top, right: left + width, bottom: top + height, width, height };
     };
-    const before = laidOut();
     const range = this.dock.tableRange();
-    const fence = fenceBelowToolbars(
-      before,
-      dockedFence(range, this.dock.columns()),
-      this.toolSpread.toolbars(),
-      TOOLBAR_GAP_PX
-    );
+    const fence = dockedFence(range, this.dock.columns());
     this.tableRoom.set({ width: range.width, height: range.bottom - Math.max(range.top, fence.top) });
     const held = this.sizeInRoom();
     if (held && !this.host.isShrunk()) {

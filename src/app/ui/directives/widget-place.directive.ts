@@ -1,12 +1,10 @@
-import { afterNextRender, DestroyRef, Directive, effect, ElementRef, inject, Injector, input } from '@angular/core';
+import { afterNextRender, Directive, effect, ElementRef, inject, Injector, input } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { WidgetLayoutService, WidgetSpot } from '@axe/application/ui/widget-layout.service';
 import { keepOffDockedColumns, placeWidget, rememberWidget, writtenSpot } from '@axe/application/ui/widget-place';
 import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
-import { TableToolSpread } from '@axe/ui/table-tool-spread';
-import { markPutByHand } from '@axe/ui/tool-spread-marks';
 
 /** Where a widget stands until it is dragged, worked out for its element in the table's part of the screen. */
 export type WidgetFallback = (element: HTMLElement, range: TableRange) => WidgetSpot;
@@ -92,7 +90,6 @@ export class WidgetPlaceDirective {
       const pending = afterNextRender(() => this.place(name), { injector: this.injector });
       onCleanup(() => pending.destroy());
     });
-    inject(DestroyRef).onDestroy(inject(TableToolSpread).register(this.element));
     this.draggable?.onstart.subscribe(() => (this.heldAt = writtenSpot(this.element)));
     this.draggable?.onmove.subscribe(() => {
       if (!this.toolDock?.docking()) keepOffDockedColumns(this.element, this.dock);
@@ -113,7 +110,6 @@ export class WidgetPlaceDirective {
   remember(): void {
     if (!this.enabled() || this.dock.docked() || this.toolDock?.docking()) return;
     rememberWidget(this.layout, this.name(), this.element);
-    this.markPut();
   }
 
   /** Puts the widget where it belongs again, for a host whose widget has grown or shrunk. */
@@ -123,18 +119,6 @@ export class WidgetPlaceDirective {
 
   private place(name: string): void {
     placeWidget(this.layout, name, this.element, () => this.fallback()(this.element, this.dock.tableRange()));
-    this.markPut();
-  }
-
-  /**
-   * Marks the widget as standing where a hand put it, which is where it was left and is drawn now,
-   * for the other tools to keep out of its way rather than it out of theirs (see `TableToolSpread`).
-   * A widget placed nowhere, or drawn in from where it was left, is not.
-   */
-  private markPut(): void {
-    const kept = this.layout.spotOf(this.name());
-    const now = writtenSpot(this.element);
-    markPutByHand(this.element, !!kept && !!now && kept.left === now.left && kept.top === now.top);
   }
 
   /**
@@ -151,6 +135,5 @@ export class WidgetPlaceDirective {
       if (held && now && held.left === now.left && held.top === now.top) return;
     }
     rememberWidget(this.layout, this.name(), this.element);
-    this.markPut();
   }
 }

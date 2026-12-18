@@ -220,11 +220,7 @@
   } @error {
     <ng-container appReloadNotice />
   }
-  <div
-    class="table-top-2 table-right-2 fixed z-100 flex items-start gap-1"
-    appTableSpread
-    data-testid="top-right-badges"
-  >
+  <div class="table-top-2 table-right-2 fixed z-100 flex items-start gap-1" data-testid="top-right-badges">
     @if (voiceBadge(); as badge) {
       <ng-container *ngComponentOutlet="badge" />
     }
