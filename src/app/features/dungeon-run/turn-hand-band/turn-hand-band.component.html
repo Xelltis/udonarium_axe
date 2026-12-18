@@ -160,7 +160,7 @@
     <div class="tight-band:gap-2 flex items-end gap-3.5 transition-opacity" [class.opacity-50]="hand.isBusy()">
       @if (face(); as face) {
         <div
-          class="tight-band:hidden relative h-20.5 w-15.5 shrink-0 overflow-hidden rounded-[9px] border-2 border-solid border-[#ffd166] bg-[linear-gradient(#274a68,#0c1420)] shadow-[0_0_0_1px_#0008,0_0_14px_1px_#ffd16666]"
+          class="tight-band:hidden relative h-20.5 w-15.5 shrink-0 overflow-hidden rounded-[9px] border-2 border-solid border-[#ffd166] bg-[linear-gradient(#274a68,#0c1420)] [box-shadow:0_0_0_1px_#0008,0_0_14px_1px_#ffd16666]"
         >
           @if (face.image) {
             <img
@@ -241,8 +241,8 @@
                   class="h-1.25 min-w-1 rounded-full max-sm:flex-1"
                   [class]="
                     isLeft
-                      ? 'bg-[linear-gradient(#a9dcff,#4ea3e6)] shadow-[0_0_0_1px_#0007]'
-                      : 'bg-black/60 shadow-[0_0_0_1px_#fff3]'
+                      ? 'bg-[linear-gradient(#a9dcff,#4ea3e6)] [box-shadow:0_0_0_1px_#0007]'
+                      : 'bg-black/60 [box-shadow:0_0_0_1px_#fff3]'
                   "
                   [class.w-5.5]="steps().length <= 8"
                   [class.w-3]="steps().length > 8"
@@ -333,8 +333,8 @@
           class="tight-band:size-13.5 block size-16.5 overflow-hidden rounded-full border-2 border-solid bg-[#0a0b0f] transition-[border-color,box-shadow] group-hover:border-[#ffd166]"
           [class]="
             isDone()
-              ? 'border-[#ffd166] shadow-[inset_0_0_0_1px_#fff2,0_0_18px_3px_#ffd166aa]'
-              : 'border-[#9c8452] shadow-[inset_0_0_0_1px_#fff2,0_2px_8px_#000b]'
+              ? 'border-[#ffd166] [box-shadow:inset_0_0_0_1px_#fff2,0_0_18px_3px_#ffd166aa]'
+              : 'border-[#9c8452] [box-shadow:inset_0_0_0_1px_#fff2,0_2px_8px_#000b]'
           "
         >
           <img class="size-full scale-112" alt="" draggable="false" [src]="endPicture" />
