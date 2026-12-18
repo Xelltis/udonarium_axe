@@ -6,7 +6,8 @@ import {
   MOST_LEVEL,
   nextLevelXp,
 } from '@axe/domain/rules5e/adventurers';
-import { budgetOf, canBeMet, ENCOUNTER_GRADES, pickEncounter, xpEach } from '@axe/domain/rules5e/encounter';
+import { budgetOf, canBeMet, pickEncounter, xpEach } from '@axe/domain/rules5e/encounter';
+import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter-grades';
 import { clearAfterFight, hitDiceLeft, restLong, restShort } from '@axe/domain/rules5e/resting';
 import {
   CELLS_OF_SIZE,

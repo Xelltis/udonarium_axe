@@ -1,4 +1,4 @@
-import type { BandMood } from '@axe/domain/adventure/adventure-bands';
+import type { BandMood } from '@axe/domain/adventure/band-moods';
 import { type Battle, type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { FEET_A_CELL, feetBetween, hasLine, reachOf } from '@axe/domain/rules5e/battle-ground';
 import { canSee, findsOut } from '@axe/domain/rules5e/conditions';

@@ -39,7 +39,7 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { xpAtLevel } from '@axe/domain/rules5e/adventurers';
-import type { EncounterGrade } from '@axe/domain/rules5e/encounter';
+import type { EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
 import { asRulesEdition, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { markForScenes, piecesByKey } from '@axe/domain/scene/scene-cast';
 import { GameTable } from '@axe/domain/tabletop/game-table';

@@ -1,11 +1,8 @@
 import type { CreatureType } from '@axe/domain/rules5e/creature-types';
+import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
 import { CELLS_OF_SIZE } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
-
-/** How hard a fight is meant to be. */
-export const ENCOUNTER_GRADES = ['low', 'moderate', 'high'] as const;
-export type EncounterGrade = (typeof ENCOUNTER_GRADES)[number];
 
 /** The experience a fight may be worth for each of the party, by their level and by how hard it is meant to be. */
 const BUDGET: readonly (readonly [number, number, number])[] = [

@@ -4,7 +4,7 @@ import { ADVENTURE_ZONE_IDS, type AdventureZoneId, adventureZoneOf } from '@axe/
 import type { ReadyHero } from '@axe/domain/adventure/run-began';
 import { DEFAULT_RUN_OPTIONS, readRunGrade, readRunOptions, type RunOptions } from '@axe/domain/adventure/run-records';
 import { ADVENTURER_ROLES, type AdventurerRole, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
-import type { EncounterGrade } from '@axe/domain/rules5e/encounter';
+import type { EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
 import { asRulesEdition, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 
 /** The most who may go down together. */

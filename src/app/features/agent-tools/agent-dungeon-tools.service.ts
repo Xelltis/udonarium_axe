@@ -23,7 +23,7 @@ import {
 } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ADVENTURER_ROLES, type AdventurerRole } from '@axe/domain/rules5e/adventurer-features';
-import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter';
+import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
 import { asRulesEdition } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { findOne, textArg } from '@axe/features/agent-tools/agent-lookup';

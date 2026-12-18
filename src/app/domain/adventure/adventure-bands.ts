@@ -1,4 +1,5 @@
 import type { AdventureZone } from '@axe/domain/adventure/adventure-zone';
+import type { BandMood } from '@axe/domain/adventure/band-moods';
 import { cellsTooNear } from '@axe/domain/adventure/bands-apart';
 import { roundSees } from '@axe/domain/adventure/patrol';
 import {
@@ -11,7 +12,8 @@ import {
   hasRoom,
   reachOf,
 } from '@axe/domain/rules5e/battle-ground';
-import { budgetOf, type EncounterGrade, pickEncounter } from '@axe/domain/rules5e/encounter';
+import { budgetOf, pickEncounter } from '@axe/domain/rules5e/encounter';
+import type { EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
 import { CELLS_OF_SIZE, type Creature } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import {
@@ -21,10 +23,6 @@ import {
   roomCells,
   roomCenter,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-
-/** What a band is about before anybody disturbs it: asleep, keeping to its room, or walking its round. */
-export const BAND_MOODS = ['asleep', 'guard', 'patrol'] as const;
-export type BandMood = (typeof BAND_MOODS)[number];
 
 /** The feet across which a creature makes out another that is in the light. */
 export const SIGHT_FEET = 60;

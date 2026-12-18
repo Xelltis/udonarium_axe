@@ -1,7 +1,7 @@
-import { BAND_MOODS, type BandMood } from '@axe/domain/adventure/adventure-bands';
+import { BAND_MOODS, type BandMood } from '@axe/domain/adventure/band-moods';
 import { listOf, parsed, recordOf, strings, whole } from '@axe/domain/adventure/run-text';
 import type { Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
-import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter';
+import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
 
 /** How quickly what moves by itself is shown. */
 export const RUN_PACES = ['plain', 'quick', 'instant'] as const;

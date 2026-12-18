@@ -36,7 +36,7 @@ import { CUT_IN_WIPES } from '@axe/domain/media/cut-in-wipe';
 import { LIGHT_SKIN_IDS } from '@axe/domain/media/light-skins';
 import { DUNGEON_PROP_IDS, TEXTURE_IDS, WALL_TEXTURE_IDS } from '@axe/domain/media/texture-catalog';
 import { ADVENTURER_ROLES } from '@axe/domain/rules5e/adventurers';
-import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter';
+import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter-grades';
 import { ABILITIES, CONDITION_NAMES, DAMAGE_KINDS } from '@axe/domain/rules5e/rules-data';
 import {
   SWITCH_ACTION_KINDS,

@@ -19,7 +19,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ADVENTURER_ROLES } from '@axe/domain/rules5e/adventurer-features';
 import { MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
-import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter';
+import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter-grades';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';

@@ -1,4 +1,4 @@
-import type { BandMood } from '@axe/domain/adventure/adventure-bands';
+import type { BandMood } from '@axe/domain/adventure/band-moods';
 import {
   AT_HAND_FEET,
   type Comer,

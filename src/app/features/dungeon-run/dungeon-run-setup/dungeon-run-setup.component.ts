@@ -31,7 +31,7 @@ import {
   type RunOptions,
 } from '@axe/domain/adventure/run-records';
 import { ADVENTURER_ROLES, type AdventurerRole, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
-import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter';
+import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter-grades';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
 import { OwnHeroesComponent } from '@axe/features/dungeon-run/own-heroes/own-heroes.component';
 import { RunChoiceComponent, type RunChoiceOption } from '@axe/features/dungeon-run/run-choice/run-choice.component';
