@@ -37,6 +37,7 @@ Comment: 本プロジェクトで作成した素材です。作り方は次の�
  images/battle/*.webpはAdobe Fireflyによる生成で、WebPにしたもの。
  images/battle/thumb/*.webpはその縮小版。
  images/adventure/*.webpは、本アプリのダンジョン探索で作った卓を写したもの。
+ images/dungeon-kits/*.webpは、同梱の壁の部品（models/dungeon/wall_*.glb）で作った卓を本アプリで写したもの。
  images/foes/*.webpは、ローカルのComfyUIでZ-Image-TurboとFLUX.2 klein 4B（どちらもApache License 2.0のモデル）
  によって生成し、背景を抜いて縮めた絵。swarm-of-bats.webpは、同じように生成した蝙蝠の絵を並べて作図。
  images/snares/*.webpは、ローカルのComfyUIでFLUX.2 klein 4BとZ-Image-Turboによって生成した絵
