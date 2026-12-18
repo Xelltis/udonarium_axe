@@ -4,16 +4,27 @@
  * The table itself is sealed in its own stacking context, so anything here floats over it.
  * The rest of the ladder, for reference: the islands docked panels stand on -1, panels docked at a side 0, the portraits of a
  * docked chat at the foot of the table 0, the edges of their columns 1,
- * panels and cut-in windows numbered from 1 (from 201 up while one fills the screen), the band showing where a panel would dock 99,
- * widgets 100, hand rail 140, cheat sheet 145, toolbars 150, mobile shell 160, the bands that
+ * panels, cut-in windows, the toolbars, the widgets and the mini player numbered from 1 as they are
+ * pressed or opened (from 201 up while a panel fills the screen), the band showing where a panel would dock 99,
+ * hand rail 140, cheat sheet 145, a docked toolbar or widget come forward 150, mobile shell 160, the bands that
  * speak for a move 170, menu FAB 200, the search for a feature 300, the light on a place 310, bottom sheets 1000, their notices 1010, context menu 9900,
  * drag ghosts 10000, modal 1899999, dropdowns and text tooltips 2000000.
  *
- * Panels are numbered as they are brought forward rather than given a shelf of their own, so
- * anything that must sit above a particular panel says which shelf it wants.
+ * Panels, and the tools stacked with them, are numbered as they are brought forward rather than
+ * given a shelf of their own, so anything that must sit above a particular panel says which shelf it
+ * wants.
  */
 export const Z_HOTBAR = 150;
 export const Z_HOTBAR_MOBILE = 155;
+
+/**
+ * The layer a tool stacked with the panels (see `WINDOW_STACK_ATTRIBUTE`) comes forward at while it
+ * stands docked at an edge and holds the focus, has a list out of its box, or the guide to the
+ * buttons is out, and a toolbar or the hotbar floating while the guide is out: over every panel that
+ * floats, numbered from one under it, and over the cheat sheet whose names it is read beside; under
+ * the bands that speak for a move and the menu. The page's style sheet draws it there.
+ */
+export const Z_DOCKED_TOOL_FORWARD = 150;
 
 /**
  * A panel docked at a side of the screen: under every panel that floats, which are numbered from
@@ -58,7 +69,7 @@ export const Z_DOCK_EDGE = 1;
 
 /**
  * The band showing where a panel carried about would be docked if let go of: over every panel, the
- * one carried among them, and under the widgets, the toolbars and the menu.
+ * one carried among them, and the tools stacked with them, and under the menu.
  */
 export const Z_DOCK_BAND = 99;
 
@@ -78,8 +89,9 @@ export const Z_TABLE_BANDS = 170;
 
 /**
  * The cheat sheet brought out with the names of the buttons. Over the panels and widgets it is read
- * beside, and under the toolbars, the hotbar and the menu: it keeps clear of their names where it
- * can, and where it cannot, they are drawn over it rather than hidden.
+ * beside, and under the toolbars, the hotbar and the menu, which stand over it while it is out (see
+ * `Z_DOCKED_TOOL_FORWARD`): it keeps clear of their names where it can, and where it cannot, they
+ * are drawn over it rather than hidden.
  */
 export const Z_SHORTCUT_SHEET = 145;
 

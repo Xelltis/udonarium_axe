@@ -70,7 +70,6 @@ import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
-import { WINDOW_STACK_SELECTOR } from '@axe/ui/window-stack';
 
 const PANEL_FLOOR_OPACITY = 0.25;
 
@@ -272,9 +271,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   /** What a press has to land on for the frame to be dragged: its title bar alone while it is docked. */
   protected readonly dragHandle = computed(() => (this.docking() ? DOCKED_HANDLE : ''));
-
-  /** What the frame is numbered among as it is brought forward: the panels, and the tools stacked with them. */
-  protected readonly windowStack = WINDOW_STACK_SELECTOR;
 
   readonly frameKey = `panel-${(framesOpened += 1)}`;
   /** Whether a panel let go of now would join this frame. */

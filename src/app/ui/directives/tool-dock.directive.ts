@@ -37,6 +37,8 @@ import { DockedToolHeadComponent } from '@axe/ui/components/docked-tool-head/doc
 import { viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
+import { WINDOW_STACK_ATTRIBUTE } from '@axe/ui/window-stack';
+import { Z_DOCKED_TOOL_FORWARD } from '@axe/ui/z-layers';
 
 /**
  * Hands what a tool's own menu offers of its docking to `open` (see `ToolDockDirective.withMenuEntries`),
@@ -438,9 +440,11 @@ export class ToolDockDirective implements DockTool, OnInit {
    * Marks the tool with the side it is docked at (see `DOCKED_TOOL_ATTRIBUTE`), on a screen docking
    * holds on, which stands it on
    * the layer of docked panels, keeping the layer it floats on for it to come in front at while it
-   * holds the focus; and takes the mark off once it floats, back on that layer, unfolded where it was
-   * folded for room. The layers are the page's style sheet's to draw, so whatever the tool's own binds
-   * of its layer stays its own.
+   * holds the focus: for one stacked with the panels (see `WINDOW_STACK_ATTRIBUTE`), whose own number
+   * says only where it stood among them, the layer over every one of them (see `Z_DOCKED_TOOL_FORWARD`).
+   * Takes the mark off once it floats, back on that layer, unfolded where it was folded for room. The
+   * layers are the page's style sheet's to draw, so whatever the tool's own binds of its layer stays
+   * its own.
    */
   restack(): void {
     const side = this.dock.allowed() ? this.docking()?.spot.side : undefined;
@@ -452,7 +456,10 @@ export class ToolDockDirective implements DockTool, OnInit {
       return;
     }
     if (!this.element.hasAttribute(DOCKED_TOOL_ATTRIBUTE)) {
-      this.element.style.setProperty('--axe-tool-layer', getComputedStyle(this.element).zIndex);
+      const layer = this.element.hasAttribute(WINDOW_STACK_ATTRIBUTE)
+        ? `${Z_DOCKED_TOOL_FORWARD}`
+        : getComputedStyle(this.element).zIndex;
+      this.element.style.setProperty('--axe-tool-layer', layer);
     }
     this.element.setAttribute(DOCKED_TOOL_ATTRIBUTE, side);
     this.dressHead(side);

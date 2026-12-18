@@ -1,7 +1,7 @@
 @if (shows()) {
   <div
     #bar
-    class="fixed top-0 left-0 z-100 box-border flex gap-1 select-none"
+    class="fixed top-0 left-0 box-border flex gap-1 select-none"
     [class]="look().bar"
     [class.top-11!]="mobile.isActive()"
     [class.left-0!]="mobile.isActive()"
@@ -9,6 +9,7 @@
     [class.justify-center]="mobile.isActive()"
     [class.px-2]="mobile.isActive()"
     appDraggable
+    data-window-stack
     appTableTool
     data-testid="turn-bar"
     [draggable.disable]="mobile.isActive()"

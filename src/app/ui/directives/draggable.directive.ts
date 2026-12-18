@@ -3,7 +3,7 @@ import { PointerCoordinate } from '@axe/application/input/pointer-device.service
 import { CSSNumber } from '@axe/core/transform/css-number';
 import { debounce } from '@axe/core/util/debounce';
 import { InputHandler } from '@axe/ui/directives/input-handler';
-import { stackOrderOf, Z_LAYER_ATTRIBUTE } from '@axe/ui/window-stack';
+import { stackOrderOf, WINDOW_STACK_ATTRIBUTE, WINDOW_STACK_SELECTOR, Z_LAYER_ATTRIBUTE } from '@axe/ui/window-stack';
 
 const ORIENTATION_SETTLE_MS = 250;
 /** How long the window is left alone before the place it pushed something to is taken as final. */
@@ -61,7 +61,6 @@ export class DraggableDirective {
     'input,textarea,button,select,option,span,[contenteditable]:not([contenteditable="false"]),.panel-no-drag',
     { alias: 'draggable.unhandle' }
   );
-  readonly stackSelector = input('', { alias: 'draggable.stack' });
   readonly opacity = input(0.7, { alias: 'draggable.opacity' });
   readonly allowOverHalf = input(false, { alias: 'draggable.allowOverHalf' });
 
@@ -196,10 +195,10 @@ export class DraggableDirective {
   private onInputStart(e: MouseEvent | TouchEvent) {
     this.giveUp();
     if ((e as MouseEvent).button === 1 || (e as MouseEvent).button === 2) return this.cancel();
+    this.bringForward();
     if (this.isDisable()) return this.cancel();
     if (!this.input) return this.cancel();
 
-    this.bringForward();
     this.startPosition = this.calcElementPosition(this.elementRef.nativeElement);
 
     this.startPointer = this.input.pointer;
@@ -403,8 +402,9 @@ export class DraggableDirective {
   }
 
   /**
-   * Brings what was taken hold of to the front of its own stack, as it is also brought by whoever
-   * asks for it to be shown, and numbers the stack from one again (see `numberStack`).
+   * Brings what was taken hold of to the front of the window stack, where it is marked as one of it
+   * (see `WINDOW_STACK_ATTRIBUTE`), as it is also brought once it is first drawn and by whoever asks
+   * for it to be shown, and numbers the stack from one again (see `numberStack`).
    *
    * Anything put on a layer of its own is left out of this on both sides: it was opened above
    * or below the ordinary stack on purpose, so it is neither shuffled down into that stack nor
@@ -414,7 +414,7 @@ export class DraggableDirective {
    */
   bringForward(): void {
     const element = this.elementRef.nativeElement;
-    if (this.stackSelector().length < 1 || element.hasAttribute(Z_LAYER_ATTRIBUTE)) return;
+    if (!element.hasAttribute(WINDOW_STACK_ATTRIBUTE) || element.hasAttribute(Z_LAYER_ATTRIBUTE)) return;
     numberStack([...this.stackOrder().filter((held) => held !== element), element]);
   }
 
@@ -483,11 +483,12 @@ export class DraggableDirective {
   private leaveStack(): void {
     const element = this.elementRef.nativeElement;
     this.liftedOver = null;
+    if (!element.hasAttribute(WINDOW_STACK_ATTRIBUTE)) return;
     numberStack(this.stackOrder().filter((held) => held !== element));
   }
 
-  /** The elements of the stack in the element's page, back to front (see `stackOrderOf`). */
+  /** The elements of the window stack in the element's page, back to front (see `stackOrderOf`). */
   private stackOrder(): HTMLElement[] {
-    return stackOrderOf(this.elementRef.nativeElement.ownerDocument, this.stackSelector());
+    return stackOrderOf(this.elementRef.nativeElement.ownerDocument, WINDOW_STACK_SELECTOR);
   }
 }

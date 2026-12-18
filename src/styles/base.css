@@ -316,8 +316,9 @@ body {
    its own box (TOOL_LIST_ATTRIBUTE), so that what it opens is seen in front of them: a tool of the table
    gives the focus back once it is pressed, the list it opened staying out. So does every docked tool while
    the guide to the buttons is out (BUTTON_GUIDE_OUT_ATTRIBUTE), for the names it writes to be read.
-   ToolDockDirective marks it, and keeps that layer in --axe-tool-layer. Both win over the layer the tool's
-   own style binds. */
+   ToolDockDirective marks it, and keeps that layer in --axe-tool-layer: for a tool stacked with the panels,
+   the layer over every one of them (Z_DOCKED_TOOL_FORWARD). Both win over the layer the tool's own style
+   binds. */
 [data-docked-tool] {
   z-index: 0 !important;
 }
@@ -326,6 +327,15 @@ body {
 [data-docked-tool]:has([data-tool-list]),
 [data-button-guide-out] [data-docked-tool] {
   z-index: var(--axe-tool-layer) !important;
+}
+
+/* While the guide to the buttons is out, a floating tool stacked with the panels (WINDOW_STACK_ATTRIBUTE)
+   that writes the names of its buttons or that the cheat sheet keeps clear of (the toolbars, the hotbar)
+   stands where a docked one comes forward to then (Z_DOCKED_TOOL_FORWARD): over every floating panel and the
+   cheat sheet, so that its names are read whatever was opened over it. */
+[data-button-guide-out]
+  [data-window-stack]:not([data-docked-tool]):is(:has(ui-button-guide), [data-shortcut-sheet-avoid]) {
+  z-index: 150 !important;
 }
 
 /* A panel or a tool docked in a column or a band put away stands where it stood, out of sight and out of

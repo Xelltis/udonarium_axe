@@ -74,6 +74,26 @@ describe('PlToolbarComponent', () => {
     objectChange.notifyChanged(PeerCursor.myCursor.identifier);
   }
 
+  it('is stacked with the panels, drawn in front of one brought forward before it once it is pressed', async () => {
+    const panel = document.createElement('div');
+    panel.setAttribute('data-window-stack', '');
+    panel.style.zIndex = '5';
+    document.body.append(panel);
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const held = bar()!;
+
+      held.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+
+      expect(held.classList).not.toContain('z-150');
+      expect([panel.style.zIndex, held.style.zIndex]).toEqual(['1', '2']);
+    } finally {
+      panel.remove();
+    }
+  });
+
   it('carries the buffs on every piece to the next display, and shows which one is on', () => {
     const preference = TestBed.inject(BuffViewPreferenceService);
     preference.set('icon');

@@ -23,7 +23,7 @@ import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service'
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { Z_CONTEXT_MENU_PINNED, Z_HOTBAR } from '@axe/ui/z-layers';
+import { Z_CONTEXT_MENU_PINNED } from '@axe/ui/z-layers';
 
 describe('HotbarBarComponent', () => {
   let fixture: ComponentFixture<HotbarBarComponent>;
@@ -724,23 +724,41 @@ describe('HotbarBarComponent', () => {
     expect(open.mock.calls[1][3]).toEqual({ layer: Z_CONTEXT_MENU_PINNED });
   });
 
-  it('rises above everything only while it is pinned', () => {
-    expect(Number(bar()!.style.zIndex)).toBe(Z_HOTBAR);
+  it('is stacked with the panels while it is not pinned, and rises above everything, out of the stack, while it is', () => {
+    expect(bar()!.hasAttribute('data-window-stack')).toBe(true);
 
     preference.setPinned(true);
     fixture.detectChanges();
 
+    expect(bar()!.hasAttribute('data-window-stack')).toBe(false);
     expect(Number(bar()!.style.zIndex)).toBeGreaterThan(1899999);
   });
 
-  it('opens the editor on the shelf just above wherever the bar is sitting', async () => {
+  it('comes back in front of the panels once it is no longer pinned', async () => {
+    const panel = document.createElement('div');
+    panel.setAttribute('data-window-stack', '');
+    panel.style.zIndex = '5';
+    document.body.append(panel);
+    preference.setPinned(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    preference.setPinned(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect([panel.style.zIndex, bar()!.style.zIndex]).toEqual(['1', '2']);
+    panel.remove();
+  });
+
+  it('opens the editor in front of the stack it shares with the bar, or on the shelf just above the bar pinned', async () => {
     ownedCharacter('術者');
     fixture.detectChanges();
     const open = vi.spyOn(TestBed.inject(PanelService), 'open').mockReturnValue({ setFrom: vi.fn() } as never);
 
     slots()[4].click();
     await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
-    expect((open.mock.calls[0][1] as { layer: number }).layer).toBe(Z_HOTBAR + 1);
+    expect((open.mock.calls[0][1] as { layer?: number }).layer).toBeUndefined();
 
     preference.setPinned(true);
     fixture.detectChanges();

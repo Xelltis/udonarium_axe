@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -6,6 +7,7 @@ import {
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
@@ -61,7 +63,7 @@ import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { type DockToolHead, ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { bottomMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
-import { hotbarPanelLayer, Z_CONTEXT_MENU_PINNED, Z_HOTBAR, Z_HOTBAR_MOBILE, Z_HOTBAR_PINNED } from '@axe/ui/z-layers';
+import { hotbarPanelLayer, Z_CONTEXT_MENU_PINNED, Z_HOTBAR_MOBILE, Z_HOTBAR_PINNED } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
 const FLASH_MS = 600;
@@ -120,6 +122,7 @@ export class HotbarBarComponent {
   private readonly barRef = viewChild<ElementRef<HTMLElement>>('bar');
   private readonly place = viewChild(WidgetPlaceDirective);
   private readonly toolDock = viewChild(ToolDockDirective);
+  private readonly draggable = viewChild(DraggableDirective);
   private readonly fileRef = viewChild<ElementRef<HTMLInputElement>>('file');
   private readonly failing = transientSignal<number | null>(null, FLASH_MS);
   private readonly drag = new HotbarSlotDrag();
@@ -174,12 +177,23 @@ export class HotbarBarComponent {
     });
   });
 
+  /**
+   * Whether the bar is stacked with the panels and the other tools (see `WINDOW_STACK_ATTRIBUTE`), in
+   * front of them once it is pressed or opened: on a wide screen while it is not pinned. Pinned, it
+   * stands over everything, a modal too; on a narrow screen, with the shell at the foot of it.
+   */
+  readonly stacked = computed(() => !this.preference.pinned() && !this.mobile.isActive());
+
+  /** The layer the bar stands on where it is not stacked with the panels (see `stacked`). */
   readonly zIndex = computed(() => {
     if (this.preference.pinned()) return Z_HOTBAR_PINNED;
-    return this.mobile.isActive() ? Z_HOTBAR_MOBILE : Z_HOTBAR;
+    return this.mobile.isActive() ? Z_HOTBAR_MOBILE : null;
   });
 
   constructor() {
+    afterRenderEffect(() => {
+      if (this.stacked()) untracked(() => this.draggable()?.bringForward());
+    });
     effect(() => {
       if (!this.shows() || !this.mobile.isActive()) return;
       const element = this.barRef()?.nativeElement;
@@ -370,7 +384,7 @@ export class HotbarBarComponent {
         height: EDITOR_HEIGHT,
         left: spot.left,
         top: spot.top,
-        layer: hotbarPanelLayer(this.preference.pinned()),
+        layer: this.stacked() ? undefined : hotbarPanelLayer(this.preference.pinned()),
         title: this.t('feature.hotbar.editor.title'),
         single: 'hotbar-slot-editor',
       },

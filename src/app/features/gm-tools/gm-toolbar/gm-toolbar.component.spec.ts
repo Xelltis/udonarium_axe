@@ -66,6 +66,27 @@ describe('GmToolbarComponent', () => {
     fixture.detectChanges();
   }
 
+  it('is stacked with the panels, drawn in front of one brought forward before it once it is pressed', async () => {
+    const panel = document.createElement('div');
+    panel.setAttribute('data-window-stack', '');
+    panel.style.zIndex = '5';
+    document.body.append(panel);
+    try {
+      PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const held = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.npc-bar-dropzone')!;
+
+      held.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+
+      expect(held.classList).not.toContain('z-150');
+      expect([panel.style.zIndex, held.style.zIndex]).toEqual(['1', '2']);
+    } finally {
+      panel.remove();
+    }
+  });
+
   it('writes whose turn it is in a room of one width for the whole round, wider where the round is taken side by side', async () => {
     PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
     const piece = GameCharacter.create('アルト', 1, '');

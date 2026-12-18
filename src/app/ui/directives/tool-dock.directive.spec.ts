@@ -25,6 +25,7 @@ import {
   ToolDockDirective,
 } from '@axe/ui/directives/tool-dock.directive';
 import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import { Z_DOCKED_TOOL_FORWARD } from '@axe/ui/z-layers';
 
 const SCREEN = { width: 1280, height: 800 };
 const TOOL = { width: 64, height: 44 };
@@ -42,6 +43,7 @@ const GAP = DOCK_ISLAND_GAP_PX;
         class="fixed top-0 left-0"
         style="z-index: 100"
         appDraggable
+        [attr.data-window-stack]="stacked() ? '' : null"
         [appWidgetPlace]="'probe'"
         [widgetFallback]="fallback"
         appToolDock="probe"
@@ -58,6 +60,7 @@ const GAP = DOCK_ISLAND_GAP_PX;
 })
 class HostComponent {
   readonly shown = signal(true);
+  readonly stacked = signal(false);
   readonly enabled = signal(true);
   readonly ownMenu = signal(false);
   readonly head = signal<DockToolHead | null>(null);
@@ -190,6 +193,16 @@ describe('ToolDockDirective', () => {
     expect(tool().style.width).toBe(`${TOOL.width}px`);
     expect(tool().getAttribute(DOCKED_TOOL_ATTRIBUTE)).toBe('left');
     expect(tool().style.getPropertyValue('--axe-tool-layer')).toBe('100');
+  });
+
+  it('keeps for a tool stacked with the panels the layer over every one of them to come forward at, not its number among them', async () => {
+    fixture.componentInstance.stacked.set(true);
+    TestBed.tick();
+
+    await dockedAt({ x: 4, y: 400 });
+
+    expect(tool().getAttribute(DOCKED_TOOL_ATTRIBUTE)).toBe('left');
+    expect(tool().style.getPropertyValue('--axe-tool-layer')).toBe(`${Z_DOCKED_TOOL_FORWARD}`);
   });
 
   it('moves a tool nudged where it was taken up in the mark at the middle of the top, as a toolbar at home there is, and docks one carried into it', async () => {
