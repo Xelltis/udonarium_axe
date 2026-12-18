@@ -356,6 +356,20 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     blocksSight: false,
     spin: 180,
   },
+  tortureRack: {
+    skin: { side: 'wood_plank', top: 'blood_stone' },
+    height: 0.86,
+    fill: 0.9,
+    blocksSight: false,
+    cells: { w: 1, d: 2 },
+    whole: true,
+  },
+  hangingChains: {
+    skin: { side: 'wall_metal', top: 'metal_grate' },
+    height: 2.16,
+    fill: 0.8,
+    blocksSight: false,
+  },
   shrine: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 1.9, fill: 0.8, blocksSight: false, whole: true },
   lever: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 0.84, fill: 0.7, blocksSight: false, whole: true },
   holyFountain: {

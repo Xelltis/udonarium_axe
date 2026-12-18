@@ -19,6 +19,7 @@ import {
 } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import { cellAt, clampCorridorWidth, DungeonCell, DungeonLayout } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { generateHalls, hallBoardFor } from '@axe/domain/tabletop/dungeon/halls';
+import { generateKeep, keepBoardFor } from '@axe/domain/tabletop/dungeon/keep';
 import { pourLava } from '@axe/domain/tabletop/dungeon/lava-flows';
 import { lockByLever } from '@axe/domain/tabletop/dungeon/locked-by-lever';
 import { buriedRock, MASONRY_PLANS, type MasonryPlan, type MasonryRequest } from '@axe/domain/tabletop/dungeon/masonry';
@@ -106,6 +107,7 @@ const MASONRIES: Readonly<
   halls: { dig: generateHalls, board: hallBoardFor },
   vaults: { dig: generateVaults, board: vaultBoardFor },
   caverns: { dig: generateCaverns, board: cavernBoardFor },
+  keep: { dig: generateKeep, board: keepBoardFor },
 };
 
 /** What an atmosphere digs with: the shape of its cave, the plan of its rooms, or a plan of masonry, which needs no more. */

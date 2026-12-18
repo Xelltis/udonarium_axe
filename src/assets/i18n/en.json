@@ -165,6 +165,8 @@
       "basalt_floor": "Basalt floor",
       "mine_planks": "Mine planking",
       "lava_crust": "Crusted lava",
+      "black_slabs": "Bloodstained black slabs",
+      "blood_sigils": "Sigil-carved floor",
       "wall_facade_concrete": "Concrete office facade",
       "wall_sf_glass": "Light-banded black glass",
       "wall_sf_panel": "Glowing white panels",
@@ -3793,7 +3795,8 @@
           "wizardTower": "Wizard's tower",
           "cathedral": "Cathedral",
           "ossuary": "Ossuary",
-          "lavaMine": "Lava mine"
+          "lavaMine": "Lava mine",
+          "abyssKeep": "Abyssal keep"
         },
         "role": {
           "entrance": "Entrance hall",
@@ -3890,6 +3893,21 @@
             "store": "Supply store",
             "shrine": "Miners' shrine",
             "remains": "Cave-in"
+          },
+          "abyssKeep": {
+            "entrance": "Hall of the great stair",
+            "hall": "Hall of sigils",
+            "treasure": "Hoard of spoils",
+            "boss": "Throne of the abyss",
+            "deadEnd": "Back cell",
+            "chamber": "Keep chamber",
+            "torture": "Torture chamber",
+            "cauldron": "Cauldron room",
+            "armory": "Armoury",
+            "altar": "Black altar",
+            "store": "Storeroom",
+            "cells": "Cells",
+            "remains": "Charnel pit"
           }
         },
         "piece": {
@@ -4031,7 +4049,9 @@
           "coffin": "Wooden coffin",
           "stalagmites": "Stalagmites",
           "mineCart": "Ore cart",
-          "oreVein": "Ore vein"
+          "oreVein": "Ore vein",
+          "tortureRack": "Torture rack",
+          "hangingChains": "Hanging chains"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -6472,6 +6492,8 @@
         "model_prop_stalagmites": "Stalagmites",
         "model_prop_mineCart": "Ore cart",
         "model_prop_oreVein": "Ore vein",
+        "model_prop_tortureRack": "Torture rack",
+        "model_prop_hangingChains": "Hanging chains",
         "model_prop_ladder": "Iron ladder",
         "model_log_wall": "Log wall",
         "model_plank_wall": "Plank wall",
@@ -9238,7 +9260,8 @@
       "zone": {
         "cathedral": "The Cathedral",
         "catacombs": "The Catacombs",
-        "caverns": "The Lava Caves"
+        "caverns": "The Lava Caves",
+        "keep": "The Abyssal Keep"
       },
       "side": {
         "heroes": "Adventurers",

@@ -87,6 +87,8 @@ export const FURNISHING_MODEL_IDS = [
   'prop_stalagmites',
   'prop_mineCart',
   'prop_oreVein',
+  'prop_tortureRack',
+  'prop_hangingChains',
   'door_wood',
   'door_steel',
   'door_iron_grate',

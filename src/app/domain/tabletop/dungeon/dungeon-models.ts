@@ -1,7 +1,7 @@
 import type { FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 
 /** The bundled 3D models the walls, the arches and the doors of a place are drawn out of. */
-export const DUNGEON_KIT_IDS = ['wall_cathedral', 'wall_ossuary', 'wall_lavaMine'] as const;
+export const DUNGEON_KIT_IDS = ['wall_cathedral', 'wall_ossuary', 'wall_lavaMine', 'wall_abyssKeep'] as const;
 
 export type DungeonKitId = (typeof DUNGEON_KIT_IDS)[number];
 
@@ -13,6 +13,7 @@ export const AGED_FURNISHINGS = [
   'bookPile',
   'bookshelf',
   'candelabra',
+  'cauldron',
   'crate',
   'forge',
   'gargoyle',

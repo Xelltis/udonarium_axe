@@ -26,6 +26,7 @@ export const DUNGEON_ATMOSPHERE_IDS = [
   'cathedral',
   'ossuary',
   'lavaMine',
+  'abyssKeep',
 ] as const;
 
 export type DungeonAtmosphereId = (typeof DUNGEON_ATMOSPHERE_IDS)[number];
@@ -104,6 +105,7 @@ export const DUNGEON_ROLE_NAMINGS = [
   'cathedral',
   'ossuary',
   'lavaMine',
+  'abyssKeep',
 ] as const;
 
 export type DungeonRoleNaming = (typeof DUNGEON_ROLE_NAMINGS)[number];
@@ -956,6 +958,100 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       },
       { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 40 },
       { piece: 'powderKeg', arrangement: 'corners', roles: ['chamber'], every: 26, set: 'store' },
+    ],
+  },
+  /**
+   * A keep at the bottom of the world, raised of black stone and bone by those who rule there.
+   *
+   * It is laid out the same on either side of its middle and to the north as to the south of it: a hall held
+   * up by piers at its heart, rooms on the two lines through it, and others in fours about them, the largest
+   * with their corners cut off. They open straight into one another under arches and by doors of iron. It is
+   * paved in black slabs stained with blood, and the halls and the throne room with circles written in it.
+   * The small rooms are kept in turn for torture, for a cauldron over a fire, for weapons, for an altar and
+   * for stores, chains hang from frames along the walls, and the dead ends are cells.
+   */
+  abyssKeep: {
+    id: 'abyssKeep',
+    algorithm: 'keep',
+    defaultWall: 'wall_obsidian',
+    defaultFloor: 'black_slabs',
+    wallHeight: 3,
+    darkness: 0.8,
+    ambientColor: '#16050a',
+    weatherKind: '',
+    weatherDensity: 0,
+    gridShow: false,
+    torches: 20,
+    entrance: 'stair',
+    doorStyle: 'swing',
+    door: 'door_steel',
+    wallKit: 'wall_abyssKeep',
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    aged: true,
+    skyKind: 'dark',
+    roleFloors: { hall: 'blood_sigils', boss: 'blood_sigils' },
+    lighting: { wall: ['sconce'], open: ['brazier'] },
+    roleNames: 'abyssKeep',
+    roomSets: {
+      chamber: ['torture', 'cauldron', 'armory', 'altar', 'torture', 'store'],
+      deadEnd: ['cells', 'store', 'cells', 'remains'],
+    },
+    furnishings: [
+      { piece: 'magicCircle', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'cauldron', arrangement: 'centre', roles: ['chamber'], every: 0, set: 'cauldron' },
+      {
+        piece: 'tortureRack',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 24,
+        most: 1,
+        set: 'torture',
+      },
+      {
+        piece: 'hangingChains',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber', 'deadEnd'],
+        every: 14,
+        most: 2,
+        set: ['torture', 'cells'],
+      },
+      { piece: 'hangingChains', arrangement: 'wall', farFirst: true, roles: ['hall', 'boss'], every: 36, most: 2 },
+      {
+        piece: 'weaponRack',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 10,
+        most: 3,
+        set: 'armory',
+      },
+      { piece: 'altar', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 30, most: 1, set: 'altar' },
+      { piece: 'candelabra', arrangement: 'corners', roles: ['chamber'], every: 10, set: 'altar' },
+      { piece: 'candelabra', arrangement: 'corners', roles: ['boss', 'entrance'], every: 16 },
+      { piece: 'gargoyle', arrangement: 'corners', roles: ['entrance', 'hall', 'boss'], every: 30 },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 12 },
+      {
+        piece: 'crate',
+        arrangement: 'corners',
+        roles: ['chamber', 'deadEnd'],
+        every: 6,
+        pieces: ['crate', 'barrel', 'storageJars', 'barrel'],
+        set: 'store',
+      },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd'], every: 10, set: ['cells', 'remains'] },
+      { piece: 'boneHeap', arrangement: 'corners', roles: ['deadEnd'], every: 8, set: ['cells', 'remains'] },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['chamber'], every: 18, set: 'torture' },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['hall', 'boss'], every: 40 },
+      {
+        piece: 'stoneHeap',
+        arrangement: 'corners',
+        roles: ['hall', 'entrance', 'boss'],
+        every: 30,
+        pieces: ['stoneHeap', 'boneHeap'],
+      },
+      { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 110 },
     ],
   },
 };

@@ -2,7 +2,7 @@ import type { CreatureType } from '@axe/domain/rules5e/rules-data';
 import type { DungeonAtmosphereId } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 
 /** The places an adventure goes down through, the shallowest first. */
-export const ADVENTURE_ZONE_IDS = ['cathedral', 'catacombs', 'caverns'] as const;
+export const ADVENTURE_ZONE_IDS = ['cathedral', 'catacombs', 'caverns', 'keep'] as const;
 export type AdventureZoneId = (typeof ADVENTURE_ZONE_IDS)[number];
 
 /** One of the places an adventure goes down through: how deep it lies, how it is built, and who haunts it. */
@@ -114,6 +114,33 @@ const ZONES: readonly AdventureZone[] = [
       'bat',
       'bats',
       'spider',
+    ],
+  },
+  {
+    id: 'keep',
+    floors: [13, 16],
+    atmosphere: 'abyssKeep',
+    fog: '#0c0406',
+    types: ['fiend'],
+    also: [
+      'chromatic',
+      'red',
+      'blue',
+      'white',
+      'green-dragon-wyrmling',
+      'black-dragon-wyrmling',
+      'young-black-dragon',
+      'half-dragon',
+      'wyvern',
+      'kobold',
+      'cultist',
+      'cult',
+      'gargoyle',
+      'shadow',
+      'ogre',
+      'oni',
+      'death-dog',
+      'mage',
     ],
   },
 ];

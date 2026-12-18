@@ -192,6 +192,8 @@ export const FURNISHING_IDS = [
   'stalagmites',
   'mineCart',
   'oreVein',
+  'tortureRack',
+  'hangingChains',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

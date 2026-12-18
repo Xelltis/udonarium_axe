@@ -12,10 +12,11 @@ import {
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 
 /**
- * The ways the rooms of a floor of masonry are laid: halls opening straight into one another, or vaults with
- * passages between them.
+ * The ways the rooms of a floor of masonry are laid: halls opening straight into one another, vaults with
+ * passages between them, chambers dug out of the rock with tunnels between them, or a keep laid out the same
+ * on both sides of its middle.
  */
-export const MASONRY_PLANS = ['halls', 'vaults', 'caverns'] as const;
+export const MASONRY_PLANS = ['halls', 'vaults', 'caverns', 'keep'] as const;
 export type MasonryPlan = (typeof MASONRY_PLANS)[number];
 
 /** What a floor of masonry is asked for: the board, how many rooms, and the seed it is to be written down with. */

@@ -183,6 +183,8 @@ const FURNISHING: readonly Row[] = [
   ['prop_stalagmites', 0.889, 0.843, 1.441, 0.89, true, false],
   ['prop_mineCart', 0.696, 0.852, 0.82, 0.85, true, false],
   ['prop_oreVein', 0.894, 0.922, 0.949, 0.92, true, false],
+  ['prop_tortureRack', 1.0, 2.0, 0.86, 2.0, true, false],
+  ['prop_hangingChains', 0.958, 0.431, 2.16, 0.96, true, false],
 ];
 
 /**

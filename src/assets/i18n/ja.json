@@ -165,6 +165,8 @@
       "basalt_floor": "玄武岩の床",
       "mine_planks": "坑道の板敷き",
       "lava_crust": "固まりかけた溶岩",
+      "black_slabs": "血に染みた黒い石の床",
+      "blood_sigils": "魔法陣を刻んだ床",
       "wall_facade_concrete": "コンクリートのビル外壁",
       "wall_sf_glass": "光の帯が走る黒ガラス",
       "wall_sf_panel": "光る継ぎ目の白パネル",
@@ -3793,7 +3795,8 @@
           "wizardTower": "魔術師の塔",
           "cathedral": "大聖堂",
           "ossuary": "納骨堂",
-          "lavaMine": "溶岩の坑道"
+          "lavaMine": "溶岩の坑道",
+          "abyssKeep": "奈落の城"
         },
         "role": {
           "entrance": "入口の間",
@@ -3890,6 +3893,21 @@
             "store": "資材置き場",
             "shrine": "坑夫の祠",
             "remains": "落盤の跡"
+          },
+          "abyssKeep": {
+            "entrance": "大階段の間",
+            "hall": "魔法陣の大広間",
+            "treasure": "略奪品の宝物庫",
+            "boss": "奈落の玉座",
+            "deadEnd": "奥の牢",
+            "chamber": "城の間",
+            "torture": "拷問部屋",
+            "cauldron": "大釜の間",
+            "armory": "武器庫",
+            "altar": "黒い祭壇の間",
+            "store": "貯蔵庫",
+            "cells": "牢",
+            "remains": "骸の捨て場"
           }
         },
         "piece": {
@@ -4031,7 +4049,9 @@
           "coffin": "木の棺",
           "stalagmites": "石筍",
           "mineCart": "鉱石の荷車",
-          "oreVein": "鉱脈"
+          "oreVein": "鉱脈",
+          "tortureRack": "拷問台",
+          "hangingChains": "吊り鎖"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -6472,6 +6492,8 @@
         "model_prop_stalagmites": "石筍",
         "model_prop_mineCart": "鉱石の荷車",
         "model_prop_oreVein": "鉱脈",
+        "model_prop_tortureRack": "拷問台",
+        "model_prop_hangingChains": "吊り鎖",
         "model_prop_ladder": "鉄のはしご",
         "model_log_wall": "丸太の壁",
         "model_plank_wall": "板の壁",
@@ -9238,7 +9260,8 @@
       "zone": {
         "cathedral": "大聖堂",
         "catacombs": "地下墓地",
-        "caverns": "溶岩の洞窟"
+        "caverns": "溶岩の洞窟",
+        "keep": "奈落の城"
       },
       "side": {
         "heroes": "冒険者",

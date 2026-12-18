@@ -165,6 +165,8 @@
       "basalt_floor": "현무암 바닥",
       "mine_planks": "갱도의 널빤지",
       "lava_crust": "굳어 가는 용암",
+      "black_slabs": "피에 젖은 검은 돌바닥",
+      "blood_sigils": "마법진을 새긴 바닥",
       "wall_facade_concrete": "콘크리트 빌딩 외벽",
       "wall_sf_glass": "빛줄기 흑유리",
       "wall_sf_panel": "빛나는 이음새 흰 패널",
@@ -3793,7 +3795,8 @@
           "wizardTower": "마법사의 탑",
           "cathedral": "대성당",
           "ossuary": "납골당",
-          "lavaMine": "용암 갱도"
+          "lavaMine": "용암 갱도",
+          "abyssKeep": "나락의 성"
         },
         "role": {
           "entrance": "입구의 방",
@@ -3890,6 +3893,21 @@
             "store": "자재 창고",
             "shrine": "광부의 사당",
             "remains": "낙반 흔적"
+          },
+          "abyssKeep": {
+            "entrance": "대계단의 방",
+            "hall": "마법진의 대전",
+            "treasure": "약탈품 보물고",
+            "boss": "나락의 옥좌",
+            "deadEnd": "안쪽 감방",
+            "chamber": "성의 방",
+            "torture": "고문실",
+            "cauldron": "큰 솥의 방",
+            "armory": "무기고",
+            "altar": "검은 제단의 방",
+            "store": "저장고",
+            "cells": "감옥",
+            "remains": "시체 버리는 곳"
           }
         },
         "piece": {
@@ -4031,7 +4049,9 @@
           "coffin": "나무 관",
           "stalagmites": "석순",
           "mineCart": "광석 수레",
-          "oreVein": "광맥"
+          "oreVein": "광맥",
+          "tortureRack": "고문대",
+          "hangingChains": "매달린 사슬"
         },
         "summary": {
           "title": "던전 개요",
@@ -6472,6 +6492,8 @@
         "model_prop_stalagmites": "석순",
         "model_prop_mineCart": "광석 수레",
         "model_prop_oreVein": "광맥",
+        "model_prop_tortureRack": "고문대",
+        "model_prop_hangingChains": "매달린 사슬",
         "model_prop_ladder": "철 사다리",
         "model_log_wall": "통나무 벽",
         "model_plank_wall": "판자 벽",
@@ -9663,7 +9685,8 @@
       "zone": {
         "cathedral": "대성당",
         "catacombs": "지하 묘지",
-        "caverns": "용암 동굴"
+        "caverns": "용암 동굴",
+        "keep": "나락의 성"
       },
       "side": {
         "heroes": "모험가",
