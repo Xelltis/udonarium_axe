@@ -363,6 +363,7 @@
         "play_cut_in": "Show a cut-in",
         "stop_cut_in": "Stop a cut-in",
         "switch_table": "Switch the table",
+        "begin_dungeon": "Go down a dungeon",
         "apply_scene": "Set a scene",
         "send_scenario_text": "Send a scenario text",
         "place_range": "Place a range",

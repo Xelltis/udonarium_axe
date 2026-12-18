@@ -832,6 +832,71 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     input: input({ table: { type: 'string', description: 'The table, by name or id.', minLength: 1 } }, ['table']),
   },
   {
+    name: 'begin_dungeon',
+    title: 'Go down a dungeon',
+    access: 'write',
+    timeoutMs: 180_000,
+    description:
+      "Begin an adventure down a dungeon, as the dungeon panel does: a floor is built as a table of its own, with its walls, lights, foes, treasure and traps, the party stands at the way in, and everyone is switched to it. From then on the foes notice the party, fight and take their turns by the rules of the SRD by themselves, and the party's turns are played by whoever plays each of them. Only a seat that may lead an adventure begins one: the game master's, or, with no game master in the room, any that may change the board. Refused while the room is on an adventure already; whoever leads it ends it from the dungeon panel. One is begun at a time. Answers the table, where it goes down, the seed and who goes.",
+    input: input({
+      zone: {
+        type: 'string',
+        enum: ['cathedral', 'catacombs', 'caverns', 'keep'],
+        description:
+          'Where it goes down: cathedral (floors 1 to 4), catacombs (5 to 8), caverns (9 to 12) or keep (13 to 16). Leave out for the one the floor lies in, or the cathedral.',
+      },
+      floor: {
+        type: 'integer',
+        description: 'The floor to begin on, the first being 1. Leave out for the first of the zone.',
+        minimum: 1,
+        maximum: 16,
+      },
+      grade: {
+        type: 'string',
+        enum: ['low', 'moderate', 'high'],
+        description: 'How hard its fights are. Leave out for moderate.',
+      },
+      edition: { type: 'string', enum: ['5.2.1', '5.1'], description: 'The SRD it is played by. Leave out for 5.2.1.' },
+      level: {
+        type: 'integer',
+        description: 'The level the ready adventurers begin at. Leave out for 1.',
+        minimum: 1,
+        maximum: 5,
+      },
+      fighters: { type: 'integer', minimum: 0, maximum: 6 },
+      clerics: { type: 'integer', minimum: 0, maximum: 6 },
+      rogues: { type: 'integer', minimum: 0, maximum: 6 },
+      wizards: {
+        type: 'integer',
+        description:
+          'How many ready adventurers of each kind go down, six in all at the most with the characters brought. Leave all four out for one of each, or for none where characters are brought.',
+        minimum: 0,
+        maximum: 6,
+      },
+      characters: {
+        type: 'array',
+        items: { type: 'string', minLength: 1 },
+        maxItems: 6,
+        description:
+          'Characters of the room to take down as well, by name or id: those this seat may handle, read off their sheets as the dungeon panel reads them. Each goes back where it stood, with the hit points it came out with, once the adventure is over.',
+      },
+      seed: { type: 'integer', minimum: 0, description: 'The same seed and choices make the same floors.' },
+      rooms: { type: 'integer', minimum: 5, maximum: 20, description: 'How many rooms a floor has. Leave out for 16.' },
+      traps: { type: 'integer', minimum: 0, maximum: 8, description: 'How many traps a floor has. Leave out for 4.' },
+      treasure: { type: 'string', enum: ['little', 'plain', 'much'] },
+      pace: {
+        type: 'string',
+        enum: ['plain', 'quick', 'instant'],
+        description: 'How quickly what moves by itself is shown. Leave out for plain.',
+      },
+      master_explores: {
+        type: 'boolean',
+        description:
+          'Whether the game master sees no more of the floors than the party does, as one of them. Leave out for yes.',
+      },
+    }),
+  },
+  {
     name: 'generate_map',
     title: 'Make a map',
     access: 'gm',

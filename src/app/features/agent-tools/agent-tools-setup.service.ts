@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { AgentEventLog } from '@axe/application/agent/agent-event-log.service';
 import { AgentToolRunner } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentChatTools } from '@axe/features/agent-tools/agent-chat-tools.service';
+import { AgentDungeonTools } from '@axe/features/agent-tools/agent-dungeon-tools.service';
 import { AgentFileTools } from '@axe/features/agent-tools/agent-file-tools.service';
 import { AgentGmTools } from '@axe/features/agent-tools/agent-gm-tools.service';
 import { AgentKindTools } from '@axe/features/agent-tools/agent-kind-tools.service';
@@ -27,6 +28,7 @@ export class AgentToolsSetup {
   private readonly music = inject(AgentMusicTools);
   private readonly files = inject(AgentFileTools);
   private readonly maps = inject(AgentMapTools);
+  private readonly dungeons = inject(AgentDungeonTools);
   private done = false;
 
   /** Makes every tool runnable, once, and keeps what happens from now. */
@@ -42,6 +44,7 @@ export class AgentToolsSetup {
     this.runner.provide(this.music.handlers);
     this.runner.provide(this.files.handlers);
     this.runner.provide(this.maps.handlers);
+    this.runner.provide(this.dungeons.handlers);
   }
 
   /** Stops keeping what happens. */

@@ -363,6 +363,7 @@
         "play_cut_in": "カットインを出す",
         "stop_cut_in": "カットインを止める",
         "switch_table": "テーブルを切り替える",
+        "begin_dungeon": "ダンジョン探索を始める",
         "apply_scene": "シーンを適用する",
         "send_scenario_text": "シナリオテキストを送る",
         "place_range": "射程を置く",

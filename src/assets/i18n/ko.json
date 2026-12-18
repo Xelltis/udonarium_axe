@@ -363,6 +363,7 @@
         "play_cut_in": "컷인 표시",
         "stop_cut_in": "컷인 정지",
         "switch_table": "테이블 전환",
+        "begin_dungeon": "던전 탐색 시작",
         "apply_scene": "장면 적용",
         "send_scenario_text": "시나리오 텍스트 보내기",
         "place_range": "사거리 놓기",
