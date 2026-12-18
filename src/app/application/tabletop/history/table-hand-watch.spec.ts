@@ -47,6 +47,19 @@ describe('TableHandWatch', () => {
     expect(told).toEqual(['press', 'let go', 'touch']);
   });
 
+  it('hears a press and its release ahead of a tool that keeps them from the rest of the page', () => {
+    const takeForItsOwn = (event: Event) => event.stopImmediatePropagation();
+    const kinds = ['pointerdown', 'pointerup'];
+    for (const kind of kinds) window.addEventListener(kind, takeForItsOwn, true);
+    try {
+      point('pointerdown');
+      point('pointerup');
+    } finally {
+      for (const kind of kinds) window.removeEventListener(kind, takeForItsOwn, true);
+    }
+    expect(told).toEqual(['press', 'let go']);
+  });
+
   it('takes further fingers for part of the first one, which alone lets go', () => {
     point('pointerdown');
     point('pointerdown', 2, false);
@@ -173,10 +186,13 @@ describe('TableHandWatch', () => {
 
   it('follows the windows panels are drawn in until they close', () => {
     const other = document.implementation.createHTMLDocument();
+    const view = new EventTarget();
+    vi.spyOn(other, 'defaultView', 'get').mockReturnValue(view as unknown as Window & typeof globalThis);
+    const point = (type: string) => view.dispatchEvent(new PointerEvent(type, { pointerId: 3, isPrimary: true }));
     AttachedDocuments.attach(other);
-    other.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, isPrimary: true }));
+    point('pointerdown');
     AttachedDocuments.detach(other);
-    other.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3, isPrimary: true }));
+    point('pointerup');
     expect(told).toEqual(['press']);
   });
 });

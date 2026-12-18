@@ -26,12 +26,17 @@ const MOMENTS = ['click', 'dblclick', 'contextmenu', 'wheel', 'drop', 'paste'] a
  * Follows what the hand does on the page and in the windows panels are drawn in, so that everything it
  * changes can be taken back: a press until it is let go of, a key, and an edit of a field.
  *
- * It listens ahead of everything else on the page, for what is being done to be kept from the start.
- * The keys that take it back, Ctrl+Z and Ctrl+Shift+Z or Ctrl+Y, with Command on a Mac, it reads last:
- * after an editor with an undo of its own, and never from a field with text of its own to undo.
+ * It listens ahead of everything else on the page, on the window the page is drawn in as things are
+ * caught on their way down, for what is being done to be kept from the start: a tool that takes a press
+ * for its own there, as the ground brush does, still has it kept. The keys that take it back, Ctrl+Z
+ * and Ctrl+Shift+Z or Ctrl+Y, with Command on a Mac, it reads last: after an editor with an undo of its
+ * own, and never from a field with text of its own to undo.
  */
 export class TableHandWatch {
+  /** The pages followed, each listened on for the keys that take back. */
   private readonly followed = new Map<Document, () => void>();
+  /** The windows those pages are drawn in, each listened on once, ahead of the pages in it. */
+  private readonly windows = new Map<EventTarget, () => void>();
   private readonly stopFollowing: () => void;
   /** The pointer held down, by its id; null for none. Further fingers belong to the press of the first. */
   private held: number | null = null;
@@ -50,32 +55,24 @@ export class TableHandWatch {
   }
 
   private follow(documents: readonly Document[]): void {
-    for (const [document, stop] of this.followed) {
-      if (documents.includes(document)) continue;
-      stop();
-      this.followed.delete(document);
-    }
-    for (const document of documents) {
-      if (!this.followed.has(document)) this.followed.set(document, this.listen(document));
-    }
+    keepListening(this.followed, documents, (document) => this.listenForKeys(document));
+    const windows = [...new Set(documents.map((document) => document.defaultView ?? document))];
+    keepListening(this.windows, windows, (view) => this.listen(view));
   }
 
-  private listen(document: Document): () => void {
+  private listen(view: EventTarget): () => void {
     const stops: (() => void)[] = [];
-    const on = <K extends keyof DocumentEventMap>(
-      type: K,
-      listener: (event: DocumentEventMap[K]) => void,
-      options: AddEventListenerOptions = { capture: true, passive: true }
-    ) => {
-      document.addEventListener(type, listener, options);
-      stops.push(() => document.removeEventListener(type, listener, options));
+    const on = <K extends keyof DocumentEventMap>(type: K, listener: (event: DocumentEventMap[K]) => void) => {
+      const heard = listener as EventListener;
+      const options: AddEventListenerOptions = { capture: true, passive: true };
+      view.addEventListener(type, heard, options);
+      stops.push(() => view.removeEventListener(type, heard, options));
     };
     on('pointerdown', (event) => this.onPress(event));
     on('pointerup', (event) => this.onRelease(event));
     on('pointercancel', (event) => this.onRelease(event));
     for (const type of MOMENTS) on(type, () => this.keeper.touch());
     on('keydown', (event) => this.onKey(event));
-    on('keydown', (event) => this.onHistoryKey(event), {});
     on('input', (event) => this.onInput(event.target));
     on('change', (event) => this.keeper.touch(fieldOf(event.target)));
     on('blur', (event) => this.onLeaving(event.target));
@@ -83,6 +80,12 @@ export class TableHandWatch {
     return () => {
       for (const stop of stops) stop();
     };
+  }
+
+  private listenForKeys(document: Document): () => void {
+    const heard = (event: KeyboardEvent) => this.onHistoryKey(event);
+    document.addEventListener('keydown', heard);
+    return () => document.removeEventListener('keydown', heard);
   }
 
   private onPress(event: PointerEvent): void {
@@ -166,6 +169,18 @@ export class TableHandWatch {
 }
 
 const MODIFIERS: ReadonlySet<string> = new Set(['Alt', 'Control', 'Meta', 'Shift']);
+
+/** Stops listening on what is no longer wanted, and starts on what is newly, keeping on with the rest. */
+function keepListening<T>(listened: Map<T, () => void>, wanted: readonly T[], listen: (one: T) => () => void): void {
+  for (const [one, stop] of listened) {
+    if (wanted.includes(one)) continue;
+    stop();
+    listened.delete(one);
+  }
+  for (const one of wanted) {
+    if (!listened.has(one)) listened.set(one, listen(one));
+  }
+}
 
 /** What a key asks of what was done, or null for any other key. */
 function historyCommandOf(event: KeyboardEvent): HistoryCommand | null {
