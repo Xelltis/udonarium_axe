@@ -97,6 +97,23 @@
   }
 }
 
+/* The start a portrait gives at the sudden ！？ of a line with no motion asked: once, a jerk up and a shudder back down. */
+@keyframes vnJolt {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  22% {
+    transform: translateY(min(-10px, -8%)) scale(1.02, 1.05);
+  }
+  48% {
+    transform: translateY(min(2px, 1.5%)) scale(1.02, 0.97);
+  }
+  70% {
+    transform: translateY(min(-3px, -2.5%)) scale(1);
+  }
+}
+
 @keyframes vnJump {
   0%,
   100% {
@@ -218,6 +235,82 @@
   }
   50% {
     transform: translateY(18px) rotate(-2.5deg);
+  }
+}
+
+/* The sudden ！？ slams in from large and turned, overshoots, and settles; then shudders twice. */
+@keyframes vnShockIn {
+  0% {
+    opacity: 0;
+    transform: scale(2.8) rotate(-18deg);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(0.84) rotate(10deg);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.12) rotate(4deg);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(0.97) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes vnShockQuake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-3px, 1px);
+  }
+  50% {
+    transform: translate(3px, -1px);
+  }
+  75% {
+    transform: translate(-2px, 0);
+  }
+}
+
+/*
+ * The lines that burst out from behind a speaker at the sudden ！？, for a moment. Where they come from is
+ * set on the element (`--vn-focus-x`, `--vn-focus-y`); they end gone, so with motion stopped they are
+ * never seen.
+ */
+.vn-focus-lines {
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-conic-gradient(
+    from 2deg at var(--vn-focus-x, 50%) var(--vn-focus-y, 40%),
+    rgb(255 255 255 / 0.92) 0deg 0.8deg,
+    transparent 0.8deg 5.5deg
+  );
+  -webkit-mask: radial-gradient(circle at var(--vn-focus-x, 50%) var(--vn-focus-y, 40%), transparent 0 20%, #000 46%);
+  mask: radial-gradient(circle at var(--vn-focus-x, 50%) var(--vn-focus-y, 40%), transparent 0 20%, #000 46%);
+  animation: vnFocusLines 600ms ease-out forwards;
+}
+
+@keyframes vnFocusLines {
+  0% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
   }
 }
 

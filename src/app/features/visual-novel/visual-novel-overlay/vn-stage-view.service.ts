@@ -108,13 +108,26 @@ export class VnStageViewService {
    */
   readonly portraitEmoteClass = computed(() => {
     if (this.settings.reduceMotion()) return '';
-    return vnPortraitMotionClass(portraitMotionOf(this.currentEmote().portraitEmote, this.chatPrefs.portraitHop()));
+    const { portraitEmote, emotionMark } = this.currentEmote();
+    return vnPortraitMotionClass(portraitMotionOf(portraitEmote, this.chatPrefs.portraitHop(), emotionMark));
   });
 
   /** The line the speaker's portrait moves for, so the same motion for the next line starts again. */
   readonly portraitMotionCue = computed(() => this.currentMessage()?.identifier ?? null);
 
   readonly emotionMark = computed(() => vnEmotionMarkLook(this.currentEmote().emotionMark));
+
+  /**
+   * The lines that burst out from behind the speaker at the sudden ！？ of the line being read, where the
+   * speaker stands across the stage (% of its width): one for the line, made anew for the next so that
+   * they burst again; none while motion is held still.
+   */
+  readonly focusBurst = computed<readonly { readonly key: string; readonly left: number }[]>(() => {
+    const key = this.currentMessage()?.identifier;
+    if (!key || this.settings.reduceMotion() || this.currentEmote().emotionMark !== 'shock') return [];
+    const speaker = this.stageCharacters().find((chara) => chara.isActive);
+    return [{ key, left: speaker?.left ?? 50 }];
+  });
 
   readonly stageCharacters = computed<VnStageCharacter[]>(() => {
     this.objectChange.fileVersion();

@@ -127,6 +127,7 @@
   --animate-vn-pulse: vnPulse 900ms ease-in-out infinite;
   --animate-vn-float: vnFloat 2200ms ease-in-out infinite;
   --animate-vn-hop: vnHop 450ms ease-out;
+  --animate-vn-jolt: vnJolt 300ms ease-out;
   --animate-vn-jump: vnJump 1100ms ease-in-out infinite;
   --animate-vn-tremble: vnTremble 420ms linear infinite;
   --animate-vn-zoom: vnZoom 1400ms ease-in-out infinite;
@@ -134,6 +135,7 @@
   --animate-vn-sway: vnSway 2400ms ease-in-out infinite;
   --animate-vn-droop: vnDroop 2600ms ease-in-out infinite;
   --animate-vn-mark-in: vnMarkIn 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-vn-shock-in: vnShockIn 340ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both, vnShockQuake 220ms 340ms 2;
   --animate-vn-speak-a: vnSpeak 420ms ease-out;
   --animate-vn-speak-b: vnSpeakB 420ms ease-out;
   --animate-vibration: vibration 0.2s infinite;

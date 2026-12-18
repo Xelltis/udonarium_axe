@@ -76,7 +76,23 @@ describe('StagingChoicesComponent', () => {
   it('draws a mark as its glyph', () => {
     const root: HTMLElement = make().nativeElement;
     const marks = [...root.querySelectorAll('[data-testid="staging-emotion-marks"] button')];
-    expect(marks.map((button) => button.textContent?.trim()).slice(1)).toEqual(['！', '？', '💢', '💧', '♥', '♪', '…']);
+    expect(marks.map((button) => button.textContent?.trim()).slice(1)).toEqual([
+      '！',
+      '？',
+      '💢',
+      '💧',
+      '♥',
+      '♪',
+      '…',
+      '！？',
+    ]);
+  });
+
+  it('lays the marks out five to a row, so the nine choices take two rows', () => {
+    const root: HTMLElement = make().nativeElement;
+    const grid = root.querySelector('[data-testid="staging-emotion-marks"]')!;
+    expect(grid.classList).toContain('grid-cols-5');
+    expect(grid.querySelectorAll('button')).toHaveLength(9);
   });
 
   it('puts the balloon’s rows first, or the speaker’s where asked', () => {

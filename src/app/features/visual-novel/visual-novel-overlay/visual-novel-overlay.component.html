@@ -191,6 +191,9 @@
 }
 
 <div class="pointer-events-none absolute inset-x-0 top-[10dvh] bottom-0 overflow-hidden">
+  @for (burst of focusBurst(); track burst.key) {
+    <div class="vn-focus-lines absolute inset-0" data-testid="vn-focus-lines" [style.--vn-focus-x.%]="burst.left"></div>
+  }
   @for (chara of stageCharacters(); track chara.id) {
     <div
       class="absolute bottom-0 -translate-x-1/2 transition-[left,scale,filter] duration-300"
@@ -299,11 +302,7 @@
       >
         <ui-balloon-outline [shape]="balloonShape()" [of]="message.identifier" />
         @if (emotionMark(); as mark) {
-          <span
-            class="animate-vn-mark-in absolute -top-7 -right-6 z-20 rotate-12 text-5xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)]"
-            [class]="mark.colorClass"
-            >{{ mark.char }}</span
-          >
+          <ui-emotion-mark class="absolute -top-7 -right-6 z-20" [look]="mark" />
         }
         <span class="relative z-10 flex min-h-0 flex-col">
           @if (speakerName().length > 0) {
@@ -358,11 +357,7 @@
           >
         }
         @if (emotionMark(); as mark) {
-          <span
-            class="animate-vn-mark-in absolute -top-6 right-4 z-20 rotate-12 text-4xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)]"
-            [class]="mark.colorClass"
-            >{{ mark.char }}</span
-          >
+          <ui-emotion-mark class="absolute -top-6 right-4 z-20" size="md" [look]="mark" />
         }
         <span class="max-h-[40dvh]" [appVnMessageText]="isTyping()">
           <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>

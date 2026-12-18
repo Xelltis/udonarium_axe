@@ -1550,6 +1550,32 @@ describe('VisualNovelOverlayComponent', () => {
     expect(component.displayedText().length).toBeLessThanOrEqual('なっ…！'.length);
   });
 
+  it('starts the speaker and bursts lines from behind it at the sudden ！？', () => {
+    addMessage('なんだって 〔！？〕', 'アリス', addImage());
+    createComponent();
+    expect(component.emotionMark()?.shock).toBe(true);
+    expect(component.portraitEmoteClass()).toBe('animate-vn-jolt');
+    const [burst] = component.focusBurst();
+    expect(burst.left).toBeCloseTo(component.stageCharacters().find((chara) => chara.isActive)!.left, 5);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="vn-focus-lines"]')).not.toBeNull();
+  });
+
+  it('bursts no lines for a plain surprise', () => {
+    addMessage('なっ…！ 〔！〕', 'アリス', addImage());
+    createComponent();
+    expect(component.emotionMark()?.shock).toBe(false);
+    expect(component.focusBurst()).toEqual([]);
+    expect(component.portraitEmoteClass()).not.toBe('animate-vn-jolt');
+  });
+
+  it('bursts no lines at the ！？ while motion is held still', () => {
+    TestBed.inject(VisualNovelSettingsService).setReduceMotion(true);
+    addMessage('なんだって 〔！？〕', 'アリス', addImage());
+    createComponent();
+    expect(component.focusBurst()).toEqual([]);
+  });
+
   it('empties the stage while a location is shown', () => {
     addMessage('こんにちは', 'アリス', addImage());
     addMessage('忘れられた森 〔ロケーション〕');

@@ -41,6 +41,7 @@ import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
+import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
 import { vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
 import { type EmotionMarkLook, vnEmotionMarkLook, vnPortraitMotionClass } from '@axe/ui/visual-novel/vn-emote-look';
 
@@ -69,6 +70,8 @@ export interface SlotCue {
   readonly runMs: number;
   /** The mark drawn over the portrait's head, or null; on the stage it goes on the balloon instead. */
   readonly mark: EmotionMarkLook | null;
+  /** Whether lines burst out from behind the portrait for a moment, as they do at the sudden ！？. */
+  readonly burst: boolean;
 }
 
 @Component({
@@ -81,6 +84,7 @@ export interface SlotCue {
     NgTemplateOutlet,
     SafePipe,
     BalloonOutlineComponent,
+    EmotionMarkComponent,
     EffectPictureComponent,
     StageBalloonDirective,
     StampComponent,
@@ -289,17 +293,24 @@ export class ChatPortraitImageComponent {
         .filter((each) => each.pos === front.pos)
         .at(-1);
       if (!balloon) return cues;
-      const motion = vnPortraitMotionClass(portraitMotionOf(balloon.portraitEmote, hops));
-      return cues.set(front.pos, { motion, key: balloon.key, runMs: STAGED_LINE_MS, mark: null });
+      const motion = vnPortraitMotionClass(portraitMotionOf(balloon.portraitEmote, hops, balloon.emotionMark));
+      return cues.set(front.pos, {
+        motion,
+        key: balloon.key,
+        runMs: STAGED_LINE_MS,
+        mark: null,
+        burst: balloon.emotionMark === 'shock',
+      });
     }
     const cue = this.portraitCues.cuesOf(this.chatTabidentifier()).get(front.pos);
     if (!cue) return cues;
-    const motion = vnPortraitMotionClass(portraitMotionOf(cue.portraitEmote, hops));
+    const motion = vnPortraitMotionClass(portraitMotionOf(cue.portraitEmote, hops, cue.emotionMark));
     return cues.set(front.pos, {
       motion,
       key: cue.key,
       runMs: PORTRAIT_CUE_MS,
       mark: vnEmotionMarkLook(cue.emotionMark),
+      burst: cue.emotionMark === 'shock',
     });
   });
 

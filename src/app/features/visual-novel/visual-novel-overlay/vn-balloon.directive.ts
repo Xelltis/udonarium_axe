@@ -7,6 +7,7 @@ import { vnBalloonSpan } from '@axe/domain/visual-novel/vn-balloon-span';
 import { VnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
+import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
 
 /** How far a balloon keeps in from what stands at the edges of the screen, and from the edges themselves, in px. */
 const ROOM_GAP_PX = 8;
@@ -65,7 +66,11 @@ export class VnBalloonDirective {
   readonly anchor = input.required<VnBalloonAnchor>({ alias: 'appVnBalloon' });
 
   protected readonly outline = contentChild(BalloonOutlineComponent, { descendants: true });
-  protected readonly above = computed(() => Math.max(EMOTION_MARK_RISE_PX, this.outline()?.reach().above ?? 0));
+  /** The mark over the box's corner, if the line carries one: the ！？ rises further than the rest. */
+  private readonly mark = contentChild(EmotionMarkComponent, { descendants: true });
+  protected readonly above = computed(() =>
+    Math.max(this.mark()?.rise() ?? EMOTION_MARK_RISE_PX, this.outline()?.reach().above ?? 0)
+  );
 
   constructor() {
     afterEveryRender({

@@ -1,0 +1,29 @@
+@if (look().shock) {
+  <svg
+    class="animate-vn-shock-in block rotate-6 overflow-visible drop-shadow-[0_3px_10px_rgba(0,0,0,0.45)]"
+    data-testid="emotion-mark-shock"
+    viewBox="-14 -14 148 122"
+    [class]="shockClass()"
+  >
+    <g transform="skewX(-10)">
+      <g class="fill-white stroke-white" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M14 6L42 2L32 68L21 69Z" stroke-width="13" />
+        <circle cx="26" cy="86" r="10" stroke-width="13" />
+        <path class="fill-none" d="M56 30C54 6 100-2 106 22C111 42 86 46 82 60L81 68" stroke-width="31" />
+        <circle cx="80" cy="86" r="10" stroke-width="13" />
+      </g>
+      <g class="fill-neutral-950 stroke-neutral-950" stroke-linecap="round">
+        <path d="M14 6L42 2L32 68L21 69Z" stroke-width="0" />
+        <circle cx="26" cy="86" r="10" stroke-width="0" />
+        <path class="fill-none" d="M56 30C54 6 100-2 106 22C111 42 86 46 82 60L81 68" stroke-width="18" />
+        <circle cx="80" cy="86" r="10" stroke-width="0" />
+      </g>
+    </g>
+  </svg>
+} @else {
+  <span
+    class="animate-vn-mark-in block rotate-12 font-black drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)]"
+    [class]="glyphClass()"
+    >{{ look().char }}</span
+  >
+}

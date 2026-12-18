@@ -6,6 +6,7 @@ import { EMOTION_MARK_RISE_PX } from '@axe/domain/visual-novel/vn-balloon-reach'
 import { vnBalloonSpan } from '@axe/domain/visual-novel/vn-balloon-span';
 import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
+import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
 
 /** How far a balloon keeps in from what stands at the edges of the table's part of the screen, in px. */
 const ROOM_GAP_PX = 8;
@@ -50,6 +51,8 @@ export class StageBalloonDirective {
 
   /** How the balloon is drawn round its box, which is what it reaches out of it by. */
   private readonly outline = contentChild(BalloonOutlineComponent, { descendants: true });
+  /** The mark over the box's corner, if the line carries one: the ！？ rises further than the rest. */
+  private readonly mark = contentChild(EmotionMarkComponent, { descendants: true });
 
   /** The place on the stage the balloon stands over. */
   readonly balloon = input.required<{ readonly pos: number }>({ alias: 'appStageBalloon' });
@@ -74,7 +77,7 @@ export class StageBalloonDirective {
     const stage = area.getBoundingClientRect();
     const picture = portrait.getBoundingClientRect();
     const { side, above, below } = this.outline()?.reach() ?? { side: 0, above: 0, below: 0 };
-    const reach = { side, above: Math.max(EMOTION_MARK_RISE_PX, above), below };
+    const reach = { side, above: Math.max(this.mark()?.rise() ?? EMOTION_MARK_RISE_PX, above), below };
     const centre = picture.left + picture.width / 2;
     const width = this.element.offsetWidth + 2 * side;
     const room = stageBalloonRoom({
