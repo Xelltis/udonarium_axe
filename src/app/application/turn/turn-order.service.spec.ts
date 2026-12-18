@@ -10,6 +10,7 @@ import { TurnHooksService } from '@axe/application/turn/turn-hooks.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { Logger } from '@axe/core/logging/logger';
+import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
@@ -160,6 +161,30 @@ describe('TurnOrderService', () => {
     hidden.hideInventory = true;
     vi.spyOn(inventory.tableInventory, 'tabletopObjects', 'get').mockReturnValue([visible, hidden]);
     expect(service.orderedCharacters()).toEqual([visible]);
+  });
+
+  it('follows whose turns come as the round is written, and tells none before the first', async () => {
+    const told = () =>
+      service.coming().map(({ identifier, round }) => [chars.findIndex((c) => c.identifier === identifier), round]);
+    expect([service.isRunning(), told()]).toEqual([false, []]);
+    service.next();
+    await Promise.resolve();
+    expect(told()).toEqual([
+      [0, 1],
+      [1, 1],
+      [2, 1],
+    ]);
+    service.next();
+    service.next();
+    await Promise.resolve();
+    expect([service.isRunning(), told()]).toEqual([
+      true,
+      [
+        [1, 1],
+        [2, 1],
+        [0, 2],
+      ],
+    ]);
   });
 
   describe('a piece riding a mount', () => {
@@ -367,6 +392,14 @@ describe('TurnOrderService', () => {
       expect(buffsOf(buffed[1])).toHaveLength(0);
       const announced = sendSpy.mock.calls.map((call: unknown[]) => decodeI18nMessage(String(call[1]), t));
       expect(announced.some((text: string) => text.includes('feature.turnOrder.buffExpired'))).toBe(true);
+    });
+
+    it('lets the buffs of a piece put away for an adventure be, its rounds being none of its own', () => {
+      buffed[1].setLocation(AWAY_LOCATION);
+      const before = buffsOf(buffed[1]).map(({ name, value }) => [name, value]);
+      advanceToRoundEnd();
+      expect(buffsOf(buffed[0])).toHaveLength(0);
+      expect(buffsOf(buffed[1]).map(({ name, value }) => [name, value])).toEqual(before);
     });
 
     it('names a piece the players cannot see by the marks of a hidden name where its buff runs out', () => {

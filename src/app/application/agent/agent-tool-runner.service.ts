@@ -1,6 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { AgentActivity } from '@axe/application/agent/agent-activity.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { type AgentOutcome, outcomeOfError } from '@axe/core/agent/agent-error';
 import type { AgentError, AgentScope } from '@axe/core/agent/agent-protocol';
 import { checkAgentInput } from '@axe/core/agent/agent-schema';
@@ -93,6 +94,7 @@ function fileNoteOf(value: unknown): string | null {
 export class AgentToolRunner {
   private readonly permission = inject(RolePermissionService);
   private readonly activity = inject(AgentActivity);
+  private readonly tableHistory = inject(TableHistoryService);
   private readonly handlers = new Map<string, AgentHandler>();
 
   /** The calls that changed, or tried to change, the room or what the person keeps, newest first. */
@@ -143,7 +145,7 @@ export class AgentToolRunner {
       outcome = { ok: false, error: { code: 'unknown_tool', message: `${tool} cannot be used here yet.` } };
     else {
       try {
-        outcome = { ok: true, value: (await handler(args, { signal })) ?? null };
+        outcome = { ok: true, value: (await this.tableHistory.quietly(() => handler(args, { signal }))) ?? null };
       } catch (error) {
         outcome = outcomeOfError(error);
       }

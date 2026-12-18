@@ -1,0 +1,151 @@
+<div
+  class="absolute inset-0"
+  style="background: radial-gradient(ellipse at center, rgba(30, 2, 2, 0.3), rgba(8, 0, 0, 0.82))"
+  fightMotion="dim"
+  aria-hidden="true"
+></div>
+<div
+  class="absolute top-1/2 left-1/2 m-[-65cqmax] size-[130cqmax] opacity-0"
+  style="
+    background: repeating-conic-gradient(
+      from 3deg,
+      #fff 0 0.9deg,
+      transparent 0.9deg 4.2deg,
+      #fff 4.2deg 4.7deg,
+      transparent 4.7deg 9.7deg
+    );
+    mask-image: radial-gradient(circle, transparent 24%, #000 68%);
+  "
+  fightMotion="rays"
+  aria-hidden="true"
+></div>
+<div
+  class="absolute inset-x-[-8%] top-1/2 h-[min(52cqh,60cqw)] -translate-y-1/2 -rotate-5"
+  fightMotion="quake"
+  aria-hidden="true"
+>
+  <div
+    class="absolute inset-0"
+    style="clip-path: polygon(0 0, 55.5% 0, 44.5% 100%, 0 100%)"
+    fightMotion="fromLeft"
+    data-testid="fight-call-heroes"
+  >
+    <div
+      class="absolute inset-0 border-x-0 border-y-[clamp(3px,0.7cqmin,7px)] border-solid border-[#ffe9c4]"
+      style="box-shadow: inset 0 0 9cqmin rgba(0, 0, 0, 0.75)"
+      [style.background]="
+        'repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.07) 0 2px, transparent 2px 34px), linear-gradient(100deg, #050b18, ' +
+        (isAmbush() ? '#3b1f6e 55%, #a06be8)' : '#12305f 55%, #4f8fe0)')
+      "
+    ></div>
+    @for (hero of heroes(); track $index) {
+      <img
+        class="absolute bottom-[-6%] max-w-[46%] object-contain object-bottom"
+        style="filter: drop-shadow(0 0 1.1cqmin rgba(150, 205, 255, 0.85)) drop-shadow(0 1cqmin 1cqmin #000)"
+        [style.left.%]="hero.left"
+        [style.height.%]="hero.height"
+        [style.z-index]="hero.layer"
+        [src]="hero.picture"
+        alt=""
+        decoding="sync"
+      />
+    }
+  </div>
+  <div
+    class="absolute inset-0"
+    style="clip-path: polygon(55.5% 0, 100% 0, 100% 100%, 44.5% 100%)"
+    fightMotion="fromRight"
+  >
+    <div
+      class="absolute inset-0 border-x-0 border-y-[clamp(3px,0.7cqmin,7px)] border-solid border-[#ffe9c4]"
+      style="
+        background:
+          repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.06) 0 2px, transparent 2px 34px),
+          linear-gradient(100deg, #ff6a2c, #9c1410 40%, #1d0303);
+        box-shadow: inset 0 0 9cqmin rgba(0, 0, 0, 0.75);
+      "
+    ></div>
+  </div>
+  <svg
+    class="absolute inset-x-0 top-[-30%] h-[160%] w-full"
+    style="filter: drop-shadow(0 0 2cqmin #ff7a2a) drop-shadow(0 0 0.6cqmin #fff)"
+    viewBox="0 0 100 100"
+    preserveAspectRatio="none"
+    fightMotion="crack"
+  >
+    <polygon transform="matrix(1 0 -0.07 1 3.5 0)" fill="#fff6dc" [attr.points]="crack" />
+  </svg>
+  <div class="absolute inset-x-0 top-[-34%] bottom-0" fightMotion="fromRight" data-testid="fight-call-foes">
+    @for (foe of foes(); track $index) {
+      <img
+        class="absolute bottom-0 max-w-[62%] -translate-x-1/2 object-contain object-bottom"
+        [style.left.%]="foe.left"
+        [style.height.%]="foe.height"
+        [style.z-index]="foe.layer"
+        [src]="foe.picture"
+        fightMotion="reveal"
+        [fightMotionDelay]="foe.later"
+        alt=""
+        decoding="sync"
+      />
+    }
+  </div>
+</div>
+@for (shard of shards; track $index) {
+  <i
+    class="absolute top-1/2 left-1/2 opacity-0"
+    style="background: linear-gradient(135deg, #fff, #ffc46b 45%, #ff4a1c)"
+    [style.--shard-x]="shard.x + 'cqmin'"
+    [style.--shard-y]="shard.y + 'cqmin'"
+    [style.--shard-turn]="shard.turn + 'deg'"
+    [style.width]="shard.width + 'cqmin'"
+    [style.height]="shard.height + 'cqmin'"
+    [style.clip-path]="shard.shape"
+    fightMotion="shard"
+    aria-hidden="true"
+  ></i>
+}
+<div class="absolute inset-0 bg-[#0a0000] opacity-0" fightMotion="ink" aria-hidden="true"></div>
+<div class="absolute inset-0 bg-white opacity-0" fightMotion="flash" aria-hidden="true"></div>
+<p
+  class="absolute top-[calc(50%+min(30cqh,37cqw))] right-[3%] m-0 flex max-w-[78%] origin-top-right -rotate-5 flex-wrap justify-end gap-x-[1em] text-right text-[max(1.05rem,min(4.3cqh,4.4cqw))] leading-tight font-extrabold tracking-[0.06em] text-white"
+  style="
+    text-shadow:
+      0 0 0.4em #000,
+      0 0.08em 0 #000,
+      0 0 0.2em #000;
+  "
+  fightMotion="names"
+  data-testid="fight-call-names"
+>
+  @for (foe of names(); track foe.name) {
+    <span>{{ foe.name }}{{ foe.count > 1 ? ' ×' + foe.count : '' }}</span>
+  }
+</p>
+<p class="sr-only" role="status">{{ title() }}</p>
+<div
+  class="absolute inset-x-0 top-1/2 mt-[min(21cqh,24cqw)] flex -translate-y-1/2 -rotate-5 justify-center leading-none font-black whitespace-pre"
+  [style.font-size]="letterSize()"
+  fightMotion="words"
+  aria-hidden="true"
+>
+  @for (one of letters(); track $index) {
+    <span class="relative block -skew-x-9" fightMotion="letter" [fightMotionDelay]="one.later">
+      <span
+        class="block text-[#160202]"
+        style="
+          -webkit-text-stroke: 0.2em #160202;
+          text-shadow:
+            0 0.07em 0 #160202,
+            0 0.12em 0.25em rgba(0, 0, 0, 0.9);
+        "
+        >{{ one.letter }}</span
+      >
+      <span
+        class="absolute inset-0 bg-clip-text text-transparent"
+        style="background-image: linear-gradient(180deg, #fff 18%, #ffe59a 46%, #ff9a2e 58%, #d4200e 88%)"
+        >{{ one.letter }}</span
+      >
+    </span>
+  }
+</div>

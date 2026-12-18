@@ -5,6 +5,7 @@ import {
   CastPlaceKeeperService,
   type CastPlaceRecord,
 } from '@axe/application/tabletop/cast-place/cast-place-keeper.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -46,6 +47,7 @@ export class CastPlaceWatchService {
   private readonly keeper = inject(CastPlaceKeeperService);
   private readonly transient = inject(TransientPlacementService);
   private readonly notice = inject(CastNoticeService);
+  private readonly history = inject(TableHistoryService);
 
   private readonly records = new Map<string, CastPlaceRecord>();
   private readonly marks = new Map<string, BenchMark>();
@@ -134,7 +136,7 @@ export class CastPlaceWatchService {
     }, OTHERS_MS);
     this.straysTimer = setTimeout(() => {
       this.straysTimer = null;
-      if (this.seesToOthers()) this.notice.quietly(() => this.keeper.clearStrays());
+      if (this.seesToOthers()) this.inOrder(() => this.keeper.clearStrays());
     }, STRAYS_MS);
   }
 
@@ -142,7 +144,7 @@ export class CastPlaceWatchService {
   private putOwnInOrder(): void {
     const places = this.own;
     this.own = new Set();
-    this.notice.quietly(() => {
+    this.inOrder(() => {
       for (const identifier of places) {
         if (this.isHeld(identifier)) this.own.add(identifier);
         else this.tend(identifier);
@@ -155,12 +157,17 @@ export class CastPlaceWatchService {
     const places = this.others;
     this.others = new Set();
     if (this.seesToOthers()) {
-      this.notice.quietly(() => {
+      this.inOrder(() => {
         this.keeper.takeInFromOlder();
         for (const identifier of places) if (!this.isHeld(identifier)) this.tend(identifier);
       });
     }
     this.lookOver();
+  }
+
+  /** Runs work that puts places in order, saying nothing of who it moved, as part of what it comes of. */
+  private inOrder(work: () => void): void {
+    this.history.tidy(() => this.notice.quietly(work));
   }
 
   private tend(identifier: string): void {

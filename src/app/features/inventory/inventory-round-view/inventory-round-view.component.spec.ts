@@ -31,6 +31,7 @@ describe('InventoryRoundViewComponent', () => {
   const sides = signal<{ side: string; name: string; color: string; members: ReturnType<typeof piece>[] }[]>([]);
   const currentSide = signal('');
   const nextIdentifier = signal('');
+  const partsAlong = signal(new Map<string, ReturnType<typeof piece>[]>());
   const given: string[] = [];
   const progress = signal({
     round: 1,
@@ -61,6 +62,7 @@ describe('InventoryRoundViewComponent', () => {
             progress,
             sides,
             companions: signal(new Map()),
+            partsAlong,
             currentSide,
             nextIdentifier,
             mayHoldCurrent: signal(false),
@@ -79,6 +81,7 @@ describe('InventoryRoundViewComponent', () => {
     sides.set([]);
     currentSide.set('');
     nextIdentifier.set('');
+    partsAlong.set(new Map());
     given.length = 0;
     localStorage.removeItem('ui-inventory-round-across');
     localStorage.removeItem('ui-inventory-round-length');
@@ -114,6 +117,36 @@ describe('InventoryRoundViewComponent', () => {
     };
     return { fixture, root, strip, face, on, peek, press };
   }
+
+  describe('the parts of a body', () => {
+    const order = (root: HTMLElement) =>
+      [...root.querySelectorAll<HTMLElement>('[data-turn-piece]')].map((face) => face.dataset['turnPiece']);
+
+    beforeEach(() => partsAlong.set(new Map([['p1', [piece('head'), piece('arm')]]])));
+
+    it('lists the parts right after their body, framed with it, standing as it stands in the round', () => {
+      const { root, face } = render(3, 'p1');
+
+      expect(order(root)).toEqual(['p0', 'p1', 'head', 'arm', 'p2']);
+      expect(face('head').dataset['current']).toBe('true');
+      expect(face('head').dataset['partFace']).toBe('true');
+      expect(face('head').getAttribute('aria-label')).toContain('name-p1と同時に動く部位');
+      const frames = root.querySelectorAll<HTMLElement>('[data-testid="turn-parts"]');
+      expect(frames).toHaveLength(1);
+      const top = parseFloat(frames[0].style.top);
+      const bottom = top + parseFloat(frames[0].style.height);
+      expect(top).toBeLessThan(parseFloat(face('p1').style.top));
+      expect(bottom).toBeGreaterThan(parseFloat(face('arm').style.top) + parseFloat(face('arm').style.height));
+    });
+
+    it('hands the turn to the body from a part pressed', () => {
+      const { face } = render(3, 'p0');
+
+      face('arm').click();
+
+      expect(given).toEqual(['p1']);
+    });
+  });
 
   it('names the presses that move the round on by what they do, not by their icons', () => {
     const { root } = render(3);

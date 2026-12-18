@@ -1,0 +1,249 @@
+@if (run(); as run) {
+  <div data-panel-sections class="text-ui-text flex flex-col gap-4 px-3.5 py-3 text-[13px]" data-testid="run-status">
+    <section class="flex flex-col gap-2">
+      <div class="flex items-center gap-2">
+        <p class="m-0 min-w-0 flex-1 text-base/snug font-bold" data-testid="run-place">
+          {{
+            'feature.dungeonRun.floorName'
+              | transloco: { zone: 'feature.dungeonRun.zone.' + run.zone | transloco, floor: run.floor }
+          }}
+        </p>
+        <span
+          class="shrink-0 rounded-full border border-solid px-2.5 py-0.5 text-[12px] font-semibold"
+          data-testid="run-state"
+          [class]="
+            state() === 'fighting' || state() === 'lost'
+              ? 'border-ui-danger text-ui-danger'
+              : state() === 'paused'
+                ? 'border-ui-border-panel text-ui-muted'
+                : 'border-ui-accent text-ui-accent'
+          "
+          >{{ 'feature.dungeonRun.state.' + state() | transloco }}</span
+        >
+      </div>
+      <p class="text-ui-dim m-0 text-[11.5px]/snug select-text">
+        {{
+          'feature.dungeonRun.status.chosen'
+            | transloco
+              : { grade: 'feature.dungeonRun.grade.' + grade() | transloco, edition: edition(), seed: run.seed }
+        }}
+      </p>
+      @if (clock(); as clock) {
+        <p
+          class="border-ui-border-panel bg-ui-input rounded-ui m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 border border-solid px-2.5 py-1.5"
+          data-testid="run-clock"
+          [title]="'feature.dungeonRun.status.storyTime' | transloco"
+        >
+          <i class="material-icons text-ui-accent text-[17px]!" aria-hidden="true">schedule</i>
+          <span class="font-bold tabular-nums">{{ 'feature.dungeonRun.clock' | transloco: clock }}</span>
+          @if (clock.wait > 0) {
+            <span class="text-ui-muted ml-auto text-[11.5px] tabular-nums" data-testid="run-clock-wait">{{
+              'feature.dungeonRun.status.longRestIn' | transloco: { hours: clock.wait }
+            }}</span>
+          }
+        </p>
+      }
+      <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.dungeonRun.status.hint' | transloco }}</p>
+    </section>
+
+    <section class="flex flex-col gap-2.5">
+      @let grown = growth();
+      <div class="flex flex-col gap-1" data-testid="run-growth">
+        <p class="m-0 flex items-baseline justify-between gap-2">
+          @if (grown.isShared) {
+            <span class="font-bold" data-testid="run-level">{{
+              'feature.dungeonRun.status.level' | transloco: { level: grown.level }
+            }}</span>
+          }
+          <span class="text-ui-muted text-right text-[12px] tabular-nums" data-testid="run-xp">{{
+            'feature.dungeonRun.status.' + (!grown.isShared ? 'xpTotal' : grown.next === null ? 'xpMost' : 'xp')
+              | transloco: { total: grown.total, next: grown.next }
+          }}</span>
+        </p>
+        @if (grown.isShared) {
+          <span class="bg-ui-input block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+            <span
+              class="bg-ui-accent block h-full rounded-full transition-[width] duration-300"
+              [style.width.%]="grown.done * 100"
+            ></span>
+          </span>
+        }
+      </div>
+      <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+        @for (hero of heroes(); track hero.mark) {
+          <li class="flex flex-wrap items-center gap-2" data-testid="run-hero">
+            <img
+              class="size-8 shrink-0 rounded-full bg-black/20 object-cover object-top"
+              [class.grayscale]="hero.hp < 1"
+              [src]="hero.picture"
+              alt=""
+              draggable="false"
+            />
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p class="m-0 flex items-center gap-2">
+                <span class="min-w-0 flex-1 truncate font-semibold" data-testid="run-hero-name">{{ hero.name }}</span>
+                <span class="bg-ui-input h-2 w-[45%] shrink-0 overflow-hidden rounded-full" aria-hidden="true">
+                  <span
+                    class="block h-full rounded-full transition-[width] duration-300"
+                    [class]="hero.hp * 4 <= hero.most ? 'bg-ui-danger' : 'bg-ui-success'"
+                    [style.width.%]="(hero.hp / hero.most) * 100"
+                  ></span>
+                </span>
+                <span class="w-13 shrink-0 text-right text-[12px] tabular-nums" data-testid="run-hero-hp"
+                  >{{ hero.hp }}/{{ hero.most }}</span
+                >
+              </p>
+              <p class="text-ui-dim m-0 flex min-h-5 items-center justify-between gap-2 text-[11px]">
+                @if (hero.dice; as dice) {
+                  <span class="truncate tabular-nums" data-testid="run-hit-dice">{{
+                    'feature.dungeonRun.status.hitDice' | transloco: dice
+                  }}</span>
+                }
+                @if (hero.own) {
+                  <button
+                    class="m-0 ml-auto inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-solid px-2 py-0 text-[11px]/snug"
+                    type="button"
+                    data-testid="run-numbers"
+                    [class]="
+                      opened() === hero.mark
+                        ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                        : 'border-ui-border-panel text-ui-muted hover:bg-ui-hover bg-transparent'
+                    "
+                    [attr.aria-expanded]="opened() === hero.mark"
+                    (click)="openNumbers(hero.mark)"
+                  >
+                    <i class="material-icons text-[13px]!" aria-hidden="true">tune</i>
+                    {{ 'feature.dungeonRun.own.numbers' | transloco }}
+                  </button>
+                }
+                @if (hero.sneaks !== null) {
+                  <button
+                    class="m-0 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-solid px-2 py-0 text-[11px]/snug"
+                    type="button"
+                    [class]="
+                      hero.sneaks
+                        ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                        : 'border-ui-border-panel text-ui-muted hover:bg-ui-hover bg-transparent'
+                    "
+                    [attr.aria-pressed]="hero.sneaks"
+                    [attr.data-testid]="'run-sneak-' + $index"
+                    [title]="'feature.dungeonRun.status.sneakNote' | transloco"
+                    [class.ml-auto]="!hero.own"
+                    (click)="sneak(hero)"
+                  >
+                    <i class="material-icons text-[13px]!" aria-hidden="true">visibility_off</i>
+                    {{
+                      hero.unseen === null
+                        ? ('feature.dungeonRun.status.sneak' | transloco)
+                        : ('feature.dungeonRun.status.sneaking' | transloco: { total: hero.unseen })
+                    }}
+                  </button>
+                }
+              </p>
+              @if (hero.wakesIn !== null) {
+                <p class="text-ui-accent m-0 text-[11px]/snug" data-testid="run-hero-wakes">
+                  {{ 'feature.dungeonRun.status.wakesIn' | transloco: { hours: hero.wakesIn } }}
+                </p>
+              }
+            </div>
+            @if (hero.own && opened() === hero.mark) {
+              <own-hero-form
+                class="border-ui-border-panel bg-ui-input rounded-ui w-full border border-solid p-2"
+                [piece]="hero.own"
+              />
+            }
+          </li>
+        }
+      </ul>
+    </section>
+
+    <run-pouch />
+
+    @if (ended()) {
+      <run-again />
+    }
+    @if (leads() && ended() !== 'lost') {
+      <section class="flex flex-col gap-3">
+        @if (below()) {
+          <button
+            class="rounded-ui border-ui-accent bg-ui-accent-bg text-ui-text hover:bg-ui-hover m-0 flex cursor-pointer flex-col items-start gap-0.5 border border-solid px-2.5 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
+            type="button"
+            data-testid="run-descend"
+            [disabled]="isFighting()"
+            (click)="descend()"
+          >
+            <span class="flex items-center gap-1.5 font-semibold">
+              <i class="material-icons text-ui-accent text-[17px]!" aria-hidden="true">stairs</i>
+              {{ 'feature.dungeonRun.status.descend' | transloco }}
+            </span>
+            <span class="text-ui-dim text-[11px]/snug">{{
+              'feature.dungeonRun.status.' + (isFighting() ? 'noDescend' : 'descendNote') | transloco
+            }}</span>
+          </button>
+        }
+        <div class="flex flex-col gap-1.5">
+          <p class="text-ui-muted m-0 text-xs font-semibold">{{ 'feature.dungeonRun.status.rest' | transloco }}</p>
+          <div class="grid grid-cols-2 gap-1.5">
+            @for (rest of rests(); track rest.doing) {
+              <button
+                class="rounded-ui border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 flex cursor-pointer flex-col items-start gap-0.5 border border-solid px-2.5 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
+                type="button"
+                [attr.data-testid]="'run-' + rest.doing"
+                [disabled]="rest.isBarred"
+                (click)="this.rest(rest.doing)"
+              >
+                <span class="flex items-center gap-1.5 font-semibold">
+                  <i class="material-icons text-[17px]!" aria-hidden="true">{{ rest.icon }}</i>
+                  {{ 'feature.dungeonRun.status.' + rest.doing | transloco }}
+                </span>
+                <span class="text-ui-dim text-[11px]/snug" [attr.data-testid]="'run-' + rest.doing + '-note'">{{
+                  'feature.dungeonRun.status.' + rest.note.key | transloco: rest.note.params
+                }}</span>
+              </button>
+            }
+          </div>
+        </div>
+        <button
+          class="rounded-ui border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 flex cursor-pointer items-center justify-center gap-1.5 border border-solid px-3 py-2 font-semibold"
+          type="button"
+          data-testid="run-pause"
+          (click)="pause()"
+        >
+          <i class="material-icons text-[18px]!" aria-hidden="true">{{ isPaused() ? 'play_arrow' : 'pause' }}</i>
+          {{ (isPaused() ? 'feature.dungeonRun.status.resume' : 'feature.dungeonRun.status.pause') | transloco }}
+        </button>
+        <run-choice
+          labelKey="feature.dungeonRun.setup.pace"
+          testIdPrefix="run-pace"
+          [options]="paces"
+          [value]="options().pace"
+          (chosen)="change({ pace: $event })"
+        />
+        <run-choice
+          labelKey="feature.dungeonRun.setup.foeLook"
+          testIdPrefix="run-foe-look"
+          [options]="foeLooks"
+          [value]="options().foeLook"
+          (chosen)="change({ foeLook: $event })"
+        />
+        <div class="flex flex-col gap-1">
+          @if (isMaster()) {
+            <run-switches [names]="['masterExplores']" [options]="options()" (changed)="change($event)" />
+          }
+          <run-switches [options]="options()" (changed)="change($event)" />
+        </div>
+        @if (!ended()) {
+          <button
+            class="rounded-ui border-ui-danger text-ui-danger hover:bg-ui-danger m-0 flex cursor-pointer items-center justify-center gap-1.5 border border-solid bg-transparent px-3 py-2 font-semibold hover:text-white"
+            type="button"
+            data-testid="run-end"
+            (click)="end()"
+          >
+            <i class="material-icons text-[18px]!" aria-hidden="true">logout</i>
+            {{ 'feature.dungeonRun.status.end' | transloco }}
+          </button>
+        }
+      </section>
+    }
+  </div>
+}

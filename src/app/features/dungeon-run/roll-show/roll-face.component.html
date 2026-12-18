@@ -1,0 +1,25 @@
+@if (face(); as face) {
+  <span
+    class="relative grid place-items-center overflow-hidden rounded-full border-2 border-solid text-white [box-shadow:0_2px_8px_#000]"
+    [class]="
+      face.isFoe
+        ? 'border-[#ff9a94] bg-[linear-gradient(#7a2d33,#1d0d10)]'
+        : 'border-[#7cc4ff] bg-[linear-gradient(#24507f,#0b1626)]'
+    "
+    [style.font-size.px]="size() * 0.42"
+    [style.height.px]="size()"
+    [style.width.px]="size()"
+  >
+    @if (face.image) {
+      <img
+        appFacePicture
+        class="absolute inset-0 size-full object-cover"
+        alt=""
+        draggable="false"
+        [src]="face.image | safe: 'resourceUrl'"
+      />
+    } @else {
+      {{ face.initial }}
+    }
+  </span>
+}

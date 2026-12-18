@@ -7,6 +7,7 @@ import { GameObjectInventoryService } from '@axe/application/inventory/game-obje
 import { toSortableValue } from '@axe/application/inventory/game-object-inventory-helpers';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
@@ -66,6 +67,7 @@ export class AgentPieceTools {
   private readonly views = inject(AgentViews);
   private readonly tabletop = inject(TabletopService);
   private readonly steps = inject(PieceStepService);
+  private readonly history = inject(TableHistoryService);
   private readonly castPlaces = inject(CastPlaceService);
   private readonly ground = inject(StandingGroundService);
   private readonly actions = inject(TabletopActionService);
@@ -134,8 +136,13 @@ export class AgentPieceTools {
     const table = this.tabletop.currentTable;
     const cell = this.cellAt(args);
     if (typeof args['altitude'] === 'number') piece.altitude = args['altitude'];
-    await this.steps.step(piece, table, this.views.grid(table), cell, true);
-    this.castPlaces.settle([piece]);
+    const walk = this.history.quietly(() => this.history.follow(piece));
+    try {
+      await this.steps.step(piece, table, this.views.grid(table), cell, true);
+      walk.include(() => this.castPlaces.settle([piece]));
+    } finally {
+      walk.end();
+    }
     return this.views.piece(piece);
   }
 
@@ -480,7 +487,8 @@ export class AgentPieceTools {
       else writeValue(item, value, true);
     }
     piece.update();
-    await this.steps.step(piece, table, grid, cell, true);
+    const walk = this.history.quietly(() => this.history.follow(piece));
+    await this.steps.step(piece, table, grid, cell, true).finally(() => walk.end());
     return { ...this.views.piece(piece), ...(unknown.length > 0 ? { unknown_items: unknown } : {}) };
   }
 }

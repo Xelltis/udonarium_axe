@@ -16,6 +16,7 @@ export const WIDGET_PL_TOOLBAR = 'plToolbar';
 export const WIDGET_GM_TOOLBAR = 'gmToolbar';
 export const WIDGET_MINI_PLAYER = 'miniPlayer';
 export const WIDGET_HAND_RAIL = 'handRail';
+export const WIDGET_TURN_BAR = 'turnBar';
 
 /**
  * Puts a widget element where it was last left, or at its fallback place, kept inside the table's

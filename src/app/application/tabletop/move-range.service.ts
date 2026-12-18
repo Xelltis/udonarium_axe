@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -12,7 +13,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { allianceOf, PartyAlliance } from '@axe/domain/party/party-alliance';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
-import { cellCount, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, cellCount, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { blockedByTerrain, terrainBlocksJump } from '@axe/domain/tabletop/move/blocked-cells';
@@ -20,8 +21,8 @@ import {
   groundHeightsOn,
   isLevelWith,
   isWalkableStep,
-  landingHeightAt,
   landingHeightsOn,
+  walkedHeightAt,
 } from '@axe/domain/tabletop/move/landing-height';
 import { moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { exactMoveCellsOf } from '@axe/domain/tabletop/move/move-cells';
@@ -76,6 +77,7 @@ export class MoveRangeService {
   private readonly selection = inject(SelectionSignalService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly zones = inject(EngagementZoneService);
+  private readonly warden = inject(MoveWardenService);
 
   private readonly held = signal<MoveRangeView | null>(null);
 
@@ -84,7 +86,8 @@ export class MoveRangeService {
    *
    * A piece being carried always shows its reach. A piece merely chosen shows what the table
    * was told to keep showing - the reach, the ground held against it, or neither - so that a
-   * reader can weigh a move before they lift anything.
+   * reader can weigh a move before they lift anything. Neither shows one whoever keeps watch over
+   * how pieces get about has a say of its own in (see `MoveWarden.saysHowFar`).
    */
   readonly range = computed<MoveRangeView | null>(() => {
     const carried = this.held();
@@ -114,7 +117,7 @@ export class MoveRangeService {
     if (!chosen) return null;
 
     const character = this.objectStore.get<GameCharacter>(chosen.identifier);
-    if (!(character instanceof GameCharacter)) return null;
+    if (!(character instanceof GameCharacter) || this.isLeftToWarden(character)) return null;
 
     const built = this.reachEntry(character)?.built ?? null;
     if (!built) return null;
@@ -123,7 +126,12 @@ export class MoveRangeService {
 
   /** Shows the reach of a piece that has just been picked up, for as long as it is carried. */
   show(character: GameCharacter, kindName = ''): void {
-    this.held.set(this.build(character, false, kindName)?.view ?? null);
+    const built = this.isLeftToWarden(character) ? null : this.build(character, false, kindName);
+    this.held.set(built?.view ?? null);
+  }
+
+  private isLeftToWarden(character: GameCharacter): boolean {
+    return this.warden.current?.saysHowFar(character) ?? false;
   }
 
   /** Stops showing a carried piece's reach, leaving whatever the picked piece shows. */
@@ -185,22 +193,18 @@ export class MoveRangeService {
   }
 
   /**
-   * How high the ground a piece sets out from stands: that of its square, or on a grid keeping its
-   * pieces to the cells, that under the piece's own middle, which is not the square's.
+   * How high a piece stands where it sets out from: at the middle of its square, or on a grid keeping
+   * its pieces to the cells, under the piece's own middle, which is not the square's. What it stands
+   * under is not what it stands on.
    */
-  private standingHeightOf(
-    character: GameCharacter,
-    table: GameTable,
-    grid: CellGrid,
-    start: number,
-    heights: Float64Array
-  ): number {
-    if (isSquareGrid(grid) && grid.keepsToCells && start === pieceCellOf(grid, character, table.gridSize)) {
-      const half = pieceWidthPx(character, table.gridSize) / 2;
-      const { x, y } = character.location;
-      return landingHeightAt(table.terrains, table.gridSize, x + half, y + half, table.gridType);
-    }
-    return start < heights.length ? heights[start] : 0;
+  private standingHeightOf(character: GameCharacter, table: GameTable, grid: CellGrid, start: number): number {
+    const isOffMiddle =
+      isSquareGrid(grid) && grid.keepsToCells && start === pieceCellOf(grid, character, table.gridSize);
+    const half = pieceWidthPx(character, table.gridSize) / 2;
+    const { x, y } = isOffMiddle
+      ? { x: character.location.x + half, y: character.location.y + half }
+      : cellCenterOf(grid, start);
+    return walkedHeightAt(table.terrains, table.gridSize, x, y, table.gridType, character.posZ);
   }
 
   /**
@@ -221,6 +225,7 @@ export class MoveRangeService {
     const walled = blockedByTerrain(grid, table.terrains);
     let sheer: CellBits | null = null;
     let heights: Float64Array | null = null;
+    let standingPx: number | null = null;
     const start = pieceCellOf(grid, character, table.gridSize);
     const painted = moveBlockMapOn(table)?.read(grid) ?? null;
     const rules = this.roomRules.rulesFor(table);
@@ -235,8 +240,8 @@ export class MoveRangeService {
         if (sheer.get(cell)) return false;
         if (fromPx !== null) {
           heights ??= landingHeightsOn(grid, table.terrains);
-          const standingPx = fromPx ?? (start >= 0 && start < heights.length ? heights[start] : 0);
-          if (!isWalkableStep(heights[cell], standingPx, table.gridSize)) return false;
+          standingPx ??= start >= 0 ? this.standingHeightOf(character, table, grid, start) : 0;
+          if (!isWalkableStep(heights[cell], fromPx ?? standingPx, table.gridSize)) return false;
         }
       }
       if (painted?.get(cell)) return false;
@@ -564,7 +569,7 @@ export class MoveRangeService {
         leapt: paved ? paved.leapt.copy() : blockedByTerrain(grid, table.terrains, terrainBlocksJump),
       },
       heights,
-      standingPx: this.standingHeightOf(character, table, grid, start, heights),
+      standingPx: this.standingHeightOf(character, table, grid, start),
       groundHeights: this.groundHeightsFor(grid),
       standing,
       inTheWay: this.inTheWayOf(character, standing),

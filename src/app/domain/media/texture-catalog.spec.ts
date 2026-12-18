@@ -10,6 +10,7 @@ import {
   TEXTURE_BASE_COLOR,
   TEXTURE_IDS,
   TEXTURE_IMAGE_TAG,
+  tileCellsOf,
   WALL_TEXTURE_ASSET_URLS,
   WALL_TEXTURE_BASE_COLOR,
   WALL_TEXTURE_IDS,
@@ -58,6 +59,21 @@ describe('the texture catalog', () => {
     for (const id of TEXTURE_IDS) {
       expect(TEXTURE_BASE_COLOR[id]).toMatch(/^#[0-9a-fA-F]{6}$/);
     }
+  });
+
+  it('lays a tile over two cells, and one drawn wide over the cells it was drawn over', () => {
+    expect(TEXTURE_IDS.filter((id) => tileCellsOf(id) !== 2)).toEqual([
+      'flagstone_worn',
+      'flagstone_inlaid',
+      'burial_cobbles',
+      'grave_slabs',
+      'basalt_floor',
+      'mine_planks',
+      'lava_crust',
+      'black_slabs',
+    ]);
+    expect(tileCellsOf('flagstone_worn')).toBe(8);
+    expect(tileCellsOf('nope')).toBe(2);
   });
 
   it('maps every id to its webp asset url', () => {

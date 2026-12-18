@@ -21,7 +21,7 @@ export interface TableViewModeSources {
 }
 
 /**
- * How the table is looked at: tilted or laid flat, turned freely or held north up, free or locked,
+ * How the table is looked at: tilted, isometric or laid flat, turned freely or held north up, free or locked,
  * and at the size a square really measures where the seat asks for that.
  */
 export class TableViewMode {
@@ -31,10 +31,14 @@ export class TableViewMode {
 
   constructor(private readonly from: TableViewModeSources) {}
 
-  /** Lays the view flat, or lets it tilt again, as the seat and the table ask, and holds it north up while the seat asks. */
+  /**
+   * Lays the view flat, stands it the isometric way or lets it tilt again, as the seat and the table ask, and
+   * holds it north up while the seat asks.
+   */
   followFlatView(): void {
     effect(() => {
       this.from.tabletop.mode2d();
+      this.from.tabletop.isometric();
       this.from.tabletop.orthographicProjection();
       this.from.topDownLook.northUp();
       if (this.from.initialized()) untracked(() => this.sync());
@@ -101,11 +105,19 @@ export class TableViewMode {
   }
 
   /**
-   * Lays the view out as the table and the seat have it: flat or tilted, square-on or in perspective,
-   * turned freely or held north up. A table first laid flat is turned back to north.
+   * Lays the view out as the table and the seat have it: flat, isometric or tilted, square-on or in
+   * perspective, turned freely or held north up. A table first laid flat is turned back to north.
    */
   sync(): void {
     const enabled = this.from.tabletop.mode2d();
+    if (this.from.tabletop.isometric()) {
+      this.lastMode2dTableId = null;
+      this.from.gesture.turnLocked = false;
+      this.from.gesture.lookIsometrically();
+      this.syncLock();
+      return;
+    }
+    this.from.gesture.leaveIsometric(enabled);
     const enteredMode2d = enabled && this.lastMode2dTableId !== this.from.table().identifier;
     this.lastMode2dTableId = enabled ? this.from.table().identifier : null;
     const orthographicProjection = enabled && this.from.tabletop.orthographicProjection();

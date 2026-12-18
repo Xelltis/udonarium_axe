@@ -9,6 +9,8 @@ export function vnPortraitMotionClass(motion: PortraitMotion): string {
   switch (motion) {
     case 'hop':
       return 'animate-vn-hop';
+    case 'jolt':
+      return 'animate-vn-jolt';
     case 'jump':
       return 'animate-vn-jump';
     case 'tremble':
@@ -34,16 +36,22 @@ const EMOTION_MARK_COLORS: Record<Exclude<VnEmotionMark, 'none'>, string> = {
   heart: 'text-pink-500',
   note: 'text-amber-500',
   silence: 'text-gray-500',
+  shock: 'text-neutral-950',
 };
 
-/** A mark as it is drawn over a speaker: its character and the class of its colour. */
+/**
+ * A mark as it is drawn over a speaker: its character and the class of its colour, and whether it is
+ * the sudden ！？, which is drawn as a picture rather than as letters and slams in with lines behind
+ * the speaker.
+ */
 export interface EmotionMarkLook {
   readonly char: string;
   readonly colorClass: string;
+  readonly shock: boolean;
 }
 
 /** How a mark is drawn over a speaker, or null for no mark. */
 export function vnEmotionMarkLook(mark: VnEmotionMark): EmotionMarkLook | null {
   if (mark === 'none') return null;
-  return { char: VN_EMOTION_MARK_CHARS[mark], colorClass: EMOTION_MARK_COLORS[mark] };
+  return { char: VN_EMOTION_MARK_CHARS[mark], colorClass: EMOTION_MARK_COLORS[mark], shock: mark === 'shock' };
 }

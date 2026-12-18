@@ -7,7 +7,7 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pieceCentreOf, pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
-import { isPartOf, writtenSeat } from '@axe/domain/tabletop/ride/ride-rules';
+import { isPartOf, type PartTurns, writtenPartTurns, writtenSeat } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 
 /** How a part is drawn on its body, as its look is written down; all empty for none. */
@@ -131,6 +131,17 @@ export class PiecePartsService {
       part.ridingOn = '';
       part.rideSeat = '';
     });
+    return true;
+  }
+
+  /**
+   * Has the parts of a body act in its turn, or each take a turn of their own. Answers whether it was a
+   * body this reader may handle (`RolePermissionService.canHandle`).
+   */
+  setPartTurns(body: GameCharacter, turns: PartTurns): boolean {
+    if (!this.rolePermission.canHandle(body) || this.bodyOf(body)) return false;
+    const written = writtenPartTurns(turns);
+    if (body.partTurns !== written) body.partTurns = written;
     return true;
   }
 

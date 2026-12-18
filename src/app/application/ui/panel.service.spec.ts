@@ -366,39 +366,6 @@ describe('PanelService', () => {
     });
   });
 
-  describe('a panel that seeks room', () => {
-    const ASKED: PanelOption = { left: 100, top: 64, width: 400, height: 300, seeksRoom: true };
-
-    it('opens on the table at the place the screen has for it nearest where it asked to', () => {
-      const { service, setInput, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
-      layers().main = parentViewContainerRef;
-      const openingPlace = vi
-        .spyOn(TestBed.inject(ScreenPlacesService), 'openingPlace')
-        .mockReturnValue({ left: 600, top: 90 });
-
-      service.open(DummyBodyComponent, ASKED);
-      runDestroyCallback();
-
-      expect(openingPlace).toHaveBeenCalledWith({ width: 400, height: 300 }, { left: 100, top: 64 });
-      expect(setInput).toHaveBeenCalledWith('left', 600);
-      expect(setInput).toHaveBeenCalledWith('top', 90);
-    });
-
-    it('opens where it asked to into a layer given it, turned sideways, and given no size', () => {
-      const { service, setInput, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
-      layers().main = parentViewContainerRef;
-      const openingPlace = vi.spyOn(TestBed.inject(ScreenPlacesService), 'openingPlace');
-
-      service.open(DummyBodyComponent, ASKED, parentViewContainerRef);
-      service.open(DummyBodyComponent, { ...ASKED, rotationDegrees: 90 });
-      service.open(DummyBodyComponent, { ...ASKED, height: undefined });
-      runDestroyCallback();
-
-      expect(openingPlace).not.toHaveBeenCalled();
-      expect(setInput).toHaveBeenCalledWith('left', 100);
-    });
-  });
-
   it('has where a panel opened by its name stands noted as it closes, and nothing of one opened by none', () => {
     const named = setupOpenMocks();
     const noteClosing = vi.spyOn(TestBed.inject(ScreenPlacesService), 'noteClosing').mockImplementation(() => {});

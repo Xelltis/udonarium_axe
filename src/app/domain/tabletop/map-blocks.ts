@@ -1,7 +1,9 @@
 import { DungeonPropId } from '@axe/domain/media/texture-catalog';
+import type { Side } from '@axe/domain/tabletop/cell-steps';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
 import { TrapKind } from '@axe/domain/tabletop/trap-presets';
 import type { TriggerMoment } from '@axe/domain/tabletop/trigger-event';
+import type { WallLook } from '@axe/domain/tabletop/wall-look';
 
 /** What a thing is made of: one of the bundled pictures, or one out of the image storage. */
 export type MapMaterial = { kind: 'texture'; id: string } | { kind: 'library'; identifier: string };
@@ -53,6 +55,8 @@ export interface MapBlock {
   skin?: { side: MapMaterial; top: MapMaterial };
   /** How tall it stands, in cells. Walls take the height the panel asks for. */
   height?: number;
+  /** For what is left of a wall that fell, how high it still stands, of the height the walls take. Left out, all of it. */
+  wallShare?: number;
   /**
    * How much of its cell it actually fills, in cells, when it is thinner than the ground it
    * stands on. A trunk is a post in the middle of its square, not the whole square.
@@ -95,6 +99,12 @@ export interface MapBlock {
   model?: string;
   /** How far its model is turned from the way it was made, in degrees clockwise: a quarter for one lying north to south. */
   modelTurn?: number;
+  /** Which side the steps of a stair run down to. Left out, the north for a way in and the south for a way out. */
+  slopeTo?: Side;
+  /** Which look of its model it wears, where its model is a wall made of parts. Left out, the plain wall. */
+  look?: WallLook;
+  /** Whether it goes up from where it hangs to as high as the walls stand, as an arch carried over a gap in one does. */
+  upToWalls?: boolean;
   /**
    * Whether it is built as its top alone, ground a piece walks onto and on over rather than a thing
    * standing in its way, as a field's crop is: its model drawn over a floor with no walls.
@@ -222,7 +232,16 @@ export interface MapBlocks {
   torchRooms: number[];
   torchSpots: MapPoint[];
   lights: MapLight[];
+  /**
+   * For a place whose walls are drawn thinner than the cells they stand on, so that the ground is painted
+   * under them, in cells and parts of them: what of that ground lies past the outer walls, which is left
+   * black, and where the walls stand, which it is darkened round. Left out, the ground is as painted.
+   */
+  wallGround?: { readonly past: readonly GroundPatch[]; readonly feet: readonly GroundPatch[] };
 }
+
+/** A patch of the ground in cells and parts of them, as a rectangle or by its corners in order round it. */
+export type GroundPatch = MapRect | { readonly corners: readonly MapPoint[] };
 
 /**
  * How many pieces one table will carry.

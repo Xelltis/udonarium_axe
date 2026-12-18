@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
@@ -64,6 +66,27 @@ describe('GmToolbarComponent', () => {
     fixture.detectChanges();
   }
 
+  it('is stacked with the panels, drawn in front of one brought forward before it once it is pressed', async () => {
+    const panel = document.createElement('div');
+    panel.setAttribute('data-window-stack', '');
+    panel.style.zIndex = '5';
+    document.body.append(panel);
+    try {
+      PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const held = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.npc-bar-dropzone')!;
+
+      held.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+
+      expect(held.classList).not.toContain('z-150');
+      expect([panel.style.zIndex, held.style.zIndex]).toEqual(['1', '2']);
+    } finally {
+      panel.remove();
+    }
+  });
+
   it('writes whose turn it is in a room of one width for the whole round, wider where the round is taken side by side', async () => {
     PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
     const piece = GameCharacter.create('アルト', 1, '');
@@ -125,6 +148,28 @@ describe('GmToolbarComponent', () => {
     } finally {
       TestBed.inject(RulerService).inHand.set(false);
       vi.restoreAllMocks();
+    }
+  });
+
+  it('lets nothing be taken back while nothing was done, and takes it back once something was, put on the bar', () => {
+    PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+    const next = signal<string | null>(null);
+    const undo = vi.fn();
+    Object.assign(TestBed.inject(TableHistoryService), { nextUndo: next, undo });
+    TestBed.inject(MenuLayoutService).save('gmToolbar', { nodes: [{ id: 'undo', command: 'undo' }] });
+    try {
+      fixture.detectChanges();
+      const button = fixture.nativeElement.querySelector('[data-testid="table-undo"]') as HTMLButtonElement;
+
+      button.click();
+      expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual(['true', 0]);
+
+      next.set('「ゴブリン」の移動');
+      fixture.detectChanges();
+      button.click();
+      expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual([null, 1]);
+    } finally {
+      TestBed.inject(MenuLayoutService).reset('gmToolbar');
     }
   });
 

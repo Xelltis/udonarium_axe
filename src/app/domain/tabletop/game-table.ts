@@ -70,7 +70,8 @@ export class GameTable extends ObjectNode {
   @SyncVar() foregroundFit: string = '';
   /**
    * What the table shows past its board where the camera looks over it: empty for its background
-   * picture, or `clock` for a sky that turns with the story's clock. Read through `tableSkyKindOf`.
+   * picture, `clock` for a sky that turns with the story's clock, or `dark` for nothing at all. Read through
+   * `tableSkyKindOf`.
    */
   @SyncVar() skyKind: string = '';
   @SyncVar() selected: boolean = false;

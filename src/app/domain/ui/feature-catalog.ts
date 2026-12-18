@@ -118,6 +118,12 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('basics', 'shortcuts', 'keyboard', { manual: 'shortcuts', way: true }),
   entry('basics', 'objects', 'open_with', { manual: 'objects', way: true }),
+  entry('basics', 'undo', 'undo', {
+    audience: 'playing',
+    commands: ['undo', 'redo'],
+    manual: 'objects#undo',
+    shortcut: ['tabletop', 'undo'],
+  }),
   entry('basics', 'viewpoint', '3d_rotation', { commands: ['viewMode'], manual: 'tabletop', way: true }),
   entry('basics', 'panels', 'tab', { manual: 'tabletop#panel-tabs', way: true }),
   entry('basics', 'panelDock', 'view_sidebar', { manual: 'screen#panel-dock', way: true }),
@@ -187,7 +193,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'buff#状態異常を登録して表から付ける',
   }),
   entry('character', 'turnOrder', 'hourglass_top', {
-    commands: ['turnIndicator', 'turnNext', 'turnPrev', 'turnFocus'],
+    commands: ['turnIndicator', 'turnNext', 'turnPrev', 'turnFocus', 'widgetTurnBar'],
     manual: 'turn-order',
     way: true,
   }),
@@ -229,6 +235,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     dock: 'dice',
   }),
   entry('tableObjects', 'minigames', 'toll', { commands: ['minigames', 'chohan', 'sicbo'], manual: 'minigame' }),
+  entry('tableObjects', 'dungeonRun', 'fort', { audience: 'playing', commands: ['dungeonRun'], manual: 'dungeon-run' }),
   entry('tableObjects', 'notes', 'sticky_note_2', { audience: 'playing', manual: 'notes', way: true, dock: 'note' }),
   entry('tableObjects', 'range', 'radar', {
     audience: 'playing',

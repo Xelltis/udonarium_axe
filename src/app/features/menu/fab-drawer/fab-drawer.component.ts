@@ -42,13 +42,11 @@ import {
 import { MenuEntryMenuService } from '@axe/features/menu/menu-entry-menu.service';
 import { MenuSheetComponent, type MenuSheetEntryPress } from '@axe/features/menu/menu-sheet/menu-sheet.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
-import { SCREEN_EDGE_PASSING } from '@axe/infrastructure/ui/screen-boxes';
 import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submenu.component';
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
-import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { DraggableDirective, DRAGGED_ATTRIBUTE } from '@axe/ui/directives/draggable.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
-import { TableAnchorDirective } from '@axe/ui/directives/table-anchor.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
@@ -75,7 +73,6 @@ import {
   fabSubmenuAnchor,
   fabSubmenuFit,
 } from '@axe/ui/fab-drawer';
-import { DRAGGED_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** How far from the corner the button starts, before anybody has put it anywhere. */
@@ -96,7 +93,6 @@ const FAB_MARGIN_PX = 12;
     NgClass,
     DraggableDirective,
     TableToolDirective,
-    TableAnchorDirective,
     WidgetPlaceDirective,
     ToolDockDirective,
     UiFabSubmenuComponent,
@@ -198,20 +194,6 @@ export class FabDrawerComponent {
 
   /** Whether the sheet stays out after an entry is pressed. */
   protected readonly pinned = computed(() => this.menuState.pinned());
-
-  /**
-   * How the column of marks is marked as standing at the edge of the screen while it is out (see
-   * `SCREEN_EDGE_PASSING`), null while it is not: the column this seat leaves out floating stays out
-   * through every choice made in it, so a panel opens clear of it; the column written out for the
-   * guide to the buttons goes with the guide, and a docked one stands outside the table.
-   */
-  protected readonly columnEdge = computed(() => {
-    if (!this.navOut()) return null;
-    return this.fabOpen() && this.menuState.narrow() && this.dockedSide() === null ? '' : SCREEN_EDGE_PASSING;
-  });
-
-  /** How the sheet is marked as standing at the edge of the screen: as staying out only where it is pinned. */
-  protected readonly sheetEdge = computed(() => (this.pinned() ? '' : SCREEN_EDGE_PASSING));
 
   /** What this seat used last that it is still offered, as the sheet lists it at its top. */
   protected readonly recentEntries = computed<MenuEntryView[]>(() =>

@@ -216,6 +216,12 @@ export class Terrain extends TabletopObject {
   /** What its model does with the shapes it can be blended towards, as `writeModelFace` writes it; empty for the model's own. */
   @SyncVar() modelFace: string = '';
   /**
+   * Which look of its model's kit the block wears, where its model is a wall made of parts, as one of
+   * `WALL_LOOKS`: a grate, a fallen wall, a wide arch. Empty for the plain wall, and for every block of
+   * a room saved before there were any. Read it through `wallLookOf`.
+   */
+  @SyncVar() wallLook: string = '';
+  /**
    * `'1'` where the map editor's brush for 3D objects laid the block, which a scene painting such
    * objects alone answers for; empty for every other block, a generated field's trees among them.
    */

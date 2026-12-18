@@ -48,7 +48,12 @@ describe('gltfFactsOf', () => {
   it('comes to an end on nodes that hold each other, and counts nothing it cannot find', () => {
     expect(gltfFactsOf(glb(scene([{ mesh: 0, children: [1] }, { children: [0] }], [0])))?.triangles).toBe(12);
     expect(gltfFactsOf(glb(scene([{ mesh: 3 }, { children: [9] }], [0, 1, 7])))?.triangles).toBe(0);
-    expect(gltfFactsOf(glb({ asset: { version: '2.0' } }))).toEqual({ triangles: 0, extensions: [], fit: '' });
+    expect(gltfFactsOf(glb({ asset: { version: '2.0' } }))).toEqual({
+      triangles: 0,
+      extensions: [],
+      fit: '',
+      doorLeaves: [],
+    });
   });
 
   it('names the extensions the file uses', () => {
@@ -62,6 +67,18 @@ describe('gltfFactsOf', () => {
     expect(gltfFactsOf(glb(scene([{ mesh: 0 }], [0])))?.fit).toBe('');
     const odd = { ...scene([{ mesh: 0 }], [0]), scenes: [{ nodes: [0], extras: { fit: 3 } }] };
     expect(gltfFactsOf(glb(odd))?.fit).toBe('');
+  });
+
+  it('names the leaves of the door it has among its parts, and leaves out one said half', () => {
+    const leaf = (extras: object) => ({ mesh: 0, extras });
+    const nodes = [
+      leaf({ look: 'door' }),
+      leaf({ look: 'door', hinge: [-0.43, 0, 0.18], swing: -112 }),
+      leaf({ look: 'door', hinge: [0.43, 0, 0.18] }),
+      leaf({ look: 'arch', hinge: [0, 0, 0], swing: 3 }),
+    ];
+
+    expect(gltfFactsOf(glb(scene(nodes, [0, 1, 2, 3])))?.doorLeaves).toEqual([{ x: -0.43, z: 0.18, deg: -112 }]);
   });
 
   it('reads the same from a file held as a blob, from its head and its JSON alone, and nothing from a blob too short', async () => {

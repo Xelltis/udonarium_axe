@@ -16,9 +16,11 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ShownPictureUrls } from '@axe/application/media/shown-picture-urls';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { MotionService } from '@axe/application/ui/motion.service';
+import { chatFontWanted$ } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { clamp } from '@axe/core/util/clamp';
 import { observeSize } from '@axe/core/util/observe-size';
+import { chatFontsNamedIn } from '@axe/domain/chat/chat-decoration';
 import { clipCss } from '@axe/domain/media/cut-in-clip';
 import { fillCss } from '@axe/domain/media/cut-in-fill';
 import { CutInLayer } from '@axe/domain/media/cut-in-layer';
@@ -200,6 +202,12 @@ export class CutInStageComponent {
 
   constructor() {
     this.watchHostSize();
+    effect(() => {
+      for (const layer of this.layers()) {
+        if (layer.kind !== 'text') continue;
+        for (const font of chatFontsNamedIn(layer.fontFamily)) chatFontWanted$.emit(font);
+      }
+    });
 
     // Building is kept apart from running, so moving the scrubber only moves the clock
     // rather than tearing every animation down and putting it up again sixty times a second.

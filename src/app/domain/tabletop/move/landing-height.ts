@@ -44,6 +44,37 @@ export function landingHeightAt(
   return highest;
 }
 
+/** How much room, in cells, a piece has to have over its head to walk under something. */
+const HEAD_ROOM_CELLS = 1;
+
+/**
+ * How high a piece walking at a point from a height stands there, with no ground raised.
+ *
+ * The same as {@link landingHeightAt}, but that what hangs over the way, its top out of reach of one
+ * step and room enough under it, as an arch or a bridge, is walked under rather than got up onto. One
+ * already up there, or coming up to it by steps, walks on along the top of it.
+ */
+export function walkedHeightAt(
+  terrains: readonly Terrain[],
+  gridSize: number,
+  x: number,
+  y: number,
+  gridType: GridType,
+  fromPx: number
+): number {
+  let standing = 0;
+  const overhead: { readonly foot: number; readonly top: number }[] = [];
+  for (const terrain of terrains) {
+    if (!canBeStoodOn(terrain) || !terrainCovers(terrain, gridSize, x, y)) continue;
+    const top = terrainTopPxAt(terrain, gridSize, gridType, x, y);
+    const isOutOfReach = top > fromPx && !isWalkableStep(top, fromPx, gridSize);
+    if (isOutOfReach && terrain.altitude >= HEAD_ROOM_CELLS) overhead.push({ foot: terrain.altitude * gridSize, top });
+    else standing = Math.max(standing, top);
+  }
+  const hasRoom = overhead.every(({ foot }) => foot - standing >= HEAD_ROOM_CELLS * gridSize - LEVEL_TOLERANCE_PX);
+  return hasRoom ? standing : Math.max(standing, ...overhead.map(({ top }) => top));
+}
+
 /**
  * How high the ground stands in every cell of the grid, read at the middle of each cell.
  *

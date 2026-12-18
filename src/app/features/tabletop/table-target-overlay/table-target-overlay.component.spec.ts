@@ -1,10 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
 import { Card } from '@axe/domain/card/card';
-import {
-  TableTargetOverlayComponent,
-  targetArrowMarksOf,
-} from '@axe/features/tabletop/table-target-overlay/table-target-overlay.component';
+import { TableTargetOverlayComponent } from '@axe/features/tabletop/table-target-overlay/table-target-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('TableTargetOverlayComponent', () => {
@@ -52,20 +49,5 @@ describe('TableTargetOverlayComponent', () => {
     const [laid] = TestBed.inject(FloorCanvasesService).all();
     expect(laid.id).toBe('target-arrows-0');
     expect(laid.box.width).toBeGreaterThan(300);
-  });
-});
-
-describe('targetArrowMarksOf', () => {
-  it('draws a shaft along the arrow and a head pointing at its end', () => {
-    const [shaft, head] = targetArrowMarksOf({ identifier: 'a', x: 10, y: 20, z: 0, length: 100, angle: 0 });
-
-    expect(shaft).toMatchObject({
-      kind: 'line',
-      points: [
-        { x: 10, y: 20 },
-        { x: 84, y: 20 },
-      ],
-    });
-    expect(head).toMatchObject({ kind: 'line', closed: true, points: [{}, { x: 110, y: 20 }, {}] });
   });
 });

@@ -1,6 +1,7 @@
 import { clamp } from '@axe/core/util/clamp';
 import { retakeCanvasPicture } from '@axe/infrastructure/table-3d/canvas-picture';
 import { litByLamps } from '@axe/infrastructure/table-3d/lamp-lighting';
+import { lyingShare } from '@axe/infrastructure/table-3d/lying-faces';
 import { SkyMirror } from '@axe/infrastructure/table-3d/sky-mirror';
 import type {
   Table3dEffectLight,
@@ -17,6 +18,8 @@ import {
   materialEmissive,
   max,
   mix,
+  normalize,
+  normalWorld,
   output,
   positionWorld,
   smoothstep,
@@ -55,10 +58,27 @@ const MOONLIT_FROM = 0.18;
 const MOONLIT_TO = 0.55;
 
 /**
- * How a material takes the darkness: in the light it is lit by, on the colour it is drawn in, or not at
- * all, as light it gives off itself, as the glow round a picture is.
+ * How much of the glow round a lamp a lit point takes, by how far it faces up: all of it lying, as the
+ * ground the glow falls on does, and little of it standing. The glow is light laid over a colour, not light
+ * it is seen by, so a wall beside a lamp would be washed out by it, and the lamp lights the wall already.
  */
-export type DarknessTaking = 'lit' | 'unlit' | 'glow';
+const STANDING_SHARE = 0.2;
+const LYING_SHARE = mix(float(STANDING_SHARE), float(1), lyingShare(normalWorld.y));
+
+/**
+ * How much of a lamp's light a thing the players tell apart takes on the side it has turned from the lamp.
+ * A picture takes a lamp's light whichever way it faces, and so does a model lit by a lamp the scene has no
+ * slot for; a model lit by one of the slots would stand black to whoever looks at it from behind, and so
+ * would the one carrying the lamp.
+ */
+const TURNED_SHARE = 0.4;
+
+/**
+ * How a material takes the darkness: in the light it is lit by, as light as the board is drawn where it
+ * stands; lit by the lamps and the sky alone, as dark as they leave it wherever it stands; on the colour
+ * it is drawn in; or not at all, as light it gives off itself, as the glow round a picture is.
+ */
+export type DarknessTaking = 'lit' | 'lamps' | 'unlit' | 'glow';
 
 /**
  * What the page draws over the scene a canvas draws, read from the canvases it draws them on: the fog
@@ -100,9 +120,11 @@ export class SceneVeil {
       colour: vectorUniform(),
     }));
     this.lamplit = this.lampLight();
+    this.turnedLit = this.turnedLight();
   }
 
   private readonly lamplit: ReturnType<typeof vec3>;
+  private readonly turnedLit: ReturnType<typeof vec3>;
 
   /**
    * Lights what the scene draws unlit with the lights it lights itself, as their light falls off with
@@ -173,7 +195,8 @@ export class SceneVeil {
    *
    * The world is drawn as by moonlight at night (see {@link setMoonlit}); what the players tell apart
    * by its colour, a piece's picture or model, a die or a coin, is covered with `moonlit` false, and
-   * keeps its colour, only darkened. Every layer says which it draws, as no default would say it for
+   * keeps its colour, only darkened; lit, it takes some of a lamp's light on the side turned from the
+   * lamp as well, so it is told apart from behind. Every layer says which it draws, as no default would say it for
    * a layer added later.
    *
    * A lit material that keeps its metal and its roughness mirrors the sky where `mirrors` says so
@@ -183,18 +206,20 @@ export class SceneVeil {
   cover(material: Material, taking: DarknessTaking, moonlit: boolean, mirrors = false): void {
     const node = material as NodeMaterial;
     const night = (colour: Node<'vec3'>) => (moonlit ? this.byMoonlight(colour) : colour);
-    if (taking === 'lit') {
+    if (taking === 'lit' || taking === 'lamps') {
       litByLamps(material);
       if (
         material instanceof MeshLambertNodeMaterial ||
         material instanceof MeshStandardNodeMaterial ||
         material instanceof MeshToonNodeMaterial
       ) {
-        const lifted = diffuseColor.rgb.mul(this.lifted.sub(this.ambientNode()));
-        const own = material.emissive.getHex() === 0 ? lifted : lifted.add(materialEmissive);
+        const lifted =
+          taking === 'lit' ? diffuseColor.rgb.mul(this.lifted.sub(this.ambientNode())) : colourNode(vec3(0));
+        const seen = moonlit ? lifted : lifted.add(diffuseColor.rgb.mul(this.turnedLit));
+        const own = material.emissive.getHex() === 0 ? seen : seen.add(materialEmissive);
         material.emissiveNode = mirrors && material instanceof MeshStandardNodeMaterial ? own.add(this.mirrored) : own;
       }
-      node.outputNode = this.fogged(vec4(night(output.rgb).add(this.glowing), output.a));
+      node.outputNode = this.fogged(vec4(night(output.rgb).add(this.glowing.mul(LYING_SHARE)), output.a));
     } else if (taking === 'glow') {
       node.outputNode = this.fogged(vec4(output.rgb, output.a));
     } else {
@@ -279,11 +304,19 @@ export class SceneVeil {
   private lampLight() {
     let lit = colourNode(vec3(0, 0, 0));
     for (const lamp of this.lamps) {
-      const away = length(positionWorld.sub(lamp.at)).div(lamp.reach).min(float(1));
-      const fall = float(1).sub(away.pow(4)).pow(2);
-      lit = colourNode(lit.add(lamp.colour.mul(fall)));
+      lit = colourNode(lit.add(lamp.colour.mul(fallOf(lamp))));
     }
     return lit;
+  }
+
+  /** How much the lamps add to a lit point besides, the more the further it is turned from them. */
+  private turnedLight() {
+    let lit = colourNode(vec3(0, 0, 0));
+    for (const lamp of this.lamps) {
+      const facing = normalWorld.dot(normalize(lamp.at.sub(positionWorld))).max(float(0));
+      lit = colourNode(lit.add(lamp.colour.mul(fallOf(lamp)).mul(float(1).sub(facing))));
+    }
+    return colourNode(lit.mul(TURNED_SHARE));
   }
 
   private foggedOutput() {
@@ -379,6 +412,12 @@ interface ShadowLamp {
   readonly at: ReturnType<typeof vectorUniform>;
   readonly reach: ReturnType<typeof numberUniform>;
   readonly colour: ReturnType<typeof vectorUniform>;
+}
+
+/** How much of a lamp's light is left at the point drawn, as it falls off with distance alone. */
+function fallOf(lamp: ShadowLamp) {
+  const away = length(positionWorld.sub(lamp.at)).div(lamp.reach).min(float(1));
+  return float(1).sub(away.pow(4)).pow(2);
 }
 
 function vectorUniform() {

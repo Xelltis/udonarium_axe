@@ -325,6 +325,14 @@ export class OverviewPanelComponent {
     return this.objectChange.versionOf(this.tabletopObject.identifier)();
   });
 
+  /**
+   * The piece a detail drawn as a piece's is of: null for another object drawn so, as one of a kind with
+   * no detail of its own is, which has a name, a picture and fields but no memo and nothing to do from it.
+   */
+  protected pieceOf(object: TabletopObject): GameCharacter | null {
+    return object instanceof GameCharacter ? object : null;
+  }
+
   /** The character whose memo is being written on the card, kept on show while it is, however short. */
   protected readonly memoInHand = signal<string | null>(null);
 

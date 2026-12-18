@@ -1,7 +1,10 @@
 import {
+  aimTaken$,
   alarmPop$,
   alarmTimeUp$,
   callDiceThrow,
+  callHandOrder,
+  callPartyOrder,
   diceThrow$,
   emitAlarmPop,
   emitAlarmTimeUp,
@@ -15,15 +18,20 @@ import {
   finishVote$,
   focusViews$,
   gatherViews$,
+  handOrder$,
   messageAdded$,
   modelMotion$,
+  partyOrder$,
+  pieceWord$,
   revealSealedDice$,
+  rollsShown$,
   selectFile$,
   selectGameTable$,
   sendMessage$,
   startCutIn$,
   stopCutInByBgm$,
 } from '@axe/core/event/domain-events';
+import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 
 describe('domain-events emit→subscribe wiring', () => {
@@ -182,6 +190,164 @@ describe('domain-events emit→subscribe wiring', () => {
     unsub();
 
     expect(called).toEqual([{ identifier: 'piece-1', from: 'peer-gm' }]);
+  });
+
+  it('tells every screen who takes aim at whom, within measure, and of nothing that names nobody', () => {
+    const taken: unknown[] = [];
+    const unsub = aimTaken$.subscribe((event) => taken.push(event));
+
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: ['piece-2', 7], ms: 900 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: Array(99).fill('piece-2'), ms: 1e9 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: [], ms: 900 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: 'piece-2', ms: 900 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { at: ['piece-2'], ms: 900 }, 'peer-gm');
+    localDispatch('AIM_TAKEN', { by: 'piece-1', at: ['piece-2'], ms: Number.NaN }, 'peer-gm');
+    localDispatch('AIM_TAKEN', null, 'peer-gm');
+    unsub();
+
+    expect(taken).toEqual([
+      { by: 'piece-1', at: ['piece-2'], ms: 900 },
+      { by: 'piece-1', at: Array(40).fill('piece-2'), ms: 10_000 },
+    ]);
+  });
+
+  it('shows the dice somebody rolled, and nothing it cannot read of them', () => {
+    const shown: unknown[] = [];
+    const unsub = rollsShown$.subscribe((event) => shown.push(event));
+    const roll = { who: 'a', at: 'b', isFoe: false, dice: [{ sides: 20, face: 14 }], plus: 5, total: 19, of: '' };
+    const event = { what: 'Longsword', rolls: [roll], goesOn: false, ms: 800 };
+    const readIn = (data: unknown): void => localDispatch('ROLLS_SHOWN', data, 'peer-gm');
+
+    readIn({ ...event, rolls: [{ ...roll, against: 13, isArmour: true, end: 'hit' }] });
+    readIn({ ...event, goesOn: true, ms: 1e9, rolls: [roll, { ...roll, total: 'many' }, null] });
+    readIn({
+      ...event,
+      rolls: [
+        {
+          ...roll,
+          dice: [
+            { sides: 20, face: 21 },
+            { sides: 7, face: 1 },
+            { sides: 6, face: 2.5 },
+            { sides: 4, face: 3, as: 'less' },
+            { sides: 4, face: 1, as: 'more' },
+          ],
+          end: 'won',
+        },
+      ],
+    });
+    readIn({ ...event, rolls: Array(99).fill({ ...roll, dice: Array(99).fill({ sides: 6, face: 1 }) }) });
+    for (const bad of [{ rolls: [] }, { rolls: [{ ...roll, who: 7 }] }, { what: 'a'.repeat(9999) }, { ms: -1 }]) {
+      readIn({ ...event, ...bad });
+    }
+    readIn(null);
+    unsub();
+
+    expect(shown).toHaveLength(4);
+    expect(shown[0]).toEqual({ ...event, rolls: [{ ...roll, against: 13, isArmour: true, end: 'hit' }] });
+    expect(shown[1]).toEqual({ ...event, goesOn: true, ms: 5000 });
+    expect(shown[2]).toEqual({
+      ...event,
+      rolls: [
+        {
+          ...roll,
+          dice: [
+            { sides: 4, face: 3, as: 'less' },
+            { sides: 4, face: 1 },
+          ],
+        },
+      ],
+    });
+    const most = (shown[3] as { rolls: { dice: unknown[] }[] }).rolls;
+    expect([most.length, most[0].dice.length]).toEqual([40, 60]);
+  });
+
+  it('tells of what a hand asks for in its turn and of whose seat it was, and of nothing it cannot read', () => {
+    const asked: unknown[] = [];
+    const unsub = handOrder$.subscribe((event) => asked.push(event));
+    const order = { run: 'run', who: 'hero', nth: 3, key: 'walk' };
+
+    localDispatch('HAND_ORDER', { ...order, to: 12, at: 4, targets: ['foe', 7, ''] }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, to: -1, at: 'here', targets: 'foe' }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, targets: Array(99).fill('foe') }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, nth: 1.5 }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, key: 'a'.repeat(201) }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, who: undefined }, 'peer-a');
+    localDispatch('HAND_ORDER', null, 'peer-a');
+    unsub();
+
+    expect(asked).toEqual([
+      { ...order, to: 12, at: 4, targets: ['foe'], from: 'peer-a' },
+      { ...order, from: 'peer-a' },
+      { ...order, targets: Array(40).fill('foe'), from: 'peer-a' },
+    ]);
+  });
+
+  it('tells of what the party is to do and of whose seat it was, and of nothing it does not know', () => {
+    const asked: unknown[] = [];
+    const unsub = partyOrder$.subscribe((event) => asked.push(event));
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'shortRest', more: 1 }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'sneak', who: 'hero' }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'sneak', who: 7 }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'strikeFirst', who: '3' }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'descend' }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'open', who: 'hero', what: 'f9' }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'putOn', who: 'hero', what: ['shield-1'] }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'dance' }, 'peer-a');
+    localDispatch('PARTY_ORDER', { run: '', doing: 'longRest' }, 'peer-a');
+    localDispatch('PARTY_ORDER', null, 'peer-a');
+    expect(asked).toEqual([
+      { run: 'run', doing: 'shortRest', from: 'peer-a' },
+      { run: 'run', doing: 'sneak', who: 'hero', from: 'peer-a' },
+      { run: 'run', doing: 'sneak', from: 'peer-a' },
+      { run: 'run', doing: 'strikeFirst', who: '3', from: 'peer-a' },
+      { run: 'run', doing: 'descend', from: 'peer-a' },
+      { run: 'run', doing: 'open', who: 'hero', what: 'f9', from: 'peer-a' },
+      { run: 'run', doing: 'putOn', who: 'hero', from: 'peer-a' },
+    ]);
+
+    const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
+    callPartyOrder({ run: 'run', doing: 'longRest' }, null);
+    expect([asked.length, send.mock.calls.length]).toEqual([8, 0]);
+    callPartyOrder({ run: 'run', doing: 'longRest' }, 'peer-b');
+    unsub();
+    expect(asked).toHaveLength(8);
+    expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'PARTY_ORDER' }), 'peer-b']]);
+    send.mockRestore();
+  });
+
+  it('asks the seat that runs an adventure alone, which may be this one', () => {
+    const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
+    const asked: unknown[] = [];
+    const unsub = handOrder$.subscribe((event) => asked.push(event));
+    const order = { run: 'run', who: 'hero', nth: 3, key: 'walk', to: 2 };
+
+    callHandOrder(order, null);
+    expect([asked.length, send.mock.calls.length]).toEqual([1, 0]);
+    callHandOrder(order, 'peer-b');
+    unsub();
+
+    expect(asked).toHaveLength(1);
+    expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'HAND_ORDER', data: order }), 'peer-b']]);
+    send.mockRestore();
+  });
+
+  it('has a word shown over a piece, meant as it says or neither way, and none too long to be one', () => {
+    const words: unknown[] = [];
+    const unsub = pieceWord$.subscribe((event) => words.push(event));
+
+    localDispatch('PIECE_WORD', { identifier: 'piece-1', word: 'miss', tone: 'good' }, 'peer-gm');
+    localDispatch('PIECE_WORD', { identifier: 'piece-1', word: 'miss', tone: 'loud' }, 'peer-gm');
+    localDispatch('PIECE_WORD', { identifier: 'piece-1', word: '', tone: 'good' }, 'peer-gm');
+    localDispatch('PIECE_WORD', { identifier: 'piece-1', word: 'a'.repeat(401), tone: 'good' }, 'peer-gm');
+    localDispatch('PIECE_WORD', { word: 'miss', tone: 'good' }, 'peer-gm');
+    localDispatch('PIECE_WORD', undefined, 'peer-gm');
+    unsub();
+
+    expect(words).toEqual([
+      { identifier: 'piece-1', word: 'miss', tone: 'good' },
+      { identifier: 'piece-1', word: 'miss', tone: 'plain' },
+    ]);
   });
 
   it('tells every screen where a switch brings its view, a piece or a point on a table, and of nothing else', () => {

@@ -1,6 +1,7 @@
 import type { ModelMotionFile } from '@axe/domain/media/model-motion-files';
 import type { ModelAct } from '@axe/domain/tabletop/model-motions';
 import type { PieceModel } from '@axe/domain/tabletop/piece-model';
+import type { WallGap } from '@axe/domain/tabletop/wall-look';
 import type { WaterCurrent } from '@axe/domain/tabletop/water/water-current';
 import type { WallJoinCell } from '@axe/domain/tabletop/world/wall-joins';
 
@@ -89,10 +90,23 @@ export interface TableWorldModel {
    */
   readonly joins?: readonly WallJoinCell[];
   /**
+   * For a door or an arch drawn out of the same kit as the walls it stands between: which of the two it
+   * is, how many cells of open floor lie between the walls at its ends, and the way it runs from one to
+   * the other, in degrees clockwise from east. Left out for anything else.
+   */
+  readonly gap?: TableWorldModelGap;
+  /**
    * For a block standing in flowing water: the current under it, which turns a part of its model
    * that dips into it, as a watermill's wheel, the way it runs. Left out where none flows under it.
    */
   readonly current?: WaterCurrent;
+}
+
+/** A gap in a wall drawn out of the wall's own kit; see {@link TableWorldModel.gap}. */
+export interface TableWorldModelGap {
+  readonly look: WallGap;
+  readonly cells: number;
+  readonly deg: number;
 }
 
 /** Where an open door has gone from where it stands shut, on the board. */

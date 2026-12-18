@@ -55,8 +55,17 @@ function roomDepths(layout: DungeonLayout, blocked: ReadonlySet<number> = new Se
   });
 }
 
-function doorsOf(layout: DungeonLayout, index: number): DungeonDoor[] {
-  return layout.doors.filter((door) => door.rooms.includes(index));
+/** How many ways there are into a room, counted one way or another. */
+export type WaysInto = (layout: DungeonLayout, index: number) => number;
+
+/** Counts the doors of a room, which are all the ways into it there are in a place whose every way in is a door. */
+export function waysByDoor(layout: DungeonLayout, index: number): number {
+  return layout.doors.filter((door) => door.rooms.includes(index)).length;
+}
+
+/** Counts the rooms that are come to from a room without going through another, for a place entered under arches too. */
+export function waysByPassage(layout: DungeonLayout, index: number): number {
+  return layout.links.filter((link) => link.includes(index)).length;
 }
 
 function deepest(depths: readonly number[], allowed: (index: number) => boolean): number {
@@ -76,9 +85,10 @@ function deepest(depths: readonly number[], allowed: (index: number) => boolean)
  * Give each room a part to play, then shut the deepest one and hide its key off the way there.
  *
  * Rooms that all look the same give a party no reason to pick one way over another, and a
- * dungeon with nothing shut gives them nothing to solve.
+ * dungeon with nothing shut gives them nothing to solve. The ways into a room are counted by its doors
+ * unless told otherwise.
  */
-export function assignRoomRoles(layout: DungeonLayout): void {
+export function assignRoomRoles(layout: DungeonLayout, waysInto: WaysInto = waysByDoor): void {
   if (layout.rooms.length === 0) return;
 
   // Walked in by a tunnel, the party starts at its mouth rather than in the middle of a room.
@@ -98,7 +108,7 @@ export function assignRoomRoles(layout: DungeonLayout): void {
   let treasureScore = -1;
   layout.rooms.forEach((room) => {
     if (taken.has(room.index) || depths[room.index] < 0) return;
-    const ways = Math.max(1, doorsOf(layout, room.index).length);
+    const ways = Math.max(1, waysInto(layout, room.index));
     const score = depths[room.index] / ways;
     if (score > treasureScore) {
       treasureScore = score;
@@ -126,7 +136,7 @@ export function assignRoomRoles(layout: DungeonLayout): void {
   }
 
   for (const room of layout.rooms) {
-    if (!roles.has(room.index) && doorsOf(layout, room.index).length <= 1) {
+    if (!roles.has(room.index) && waysInto(layout, room.index) <= 1) {
       roles.set(room.index, DungeonRoomRole.DeadEnd);
     }
   }
@@ -207,12 +217,14 @@ function lockTheDeepestRoom(layout: DungeonLayout, boss: number): void {
 /**
  * Gives the rooms playing each part one of the kinds of room the place keeps for that part, in turn
  * by the order the rooms were dug in: a tower's small rooms a library, a workshop, an observatory and
- * a bedroom, and round again. It draws nothing from the seed, so the rest of the place comes out
- * of its seed as it would without them.
+ * a bedroom, and round again. The first is given the one `from` counts to, so that one floor after
+ * another need not begin alike. It draws nothing from the seed, so the rest of the place comes out of
+ * its seed as it would without them.
  */
 export function assignRoomSets(
   layout: DungeonLayout,
-  sets: Readonly<Partial<Record<DungeonRoomRoleValue, readonly string[]>>>
+  sets: Readonly<Partial<Record<DungeonRoomRoleValue, readonly string[]>>>,
+  from = 0
 ): void {
   const counted = new Map<DungeonRoomRoleValue, number>();
   for (const room of layout.rooms) {
@@ -220,6 +232,6 @@ export function assignRoomSets(
     if (!kinds || kinds.length === 0) continue;
     const order = counted.get(room.role) ?? 0;
     counted.set(room.role, order + 1);
-    room.set = kinds[order % kinds.length];
+    room.set = kinds[(order + Math.abs(Math.trunc(from))) % kinds.length];
   }
 }

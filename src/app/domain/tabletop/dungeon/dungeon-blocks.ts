@@ -1,4 +1,5 @@
-import { DungeonPropId } from '@axe/domain/media/texture-catalog';
+import { DungeonPropId, TextureId } from '@axe/domain/media/texture-catalog';
+import { type Side, TURN_TO_FACE } from '@axe/domain/tabletop/cell-steps';
 import { DungeonAtmosphere, WaterwayPlan } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import {
   cellAt,
@@ -8,9 +9,11 @@ import {
   DungeonPoint,
   DungeonRect,
   DungeonSpout,
+  DungeonStone,
   maskOfKind,
   WaterwayKind,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { AGED_MODELS, type DungeonKitId, type DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import {
   DOOR_KIND_STYLES,
   DOOR_MODELS,
@@ -23,10 +26,12 @@ import {
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import { furnishedCells, FURNISHING_SHAPES } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { awayFrom, reliefOfWaterways } from '@axe/domain/tabletop/dungeon/sewer-channels';
+import { groundAlongWalls, PIER_BREADTH } from '@axe/domain/tabletop/dungeon/wall-ground';
 import { areasOver, watersInLots } from '@axe/domain/tabletop/field/water-areas';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { blockLiftsTo } from '@axe/domain/tabletop/ground/block-lift';
 import { HAZARD_PRESETS } from '@axe/domain/tabletop/hazard-presets';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import {
   MapAmbience,
   MapBlock,
@@ -38,6 +43,7 @@ import {
   MapPaint,
   MapSlowGround,
 } from '@axe/domain/tabletop/map-blocks';
+import { standsAlone, STUMP_HEIGHT_SHARE, WALL_LOOKS_SEEN_THROUGH } from '@axe/domain/tabletop/wall-look';
 
 /** How thick the look over a pool of dangerous ground is laid. */
 const HAZARD_AMBIENCE_DENSITY = 0.5;
@@ -49,6 +55,14 @@ const SPOUT_HEIGHT_SHARE = 0.6;
 const SPOUT_DEPTH = 0.4;
 /** How tall the bundled model of a pipe was made, in cells, which its block is made as tall as so that the model fills its cell. */
 const SPOUT_MODEL_HEIGHT = 2.005;
+
+/** How tall the model of each stair stands, in cells: a flight up, and the kerb round a well in the floor. */
+const STAIR_HEIGHTS: Readonly<Record<DungeonStairId, number>> = { stone_stairsUp: 1.12, stone_stairsDown: 0.2 };
+
+/** How high over the floor the foot of an arch hangs, in cells, which leaves what stands on a cell room to pass under. */
+const ARCH_FOOT = 1.1;
+/** How tall a wall seen through is built where it is built as a block, with nothing of a window to draw. */
+const SEEN_OVER_HEIGHT = 0.8;
 
 export const MAX_MERGE_SPAN = 12;
 
@@ -74,9 +88,36 @@ export interface DungeonBlockOptions {
   door?: DoorKind;
   /** What shape the cells are, which decides how the water is gathered into areas. Left out, squares. */
   gridType?: GridType;
+  /** Whether the walls wear a material chosen for them, and so are built as blocks of it and not out of the place's kit. */
+  wallChosen?: boolean;
+  /** Whether the floor wears a material chosen for it, and so does in every room, whatever the place paves it with. */
+  floorChosen?: boolean;
 }
 
 export const DEFAULT_BLOCK_OPTIONS: DungeonBlockOptions = { placeDoors: true, placeStairs: true };
+
+/**
+ * The kit of parts the walls of a place are drawn out of as it is built, or none where they are built of
+ * blocks: the place has to have one, the furniture has to be stood as models, and no material has to have
+ * been chosen for its walls.
+ */
+export function wallKitOf(
+  atmosphere: DungeonAtmosphere,
+  options: Pick<DungeonBlockOptions, 'models' | 'wallChosen'>
+): DungeonKitId | undefined {
+  return options.models && !options.wallChosen ? atmosphere.wallKit : undefined;
+}
+
+/**
+ * What the rooms playing a part are paved with as the place is built, or none where the place paves them
+ * as it does the rest, or a floor chosen for it paves every room alike.
+ */
+export function roleFloorsOf(
+  atmosphere: DungeonAtmosphere,
+  options: Pick<DungeonBlockOptions, 'floorChosen'>
+): DungeonAtmosphere['roleFloors'] {
+  return options.floorChosen ? undefined : atmosphere.roleFloors;
+}
 
 const OPEN_LIGHTS: readonly MapLightKind[] = ['campfire', 'brazier', 'stand'];
 const WALL_LIGHTS: readonly MapLightKind[] = ['sconce', 'sconce', 'lantern'];
@@ -146,6 +187,7 @@ function findLights(
 ): MapLight[] {
   const lights: MapLight[] = [];
   const taken = new Set<number>(furnished);
+  if (layout.stairsFrom) for (const { x, y } of [layout.entrance, layout.exit]) taken.add(y * layout.width + x);
   if (count < 1) return lights;
 
   for (const room of layout.rooms) {
@@ -202,11 +244,14 @@ function findLights(
  * way has its model turned that way; a run lying down the board has its model turned a quarter. A
  * piece that lies on the floor as a picture is built as its top alone, walked over. On hexes, a piece
  * of several cells stands on the cell the furnisher names (`DungeonFurnishing.standsOn`).
+ *
+ * In an old dark place, a piece bundled so stands as its dirty, dark model.
  */
 export function furnishingBlocks(
   piece: DungeonFurnishing,
   span: number,
-  options: Pick<DungeonBlockOptions, 'models' | 'sheerWalls'>
+  options: Pick<DungeonBlockOptions, 'models' | 'sheerWalls'>,
+  aged = false
 ): MapBlock[] {
   const run = piece.w > 1 || piece.h > 1;
   const lying = piece.w >= piece.h;
@@ -219,7 +264,10 @@ export function furnishingBlocks(
   let altitude = 0;
   for (const level of [piece.piece, ...(piece.stack ?? [])]) {
     const shape = FURNISHING_SHAPES[level];
-    const model = options.models && (rects.length === 1 || segmented) ? FURNISHING_MODELS[level] : undefined;
+    const model =
+      options.models && (rects.length === 1 || segmented)
+        ? ((aged ? AGED_MODELS[level] : undefined) ?? FURNISHING_MODELS[level])
+        : undefined;
     for (const rect of rects) {
       blocks.push({
         kind: shape.skin ? 'prop' : 'wall',
@@ -252,6 +300,15 @@ export function furnishingBlocks(
     altitude += shape.height ?? 0;
   }
   return blocks;
+}
+
+/** How a stair stands as its model: as tall as it was made, its steps run down to the side it is climbed from. */
+function stairAs(
+  model: DungeonStairId,
+  from: Side = 's'
+): Pick<MapBlock, 'model' | 'modelTurn' | 'height' | 'slopeTo'> {
+  const turn = TURN_TO_FACE[from];
+  return { model, height: STAIR_HEIGHTS[model], slopeTo: from, ...(turn ? { modelTurn: turn } : {}) };
 }
 
 /**
@@ -353,6 +410,116 @@ function spoutBlock(
   };
 }
 
+/**
+ * The stone of a place: its plain walls gathered into as few blocks as cover them, and what is not plain
+ * wall, each look of it gathered by itself, as a wall is drawn one look along each block.
+ *
+ * Out of a kit each is drawn as the part of it there is for it. Built of blocks, a pier is a post and a
+ * wall seen through is a low one, seen over. A pier stands in the middle of its cell and takes no more of
+ * it than it is broad, so that what lies either side of it is seen past it, and one that broke off is seen
+ * over too.
+ */
+function stonesOf(
+  layout: DungeonLayout,
+  rock: Uint8Array,
+  kit: string | undefined,
+  options: DungeonBlockOptions,
+  span: number
+): MapBlock[] {
+  const plain = rock.slice();
+  const masks = new Map<DungeonStone['look'] | '', Uint8Array>([['', plain]]);
+  for (const { x, y, look } of layout.stones ?? []) {
+    const cell = y * layout.width + x;
+    if (!rock[cell]) continue;
+    plain[cell] = 0;
+    const mask = masks.get(look) ?? new Uint8Array(rock.length);
+    mask[cell] = 1;
+    masks.set(look, mask);
+  }
+  return [...masks].flatMap(([look, mask]) =>
+    mergeMaskToRects(mask, layout.width, layout.height, standsAlone(look) ? 1 : span).map((rect): MapBlock => {
+      // Rock buried behind more rock cannot be seen past, so it need not be tested against.
+      const boundary = touchesOpenCell(layout, rect);
+      const alone = standsAlone(look);
+      const seenThrough = look !== '' && WALL_LOOKS_SEEN_THROUGH.includes(look);
+      return {
+        kind: 'wall',
+        rect,
+        blocksSight: boundary && !seenThrough,
+        blocksClimb: options.sheerWalls === true,
+        locked: false,
+        rooms: boundary ? roomsBeside(layout, rect) : [],
+        ...(look ? { thing: look } : {}),
+        ...(alone ? { footprint: { w: PIER_BREADTH, d: PIER_BREADTH } } : {}),
+        ...(look === 'stump' ? { wallShare: STUMP_HEIGHT_SHARE } : {}),
+        ...(seenThrough && !alone && !kit ? { height: SEEN_OVER_HEIGHT } : {}),
+        ...(kit ? { model: kit, ...(look ? { look } : {}) } : {}),
+      };
+    })
+  );
+}
+
+/**
+ * The wide arches of a place, each hung over the open floor it spans, to be walked under: ground of its
+ * own up there, and no wall, so that it stands in nobody's way.
+ */
+function archBlocks(layout: DungeonLayout, kit: string): MapBlock[] {
+  return (layout.arches ?? []).map(({ x, y, w, h }) => ({
+    kind: 'prop',
+    rect: { x, y, w, h },
+    blocksSight: false,
+    blocksClimb: false,
+    locked: false,
+    rooms: [],
+    altitude: ARCH_FOOT,
+    upToWalls: true,
+    floorOnly: true,
+    thing: 'arch',
+    look: 'arch',
+    model: kit,
+  }));
+}
+
+/**
+ * The floor of a place split by what it is paved with, the floor of the place itself under an empty name:
+ * the bridges over its dangerous ground, the rooms playing a part a place paves otherwise, out to the walls
+ * round them, and all the rest. A bridge keeps its floor whatever the place is floored with, so it still
+ * reads as a way across.
+ */
+function pavingOf(
+  layout: DungeonLayout,
+  atmosphere: DungeonAtmosphere,
+  floor: Uint8Array,
+  options: DungeonBlockOptions
+): Map<TextureId | '', Uint8Array> {
+  const rest = floor.slice();
+  const paving = new Map<TextureId | '', Uint8Array>([['', rest]]);
+  const bridged = atmosphere.hazard?.bridge;
+  const bridges = bridged ? layout.bridges : undefined;
+  if (bridged && bridges) {
+    const mask = bridges.map((bridge, cell) => (bridge && floor[cell] ? 1 : 0));
+    mask.forEach((bridge, cell) => bridge && (rest[cell] = 0));
+    paving.set(bridged, mask);
+  }
+  const roleFloors = roleFloorsOf(atmosphere, options);
+  if (!roleFloors) return paving;
+  for (const room of layout.rooms) {
+    const material = roleFloors[room.role];
+    if (!material) continue;
+    const mask = paving.get(material) ?? new Uint8Array(floor.length);
+    paving.set(material, mask);
+    for (let y = room.y - 1; y <= room.y + room.h; y++) {
+      for (let x = room.x - 1; x <= room.x + room.w; x++) {
+        const cell = y * layout.width + x;
+        if (!floor[cell] || bridges?.[cell]) continue;
+        mask[cell] = 1;
+        rest[cell] = 0;
+      }
+    }
+  }
+  return paving;
+}
+
 function doorPropFor(atmosphere: DungeonAtmosphere): DungeonPropId {
   if (atmosphere.door) return atmosphere.door;
   if (atmosphere.algorithm === 'cave') return 'door_stone';
@@ -383,33 +550,29 @@ export function layoutToBlocks(
   const ambiences: MapAmbience[] = [];
   const span = options.mergeSpan ?? MAX_MERGE_SPAN;
 
+  const gridType = options.gridType ?? GridType.SQUARE;
+  const kit = wallKitOf(atmosphere, options);
+
   // A round place is no wider than its round: what lies outside it is no part of it, and stands bare.
   const rockMask = maskOfKind(layout, [DungeonCell.Rock]);
   layout.outside?.forEach((outside, cell) => {
     if (outside) rockMask[cell] = 0;
   });
-  for (const rect of mergeMaskToRects(rockMask, layout.width, layout.height, span)) {
-    // Rock buried behind more rock cannot be seen past, so it need not be tested against.
-    const boundary = touchesOpenCell(layout, rect);
-    blocks.push({
-      kind: 'wall',
-      rect,
-      blocksSight: boundary,
-      blocksClimb: options.sheerWalls === true,
-      locked: false,
-      rooms: boundary ? roomsBeside(layout, rect) : [],
-    });
-  }
+  blocks.push(...stonesOf(layout, rockMask, kit, options, span));
 
   // A door stands on the floor rather than instead of it: its slab is a quarter of a cell
   // thick, so leaving its cell unpainted would show bare table beside it and a hole once it opens.
+  // The walls of a kit are thinner than their cells too, so the floor is laid under them.
   const floorMask = maskOfKind(layout, [DungeonCell.Room, DungeonCell.Corridor, DungeonCell.Door, DungeonCell.Water]);
-  for (const rect of mergeMaskToRects(floorMask, layout.width, layout.height, span)) {
-    paint.push({ kind: 'floor', rect });
+  if (kit) rockMask.forEach((rock, cell) => rock && (floorMask[cell] = 1));
+  for (const [material, mask] of pavingOf(layout, atmosphere, floorMask, options)) {
+    for (const rect of mergeMaskToRects(mask, layout.width, layout.height, span)) {
+      paint.push({ kind: 'floor', rect, ...(material ? { material: { kind: 'texture', id: material } } : {}) });
+    }
   }
 
   const hazardMask = maskOfKind(layout, [DungeonCell.Hazard]);
-  const hazardKind = atmosphere.cave?.hazardKind;
+  const hazardKind = atmosphere.hazard?.kind;
   for (const rect of mergeMaskToRects(hazardMask, layout.width, layout.height, span)) {
     paint.push({ kind: 'hazard', rect, hazard: hazardKind });
     // The look goes over the patch rather than into the picture the table wears: a pool that
@@ -420,13 +583,17 @@ export function layoutToBlocks(
     }
   }
 
+  if (kit && !isHexGrid(gridType)) blocks.push(...archBlocks(layout, kit));
+
   if (options.placeDoors) {
     const prop = options.door ?? doorPropFor(atmosphere);
     const doorStyle = options.door ? DOOR_KIND_STYLES[options.door] : atmosphere.doorStyle;
     for (const leaf of layout.doorLeaves) {
       const hung = { x: leaf.x, y: leaf.y, w: leaf.w, h: leaf.h };
       // A door dressed as its wall stays its wall's faces: a model of a door would give it away.
-      const model = options.models && !leaf.hidden ? DOOR_MODELS[prop] : undefined;
+      const gate = kit && !options.door && !isHexGrid(gridType) ? kit : undefined;
+      const model = options.models && !leaf.hidden ? (gate ?? DOOR_MODELS[prop]) : undefined;
+      const modelTurn = gate ? undefined : doorModelTurn(leaf.across, leaf.mirrored) || undefined;
       for (const rect of span > 1 ? [hung] : cellsOf(leaf)) {
         blocks.push({
           kind: 'door',
@@ -440,7 +607,7 @@ export function layoutToBlocks(
           doorStyle,
           doorMirrored: leaf.mirrored,
           disguised: leaf.hidden || undefined,
-          ...(model ? { model, modelTurn: doorModelTurn(leaf.across, leaf.mirrored) || undefined } : {}),
+          ...(model ? { model, modelTurn } : {}),
         });
       }
     }
@@ -457,6 +624,7 @@ export function layoutToBlocks(
         locked: false,
         rooms: [0],
         prop: atmosphere.stairs?.up ?? 'stair_up',
+        ...(options.models && atmosphere.stairModels ? stairAs(atmosphere.stairModels.up, layout.stairsFrom?.up) : {}),
       });
     }
     const sameSpot = layout.exit.x === layout.entrance.x && layout.exit.y === layout.entrance.y;
@@ -468,14 +636,18 @@ export function layoutToBlocks(
         locked: false,
         rooms: [],
         prop: atmosphere.stairs?.down ?? 'stair_down',
+        ...(options.models && atmosphere.stairModels
+          ? stairAs(atmosphere.stairModels.down, layout.stairsFrom?.down)
+          : {}),
       });
     }
   }
 
-  for (const piece of layout.furnishings ?? []) blocks.push(...furnishingBlocks(piece, span, options));
+  for (const piece of layout.furnishings ?? []) {
+    blocks.push(...furnishingBlocks(piece, span, options, atmosphere.aged));
+  }
 
   const waterways = atmosphere.waterways;
-  const gridType = options.gridType ?? GridType.SQUARE;
   const wading = waterways ? wadingOf(layout, waterways, gridType) : { slows: [], harms: [] };
   if (waterways) {
     ambiences.push(...watersOf(layout, waterways, gridType));
@@ -504,5 +676,6 @@ export function layoutToBlocks(
     torchRooms: lights.map((light) => light.room),
     torchSpots: lights.map((light) => ({ x: light.x, y: light.y })),
     lights,
+    ...(kit ? { wallGround: groundAlongWalls(layout, gridType) } : {}),
   };
 }

@@ -3,6 +3,7 @@ import {
   clampDoubleDoorPercent,
   DEFAULT_DOUBLE_DOOR_PERCENT,
   doorWidthsFor,
+  hangDoors,
   MAX_DOOR_WIDTH,
   MIN_DOOR_WIDTH,
 } from '@axe/domain/tabletop/dungeon/door-hanging';
@@ -169,6 +170,63 @@ describe('hangDoors()', () => {
         expect(cellAt(layout, 0, y)).toBe(DungeonCell.Rock);
         expect(cellAt(layout, layout.width - 1, y)).toBe(DungeonCell.Rock);
       }
+    }
+  });
+
+  it('hangs a row of doors shut across a wide opening all one way', () => {
+    for (const [width, height, across] of [
+      [5, 3, 'y'],
+      [3, 5, 'x'],
+    ] as const) {
+      const cells = new Uint8Array(width * height).fill(DungeonCell.Corridor);
+      const layout = { width, height, cells, rooms: [], doors: [] } as unknown as DungeonLayout;
+      for (let at = 0; at < 5; at++) {
+        const [x, y] = across === 'y' ? [at, 1] : [1, at];
+        const open = at > 0 && at < 4;
+        cells[y * width + x] = open ? DungeonCell.Door : DungeonCell.Rock;
+        if (open) layout.doors.push({ x, y, rooms: [0], locked: true });
+      }
+
+      hangDoors(layout, {}, () => 0.9);
+
+      expect(layout.doorLeaves.map((leaf) => leaf.across)).toEqual([across, across, across]);
+    }
+  });
+
+  it('never opens one door against the side of another', () => {
+    for (const atmosphere of ['stoneDungeon', 'cathedral'] as const) {
+      for (const seed of SEEDS) {
+        const layout = build({ atmosphere, seed, roomCount: 12, doorWidth: { least: 4, most: 4 } });
+        for (const leaf of layout.doorLeaves) {
+          for (let at = 0; at < spanOf(leaf); at++) {
+            const [x, y] = leaf.across === 'x' ? [leaf.x, leaf.y + at] : [leaf.x + at, leaf.y];
+            const [dx, dy] = leaf.across === 'x' ? [1, 0] : [0, 1];
+            expect(cellAt(layout, x + dx, y + dy)).not.toBe(DungeonCell.Door);
+            expect(cellAt(layout, x - dx, y - dy)).not.toBe(DungeonCell.Door);
+          }
+        }
+      }
+    }
+  });
+
+  it('hangs one door to each opening of a place whose rooms share their walls, whatever is asked, and cuts no room for it', () => {
+    for (const seed of SEEDS) {
+      const asked = { atmosphere: 'cathedral', seed, roomCount: 12 } as const;
+      const plain = build(asked);
+      const wide = build({ ...asked, doorWidth: { least: 4, most: 4 }, doubleDoorPercent: 100 });
+
+      for (const layout of [plain, wide]) {
+        const covered = layout.doorLeaves.reduce((sum, leaf) => sum + leaf.w * leaf.h, 0);
+        expect(covered).toBe(layout.cells.filter((cell) => cell === DungeonCell.Door).length);
+        for (const leaf of layout.doorLeaves) {
+          const [dx, dy] = leaf.across === 'x' ? [0, 1] : [1, 0];
+          expect(cellAt(layout, leaf.x - dx, leaf.y - dy)).toBe(DungeonCell.Rock);
+          expect(cellAt(layout, leaf.x + leaf.w * dx, leaf.y + leaf.h * dy)).toBe(DungeonCell.Rock);
+        }
+      }
+      expect(wide.cells.filter((cell) => cell === DungeonCell.Room)).toHaveLength(
+        plain.cells.filter((cell) => cell === DungeonCell.Room).length
+      );
     }
   });
 

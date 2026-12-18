@@ -394,6 +394,18 @@ export async function stepClockUntil(
 /** How long one frame is, in milliseconds, as the held clocks are stepped. */
 const FRAME_MS = 16;
 
+/**
+ * Has the page open with the music player shown, for a spec about it: the suite's browsers hide it
+ * with the other widgets the specs are not about (see playwright.config.ts). Call before the page is
+ * opened.
+ */
+export async function showMiniPlayer(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}') as object;
+    localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, miniPlayer: true }));
+  });
+}
+
 /** Opens the app afresh and waits for it to be ready, with the camera near the board. */
 export async function waitAppReady(page: Page) {
   keepLoadedParts(page);
@@ -581,6 +593,29 @@ export async function putConnectionPanelAway(page: Page): Promise<void> {
 export async function becomeGm(page: Page): Promise<void> {
   await takeSeat(page, 'GM');
   await expect(page.locator('gm-toolbar button').first()).toBeVisible({ timeout: 10000 });
+}
+
+/**
+ * Presses a floating tool where it is seen, on its own ground rather than on a control of it, and
+ * lets go there, as somebody brings forward a tool a panel opened later stands over: the tools and
+ * the panels are stacked together, whichever was last pressed or opened in front.
+ */
+export async function bringForward(tool: Locator): Promise<void> {
+  const spot = await tool.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    for (let y = box.top + 2; y < box.bottom; y += 4) {
+      for (let x = box.left + 2; x < box.right; x += 4) {
+        const hit = element.ownerDocument.elementFromPoint(x, y);
+        if (hit && element.contains(hit) && !hit.closest('button, input, select, textarea, a')) return { x, y };
+      }
+    }
+    return null;
+  });
+  expect(spot, 'some of the tool is seen').not.toBeNull();
+  const page = tool.page();
+  await page.mouse.move(spot!.x, spot!.y);
+  await page.mouse.down();
+  await page.mouse.up();
 }
 
 /** Closes every panel, one at a time from the top, and waits for none to be left. */
@@ -825,6 +860,7 @@ const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
     '手札',
     '全員の手札',
     'ミニゲーム',
+    'ダンジョン探索',
   ],
   media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
 };

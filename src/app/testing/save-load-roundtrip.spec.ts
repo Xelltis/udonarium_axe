@@ -70,6 +70,7 @@ import {
   TOP_DOWN_ADVICE_ATTRIBUTE,
   topDownAdviceOf,
 } from '@axe/domain/tabletop/top-down-look';
+import { wallLookOf } from '@axe/domain/tabletop/wall-look';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
 import { PLAIN_VOICE, readBoundVoice, writeBoundVoice } from '@axe/domain/voice/voice-effect';
@@ -684,6 +685,23 @@ describe('save and load round trip', () => {
       terrain.parseAttributes(savedAttributes({ blocksClimb: 'false' }));
 
       expect(terrain.blocksClimb).toBe(false);
+    });
+
+    it('keeps the look a wall wears, and leaves a wall saved without one, or with one unheard of, plain', () => {
+      const wall = Terrain.create('壁', 1, 1, 2, 'w', 'f');
+      expect(serializer.toXml(wall)).toContain('wallLook=""');
+      wall.wallLook = 'arch';
+      expect(serializer.toXml(wall)).toContain('wallLook="arch"');
+
+      const lookRead = (saved: Record<string, string>) => {
+        const read = Terrain.create('壁', 1, 1, 2, 'w', 'f');
+        read.parseAttributes(savedAttributes(saved));
+        return wallLookOf(read.wallLook);
+      };
+      expect(lookRead({ wallLook: 'arch' })).toBe('arch');
+      expect(lookRead({ wallLook: '' })).toBe('');
+      expect(lookRead({ name: '壁', mode: '3' })).toBe('');
+      expect(lookRead({ wallLook: 'lattice' })).toBe('');
     });
 
     describe('the lock on a door', () => {

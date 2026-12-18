@@ -1,0 +1,248 @@
+import type { CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
+import type { WallGap, WallLook } from '@axe/domain/tabletop/wall-look';
+import { hidesWhatIsBehind, LOW_WALL_CELLS } from '@axe/domain/tabletop/world/near-walls';
+import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import type { WallArm, WallJoinCell } from '@axe/domain/tabletop/world/wall-joins';
+import { Matrix4, type Object3D, type Vector3 } from 'three/webgpu';
+
+const RADIANS = Math.PI / 180;
+
+/**
+ * Which part of a joined wall's kit a mesh is: the hub that stands in the middle of every cell, or a
+ * half of a stretch of wall, made from the middle of a cell out to its east side, or a whole door or
+ * arch, made round the middle of the gap it fills.
+ */
+export interface KitPart {
+  readonly hub?: boolean;
+  /**
+   * The look it is drawn for, empty for the plain wall; left out for the one arm of a kit that has no
+   * looks, which every stretch of it wears.
+   */
+  readonly look?: WallLook | WallGap | '';
+  /** For an arch, how many cells of open floor it was made over. */
+  readonly cells?: number;
+  /**
+   * Which of the stretches of wall it is drawn for, where the kit has more than one picture of one
+   * look: each stretch is numbered, by where it stands, from nought to one less than the kit's `bays`.
+   */
+  readonly of?: readonly number[];
+}
+
+/** What a kit is placed from: its parts, where each stands as made, and how many stretches its pictures are dealt over. */
+export interface WallKit {
+  readonly bays?: number;
+  readonly parts?: readonly {
+    readonly within: Matrix4;
+    readonly kit?: KitPart;
+    readonly swing?: { readonly hinge: Vector3; readonly deg: number };
+  }[];
+}
+
+/**
+ * Which part of a joined wall's kit a mesh is, as its node, or the nearest one it hangs from that says,
+ * says in its extras: `{ "part": "hub" }`, or `{ "look": "grate" }` with the cells an arch is made over
+ * as `cells` and the stretches a picture is for as `of`.
+ */
+export function kitPartOf(object: Object3D): KitPart {
+  for (let node: Object3D | null = object; node; node = node.parent) {
+    const said = node.userData as { part?: unknown; look?: unknown; cells?: unknown; of?: unknown };
+    if (said.part === 'hub') return { hub: true };
+    if (typeof said.look !== 'string') continue;
+    return {
+      look: said.look as KitPart['look'],
+      ...(Number.isInteger(said.cells) ? { cells: said.cells as number } : {}),
+      ...(Array.isArray(said.of) ? { of: said.of as number[] } : {}),
+    };
+  }
+  return {};
+}
+
+/**
+ * Whether a model's scene is a joined wall's kit of many parts, as it says by how many stretches of wall
+ * its pictures are dealt out over. Such a kit's walls, piers and arches stand side by side, some in the
+ * way of the light and some not, and all of them are lit by the lamps alone: drawn as light as the floor
+ * at their foot, as anything else not in the way of the light is, its piers would stand out white.
+ */
+export function isWallKit(scene: Object3D): boolean {
+  const said = scene.userData as { fit?: unknown; bays?: unknown };
+  return said.fit === 'joined' && said.bays !== undefined;
+}
+
+/** Whether a kit has a part of its own for a look. */
+function hasLook(kit: WallKit, look: KitPart['look']): boolean {
+  return kit.parts?.some((part) => part.kit?.look === look) === true;
+}
+
+/**
+ * One copy of a part of a joined wall's kit: where it stands, where it goes to as the wall is drawn low
+ * for what is behind it to be seen, null for one that stays, and the middles of the cells it stands
+ * over, in table pixels, by which whether it is drawn low is told.
+ */
+export interface WallStand {
+  readonly tall: Matrix4;
+  readonly low: Matrix4 | null;
+  readonly over: readonly CellPoint[];
+  /** Whether it stands under the floor, out of sight, until the wall is drawn low. */
+  readonly onlyLow?: boolean;
+}
+
+/** Where a joined wall's parts stand, as {@link wallStandsOf} has them, standing at their full height. */
+export function joinedPlacementsOf(model: TableWorldModel, kit: WallKit): Matrix4[][] {
+  return wallStandsOf(model, kit).map((stands) => stands.filter((stand) => !stand.onlyLow).map((stand) => stand.tall));
+}
+
+/**
+ * Where a joined wall stands on every cell of a block: its hub in the middle of each cell, and its arm
+ * from there out to each side the cell reaches out to, as far as that side and turned to it, all
+ * stretched to the block's height. A block that reaches out to nothing runs along its longer side, as
+ * a tile does, from one end of each cell to the other.
+ *
+ * A kit with looks draws each stretch of wall as the look it wears, and stone standing alone as a part of
+ * its own where it has one, in place of its hub, as a pier that broke off is. One with doors or arches of
+ * its own draws them whole over the gaps left for them, from the middle of one wall to the middle of the
+ * next, so that its walls reach out to none. Drawn low, such a wall sinks into the floor until only its
+ * top shows, and an arch sinks away whole, the wall on either side reaching out to it as it does to
+ * wall. A door stands as it is, with its frame and the piers at either end of it, as it is there to be
+ * found and opened.
+ */
+export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][] {
+  const gap = model.gap;
+  if (gap && hasLook(kit, gap.look)) return gapStandsOf(model, kit, gap);
+  const box = model.boxPx!;
+  const cell = Math.max(1, box.cellPx ?? box.widthPx);
+  const height = Math.max(1e-6, model.heightPx);
+  const base = model.foot.z + model.altitudePx;
+  const cells = model.joins ?? runningCellsOf(model, cell);
+  const sunk = hidesWhatIsBehind(height / cell) ? height - cell * LOW_WALL_CELLS : 0;
+  const loweredBy = (tall: Matrix4, by: number) => new Matrix4().makeTranslation(0, -by, 0).multiply(tall);
+  return (kit.parts ?? []).map(({ within, kit: part }) => {
+    const stands: WallStand[] = [];
+    for (const { x, y, arms, look } of cells) {
+      const middle = new Matrix4().makeTranslation(x, base, y);
+      const alone = look !== undefined && hasLook(kit, look);
+      if (alone ? part?.look === look : part?.hub) {
+        const tall = middle.multiply(new Matrix4().makeScale(cell, height, cell)).multiply(within);
+        const hangsDoor = arms.some((arm) => arm.gap === 'door' && hasLook(kit, 'door'));
+        stands.push({ tall, low: sunk > 0 && !hangsDoor ? loweredBy(tall, sunk) : null, over: [{ x, y }] });
+        continue;
+      }
+      for (const arm of arms) {
+        const spanned = arm.gap !== undefined && hasLook(kit, arm.gap);
+        const onlyLow = spanned && arm.gap === 'arch';
+        if ((spanned && !(onlyLow && sunk > 0)) || !wears(kit, part, arm, x, y)) continue;
+        const turn = arm.deg * RADIANS;
+        const tall = middle
+          .clone()
+          .multiply(new Matrix4().makeRotationY(-turn))
+          .multiply(new Matrix4().makeScale(arm.lengthPx * 2, height, cell))
+          .multiply(within);
+        const reach = arm.lengthPx * 2;
+        stands.push({
+          tall: onlyLow ? loweredBy(tall, height + 1) : tall,
+          low: sunk > 0 ? loweredBy(tall, sunk) : null,
+          over: [
+            { x, y },
+            { x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach },
+          ],
+          ...(onlyLow ? { onlyLow } : {}),
+        });
+      }
+    }
+    return stands;
+  });
+}
+
+/** Whether a half stretch of wall reaching out from the middle of a cell is drawn with a part of its kit. */
+function wears(kit: WallKit, part: KitPart | undefined, arm: WallArm, x: number, y: number): boolean {
+  if (part?.look === undefined) return true;
+  const look = arm.look && hasLook(kit, arm.look) ? arm.look : '';
+  if (part.look !== look) return false;
+  return !part.of || part.of.includes(stretchNumber(arm, x, y) % Math.max(1, kit.bays ?? 1));
+}
+
+/** A number for the stretch of wall a cell reaches out with, the same from either end of it: told by its middle. */
+function stretchNumber(arm: WallArm, x: number, y: number): number {
+  const turn = arm.deg * RADIANS;
+  const at = Math.round(x + Math.cos(turn) * arm.lengthPx);
+  const down = Math.round(y + Math.sin(turn) * arm.lengthPx);
+  const mixed = Math.imul(Math.imul(at, 374761393) ^ Math.imul(down, 668265263), 1274126177);
+  return ((mixed ^ (mixed >>> 15)) >>> 0) % 65536;
+}
+
+/**
+ * Where a door or an arch of a kit stands over the gap it fills: round the middle of its block, as the
+ * wall on either side runs, as large as it was made in cells, and as tall as its walls. Of the arches,
+ * the one made over as many cells is drawn, or the widest the kit has, stretched to the gap, as the
+ * doorway, made over one, is. A leaf of the door stands open about its own hinge while the door does.
+ */
+function gapStandsOf(model: TableWorldModel, kit: WallKit, gap: NonNullable<TableWorldModel['gap']>): WallStand[][] {
+  const box = model.boxPx!;
+  const cell = Math.max(1, box.cellPx ?? box.widthPx);
+  const top = model.foot.z + model.altitudePx + Math.max(1e-6, model.heightPx);
+  const base = model.foot.z;
+  const parts = kit.parts ?? [];
+  const widths = parts.flatMap(({ kit: part }) => (part?.look === gap.look && part.cells ? [part.cells] : []));
+  const made = widths.includes(gap.cells) ? gap.cells : Math.max(0, ...widths) || 1;
+  const stretch = (gap.cells + 1) / (made + 1);
+  const placed = new Matrix4()
+    .makeTranslation(model.foot.x, base, model.foot.y)
+    .multiply(new Matrix4().makeRotationY(-gap.deg * RADIANS));
+  const standing = (tall: number) => new Matrix4().makeScale(cell * stretch, tall, cell);
+  const height = top - base;
+  const turn = gap.deg * RADIANS;
+  const over = Array.from({ length: gap.cells }, (_, index) => {
+    const along = (index - (gap.cells - 1) / 2) * cell;
+    return { x: model.foot.x + Math.cos(turn) * along, y: model.foot.y + Math.sin(turn) * along };
+  });
+  return parts.map(({ within, swing, kit: part }) => {
+    if (part?.look !== gap.look || (part.cells ?? made) !== made) return [];
+    const hung = (tall: number) => {
+      const swung = swing && model.door?.open ? swungAbout(standing(tall), swing) : new Matrix4();
+      return placed.clone().multiply(swung).multiply(standing(tall)).multiply(within);
+    };
+    const tall = hung(height);
+    const sinks = gap.look === 'arch' && hidesWhatIsBehind(height / cell);
+    const low = sinks ? new Matrix4().makeTranslation(0, -height - 1, 0).multiply(tall) : null;
+    return [{ tall, low, over }];
+  });
+}
+
+/** The turn a leaf swings open by, about its hinge where the scaling puts it, so that it swings unstretched. */
+export function swungAbout(scaling: Matrix4, swing: { readonly hinge: Vector3; readonly deg: number }): Matrix4 {
+  const hinge = swing.hinge.clone().applyMatrix4(scaling);
+  return new Matrix4()
+    .makeTranslation(hinge.x, hinge.y, hinge.z)
+    .multiply(new Matrix4().makeRotationY(swing.deg * RADIANS))
+    .multiply(new Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z));
+}
+
+/**
+ * The cells of a block that reaches out to no wall beside it, each running from end to end along the
+ * block's longer side, as it is turned, or for a block as deep as it is wide, the way its model is
+ * turned.
+ */
+function runningCellsOf(model: TableWorldModel, cell: number): WallJoinCell[] {
+  const box = model.boxPx!;
+  const across = Math.max(1, Math.round(box.widthPx / cell));
+  const deep = Math.max(1, Math.round(box.depthPx / cell));
+  const turn = model.rotateDeg * RADIANS;
+  const along =
+    model.rotateDeg + (box.depthPx > box.widthPx ? 90 : box.depthPx < box.widthPx ? 0 : model.model.turnDeg);
+  const arms = [
+    { deg: along, lengthPx: cell / 2 },
+    { deg: along + 180, lengthPx: cell / 2 },
+  ];
+  const cells: WallJoinCell[] = [];
+  for (let i = 0; i < across; i++) {
+    for (let j = 0; j < deep; j++) {
+      const dx = -box.widthPx / 2 + (box.widthPx / across) * (i + 0.5);
+      const dy = -box.depthPx / 2 + (box.depthPx / deep) * (j + 0.5);
+      cells.push({
+        x: model.foot.x + dx * Math.cos(turn) - dy * Math.sin(turn),
+        y: model.foot.y + dx * Math.sin(turn) + dy * Math.cos(turn),
+        arms,
+      });
+    }
+  }
+  return cells;
+}

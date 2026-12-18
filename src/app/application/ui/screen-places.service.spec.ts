@@ -1,69 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import type { PanelBox, PanelFrame, PanelService } from '@axe/application/ui/panel.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
-import { PANEL_FRAME_ATTRIBUTE, SCREEN_EDGE_ATTRIBUTE } from '@axe/infrastructure/ui/screen-boxes';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ScreenPlacesService', () => {
-  const added: HTMLElement[] = [];
-
   beforeEach(() => {
     localStorage.removeItem(STORAGE_KEYS.panelPlaces);
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
   });
 
   afterEach(() => {
-    for (const made of added.splice(0)) made.remove();
     localStorage.removeItem(STORAGE_KEYS.panelPlaces);
     vi.restoreAllMocks();
-  });
-
-  function mark(attribute: string, rect: DOMRect): void {
-    const made = document.createElement('div');
-    made.setAttribute(attribute, '');
-    vi.spyOn(made, 'getBoundingClientRect').mockReturnValue(rect);
-    document.body.appendChild(made);
-    added.push(made);
-  }
-
-  describe('where a panel opens', () => {
-    beforeEach(() => {
-      vi.spyOn(TestBed.inject(PanelDockService), 'tableRange').mockReturnValue({
-        left: 0,
-        top: 0,
-        right: 1280,
-        bottom: 800,
-        width: 1280,
-        height: 800,
-      });
-    });
-
-    it('is where it would rather open, where that is clear', () => {
-      expect(
-        TestBed.inject(ScreenPlacesService).openingPlace({ width: 400, height: 300 }, { left: 600, top: 64 })
-      ).toEqual({ left: 600, top: 64 });
-    });
-
-    it('keeps clear of the panels standing and the tools over the table, a gap from each', () => {
-      mark(PANEL_FRAME_ATTRIBUTE, new DOMRect(80, 40, 525, 700));
-      mark(SCREEN_EDGE_ATTRIBUTE, new DOMRect(600, 0, 680, 60));
-
-      expect(
-        TestBed.inject(ScreenPlacesService).openingPlace({ width: 400, height: 300 }, { left: 105, top: 64 })
-      ).toEqual({ left: 624, top: 80 });
-    });
-
-    it('opens over a panel rather than under a tool over the table, where no place is clear', () => {
-      mark(SCREEN_EDGE_ATTRIBUTE, new DOMRect(0, 0, 360, 800));
-      mark(PANEL_FRAME_ATTRIBUTE, new DOMRect(400, 0, 880, 800));
-
-      expect(
-        TestBed.inject(ScreenPlacesService).openingPlace({ width: 400, height: 300 }, { left: 105, top: 64 })
-      ).toEqual({ left: 368, top: 64 });
-    });
   });
 
   describe('where a panel opened by its name was left', () => {

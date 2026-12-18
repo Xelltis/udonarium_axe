@@ -9,8 +9,10 @@ import { MAX_MERGE_SPAN } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import {
   boardSizeFor,
   clampRoomCount,
+  cutsCorridors,
   defaultCorridorWidth,
   generateDungeon,
+  hangsDoorPairs,
   MAX_BOARD_HEIGHT,
   MAX_BOARD_WIDTH,
   planDungeon,
@@ -22,6 +24,7 @@ import {
   DungeonCell,
   reachableCells,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { MASONRY_PLANS } from '@axe/domain/tabletop/dungeon/masonry';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { MAP_MAX_TERRAINS, syncObjectCount } from '@axe/domain/tabletop/map-blocks';
 
@@ -67,12 +70,40 @@ describe('boardSizeFor()', () => {
 });
 
 describe('generateDungeon()', () => {
-  it('sends each atmosphere to the shape it asks for', () => {
+  it('sends each atmosphere to the shape it asks for, and a place of masonry to no more of it than it takes up', () => {
     for (const id of DUNGEON_ATMOSPHERE_IDS) {
       const layout = generateDungeon({ atmosphere: id, roomCount: 8, seed: 7 });
       const size = boardSizeFor(atmosphereById(id), 8);
 
-      expect({ width: layout.width, height: layout.height }).toEqual(size);
+      if ((MASONRY_PLANS as readonly string[]).includes(atmosphereById(id).algorithm)) {
+        expect([layout.width <= size.width, layout.height <= size.height], id).toEqual([true, true]);
+      } else {
+        expect({ width: layout.width, height: layout.height }, id).toEqual(size);
+      }
+    }
+  });
+
+  it('digs a place of halls on the board it asks for, keeping no more of it than it takes up', () => {
+    const size = boardSizeFor(atmosphereById('cathedral'), 8);
+    for (const seed of SEEDS) {
+      const layout = generateDungeon({ atmosphere: 'cathedral', roomCount: 8, seed });
+
+      expect(layout.width).toBeLessThanOrEqual(size.width);
+      expect(layout.height).toBeLessThanOrEqual(size.height);
+      expect(Math.max(...layout.rooms.map((room) => room.x + room.w))).toBe(layout.width - 1);
+    }
+  });
+
+  it('leaves an arch of a place of halls only where no door was hung in it, and a look only to stone left standing', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const layout = generateDungeon({
+        atmosphere: 'cathedral',
+        roomCount: 10,
+        seed,
+        doorWidth: { least: 3, most: 3 },
+      });
+      for (const arch of layout.arches!) expect(cellAt(layout, arch.x, arch.y)).toBe(DungeonCell.Corridor);
+      for (const stone of layout.stones!) expect(cellAt(layout, stone.x, stone.y)).toBe(DungeonCell.Rock);
     }
   });
 
@@ -376,11 +407,19 @@ describe('the atmosphere table', () => {
     }
   });
 
-  it('carries the shape its algorithm needs', () => {
+  it('carries the shape its algorithm needs, and a place of masonry none', () => {
     for (const id of DUNGEON_ATMOSPHERE_IDS) {
       const atmosphere = DUNGEON_ATMOSPHERES[id];
-      if (atmosphere.algorithm === 'cave') expect(atmosphere.cave).toBeDefined();
-      else expect(atmosphere.rooms).toBeDefined();
+      expect(atmosphere.cave !== undefined).toBe(atmosphere.algorithm === 'cave');
+      expect(atmosphere.rooms !== undefined).toBe(atmosphere.algorithm === 'rooms');
+    }
+  });
+
+  it('has passages and pairs of doors to set everywhere but in a place of masonry', () => {
+    for (const id of DUNGEON_ATMOSPHERE_IDS) {
+      const separate = !(MASONRY_PLANS as readonly string[]).includes(DUNGEON_ATMOSPHERES[id].algorithm);
+      expect(cutsCorridors(DUNGEON_ATMOSPHERES[id])).toBe(separate);
+      expect(hangsDoorPairs(DUNGEON_ATMOSPHERES[id])).toBe(separate);
     }
   });
 });

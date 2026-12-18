@@ -34,6 +34,7 @@ import { FirstPersonService } from '@axe/application/tabletop/first-person.servi
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
@@ -77,13 +78,14 @@ import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { observeSize } from '@axe/core/util/observe-size';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { glideToCentre } from '@axe/domain/tabletop/camera/camera-glide';
+import { glideToCentre, standToSee } from '@axe/domain/tabletop/camera/camera-glide';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { FilterType, GameTable } from '@axe/domain/tabletop/game-table';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { tableForegroundOf } from '@axe/domain/tabletop/table-foreground';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
 import { dockInsetsOf, hasDockColumns } from '@axe/domain/ui/panel-dock';
 import { CardComponent } from '@axe/features/card/card/card.component';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
@@ -112,7 +114,10 @@ import {
 import { handCanvasPressesOn } from '@axe/features/tabletop/game-table/canvas-presses';
 import { firstTableView } from '@axe/features/tabletop/game-table/first-table-view';
 import { GameTableMenu } from '@axe/features/tabletop/game-table/game-table-context-menu';
-import { GameTableGestureService } from '@axe/features/tabletop/game-table/game-table-gesture.service';
+import {
+  GameTableGestureService,
+  mouseZoomInLimitZ,
+} from '@axe/features/tabletop/game-table/game-table-gesture.service';
 import { GameTableGridFaces } from '@axe/features/tabletop/game-table/game-table-grid-faces';
 import { TableDropPreviewComponent } from '@axe/features/tabletop/game-table/table-drop-preview/table-drop-preview.component';
 import { TableGridCanvas } from '@axe/features/tabletop/game-table/table-grid-canvas';
@@ -236,6 +241,7 @@ export class GameTableComponent {
   private readonly floorPictureMenus = inject(FloorPictureMenuService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly contextMenus = inject(ContextMenuService);
+  private readonly tableHistory = inject(TableHistoryService);
   private readonly switchPresses = inject(SwitchPressService);
   /** The playing of replays, whose routes are drawn on the floor, and fetched, only while one is played on the table. */
   protected readonly replay = inject(ReplayStateService);
@@ -516,9 +522,13 @@ export class GameTableComponent {
         const view = this.tableCamera.view;
         const layout = this.tableCamera.layout;
         if (!view || !layout) return;
-        // Brought to the middle of the view as the camera stands, turned and tilted, and no nearer.
-        const moved = glideToCentre(view, layout, focus);
-        this.gestureService.glideBy(moved.x, moved.y, 0);
+        // Brought to the middle of the view as the camera stands, turned and tilted, and no nearer but where asked.
+        const positionZ =
+          focus.acrossPx === undefined
+            ? view.positionZ
+            : Math.min(standToSee(focus.acrossPx, layout), mouseZoomInLimitZ(this.currentTable.gridSize));
+        const moved = glideToCentre({ ...view, positionZ }, layout, focus);
+        this.gestureService.glideBy(moved.x, moved.y, positionZ - view.positionZ);
       }, GLIDE_DELAY_MS);
     });
   }
@@ -623,6 +633,7 @@ export class GameTableComponent {
         ).catch(() => undefined);
         void trackLazyLoad(import('@axe/application/tabletop/piece-arrange.service')).catch(() => undefined);
         void trackLazyLoad(this.contextMenus.fetchPlainMenuAhead());
+        void this.tableHistory.start();
         void trackLazyLoad(this.switchPresses.fetchRunAhead());
         void trackLazyLoad(fetchFaintPressAhead());
       });
@@ -705,18 +716,22 @@ export class GameTableComponent {
     };
   }
 
-  /** The picture laid behind the table, or the empty image when the table has none. */
+  /** Whether nothing is to be seen past the board, not even the page: a place under the ground. */
+  readonly darkAround = computed(() => tableSkyKindOf(this.tabletopService.currentTableFields().skyKind) === 'dark');
+
+  /** The picture laid behind the table, or the empty image when the table has none or lies in the dark. */
   readonly backgroundImage = computed(
     () => {
       this.objectChangeService.fileVersion();
+      if (this.darkAround()) return this.imageService.getEmptyOr('');
       return this.imageService.getEmptyOr(this.tabletopService.currentTableFields().backgroundImageIdentifier);
     },
     { equal: imageFileEqual() }
   );
 
-  /** The tint the background picture is drawn with: white, black, or empty for none. */
-  readonly backgroundFilterType = computed<FilterType>(
-    () => this.tabletopService.currentTableFields().backgroundFilterType
+  /** The tint the background picture is drawn with: white, black, or empty for none, as where the table lies in the dark. */
+  readonly backgroundFilterType = computed<FilterType>(() =>
+    this.darkAround() ? FilterType.NONE : this.tabletopService.currentTableFields().backgroundFilterType
   );
 
   /** Whether something on the table is being dragged, which turns the cursor into a grabbing hand. */

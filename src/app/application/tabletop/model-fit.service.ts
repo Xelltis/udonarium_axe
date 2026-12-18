@@ -1,6 +1,10 @@
 import { Injectable, signal } from '@angular/core';
-import { gltfFactsOfBlob } from '@axe/core/storage/gltf-facts';
+import { type GltfDoorLeaf, type GltfFacts, gltfFactsOfBlob } from '@axe/core/storage/gltf-facts';
 import { isHeldModelUrl } from '@axe/core/storage/model-file';
+
+type ModelFit = Pick<GltfFacts, 'fit' | 'doorLeaves'>;
+
+const NO_FIT: ModelFit = { fit: '', doorLeaves: [] };
 
 /**
  * How the 3D models held here say they are laid on the blocks drawn as them, read from each file's
@@ -9,7 +13,7 @@ import { isHeldModelUrl } from '@axe/core/storage/model-file';
  */
 @Injectable({ providedIn: 'root' })
 export class ModelFitService {
-  private readonly fits = new Map<string, string>();
+  private readonly fits = new Map<string, ModelFit>();
   private readonly reading = new Set<string>();
   private readonly joinedRead = signal(0);
   private readonly settled: (() => void)[] = [];
@@ -26,9 +30,19 @@ export class ModelFitService {
    */
   isJoined(url: string): boolean {
     this.joinedRead();
+    return this.fitOf(url)?.fit === 'joined';
+  }
+
+  /** The leaves of the door the model read from a URL has among its parts, none while it is still being read. */
+  doorLeavesOf(url: string): readonly GltfDoorLeaf[] {
+    this.joinedRead();
+    return this.fitOf(url)?.doorLeaves ?? [];
+  }
+
+  private fitOf(url: string): ModelFit | undefined {
     const fit = this.fits.get(url);
-    if (fit === undefined) this.readSoon(url);
-    return fit === 'joined';
+    if (!fit) this.readSoon(url);
+    return fit;
   }
 
   /** Calls back each time a model's file has been read, whatever it says. */
@@ -39,7 +53,7 @@ export class ModelFitService {
   private readSoon(url: string): void {
     if (this.reading.has(url)) return;
     if (!isHeldModelUrl(url)) {
-      this.fits.set(url, '');
+      this.fits.set(url, NO_FIT);
       return;
     }
     this.reading.add(url);
@@ -49,15 +63,15 @@ export class ModelFitService {
   /** Reads a model's JSON, never before the asking is done, so nothing is written while it is asked. */
   private async read(url: string): Promise<void> {
     await Promise.resolve();
-    let fit: string;
+    let fit: ModelFit;
     try {
-      fit = (await gltfFactsOfBlob(await (await fetch(url)).blob()))?.fit ?? '';
+      fit = (await gltfFactsOfBlob(await (await fetch(url)).blob())) ?? NO_FIT;
     } catch {
-      fit = '';
+      fit = NO_FIT;
     }
     this.fits.set(url, fit);
     this.reading.delete(url);
-    if (fit === 'joined') this.joinedRead.update((count) => count + 1);
+    if (fit.fit === 'joined') this.joinedRead.update((count) => count + 1);
     for (const listener of this.settled) listener();
   }
 }

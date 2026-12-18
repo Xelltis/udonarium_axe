@@ -5,6 +5,7 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { callFlipCoin } from '@axe/core/event/domain-events';
+import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Coin, CoinFace, pickCoinFace } from '@axe/domain/coin/coin';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -34,8 +35,10 @@ export class CoinFlipService {
     this.objectChange.notifyCoinFlipped(coin.identifier, face);
     SoundEffect.play(PresetSound.coinFlip);
 
-    coin.face = face;
-    coin.toTopmost();
+    GameObject.unwatched(() => {
+      coin.face = face;
+      coin.toTopmost();
+    });
 
     const text = encodeI18nMessage('feature.coin.message.flipped', {
       who: PeerCursor.myCursor?.name ?? '',

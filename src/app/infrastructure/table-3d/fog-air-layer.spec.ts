@@ -1,6 +1,7 @@
 import { driftAt, FogAirLayer } from '@axe/infrastructure/table-3d/fog-air-layer';
 import { LONGEST_PICTURE_PX, type Table3dFogAirSheet } from '@axe/infrastructure/table-3d/table-3d-port';
-import type { Texture } from 'three/webgpu';
+import { output } from 'three/tsl';
+import type { MeshBasicNodeMaterial, Texture } from 'three/webgpu';
 
 function sheetOf(width: number, height: number, revision = 1, canvas?: HTMLCanvasElement): Table3dFogAirSheet {
   const painted = canvas ?? document.createElement('canvas');
@@ -44,6 +45,22 @@ describe('the sheets of fog hanging in the air', () => {
     layer.set([sheetOf(1600, 600, 3, sheet.canvas)], false);
     expect(letGo).toHaveBeenCalledTimes(1);
     expect(pictureOf(layer)).toBe(picture);
+  });
+});
+
+describe('the glow of a sheet of fog', () => {
+  it('is none, for the glow of the ground under it to be seen where the ground is', () => {
+    const layer = new FogAirLayer();
+    layer.set([sheetOf(800, 600)], false);
+
+    const { material } = (layer as unknown as { hung: { material: MeshBasicNodeMaterial }[] }).hung[0];
+    const { glow } = (
+      material.mrtNode as unknown as {
+        outputNodes: { glow: { nodes: { value?: number; node?: unknown }[] } };
+      }
+    ).outputNodes;
+    expect(glow.nodes.slice(0, 3).map(({ value }) => value)).toEqual([0, 0, 0]);
+    expect(glow.nodes[3].node).toBe(output);
   });
 });
 

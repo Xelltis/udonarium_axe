@@ -12,6 +12,11 @@
                 [ngStyle]="{ transform: slotPlace(slot), 'z-index': slot.zIndex, opacity: slot.opacity }"
                 (mousedown)="portraitClick(slot.pos)"
               >
+                @if (cue && cue.burst) {
+                  @for (key of [cue.key]; track key) {
+                    <div class="vn-focus-lines absolute inset-0 -z-1" data-testid="portrait-focus-lines"></div>
+                  }
+                }
                 <div
                   data-testid="portrait-motion"
                   [appMotionCue]="cue?.motion ?? ''"
@@ -45,13 +50,11 @@
                   }
                 </div>
                 @if (cue?.mark; as mark) {
-                  <span
-                    class="animate-vn-mark-in pointer-events-none absolute top-0 right-0 z-20 rotate-12 text-5xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] select-none"
+                  <ui-emotion-mark
+                    class="absolute top-0 right-0 z-20"
                     data-testid="portrait-emotion-mark"
-                    aria-hidden="true"
-                    [class]="mark.colorClass"
-                    >{{ mark.char }}</span
-                  >
+                    [look]="mark"
+                  />
                 }
               </div>
             }
@@ -74,12 +77,11 @@
                 >
                   <ui-balloon-outline [shape]="balloon.shape" [of]="balloon.key" />
                   @if (balloonMarkOf(balloon); as mark) {
-                    <span
-                      class="animate-vn-mark-in absolute -top-7 -right-6 z-20 rotate-12 text-5xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)]"
+                    <ui-emotion-mark
+                      class="absolute -top-7 -right-6 z-20"
                       data-testid="portrait-emotion-mark"
-                      [class]="mark.colorClass"
-                      >{{ mark.char }}</span
-                    >
+                      [look]="mark"
+                    />
                   }
                   <span class="relative z-10 flex min-h-0 flex-col items-center gap-1">
                     @if (balloon.name) {

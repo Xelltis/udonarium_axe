@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ArrangeablePiecesService } from '@axe/application/tabletop/arrangeable-pieces.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { ArrangeOutcome, PieceArrangeService } from '@axe/application/tabletop/piece-arrange.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -19,8 +20,8 @@ describe('ArrangePiecesMenuService', () => {
     arrangeAt: ReturnType<typeof vi.fn<() => ArrangeOutcome>>;
     arrangeAllAt: ReturnType<typeof vi.fn<() => ArrangeOutcome>>;
     shiftApart: ReturnType<typeof vi.fn<() => ArrangeOutcome>>;
-    putBack: ReturnType<typeof vi.fn<() => number>>;
   };
+  let takeBack: ReturnType<typeof vi.fn<() => void>>;
   let service: ArrangePiecesMenuService;
   let snackbar: SnackbarService;
   const at = { x: 75, y: 75, z: 0 };
@@ -36,9 +37,11 @@ describe('ArrangePiecesMenuService', () => {
       arrangeAt: vi.fn(() => ({ moved: 2, left: 0 })),
       arrangeAllAt: vi.fn(() => ({ moved: 5, left: 2 })),
       shiftApart: vi.fn(() => ({ moved: 0, left: 0 })),
-      putBack: vi.fn(() => 2),
     };
+    takeBack = vi.fn<() => void>();
+    const history = { record: (work: () => unknown) => work(), takingBack: () => takeBack };
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    TestBed.overrideProvider(TableHistoryService, { useValue: history });
     TestBed.overrideProvider(ArrangeablePiecesService, { useValue: arrangeable });
     TestBed.overrideProvider(PieceArrangeService, { useValue: arrange });
     service = TestBed.inject(ArrangePiecesMenuService);
@@ -62,7 +65,7 @@ describe('ArrangePiecesMenuService', () => {
     expect(snackbar.current()?.action?.label).toBe('元に戻す');
 
     snackbar.runAction();
-    expect(arrange.putBack).toHaveBeenCalledOnce();
+    expect(takeBack).toHaveBeenCalledOnce();
   });
 
   it('says how many found no room after how many were lined up', async () => {

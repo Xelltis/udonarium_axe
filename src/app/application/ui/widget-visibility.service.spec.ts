@@ -17,6 +17,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       placeDock: true,
+      turnBar: true,
     });
   });
 
@@ -37,6 +38,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       placeDock: true,
+      turnBar: true,
     });
   });
 
@@ -53,6 +55,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       placeDock: true,
+      turnBar: true,
     });
     expect(parseWidgetVisibility('null')).toEqual({
       clock: false,
@@ -66,6 +69,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       placeDock: true,
+      turnBar: true,
     });
   });
 
@@ -76,6 +80,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: false,
       gmToolbar: true,
       placeDock: true,
+      turnBar: true,
     });
   });
 
@@ -104,6 +109,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       placeDock: true,
+      turnBar: true,
     });
   });
 });
@@ -165,6 +171,10 @@ describe('WidgetVisibilityService', () => {
     service.toggleGmToolbar();
     expect(service.gmToolbar()).toBe(false);
     expect(service.plToolbar()).toBe(false);
+
+    service.toggleTurnBar();
+    expect(service.turnBar()).toBe(false);
+    expect(service.gmToolbar()).toBe(false);
 
     service.toggleCompass();
     expect(service.compass()).toBe(true);

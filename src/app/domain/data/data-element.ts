@@ -128,6 +128,8 @@ export const DataElementAttribute = {
   BUFF_GROUP: 'cs-buff-group',
   BUFF_KIND: 'cs-buff-kind',
   GAP_DISTANCE: 'cs-gap-distance',
+  /** Which of its numbers an adventure reads an item for (see `rules-fields`). Left out on every other item. */
+  RULES_FIELD: 'cs-rules-field',
   LOOP_HORIZONTAL: 'cs-loop-horizontal',
   LOOP_VERTICAL: 'cs-loop-vertical',
   BASE_DIFFICULTY: 'cs-base-difficulty',

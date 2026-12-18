@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { chatFontWanted$ } from '@axe/core/event/domain-events';
 import { encodeCutInTracks } from '@axe/domain/media/cut-in-keyframe';
 import { CutInLayer } from '@axe/domain/media/cut-in-layer';
 import { readLetterDetail } from '@axe/domain/media/cut-in-letter-detail';
@@ -506,6 +507,39 @@ describe('CutInLayerPropertiesComponent', () => {
 
       expect(presetButton('gothic').disabled).toBe(true);
     });
+
+    it('sets the text in the Mincho with blood running down it', () => {
+      presetButton('blood').click();
+
+      expect(layer.fontFamily.startsWith('"Chidare Mincho"')).toBe(true);
+      expect(layer.fontFamily.endsWith('serif')).toBe(true);
+    });
+
+    it('fetches that Mincho while a text layer is being set, so its button shows its own lettering', () => {
+      const asked: string[] = [];
+      const stop = chatFontWanted$.subscribe((font) => asked.push(font));
+      const other = new CutInLayer();
+      other.initialize();
+      other.kind = 'text';
+      fixture.componentRef.setInput('layer', other);
+      fixture.detectChanges();
+      stop();
+
+      expect(asked).toEqual(['blood']);
+    });
+  });
+
+  it('fetches no font while a layer other than text is being set', () => {
+    const asked: string[] = [];
+    const stop = chatFontWanted$.subscribe((font) => asked.push(font));
+    const picture = new CutInLayer();
+    picture.initialize();
+    picture.kind = 'image';
+    fixture.componentRef.setInput('layer', picture);
+    fixture.detectChanges();
+    stop();
+
+    expect(asked).toEqual([]);
   });
 
   describe('how a text layer\u2019s letters come on', () => {

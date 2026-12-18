@@ -1,10 +1,11 @@
 @if (widgets.gameClock()) {
   <div
-    class="group rounded-ui-lg text-ui-text border-ui-border-panel bg-ui-panel/80 shadow-ui-sm fixed top-0 left-0 z-100 box-border flex w-60 cursor-grab flex-col overflow-hidden border border-solid [backdrop-filter:blur(20px)_saturate(1.4)] select-none [-webkit-backdrop-filter:blur(20px)_saturate(1.4)] active:cursor-grabbing"
+    class="group rounded-ui-lg text-ui-text border-ui-border-panel bg-ui-panel/80 shadow-ui-sm fixed top-0 left-0 box-border flex w-60 cursor-grab flex-col overflow-hidden border border-solid [backdrop-filter:blur(20px)_saturate(1.4)] select-none [-webkit-backdrop-filter:blur(20px)_saturate(1.4)] active:cursor-grabbing"
     data-testid="game-clock"
     role="group"
     [attr.aria-label]="'feature.gameClock.title' | transloco"
     appDraggable
+    data-window-stack
     appTableTool
     [appWidgetPlace]="widgetName"
     [appToolDock]="widgetName"

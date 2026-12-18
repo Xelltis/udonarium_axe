@@ -15,6 +15,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { defaultSwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { boardPointInMiddle } from '@axe/domain/tabletop/camera/isometric-view';
 import { orthographicScale } from '@axe/domain/tabletop/camera/table-camera';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -164,6 +165,105 @@ describe('GameTableGestureService', () => {
       turnTable(0, 15);
 
       expect(service.viewRotateZ).toBe(30);
+    });
+  });
+
+  describe('the isometric view', () => {
+    const LAYOUT = { left: 0, top: 0, width: 1000, height: 600, boardWidth: 1000, boardHeight: 1000 };
+    const gesture = () =>
+      service as unknown as {
+        onTableTouchTransform(...args: unknown[]): void;
+        onTableMouseTransform(...args: unknown[]): void;
+      };
+    const srcEvent = { cancelable: false, preventDefault: () => undefined };
+    const middle = () => boardPointInMiddle(service.tableView(), LAYOUT);
+
+    beforeEach(() => {
+      TestBed.inject(TableCameraService).setLayout(LAYOUT);
+      service.setTransform(-260, 90, -300, 0, 0, 0);
+      service.isTableTransformMode = true;
+      document.body.focus();
+    });
+
+    it('starts out corner on, tilted and without perspective, over what was at the middle of the view', async () => {
+      const before = middle();
+
+      service.lookIsometrically();
+      await nextFrame();
+
+      expect(shown()).toMatchObject({ rotateX: 55, rotateZ: 45, orthographic: true, positionZ: -300 });
+      expect(middle().x).toBeCloseTo(before.x, 3);
+      expect(middle().y).toBeCloseTo(before.y, 3);
+    });
+
+    it('is turned and tilted by hand as any other view is, by a drag, a key and a twist of two fingers', () => {
+      service.lookIsometrically();
+
+      gesture().onTableMouseTransform(0, 0, 0, -12, 0, 8, 'rotate', srcEvent);
+      expect(service.tableView()).toMatchObject({ rotateX: 43, rotateZ: 53 });
+
+      gesture().onTableMouseTransform(0, 0, 0, 0, 0, 2, 'keyboard', srcEvent);
+      gesture().onTableTouchTransform(0, 0, 0, 5, 0, -25, {}, srcEvent);
+      expect(service.tableView()).toMatchObject({ rotateX: 48, rotateZ: 30, orthographic: true });
+    });
+
+    it('is turned and tilted about what is at the middle of it, and moved by as much as it is asked to', () => {
+      service.lookIsometrically();
+      const before = middle();
+
+      callSetTransform(-20, 0, 70);
+
+      expect(middle().x).toBeCloseTo(before.x, 3);
+      expect(middle().y).toBeCloseTo(before.y, 3);
+      const stood = service.tableView();
+      service.setTransform(30, -12, 5, 0, 0, 0);
+      expect(service.tableView()).toEqual({
+        ...stood,
+        positionX: stood.positionX + 30,
+        positionY: stood.positionY - 12,
+        positionZ: stood.positionZ + 5,
+      });
+    });
+
+    it('leaves any other view to turn about the middle of the board', () => {
+      const { positionX, positionY } = service.tableView();
+
+      callSetTransform(-20, 0, 70);
+
+      expect(service.tableView()).toMatchObject({ positionX, positionY });
+    });
+
+    it('stays where a hand has turned it when it is asked for again', () => {
+      service.lookIsometrically();
+      callSetTransform(-5, 0, 12);
+
+      service.lookIsometrically();
+
+      expect(service.tableView()).toMatchObject({ rotateX: 50, rotateZ: 57 });
+    });
+
+    it('tilts though the view it came from lay flat', () => {
+      service.tiltLocked = true;
+      callSetTransform(0, 0, 0);
+
+      service.lookIsometrically();
+      callSetTransform(5, 0, 0);
+
+      expect(service.viewRotateX).toBe(60);
+    });
+
+    it('is turned north up about the middle as it is laid flat, and left as it stands as it is seen in depth again', () => {
+      service.lookIsometrically();
+      const before = middle();
+      service.leaveIsometric(true);
+      expect(service.tableView()).toMatchObject({ rotateX: 0, rotateZ: 0 });
+      expect(middle().x).toBeCloseTo(before.x, 3);
+
+      service.lookIsometrically();
+      callSetTransform(-5, 0, 3);
+      service.leaveIsometric(false);
+
+      expect(service.tableView()).toMatchObject({ rotateX: 50, rotateZ: 48 });
     });
   });
 

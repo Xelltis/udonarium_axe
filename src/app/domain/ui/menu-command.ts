@@ -134,6 +134,7 @@ export const MENU_TOGGLES = [
   'widgetMiniPlayer',
   'widgetHotbar',
   'widgetPlaceDock',
+  'widgetTurnBar',
 ] as const;
 
 export type MenuToggleName = (typeof MENU_TOGGLES)[number];
@@ -166,6 +167,8 @@ export const MENU_ACTS = [
   'releaseOwnership',
   'buttonGuide',
   'firstPersonView',
+  'undo',
+  'redo',
 ] as const;
 
 export type MenuActName = (typeof MENU_ACTS)[number];
@@ -234,8 +237,9 @@ export interface MenuCommand {
   dims?: boolean;
   /**
    * Whether pressing it leaves the small menu it sits in open: a switch of how this seat draws, or
-   * of what floats over the table, which is pressed in turn to see each choice it moves through.
-   * Anything that opens something or acts on the room closes the menu behind it.
+   * of what floats over the table, which is pressed in turn to see each choice it moves through, or a
+   * step back or forward through what was done, pressed as many times as there are steps.
+   * Anything else that opens something or acts on the room closes the menu behind it.
    */
   stays?: boolean;
   /**
@@ -359,6 +363,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('aiGm', 'support_agent', 'aiGm', 'feature.aiGm.title', { audience: 'gameMaster', testId: 'fab-ai-gm' }),
   panel('diceTableSetting', 'casino', 'diceTableSetting', 'feature.dice.tableSetting.title'),
   panel('myDice', 'format_paint', 'myDice', 'feature.dice.myDice.title', { audience: 'playing' }),
+  panel('dungeonRun', 'fort', 'dungeonRun', 'feature.dungeonRun.title', { audience: 'playing' }),
   panel('minigames', 'toll', 'minigames', 'feature.minigame.title'),
   panel('chohan', 'toll', 'chohan', 'feature.chohan.title'),
   panel('sicbo', 'toll', 'sicbo', 'feature.sicbo.title'),
@@ -461,6 +466,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'maker',
     testId: 'seat-widget-placeDock',
   }),
+  widget('widgetTurnBar', 'hourglass_top', 'app.fab.turnBar', { testId: 'seat-widget-turnBar' }),
 
   cycle('viewMode', 'view_in_ar', 'app.fab.viewPerspective', { testId: 'seat-view' }),
   cycle('theme', 'brightness_auto', 'common.theme.auto', { testId: 'seat-theme' }),
@@ -498,6 +504,8 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     surfaces: ['fab'],
     tool: true,
   }),
+  act('undo', 'undo', 'feature.history.undo', { audience: 'playing', testId: 'table-undo', stays: true }),
+  act('redo', 'redo', 'feature.history.redo', { audience: 'playing', testId: 'table-redo', stays: true }),
 
   custom('turnIndicator', 'hourglass_top', 'feature.turnOrder.title', { surfaces: TOOLBARS }),
   custom('persona', 'visibility', 'feature.gmTools.persona.title', {

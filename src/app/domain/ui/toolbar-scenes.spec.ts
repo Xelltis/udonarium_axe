@@ -76,6 +76,14 @@ describe('the lineups of a toolbar for the scenes of play', () => {
       expect(commandsOn(toolbar).filter((key) => !inScenes.has(key))).toEqual([]);
     });
 
+    it('leave taking back and doing again to the menu, for the bar to fit beside it on a screen 1280 wide', () => {
+      for (const surface of [toolbar, ...TOOLBAR_SCENES.map((scene) => sceneSurfaceOf(toolbar, scene))]) {
+        expect(commandsOn(surface), surface).not.toContain('undo');
+        expect(commandsOn(surface), surface).not.toContain('redo');
+      }
+      expect(commandsOn('fab')).toEqual(expect.arrayContaining(['undo', 'redo']));
+    });
+
     it('each say whose turn it is, and none names a tool twice', () => {
       for (const scene of TOOLBAR_SCENES) {
         const keys = commandsOn(sceneSurfaceOf(toolbar, scene));

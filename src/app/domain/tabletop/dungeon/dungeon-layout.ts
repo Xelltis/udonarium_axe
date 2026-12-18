@@ -1,6 +1,8 @@
 import { clamp } from '@axe/core/util/clamp';
+import type { Side } from '@axe/domain/tabletop/cell-steps';
 import type { GroundRaster } from '@axe/domain/tabletop/ground/ground-raster';
 import { TrapKind } from '@axe/domain/tabletop/trap-presets';
+import type { WallLook } from '@axe/domain/tabletop/wall-look';
 
 /**
  * How many cells across a passage is cut.
@@ -96,6 +98,17 @@ export interface DungeonDoorLeaf extends DungeonRect {
   hidden?: boolean;
 }
 
+/**
+ * A wide arch over a run of open floor in a wall, carried from the stone at one end to the stone at the
+ * other and walked under. Its cells are open ground like a passage's.
+ */
+export type DungeonArch = DungeonRect;
+
+/** A cell of stone that is not plain wall: a pier standing by itself, or a wall seen through. */
+export interface DungeonStone extends DungeonPoint {
+  look: Exclude<WallLook, 'arch'>;
+}
+
 export const FURNISHING_IDS = [
   'counter',
   'stool',
@@ -166,6 +179,23 @@ export const FURNISHING_IDS = [
   'shelfGoods',
   'barCounter',
   'tavernCounter',
+  'fallenPillar',
+  'sarcophagus',
+  'shrine',
+  'holyFountain',
+  'boneHeap',
+  'skeleton',
+  'stoneHeap',
+  'powderKeg',
+  'lever',
+  'coffin',
+  'stalagmites',
+  'mineCart',
+  'oreVein',
+  'tortureRack',
+  'hangingChains',
+  'bloodSigil',
+  'throneSigil',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];
@@ -242,6 +272,8 @@ export interface DungeonLayout {
   links: [number, number][];
   entrance: DungeonPoint;
   exit: DungeonPoint;
+  /** Which side the stair at the way in and the one at the way out are climbed from, where each stands with its back to a wall. */
+  stairsFrom?: { up?: Side; down?: Side };
   /**
    * The break in the outer wall, when the dungeon opens onto the world outside.
    *
@@ -261,11 +293,18 @@ export interface DungeonLayout {
   spouts?: DungeonSpout[];
   /** How high its ground stands over the board, where the water run through it digs into it. */
   relief?: GroundRaster | null;
+  /** The wide arches its walls are opened with, where it has any. */
+  arches?: DungeonArch[];
+  /** The stone of it that is not plain wall, where any is. */
+  stones?: DungeonStone[];
   /**
-   * For a round place, as a tower is, the cells outside it, each as 1: no part of the place at all,
-   * so nothing is built or painted on them. Left out, the place fills the board.
+   * For a round place, as a tower is, the cells outside it, and for a place of halls the rock no room
+   * touches, each as 1: no part of the place at all, so nothing is built or painted on them. Left out,
+   * the place fills the board.
    */
   outside?: Uint8Array;
+  /** The floor laid over ground nobody walks on, each cell of it as 1, where there is any to cross. */
+  bridges?: Uint8Array;
   seed: number;
 }
 
@@ -278,6 +317,16 @@ export function inBounds(layout: Pick<DungeonLayout, 'width' | 'height'>, x: num
 export function cellAt(layout: DungeonLayout, x: number, y: number): DungeonCellValue {
   if (!inBounds(layout, x, y)) return DungeonCell.Rock;
   return layout.cells[y * layout.width + x] as DungeonCellValue;
+}
+
+/**
+ * Tells whether a cell is wall to stand something against: rock left as it is, no pier standing by itself
+ * on the floor, and nothing that can be seen or stepped through, such as a window, a grating or a wall
+ * fallen in.
+ */
+export function plainWallOf(layout: DungeonLayout): (x: number, y: number) => boolean {
+  const worked = new Set((layout.stones ?? []).map((stone) => stone.y * layout.width + stone.x));
+  return (x, y) => cellAt(layout, x, y) === DungeonCell.Rock && !worked.has(y * layout.width + x);
 }
 
 /** Sets what a cell of the board is; a position off the board is ignored. */

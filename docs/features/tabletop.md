@@ -59,6 +59,19 @@
 - 一括移動・複製など
 - **選んだコマへのキー** — `T`で選んだキャラクターだけをターゲットにし（`PieceTargetService.setOnly`）、`Shift+T`で全部外す。`Alt+T`はこの席が狙えるコマ全部（`PieceTargetService.aimable`）を、`Alt+Shift+T`は選んだ最初のキャラクター（選んでいなければ操作対象キャラクター、`ActiveCharacterService`）と同じ陣営のコマ（`PieceTargetService.sameSideAs`）をターゲットにする（`application/tabletop/target-sets.service`の`TargetSetsService`。ダンジョンドリィマスターモードも同じ部品を使う）。狙えるコマや基準のコマが無いときはターゲットを変えず、スナックバーで知らせる。AltのときはmacOSのOption+Tが`†`を返すので、`key`ではなく`code`の`KeyT`で読む。`G`は選んだキャラクター・カード・ダイス・共有メモのうち`DisclosureService.canEdit`が通るものの公開範囲を切り替える。1つでも全員以外があれば全員に、全部が全員ならGMのみに戻し、特定PLには行かない（`switchedDisclosureMode`）。判定は純関数`tabletopKeyDown`、受けは`features/keyboard/tabletop-shortcut-event-handler.service`。入力中・IME変換中・Ctrl/Meta併用（AltはTとだけ受ける）・フォーカスがbody以外のとき、ノベルモード・モバイル・配信オーバーレイ・ダンジョンドリィマスターモード・リプレイの盤面再生のあいだは受けない。メニューやツールバーのような卓の道具は、押し終えたらフォーカスをページへ返すので（`appTableTool`、[UI](ui.md)の「メニューの姿」）、道具を使ったあとはそのまま受ける。パネルの中のボタンにフォーカスが残っている間は受けない（白板とマップエディターが自分の文字キーを持つため）。ターゲットそのものの持ち方と外れ方は[行動順・ターゲット・バフ](turn-order.md#ターゲットと目標値)にある
 
+## 操作の取り消し
+
+`Ctrl+Z`で自分がした操作を新しい順に戻し、`Ctrl+Shift+Z`か`Ctrl+Y`でやり直す。メニューの「テーブル関連」にも同じ2つを置く（`menu-command`の`undo`・`redo`）。GMツール・PLツールの既定の並びと場面ごとの並びには入れない。2つを足すと、幅1280pxの画面でツールバーがメニューの横に収まらず、下へ落ちてチャットの入力欄に重なるため（`domain/ui/toolbar-scenes.spec`で固定）。ツールバーに置きたい人は、メニューの編集で足せる。
+
+- **控える所** — `GameObject.watcher`（`core/sync/game-object`）に見張りを1つだけ置ける。`ObjectJournal`（`core/sync/object-journal`）が記録中だけここに入り、値を書く前・物を足したとき・物を消す前を聞く。記録していないあいだは見張りがないので、負担は増えない。位置は代入せずその場で書き換える所が多いので、記録の始めに卓の物の位置だけを控えておく（200体と1000個の部屋で約1ms）
+- **1回の操作** — `TableHandWatch`（`application/tabletop/history/table-hand-watch`）が、ページと別ウィンドウの押下・キー・入力・ドロップを先に聞き、押してから離すまで、キー1回、入力欄を離れるまでを1回とする。離したあとに遅れて書かれる値（コマの落ち着く場所、あとから読んだコードの書き込み）も待ってから閉じる。ひとりでに続く動き（経路に沿って歩くコマ）は`follow`で、その物だけを別に控える
+- **入口** — `TableHistoryService`は起動時からある薄い窓口で、控える本体の`TableHistoryEngine`はあとから読む。手の操作はどの機能も何も呼ばなくてよい。手が離れてから動く仕事は`record`、別の操作がきっかけの仕事は`recordApart`（トリガーの結果）、戻さない仕事は`quietly`（スイッチの仕掛け・手番・AI連携）、前の操作のあとを整えるだけの仕事は`tidy`（控えの列を詰める）で包む。`domain`からは`asAskedAction`（`core/sync/action-keeper`）を使う
+- **控える物** — `TABLE_JOURNAL_RULES`（`domain/tabletop/history/table-journal-rules`）が、卓の物・テーブル・パーティだけを選ぶ。重なり順や罠の作動ずみのように、操作について回るだけの欄は控えない。ダイスとコインの出目、山札のシャッフル、マップエディターの反映は`GameObject.unwatched`で自分から外れる
+- **戻し方** — 値が自分の操作の直後のままの欄だけを書き戻し、あとから変わった欄は残す。位置・高さ・親は一緒に戻すか、どれも戻さない。消した物は同じ識別子で作り直す（先に`ObjectStore.announceComingBack`を送る）。ほかの席から届いた変更がある物は、置いたことを取り消しても消さない。戻すときにも`RolePermissionService.canHandle`を通す
+- **サーバー版で伏せられた物** — この席に中身が届いていない物を消したときは、伏せた形でしか作り直せないので控えない（`isWithheldHere`）。戻そうとすると、中身が届いていないことを知らせる
+- **知らせ** — 操作の名前は`summarizeTableStep`（`domain/tabletop/history/table-step`）が決め、名前を隠したコマは`PieceNameService`が「？？？」にする。シートの値を戻したときだけ`sendSystemNotice('undo')`で1行を出す。チャットに残った増減の行と、いまの値の食い違いを追えるようにするため
+- **消えるとき** — 50回を超えた分と、ページの読み込み直し・別の部屋への入室・部屋データの読み込み（`roomReplaced$`）で消える。同期データにも保存データにも欄を足さないので、前の版の席とサーバーには、ふつうの移動・作成・削除として届く
+
 ## 回転の枠
 
 - **回転の枠** — ダイス・共有メモ・地形・ホワイトボードは、足元の18px外側に、床と平行な角丸の枠を出す（`TurnFrameComponent`、`ui/tabletop/turn-frame`。形は`domain/tabletop/turn-frame`の`turnFrame`）。四隅に28pxのつまみがあり、前の辺の中央の印が物の向きを示す。枠の線とつまみはどれも`appRotable`の`.rotate-grab`なので、どこを押しても回せる。物の手前に来る部分は描かず、枠は物の後ろを回る。ホワイトボードだけは、傾けた板が足元の奥を隠しても四隅のつまみを描く。固定した物には枠を出さず、ダイスには2D表示のときも出さない

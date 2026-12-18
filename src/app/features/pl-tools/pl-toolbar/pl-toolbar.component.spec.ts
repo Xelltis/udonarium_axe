@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
@@ -72,6 +74,26 @@ describe('PlToolbarComponent', () => {
     objectChange.notifyChanged(PeerCursor.myCursor.identifier);
   }
 
+  it('is stacked with the panels, drawn in front of one brought forward before it once it is pressed', async () => {
+    const panel = document.createElement('div');
+    panel.setAttribute('data-window-stack', '');
+    panel.style.zIndex = '5';
+    document.body.append(panel);
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const held = bar()!;
+
+      held.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+
+      expect(held.classList).not.toContain('z-150');
+      expect([panel.style.zIndex, held.style.zIndex]).toEqual(['1', '2']);
+    } finally {
+      panel.remove();
+    }
+  });
+
   it('carries the buffs on every piece to the next display, and shows which one is on', () => {
     const preference = TestBed.inject(BuffViewPreferenceService);
     preference.set('icon');
@@ -106,6 +128,28 @@ describe('PlToolbarComponent', () => {
     scenes.choose('all');
     fixture.detectChanges();
     expect(names()).toEqual([]);
+  });
+
+  it('lets nothing be taken back while nothing was done, and takes it back once something was, put on the bar', () => {
+    const next = signal<string | null>(null);
+    const undo = vi.fn();
+    Object.assign(TestBed.inject(TableHistoryService), { nextUndo: next, undo });
+    TestBed.inject(MenuLayoutService).save('plToolbar', { nodes: [{ id: 'undo', command: 'undo' }] });
+    try {
+      setRole(PeerRole.Player);
+      fixture.detectChanges();
+      const button = fixture.nativeElement.querySelector('[data-testid="table-undo"]') as HTMLButtonElement;
+
+      button.click();
+      expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual(['true', 0]);
+
+      next.set('「ゴブリン」の移動');
+      fixture.detectChanges();
+      button.click();
+      expect([button.getAttribute('aria-disabled'), undo.mock.calls.length]).toEqual([null, 1]);
+    } finally {
+      TestBed.inject(MenuLayoutService).reset('plToolbar');
+    }
   });
 
   it('opens the list of the characters you own', async () => {

@@ -58,6 +58,42 @@
     </div>
   }
   <beat-light />
+  @defer (when fightCall.calling(); prefetch when fightCall.near()) {
+    @if (fightCall.calling()) {
+      <fight-call />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when adventure.isExploring()) {
+    @if (adventure.isExploring()) {
+      <explore-band />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when adventure.isExploring() || adventure.isFighting()) {
+    @if (adventure.isExploring() || adventure.isFighting()) {
+      <roll-show />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when adventure.ended()) {
+    @if (adventure.ended()) {
+      <run-result />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when adventure.isFighting()) {
+    @if (adventure.isFighting()) {
+      <turn-hand-band />
+      <fight-pace-band />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when portraitStage.staged()) {
     <chat-portrait-stage />
   } @error {
@@ -130,6 +166,11 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when widgets.turnBar() && turnOrder.isRunning()) {
+    <turn-bar />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when voteCalled()) {
     <vote-widget />
   } @error {
@@ -157,7 +198,11 @@
   }
   <ui-piece-drag-ghost></ui-piece-drag-ghost>
   @if (!mobile.isActive()) {
-    <fab-drawer />
+    @defer (on immediate) {
+      <fab-drawer />
+    } @error {
+      <ng-container appReloadNotice />
+    }
   }
   @defer (when buttonGuide.shown()) {
     <shortcut-sheet />
@@ -175,11 +220,7 @@
   } @error {
     <ng-container appReloadNotice />
   }
-  <div
-    class="table-top-2 table-right-2 fixed z-100 flex items-start gap-1"
-    appTableSpread
-    data-testid="top-right-badges"
-  >
+  <div class="table-top-2 table-right-2 fixed z-100 flex items-start gap-1" data-testid="top-right-badges">
     @if (voiceBadge(); as badge) {
       <ng-container *ngComponentOutlet="badge" />
     }

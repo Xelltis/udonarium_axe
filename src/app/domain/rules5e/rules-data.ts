@@ -1,0 +1,489 @@
+import type { CreatureType } from '@axe/domain/rules5e/creature-types';
+
+/** The editions of the rules a room may be played by, the newer first. */
+export const RULES_EDITIONS = ['5.2.1', '5.1'] as const;
+export type RulesEdition = (typeof RULES_EDITIONS)[number];
+export const DEFAULT_RULES_EDITION: RulesEdition = '5.2.1';
+
+/** The value as an edition of the rules, or the newer one where it names none. */
+export function asRulesEdition(value: unknown): RulesEdition {
+  return RULES_EDITIONS.find((edition) => edition === value) ?? DEFAULT_RULES_EDITION;
+}
+
+/** The six abilities, in the order scores and saves are written in. */
+export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+export type Ability = (typeof ABILITIES)[number];
+
+export const DAMAGE_KINDS = [
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
+] as const;
+export type DamageKind = (typeof DAMAGE_KINDS)[number];
+
+export const CONDITION_NAMES = [
+  'blinded',
+  'charmed',
+  'deafened',
+  'exhaustion',
+  'frightened',
+  'grappled',
+  'incapacitated',
+  'invisible',
+  'paralyzed',
+  'petrified',
+  'poisoned',
+  'prone',
+  'restrained',
+  'stunned',
+  'unconscious',
+] as const;
+export type ConditionName = (typeof CONDITION_NAMES)[number];
+
+export const CREATURE_SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
+export type CreatureSize = (typeof CREATURE_SIZES)[number];
+
+/** How many cells a creature of a size takes up along a side. */
+export const CELLS_OF_SIZE: Readonly<Record<CreatureSize, number>> = {
+  tiny: 1,
+  small: 1,
+  medium: 1,
+  large: 2,
+  huge: 3,
+  gargantuan: 4,
+};
+
+/** How long what a blow or a spell brings lasts, when nothing else ends it. */
+export type EffectEnd =
+  | 'sourceStart'
+  | 'sourceEnd'
+  | 'targetStart'
+  | 'targetEnd'
+  | 'minute'
+  | 'hour'
+  | 'spell'
+  | 'grapple'
+  | 'escape'
+  | 'hurt';
+
+export interface DamageRoll {
+  dice: string;
+  /** One kind, a choice of several, or the kind of the blow it is added to. */
+  type: DamageKind | DamageKind[] | 'same';
+  /** What has to hold for it to be rolled. */
+  when?: 'advantage' | 'bloodied' | 'hurt' | 'charge' | 'grappled';
+  /** What it takes the place of the first roll for, rather than being added to it. */
+  instead?: 'twoHands' | 'range' | 'bloodied' | 'grappled' | 'charge' | 'advantage';
+}
+
+export interface ConditionGiven {
+  is: ConditionName;
+  until?: EffectEnd;
+  /** Whether the save is rolled again at the end of each turn. */
+  saveEnds?: boolean;
+  /** The difficulty of breaking loose. */
+  escape?: number;
+}
+
+/** What a spell lays on a creature for a while, good or bad. */
+export interface BoonGiven {
+  rolls?: string;
+  ac?: number;
+  acBase?: number;
+  acLeast?: number;
+  hp?: number;
+  tempHp?: string;
+  speed?: number;
+  speedTimes?: number;
+  fly?: number;
+  dash?: boolean;
+  extraAttack?: boolean;
+  weapon?: number;
+  images?: number;
+  sanctuary?: boolean;
+  hardToHit?: boolean;
+  easyToHit?: boolean;
+  attacksBadly?: boolean;
+  /** Whether its own blows are struck with advantage. */
+  attacksWell?: boolean;
+  weak?: boolean;
+  burnsToucher?: string;
+  resists?: DamageKind[];
+  resistsOneOf?: DamageKind[];
+  wardedFrom?: CreatureType[];
+  conditions?: ConditionName[];
+  /** Whether it ends as the one who has it attacks or casts. */
+  endsOnAct?: boolean;
+  /** Whether it is used up by the first roll it bears on. */
+  once?: boolean;
+  /** Whether it only bears on blows struck by the one who brought it. */
+  ownOnly?: boolean;
+  saveEnds?: boolean;
+  until?: EffectEnd;
+}
+
+export interface HitEffect {
+  damage?: DamageRoll[];
+  conditions?: ConditionGiven[];
+  /** Feet pushed away, or pulled nearer where it is less than zero. */
+  push?: number;
+  /** Whether the one who dealt it regains what was taken. */
+  drain?: boolean;
+  maxHpDown?: boolean;
+  slowed?: boolean;
+  /** Dies outright with this many hit points or fewer. */
+  killsAtMost?: number;
+  /** Dies outright where it is this hard to beat or less. */
+  killsOfChallenge?: number;
+  /** What is added after a run straight at the target. */
+  charged?: { moved: number; damage?: DamageRoll[]; conditions?: ConditionGiven[]; push?: number };
+  gives?: BoonGiven;
+  later?: { damage: DamageRoll[]; until: EffectEnd };
+  loses?: 'turn' | 'action';
+  /** Whether it is taken out of the fight while the spell lasts. */
+  gone?: boolean;
+}
+
+export interface EffectArea {
+  shape: 'cone' | 'line' | 'emanation' | 'sphere' | 'cube';
+  /** Feet long, for a cone or a line; feet across a side, for a cube; feet around, for the rest. */
+  size: number;
+  width?: number;
+  /** Feet away its middle may be put. */
+  range?: number;
+}
+
+/** A save somebody is made to roll, and what becomes of them. */
+export interface SaveAsked {
+  save: Ability;
+  dc?: number;
+  fail?: HitEffect;
+  /** What becomes of somebody who fails by a lot, or fails again. */
+  worse?: HitEffect;
+  worseBy?: number;
+  half?: boolean;
+  both?: HitEffect;
+  area?: EffectArea;
+  range?: number;
+  targets?: number;
+  maxSize?: CreatureSize;
+  spares?: string[];
+  only?: CreatureType[];
+  needs?: 'grappled';
+}
+
+/** So many uses of any one of the actions named. */
+export interface ActionStep {
+  times: number;
+  of: string[];
+}
+
+export interface SpellKnown {
+  spell: string;
+  /** The level it is cast at, where that is not its own. */
+  level?: number;
+  perDay?: number;
+  /** The level of slot it is prepared under. */
+  slot?: number;
+}
+
+interface ActionBase {
+  name: string;
+  /** The words of the rules, in English. */
+  text: string;
+  /** The least roll of a d6 that brings it back, once used. */
+  recharge?: number;
+  perDay?: number;
+  /** How many legendary actions it takes. */
+  cost?: number;
+  /** What it shares its uses with, where several things are drawn from one store. */
+  pool?: string;
+  /** Whether a short rest brings its uses back, all of them or one; a long one always brings them all. */
+  shortRest?: 'all' | 'one';
+  /** Whether it takes neither an action nor a bonus action. */
+  free?: boolean;
+  /** Whether it is something out of the pouch a side shares, which holds one fewer for it. */
+  pouch?: boolean;
+  form?: string;
+}
+
+export interface AttackAction extends ActionBase {
+  kind: 'attack';
+  to: 'melee' | 'ranged' | 'either';
+  bonus: number;
+  reach?: number;
+  /** Feet it carries without trouble, and the furthest it goes at all. */
+  range?: [number, number];
+  hit?: HitEffect;
+  then?: SaveAsked;
+  maxSize?: CreatureSize;
+  spares?: string[];
+  /** Whether it is struck with a light weapon, which leaves the other hand a blow. */
+  light?: boolean;
+  /** Whether it is that blow, there to be struck only once one with a light weapon has been. */
+  offHand?: boolean;
+  /** Whether what it is struck with is magic. */
+  magical?: boolean;
+}
+
+export interface SaveAction extends ActionBase, SaveAsked {
+  kind: 'save';
+  dc: number;
+  /** Whether it is done to a keg of powder, and put at the cell of one alone. */
+  keg?: boolean;
+}
+
+/** The actions anybody may take. */
+export type PlainAction = 'dash' | 'dodge' | 'slip' | 'hide' | 'help' | 'escape';
+
+export interface MultiAction extends ActionBase {
+  kind: 'multi';
+  steps: ActionStep[];
+  /** Another set of steps that may be taken in place of the first. */
+  or?: ActionStep[];
+  /** Actions one of the steps may be given up for. */
+  swap?: string[];
+  /** The share of its speed it may move first. */
+  move?: number;
+  teleport?: number;
+  after?: 'bloodiedHit';
+}
+
+export interface SpellsAction extends ActionBase {
+  kind: 'spells';
+  ability?: Ability;
+  dc?: number;
+  bonus?: number;
+  spells: SpellKnown[];
+  slots?: Record<string, number>;
+}
+
+export interface SmallAction extends ActionBase {
+  kind: 'move' | 'slip' | 'step' | 'heal' | 'gives' | 'parry' | 'surge' | 'hide' | 'text';
+  move?: number;
+  feet?: number;
+  distance?: number;
+  dice?: string;
+  /** Whether it is done for nobody else, or for anybody but oneself. */
+  on?: 'self' | 'others';
+  /** Whether it brings nobody past half of all they have. */
+  upToHalf?: boolean;
+  /** Whether what one has no need of goes to the others in range it does anything for. */
+  shared?: boolean;
+  range?: number;
+  gives?: BoonGiven;
+  /** How many rounds what it gives lasts. */
+  lasts?: number;
+  ac?: number;
+  steps?: ActionStep[];
+}
+
+export type CreatureAction = AttackAction | SaveAction | MultiAction | SpellsAction | SmallAction;
+
+export type TraitName =
+  | 'aggressive'
+  | 'amphibious'
+  | 'aura'
+  | 'brave'
+  | 'charge'
+  | 'deathBurst'
+  | 'discipleOfLife'
+  | 'dwarvenResilience'
+  | 'evasion'
+  | 'feyAncestry'
+  | 'flyby'
+  | 'halflingNimbleness'
+  | 'hurtsToucher'
+  | 'incorporeal'
+  | 'inspired'
+  | 'legendaryResistance'
+  | 'luck'
+  | 'magicResistance'
+  | 'magicWeapons'
+  | 'naturallyStealthy'
+  | 'nimbleEscape'
+  | 'packTactics'
+  | 'potentCantrip'
+  | 'quickToAct'
+  | 'reckless'
+  | 'regeneration'
+  | 'savageAttacker'
+  | 'sculptSpells'
+  | 'sharpCrit'
+  | 'sneakAttack'
+  | 'spiderClimb'
+  | 'sunlightSensitivity'
+  | 'uncannyDodge'
+  | 'undeadFortitude';
+
+export interface CreatureTrait {
+  name: string;
+  text: string;
+  /** What the rules here do for it, where they do anything. */
+  does?: TraitName;
+  perDay?: number;
+  heals?: number;
+  stoppedBy?: DamageKind[];
+  moved?: number;
+  with?: string;
+  hit?: HitEffect;
+  then?: SaveAsked;
+  save?: Ability;
+  dc?: number;
+  fail?: HitEffect;
+  half?: boolean;
+  area?: EffectArea;
+  kind?: 'spells';
+  ability?: Ability;
+  bonus?: number;
+  spells?: SpellKnown[];
+  slots?: Record<string, number>;
+  /** The dice of a sneak attack. */
+  dice?: string;
+}
+
+export interface CreatureSpeed {
+  walk: number;
+  burrow?: number;
+  climb?: number;
+  fly?: number;
+  swim?: number;
+  hover?: boolean;
+}
+
+/** The tag of one in armour too loud to go quietly in. */
+export const CLANKING = 'clanking';
+
+/** A creature as the rules write it: a monster of the books, or an adventurer made to the same shape. */
+export interface Creature {
+  id: string;
+  name: string;
+  /** What people an adventurer is of, and what it was before. */
+  origin?: string;
+  size: CreatureSize;
+  type: CreatureType;
+  swarm?: boolean;
+  tags?: string[];
+  alignment: string;
+  ac: number;
+  initiative: number;
+  hp: number;
+  hitDice: string;
+  speed: CreatureSpeed;
+  /** The scores, in the order of {@link ABILITIES}. */
+  scores: number[];
+  saves: number[];
+  skills?: Record<string, number>;
+  vulnerable?: DamageKind[];
+  /** Kinds it takes half of; `nonmagical` stands for blows struck without magic. */
+  resists?: (DamageKind | 'nonmagical')[];
+  immune?: (DamageKind | 'nonmagical')[];
+  conditionImmune?: ConditionName[];
+  senses?: { blindsight?: number; darkvision?: number; tremorsense?: number; truesight?: number };
+  passivePerception: number;
+  cr: number;
+  xp: number;
+  traits?: CreatureTrait[];
+  actions?: CreatureAction[];
+  bonus?: CreatureAction[];
+  reactions?: CreatureAction[];
+  legendary?: CreatureAction[];
+  legendaryUses?: number;
+}
+
+export type SpellKind =
+  | 'attack'
+  | 'save'
+  | 'darts'
+  | 'heal'
+  | 'gives'
+  | 'step'
+  | 'cure'
+  | 'raise'
+  | 'steady'
+  | 'sleep'
+  | 'word'
+  | 'counter'
+  | 'dispel'
+  | 'text';
+
+export interface Spell {
+  id: string;
+  name: string;
+  level: number;
+  school: string;
+  cast: 'action' | 'bonus' | 'reaction' | 'long';
+  /** Feet it reaches; nothing for one that starts from the caster, or goes further than a fight. */
+  range?: number;
+  /** Rounds it lasts; nothing for one that lasts until ended. */
+  lasts: number | null;
+  classes?: string[];
+  concentration?: boolean;
+  kind: SpellKind;
+  to?: 'melee' | 'ranged';
+  hit?: HitEffect;
+  half?: boolean;
+  rays?: number;
+  plusAbility?: boolean;
+  drain?: boolean;
+  save?: Ability;
+  fail?: HitEffect;
+  worse?: HitEffect;
+  area?: EffectArea;
+  targets?: number;
+  only?: CreatureType[];
+  spares?: string[];
+  eased?: boolean;
+  burst?: SaveAsked;
+  on?: 'self' | 'ally' | 'allies';
+  gives?: BoonGiven;
+  darts?: number;
+  damage?: DamageRoll[];
+  dice?: string;
+  distance?: number;
+  conditions?: ConditionName[];
+  hp?: number;
+  hpAtMost?: number;
+  kills?: boolean;
+  slows?: boolean;
+  stays?: { as: 'zone' | 'bonus'; speed?: number };
+  /** What a cantrip gains at the fifth, eleventh and seventeenth level. */
+  cantrip?: string;
+  /** What each level of slot above its own adds. */
+  slot?: { dice?: string; rays?: number; targets?: number; darts?: number; tempHp?: number };
+  text: string;
+}
+
+/**
+ * The names of the books in another language, by the id of a monster or a spell, or by the English name,
+ * and what is told of the adventurers here, by the English of it.
+ */
+export interface RulesNames {
+  monsters: Record<string, string>;
+  actions: Record<string, string>;
+  traits: Record<string, string>;
+  spells: Record<string, string>;
+  told: Record<string, string>;
+  /** What is magic, by what it goes by without its bonus and without what tells it from others of the name. */
+  items: Record<string, string>;
+}
+
+/** The modifier of a score. */
+export function modifierOf(score: number): number {
+  return Math.floor((score - 10) / 2);
+}
+
+/** The bonus that comes with how hard a creature is to beat, or with a character's level. */
+export function proficiencyOf(levelOrChallenge: number): number {
+  return 2 + Math.floor(Math.max(0, Math.ceil(levelOrChallenge) - 1) / 4);
+}

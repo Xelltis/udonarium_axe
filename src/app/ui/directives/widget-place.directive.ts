@@ -1,12 +1,10 @@
-import { afterNextRender, DestroyRef, Directive, effect, ElementRef, inject, Injector, input } from '@angular/core';
+import { afterNextRender, Directive, effect, ElementRef, inject, Injector, input } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { WidgetLayoutService, WidgetSpot } from '@axe/application/ui/widget-layout.service';
 import { keepOffDockedColumns, placeWidget, rememberWidget, writtenSpot } from '@axe/application/ui/widget-place';
 import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
-import { TableToolSpread } from '@axe/ui/table-tool-spread';
-import { markPutByHand } from '@axe/ui/tool-spread-marks';
 
 /** Where a widget stands until it is dragged, worked out for its element in the table's part of the screen. */
 export type WidgetFallback = (element: HTMLElement, range: TableRange) => WidgetSpot;
@@ -61,14 +59,12 @@ function middleAcross(element: HTMLElement, range: TableRange): number {
  * drawn where docking says, and left alone here; where it was left before is kept, for it to come
  * back to.
  *
- * A widget is marked as standing at the edges of the screen (see `SCREEN_EDGE_ATTRIBUTE`), for what
- * is read in the middle of the screen to keep clear of. It is kept no wider than the table while it
- * is placed here; one whose place is left to its host, as the hotbar across a phone, is as wide as
+ * A widget is kept no wider than the table while it is placed here; one whose place is left to its host, as the hotbar across a phone, is as wide as
  * the host draws it.
  */
 @Directive({
   selector: '[appWidgetPlace]',
-  host: { 'data-screen-edge': '', '[attr.data-table-fit]': "enabled() ? '' : null" },
+  host: { '[attr.data-table-fit]': "enabled() ? '' : null" },
 })
 export class WidgetPlaceDirective {
   private readonly layout = inject(WidgetLayoutService);
@@ -92,17 +88,13 @@ export class WidgetPlaceDirective {
       const pending = afterNextRender(() => this.place(name), { injector: this.injector });
       onCleanup(() => pending.destroy());
     });
-    inject(DestroyRef).onDestroy(inject(TableToolSpread).register(this.element));
     this.draggable?.onstart.subscribe(() => (this.heldAt = writtenSpot(this.element)));
     this.draggable?.onmove.subscribe(() => {
       if (!this.toolDock?.docking()) keepOffDockedColumns(this.element, this.dock);
     });
     this.draggable?.onend.subscribe(() => this.rememberDrop());
     this.draggable?.oncancel.subscribe(() => this.rememberDrop());
-    this.draggable?.onsettle.subscribe(() => {
-      if (!this.enabled() || this.toolDock?.placesItself()) return;
-      this.place(this.name());
-    });
+    this.draggable?.onsettle.subscribe(() => this.settle());
   }
 
   /**
@@ -116,23 +108,15 @@ export class WidgetPlaceDirective {
   remember(): void {
     if (!this.enabled() || this.dock.docked() || this.toolDock?.docking()) return;
     rememberWidget(this.layout, this.name(), this.element);
-    this.markPut();
+  }
+
+  /** Puts the widget where it belongs again, for a host whose widget has grown or shrunk. */
+  settle(): void {
+    if (this.enabled() && !this.toolDock?.placesItself()) this.place(this.name());
   }
 
   private place(name: string): void {
     placeWidget(this.layout, name, this.element, () => this.fallback()(this.element, this.dock.tableRange()));
-    this.markPut();
-  }
-
-  /**
-   * Marks the widget as standing where a hand put it, which is where it was left and is drawn now,
-   * for the other tools to keep out of its way rather than it out of theirs (see `TableToolSpread`).
-   * A widget placed nowhere, or drawn in from where it was left, is not.
-   */
-  private markPut(): void {
-    const kept = this.layout.spotOf(this.name());
-    const now = writtenSpot(this.element);
-    markPutByHand(this.element, !!kept && !!now && kept.left === now.left && kept.top === now.top);
   }
 
   /**
@@ -149,6 +133,5 @@ export class WidgetPlaceDirective {
       if (held && now && held.left === now.left && held.top === now.top) return;
     }
     rememberWidget(this.layout, this.name(), this.element);
-    this.markPut();
   }
 }

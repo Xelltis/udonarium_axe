@@ -37,6 +37,12 @@ export interface DoorHanging {
   widths?: DoorWidths;
   /** How many doors in a hundred are hung as a pair that parts in the middle. */
   doublePercent?: number;
+  /**
+   * Whether its rooms open straight into one another through the walls they share, as halls do: each
+   * opening takes one door however many cells it is, which is a pair of leaves already, and no ground
+   * is cut in front of a door, as what lies there is a wall of the room it would open into.
+   */
+  wholeGates?: boolean;
 }
 
 /** A door width rounded to whole cells and kept between one and four; missing or not a number gives one. */
@@ -58,14 +64,20 @@ export function clampDoubleDoorPercent(percent: number | undefined): number {
   return clamp(Math.round(percent), MIN_DOUBLE_DOOR_PERCENT, MAX_DOUBLE_DOOR_PERCENT);
 }
 
-/** Which way the passage runs where a door stands, so the slab can be set across it. */
+/**
+ * Which way the passage runs where a door stands, so the slab can be set across it. In the middle of a
+ * wide opening, with nothing but open ground and more doors round it, the row of doors says which.
+ */
 export function doorAxis(layout: DungeonLayout, x: number, y: number): 'x' | 'y' {
   const open = (cx: number, cy: number) => cellAt(layout, cx, cy) !== DungeonCell.Rock;
+  const barred = (cx: number, cy: number) => cellAt(layout, cx, cy) === DungeonCell.Door;
   const eastWest = open(x + 1, y) && open(x - 1, y);
   const northSouth = open(x, y + 1) && open(x, y - 1);
   if (eastWest && !northSouth) return 'x';
   if (northSouth && !eastWest) return 'y';
-  // A corner or a wide opening: bar the way the neighbouring stone leaves free.
+  if (barred(x + 1, y) || barred(x - 1, y)) return 'y';
+  if (barred(x, y + 1) || barred(x, y - 1)) return 'x';
+  // A corner, or a door with nothing to either side: bar the way the neighbouring stone leaves free.
   return open(x + 1, y) || open(x - 1, y) ? 'x' : 'y';
 }
 
@@ -94,15 +106,16 @@ interface Doorway {
  */
 export function hangDoors(layout: DungeonLayout, hanging: DoorHanging, rng: () => number): void {
   const widths = doorWidthsFor(hanging.widths);
-  const doublePercent = clampDoubleDoorPercent(hanging.doublePercent);
+  const whole = hanging.wholeGates === true;
+  const doublePercent = whole ? MIN_DOUBLE_DOOR_PERCENT : clampDoubleDoorPercent(hanging.doublePercent);
   const sealed = sealedCells(layout);
 
   layout.doorLeaves = [];
   for (const doorway of doorwaysOf(layout)) {
     const pair = rng() * 100 < doublePercent;
     const width = rollWidth(widths, pair, rng);
-    widen(layout, doorway, width, sealed);
-    layout.doorLeaves.push(...leavesOf(doorway, width, pair));
+    widen(layout, doorway, width, sealed, !whole);
+    layout.doorLeaves.push(...leavesOf(doorway, whole ? doorway.cells.length : width, pair));
   }
 }
 
@@ -184,13 +197,19 @@ interface Reach {
  * a short wall leaves a slab standing in the open with the floor running round it, which is
  * a screen rather than a door. Where no cut ends against stone, the opening is left as it was.
  */
-function widen(layout: DungeonLayout, doorway: Doorway, width: number, sealed: ReadonlySet<number>): void {
+function widen(
+  layout: DungeonLayout,
+  doorway: Doorway,
+  width: number,
+  sealed: ReadonlySet<number>,
+  cutsThresholds: boolean
+): void {
   const room = width - doorway.cells.length;
   if (room < 1) return;
 
   const step = stepOf(doorway.across);
-  const ahead = reachOf(layout, doorway, step, true, sealed, room);
-  const behind = reachOf(layout, doorway, step, false, sealed, room);
+  const ahead = reachOf(layout, doorway, step, true, sealed, room, cutsThresholds);
+  const behind = reachOf(layout, doorway, step, false, sealed, room, cutsThresholds);
   const [after, before] = share(doorway.cells.length, width, ahead, behind);
 
   for (const cut of ahead.cuts.slice(0, after)) cutOpen(layout, doorway, cut, true);
@@ -203,7 +222,8 @@ function reachOf(
   step: DungeonPoint,
   ahead: boolean,
   sealed: ReadonlySet<number>,
-  limit: number
+  limit: number,
+  cutsThresholds: boolean
 ): Reach {
   const heading = ahead ? step : { x: -step.x, y: -step.y };
   const beyond = (cell: DungeonPoint) => cellAt(layout, cell.x + heading.x, cell.y + heading.y);
@@ -216,7 +236,7 @@ function reachOf(
   while (cuts.length < limit) {
     const cell = { x: from.x + heading.x, y: from.y + heading.y };
     const cut = hangable(layout, cell, doorway, sealed);
-    if (!cut) break;
+    if (!cut || (cut.threshold && !cutsThresholds)) break;
     cuts.push({ cell, threshold: cut.threshold });
     if (beyond(cell) === DungeonCell.Rock) anchored.add(cuts.length);
     from = cell;
@@ -256,8 +276,9 @@ function cutOpen(layout: DungeonLayout, doorway: Doorway, cut: Cut, ahead: boole
 /**
  * Whether one more cell of this opening can be cut, and what has to be cut in front of it.
  *
- * A door stands between two open cells. Where the way beyond the stone is narrower than the
- * door, the cell it would open onto is cut as well and becomes the threshold.
+ * A door stands between two open cells, neither of them a door itself, which would have one door open
+ * against the side of another. Where the way beyond the stone is narrower than the door, the cell it
+ * would open onto is cut as well and becomes the threshold.
  */
 function hangable(
   layout: DungeonLayout,
@@ -280,7 +301,10 @@ function hangable(
           { x: cell.x, y: cell.y - 1 },
           { x: cell.x, y: cell.y + 1 },
         ];
-  const open = sides.map((side) => isOpenCell(cellAt(layout, side.x, side.y)));
+  const open = sides.map((side) => {
+    const ground = cellAt(layout, side.x, side.y);
+    return isOpenCell(ground) && ground !== DungeonCell.Door;
+  });
   if (open[0] && open[1]) return { threshold: null };
   if (value === DungeonCell.Corridor || (!open[0] && !open[1])) return null;
 

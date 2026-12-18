@@ -4,10 +4,12 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
+import type { XmlLoadedEvent } from '@axe/core/event/domain-events';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { generateUuid } from '@axe/core/util/uuid';
@@ -40,7 +42,7 @@ import { benchIdOf, locationOnBench, surfaceKeyOf, TabletopObject } from '@axe/d
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
-import { laysFlat } from '@axe/domain/ui/view-mode';
+import { laysFlat, looksIsometric } from '@axe/domain/ui/view-mode';
 /** What a table carries with it, so that looking at another table brings its own along. */
 const TABLE_CHILD_ALIASES = [
   GameTableMask.aliasName,
@@ -135,6 +137,8 @@ export class TabletopService {
   /** What this seat asked for, which is 'auto' until a reader takes the choice from the table. */
   readonly seatViewMode = this.viewMode.mode;
   readonly mode2d: Signal<boolean> = computed(() => laysFlat(this.seatViewMode(), this.recommendsFlat()));
+  /** Whether this seat looks down on the table corner on, at a tilt that is held and without perspective. */
+  readonly isometric: Signal<boolean> = computed(() => looksIsometric(this.seatViewMode()));
   /**
    * How the flat table is drawn and reached, feature by feature.
    *
@@ -144,9 +148,9 @@ export class TabletopService {
   readonly display: Signal<TabletopDisplaySettings> = computed(() =>
     resolveTabletopDisplay(this.currentTableFields(), this.seatDisplay.own())
   );
-  /** Perspective is only ever dropped for a table being looked straight down on. */
+  /** Perspective is dropped for a table looked at isometrically, and for one looked straight down on where the seat asks. */
   readonly orthographicProjection: Signal<boolean> = computed(
-    () => this.mode2d() && this.display().orthographicProjection
+    () => this.isometric() || (this.mode2d() && this.display().orthographicProjection)
   );
   readonly imageBillboard: Signal<boolean> = computed(() => this.currentTableFields().imageBillboard);
   /** How wide one square is meant to measure on the glass. */
@@ -367,34 +371,40 @@ export class TabletopService {
       if (xmlElement.tagName === 'chat-tab') this.takeUpSavedNames(xmlElement);
       if (!this.mayBringIn(xmlElement)) return;
 
-      const gameObject = this.objectSerializer.parseXml(xmlElement);
-
-      if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
-        gameObject.destroy();
-      } else if (gameObject instanceof TabletopObject) {
-        const pick = this.injector.get(TablePickService);
-        const pointer = event.dropPoint
-          ? pick.landingAt(event.dropPoint.x, event.dropPoint.y)
-          : pick.landingAtPointer();
-        const saved = { x: gameObject.location.x, y: gameObject.location.y, z: gameObject.posZ };
-        gameObject.location = {
-          ...locationOnBench(gameObject.location, ''),
-          x: pointer.x - this.gridSize() / 2,
-          y: pointer.y - this.gridSize() / 2,
-        };
-        gameObject.posZ = pointer.z;
-        claimBroughtInPiece(gameObject, PeerCursor.myCursor?.userId ?? '');
-        if (gameObject instanceof GameCharacter) gameObject.partyIdentifier = '';
-        this.placeToTabletop(gameObject);
-        if (gameObject instanceof GameCharacter && event.along) this.placePartsOf(gameObject, event.along, saved);
-        SoundEffect.play(PresetSound.piecePut);
-      } else if (gameObject instanceof ChatTab) {
-        this.chatTabList.addChatTab(gameObject);
-      }
-
-      this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
-      this.addWhatRoomArchiveLacks();
+      this.injector.get(TableHistoryService).recordApart(() => this.bringIn(xmlElement, event));
     }, this.destroyRef);
+  }
+
+  /**
+   * Makes in the room what a file holds, and lays a thing that goes on the table where it was dropped, or
+   * under the pointer where it was dropped nowhere.
+   */
+  private bringIn(xmlElement: Element, event: XmlLoadedEvent): void {
+    const gameObject = this.objectSerializer.parseXml(xmlElement);
+
+    if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
+      gameObject.destroy();
+    } else if (gameObject instanceof TabletopObject) {
+      const pick = this.injector.get(TablePickService);
+      const pointer = event.dropPoint ? pick.landingAt(event.dropPoint.x, event.dropPoint.y) : pick.landingAtPointer();
+      const saved = { x: gameObject.location.x, y: gameObject.location.y, z: gameObject.posZ };
+      gameObject.location = {
+        ...locationOnBench(gameObject.location, ''),
+        x: pointer.x - this.gridSize() / 2,
+        y: pointer.y - this.gridSize() / 2,
+      };
+      gameObject.posZ = pointer.z;
+      claimBroughtInPiece(gameObject, PeerCursor.myCursor?.userId ?? '');
+      if (gameObject instanceof GameCharacter) gameObject.partyIdentifier = '';
+      this.placeToTabletop(gameObject);
+      if (gameObject instanceof GameCharacter && event.along) this.placePartsOf(gameObject, event.along, saved);
+      SoundEffect.play(PresetSound.piecePut);
+    } else if (gameObject instanceof ChatTab) {
+      this.chatTabList.addChatTab(gameObject);
+    }
+
+    this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
+    this.addWhatRoomArchiveLacks();
   }
 
   /**

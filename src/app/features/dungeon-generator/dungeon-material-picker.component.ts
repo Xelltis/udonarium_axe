@@ -6,6 +6,15 @@ import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-sel
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
+/** What a place builds of its own in place of a material, offered ahead of the materials. */
+export interface DungeonOwnMaterial {
+  /** The pictures it is shown by, side by side. */
+  pictures: readonly string[];
+  name: string;
+  /** What it is, said under its name. */
+  note: string;
+}
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'dungeon-material-picker',
@@ -20,10 +29,19 @@ export class DungeonMaterialPickerComponent {
   readonly urls = input.required<Record<string, string>>();
   readonly value = input.required<DungeonMaterial>();
   readonly changed = output<DungeonMaterial>();
+  /** What the place builds of its own, or null where it builds only of the materials. */
+  readonly own = input<DungeonOwnMaterial | null>(null);
+  /** Whether what the place builds of its own is what it is built of now, no material having been chosen. */
+  readonly ownChosen = input(false);
+  /** Tells that what the place builds of its own was picked again over the material chosen. */
+  readonly ownPicked = output<void>();
+
+  /** Whether the place is built of its own, which leaves every material unmarked. */
+  protected readonly keepsOwn = computed(() => this.own() !== null && this.ownChosen());
 
   protected readonly chosenTexture = computed(() => {
     const value = this.value();
-    return value.kind === 'texture' ? value.id : '';
+    return value.kind === 'texture' && !this.keepsOwn() ? value.id : '';
   });
 
   protected readonly libraryUrl = computed(() => {

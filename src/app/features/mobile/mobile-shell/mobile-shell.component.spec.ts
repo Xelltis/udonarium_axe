@@ -2,12 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { menuCommandOf } from '@axe/domain/ui/menu-command';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { MOBILE_KEPT_COMMANDS } from '@axe/features/mobile/mobile-shell/mobile-menu-items';
-import { MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
+import { CHAT_LIFT_PROPERTY, MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -35,6 +36,20 @@ describe('MobileShellComponent', () => {
       .sections()
       .flatMap((section) => section.tiles)
       .find((tile) => tile.id === id)!;
+
+  it('says how far up the chat takes what stands at the foot of the table, for as long as it is there', () => {
+    const lift = () => document.documentElement.style.getPropertyValue(CHAT_LIFT_PROPERTY);
+    const layout = TestBed.inject(MobileLayoutService);
+    layout.setTableRatio(0.25);
+    const fixture = TestBed.createComponent(MobileShellComponent);
+    TestBed.tick();
+    expect(lift()).toContain('75% + 0px');
+    layout.setTableRatio(0.5);
+    TestBed.tick();
+    expect(lift()).toContain('50% + 0px');
+    fixture.destroy();
+    expect(lift()).toBe('');
+  });
 
   it('offers a guest neither its characters nor what only those playing may do, as the desktop menu does', () => {
     const shell = TestBed.createComponent(MobileShellComponent).componentInstance as unknown as Shell;

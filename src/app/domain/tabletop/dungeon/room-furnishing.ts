@@ -5,6 +5,7 @@ import {
   type Side,
   SIDE_STEPS,
   SIDES,
+  SIDES_FAR_FIRST,
   SQUARE_STEPS_WITH_CORNERS,
   TURN_TO_FACE,
 } from '@axe/domain/tabletop/cell-steps';
@@ -18,6 +19,7 @@ import {
   DungeonRoom,
   DungeonRoomRoleValue,
   FurnishingId,
+  plainWallOf,
   roomCells,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 
@@ -41,7 +43,10 @@ export interface FurnishingShape {
    * made facing south: a bed is one across and two deep. Left out, one each way.
    */
   cells?: { w: number; d: number };
-  /** Whether it lies on the floor as a picture walked over, as a circle drawn on it is. */
+  /**
+   * Whether it lies on the floor as a picture walked over, as a circle drawn on it is. Such a picture
+   * may be laid under the piers of its room, which stand on it.
+   */
   floor?: boolean;
 }
 
@@ -309,6 +314,108 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
   },
   barCounter: { skin: { side: 'wall_neon', top: 'marble' }, height: 0.62, fill: 0.8, blocksSight: false },
   tavernCounter: { skin: { side: 'wood_plank', top: 'wood_plank' }, height: 0.62, fill: 0.8, blocksSight: false },
+  fallenPillar: {
+    skin: { side: 'wall_ashlar', top: 'stone_tile' },
+    height: 0.5,
+    fill: 0.5,
+    blocksSight: false,
+    whole: true,
+    cells: { w: 2, d: 1 },
+  },
+  sarcophagus: {
+    skin: { side: 'wall_ashlar', top: 'stone_tile' },
+    height: 0.75,
+    fill: 0.9,
+    blocksSight: false,
+    cells: { w: 1, d: 2 },
+    whole: true,
+  },
+  coffin: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.42,
+    fill: 0.7,
+    blocksSight: false,
+    cells: { w: 1, d: 2 },
+    whole: true,
+  },
+  stalagmites: {
+    skin: { side: 'wall_rubble', top: 'rubble_floor' },
+    height: 1.44,
+    fill: 0.89,
+    blocksSight: false,
+    spin: 180,
+  },
+  mineCart: {
+    skin: { side: 'wood_plank', top: 'rubble_floor' },
+    height: 0.82,
+    fill: 0.85,
+    blocksSight: false,
+    spin: 20,
+  },
+  oreVein: {
+    skin: { side: 'wall_obsidian', top: 'obsidian' },
+    height: 0.95,
+    fill: 0.92,
+    blocksSight: false,
+    spin: 180,
+  },
+  tortureRack: {
+    skin: { side: 'wood_plank', top: 'blood_stone' },
+    height: 0.86,
+    fill: 0.9,
+    blocksSight: false,
+    cells: { w: 1, d: 2 },
+    whole: true,
+  },
+  hangingChains: {
+    skin: { side: 'wall_metal', top: 'metal_grate' },
+    height: 2.16,
+    fill: 0.8,
+    blocksSight: false,
+  },
+  bloodSigil: {
+    skin: { side: 'obsidian', top: 'blood_stone' },
+    height: 0.03,
+    fill: 1,
+    blocksSight: false,
+    cells: { w: 7, d: 7 },
+    whole: true,
+    floor: true,
+  },
+  throneSigil: {
+    skin: { side: 'obsidian', top: 'blood_stone' },
+    height: 0.03,
+    fill: 1,
+    blocksSight: false,
+    cells: { w: 5, d: 5 },
+    whole: true,
+    floor: true,
+  },
+  shrine: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 1.9, fill: 0.8, blocksSight: false, whole: true },
+  lever: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 0.84, fill: 0.7, blocksSight: false, whole: true },
+  holyFountain: {
+    skin: { side: 'wall_ashlar', top: 'stone_tile' },
+    height: 0.9,
+    fill: 0.95,
+    blocksSight: false,
+    whole: true,
+  },
+  boneHeap: { skin: { side: 'wall_bone', top: 'bone_floor' }, height: 0.32, fill: 0.87, blocksSight: false, spin: 180 },
+  skeleton: { skin: { side: 'wall_bone', top: 'bone_floor' }, height: 0.2, fill: 0.96, blocksSight: false, spin: 180 },
+  stoneHeap: {
+    skin: { side: 'wall_rubble', top: 'rubble_floor' },
+    height: 0.3,
+    fill: 0.88,
+    blocksSight: false,
+    spin: 180,
+  },
+  powderKeg: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.89,
+    fill: 0.75,
+    blocksSight: false,
+    spin: 180,
+  },
 };
 
 /** How long and how wide a shipping container stands on the floor, in cells. */
@@ -331,12 +438,13 @@ export const CONTAINER_WIDTH = 2;
  *   up out of the floor at one end and goes back into it at the other, with a valve every so often.
  * - `wall`: runs of pieces standing with their backs to the walls and facing into the room, the way
  *   shelves, cabinets and benches are lined up along a wall, some with a sign hung over them.
- * - `centre`: one piece in the middle of the room, lying along its length.
+ * - `centre`: one piece in the middle of the room, lying along its length, or the plan's piece to
+ *   lie there instead where the room has no room for it.
  * - `rows`: rows of seats facing the far end of the room from its way in, an aisle down the middle,
  *   the way pews face an altar, with the plan's back piece against that far wall facing them.
  */
 export type FurnishingArrangement =
-  'counter' | 'grid' | 'scatter' | 'stacks' | 'corners' | 'pipeRun' | 'wall' | 'centre' | 'rows';
+  'counter' | 'grid' | 'scatter' | 'stacks' | 'corners' | 'pipeRun' | 'wall' | 'centre' | 'rows' | 'fallen';
 
 export interface FurnishingPlan {
   piece: FurnishingId;
@@ -358,10 +466,17 @@ export interface FurnishingPlan {
    * enough to keep a row to serve from between them and that wall has no way through it.
    */
   back?: FurnishingId;
+  /**
+   * For pieces against the walls, whether the walls across the room from whoever looks at the board
+   * isometrically are taken first, where the nearer ones would hide what stands against them.
+   */
+  farFirst?: boolean;
   /** What is hung over a run of pieces against a wall, one to a run, picked from these. */
   above?: readonly FurnishingId[];
   /** What each one is picked from, where the pieces come in more than one kind. Left out, the piece alone. */
   pieces?: readonly FurnishingId[];
+  /** For a piece in the middle of a room, what lies there instead where the room has no room for it. */
+  instead?: FurnishingId;
   /**
    * The kinds of room it goes in, of the kinds the place keeps for the part the room plays, one or
    * several. Left out, any.
@@ -414,6 +529,9 @@ function backTo(wall: Side): number {
  */
 const PIPE_END_TURNS: Readonly<Record<Side, number>> = { w: 0, n: 90, e: 180, s: 270 };
 
+/** How far what has fallen is turned, clockwise as the board is looked down on: its model is made with its top to the east. */
+const FALLEN_TURNS: Readonly<Record<Side, number>> = { e: 0, s: 90, w: 180, n: 270 };
+
 /**
  * How far a bend is turned, clockwise as the board is looked down on, to join each pair of ways: its
  * model is made joining the west to the south.
@@ -440,6 +558,11 @@ function againstWall(
     default:
       return { x: cell.x - out + 1, y: cell.y, w: out, h: along };
   }
+}
+
+/** Whether a side of a room is one of the two across it from whoever looks at the board isometrically. */
+function isFarSide(side: Side): boolean {
+  return SIDES_FAR_FIRST.indexOf(side) < 2;
 }
 
 /** The way from one cell to the cell beside it. */
@@ -477,6 +600,11 @@ export function furnishedCells(layout: DungeonLayout): Set<number> {
 class Furnisher {
   private readonly taken: Uint8Array;
   private readonly ends: { x: number; y: number }[];
+  /** The cells taken only by what is painted on the floor, which are walked over like any other. */
+  private readonly painted: Uint8Array;
+  /** The cells the piers of the rooms stand on, standing or broken off. */
+  private readonly piers: Set<number>;
+  private readonly plainWall: (x: number, y: number) => boolean;
   readonly placed: DungeonFurnishing[] = [];
 
   constructor(
@@ -485,6 +613,13 @@ class Furnisher {
     private readonly options: FurnishingOptions
   ) {
     this.taken = new Uint8Array(layout.width * layout.height);
+    this.painted = new Uint8Array(layout.width * layout.height);
+    this.piers = new Set(
+      (layout.stones ?? [])
+        .filter(({ look }) => look === 'pier' || look === 'stump')
+        .map(({ x, y }) => y * layout.width + x)
+    );
+    this.plainWall = plainWallOf(layout);
     this.ends = [layout.entrance, layout.exit, ...(layout.mouth ? [layout.mouth] : [])];
     for (const point of this.ends) this.taken[point.y * layout.width + point.x] = 1;
   }
@@ -537,7 +672,11 @@ class Furnisher {
       ...(facing !== undefined ? { facing } : {}),
     });
     for (let dy = 0; dy < h; dy++) {
-      for (let dx = 0; dx < w; dx++) this.taken[(y + dy) * this.layout.width + x + dx] = 1;
+      for (let dx = 0; dx < w; dx++) {
+        const cell = (y + dy) * this.layout.width + x + dx;
+        this.taken[cell] = 1;
+        if (FURNISHING_SHAPES[piece].floor) this.painted[cell] = 1;
+      }
     }
   }
 
@@ -561,7 +700,11 @@ class Furnisher {
     const piece = this.placed.pop();
     if (!piece) return;
     for (let dy = 0; dy < piece.h; dy++) {
-      for (let dx = 0; dx < piece.w; dx++) this.taken[(piece.y + dy) * this.layout.width + piece.x + dx] = 0;
+      for (let dx = 0; dx < piece.w; dx++) {
+        const cell = (piece.y + dy) * this.layout.width + piece.x + dx;
+        this.taken[cell] = 0;
+        this.painted[cell] = 0;
+      }
     }
   }
 
@@ -588,7 +731,8 @@ class Furnisher {
    */
   private staysJoined(room: DungeonRoom): boolean {
     const width = this.layout.width;
-    const open = roomCells(this.layout, room).filter((cell) => !this.taken[cell]);
+    const blocked = (cell: number) => this.taken[cell] === 1 && this.painted[cell] === 0;
+    const open = roomCells(this.layout, room).filter((cell) => !blocked(cell));
     if (open.length === 0) return false;
     const reached = new Set<number>([open[0]]);
     const queue = [open[0]];
@@ -609,7 +753,7 @@ class Furnisher {
       const y = Math.floor(cell / width);
       for (const side of HEAP_STEPS) {
         if (!this.opens(x + side.dx, y + side.dy)) continue;
-        if (this.taken[cell]) return false;
+        if (blocked(cell)) return false;
       }
     }
     return true;
@@ -627,7 +771,8 @@ class Furnisher {
    * Heaps in the corners of the room.
    *
    * A heap starts in a corner, against two walls, and grows along the walls and against what is in
-   * it already, so the pieces stand together out of the way and the middle of the room stays clear.
+   * it already, so the pieces stand together out of the way and the middle of the room stays clear. In
+   * a room so open that every corner of it is in the way of a way through, one heap starts along a wall.
    */
   corners(plan: FurnishingPlan, room: DungeonRoom): void {
     const width = this.layout.width;
@@ -637,13 +782,15 @@ class Furnisher {
     let left = Math.max(HEAPED_LEAST, Math.floor(cells.length / Math.max(1, plan.every)));
     const walls = (x: number, y: number) =>
       HEAP_STEPS.filter((side) => cellAt(this.layout, x + side.dx, y + side.dy) === DungeonCell.Rock).length;
-    const corners = cells
+    const starts = cells
       .map((cell) => ({ x: cell % width, y: Math.floor(cell / width), key: this.rng() }))
-      .filter((cell) => walls(cell.x, cell.y) >= 2)
       .sort((one, other) => one.key - other.key);
+    const corners = starts.filter((cell) => walls(cell.x, cell.y) >= 2);
+    const along = starts.filter((cell) => walls(cell.x, cell.y) === 1);
 
-    for (const corner of corners) {
-      if (left <= 0) break;
+    const asked = left;
+    for (const corner of [...corners, ...along]) {
+      if (left <= 0 || (left < asked && walls(corner.x, corner.y) === 1)) break;
       if (!this.byWall(corner.x, corner.y) || !this.putJoined(room, pick(), corner.x, corner.y)) continue;
       left--;
       const heap = [{ x: corner.x, y: corner.y }];
@@ -773,8 +920,10 @@ class Furnisher {
   /**
    * Runs of pieces with their backs to the walls, facing into the room.
    *
-   * The stretches of wall with nothing through them are taken in an order the seed picks, and along
-   * each a run of one kind of piece is laid from a cell the seed picks, each turned so its back meets
+   * The stretches of wall with nothing through them are taken in an order the seed picks, those across
+   * the room from whoever looks at the board isometrically first where the plan asks for it, and along
+   * each a run of one kind of piece is laid from a cell the seed picks, or from the start of it where
+   * nothing has room from there on, each turned so its back meets
    * the wall, until the room has as many as the plan asks: one to every so many cells of its floor. A
    * piece that takes more than a cell takes them along the wall and out from it, as a bed does. Each
    * stands clear of every way through the edge of the room, and only where the room's floor stays one
@@ -784,7 +933,7 @@ class Furnisher {
     const pieces = plan.pieces ?? [plan.piece];
     let left = Math.max(1, Math.floor(roomCells(this.layout, room).length / Math.max(1, plan.every)));
     const stretches = this.wallStretches(room)
-      .map((stretch) => ({ ...stretch, key: this.rng() }))
+      .map((stretch) => ({ ...stretch, key: this.rng() + (plan.farFirst && !isFarSide(stretch.side) ? 1 : 0) }))
       .sort((one, other) => one.key - other.key);
     for (const { side, cells } of stretches) {
       if (left <= 0) break;
@@ -793,15 +942,18 @@ class Furnisher {
       const most = Math.min(plan.most ?? WALL_RUN_MOST, left);
       const first = Math.floor(this.rng() * cells.length);
       const run: DungeonFurnishing[] = [];
-      for (let at = first; at + w <= cells.length && run.length < most; at += w) {
-        const rect = againstWall(side, cells[at], w, d);
-        if (!this.standsClear(rect) || !this.putRect(room, piece, rect, backTo(side))) {
-          if (run.length > 0) break;
-          continue;
+      for (const from of [first, 0]) {
+        if (run.length > 0) break;
+        for (let at = from; at + w <= cells.length && run.length < most; at += w) {
+          const rect = againstWall(side, cells[at], w, d);
+          if (!this.standsClear(rect) || !this.putRect(room, piece, rect, backTo(side))) {
+            if (run.length > 0) break;
+            continue;
+          }
+          const stood = this.placed[this.placed.length - 1];
+          if (w * d > 1) stood.standsOn = cellOutFrom(rect, side);
+          run.push(stood);
         }
-        const stood = this.placed[this.placed.length - 1];
-        if (w * d > 1) stood.standsOn = cellOutFrom(rect, side);
-        run.push(stood);
       }
       left -= run.length;
       if (plan.above && run.length > 0) {
@@ -814,11 +966,20 @@ class Furnisher {
   /**
    * One piece in the middle of the room, lying along the room's length where it is longer one way
    * than the other, with open floor all round it. Where the middle is taken, as by the stair down
-   * in the deepest room, it stands as near the middle as there is room for it.
+   * in the deepest room, it stands as near the middle as there is room for it. What is only painted on
+   * the floor is walked over, so where there is no such room it lies beside whatever else is there.
    */
   centre(plan: FurnishingPlan, room: DungeonRoom): void {
     const pieces = plan.pieces ?? [plan.piece];
     const piece = pieces[Math.floor(this.rng() * pieces.length) % pieces.length];
+    if (!this.putInMiddle(piece, room) && plan.instead) this.putInMiddle(plan.instead, room);
+  }
+
+  /**
+   * Puts a piece down as near the middle of a room as there is room for it, as {@link centre} says,
+   * telling whether there was any.
+   */
+  private putInMiddle(piece: FurnishingId, room: DungeonRoom): boolean {
     const { w, d } = cellsTakenBy(piece);
     const turned = w !== d && room.w !== room.h && w > d !== room.w > room.h;
     const across = turned ? d : w;
@@ -831,9 +992,14 @@ class Furnisher {
       }
     }
     spots.sort((one, other) => one.far - other.far || one.y - other.y || one.x - other.x);
-    const spot = spots.find((at) => this.clearRect({ x: at.x, y: at.y, w: across, h: deep }));
-    if (!spot) return;
+    const spot =
+      spots.find((at) => this.clearRect({ x: at.x, y: at.y, w: across, h: deep })) ??
+      (FURNISHING_SHAPES[piece].floor
+        ? spots.find((at) => this.paintable({ x: at.x, y: at.y, w: across, h: deep }))
+        : undefined);
+    if (!spot) return false;
     this.put(piece, spot.x, spot.y, across, deep, undefined, 0, turned ? 90 : 0);
+    return true;
   }
 
   /**
@@ -894,8 +1060,8 @@ class Furnisher {
   }
 
   /**
-   * The stretches of a room's floor along its walls: the cells with wall on one side, gathered into
-   * runs of cells side by side along that wall.
+   * The stretches of a room's floor along its walls: the cells with wall on one side to stand something
+   * against, gathered into runs of cells side by side along that wall.
    */
   private wallStretches(room: DungeonRoom): { side: Side; cells: { x: number; y: number }[] }[] {
     const width = this.layout.width;
@@ -905,7 +1071,7 @@ class Furnisher {
       const { dx, dy } = SIDE_STEPS[side];
       const acrossX = dx === 0;
       const cells = floor
-        .filter((cell) => cellAt(this.layout, cell.x + dx, cell.y + dy) === DungeonCell.Rock)
+        .filter((cell) => this.plainWall(cell.x + dx, cell.y + dy))
         .sort((one, other) => (acrossX ? one.y - other.y || one.x - other.x : one.x - other.x || one.y - other.y));
       let run: { x: number; y: number }[] = [];
       for (const cell of cells) {
@@ -951,6 +1117,25 @@ class Furnisher {
   }
 
   /**
+   * What broke off the piers of the room, each lying on the floor straight out from the one still
+   * standing, its top farthest from it. The side it fell to is the seed's to pick, of those where it
+   * lies clear of every way through the edge of the room and leaves the room's floor one piece; a
+   * pier with no such side has nothing lying by it.
+   */
+  fallen(plan: FurnishingPlan, room: DungeonRoom): void {
+    const { w: long, d: deep } = cellsTakenBy(plan.piece);
+    const within = ({ x, y }: DungeonPoint) => x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h;
+    for (const stump of (this.layout.stones ?? []).filter((stone) => stone.look === 'stump' && within(stone))) {
+      const sides = SIDES.map((side) => ({ side, key: this.rng() })).sort((one, other) => one.key - other.key);
+      for (const { side } of sides) {
+        const step = SIDE_STEPS[side];
+        const rect = againstWall(OPPOSITE_SIDE[side], { x: stump.x + step.dx, y: stump.y + step.dy }, deep, long);
+        if (this.standsClear(rect) && this.putRect(room, plan.piece, rect, FALLEN_TURNS[side])) break;
+      }
+    }
+  }
+
+  /**
    * Rows of containers down the length of the room.
    *
    * A container is only put down where every cell round it is open floor, which keeps it off
@@ -975,6 +1160,19 @@ class Furnisher {
         this.put(piece, rect.x, rect.y, rect.w, rect.h, stacked ? [pick()] : undefined);
       }
     }
+  }
+
+  /**
+   * Whether a picture may be painted over a rectangle of the floor of a room: nothing stands on any
+   * cell of it, unless it is a pier of the room, which stands on what is painted under it.
+   */
+  private paintable(rect: DungeonRect): boolean {
+    return Array.from({ length: rect.w * rect.h }, (_, at) => at).every((at) => {
+      const x = rect.x + (at % rect.w);
+      const y = rect.y + Math.floor(at / rect.w);
+      const cell = y * this.layout.width + x;
+      return this.piers.has(cell) ? !this.taken[cell] : this.free(x, y);
+    });
   }
 
   /** Whether a whole rectangle is open floor, with open floor all round it and nowhere near the way in or out. */

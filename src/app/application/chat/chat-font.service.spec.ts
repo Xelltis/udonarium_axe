@@ -32,6 +32,12 @@ describe('ChatFontService', () => {
     expect(sheets()).toEqual(['assets/fonts/chat/shippori-mincho/400.css']);
   });
 
+  it('puts in the sheet of the Mincho with blood running down it from among the tool’s own assets', () => {
+    chatFontWanted$.emit('blood');
+
+    expect(sheets()).toEqual(['assets/fonts/chidare-mincho/400.css']);
+  });
+
   it('passes over the tool’s own font and a name it does not know', () => {
     chatFontWanted$.emit('gothic');
     chatFontWanted$.emit('comic-sans');

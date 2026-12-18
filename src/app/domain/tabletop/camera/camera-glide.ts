@@ -4,6 +4,7 @@ import {
   tableEyeMatrix,
   type TableLayout,
 } from '@axe/domain/tabletop/camera/table-camera';
+import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 
 /** How long the camera takes to glide to a point it is sent to, in milliseconds. */
 export const CAMERA_GLIDE_MS = 200;
@@ -34,6 +35,14 @@ export function easeOut(t: number): number {
     s = (low + high) / 2;
   }
   return along(s, y1, y2);
+}
+
+/**
+ * How near or far the camera stands for so much of the board to fit across the shorter side of the
+ * screen, as a position along the line of sight.
+ */
+export function standToSee(acrossPx: number, { width, height }: Pick<TableLayout, 'width' | 'height'>): number {
+  return TABLE_PERSPECTIVE_PX - (TABLE_PERSPECTIVE_PX * acrossPx) / Math.max(1, Math.min(width, height));
 }
 
 /**

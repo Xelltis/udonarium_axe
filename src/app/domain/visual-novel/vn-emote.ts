@@ -5,7 +5,8 @@ export type VnMessageKind = 'normal' | 'narration' | 'location' | 'scene';
 export type VnBubbleShape = 'auto' | BalloonShape;
 export type VnBubbleAnimation = 'none' | 'shake' | 'pop' | 'pulse' | 'float';
 export type VnPortraitEmote = 'none' | 'jump' | 'tremble' | 'zoom' | 'nod' | 'sway' | 'droop';
-export type VnEmotionMark = 'none' | 'surprise' | 'question' | 'anger' | 'sweat' | 'heart' | 'note' | 'silence';
+export type VnEmotionMark =
+  'none' | 'surprise' | 'question' | 'anger' | 'sweat' | 'heart' | 'note' | 'silence' | 'shock';
 
 export const VN_MESSAGE_KINDS: readonly VnMessageKind[] = ['normal', 'narration', 'location', 'scene'];
 export const VN_BUBBLE_SHAPES: readonly VnBubbleShape[] = ['auto', ...BALLOON_SHAPES];
@@ -28,6 +29,7 @@ export const VN_EMOTION_MARKS: readonly VnEmotionMark[] = [
   'heart',
   'note',
   'silence',
+  'shock',
 ];
 
 /** The character an emotion mark is drawn as where the marks are offered to pick from; empty for no mark. */
@@ -63,6 +65,7 @@ export const VN_EMOTION_MARK_CHARS: Record<Exclude<VnEmotionMark, 'none'>, strin
   heart: '♥',
   note: '♪',
   silence: '…',
+  shock: '！？',
 };
 
 const FLIP_CODE = 'flip';

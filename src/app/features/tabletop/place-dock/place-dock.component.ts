@@ -15,12 +15,6 @@ import { TranslocoModule } from '@jsverse/transloco';
 const PLACE_DOCK_TOP_PX = 280;
 
 /**
- * The least the dock is drawn high where the room below runs out, its tiles scrolled within it: its
- * title and two rows of tiles (see `SPREAD_LEAST_ATTRIBUTE`).
- */
-export const PLACE_DOCK_LEAST_PX = 160;
-
-/**
  * The dock of things to place: the tiles of everything the table can have made on it, kept in sight
  * at the edge of the screen.
  *
@@ -49,7 +43,6 @@ export class PlaceDockComponent {
   private readonly widgets = inject(WidgetVisibilityService);
 
   protected readonly widgetName = WIDGET_PLACE_DOCK;
-  protected readonly leastHeight = PLACE_DOCK_LEAST_PX;
   protected readonly fallback = topRightFallback(PLACE_DOCK_TOP_PX);
   /** The head it is drawn with docked, in place of its own title, which folds and hides it as the title's buttons do. */
   protected readonly dockHead: DockToolHead = {

@@ -5,14 +5,12 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ArrangeablePiecesService } from '@axe/application/tabletop/arrangeable-pieces.service';
 import { PartySetOutService } from '@axe/application/tabletop/party-set-out.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
-import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Config } from '@axe/domain/peer/config';
 import { arrangeGroupsOf } from '@axe/domain/tabletop/arrange/arrange-groups';
 import { ArrangeResult, arrangeSpotsFrom, inBoardOrder } from '@axe/domain/tabletop/arrange/arrange-rows';
-import { PiecePlace, PlaceChange, placeChanges, placesToPutBack } from '@axe/domain/tabletop/arrange/arrange-undo';
 import { shiftSpotsFor } from '@axe/domain/tabletop/arrange/untangle-pieces';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
@@ -34,7 +32,7 @@ const NOTHING_DONE: ArrangeOutcome = { moved: 0, left: 0 };
 
 /**
  * Lines pieces up on the table in view, a cell apart in rows, and shifts pieces standing on one
- * another apart; and puts them back, once, as they were.
+ * another apart.
  *
  * A piece is set down as a party gathered on a spot is: on the floor at height 0, with what rides
  * it, its parts and what it holds (`PartySetOutService`). Only the pieces this seat may move are
@@ -49,7 +47,6 @@ export class PieceArrangeService {
   private readonly setOut = inject(PartySetOutService);
   private readonly links = inject(PieceLinksService);
   private readonly objectChange = inject(ObjectChangeService);
-  private lastChanges: PlaceChange[] = [];
 
   /**
    * Lines up pieces in rows from the cell under a point, the cell the top left of the first row, in
@@ -110,36 +107,6 @@ export class PieceArrangeService {
     return this.settle(result, chains, shifting.length);
   }
 
-  /**
-   * Puts the pieces the last lining up or shifting moved back where they were, those somebody has
-   * moved since excepted, and forgets it. Answers how many were put back.
-   */
-  putBack(): number {
-    const back = placesToPutBack(this.lastChanges, (identifier) => {
-      const piece = this.objectStore.get<GameCharacter>(identifier);
-      return piece instanceof GameCharacter && piece.isVisibleOnTable ? placeOf(piece) : null;
-    });
-    this.lastChanges = [];
-    if (back.length === 0) return 0;
-    GameObject.batch(() => {
-      for (const { identifier, place } of back) {
-        const piece = this.objectStore.get<GameCharacter>(identifier);
-        if (!(piece instanceof GameCharacter)) continue;
-        piece.location = {
-          name: piece.location.name,
-          x: place.x,
-          y: place.y,
-          ...(place.surface ? { surface: place.surface } : {}),
-        };
-        piece.posZ = place.z;
-        piece.update();
-      }
-    });
-    for (const { identifier } of back) this.objectChange.notifyChanged(identifier);
-    SoundEffect.play(PresetSound.piecePut);
-    return back.length;
-  }
-
   private lineUp(
     table: GameTable,
     grid: CellGrid,
@@ -156,8 +123,8 @@ export class PieceArrangeService {
   }
 
   /**
-   * Sets the pieces down where they were found room, keeps where they and what went with them stood
-   * for putting back, and answers how many of those asked for moved and how many found no room.
+   * Sets the pieces down where they were found room, and answers how many of those asked for moved and
+   * how many found no room.
    */
   private settle(
     result: ArrangeResult,
@@ -165,12 +132,10 @@ export class PieceArrangeService {
     asked: number
   ): ArrangeOutcome {
     if (result.spots.length === 0) return { moved: 0, left: asked };
-    const before = this.placesOnTable();
     const moved = this.setOut.setOut(
       result.spots.map((spot) => ({ carrier: spot.character, x: spot.x, y: spot.y })),
       chains
     );
-    this.lastChanges = placeChanges(before, this.placesOnTable());
     for (const piece of moved) this.objectChange.notifyChanged(piece.identifier);
     SoundEffect.play(PresetSound.piecePut);
     const placed = new Set(result.spots.map((spot) => spot.character));
@@ -185,17 +150,4 @@ export class PieceArrangeService {
     taken.or(blockedByTerrain(grid, table.terrains));
     return taken;
   }
-
-  private placesOnTable(): Map<string, PiecePlace> {
-    const places = new Map<string, PiecePlace>();
-    for (const piece of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
-      if (piece.isVisibleOnTable) places.set(piece.identifier, placeOf(piece));
-    }
-    return places;
-  }
-}
-
-function placeOf(piece: GameCharacter): PiecePlace {
-  const { x, y, surface } = piece.location;
-  return { x, y, z: piece.posZ, ...(surface ? { surface } : {}) };
 }

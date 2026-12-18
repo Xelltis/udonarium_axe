@@ -1,4 +1,5 @@
-import { frameCameraDistance, placeFrameCamera } from '@axe/infrastructure/dice-3d/frame-camera';
+import { seenInFrame } from '@axe/domain/dice/dice-3d/frame-view';
+import { placeFrameCamera } from '@axe/infrastructure/dice-3d/frame-camera';
 import { PerspectiveCamera, Vector3 } from 'three';
 
 /** Whether every corner of the tray's floor and of a die's height above it projects into the camera's frame. */
@@ -15,13 +16,6 @@ function fits(camera: PerspectiveCamera, tray: { halfWidth: number; halfDepth: n
 }
 
 describe('the frame camera', () => {
-  it('stands back as far as the search has always found, for a tray of each shape', () => {
-    expect(frameCameraDistance({ halfWidth: 4, halfDepth: 2 }, 2)).toBeCloseTo(17.195661117156305, 9);
-    expect(frameCameraDistance({ halfWidth: 6, halfDepth: 6 }, 1)).toBeCloseTo(41.63872408689167, 9);
-    expect(frameCameraDistance({ halfWidth: 3, halfDepth: 5 }, 0.6)).toBeCloseTo(35.015955578032845, 9);
-    expect(frameCameraDistance({ halfWidth: 10, halfDepth: 4 }, 2.5)).toBeCloseTo(28.587096169056167, 9);
-  });
-
   it('places the camera where it was always placed, and no nearer than the tray fits', () => {
     const camera = new PerspectiveCamera(30, 2, 0.5, 400);
     camera.up.set(0, 0, 1);
@@ -43,9 +37,15 @@ describe('the frame camera', () => {
     expect(fits(camera, tray)).toBe(false);
   });
 
-  it('gives the same distance again for the same tray and aspect', () => {
-    const first = frameCameraDistance({ halfWidth: 5, halfDepth: 3 }, 1.5);
-    expect(frameCameraDistance({ halfWidth: 5, halfDepth: 3 }, 1.5)).toBe(first);
-    expect(frameCameraDistance({ halfWidth: 5, halfDepth: 3 }, 1.6)).not.toBe(first);
+  it('sees a point where the frame is reckoned to see it', () => {
+    const camera = new PerspectiveCamera(30, 2, 0.5, 400);
+    camera.up.set(0, 0, 1);
+    const tray = { halfWidth: 5, halfDepth: 2 };
+
+    placeFrameCamera(camera, tray, 2.5);
+
+    const { x, y } = new Vector3(2, -1, 1).project(camera);
+    const seen = seenInFrame([2, -1, 1], tray, 2.5);
+    expect([seen.x, seen.y]).toEqual([expect.closeTo((1 + x) / 2, 9), expect.closeTo((1 - y) / 2, 9)]);
   });
 });

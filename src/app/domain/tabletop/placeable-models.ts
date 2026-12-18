@@ -170,6 +170,23 @@ const FURNISHING: readonly Row[] = [
   ['prop_bunkBed', 1.0, 2.0, 1.3, 2.0, true, false],
   ['prop_chestWood', 0.711, 0.432, 0.446, 0.71, true, false],
   ['prop_shelfGoods', 1.0, 1.0, 1.5, 1.0, true, false],
+  ['prop_fallenPillar', 1.888, 0.842, 0.489, 1.89, true, false],
+  ['prop_sarcophagus', 1.0, 2.0, 0.656, 2.0, true, false],
+  ['prop_shrine', 1.0, 1.0, 1.72, 1.0, true, false],
+  ['prop_holyFountain', 0.983, 0.983, 0.853, 0.98, true, false],
+  ['prop_boneHeap', 0.799, 0.867, 0.296, 0.87, false, false],
+  ['prop_skeleton', 0.661, 0.961, 0.188, 0.96, false, false],
+  ['prop_stoneHeap', 0.841, 0.862, 0.265, 0.86, false, false],
+  ['prop_powderKeg', 0.747, 0.72, 0.893, 0.89, true, false],
+  ['prop_lever', 1.0, 1.0, 0.84, 1.0, true, false],
+  ['prop_coffin', 1.0, 2.0, 0.42, 2.0, true, false],
+  ['prop_stalagmites', 0.889, 0.843, 1.441, 0.89, true, false],
+  ['prop_mineCart', 0.696, 0.852, 0.82, 0.85, true, false],
+  ['prop_oreVein', 0.894, 0.922, 0.949, 0.92, true, false],
+  ['prop_tortureRack', 1.0, 2.0, 0.86, 2.0, true, false],
+  ['prop_hangingChains', 0.958, 0.431, 2.16, 0.96, true, false],
+  ['prop_bloodSigil', 7.0, 7.0, 0.03, 7.0, false, false],
+  ['prop_throneSigil', 5.0, 5.0, 0.03, 5.0, false, false],
 ];
 
 /**

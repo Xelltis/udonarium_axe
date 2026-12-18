@@ -2,6 +2,7 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { piecesDefeated$, type PiecesDefeatedEvent } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { readFighter } from '@axe/domain/battle/battle-reading';
@@ -9,6 +10,7 @@ import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { isGaugeSpent } from '@axe/domain/character/piece-gauge';
+import type { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { Config } from '@axe/domain/peer/config';
 import { BattleCutInStateService } from '@axe/features/battle-cut-in/battle-cut-in-state.service';
@@ -42,12 +44,14 @@ function isDownBy(piece: GameCharacter, resource: string): boolean {
  * table, where the room's battle stage says to, once their fall has been shown: the stage and the
  * effects playing over them are waited out, up to a limit, and one shown nowhere goes at once. A piece
  * that stands again meanwhile, was given an owner or left the table stays where it is. Each piece moved
- * is told in the tab the line was said in. Only the device that sent the line moves them.
+ * is told in the tab the line was said in. Only the device that sent the line moves them, and takes
+ * them back each on its own, but for those the AI brought down.
  */
 @Injectable({ providedIn: 'root' })
 export class DefeatMoveEventHandlerService {
   private readonly objectStore = inject(ObjectStore);
   private readonly stage = inject(BattleCutInStateService);
+  private readonly history = inject(TableHistoryService);
   private readonly effects = inject(EffectPlaybackService);
   private readonly chat = inject(ChatMessageService);
 
@@ -69,9 +73,12 @@ export class DefeatMoveEventHandlerService {
     const settings = Config.instance.battleSettings;
     const move = this.moves();
     const tab = this.objectStore.get<ChatTab>(event.tabIdentifier);
+    const byAi = this.objectStore.get<ChatMessage>(event.messageIdentifier)?.isByAi ?? false;
     for (const piece of pieces) {
       if (!move || !movesWhenDown(piece) || !isDownBy(piece, settings.defeatResource)) continue;
-      piece.setLocation(move === 'graveyard' ? GRAVEYARD_LOCATION : 'common');
+      this.history[byAi ? 'quietly' : 'recordApart'](() =>
+        piece.setLocation(move === 'graveyard' ? GRAVEYARD_LOCATION : 'common')
+      );
       const told = encodeI18nMessage(`feature.battleCutIn.defeatMoved.${move}`, { name: saidNameOf(piece) });
       if (tab instanceof ChatTab) this.chat.sendSystemMessageToTab(tab, told);
       else this.chat.sendSystemMessage(told);

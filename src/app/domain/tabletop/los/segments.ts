@@ -143,6 +143,12 @@ export function crossingAlong(
   return d1 / (d1 - d2);
 }
 
+/** Whether something standing between a bottom and a top reaches a height. */
+function standsAt(seg: TallSegment, z: number): boolean {
+  if (seg.basePx !== undefined && z < seg.basePx) return false;
+  return seg.heightPx === undefined || seg.heightPx >= z;
+}
+
 /**
  * Whether a line of sight from one height to another clears everything standing in it.
  *
@@ -160,16 +166,100 @@ export function segmentBlocks(
   seg: TallSegment
 ): boolean {
   const at = crossingAlong(ax, ay, bx, by, seg.x1, seg.y1, seg.x2, seg.y2);
-  if (at === null) return false;
-  const z = az + (bz - az) * at;
-  if (seg.basePx !== undefined && z < seg.basePx) return false;
-  if (seg.heightPx === undefined) return true;
-  return seg.heightPx >= z;
+  return at !== null && standsAt(seg, az + (bz - az) * at);
+}
+
+/** How near the line of a look the end of a wall lies for the look to brush it, in table pixels. */
+const BRUSH_PX = 1e-6;
+
+/** A stretch of a look that lies on the ends or along the face of a wall, and the sides the wall is on. */
+interface Brush {
+  from: number;
+  to: number;
+  left: boolean;
+  right: boolean;
+}
+
+/**
+ * One look from a point and height to another, held against the walls one at a time.
+ *
+ * A wall the look runs through stops it. A look that only brushes the end of a wall goes by, so a
+ * doorway is looked through from corner to corner; but not where there is wall on both sides of
+ * it as it brushes. That is the joint between two stones of one wall, or two that meet corner to
+ * corner, or the corner of a stone the look runs on into. Looks between the middles of cells run
+ * through such corners all the time, every one that goes at forty-five degrees among them.
+ */
+export class Look {
+  private brushes: Brush[] | null = null;
+  private readonly length: number;
+
+  constructor(
+    private readonly ax: number,
+    private readonly ay: number,
+    private readonly az: number,
+    private readonly bx: number,
+    private readonly by: number,
+    private readonly bz: number
+  ) {
+    this.length = Math.hypot(bx - ax, by - ay);
+  }
+
+  /** Whether a wall stops the look by itself. One it only brushes is kept for `isPinched`. */
+  isStoppedBy(seg: TallSegment): boolean {
+    const { ax, ay, az, bx, by, bz, length } = this;
+    const slack = BRUSH_PX * length;
+    const start = cross(ax, ay, bx, by, seg.x1, seg.y1);
+    const end = cross(ax, ay, bx, by, seg.x2, seg.y2);
+    if ((start > slack && end > slack) || (start < -slack && end < -slack)) return false;
+    if (segmentBlocks(ax, ay, az, bx, by, bz, seg)) return true;
+    this.brush(seg, Math.abs(start) <= slack ? 0 : start, Math.abs(end) <= slack ? 0 : end);
+    return false;
+  }
+
+  /** Whether the walls the look has brushed so far stand on both sides of it at one place. */
+  isPinched(): boolean {
+    const brushes = this.brushes;
+    if (!brushes || brushes.length < 2) return false;
+    brushes.sort((a, b) => a.from - b.from);
+    const slack = BRUSH_PX / this.length;
+    let reach = -Infinity;
+    let left = false;
+    let right = false;
+    for (const brush of brushes) {
+      if (brush.from > reach + slack) left = right = false;
+      left ||= brush.left;
+      right ||= brush.right;
+      if (left && right) return true;
+      reach = Math.max(reach, brush.to);
+    }
+    return false;
+  }
+
+  private brush(seg: TallSegment, start: number, end: number): void {
+    if (this.length === 0 || (start !== 0 && end !== 0)) return;
+    const startAt = this.along(seg.x1, seg.y1);
+    const endAt = this.along(seg.x2, seg.y2);
+    const from = start !== 0 ? endAt : end !== 0 ? startAt : Math.min(startAt, endAt);
+    const to = start !== 0 ? endAt : end !== 0 ? startAt : Math.max(startAt, endAt);
+    const slack = BRUSH_PX / this.length;
+    if (to <= slack || from >= 1 - slack) return;
+    if (!standsAt(seg, this.heightAt(from)) && !standsAt(seg, this.heightAt(to))) return;
+    (this.brushes ??= []).push({ from, to, left: start > 0 || end > 0, right: start < 0 || end < 0 });
+  }
+
+  private along(x: number, y: number): number {
+    const { ax, ay, bx, by, length } = this;
+    return ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (length * length);
+  }
+
+  private heightAt(along: number): number {
+    return this.az + (this.bz - this.az) * Math.min(1, Math.max(0, along));
+  }
 }
 
 /**
  * Whether a line of sight from one point and height to another passes every segment, with the
- * heights taken into account.
+ * heights taken into account. What it may brush past is for `Look` to say.
  */
 export function segmentClearBetween(
   ax: number,
@@ -180,10 +270,11 @@ export function segmentClearBetween(
   bz: number,
   segments: readonly TallSegment[]
 ): boolean {
+  const look = new Look(ax, ay, az, bx, by, bz);
   for (const seg of segments) {
-    if (segmentBlocks(ax, ay, az, bx, by, bz, seg)) return false;
+    if (look.isStoppedBy(seg)) return false;
   }
-  return true;
+  return !look.isPinched();
 }
 
 /** Whether a flat line from A to B crosses none of the segments, with heights ignored. */

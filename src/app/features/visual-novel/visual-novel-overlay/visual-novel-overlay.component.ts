@@ -112,6 +112,7 @@ import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
+import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
 import { Z_VISUAL_NOVEL_PANEL, Z_VISUAL_NOVEL_PANEL_ABOVE } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
@@ -149,6 +150,7 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     UiEmptyStateComponent,
     EffectPictureComponent,
     BalloonOutlineComponent,
+    EmotionMarkComponent,
     VnBalloonDirective,
     VnMessageTextDirective,
     MotionCueDirective,
@@ -333,6 +335,7 @@ export class VisualNovelOverlayComponent {
   readonly portraitEmoteClass = this.stage.portraitEmoteClass;
   readonly portraitMotionCue = this.stage.portraitMotionCue;
   readonly emotionMark = this.stage.emotionMark;
+  readonly focusBurst = this.stage.focusBurst;
   readonly stageCharacters = this.stage.stageCharacters;
   /** The pieces on the stage that stand as their 3D models, by the piece's identifier. */
   protected readonly stageModels = this.stage.stageModels;

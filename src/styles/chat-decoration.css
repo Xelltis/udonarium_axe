@@ -59,6 +59,10 @@
   font-family: 'DotGothic16', var(--chat-font-own);
 }
 
+.chat-font-blood {
+  font-family: 'Chidare Mincho', 'Yu Mincho', YuMincho, 'Hiragino Mincho ProN', 'Noto Serif JP', 'Noto Serif KR', serif;
+}
+
 .chat-font-gothic {
   font-family: var(--chat-font-own);
 }

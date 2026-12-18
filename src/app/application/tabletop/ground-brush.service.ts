@@ -19,13 +19,9 @@ export interface GroundBrushSettings {
   readonly layer: GroundPaintLayer;
 }
 
-/** How many strokes can be taken back, oldest dropped first. */
-const UNDO_DEPTH = 30;
-
 /**
  * The brush the master raises, lowers, smooths, flattens and paints the ground of the table in view
- * with, a stroke at a time: a stroke is the dabs laid from a press to its letting go. Each stroke can
- * be taken back, on this seat, the ground going back to what it was before it.
+ * with, a stroke at a time: a stroke is the dabs laid from a press to its letting go.
  */
 @Injectable({ providedIn: 'root' })
 export class GroundBrushService {
@@ -35,11 +31,8 @@ export class GroundBrushService {
   /** Whether presses on the table lay the brush rather than doing what they otherwise do. */
   readonly active = signal(false);
   readonly settings = signal<GroundBrushSettings>({ kind: 'raise', radius: 2, strength: 0.25, layer: 'grass' });
-  /** How many strokes can be taken back now. */
-  readonly undoable = signal(0);
 
   private stroke: { level: number; before: Map<string, GroundChunkData | null> } | null = null;
-  private readonly strokes: Map<string, GroundChunkData | null>[] = [];
 
   /** Starts a stroke at a point of the board, in cells, laying its first dab there. */
   begin(x: number, y: number): void {
@@ -62,28 +55,16 @@ export class GroundBrushService {
     }
   }
 
-  /** Ends the stroke under way, keeping it to be taken back. */
+  /** Ends the stroke under way, which is taken back with the rest of what this seat did to the table. */
   end(): void {
-    const stroke = this.stroke;
     this.stroke = null;
-    if (!stroke || stroke.before.size < 1) return;
-    this.strokes.push(stroke.before);
-    if (this.strokes.length > UNDO_DEPTH) this.strokes.shift();
-    this.undoable.set(this.strokes.length);
   }
 
-  /** Takes back the stroke under way as though it had not been laid, leaving nothing more to take back. */
+  /** Takes back the stroke under way as though it had not been laid. */
   cancel(): void {
     const stroke = this.stroke;
     this.stroke = null;
     if (stroke) this.restore(stroke.before);
-  }
-
-  /** Takes the last stroke back: every chunk it changed goes back to what it was, flat where it was not kept. */
-  undo(): void {
-    const before = this.strokes.pop();
-    this.undoable.set(this.strokes.length);
-    if (before) this.restore(before);
   }
 
   /** Puts the chunks a stroke changed back as they were, flat where they were not kept. */

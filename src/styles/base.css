@@ -268,9 +268,21 @@ body {
 }
 
 /* Stands a fixed box so far up from the foot of the table's part of the screen, over the band docked at the
-   bottom where there is one: table-bottom-28 stands it as high as bottom-28 does with nothing docked. */
+   bottom where there is one: table-bottom-28 stands it as high as bottom-28 does with nothing docked. On a phone,
+   whose chat covers the foot of the screen, it stands over the chat, which says in --axe-chat-lift how far up
+   that takes it. */
 @utility table-bottom-* {
-  bottom: calc(var(--axe-table-bottom, 0px) + --spacing(--value(integer)));
+  bottom: calc(max(var(--axe-table-bottom, 0px), var(--axe-chat-lift, 0px)) + --spacing(--value(integer)));
+}
+
+/* The same as table-bottom-*, but a step up from a band of the fight standing at the foot of the table, which says
+   in --axe-band-top how far up from the foot of the screen it is clear of: table-over-band-28 stands right over it,
+   and table-over-band-40 as far above that as table-bottom-40 stands above table-bottom-28. */
+@utility table-over-band-* {
+  bottom: max(
+    calc(max(var(--axe-table-bottom, 0px), var(--axe-chat-lift, 0px)) + --spacing(--value(integer))),
+    calc(var(--axe-band-top, 0px) + --spacing(--value(integer)) - --spacing(28))
+  );
 }
 
 /* Stands a fixed box so far down from the top of the table's part of the screen, under the band docked at the
@@ -286,9 +298,11 @@ body {
 }
 
 /* Puts a box's left edge at the middle of the table's part of the screen, for a box drawn centred on it with
-   -translate-x-1/2. */
+   -translate-x-1/2, as wide as what is in it up to its max-width: standing from the middle, it would otherwise be
+   laid out in the half of the screen right of it, and fold up there. */
 @utility table-centre-x {
   left: calc(50% + (var(--axe-table-left, 0px) - var(--axe-table-right, 0px)) / 2);
+  width: max-content;
 }
 
 /* Puts a box's top edge at the middle of the table's part of the screen, for a box drawn centred on it with
@@ -302,8 +316,9 @@ body {
    its own box (TOOL_LIST_ATTRIBUTE), so that what it opens is seen in front of them: a tool of the table
    gives the focus back once it is pressed, the list it opened staying out. So does every docked tool while
    the guide to the buttons is out (BUTTON_GUIDE_OUT_ATTRIBUTE), for the names it writes to be read.
-   ToolDockDirective marks it, and keeps that layer in --axe-tool-layer. Both win over the layer the tool's
-   own style binds. */
+   ToolDockDirective marks it, and keeps that layer in --axe-tool-layer: for a tool stacked with the panels,
+   the layer over every one of them (Z_DOCKED_TOOL_FORWARD). Both win over the layer the tool's own style
+   binds. */
 [data-docked-tool] {
   z-index: 0 !important;
 }
@@ -312,6 +327,15 @@ body {
 [data-docked-tool]:has([data-tool-list]),
 [data-button-guide-out] [data-docked-tool] {
   z-index: var(--axe-tool-layer) !important;
+}
+
+/* While the guide to the buttons is out, a floating tool stacked with the panels (WINDOW_STACK_ATTRIBUTE)
+   that writes the names of its buttons or that the cheat sheet keeps clear of (the toolbars, the hotbar)
+   stands where a docked one comes forward to then (Z_DOCKED_TOOL_FORWARD): over every floating panel and the
+   cheat sheet, so that its names are read whatever was opened over it. */
+[data-button-guide-out]
+  [data-window-stack]:not([data-docked-tool]):is(:has(ui-button-guide), [data-shortcut-sheet-avoid]) {
+  z-index: 150 !important;
 }
 
 /* A panel or a tool docked in a column or a band put away stands where it stood, out of sight and out of
@@ -354,6 +378,10 @@ body {
 @custom-variant narrow (&:where([data-panel-narrow] *));
 
 @custom-variant low (&:where([data-panel-low] *));
+
+/* A band at the foot of the table draws what it holds small under tight-band: while the table's part of the
+   screen is narrow. FootBandDirective marks the band. */
+@custom-variant tight-band (&:where([data-band-narrow] *));
 
 /* A panel whose parts stand one under another as sections marks the box holding them data-panel-sections, each
    child of it a section. Parts that stand loose among them are gathered into a box of their own marked

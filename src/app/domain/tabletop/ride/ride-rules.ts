@@ -59,6 +59,19 @@ function writtenBodyOf<P extends PartPiece>(piece: P, find: (identifier: string)
   return body && body.isSetOut ? body : null;
 }
 
+/** How the parts of a body take their turns: together with the body, in its turn, or each a turn of its own. */
+export type PartTurns = 'together' | 'own';
+
+/** Reads how a body's parts take their turns as written down on it: each its own for `own`, together with the body for anything else. */
+export function readPartTurns(written: string): PartTurns {
+  return written === 'own' ? 'own' : 'together';
+}
+
+/** How a body's parts take their turns, written down as {@link readPartTurns} reads it back: empty for together. */
+export function writtenPartTurns(turns: PartTurns): string {
+  return turns === 'own' ? 'own' : '';
+}
+
 /** The seat as it is written down on the piece riding. */
 export function writtenSeat(seat: RideSeat): string {
   return seat === 'rider' ? '' : seat;
@@ -240,6 +253,8 @@ export interface RideTurnPiece {
   readonly mountable: boolean;
   /** Whether the piece takes turns of its own at all; one that does not takes nobody else's either. Taken as so where not said. */
   readonly takesTurns?: boolean;
+  /** For a body, whether its parts each take a turn of their own rather than acting in its. Taken as not where not said. */
+  readonly partsOwnTurns?: boolean;
 }
 
 /**
@@ -247,7 +262,8 @@ export interface RideTurnPiece {
  *
  * One riding a mount in front takes the turn for the mount and for whoever sits behind: the three
  * act together. A load and a mount nobody rides in front take turns of their own, as do a mount and
- * whoever sits behind where the one in front takes no turns.
+ * whoever sits behind where the one in front takes no turns. A part acts in its body's turn, but
+ * where its body takes no turns, or has its parts each take their own.
  */
 export function turnCarrierOf(id: string, pieces: readonly RideTurnPiece[]): string {
   return turnCarriers(pieces).get(id) ?? '';
@@ -282,7 +298,7 @@ export function turnCarriers(pieces: readonly RideTurnPiece[]): Map<string, stri
   // A part acts in its body's turn, wherever the body takes its own.
   for (const piece of byId.values()) {
     const body = isPartOf(piece) ? byId.get(piece.ridingOn) : undefined;
-    if (!body || isPartOf(body)) continue;
+    if (!body || isPartOf(body) || body.partsOwnTurns === true) continue;
     const carrier = carriers.get(body.id) ?? (body.takesTurns !== false ? body.id : '');
     if (carrier !== '') carriers.set(piece.id, carrier);
   }

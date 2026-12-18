@@ -707,6 +707,18 @@ describe('VisionService', () => {
       expect(service.mayBeListed(hiddenAway())).toBe(false);
     });
 
+    it('is not listed for a game master who goes about with a party, and is again once they lead', () => {
+      makeMyCursor('gm', PeerRole.GameMaster);
+      const piece = hiddenAway();
+
+      service.exploresWith.set('party');
+      expect(service.viewer()).toEqual({ userId: 'gm', isGameMaster: false, partyIds: ['party'] });
+      expect(service.mayBeListed(piece)).toBe(false);
+
+      service.exploresWith.set(null);
+      expect(service.mayBeListed(piece)).toBe(true);
+    });
+
     it('is not listed for the game master looking at the table as a player would', () => {
       makeMyCursor('gm', PeerRole.GameMaster);
       addPeer('p1', PeerRole.Player);

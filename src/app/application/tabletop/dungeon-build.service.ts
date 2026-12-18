@@ -3,6 +3,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import { PartySetOutService, type PartySpot } from '@axe/application/tabletop/party-set-out.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { GameObject } from '@axe/core/sync/game-object';
 import { delay } from '@axe/core/util/delay';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { AmbienceKind } from '@axe/domain/effect/ambience/ambience-kind';
@@ -57,6 +58,8 @@ export const DUNGEON_GRID_SIZE = 50;
 const GRID_SIZE = DUNGEON_GRID_SIZE;
 /** How thick a stair reads on the ground it is drawn on. */
 const STAIR_HEIGHT = 0.05;
+/** How tall, at the least, what goes up to the top of the walls from where it hangs is made, in cells. */
+const LEAST_ARCH = 0.5;
 /** How deep a door slab is, so it reads as a door in the passage rather than a block filling it. */
 const DOOR_THICKNESS = 0.25;
 
@@ -214,7 +217,8 @@ export class DungeonBuildService {
    * party stood on the cells it was given.
    *
    * Terrain goes in a few dozen blocks at a time, handing the thread back between batches so
-   * `onProgress` can move a bar. The table is made but not switched to.
+   * `onProgress` can move a bar. The table is made but not switched to. A map is taken away with its
+   * table, not as a hand's doing is taken back.
    */
   async build(
     size: MapSize,
@@ -230,19 +234,25 @@ export class DungeonBuildService {
         : wallSide;
 
     const grid: MapGrid = { type: options.gridType ?? GridType.SQUARE, sizePx: GRID_SIZE };
-    const table = this.createTable(size, mood, options, grid);
-    if (options.ground) this.raiseGround(table, options.ground);
+    const table = GameObject.unwatched(() => {
+      const made = this.createTable(size, mood, options, grid);
+      if (options.ground) this.raiseGround(made, options.ground);
+      return made;
+    });
 
     const models = await this.bundledModels.identifiersOf(
       blocks.blocks.flatMap((block) => (block.model && isBundledModelName(block.model) ? [block.model] : []))
     );
     let done = 0;
     for (const block of blocks.blocks) {
-      const terrain = this.createTerrain(block, { wallSide, wallTop }, options.wallHeight, grid);
-      table.appendChild(terrain);
-      const model = block.model ? models.get(block.model) : '';
-      if (model) terrain.modelIdentifier = model;
-      if (block.modelTurn) terrain.modelTurn = String(block.modelTurn);
+      GameObject.unwatched(() => {
+        const terrain = this.createTerrain(block, { wallSide, wallTop }, options.wallHeight, grid);
+        table.appendChild(terrain);
+        const model = block.model ? models.get(block.model) : '';
+        if (model) terrain.modelIdentifier = model;
+        if (block.modelTurn) terrain.modelTurn = String(block.modelTurn);
+        if (block.look) terrain.wallLook = block.look;
+      });
       done++;
       if (done % CHUNK_SIZE === 0) {
         onProgress?.(done, blocks.blocks.length);
@@ -251,13 +261,15 @@ export class DungeonBuildService {
     }
     onProgress?.(blocks.blocks.length, blocks.blocks.length);
 
-    this.layAmbiences(table, blocks.ambiences, grid);
-    this.layHazards(table, blocks.paint);
-    this.laySlowGround(table, blocks.slows ?? []);
-    this.layHarms(table, blocks.harms ?? []);
-    this.setTraps(table, blocks.traps);
-    this.standLights(table, blocks.lights, options.wallHeight, grid, options.lightMotion ?? '');
-    this.musterParty(table, options.muster ?? []);
+    GameObject.unwatched(() => {
+      this.layAmbiences(table, blocks.ambiences, grid);
+      this.layHazards(table, blocks.paint);
+      this.laySlowGround(table, blocks.slows ?? []);
+      this.layHarms(table, blocks.harms ?? []);
+      this.setTraps(table, blocks.traps);
+      this.standLights(table, blocks.lights, options.wallHeight, grid, options.lightMotion ?? '');
+      this.musterParty(table, options.muster ?? []);
+    });
 
     return { table, terrainCount: blocks.blocks.length, summary: options.summary };
   }
@@ -362,7 +374,8 @@ export class DungeonBuildService {
       case 'wall': {
         const width = block.footprint?.w ?? rect.w;
         const depth = block.footprint?.d ?? rect.h;
-        const terrain = Terrain.create(name, width, depth, wallHeight, images.wallSide, images.wallTop);
+        const height = block.height ?? wallHeight * (block.wallShare ?? 1);
+        const terrain = Terrain.create(name, width, depth, height, images.wallSide, images.wallTop);
         terrain.mode = TerrainViewState.ALL;
         return terrain;
       }
@@ -395,7 +408,8 @@ export class DungeonBuildService {
         const top = block.skin ? this.resolveMaterial(block.skin.top, shelves) : images.wallTop;
         const width = block.footprint?.w ?? rect.w;
         const depth = block.footprint?.d ?? rect.h;
-        const terrain = Terrain.create(name, width, depth, block.height ?? 1, side, top);
+        const height = block.upToWalls ? Math.max(LEAST_ARCH, wallHeight - (block.altitude ?? 0)) : (block.height ?? 1);
+        const terrain = Terrain.create(name, width, depth, height, side, top);
         terrain.mode = block.floorOnly ? TerrainViewState.FLOOR : TerrainViewState.ALL;
         if (block.altitude) terrain.altitude = block.altitude;
         if (block.rotate) terrain.rotate = block.rotate;
@@ -403,9 +417,9 @@ export class DungeonBuildService {
       }
       default: {
         const image = this.registerAsset(DUNGEON_PROP_ASSET_URLS[block.prop ?? 'stair_up']);
-        const terrain = Terrain.create(name, rect.w, rect.h, STAIR_HEIGHT, image, image);
+        const terrain = Terrain.create(name, rect.w, rect.h, block.height ?? STAIR_HEIGHT, image, image);
         terrain.mode = TerrainViewState.FLOOR;
-        terrain.slopeSides = [block.kind === 'stairUp' ? 'n' : 's'];
+        terrain.slopeSides = [block.slopeTo ?? (block.kind === 'stairUp' ? 'n' : 's')];
         terrain.isDropShadow = false;
         return terrain;
       }

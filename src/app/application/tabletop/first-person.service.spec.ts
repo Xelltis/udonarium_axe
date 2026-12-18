@@ -3,6 +3,7 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { type MoveWarden, MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -517,6 +518,35 @@ describe('FirstPersonService', () => {
       await service().turn(1);
       touch(piece.identifier);
       expect(service().pose()?.yaw).toBe(180);
+    });
+
+    it('leaves a step to somebody with a say in how pieces get about, and thuds where they allow none', async () => {
+      const sounds = vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+      const walk = vi.fn<MoveWarden['walk']>(() => Promise.resolve(true));
+      const nothing = () => undefined;
+      TestBed.inject(MoveWardenService).current = {
+        lifted: nothing,
+        released: nothing,
+        setDown: nothing,
+        walk,
+        saysHowFar: () => true,
+      };
+      const piece = pieceAt(5, 5, 90);
+      service().enterSeat(piece.identifier);
+
+      expect(await service().walk('forward')).toBe(true);
+      const middles = [5, 6].map((col) => ({ x: (col + 0.5) * GRID, y: 5.5 * GRID }));
+      expect(walk.mock.calls).toEqual([[piece, middles]]);
+      expect(piece.location.x).toBe(5 * GRID);
+      expect(sounds).toHaveBeenLastCalledWith(PresetSound.piecePut);
+
+      walk.mockReturnValue(Promise.resolve(false));
+      expect(await service().walk('forward')).toBe(false);
+      expect(sounds).toHaveBeenLastCalledWith(PresetSound.blockPut);
+
+      walk.mockReturnValue(null);
+      expect(await service().walk('forward')).toBe(true);
+      expect(piece.location.x).toBe(6 * GRID);
     });
 
     it('will not walk into a wall', async () => {

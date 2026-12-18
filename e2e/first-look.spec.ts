@@ -15,26 +15,6 @@ async function menuAsItComes(page: Page): Promise<void> {
   });
 }
 
-/** Where on the screen each panel, tool and the recording mark stands, as far as it is seen. */
-function standing(page: Page): Promise<{ name: string; left: number; top: number; right: number; bottom: number }[]> {
-  return page.evaluate(() => {
-    const boxes: { name: string; left: number; top: number; right: number; bottom: number }[] = [];
-    const add = (name: string, element: Element | null | undefined) => {
-      if (!element) return;
-      const box = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-      if (box.width < 2 || box.height < 2 || style.visibility === 'hidden' || style.display === 'none') return;
-      boxes.push({ name, left: box.left, top: box.top, right: box.right, bottom: box.bottom });
-    };
-    document.querySelectorAll('[data-testid="ui-panel"]').forEach((panel, at) => add(`panel ${at}`, panel));
-    document
-      .querySelectorAll('[data-screen-edge]:not(room-restore-banner *)')
-      .forEach((tool, at) => add(`${tool.getAttribute('data-testid') ?? tool.tagName.toLowerCase()} ${at}`, tool));
-    add('recording', document.querySelector('replay-indicator button'));
-    return boxes;
-  });
-}
-
 for (const size of [
   { width: 1920, height: 1080 },
   { width: 1440, height: 900 },
@@ -43,7 +23,7 @@ for (const size of [
   test.describe(`the screen as the app is opened again at ${size.width}×${size.height}`, () => {
     test.use({ viewport: size });
 
-    test('stands the menu named out beside its button, the connection panel above the chat beside it and the tools afloat, none over another', async ({
+    test('stands the menu named out beside its button, the connection panel above the chat beside it and the tools afloat', async ({
       page,
     }) => {
       await menuAsItComes(page);
@@ -59,22 +39,6 @@ for (const size of [
       const above = (await connection.boundingBox())!;
       const below = (await chat.boundingBox())!;
       expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
-
-      await expect
-        .poll(async () => {
-          const boxes = await standing(page);
-          return boxes.flatMap((one, at) =>
-            boxes
-              .slice(at + 1)
-              .filter(
-                (other) =>
-                  Math.min(one.right, other.right) - Math.max(one.left, other.left) > 1 &&
-                  Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > 1
-              )
-              .map((other) => `${one.name} over ${other.name}`)
-          );
-        })
-        .toEqual([]);
     });
   });
 }

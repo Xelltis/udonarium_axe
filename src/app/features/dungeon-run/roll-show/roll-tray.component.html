@@ -1,0 +1,18 @@
+<canvas
+  #canvas
+  class="absolute max-w-none mask-[linear-gradient(90deg,transparent,#000_4%,#000_96%,transparent),linear-gradient(transparent,#000_4%,#000_96%,transparent)] mask-intersect"
+  [style.height.px]="picture().height"
+  [style.left.px]="moved().x"
+  [style.top.px]="moved().y"
+  [style.width.px]="picture().width"
+></canvas>
+@for (spot of shaded(); track $index) {
+  <span
+    class="animate-fade-in absolute -translate-1/2 rounded-full bg-[radial-gradient(#000000b8_58%,#00000000_72%)]"
+    data-testid="roll-tray-idle"
+    [style.height.px]="spot.size"
+    [style.left.px]="moved().x + spot.x"
+    [style.top.px]="moved().y + spot.y"
+    [style.width.px]="spot.size"
+  ></span>
+}

@@ -178,7 +178,7 @@ export class DiceRenderService {
       this.objectChange.versionOf('Config')();
       const config = this.objectStore.get<Config>('Config');
       if (!config || config.diceStage === 'off') return;
-      untracked(() => this.warmUp());
+      untracked(() => this.ready());
     });
     // The shaders of a material are built ahead while a throw that wears it is worked out, and ahead
     // of this seat's own first roll.
@@ -225,6 +225,14 @@ export class DiceRenderService {
         if (![...this.stages].some((other) => other.key === stage.key)) this.drop(stage.key);
       },
     };
+  }
+
+  /** Has the engine loaded and its shaders built in a quiet moment, ahead of the first dice there are to draw. */
+  ready(): void {
+    if (this.engine || this.starting || this.broken) return;
+    const idle = globalThis.requestIdleCallback;
+    if (typeof idle === 'function') idle(() => void this.start(), { timeout: WARM_UP_WITHIN_MS });
+    else setTimeout(() => void this.start(), 0);
   }
 
   /**
@@ -441,13 +449,6 @@ export class DiceRenderService {
       if (from === now) this.throws.played(diceThrow.key, now);
     }
     return from;
-  }
-
-  private warmUp(): void {
-    if (this.engine || this.starting || this.broken) return;
-    const idle = globalThis.requestIdleCallback;
-    if (typeof idle === 'function') idle(() => void this.start(), { timeout: WARM_UP_WITHIN_MS });
-    else setTimeout(() => void this.start(), 0);
   }
 
   private start(): Promise<DiceEngine | null> {

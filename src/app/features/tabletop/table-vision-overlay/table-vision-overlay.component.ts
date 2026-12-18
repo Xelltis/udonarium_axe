@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { LightFlickerClockService } from '@axe/application/tabletop/light-flicker-clock.service';
 import { LightSlotsService } from '@axe/application/tabletop/light-slots.service';
+import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { TableVeilService } from '@axe/application/tabletop/table-veil.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
@@ -53,6 +54,7 @@ export class TableVisionOverlayComponent {
   private readonly lightSlots = inject(LightSlotsService);
   private readonly flickerClock = inject(LightFlickerClockService);
   private readonly tableVeil = inject(TableVeilService);
+  private readonly cover = inject(TableCoverService);
   private readonly renderLite = inject(RenderLiteService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly zTransform = translateZCss(Z_OFFSET_DARKNESS_PX);
@@ -329,12 +331,13 @@ export class TableVisionOverlayComponent {
    *
    * Each pass repaints the whole board while only the light changes,
    * so following the display would run all that work sixty times a second.
+   * Nor is it redrawn while something lies over the table.
    */
   private lastFrameAt = 0;
 
   private readonly loop = (): void => {
     const now = this.now();
-    if (now - this.lastFrameAt >= VISION_ANIMATION_INTERVAL_MS) {
+    if (now - this.lastFrameAt >= VISION_ANIMATION_INTERVAL_MS && !this.cover.covered()) {
       this.lastFrameAt = now;
       this.drawFlicker();
     }

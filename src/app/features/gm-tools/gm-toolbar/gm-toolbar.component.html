@@ -1,8 +1,7 @@
 @if (shown()) {
   <div
     #bar
-    data-screen-edge
-    class="npc-bar-dropzone rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md dense:py-1 docked-band:max-w-none docked-band:flex-nowrap fixed top-0 left-0 z-150 flex w-max cursor-grab flex-wrap items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+    class="npc-bar-dropzone rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md dense:py-1 docked-band:max-w-none docked-band:flex-nowrap fixed top-0 left-0 flex w-max cursor-grab flex-wrap items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
     [attr.data-spot]="barSpot"
     [class.max-w-screen]="isCompact()"
     [style.max-width]="named() && !docked() ? mostWidth : null"
@@ -13,8 +12,8 @@
     [class.ring-ui-accent]="drag.character()"
     [class.ring-amber-400]="!drag.character() && currentPersona()"
     appDraggable
+    data-window-stack
     appTableBound
-    data-toolbar
     appToolDock="gmToolbar"
     toolDock.title="app.fab.gmTools"
     [toolDock.fold]="dockFold"
@@ -225,6 +224,7 @@
               [markOn]="entry.markOn"
               [notice]="entry.notice"
               [dim]="entry.dim"
+              [disabled]="entry.disabled"
               [testId]="entry.testId"
               [spot]="spotOf(entry)"
               [text]="nameOf(entry)"

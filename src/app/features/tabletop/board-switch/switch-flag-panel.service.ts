@@ -27,7 +27,6 @@ export class SwitchFlagPanelService {
         top: (at?.y ?? 0) - 60,
         ...FLAG_PANEL,
         single: 'switch-flags',
-        seeksRoom: true,
       }
     );
   }

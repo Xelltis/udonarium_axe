@@ -70,7 +70,6 @@ import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
-import { TableToolSpread } from '@axe/ui/table-tool-spread';
 
 const PANEL_FLOOR_OPACITY = 0.25;
 
@@ -120,7 +119,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly dock = inject(PanelDockService);
   private readonly places = inject(ScreenPlacesService);
   private readonly contextMenu = inject(ContextMenuService);
-  private readonly toolSpread = inject(TableToolSpread);
 
   private readonly t = inject(TRANSLATE_FN);
 
@@ -904,7 +902,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     afterNextRender({
       read: () => {
         this.destroyRef.onDestroy(this.panelDrag.register(this));
-        this.destroyRef.onDestroy(this.toolSpread.watchPanel(this.draggablePanel().nativeElement));
       },
     });
     this.destroyRef.onDestroy(this.dock.register(this));
@@ -920,7 +917,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     effect(() => this.restack());
     effect((onCleanup) => {
       this.dock.tableRange();
-      this.toolSpread.toolbars();
       if (this.docking() || this.isFullScreen() || this.isCompact()) return;
       const pending = afterNextRender({ write: () => this.fence.keepToTable() }, { injector: this.injector });
       onCleanup(() => pending.destroy());
@@ -1073,14 +1069,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   /** Folded away with the frame, whichever tab is in front of it. */
   private readonly bodyCollapsed = computed(() => this.isMinimized());
-
-  /**
-   * Whether the frame takes room on the screen that a panel opening keeps clear of: framed and shown,
-   * as a cut-in, a panel drawn with no frame and one not drawn at all are not.
-   */
-  protected get takesRoom(): boolean {
-    return !this.activePanel().invisible && !this.frameless && !this.isCutIn;
-  }
 
   /** Whether the panel was opened without a frame: no title bar, no resizing, no pointer hits. */
   get frameless(): boolean {
@@ -1337,11 +1325,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     if (this.panelService.isCutIn) return '0px';
     if (this.dockHead() && this.activePanel().flushWhenDocked()) return '0px';
     return '8px';
-  }
-
-  /** Whether this panel shows a cut-in. */
-  get isCutIn(): boolean {
-    return this.panelService.isCutIn;
   }
 
   /**

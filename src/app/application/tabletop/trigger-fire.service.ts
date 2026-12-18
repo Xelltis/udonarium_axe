@@ -6,6 +6,7 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { NamedCueService } from '@axe/application/media/named-cue.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
@@ -61,6 +62,7 @@ export class TriggerFireService {
   private readonly t = inject(TRANSLATE_FN);
   private readonly names = inject(PieceNameService);
   private readonly links = inject(PieceLinksService);
+  private readonly history = inject(TableHistoryService);
 
   /** Where each piece was lifted from, so putting it down knows what it crossed to get here. */
   private readonly lifted = new Map<string, number>();
@@ -168,15 +170,18 @@ export class TriggerFireService {
    * ground a walk reaches, since crossing a fire is not standing in one, and ground that is a
    * switch goes off when it is pressed, never underfoot. The step is told on this device after the
    * ground has gone off (`pieceStepped$`), for what answers a piece coming near, with the cell it
-   * came from: -1 where that is not known.
+   * came from: -1 where that is not known. What the ground did is taken back on its own, ahead of the
+   * move that set it off.
    */
   stepped(piece: GameCharacter, grid: CellGrid, cell: number, ending: boolean, from = -1): TriggerFiring[] {
-    const firings = this.fire(
-      piece,
-      grid,
-      cell,
-      ending,
-      (trigger) => trigger.firesOn === 'enter' || (trigger.firesOn === 'stop' && ending)
+    const firings = this.history.recordApart(() =>
+      this.fire(
+        piece,
+        grid,
+        cell,
+        ending,
+        (trigger) => trigger.firesOn === 'enter' || (trigger.firesOn === 'stop' && ending)
+      )
     );
     emitPieceStepped({ piece: piece.identifier, from, cell, ending });
     return firings;

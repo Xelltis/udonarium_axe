@@ -18,6 +18,7 @@ import {
 } from '@axe/application/tabletop/map-generation/map-settings';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { GameObject } from '@axe/core/sync/game-object';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import type { DungeonPoint } from '@axe/domain/tabletop/dungeon/dungeon-layout';
@@ -27,6 +28,13 @@ import type { GameTable } from '@axe/domain/tabletop/game-table';
 import { MAP_MAX_TERRAINS } from '@axe/domain/tabletop/map-blocks';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import type { GeneratedLightMotion } from '@axe/domain/tabletop/vision-types';
+
+/**
+ * How a floor seen between walls drawn as models is painted: half as many pixels again to a cell, as a
+ * table of them is looked at from close by, and a little lighter to send, which stone does not show.
+ */
+const FINE_FLOOR_SIZE = DUNGEON_GRID_SIZE * 1.5;
+const FINE_FLOOR_QUALITY = 0.8;
 
 /** What a map is built with besides its settings: its name, whether fog covers it, who walks in, how its lights move. */
 export interface MapBuildOptions {
@@ -103,7 +111,7 @@ export class MapGenerationService {
         fogEnabled: options.fogEnabled,
         muster: this.musterStands(settings, plan, options.musterParty),
         ground: plan.layout.relief ?? null,
-        skyKind: field ? 'clock' : '',
+        skyKind: field ? 'clock' : ((plan as DungeonPlan).atmosphere.skyKind ?? ''),
         lightMotion: options.lightMotion,
       },
       onProgress
@@ -121,7 +129,7 @@ export class MapGenerationService {
    */
   discard(map: GeneratedMap | null): boolean {
     if (!map) return false;
-    const removed = this.tables.remove(map.table);
+    const removed = GameObject.unwatched(() => this.tables.remove(map.table));
     if (map.floorImage && this.assetRemoval.countUses([map.floorImage]) === 0) this.imageStorage.delete(map.floorImage);
     return removed;
   }
@@ -168,17 +176,20 @@ export class MapGenerationService {
    */
   private async paintFloor(plan: DungeonPlan | FieldPlan, settings: MapSettings): Promise<string> {
     const floor = mapFloorOf(settings);
-    const hazardId = (plan.atmosphere as { cave?: { hazardFloor?: string } }).cave?.hazardFloor ?? '';
+    const hazardId = (plan.atmosphere as { hazard?: { floor: string } }).hazard?.floor ?? '';
+    const fine = plan.blocks.wallGround !== undefined;
     const scene = buildGroundScene(
       plan.layout,
       plan.blocks.paint,
       { floor, hazard: hazardId ? { kind: 'texture', id: hazardId } : floor },
-      DUNGEON_GRID_SIZE,
-      settings.gridType
+      fine ? FINE_FLOOR_SIZE : DUNGEON_GRID_SIZE,
+      settings.gridType,
+      plan.blocks.wallGround
     );
     try {
       const blob = await this.exportScene(scene, [], {
         drawGrid: false,
+        ...(fine ? { quality: FINE_FLOOR_QUALITY } : {}),
         resolveImageUrl: (id) => this.imageStorage.get(id)?.url ?? null,
       });
       return (await this.imageStorage.addAsync(blob, { putBack: true }))?.identifier ?? '';

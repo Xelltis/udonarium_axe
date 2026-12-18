@@ -8,8 +8,7 @@ export function sheetPanelTitle(label: string, name: string): string {
 }
 
 /**
- * Where a sheet window sits: in the clear nearest being centred on the point that was grabbed (see
- * `PanelOption.seeksRoom`), out of the way of the panels and the tools standing on the table.
+ * Where a sheet window sits: centred on the point that was grabbed, over whatever stands there.
  *
  * Set to one side, the window covers the very thing it belongs to. Centred, the object sits
  * beneath it and comes back into view as soon as the window is moved.
@@ -18,8 +17,8 @@ export function sheetPanelBox(
   at: { x: number; y: number },
   width: number,
   height: number
-): { left: number; top: number; width: number; height: number; seeksRoom: true } {
-  return { left: at.x - width / 2, top: at.y - height / 2, width, height, seeksRoom: true };
+): { left: number; top: number; width: number; height: number } {
+  return { left: at.x - width / 2, top: at.y - height / 2, width, height };
 }
 
 /** The size of a small panel opened by the pointer, and how far up and to the left of the pointer its corner sits. */

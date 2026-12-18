@@ -1,0 +1,100 @@
+@if (groups(); as groups) {
+  @if (groups.length > 0) {
+    <div
+      class="table-centre-x table-bottom-28 max-sm:table-bottom-14 pointer-events-none fixed flex w-max max-w-[min(96vw,var(--axe-table-width))] -translate-x-1/2 flex-col gap-2 text-[11px] text-[#f3ead9] select-none [text-shadow:0_0_2px_#000,0_0_2px_#000,0_0_4px_#000,0_1px_6px_#000] max-sm:w-[calc(var(--axe-table-width)-1rem)] max-sm:max-w-none max-sm:gap-1.5"
+      data-testid="explore-band"
+      appTableTool
+      appFootBand
+      role="group"
+      [attr.aria-label]="label()"
+      [style.zIndex]="zIndex"
+    >
+      @if (unaware(); as unaware) {
+        <p
+          class="m-0 flex items-center justify-center gap-1.5 text-[12.5px] font-bold"
+          data-testid="explore-band-unaware"
+        >
+          <i class="material-icons text-[17px]! text-[#ffd166]" aria-hidden="true">visibility_off</i>
+          {{ unaware }}
+        </p>
+      }
+      <div
+        class="flex gap-y-1.5 max-sm:pointer-events-auto max-sm:scrollbar-none max-sm:justify-center-safe max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1 sm:flex-wrap sm:justify-center"
+        data-testid="explore-band-tiles"
+        [appFadedEnds]="groups"
+      >
+        @for (group of groups; track group[0].key) {
+          @if (!$first) {
+            <span class="tight-band:h-8.5 mx-1 mt-1.5 h-10.5 w-px shrink-0 bg-[#c9a86a66]" role="separator"></span>
+          }
+          @for (tile of group; track tile.key) {
+            <button
+              class="mx-px"
+              deedTile
+              [attr.aria-label]="tile.label"
+              [attr.data-testid]="tile.key"
+              [name]="tile.name"
+              [picture]="tile.picture"
+              (click)="press(tile, $event)"
+              (pointerenter)="tellOf(tile, $event)"
+              (pointerleave)="leave()"
+              (focus)="tellOf(tile, $event)"
+              (blur)="leave()"
+            >
+              @if (tile.face; as face) {
+                <span
+                  onPicture
+                  class="absolute -right-1 -bottom-1 grid size-6.5 place-items-center overflow-hidden rounded-full border-[1.5px] border-solid border-[#ff9c94] bg-[linear-gradient(#7a2d33,#1d0d10)] text-[11px] shadow-[0_1px_4px_#000c]"
+                >
+                  @if (face.image) {
+                    <img
+                      appFacePicture
+                      class="absolute inset-0 size-full object-cover"
+                      alt=""
+                      draggable="false"
+                      [src]="face.image | safe: 'resourceUrl'"
+                    />
+                  } @else {
+                    {{ face.initial }}
+                  }
+                </span>
+              }
+              @if (tile.warning) {
+                <i
+                  onPicture
+                  class="material-icons absolute top-0.5 left-0.5 text-[16px]! text-amber-400"
+                  aria-hidden="true"
+                  >warning</i
+                >
+              }
+              @if (tile.count && tile.count > 1) {
+                <span onPicture class="absolute right-1 bottom-1 text-[12px] tabular-nums">×{{ tile.count }}</span>
+              }
+              @if (tile.whom) {
+                <span class="line-clamp-3 max-w-full leading-tight text-[#ffb3ad]" data-testid="deed-whom">{{
+                  tile.whom
+                }}</span>
+              }
+              @if (tile.note) {
+                <span
+                  class="max-w-full leading-tight wrap-anywhere break-keep text-[#ffd166]"
+                  data-testid="deed-note"
+                  >{{ tile.note }}</span
+                >
+              }
+              @if (tile.warning) {
+                <span class="line-clamp-3 max-w-full leading-tight text-amber-400" data-testid="deed-warning">{{
+                  tile.warning
+                }}</span>
+              }
+            </button>
+          }
+        }
+      </div>
+    </div>
+  }
+}
+
+@if (peek(); as peek) {
+  <deed-peek data-testid="explore-peek" [lines]="peek.lines" [name]="peek.name" [place]="peek.place" />
+}

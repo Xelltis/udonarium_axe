@@ -1,6 +1,6 @@
 import { seededRandom } from '@axe/core/util/seeded-random';
 import { cellAt, DungeonCell, DungeonLayout, DungeonRoomRole } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import { assignRoomRoles } from '@axe/domain/tabletop/dungeon/room-roles';
+import { assignRoomRoles, assignRoomSets } from '@axe/domain/tabletop/dungeon/room-roles';
 import { generateRoomsAndMazes, RoomsAndMazesParams } from '@axe/domain/tabletop/dungeon/rooms-and-mazes';
 
 const SEEDS = [1, 7, 42, 1234, 99999];
@@ -184,5 +184,27 @@ describe('assignRoomRoles()', () => {
 
     expect(layout.rooms).toEqual([]);
     expect(layout.keyRoomIndex).toBe(-1);
+  });
+});
+
+describe('assignRoomSets()', () => {
+  const setsFrom = (from?: number) => {
+    const layout = build({ roomCount: 12, width: 49, height: 37 });
+    for (const room of layout.rooms) if (room.role === DungeonRoomRole.DeadEnd) room.role = DungeonRoomRole.Chamber;
+    assignRoomSets(layout, { chamber: ['chapel', 'library', 'store'] }, from);
+    return layout.rooms.filter((room) => room.role === DungeonRoomRole.Chamber).map((room) => room.set);
+  };
+
+  it('gives the rooms of a part its kinds in turn, the others none', () => {
+    expect(setsFrom().slice(0, 4)).toEqual(['chapel', 'library', 'store', 'chapel']);
+    const layout = build();
+    assignRoomSets(layout, { chamber: ['chapel'] });
+    for (const room of layout.rooms)
+      expect(room.set).toBe(room.role === DungeonRoomRole.Chamber ? 'chapel' : undefined);
+  });
+
+  it('begins with the one it is told to count to', () => {
+    expect(setsFrom(4).slice(0, 3)).toEqual(['library', 'store', 'chapel']);
+    expect(setsFrom(-1).slice(0, 2)).toEqual(['library', 'store']);
   });
 });

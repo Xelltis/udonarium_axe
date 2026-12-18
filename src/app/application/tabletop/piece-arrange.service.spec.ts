@@ -219,40 +219,4 @@ describe('PieceArrangeService', () => {
       expect(service.shiftApart()).toEqual({ moved: 0, left: 0 });
     });
   });
-
-  describe('putting back', () => {
-    it('puts every piece back where it stood and at its height, once', () => {
-      const one = pieceAt('one', 0, 0);
-      one.posZ = 30;
-      const two = pieceAt('two', 3, 3);
-
-      service.arrangeAt(pressAt(5, 5), [one, two]);
-      expect(service.putBack()).toBe(2);
-
-      expect([one.location.x, one.location.y, one.posZ]).toEqual([0, 0, 30]);
-      expect(cellOf(two)).toEqual([3, 3]);
-      expect(service.putBack()).toBe(0);
-    });
-
-    it('leaves a piece somebody has moved since where it now is', () => {
-      const one = pieceAt('one', 0, 0);
-      const two = pieceAt('two', 3, 3);
-
-      service.arrangeAt(pressAt(5, 5), [one, two]);
-      two.location = { name: 'table', x: 12 * GRID, y: 12 * GRID };
-
-      expect(service.putBack()).toBe(1);
-      expect(cellOf(one)).toEqual([0, 0]);
-      expect(cellOf(two)).toEqual([12, 12]);
-    });
-
-    it('puts back pieces shifted apart', () => {
-      pieceAt('first', 4, 4);
-      const second = pieceAt('second', 4, 4);
-
-      service.shiftApart();
-      expect(service.putBack()).toBe(1);
-      expect(cellOf(second)).toEqual([4, 4]);
-    });
-  });
 });

@@ -1,0 +1,14 @@
+@for (name of names(); track name) {
+  <label class="flex cursor-pointer items-start gap-2 py-0.5 text-[13px] leading-snug select-none">
+    <input
+      class="mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-not-allowed"
+      type="checkbox"
+      [name]="'run-' + name"
+      [attr.data-testid]="'run-' + name"
+      [checked]="options()[name]"
+      [disabled]="disabled()"
+      (change)="change(name, $event)"
+    />
+    <span>{{ 'feature.dungeonRun.switch.' + name | transloco }}</span>
+  </label>
+}

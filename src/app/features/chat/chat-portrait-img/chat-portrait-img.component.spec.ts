@@ -222,6 +222,24 @@ describe('ChatPortraitImageComponent', () => {
         expect(marks()).toEqual([]);
       });
 
+      it('slams the sudden ！？ over the head, starts the speaker and bursts lines behind it, all for a while', async () => {
+        const root = fixture.nativeElement as HTMLElement;
+        await speak({ emotionMark: 'shock' });
+        expect(motionAt(0)?.classList).toContain('animate-vn-jolt');
+        expect(root.querySelector('[data-portrait-pos="0"] [data-testid="emotion-mark-shock"]')).not.toBeNull();
+        expect(root.querySelector('[data-portrait-pos="0"] [data-testid="portrait-focus-lines"]')).not.toBeNull();
+
+        vi.advanceTimersByTime(PORTRAIT_CUE_MS);
+        fixture.detectChanges();
+        expect(root.querySelector('[data-testid="emotion-mark-shock"]')).toBeNull();
+        expect(root.querySelector('[data-testid="portrait-focus-lines"]')).toBeNull();
+      });
+
+      it('bursts no lines for any other mark', async () => {
+        await speak({ emotionMark: 'surprise' });
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="portrait-focus-lines"]')).toBeNull();
+      });
+
       it('keeps still the speaker who falls behind as another steps in front to speak', async () => {
         const other = ImageStorage.instance.add('portrait-band-other.png').identifier;
         try {
@@ -464,6 +482,17 @@ describe('ChatPortraitImageComponent', () => {
           expect(balloons()[0].querySelector('[data-testid="portrait-emotion-mark"]')?.textContent?.trim()).toBe(
             VN_EMOTION_MARK_CHARS.heart
           );
+        });
+
+        it('puts the sudden ！？ on the balloon, starts the speaker under it and bursts lines behind', async () => {
+          await speak({ vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, emotionMark: 'shock' }) });
+          expect(motionAt(0)?.classList).toContain('animate-vn-jolt');
+          expect(balloons()[0].querySelector('[data-testid="emotion-mark-shock"]')).not.toBeNull();
+          expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+              '[data-portrait-pos="0"] [data-testid="portrait-focus-lines"]'
+            )
+          ).not.toBeNull();
         });
 
         it('takes the balloon away with the portrait the reader puts away', async () => {

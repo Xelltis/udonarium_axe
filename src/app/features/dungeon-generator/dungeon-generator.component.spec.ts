@@ -53,6 +53,8 @@ type Panel = DungeonGeneratorComponent & {
   lightMotion(): string;
   setLightMotion(motion: string): void;
   setWall(material: { kind: 'texture'; id: string }): void;
+  setFloor(material: { kind: 'texture'; id: string }): void;
+  models: { (): boolean; set(value: boolean): void };
   resetMaterials(): void;
   chooseAtmosphere(id: string): void;
   reroll(): void;
@@ -192,6 +194,98 @@ describe('DungeonGeneratorComponent', () => {
     expect(component.doorKind()).toBeNull();
     expect(doors().every((door) => door.prop === 'door_wood')).toBe(true);
     expect(component.usingDefaults()).toBe(true);
+  });
+
+  describe('what a place builds of its own', () => {
+    const owns = () => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[data-testid="own-material"]'),
+    ];
+    const pictures = (button: HTMLButtonElement) =>
+      [...button.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    const kitWalls = (kit: string) =>
+      component.plan().blocks.blocks.some((block) => (block as { model?: string }).model === kit);
+    const paved = (texture: string) =>
+      (component.plan().blocks as unknown as { paint: { material?: { id?: string } }[] }).paint.some(
+        (paint) => paint.material?.id === texture
+      );
+    const choose = (id: string) => {
+      component.chooseAtmosphere(id);
+      fixture.detectChanges();
+    };
+
+    it('offers nothing ahead of the materials for a place built only of them', () => {
+      fixture.detectChanges();
+
+      expect(owns()).toEqual([]);
+    });
+
+    it('offers the walls of its own kit first, marked until a material is chosen, and stands them again when they are picked', () => {
+      choose('lavaMine');
+      const wall = owns()[0];
+      expect(wall.textContent).toContain('溶岩の坑道の壁');
+      expect(wall.textContent).toContain('この雰囲気専用の3Dの壁');
+      expect(pictures(wall)).toEqual(['assets/images/dungeon-kits/wall_lavaMine.webp']);
+      expect(wall.getAttribute('aria-pressed')).toBe('true');
+      expect(kitWalls('wall_lavaMine')).toBe(true);
+
+      component.setWall({ kind: 'texture', id: 'wall_metal' });
+      fixture.detectChanges();
+      expect(owns()[0].getAttribute('aria-pressed')).toBe('false');
+      expect(kitWalls('wall_lavaMine')).toBe(false);
+
+      owns()[0].click();
+      fixture.detectChanges();
+      expect(owns()[0].getAttribute('aria-pressed')).toBe('true');
+      expect(kitWalls('wall_lavaMine')).toBe(true);
+      expect(component.usingDefaults()).toBe(true);
+    });
+
+    it('offers no walls of its own where the furniture is built of blocks, as none are stood there', () => {
+      choose('abyssKeep');
+      expect(owns().length).toBe(1);
+
+      component.models.set(false);
+      fixture.detectChanges();
+
+      expect(owns()).toEqual([]);
+      expect(kitWalls('wall_abyssKeep')).toBe(false);
+    });
+
+    it('offers the floor that paves the rooms playing a part first, naming them, beside the floor of the rest', () => {
+      choose('ossuary');
+      component.models.set(false);
+      fixture.detectChanges();
+      const floor = owns()[0];
+      expect(owns().length).toBe(1);
+      expect(floor.textContent).toContain('納骨堂の床');
+      expect(floor.textContent).toContain('列柱の墓室・副葬の間・墓守の玄室に専用の床');
+      expect(pictures(floor)).toEqual([
+        'assets/images/tiles/burial_cobbles.webp',
+        'assets/images/tiles/grave_slabs.webp',
+      ]);
+      expect(floor.getAttribute('aria-pressed')).toBe('true');
+      expect(paved('grave_slabs')).toBe(true);
+
+      component.setFloor({ kind: 'texture', id: 'gravel' });
+      fixture.detectChanges();
+      expect(owns()[0].getAttribute('aria-pressed')).toBe('false');
+      expect(paved('grave_slabs')).toBe(false);
+
+      owns()[0].click();
+      fixture.detectChanges();
+      expect(owns()[0].getAttribute('aria-pressed')).toBe('true');
+      expect(paved('grave_slabs')).toBe(true);
+    });
+
+    it('offers nothing of a dungeon of its own on a field', () => {
+      choose('cathedral');
+      expect(owns().length).toBe(2);
+
+      component.chooseKind('field');
+      fixture.detectChanges();
+
+      expect(owns()).toEqual([]);
+    });
   });
 
   it('follows the atmosphere again once the materials are reset', () => {
@@ -587,6 +681,17 @@ describe('DungeonGeneratorComponent and what a dungeon is asked for', () => {
     component.setCorridorMost(2);
 
     expect(component.corridorWidth()).toEqual({ least: 2, most: 2 });
+  });
+
+  it('asks how wide passages are and how often doors hang in pairs only of a place that has them', () => {
+    const asked = (id: string) => (fixture.nativeElement as HTMLElement).querySelector(`#${id}`) !== null;
+    fixture.detectChanges();
+    expect(['corridor-width-least', 'door-width-least', 'double-doors'].map(asked)).toEqual([true, true, true]);
+
+    component.chooseAtmosphere('cathedral');
+    fixture.detectChanges();
+
+    expect(['corridor-width-least', 'door-width-least', 'double-doors'].map(asked)).toEqual([false, true, false]);
   });
 
   it('hangs a door in a single cell until a wider one is asked for', () => {

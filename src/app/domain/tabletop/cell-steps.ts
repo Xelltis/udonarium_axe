@@ -33,6 +33,9 @@ export const SIDE_STEPS: Readonly<Record<Side, { readonly dx: number; readonly d
 /** The four sides of a square, clockwise from straight up. */
 export const SIDES: readonly Side[] = ['n', 'e', 's', 'w'];
 
+/** The four sides of a room, the two across it from whoever looks at the board isometrically first. */
+export const SIDES_FAR_FIRST: readonly Side[] = ['n', 'w', 'e', 's'];
+
 /** The side across from each. */
 export const OPPOSITE_SIDE: Readonly<Record<Side, Side>> = { n: 's', s: 'n', e: 'w', w: 'e' };
 

@@ -12,6 +12,7 @@ import {
   inject,
   Injector,
   input,
+  type OnInit,
   signal,
   untracked,
 } from '@angular/core';
@@ -36,6 +37,8 @@ import { DockedToolHeadComponent } from '@axe/ui/components/docked-tool-head/doc
 import { viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
+import { WINDOW_STACK_ATTRIBUTE } from '@axe/ui/window-stack';
+import { Z_DOCKED_TOOL_FORWARD } from '@axe/ui/z-layers';
 
 /**
  * Hands what a tool's own menu offers of its docking to `open` (see `ToolDockDirective.withMenuEntries`),
@@ -95,7 +98,7 @@ export interface DockToolHead {
  * `placesItself` to leave it alone while it is docked or being carried.
  */
 @Directive({ selector: '[appToolDock]' })
-export class ToolDockDirective implements DockTool {
+export class ToolDockDirective implements DockTool, OnInit {
   private readonly dock = inject(PanelDockService);
   private readonly panelDrag = inject(PanelDragService);
   private readonly contextMenu = inject(ContextMenuService);
@@ -107,6 +110,7 @@ export class ToolDockDirective implements DockTool {
   private readonly environment = inject(EnvironmentInjector);
   private readonly injector = inject(Injector);
   private readonly appRef = inject(ApplicationRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** What the tool is called in an arrangement of the windows that keeps where it is docked. */
   readonly name = input.required<string>({ alias: 'appToolDock' });
@@ -139,6 +143,11 @@ export class ToolDockDirective implements DockTool {
   readonly rotationDegrees = signal(0);
   /** The side the tool is docked at, read as a signal; null while it floats. */
   readonly side = computed<DockSide | null>(() => this.docking()?.spot.side ?? null);
+  /**
+   * The side the tool is drawn docked at, as its mark (`DOCKED_TOOL_ATTRIBUTE`) tells the page's style
+   * sheet: null while it floats, as it does wherever it was docked while the screen docks nothing.
+   */
+  readonly markedSide = computed<DockSide | null>(() => (this.dock.allowed() ? this.side() : null));
 
   private readonly laidOut = signal(0);
   private readonly laidOutWidth = signal(0);
@@ -178,8 +187,6 @@ export class ToolDockDirective implements DockTool {
   private keptWidth: string | null = null;
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(this.dock.register(this));
     effect(() => this.dock.driver()?.follow(this));
     effect(() => {
       this.dock.allowed();
@@ -205,9 +212,9 @@ export class ToolDockDirective implements DockTool {
       if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(() => this.measure());
       observer.observe(this.element);
-      destroyRef.onDestroy(() => observer.disconnect());
+      this.destroyRef.onDestroy(() => observer.disconnect());
     });
-    destroyRef.onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       if (untracked(this.carrying)) this.panelDrag.endTool();
       this.dropHead();
     });
@@ -217,7 +224,15 @@ export class ToolDockDirective implements DockTool {
     this.draggable.oncancel.subscribe(() => this.onDragEnd(false));
     const menuAsked = (event: MouseEvent) => this.onContextMenu(event);
     this.element.addEventListener('contextmenu', menuAsked);
-    destroyRef.onDestroy(() => this.element.removeEventListener('contextmenu', menuAsked));
+    this.destroyRef.onDestroy(() => this.element.removeEventListener('contextmenu', menuAsked));
+  }
+
+  /**
+   * Joins the tools that may be docked once the name it is told by is at hand: a tool created in a
+   * deferred block is seen by those following the tools before its inputs are written.
+   */
+  ngOnInit(): void {
+    this.destroyRef.onDestroy(this.dock.register(this));
   }
 
   get left(): number {
@@ -425,9 +440,11 @@ export class ToolDockDirective implements DockTool {
    * Marks the tool with the side it is docked at (see `DOCKED_TOOL_ATTRIBUTE`), on a screen docking
    * holds on, which stands it on
    * the layer of docked panels, keeping the layer it floats on for it to come in front at while it
-   * holds the focus; and takes the mark off once it floats, back on that layer, unfolded where it was
-   * folded for room. The layers are the page's style sheet's to draw, so whatever the tool's own binds
-   * of its layer stays its own.
+   * holds the focus: for one stacked with the panels (see `WINDOW_STACK_ATTRIBUTE`), whose own number
+   * says only where it stood among them, the layer over every one of them (see `Z_DOCKED_TOOL_FORWARD`).
+   * Takes the mark off once it floats, back on that layer, unfolded where it was folded for room. The
+   * layers are the page's style sheet's to draw, so whatever the tool's own binds of its layer stays
+   * its own.
    */
   restack(): void {
     const side = this.dock.allowed() ? this.docking()?.spot.side : undefined;
@@ -439,7 +456,10 @@ export class ToolDockDirective implements DockTool {
       return;
     }
     if (!this.element.hasAttribute(DOCKED_TOOL_ATTRIBUTE)) {
-      this.element.style.setProperty('--axe-tool-layer', getComputedStyle(this.element).zIndex);
+      const layer = this.element.hasAttribute(WINDOW_STACK_ATTRIBUTE)
+        ? `${Z_DOCKED_TOOL_FORWARD}`
+        : getComputedStyle(this.element).zIndex;
+      this.element.style.setProperty('--axe-tool-layer', layer);
     }
     this.element.setAttribute(DOCKED_TOOL_ATTRIBUTE, side);
     this.dressHead(side);

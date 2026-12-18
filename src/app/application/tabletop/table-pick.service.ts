@@ -6,6 +6,7 @@ import { PictureSizeService } from '@axe/application/storage/picture-size.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
+import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.service';
 import { PlacedRulerService } from '@axe/application/tabletop/placed-ruler.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { SolidRangeService } from '@axe/application/tabletop/solid-range.service';
@@ -17,11 +18,18 @@ import { TableSurfaceService } from '@axe/application/tabletop/table-surface.ser
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { pageOfTablePoint, tableEyeMatrix, TableRay, tableRayOfPage } from '@axe/domain/tabletop/camera/table-camera';
+import {
+  pageOfTablePoint,
+  tableEyeMatrix,
+  TablePoint,
+  TableRay,
+  tableRayOfPage,
+} from '@axe/domain/tabletop/camera/table-camera';
 import { castPlaceOf } from '@axe/domain/tabletop/cast-place/cast-place';
 import { FloorPicture, FloorPictureBox, floorPictureBoxOf } from '@axe/domain/tabletop/floor-picture';
 import { groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { ambiencePickTarget } from '@axe/domain/tabletop/pick/ambience-pick';
+import { doorwayPickTarget } from '@axe/domain/tabletop/pick/doorway-pick';
 import { faceTarget } from '@axe/domain/tabletop/pick/face-pick';
 import { MAP_PICK_LAYERS, pressedAmongFaint } from '@axe/domain/tabletop/pick/faint-pick';
 import {
@@ -30,6 +38,7 @@ import {
   floorPicturePickOrder,
   floorPicturePickTarget,
 } from '@axe/domain/tabletop/pick/floor-picture-pick';
+import { loweredPickTarget } from '@axe/domain/tabletop/pick/lowered-pick';
 import {
   crossingLevel,
   PickCylinder,
@@ -38,6 +47,7 @@ import {
   withinOutline,
 } from '@axe/domain/tabletop/pick/pick-geometry';
 import { pickAll, pickFirst, PickHit, PickTarget } from '@axe/domain/tabletop/pick/pick-index';
+import { reachOfTargets } from '@axe/domain/tabletop/pick/pick-reach';
 import { beamPickTarget, TERRAIN_PICK_LAYER, terrainPickTarget } from '@axe/domain/tabletop/pick/terrain-pick';
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
 import { boardSurfaceOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
@@ -121,6 +131,7 @@ export class TablePickService {
     coins: readonly TableWorldCoin[];
     camera: number;
     ground: GroundSurface;
+    gone: ReadonlySet<string>;
     targets: readonly PickTarget[];
   } | null = null;
 
@@ -262,6 +273,31 @@ export class TablePickService {
       (point.y - ray.origin.y) * ray.direction.y +
       (point.z - ray.origin.z) * ray.direction.z;
     return hit.t < along - HIDDEN_SLACK_PX;
+  }
+
+  /**
+   * Of points of the board's space, whether a block this seat is shown stands wholly between each and the
+   * eye as it sees now: one in front of the point, and not one the point is in, as a lamp's light is in the
+   * lamp. Told again as walls are drawn low or stood up again; what asks follows the camera and the blocks
+   * itself. None is hidden before the table has a camera.
+   */
+  hiddenByBlocks(points: readonly TablePoint[]): boolean[] {
+    const scene = this.camera.sceneMatrix();
+    this.injector.get(JoinedWallsService).lowered();
+    if (!scene || points.length < 1) return points.map(() => false);
+    const blocks = reachOfTargets(this.targets().filter((target) => this.isShownTarget(target)));
+    return points.map((point) => {
+      const page = pageOfTablePoint(scene, point.x, point.y, point.z);
+      const sight = this.rayAt(page.x, page.y);
+      if (!sight) return false;
+      const { x, y, z } = sight.direction;
+      const outward = { origin: point, direction: { x: -x, y: -y, z: -z }, from: HIDDEN_SLACK_PX };
+      const hit = pickFirst(blocks.along(outward), outward);
+      if (!hit || sight.from === undefined) return hit !== null;
+      const { origin } = sight;
+      const along = (point.x - origin.x) * x + (point.y - origin.y) * y + (point.z - origin.z) * z;
+      return hit.t < along - sight.from;
+    });
   }
 
   /**
@@ -470,7 +506,8 @@ export class TablePickService {
   /**
    * Makes the target of a block as the table stands now, or null for one the fog lies over whole for this seat:
    * made anew as the block changes, and as the table's grid, its size and its walls do, which say
-   * where a block put on a wall stands.
+   * where a block put on a wall stands. A wall drawn low, for what stands behind it to be seen, is
+   * pressed as low as it is drawn, and a door drawn as a doorway on all that is drawn of it.
    */
   private blockTargetMaker(): (terrain: Terrain) => PickTarget | null {
     const table = this.tabletop.currentTable;
@@ -481,6 +518,9 @@ export class TablePickService {
       depthPx: table.height * table.gridSize,
       wallHeightPx: table.wallHeight * table.gridSize,
     };
+    const joined = this.injector.get(JoinedWallsService);
+    const walls = joined.lowered();
+    const doorways = joined.doorways();
     return (terrain) => {
       if (this.vision.isTerrainHiddenByFog(terrain)) return null;
       const onFloor = surfaceOf(terrain) === 'floor';
@@ -489,15 +529,22 @@ export class TablePickService {
       if (board && !boardFrame) return null;
       const boardVersion = board ? this.objectChange.versionOf(board)() : '';
       const size = `${table.width}|${table.height}|${table.wallHeight}`;
+      const lowered = walls.get(terrain.identifier);
+      const doorway = doorways.get(terrain.identifier);
       return this.keep(
         terrain.identifier,
-        `${grid}|${size}|${boardVersion}`,
+        `${grid}|${size}|${boardVersion}|${lowered ? [...lowered.low].join() : ''}${doorway ? 'doorway' : ''}`,
         onFloor && !board ? ground : null,
         () => groundLiftOfBlock(ground, table.gridSize, terrain),
-        (lift) =>
-          onFloor
-            ? terrainPickTarget(terrain, table.gridSize, table.gridType, boardFrame ?? undefined, lift)
-            : beamPickTarget(terrain, table.gridSize, dims)
+        (lift) => {
+          if (!onFloor) return beamPickTarget(terrain, table.gridSize, dims);
+          const whole = terrainPickTarget(terrain, table.gridSize, table.gridType, boardFrame ?? undefined, lift);
+          if (doorway) {
+            const foot = terrain.altitude * table.gridSize + terrain.posZ + lift;
+            return doorwayPickTarget(whole, foot, foot + terrain.height * table.gridSize, doorway);
+          }
+          return lowered ? loweredPickTarget(whole, lowered) : whole;
+        }
       );
     };
   }
@@ -506,7 +553,8 @@ export class TablePickService {
    * The targets of the pieces drawn on the table in view, as the canvas lays them out for this
    * seat: a piece drawn from sprites is made of a flat shape for each, a sprite turned to the eye
    * picked where it is turned to now, a sprite following the raised ground over the ground, and a coin
-   * is a disc on the face it lies on. Of two pieces lying flat the same distance off, as cards one on
+   * is a disc on the face it lies on. A light that went with the wall it hangs on is not there to be
+   * pressed. Of two pieces lying flat the same distance off, as cards one on
    * another, the one the canvas draws over the other is in front.
    */
   pieceTargets(): readonly PickTarget[] {
@@ -515,19 +563,22 @@ export class TablePickService {
       const coins = this.pieces.coins();
       const camera = this.camera.version();
       const ground = this.ground.surface();
+      const gone = this.injector.get(JoinedWallsService).goneLights();
       const made = this.pieceTargetsMade;
       if (
         made &&
         made.sprites === sprites &&
         made.coins === coins &&
         made.camera === camera &&
-        made.ground === ground
+        made.ground === ground &&
+        made.gone === gone
       ) {
         return made.targets;
       }
-      const targets = this.partTargets(sprites, coins, ground);
+      const drawn = gone.size > 0 ? sprites.filter(({ owner }) => !gone.has(owner)) : sprites;
+      const targets = this.partTargets(drawn, coins, ground);
       if (!targets) return [];
-      this.pieceTargetsMade = { sprites, coins, camera, ground, targets };
+      this.pieceTargetsMade = { sprites, coins, camera, ground, gone, targets };
       return targets;
     });
   }

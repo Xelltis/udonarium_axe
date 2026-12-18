@@ -43,7 +43,7 @@ describe('InventoryRoundService', () => {
     });
 
     it('lists companions the reader can see, and no carrier left with none', () => {
-      vi.spyOn(turnOrder, 'companionsByCarrier').mockReturnValue(
+      vi.spyOn(turnOrder, 'aboardByCarrier').mockReturnValue(
         new Map([
           ['carrier-a', [seen, unseen]],
           ['carrier-b', [unseen]],
@@ -51,6 +51,17 @@ describe('InventoryRoundService', () => {
       );
 
       expect([...service.companions()]).toEqual([['carrier-a', [seen]]]);
+    });
+
+    it('lists the parts along a body the reader can see, and no body left with none', () => {
+      vi.spyOn(turnOrder, 'partsAlongByBody').mockReturnValue(
+        new Map([
+          ['body-a', [unseen, seen]],
+          ['body-b', [unseen]],
+        ])
+      );
+
+      expect([...service.partsAlong()]).toEqual([['body-a', [seen]]]);
     });
 
     it('shows a side with the pieces the reader can see on it, and no side that has none', () => {

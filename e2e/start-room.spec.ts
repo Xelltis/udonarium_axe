@@ -63,7 +63,7 @@ test.describe('the room this browser starts on', () => {
 
     const again = await openSaveLoad(page);
     await again.getByTestId('save-load-start-room-forget').click();
-    await page.getByRole('button', { name: '元に戻す', exact: true }).click();
+    await page.locator('confirm-dialog').getByRole('button', { name: '元に戻す', exact: true }).click();
     await expect(page.getByText('次からはサンプルの部屋で始まります。')).toBeVisible();
 
     await waitAppReady(page);

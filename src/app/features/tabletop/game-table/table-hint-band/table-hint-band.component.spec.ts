@@ -28,7 +28,7 @@ describe('TableHintBandComponent', () => {
   it('stands at the foot of the screen with its icon ahead of the words', () => {
     const band = render('bottom', 'mouse');
 
-    expect(band.classList).toContain('bottom-28');
+    expect(band.classList).toContain('table-over-band-28');
     expect(band.querySelector('i')?.textContent).toBe('mouse');
     expect(band.querySelector('[data-testid="words"]')?.textContent).toBe('words');
     expect(band.firstElementChild?.tagName).toBe('I');
@@ -38,7 +38,7 @@ describe('TableHintBandComponent', () => {
     const band = render('top');
 
     expect(band.classList).toContain('top-4');
-    expect(band.classList).not.toContain('bottom-28');
+    expect(band.classList).not.toContain('table-over-band-28');
     expect(band.querySelector('i')).toBeNull();
     expect(band.textContent?.trim()).toBe('words');
   });

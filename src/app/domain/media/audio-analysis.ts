@@ -112,6 +112,9 @@ export function isAnalysisOutdated(analysis: AudioAnalysis | null): boolean {
   return analysis === null || analysis.version < AUDIO_ANALYSIS_VERSION;
 }
 
+/** As much of a reading as says how loud a sound is, which is all that bringing it to a loudness needs. */
+export type LoudnessReading = Pick<AudioAnalysis, 'lufs' | 'peak'>;
+
 /** The kinds of sound brought to a loudness of their own: music, the background sounds under it, and one-shot effects. */
 export type LevelKind = 'music' | 'background' | 'effect';
 
@@ -139,7 +142,7 @@ export const LEVEL_PEAK_CEILING_DB = -1;
  * passes `LEVEL_PEAK_CEILING_DB`, and turned down no more than `LEVEL_MAX_CUT_DB`. A sound that has
  * not been read, or is silent, is left as it is.
  */
-export function autoLevelGainDb(analysis: AudioAnalysis | null, kind: LevelKind): number {
+export function autoLevelGainDb(analysis: LoudnessReading | null, kind: LevelKind): number {
   if (!analysis || analysis.lufs === null) return 0;
   let gain = LEVEL_TARGET_LUFS[kind] - analysis.lufs;
   gain = clamp(gain, -LEVEL_MAX_CUT_DB, LEVEL_MAX_BOOST_DB);
@@ -148,6 +151,6 @@ export function autoLevelGainDb(analysis: AudioAnalysis | null, kind: LevelKind)
 }
 
 /** `autoLevelGainDb` as a factor to multiply the sound by. */
-export function autoLevelGain(analysis: AudioAnalysis | null, kind: LevelKind): number {
+export function autoLevelGain(analysis: LoudnessReading | null, kind: LevelKind): number {
   return Math.pow(10, autoLevelGainDb(analysis, kind) / 20);
 }

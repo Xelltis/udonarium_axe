@@ -20,7 +20,8 @@ class TestHostComponent {
   template: `<div
     class="stacked"
     appDraggable
-    draggable.stack=".stacked"
+    [attr.data-window-stack]="stacked ? '' : null"
+    [draggable.disable]="still"
     [attr.data-z-layer]="layer"
     [style.zIndex]="zIndex"
   ></div>`,
@@ -28,6 +29,8 @@ class TestHostComponent {
   imports: [DraggableDirective],
 })
 class StackHostComponent {
+  stacked = true;
+  still = false;
   layer: string | null = null;
   zIndex = '10';
 }
@@ -35,7 +38,7 @@ class StackHostComponent {
 @Component({
   selector: 'stack-row-host',
   template: `@for (place of places(); track place) {
-    <div class="stacked" appDraggable draggable.stack=".stacked" [attr.data-place]="place"></div>
+    <div class="stacked" appDraggable data-window-stack [attr.data-place]="place"></div>
   }`,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DraggableDirective],
@@ -401,28 +404,16 @@ describe('DraggableDirective', () => {
       expect(element.style.left).toBe('0px');
     });
 
-    it('carries an element the tools were drawn down out of the way of from where it was seen', () => {
-      element.style.translate = '0px 63px';
-      element.dispatchEvent(pointer('mousedown', 10, 10));
-
-      expect(element.style.translate).toBe('0px 63px');
-      document.dispatchEvent(pointer('mousemove', 10, 15));
-
-      expect(element.style.translate).toBe('');
-      expect(element.style.top).toBe('68px');
-      expect(element.hasAttribute('data-dragged')).toBe(true);
-    });
-
-    it('leaves where the tools drew an element alone where it is only pressed, and marks it dragged no longer once let go', () => {
-      element.style.translate = '0px 63px';
+    it('marks an element dragged from its first move, not where it is only pressed, and no longer once let go', () => {
       element.dispatchEvent(pointer('mousedown', 10, 10));
       document.dispatchEvent(pointer('mouseup', 10, 10));
 
-      expect(element.style.translate).toBe('0px 63px');
-      expect(element.style.top).toBe('0px');
+      expect(element.hasAttribute('data-dragged')).toBe(false);
 
       element.dispatchEvent(pointer('mousedown', 10, 10));
       document.dispatchEvent(pointer('mousemove', 20, 10));
+
+      expect(element.hasAttribute('data-dragged')).toBe(true);
       document.dispatchEvent(pointer('mouseup', 20, 10));
 
       expect(element.hasAttribute('data-dragged')).toBe(false);
@@ -433,6 +424,7 @@ describe('DraggableDirective', () => {
     function sibling(zIndex: string, layered = false): HTMLElement {
       const element = document.createElement('div');
       element.className = 'stacked';
+      element.setAttribute('data-window-stack', '');
       element.style.zIndex = zIndex;
       if (layered) element.setAttribute('data-z-layer', zIndex);
       document.body.appendChild(element);
@@ -491,6 +483,33 @@ describe('DraggableDirective', () => {
       expect(higher.style.zIndex).toBe('2');
       expect(host.style.zIndex).toBe('3');
       expect(docked.style.zIndex).toBe('0');
+    });
+
+    it('brings one held still to the front as it is pressed, though it is not carried', () => {
+      sibling('1');
+      const fixture = TestBed.createComponent(StackHostComponent);
+      fixture.componentInstance.zIndex = '';
+      fixture.componentInstance.still = true;
+      fixture.detectChanges();
+      const later = sibling('9');
+
+      pressOn(fixture);
+
+      expect((fixture.debugElement.children[0].nativeElement as HTMLElement).style.zIndex).toBe('3');
+      expect(later.style.zIndex).toBe('2');
+    });
+
+    it('leaves one not marked as of the window stack out of it, numbered by nobody and numbering nobody', () => {
+      const other = sibling('7');
+      const fixture = TestBed.createComponent(StackHostComponent);
+      fixture.componentInstance.stacked = false;
+      fixture.componentInstance.zIndex = '';
+      fixture.detectChanges();
+
+      pressOn(fixture);
+
+      expect((fixture.debugElement.children[0].nativeElement as HTMLElement).style.zIndex).toBe('');
+      expect(other.style.zIndex).toBe('7');
     });
 
     it('holds still itself when it is the one on its own layer', () => {

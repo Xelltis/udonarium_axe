@@ -93,9 +93,7 @@ test.describe('the tools floating over the table', () => {
     expect((await bar.boundingBox())!.y).toBeGreaterThan(from.y + 150);
   });
 
-  test('keep within the table and off one another and the menu button once a wide panel is docked beside it', async ({
-    page,
-  }) => {
+  test('keep within the table once a wide panel is docked beside it', async ({ page }) => {
     await settleIn(page, true);
     const chat = page.locator('[data-testid="ui-panel"]', { has: page.locator('[data-chat-input]') });
     const grip = (await chat.getByTestId('panel-titlebar').first().boundingBox())!;
@@ -111,15 +109,9 @@ test.describe('the tools floating over the table', () => {
     await expect.poll(async () => (await table.boundingBox())?.width).toBeCloseTo(560, -1);
 
     const bar = page.locator('gm-toolbar .npc-bar-dropzone');
-    const menu = page.getByTestId('fab-menu');
-    const player = page.locator('mini-jukebox [data-table-fit]');
     await expect
       .poll(async () => (await bar.boundingBox())!.x + (await bar.boundingBox())!.width)
       .toBeLessThanOrEqual(560);
-    await expect.poll(async () => overlap((await bar.boundingBox())!, (await menu.boundingBox())!)).toBe(false);
-    if (await player.isVisible()) {
-      await expect.poll(async () => overlap((await bar.boundingBox())!, (await player.boundingBox())!)).toBe(false);
-    }
   });
 });
 

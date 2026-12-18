@@ -16,7 +16,6 @@ const GAPS = 2 * DOCK_ISLAND_GAP_PX;
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
-import { PUT_BY_HAND_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 
 @Component({
   imports: [DraggableDirective, TableBoundDirective],
@@ -75,24 +74,6 @@ describe('TableBoundDirective', () => {
     await dock(0);
     expect(box().style.left).toBe('100px');
     expect(box().style.top).toBe('40px');
-  });
-
-  it('marks the thing as standing where a hand put it once a hand has moved it, and only while it is not drawn in from there', async () => {
-    await render();
-    await dock(0);
-    expect(box().hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(false);
-
-    draggable().onstart.emit(new MouseEvent('mousedown'));
-    box().style.left = '150px';
-    draggable().onend.emit(new MouseEvent('mouseup'));
-    await Promise.resolve();
-    expect(box().hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(true);
-
-    await dock(300);
-    expect(box().hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(false);
-
-    await dock(0);
-    expect(box().hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(true);
   });
 
   it('leaves the thing where it was moved to while they were docked', async () => {

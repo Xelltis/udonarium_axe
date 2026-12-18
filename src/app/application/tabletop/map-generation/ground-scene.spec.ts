@@ -1,5 +1,6 @@
 import { buildGroundScene } from '@axe/application/tabletop/map-generation/ground-scene';
-import { cellKey, CellLayer } from '@axe/domain/map-editor/scene';
+import { cellOriginOffset } from '@axe/domain/map-editor/grid-cells';
+import { cellKey, CellLayer, type ShapeLayer } from '@axe/domain/map-editor/scene';
 import { IMAGE_TEXTURE_PREFIX } from '@axe/domain/map-editor/textures';
 import { DungeonAtmosphereId } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import { planDungeon } from '@axe/domain/tabletop/dungeon/dungeon-generator';
@@ -65,5 +66,50 @@ describe('buildGroundScene()', () => {
     expect(layer.cells[cellKey(first.rect.x, first.rect.y)]).toMatchObject({
       textureId: IMAGE_TEXTURE_PREFIX + 'some-hash',
     });
+  });
+
+  it('darkens the floor round where thin walls stand, and blackens all that lies past them', () => {
+    const past = [{ x: 0, y: 0, w: 0.5, h: 4 }];
+    const feet = [{ x: 0.5, y: 0.25, w: 4, h: 0.5 }];
+    const built = buildGroundScene({ width: 5, height: 4 }, [], { floor: stone, hazard: stone }, 50, GridType.SQUARE, {
+      past,
+      feet,
+    });
+    const shapes = built.layers.slice(1) as ShapeLayer[];
+    const shaded = shapes.filter((layer) => layer.items.every((item) => item.shadow));
+    const plain = shapes.filter((layer) => layer.items.every((item) => !item.shadow));
+
+    expect(built.background).toBe('#000000');
+    expect(shaded.length).toBeGreaterThanOrEqual(1);
+    for (const layer of shaded) expect(layer.items.map((item) => item.points)).toEqual([[25, 12.5, 200, 25]]);
+    expect(plain.map((layer) => layer.items.map((item) => item.points))).toEqual([[[0, 0, 25, 200]]]);
+    expect(built.layers.at(-1)).toBe(plain[0]);
+  });
+
+  it('lays what is given by its corners as that shape, on hexes from where their first cell begins', () => {
+    const corners = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0.5 },
+      { x: 0, y: 1 },
+    ];
+    const build = (gridType: GridType) =>
+      (
+        buildGroundScene({ width: 5, height: 4 }, [], { floor: stone, hazard: stone }, 50, gridType, {
+          past: [{ corners }],
+          feet: [],
+        }).layers.at(-1) as ShapeLayer
+      ).items[0];
+    const offset = cellOriginOffset(GridType.HEX_VERTICAL, 50);
+
+    expect(build(GridType.SQUARE)).toMatchObject({ shape: 'polygon', points: [0, 0, 50, 25, 0, 50] });
+    expect(offset.x).toBeGreaterThan(0);
+    expect(build(GridType.HEX_VERTICAL).points).toEqual(
+      [0, 0, 50, 25, 0, 50].map((value, at) => value + (at % 2 === 0 ? offset.x : offset.y))
+    );
+  });
+
+  it('leaves the ground as painted under walls as thick as their cells', () => {
+    expect(scene().built.background).not.toBe('#000000');
+    expect(scene().built.layers).toHaveLength(1);
   });
 });

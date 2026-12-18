@@ -1,0 +1,69 @@
+@if (mover(); as mover) {
+  <div
+    class="bg-ui-panel shadow-ui-md text-ui-text table-centre-x table-bottom-28 max-sm:table-bottom-14 pointer-events-none fixed flex max-w-[min(94vw,var(--axe-table-width))] -translate-x-1/2 items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4 text-sm opacity-95 max-sm:gap-1.5 max-sm:pl-3"
+    data-testid="fight-pace"
+    appTableTool
+    appFootBand
+    [style.zIndex]="zIndex"
+  >
+    <span class="w-36 truncate" data-testid="fight-pace-mover">
+      @if (isPaused()) {
+        {{ 'feature.dungeonRun.move.paused' | transloco }}
+      } @else if (mover.name) {
+        {{ 'feature.dungeonRun.move.turn' | transloco: { name: mover.name } }}
+      } @else {
+        {{ 'feature.dungeonRun.move.unseen' | transloco }}
+      }
+    </span>
+    @if (mover.mayTake; as piece) {
+      <button
+        type="button"
+        class="border-ui-border-panel text-ui-text hover:bg-ui-hover pointer-events-auto inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-solid bg-transparent px-3 text-[0.86em] whitespace-nowrap [&_.material-icons]:text-[16px]!"
+        data-testid="fight-pace-take"
+        [attr.aria-label]="'feature.dungeonRun.hand.takeOver' | transloco"
+        (click)="take(piece, $event)"
+      >
+        <i class="material-icons" aria-hidden="true">pan_tool</i>
+        <span class="max-sm:sr-only">{{ 'feature.dungeonRun.hand.takeOver' | transloco }}</span>
+      </button>
+    }
+    @if (leads()) {
+      <button
+        type="button"
+        class="pointer-events-auto inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-solid px-3 text-[0.86em] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[16px]!"
+        [class]="
+          isPaused()
+            ? 'bg-ui-accent-solid border-transparent text-white'
+            : 'border-ui-border-panel text-ui-text hover:bg-ui-hover bg-transparent'
+        "
+        data-testid="fight-pace-pause"
+        (click)="pause($event)"
+      >
+        <i class="material-icons" aria-hidden="true">{{ isPaused() ? 'play_arrow' : 'pause' }}</i>
+        <span class="max-sm:sr-only">{{
+          (isPaused() ? 'feature.dungeonRun.move.resume' : 'feature.dungeonRun.move.pause') | transloco
+        }}</span>
+      </button>
+      <div
+        class="border-ui-border-panel pointer-events-auto flex shrink-0 rounded-full border border-solid p-0.5"
+        role="group"
+        [attr.aria-label]="'feature.dungeonRun.setup.pace' | transloco"
+      >
+        @for (one of paces; track one) {
+          <button
+            type="button"
+            class="inline-flex min-h-8 cursor-pointer items-center rounded-full border-none px-3 text-[0.86em] whitespace-nowrap transition-[background,color] max-sm:px-2.5"
+            [class]="
+              pace() === one ? 'bg-ui-accent-solid text-white' : 'text-ui-muted hover:bg-ui-hover bg-transparent'
+            "
+            [attr.aria-pressed]="pace() === one"
+            [attr.data-testid]="'fight-pace-' + one"
+            (click)="setPace(one, $event)"
+          >
+            {{ 'feature.dungeonRun.pace.' + one | transloco }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+}

@@ -3,7 +3,7 @@ import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.servi
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { cellCenterOf, CellGrid, cellIndexAt, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
-import { hopHeightAt, hopLiftFor, isWalkableStep, landingHeightAt } from '@axe/domain/tabletop/move/landing-height';
+import { hopHeightAt, hopLiftFor, isWalkableStep, walkedHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { isSquareGrid, moveGridOf } from '@axe/domain/tabletop/move/move-grid';
 import {
   cellsCoveredAt,
@@ -64,7 +64,7 @@ export class PieceStepService {
         if (standsOn) return standsOn(tableCell, standingZ);
         const { x, y } = cellCenterOf(grid.fine, tableCell);
         return isWalkableStep(
-          landingHeightAt(table.terrains, table.gridSize, x, y, table.gridType),
+          walkedHeightAt(table.terrains, table.gridSize, x, y, table.gridType, standingZ),
           standingZ,
           table.gridSize
         );
@@ -114,7 +114,7 @@ export class PieceStepService {
   private async arrive(character: GameCharacter, table: GameTable, arrival: Arrival): Promise<number> {
     const { centre, corner, grid, cell, ending, standingZ } = arrival;
     const before = pieceCellOf(grid, character, table.gridSize);
-    const landing = landingHeightAt(table.terrains, table.gridSize, centre.x, centre.y, table.gridType);
+    const landing = walkedHeightAt(table.terrains, table.gridSize, centre.x, centre.y, table.gridType, standingZ);
     const from = { x: character.location.x, y: character.location.y, z: standingZ };
     const to = { x: corner.x, y: corner.y, z: landing };
     // Where the piece is going is written once, at the end of the step. Written before

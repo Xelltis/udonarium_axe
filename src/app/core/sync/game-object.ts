@@ -12,7 +12,34 @@ export interface ObjectContext {
   syncData: Record<string | symbol, unknown>;
 }
 
+/**
+ * What is told of every change made here to objects in the store, as it is made: of a synced field or
+ * an attribute about to be written, while the old value can still be read, of an object said to have
+ * changed, and of one put in the store or about to be deleted. Changes that arrive from elsewhere are
+ * not told of. See `ObjectJournal`.
+ */
+export interface ObjectWatcher {
+  beforeWrite(object: GameObject, key: string | symbol): void;
+  beforeAttribute(object: GameObject, name: string): void;
+  touched(object: GameObject): void;
+  added(object: GameObject): void;
+  beforeDelete(object: GameObject): void;
+  /** Runs work whose changes are to be taken for nobody's doing. */
+  unwatched<T>(work: () => T): T;
+}
+
 export class GameObject {
+  /** What is told of the changes made here, or null while nobody asks, as nearly always. */
+  static watcher: ObjectWatcher | null = null;
+
+  /**
+   * Runs work whose changes are not to be taken back with what a person did: what is left to chance,
+   * as throwing a die or shuffling is, and what has an undo of its own.
+   */
+  static unwatched<T>(work: () => T): T {
+    return GameObject.watcher ? GameObject.watcher.unwatched(work) : work();
+  }
+
   /**
    * Called as a change made here goes out to the room: after every update(), and as an object is put
    * in the store to be sent. Set externally (object-event-extension.ts) to tell of the change here,
@@ -141,6 +168,7 @@ export class GameObject {
    * once when the outermost batch ends.
    */
   update() {
+    GameObject.watcher?.touched(this);
     if (GameObject.batching > 0) {
       if (!this.batchPending) {
         this.batchPending = true;

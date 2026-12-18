@@ -278,6 +278,63 @@ describe('DiceThrowService', () => {
     expect(thrown(lines[0])).toBeDefined();
   });
 
+  describe('dice thrown on their own', () => {
+    const tray = { halfWidth: 2.2, halfDepth: 1.8 };
+    const apart = { color: '#1d4f91', look: PLAIN_DICE_LOOK, tray, outcome: 'critical' as const };
+    const faces = [
+      { sides: 20, face: 20 },
+      { sides: 10, face: 10 },
+    ];
+
+    it('are thrown whatever the room shows of its rolls, to land on what they came to', async () => {
+      Config.instance.diceStage = 'off';
+      const key = service.throwApart({ ...apart, faces, ms: 800 });
+
+      await vi.waitFor(() => expect(service.throws().get(key)?.phase).toBe('rolling'));
+      const diceThrow = service.throws().get(key)!;
+      expect(diceThrow).toMatchObject({ stage: 'frame', color: '#1d4f91', tray, outcome: 'critical', still: false });
+      expect(diceThrow.shown).toEqual(['20', '0']);
+    });
+
+    it('come to rest within the time asked for, where they lie in the whole of the recording', async () => {
+      const key = service.throwApart({ ...apart, faces, ms: 500 });
+      await vi.waitFor(() => expect(service.throws().get(key)?.phase).toBe('rolling'));
+
+      const { result } = service.throws().get(key)!;
+      expect(result!.frameCount).toBeLessThanOrEqual(31);
+      expect(result!.frameCount).toBeGreaterThanOrEqual(19);
+      expect(result!.restFrame).toBeLessThan(result!.frameCount);
+      expect(result!.frames).toHaveLength(result!.frameCount * 2 * FRAME_STRIDE);
+      const last = result!.frames.slice(-2 * FRAME_STRIDE);
+      expect([last[2], last[2 + FRAME_STRIDE]].every((z) => z > 0 && z < 1.2)).toBe(true);
+    });
+
+    it('are laid down at once where they are to take no time, or nothing is to move', async () => {
+      const still = service.throwApart({ ...apart, faces, ms: 0 });
+      TestBed.inject(MotionService).setting.set('off');
+      const motionless = service.throwApart({ ...apart, faces, ms: 800 });
+      expect(service.throws().get(motionless)?.still).toBe(true);
+      await vi.waitFor(() => expect(service.throws().get(motionless)?.phase).toBe('settled'));
+      expect(service.throws().get(still)?.phase).toBe('settled');
+    });
+
+    it('count as no roll among those kept', async () => {
+      TestBed.inject(MotionService).setting.set('off');
+      const lines = Array.from({ length: KEPT_THROWS }, () => answer());
+      for (const line of lines) callDiceThrow({ messageIdentifier: line.identifier }, 'here');
+      await vi.waitFor(() => expect(thrown(lines[KEPT_THROWS - 1])?.phase).toBe('settled'));
+      const key = service.throwApart({ ...apart, faces, ms: 0 });
+      expect([service.throws().has(key), thrown(lines[0]) !== undefined]).toEqual([true, true]);
+    });
+
+    it('stay until they are let go, and go alone', () => {
+      const [first, second] = [1, 2].map(() => service.throwApart({ ...apart, faces, ms: 0 }));
+      const tried = service.tryOut(PLAIN_DICE_LOOK, '#2b8a3e');
+      service.letGo([first, tried]);
+      expect([first, second, tried].map((key) => service.throws().has(key))).toEqual([false, true, true]);
+    });
+  });
+
   it('lets the dice come to rest once their recording has played', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const line = answer();

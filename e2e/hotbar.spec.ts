@@ -1,15 +1,20 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { chatInput, expectChatText, tableMenuSpot, waitAppReady } from './helpers';
+import { bringForward, chatInput, expectChatText, tableMenuSpot, waitAppReady } from './helpers';
 
-/** Whether a widget shows comes from localStorage, so it is set before the page loads to have the bar out. */
+/**
+ * Whether a widget shows comes from localStorage, so it is set before the page loads to have the bar
+ * out. The chat window the room opens with may stand over it, so it is brought in front of it.
+ */
 async function showHotbar(page: Page) {
   await page.addInitScript(() => {
-    localStorage.setItem('ui-widgets', JSON.stringify({ hotbar: true, placeDock: false }));
+    const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}') as object;
+    localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, hotbar: true }));
     localStorage.removeItem('ui-hotbar');
   });
   await waitAppReady(page);
   await expect(page.locator('[data-testid="hotbar"]')).toBeVisible({ timeout: 10000 });
+  await bringForward(page.locator('[data-testid="hotbar"]'));
 }
 
 function slots(page: Page) {

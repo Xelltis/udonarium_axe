@@ -3,6 +3,7 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
+import { type MoveWarden, MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -113,6 +114,44 @@ describe('MovePlanService', () => {
 
       expect(PeerCursor.myCursor.movingCharacterIdentifier).toBe('');
       expect(PeerCursor.myCursor.movingWay).toBe('');
+    });
+  });
+
+  describe('with somebody who has a say of their own in how pieces get about', () => {
+    const say = (walk: MoveWarden['walk']): MoveWarden => ({
+      lifted: () => undefined,
+      released: () => undefined,
+      setDown: () => undefined,
+      walk,
+      saysHowFar: () => false,
+    });
+
+    it('has them walk the piece along the way drawn, and closes once they have', async () => {
+      const walked: { x: number; y: number }[][] = [];
+      TestBed.inject(MoveWardenService).current = say((_, way) => {
+        walked.push([...way]);
+        return Promise.resolve(true);
+      });
+      const piece = pieceAt(5, 5, 4);
+      service.begin(piece);
+      service.lookAt(7 * GRID + 10, 5 * GRID + 10);
+
+      await service.run();
+
+      expect(walked).toEqual([[5, 6, 7].map((col) => ({ x: (col + 0.5) * GRID, y: 5.5 * GRID }))]);
+      expect(piece.location.x).toBe(5 * GRID);
+      expect(service.plan()).toBeNull();
+    });
+
+    it('walks one they have no say in as any other', async () => {
+      TestBed.inject(MoveWardenService).current = say(() => null);
+      const piece = pieceAt(5, 5, 4);
+      service.begin(piece);
+      service.lookAt(7 * GRID + 10, 5 * GRID + 10);
+
+      await service.run();
+
+      expect(piece.location.x).toBe(7 * GRID);
     });
   });
 

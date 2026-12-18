@@ -1,5 +1,6 @@
 import { emitDiceBotUnreachable, emitPiecesDefeated, emitResetCarriedOut } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
+import { asAskedAction } from '@axe/core/sync/action-keeper';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { watchFalls } from '@axe/domain/battle/battle-falls';
 import {
@@ -286,15 +287,18 @@ export class ResourceEditProcessor {
       }
     }
 
-    this.applyResourceBuffEdits(
-      allEditList,
-      repBuffCommandList,
-      unreadableCommands,
-      originalMessage,
-      isSecret,
-      buffSweeps,
-      defaultResets
-    );
+    const apply = () =>
+      this.applyResourceBuffEdits(
+        allEditList,
+        repBuffCommandList,
+        unreadableCommands,
+        originalMessage,
+        isSecret,
+        buffSweeps,
+        defaultResets
+      );
+    if (originalMessage.isByAi) apply();
+    else asAskedAction(apply);
   }
 
   /**

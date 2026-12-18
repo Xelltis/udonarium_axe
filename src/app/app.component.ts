@@ -13,6 +13,8 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { FightCallService } from '@axe/application/adventure/fight-call.service';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatFontService } from '@axe/application/chat/chat-font.service';
 import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
@@ -88,6 +90,13 @@ import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
+import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon-run-event-handler.service';
+import { ExploreBandComponent } from '@axe/features/dungeon-run/explore-band/explore-band.component';
+import { FightCallComponent } from '@axe/features/dungeon-run/fight-call/fight-call.component';
+import { FightPaceBandComponent } from '@axe/features/dungeon-run/fight-pace-band/fight-pace-band.component';
+import { RollShowComponent } from '@axe/features/dungeon-run/roll-show/roll-show.component';
+import { RunResultComponent } from '@axe/features/dungeon-run/run-result/run-result.component';
+import { TurnHandBandComponent } from '@axe/features/dungeon-run/turn-hand-band/turn-hand-band.component';
 import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-event-handler.service';
 import { FeatureGuideEventHandlerService } from '@axe/features/feature-guide/feature-guide-event-handler.service';
 import { FeatureSearchComponent } from '@axe/features/feature-guide/feature-search/feature-search.component';
@@ -159,12 +168,12 @@ import { ConnectionQualityComponent } from '@axe/features/widgets/connection-qua
 import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digital-clock.component';
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
+import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
 import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
 import { SnackbarComponent } from '@axe/ui/components/snackbar/snackbar.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
-import { TableSpreadDirective } from '@axe/ui/directives/table-spread.directive';
 import { version as APP_VERSION } from '@pkg';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -187,6 +196,7 @@ import { version as APP_VERSION } from '@pkg';
     DigitalClockComponent,
     GameClockWidgetComponent,
     CompassComponent,
+    TurnBarComponent,
     VoteWidgetComponent,
     HotbarBarComponent,
     MobileShellComponent,
@@ -216,10 +226,15 @@ import { version as APP_VERSION } from '@pkg';
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
     ChohanTableShowComponent,
+    FightCallComponent,
+    FightPaceBandComponent,
+    ExploreBandComponent,
+    RollShowComponent,
+    RunResultComponent,
+    TurnHandBandComponent,
     SicboTableShowComponent,
     ReloadNoticeDirective,
     NgComponentOutlet,
-    TableSpreadDirective,
   ],
 })
 export class AppComponent {
@@ -233,6 +248,8 @@ export class AppComponent {
   protected readonly visualNovel = inject(VisualNovelModeService);
   protected readonly battleCutIn = inject(BattleCutInStateService);
   protected readonly tableShow = inject(MinigameTableShowService);
+  protected readonly fightCall = inject(FightCallService);
+  protected readonly adventure = inject(AdventureRunService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
   /** The card carried out of a hand, whose ghost is fetched the first time one is carried. */
@@ -292,6 +309,7 @@ export class AppComponent {
     this.objectChange.trackMyCursor();
     return PeerCursor.myRole === PeerRole.Player && this.widgets.plToolbar();
   });
+  protected readonly turnOrder = inject(TurnOrderService);
   protected readonly viewport = inject(ViewportService);
   protected readonly mobile = inject(MobileLayoutService);
   protected readonly overlayMode = inject(OverlayModeService);
@@ -367,6 +385,7 @@ export class AppComponent {
     inject(TargetReleaseEventHandlerService);
     inject(SwitchApproachEventHandlerService);
     inject(CastPlaceEventHandlerService);
+    inject(DungeonRunEventHandlerService);
     inject(SwitchTimerEventHandlerService);
     inject(TopDownLookEventHandlerService);
     inject(EffectChatEventHandlerService);
@@ -403,7 +422,6 @@ export class AppComponent {
     inject(ChatFontService);
     inject(GravityService);
     inject(LegacyScratchMaskMigrationService);
-    inject(TurnOrderService);
     inject(SkinService);
 
     this.fileArchiver.onCodeUnavailable = inject(LOAD_FAILURE_NOTICE);

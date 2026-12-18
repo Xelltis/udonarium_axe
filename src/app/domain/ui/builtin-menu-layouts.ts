@@ -43,6 +43,8 @@ const FAB: MenuLayout = {
       'groundBrush',
       'objectList',
       'partyList',
+      'undo',
+      'redo',
     ]),
     group('gameResources', 'backpack', 'app.fab.gameResources', [
       'inventory',
@@ -61,6 +63,7 @@ const FAB: MenuLayout = {
       'releaseOwnership',
       'myDice',
       'minigames',
+      'dungeonRun',
     ]),
     group('media', 'movie', 'app.fab.media', [
       'images',
@@ -86,6 +89,7 @@ const FAB: MenuLayout = {
       'widgetClock',
       'widgetGameClock',
       'widgetCompass',
+      'widgetTurnBar',
       'widgetRecording',
       'widgetConnectionQuality',
       'widgetMiniPlayer',
@@ -203,6 +207,7 @@ const GM_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
     'tableSetting',
     'mapEditor',
     'dungeonGenerator',
+    'dungeonRun',
     'groundBrush',
     'images',
     'models',

@@ -3,6 +3,7 @@ import { GameObjectInventoryService } from '@axe/application/inventory/game-obje
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { TurnLineService } from '@axe/application/turn/turn-line.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 
@@ -27,6 +28,7 @@ export class InventoryRoundService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly vision = inject(VisionService);
+  private readonly line = inject(TurnLineService);
 
   /** Where the round stands. */
   readonly progress = this.turnOrder.progress;
@@ -51,17 +53,11 @@ export class InventoryRoundService {
     return this.order().some((piece) => piece.identifier === next) ? next : '';
   });
 
-  /** The pieces this reader can see that take their turn in another's, under the one whose turn it is. */
-  readonly companions = computed<ReadonlyMap<string, GameCharacter[]>>(() => {
-    this.inventory.inventoryVersion();
-    this.objectChange.trackMyCursor();
-    const companions = new Map<string, GameCharacter[]>();
-    for (const [carrier, pieces] of this.turnOrder.companionsByCarrier()) {
-      const listed = pieces.filter((piece) => this.vision.mayBeListed(piece));
-      if (listed.length > 0) companions.set(carrier, listed);
-    }
-    return companions;
-  });
+  /** The pieces this reader can see that take their turn in another's and are drawn on its face (see `TurnLineService.companions`). */
+  readonly companions = this.line.companions;
+
+  /** The parts this reader can see that are listed right after their body and act in its turn, under the body. */
+  readonly partsAlong = this.line.partsAlong;
 
   /** The pieces gathered under their sides, empty unless the round is taken side by side. */
   readonly sides = computed<InventoryRoundSide[]>(() => {

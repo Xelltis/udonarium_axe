@@ -14,6 +14,7 @@ export interface WidgetVisibility {
   readonly plToolbar: boolean;
   readonly gmToolbar: boolean;
   readonly placeDock: boolean;
+  readonly turnBar: boolean;
 }
 
 const DEFAULT_VISIBILITY: WidgetVisibility = {
@@ -28,6 +29,7 @@ const DEFAULT_VISIBILITY: WidgetVisibility = {
   plToolbar: true,
   gmToolbar: true,
   placeDock: true,
+  turnBar: true,
 };
 
 /**
@@ -61,6 +63,7 @@ export function parseWidgetVisibility(raw: string | null): WidgetVisibility {
       plToolbar: typeof parsed.plToolbar === 'boolean' ? parsed.plToolbar : DEFAULT_VISIBILITY.plToolbar,
       gmToolbar: typeof parsed.gmToolbar === 'boolean' ? parsed.gmToolbar : DEFAULT_VISIBILITY.gmToolbar,
       placeDock: typeof parsed.placeDock === 'boolean' ? parsed.placeDock : DEFAULT_VISIBILITY.placeDock,
+      turnBar: typeof parsed.turnBar === 'boolean' ? parsed.turnBar : DEFAULT_VISIBILITY.turnBar,
     };
   } catch {
     return DEFAULT_VISIBILITY;
@@ -82,6 +85,7 @@ export class WidgetVisibilityService {
   readonly plToolbar = signal(this.restored.plToolbar);
   readonly gmToolbar = signal(this.restored.gmToolbar);
   readonly placeDock = signal(this.restored.placeDock);
+  readonly turnBar = signal(this.restored.turnBar);
 
   constructor() {
     effect(() => {
@@ -97,6 +101,7 @@ export class WidgetVisibilityService {
         plToolbar: this.plToolbar(),
         gmToolbar: this.gmToolbar(),
         placeDock: this.placeDock(),
+        turnBar: this.turnBar(),
       };
       writeLocal(STORAGE_KEYS.widgets, JSON.stringify({ ...state, review: DEFAULTS_REVIEW }));
     });
@@ -155,5 +160,10 @@ export class WidgetVisibilityService {
   /** Shows or hides the dock of things to place. Remembered in this browser. */
   togglePlaceDock(): void {
     this.placeDock.update((visible) => !visible);
+  }
+
+  /** Shows or hides the line of whose turns come, which is drawn while the turn order runs. Remembered in this browser. */
+  toggleTurnBar(): void {
+    this.turnBar.update((visible) => !visible);
   }
 }

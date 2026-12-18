@@ -1,5 +1,6 @@
 import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
+import type { PartTurns } from '@axe/domain/tabletop/ride/ride-rules';
 
 /** What a piece's menu says of the parts of others: the body it is a part of, or those it could be made one of. */
 export interface PartMenuModel {
@@ -11,6 +12,11 @@ export interface PartMenuModel {
   readonly hasParts?: boolean;
   /** Whether the reader may work on how the parts look. */
   readonly canEditLook?: boolean;
+  /**
+   * How the parts of the body this piece is or has take their turns, and whether somebody in the room
+   * runs a version that has them act in the body's turn whatever is set; none where the reader may not set it.
+   */
+  readonly partTurns?: { readonly turns: PartTurns; readonly heldBack: boolean } | null;
 }
 
 /** What the part entries of a piece's menu do. */
@@ -20,26 +26,31 @@ export interface PartMenuCallbacks {
   detach?(): void;
   /** Opens where the parts are drawn on their body's picture worked on. */
   editLook?(): void;
+  /** Has the parts of the body act in its turn, or each take a turn of their own. */
+  setPartTurns?(turns: PartTurns): void;
 }
 
 /**
  * The entries of a piece's menu about being a part of another, offered beside getting on and off a
- * mount: taking the piece off the body it is a part of, or making it a part of one it stands on.
+ * mount: taking the piece off the body it is a part of, or making it a part of one it stands on, and
+ * for a body and for each of its parts alike, how the parts take their turns.
  */
 export function buildPartContextMenu(
   model: PartMenuModel,
   callbacks: PartMenuCallbacks,
   t: TranslateFn
 ): ContextMenuAction[] {
+  const isOfBody = model.body !== null || model.hasParts === true;
   const look: ContextMenuAction[] =
-    model.canEditLook && callbacks.editLook && (model.body !== null || model.hasParts)
+    model.canEditLook && callbacks.editLook && isOfBody
       ? [{ name: t('feature.ride.part.editLook'), action: () => callbacks.editLook?.() }]
       : [];
+  const after = [...(isOfBody ? partTurnsEntries(model, callbacks, t) : []), ...look];
   if (model.body !== null) {
     const detach = callbacks.detach;
     return [
       ...(detach ? [{ name: t('feature.ride.part.detach', { body: model.body }), action: () => detach() }] : []),
-      ...look,
+      ...after,
     ];
   }
   return [
@@ -47,6 +58,21 @@ export function buildPartContextMenu(
       name: t('feature.ride.part.attach', { body: body.name }),
       action: () => callbacks.attach(body.id),
     })),
-    ...look,
+    ...after,
+  ];
+}
+
+/** The two ways the parts of a body may take their turns, the one taken marked, where the reader may set it. */
+function partTurnsEntries(model: PartMenuModel, callbacks: PartMenuCallbacks, t: TranslateFn): ContextMenuAction[] {
+  const set = callbacks.setPartTurns;
+  const now = model.partTurns;
+  if (!set || !now) return [];
+  const own = now.turns === 'own' ? (now.heldBack ? 'ownHeld' : 'ownOn') : 'ownOff';
+  return [
+    {
+      name: t(`feature.ride.part.turns.${now.turns === 'together' ? 'togetherOn' : 'togetherOff'}`),
+      action: () => set('together'),
+    },
+    { name: t(`feature.ride.part.turns.${own}`), action: () => set('own') },
   ];
 }

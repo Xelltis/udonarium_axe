@@ -43,6 +43,19 @@ describe('createImageTexturePattern', () => {
     }
   });
 
+  it('lays a tile drawn wide over as many cells as it was drawn over', () => {
+    const transforms: { a: number; d: number }[] = [];
+    const pattern = {
+      setTransform: (m: { a: number; d: number }) => transforms.push({ a: m.a, d: m.d }),
+    } as unknown as CanvasPattern;
+    const img = { width: 1024, height: 1024 } as unknown as CanvasImageSource;
+    createImageTexturePattern(patternCtx(pattern), img, 32, 1, 0, 8);
+    if (typeof DOMMatrix !== 'undefined') {
+      expect(transforms[0].a).toBeCloseTo((8 * 32) / 1024, 6);
+      expect(transforms[0].d).toBeCloseTo((8 * 32) / 1024, 6);
+    }
+  });
+
   it('folds the scale factor into the transform', () => {
     const transforms: { a: number; d: number }[] = [];
     const pattern = {

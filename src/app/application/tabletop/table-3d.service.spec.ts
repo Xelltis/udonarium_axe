@@ -5,11 +5,13 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.service';
 import { LightSlotsService } from '@axe/application/tabletop/light-slots.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { TABLE_3D_ENGINES, TABLE_GRAPHICS, Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
+import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableVeilService } from '@axe/application/tabletop/table-veil.service';
@@ -43,6 +45,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import type { SceneLight } from '@axe/domain/tabletop/vision-scene';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
+import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import { type SkyDome, skyDomeAt } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
@@ -143,6 +146,10 @@ class FakeEngine implements Table3dEngine {
     this.changed = true;
   }
 
+  lowWalls: LowWalls | null = null;
+  setLowWalls(low: LowWalls | null): void {
+    this.lowWalls = low;
+  }
   setFogAir(sheets: readonly Table3dFogAirSheet[]): void {
     this.fogAirSheets.push(sheets);
   }
@@ -660,6 +667,64 @@ describe('Table3dService', () => {
     expect(engine.flickeredAt.at(-1)).not.toBe(2000);
   });
 
+  it('draws nothing for what moves by itself nor for a flickering light while something lies over the table, and goes on once nothing does', async () => {
+    const scene = service();
+    const torch = { sourceId: 'torch', animation: 'flicker' } as SceneLight;
+    vi.spyOn(TestBed.inject(LightSlotsService), 'lights').mockReturnValue([torch]);
+    scene.attach(document.createElement('canvas'));
+    await scene.whenIdle();
+    TestBed.tick();
+    await scene.whenIdle();
+    const engine = engines[0];
+    engine.moving = true;
+    const cover = TestBed.inject(TableCoverService);
+    const frames = (count: number) =>
+      new Promise((resolve) => {
+        const next = (left: number) => (left < 1 ? resolve(null) : requestAnimationFrame(() => next(left - 1)));
+        next(count);
+      });
+
+    cover.cover('call', true);
+    TestBed.tick();
+    await frames(2);
+    const [advanced, flickered] = [engine.advanced, engine.flickeredAt.length];
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    await frames(3);
+    expect([engine.advanced, engine.flickeredAt.length]).toEqual([advanced, flickered]);
+
+    cover.cover('call', false);
+    TestBed.tick();
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    await frames(3);
+    expect(engine.advanced).toBeGreaterThan(advanced + 2);
+    expect(engine.flickeredAt.length).toBeGreaterThan(flickered);
+  });
+
+  it('goes on drawing what moves by itself once nothing lies over the table, on a table with no light to flicker', async () => {
+    const scene = service();
+    scene.attach(document.createElement('canvas'));
+    await scene.whenIdle();
+    TestBed.tick();
+    await scene.whenIdle();
+    const engine = engines[0];
+    engine.moving = true;
+    const cover = TestBed.inject(TableCoverService);
+    const frames = (count: number) =>
+      new Promise((resolve) => {
+        const next = (left: number) => (left < 1 ? resolve(null) : requestAnimationFrame(() => next(left - 1)));
+        next(count);
+      });
+
+    cover.cover('call', true);
+    TestBed.tick();
+    await frames(3);
+    const advanced = engine.advanced;
+    cover.cover('call', false);
+    TestBed.tick();
+    await frames(4);
+    expect(engine.advanced).toBeGreaterThan(advanced + 2);
+  });
+
   it('hands the engine the pieces again as one is moved, with the blocks’ faces as they were', async () => {
     const scene = service();
     const table = new GameTable();
@@ -920,6 +985,16 @@ describe('Table3dService', () => {
       wall.destroy();
       table.destroy();
     }
+  });
+
+  it('draws no light that went with the wall it hangs on, as the wall is drawn low', () => {
+    const scene = service();
+    const sprite = (owner: string) => ({ id: `${owner}#mark`, owner }) as TableWorldSprite;
+    vi.spyOn(TestBed.inject(TablePiecesService), 'sprites').mockReturnValue([sprite('lamp'), sprite('hero')]);
+    vi.spyOn(TestBed.inject(JoinedWallsService), 'goneLights').mockReturnValue(new Set(['lamp']));
+
+    expect(scene.world().sprites.map(({ owner }) => owner)).toEqual(['hero']);
+    vi.restoreAllMocks();
   });
 
   it('draws a block the master put out of sight faint where it stood, as the block it was', async () => {
@@ -1391,6 +1466,93 @@ describe('Table3dService', () => {
       undefined,
     ]);
     table.destroy();
+  });
+
+  describe('with a room walled with a kit of many parts', () => {
+    /** A room of open ground three cells across and two deep, walled all round, a door in its east wall and an arch in its south one. */
+    function room() {
+      vi.spyOn(TestBed.inject(ModelFitService), 'isJoined').mockReturnValue(true);
+      vi.spyOn(TestBed.inject(ModelStorage), 'get').mockImplementation(
+        (identifier: string) => ({ isReady: true, url: `blob:${identifier}` }) as never
+      );
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      const block = (x: number, y: number, width: number, depth: number, fields: Partial<Terrain> = {}) => {
+        const terrain = Terrain.create('壁', width, depth, 2, '', '');
+        terrain.location = { name: 'table', x: x * 50, y: y * 50 };
+        terrain.modelIdentifier = 'wall_cathedral';
+        Object.assign(terrain, fields);
+        table.appendChild(terrain);
+        return terrain;
+      };
+      block(0, 0, 5, 1);
+      block(0, 1, 1, 3);
+      block(4, 1, 1, 1);
+      block(1, 3, 1, 1);
+      block(4, 3, 1, 1);
+      const door = block(4.375, 2, 0.25, 1, { doorStyle: DoorStyle.SWING });
+      const arch = block(2, 3, 2, 1, { wallLook: 'arch', altitude: 1.1, height: 0.9 });
+      return { table, door, arch };
+    }
+
+    it('tells a door and an arch the gap each fills, and the walls beside them that they reach out to one', async () => {
+      const scene = service();
+      const { table, door, arch } = room();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      const models = scene.world().models;
+      const gapOf = (terrain: Terrain) => models.find((model) => model.owner === terrain.identifier)!.gap;
+
+      expect(gapOf(door)).toEqual({ look: 'door', cells: 1, deg: 270 });
+      expect(gapOf(arch)).toEqual({ look: 'arch', cells: 2, deg: 0 });
+      const gaps = models.flatMap((model) => model.joins ?? []).flatMap((cell) => cell.arms.filter((arm) => arm.gap));
+      expect(gaps.map((arm) => arm.deg).sort((a, b) => a - b)).toEqual([0, 90, 180, 270]);
+      table.destroy();
+    });
+
+    it('tells a door no gap where its model is one whole door', async () => {
+      const scene = service();
+      const { table, door } = room();
+      door.modelIdentifier = 'door_wood';
+      vi.mocked(TestBed.inject(ModelFitService).isJoined).mockImplementation((url) => !url?.includes('door'));
+      TestBed.inject(ObjectChangeService).notifyChanged(door.identifier);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      const model = scene.world().models.find(({ owner }) => owner === door.identifier)!;
+      expect(model.url).toContain('door');
+      expect(model.gap).toBeUndefined();
+      table.destroy();
+    });
+
+    it('draws low the walls that hide where a piece stands, only for a view seen square-on and aslant', async () => {
+      const scene = service();
+      const { table } = room();
+      const piece = GameCharacter.create('騎士', 1, '');
+      piece.location = { name: 'table', x: 50, y: 50 };
+      scene.attach(document.createElement('canvas'));
+      await scene.whenIdle();
+      const look = (view: Partial<typeof DEFAULT_TABLE_CAMERA_VIEW>) => {
+        TestBed.inject(TableCameraService).showView({ ...DEFAULT_TABLE_CAMERA_VIEW, ...view });
+        TestBed.tick();
+        return engines[0].lowWalls && [...engines[0].lowWalls.cells].sort((a, b) => a - b);
+      };
+      const columns = table.width;
+
+      expect(look({ rotateX: 55, rotateZ: 45, orthographic: true })).toEqual([
+        columns + 4,
+        columns * 2 + 4,
+        ...[1, 2, 3, 4].map((column) => columns * 3 + column),
+      ]);
+      expect(look({ rotateX: 55, rotateZ: 45, orthographic: false })).toBeNull();
+      expect(look({ rotateX: 0, rotateZ: 0, orthographic: true })).toBeNull();
+
+      piece.location = { name: 'table', x: 400, y: 300 };
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+      expect(look({ rotateX: 55, rotateZ: 45, orthographic: true })).toEqual([]);
+      piece.destroy();
+      table.destroy();
+    });
   });
 
   it('joins walls once their model is read to be a joined wall, and is not idle until it has read', async () => {

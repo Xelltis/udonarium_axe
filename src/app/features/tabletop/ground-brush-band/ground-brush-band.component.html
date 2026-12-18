@@ -1,7 +1,7 @@
 <!-- Said at the foot of the screen, as the band of a move is: see move-plan-band. -->
 @if (shown()) {
   <div
-    class="bg-ui-panel shadow-ui-md text-ui-text border-ui-border-panel table-inset-x table-bottom-28 fixed mx-auto flex w-max max-w-[min(94vw,var(--axe-table-width))] flex-col gap-1.5 rounded-2xl border border-solid px-3 py-2 text-sm"
+    class="bg-ui-panel shadow-ui-md text-ui-text border-ui-border-panel table-inset-x table-over-band-28 fixed mx-auto flex w-max max-w-[min(94vw,var(--axe-table-width))] flex-col gap-1.5 rounded-2xl border border-solid px-3 py-2 text-sm"
     data-testid="ground-brush-band"
     data-ground-brush-band
     appTableTool
@@ -97,7 +97,7 @@
             type="button"
             class="text-ui-muted hover:bg-ui-hover inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[18px]!"
             data-testid="ground-brush-undo"
-            [disabled]="undoable() < 1"
+            [disabled]="undoes() === null"
             [attr.aria-label]="'feature.tabletop.groundBrush.undo' | transloco"
             [title]="'feature.tabletop.groundBrush.undo' | transloco"
             (click)="undo()"

@@ -1,6 +1,7 @@
 import { ImageFile } from '@axe/core/storage/image-file';
 import { forgetSealedFace, keepSealedFace, sealedFaceOf } from '@axe/core/storage/sealed-faces';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
+import { GameObject } from '@axe/core/sync/game-object';
 import { DataElement } from '@axe/domain/data/data-element';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
 
@@ -238,7 +239,9 @@ export class DiceSymbol extends OwnedTabletopObject {
   /** Turns the die to a random face and returns that face. Empty for a die with no faces. */
   diceRoll(): string {
     const faces = this.faces;
-    this.face = 0 < faces.length ? faces[Math.floor(Math.random() * faces.length)] : '';
+    GameObject.unwatched(() => {
+      this.face = 0 < faces.length ? faces[Math.floor(Math.random() * faces.length)] : '';
+    });
     return this.face;
   }
 

@@ -62,9 +62,11 @@ export interface LoadedModel {
    * in its extras: an arm made from the middle of a cell out to its east side, and a hub that stands in
    * the middle, each made one cell across and of a height of one. The hub stands in the middle of every
    * cell of the block and an arm reaches out from it to each wall and door beside it, all stretched to
-   * the block's height.
+   * the block's height. A kit of more parts says in their extras what each is for (see `kitPartOf`).
    */
   readonly joined?: boolean;
+  /** How many stretches of wall a joined wall's kit deals its plain pictures out over (see `KitPart.of`). */
+  readonly bays?: number;
   /** Its meshes, each where it stands within the model measured from the model's foot. */
   readonly parts: readonly ModelPart[];
   /**
@@ -188,7 +190,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
   const middle = box.getCenter(new Vector3());
   const foot = new Vector3(middle.x, box.min.y, middle.z);
   const fromFoot = new Matrix4().makeTranslation(-foot.x, -foot.y, -foot.z);
-  const extras = gltf.scene.userData as { fit?: unknown; height?: unknown };
+  const extras = gltf.scene.userData as { fit?: unknown; height?: unknown; bays?: unknown };
   const fit = extras.fit;
   const facade = fit === 'facade';
   const tile = fit === 'tile';
@@ -208,6 +210,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
     tile,
     madeHeight,
     joined,
+    ...(joined && Number.isInteger(extras.bays) ? { bays: extras.bays as number } : {}),
     ...(spouts.length ? { spouts } : {}),
   };
 }

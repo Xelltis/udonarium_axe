@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { CardTargetService } from '@axe/application/card/card-target.service';
 import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
@@ -21,6 +22,7 @@ import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service
 import { EffectAutoPlayService } from '@axe/application/effect/effect-auto-play.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -33,6 +35,7 @@ import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePartPickService } from '@axe/application/tabletop/piece-part-pick.service';
@@ -40,6 +43,7 @@ import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -79,6 +83,7 @@ import { PieceResourceChanges } from '@axe/features/character/game-character/pie
 import { PieceRidingLabels } from '@axe/features/character/game-character/piece-riding-labels';
 import { PieceSpeechComponent } from '@axe/features/character/game-character/piece-speech/piece-speech.component';
 import { PieceTurnHandles } from '@axe/features/character/game-character/piece-turn-handles';
+import { PieceWords } from '@axe/features/character/game-character/piece-words';
 import { GameDataElementBuffComponent } from '@axe/features/character/game-data-element-buff/game-data-element-buff.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { MovableOption } from '@axe/ui/directives/movable.directive';
@@ -160,11 +165,14 @@ export class GameCharacterComponent {
   private readonly names = inject(PieceNameService);
   private readonly moveRangeService = inject(MoveRangeService);
   private readonly triggerFire = inject(TriggerFireService);
+  private readonly moveWarden = inject(MoveWardenService);
   private readonly movePlan = inject(MovePlannerService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly effectAutoPlay = inject(EffectAutoPlayService);
   private readonly effectPlayback = inject(EffectPlaybackService);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly adventure = inject(AdventureRunService);
+  private readonly aim = inject(TableAimService);
   private readonly engagementZones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
   private readonly castPlaces = inject(CastPlaceService);
@@ -263,6 +271,9 @@ export class GameCharacterComponent {
    * watching may not, nor a player the room keeps from another's piece, and so is shown no handles for it.
    */
   protected readonly canHandle = computed(() => this.rolePermission.canHandle(this.gameCharacter()));
+
+  /** Whether the piece has handles to bring out now: none while something is being aimed over the table. */
+  protected readonly showsHandles = computed(() => this.canHandle() && !this.aim.isAiming());
 
   /**
    * Whether the table's canvas draws the piece, from its picture and a picture of its pedestal taken
@@ -502,11 +513,21 @@ export class GameCharacterComponent {
    * as on a table this seat looks at from straight above so; what runs round it goes on running round.
    */
   protected readonly labelsBelow = computed(() => this.topDownLook.labelsBelow());
+  /**
+   * Whether the piece is one among a fight of the adventure and neither the one whose turn it is nor the one
+   * the pointer is over. They stand shoulder to shoulder then, where whole labels would cover one another
+   * and the pieces under them, so that its bars are drawn short and bare, and its name not at all.
+   */
+  protected readonly labelledInBrief = computed(() => {
+    const inTurn = this.adventure.inTurn();
+    return inTurn !== null && inTurn !== this.gameCharacter()?.identifier && !this.hovered();
+  });
   /** Whether the piece's own name is drawn as a label rather than round it or in a card. */
   protected readonly nameShown = computed(
     () =>
       !!this.name() &&
       !this.hideName() &&
+      !this.labelledInBrief() &&
       !this.multiAngleNameOrbitEnabled() &&
       !this.ridingMount() &&
       !this.labelsInRidingCard()
@@ -746,6 +767,12 @@ export class GameCharacterComponent {
   });
   /** The changes to its resources floating over the piece now. */
   readonly floatingChanges = this.resourceChanges.floating;
+  /** The words floating over the piece now, such as that a blow missed it. */
+  protected readonly floatingWords = new PieceWords({
+    identifier: () => this.gameCharacter()?.identifier,
+    say: (message) => decodeI18nMessage(message, this.translateFn),
+    destroyRef: this.destroyRef,
+  }).floating;
   /** The flash the piece is drawn with for a moment after a hit or a heal. */
   readonly hitFlash = this.resourceChanges.hitFlash;
 
@@ -983,6 +1010,7 @@ export class GameCharacterComponent {
     zones: this.engagementZones,
     moveRange: this.moveRangeService,
     triggers: this.triggerFire,
+    warden: this.moveWarden,
     links: this.links,
     castPlaces: this.castPlaces,
     multiMovable: this.multiMovable,

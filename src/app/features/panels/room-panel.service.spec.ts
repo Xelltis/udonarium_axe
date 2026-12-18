@@ -26,13 +26,13 @@ import {
   START_PANEL_BESIDE_MENU,
   START_PANEL_LEFT,
   START_PEER_MENU_LEAST_HEIGHT,
+  START_RIGHT_TOOLS_PX,
   startChatPlace,
   startPanels,
   WELCOME_SIZE,
   welcomePlace,
 } from '@axe/features/panels/room-panel.service';
 import { CharacterRosterPanelComponent } from '@axe/features/tabletop/character-roster/character-roster-panel.component';
-import { SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING } from '@axe/infrastructure/ui/screen-boxes';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -327,89 +327,13 @@ describe('RoomPanelService', () => {
     vi.restoreAllMocks();
   });
 
-  it('opens a panel without a place of its own clear of a tool standing over the table, and one given a place where it is given', () => {
+  it('keeps the bar of a panel without a place of its own on the table, on a screen too short for the step', () => {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
-    const toolbar = document.createElement('div');
-    toolbar.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
-    toolbar.getBoundingClientRect = () => new DOMRect(400, 120, 600, 90);
-    document.body.append(toolbar);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(100);
 
     service.open('diceTableSetting');
-    service.open('diceTableSetting', { left: 40, top: 50 });
-    toolbar.remove();
-    service.open('statusAilment');
 
-    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([218, 50, 104]);
-    vi.restoreAllMocks();
-  });
-
-  it('opens a panel put below a tool as much lower as it is put down, no lower than it may be made, and leaves one given a place as high as asked', () => {
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
-    const toolbar = document.createElement('div');
-    toolbar.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
-    toolbar.getBoundingClientRect = () => new DOMRect(400, 120, 600, 90);
-    document.body.append(toolbar);
-
-    service.open('diceTableSetting', { width: 400, height: 600 });
-    service.open('diceTableSetting', { width: 400, height: 200, minHeight: 160 });
-    service.open('diceTableSetting', { width: 400, height: 600, top: 50 });
-    toolbar.remove();
-    service.open('diceTableSetting', { width: 400, height: 600 });
-
-    const given = openLazy.mock.calls.map(([, option]) => option as PanelOption);
-    expect(given.map(({ top, height }) => [top, height])).toEqual([
-      [218, 600 - (218 - 64)],
-      [238, 160],
-      [50, 600],
-      [124, 600],
-    ]);
-    vi.restoreAllMocks();
-  });
-
-  it('opens a panel without a place of its own as high as ever over a part out only while it is used, as the menu opened', () => {
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
-    const drawer = document.createElement('nav');
-    drawer.setAttribute(SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING);
-    drawer.getBoundingClientRect = () => new DOMRect(300, 60, 500, 300);
-    document.body.append(drawer);
-
-    service.open('diceTableSetting', { width: 400, height: 600 });
-    drawer.remove();
-
-    expect(openLazy.mock.calls[0][1] as PanelOption).toMatchObject({ top: 64, height: 600 });
-    vi.restoreAllMocks();
-  });
-
-  it('keeps the bar of a panel without a place of its own on the table, however much the tools take of it', () => {
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
-    const tall = document.createElement('div');
-    tall.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
-    tall.getBoundingClientRect = () => new DOMRect(300, 0, 800, 790);
-    document.body.append(tall);
-
-    service.open('diceTableSetting');
-    tall.remove();
-
-    expect((openLazy.mock.calls[0][1] as PanelOption).top).toBe(800 - 64);
-    vi.restoreAllMocks();
-  });
-
-  it('opens a panel without a place of its own as high as ever beside a tool off to the side of it', () => {
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
-    const corner = document.createElement('div');
-    corner.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
-    corner.getBoundingClientRect = () => new DOMRect(980, 4, 300, 122);
-    document.body.append(corner);
-
-    service.open('diceTableSetting', { width: 400 });
-    corner.remove();
-
-    expect((openLazy.mock.calls[0][1] as PanelOption).top).toBe(64);
+    expect((openLazy.mock.calls[0][1] as PanelOption).top).toBe(100 - 64);
     vi.restoreAllMocks();
   });
 
@@ -422,27 +346,26 @@ describe('RoomPanelService', () => {
       service.open('inventory');
 
       expect(option()).toMatchObject({ ...LEFT_AT, reopenAs: 'inventory' });
-      expect(option().seeksRoom).toBeUndefined();
     });
 
-    it('opens a copy beside one standing in the clear nearest the step from the last, not where the first was left', () => {
+    it('opens a copy beside one standing a step from the last, not where the first was left', () => {
       vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(LEFT_AT);
       standing.push({ reopenName: 'chatWindow' } as PanelService);
 
       service.open('chatWindow');
 
-      expect(option()).toMatchObject({ left: 105, top: 64, width: 700, seeksRoom: true });
+      expect(option()).toMatchObject({ left: 105, top: 64, width: 700 });
     });
 
-    it('opens one never left in the clear nearest the step from the last', () => {
+    it('opens one never left a step from the last', () => {
       vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(null);
 
       service.open('inventory');
 
-      expect(option()).toMatchObject({ left: 105, top: 64, seeksRoom: true, reopenAs: 'inventory' });
+      expect(option()).toMatchObject({ left: 105, top: 64, reopenAs: 'inventory' });
     });
 
-    it('opens one asked for a place just there, and one asked for a size or something to set up in the clear', () => {
+    it('opens one asked for a place just there, and one asked for a size or something to set up a step from the last', () => {
       const recall = vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(LEFT_AT);
 
       service.open('inventory', { left: 40, top: 50 });
@@ -450,9 +373,8 @@ describe('RoomPanelService', () => {
       service.open('inventory', {}, () => undefined);
 
       expect(option(0)).toMatchObject({ left: 40, top: 50 });
-      expect(option(0).seeksRoom).toBeUndefined();
-      expect(option(1)).toMatchObject({ width: 300, height: 300, seeksRoom: true });
-      expect(option(2)).toMatchObject({ seeksRoom: true });
+      expect(option(1)).toMatchObject({ left: 110, top: 84, width: 300, height: 300 });
+      expect(option(2)).toMatchObject({ left: 115, top: 104 });
       expect(recall).not.toHaveBeenCalled();
     });
   });
@@ -780,31 +702,33 @@ describe('the panels the room opens with', () => {
 });
 
 describe('where the guide to the features opens after the welcome', () => {
-  it('is to the right of the chat window, as wide as the room before the widgets down the right leaves', () => {
-    expect(featureGuideStartPlace({ width: 1920, height: 1080 }, true, 1583)).toEqual({
+  it('is to the right of the chat window, as wide as it is made where the screen has room for it', () => {
+    expect(featureGuideStartPlace({ width: 1920, height: 1080 }, true)).toEqual({
       left: 384 + 660 + 8,
       top: FIRST_PANEL_TOP,
-      width: 1583 - 8 - (384 + 660 + 8),
+      width: FEATURE_GUIDE_SIZE.width,
       height: FEATURE_GUIDE_SIZE.height,
     });
+    expect(featureGuideStartPlace({ width: 1720, height: 1080 }, true).width).toBe(
+      1720 - START_RIGHT_TOOLS_PX - (384 + 660 + 8)
+    );
   });
 
   it('stands over the chat window, the connection panel above it left in sight, where the room beside the chat is too narrow', () => {
-    expect(featureGuideStartPlace({ width: 1440, height: 900 }, true, 1103)).toEqual({
+    expect(featureGuideStartPlace({ width: 1440, height: 900 }, true)).toEqual({
       left: START_PANEL_BESIDE_MENU,
       top: 900 - START_CHAT_SIZE.height - 20,
       width: FEATURE_GUIDE_SIZE.width,
       height: START_CHAT_SIZE.height,
     });
-    expect(featureGuideStartPlace({ width: 1280, height: 720 }, true, 943).width).toBe(
-      943 - 8 - START_PANEL_BESIDE_MENU
+    expect(featureGuideStartPlace({ width: 1024, height: 720 }, true).width).toBe(
+      1024 - START_RIGHT_TOOLS_PX - START_PANEL_BESIDE_MENU
     );
   });
 });
 
 describe('what follows the welcome', () => {
   const compact = signal(false);
-  const widgets: HTMLElement[] = [];
 
   beforeEach(() => {
     compact.set(false);
@@ -815,18 +739,12 @@ describe('what follows the welcome', () => {
   });
 
   afterEach(() => {
-    widgets.splice(0).forEach((widget) => widget.remove());
     localStorage.removeItem(STORAGE_KEYS.menuState);
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
   });
 
-  it('is the connection panel where the room opens with it and the guide to its right, before the widgets down the right', () => {
-    const player = document.createElement('div');
-    player.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
-    vi.spyOn(player, 'getBoundingClientRect').mockReturnValue(new DOMRect(1583, 40, 300, 99));
-    document.body.append(player);
-    widgets.push(player);
+  it('is the connection panel where the room opens with it and the guide to its right', () => {
     const service = TestBed.inject(RoomPanelService);
     const opened = vi.spyOn(service, 'openInTurn').mockImplementation(() => undefined);
 
@@ -835,7 +753,7 @@ describe('what follows the welcome', () => {
     const view = { width: 1920, height: 1080 };
     expect(opened).toHaveBeenCalledWith([
       ['peerMenu', { ...peerMenuStartPlace(view, true), returnsToDock: true }],
-      ['featureGuide', featureGuideStartPlace(view, true, 1583)],
+      ['featureGuide', featureGuideStartPlace(view, true)],
     ]);
   });
 

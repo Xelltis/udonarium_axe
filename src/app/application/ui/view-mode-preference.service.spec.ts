@@ -27,4 +27,21 @@ describe('ViewModePreferenceService', () => {
 
     expect(TestBed.inject(ViewModePreferenceService).mode()).toBe('auto');
   });
+
+  it('takes a way of looking suggested for as long as it is, writing nothing of it down', () => {
+    const preference = TestBed.inject(ViewModePreferenceService);
+    preference.suggest('isometric');
+    expect(preference.mode()).toBe('isometric');
+    expect(localStorage.getItem('ui-view-mode')).toBeNull();
+
+    preference.suggest(null);
+    expect(preference.mode()).toBe('auto');
+  });
+
+  it('keeps to the way somebody chose, whatever is suggested', () => {
+    const preference = TestBed.inject(ViewModePreferenceService);
+    preference.choose('auto');
+    preference.suggest('isometric');
+    expect(preference.mode()).toBe('auto');
+  });
 });

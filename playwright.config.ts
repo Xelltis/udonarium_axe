@@ -28,10 +28,14 @@ const withoutSampleModels = {
 const playsAlone = { name: 'ui-local-mode', value: '1' };
 
 /**
- * A browser whose seat hid the game clock widget, shown from the start, which stands over the table
- * and the panels the specs press on and is the subject of none of them.
+ * A browser whose seat hid the widgets shown from the start that the specs are not about: the game
+ * clock, the dock of pieces to place and the music player. They stand over the table and the panels
+ * the specs press on; a spec about one of them shows it again (see `showMiniPlayer`).
  */
-const hidesGameClock = { name: 'ui-widgets', value: '{"gameClock":false,"placeDock":false,"review":1}' };
+const hidesStrayTools = {
+  name: 'ui-widgets',
+  value: '{"gameClock":false,"placeDock":false,"miniPlayer":false,"review":1}',
+};
 
 /**
  * A browser that has had the guide to the features up before. One that never has is shown it with
@@ -59,7 +63,7 @@ const alone = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
+      localStorage: [playsAlone, hidesStrayTools, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
     },
   ],
 };
@@ -70,7 +74,7 @@ const drawsOnCanvasPictures = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
+      localStorage: [playsAlone, hidesStrayTools, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
     },
   ],
 };
@@ -86,7 +90,7 @@ const drawsNothing = {
       origin: 'http://localhost:4300',
       localStorage: [
         playsAlone,
-        hidesGameClock,
+        hidesStrayTools,
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
         leftMenuNarrow,
@@ -104,7 +108,7 @@ const drawsOnCanvas = {
       origin: 'http://localhost:4300',
       localStorage: [
         playsAlone,
-        hidesGameClock,
+        hidesStrayTools,
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
         leftMenuNarrow,
@@ -125,7 +129,7 @@ const drawsThroughWebGl2 = {
       origin: 'http://localhost:4300',
       localStorage: [
         playsAlone,
-        hidesGameClock,
+        hidesStrayTools,
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
         leftMenuNarrow,

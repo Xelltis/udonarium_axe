@@ -71,13 +71,13 @@ describe('FeatureGuideViewService', () => {
   it('leaves out of what can be pressed the things that draw themselves on a toolbar', () => {
     const turnOrder = entryOf(seatedAs(PeerRole.GameMaster), 'turnOrder');
 
-    expect(commandsOf(turnOrder)).toEqual(['turnNext', 'turnPrev', 'turnFocus']);
+    expect(commandsOf(turnOrder)).toEqual(['turnNext', 'turnPrev', 'turnFocus', 'widgetTurnBar']);
   });
 
   it('offers a player only what a player is offered of an entry', () => {
     const turnOrder = entryOf(seatedAs(PeerRole.Player), 'turnOrder');
 
-    expect(commandsOf(turnOrder)).toEqual(['turnFocus']);
+    expect(commandsOf(turnOrder)).toEqual(['turnFocus', 'widgetTurnBar']);
   });
 
   it('says which menu of this screen keeps an entry, and inside which small menu', () => {

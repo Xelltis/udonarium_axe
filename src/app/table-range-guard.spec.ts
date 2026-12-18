@@ -120,6 +120,7 @@ describe('the range of the table across the page', () => {
     expect(standsByWindow(['absolute', 'left-1/2'])).toBe(false);
     expect(standsByWindow(['fixed', 'table-centre-x', 'bottom-28'])).toBe(true);
     expect(standsByWindow(['fixed', 'table-centre-x', 'table-bottom-28'])).toBe(false);
+    expect(standsByWindow(['fixed', 'table-centre-x', 'table-over-band-28'])).toBe(false);
     expect(standsByWindow(['fixed', 'table-centre-x', 'top-1/2'])).toBe(true);
     expect(standsByWindow(['fixed', 'table-centre-x', 'table-centre-y'])).toBe(false);
   });

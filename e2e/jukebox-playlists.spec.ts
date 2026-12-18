@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { openPanel, takeSeat, waitAppReady } from './helpers';
+import { openPanel, showMiniPlayer, takeSeat, waitAppReady } from './helpers';
 
 /** Seconds of 8-bit silence as a WAV file. Lengths differ per track, so each file is a sound of its own. */
 function silentWav(seconds: number): Buffer {
@@ -38,6 +38,7 @@ async function becomeRole(page: Page, role: 'GM' | 'PL' | '見学'): Promise<voi
  * panel comes to the front when its role buttons are pressed, so it is done before the jukebox opens.
  */
 async function openJukeboxWithTracks(page: Page, role?: 'GM' | 'PL' | '見学'): Promise<Locator> {
+  await showMiniPlayer(page);
   await waitAppReady(page);
   if (role) await becomeRole(page, role);
   await openPanel(page, 'ジュークボックス');

@@ -4,6 +4,7 @@ import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-plac
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
@@ -24,6 +25,7 @@ export interface PieceCarrySources {
   readonly zones: EngagementZoneService;
   readonly moveRange: MoveRangeService;
   readonly triggers: TriggerFireService;
+  readonly warden: MoveWardenService;
   readonly links: PieceLinksService;
   readonly castPlaces: CastPlaceService;
   readonly multiMovable: MultiMovableService;
@@ -144,6 +146,7 @@ export class PieceCarry {
     if (!character) return;
     if (!this.waitsOnBench()) this.from.moveRange.show(character);
     this.from.triggers.pickedUp(character);
+    this.from.warden.current?.lifted(character);
   }
 
   /**
@@ -162,10 +165,12 @@ export class PieceCarry {
    */
   letGo(): void {
     this.from.moveRange.hide();
-    if (!this.putDownPending) return;
-    this.putDownPending = false;
-    this.from.movable()?.commitPosition();
-    this.settlePutDown();
+    if (this.putDownPending) {
+      this.putDownPending = false;
+      this.from.movable()?.commitPosition();
+      this.settlePutDown();
+    }
+    this.from.warden.current?.released();
   }
 
   /**
@@ -174,12 +179,14 @@ export class PieceCarry {
    * it rather than left where it was dragged; it gets off a mount it was put down off, its put-down
    * triggers fire, and a fight or a seat on a mount where it stands is offered. All that comes along
    * is brought before the triggers fire, so ground that carries the piece off has the last word. One put
-   * down on a bench waits there, with nobody beside it to fight or ride.
+   * down on a bench waits there, with nobody beside it to fight or ride. Where somebody has a say in how
+   * pieces get about, as an adventure has, they are put where it lets them stand before any of this.
    */
   private settlePutDown(): void {
     const character = this.from.character();
     if (!character) return;
     const moved = [character, ...this.from.multiMovable.carriedFollowersFor(character.identifier)];
+    this.from.warden.current?.setDown(moved);
     this.from.links.carryBoundAll(moved);
     this.from.ride.afterPutDown(character);
     this.from.castPlaces.settle(moved);

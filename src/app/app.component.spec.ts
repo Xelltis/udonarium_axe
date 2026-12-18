@@ -18,7 +18,6 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { RoomPanelService, startPanels, welcomePlace } from '@axe/features/panels/room-panel.service';
 import { refuseLocalStorage } from '@axe/testing/refused-storage';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { TableToolSpread } from '@axe/ui/table-tool-spread';
 import { version } from '@pkg';
 
 describe('AppComponent', () => {
@@ -63,7 +62,9 @@ describe('AppComponent', () => {
   it('draws the menu drawer on a wide screen', async () => {
     const { fixture } = await boot();
 
-    expect(fixture.nativeElement.querySelector('fab-drawer [data-testid="fab-toggle"]')).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(fixture.nativeElement.querySelector('fab-drawer [data-testid="fab-toggle"]')).toBeTruthy()
+    );
   });
 
   it('opens the connection panel and the chat window below it at start on a wide screen, in a browser that has been welcomed', async () => {
@@ -173,8 +174,7 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('replay-board-banner')?.childElementCount).toBeGreaterThan(0);
   });
 
-  it('stands the voice call’s badge and the recording’s in one row at the top right, among the tools that keep out of one another’s way', async () => {
-    const register = vi.spyOn(TableToolSpread.prototype, 'register');
+  it('stands the voice call’s badge and the recording’s in one row at the top right', async () => {
     const { fixture } = await boot(() => TestBed.inject(WidgetVisibilityService).recording.set(true));
     await vi.waitFor(() => expect(fixture.nativeElement.querySelector('replay-indicator')).toBeTruthy());
     const row = fixture.nativeElement.querySelector('[data-testid="top-right-badges"]') as HTMLElement;
@@ -182,7 +182,6 @@ describe('AppComponent', () => {
     expect([...row.children].map((child) => child.tagName.toLowerCase())).toEqual(['voice-badge', 'replay-indicator']);
     expect(row.classList).toContain('table-top-2');
     expect(row.classList).toContain('table-right-2');
-    expect(register).toHaveBeenCalledWith(row);
   });
 
   it('starts no call, and tells of no failed fetch, when the screen is gone before the call’s code comes', async () => {

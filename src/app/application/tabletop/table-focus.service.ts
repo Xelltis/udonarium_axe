@@ -43,4 +43,13 @@ export class TableFocusService {
     }
     this.selection.focusToCoordinate(point.x, point.y);
   }
+
+  /** Glides the table view over to the middle of some pieces on the floor, as near as shows so many cells about them. */
+  focusAround(pieces: readonly GameCharacter[], cells: number): void {
+    const grid = this.tableSelecter.viewTable?.gridSize;
+    if (!grid || pieces.length < 1) return;
+    const middle = (axis: 'x' | 'y') =>
+      pieces.reduce((sum, piece) => sum + piece.location[axis] + pieceCentreOffsetPx(piece, grid), 0) / pieces.length;
+    this.selection.focusToCoordinate(middle('x'), middle('y'), 0, cells * grid);
+  }
 }

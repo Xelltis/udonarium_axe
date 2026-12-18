@@ -1,13 +1,12 @@
-import { DOCUMENT } from '@angular/common';
 import { afterEveryRender, contentChild, DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { stageBalloonRoom } from '@axe/domain/chat/portrait-stage';
 import { EMOTION_MARK_RISE_PX } from '@axe/domain/visual-novel/vn-balloon-reach';
 import { vnBalloonSpan } from '@axe/domain/visual-novel/vn-balloon-span';
-import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
+import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
 
-/** How far a balloon keeps in from what stands at the edges of the table's part of the screen, in px. */
+/** How far a balloon keeps in from the edges of the table's part of the screen, in px. */
 const ROOM_GAP_PX = 8;
 
 /** Marks the picture of the portrait standing in a place on the stage, by the place's number. */
@@ -31,8 +30,7 @@ interface BalloonPlace {
  * Puts a balloon over the portrait standing in its place on the stage at the foot of the table, as
  * novel mode puts one over its speaker (see `styles/visual-novel.css`, `.vn-balloon`): its tail on the
  * middle of the picture, the foot of its box on the head, and the box slid along to stay on the stage
- * and clear of what stands at the edges of the screen beside it, raised over a bar standing at the foot
- * under it and kept under the bars at the top (see `stageBalloonRoom`).
+ * and within the table's part of the screen, over whatever else stands there (see `stageBalloonRoom`).
  *
  * Measured from the picture as it is drawn after every render, and again as the picture or the stage
  * changes size, as a picture still loading does when it comes.
@@ -41,7 +39,6 @@ interface BalloonPlace {
 export class StageBalloonDirective {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly dock = inject(PanelDockService);
-  private readonly document = inject(DOCUMENT);
   private readonly sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.keepPlace());
   private watched: Element | null = null;
   private written: BalloonPlace | null = null;
@@ -50,6 +47,8 @@ export class StageBalloonDirective {
 
   /** How the balloon is drawn round its box, which is what it reaches out of it by. */
   private readonly outline = contentChild(BalloonOutlineComponent, { descendants: true });
+  /** The mark over the box's corner, if the line carries one: the ！？ rises further than the rest. */
+  private readonly mark = contentChild(EmotionMarkComponent, { descendants: true });
 
   /** The place on the stage the balloon stands over. */
   readonly balloon = input.required<{ readonly pos: number }>({ alias: 'appStageBalloon' });
@@ -74,17 +73,13 @@ export class StageBalloonDirective {
     const stage = area.getBoundingClientRect();
     const picture = portrait.getBoundingClientRect();
     const { side, above, below } = this.outline()?.reach() ?? { side: 0, above: 0, below: 0 };
-    const reach = { side, above: Math.max(EMOTION_MARK_RISE_PX, above), below };
+    const reach = { side, above: Math.max(this.mark()?.rise() ?? EMOTION_MARK_RISE_PX, above), below };
     const centre = picture.left + picture.width / 2;
     const width = this.element.offsetWidth + 2 * side;
     const room = stageBalloonRoom({
       stage,
       range: this.dock.tableRange(),
-      boxes: screenEdgeBoxes(this.document, true),
-      centre,
       head: picture.top,
-      width,
-      height: this.element.offsetHeight,
       reach,
       gap: ROOM_GAP_PX,
     });

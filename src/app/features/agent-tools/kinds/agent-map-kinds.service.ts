@@ -227,7 +227,7 @@ const FILTER_OF: Readonly<Record<(typeof FILTERS)[number], FilterType>> = {
 };
 
 /** What a table shows past its board, as the AI names it. */
-const SKIES = ['picture', 'clock'] as const;
+const SKIES = ['picture', 'clock', 'dark'] as const;
 
 /** Each choice of the look a table advises those who look down on it flat, as the AI names it. */
 const TOP_DOWN_ADVICE_WORD: Readonly<Record<TopDownLookKey, string>> = {
@@ -630,12 +630,12 @@ export class AgentMapKinds {
         ),
         choiceField<GameTable, (typeof SKIES)[number]>(
           'sky',
-          'What shows past the board where the camera looks over it: the distant view picture, or a sky that turns with the story clock.',
+          'What shows past the board where the camera looks over it: the distant view picture, a sky that turns with the story clock, or nothing but the dark, as under the ground.',
           'write',
           SKIES,
-          (table) => (tableSkyKindOf(table.skyKind) === 'clock' ? 'clock' : 'picture'),
+          (table) => tableSkyKindOf(table.skyKind) || 'picture',
           (table, value) => {
-            table.skyKind = value === 'clock' ? 'clock' : '';
+            table.skyKind = value === 'picture' ? '' : value;
           }
         ),
         choiceField<GameTable, (typeof GRID_TYPES)[number]>(

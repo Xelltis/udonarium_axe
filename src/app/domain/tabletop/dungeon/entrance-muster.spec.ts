@@ -78,4 +78,15 @@ describe('where a party stands when it walks in', () => {
 
     expect(musterCells(layout, layout.entrance, 5).length).toBe(2);
   });
+
+  it('stands nobody on the stairs, and everybody as near them as there is room', () => {
+    const layout = generateDungeon({ atmosphere: 'cathedral', roomCount: 8, seed: 4 });
+    const cells = musterCells(layout, layout.entrance, 5);
+
+    expect(layout.stairsFrom).toBeDefined();
+    expect(cells).toHaveLength(5);
+    expect(cells).not.toContainEqual(layout.entrance);
+    expect(walk(cells[0], layout.entrance)).toBe(1);
+    expect(musterCells(layout, layout.exit, 9)).not.toContainEqual(layout.exit);
+  });
 });

@@ -17,9 +17,46 @@ import { INLINE_STAMP, withInlineStampsAsWords } from '@axe/domain/chat/inline-s
  * anywhere but in the text.
  */
 
-/** The fonts a line may be drawn in: the five that come with the tool, and the tool's own. */
-export const CHAT_FONT_KEYS = ['mincho', 'rounded', 'hand', 'pop', 'pixel', 'gothic'] as const;
+/**
+ * The fonts a line may be drawn in: the five that come with the tool, the Mincho with blood running
+ * down it that the tool makes, and the tool's own.
+ */
+export const CHAT_FONT_KEYS = ['mincho', 'rounded', 'hand', 'pop', 'pixel', 'blood', 'gothic'] as const;
 export type ChatFontKey = (typeof CHAT_FONT_KEYS)[number];
+
+/**
+ * The family each font that comes with the tool is declared as, by which a list of fonts written for
+ * something else, a cut-in's lettering among them, names it. The tool's own font is no family of its own.
+ */
+export const CHAT_FONT_FAMILIES: Readonly<Record<ChatFontKey, string | null>> = {
+  mincho: 'Shippori Mincho',
+  rounded: 'Zen Maru Gothic',
+  hand: 'Yomogi',
+  pop: 'Mochiy Pop One',
+  pixel: 'DotGothic16',
+  blood: 'Chidare Mincho',
+  gothic: null,
+};
+
+/**
+ * The fonts that come with the tool a CSS list of fonts names, which a screen has to fetch before it
+ * can draw in them. A name counts only as a whole entry of the list, quoted or not, read without regard
+ * to case.
+ */
+export function chatFontsNamedIn(fontFamily: string): ChatFontKey[] {
+  const names = new Set(
+    fontFamily.split(',').map((name) =>
+      name
+        .trim()
+        .replace(/^(['"])(.*)\1$/, '$2')
+        .toLowerCase()
+    )
+  );
+  return CHAT_FONT_KEYS.filter((key) => {
+    const family = CHAT_FONT_FAMILIES[key];
+    return family !== null && names.has(family.toLowerCase());
+  });
+}
 
 /** The sizes a line may be drawn at, beside its own. */
 export const CHAT_SIZE_KEYS = ['small', 'large', 'huge'] as const;
@@ -89,6 +126,7 @@ export const CHAT_TAG_NAMES: Readonly<
   'font:hand': { ja: ['手書き'], en: ['handwriting'], ko: ['손글씨'] },
   'font:pop': { ja: ['ポップ'], en: ['pop'], ko: ['팝'] },
   'font:pixel': { ja: ['ドット'], en: ['pixel'], ko: ['도트'] },
+  'font:blood': { ja: ['血文字'], en: ['blood'], ko: ['피글씨'] },
   'font:gothic': { ja: ['ゴシック'], en: ['gothic'], ko: ['고딕'] },
   'color:red': { ja: ['赤'], en: ['red'], ko: ['빨강'] },
   'color:orange': { ja: ['橙', 'オレンジ'], en: ['orange'], ko: ['주황'] },
@@ -601,6 +639,7 @@ export const CHAT_DECORATION_LOG_CSS =
   ".chat-font-hand{font-family:'Yomogi',sans-serif}" +
   ".chat-font-pop{font-family:'Mochiy Pop One',sans-serif}" +
   ".chat-font-pixel{font-family:'DotGothic16',sans-serif}" +
+  ".chat-font-blood{font-family:'Chidare Mincho','Yu Mincho',YuMincho,'Hiragino Mincho ProN','Noto Serif JP',serif}" +
   '.chat-font-gothic{font-family:sans-serif}';
 
 const BOLD_STARS = '**';

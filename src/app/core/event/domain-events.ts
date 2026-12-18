@@ -1,4 +1,5 @@
 import { EventChannel, StickyEventChannel } from '@axe/core/event/event-channel';
+import { readRollsShown, type RollsShownEvent } from '@axe/core/event/rolls-shown';
 import { localDispatch, networkMessage$, networkSend } from '@axe/core/network/network-messaging';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
 import { ArchiveEntries } from '@axe/core/storage/room-archive';
@@ -252,6 +253,80 @@ export interface GatherViewsEvent {
   identifier: string;
 }
 
+/** Somebody taking aim at others, as an arrow on the floor from the one to each of the rest shows it for a moment. */
+export interface AimTakenEvent {
+  /** The piece that takes aim. */
+  readonly by: string;
+  /** The pieces it aims at. */
+  readonly at: readonly string[];
+  /** How long it is shown for, in ms. */
+  readonly ms: number;
+}
+
+/** How a word over a piece is meant: for the good of the piece, for its harm, hard upon it, or neither. */
+export const PIECE_WORD_TONES = ['plain', 'good', 'bad', 'strong'] as const;
+export type PieceWordTone = (typeof PIECE_WORD_TONES)[number];
+
+/** A word shown over a piece for a moment, such as that a blow missed it. */
+export interface PieceWordEvent {
+  readonly identifier: string;
+  /** The word, as a message each screen puts into its own language. */
+  readonly word: string;
+  readonly tone: PieceWordTone;
+}
+
+/**
+ * What a hand has somebody of an adventure do in their turn, asked of the seat that runs it, which alone
+ * works out what comes of it.
+ */
+export interface HandOrderEvent {
+  /** The adventure, by its identifier. */
+  readonly run: string;
+  /** Whose turn it is, by the mark of their piece. */
+  readonly who: string;
+  /** How many things had been done in the fight as it was asked for. */
+  readonly nth: number;
+  /** What to do, by the name it goes by among all they can do. */
+  readonly key: string;
+  /** Whom it is turned on, by their marks. */
+  readonly targets?: readonly string[];
+  /** The cell it is turned on. */
+  readonly at?: number;
+  /** The cell to walk to first. */
+  readonly to?: number;
+}
+
+/** What the party of an adventure may be had to do while no fight is on. */
+export const PARTY_DOINGS = [
+  'shortRest',
+  'longRest',
+  'sneak',
+  'walkOpenly',
+  'strikeFirst',
+  'descend',
+  'open',
+  'disarm',
+  'light',
+  'drink',
+  'putOn',
+  'takeOff',
+] as const;
+export type PartyDoing = (typeof PARTY_DOINGS)[number];
+
+/** What the party of an adventure is to do, asked of the seat that runs it, as {@link HandOrderEvent} is. */
+export interface PartyOrderEvent {
+  /** The adventure, by its identifier. */
+  readonly run: string;
+  readonly doing: PartyDoing;
+  /**
+   * Who of them is to, by the mark of their piece, where it is not all of them; for a first strike the band
+   * it falls on, by its name.
+   */
+  readonly who?: string;
+  /** What they do it with: what of the floor is opened, which trap is seen to, which keg is lit, or what they drink, put on or take off, by what each goes by. */
+  readonly what?: string;
+}
+
 /**
  * Where a switch brings every screen's view: to a piece, or to a point on a table, across, down and
  * up from its top left corner in table pixels.
@@ -273,10 +348,23 @@ export const chatFontWanted$ = new EventChannel<string>();
 
 /** How long the word a motion is asked for by may be. */
 const MAX_MOTION_WORD = 120;
+/** The longest an aim another peer tells of is shown for, in ms. */
+const MAX_AIM_MS = 10_000;
+/** How many pieces one aim another peer tells of may be at. */
+const MAX_AIMED_AT = 40;
+/** The most one thing a hand asks for may be turned on, and the longest name anything in it goes by. */
+const MAX_HAND_TARGETS = 40;
+const MAX_HAND_NAME = 200;
+/** The longest message another peer may have shown over a piece. */
+const MAX_PIECE_WORD = 400;
 
 export const effectCast$ = new EventChannel<EffectCastEvent>();
 /** A piece's model is asked to play a motion once, on every screen. */
 export const modelMotion$ = new EventChannel<SentEvent<ModelMotionEvent>>();
+/** The seat that runs an adventure is asked to have somebody do something in their turn. */
+export const handOrder$ = new EventChannel<SentEvent<HandOrderEvent>>();
+/** The seat that runs an adventure is asked to have its party do something while no fight is on. */
+export const partyOrder$ = new EventChannel<SentEvent<PartyOrderEvent>>();
 export const battleCutIn$ = new EventChannel<BattleCutInEvent>();
 /** Every screen darkens for a moment, as a scene changes under the dark. */
 export const sceneFade$ = new EventChannel<void>();
@@ -296,6 +384,12 @@ export const revealSealedDice$ = new EventChannel<SentEvent<{ asking: string }>>
 export const gatherViews$ = new EventChannel<SentEvent<GatherViewsEvent>>();
 /** Every screen is asked by a switch the master set up, whoever pressed it, to bring its view somewhere. */
 export const focusViews$ = new EventChannel<FocusViewsEvent>();
+/** Somebody takes aim at others, which every screen shows for a moment. */
+export const aimTaken$ = new EventChannel<AimTakenEvent>();
+/** A word is shown over a piece for a moment, on every screen. */
+export const pieceWord$ = new EventChannel<PieceWordEvent>();
+/** The dice somebody rolled are shown for a moment, on every screen. */
+export const rollsShown$ = new EventChannel<RollsShownEvent>();
 export const diceRolled$ = new EventChannel<DiceRolledEvent>();
 export const diceThrow$ = new EventChannel<DiceThrowEvent>();
 export const diceBotCatalog$ = new EventChannel<void>();
@@ -323,6 +417,8 @@ export const startVote$ = new EventChannel<void>();
 export const alarmTimeUp$ = new EventChannel<AlarmTimeUpEvent>();
 export const alarmPop$ = new EventChannel<AlarmPopEvent>();
 export const fileLoaded$ = new EventChannel<void>();
+/** Told on this device as the room in play is about to be taken away for one read from a file. */
+export const roomReplaced$ = new EventChannel<void>();
 export const xmlLoaded$ = new EventChannel<XmlLoadedEvent>();
 export const imageDropped$ = new EventChannel<ImageDroppedEvent>();
 export const ccfoliaRoomDropped$ = new EventChannel<CcfoliaRoomDroppedEvent>();
@@ -542,6 +638,33 @@ export function callFocusViews(event: FocusViewsEvent) {
   networkSend('FOCUS_VIEWS', event);
 }
 
+/** Shows every screen, this one included, who takes aim at whom. Nothing of it is kept. */
+export function callAimTaken(event: AimTakenEvent) {
+  networkSend('AIM_TAKEN', event);
+}
+
+/** Shows a word over a piece for a moment on every screen, this one included. Nothing of it is kept. */
+export function callPieceWord(event: PieceWordEvent) {
+  networkSend('PIECE_WORD', event);
+}
+
+/** Shows every screen, this one included, the dice somebody rolled as they fall. Nothing of it is kept. */
+export function callRollsShown(event: RollsShownEvent) {
+  networkSend('ROLLS_SHOWN', event);
+}
+
+/** Asks the seat that runs an adventure to have somebody do something in their turn; null where that is this one. */
+export function callHandOrder(event: HandOrderEvent, seat: string | null) {
+  if (seat === null) localDispatch('HAND_ORDER', event);
+  else networkSend('HAND_ORDER', event, seat);
+}
+
+/** Asks the seat that runs an adventure to have its party do something; null where that is this one. */
+export function callPartyOrder(event: PartyOrderEvent, seat: string | null) {
+  if (seat === null) localDispatch('PARTY_ORDER', event);
+  else networkSend('PARTY_ORDER', event, seat);
+}
+
 /** Darkens every screen for a moment, this one included, while a scene is put on under the dark. */
 export function callSceneFade() {
   networkSend('SCENE_FADE', null);
@@ -675,6 +798,35 @@ networkMessage$.subscribe((msg) => {
       if (event) focusViews$.emit(event);
       break;
     }
+    case 'AIM_TAKEN': {
+      const { by, at, ms } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof by !== 'string' || !Array.isArray(at) || typeof ms !== 'number' || !(ms > 0)) break;
+      const aimed = at.filter((one): one is string => typeof one === 'string').slice(0, MAX_AIMED_AT);
+      if (aimed.length > 0) aimTaken$.emit({ by, at: aimed, ms: Math.min(ms, MAX_AIM_MS) });
+      break;
+    }
+    case 'PIECE_WORD': {
+      const { identifier, word, tone } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof identifier !== 'string' || typeof word !== 'string' || word.length < 1) break;
+      const meant = PIECE_WORD_TONES.find((one) => one === tone) ?? 'plain';
+      if (word.length <= MAX_PIECE_WORD) pieceWord$.emit({ identifier, word, tone: meant });
+      break;
+    }
+    case 'ROLLS_SHOWN': {
+      const shown = readRollsShown(msg.data);
+      if (shown) rollsShown$.emit(shown);
+      break;
+    }
+    case 'HAND_ORDER': {
+      const order = readHandOrder(msg.data);
+      if (order) handOrder$.emit({ ...order, from: msg.sendFrom });
+      break;
+    }
+    case 'PARTY_ORDER': {
+      const order = readPartyOrder(msg.data);
+      if (order) partyOrder$.emit({ ...order, from: msg.sendFrom });
+      break;
+    }
     case 'RESOURCE_CHANGE':
       resourceChange$.emit(msg.data as ResourceChangeEvent);
       break;
@@ -687,6 +839,34 @@ networkMessage$.subscribe((msg) => {
     }
   }
 });
+
+function isName(one: unknown): one is string {
+  return typeof one === 'string' && one.length > 0 && one.length <= MAX_HAND_NAME;
+}
+
+/** What the party is to do, as another peer sent it, or null for anything else. */
+function readPartyOrder(data: unknown): PartyOrderEvent | null {
+  const { run, doing, who, what } = (data ?? {}) as Record<string, unknown>;
+  const known = PARTY_DOINGS.find((one) => one === doing);
+  if (!isName(run) || !known) return null;
+  return { run, doing: known, ...(isName(who) ? { who } : {}), ...(isName(what) ? { what } : {}) };
+}
+
+/** What a hand asks for, as another peer sent it, or null for anything else. */
+function readHandOrder(data: unknown): HandOrderEvent | null {
+  const { run, who, nth, key, targets, at, to } = (data ?? {}) as Record<string, unknown>;
+  const isCell = (one: unknown): one is number => Number.isInteger(one) && (one as number) >= 0;
+  if (!isName(run) || !isName(who) || !isName(key) || !isCell(nth)) return null;
+  return {
+    run,
+    who,
+    nth,
+    key,
+    ...(Array.isArray(targets) ? { targets: targets.filter(isName).slice(0, MAX_HAND_TARGETS) } : {}),
+    ...(isCell(at) ? { at } : {}),
+    ...(isCell(to) ? { to } : {}),
+  };
+}
 
 /** Where a switch brings the views, as another peer sent it, or null for anything else. */
 function readFocusViews(data: unknown): FocusViewsEvent | null {

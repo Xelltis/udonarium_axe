@@ -3,16 +3,18 @@ import type { DiceMaterial } from '@axe/domain/dice/dice-3d/dice-look';
 import { skyAmbienceFlash } from '@axe/domain/effect/ambience/ambience-sky';
 import { MAX_EFFECT_LIGHTS } from '@axe/domain/effect/effect-light';
 import type { EffectFrame, EffectGround } from '@axe/domain/effect/scene/effect-scene';
-import { cameraDepthOver } from '@axe/domain/tabletop/camera/camera-depth';
+import { cameraDepthOver, squareDepthOver } from '@axe/domain/tabletop/camera/camera-depth';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
+import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
+import { BoardSkirt, type SkirtedBoard } from '@axe/infrastructure/table-3d/board-skirt';
 import { takeInReadPicture, wearFittedFrame } from '@axe/infrastructure/table-3d/canvas-picture';
 import { CoinLayer } from '@axe/infrastructure/table-3d/coin-layer';
 import { DrawnKinds } from '@axe/infrastructure/table-3d/drawn-kinds';
@@ -152,6 +154,7 @@ const eyeOfView = new Matrix4();
 const toCamera = new Matrix4();
 /** Where the camera stands in the scene, read afresh each time it is set. */
 const cameraAt = new Vector3();
+const cameraLooks = new Vector3();
 
 /** Makes the engine that draws the table on a canvas, through WebGPU where it can and WebGL2 elsewhere. */
 export async function createTable3dEngine(
@@ -216,6 +219,8 @@ class ThreeTableEngine implements Table3dEngine {
   private drawCalls = 0;
   private laidSprites: TableWorld['sprites'] = [];
   private boardBox = { x: 0, y: 0, width: 0, height: 0 };
+  /** What the board last placed covers of the floor, which is a new one only where its shape is. */
+  private boardEdge: SkirtedBoard | null = null;
   private readonly sprites = new SpriteLayer(
     (url) => this.spritePicture(url),
     (material, taking) => this.veil.cover(material, taking, false)
@@ -235,7 +240,7 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly weather = new WeatherLayer();
   private readonly effects = new EffectLayer();
   private readonly models = new ModelLayer(
-    (material, moonlit) => this.veil.cover(material, 'lit', moonlit, true),
+    (material, moonlit, byLamps) => this.veil.cover(material, byLamps ? 'lamps' : 'lit', moonlit, true),
     () => {
       this.lights.piecesMoved();
       this.needsFrame();
@@ -246,6 +251,7 @@ class ThreeTableEngine implements Table3dEngine {
       this.spoutsHeard?.(spouts);
     }
   );
+  private readonly skirt = new BoardSkirt();
   private spouts: readonly WaterSpout[] = [];
   private spoutsHeard: ((spouts: readonly WaterSpout[]) => void) | null = null;
   private readonly dice = new TableDiceLayer(
@@ -303,6 +309,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.weather.group);
     this.scene.add(this.effects.group);
     this.scene.add(this.models.group);
+    this.scene.add(this.skirt.mesh);
     this.scene.add(this.dice.group);
     this.scene.add(this.skyDome.group);
     this.scene.add(this.backdrops.group);
@@ -483,13 +490,11 @@ class ThreeTableEngine implements Table3dEngine {
     this.camera.updateMatrixWorld(true);
     const at = cameraAt.setFromMatrixPosition(this.camera.matrixWorld);
     const least = { near: view.nearPx ?? NEAR_PX, far: FAR_PX };
-    const depth = cameraDepthOver(
-      { x: at.x, y: at.z, z: at.y },
-      this.boardBox,
-      TALLEST_PX,
-      least,
-      view.nearPx === undefined && !view.orthographic ? MOST_NEAR_PX : least.near
-    );
+    const eye = { x: at.x, y: at.z, z: at.y };
+    const looking = this.camera.getWorldDirection(cameraLooks);
+    const depth = view.orthographic
+      ? squareDepthOver(eye, { x: looking.x, y: looking.z, z: looking.y }, this.boardBox, TALLEST_PX, least)
+      : cameraDepthOver(eye, this.boardBox, TALLEST_PX, least, view.nearPx === undefined ? MOST_NEAR_PX : least.near);
     const drawing = view.orthographic ? this.orthographic : this.perspective;
     if (drawing.near !== depth.near || drawing.far !== depth.far) {
       drawing.near = depth.near;
@@ -559,6 +564,7 @@ class ThreeTableEngine implements Table3dEngine {
     const hanging = this.fogAir.advance(timeMs);
     const passing = this.backdrops.advance(timeMs);
     const modelled = this.models.advance(timeMs);
+    this.skirt.lay(this.boardEdge, this.models.hasSunk);
     const falling = this.weather.advance(timeMs, this.camera);
     const pictureDue = this.movingPictures.advance(timeMs);
     const posed = this.sprites.advance(timeMs);
@@ -610,6 +616,11 @@ class ThreeTableEngine implements Table3dEngine {
     this.movingPictures.setTurning(moving);
     if (this.sprites.setEffectsMoving(moving)) this.changed = true;
     this.takeChanges();
+  }
+
+  setLowWalls(low: LowWalls | null): void {
+    this.models.setLowWalls(low);
+    this.changed = true;
   }
 
   setFogAir(sheets: readonly Table3dFogAirSheet[], moving: boolean): void {
@@ -769,6 +780,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.skyDome.dispose();
     this.backdrops.dispose();
     this.models.dispose();
+    this.skirt.dispose();
     this.dice.dispose();
     this.veil.dispose();
     disposeObject(this.scene);
@@ -824,6 +836,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.board = new Mesh(board.ground ? groundGeometry(board.ground) : boardGeometry(board), material);
     this.board.receiveShadow = true;
     this.boardBox = board.shape.box;
+    this.boardEdge = board.shape;
     this.lights.standSunOver(this.boardBox);
     this.board.renderOrder = BOARD_ORDER;
     this.scene.add(this.board);

@@ -4,6 +4,7 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -79,6 +80,30 @@ describe('MoveRangeService', () => {
     service.show(pieceAt(5, 5, 2));
     service.hide();
     expect(service.range()).toBeNull();
+  });
+
+  it('shows nothing of a piece whoever keeps watch has a say of its own in, picked up or picked out', () => {
+    const [watched, other] = [pieceAt(5, 5, 2), pieceAt(8, 8, 2)];
+    table.moveRangeAlways = true;
+    const nothing = () => undefined;
+    service.show(other);
+    expect(service.range()).not.toBeNull();
+    TestBed.inject(MoveWardenService).current = {
+      lifted: nothing,
+      released: nothing,
+      setDown: nothing,
+      walk: () => null,
+      saysHowFar: (piece) => piece === watched,
+    };
+
+    service.show(watched);
+    TestBed.inject(SelectionSignalService).selectObject(watched.identifier, 'character');
+    expect(service.range()).toBeNull();
+    service.show(other);
+    expect(service.range()).not.toBeNull();
+    service.hide();
+    TestBed.inject(MoveWardenService).current = null;
+    expect(service.range()).not.toBeNull();
   });
 
   it('shows nothing when the table has the range turned off', () => {
@@ -346,6 +371,25 @@ describe('MoveRangeService', () => {
       const view = service.range()!;
       expect(view.cells.get(cellIndexOf(view.grid, 6, 5))).toBe(true);
       expect(view.cells.get(cellIndexOf(view.grid, 8, 5))).toBe(true);
+    });
+
+    it('is stopped by the walls about an arch it stands under, which are level with the top of it', () => {
+      blockOver(6, 4, 1, 2.5);
+      const arch = blockOver(5, 5, 1, 1);
+      arch.mode = TerrainViewState.FLOOR;
+      arch.altitude = 1.5;
+      blockOver(6, 5, 1, 2.5);
+      const reaches = (piece: GameCharacter) => {
+        service.show(piece);
+        const view = service.range()!;
+        return view.cells.get(cellIndexOf(view.grid, 6, 5));
+      };
+      const piece = pieceAt(5, 5, 2);
+
+      expect(reaches(piece)).toBe(false);
+      expect(service.cellsToStandOn(piece)!(cellIndexOf(service.range()!.grid, 6, 5))).toBe(false);
+      piece.posZ = 2.5 * GRID;
+      expect(reaches(piece)).toBe(true);
     });
 
     it('is stopped by a wall that rises more than a cell over it', () => {

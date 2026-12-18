@@ -5,6 +5,7 @@
     data-shortcut-sheet-avoid
     class="docked-column:w-40 fixed top-0 left-0 box-border flex cursor-grab flex-col gap-1 select-none active:cursor-grabbing"
     [style.zIndex]="zIndex()"
+    [attr.data-window-stack]="stacked() ? '' : null"
     [class.w-full!]="mobile.isActive()"
     appDraggable
     appTableTool

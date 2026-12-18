@@ -56,6 +56,16 @@ describe('ModelFitService', () => {
     expect(asked).toBe(2);
   });
 
+  it('tells the leaves of the door a joined wall has among its parts, once it is read', async () => {
+    const nodes = [{ extras: { look: 'door', hinge: [-0.43, 0, 0.18], swing: -112 } }];
+    const file = binaryGltf({ scenes: [{ nodes: [0], extras: { fit: 'joined' } }], scene: 0, nodes });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(file));
+    const leaves = computed(() => service.doorLeavesOf('blob:wall'));
+
+    expect(leaves()).toEqual([]);
+    await vi.waitFor(() => expect(leaves()).toEqual([{ x: -0.43, z: 0.18, deg: -112 }]));
+  });
+
   it('reads nothing that is not held here, and takes what cannot be read for no joined wall, writing nothing as it is asked', async () => {
     const fetching = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
       throw new Error('gone');

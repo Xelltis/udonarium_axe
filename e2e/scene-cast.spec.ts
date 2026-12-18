@@ -30,9 +30,8 @@ async function choose(page: Page, name: string, entry: '登場する' | '控え�
   return placeOf(chosen);
 }
 
-test('a scene brings back who was in it and sends the rest to the bench, and its notice puts them back', async ({
-  page,
-}) => {
+/** Opens the room as the game master, with a bench for the characters on its table. */
+async function withBench(page: Page): Promise<void> {
   await waitAppReady(page);
   await takeSeat(page, 'GM');
   await closeFabMenu(page);
@@ -43,6 +42,12 @@ test('a scene brings back who was in it and sends the rest to the bench, and its
   await menu.getByText('控え', { exact: true }).click();
   await expect(page.getByTestId('cast-place-tag')).toHaveText('控え');
   await standBack(page);
+}
+
+test('a scene brings back who was in it and sends the rest to the bench, and its notice puts them back', async ({
+  page,
+}) => {
+  await withBench(page);
 
   const first = piece(page, 'キャラクターA');
   const second = piece(page, 'キャラクターB');
@@ -79,4 +84,24 @@ test('a scene brings back who was in it and sends the rest to the bench, and its
 
   await page.getByTestId('snackbar').getByTestId('snackbar-action').click();
   await expect.poll(async () => [await placeOf(first), await placeOf(second)]).toEqual(away);
+});
+
+test('those sent to the bench are taken back one by one, though the bench closed up behind one of them', async ({
+  page,
+}) => {
+  await withBench(page);
+  const first = piece(page, 'キャラクターA');
+  const second = piece(page, 'キャラクターB');
+  const stood = [await placeOf(first), await placeOf(second)];
+  const firstSeat = await choose(page, 'キャラクターB', '控えに戻る');
+  await choose(page, 'キャラクターA', '控えに戻る');
+  await choose(page, 'キャラクターB', '登場する');
+  await expect.poll(() => placeOf(first)).toBe(firstSeat);
+
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => placeOf(second)).not.toBe(stood[1]);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => placeOf(first)).toBe(stood[0]);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => placeOf(second)).toBe(stood[1]);
 });

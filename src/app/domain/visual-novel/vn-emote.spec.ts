@@ -233,6 +233,27 @@ describe('encodeVnEmote()', () => {
   });
 });
 
+describe('the sudden ！？', () => {
+  it('makes the round trip beside the line', () => {
+    const emote = { ...VN_EMOTE_DEFAULT, emotionMark: 'shock' as const };
+    expect(encodeVnEmote(emote)).toBe('mark:shock');
+    expect(decodeVnEmote('mark:shock')).toEqual(emote);
+  });
+
+  it('is offered with its two letters', () => {
+    expect(emotionMarkLabelOf('shock')).toBe('！？');
+  });
+
+  it('is read off the end of a line written the older way, and told apart from the plain ！', () => {
+    expect(parseLegacyVnEmoteSuffix('なんだって〔！？〕')).toEqual({
+      ...VN_EMOTE_DEFAULT,
+      emotionMark: 'shock',
+      text: 'なんだって',
+    });
+    expect(parseLegacyVnEmoteSuffix('なんだって〔！〕').emotionMark).toBe('surprise');
+  });
+});
+
 describe('decodeVnEmote()', () => {
   it('reads nothing as the default', () => {
     expect(decodeVnEmote('')).toEqual(VN_EMOTE_DEFAULT);

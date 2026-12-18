@@ -37,6 +37,47 @@ describe('SegmentIndex', () => {
     }
   });
 
+  it('answers as walking every segment does between the middles of cells, which run through the corners of stones', () => {
+    const stones: TallSegment[] = [];
+    const random = seeded(11);
+    for (let row = 0; row < 14; row++) {
+      for (let col = 0; col < 14; col++) {
+        if (random() < 0.25) stones.push(...rectangleSegments(col * 50, row * 50, 50, 50, 0));
+      }
+    }
+    for (const bucket of [50, 100, 130]) {
+      const index = new SegmentIndex(stones, bucket);
+      for (let from = 0; from < 196; from += 5) {
+        for (let to = 0; to < 196; to++) {
+          const ax = (from % 14) * 50 + 25;
+          const ay = Math.floor(from / 14) * 50 + 25;
+          const bx = (to % 14) * 50 + 25;
+          const by = Math.floor(to / 14) * 50 + 25;
+          expect(index.clearBetween(ax, ay, 25, bx, by, 25)).toBe(segmentClearBetween(ax, ay, 25, bx, by, 25, stones));
+        }
+      }
+    }
+  });
+
+  it('finds every wall that ends in the corner where four buckets meet', () => {
+    const joint = [
+      { x1: 0, y1: 100, x2: 100, y2: 100 },
+      { x1: 100, y1: 100, x2: 200, y2: 100 },
+    ];
+    const index = new SegmentIndex(
+      [...joint, { x1: 0, y1: 0, x2: 0, y2: 200 }, { x1: 200, y1: 0, x2: 200, y2: 200 }],
+      100
+    );
+    for (const [ax, ay] of [
+      [50, 50],
+      [150, 50],
+      [150, 150],
+      [50, 150],
+    ]) {
+      expect(index.clearBetween(ax, ay, 0, 200 - ax, 200 - ay, 0)).toBe(false);
+    }
+  });
+
   it('lets everything through when there is nothing in the way', () => {
     expect(new SegmentIndex([], 100).clearBetween(0, 0, 0, 500, 500, 0)).toBe(true);
   });

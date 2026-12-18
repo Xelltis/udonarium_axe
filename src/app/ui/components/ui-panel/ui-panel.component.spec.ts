@@ -7,7 +7,6 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { PANEL_FRAME_ATTRIBUTE } from '@axe/infrastructure/ui/screen-boxes';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
 import { hotbarPanelLayer, Z_FILLED_PANEL, Z_PANEL_OVER_MODAL } from '@axe/ui/z-layers';
@@ -420,23 +419,6 @@ describe('UIPanelComponent', () => {
       panel.style.left = '320px';
       grabbed.onFrameDragEnd();
       expect(noteSettled).toHaveBeenCalledWith(component);
-    });
-  });
-
-  describe('the room it takes on the screen', () => {
-    const marked = () =>
-      (fixture.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement).hasAttribute(
-        PANEL_FRAME_ATTRIBUTE
-      );
-
-    it('is marked for a panel opening to keep clear of while it is framed and shown, and not for one not drawn', () => {
-      fixture.detectChanges();
-      expect(marked()).toBe(true);
-
-      fixture = TestBed.createComponent(UIPanelComponent);
-      fixture.componentInstance.panelService.invisible = true;
-      fixture.detectChanges();
-      expect(marked()).toBe(false);
     });
   });
 

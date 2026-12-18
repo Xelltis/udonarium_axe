@@ -5,6 +5,7 @@ import type { ModelAct } from '@axe/domain/tabletop/model-motions';
 import type { PieceModel } from '@axe/domain/tabletop/piece-model';
 import type { SceneLight } from '@axe/domain/tabletop/vision-scene';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
+import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import type { SkyLight } from '@axe/domain/tabletop/world/sky-light';
 import type { EyeAxes } from '@axe/domain/tabletop/world/table-sprites';
@@ -230,6 +231,11 @@ export interface Table3dEngine {
    * effect in its still look, as for a reader who asks for less motion.
    */
   setModelMotion(moving: boolean): void;
+  /**
+   * Draws the walls made to be joined low where they stand between the eye and the ground behind them,
+   * sinking them into the floor a moment at a time, their shadows left as they fall; none with null.
+   */
+  setLowWalls(low: LowWalls | null): void;
   /** Hangs the sheets of fog in the air, drifting where things may move, or takes them away with none. */
   setFogAir(sheets: readonly Table3dFogAirSheet[], moving: boolean): void;
   /**

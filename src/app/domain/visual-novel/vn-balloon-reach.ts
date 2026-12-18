@@ -10,3 +10,6 @@ export interface VnBalloonReach {
 
 /** How far an emotion mark over a balloon's top corner rises over its box, in px. */
 export const EMOTION_MARK_RISE_PX = 28;
+
+/** How far the sudden ！？ over a balloon's top corner rises over its box, in px: it is drawn larger than the rest. */
+export const SHOCK_MARK_RISE_PX = 60;

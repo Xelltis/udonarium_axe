@@ -55,4 +55,18 @@ describe('how a portrait moves for a line', () => {
     expect(portraitMotionOf('none', true)).toBe('hop');
     expect(portraitMotionOf('none', false)).toBe('none');
   });
+
+  it('starts once at the sudden ！？ of a line that asks for no motion, whatever the reader’s hop', () => {
+    expect(portraitMotionOf('none', true, 'shock')).toBe('jolt');
+    expect(portraitMotionOf('none', false, 'shock')).toBe('jolt');
+  });
+
+  it('lets the motion a line asks for win over the start of its ！？', () => {
+    expect(portraitMotionOf('tremble', false, 'shock')).toBe('tremble');
+  });
+
+  it('does not start at any other mark', () => {
+    expect(portraitMotionOf('none', false, 'surprise')).toBe('none');
+    expect(portraitMotionOf('none', true, 'question')).toBe('hop');
+  });
 });

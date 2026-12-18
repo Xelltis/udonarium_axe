@@ -33,6 +33,7 @@ const PROVIDED_BY_EACH_USER: Record<string, string> = {
 const MADE_ONCE: Record<string, string> = {
   'application/file/asset-removal.service.ts': 'asks before pictures and sounds are taken out of the room',
   'application/file/start-room.service.ts': 'asks before the start room is brought in',
+  'application/tabletop/history/table-history-engine.ts': 'reads only whether a dialog is up',
   'application/turn/turn-order.service.ts': 'asks before a round goes on with pieces yet to act',
   'application/ui/reload-notice.service.ts': 'asks before the page is loaded again',
   'features/agent-tools/agent-file-tools.service.ts': 'asks before a room an AI asked for is loaded',

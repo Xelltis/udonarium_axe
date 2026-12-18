@@ -1,8 +1,10 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -638,6 +640,51 @@ describe('MenuCommandService', () => {
       vi.spyOn(mobile, 'isActive').mockReturnValue(true);
       expect(commands.isAvailable(commandOf('buttonGuide'))).toBe(false);
       expect(commands.run(commandOf('buttonGuide'))).toBe('unavailable');
+    });
+  });
+
+  describe('the steps back and forward through what was done', () => {
+    const STEPS: MenuLayout = {
+      nodes: [
+        { id: 'undo', command: 'undo' },
+        { id: 'redo', command: 'redo' },
+      ],
+    };
+    const next = { undo: signal<string | null>(null), redo: signal<string | null>(null) };
+    const history = { nextUndo: next.undo, nextRedo: next.redo, undo: vi.fn(), redo: vi.fn() };
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [...TEST_PROVIDERS, { provide: TableHistoryService, useValue: history }],
+      });
+      commands = TestBed.inject(MenuCommandService);
+      seatAs(PeerRole.Player);
+      next.undo.set(null);
+      next.redo.set(null);
+    });
+
+    it('cannot be pressed with nothing to go back to, and say what the next one is about otherwise', () => {
+      const read = () => commands.entriesOf(STEPS).map((entry) => [commands.entryLabel(entry), entry.disabled]);
+      expect(read()).toEqual([
+        ['元に戻す', true],
+        ['やり直す', true],
+      ]);
+
+      next.undo.set('「ゴブリン」の移動');
+      expect(read()).toEqual([
+        ['元に戻す：「ゴブリン」の移動', false],
+        ['やり直す', true],
+      ]);
+    });
+
+    it('go back and forward, offered to whoever plays', () => {
+      expect(commands.run(commandOf('undo'))).toBe('done');
+      expect(commands.run(commandOf('redo'))).toBe('done');
+      expect([history.undo, history.redo].map((step) => step.mock.calls.length)).toEqual([1, 1]);
+
+      seatAs(PeerRole.Guest);
+      expect(commands.run(commandOf('undo'))).toBe('notOffered');
     });
   });
 

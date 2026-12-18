@@ -2,6 +2,7 @@ import { inject, Injectable, Injector, Type } from '@angular/core';
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -113,6 +114,7 @@ export class SwitchPressService {
   private readonly objectStore = inject(ObjectStore);
   private readonly triggers = inject(TableTriggerService);
   private readonly flags = inject(SwitchFlagService);
+  private readonly history = inject(TableHistoryService);
   private readonly injector = inject(Injector);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
   private readonly t = inject(TRANSLATE_FN);
@@ -212,7 +214,7 @@ export class SwitchPressService {
 
     this.pressedAt.set(key, now);
     const character = this.presserOf(options);
-    if (!options.trial) this.useUp(target.def, character);
+    if (!options.trial) this.history.quietly(() => this.useUp(target.def, character));
     await this.goThrough(target, options.trial === true, character, []);
     const ground = target.parent;
     if (!options.trial && ground instanceof TableTrigger && ground.reveals && !ground.found) ground.found = true;

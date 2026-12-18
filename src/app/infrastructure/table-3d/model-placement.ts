@@ -2,7 +2,7 @@ import type { PictureEffectSample } from '@axe/domain/character/picture-effect';
 import type { WaterCurrent } from '@axe/domain/tabletop/water/water-current';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
-import type { WallJoinCell } from '@axe/domain/tabletop/world/wall-joins';
+import { joinedPlacementsOf, type KitPart, kitPartOf, swungAbout } from '@axe/infrastructure/table-3d/wall-placement';
 import { Box3, Matrix4, Mesh, type Object3D, Vector3 } from 'three/webgpu';
 
 /**
@@ -28,8 +28,8 @@ export interface ModelPart {
   };
   /** Which part of a building's kit it is, as its node says in its extras as `{ "part": ... }`; a wall if it says none. */
   readonly role?: KitRole;
-  /** Whether it is the hub of a joined wall, as its node says in its extras as `{ "part": "hub" }`, rather than its arm. */
-  readonly hub?: boolean;
+  /** Which part of a joined wall's kit it is (see `kitPartOf`). */
+  readonly kit?: KitPart;
 }
 
 /** The parts of a building's kit: its wall, its roof and its parapet. */
@@ -43,7 +43,9 @@ export interface ModelMeasure {
   readonly tile?: boolean;
   readonly madeHeight?: boolean;
   readonly joined?: boolean;
-  readonly parts?: readonly Pick<ModelPart, 'within' | 'swing' | 'spin' | 'role' | 'hub'>[];
+  /** For a joined wall of more than one picture of its plain stretch, how many stretches its kit is dealt out over. */
+  readonly bays?: number;
+  readonly parts?: readonly Pick<ModelPart, 'within' | 'swing' | 'spin' | 'role' | 'kit'>[];
 }
 
 /** How many radians a degree is. */
@@ -361,79 +363,6 @@ function tilePlacementsOf(model: TableWorldModel, loaded: ModelMeasure): Matrix4
   });
 }
 
-/**
- * Where a joined wall stands on every cell of a block: its hub in the middle of each cell, and its arm
- * from there out to each side the cell reaches out to, as far as that side and turned to it, all
- * stretched to the block's height. A block that reaches out to nothing runs along its longer side, as
- * a tile does, from one end of each cell to the other.
- */
-function joinedPlacementsOf(model: TableWorldModel, loaded: ModelMeasure): Matrix4[][] {
-  const box = model.boxPx!;
-  const cell = Math.max(1, box.cellPx ?? box.widthPx);
-  const height = Math.max(1e-6, model.heightPx);
-  const base = model.foot.z + model.altitudePx;
-  const cells = model.joins ?? runningCellsOf(model, cell);
-  return (loaded.parts ?? []).map(({ within, hub }) => {
-    const matrices: Matrix4[] = [];
-    for (const { x, y, arms } of cells) {
-      const middle = new Matrix4().makeTranslation(x, base, y);
-      if (hub) {
-        matrices.push(middle.multiply(new Matrix4().makeScale(cell, height, cell)).multiply(within));
-        continue;
-      }
-      for (const arm of arms)
-        matrices.push(
-          middle
-            .clone()
-            .multiply(new Matrix4().makeRotationY(-arm.deg * RADIANS))
-            .multiply(new Matrix4().makeScale(arm.lengthPx * 2, height, cell))
-            .multiply(within)
-        );
-    }
-    return matrices;
-  });
-}
-
-/**
- * The cells of a block that reaches out to no wall beside it, each running from end to end along the
- * block's longer side, as it is turned, or for a block as deep as it is wide, the way its model is
- * turned.
- */
-function runningCellsOf(model: TableWorldModel, cell: number): WallJoinCell[] {
-  const box = model.boxPx!;
-  const across = Math.max(1, Math.round(box.widthPx / cell));
-  const deep = Math.max(1, Math.round(box.depthPx / cell));
-  const turn = model.rotateDeg * RADIANS;
-  const along =
-    model.rotateDeg + (box.depthPx > box.widthPx ? 90 : box.depthPx < box.widthPx ? 0 : model.model.turnDeg);
-  const arms = [
-    { deg: along, lengthPx: cell / 2 },
-    { deg: along + 180, lengthPx: cell / 2 },
-  ];
-  const cells: WallJoinCell[] = [];
-  for (let i = 0; i < across; i++) {
-    for (let j = 0; j < deep; j++) {
-      const dx = -box.widthPx / 2 + (box.widthPx / across) * (i + 0.5);
-      const dy = -box.depthPx / 2 + (box.depthPx / deep) * (j + 0.5);
-      cells.push({
-        x: model.foot.x + dx * Math.cos(turn) - dy * Math.sin(turn),
-        y: model.foot.y + dx * Math.sin(turn) + dy * Math.cos(turn),
-        arms,
-      });
-    }
-  }
-  return cells;
-}
-
-/** The turn a leaf swings open by, about its hinge where the scaling puts it, so that it swings unstretched. */
-function swungAbout(scaling: Matrix4, swing: NonNullable<ModelPart['swing']>): Matrix4 {
-  const hinge = swing.hinge.clone().applyMatrix4(scaling);
-  return new Matrix4()
-    .makeTranslation(hinge.x, hinge.y, hinge.z)
-    .multiply(new Matrix4().makeRotationY(swing.deg * RADIANS))
-    .multiply(new Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z));
-}
-
 /** Which part of a building's kit a mesh is, as its node (or one it hangs from) says: a wall if none says. */
 function kitRoleOf(object: Object3D): KitRole {
   return partOf(object, ['roof', 'cap', 'wall']) ?? 'wall';
@@ -449,11 +378,6 @@ function partOf<Part extends string>(object: Object3D, parts: readonly Part[]): 
     if ((parts as readonly unknown[]).includes(part)) return part as Part;
   }
   return null;
-}
-
-/** Whether a mesh is the hub of a joined wall, as its node (or one it hangs from) says. */
-function isHub(object: Object3D): boolean {
-  return partOf(object, ['hub']) === 'hub';
 }
 
 /**
@@ -547,16 +471,17 @@ export function modelPartsOf(
     const spout = kit ? null : spoutOf(object);
     if (spout) spouts.push(spout.applyMatrix4(object.matrixWorld).applyMatrix4(fromFoot));
     if (!(object instanceof Mesh)) return;
+    const swing = swingOf(object);
     if (kit) {
       parts.push({
         mesh: object,
         within: object.matrixWorld.clone(),
         ...(facade ? { role: kitRoleOf(object) } : {}),
-        ...(joined && isHub(object) ? { hub: true } : {}),
+        ...(joined ? { kit: kitPartOf(object) } : {}),
+        ...(joined && swing ? { swing } : {}),
       });
       return;
     }
-    const swing = swingOf(object);
     const spin = spinOf(object);
     const within = fromFoot.clone().multiply(object.matrixWorld);
     if (spin) turningWith.set(parts.length, spin.node);

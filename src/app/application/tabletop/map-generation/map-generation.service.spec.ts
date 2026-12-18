@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { PartyService } from '@axe/application/party/party.service';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { MapGenerationService } from '@axe/application/tabletop/map-generation/map-generation.service';
-import { DEFAULT_MAP_SETTINGS } from '@axe/application/tabletop/map-generation/map-settings';
+import { DEFAULT_MAP_SETTINGS, mapPlanOf } from '@axe/application/tabletop/map-generation/map-settings';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -121,5 +121,31 @@ describe('MapGenerationService', () => {
     );
 
     expect(build.mock.calls[0][3].muster?.map((stand) => stand.piece)).toEqual([here, away]);
+  });
+
+  it('lays a cathedral in the dark, and any other dungeon before the background picture', async () => {
+    vi.spyOn(maps as unknown as { paintFloor: () => Promise<string> }, 'paintFloor').mockResolvedValue('painted');
+    const build = vi
+      .spyOn(TestBed.inject(DungeonBuildService), 'build')
+      .mockResolvedValue({ table: standing, terrainCount: 0, summary: '' });
+    const options = { name: '', fogEnabled: false, musterParty: '', lightMotion: '' } as const;
+
+    await maps.build({ ...DEFAULT_MAP_SETTINGS, atmosphere: 'cathedral', seed: 1 }, options);
+    await maps.build({ ...DEFAULT_MAP_SETTINGS, atmosphere: 'crypt', seed: 1 }, options);
+
+    expect(build.mock.calls.map((call) => call[3].skyKind)).toEqual(['dark', '']);
+  });
+
+  it('builds the walls of a cathedral out of its kit until a wall is chosen for them', () => {
+    const asIs = mapPlanOf({ ...DEFAULT_MAP_SETTINGS, atmosphere: 'cathedral', seed: 1 });
+    const chosen = mapPlanOf({
+      ...DEFAULT_MAP_SETTINGS,
+      atmosphere: 'cathedral',
+      seed: 1,
+      wall: { kind: 'texture', id: 'wall_ashlar' },
+    });
+
+    expect(asIs.blocks.blocks.some((block) => block.model === 'wall_cathedral')).toBe(true);
+    expect(chosen.blocks.blocks.some((block) => block.model === 'wall_cathedral')).toBe(false);
   });
 });

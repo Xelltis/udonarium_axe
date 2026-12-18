@@ -1,11 +1,27 @@
+import { FACING_UP, lyingShare } from '@axe/infrastructure/table-3d/lying-faces';
 import { READIED_ONE_BY_ONE, readyThings } from '@axe/infrastructure/table-3d/readying';
 import type { Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
-import { mrt, normalView, output, packNormalToRGB, pass, sample, unpackRGBToNormal, vec4 } from 'three/tsl';
 import {
+  float,
+  max,
+  mix,
+  mrt,
+  normalView,
+  output,
+  packNormalToRGB,
+  pass,
+  sample,
+  smoothstep,
+  unpackRGBToNormal,
+  vec4,
+} from 'three/tsl';
+import {
+  BlendMode,
   type Camera,
   type Node,
+  NormalBlending,
   type Object3D,
   type PassNode,
   RenderPipeline,
@@ -18,6 +34,13 @@ import {
 const BLOOM_STRENGTH = 0.7;
 const BLOOM_RADIUS = 0.35;
 const BLOOM_THRESHOLD = 0;
+/**
+ * How much of the spilled light what does not glow itself takes, and how bright a thing glows to take
+ * all of it. It is spilled over the screen, whatever stands before what: taken whole by a wall or a piece
+ * standing before lit ground, it would lie over them as a haze.
+ */
+const SPILL_TAKEN_UNLIT = 0.2;
+const SPILL_TAKEN_WHOLE_FROM = 0.01;
 /** How many samples each pixel of the scene is drawn with, smoothing the edges as the canvas itself does. */
 const SAMPLES = 4;
 /** How large the shading of corners and creases is worked out, beside the screen. */
@@ -45,7 +68,9 @@ function beginFrame(renderer: WebGPURenderer): void {
  * Draws the scene through the finishing the quality the table is drawn at asks for: the light of what
  * glows spilling round it, and at high quality the corners and creases shaded. What glows is the glow
  * given, written on an output of its own for every point of the scene, so a white card is never haloed
- * for being white. A quality that asks for neither draws the scene straight onto the canvas.
+ * for being white, and for what lies flat alone, as it is the ground round a lamp that glows. What is
+ * drawn through covers the glow of what lies behind it as far as it covers its colour, and no further. A
+ * quality that asks for neither draws the scene straight onto the canvas.
  */
 export class TablePost {
   private pipeline: RenderPipeline | null = null;
@@ -145,9 +170,9 @@ export class TablePost {
     scenePass.setMRT(
       mrt({
         output,
-        glow: vec4(this.glow, output.a),
+        glow: vec4(this.glow.mul(lyingShare(FACING_UP)), output.a),
         ...(plan.ambientOcclusion ? { normal: packNormalToRGB(normalView) } : {}),
-      })
+      }).setBlendMode('glow', new BlendMode(NormalBlending))
     );
     let colour: Node<'vec4'> = scenePass.getTextureNode('output');
     if (plan.ambientOcclusion) {
@@ -158,8 +183,11 @@ export class TablePost {
       colour = vec4(colour.rgb.mul(shading.getTextureNode().r), colour.a);
     }
     if (plan.bloom) {
-      const glow = bloom(scenePass.getTextureNode('glow'), BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD);
-      colour = vec4(colour.rgb.add(glow.rgb), colour.a);
+      const glowing = scenePass.getTextureNode('glow');
+      const spilled = bloom(glowing, BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD);
+      const own = max(glowing.r, max(glowing.g, glowing.b));
+      const taken = mix(float(SPILL_TAKEN_UNLIT), float(1), smoothstep(0, SPILL_TAKEN_WHOLE_FROM, own));
+      colour = vec4(colour.rgb.add(spilled.rgb.mul(taken)), colour.a);
     }
     const pipeline = new RenderPipeline(this.renderer);
     pipeline.outputNode = colour;

@@ -59,4 +59,50 @@ describe('buildPartContextMenu()', () => {
     expect(names({ body: null, bodies: [], hasParts: false, canEditLook: true })).toEqual([]);
     expect(names({ body: 'ドラゴン', bodies: [], canEditLook: false })).toEqual(['ドラゴン の部位から外す']);
   });
+
+  describe('how the parts take their turns', () => {
+    const setPartTurns = vi.fn();
+    const names = (model: Parameters<typeof buildPartContextMenu>[0]) =>
+      buildPartContextMenu(model, { attach: vi.fn(), detach: vi.fn(), setPartTurns }, t).map((entry) => entry.name);
+
+    it('offers both ways to a body and to its part alike, the one taken marked', () => {
+      const together = { turns: 'together', heldBack: false } as const;
+
+      expect(names({ body: null, bodies: [], hasParts: true, partTurns: together })).toEqual([
+        '☑ 部位の手番: 本体と同時',
+        '☐ 部位の手番: 部位ごと',
+      ]);
+      expect(names({ body: 'ドラゴン', bodies: [], partTurns: { turns: 'own', heldBack: false } })).toEqual([
+        'ドラゴン の部位から外す',
+        '☐ 部位の手番: 本体と同時',
+        '☑ 部位の手番: 部位ごと',
+      ]);
+    });
+
+    it('says the parts act with the body while somebody runs a version that knows nothing of their own turns', () => {
+      expect(names({ body: null, bodies: [], hasParts: true, partTurns: { turns: 'own', heldBack: true } })).toEqual([
+        '☐ 部位の手番: 本体と同時',
+        '☑ 部位の手番: 部位ごと（古い版の人がいるため、本体と同時に動きます）',
+      ]);
+    });
+
+    it('sets the way chosen', () => {
+      const entries = buildPartContextMenu(
+        { body: null, bodies: [], hasParts: true, partTurns: { turns: 'together', heldBack: false } },
+        { attach: vi.fn(), setPartTurns },
+        t
+      );
+
+      (entries[1] as { action: () => void }).action();
+
+      expect(setPartTurns).toHaveBeenCalledWith('own');
+    });
+
+    it('offers neither to a piece with no parts, nor to a reader who may not set it', () => {
+      expect(
+        names({ body: null, bodies: [], hasParts: false, partTurns: { turns: 'together', heldBack: false } })
+      ).toEqual([]);
+      expect(names({ body: null, bodies: [], hasParts: true, partTurns: null })).toEqual([]);
+    });
+  });
 });

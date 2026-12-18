@@ -11,7 +11,7 @@ import {
 import { forEachSceneFill } from '@axe/domain/map-editor/scene-fills';
 import { StampDef } from '@axe/domain/map-editor/stamp-types';
 import { imageTextureIdentifier, isImageTextureId, normalizeTextureId } from '@axe/domain/map-editor/textures';
-import { isTextureId, TEXTURE_ASSET_URLS } from '@axe/domain/media/texture-catalog';
+import { isTextureId, TEXTURE_ASSET_URLS, tileCellsOf } from '@axe/domain/media/texture-catalog';
 import { getRasterImage, warmRasterImages } from '@axe/infrastructure/map-editor/raster-image';
 import { RenderHelpers, renderScene } from '@axe/infrastructure/map-editor/render-scene';
 import { getStampImage, warmStampImages } from '@axe/infrastructure/map-editor/stamp-image';
@@ -159,7 +159,9 @@ export async function exportSceneToBlob(scene: MapScene, defs: StampDef[], opts:
       const id = normalizeTextureId(fill.textureId);
       if (!isTextureId(id)) return null;
       const image = getRasterImage(TEXTURE_ASSET_URLS[id]);
-      return image ? createImageTexturePattern(target.ctx, image, cellPx, fill.scale, fill.rotation) : null;
+      return image
+        ? createImageTexturePattern(target.ctx, image, cellPx, fill.scale, fill.rotation, tileCellsOf(id))
+        : null;
     },
     stampImage: (item) => {
       if (isImageStampId(item.stampId)) {

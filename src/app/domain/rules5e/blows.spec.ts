@@ -1,0 +1,351 @@
+import type { Battle, Beat } from '@axe/domain/rules5e/battle';
+import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
+import { castsOf, strike } from '@axe/domain/rules5e/blows';
+import { bring, grant } from '@axe/domain/rules5e/harm';
+import type { AttackAction, Creature, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { perform } from '@axe/domain/rules5e/uses';
+import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
+
+const club = (dummy().actions ?? [])[0] as AttackAction;
+
+function struck(battle: Battle, by: string, at: string, draw: Draw, action: AttackAction = club): Beat[] {
+  return strike(battle, fighterIn(battle, by), action, fighterIn(battle, at), draw);
+}
+
+function told<K extends Beat['is']>(beats: Beat[], is: K): Extract<Beat, { is: K }>[] {
+  return beats.filter((beat): beat is Extract<Beat, { is: K }> => beat.is === is);
+}
+
+/** A caster with the spells named, and slots for them. */
+function caster(
+  spells: SpellsAction['spells'],
+  more: Partial<Creature> = {},
+  slots: SpellsAction['slots'] = { '1': 2, '3': 1 }
+): Creature {
+  const casting: SpellsAction = {
+    kind: 'spells',
+    name: 'Spellcasting',
+    text: '',
+    ability: 'int',
+    dc: 13,
+    bonus: 5,
+    spells,
+    slots,
+  };
+  return dummy({ scores: [10, 10, 10, 16, 10, 10], actions: [casting], ...more });
+}
+
+function castNamed(battle: Battle, id: string, spell: string, targets: string[], draw: Draw, at?: number): Beat[] {
+  const fighter = fighterIn(battle, id);
+  const use = (['action', 'bonus'] as const)
+    .flatMap((as) => castsOf(battle, fighter, as))
+    .find((one) => one.cast?.spell.id === spell);
+  if (!use) throw new Error(`${spell} cannot be cast`);
+  return perform(battle, fighter, use, { targets, ...(at === undefined ? {} : { at }) }, draw);
+}
+
+describe('a blow struck at somebody', () => {
+  it('hits with the armour class met, and misses a point under it', () => {
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', dummy({ ac: 12 }), 2, 1],
+    ]);
+    expect(told(struck(battle, 'a', 'foe', rolls([8, 20], [3, 6])), 'attack')[0]).toMatchObject({
+      hit: true,
+      crit: false,
+    });
+    expect(fighterIn(battle, 'foe').hp).toBe(15);
+    expect(told(struck(battle, 'a', 'foe', rolls([7, 20])), 'attack')[0]).toMatchObject({ hit: false });
+    expect(fighterIn(battle, 'foe').hp).toBe(15);
+  });
+
+  it('misses on a 1 and hits on a 20 whatever the armour, the dice of the 20 thrown twice', () => {
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', dummy({ ac: 40 }), 2, 1],
+      ['foe2', dummy({ ac: 1 }), 1, 2],
+    ]);
+    expect(told(struck(battle, 'a', 'foe2', rolls([1, 20])), 'attack')[0].hit).toBe(false);
+    const crit = struck(battle, 'a', 'foe', rolls([20, 20], [4, 6], [5, 6]));
+    expect(told(crit, 'attack')[0]).toMatchObject({ hit: true, crit: true });
+    expect(told(crit, 'hurt')[0].amount).toBe(11);
+  });
+
+  it('is easier at somebody lying down from beside them, and harder from a way off', () => {
+    const bow: AttackAction = { ...club, name: 'Bow', to: 'ranged', reach: undefined, range: [80, 320] };
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['b', dummy(), 8, 1],
+      ['foe', dummy(), 2, 1],
+    ]);
+    bring(battle, fighterIn(battle, 'foe'), { is: 'prone' }, { name: 'trip', by: 'a' });
+    expect(told(struck(battle, 'a', 'foe', rolls()), 'attack')[0].roll.mode).toBe('advantage');
+    expect(told(struck(battle, 'b', 'foe', rolls(), bow), 'attack')[0].roll.mode).toBe('disadvantage');
+  });
+
+  it('is a critical hit on somebody paralysed, from beside them only', () => {
+    const bow: AttackAction = { ...club, name: 'Bow', to: 'ranged', reach: undefined, range: [80, 320] };
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['b', dummy(), 8, 1],
+      ['foe', dummy({ hp: 100 }), 2, 1],
+    ]);
+    bring(battle, fighterIn(battle, 'foe'), { is: 'paralyzed' }, { name: 'touch', by: 'a' });
+    expect(told(struck(battle, 'a', 'foe', rolls()), 'attack')[0].crit).toBe(true);
+    expect(told(struck(battle, 'b', 'foe', rolls(), bow), 'attack')[0].crit).toBe(false);
+  });
+
+  it('is harder from too far, and with somebody at the shooter', () => {
+    const bow: AttackAction = { ...club, name: 'Bow', to: 'ranged', reach: undefined, range: [20, 320] };
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', dummy(), 10, 1],
+    ]);
+    expect(told(struck(battle, 'a', 'foe', rolls(), bow), 'attack')[0].roll.mode).toBe('disadvantage');
+    const crowded = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', dummy(), 4, 1],
+      ['foe2', dummy(), 2, 1],
+    ]);
+    expect(told(struck(crowded, 'a', 'foe', rolls(), bow), 'attack')[0].roll.mode).toBe('disadvantage');
+  });
+
+  it('is easier for a pack with a friend beside its prey', () => {
+    const wolf = dummy({ traits: [{ name: 'Pack Tactics', text: '', does: 'packTactics' }] });
+    const alone = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', wolf, 2, 1],
+    ]);
+    expect(told(struck(alone, 'foe', 'a', rolls()), 'attack')[0].roll.mode).toBe('plain');
+    const pack = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', wolf, 2, 1],
+      ['foe2', wolf, 1, 2],
+    ]);
+    expect(told(struck(pack, 'foe', 'a', rolls()), 'attack')[0].roll.mode).toBe('advantage');
+  });
+
+  it('takes less from what resists it, nothing from what is proof, and more from what is weak to it', () => {
+    const hit = (over: Partial<Creature>): number => {
+      const battle = battleOf([
+        ['a', dummy(), 1, 1],
+        ['foe', dummy({ ac: 5, ...over }), 2, 1],
+      ]);
+      return told(struck(battle, 'a', 'foe', rolls([10, 20], [5, 6])), 'hurt')[0].amount;
+    };
+    expect(hit({})).toBe(7);
+    expect(hit({ resists: ['bludgeoning'] })).toBe(3);
+    expect(hit({ immune: ['nonmagical'] })).toBe(0);
+    expect(hit({ vulnerable: ['bludgeoning'] })).toBe(14);
+    expect(hit({ vulnerable: ['bludgeoning'], resists: ['bludgeoning'] })).toBe(7);
+  });
+
+  it('is turned aside by a parry that makes the difference, once until the next turn', () => {
+    const guard = dummy({ ac: 12, reactions: [{ kind: 'parry', name: 'Parry', text: '', ac: 3 }] });
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', guard, 2, 1],
+    ]);
+    const first = told(struck(battle, 'a', 'foe', rolls([10, 20])), 'attack')[0];
+    expect(first).toMatchObject({ hit: false, ac: 15 });
+    expect(told(struck(battle, 'a', 'foe', rolls([10, 20])), 'attack')[0].hit).toBe(true);
+  });
+
+  it('is kept off by a shield thrown up, which takes a slot and stays up', () => {
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', caster([{ spell: 'shield', slot: 1 }], { ac: 12 }), 2, 1],
+    ]);
+    const foe = fighterIn(battle, 'foe');
+    expect(told(struck(battle, 'a', 'foe', rolls([10, 20])), 'attack')[0]).toMatchObject({ hit: false, ac: 17 });
+    expect(foe.used['slot:1']).toBe(1);
+    expect(told(struck(battle, 'a', 'foe', rolls([12, 20])), 'attack')[0].hit).toBe(false);
+    expect(foe.used['slot:1']).toBe(1);
+  });
+
+  it('makes whoever it bites save, and spares the kinds it does not touch', () => {
+    const claw: AttackAction = {
+      ...club,
+      name: 'Claw',
+      then: {
+        save: 'con',
+        dc: 10,
+        fail: { conditions: [{ is: 'paralyzed', until: 'targetEnd' }] },
+        spares: ['undead'],
+      },
+    };
+    const battle = battleOf([
+      ['foe', dummy(), 1, 1],
+      ['a', dummy(), 2, 1],
+      ['b', dummy({ type: 'undead' }), 1, 2],
+    ]);
+    const bitten = struck(battle, 'foe', 'a', rolls([15, 20], [1, 6], [3, 20]), claw);
+    expect(told(bitten, 'condition')[0]).toMatchObject({ who: 'a', condition: 'paralyzed', on: true });
+    expect(told(struck(battle, 'foe', 'b', rolls([15, 20], [1, 6], [3, 20]), claw), 'save')).toEqual([]);
+  });
+
+  it('deals the dice of a sneak attack once a turn, with a friend beside the target', () => {
+    const thief = dummy({ traits: [{ name: 'Sneak Attack', text: '', does: 'sneakAttack', dice: '2d6' }] });
+    const battle = battleOf([
+      ['a', thief, 1, 1],
+      ['b', dummy(), 2, 2],
+      ['foe', dummy({ hp: 100 }), 2, 1],
+    ]);
+    const parts = (): number => told(struck(battle, 'a', 'foe', rolls([15, 20])), 'hurt')[0].parts.length;
+    expect(parts()).toBe(2);
+    expect(parts()).toBe(1);
+  });
+
+  it('is struck better by one who goes unseen, but not by one who has been found out', () => {
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['foe', dummy({ hp: 100, passivePerception: 12 }), 2, 1],
+    ]);
+    const mode = (hidden: number): string => {
+      fighterIn(battle, 'a').hidden = hidden;
+      return told(struck(battle, 'a', 'foe', rolls()), 'attack')[0].roll.mode;
+    };
+    expect([mode(12), mode(11)]).toEqual(['advantage', 'plain']);
+    expect(fighterIn(battle, 'a').hidden).toBeUndefined();
+  });
+
+  it('uses up a mark that is spent on one blow, and leaves one that is somebody else’s alone', () => {
+    const battle = battleOf([
+      ['a', dummy(), 1, 1],
+      ['b', dummy(), 2, 2],
+      ['foe', dummy({ hp: 100 }), 2, 1],
+    ]);
+    const mark = { easyToHit: true, once: true, ownOnly: true, until: 'sourceEnd' as const };
+    grant(battle, fighterIn(battle, 'foe'), mark, { name: 'mark', by: 'a' }, rolls());
+    expect(told(struck(battle, 'b', 'foe', rolls()), 'attack')[0].roll.mode).toBe('plain');
+    expect(told(struck(battle, 'a', 'foe', rolls()), 'attack')[0].roll.mode).toBe('advantage');
+    expect(told(struck(battle, 'a', 'foe', rolls()), 'attack')[0].roll.mode).toBe('plain');
+  });
+});
+
+describe('a spell cast', () => {
+  it('halves what it does to those who save, with the same dice for everybody', () => {
+    const battle = battleOf([
+      ['a', caster([{ spell: 'fireball', slot: 3 }]), 1, 1],
+      ['foe', dummy({ hp: 100 }), 10, 10],
+      ['foe2', dummy({ hp: 100 }), 11, 10],
+    ]);
+    const dice = Array.from({ length: 8 }, () => [4, 6] as const);
+    const beats = castNamed(battle, 'a', 'fireball', [], rolls(...dice, [20, 20], [1, 20]), 10 * 20 + 10);
+    expect(
+      told(beats, 'hurt')
+        .map((one) => one.amount)
+        .sort((a, b) => a - b)
+    ).toEqual([16, 32]);
+    expect(told(beats, 'use')[0]).toMatchObject({ spell: 'fireball', slot: 3 });
+  });
+
+  it('takes a slot, and is not to be had once the slots are gone', () => {
+    const battle = battleOf([
+      ['a', caster([{ spell: 'fireball', slot: 3 }]), 1, 1],
+      ['foe', dummy(), 10, 10],
+    ]);
+    castNamed(battle, 'a', 'fireball', [], rolls(), 10 * 20 + 10);
+    expect(castsOf(battle, fighterIn(battle, 'a'), 'action')).toEqual([]);
+  });
+
+  it('grows with the slot it is cast from', () => {
+    const battle = battleOf([
+      ['a', caster([{ spell: 'magic-missile', slot: 1 }]), 1, 1],
+      ['foe', dummy({ hp: 100 }), 5, 1],
+    ]);
+    const uses = castsOf(battle, fighterIn(battle, 'a'), 'action');
+    expect(uses.map((one) => one.cast?.slot)).toEqual([1, 3]);
+    const beats = perform(battle, fighterIn(battle, 'a'), uses[1], { targets: ['foe'] }, rolls());
+    expect(told(beats, 'hurt')[0].parts).toHaveLength(5);
+  });
+
+  it('ends the spell held before it, with everything that one did', () => {
+    const spells = [
+      { spell: 'bless', slot: 1 },
+      { spell: 'hold-person', slot: 1 },
+    ];
+    const battle = battleOf([
+      ['a', caster(spells), 1, 1],
+      ['foe', dummy(), 5, 1],
+    ]);
+    const a = fighterIn(battle, 'a');
+    castNamed(battle, 'a', 'bless', ['a'], rolls());
+    expect(a.holding).toBe('bless');
+    a.spent = { feet: 0, dashed: 0, walks: 0 };
+    const beats = castNamed(battle, 'a', 'hold-person', ['foe'], rolls([1, 20]));
+    expect(told(beats, 'lose')[0]).toMatchObject({ who: 'a', spell: 'bless' });
+    expect(a.effects).toEqual([]);
+    expect(told(beats, 'condition')[0]).toMatchObject({ who: 'foe', condition: 'paralyzed' });
+  });
+
+  it('is lost with the hold on it when its caster is hurt and fails to keep it', () => {
+    const battle = battleOf([
+      ['a', caster([{ spell: 'bless', slot: 1 }]), 1, 1],
+      ['foe', dummy(), 2, 1],
+    ]);
+    castNamed(battle, 'a', 'bless', ['a'], rolls());
+    const beats = struck(battle, 'foe', 'a', rolls([19, 20], [3, 6], [2, 20], [1, 4]));
+    expect(told(beats, 'lose')).toHaveLength(1);
+    expect(fighterIn(battle, 'a').holding).toBeUndefined();
+  });
+
+  it('is broken off by somebody who counters it, its slot kept in the newer edition', () => {
+    const battle = battleOf([
+      ['a', caster([{ spell: 'fireball', slot: 3 }]), 1, 1],
+      ['foe', caster([{ spell: 'counterspell', slot: 3 }], { hp: 100 }), 10, 1],
+    ]);
+    const beats = castNamed(battle, 'a', 'fireball', [], rolls([1, 20]), 30);
+    expect(told(beats, 'use').map((one) => one.spell)).toEqual(['fireball', 'counterspell']);
+    expect(told(beats, 'hurt')).toEqual([]);
+    expect(fighterIn(battle, 'a').used['slot:3']).toBe(0);
+    expect(fighterIn(battle, 'foe').used['slot:3']).toBe(1);
+  });
+
+  it('is broken off by the earlier rules at once where it is no higher, and otherwise by a roll that is told of', () => {
+    const countered = (face: number, slot: number) => {
+      const battle = battleOf(
+        [
+          ['a', caster([{ spell: 'fireball', slot: 4 }], {}, { '4': 1 }), 1, 1],
+          ['foe', caster([{ spell: 'counterspell', slot }], { hp: 100 }, { [slot]: 1 }), 10, 1],
+        ],
+        { edition: '5.1' }
+      );
+      const beats = castNamed(battle, 'a', 'fireball', [], rolls([face, 20]), 30);
+      const rolled = told(beats, 'save').filter(({ name }) => name === 'Counterspell');
+      return [rolled.map(({ who, dc, roll, made }) => [who, dc, roll!.total, made]), told(beats, 'hurt').length > 0];
+    };
+    const [[[who, dc, total, made]]] = countered(19, 3) as [[string, number, number, boolean][], boolean];
+    expect([who, dc, made]).toEqual(['foe', 14, true]);
+    expect(total).toBeGreaterThan(19);
+    expect(countered(2, 3)).toEqual([[['foe', 14, total - 17, false]], true]);
+    expect(countered(2, 4)).toEqual([[], false]);
+  });
+
+  it('stays where it was cast, and catches whoever is in it', () => {
+    const battle = battleOf([
+      ['a', caster([{ spell: 'web', slot: 1 }]), 1, 1],
+      ['foe', dummy(), 8, 8],
+    ]);
+    castNamed(battle, 'a', 'web', [], rolls([1, 20]), 8 * 20 + 8);
+    expect(battle.standing).toHaveLength(1);
+    expect(battle.standing[0].cells).toContain(8 * 20 + 8);
+    expect(fighterIn(battle, 'foe').effects[0]).toMatchObject({ condition: 'restrained', escape: 13 });
+  });
+
+  it('does not reach behind a wall', () => {
+    const ground = openGround(20, 20);
+    for (let row = 0; row < 20; row++) ground.cells[row * 20 + 11] = GROUND.solid | GROUND.opaque;
+    const battle = battleOf(
+      [
+        ['a', caster([{ spell: 'fireball', slot: 3 }]), 1, 1],
+        ['foe', dummy({ hp: 100 }), 10, 10],
+        ['foe2', dummy({ hp: 100 }), 12, 10],
+      ],
+      { ground }
+    );
+    const beats = castNamed(battle, 'a', 'fireball', [], rolls(), 10 * 20 + 10);
+    expect(told(beats, 'hurt').map((one) => one.who)).toEqual(['foe']);
+  });
+});

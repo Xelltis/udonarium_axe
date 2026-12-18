@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
+import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
 import { DEFAULT_TABLE_CAMERA_VIEW, TableLayout } from '@axe/domain/tabletop/camera/table-camera';
@@ -70,6 +71,56 @@ describe('TableBeamOverlayComponent', () => {
     const at = camera.screenOf()!(floorGlow.x, floorGlow.y, floorGlow.z);
     expect(floor.style.transform).toBe(`translate(${at.x}px, ${at.y}px) scale(${at.scale}) translate(-50%, -50%)`);
     expect(wall.style.transform).toBe(camera.screenMatrixOf()!(new Matrix3D().setCSS(wallGlow.transform!)));
+  });
+
+  it('puts out the glows and the beams whose light a block stands before, and has them back once it does not', () => {
+    const hides = vi.spyOn(TestBed.inject(TablePickService), 'hiddenByBlocks').mockReturnValue([true, false, true]);
+    const camera = TestBed.inject(TableCameraService);
+    const host = overlay();
+    const opacities = () => Array.from(host.querySelectorAll<HTMLElement>('div')).map((each) => each.style.opacity);
+
+    expect(opacities()).toEqual(['0', '0', '0.55', '0']);
+    expect(hides).toHaveBeenLastCalledWith([beam.origin, floorGlow, wallGlow]);
+
+    hides.mockReturnValue([false, true, false]);
+    camera.showView({ ...DEFAULT_TABLE_CAMERA_VIEW, rotateZ: 100 });
+    TestBed.tick();
+    expect(opacities()).toEqual(['0.16', '0.16', '0', '0.55']);
+  });
+
+  it('does not ask again what stands before the lights as a view without perspective is slid or brought nearer', () => {
+    const hides = vi.spyOn(TestBed.inject(TablePickService), 'hiddenByBlocks').mockReturnValue([false, false, false]);
+    const camera = TestBed.inject(TableCameraService);
+    const flat = { ...DEFAULT_TABLE_CAMERA_VIEW, orthographic: true };
+    overlay();
+    camera.showView(flat);
+    TestBed.tick();
+    const asked = hides.mock.calls.length;
+
+    camera.showView({ ...flat, positionX: 300, positionZ: -500 });
+    TestBed.tick();
+    expect(hides).toHaveBeenCalledTimes(asked);
+
+    camera.showView({ ...flat, rotateZ: 100 });
+    TestBed.tick();
+    expect(hides).toHaveBeenCalledTimes(asked + 1);
+
+    camera.setLayout({ ...layout, boardWidth: 1500 });
+    camera.showView({ ...flat, rotateZ: 100 });
+    TestBed.tick();
+    expect(hides).toHaveBeenCalledTimes(asked + 2);
+  });
+
+  it('asks again what stands before the lights as a view in perspective is slid', () => {
+    const hides = vi.spyOn(TestBed.inject(TablePickService), 'hiddenByBlocks').mockReturnValue([false, false, false]);
+    const camera = TestBed.inject(TableCameraService);
+    overlay();
+    const asked = hides.mock.calls.length;
+
+    camera.showView({ ...DEFAULT_TABLE_CAMERA_VIEW, positionX: 300 });
+    TestBed.tick();
+
+    expect(hides).toHaveBeenCalledTimes(asked + 1);
   });
 
   it('lays nothing before the camera is set', () => {

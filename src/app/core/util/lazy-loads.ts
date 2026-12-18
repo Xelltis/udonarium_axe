@@ -16,6 +16,11 @@ export function trackLazyLoad<T>(load: Promise<T>): Promise<T> {
   return load;
 }
 
+/** Whether a lazy load of code is under way now. */
+export function isLazyLoading(): boolean {
+  return underWay.size > 0;
+}
+
 /** Settles once every lazy load of code under way now has arrived or failed. */
 export function lazyLoadsSettled(): Promise<void> {
   return Promise.all([...underWay]).then(() => undefined);

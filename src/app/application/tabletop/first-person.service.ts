@@ -4,8 +4,10 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { type DoorRefusal, DoorService } from '@axe/application/tabletop/door.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
@@ -91,8 +93,10 @@ export class FirstPersonService {
   private readonly preference = inject(FirstPersonPreferenceService);
   private readonly vision = inject(VisionService);
   private readonly moveRange = inject(MoveRangeService);
+  private readonly warden = inject(MoveWardenService);
   private readonly movePlan = inject(MovePlannerService);
   private readonly pieceStep = inject(PieceStepService);
+  private readonly history = inject(TableHistoryService);
   private readonly replay = inject(ReplayStateService);
   private readonly raisedGround = inject(StandingGroundService);
   private readonly links = inject(PieceLinksService);
@@ -656,19 +660,32 @@ export class FirstPersonService {
         raised: this.raisedGround.surface(),
       };
       if (!freeStepClear(from, to, ground)) return this.blocked();
-      await this.pieceStep.stepToPoint(piece, table, to, true);
-      return this.stepped(piece);
+      return this.walkOnto(piece, () => this.pieceStep.stepToPoint(piece, table, to, true));
     }
     const from = pieceCellOf(grid, piece, table.gridSize);
     const to = moveNeighbourToward(grid, from, direction);
     if (to < 0 || !this.moveRange.canStepTo(piece, to)) return this.blocked();
-    await this.pieceStep.step(piece, table, grid, to, true);
-    return this.stepped(piece);
+    const way = [from, to].map((cell) => cellCenterOf(grid, cell));
+    return this.walkOnto(
+      piece,
+      () => this.warden.current?.walk(piece, way) ?? this.pieceStep.step(piece, table, grid, to, true)
+    );
   }
 
-  /** Brings what goes where the piece goes along to where it stepped, its parts, riders and those it holds. */
-  private stepped(piece: GameCharacter): true {
-    this.links.carryBound(piece);
+  /**
+   * Takes a step, then brings what goes where the piece goes along to where it stepped, its parts,
+   * riders and those it holds. Each step is taken back as one; one that answers false was not taken.
+   */
+  private async walkOnto(piece: GameCharacter, step: () => Promise<unknown>): Promise<boolean> {
+    const followed = this.history.follow(piece);
+    let went: unknown;
+    try {
+      went = await step();
+      if (went !== false) followed.include(() => this.links.carryBound(piece));
+    } finally {
+      followed.end();
+    }
+    if (went === false) return this.blocked();
     SoundEffect.play(PresetSound.piecePut);
     return true;
   }

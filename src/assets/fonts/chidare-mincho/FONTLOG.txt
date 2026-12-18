@@ -1,0 +1,49 @@
+FONTLOG for Chidare Mincho
+==========================
+
+This file provides detailed information on the Chidare Mincho Font Software.
+
+
+Basic Font Information
+----------------------
+
+Chidare Mincho (血垂れ明朝) is Genkai Mincho with blood running down from its strokes. It is made
+for the chat of Udonarium Axe, which fetches it only when a line asks for it.
+
+How it was made:
+
+- The lower edges of each letter's strokes were found by sampling its outline on a grid. One to
+  three drips were added under them, each as wide as the stroke above allows, running down and
+  ending in a round drop.
+- Where a drip would run into ink below it, inside the letter or under it, it was shortened to stop
+  before the ink, or left out when too little of it was left.
+- Where each drip falls and how far it runs is fixed for each letter, so the same letter always
+  drips the same way.
+- Punctuation, symbols and spaces have no drips, so their shapes stay as they were.
+- Letters Genkai Mincho maps to an empty glyph were taken out of the character map, so a browser
+  draws those letters in another font instead of leaving a blank.
+- Hinting was dropped, and the font was cut into WOFF2 slices by ranges of letters, following the
+  ranges of the Japanese fonts on fontsource, so a browser fetches only the slices of the letters
+  it draws.
+
+The drips run below the baseline by up to 0.42 em. The line metrics are those of Genkai Mincho,
+so a drip may reach a little into the line below.
+
+
+ChangeLog
+---------
+
+18 December 2026 (Udonarium Axe project) Chidare Mincho Version 1.00
+- Made from Genkai Mincho Version 1.00.
+
+
+Acknowledgements
+----------------
+
+N: FLOP DESIGN
+W: https://www.flopdesign.com/
+D: Genkai Mincho, which this font is made from
+
+N: Adobe
+W: https://source.typekit.com/source-han-serif/
+D: Source Han Serif, which Genkai Mincho is made from

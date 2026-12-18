@@ -40,32 +40,23 @@ describe('ChatPortraitStageComponent', () => {
     expect([...box.classList]).toContain('pointer-events-none');
   });
 
-  it('stands clear of the column at the edge of the table, and in from there by a margin', () => {
+  it('stands across the table, beside the panels docked there, in from its sides by a margin', () => {
     const dock = TestBed.inject(PanelDockService);
     vi.spyOn(dock, 'tableRange').mockReturnValue({
-      left: 0,
+      left: 100,
       top: 0,
       right: 1500,
       bottom: 900,
-      width: 1500,
+      width: 1400,
       height: 900,
     });
     vi.spyOn(dock, 'screen').mockReturnValue({ width: 1800, height: 900 });
-    const column = document.createElement('div');
-    column.setAttribute('data-screen-edge', '');
-    column.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, right: 60, bottom: 900, width: 60, height: 900 }) as DOMRect;
-    document.body.appendChild(column);
-    try {
-      TestBed.inject(PortraitStageService).stand({}, { tab: 'MainTab', hovered: false });
-      const fixture = stageOf();
-      TestBed.tick();
-      fixture.detectChanges();
+    TestBed.inject(PortraitStageService).stand({}, { tab: 'MainTab', hovered: false });
+    const fixture = stageOf();
+    TestBed.tick();
+    fixture.detectChanges();
 
-      const box = fixture.nativeElement.querySelector('[data-testid="chat-portrait-stage"]') as HTMLElement;
-      expect([box.style.left, box.style.right]).toEqual(['118px', '358px']);
-    } finally {
-      column.remove();
-    }
+    const box = fixture.nativeElement.querySelector('[data-testid="chat-portrait-stage"]') as HTMLElement;
+    expect([box.style.left, box.style.right]).toEqual(['156px', '356px']);
   });
 });

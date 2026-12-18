@@ -1,3 +1,4 @@
+import type { MoveWarden } from '@axe/application/tabletop/move-warden.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SoundEffect } from '@axe/domain/media/sound-effect';
 import { PieceCarry, type PieceCarrySources } from '@axe/features/character/game-character/piece-carry';
@@ -11,6 +12,11 @@ describe('PieceCarry', () => {
   const zones = { offerFight: vi.fn() };
   const ride = { afterPutDown: vi.fn(), offerRide: vi.fn() };
   const follower = {} as GameCharacter;
+  const putDown = vi.fn();
+  const told: string[] = [];
+  const warden = {
+    current: null as MoveWarden | null,
+  };
 
   const press = { altKey: false, shiftKey: true } as PointerEvent;
 
@@ -24,7 +30,8 @@ describe('PieceCarry', () => {
       castPlaces,
       zones,
       ride,
-      triggers: { pickedUp: vi.fn(), putDown: vi.fn() },
+      triggers: { pickedUp: vi.fn(), putDown },
+      warden,
       links: { carryBoundAll: vi.fn() },
       multiMovable: { carriedFollowersFor: () => [follower] },
       store: { get: () => null },
@@ -34,7 +41,35 @@ describe('PieceCarry', () => {
     } as unknown as PieceCarrySources);
   });
 
-  afterEach(() => piece.destroy());
+  afterEach(() => {
+    piece.destroy();
+    warden.current = null;
+    told.length = 0;
+  });
+
+  it('has whoever has a say in how pieces get about put them where they may stand, before the ground goes off', () => {
+    warden.current = {
+      lifted: ({ name }) => told.push(`lifted ${name}`),
+      setDown: (pieces) => told.push(`set down ${pieces.length}`),
+      released: () => told.push('released'),
+      walk: () => null,
+      saysHowFar: () => false,
+    };
+    putDown.mockImplementation(() => told.push('ground'));
+
+    carry.pickUp();
+    carry.putDown();
+    carry.letGo();
+
+    expect(told).toEqual(['lifted piece', 'set down 2', 'ground', 'released']);
+  });
+
+  it('tells them the hand has let go of a piece it never carried anywhere', () => {
+    const released = vi.fn();
+    warden.current = { lifted: vi.fn(), setDown: vi.fn(), released, walk: () => null, saysHowFar: () => false };
+    carry.letGo();
+    expect(released).toHaveBeenCalledTimes(1);
+  });
 
   it('draws a way and shows how far a piece may go for one on the map', () => {
     carry.grab(press);

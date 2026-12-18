@@ -1,0 +1,78 @@
+@if (shown(); as shown) {
+  <div
+    class="table-centre-x animate-fade-in pointer-events-none fixed flex w-max max-w-[min(96vw,var(--axe-table-width))] -translate-x-1/2 flex-col items-center text-center leading-tight font-bold text-[#f3ead9] select-none [text-shadow:0_0_2px_#000,0_0_2px_#000,0_0_4px_#000,0_1px_6px_#000]"
+    data-testid="roll-show"
+    aria-hidden="true"
+    [class]="
+      isInHand()
+        ? 'table-bottom-28 max-sm:table-bottom-14'
+        : 'table-over-band-30 max-sm:bottom-[max(calc(max(var(--axe-table-bottom,0px),var(--axe-chat-lift,0px))+3.5rem),calc(var(--axe-band-top,0px)+0.5rem))]'
+    "
+    [style.zIndex]="zIndex"
+  >
+    @if (shown.from; as from) {
+      <p class="m-0 mb-0.5 flex items-baseline gap-1.5 text-[13px]" data-testid="roll-show-from">
+        <span [style.color]="colourOf(from.told.end)">{{ endOf(from.told.end) }}</span>
+        <span class="opacity-85">{{ from.told.total }} {{ againstOf(from.told) }}</span>
+      </p>
+    }
+    <p class="relative z-1 m-0 text-[14px]" data-testid="roll-show-what">{{ read(shown.what) }} {{ forAll() }}</p>
+    @if (only(); as roll) {
+      <div class="flex items-center justify-center" data-testid="roll-show-one">
+        <roll-face [face]="roll.who" [size]="lone().face" />
+        <roll-tray [drawn]="lone().drawn" [height]="room().height" [roll]="roll" [room]="room().width" />
+        @if (roll.at; as at) {
+          <roll-face [face]="at" [size]="lone().face" />
+        } @else {
+          <span class="shrink-0" [style.width.px]="lone().face"></span>
+        }
+      </div>
+      <div
+        class="relative flex min-h-14 flex-col items-center transition-opacity duration-100"
+        data-testid="roll-show-came"
+        [class.opacity-0]="!settled()"
+      >
+        <p class="m-0 text-[15px] tabular-nums">{{ sumOf(roll.told) }} {{ againstOf(roll.told) }}</p>
+        @if (settled()) {
+          <p
+            class="animate-roll-came m-0 leading-none font-black tracking-wide"
+            [class]="isGreat(roll.told.end) ? 'text-[40px]' : 'text-[32px]'"
+            [style.color]="colourOf(roll.told.end)"
+          >
+            @if (roll.told.of || !roll.told.end) {
+              {{ roll.told.total }}
+            }
+            @if (roll.told.of) {
+              <span class="text-[19px]">{{ read(roll.told.of) }}</span>
+            } @else {
+              {{ endOf(roll.told.end) }}
+            }
+          </p>
+        }
+      </div>
+    } @else {
+      <div
+        class="mt-1 flex flex-wrap items-start justify-center gap-y-1"
+        data-testid="roll-show-many"
+        [style.max-width.px]="abreast()"
+      >
+        @for (roll of shown.rolls; track roll.key) {
+          <div class="flex flex-col items-center" data-testid="roll-show-each" [style.min-width.px]="many().each">
+            <div class="flex items-center">
+              <roll-face [face]="roll.at ?? roll.who" [size]="many().face" />
+              <roll-tray [drawn]="many().drawn" [height]="many().height" [roll]="roll" [room]="roomOfEach(roll)" />
+            </div>
+            <p
+              class="relative m-0 mt-0.5 flex items-baseline gap-1 text-[18px] whitespace-nowrap tabular-nums transition-opacity duration-100"
+              [class.opacity-0]="!settled()"
+              [style.color]="colourOf(roll.told.end)"
+            >
+              {{ roll.told.total }}
+              <span class="text-[12px]">{{ roll.told.of ? read(roll.told.of) : endOf(roll.told.end) }}</span>
+            </p>
+          </div>
+        }
+      </div>
+    }
+  </div>
+}

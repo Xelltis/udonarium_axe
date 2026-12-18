@@ -141,10 +141,24 @@ export class GameCharacter extends OwnedTabletopObject {
    */
   @SyncVar() handHeld: string = '';
   /**
-   * The mark the scenes name the piece by, given it as a scene first takes it down; empty before that.
-   * It goes with the piece through a save, as its identifier does not, and no copy of the piece has it.
+   * The mark the scenes and an adventure name the piece by, given it as one of them first takes it
+   * down; empty before that. It goes with the piece through a save, as its identifier does not, and no
+   * copy of the piece has it.
    */
   @SyncVar() sceneKey: string = '';
+  /** What the piece is by the rules an adventure is played by, as `readRulesKey` reads it; empty for any other. */
+  @SyncVar() rulesKey: string = '';
+  /**
+   * What somebody wrote for an adventure to play the piece by besides what its sheet says, as
+   * `readOwnSheet` reads it; empty for a piece nobody has said anything of.
+   */
+  @SyncVar() rulesOwn: string = '';
+  /**
+   * Whether the piece takes its turns in an adventure by itself: `1` where it does, `0` where somebody
+   * plays it by hand, and empty where nobody has said, which a foe reads as the first and one of the
+   * party as the second.
+   */
+  @SyncVar() autoPlay: string = '';
   /** `1` while the piece is down and cannot act, which keeps it out of every zone; empty otherwise. */
   @SyncVar() downed: string = '';
   /** `1` while the piece is held fast where it stands and cannot move; empty otherwise. */
@@ -163,6 +177,11 @@ export class GameCharacter extends OwnedTabletopObject {
    * or `part` where it is a part of the piece it rides, as a head is of a creature of many parts.
    */
   @SyncVar() rideSeat: string = '';
+  /**
+   * For a body, how its parts take their turns, as `readPartTurns` reads it: `own` where each takes a
+   * turn of its own, empty where they act in the body's.
+   */
+  @SyncVar() partTurns: string = '';
   /**
    * For a part, where its own picture is laid over its body's, as `partLayerOf` reads it: empty for
    * none. The body is drawn with the picture of each of its parts laid over its own, but a lost one.

@@ -2,6 +2,7 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -22,6 +23,7 @@ export class ImageDropEventHandlerService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletopActionService = inject(TabletopActionService);
   private readonly tablePick = inject(TablePickService);
+  private readonly history = inject(TableHistoryService);
   private readonly rolePermission = inject(RolePermissionService);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
@@ -49,7 +51,9 @@ export class ImageDropEventHandlerService {
     );
     const name = characterNameFromFileName(event.fileName, this.t('feature.tabletop.action.defaultCharacterName'));
 
-    this.tabletopActionService.createGameCharacterWith(position, name, event.identifier);
+    this.history.recordApart(() =>
+      this.tabletopActionService.createGameCharacterWith(position, name, event.identifier)
+    );
     SoundEffect.play(PresetSound.piecePut);
   }
 }

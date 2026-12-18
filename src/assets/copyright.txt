@@ -36,6 +36,16 @@ Comment: 本プロジェクトで作成した素材です。作り方は次の�
  images/stamps/*/*.webpはAdobe Fireflyによる生成で、背景を抜いて白い縁を付けたもの。
  images/battle/*.webpはAdobe Fireflyによる生成で、WebPにしたもの。
  images/battle/thumb/*.webpはその縮小版。
+ images/adventure/*.webpは、本アプリのダンジョン探索で作った卓を写したもの。
+ images/dungeon-kits/*.webpは、同梱の壁の部品（models/dungeon/wall_*.glb）で作った卓を本アプリで写したもの。
+ images/creatures/*.webpは、ローカルのComfyUIでZ-Image-Turbo（Apache License 2.0のモデル）によって生成し、
+ 丸く切り抜いて縮めた絵。
+ images/foes/*.webpは、ローカルのComfyUIでZ-Image-TurboとFLUX.2 klein 4B（どちらもApache License 2.0のモデル）
+ によって生成し、背景を抜いて縮めた絵。swarm-of-bats.webpは、同じように生成した蝙蝠の絵を並べて作図。
+ images/snares/*.webpは、ローカルのComfyUIでFLUX.2 klein 4BとZ-Image-Turboによって生成した絵
+ （どちらもApache License 2.0のモデル）に、縁取りや槍を描き足したもの。wire.webpとscorch.webpは作図。
+ images/deeds/とその中のweapons・spells・potions・exploreの*.webpは、ローカルのComfyUIでFLUX.2 klein 4B
+ （Black Forest Labs、Apache License 2.0）を使って生成し、128×128に縮めたもの。
 
 Files: images/dice/*
  sounds/alarm/*
@@ -64,6 +74,76 @@ Copyright: OtoLogic
 License: CC-BY-4.0
 Comment: 効果音提供 OtoLogic (https://otologic.jp) / CC BY 4.0
  配布元: https://otologic.jp/ 規約: https://otologic.jp/free/license.html
+
+Files: sounds/original/battle-start.mp3 sounds/original/battle-ambushed.mp3
+Copyright: 2026 SavageChieftain / Xelltis（旋律・和音・重ね方・響き）
+ Versilian Studios LLC（楽器の録音）
+License: MIT and CC0-1.0
+Comment: 戦闘開始の効果音2つ。battle-start.mp3は通常の戦闘開始、battle-ambushed.mp3は潜んでいた敵に
+ 不意を打たれたときの音。楽器の録音を重ね、響きを付けて本プロジェクトで組んだ（MIT）。
+ 録音は、VSCO 2: Community Editionのホルン・トロンボーン・トランペット・チューバ・バイオリン・ビオラ・
+ チェロ・コントラバス・ティンパニ・大太鼓・シンバルと、VCSLの銅鑼・シンバル・ブレーキドラム
+ （どちらもCC0 1.0）。
+ 配布元: https://github.com/sgossner/VSCO-2-CE / https://github.com/sgossner/VCSL
+
+Files: sounds/dungeon/*
+Copyright: 2026 SavageChieftain / Xelltis
+License: MIT
+Comment: 探索（自動ダンジョン）の曲25曲。SavageChieftainが作曲したものを参照として渡し、Geminiで調整したもの
+ そのためSynthIDを含んでいます。
+ floor-01〜floor-16は1〜16階、battle-*とboss-*は区域（cathedral＝大聖堂、catacombs＝地下墓地、
+ caverns＝溶岩の洞窟、keep＝奈落の城）ごとの戦闘とボス戦、final-bossは16階のボス戦の曲。曲名は次のとおり。
+ floor-01 Bells for a Forgotten Saint / floor-02 The Toll of Empty Pews / floor-03 The Gallery's Vigil /
+ floor-04 The Cold Stone Rite / floor-05 The Weight of Ancient Stone / floor-06 Claws on the Wall /
+ floor-07 Sleepless Beneath the Stone / floor-08 The Narrow Arch / floor-09 Beneath the Stone Forge /
+ floor-10 Beneath The Molten Vein / floor-11 Basalt Footfalls / floor-12 When The Earth Inhales /
+ floor-13 The Omen of Chains / floor-14 Iron Gate of Penance / floor-15 chains of the deep hall /
+ floor-16 throne of the fallen king / battle-cathedral Stone Altar Siege /
+ battle-catacombs Clutch of the Nave / battle-caverns Titan's Forge / battle-keep cathedral of teeth /
+ boss-cathedral Vigil of the Fallen Nave / boss-catacombs Cathedrals of Bone /
+ boss-caverns Titan's Final Siege / boss-keep crown of ancient malice / final-boss beneath the iron throne
+
+Files: images/tiles/flagstone_worn.webp images/tiles/flagstone_inlaid.webp
+Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・汚れの絵）
+ ambientCG (ambientcg.com)（岩の写真）
+License: MIT and CC0-1.0
+Comment: 大聖堂の床の石畳2種。石の割り付けと目地、縁の欠けと汚れは本プロジェクトで作成した（MIT）。
+ 石の肌は、ambientCGのRock030とRock048の色の画像（1K-JPG）を縮めて色を寄せ、石の形に
+ 切り分けたもの（CC0）。どちらも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/tiles/burial_cobbles.webp images/tiles/grave_slabs.webp
+Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・骨・墓石の彫り・湿りの絵）
+ ambientCG (ambientcg.com)（岩の写真）
+License: MIT and CC0-1.0
+Comment: 地下墓地の床2種（踏み固めた土に大小の石を埋めた床と、墓石を並べた床）。石の割り付けと目地、
+ 散らばった骨、墓石の十字や髑髏や読めない銘の彫り、湿りと汚れは本プロジェクトで作成した（MIT）。
+ 石の肌は、ambientCGのRock030とRock048の色と高さの画像（1K-JPG）を縮めて色を寄せ、石の形に
+ 切り分けたもの（CC0）。どちらも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/tiles/basalt_floor.webp images/tiles/mine_planks.webp images/tiles/lava_crust.webp
+Copyright: 2026 SavageChieftain / Xelltis（柱状の割れ目・板の割り付けと釘・焦げ・溶岩の殻と光の絵）
+ ambientCG (ambientcg.com)（岩・板の写真）
+License: MIT and CC0-1.0
+Comment: 溶岩の坑道の床3種（冷えて六角に割れた黒い岩の床と、焦げた板を並べた坑道の板敷きと、
+ 割れた黒い殻の間から光る溶岩）。割れ目と板の割り付け、釘、焦げ、殻の形と溶岩の光は本プロジェクトで
+ 作成した（MIT）。岩と板の肌は、ambientCGのRock030・Rock048・Planks037Aの色と高さの画像（1K-JPG）を
+ 縮めて色を寄せたもの（CC0）。どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/tiles/black_slabs.webp
+Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・血の染みの絵）
+ ambientCG (ambientcg.com)（岩の写真）
+License: MIT and CC0-1.0
+Comment: 奈落の城の床（磨いた黒い石の板を並べ、目地と角の鋲に血が溜まった床）。石の割り付けと目地、
+ 血の染みは本プロジェクトで作成した（MIT）。石の肌は、ambientCGのRock030とRock048の色と高さの
+ 画像（1K-JPG）を縮めて色を寄せたもの（CC0）。8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
 
 Files: models/nature/*
 Copyright: 2026 SavageChieftain / Xelltis（形）
@@ -95,12 +175,18 @@ Comment: ダンジョンの家具（木箱・スツール・事務机・賭博�
  観葉植物）、魔術師の塔の物（本棚・書見台・本の山・錬金台・大釜・薬棚・魔法陣・水晶の台・天球儀・
  望遠鏡・天蓋の寝台・衣装棚・宝箱・燭台・ガーゴイル像・書き物机・壺）、城下町の家の中の物（寝台・
  木のテーブル・椅子・食器棚・暖炉・金床・鍛冶炉・武器掛け・パン窯・粉袋・長椅子・祭壇・二段寝台・
- チェスト・雑貨棚・酒場のカウンター）の3Dモデルも含む。角を丸めた箱・円柱・回転体・波板を
- 組んだもので、形は本プロジェクトで作成した（MIT）。絵はambientCGの素材の色の画像（1K-JPG）を
+ チェスト・雑貨棚・酒場のカウンター）、火薬の樽、レバー、大聖堂の迷宮の物（石棺・祠・
+ 泉・骨の山・骸骨・石の山）、地下墓地の迷宮の物（木の棺）、溶岩の坑道の物（石筍・鉱石の荷車・鉱脈）、
+ 奈落の城の物（拷問台・吊り鎖・大広間と玉座の間の血の魔法陣）の3Dモデルも含む。角を丸めた箱・円柱・回転体・波板を組んだもので、
+ 形は本プロジェクトで作成した（MIT）。絵はambientCGの素材の色の画像（1K-JPG）を
  縮めたもの（CC0）。Planks021・
  Planks037A・CorrugatedSteel005・Metal029・Metal063・Leather037・Fabric030・Concrete042A・
  Rust009・Rock048・PaintedMetal004・PaintedMetal006・Bark001から。鉄のはしごの絵はMetal063にRust009を
- まだらに混ぜたもの。排水管の口のぬめりと壁を伝う汚れの絵は本プロジェクトで描いた（MIT）。
+ まだらに混ぜたもの。大聖堂と地下墓地と溶岩の坑道と奈落の城の迷宮の物は、Blenderで陰と細かな凹凸を
+ 絵に焼き込んだもので、Rock023・Rock030・Rock048・Planks037A・Metal063から。鉱脈の結晶の色と光と、
+ 拷問台と吊り鎖の血の染み、床に彫って血を流した魔法陣の溝は本プロジェクトで作成した（MIT）。火薬の樽の導火線はFabric030、帯の赤い板と
+ 炎の印は本プロジェクトで描いた（MIT）。排水管の口のぬめりと壁を伝う汚れの絵は本プロジェクトで
+ 描いた（MIT）。
  ネオン看板の絵記号、画面・リールの絵、缶や瓶のラベル、ルーレットの盤面、本の背表紙、魔法陣と
  ルーン、羊皮紙、炎と熾火、金貨、布団や袋の織り目、祭壇の掛け布の太陽、看板などの絵は、
  本プロジェクトで描いた（MIT）。実在の文字・商標・紋章は描いていない。
@@ -129,6 +215,34 @@ Comment: 村と砦と城下町の3Dモデル。蛮族の砦の丸太の柵（先
  Rock048を石の形に切り分けて目地を描き足したもの、風車の帆布の絵はFabric030を生成りの色に寄せて
  縫い目を描き足したもの（目地と縫い目は本プロジェクトで描いた、MIT）。石垣・塔・石の部屋の壁の
  石と石畳の絵は、本プロジェクトのimages/walls/wall_ashlar.webpとimages/tiles/stone_paving_big.webpを使う。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: models/dungeon/*
+Copyright: 2026 SavageChieftain / Xelltis（形・石積みと彫りの絵）
+ ambientCG (ambientcg.com)（岩・板・鉄の写真）
+License: MIT and CC0-1.0
+Comment: 地下の迷宮の壁の3Dモデル。大聖堂の壁（wall_cathedral.glb）は、石積みの柱と、そこから隣の
+ マスへ伸ばす壁、尖頭アーチの窓・鉄格子・崩れた壁、1〜3マスの広いアーチ、扉の枠と板の扉の組。
+ 納骨堂の壁（wall_ossuary.glb）は、粗い石を積んだ柱と壁に、骨を積んだ壁龕と、壁の上の溝に並べた
+ 髑髏を付けたもので、鉄格子・崩れた壁・1〜3マスの低い丸アーチ・扉の枠と板の扉も同じように組む。
+ 形は本プロジェクトで作成し、Blenderで陰と細かな凹凸を絵に焼き込んだ（MIT）。
+ 溶岩の坑道の壁（wall_lavaMine.glb）は、冷えて割れた六角の岩の柱を並べた壁に、掘った所を支える
+ 角材と、割れ目から光る溶岩を付けたもので、低い柱の切れ目の窓・尖らせた杭と横木の柵・崩れた壁・
+ 1〜3マスの岩のアーチ・扉の枠と板の扉も同じように組む。形と溶岩の光は本プロジェクトで作成し、
+ 陰は形から計算して絵に描き込んだ（MIT）。
+ 奈落の城の壁（wall_abyssKeep.glb）は、黒い石の壁に、何かの肋骨を立てた細いアーチとその奥の火、
+ その間に彫った目、軒の下に垂れる牙、壁の足もとの爪、刃のように折れた柱とその頭の棘、流れて乾いた
+ 血を付けたもので、角の生えた髑髏の目の火・鉄格子・崩れた壁・1〜3マスのアーチ・扉の枠と両開きの
+ 板の扉も同じように組む。形と火の光と血は本プロジェクトで作成し、Blenderで陰と細かな凹凸を絵に
+ 焼き込んだ（MIT）。
+ 石・板・鉄の絵は、ambientCGの素材の色と高さの画像を縮めて色を寄せ、石の形に切り分けて目地を
+ 描き足したもの（CC0）。Rock023・Rock030・Rock048・Planks037A・Metal063から。
+ aged_で始まる家具は、models/props/の同じ名前の家具に陰と汚れを焼き込んで暗くしたもので、帰属と許諾は
+ もとのモデルと同じ。_openで終わる家具は、開けたあと・壊れたあと・使い終えたあとの姿で、
+ 同じ絵を使って本プロジェクトで組んだ（MIT）。ただしaged_cauldron.glbは、魔術師の塔の大釜とは
+ 別に作った鉄の大釜（3本の爪の脚・髑髏の飾り・中の血・下の薪）で、形と血の色は本プロジェクトで
+ 作成し、Blenderで陰と細かな凹凸を絵に焼き込んだ（MIT）。絵はRock030・Planks037A・Metal063から。
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
@@ -212,6 +326,32 @@ Comment: Basis Universalのテクスチャ変換器のWebAssemblyと、それを
  KTX2の圧縮テクスチャを使う3Dモデルを読むときだけ取り寄せます。npmのthreeの
  examples/jsm/libs/basisからビルド時に写したもので、手は加えていません。
  配布元: https://github.com/BinomialLLC/basis_universal
+
+Files: rules/srd-5.2.1/*
+Copyright: Wizards of the Coast LLC
+License: CC-BY-4.0
+Comment: This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by
+ Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed
+ under the Creative Commons Attribution 4.0 International License, available at
+ https://creativecommons.org/licenses/by/4.0/legalcode.
+ 公式のPDFから、モンスターと呪文の数値と文を1体・1つずつの項目に読み分けたもの。文の改行と
+ ハイフンをつなぎ直し、数値に読める所は別の欄に書き出してある。
+
+Files: rules/srd-5.1/*
+Copyright: Wizards of the Coast LLC
+License: CC-BY-4.0
+Comment: This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by
+ Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document.
+ The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available
+ at https://creativecommons.org/licenses/by/4.0/legalcode.
+ 公式のPDFから、モンスターと呪文の数値と文を1体・1つずつの項目に読み分けたもの。文の改行と
+ ハイフンをつなぎ直し、数値に読める所は別の欄に書き出してある。
+
+Files: rules/names.ja.json
+Copyright: 2026 SavageChieftain / Xelltis（日本語の名前）
+ Wizards of the Coast LLC（もとの英語の名前）
+License: CC-BY-4.0
+Comment: 上の2つに出てくるモンスター・行動・特徴・呪文の名前を、本プロジェクトで日本語に訳したもの。
 
 Files: images/skeleton.png
 Copyright: 2020 TK11235
@@ -302,6 +442,15 @@ Comment: チャットの装飾で選べる書体です。Shippori Mincho（明�
  npmの@fontsourceの各パッケージからビルド時に写したものです。フォルダごとに、
  文字の範囲で分けたwoff2と、それを読み込むCSS（400.css）と、ライセンス全文（LICENSE）が入っています。
  配布元: https://fontsource.org/
+
+Files: fonts/chidare-mincho/*
+Copyright: © 2017 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'.
+License: OFL-1.1
+Comment: チャットの装飾の血文字と、カットインの書体の候補の血文字で使う書体です。
+ フロップデザインの源界明朝（https://www.flopdesign.com/）に、Udonarium Axeのプロジェクトが
+ 血のしたたりを足し、名前を血垂れ明朝（Chidare Mincho）に変えました。源界明朝は、源ノ明朝
+ （Source Han Serif）を改変した書体です。文字の範囲で分けたwoff2と、それを読み込むCSS（400.css）と、
+ ライセンス全文（OFL.txt）と、作り方の説明（FONTLOG.txt）が入っています。
 
 Files: fonts/replay/*
 Copyright: © 2014-2021 Adobe (http://www.adobe.com/).

@@ -38,6 +38,7 @@ export function defineSyncVariable(syncKey?: string | symbol) {
     }
 
     function setter(this: { context: { syncData: Record<string | symbol, unknown> }; update(): void }, value: unknown) {
+      GameObject.watcher?.beforeWrite(this as unknown as GameObject, dataKey);
       this.context.syncData[dataKey] = value;
       this.update();
     }

@@ -1,14 +1,39 @@
 import { readFileSync } from 'node:fs';
 
+import { FACING_UP } from '@axe/infrastructure/table-3d/lying-faces';
 import { TABLE_3D_QUALITY } from '@axe/infrastructure/table-3d/table-3d-quality';
 import { TablePost } from '@axe/infrastructure/table-3d/table-post';
-import { type Node, NodeFrame, Object3D, PerspectiveCamera, Scene, type WebGPURenderer } from 'three/webgpu';
+import BloomNode from 'three/addons/tsl/display/BloomNode.js';
+import { uniform, vec3 } from 'three/tsl';
+import {
+  type Node,
+  NodeFrame,
+  NormalBlending,
+  Object3D,
+  type PassNode,
+  PerspectiveCamera,
+  Scene,
+  type WebGPURenderer,
+} from 'three/webgpu';
 
 /** A renderer that only notes what it is asked to do, keeping its count of frames as the library's does. */
 function notingRenderer(frames: { update(): void } | null) {
   const render = vi.fn();
   const renderer = { render, _nodes: frames ? { nodeFrame: frames } : null } as unknown as WebGPURenderer;
   return { renderer, render };
+}
+
+type Product = Node & { readonly op: string; readonly aNode: Node; readonly bNode: Node };
+
+/** Every node one is worked out from, itself among them. */
+function nodesOf(node: Node): Node[] {
+  const found = new Set<Node>();
+  node.traverse((each: Node) => found.add(each));
+  return [...found];
+}
+
+function isBloom(node: Node): boolean {
+  return node instanceof BloomNode;
 }
 
 describe('TablePost', () => {
@@ -84,6 +109,37 @@ describe('TablePost', () => {
     expect(library).toMatch(/this\._nodes = new NodeManager\(/);
     expect(library).toMatch(/this\.nodeFrame = new NodeFrame\(\)/);
     expect(frames.frameId).toBe(before + 1);
+  });
+
+  it('spills the glow of what lies flat alone, and lays it whole over what glows and little over the rest', () => {
+    const ground = uniform(vec3(1, 0.5, 0)) as unknown as Node<'vec3'>;
+    const post = new TablePost(notingRenderer(null).renderer, ground) as unknown as {
+      lay(...args: unknown[]): void;
+      scenePass: PassNode;
+      pipeline: { outputNode: Node };
+    };
+
+    post.lay(scene, camera, TABLE_3D_QUALITY.standard);
+
+    const { glow: glowing } = (post.scenePass.getMRT() as unknown as { outputNodes: { glow: Node } }).outputNodes;
+    expect(nodesOf(glowing)).toEqual(expect.arrayContaining([ground, FACING_UP]));
+    const product = nodesOf(post.pipeline.outputNode).find(
+      (node): node is Product => (node as Product).op === '*' && nodesOf((node as Product).aNode).some(isBloom)
+    )!;
+    expect(nodesOf(product.bNode)).toContain(post.scenePass.getTextureNode('glow'));
+    expect(nodesOf(product.bNode).some(isBloom)).toBe(false);
+  });
+
+  it('lays the glow of what is drawn through over the glow behind it, rather than in place of it', () => {
+    const post = new TablePost(notingRenderer(null).renderer, vec3(1) as unknown as Node<'vec3'>) as unknown as {
+      lay(...args: unknown[]): void;
+      scenePass: PassNode;
+    };
+
+    post.lay(scene, camera, TABLE_3D_QUALITY.standard);
+
+    const outputs = post.scenePass.getMRT() as unknown as { getBlendMode(name: string): { blending: number } };
+    expect(outputs.getBlendMode('glow').blending).toBe(NormalBlending);
   });
 
   it('draws all the same with a renderer that keeps no count of frames yet', () => {
