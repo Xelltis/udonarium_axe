@@ -194,6 +194,7 @@
 </ng-template>
 
 <ng-template #overviewCharacter let-character="character">
+  @let piece = pieceOf(character);
   <div class="grid max-w-67.5 grid-cols-[min-content_auto] grid-rows-[1fr_auto_auto_auto] text-[12px]">
     <div
       class="bg-ui-elevated border-ui-border-panel border-x border-t border-solid [grid-area:3/1/4/3]"
@@ -212,17 +213,17 @@
       [ngClass]="pointerEventsStyle"
     >
       <span class="min-w-0 flex-1 truncate">{{ names.shown(character) }}</span>
-      @if (hasMemo(character)) {
+      @if (piece && hasMemo(piece)) {
         <button
           type="button"
           class="border-ui-border-panel text-ui-muted hover:text-ui-text shrink-0 cursor-pointer rounded-full border border-solid bg-transparent px-1.5 text-[0.85em] leading-normal"
           data-tooltip-control
           data-testid="overview-memo-toggle"
-          [attr.aria-pressed]="showingMemo(character)"
+          [attr.aria-pressed]="showingMemo(piece)"
           (click)="toggleMemo()"
         >
           {{
-            (showingMemo(character) ? 'feature.inventory.overview.showStatus' : 'feature.inventory.overview.showMemo')
+            (showingMemo(piece) ? 'feature.inventory.overview.showStatus' : 'feature.inventory.overview.showMemo')
               | transloco
           }}
         </button>
@@ -233,7 +234,7 @@
       class="bg-ui-panel border-ui-border-panel border-b border-solid [grid-area:4/1/5/3]"
       [ngClass]="pointerEventsStyle"
     >
-      @if (showingMemo(character)) {
+      @if (piece && showingMemo(piece)) {
         <div
           class="border-ui-border-panel box-border overflow-x-hidden overflow-y-auto border-x border-solid px-[1.2em] py-[0.5em]"
           [ngStyle]="{ width: overViewCharacterWidth + 'px', 'max-height': overViewCharacterMaxHeight + 'px' }"
@@ -245,12 +246,12 @@
               data-testid="overview-memo"
               spellcheck="false"
               [readonly]="!canEdit"
-              [ngModel]="memoOf(character)"
-              (ngModelChange)="writeMemo(character, $event)"
-              (focus)="memoInHand.set(character.identifier)"
+              [ngModel]="memoOf(piece)"
+              (ngModelChange)="writeMemo(piece, $event)"
+              (focus)="memoInHand.set(piece.identifier)"
               (blur)="memoInHand.set(null)"
             ></textarea>
-            <div class="invisible min-h-6 wrap-anywhere whitespace-pre-wrap">{{ memoOf(character) }}</div>
+            <div class="invisible min-h-6 wrap-anywhere whitespace-pre-wrap">{{ memoOf(piece) }}</div>
           </div>
         </div>
       } @else if (hasDataElms) {
@@ -267,8 +268,8 @@
           }
         </div>
       }
-      @let actions = quickActionsOf(character);
-      @if (actions.length > 0) {
+      @let actions = piece ? quickActionsOf(piece) : [];
+      @if (piece && actions.length > 0) {
         <div
           class="border-ui-border-panel box-border flex flex-wrap gap-0.5 border-x border-t border-solid p-1"
           data-testid="overview-actions"
@@ -279,11 +280,11 @@
               type="button"
               class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent hover:text-ui-accent flex cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.5 text-[11px] [&_i]:text-[14px]!"
               data-tooltip-control
-              [class.border-ui-accent]="action === 'target' && character.targeted"
-              [class.text-ui-accent]="action === 'target' && character.targeted"
-              [attr.aria-pressed]="action === 'target' ? character.targeted : null"
+              [class.border-ui-accent]="action === 'target' && piece.targeted"
+              [class.text-ui-accent]="action === 'target' && piece.targeted"
+              [attr.aria-pressed]="action === 'target' ? piece.targeted : null"
               [attr.data-testid]="'overview-action-' + action"
-              (click)="runQuickAction(character, action, $event)"
+              (click)="runQuickAction(piece, action, $event)"
             >
               <i class="material-icons" aria-hidden="true">{{ quickActionIcons[action] }}</i>
               {{ quickActionLabels[action] | transloco }}

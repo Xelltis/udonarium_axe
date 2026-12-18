@@ -15,6 +15,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { Coin } from '@axe/domain/coin/coin';
 import {
   DataElement,
   DataElementAttribute,
@@ -28,6 +29,7 @@ import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
@@ -1433,6 +1435,56 @@ describe('OverviewPanelComponent', () => {
       fixture.detectChanges();
       expect(buttons()).toEqual([]);
       TestBed.inject(PieceOverlayPreferenceService).toggleActions();
+    });
+  });
+
+  describe('an object of a kind with no detail of its own, drawn as a piece’s is', () => {
+    let takeBack: () => void;
+
+    beforeEach(() => {
+      takeBack = TestBed.inject(PieceQuickActionsService).provide({
+        offered: () => [...PIECE_QUICK_ACTIONS],
+        run: vi.fn<PieceQuickActionsPort['run']>(),
+      });
+    });
+
+    afterEach(() => takeBack());
+
+    async function shownFor(object: TabletopObject): Promise<HTMLElement> {
+      component.tabletopObject = object;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('shows a light source by its name, with no memo to turn to and nothing to do from it', async () => {
+      const torch = LightSource.create('壁掛け松明');
+      const panel = await shownFor(torch);
+
+      expect(panel.textContent).toContain('壁掛け松明');
+      expect(panel.querySelector('[data-testid="overview-memo-toggle"]')).toBeNull();
+      expect(panel.querySelector('[data-testid^="overview-action-"]')).toBeNull();
+      torch.destroy();
+    });
+
+    it('shows a coin by its name, with no memo to turn to and nothing to do from it', async () => {
+      const coin = Coin.create('金貨');
+      const panel = await shownFor(coin);
+
+      expect(panel.textContent).toContain('金貨');
+      expect(panel.querySelector('[data-testid="overview-memo-toggle"]')).toBeNull();
+      expect(panel.querySelector('[data-testid^="overview-action-"]')).toBeNull();
+      coin.destroy();
+    });
+
+    it('still offers a piece its memo and what to do from it', async () => {
+      const thief = GameCharacter.create('盗賊', 1, '');
+      thief.note = '鍵を持っている';
+      const panel = await shownFor(thief);
+
+      expect(panel.querySelector('[data-testid="overview-memo-toggle"]')).not.toBeNull();
+      expect(panel.querySelectorAll('[data-testid^="overview-action-"]').length).toBe(PIECE_QUICK_ACTIONS.length);
+      thief.destroy();
     });
   });
 });
