@@ -1,6 +1,6 @@
 import { expect, Locator, test } from '@playwright/test';
 
-import { becomeGm, openPanel, panelAtRest, waitAppReady } from './helpers';
+import { becomeGm, openPanel, openSeatWidgets, panelAtRest, waitAppReady } from './helpers';
 
 /** A point on the part of a face that shows, however far the faces after it lie over it. */
 async function onFace(face: Locator): Promise<{ x: number; y: number }> {
@@ -16,6 +16,11 @@ test.describe('the turn order shrunk from the inventory', () => {
   }) => {
     await waitAppReady(page);
     await becomeGm(page);
+    // The turn bar across the table tells the same, and stands over the panels wherever the tools
+    // above it leave it: it is put away, as one who keeps the turn order in the panel would.
+    const turnBar = (await openSeatWidgets(page)).getByTestId('seat-widget-turnBar');
+    await turnBar.click();
+    await expect(turnBar).toHaveAttribute('aria-pressed', 'false');
     await openPanel(page, 'インベントリ');
     const panel = page.locator('ui-panel').filter({ has: page.locator('game-object-inventory') });
     await panel.locator('button[title="リッチ表示"]').dispatchEvent('click');
