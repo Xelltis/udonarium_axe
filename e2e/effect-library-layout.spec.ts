@@ -313,8 +313,7 @@ test.describe('the list of effects', () => {
     await waitAppReady(page);
     const panel = await openEffectLibrary(page);
     const frame = frameOf(page, panel);
-    // It opens in the clear, which may be against the right edge; it is carried off it first, to
-    // have room to be made wider.
+    // It may open against the right edge; it is carried off it first, to have room to be made wider.
     const bar = (await frame.getByTestId('panel-titlebar').first().boundingBox())!;
     await page.mouse.move(bar.x + 40, bar.y + bar.height / 2);
     await page.mouse.down();

@@ -2,6 +2,7 @@ import { expect, Locator, Page, test } from '@playwright/test';
 
 import {
   cellSpot,
+  closeFabMenu,
   dragAndLeave,
   openSeatDisplay,
   openTableContextMenu,
@@ -83,6 +84,7 @@ test.describe('switches', () => {
     await putAwayTutorial(page);
     await becomeRole(page, 'GM');
     await expect(page.locator('gm-toolbar [data-testid="gm-toolbar-fold"]')).toBeVisible({ timeout: 10000 });
+    await closeFabMenu(page);
   }
 
   /** Picks an entry of a block's menu, opening the entry above it first where one is given. */

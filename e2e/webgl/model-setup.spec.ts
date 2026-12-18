@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { drawSampleModels, revealMenuEntry, sendMenuEvent, waitAppReady } from '../helpers';
+import { closeFabMenu, drawSampleModels, revealMenuEntry, sendMenuEvent, waitAppReady } from '../helpers';
 
 /**
  * Setting up the model a piece is drawn as, from the piece's sheet: the setting up is opened beside
@@ -23,6 +23,7 @@ test.describe('setting up the model of a piece', () => {
   test.beforeEach(async ({ page }) => {
     await drawSampleModels(page);
     await waitAppReady(page);
+    await closeFabMenu(page);
     await expect
       .poll(() => page.evaluate(() => window.__axeTable.sceneStats()?.models ?? 0), { timeout: 30000 })
       .toBe(9);
