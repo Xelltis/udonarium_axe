@@ -106,6 +106,7 @@ export class ChatToolbarComponent {
     hand: 'chat-font-hand',
     pop: 'chat-font-pop',
     pixel: 'chat-font-pixel',
+    blood: 'chat-font-blood',
     gothic: 'chat-font-gothic',
   };
   protected readonly fonts = CHAT_FONT_KEYS.filter((font) => font !== 'gothic');

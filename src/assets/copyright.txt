@@ -440,6 +440,15 @@ Comment: チャットの装飾で選べる書体です。Shippori Mincho（明�
  文字の範囲で分けたwoff2と、それを読み込むCSS（400.css）と、ライセンス全文（LICENSE）が入っています。
  配布元: https://fontsource.org/
 
+Files: fonts/chidare-mincho/*
+Copyright: © 2017 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'.
+License: OFL-1.1
+Comment: チャットの装飾の血文字と、カットインの書体の候補の血文字で使う書体です。
+ フロップデザインの源界明朝（https://www.flopdesign.com/）に、Udonarium Axeのプロジェクトが
+ 血のしたたりを足し、名前を血垂れ明朝（Chidare Mincho）に変えました。源界明朝は、源ノ明朝
+ （Source Han Serif）を改変した書体です。文字の範囲で分けたwoff2と、それを読み込むCSS（400.css）と、
+ ライセンス全文（OFL.txt）と、作り方の説明（FONTLOG.txt）が入っています。
+
 Files: fonts/replay/*
 Copyright: © 2014-2021 Adobe (http://www.adobe.com/).
 License: OFL-1.1

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 
+import { chatFontsNamedIn } from '@axe/domain/chat/chat-decoration';
 import { CUT_IN_FONT_PRESETS } from '@axe/domain/media/cut-in-font-presets';
 
 describe('the kinds of lettering a cut-in offers', () => {
@@ -11,6 +12,14 @@ describe('the kinds of lettering a cut-in offers', () => {
 
   it('starts with the default, which writes no font at all', () => {
     expect(CUT_IN_FONT_PRESETS[0]).toEqual({ id: 'default', fontFamily: '' });
+  });
+
+  it('offers the Mincho with blood running down it, which a screen fetches as it draws it', () => {
+    const blood = CUT_IN_FONT_PRESETS.find((preset) => preset.id === 'blood');
+    expect(chatFontsNamedIn(blood!.fontFamily)).toEqual(['blood']);
+    for (const preset of CUT_IN_FONT_PRESETS.filter((each) => each.id !== 'blood')) {
+      expect(chatFontsNamedIn(preset.fontFamily), preset.id).toEqual([]);
+    }
   });
 
   it.each(['ja', 'en', 'ko'])('names every one in %s', (lang) => {

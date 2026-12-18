@@ -1101,7 +1101,8 @@
           "gothic": "Gothic",
           "mincho": "Mincho",
           "rounded": "Rounded",
-          "mono": "Monospace"
+          "mono": "Monospace",
+          "blood": "Blood"
         },
         "fillFrom": "Colour",
         "fillTo": "To colour",
@@ -5200,6 +5201,7 @@
         "hand": "Handwriting",
         "pop": "Pop",
         "pixel": "Pixel",
+        "blood": "Blood",
         "gothic": "Gothic (the usual font)",
         "color": "Color",
         "red": "Red",

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ShownPictureUrls } from '@axe/application/media/shown-picture-urls';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { MotionService } from '@axe/application/ui/motion.service';
+import { chatFontWanted$ } from '@axe/core/event/domain-events';
 import { blobMoves } from '@axe/core/storage/animated-image';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { encodeCutInTracks } from '@axe/domain/media/cut-in-keyframe';
@@ -61,6 +62,32 @@ describe('CutInStageComponent', () => {
     fixture.componentRef.setInput('startOffsetMs', startOffsetMs);
     fixture.detectChanges();
   }
+
+  describe('the fonts that come with the tool', () => {
+    it('fetches one a text layer is set in before drawing it', () => {
+      const asked: string[] = [];
+      const stop = chatFontWanted$.subscribe((font) => asked.push(font));
+      const scene = makeScene();
+      addLayer(scene, { kind: 'text', text: '血', fontFamily: '"Chidare Mincho", serif' });
+      addLayer(scene, { kind: 'text', text: 'a', fontFamily: '"Yu Gothic", sans-serif' });
+      show(scene);
+      stop();
+
+      expect(asked).toEqual(['blood']);
+    });
+
+    it('fetches none for lettering in the screen’s own fonts, nor for a picture', () => {
+      const asked: string[] = [];
+      const stop = chatFontWanted$.subscribe((font) => asked.push(font));
+      const scene = makeScene();
+      addLayer(scene, { kind: 'text', text: 'a', fontFamily: '' });
+      addLayer(scene, { kind: 'image', fontFamily: '"Chidare Mincho", serif' });
+      show(scene);
+      stop();
+
+      expect(asked).toEqual([]);
+    });
+  });
 
   function layerElements(): HTMLElement[] {
     return [...fixture.nativeElement.querySelectorAll('.origin-top-left > div')] as HTMLElement[];

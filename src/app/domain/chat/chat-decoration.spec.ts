@@ -1,5 +1,8 @@
 import {
   CHAT_COLORS,
+  CHAT_DECORATION_LOG_CSS,
+  CHAT_FONT_FAMILIES,
+  CHAT_FONT_KEYS,
   CHAT_TAG_NAMES,
   chatColorHalo,
   ChatDecoration,
@@ -7,6 +10,7 @@ import {
   chatDecorationMarks,
   chatDecorationMarkup,
   chatFontsIn,
+  chatFontsNamedIn,
   decoratedRunsOf,
   keptFromDecoration,
   leaningPiecesOf,
@@ -137,6 +141,47 @@ describe('chatFontsIn', () => {
   it('names each font a line is drawn in once', () => {
     expect(chatFontsIn(decoratedRunsOf('[明朝]a[/][手書き]b[/][明朝]c[/]'))).toEqual(['mincho', 'hand']);
     expect(chatFontsIn(decoratedRunsOf('[明朝]閉じない'))).toEqual([]);
+  });
+});
+
+describe('the Mincho with blood running down it', () => {
+  it('is written with its tag in each language, and asked for as a font of its own', () => {
+    for (const text of ['[血文字]扉の向こう[/]', '[BLOOD]扉の向こう[/blood]', '[피글씨]扉の向こう[/]']) {
+      const [run] = decoratedRunsOf(text);
+      expect(run.decoration?.font).toBe('blood');
+      expect(run.text).toBe('扉の向こう');
+    }
+    expect(chatFontsIn(decoratedRunsOf('[血文字][赤]たすけて[/][/]'))).toEqual(['blood']);
+  });
+
+  it('is drawn in its own family in a saved log, falling back to a Mincho', () => {
+    expect(CHAT_DECORATION_LOG_CSS).toContain(".chat-font-blood{font-family:'Chidare Mincho',");
+    expect(CHAT_DECORATION_LOG_CSS).toMatch(/\.chat-font-blood\{[^}]*serif\}/);
+  });
+});
+
+describe('chatFontsNamedIn', () => {
+  it('finds the fonts that come with the tool in a list of fonts, quoted or not and in any case', () => {
+    expect(chatFontsNamedIn('"Chidare Mincho", "Yu Mincho", serif')).toEqual(['blood']);
+    expect(chatFontsNamedIn("'shippori mincho', Yomogi, sans-serif")).toEqual(['mincho', 'hand']);
+    expect(chatFontsNamedIn('  CHIDARE MINCHO  ')).toEqual(['blood']);
+  });
+
+  it('counts a name only as a whole entry of the list', () => {
+    expect(chatFontsNamedIn('"Chidare Mincho Pro", serif')).toEqual([]);
+    expect(chatFontsNamedIn('Mincho')).toEqual([]);
+    expect(chatFontsNamedIn('')).toEqual([]);
+  });
+
+  it('never names the tool’s own font, which is no family of its own', () => {
+    expect(CHAT_FONT_FAMILIES.gothic).toBeNull();
+    expect(chatFontsNamedIn('sans-serif, serif, system-ui')).toEqual([]);
+  });
+
+  it('knows a family for every other font a line may be drawn in', () => {
+    for (const key of CHAT_FONT_KEYS.filter((font) => font !== 'gothic')) {
+      expect(chatFontsNamedIn(`"${CHAT_FONT_FAMILIES[key]}"`)).toEqual([key]);
+    }
   });
 });
 

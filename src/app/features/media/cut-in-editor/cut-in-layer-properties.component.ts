@@ -1,10 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { chatFontWanted$ } from '@axe/core/event/domain-events';
 import { clamp } from '@axe/core/util/clamp';
+import { chatFontsNamedIn } from '@axe/domain/chat/chat-decoration';
 import { CUT_IN_EASING_NAMES, type CutInEasingName, isCutInEasing } from '@axe/domain/media/cubic-bezier';
 import {
   applyEntrance,
@@ -115,6 +126,16 @@ export class CutInLayerPropertiesComponent {
   readonly fillShapes = CUT_IN_FILL_SHAPES;
   readonly clips = CUT_IN_CLIPS;
   readonly fontPresets = CUT_IN_FONT_PRESETS;
+  /**
+   * Fetches the fonts that come with the tool among the presets while a text layer is being set, so
+   * that each preset's button shows its own lettering.
+   */
+  private readonly presetFontsWanted = effect(() => {
+    if (this.layer()?.kind !== 'text') return;
+    for (const preset of CUT_IN_FONT_PRESETS) {
+      for (const font of chatFontsNamedIn(preset.fontFamily)) chatFontWanted$.emit(font);
+    }
+  });
   readonly wipes = CUT_IN_WIPES;
   readonly entrances = CUT_IN_ENTRANCES;
   readonly exits = CUT_IN_EXITS;

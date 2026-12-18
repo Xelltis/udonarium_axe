@@ -1101,7 +1101,8 @@
           "gothic": "고딕",
           "mincho": "명조",
           "rounded": "둥근 고딕",
-          "mono": "고정폭"
+          "mono": "고정폭",
+          "blood": "피글씨"
         },
         "fillFrom": "색",
         "fillTo": "끝 색",
@@ -5200,6 +5201,7 @@
         "hand": "손글씨",
         "pop": "팝",
         "pixel": "도트",
+        "blood": "피글씨",
         "gothic": "고딕(기본 글꼴)",
         "color": "글자색",
         "red": "빨강",
