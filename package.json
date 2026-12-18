@@ -69,8 +69,8 @@
     "@angular-eslint/eslint-plugin-template": "^22.8.0",
     "@angular-eslint/schematics": "^22.8.0",
     "@angular-eslint/template-parser": "^22.8.0",
-    "@angular/build": "22.3.1",
-    "@angular/cli": "22.3.1",
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "^22.3.3",
     "@angular/language-service": "^22.3.3",
     "@commitlint/cli": "^21.3.0",
@@ -121,7 +121,7 @@
     "nanoid": "3.3.18",
     "npm": "$npm",
     "qs": "6.17.1",
-    "vite": "8.3.5"
+    "vite": "8.3.8"
   },
   "allowScripts": {
     "@parcel/watcher@2.6.0": true,
