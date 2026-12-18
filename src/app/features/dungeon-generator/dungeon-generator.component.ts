@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, ViewContainerRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PartyService } from '@axe/application/party/party.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -53,6 +54,7 @@ import {
   MAX_WALL_HEIGHT,
   MIN_WALL_HEIGHT,
 } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
+import { roleFloorsOf, wallKitOf } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import {
   clampRoomCount,
   CorridorWidths,
@@ -63,9 +65,11 @@ import {
 } from '@axe/domain/tabletop/dungeon/dungeon-generator';
 import {
   clampCorridorWidth,
+  type DungeonRoomRoleValue,
   MAX_CORRIDOR_WIDTH,
   MIN_CORRIDOR_WIDTH,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { dungeonKitPictureUrl } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import { DOOR_KINDS, type DoorKind } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { MAX_DUNGEON_TRAPS } from '@axe/domain/tabletop/dungeon/trap-placing';
 import {
@@ -92,7 +96,10 @@ import {
   type GeneratedLightMotion,
   generatedLightMotionOf,
 } from '@axe/domain/tabletop/vision-types';
-import { DungeonMaterialPickerComponent } from '@axe/features/dungeon-generator/dungeon-material-picker.component';
+import {
+  DungeonMaterialPickerComponent,
+  type DungeonOwnMaterial,
+} from '@axe/features/dungeon-generator/dungeon-material-picker.component';
 import { buildMapPreview, previewColors } from '@axe/features/dungeon-generator/map-preview';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -110,6 +117,7 @@ export class DungeonGeneratorComponent {
   private readonly partyService = inject(PartyService);
   private readonly objectStore = inject(ObjectStore);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly language = inject(LanguageService);
 
   protected readonly atmosphereIds = DUNGEON_ATMOSPHERE_IDS;
   protected readonly wallIds = WALL_TEXTURE_IDS;
@@ -252,8 +260,49 @@ export class DungeonGeneratorComponent {
   readonly gridType = signal<GridType>(GridType.SQUARE);
   readonly gridChoices: readonly GridType[] = [GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL];
 
-  private readonly wallChosen = computed(() => this.wallOverride() !== null);
-  private readonly floorChosen = computed(() => this.floorOverride() !== null);
+  protected readonly wallChosen = computed(() => this.wallOverride() !== null);
+  protected readonly floorChosen = computed(() => this.floorOverride() !== null);
+
+  /**
+   * The walls the place stands of its own kit, offered ahead of the materials where it would stand them,
+   * so that the walls marked are the walls built.
+   */
+  protected readonly ownWall = computed<DungeonOwnMaterial | null>(() => {
+    this.language.currentLang();
+    if (this.field()) return null;
+    const kit = wallKitOf(atmosphereById(this.atmosphere()), { models: this.models() });
+    if (!kit) return null;
+    return {
+      pictures: [dungeonKitPictureUrl(kit)],
+      name: this.t('feature.tabletop.dungeonGenerator.own.wall', { place: this.placeName() }),
+      note: this.t('feature.tabletop.dungeonGenerator.own.wallNote'),
+    };
+  });
+
+  /**
+   * The floor of a place that paves the rooms playing a part otherwise than the rest, offered ahead of the
+   * materials, which pave every room alike: the floor of the rest is shown beside that of those rooms.
+   */
+  protected readonly ownFloor = computed<DungeonOwnMaterial | null>(() => {
+    this.language.currentLang();
+    if (this.field()) return null;
+    const atmosphere = atmosphereById(this.atmosphere());
+    const floors = roleFloorsOf(atmosphere, {});
+    if (!floors) return null;
+    const roles = Object.keys(floors) as DungeonRoomRoleValue[];
+    const textures = new Set([atmosphere.defaultFloor, ...roles.flatMap((role) => floors[role] ?? [])]);
+    const naming = atmosphere.roleNames
+      ? `feature.tabletop.dungeonGenerator.roleIn.${atmosphere.roleNames}`
+      : 'feature.tabletop.dungeonGenerator.role';
+    const rooms = roles.map((role) => this.t(`${naming}.${role}`));
+    return {
+      pictures: [...textures].map((id) => TEXTURE_ASSET_URLS[id]),
+      name: this.t('feature.tabletop.dungeonGenerator.own.floor', { place: this.placeName() }),
+      note: this.t('feature.tabletop.dungeonGenerator.own.floorNote', {
+        rooms: rooms.join(this.t('feature.tabletop.dungeonGenerator.own.joiner')),
+      }),
+    };
+  });
   /** Whether the place has passages whose width is there to be set. */
   protected readonly hasCorridors = computed(() => cutsCorridors(atmosphereById(this.atmosphere())));
   /** Whether how often its doors are hung in pairs is there to be set. */
@@ -386,6 +435,20 @@ export class DungeonGeneratorComponent {
 
   protected setFloor(material: DungeonMaterial): void {
     this.floorOverride.set(material);
+  }
+
+  /** Builds the walls as the place has them again, setting aside the material chosen for them. */
+  protected keepOwnWall(): void {
+    this.wallOverride.set(null);
+  }
+
+  /** Paves the floor as the place has it again, setting aside the material chosen for it. */
+  protected keepOwnFloor(): void {
+    this.floorOverride.set(null);
+  }
+
+  private placeName(): string {
+    return this.t(`feature.tabletop.dungeonGenerator.atmosphere.${this.atmosphere()}`);
   }
 
   protected setWallHeight(height: number): void {

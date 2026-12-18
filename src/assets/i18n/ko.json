@@ -4121,6 +4121,13 @@
           "copySummary": "개요 복사",
           "copied": "복사했습니다"
         },
+        "own": {
+          "wall": "{{place}}의 벽",
+          "wallNote": "이 분위기 전용 3D 벽",
+          "floor": "{{place}}의 바닥",
+          "floorNote": "{{rooms}}에 전용 바닥",
+          "joiner": ", "
+        },
         "status": {
           "estimate": "지형 {{terrains}}개, 동기화 약 {{sync}}건",
           "tooMany": "지형이 {{limit}}개를 넘습니다. 방 수를 줄여 주세요",

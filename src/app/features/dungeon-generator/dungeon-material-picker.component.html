@@ -1,3 +1,24 @@
+@if (own(); as own) {
+  <button
+    class="rounded-ui-sm bg-ui-input text-ui-text m-0 mb-1.5 flex w-full cursor-pointer items-center gap-2.5 border-2 border-solid p-1 text-left"
+    type="button"
+    data-testid="own-material"
+    [class.border-ui-accent]="keepsOwn()"
+    [class.border-ui-border-panel]="!keepsOwn()"
+    [attr.aria-pressed]="keepsOwn()"
+    (click)="ownPicked.emit()"
+  >
+    <span class="rounded-ui-sm flex h-12 w-24 shrink-0 overflow-hidden">
+      @for (picture of own.pictures; track picture) {
+        <img class="h-full min-w-0 flex-1 object-cover" alt="" [src]="picture" />
+      }
+    </span>
+    <span class="flex min-w-0 flex-col gap-0.5">
+      <span class="text-[0.85rem] leading-tight font-semibold">{{ own.name }}</span>
+      <span class="text-ui-muted text-[0.72rem] leading-snug">{{ own.note }}</span>
+    </span>
+  </button>
+}
 <div class="grid grid-cols-6 gap-1.5">
   @for (id of ids(); track id) {
     <button
@@ -13,7 +34,7 @@
   <button
     class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text flex h-11 w-full cursor-pointer items-center justify-center border-2 border-solid bg-cover bg-center p-0"
     type="button"
-    [class.border-ui-accent]="value().kind === 'library'"
+    [class.border-ui-accent]="value().kind === 'library' && !keepsOwn()"
     [style.background-image]="libraryUrl().length > 0 ? ('url(' + libraryUrl() + ')' | safe: 'style') : 'none'"
     [title]="'feature.tabletop.dungeonGenerator.actions.pickFromLibrary' | transloco"
     (click)="chooseFromLibrary()"

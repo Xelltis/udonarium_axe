@@ -5,6 +5,13 @@ export const DUNGEON_KIT_IDS = ['wall_cathedral', 'wall_ossuary', 'wall_lavaMine
 
 export type DungeonKitId = (typeof DUNGEON_KIT_IDS)[number];
 
+const DUNGEON_KIT_PICTURES = 'assets/images/dungeon-kits';
+
+/** A picture of the walls a kit stands, seen from above at a slant, for choosing them by. */
+export function dungeonKitPictureUrl(kit: DungeonKitId): string {
+  return `${DUNGEON_KIT_PICTURES}/${kit}.webp`;
+}
+
 /** The furniture that has stood long in the dark: each of these is bundled a second time, dirty and dark. */
 export const AGED_FURNISHINGS = [
   'altar',

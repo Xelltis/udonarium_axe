@@ -97,7 +97,15 @@
         </button>
       }
     </div>
-    <dungeon-material-picker [ids]="wallIds" [urls]="wallUrls" [value]="wall()" (changed)="setWall($event)" />
+    <dungeon-material-picker
+      [ids]="wallIds"
+      [urls]="wallUrls"
+      [value]="wall()"
+      [own]="ownWall()"
+      [ownChosen]="!wallChosen()"
+      (changed)="setWall($event)"
+      (ownPicked)="keepOwnWall()"
+    />
   </div>
 
   <div>
@@ -107,7 +115,15 @@
           | transloco
       }}
     </label>
-    <dungeon-material-picker [ids]="floorIds" [urls]="floorUrls" [value]="floor()" (changed)="setFloor($event)" />
+    <dungeon-material-picker
+      [ids]="floorIds"
+      [urls]="floorUrls"
+      [value]="floor()"
+      [own]="ownFloor()"
+      [ownChosen]="!floorChosen()"
+      (changed)="setFloor($event)"
+      (ownPicked)="keepOwnFloor()"
+    />
   </div>
 
   @if (field()) {

@@ -13,7 +13,7 @@ import {
   maskOfKind,
   WaterwayKind,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import { AGED_MODELS, type DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import { AGED_MODELS, type DungeonKitId, type DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import {
   DOOR_KIND_STYLES,
   DOOR_MODELS,
@@ -95,6 +95,29 @@ export interface DungeonBlockOptions {
 }
 
 export const DEFAULT_BLOCK_OPTIONS: DungeonBlockOptions = { placeDoors: true, placeStairs: true };
+
+/**
+ * The kit of parts the walls of a place are drawn out of as it is built, or none where they are built of
+ * blocks: the place has to have one, the furniture has to be stood as models, and no material has to have
+ * been chosen for its walls.
+ */
+export function wallKitOf(
+  atmosphere: DungeonAtmosphere,
+  options: Pick<DungeonBlockOptions, 'models' | 'wallChosen'>
+): DungeonKitId | undefined {
+  return options.models && !options.wallChosen ? atmosphere.wallKit : undefined;
+}
+
+/**
+ * What the rooms playing a part are paved with as the place is built, or none where the place paves them
+ * as it does the rest, or a floor chosen for it paves every room alike.
+ */
+export function roleFloorsOf(
+  atmosphere: DungeonAtmosphere,
+  options: Pick<DungeonBlockOptions, 'floorChosen'>
+): DungeonAtmosphere['roleFloors'] {
+  return options.floorChosen ? undefined : atmosphere.roleFloors;
+}
 
 const OPEN_LIGHTS: readonly MapLightKind[] = ['campfire', 'brazier', 'stand'];
 const WALL_LIGHTS: readonly MapLightKind[] = ['sconce', 'sconce', 'lantern'];
@@ -478,9 +501,10 @@ function pavingOf(
     mask.forEach((bridge, cell) => bridge && (rest[cell] = 0));
     paving.set(bridged, mask);
   }
-  if (!atmosphere.roleFloors || options.floorChosen) return paving;
+  const roleFloors = roleFloorsOf(atmosphere, options);
+  if (!roleFloors) return paving;
   for (const room of layout.rooms) {
-    const material = atmosphere.roleFloors[room.role];
+    const material = roleFloors[room.role];
     if (!material) continue;
     const mask = paving.get(material) ?? new Uint8Array(floor.length);
     paving.set(material, mask);
@@ -527,7 +551,7 @@ export function layoutToBlocks(
   const span = options.mergeSpan ?? MAX_MERGE_SPAN;
 
   const gridType = options.gridType ?? GridType.SQUARE;
-  const kit = options.models && !options.wallChosen ? atmosphere.wallKit : undefined;
+  const kit = wallKitOf(atmosphere, options);
 
   // A round place is no wider than its round: what lies outside it is no part of it, and stands bare.
   const rockMask = maskOfKind(layout, [DungeonCell.Rock]);

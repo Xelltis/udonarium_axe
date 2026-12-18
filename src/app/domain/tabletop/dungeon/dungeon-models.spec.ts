@@ -2,13 +2,28 @@ import { readdirSync } from 'node:fs';
 
 import { DUNGEON_ATMOSPHERES } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import type { FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import { AGED_MODELS, DUNGEON_MODEL_IDS, OPENED_LOOKS } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import {
+  AGED_MODELS,
+  DUNGEON_KIT_IDS,
+  DUNGEON_MODEL_IDS,
+  dungeonKitPictureUrl,
+  OPENED_LOOKS,
+} from '@axe/domain/tabletop/dungeon/dungeon-models';
 import { FURNISHING_MODELS } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { FURNISHING_SHAPES } from '@axe/domain/tabletop/dungeon/room-furnishing';
 
 describe('the bundled models of the stone of a dungeon', () => {
   it('has every model it names bundled, and nothing bundled it does not name', () => {
     expect(readdirSync('src/assets/models/dungeon').sort()).toEqual(DUNGEON_MODEL_IDS.map((id) => `${id}.glb`).sort());
+  });
+
+  it('has a picture of the walls of every kit bundled to choose them by, and no picture of a kit it does not name', () => {
+    expect(readdirSync('src/assets/images/dungeon-kits').sort()).toEqual(
+      DUNGEON_KIT_IDS.map((kit) => dungeonKitPictureUrl(kit).split('/').at(-1)).sort()
+    );
+    expect(DUNGEON_KIT_IDS.map(dungeonKitPictureUrl)).toEqual(
+      DUNGEON_KIT_IDS.map((kit) => `assets/images/dungeon-kits/${kit}.webp`)
+    );
   });
 
   it('has an old one only of furniture that has a model', () => {

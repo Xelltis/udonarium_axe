@@ -4121,6 +4121,13 @@
           "copySummary": "概要をコピー",
           "copied": "コピーしました"
         },
+        "own": {
+          "wall": "{{place}}の壁",
+          "wallNote": "この雰囲気専用の3Dの壁",
+          "floor": "{{place}}の床",
+          "floorNote": "{{rooms}}に専用の床",
+          "joiner": "・"
+        },
         "status": {
           "estimate": "地形 {{terrains}} 個・同期 約 {{sync}} 件",
           "tooMany": "地形が {{limit}} 個を超えます。部屋数を減らしてください",

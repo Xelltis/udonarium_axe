@@ -3,15 +3,25 @@ import { DungeonMaterial } from '@axe/application/tabletop/dungeon-build.service
 import { ModalService } from '@axe/application/ui/modal.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { DungeonMaterialPickerComponent } from '@axe/features/dungeon-generator/dungeon-material-picker.component';
+import {
+  DungeonMaterialPickerComponent,
+  type DungeonOwnMaterial,
+} from '@axe/features/dungeon-generator/dungeon-material-picker.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('DungeonMaterialPickerComponent', () => {
   let fixture: ComponentFixture<DungeonMaterialPickerComponent>;
   let open: ReturnType<typeof vi.fn>;
   let changed: DungeonMaterial[];
+  let ownPicked: number;
 
-  async function setup(value: DungeonMaterial): Promise<void> {
+  const KEEP: DungeonOwnMaterial = { pictures: ['keep.webp', 'hall.webp'], name: 'Keep walls', note: 'Made for it' };
+
+  async function setup(
+    value: DungeonMaterial,
+    own: DungeonOwnMaterial | null = null,
+    ownChosen = false
+  ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [DungeonMaterialPickerComponent],
       providers: [...TEST_PROVIDERS, { provide: ModalService, useValue: { open } }],
@@ -20,13 +30,21 @@ describe('DungeonMaterialPickerComponent', () => {
     fixture.componentRef.setInput('ids', ['stone', 'wood']);
     fixture.componentRef.setInput('urls', { stone: 'stone.webp', wood: 'wood.webp' });
     fixture.componentRef.setInput('value', value);
+    fixture.componentRef.setInput('own', own);
+    fixture.componentRef.setInput('ownChosen', ownChosen);
     changed = [];
+    ownPicked = 0;
     fixture.componentInstance.changed.subscribe((material) => changed.push(material));
+    fixture.componentInstance.ownPicked.subscribe(() => ownPicked++);
     await fixture.whenStable();
   }
 
   function buttons(): HTMLButtonElement[] {
-    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.grid > button'));
+  }
+
+  function ownButton(): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector('[data-testid="own-material"]');
   }
 
   beforeEach(() => {
@@ -77,5 +95,37 @@ describe('DungeonMaterialPickerComponent', () => {
     buttons()[2].click();
     await fixture.whenStable();
     expect(changed).toEqual([{ kind: 'library', identifier: 'picture-2' }]);
+  });
+
+  it('offers nothing ahead of the materials for a place that builds only of them', async () => {
+    await setup({ kind: 'texture', id: 'wood' });
+
+    expect(ownButton()).toBeNull();
+  });
+
+  it('offers what the place builds of its own ahead of the materials, marked in place of the material it stands in for', async () => {
+    await setup({ kind: 'texture', id: 'wood' }, KEEP, true);
+
+    const own = ownButton()!;
+    expect(own.textContent).toContain('Keep walls');
+    expect(own.textContent).toContain('Made for it');
+    expect([...own.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(['keep.webp', 'hall.webp']);
+    expect(own.classList.contains('border-ui-accent')).toBe(true);
+    expect(own.getAttribute('aria-pressed')).toBe('true');
+    expect(buttons().map((button) => button.classList.contains('border-ui-accent'))).toEqual([false, false, false]);
+  });
+
+  it('marks the material chosen over what the place builds of its own, and tells when its own is picked again', async () => {
+    await setup({ kind: 'texture', id: 'wood' }, KEEP, false);
+
+    const own = ownButton()!;
+    expect(own.classList.contains('border-ui-accent')).toBe(false);
+    expect(own.getAttribute('aria-pressed')).toBe('false');
+    expect(buttons().map((button) => button.classList.contains('border-ui-accent'))).toEqual([false, true, false]);
+
+    own.click();
+
+    expect(ownPicked).toBe(1);
+    expect(changed).toEqual([]);
   });
 });

@@ -4121,6 +4121,13 @@
           "copySummary": "Copy the notes",
           "copied": "Copied"
         },
+        "own": {
+          "wall": "{{place}} walls",
+          "wallNote": "3D walls made for this atmosphere",
+          "floor": "{{place}} floor",
+          "floorNote": "A floor of its own in {{rooms}}",
+          "joiner": ", "
+        },
         "status": {
           "estimate": "{{terrains}} terrains, about {{sync}} to sync",
           "tooMany": "That is over {{limit}} terrains. Try fewer rooms",
