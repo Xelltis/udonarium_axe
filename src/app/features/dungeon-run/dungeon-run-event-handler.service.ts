@@ -5,8 +5,9 @@ import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 
 /**
- * Has an adventure kept going (`AdventureDeskService`) from the first one in the room on, what keeps it
- * going being fetched only then, so that a room on none takes on nothing of it.
+ * Has an adventure kept going (`AdventureDeskService`), and its music played (`AdventureMusicService`), from
+ * the first one in the room on, what does so being fetched only then, so that a room on none takes on
+ * nothing of it.
  */
 @Injectable({ providedIn: 'root' })
 export class DungeonRunEventHandlerService {
@@ -33,14 +34,16 @@ export class DungeonRunEventHandlerService {
   }
 
   private async keep(): Promise<void> {
-    const [{ AdventureDeskService }, { AimMarksService }] = await trackLazyLoad(
+    const [{ AdventureDeskService }, { AimMarksService }, { AdventureMusicService }] = await trackLazyLoad(
       Promise.all([
         import('@axe/application/adventure/adventure-desk.service'),
         import('@axe/features/dungeon-run/aim-marks.service'),
+        import('@axe/application/adventure/adventure-music.service'),
       ])
     );
     if (this.gone) return;
     this.injector.get(AdventureDeskService);
     this.injector.get(AimMarksService);
+    this.injector.get(AdventureMusicService);
   }
 }

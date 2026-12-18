@@ -83,6 +83,23 @@ Comment: 戦闘開始の効果音2つ。battle-start.mp3は通常の戦闘開始
  （どちらもCC0 1.0）。
  配布元: https://github.com/sgossner/VSCO-2-CE / https://github.com/sgossner/VCSL
 
+Files: sounds/dungeon/*
+Copyright: 2026 SavageChieftain / Xelltis
+License: MIT
+Comment: 探索（自動ダンジョン）の曲25曲。SavageChieftainが作曲したものを参照として渡し、Geminiで調整したもの
+ そのためSynthIDを含んでいます。
+ floor-01〜floor-16は1〜16階、battle-*とboss-*は区域（cathedral＝大聖堂、catacombs＝地下墓地、
+ caverns＝溶岩の洞窟、keep＝奈落の城）ごとの戦闘とボス戦、final-bossは16階のボス戦の曲。曲名は次のとおり。
+ floor-01 Bells for a Forgotten Saint / floor-02 The Toll of Empty Pews / floor-03 The Gallery's Vigil /
+ floor-04 The Cold Stone Rite / floor-05 The Weight of Ancient Stone / floor-06 Claws on the Wall /
+ floor-07 Sleepless Beneath the Stone / floor-08 The Narrow Arch / floor-09 Beneath the Stone Forge /
+ floor-10 Beneath The Molten Vein / floor-11 Basalt Footfalls / floor-12 When The Earth Inhales /
+ floor-13 The Omen of Chains / floor-14 Iron Gate of Penance / floor-15 chains of the deep hall /
+ floor-16 throne of the fallen king / battle-cathedral Stone Altar Siege /
+ battle-catacombs Clutch of the Nave / battle-caverns Titan's Forge / battle-keep cathedral of teeth /
+ boss-cathedral Vigil of the Fallen Nave / boss-catacombs Cathedrals of Bone /
+ boss-caverns Titan's Final Siege / boss-keep crown of ancient malice / final-boss beneath the iron throne
+
 Files: images/tiles/flagstone_worn.webp images/tiles/flagstone_inlaid.webp
 Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・汚れの絵）
  ambientCG (ambientcg.com)（岩の写真）

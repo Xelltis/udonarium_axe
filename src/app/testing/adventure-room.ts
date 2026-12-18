@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { RunWish } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { RUN_MUSIC_DECK } from '@axe/application/adventure/adventure-music.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
@@ -64,6 +65,7 @@ export const ADVENTURE_PROVIDERS = [
   ...provideTranslocoTesting(),
   { provide: SCENE_IMAGE_EXPORTER, useValue: () => Promise.reject(new Error('nothing to draw on')) },
   { provide: DICE_ENGINE_LOADER, useValue: () => new Promise(() => undefined) },
+  { provide: RUN_MUSIC_DECK, useValue: { play: () => undefined, retry: () => false, dispose: () => undefined } },
   {
     provide: BundledModelIntakeService,
     useValue: {
