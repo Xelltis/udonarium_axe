@@ -14,7 +14,7 @@
 - **欄** — 階を敷いた卓（`tableIdentifier`・`tableName`）、戻る卓（`homeIdentifier`・`homeName`）、区域・階・種・版・難しさ（`zone`・`floor`・`seed`・`edition`・`grade`）、細かい設定（`options`）、始めた人と時刻（`startedBy`・`startedAt`）、進める席（`claim`）、一時停止（`paused`）、冒険者（`heroes`）、連れてきたキャラクターの前の姿（`brought`）、経験点（`xp`）、敵の一団（`bands`）、戦った者の記録（`fighters`）、いまの戦闘（`fight`）、宝箱などの物（`things`）、罠（`snares`）、持ち物（`pouch`）、戦績（`tally`）、遊んだ時間を最後に書いた時刻（`clock`）、物語の時間（`storyTime`）、終わり方（`over`）、始めた形（`began`）、始める前の部屋の設定（`before`）
 - **一覧は文字で持つ** — 一覧の欄はJSONの文字で書き、`run-records`と`run-text`の読み手で読む。ない値・読めない値・形の違う値は、何もないものとして読む
 - **コマは目印で指す** — コマの識別子は保存で変わるので、記録はコマをシーンと同じ目印（`GameCharacter.sceneKey`、`markForScenes`）で指す。卓は識別子と名前の両方を持ち、識別子で見つからなければ名前で探す（`DungeonRun.table`・`home`）
-- **細かい設定** — `options`は`readRunOptions`で読み、読めない欄は既定値（`DEFAULT_RUN_OPTIONS`）にする。GMも探索する（既定は入り）、1階の部屋数（16、5〜20）、罠の数（4、0〜8）、宝の多さ（`RUN_TREASURES`）、敵の動きを見せる速さ（`RUN_PACES`）、仲間が一緒に歩く（入り）、気づかれたマスで止める（入り）、不意打ち（入り）、倒れた人を敵が狙う（切り）、通った階を残す（切り）
+- **細かい設定** — `options`は`readRunOptions`で読み、読めない欄は既定値（`DEFAULT_RUN_OPTIONS`）にする。GMも探索する（既定は入り）、1階の部屋数（16、5〜20）、罠の数（4、0〜8）、宝の多さ（`RUN_TREASURES`）、敵の動きを見せる速さ（`RUN_PACES`）、敵のコマの絵（`FOE_LOOKS`。既定は1体ずつの絵）、仲間が一緒に歩く（入り）、気づかれたマスで止める（入り）、不意打ち（入り）、倒れた人を敵が狙う（切り）、通った階を残す（切り）
 - **書くのは進める席だけ** — 自動で起きることは、進める席だけが書く。ほかの席は、探索中の行動を`callPartyOrder`で、手番の行動を`callHandOrder`で、進める席へ頼む（宛先は`seatToAsk`。進める席が自分なら、同じ処理を手元で呼ぶ）。頼んでから2.5秒（`HEARD_MS`）たっても進める席が行動を済ませなければ、手番の帯で知らせる
 
 ## 進める席
@@ -97,9 +97,11 @@
 - **データ** — `assets/rules/srd-5.2.1/`と`srd-5.1/`の`monsters.json`・`spells.json`。公式のPDFから、モンスターと呪文を1つずつの項目に読み分け、数値を欄に書き出したもの。日本語の名前は`assets/rules/names.ja.json`に置く。帰属の表記は`assets/copyright.txt`・パネル・利用ガイドに出す
 - **版** — 部屋で版を選ぶ（`RulesEdition`、既定は5.2.1）。遭遇の予算は5.1でも5.2.1の表を使う
 - **計算** — `domain/rules5e`は純関数で、乱数は`Draw`として渡す（`rules-dice`）。specは自分の乱数を渡す。命中・ダメージ・セーヴ・15の状態・抵抗と免疫・再チャージ・呪文・伝説的抵抗などを扱う。戦闘のダイスは進める席の`Math.random`で、階の形・敵・中身は種で決める
-- **シートに書く** — 敵と見本の冒険者の数値は、キャラクターシートの普通の項目に書く（`adventure-sheet`）。探索をやめても、普通のコマとして使える。ルールが読み書きする項目は`RULES_FIELDS`（HP・AC・イニシアチブ・速さ・行動順）
+- **シートに書く** — 敵と見本の冒険者の数値は、キャラクターシートの普通の項目に書く（`adventure-sheet`）。敵の「そのほか」の先頭には、作った席の言語で種別を書く。探索をやめても、普通のコマとして使える。ルールが読み書きする項目は`RULES_FIELDS`（HP・AC・イニシアチブ・速さ・行動順）
 - **コマの欄** — `GameCharacter.rulesKey`はルールでの正体（版とモンスターか、見本の冒険者とレベル。`readRulesKey`）、`rulesOwn`は連れてきたキャラクターの読み方、`autoPlay`は自分で動くか。どれも空なら探索に関わらないコマ
 - **絵** — 敵の絵は`assets/images/foes/`（330枚）、行動の絵は`assets/images/deeds/`、罠の印は`assets/images/snares/`、区域の絵は`assets/images/adventure/`。階の置き物は`assets/models/dungeon/`
+- **種別のコイン** — 14の種別ごとのコインは`assets/images/creatures/`。起動時に、画像の一覧へ種別の英語の識別子を名前にして「種別のコイン」のタグで入れる（`registerBuiltinMaterials`、`domain/media/creature-coins`）。部屋で削除したコインは入れ直さず、タグを付け替えたコインはそのままにする
+- **敵のコマの絵** — 細かい設定の`foeLook`が種別のコインなら、敵のコマの絵を種別のコインにし、3Dモデルを外す（`foeLookOf`）。設定を変えると、進める席が探索の敵をすぐに着せ替える（`AdventureFoeLookService`）。着せ替えるのは、絵とモデルがどちらかの姿のままの敵だけで、絵やモデルを手で替えた敵には触らない（`rewornOf`）
 
 ## 保存と互換
 
