@@ -5,7 +5,8 @@ import { chatInput, expectChatText, tableMenuSpot, waitAppReady } from './helper
 /** Whether a widget shows comes from localStorage, so it is set before the page loads to have the bar out. */
 async function showHotbar(page: Page) {
   await page.addInitScript(() => {
-    localStorage.setItem('ui-widgets', JSON.stringify({ hotbar: true, placeDock: false }));
+    const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}') as object;
+    localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, hotbar: true }));
     localStorage.removeItem('ui-hotbar');
   });
   await waitAppReady(page);

@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { openPanel, waitAppReady } from './helpers';
+import { openPanel, showMiniPlayer, waitAppReady } from './helpers';
 
 /** Seconds of 8-bit silence as a WAV file. Lengths differ per track, so each file is a sound of its own. */
 function silentWav(seconds: number): Buffer {
@@ -30,6 +30,7 @@ const TRACKS = [
 ];
 
 async function openJukeboxWithTracks(page: Page): Promise<Locator> {
+  await showMiniPlayer(page);
   await waitAppReady(page);
   await openPanel(page, 'ジュークボックス');
   const jukebox = page.locator('jukebox');

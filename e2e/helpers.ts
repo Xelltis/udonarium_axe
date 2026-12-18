@@ -394,6 +394,18 @@ export async function stepClockUntil(
 /** How long one frame is, in milliseconds, as the held clocks are stepped. */
 const FRAME_MS = 16;
 
+/**
+ * Has the page open with the music player shown, for a spec about it: the suite's browsers hide it
+ * with the other widgets the specs are not about (see playwright.config.ts). Call before the page is
+ * opened.
+ */
+export async function showMiniPlayer(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}') as object;
+    localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, miniPlayer: true }));
+  });
+}
+
 /** Opens the app afresh and waits for it to be ready, with the camera near the board. */
 export async function waitAppReady(page: Page) {
   keepLoadedParts(page);

@@ -5,7 +5,8 @@ import { openTableContextMenu, tableMenuSpot, waitAppReady } from './helpers';
 /** Has the browser open the app with the dock of things to place out, which the suite otherwise hides. */
 async function withTheDockOut(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    localStorage.setItem('ui-widgets', JSON.stringify({ gameClock: false, placeDock: true, review: 1 }));
+    const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}') as object;
+    localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, placeDock: true }));
   });
 }
 
