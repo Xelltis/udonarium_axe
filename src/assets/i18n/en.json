@@ -9436,7 +9436,13 @@
         "descendNote": "Those farther off come along as well",
         "descendAsk": "Go down to {{place}}? There is no way back to this floor.",
         "descendAskKept": "Go down to {{place}}? The table of this floor stays.",
-        "noDescend": "No going down while a fight is on"
+        "noDescend": "No going down while a fight is on",
+        "storyTime": "Time in the story",
+        "longRestIn": "Next long rest in {{hours}} h",
+        "longRestNoteEarlier": "All hit points and spells come back, and half the Hit Dice",
+        "noRestFoes": "No rest with foes in sight",
+        "waitNote": "Waits {{hours}} h before resting, taking a short rest each hour",
+        "wakesIn": "Down. Comes round in {{hours}} h"
       },
       "tale": {
         "comma": ", ",
@@ -9760,6 +9766,17 @@
           "failed": "Failure"
         },
         "wander": "Wandering foes (they come on a 1)"
+      },
+      "clock": "Day {{day}}, {{time}}",
+      "rest": {
+        "shortHow": "Rest for an hour, spending Hit Dice to get hit points back",
+        "longHow": "Rest for eight hours. Hit points, spells and Hit Dice all come back",
+        "longHowEarlier": "Rest for eight hours. All hit points and spells come back, and half the Hit Dice",
+        "waitFor": "after {{hours}} h",
+        "until": "Not until 16 hours after the last long rest ended ({{from}}). Press it to wait until then, taking a short rest each hour, and rest after that",
+        "untilEarlier": "Not until 24 hours after the last long rest began ({{from}}). Press it to wait until then, taking a short rest each hour, and rest after that",
+        "wanderers": "{{count}} band(s) of foes on this floor are awake and have yet to fight. One may come upon the party during a long rest (1 in 6)",
+        "safe": "No foes on this floor could come, so the party may rest safely"
       }
     },
     "turnBar": {

@@ -11,6 +11,7 @@ import {
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
 import { isOpenable, isWonder, type TouchedKind } from '@axe/domain/adventure/run-things';
+import { dayOf, HOUR_S } from '@axe/domain/adventure/run-time';
 import {
   DeedPeekComponent,
   type PeekPlace,
@@ -51,8 +52,8 @@ interface ExploreTile {
 /**
  * The band at the foot of the table for what the party may do where they stand while no fight is on, as pictures
  * with nothing behind them, like those a turn is played from: to strike foes who have not noticed them, to light
- * the kegs of powder foes stand by, to see to the traps they know of, to open what is beside them, and to go down
- * the stairs they have come to. It stands where the band of a turn does, and goes as a fight begins.
+ * the kegs of powder foes stand by, to see to the traps they know of, to open what is beside them, to go down
+ * the stairs they have come to, and to rest. It stands where the band of a turn does, and goes as a fight begins.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,7 +85,9 @@ export class ExploreBandComponent {
 
   /** What there is to do, as it is drawn: the kinds of it apart from one another, none of them empty. */
   protected readonly groups = computed<readonly (readonly ExploreTile[])[]>(() =>
-    [this.strikes(), this.kegs(), this.snares(), this.things(), this.stairs()].filter(({ length }) => length > 0)
+    [this.strikes(), this.kegs(), this.snares(), this.things(), this.stairs(), this.rests()].filter(
+      ({ length }) => length > 0
+    )
   );
 
   private readonly peeked = signal<{ readonly key: string; readonly place: PeekPlace } | null>(null);
@@ -212,6 +215,49 @@ export class ExploreBandComponent {
         lines: [this.say('stairs.down', { place }), this.say('stairs.all')],
         label: this.say('stairs.down', { place }),
         act: () => this.atHand.goDown(),
+      },
+    ];
+  }
+
+  /**
+   * The rests the party may take, for the seat that leads it, while nothing keeps it from resting: a long one
+   * that may not be had yet is waited for first, and what may come upon the party at it is told.
+   */
+  private rests(): ExploreTile[] {
+    const resting = this.atHand.restsHere();
+    if (!resting) return [];
+    const { wait, from, wandering, edition } = resting;
+    const isEarlier = edition === '5.1';
+    const short = this.say('status.shortRest');
+    const shortHow = this.say('rest.shortHow');
+    const long = this.say('status.longRest');
+    const note = wait > 0 ? this.say('rest.waitFor', { hours: Math.ceil(wait / HOUR_S) }) : '';
+    const waits =
+      wait > 0
+        ? [this.say(isEarlier ? 'rest.untilEarlier' : 'rest.until', { from: this.say('clock', dayOf(from)) })]
+        : [];
+    const lines = told(
+      this.say(isEarlier ? 'rest.longHowEarlier' : 'rest.longHow'),
+      ...waits,
+      wandering > 0 ? this.say('rest.wanderers', { count: wandering }) : this.say('rest.safe')
+    );
+    return [
+      {
+        key: 'rest-short',
+        picture: exploringPicture('rest', 'short'),
+        name: short,
+        lines: [shortHow],
+        label: `${short} ${shortHow}`,
+        act: () => this.atHand.rest('shortRest'),
+      },
+      {
+        key: 'rest-long',
+        picture: exploringPicture('rest', 'long'),
+        name: long,
+        note,
+        lines,
+        label: told(long, note, ...lines).join(' '),
+        act: () => this.atHand.rest('longRest'),
       },
     ];
   }

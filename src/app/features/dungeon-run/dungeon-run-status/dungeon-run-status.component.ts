@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { AtHandService } from '@axe/application/adventure/at-hand.service';
 import { isOwnHero } from '@axe/application/adventure/own-heroes.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -24,6 +25,7 @@ import {
   type RunOptions,
 } from '@axe/domain/adventure/run-records';
 import { stairsOf } from '@axe/domain/adventure/run-things';
+import { dayOf, HOUR_S, readRunTime } from '@axe/domain/adventure/run-time';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { levelOf, nextLevelXp, xpAtLevel } from '@axe/domain/rules5e/adventurers';
 import { hitDiceAt } from '@axe/domain/rules5e/resting';
@@ -53,6 +55,14 @@ interface HeroStanding {
   readonly unseen: number | null;
   /** The piece of one somebody brought of their own, where this seat may say what they are played by. */
   readonly own: GameCharacter | null;
+  /** In how many hours they come round, while they lie fallen and the time of it is known. */
+  readonly wakesIn: number | null;
+}
+
+/** What a rest button says under its name, to be translated. */
+interface RestNote {
+  readonly key: string;
+  readonly params: Record<string, unknown>;
 }
 
 /**
@@ -71,9 +81,11 @@ interface HeroStanding {
     RunPouchComponent,
     RunSwitchesComponent,
   ],
+  providers: [AtHandService],
 })
 export class DungeonRunStatusComponent {
   private readonly adventure = inject(AdventureRunService);
+  private readonly atHand = inject(AtHandService);
   private readonly begins = inject(AdventureBeginService);
   private readonly names = inject(PieceNameService);
   private readonly objectChange = inject(ObjectChangeService);
@@ -126,17 +138,42 @@ export class DungeonRunStatusComponent {
     };
   });
 
-  /** The rests the party may take, and what each is called and does. */
-  protected readonly rests = [
-    { doing: 'shortRest', icon: 'local_cafe' },
-    { doing: 'longRest', icon: 'hotel' },
-  ] as const;
+  /** The time in the story of the adventure, and in how many hours a long rest may be had where it may not yet. */
+  protected readonly clock = computed(() => {
+    const run = this.run();
+    if (!run) return null;
+    const { day, time } = dayOf(readRunTime(run.storyTime).now);
+    return { day, time, wait: Math.ceil((this.atHand.resting()?.wait ?? 0) / HOUR_S) };
+  });
+
+  /**
+   * The rests the party may take, what each is called, and what is said under it: what it does, how long the
+   * party would wait for a long one first, or why there is no resting now.
+   */
+  protected readonly rests = computed(() => {
+    const resting = this.atHand.resting();
+    const bar = this.isFighting() ? 'fight' : (resting?.bar ?? null);
+    const hours = Math.ceil((resting?.wait ?? 0) / HOUR_S);
+    const noteOf = (doing: 'shortRest' | 'longRest'): RestNote => {
+      if (bar !== null) return { key: bar === 'fight' ? 'noRest' : 'noRestFoes', params: {} };
+      if (doing === 'longRest' && hours > 0) return { key: 'waitNote', params: { hours } };
+      const isEarlier = doing === 'longRest' && this.edition() === '5.1';
+      return { key: isEarlier ? 'longRestNoteEarlier' : `${doing}Note`, params: {} };
+    };
+    return (
+      [
+        { doing: 'shortRest', icon: 'local_cafe' },
+        { doing: 'longRest', icon: 'hotel' },
+      ] as const
+    ).map((rest) => ({ ...rest, isBarred: bar !== null, note: noteOf(rest.doing) }));
+  });
 
   protected readonly heroes = computed((): HeroStanding[] => {
     const run = this.run();
     if (!run) return [];
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     const kept = readFightersKept(run.fighters);
+    const time = readRunTime(run.storyTime);
     const named = piecesByKey(this.store.getObjects<GameCharacter>(GameCharacter));
     return readMarks(run.heroes).flatMap((mark) => {
       const piece = named.get(mark);
@@ -145,19 +182,22 @@ export class DungeonRunStatusComponent {
       const hp = rulesFieldOf(piece, 'hp');
       const key = readRulesKey(piece.rulesKey);
       const isOwn = isOwnHero(piece);
+      const shown = Math.max(0, Number(hp?.currentValue) || 0);
+      const wakesAt = time.wakes[mark];
       const level = isOwn ? readOwnSheet(piece).numbers.level : key && 'role' in key ? key.level : 0;
       return [
         {
           mark,
           name: this.names.shown(piece),
           picture: piece.imageFile?.url ?? '',
-          hp: Math.max(0, Number(hp?.currentValue) || 0),
+          hp: shown,
           most: Math.max(1, Number(hp?.value) || 1),
           dice: level > 0 ? { left: hitDiceAt(level, kept[mark]?.used), most: level } : null,
           grows: key !== null && 'role' in key,
           sneaks: this.adventure.sneaks(piece),
           unseen: kept[mark]?.hidden ?? null,
           own: isOwn && this.permission.canHandle(piece) ? piece : null,
+          wakesIn: shown < 1 && wakesAt !== undefined ? Math.max(1, Math.ceil((wakesAt - time.now) / HOUR_S)) : null,
         },
       ];
     });

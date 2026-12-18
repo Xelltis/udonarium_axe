@@ -28,6 +28,21 @@
               : { grade: 'feature.dungeonRun.grade.' + grade() | transloco, edition: edition(), seed: run.seed }
         }}
       </p>
+      @if (clock(); as clock) {
+        <p
+          class="border-ui-border-panel bg-ui-input rounded-ui m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 border border-solid px-2.5 py-1.5"
+          data-testid="run-clock"
+          [title]="'feature.dungeonRun.status.storyTime' | transloco"
+        >
+          <i class="material-icons text-ui-accent text-[17px]!" aria-hidden="true">schedule</i>
+          <span class="font-bold tabular-nums">{{ 'feature.dungeonRun.clock' | transloco: clock }}</span>
+          @if (clock.wait > 0) {
+            <span class="text-ui-muted ml-auto text-[11.5px] tabular-nums" data-testid="run-clock-wait">{{
+              'feature.dungeonRun.status.longRestIn' | transloco: { hours: clock.wait }
+            }}</span>
+          }
+        </p>
+      }
       <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.dungeonRun.status.hint' | transloco }}</p>
     </section>
 
@@ -125,6 +140,11 @@
                   </button>
                 }
               </p>
+              @if (hero.wakesIn !== null) {
+                <p class="text-ui-accent m-0 text-[11px]/snug" data-testid="run-hero-wakes">
+                  {{ 'feature.dungeonRun.status.wakesIn' | transloco: { hours: hero.wakesIn } }}
+                </p>
+              }
             </div>
             @if (hero.own && opened() === hero.mark) {
               <own-hero-form
@@ -164,20 +184,20 @@
         <div class="flex flex-col gap-1.5">
           <p class="text-ui-muted m-0 text-xs font-semibold">{{ 'feature.dungeonRun.status.rest' | transloco }}</p>
           <div class="grid grid-cols-2 gap-1.5">
-            @for (rest of rests; track rest.doing) {
+            @for (rest of rests(); track rest.doing) {
               <button
                 class="rounded-ui border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 flex cursor-pointer flex-col items-start gap-0.5 border border-solid px-2.5 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
                 type="button"
                 [attr.data-testid]="'run-' + rest.doing"
-                [disabled]="isFighting()"
+                [disabled]="rest.isBarred"
                 (click)="this.rest(rest.doing)"
               >
                 <span class="flex items-center gap-1.5 font-semibold">
                   <i class="material-icons text-[17px]!" aria-hidden="true">{{ rest.icon }}</i>
                   {{ 'feature.dungeonRun.status.' + rest.doing | transloco }}
                 </span>
-                <span class="text-ui-dim text-[11px]/snug">{{
-                  'feature.dungeonRun.status.' + (isFighting() ? 'noRest' : rest.doing + 'Note') | transloco
+                <span class="text-ui-dim text-[11px]/snug" [attr.data-testid]="'run-' + rest.doing + '-note'">{{
+                  'feature.dungeonRun.status.' + rest.note.key | transloco: rest.note.params
                 }}</span>
               </button>
             }

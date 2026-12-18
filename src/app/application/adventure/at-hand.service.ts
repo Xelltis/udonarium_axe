@@ -1,8 +1,10 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureClockService } from '@axe/application/adventure/adventure-clock.service';
 import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureLootService, type Untouched } from '@axe/application/adventure/adventure-loot.service';
+import { AdventureRestService } from '@axe/application/adventure/adventure-rest.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
@@ -15,13 +17,14 @@ import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { boundsOfSnare } from '@axe/domain/adventure/run-snares';
 import { blockOf, readRunThings } from '@axe/domain/adventure/run-things';
+import type { RestBar } from '@axe/domain/adventure/run-time';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { initialOf } from '@axe/domain/character/piece-gauge';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
-import { modifierOf } from '@axe/domain/rules5e/rules-data';
+import { modifierOf, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { blastsFrom, disarmDcOf, isSet, type Snare } from '@axe/domain/rules5e/snares';
 import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -99,6 +102,20 @@ function isSameKegs(a: readonly KegAtHand[], b: readonly KegAtHand[]): boolean {
   return a.length === b.length && a.every((one, at) => told(one) === told(b[at]) && one.block === b[at].block);
 }
 
+/** How the party stands for a rest, for the seat that leads the adventure. */
+export interface Resting {
+  /** Why the party may not rest now, or null where it may. */
+  readonly bar: RestBar | null;
+  /** How long the party would wait before a long rest, in seconds; none where it may have one now. */
+  readonly wait: number;
+  /** The time in the story from which a long rest may be had. */
+  readonly from: number;
+  /** How many bands could come upon the party as it rests long. */
+  readonly wandering: number;
+  /** The rules it rests by, which count the time between long rests differently. */
+  readonly edition: RulesEdition;
+}
+
 function isSameStrike(a: FirstStrike | null, b: FirstStrike | null): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
@@ -132,16 +149,18 @@ function farFrom({ grid }: AdventureBoard, { thing: { x, y, w, h } }: Untouched,
 
 /**
  * What there is for the party to do where they stand while no fight is on, besides going about: foes to
- * strike who have not noticed them, kegs to light beside them, things to open, and stairs to go down. The seat that runs the adventure
- * is asked for it, and goes by the same rules as this does.
+ * strike who have not noticed them, kegs to light beside them, things to open, stairs to go down, and rests
+ * to take. The seat that runs the adventure is asked for it, and goes by the same rules as this does.
  */
 @Injectable()
 export class AtHandService {
   private readonly adventure = inject(AdventureRunService);
   private readonly boards = inject(AdventureBoardService);
+  private readonly clock = inject(AdventureClockService);
   private readonly descent = inject(AdventureDescentService);
   private readonly lookout = inject(AdventureLookoutService);
   private readonly loot = inject(AdventureLootService);
+  private readonly rests = inject(AdventureRestService);
   private readonly traps = inject(AdventureSnareService);
   private readonly names = inject(PieceNameService);
   private readonly tools = inject(TableToolInHandService);
@@ -173,6 +192,32 @@ export class AtHandService {
     return board && mine && this.descent.isGathered(board) && this.descent.mayAsk(board, mine)
       ? board.run.floor + 1
       : null;
+  });
+
+  /**
+   * How the party stands for a rest, for a seat that may lead the adventure, paused or not; null for one that
+   * may not, and where the whole party fell.
+   */
+  readonly resting = computed<Resting | null>(
+    () => {
+      const board = this.board();
+      if (!board || board.run.isLost || this.adventure.barred() !== null) return null;
+      const wait = this.rests.waitOf(board);
+      return {
+        bar: this.rests.barOf(board),
+        wait,
+        from: this.clock.timeOf(board.run).now + wait,
+        wandering: this.rests.wandering(board),
+        edition: board.shelf.edition,
+      };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+  );
+
+  /** The same where the party may rest from the table now: as it is not held, and no tool has the presses on it. */
+  readonly restsHere = computed(() => {
+    const resting = this.resting();
+    return resting && resting.bar === null && this.open() ? resting : null;
   });
 
   /**
@@ -309,7 +354,7 @@ export class AtHandService {
       if (this.timer !== null) clearTimeout(this.timer);
     });
     const run = this.adventure.run();
-    if (run) void this.boards.prepare(run).then(() => !destroyRef.destroyed && this.look());
+    if (run) void this.boards.ready(run).then((isReady) => isReady && !destroyRef.destroyed && this.look());
   }
 
   /** Asks for the party to come at a band that has not noticed them. */
@@ -339,6 +384,11 @@ export class AtHandService {
   /** Asks for the party to go down the stairs. */
   goDown(): void {
     this.adventure.ask('descend');
+  }
+
+  /** Asks for the party to rest, waiting first where a long rest may not be had yet. */
+  rest(kind: 'shortRest' | 'longRest'): void {
+    this.adventure.ask(kind);
   }
 
   private stir(): void {

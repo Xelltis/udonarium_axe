@@ -1,13 +1,16 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
+import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureRunService, type LeadBar } from '@axe/application/adventure/adventure-run.service';
+import { SIGHT_MS } from '@axe/application/adventure/at-hand.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { typeOwnNumber } from '@axe/domain/adventure/own-hero';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { changeRunOptions, readRunOptions } from '@axe/domain/adventure/run-records';
+import { HOUR_S, writeRunTime } from '@axe/domain/adventure/run-time';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -42,6 +45,8 @@ describe('DungeonRunStatusComponent', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     PeerCursor.myCursor = null!;
     for (const object of store.getObjects()) store.remove(object);
     store.clearDeleteHistory();
@@ -140,6 +145,54 @@ describe('DungeonRunStatusComponent', () => {
     await press('run-longRest');
     expect(ask).toHaveBeenCalledTimes(2);
     ask.mockRestore();
+  });
+
+  /** Lets the board the panel goes by be looked over again, after what changed on it. */
+  async function lookedOver(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    await settled();
+  }
+
+  it('tells the time in the story, how long the party would wait for a long rest, and when one who fell comes round', async () => {
+    vi.useFakeTimers();
+    const [, cleric] = heroesIn(run);
+    expect(said('run-clock')[0]).toContain('1日目 8:00');
+    expect(said('run-longRest-note')).toEqual(['HP・呪文・ヒットダイスがすべて戻ります']);
+
+    rulesFieldOf(cleric, 'hp')!.currentValue = 0;
+    const at = (hour: number) => hour * HOUR_S + 20 * 60;
+    run.storyTime = writeRunTime({ now: at(14), longEnded: at(7), wakes: { [cleric.sceneKey]: at(16) } });
+    await lookedOver();
+    expect(said('run-clock')[0]).toContain('1日目 14:20');
+    expect(said('run-clock-wait')).toEqual(['次の長い休憩まで あと9時間']);
+    expect(said('run-hero-wakes')).toEqual(['倒れています。あと2時間で目を覚まします']);
+    expect(said('run-longRest-note')).toEqual(['9時間待ってから休みます。待つ間は1時間ずつ短い休憩を取ります']);
+    expect(all('run-longRest')[0].hasAttribute('disabled')).toBe(false);
+    rulesFieldOf(cleric, 'hp')!.currentValue = 4;
+    await settled();
+    expect(all('run-hero-wakes')).toEqual([]);
+
+    run.edition = '5.1';
+    run.storyTime = writeRunTime({ now: at(14), wakes: {} });
+    await lookedOver();
+    expect([all('run-clock-wait'), all('run-hero-wakes')]).toEqual([[], []]);
+    expect(said('run-longRest-note')).toEqual(['HPと呪文がすべて、ヒットダイスが半分戻ります']);
+  });
+
+  it('says why the party may not rest, while a fight is on or a foe is in sight', async () => {
+    vi.useFakeTimers();
+    const notes = () => [...said('run-shortRest-note'), ...said('run-longRest-note')];
+    const barred = () => ['run-shortRest', 'run-longRest'].map((id) => all(id)[0].hasAttribute('disabled'));
+    vi.spyOn(TestBed.inject(AdventureBoardService), 'isSeen').mockReturnValue(true);
+    run.storyTime = writeRunTime({ now: HOUR_S, wakes: {} });
+    await lookedOver();
+    expect(notes()).toEqual(Array(2).fill('敵が見えている間は休めません'));
+    expect(barred()).toEqual([true, true]);
+
+    run.fight = JSON.stringify({ bands: ['0'], order: [heroesIn(run)[0].sceneKey] });
+    await settled();
+    expect(notes()).toEqual(Array(2).fill('戦闘中は休めません'));
+    expect(barred()).toEqual([true, true]);
   });
 
   it('has one of the party go quietly and openly again, and tells what their going unseen came to', async () => {

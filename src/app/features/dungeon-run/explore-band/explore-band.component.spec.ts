@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { SIGHT_MS } from '@axe/application/adventure/at-hand.service';
 import { TableToolInHandService } from '@axe/application/tabletop/table-tool-in-hand.service';
@@ -8,6 +9,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { changeRunOptions } from '@axe/domain/adventure/run-records';
+import { HOUR_S, writeRunTime } from '@axe/domain/adventure/run-time';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ExploreBandComponent } from '@axe/features/dungeon-run/explore-band/explore-band.component';
@@ -26,7 +28,10 @@ describe('ExploreBandComponent', () => {
     store = TestBed.inject(ObjectStore);
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.Player;
-    vi.spyOn(PeerCursor, 'linkedCursors').mockReturnValue([PeerCursor.myCursor]);
+    const master = new PeerCursor();
+    master.role = PeerRole.GameMaster;
+    master.initialize();
+    vi.spyOn(PeerCursor, 'linkedCursors').mockReturnValue([PeerCursor.myCursor, master]);
   });
 
   afterEach(() => {
@@ -381,6 +386,72 @@ describe('ExploreBandComponent', () => {
       expect(await shows()).toBe(true);
       PeerCursor.myCursor.role = PeerRole.Guest;
       expect(await shows()).toBe(false);
+    });
+  });
+
+  describe('to rest', () => {
+    /** A floor this seat leads the adventure on, `G` out of the sight of `a` and `b` behind a wall. */
+    async function leading(rows = ['ab.#..', '...#.G']): Promise<void> {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      floor = littleFloor(rows);
+      fixture = TestBed.createComponent(ExploreBandComponent);
+      await settled();
+    }
+
+    it('offers a short rest and a long one to the seat that leads, and tells what comes of each', async () => {
+      const ask = vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(() => undefined);
+      await leading();
+      expect(tiles()).toEqual(['短い休憩', '長い休憩']);
+      expect([pictureOf('rest-short'), pictureOf('rest-long')]).toEqual(
+        ['short', 'long'].map((kind) => `./assets/images/deeds/explore/rest-${kind}.webp`)
+      );
+      expect(told('rest-short')).toEqual(['短い休憩', '1時間休み、ヒットダイスを使ってHPを回復します']);
+      expect(told('rest-long')).toEqual([
+        '長い休憩',
+        '8時間休み、HP・呪文・ヒットダイスがすべて戻ります',
+        'この階には、まだ戦っていない起きた敵が1組います。長い休憩の間に来ることがあります（6回に1回）',
+      ]);
+      found('rest-short')!.click();
+      found('rest-long')!.click();
+      expect(ask.mock.calls).toEqual([['shortRest'], ['longRest']]);
+    });
+
+    it('waits out the hours before a long rest that may not be had yet, and tells till when, by either edition', async () => {
+      await leading(['ab...']);
+      floor.run.storyTime = writeRunTime({ now: 14 * HOUR_S + 20 * 60, longEnded: 7 * HOUR_S + 20 * 60, wakes: {} });
+      await settled();
+      expect(said('rest-long')).toBe('長い休憩 / 9時間待って');
+      expect(told('rest-long')).toEqual([
+        '長い休憩',
+        '8時間休み、HP・呪文・ヒットダイスがすべて戻ります',
+        '前の長い休憩を終えてから16時間たつまで取れません（1日目 23:20から）。押すと、それまで1時間ずつ短い休憩を取りながら待ってから休みます',
+        'この階には来る敵がいないので、安全に休めます',
+      ]);
+
+      floor.run.edition = '5.1';
+      floor.run.storyTime = writeRunTime({ now: 14 * HOUR_S, longBegan: 8 * HOUR_S, wakes: {} });
+      await TestBed.inject(AdventureBoardService).prepare(floor.run);
+      await settled();
+      expect(said('rest-long')).toBe('長い休憩 / 18時間待って');
+      expect(told('rest-long')!.slice(1, 3)).toEqual([
+        '8時間休み、HPと呪文がすべて、ヒットダイスが半分戻ります',
+        '前の長い休憩を始めてから24時間たつまで取れません（2日目 8:00から）。押すと、それまで1時間ずつ短い休憩を取りながら待ってから休みます',
+      ]);
+    });
+
+    it('offers no rest with a foe in sight, while the foes are held, nor to a seat that does not lead', async () => {
+      await leading(['ab..G']);
+      expect(found('rest-short')).toBeNull();
+      floor.run.bands = '[]';
+      await settled();
+      expect(tiles()).toEqual(['短い休憩', '長い休憩']);
+      floor.run.paused = '1';
+      await settled();
+      expect(found('rest-short')).toBeNull();
+      floor.run.paused = '';
+      PeerCursor.myCursor.role = PeerRole.Player;
+      await settled();
+      expect(found('rest-short')).toBeNull();
     });
   });
 

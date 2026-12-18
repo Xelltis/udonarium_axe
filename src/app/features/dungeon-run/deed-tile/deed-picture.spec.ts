@@ -36,10 +36,11 @@ describe('the pictures of what a turn offers', () => {
     expect(picturesIn('')).toEqual([...PICTURED.deeds].sort());
   });
 
-  it('are there for all there is to do between fights: for every kind of thing to put a hand to, and of trap to see to', () => {
+  it('are there for all there is to do between fights: for every kind of thing to put a hand to, of trap to see to, and of rest', () => {
     const opened = TOUCHED_KINDS.map((kind) => exploringPicture('open', kind));
     const seenTo = SNARE_KINDS.filter((kind) => kind !== 'keg').map((kind) => exploringPicture('disarm', kind));
-    const wanted = [exploringPicture('ambush'), exploringPicture('descend'), ...opened, ...seenTo];
+    const rests = [exploringPicture('rest', 'short'), exploringPicture('rest', 'long')];
+    const wanted = [exploringPicture('ambush'), exploringPicture('descend'), ...opened, ...seenTo, ...rests];
     expect(picturesIn('explore').map((name) => deedPicture(`explore/${name}`))).toEqual([...wanted].sort());
   });
 
