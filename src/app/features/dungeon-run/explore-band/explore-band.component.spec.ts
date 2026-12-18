@@ -420,7 +420,7 @@ describe('ExploreBandComponent', () => {
       await leading(['ab...']);
       floor.run.storyTime = writeRunTime({ now: 14 * HOUR_S + 20 * 60, longEnded: 7 * HOUR_S + 20 * 60, wakes: {} });
       await settled();
-      expect(said('rest-long')).toBe('長い休憩 / 9時間待って');
+      expect(said('rest-long')).toBe('長い休憩 / 9時間待つ');
       expect(told('rest-long')).toEqual([
         '長い休憩',
         '8時間休み、HP・呪文・ヒットダイスがすべて戻ります',
@@ -432,7 +432,7 @@ describe('ExploreBandComponent', () => {
       floor.run.storyTime = writeRunTime({ now: 14 * HOUR_S, longBegan: 8 * HOUR_S, wakes: {} });
       await TestBed.inject(AdventureBoardService).prepare(floor.run);
       await settled();
-      expect(said('rest-long')).toBe('長い休憩 / 18時間待って');
+      expect(said('rest-long')).toBe('長い休憩 / 18時間待つ');
       expect(told('rest-long')!.slice(1, 3)).toEqual([
         '8時間休み、HPと呪文がすべて、ヒットダイスが半分戻ります',
         '前の長い休憩を始めてから24時間たつまで取れません（2日目 8:00から）。押すと、それまで1時間ずつ短い休憩を取りながら待ってから休みます',
