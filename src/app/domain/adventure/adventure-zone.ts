@@ -1,4 +1,4 @@
-import type { CreatureType } from '@axe/domain/rules5e/rules-data';
+import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import type { DungeonAtmosphereId } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 
 /** The places an adventure goes down through, the shallowest first. */

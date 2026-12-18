@@ -1,10 +1,10 @@
+import { CREATURE_TYPES } from '@axe/domain/rules5e/creature-types';
 import {
   ABILITIES,
   asRulesEdition,
   CONDITION_NAMES,
   Creature,
   CREATURE_SIZES,
-  CREATURE_TYPES,
   CreatureAction,
   DAMAGE_KINDS,
   DEFAULT_RULES_EDITION,

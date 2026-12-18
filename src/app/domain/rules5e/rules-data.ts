@@ -1,3 +1,5 @@
+import type { CreatureType } from '@axe/domain/rules5e/creature-types';
+
 /** The editions of the rules a room may be played by, the newer first. */
 export const RULES_EDITIONS = ['5.2.1', '5.1'] as const;
 export type RulesEdition = (typeof RULES_EDITIONS)[number];
@@ -50,24 +52,6 @@ export type ConditionName = (typeof CONDITION_NAMES)[number];
 
 export const CREATURE_SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
 export type CreatureSize = (typeof CREATURE_SIZES)[number];
-
-export const CREATURE_TYPES = [
-  'aberration',
-  'beast',
-  'celestial',
-  'construct',
-  'dragon',
-  'elemental',
-  'fey',
-  'fiend',
-  'giant',
-  'humanoid',
-  'monstrosity',
-  'ooze',
-  'plant',
-  'undead',
-] as const;
-export type CreatureType = (typeof CREATURE_TYPES)[number];
 
 /** How many cells a creature of a size takes up along a side. */
 export const CELLS_OF_SIZE: Readonly<Record<CreatureSize, number>> = {

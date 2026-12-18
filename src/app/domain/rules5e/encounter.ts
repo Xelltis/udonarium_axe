@@ -1,4 +1,5 @@
-import type { Creature, CreatureType } from '@axe/domain/rules5e/rules-data';
+import type { CreatureType } from '@axe/domain/rules5e/creature-types';
+import type { Creature } from '@axe/domain/rules5e/rules-data';
 import { CELLS_OF_SIZE } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 
