@@ -9783,6 +9783,7 @@
         "traps": "함정의 수",
         "treasure": "보물의 양",
         "pace": "적의 움직임",
+        "foeLook": "적 말의 그림",
         "edition": "규칙의 판(SRD)",
         "seed": "시드",
         "seedNote": "시드와 설정이 같으면 같은 던전이 됩니다.",
@@ -9828,6 +9829,10 @@
         "plain": "보통",
         "quick": "빠르게",
         "instant": "즉시"
+      },
+      "foeLook": {
+        "pictures": "한 마리씩 그림",
+        "coins": "유형 코인"
       },
       "switch": {
         "masterExplores": "GM도 탐험합니다(지도와 적의 위치가 GM에게도 보이지 않습니다)",

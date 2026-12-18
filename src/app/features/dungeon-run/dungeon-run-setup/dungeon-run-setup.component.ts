@@ -22,6 +22,7 @@ import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ADVENTURE_ZONE_IDS, type AdventureZoneId, adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
 import {
+  FOE_LOOKS,
   MOST_RUN_TRAPS,
   readRunOptions,
   RUN_PACES,
@@ -81,6 +82,7 @@ export class DungeonRunSetupComponent {
   protected readonly grades = named(ENCOUNTER_GRADES, 'grade');
   protected readonly treasures = named(RUN_TREASURES, 'treasure');
   protected readonly paces = named(RUN_PACES, 'pace');
+  protected readonly foeLooks = named(FOE_LOOKS, 'foeLook');
   protected readonly editions = RULES_EDITIONS.map((value) => ({ value, label: value }));
   protected readonly levels = counted(1, MOST_LEVEL);
 

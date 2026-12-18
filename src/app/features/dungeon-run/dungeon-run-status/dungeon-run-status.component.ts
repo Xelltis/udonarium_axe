@@ -16,6 +16,7 @@ import { readOwnSheet } from '@axe/domain/adventure/own-hero';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { readRulesKey } from '@axe/domain/adventure/rules-key';
 import {
+  FOE_LOOKS,
   readFightersKept,
   readMarks,
   readRunFight,
@@ -98,6 +99,7 @@ export class DungeonRunStatusComponent {
   protected readonly leads = computed(() => this.adventure.barred() === null);
   protected readonly isMaster = computed(() => this.permission.isGameMaster());
   protected readonly paces = RUN_PACES.map((value) => ({ value, labelKey: `feature.dungeonRun.pace.${value}` }));
+  protected readonly foeLooks = FOE_LOOKS.map((value) => ({ value, labelKey: `feature.dungeonRun.foeLook.${value}` }));
 
   protected readonly options = computed(() => readRunOptions(this.run()?.options));
   protected readonly grade = computed(() => readRunGrade(this.run()?.grade));

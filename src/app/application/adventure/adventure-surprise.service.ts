@@ -68,7 +68,8 @@ export class AdventureSurpriseService {
     const made = GameObject.unwatched(() =>
       GameObject.batch(() => {
         if (isOneItself) block.destroy();
-        const tools = { shelf, words: board.words, t: this.t, images: this.images };
+        const { foeLook } = readRunOptions(run.options);
+        const tools = { shelf, words: board.words, t: this.t, images: this.images, foeLook };
         const [pieces] = makeFoes([{ foes }], grid.cols, grid.sizePx, foesOf(run), tools, this.sortsOf(bands));
         const everybody = this.store.getObjects<GameCharacter>(GameCharacter);
         const marks = markForScenes(pieces, everybody);

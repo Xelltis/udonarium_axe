@@ -9358,6 +9358,7 @@
         "traps": "Traps on a floor",
         "treasure": "Treasure",
         "pace": "How foes move",
+        "foeLook": "Foe pictures",
         "edition": "Edition of the rules (SRD)",
         "seed": "Seed",
         "seedNote": "The same seed and settings make the same dungeon.",
@@ -9403,6 +9404,10 @@
         "plain": "Usual",
         "quick": "Quick",
         "instant": "At once"
+      },
+      "foeLook": {
+        "pictures": "Each its own",
+        "coins": "Coin of its type"
       },
       "switch": {
         "masterExplores": "The game master explores too (the map and the foes are hidden from them as well)",

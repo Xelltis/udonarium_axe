@@ -52,6 +52,20 @@ describe('what a dungeon run keeps as text', () => {
     });
   });
 
+  it('draws the foes each as its own picture where nothing is said of them, or something it does not know', () => {
+    expect(readRunOptions(JSON.stringify({ ...DEFAULT_RUN_OPTIONS, foeLook: undefined })).foeLook).toBe('pictures');
+    expect(readRunOptions('{"foeLook":"statues"}').foeLook).toBe('pictures');
+    expect(readRunOptions('{"foeLook":3}').foeLook).toBe('pictures');
+  });
+
+  it('keeps the foes drawn as coins through being written, read back and changed in something else', () => {
+    const written = changeRunOptions('', { foeLook: 'coins' });
+    expect(readRunOptions(written).foeLook).toBe('coins');
+    expect(readRunOptions(JSON.parse(JSON.stringify(written))).foeLook).toBe('coins');
+    expect(readRunOptions(changeRunOptions(written, { pace: 'quick' })).foeLook).toBe('coins');
+    expect(readRunOptions(changeRunOptions(written, { foeLook: 'pictures' })).foeLook).toBe('pictures');
+  });
+
   it('reads the bands, leaving out one with no name or nobody in it', () => {
     const band = { id: 'a', room: 3, mood: 'patrol', boss: true, pieces: ['x', 'y'], roused: true };
     const stung = { ...band, id: 'd', roused: false, stung: true };

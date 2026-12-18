@@ -1,5 +1,5 @@
 import { addOrderItem, makeCreaturePiece } from '@axe/application/adventure/adventure-sheet';
-import { lookOf } from '@axe/application/adventure/creature-look';
+import { type CreatureLook, foeLookOf, lookOf } from '@axe/application/adventure/creature-look';
 import type { RulesShelf } from '@axe/application/adventure/rules-library.service';
 import type { RulesWords } from '@axe/application/adventure/rules-words';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
@@ -9,6 +9,7 @@ import type { PlannedBand } from '@axe/domain/adventure/adventure-bands';
 import { settleOwnSheet } from '@axe/domain/adventure/own-hero';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import type { ReadyHero } from '@axe/domain/adventure/run-began';
+import type { FoeLook } from '@axe/domain/adventure/run-records';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
 import type { AdventurerRole } from '@axe/domain/rules5e/adventurers';
@@ -21,6 +22,8 @@ export interface CastTools {
   readonly words: RulesWords;
   readonly t: TranslateFn;
   readonly images: ImageStorage;
+  /** What the foes are drawn as, each as the creature it is where nothing is said. */
+  readonly foeLook?: FoeLook;
 }
 
 /** How far one of the party makes out the ground about it with no light to see by, in cells, at the least. */
@@ -101,7 +104,8 @@ export function makeFoes(
       told.set(creature.id, number);
       const called = tools.words.creature(creature);
       const name = many.get(creature.id)! > 1 ? `${called} ${number}` : called;
-      const foe = make(creature, { edition: tools.shelf.edition, monster: creature.id }, name, tools);
+      const key = { edition: tools.shelf.edition, monster: creature.id };
+      const foe = make(creature, key, name, tools, foeLookOf(creature, tools.foeLook ?? 'pictures'));
       foe.isNpc = true;
       foe.hideInventory = true;
       foe.partyIdentifier = party;
@@ -112,15 +116,21 @@ export function makeFoes(
   );
 }
 
-function make(creature: Creature, key: RulesKey, name: string, tools: CastTools): GameCharacter {
-  const { url, model } = lookOf(creature);
+function make(
+  creature: Creature,
+  key: RulesKey,
+  name: string,
+  tools: CastTools,
+  { url, model }: CreatureLook = lookOf(creature)
+): GameCharacter {
   const imageIdentifier = registerPicture(url, tools.images);
   const piece = makeCreaturePiece(creature, { key, name, imageIdentifier, t: tools.t, words: tools.words });
   if (model) piece.modelIdentifier = BUNDLED_PIECE_MODELS[model];
   return piece;
 }
 
-function registerPicture(url: string, images: ImageStorage): string {
+/** Has the library hold a picture of the tool's own, kept at a path, and gives back what it is known by. */
+export function registerPicture(url: string, images: ImageStorage): string {
   const image = images.get(url) ?? images.add(url);
   fileUntaggedImage(image.identifier, '');
   return image.identifier;

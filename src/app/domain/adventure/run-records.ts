@@ -11,6 +11,10 @@ export type RunPace = (typeof RUN_PACES)[number];
 export const RUN_TREASURES = ['little', 'plain', 'much'] as const;
 export type RunTreasure = (typeof RUN_TREASURES)[number];
 
+/** What the foes of an adventure are drawn as: each as the creature it is, or as the coin of its kind. */
+export const FOE_LOOKS = ['pictures', 'coins'] as const;
+export type FoeLook = (typeof FOE_LOOKS)[number];
+
 /** What is chosen for an adventure besides its place and its party. */
 export interface RunOptions {
   /** Whether the game master's seat sees no more than the party does. */
@@ -30,6 +34,7 @@ export interface RunOptions {
   readonly strikesTheFallen: boolean;
   /** Whether the floors gone through are kept. */
   readonly keepsFloors: boolean;
+  readonly foeLook: FoeLook;
 }
 
 export const DEFAULT_RUN_OPTIONS: RunOptions = {
@@ -43,6 +48,7 @@ export const DEFAULT_RUN_OPTIONS: RunOptions = {
   surprise: true,
   strikesTheFallen: false,
   keepsFloors: false,
+  foeLook: 'pictures',
 };
 
 /** The fewest and the most rooms a floor may be asked for, and the most traps. */
@@ -126,6 +132,7 @@ export function readRunOptions(raw: unknown): RunOptions {
     surprise: flag('surprise'),
     strikesTheFallen: flag('strikesTheFallen'),
     keepsFloors: flag('keepsFloors'),
+    foeLook: FOE_LOOKS.find((one) => one === read['foeLook']) ?? DEFAULT_RUN_OPTIONS.foeLook,
   };
 }
 

@@ -1,4 +1,6 @@
-import type { BundledPieceModel } from '@axe/core/storage/bundled-models';
+import { BUNDLED_PIECE_MODELS, type BundledPieceModel } from '@axe/core/storage/bundled-models';
+import { FOE_LOOKS, type FoeLook } from '@axe/domain/adventure/run-records';
+import { creatureCoinUrl } from '@axe/domain/media/creature-coins';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
 
 /** What a creature of the rules is drawn as. */
@@ -63,4 +65,33 @@ export function lookOf({ id }: Pick<Creature, 'id'>): CreatureLook {
   if (!word) return { url: `./assets/images/foes/${DRAWN_AS[id] ?? id}.webp` };
   const model = FIGURES[word];
   return { url: `./assets/images/piece_${model}_3d.webp`, model };
+}
+
+/** What a foe of an adventure is drawn as: as the creature it is (see `lookOf`), or as the coin of its kind. */
+export function foeLookOf(creature: Pick<Creature, 'id' | 'type'>, look: FoeLook): CreatureLook {
+  return look === 'coins' ? { url: creatureCoinUrl(creature.type) } : lookOf(creature);
+}
+
+/** What a piece is drawn as: its picture and its model, by their identifiers, the model's empty for none. */
+export interface Worn {
+  readonly picture: string;
+  readonly model: string;
+}
+
+/**
+ * What a foe the run made is to be drawn as now that the run draws its foes so, or null where it is to be
+ * left as it is: drawn so already, or wearing a picture or a model somebody gave it by hand, which no choice
+ * of the run's is to take from them. What the run gives a foe is the picture and the model of the creature
+ * it is, or the coin of its kind, which has no model.
+ */
+export function rewornOf(worn: Worn, creature: Pick<Creature, 'id' | 'type'>, look: FoeLook): Worn | null {
+  const given = FOE_LOOKS.map((one) => wornOf(foeLookOf(creature, one)));
+  if (!given.some(({ picture }) => picture === worn.picture)) return null;
+  if (worn.model !== '' && !given.some(({ model }) => model === worn.model)) return null;
+  const wanted = wornOf(foeLookOf(creature, look));
+  return wanted.picture === worn.picture && wanted.model === worn.model ? null : wanted;
+}
+
+function wornOf({ url, model }: CreatureLook): Worn {
+  return { picture: url, model: model ? BUNDLED_PIECE_MODELS[model] : '' };
 }

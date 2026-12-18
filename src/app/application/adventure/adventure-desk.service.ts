@@ -2,6 +2,7 @@ import { computed, DestroyRef, effect, inject, Injectable, untracked } from '@an
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureClockService } from '@axe/application/adventure/adventure-clock.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureFoeLookService } from '@axe/application/adventure/adventure-foe-look.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventurePatrolService } from '@axe/application/adventure/adventure-patrol.service';
@@ -96,6 +97,7 @@ export class AdventureDeskService {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    inject(AdventureFoeLookService);
     effect(() => {
       const run = this.run();
       untracked(() => this.follow(run));

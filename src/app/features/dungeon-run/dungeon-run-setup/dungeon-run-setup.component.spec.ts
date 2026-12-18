@@ -108,6 +108,7 @@ describe('DungeonRunSetupComponent', () => {
       await press(id);
     }
     await press('run-pace-quick');
+    await press('run-foe-look-coins');
     await press('run-surprise');
     await press('run-masterExplores');
     await press('run-enter');
@@ -120,6 +121,7 @@ describe('DungeonRunSetupComponent', () => {
         ...DEFAULT_RUN_DRAFT.options,
         treasure: 'much',
         pace: 'quick',
+        foeLook: 'coins',
         surprise: false,
         masterExplores: false,
       },
@@ -131,6 +133,7 @@ describe('DungeonRunSetupComponent', () => {
     fixture.destroy();
     await open();
     expect(find('run-floor-2').getAttribute('aria-pressed')).toBe('true');
+    expect(find('run-foe-look-coins').getAttribute('aria-pressed')).toBe('true');
     expect(find<HTMLInputElement>('run-surprise').checked).toBe(false);
   });
 

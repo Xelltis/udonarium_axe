@@ -191,6 +191,14 @@
             [disabled]="busy()"
             (chosen)="change({ pace: $event })"
           />
+          <run-choice
+            labelKey="feature.dungeonRun.setup.foeLook"
+            testIdPrefix="run-foe-look"
+            [options]="foeLooks"
+            [value]="draft().options.foeLook"
+            [disabled]="busy()"
+            (chosen)="change({ foeLook: $event })"
+          />
           <run-switches [options]="draft().options" [disabled]="busy()" (changed)="change($event)" />
           <run-choice
             labelKey="feature.dungeonRun.setup.edition"

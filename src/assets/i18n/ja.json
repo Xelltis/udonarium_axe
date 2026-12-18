@@ -9358,6 +9358,7 @@
         "traps": "罠の数",
         "treasure": "宝の多さ",
         "pace": "敵の動き",
+        "foeLook": "敵のコマの絵",
         "edition": "ルールの版（SRD）",
         "seed": "シード",
         "seedNote": "同じシードと設定なら、同じダンジョンになります。",
@@ -9403,6 +9404,10 @@
         "plain": "ふつう",
         "quick": "はやい",
         "instant": "すぐ"
+      },
+      "foeLook": {
+        "pictures": "1体ずつの絵",
+        "coins": "種別のコイン"
       },
       "switch": {
         "masterExplores": "GMも探索する（地図と敵の居場所は、GMにも見えません）",

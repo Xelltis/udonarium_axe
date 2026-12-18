@@ -233,8 +233,9 @@ describe('DungeonRunStatusComponent', () => {
     expect(run.isPaused).toBe(false);
 
     await press('run-pace-instant');
+    await press('run-foe-look-coins');
     await press('run-strikesTheFallen');
-    expect(readRunOptions(run.options)).toMatchObject({ pace: 'instant', strikesTheFallen: true });
+    expect(readRunOptions(run.options)).toMatchObject({ pace: 'instant', foeLook: 'coins', strikesTheFallen: true });
   });
 
   it('ends it once it is sure, telling whether the floor is kept', async () => {
@@ -316,7 +317,7 @@ describe('DungeonRunStatusComponent', () => {
     barred.set('master');
     await settled();
     expect(said('run-hero')).toHaveLength(4);
-    for (const id of ['run-pause', 'run-end', 'run-shortRest', 'run-pace-quick', 'run-surprise', 'run-descend'])
-      expect(all(id)).toHaveLength(0);
+    const leading = ['run-pause', 'run-end', 'run-shortRest', 'run-pace-quick', 'run-foe-look-coins', 'run-surprise'];
+    for (const id of [...leading, 'run-descend']) expect(all(id)).toHaveLength(0);
   });
 });

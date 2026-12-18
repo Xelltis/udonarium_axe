@@ -153,7 +153,8 @@ export class AdventureFloorService {
       start,
       draw: seededRandom(run.seed + run.floor),
     });
-    const foes = makeFoes(planned, grid.cols, DUNGEON_GRID_SIZE, foesOf(run), tools);
+    const { foeLook } = readRunOptions(run.options);
+    const foes = makeFoes(planned, grid.cols, DUNGEON_GRID_SIZE, foesOf(run), { ...tools, foeLook });
     const everybody = this.store.getObjects<GameCharacter>(GameCharacter);
     run.bands = JSON.stringify(
       planned.map(({ room, mood, boss }, index): RunBand => ({
