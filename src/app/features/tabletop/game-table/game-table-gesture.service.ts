@@ -14,13 +14,19 @@ import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { clamp } from '@axe/core/util/clamp';
 import { isElementNode, isHtmlElement, isMouseEvent } from '@axe/core/util/dom-node';
 import { CAMERA_GLIDE_MS, easeOut, standToSee } from '@axe/domain/tabletop/camera/camera-glide';
+import { floorPointUnder, slideBringing } from '@axe/domain/tabletop/camera/camera-grip';
 import {
   facingAboutMiddle,
   ISOMETRIC_TILT_DEG,
   isometricTurnOf,
   turnedAboutMiddle,
 } from '@axe/domain/tabletop/camera/isometric-view';
-import { tableCameraAttribute, TableCameraView, type TableLayout } from '@axe/domain/tabletop/camera/table-camera';
+import {
+  cameraDepth,
+  tableCameraAttribute,
+  TableCameraView,
+  type TableLayout,
+} from '@axe/domain/tabletop/camera/table-camera';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
@@ -78,13 +84,17 @@ export function zoomOutLimitZ(
 }
 
 /**
- * How many times over a step of the wheel or a pinch takes the camera back or in, where it stands
- * further back than the usual limit for its cells lets it: as many times as it stands that much
- * further off, so a large board is crossed in as many steps as a usual one. Nearer, once.
+ * How many times over a step of the wheel or a pinch takes the camera back or in: where it stands
+ * further back than the usual limit for its cells lets it, as many times as it stands that much
+ * further off, so a large board is crossed in as many steps as a usual one; nearer than the view the
+ * table opens with, as much less as it stands nearer, so each step brings it in by the same share of
+ * what it sees; and between the two, once.
  */
 export function zoomStepFor(gridSize: number, positionZ: number): number {
+  const depth = TABLE_PERSPECTIVE_PX - positionZ;
+  if (depth < TABLE_PERSPECTIVE_PX) return Math.max(0, depth) / TABLE_PERSPECTIVE_PX;
   const usualDepth = TABLE_PERSPECTIVE_PX - ZOOM_MIN_Z * zoomReachFor(gridSize);
-  return Math.max(1, (TABLE_PERSPECTIVE_PX - positionZ) / usualDepth);
+  return Math.max(1, depth / usualDepth);
 }
 
 /**
@@ -469,7 +479,7 @@ export class GameTableGestureService {
     rotateX: number,
     rotateY: number,
     rotateZ: number,
-    _event: TableTouchGestureEvent,
+    event: TableTouchGestureEvent,
     srcEvent: TouchEvent | MouseEvent | PointerEvent
   ): void {
     if (this.suspended) return;
@@ -489,9 +499,9 @@ export class GameTableGestureService {
     if (srcEvent.cancelable) srcEvent.preventDefault();
     if (this.orbitFollowed(transformX, transformY, transformZ / 100, rotateX, rotateZ)) return;
 
-    const scale = (TABLE_PERSPECTIVE_PX + Math.abs(this.viewPositionZ)) / TABLE_PERSPECTIVE_PX;
-    transformX *= scale;
-    transformY *= scale;
+    const slid = event === TableTouchGestureEvent.PAN ? this.slideHolding(transformX, transformY, srcEvent) : null;
+    transformX = slid?.x ?? transformX * this.slideScale();
+    transformY = slid?.y ?? transformY * this.slideScale();
     transformZ *= 3;
     if (80 < rotateX + this.viewRotateX) rotateX += 80 - (rotateX + this.viewRotateX);
     if (rotateX + this.viewRotateX < 0) rotateX += 0 - (rotateX + this.viewRotateX);
@@ -613,9 +623,9 @@ export class GameTableGestureService {
     if (this.thirdPerson.following() && event === TableMouseGestureEvent.KEYBOARD) return;
     if (this.orbitFollowed(transformX, transformY, transformZ / 50, rotateX, rotateZ)) return;
 
-    const scale = (TABLE_PERSPECTIVE_PX + Math.abs(this.viewPositionZ)) / TABLE_PERSPECTIVE_PX;
-    transformX *= scale;
-    transformY *= scale;
+    const slid = event === TableMouseGestureEvent.DRAG ? this.slideHolding(transformX, transformY, srcEvent) : null;
+    transformX = slid?.x ?? transformX * this.slideScale();
+    transformY = slid?.y ?? transformY * this.slideScale();
     transformZ *= 3;
     const gridSize = this.tabletopService.gridSize();
     transformZ *= zoomStepFor(gridSize, this.viewPositionZ);
@@ -623,9 +633,52 @@ export class GameTableGestureService {
     const furthest = zoomOutLimitZ(gridSize, this.tableCamera.layout);
     if (0 < transformZ) transformZ = Math.min(transformZ, Math.max(0, nearest - this.viewPositionZ));
     if (transformZ < 0) transformZ = Math.max(transformZ, Math.min(0, furthest - this.viewPositionZ));
+    if (event === TableMouseGestureEvent.ZOOM && transformZ !== 0) {
+      const kept = this.slideKeepingUnder(transformZ, srcEvent);
+      if (kept) {
+        transformX = kept.x;
+        transformY = kept.y;
+      }
+    }
 
     this.setTransform(transformX, transformY, transformZ, rotateX, rotateY, rotateZ);
     this.isTableTransformed = true;
+  }
+
+  /**
+   * How far a slide of the pointer across the screen moves the view where the table is not laid out
+   * or the pointer is over no floor: as much as the pointer, at the middle of the board.
+   */
+  private slideScale(): number {
+    return cameraDepth(this.viewPositionZ) / TABLE_PERSPECTIVE_PX;
+  }
+
+  /**
+   * The slide of the view that keeps the point of the floor a drag took hold of under the pointer
+   * as it moves by `deltaX` and `deltaY` to where `srcEvent` has it, however near the camera stands
+   * and however the floor is tilted; null where the table is not laid out, the event says nothing of
+   * where the pointer is, or the pointer was over no floor.
+   */
+  private slideHolding(deltaX: number, deltaY: number, srcEvent: unknown): { x: number; y: number } | null {
+    const layout = this.tableCamera.layout;
+    if (!layout || !isMouseEvent(srcEvent)) return null;
+    const view = this.tableView();
+    const held = floorPointUnder(view, layout, srcEvent.clientX - deltaX, srcEvent.clientY - deltaY);
+    return held && slideBringing(view, layout, held, srcEvent.clientX, srcEvent.clientY);
+  }
+
+  /**
+   * The slide of the view that keeps the point of the floor under the pointer where it is as the
+   * camera comes `depth` nearer, or goes back; null where it is to come in about the middle, as
+   * where the table is not laid out or the pointer is over no floor.
+   */
+  private slideKeepingUnder(depth: number, srcEvent: unknown): { x: number; y: number } | null {
+    const layout = this.tableCamera.layout;
+    if (!layout || !isMouseEvent(srcEvent)) return null;
+    const view = this.tableView();
+    const under = floorPointUnder(view, layout, srcEvent.clientX, srcEvent.clientY);
+    const zoomed = { ...view, positionZ: view.positionZ + depth };
+    return under && slideBringing(zoomed, layout, under, srcEvent.clientX, srcEvent.clientY);
   }
 
   private screenToTablePoint(screenX: number, screenY: number): MarqueePoint {
