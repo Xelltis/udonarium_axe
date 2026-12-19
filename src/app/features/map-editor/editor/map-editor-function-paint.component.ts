@@ -58,6 +58,7 @@ import {
 } from '@axe/domain/tabletop/function-paint';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { HAZARD_KINDS, hazardPresetOf } from '@axe/domain/tabletop/hazard-presets';
+import { readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { asShownTo, SHOWN_TO, ShownTo } from '@axe/domain/tabletop/shown-to';
 import { DEFAULT_MOVE_COST_ROAD_COLOR, MOST_MOVE_COST_EXTRA } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -76,6 +77,7 @@ import { MapEditorObjectPaintComponent } from '@axe/features/map-editor/editor/m
 import { EditorTool, MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { TextureIntakeService } from '@axe/features/map-editor/editor/texture-intake.service';
 import { SwitchDefinitionFieldsComponent } from '@axe/features/tabletop/board-switch/switch-definition-fields.component';
+import { UiCarryHeightFieldComponent } from '@axe/ui/components/carry-height-field/carry-height-field.component';
 import { UiCellNumberFieldsComponent } from '@axe/ui/components/cell-number-fields/cell-number-fields.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -118,6 +120,7 @@ const TERRAIN_FLAGS: readonly { key: TerrainFlag; labelKey: string }[] = [
     SwitchDefinitionFieldsComponent,
     MapEditorObjectPaintComponent,
     UiCellNumberFieldsComponent,
+    UiCarryHeightFieldComponent,
   ],
 })
 export class MapEditorFunctionPaintComponent {
@@ -144,6 +147,11 @@ export class MapEditorFunctionPaintComponent {
   protected readonly functionRoles = MAP_FUNCTION_ROLES;
 
   protected readonly maxCell = MAX_CELL_INDEX;
+
+  /** How high the trigger being painted sets whoever it carries down, null for on top of what stands there. */
+  protected readonly warpHeight = computed(() => readCarryHeight(this.state.functionSpec().trigger.warpHeight));
+
+  protected readonly writeCarryHeight = writeCarryHeight;
 
   protected setTerrainPaint(patch: Partial<TerrainPaintSpec>): void {
     const spec = this.state.functionSpec();

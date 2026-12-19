@@ -6165,6 +6165,7 @@
         "triggerMediaNone": "None",
         "triggerWarps": "Carry it to another cell",
         "triggerWarpCell": "Cell to send to",
+        "triggerWarpHeight": "Landing height",
         "triggerWarpHint": "Carries a piece that ends its move here to the cell named. Picking another table takes the whole room to it",
         "triggerMoment_turnStart": "As its turn begins, if it stands here",
         "triggerMoment_turnEnd": "As its turn ends, if it stands here",
@@ -7568,6 +7569,7 @@
       "showTableHint": "Switches everyone's view to the chosen table (a scene change).",
       "carryHere": "Stay on the current table",
       "carryHint": "Moves the presser's selected character to the given cell. Choosing another table moves everyone's view too.",
+      "carryHeight": "Landing height",
       "setting": {
         "darkness": "Darkness",
         "fog": "Fog of war",
@@ -11324,6 +11326,11 @@
       "col": "Column",
       "row": "Row",
       "onTable": "Table cell {{label}}"
+    },
+    "carryHeight": {
+      "auto": "Auto (stand on top of what is there)",
+      "fixed": "Set the height",
+      "cells": "cells"
     }
   },
   "error": {}

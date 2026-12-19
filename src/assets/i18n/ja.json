@@ -6165,6 +6165,7 @@
         "triggerMediaNone": "鳴らさない",
         "triggerWarps": "別のマスへ飛ばす",
         "triggerWarpCell": "飛び先のマス",
+        "triggerWarpHeight": "着く高さ",
         "triggerWarpHint": "ここで移動が終わったコマを、指定のマスへ飛ばします。別のテーブルを選ぶと、部屋の全員の表示もそのテーブルへ移ります",
         "triggerMoment_turnStart": "手番の開始時（そのマスにいたら）",
         "triggerMoment_turnEnd": "手番の終了時（そのマスにいたら）",
@@ -7568,6 +7569,7 @@
       "showTableHint": "全員の見ているテーブルを選んだテーブルに切り替えます（場面転換）。",
       "carryHere": "見ているテーブルのまま",
       "carryHint": "押した人が選んでいるキャラのコマを、指定したマスへ運びます。別のテーブルを選ぶと全員の視点も移ります。",
+      "carryHeight": "着く高さ",
       "setting": {
         "darkness": "暗闇",
         "fog": "戦場の霧",
@@ -11324,6 +11326,11 @@
       "col": "列",
       "row": "行",
       "onTable": "卓の {{label}}"
+    },
+    "carryHeight": {
+      "auto": "自動（着いた所の上に立つ）",
+      "fixed": "高さを決める",
+      "cells": "マス"
     }
   },
   "error": {}

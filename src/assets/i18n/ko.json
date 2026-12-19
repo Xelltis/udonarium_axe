@@ -6165,6 +6165,7 @@
         "triggerMediaNone": "재생 안 함",
         "triggerWarps": "다른 칸으로 보내기",
         "triggerWarpCell": "날려 보낼 칸",
+        "triggerWarpHeight": "도착 높이",
         "triggerWarpHint": "여기서 이동이 끝난 말을 지정한 칸으로 보냅니다. 다른 테이블을 고르면 방 전체의 화면도 그 테이블로 옮겨집니다",
         "triggerMoment_turnStart": "차례 시작 시(그 칸에 있으면)",
         "triggerMoment_turnEnd": "차례 종료 시(그 칸에 있으면)",
@@ -7993,6 +7994,7 @@
       "showTableHint": "모두가 보는 테이블을 선택한 테이블로 바꿉니다 (장면 전환).",
       "carryHere": "보고 있는 테이블 그대로",
       "carryHint": "누른 사람이 선택한 캐릭터의 말을 지정한 칸으로 옮깁니다. 다른 테이블을 고르면 모두의 시점도 옮겨집니다.",
+      "carryHeight": "도착 높이",
       "setting": {
         "darkness": "어둠",
         "fog": "전장의 안개",
@@ -11326,6 +11328,11 @@
       "col": "열",
       "row": "행",
       "onTable": "테이블의 {{label}}"
+    },
+    "carryHeight": {
+      "auto": "자동(도착한 곳 위에 선다)",
+      "fixed": "높이를 정한다",
+      "cells": "칸"
     }
   }
 }

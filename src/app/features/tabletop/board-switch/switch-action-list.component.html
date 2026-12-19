@@ -261,6 +261,14 @@
           [most]="maxCell"
           (cellChange)="setCell(index, $event)"
         />
+        <label class="text-ui-muted flex flex-wrap items-center gap-2 text-[12px]">
+          {{ 'feature.boardSwitch.carryHeight' | transloco }}
+          <ui-carry-height-field
+            testId="switch-action-height"
+            [height]="action.height"
+            (heightChange)="setCarryHeight(index, $event)"
+          />
+        </label>
         <select
           switchChoice
           data-testid="switch-action-table"

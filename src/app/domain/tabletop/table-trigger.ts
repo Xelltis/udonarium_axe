@@ -3,6 +3,7 @@ import { ObjectNode } from '@axe/core/sync/object-node';
 import { BoardSwitch, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { CarryHeight, readCarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { asShownTo, ShownTo } from '@axe/domain/tabletop/shown-to';
 import {
   asTriggerMoment,
@@ -146,6 +147,11 @@ export class TableTrigger extends ObjectNode {
    * belongs to - so a pitfall that opens onto the floor below carries the room down with it.
    */
   @SyncVar() warpTable: string = '';
+  /**
+   * How high it sets them down, in cells, as text: empty, as ground painted before a height could be
+   * named is read, on top of whatever stands on the cell it carries them to. See {@link warpLanding}.
+   */
+  @SyncVar() warpHeight: string = '';
   /** Whether it has already gone off, which only ground that goes off once ever holds. */
   @SyncVar() spent: boolean = false;
   /**
@@ -156,6 +162,11 @@ export class TableTrigger extends ObjectNode {
    * otherwise read the finding as a different painting and lay down a fresh, unsprung trap.
    */
   @SyncVar() found: boolean = false;
+
+  /** How high it sets whoever it carries down, in cells, or null for on top of whatever stands there. */
+  get warpLanding(): CarryHeight {
+    return readCarryHeight(this.warpHeight);
+  }
 
   /** The ground it covers in cells, rounded to whole cells and at least one cell each way. */
   get rect(): CellRect {

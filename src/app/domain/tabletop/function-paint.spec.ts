@@ -102,6 +102,17 @@ describe('sanitizeFunctionSpec()', () => {
     expect(sanitizeFunctionSpec({ terrain: { doorStyle: 'swing', doorLocked: '1' } }).terrain.doorLocked).toBe(false);
   });
 
+  it('keeps the height ground sets whoever it carries off down at, reading none or nonsense as on top of what stands there', () => {
+    const height = (warpHeight: unknown) => sanitizeFunctionSpec({ trigger: { warpHeight } }).trigger.warpHeight;
+
+    expect(height('2.5')).toBe('2.5');
+    expect(height('0')).toBe('0');
+    expect(height('')).toBe('');
+    expect(height('high')).toBe('');
+    expect(height('500')).toBe('99');
+    expect(sanitizeFunctionSpec({}).trigger.warpHeight).toBe('');
+  });
+
   it('keeps whether a stretch of ground lets anything through', () => {
     expect(sanitizeFunctionSpec({ moveCost: { blocks: true } }).moveCost.blocks).toBe(true);
     expect(sanitizeFunctionSpec({}).moveCost.blocks).toBe(false);

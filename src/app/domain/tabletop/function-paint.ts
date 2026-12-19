@@ -7,6 +7,7 @@ import {
   DEFAULT_HAZARD_ELEMENT,
   DEFAULT_HAZARD_KIND,
 } from '@axe/domain/tabletop/hazard-presets';
+import { readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import {
   asMoveCostExtra,
@@ -281,6 +282,8 @@ export interface TriggerPaintSpec {
    * room to it: the table the room is looking at changes with the piece.
    */
   warpTable: string;
+  /** How high it sets them down, in cells, as text; empty for on top of whatever stands there. */
+  warpHeight: string;
   /**
    * What pressing the ground does, as `encodeSwitchDefinition` writes it, for ground that is
    * pressed rather than walked on. Empty for every other moment.
@@ -490,6 +493,7 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     warpCol: 0,
     warpRow: 0,
     warpTable: '',
+    warpHeight: '',
     press: '',
   },
 };
@@ -723,6 +727,7 @@ function sanitizeTrigger(value: unknown): TriggerPaintSpec {
     warpCol: countIn(trigger, 'warpCol', fallback.warpCol, 0, 999),
     warpRow: countIn(trigger, 'warpRow', fallback.warpRow, 0, 999),
     warpTable: textIn(trigger, 'warpTable', fallback.warpTable),
+    warpHeight: writeCarryHeight(readCarryHeight(textIn(trigger, 'warpHeight', fallback.warpHeight))),
     ...pressFields(trigger, fallback),
   };
 }

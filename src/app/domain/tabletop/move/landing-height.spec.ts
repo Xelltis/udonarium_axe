@@ -11,6 +11,7 @@ import {
   landingHeightAt,
   landingHeightsOn,
   landingLeanAt,
+  setDownHeightAt,
   walkedHeightAt,
 } from '@axe/domain/tabletop/move/landing-height';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
@@ -67,6 +68,40 @@ describe('landingHeightAt', () => {
 
     expect(landingHeightAt([turned], 50, 75, 75)).toBe(0);
     expect(landingHeightAt([turned], 50, 175, 175)).toBe(100);
+  });
+});
+
+describe('setDownHeightAt', () => {
+  it('is the top of what stands there, the highest of a stack, or the floor where nothing does', () => {
+    const low = block({ x: 0, y: 0, h: 1, identifier: 'low' });
+    const high = block({ x: 0, y: 0, h: 1, altitude: 3, identifier: 'high' });
+
+    expect(setDownHeightAt([low, high], 50, 50, 50)).toBe(200);
+    expect(setDownHeightAt([low], 50, 500, 500)).toBe(0);
+  });
+
+  it('sets a piece on top of a face too sheer to climb, which nobody climbed', () => {
+    const tower = block({ x: 0, y: 0, h: 4 });
+    tower.blocksClimb = true;
+
+    expect(setDownHeightAt([tower], 50, 50, 50)).toBe(200);
+  });
+
+  it('sets a piece on the floor under a door standing open, and on a shut one', () => {
+    const door = block({ x: 0, y: 0, h: 2 });
+    door.doorStyle = DoorStyle.SWING;
+    door.isDoorOpen = true;
+    expect(setDownHeightAt([door], 50, 50, 50)).toBe(0);
+
+    door.isDoorOpen = false;
+    expect(setDownHeightAt([door], 50, 50, 50)).toBe(100);
+  });
+
+  it('passes over anything hung on a wall of the table', () => {
+    const shelf = block({ x: 0, y: 0, h: 2 });
+    shelf.location.surface = 'north-wall';
+
+    expect(setDownHeightAt([shelf], 50, 50, 50)).toBe(0);
   });
 });
 

@@ -62,6 +62,7 @@ import { MAX_SWITCH_CELL } from '@axe/domain/tabletop/board-switch/switch-read';
 import { SwitchTest } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { CarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -85,6 +86,7 @@ import { SwitchTestFieldsComponent } from '@axe/features/tabletop/board-switch/s
 import { SwitchTimerFieldsComponent } from '@axe/features/tabletop/board-switch/switch-timer-fields.component';
 import { SwitchTimerStopFieldsComponent } from '@axe/features/tabletop/board-switch/switch-timer-stop-fields.component';
 import { SwitchTurnFieldsComponent } from '@axe/features/tabletop/board-switch/switch-turn-fields.component';
+import { UiCarryHeightFieldComponent } from '@axe/ui/components/carry-height-field/carry-height-field.component';
 import {
   TableCell,
   UiCellNumberFieldsComponent,
@@ -119,6 +121,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     SwitchOtherFieldsComponent,
     SwitchTestFieldsComponent,
     UiCellNumberFieldsComponent,
+    UiCarryHeightFieldComponent,
     SwitchTimerFieldsComponent,
     SwitchTimerStopFieldsComponent,
     TranslocoModule,
@@ -355,6 +358,11 @@ export class SwitchActionListComponent {
   protected setCell(index: number, cell: TableCell): void {
     const held = this.actions()[index];
     if (held?.kind === 'carry') this.replace(index, { ...held, col: cell.col, row: cell.row });
+  }
+
+  protected setCarryHeight(index: number, height: CarryHeight): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'carry') this.replace(index, { ...held, height });
   }
 
   protected setToggle(index: number, key: 'darkness' | 'fog', value: string): void {

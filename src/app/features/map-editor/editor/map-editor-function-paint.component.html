@@ -673,6 +673,15 @@
             (cellChange)="setTriggerPaint({ warpCol: $event.col, warpRow: $event.row })"
           />
         </div>
+        <div class="flex flex-col gap-1">
+          <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerWarpHeight' | transloco }}</span>
+          <ui-carry-height-field
+            testId="trigger-warp-height"
+            fieldClass="bg-ui-input rounded-ui-sm px-1 py-0.5"
+            [height]="warpHeight()"
+            (heightChange)="setTriggerPaint({ warpHeight: writeCarryHeight($event) })"
+          />
+        </div>
         @if (otherTables().length > 0) {
           <label class="flex items-center justify-between gap-2">
             <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerWarpTable' | transloco }}</span>

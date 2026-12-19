@@ -19,7 +19,9 @@ import { DataElement } from '@axe/domain/data/data-element';
 import { findReferencedElement } from '@axe/domain/data/element-reference';
 import { cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { CarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
+import { setDownHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { cellHolding, isSquareGrid, moveGridOf, tableCellsOf } from '@axe/domain/tabletop/move/move-grid';
 import { pieceCellOf, pieceCornerInSquare, pieceCornerOn, standsAt } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -312,19 +314,28 @@ export class TriggerFireService {
   private carry(trigger: TableTrigger, piece: GameCharacter): void {
     if (!trigger.warps) return;
     const landing = this.landing(trigger);
+    const height = trigger.warpLanding;
     if (this.heldCarries) {
       const carried = this.links.rideChainOf(piece).at(-1) ?? piece;
       if (!this.heldCarries.has(carried.identifier)) {
-        this.heldCarries.set(carried.identifier, { piece, col: trigger.warpCol, row: trigger.warpRow, table: landing });
+        this.heldCarries.set(carried.identifier, {
+          piece,
+          col: trigger.warpCol,
+          row: trigger.warpRow,
+          table: landing,
+          height,
+        });
       }
       return;
     }
-    this.carryTo(piece, trigger.warpCol, trigger.warpRow, landing);
+    this.carryTo(piece, trigger.warpCol, trigger.warpRow, landing, height);
   }
 
   /** The carries ground made while {@link carryingAfter} holds them back, by what is carried; null otherwise. */
-  private heldCarries: Map<string, { piece: GameCharacter; col: number; row: number; table: GameTable | null }> | null =
-    null;
+  private heldCarries: Map<
+    string,
+    { piece: GameCharacter; col: number; row: number; table: GameTable | null; height: CarryHeight }
+  > | null = null;
 
   /**
    * Runs `work`, holding back every carry the ground sprung in it makes until it is done, then
@@ -342,7 +353,7 @@ export class TriggerFireService {
       this.heldCarries = null;
       for (const carry of held) {
         try {
-          this.carryTo(carry.piece, carry.col, carry.row, carry.table);
+          this.carryTo(carry.piece, carry.col, carry.row, carry.table, carry.height);
         } catch {
           // A carry that will not go is no reason for the others, or the round, to stop.
         }
@@ -361,8 +372,12 @@ export class TriggerFireService {
    * the table keeps its pieces to the cells, on the cell itself as near as the square allows. What
    * goes where it goes, its parts, what rides it and what it holds, goes along, stood by the cells of
    * the table the room then looks at; the piece and what it rides go along held fast or not.
+   *
+   * The piece is set down on top of whatever stands on the cell of the table it lands on, as walking
+   * onto it would stand it, a face too sheer to climb included (`setDownHeightAt`), or at the height
+   * given, in cells. What goes along keeps its own height, as it does when the piece walks.
    */
-  carryTo(piece: GameCharacter, col: number, row: number, table: GameTable | null): void {
+  carryTo(piece: GameCharacter, col: number, row: number, table: GameTable | null, height: CarryHeight = null): void {
     if (!table || table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return;
     const grid = moveGridOf(table);
     const at = { col: Math.round(col), row: Math.round(row) };
@@ -381,12 +396,22 @@ export class TriggerFireService {
         })
       : pieceCornerOn(grid, carried, table.gridSize, to);
     const there = keeps ? standsAt(carried, corner) : pieceCellOf(grid, carried, table.gridSize) === to;
+    const half = (Math.max(1, carried.size) * table.gridSize) / 2;
+    const z =
+      height === null
+        ? setDownHeightAt(table.terrains, table.gridSize, corner.x + half, corner.y + half, table.gridType)
+        : height * table.gridSize;
     if (!floors && there) {
+      if (carried.posZ !== z) {
+        carried.posZ = z;
+        carried.update();
+      }
       this.links.carryBound(carried);
       this.links.standChainOn(chain);
       return;
     }
     carried.location = { name: carried.location.name, x: corner.x, y: corner.y };
+    carried.posZ = z;
     carried.update();
     // Turned to last, so that the room arrives to find the piece already standing where it fell.
     if (floors) {

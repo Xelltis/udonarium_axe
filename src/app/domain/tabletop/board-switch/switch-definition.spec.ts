@@ -71,7 +71,15 @@ describe('switch definitions', () => {
           delayMs: 0,
           extra: {},
         },
-        { kind: 'carry' as const, col: 3, row: 4, table: { identifier: '', name: '' }, delayMs: 0, extra: {} },
+        {
+          kind: 'carry' as const,
+          col: 3,
+          row: 4,
+          table: { identifier: '', name: '' },
+          height: 2.5,
+          delayMs: 0,
+          extra: {},
+        },
         {
           kind: 'tableSetting' as const,
           darkness: 'on' as const,
@@ -114,6 +122,22 @@ describe('switch definitions', () => {
 
     expect(count(0)).toMatchObject({ count: 1, place: 'host' });
     expect(count(99)).toMatchObject({ count: 10 });
+  });
+
+  it('reads a carry with no height, or an empty one, as setting the piece on top of what stands there', () => {
+    const carry = (raw: Record<string, unknown>) =>
+      parseSwitchDefinition(JSON.stringify({ actions: [{ kind: 'carry', col: 1, row: 1, ...raw }] })).actions[0];
+
+    expect(carry({})).toMatchObject({ kind: 'carry', height: null });
+    expect(carry({ height: '' })).toMatchObject({ height: null });
+    expect(carry({ height: 0 })).toMatchObject({ height: 0 });
+    expect(carry({ height: 500 })).toMatchObject({ height: 99 });
+  });
+
+  it('leaves the height out of a carry that sets the piece on top of what stands there', () => {
+    const written = parseSwitchDefinition(JSON.stringify({ actions: [{ kind: 'carry', col: 1, row: 1 }] }));
+
+    expect(JSON.parse(encodeSwitchDefinition(written)).actions[0]).not.toHaveProperty('height');
   });
 
   it('reads a speaker it has never heard of as the presser', () => {

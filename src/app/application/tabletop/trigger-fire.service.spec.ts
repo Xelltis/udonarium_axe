@@ -23,6 +23,7 @@ import { pieceCornerOn } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TriggerMoment } from '@axe/domain/tabletop/trigger-event';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -1099,6 +1100,56 @@ describe('TriggerFireService and the ground that carries a piece away', () => {
 
     expect(cellOf(piece)).toBe(at(8, 8));
     expect(second.warps).toBe(true);
+  });
+
+  describe('and the height it sets the piece down at', () => {
+    function blockAt(col: number, row: number, height: number): Terrain {
+      const block = Terrain.create('台', 1, 1, height, '', '');
+      block.location.x = col * GRID;
+      block.location.y = row * GRID;
+      table.appendChild(block);
+      return block;
+    }
+
+    it('sets the piece on top of what stands where it lands', () => {
+      blockAt(1, 1, 2);
+      pitAt(5, 5);
+      const piece = heroAt(4, 5);
+
+      service.walked(piece, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(cellOf(piece)).toBe(at(1, 1));
+      expect(piece.posZ).toBe(2 * GRID);
+    });
+
+    it('sets the piece down at the height it was told, in cells, whatever stands there', () => {
+      blockAt(1, 1, 2);
+      pitAt(5, 5, { warpHeight: '0.5' });
+      const piece = heroAt(4, 5);
+
+      service.walked(piece, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(piece.posZ).toBe(0.5 * GRID);
+    });
+
+    it('brings a piece carried off a height down to the floor where nothing stands', () => {
+      pitAt(5, 5);
+      const piece = heroAt(4, 5);
+      piece.posZ = 3 * GRID;
+
+      service.walked(piece, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(piece.posZ).toBe(0);
+    });
+
+    it('sets a piece already on the cell it is carried to on top of what stands there', () => {
+      blockAt(6, 6, 1);
+      const piece = heroAt(6, 6);
+
+      service.carryTo(piece, 6, 6, table);
+
+      expect(piece.posZ).toBe(GRID);
+    });
   });
 
   it('carries a piece three cells across just as it carries one across the board', () => {

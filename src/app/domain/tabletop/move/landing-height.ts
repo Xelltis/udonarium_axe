@@ -34,9 +34,47 @@ export function landingHeightAt(
   gridType: GridType = GridType.SQUARE,
   ground: GroundSurface = FLAT_GROUND
 ): number {
+  return highestTopAt(terrains, gridSize, x, y, gridType, ground, canBeStoodOn);
+}
+
+/**
+ * Whether a block is something a piece set down by force ends up on top of: whatever stands on the
+ * floor but a door standing open. A face too sheer to climb is no answer to a piece that never climbed
+ * it, thrown onto the tower by a trap or carried there by a switch.
+ */
+export function canBeSetOn(terrain: Terrain): boolean {
+  if (surfaceOf(terrain) !== 'floor') return false;
+  return !(terrain.isDoor && terrain.isDoorOpen);
+}
+
+/**
+ * How high a piece set down at a point by force stands there, with no ground raised, as the height a
+ * piece is kept at is read: on top of the highest thing there it can be set on ({@link canBeSetOn}),
+ * else on the floor.
+ */
+export function setDownHeightAt(
+  terrains: readonly Terrain[],
+  gridSize: number,
+  x: number,
+  y: number,
+  gridType: GridType = GridType.SQUARE
+): number {
+  return highestTopAt(terrains, gridSize, x, y, gridType, FLAT_GROUND, canBeSetOn);
+}
+
+/** How high the highest top at a point stands of the blocks that pass `standsOn`, or the ground there. */
+function highestTopAt(
+  terrains: readonly Terrain[],
+  gridSize: number,
+  x: number,
+  y: number,
+  gridType: GridType,
+  ground: GroundSurface,
+  standsOn: (terrain: Terrain) => boolean
+): number {
   let highest = ground.isFlat ? 0 : ground.heightAt(x / gridSize, y / gridSize) * gridSize;
   for (const terrain of terrains) {
-    if (!canBeStoodOn(terrain)) continue;
+    if (!standsOn(terrain)) continue;
     if (!terrainCovers(terrain, gridSize, x, y)) continue;
     const top = terrainTopPxAt(terrain, gridSize, gridType, x, y) + groundLiftOfBlock(ground, gridSize, terrain);
     if (top > highest) highest = top;
