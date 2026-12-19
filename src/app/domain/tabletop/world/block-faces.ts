@@ -4,9 +4,9 @@ import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain, TerrainImageSlot } from '@axe/domain/tabletop/terrain';
 import { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
-import { terrainTileOf, tilePhaseOf } from '@axe/domain/tabletop/terrain-tile';
 import { SlopePoint, slopeProfileAlong, SlopeRoof } from '@axe/domain/tabletop/terrain-slope-roof';
 import { terrainSlopeRoofOf, terrainTopOutline } from '@axe/domain/tabletop/terrain-slope-surface';
+import { terrainTileOf, tilePhaseOf } from '@axe/domain/tabletop/terrain-tile';
 import type {
   TableWorldCap,
   TableWorldPoint,

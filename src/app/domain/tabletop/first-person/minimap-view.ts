@@ -1,7 +1,7 @@
 import { FirstPersonPose } from '@axe/domain/tabletop/first-person/first-person-lattice';
+import { DEFAULT_MINIMAP_LOOK, MinimapLook } from '@axe/domain/tabletop/first-person/minimap-look';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { CellGrid, CellPoint, cellPolygonOf, forEachCellInBox } from '@axe/domain/tabletop/fog/cell-grid';
-import { DEFAULT_MINIMAP_LOOK, MinimapLook } from '@axe/domain/tabletop/first-person/minimap-look';
 
 const NEAR_ENOUGH_PX = 1e-6;
 
