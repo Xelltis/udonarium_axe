@@ -470,6 +470,24 @@ function solidPageBoxes(solids: readonly Solid[], scene: Matrix3D, eye: EyeAxes)
   };
 }
 
+/**
+ * The outline round where a block is drawn on the page, from the prisms picking finds it by, the corners
+ * of their feet and tops run round: null for a block found by no prism, or with a corner behind the eye.
+ */
+export function blockOutlineOnPage(target: PickTarget, scene: Matrix3D): PagePoint[] | null {
+  const corners: TablePoint[] = [];
+  for (const shape of target.shapes) {
+    const onFace = shape.kind === 'on-face' ? shape : null;
+    const prism = onFace ? onFace.shape : shape;
+    if (prism.kind !== 'prism') continue;
+    const at = (x: number, y: number, z: number): TablePoint =>
+      onFace ? pointOnFace(onFace.frame, x, y, z) : { x, y, z };
+    for (const { x, y } of prism.outline) corners.push(at(x, y, prism.base), at(x, y, prism.top));
+  }
+  if (corners.length < 1 || corners.some(({ x, y, z }) => drawnScaleAt(scene, x, y, z) <= 0)) return null;
+  return convexHull(corners.map(({ x, y, z }) => pageOfTablePoint(scene, x, y, z)));
+}
+
 /** The smallest convex outline round some points of the page, running round them. */
 export function convexHull(points: readonly PagePoint[]): PagePoint[] {
   const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);

@@ -122,10 +122,10 @@ export function readRunThings(raw: unknown): RunThing[] {
   });
 }
 
-/** Whether somebody stands within so many cells of a thing, with no wall between them. */
+/** Whether somebody stands within so many cells of a thing, or of any cells of the floor, with no wall between them. */
 export function isBy(
   ground: BattleGround,
-  thing: RunThing,
+  thing: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>,
   who: { readonly at: number; readonly span: number },
   within: number
 ): boolean {
@@ -137,7 +137,7 @@ export function isBy(
 }
 
 /** The cells a thing stands on. */
-function cellsOf({ grid: { cols } }: BattleGround, { x, y, w, h }: RunThing): number[] {
+function cellsOf({ grid: { cols } }: BattleGround, { x, y, w, h }: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>): number[] {
   return Array.from({ length: w * h }, (_, at) => (y + Math.floor(at / w)) * cols + x + (at % w));
 }
 

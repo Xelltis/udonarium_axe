@@ -10,6 +10,7 @@ import { AdventureSnareService } from '@axe/application/adventure/adventure-snar
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { type DoorRefusal, DoorService } from '@axe/application/tabletop/door.service';
 import { TableToolInHandService } from '@axe/application/tabletop/table-tool-in-hand.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
@@ -26,7 +27,7 @@ import { isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { modifierOf, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { blastsFrom, disarmDcOf, isSet, type Snare } from '@axe/domain/rules5e/snares';
-import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellColRow, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 /** How long after something changes the board is looked over for who is in sight, with all that changes meanwhile. */
@@ -116,6 +117,10 @@ export interface Resting {
   readonly edition: RulesEdition;
 }
 
+function isSameBlocks(a: readonly Terrain[], b: readonly Terrain[]): boolean {
+  return a.length === b.length && a.every((block, at) => block === b[at]);
+}
+
 function isSameStrike(a: FirstStrike | null, b: FirstStrike | null): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
@@ -147,6 +152,13 @@ function farFrom({ grid }: AdventureBoard, { thing: { x, y, w, h } }: Untouched,
   return Math.hypot(col + half - (x + (w - 1) / 2), row + half - (y + (h - 1) / 2));
 }
 
+/** The cell the middle of a block stands on, as a box of cells of the floor one cell across. */
+function cellOfBlock(grid: CellGrid, { location, width, depth }: Terrain): { x: number; y: number; w: 1; h: 1 } {
+  const at = cellIndexAt(grid, location.x + (width * grid.sizePx) / 2, location.y + (depth * grid.sizePx) / 2);
+  const { col, row } = cellColRow(grid, at);
+  return { x: col, y: row, w: 1, h: 1 };
+}
+
 /**
  * What there is for the party to do where they stand while no fight is on, besides going about: foes to
  * strike who have not noticed them, kegs to light beside them, things to open, stairs to go down, and rests
@@ -158,6 +170,7 @@ export class AtHandService {
   private readonly boards = inject(AdventureBoardService);
   private readonly clock = inject(AdventureClockService);
   private readonly descent = inject(AdventureDescentService);
+  private readonly doorHands = inject(DoorService);
   private readonly lookout = inject(AdventureLookoutService);
   private readonly loot = inject(AdventureLootService);
   private readonly rests = inject(AdventureRestService);
@@ -335,7 +348,28 @@ export class AtHandService {
       const cells = readRunThings(board.run.things).flatMap(({ done, opens = [] }) => (done ? [] : opens));
       return [...new Set(cells.flatMap((cell) => this.boards.doorAt(board, cell) ?? []))];
     },
-    { equal: (a, b) => a.length === b.length && a.every((door, at) => door === b[at]) }
+    { equal: isSameBlocks }
+  );
+
+  /**
+   * The shut doors somebody this seat plays stands by, as near as something is opened from and with no wall
+   * between them, that a hand of this seat reaches: locked ones as well, as a door is found locked by trying
+   * it. Nothing where this seat plays none of the party who is up.
+   */
+  readonly doors = computed<readonly Terrain[]>(
+    () => {
+      const at = this.about();
+      if (!at) return [];
+      const { board, mine } = at;
+      return board.table.terrains.filter(
+        (block) =>
+          block.isDoor &&
+          !block.isDoorOpen &&
+          this.doorHands.reaches(block) &&
+          mine.some(({ fighter }) => this.loot.reaches(board, { thing: cellOfBlock(board.grid, block) }, fighter))
+      );
+    },
+    { equal: isSameBlocks }
   );
 
   /** What somebody this seat plays could put a hand to from where they stand now, the nearest to whoever would first. */
@@ -367,6 +401,14 @@ export class AtHandService {
     if (by === null) return false;
     this.adventure.ask('open', by, thing.id);
     return true;
+  }
+
+  /**
+   * Opens a shut door by the hand of this seat, as a press on it does, and answers why it did not where it
+   * did not: `locked` for a door locked with a key.
+   */
+  openDoor(door: Terrain): DoorRefusal | null {
+    return this.doorHands.setOpen(door, true) ? null : this.doorHands.refusalOf(door);
   }
 
   /** Asks for a trap to be seen to by whoever stands by it, and answers whether anybody does. */

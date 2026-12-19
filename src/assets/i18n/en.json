@@ -9816,6 +9816,8 @@
         "holyFountain": "Drink from the spring",
         "shrine": "Pray at the shrine",
         "lever": "Pull the lever",
+        "door": "Open the door",
+        "doorMark": "Open",
         "tooFar": "Get closer to open it",
         "barred": "It is locked. A lever somewhere on this floor opens it",
         "far": {
