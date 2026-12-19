@@ -15,7 +15,7 @@ import {
 } from '@axe/domain/adventure/lookout';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
-import { stepsToSnare } from '@axe/domain/adventure/run-snares';
+import { stepsToKnownSnare, stepsToSnare } from '@axe/domain/adventure/run-snares';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { GROUND, groundIs, reachOf, wayTo } from '@axe/domain/rules5e/battle-ground';
@@ -25,6 +25,25 @@ import { holdOn } from '@axe/domain/rules5e/uses';
 /** One a hand has carried, with the cell it was taken up from. */
 export interface Carried extends RunCast {
   readonly from: number;
+}
+
+/**
+ * What ends a walk short of where it was meant to end: being held fast, a trap, a shut door, the end of the
+ * floor that has been seen, a foe making the walker out, somebody standing where it would stop, or there
+ * being no way there at all.
+ */
+export type WalkStop = 'held' | 'snare' | 'door' | 'unseen' | 'noticed' | 'crowded' | 'noWay';
+
+/** How a walk along a way goes: how many of its steps are taken, and what ends it short of its end. */
+export interface WalkPlan {
+  readonly way: readonly number[];
+  readonly steps: number;
+  /** What ends it short of its end; null for a walk that goes all the way. */
+  readonly stop: WalkStop | null;
+  /** The cell of the shut door it stops at and opens, or null. */
+  readonly door: number | null;
+  /** Whether a foe makes the walker out on the way, for a fight to begin. */
+  readonly isNoticed: boolean;
 }
 
 /**
@@ -87,6 +106,24 @@ export class AdventureLookoutService {
   }
 
   /**
+   * What putting one of the party down on a cell would come to, taken up from another: told before it is
+   * done, by what the party knows. A trap nobody knows of and a foe nobody has seen are left out, for the
+   * telling not to give them away, so the walk itself may yet end sooner. The way is found once, from the
+   * cell it was taken up from; null is told of the cell it was taken up from, where nothing is walked.
+   */
+  foresee(board: AdventureBoard, one: RunCast, from: number): (to: number) => WalkPlan | null {
+    const companions = this.march.companions(board, one);
+    const walker = { at: from, span: one.fighter.span, opens: true };
+    const reach = reachOf(board.battle.ground, walker, Infinity, { shut: shutBySnares(board.battle, one.fighter) });
+    return (to) => {
+      if (to === from) return null;
+      const way = wayTo(reach, to);
+      if (way.length < 2) return { way, steps: 0, stop: 'noWay', door: null, isNoticed: false };
+      return this.planOf(board, one, way, companions, true);
+    };
+  }
+
+  /**
    * The bands that make out one of the party now, by their names, pieces still carried by a hand left out.
    * With a fight going on, only one that is close by does.
    */
@@ -130,41 +167,67 @@ export class AdventureLookoutService {
    * How many steps of a way one of the party takes, opening the door that stops it. Those who go along make
    * room as it comes.
    */
-  private stepsOf(
+  private stepsOf(board: AdventureBoard, one: RunCast, way: readonly number[], companions: readonly RunCast[]): number {
+    const plan = this.planOf(board, one, way, companions, false);
+    if (plan.stop === 'held') this.snackbar.show(this.t('feature.dungeonRun.snare.held'));
+    const shut = plan.door !== null ? this.boards.doorAt(board, plan.door) : null;
+    if (shut) this.doors.setOpenByMechanism(shut, true);
+    return plan.steps;
+  }
+
+  /**
+   * How a walk along a way goes, and what ends it short of its end: as it is walked, or, told before it is,
+   * by the traps the party knows of and the foes it has seen alone.
+   */
+  private planOf(
     board: AdventureBoard,
     { fighter, piece }: RunCast,
     way: readonly number[],
-    companions: readonly RunCast[]
-  ): number {
+    companions: readonly RunCast[],
+    isTold: boolean
+  ): WalkPlan {
     const { battle } = board;
-    if (holdOn(fighter)) {
-      this.snackbar.show(this.t('feature.dungeonRun.snare.held'));
-      return 0;
-    }
+    if (holdOn(fighter)) return { way, steps: 0, stop: 'held', door: null, isNoticed: false };
     let steps = way.length - 1;
+    let stop: WalkStop | null = null;
+    const cut = (to: number, why: WalkStop): void => {
+      if (to >= steps) return;
+      steps = to;
+      stop = why;
+    };
     const party = board.cast.flatMap(({ band, fighter: one }) => (band ? [] : [one]));
-    steps = Math.min(steps, stepsToSnare(battle, fighter, way, party) ?? steps);
+    const snare = isTold ? stepsToKnownSnare(battle, fighter, way) : stepsToSnare(battle, fighter, way, party);
+    if (snare !== null) cut(snare, 'snare');
     const door = way.findIndex((cell) => groundIs(battle.ground, cell, GROUND.door));
-    if (door > 0) steps = Math.min(steps, door - 1);
+    if (door > 0) cut(door - 1, 'door');
     const unseen = way.findIndex((cell, at) => at > 0 && !this.vision.isCellShown(board.grid, cell));
-    if (unseen > 0) steps = Math.min(steps, unseen - 1);
+    if (unseen > 0) cut(unseen - 1, 'unseen');
+    let isNoticed = false;
     if (readRunOptions(board.run.options).stopsAtNotice) {
       if (!piece.lightEnabled) this.boards.shade(board, way);
-      const seen = stepsUnseen(battle, this.watchersOf(board), { ...fighter, at: way[0] }, way.slice(0, steps + 1));
-      if (seen !== null) steps = seen;
+      const watchers = this.watchersOf(board, isTold);
+      const seen = stepsUnseen(battle, watchers, { ...fighter, at: way[0] }, way.slice(0, steps + 1));
+      if (seen !== null) {
+        isNoticed = true;
+        cut(seen, 'noticed');
+      }
     }
     const others = new Set(
       board.cast
         .filter((one) => one.piece !== piece && !one.fighter.dead && !companions.includes(one))
         .map((one) => one.fighter.at)
     );
-    while (steps > 0 && others.has(way[steps])) steps--;
-    const shut = door > 0 && steps === door - 1 ? this.boards.doorAt(board, way[door]) : null;
-    if (shut) this.doors.setOpenByMechanism(shut, true);
-    return steps;
+    while (steps > 0 && others.has(way[steps])) {
+      steps--;
+      stop = 'crowded';
+    }
+    return { way, steps, stop, door: door > 0 && steps === door - 1 ? way[door] : null, isNoticed };
   }
 
-  private watchersOf({ cast }: AdventureBoard): Watcher[] {
-    return cast.flatMap(({ band, fighter }) => (band && !band.roused ? [{ fighter, mood: band.mood }] : []));
+  /** The foes that may make the party out: those of bands not roused, and only those the party sees where it is told. */
+  private watchersOf({ cast, seen }: AdventureBoard, isTold = false): Watcher[] {
+    return cast.flatMap(({ band, fighter, mark }) =>
+      band && !band.roused && (!isTold || seen.has(mark)) ? [{ fighter, mood: band.mood }] : []
+    );
   }
 }

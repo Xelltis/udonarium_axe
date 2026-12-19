@@ -1,4 +1,10 @@
-import { kegsOfLayout, placeSnares, readRunSnares, stepsToSnare } from '@axe/domain/adventure/run-snares';
+import {
+  kegsOfLayout,
+  placeSnares,
+  readRunSnares,
+  stepsToKnownSnare,
+  stepsToSnare,
+} from '@axe/domain/adventure/run-snares';
 import type { Battle } from '@axe/domain/rules5e/battle';
 import { GROUND, hasLine, reachOf } from '@axe/domain/rules5e/battle-ground';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
@@ -137,6 +143,24 @@ describe('a party on its way over a trap', () => {
     for (let row = 0; row < 20; row++) battle.ground.cells[row * 20 + 5] |= GROUND.solid | GROUND.opaque;
     battle.ground = { grid: battle.ground.grid, cells: battle.ground.cells.slice() };
     expect([sees(2), sees(6)]).toEqual([false, true]);
+  });
+
+  describe('as it is told before it is walked', () => {
+    const told = (battle: Battle): number | null => stepsToKnownSnare(battle, fighterIn(battle, 'a'), way);
+
+    it('stops short of one the party knows of', () => {
+      expect(told(party(trap({ known: true })))).toBe(6);
+    });
+
+    it('passes over one nobody knows of yet, whoever would make it out on the way', () => {
+      expect(told(party(trap()))).toBeNull();
+      expect(told(party(trap(), { a: 15, b: 15 }))).toBeNull();
+    });
+
+    it('passes over one that is off or has gone off', () => {
+      expect(told(party(trap({ known: true, off: true })))).toBeNull();
+      expect(told(party(trap({ known: true, sprung: 1 })))).toBeNull();
+    });
   });
 });
 
