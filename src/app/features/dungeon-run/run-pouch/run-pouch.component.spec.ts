@@ -88,6 +88,16 @@ describe('RunPouchComponent', () => {
     expect(all('run-item-spell-scroll/fireball')[0].tagName).toBe('DIV');
   });
 
+  it('has what is thrown in a fight told of and not picked for anybody', async () => {
+    await carrying({ 'bead-of-force': 2, 'potion-of-healing': 1 });
+    expect(said(all('run-item-bead-of-force')[0])).toContain('力場のビーズ×2');
+    expect(said(all('run-item-bead-of-force')[0])).toContain('戦闘中にアクションで');
+    expect([all('run-item-bead-of-force')[0].tagName, all('run-item-potion-of-healing')[0].tagName]).toEqual([
+      'DIV',
+      'BUTTON',
+    ]);
+  });
+
   it('gives a potion to whoever is picked, and goes on asking while there is any left', async () => {
     await carrying({ 'potion-of-healing': 2 });
     rulesFieldOf(floor.piece('a'), 'hp')!.currentValue = 4;

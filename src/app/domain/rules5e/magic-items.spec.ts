@@ -8,6 +8,7 @@ import {
   gearRefusal,
   isAttuned,
   magicItemOf,
+  potionOf,
   potionsOf,
   rarityOfScroll,
   scrollOf,
@@ -15,7 +16,7 @@ import {
   withGear,
 } from '@axe/domain/rules5e/magic-items';
 import { type AttackAction, type Creature, RULES_EDITIONS, type RulesEdition } from '@axe/domain/rules5e/rules-data';
-import { actionNamed, rollToHide } from '@axe/domain/rules5e/uses';
+import { actionNamed, drink, rollToHide } from '@axe/domain/rules5e/uses';
 import { battleOf, dummy, fighterIn, rolls, rulesNames, rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
 
 const hero = (role: AdventurerRole, level = 3, edition: RulesEdition = '5.2.1'): Creature =>
@@ -222,6 +223,54 @@ describe('the pouch a party shares', () => {
     ]);
     expect(me.effects).toEqual([]);
     expect(battle.pouch).toEqual({});
+  });
+
+  it('has a thing that is thrown thrown with an action in both editions, and by anybody', () => {
+    for (const edition of RULES_EDITIONS) {
+      const battle = battleOf(
+        [
+          ['me', hero('fighter', 3, edition), 2, 5],
+          ['foe', dummy({ hp: 60 }), 10, 5],
+        ],
+        { edition, pouch: { 'bead-of-force': 1, 'necklace-of-fireballs': 1 } }
+      );
+      const me = fighterIn(battle, 'me');
+      expect(uses(battle, me, 'item').map(({ as, name, asks }) => [as, name, asks])).toEqual([
+        ['action', 'bead-of-force', 'place'],
+        ['action', 'necklace-of-fireballs', 'place'],
+      ]);
+      const at = 5 * 20 + 10;
+      const burst = doByHand(battle, me, { key: 'action/pouch/necklace-of-fireballs', at }, rolls([1, 20])) ?? [];
+      expect(burst.filter((beat) => beat.is === 'save')).toEqual([
+        expect.objectContaining({ who: 'foe', ability: 'dex', dc: 15, made: false }),
+      ]);
+      expect(battle.pouch).toEqual({ 'bead-of-force': 1 });
+      me.spent.action = false;
+      const before = fighterIn(battle, 'foe').hp;
+      const force = doByHand(battle, me, { key: 'action/pouch/bead-of-force', at }, rolls([1, 20], [4, 4])) ?? [];
+      expect(force.find((beat) => beat.is === 'save')).toMatchObject({ who: 'foe', dc: 15, made: false });
+      expect(fighterIn(battle, 'foe').hp).toBeLessThan(before);
+      expect(battle.pouch).toEqual({});
+    }
+  });
+
+  it('has nothing come of drinking what is thrown, and flying of what is drunk for it', () => {
+    const battle = battleOf([['me', hero('fighter'), 5, 5]], {
+      pouch: { 'bead-of-force': 1, 'potion-of-flying': 1 },
+    });
+    const me = fighterIn(battle, 'me');
+    expect(magicItemOf('bead-of-force')).toMatchObject({ sort: 'potion', thrown: true });
+    expect(magicItemOf('potion-of-flying')!.thrown).toBeUndefined();
+    expect(drink(battle, me, 'bead-of-force', seededDraw(1))).toEqual([]);
+    expect(drink(battle, me, 'potion-of-flying', seededDraw(1))).not.toEqual([]);
+    expect(me.effects).toEqual([expect.objectContaining({ boon: { fly: 30 }, turns: 600 })]);
+    expect(battle.pouch).toEqual({ 'bead-of-force': 1 });
+  });
+
+  it('has an ointment that heals in the older edition and in no other', () => {
+    expect(potionsOf('uncommon', '5.1')).toContain('restorative-ointment');
+    expect(RARITIES.flatMap((one) => potionsOf(one, '5.2.1'))).not.toContain('restorative-ointment');
+    expect(potionOf(magicItemOf('restorative-ointment')!)).toMatchObject({ kind: 'heal', dice: '2d8+2' });
   });
 
   it('is nothing to the other side', () => {

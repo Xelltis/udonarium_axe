@@ -45,7 +45,7 @@
           class="rounded-ui border border-solid"
           [class]="isTaken ? 'border-ui-accent bg-ui-accent-bg' : 'border-ui-border-panel bg-ui-input'"
         >
-          @if (item.sort !== 'scroll' && !isFighting()) {
+          @if (item.sort !== 'scroll' && !item.thrown && !isFighting()) {
             <button
               class="text-ui-text rounded-ui hover:bg-ui-hover m-0 flex w-full cursor-pointer flex-col items-start gap-0.5 border-none bg-transparent px-2.5 py-1.5 text-left"
               type="button"

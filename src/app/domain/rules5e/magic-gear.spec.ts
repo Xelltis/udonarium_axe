@@ -66,11 +66,17 @@ describe('everything magic there is to wear and to hold', () => {
   it('has a name in Japanese and a line of what it does in each language', () => {
     const { items } = rulesNames();
     expect(Object.keys(GEAR).filter((base) => !items[base])).toEqual([]);
+    const thrown = ['bead-of-force', 'necklace-of-fireballs'];
+    expect([...thrown, 'potion-of-flying', 'restorative-ointment'].filter((base) => !items[base])).toEqual([]);
     for (const language of ['ja', 'en', 'ko']) {
       const words = JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf8'));
       const does: Record<string, string> = words.feature.dungeonRun.rules.itemDoes;
       expect(
         Object.keys(GEAR).filter((base) => !does[base]),
+        language
+      ).toEqual([]);
+      expect(
+        [...thrown, 'potion-of-flying'].filter((base) => !does[base]),
         language
       ).toEqual([]);
       for (const [base, { of }] of Object.entries(GEAR)) {

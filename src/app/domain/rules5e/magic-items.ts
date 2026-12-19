@@ -17,6 +17,7 @@ import {
   type DamageKind,
   DEFAULT_RULES_EDITION,
   type RulesEdition,
+  type SaveAction,
   type Spell,
   type SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
@@ -27,6 +28,8 @@ interface PotionBook extends ItemBook {
   readonly gives?: (of: string) => BoonGiven;
   /** How many rounds it lasts. */
   readonly lasts?: number;
+  /** What throwing it does, for a thing that is thrown in a fight and never drunk. */
+  readonly thrown?: (id: string) => SaveAction | SpellsAction;
 }
 
 const HOUR = 600;
@@ -64,6 +67,36 @@ const POTIONS: Readonly<Record<string, PotionBook>> = {
     gives: (of) => ({ resists: [of as DamageKind] }),
     lasts: HOUR,
   },
+  'potion-of-flying': {
+    name: 'Potion of Flying',
+    rarity: ['veryRare'],
+    gives: () => ({ fly: 30 }),
+    lasts: HOUR,
+  },
+  'restorative-ointment': {
+    name: 'Restorative Ointment',
+    rarity: [],
+    older: ['uncommon'],
+    heals: '2d8+2',
+  },
+  'bead-of-force': {
+    name: 'Bead of Force',
+    rarity: ['rare'],
+    thrown: (name) => ({
+      kind: 'save',
+      name,
+      text: '',
+      save: 'dex',
+      dc: 15,
+      area: { shape: 'sphere', size: 10, range: 60 },
+      fail: { damage: [{ dice: '5d4', type: 'force' }] },
+    }),
+  },
+  'necklace-of-fireballs': {
+    name: 'Necklace of Fireballs',
+    rarity: ['rare'],
+    thrown: (name) => ({ kind: 'spells', name, text: '', dc: 15, bonus: 7, spells: [{ spell: 'fireball' }] }),
+  },
   'potion-of-speed': {
     name: 'Potion of Speed',
     rarity: ['veryRare'],
@@ -97,6 +130,8 @@ export interface MagicItem {
   /** The kind of harm, the blow or the spell that tells it from others of the name, or nothing. */
   readonly of: string;
   readonly toldBy?: ToldBy;
+  /** Whether it is thrown in a fight, and of no use out of one. */
+  readonly thrown?: boolean;
 }
 
 const ID = /^([a-z]+(?:-[a-z]+)*)(?:-([1-3]))?(?:\/(.+))?$/;
@@ -111,7 +146,17 @@ export function magicItemOf(id: string): MagicItem | null {
   const bonus = Number(plus);
   if (!isWhole || book.rarity.length > 1 !== bonus > 0) return null;
   if (book.of === 'harm' && !(book.kinds ?? WARDED_KINDS).includes(of as DamageKind)) return null;
-  return { id, sort, base, name: book.name, plus: bonus, of, ...(book.of ? { toldBy: book.of } : {}) };
+  const thrown = sort === 'potion' && POTIONS[base].thrown !== undefined;
+  return {
+    id,
+    sort,
+    base,
+    name: book.name,
+    plus: bonus,
+    of,
+    ...(book.of ? { toldBy: book.of } : {}),
+    ...(thrown ? { thrown } : {}),
+  };
 }
 
 const SCROLL_ID = 'spell-scroll';
@@ -137,8 +182,10 @@ export function potionsOf(rarity: Rarity, edition: RulesEdition): string[] {
     .flatMap(([base, { of }]) => (of === 'harm' ? WARDED_KINDS.map((kind) => `${base}/${kind}`) : [base]));
 }
 
-/** Every potion that gives hit points back, the weakest first. */
-export const HEALING_POTIONS: readonly string[] = Object.keys(POTIONS).filter((base) => POTIONS[base].heals);
+/** The potions of healing, one for each step there is of how hard they are to come by, the weakest first. */
+export const HEALING_POTIONS: readonly string[] = Object.keys(POTIONS).filter((base) =>
+  /^potion-of-.*healing$/.test(base)
+);
 
 /** Everything to wear of an edition that is so hard to come by and any good to somebody of a party. */
 export function gearOf(rarity: Rarity, edition: RulesEdition, party: readonly Creature[]): string[] {
@@ -238,7 +285,12 @@ export function pouchUsesOf(
   if (side !== 'party') return [];
   return Object.entries(pouch).flatMap(([id, count]) => {
     const item = count > 0 ? magicItemOf(id) : null;
-    if (item?.sort === 'potion') return (as === 'bonus') === (edition !== '5.1') ? [{ action: potionOf(item) }] : [];
+    if (item?.sort === 'potion') {
+      const action = potionOf(item);
+      const scroll = action.kind === 'spells' ? spellOf(action.spells[0].spell) : undefined;
+      const takes = item.thrown || edition === '5.1' ? 'action' : 'bonus';
+      return takes === as ? [{ action, ...(scroll ? { scroll } : {}) }] : [];
+    }
     if (item?.sort !== 'scroll') return [];
     const spell = spellOf(item.of);
     if (!spell || spell.cast !== as || !mayRead(creature, spell)) return [];
@@ -252,9 +304,13 @@ export function mayRead({ id }: Pick<Creature, 'id'>, { classes, kind, cast }: S
   return isDone && (cast === 'action' || cast === 'bonus') && classes?.includes(id) === true;
 }
 
-/** What drinking a potion does, for one who drinks it themselves or has it poured into them. */
+/**
+ * What drinking a potion does, for one who drinks it themselves or has it poured into them, or what
+ * throwing does for a thing that is thrown.
+ */
 export function potionOf({ id, base, of }: MagicItem): CreatureAction {
-  const { heals, gives, lasts } = POTIONS[base];
+  const { heals, gives, lasts, thrown } = POTIONS[base];
+  if (thrown) return { ...thrown(id), pouch: true };
   const common = { name: id, text: '', range: 5, pouch: true } as const;
   return gives
     ? { kind: 'gives', ...common, gives: gives(of), lasts }

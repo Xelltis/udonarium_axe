@@ -155,7 +155,8 @@ function fromPouch(battle: Battle, fighter: Fighter, as: 'action' | 'bonus'): Us
  */
 function readsScroll(fighter: Fighter, { action, cast }: Use, draw: Draw): { beats: Beat[]; comesOff: boolean } {
   const level = cast?.spell.level ?? 0;
-  if (!action.pouch || !cast || level <= highestSlotOf(fighter)) return { beats: [], comesOff: true };
+  const isRead = action.pouch && magicItemOf(action.name)?.sort === 'scroll';
+  if (!isRead || !cast || level <= highestSlotOf(fighter)) return { beats: [], comesOff: true };
   const dc = 10 + level;
   const { faces, face, again } = rollAgain(fighter, 'plain', rollD20('plain', draw), draw);
   const total = face + cast.plus;
@@ -171,7 +172,7 @@ function readsScroll(fighter: Fighter, { action, cast }: Use, draw: Draw): { bea
  */
 export function drink(battle: Battle, who: Fighter, id: string, draw: Draw): Beat[] {
   const item = magicItemOf(id);
-  if (item?.sort !== 'potion' || who.dead || who.gone) return [];
+  if (item?.sort !== 'potion' || item.thrown || who.dead || who.gone) return [];
   const action = potionOf(item);
   if (action.kind === 'heal' && who.hp >= who.maxHp) return [];
   const { spent } = who;

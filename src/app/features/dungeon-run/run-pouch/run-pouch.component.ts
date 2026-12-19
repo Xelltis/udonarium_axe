@@ -27,11 +27,11 @@ import { readMarks } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import {
   gearRefusal,
-  HEALING_POTIONS,
   type MagicItem,
   magicItemOf,
   mayRead,
   MOST_ATTUNED,
+  potionOf,
   takenOffFor,
 } from '@axe/domain/rules5e/magic-items';
 import { asRulesEdition, type Creature } from '@axe/domain/rules5e/rules-data';
@@ -174,8 +174,8 @@ export class RunPouchComponent {
     return ICONS[sort];
   }
 
-  protected choose({ id, sort }: Held): void {
-    if (this.isFighting() || sort === 'scroll') return;
+  protected choose({ id, sort, thrown }: Held): void {
+    if (this.isFighting() || sort === 'scroll' || thrown) return;
     this.chosen.update((now) => (now === id ? '' : id));
     const shown = () => this.whoFor()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
     afterNextRender(shown, { injector: this.injector });
@@ -210,9 +210,9 @@ export class RunPouchComponent {
     });
   }
 
-  private drinks({ base }: Held, { mark, name, hp, most }: Holder): Choice {
+  private drinks(item: Held, { mark, name, hp, most }: Holder): Choice {
     const isFull = hp >= most;
-    const heals = HEALING_POTIONS.includes(base);
+    const heals = potionOf(item).kind === 'heal';
     return {
       mark,
       name,
