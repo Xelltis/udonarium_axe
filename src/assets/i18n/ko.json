@@ -3674,6 +3674,8 @@
         "lightSnapToGrid": "조명을 칸에 맞추기",
         "magneticAnomaly": "자기장 이상 (나침반이 흔들림)",
         "magneticAnomalyHint": "나침반 위젯의 바늘이 북쪽을 찾지 못하게 됩니다. 이 테이블에 있는 동안만입니다.",
+        "seesUnderFloor": "바닥의 투명한 곳으로 아래를 보여 줌",
+        "seesUnderFloorHint": "바닥 그림의 투명한 곳(불투명도가 절반보다 낮은 곳)에 구멍을 뚫어, 바닥으로 가라앉은 문이나 바닥보다 아래에 둔 지형을 보여 줍니다. 구멍으로는 배경이 보입니다. 말의 이동과 서는 높이는 바뀌지 않습니다.",
         "sectionMinimap": "1인칭 미니맵",
         "minimapRadius": "보이는 범위",
         "minimapCells": "칸",

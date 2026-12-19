@@ -52,6 +52,11 @@ export interface TableWorldBoard {
   readonly pictureUrl: string;
   /** Whether the board is whitened a little, as it is while nothing is laid under it. */
   readonly veiled: boolean;
+  /**
+   * Whether the clear parts of the board's picture are cut out of it, so that what lies under the
+   * floor shows through them; how the board is drawn only.
+   */
+  readonly seesUnder: boolean;
   /** The board laid over the table's raised and sunk ground, or null where the ground is flat. */
   readonly ground: GroundMesh | null;
   /**
@@ -299,6 +304,7 @@ export function tableWorldOf(
       shape,
       pictureUrl: pictureOf(table.imageIdentifier),
       veiled: !laidUnder,
+      seesUnder: table.seesUnderFloor,
       ground: groundMesh,
       floorGround: standing === ground ? groundMesh : meshOf(standing),
       floorSurface: standing,

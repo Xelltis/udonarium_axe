@@ -180,6 +180,7 @@ describe('the shapes of the faces drawn on the canvas', () => {
       shape,
       pictureUrl: '',
       veiled: true,
+      seesUnder: false,
       ground: null,
       floorGround: null,
       floorSurface: FLAT_GROUND,

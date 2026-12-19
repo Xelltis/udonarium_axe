@@ -79,6 +79,7 @@ import {
   positionLocal,
   sRGBTransferEOTF,
   sRGBTransferOETF,
+  step,
   texture,
   vec2,
   vec4,
@@ -122,6 +123,10 @@ const MOST_NEAR_PX = 10000;
 
 /** How much white the board is veiled with while nothing is laid under it, as the page veils it. */
 const BOARD_VEIL = 0.15;
+/** How clear the floor's picture has to be, from 0 solid to 1 clear, to be cut out of a board that shows what is under its floor. */
+const FLOOR_HOLE_CLEARNESS = 0.5;
+/** The alpha test a board with holes in it is drawn with: low enough to keep all of it but the holes, which are drawn wholly clear. */
+const BOARD_HOLE_TEST = 0.01;
 
 /**
  * Where the board comes in the order things are drawn: before the blocks and everything standing on
@@ -807,6 +812,7 @@ class ThreeTableEngine implements Table3dEngine {
           board.gridType,
           board.pictureUrl,
           board.veiled,
+          board.seesUnder,
         ])
       : '';
     this.floorCanvases.setGround(board?.floorGround ?? null);
@@ -827,11 +833,15 @@ class ThreeTableEngine implements Table3dEngine {
     }
     if (!board) return;
     const material = new MeshLambertNodeMaterial({ transparent: true, side: DoubleSide });
+    const picture = board.pictureUrl ? this.sharedPicture(board.pictureUrl, false) : null;
+    const holed = board.seesUnder && picture !== null;
     material.colorNode = boardColour(
-      board.pictureUrl ? this.sharedPicture(board.pictureUrl, false) : null,
+      picture,
       board.veiled,
-      board.ground?.paint ? { pictures: this.paintedGround(), tilePx: board.gridSize * GROUND_PAINT_TILE_CELLS } : null
+      board.ground?.paint ? { pictures: this.paintedGround(), tilePx: board.gridSize * GROUND_PAINT_TILE_CELLS } : null,
+      holed
     );
+    if (holed) material.alphaTest = BOARD_HOLE_TEST;
     this.veil.cover(material, 'lit', true);
     this.board = new Mesh(board.ground ? groundGeometry(board.ground) : boardGeometry(board), material);
     this.board.receiveShadow = true;
@@ -938,8 +948,17 @@ interface PaintedGroundLook {
  * under the board, which shows through where the picture is clear, and over what lies behind. Where
  * the ground is painted, the pictures of its kinds are tiled across the board and laid over it in
  * the shares the ground is painted in.
+ *
+ * With `holed`, wherever the picture is clearer than {@link FLOOR_HOLE_CLEARNESS} and no ground is
+ * painted over it, the board is not there at all: it is drawn wholly clear, which the material's
+ * alpha test throws away, so that it neither covers nor hides from the depth what lies under the floor.
  */
-function boardColour(picture: Texture | null, veiled: boolean, painted: PaintedGroundLook | null = null) {
+function boardColour(
+  picture: Texture | null,
+  veiled: boolean,
+  painted: PaintedGroundLook | null = null,
+  holed = false
+) {
   const veil = float(veiled ? BOARD_VEIL : 0);
   const sampled = picture ? texture(picture) : vec4(0, 0, 0, 0);
   const clear = float(1).sub(sampled.a);
@@ -948,7 +967,8 @@ function boardColour(picture: Texture | null, veiled: boolean, painted: PaintedG
     .mul(sampled.a)
     .add(veil.mul(clear))
     .div(max(alpha, float(0.0001)));
-  if (!painted) return vec4(colourNode(sRGBTransferEOTF(shown)), alpha);
+  const kept = (solid: Node<'float'>) => (holed ? step(float(1 - FLOOR_HOLE_CLEARNESS), solid) : float(1));
+  if (!painted) return vec4(colourNode(sRGBTransferEOTF(shown)), alpha.mul(kept(sampled.a)));
   const shares = attribute('paint', 'vec4');
   const at = vec2(positionLocal.x, positionLocal.z).div(painted.tilePx);
   const [grass, dirt, rock, sand] = painted.pictures.map((kind) => colourNode(sRGBTransferOETF(texture(kind, at).rgb)));
@@ -960,5 +980,5 @@ function boardColour(picture: Texture | null, veiled: boolean, painted: PaintedG
     .add(sand.mul(shares.w))
     .div(max(covered, float(0.0001)));
   const over = colourNode(mix(shown, laid, covered));
-  return vec4(colourNode(sRGBTransferEOTF(over)), max(alpha, covered));
+  return vec4(colourNode(sRGBTransferEOTF(over)), max(alpha, covered).mul(kept(max(sampled.a, covered))));
 }

@@ -3674,6 +3674,8 @@
         "lightSnapToGrid": "Snap light to the grid",
         "magneticAnomaly": "Magnetic anomaly (the compass wanders)",
         "magneticAnomalyHint": "The compass widget's needle stops finding north. It holds for this table alone.",
+        "seesUnderFloor": "Show what is under the floor through its clear parts",
+        "seesUnderFloorHint": "Cuts holes where the floor picture is clear (less than half opaque), showing doors sunk into the floor and terrain set below it. The background shows through the holes. How pieces move and how high they stand do not change.",
         "sectionMinimap": "First-person minimap",
         "minimapRadius": "Reach",
         "minimapCells": "cells",

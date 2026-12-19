@@ -139,6 +139,12 @@ export class GameTable extends ObjectNode {
    */
   @SyncVar() magneticAnomaly: boolean = false;
   /**
+   * Whether the clear parts of this table's floor picture are cut out of the floor, so that what lies
+   * under the floor - a door sunk into it, a block let down below it - shows through them. Only how
+   * the floor is drawn: a piece stands and walks as it did.
+   */
+  @SyncVar() seesUnderFloor: boolean = false;
+  /**
    * How many cells round the eye the first-person minimap reaches on this table, 0 putting it
    * away. Read through `minimapLookOf`, which keeps it in range and reads a field with no number
    * in it as the default.

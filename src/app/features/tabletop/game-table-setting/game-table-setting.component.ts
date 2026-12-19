@@ -353,6 +353,14 @@ export class GameTableSettingComponent {
     if (this.isEditable && this.selectedTable) this.selectedTable.magneticAnomaly = value;
   }
 
+  /** Whether the picked table shows what is under its floor through the clear parts of its floor picture. */
+  get tableSeesUnderFloor(): boolean {
+    return this.selectedTable?.seesUnderFloor ?? false;
+  }
+  set tableSeesUnderFloor(value: boolean) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.seesUnderFloor = value;
+  }
+
   /** The furthest the first-person minimap may reach. */
   readonly maxMinimapRadius = MAX_MINIMAP_RADIUS_CELLS;
 

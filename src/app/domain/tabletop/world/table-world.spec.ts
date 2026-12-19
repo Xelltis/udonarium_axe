@@ -33,6 +33,7 @@ describe('the table world', () => {
       gridType: GridType.HEX_VERTICAL,
       pictureUrl: 'blob:board-picture',
       veiled: true,
+      seesUnder: false,
     });
   });
 
@@ -113,6 +114,14 @@ describe('the table world', () => {
       expect(hexed).not.toBe(square);
       expect(groundOf(table(), ground).points).toEqual(square.points);
     });
+  });
+
+  it('cuts the clear parts of the board out only where the table asks to show what is under its floor', () => {
+    const holed = table();
+    holed.seesUnderFloor = true;
+
+    expect(tableWorldOf(holed).board!.seesUnder).toBe(true);
+    expect(tableWorldOf(table()).board!.seesUnder).toBe(false);
   });
 
   it('gives a board no picture where its picture cannot be read', () => {

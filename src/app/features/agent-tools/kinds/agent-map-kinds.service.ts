@@ -796,6 +796,15 @@ export class AgentMapKinds {
             table.magneticAnomaly = value;
           }
         ),
+        flagField<GameTable>(
+          'sees_under_floor',
+          'Whether the clear parts of the floor picture (less than half opaque) are cut out of the floor, so sunk doors and blocks let down below the floor show through them, and the background beyond. Only how the floor is drawn: pieces move and stand as before.',
+          'write',
+          (table) => table.seesUnderFloor,
+          (table, value) => {
+            table.seesUnderFloor = value;
+          }
+        ),
         numberField<GameTable>(
           'minimap_radius',
           'How many cells round the eye the first-person minimap reaches; 0 hides the minimap.',

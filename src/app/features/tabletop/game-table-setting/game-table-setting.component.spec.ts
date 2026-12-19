@@ -231,6 +231,17 @@ describe('GameTableSettingComponent', () => {
       expect(table.minimapDoorsAsWalls).toBe(true);
       expect(table.minimapNoEntryAsFloor).toBe(true);
     });
+
+    it('shows what is under the floor through its clear parts once that box is ticked, and not before', () => {
+      const box: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="table-sees-under-floor"]');
+      expect(box.checked).toBe(false);
+
+      box.click();
+      expect(table.seesUnderFloor).toBe(true);
+
+      box.click();
+      expect(table.seesUnderFloor).toBe(false);
+    });
   });
 
   describe('writing the picked table from its fields', () => {

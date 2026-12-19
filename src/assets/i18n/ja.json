@@ -3674,6 +3674,8 @@
         "lightSnapToGrid": "照明をマス目に沿わせる",
         "magneticAnomaly": "磁場異常（方位磁石が狂う）",
         "magneticAnomalyHint": "方位磁石ウィジェットの針が定まらなくなります。このテーブルにいるあいだだけです。",
+        "seesUnderFloor": "床の透明な所から下を見せる",
+        "seesUnderFloorHint": "床の画像の透明な所（不透明度が半分より低い所）に穴をあけ、沈んだ扉や床より下に置いた地形を見せます。穴からは背景が見えます。コマの動きと立つ高さは変わりません。",
         "sectionMinimap": "一人称のミニマップ",
         "minimapRadius": "見える範囲",
         "minimapCells": "マス",
