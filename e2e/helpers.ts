@@ -1205,7 +1205,9 @@ export async function markTarget(page: Page, identifier: string): Promise<void> 
 
 /**
  * Finds a point of a minigame's scene by the words the pointer shows over it, passing the mouse over a
- * grid of the part of the canvas given, as a share of its width and height, and gives where it is.
+ * grid of the part of the canvas given, as a share of its width and height, and gives where it is. The
+ * point is a whole pixel of the page: a right click tells the page where it is in whole pixels, so a
+ * point between two would be found on one thing and right clicked on the next where they meet.
  */
 export async function pointOnScene(
   page: Page,
@@ -1218,8 +1220,8 @@ export async function pointOnScene(
   const steps = 12;
   for (let row = 0; row <= steps; row++) {
     for (let column = 0; column <= steps; column++) {
-      const x = box.x + box.width * (within.x[0] + ((within.x[1] - within.x[0]) * column) / steps);
-      const y = box.y + box.height * (within.y[0] + ((within.y[1] - within.y[0]) * row) / steps);
+      const x = Math.round(box.x + box.width * (within.x[0] + ((within.x[1] - within.x[0]) * column) / steps));
+      const y = Math.round(box.y + box.height * (within.y[0] + ((within.y[1] - within.y[0]) * row) / steps));
       await page.mouse.move(x, y);
       const shown = await page.evaluate(
         () =>
