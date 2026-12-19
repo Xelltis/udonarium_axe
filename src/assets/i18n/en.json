@@ -11429,6 +11429,10 @@
       "auto": "Auto (stand on top of what is there)",
       "fixed": "Set the height",
       "cells": "cells"
+    },
+    "numberStepper": {
+      "fewer": "One less: {{what}}",
+      "more": "One more: {{what}}"
     }
   },
   "error": {}

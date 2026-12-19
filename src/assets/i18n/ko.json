@@ -11431,6 +11431,10 @@
       "auto": "자동(도착한 곳 위에 선다)",
       "fixed": "높이를 정한다",
       "cells": "칸"
+    },
+    "numberStepper": {
+      "fewer": "{{what}} 하나 줄이기",
+      "more": "{{what}} 하나 늘리기"
     }
   }
 }

@@ -104,9 +104,10 @@ describe('DungeonRunSetupComponent', () => {
 
   it('goes down with what was chosen, and comes with it again the next time', async () => {
     await open();
-    for (const id of ['run-floor-2', 'run-grade-high', 'run-level-3', 'run-edition-5.1', 'run-treasure-much']) {
+    for (const id of ['run-floor-2', 'run-grade-high', 'run-level-more', 'run-level-more', 'run-edition-5.1']) {
       await press(id);
     }
+    await press('run-treasure-much');
     await press('run-pace-quick');
     await press('run-foe-look-coins');
     await press('run-surprise');
@@ -133,6 +134,7 @@ describe('DungeonRunSetupComponent', () => {
     fixture.destroy();
     await open();
     expect(find('run-floor-2').getAttribute('aria-pressed')).toBe('true');
+    expect(find<HTMLInputElement>('run-level-number').value).toBe('3');
     expect(find('run-foe-look-coins').getAttribute('aria-pressed')).toBe('true');
     expect(find<HTMLInputElement>('run-surprise').checked).toBe(false);
   });
@@ -164,7 +166,7 @@ describe('DungeonRunSetupComponent', () => {
     await open();
     expect(said('own-hero-name')).toBe('ally');
     for (const role of ['fighter', 'cleric', 'rogue', 'wizard']) await press(`run-fewer-${role}`);
-    expect([said('run-hero-count').includes('1人'), find('run-level-1')]).toEqual([true, null]);
+    expect([said('run-hero-count').includes('1人'), find('run-level-number')]).toEqual([true, null]);
     await press('own-hero-leave');
     expect(kept().own).toEqual(['ally']);
   });

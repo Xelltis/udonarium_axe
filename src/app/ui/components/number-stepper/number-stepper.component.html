@@ -1,0 +1,33 @@
+<button
+  class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40"
+  type="button"
+  [attr.aria-label]="'ui.numberStepper.fewer' | transloco: { what: what() }"
+  [attr.data-testid]="testId('fewer')"
+  [disabled]="disabled() || value() <= min()"
+  (click)="step(-1)"
+>
+  <i class="material-icons text-[16px]!" aria-hidden="true">remove</i>
+</button>
+<input
+  #field
+  type="number"
+  inputmode="numeric"
+  class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent w-[3.5em] border border-solid p-1 text-center text-[13px] font-semibold tabular-nums transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
+  [value]="value()"
+  [min]="min()"
+  [max]="max()"
+  [attr.aria-label]="what()"
+  [attr.data-testid]="testId('number')"
+  [disabled]="disabled()"
+  (change)="typed(field)"
+/>
+<button
+  class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40"
+  type="button"
+  [attr.aria-label]="'ui.numberStepper.more' | transloco: { what: what() }"
+  [attr.data-testid]="testId('more')"
+  [disabled]="disabled() || value() >= max()"
+  (click)="step(1)"
+>
+  <i class="material-icons text-[16px]!" aria-hidden="true">add</i>
+</button>

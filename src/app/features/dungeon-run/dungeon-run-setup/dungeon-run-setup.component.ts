@@ -36,6 +36,7 @@ import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
 import { OwnHeroesComponent } from '@axe/features/dungeon-run/own-heroes/own-heroes.component';
 import { RunChoiceComponent, type RunChoiceOption } from '@axe/features/dungeon-run/run-choice/run-choice.component';
 import { RunSwitchesComponent } from '@axe/features/dungeon-run/run-switches/run-switches.component';
+import { UiNumberStepperComponent } from '@axe/ui/components/number-stepper/number-stepper.component';
 import { UiRangeNumberFieldComponent } from '@axe/ui/components/range-number-field/range-number-field.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -61,6 +62,7 @@ const RULES_NOTICES: Readonly<Record<string, string>> = {
     TranslocoModule,
     RunChoiceComponent,
     RunSwitchesComponent,
+    UiNumberStepperComponent,
     UiRangeNumberFieldComponent,
   ],
   host: { class: 'block h-full' },
@@ -84,7 +86,7 @@ export class DungeonRunSetupComponent {
   protected readonly paces = named(RUN_PACES, 'pace');
   protected readonly foeLooks = named(FOE_LOOKS, 'foeLook');
   protected readonly editions = RULES_EDITIONS.map((value) => ({ value, label: value }));
-  protected readonly levels = counted(1, MOST_LEVEL);
+  protected readonly mostLevel = MOST_LEVEL;
 
   private readonly chosen = signal(readRunDraft(readLocal(STORAGE_KEYS.dungeonRun), (one) => this.isHere(one)));
   /** What was chosen, without those of somebody's own who have left the room since. */

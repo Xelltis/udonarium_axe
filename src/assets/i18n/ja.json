@@ -11429,6 +11429,10 @@
       "auto": "自動（着いた所の上に立つ）",
       "fixed": "高さを決める",
       "cells": "マス"
+    },
+    "numberStepper": {
+      "fewer": "{{what}}を1つ減らす",
+      "more": "{{what}}を1つ増やす"
     }
   },
   "error": {}

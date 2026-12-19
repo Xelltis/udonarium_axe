@@ -116,14 +116,20 @@
       </ul>
       <own-heroes [own]="draft().own" [disabled]="busy()" (changed)="bring($event)" />
       @if (heroCount() > draft().own.length) {
-        <run-choice
-          labelKey="feature.dungeonRun.setup.level"
-          testIdPrefix="run-level"
-          [options]="levels"
-          [value]="draft().level"
-          [disabled]="busy()"
-          (chosen)="choose({ level: $event })"
-        />
+        <div class="flex flex-col gap-1.5" role="group" aria-labelledby="run-level-label">
+          <span class="text-ui-muted text-xs font-semibold" id="run-level-label">{{
+            'feature.dungeonRun.setup.level' | transloco
+          }}</span>
+          <ui-number-stepper
+            testIdPrefix="run-level"
+            [what]="'feature.dungeonRun.setup.level' | transloco"
+            [min]="1"
+            [max]="mostLevel"
+            [value]="draft().level"
+            [disabled]="busy()"
+            (valueChange)="choose({ level: $event })"
+          />
+        </div>
       }
     </section>
 
