@@ -830,18 +830,29 @@ const TOGGLES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Waits for the panel a locator finds, or the panel it lies in, to have flown in. A panel opens
- * from smaller and see-through, and while the page is busy it can stand at that start for a while
- * before it moves: its box holds for long enough to be taken as still, and a press there lands
- * where the panel no longer is by the time the button is let go.
+ * Waits for the panel a locator finds, or the panel it lies in, to have flown in and to stand where it
+ * stays. A panel opens from smaller and see-through, and while the page is busy it can stand at that
+ * start for a while before it moves: its box holds for long enough to be taken as still, and a press
+ * there lands where the panel no longer is by the time the button is let go. A panel left floating
+ * as another is docked at an edge goes along with the room the floating panels have, a frame after
+ * the docked one has its place, at once and without moving there: the panel is taken to stand where
+ * it stays once its box is the same two frames running.
  */
 export async function panelAtRest(within: Locator) {
-  await within.evaluate((element) => {
+  await within.evaluate(async (element) => {
     const panel = element.closest('[data-testid="ui-panel"]') ?? element;
     const ending = panel
       .getAnimations({ subtree: true })
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
-    return Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
+    await Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
+    let before = '';
+    for (let frame = 0; frame < 60; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const box = panel.getBoundingClientRect();
+      const now = `${box.x},${box.y},${box.width},${box.height}`;
+      if (now === before) return;
+      before = now;
+    }
   });
 }
 
