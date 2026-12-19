@@ -164,6 +164,18 @@ export function rollSave(
     made = true;
     chosen = true;
   }
+  const anyway = traitOf(fighter, 'savesAnyway');
+  if (
+    !made &&
+    anyway?.save === ability &&
+    !fighter.reacted &&
+    (fighter.used[anyway.name] ?? 0) < (anyway.perDay ?? 0)
+  ) {
+    fighter.used[anyway.name] = (fighter.used[anyway.name] ?? 0) + 1;
+    fighter.reacted = true;
+    made = true;
+    chosen = true;
+  }
   const beat: Beat = {
     is: 'save',
     who: fighter.id,
@@ -240,6 +252,7 @@ export function modeOfBlow(
   if (hasBoon(attacker, 'attacksBadly')) worse++;
   if (!canSee(battle, attacker, target)) worse++;
   if (hasBoon(target, 'hardToHit')) worse++;
+  if (traitOf(target, 'displaced') && !target.spent.struck && canAct(target)) worse++;
   if (target.dodging && canAct(target) && !unseen) worse++;
   if (range.long || (range.far && isCrowded(battle, attacker))) worse++;
   if (traitOf(target, 'elusive') && canAct(target)) better = 0;
@@ -285,7 +298,7 @@ export function rollAttack(
   mode: RollMode,
   critFrom: number,
   draw: Draw
-): { hit: boolean; crit: boolean; roll: RollShown } {
+): { hit: boolean; crit: boolean; twenty: boolean; roll: RollShown } {
   const rolled = rollD20(mode, draw);
   const boons = boonDice(attacker, draw);
   const added = bonus + attackBonusOf(attacker) + boons.sum;
@@ -295,6 +308,7 @@ export function rollAttack(
   return {
     hit: face !== 1 && (crit || face + added >= ac),
     crit,
+    twenty: face === 20,
     roll: { faces, mode, bonus: added, total: face + added, ...(again ? { again } : {}), ...boons.told },
   };
 }

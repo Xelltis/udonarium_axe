@@ -128,6 +128,8 @@ export interface TurnSpent {
   hasted?: boolean;
   /** Whether it hurt somebody who was already down to half. */
   blooded?: boolean;
+  /** Whether it has been hurt since its turn began. */
+  struck?: boolean;
   /** How many walks it has taken, so that it does not walk for ever. */
   walks: number;
 }

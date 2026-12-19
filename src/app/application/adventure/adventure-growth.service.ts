@@ -103,7 +103,12 @@ export class AdventureGrowthService {
       pouch = kitInto(pouch, piece.sceneKey, kit);
       const told = { key: reached, t: this.t, words };
       const now = wornBy(pouch, piece.sceneKey);
-      const { before, after } = growSheet(piece, withGear(from, worn), withGear(to, now), told);
+      const { before, after } = growSheet(
+        piece,
+        withGear(from, worn, shelf.edition),
+        withGear(to, now, shelf.edition),
+        told
+      );
       return [{ piece, before, after, gained: [...kit.worn, ...kit.bag] }];
     });
     keepPouch(run, pouch);

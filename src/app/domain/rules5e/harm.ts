@@ -112,6 +112,7 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
     },
   ];
   if (sum <= 0) return beats;
+  target.spent.struck = true;
   if (target.form?.hp !== undefined && target.form.hp <= 0)
     beats.push(...dropEffects(target, (one) => one.shapes === true));
   beats.push(...dropEffects(target, (one) => one.until === 'hurt'));
@@ -283,6 +284,12 @@ export function isProofAgainst(battle: Battle, target: Fighter, condition: Condi
   return type !== undefined && boonsOf(target).some((boon) => boon.wardedFrom?.includes(type));
 }
 
+/** Whether magic is kept from holding somebody still, which a spell is the magic the rules here know of. */
+function isFreeOf(battle: Battle, target: Fighter, condition: ConditionGiven['is'], name: string): boolean {
+  if (condition !== 'paralyzed' && condition !== 'restrained') return false;
+  return traitOf(target, 'freeAction') !== undefined && battle.spellOf(name) !== undefined;
+}
+
 /** Brings a creature under a condition. */
 export function bring(
   battle: Battle,
@@ -292,6 +299,7 @@ export function bring(
   worse?: HitEffect
 ): Beat[] {
   if (target.dead || target.gone || isProofAgainst(battle, target, given.is, from.by)) return [];
+  if (isFreeOf(battle, target, given.is, from.name)) return [];
   const already = hasCondition(target, given.is);
   target.effects = target.effects.filter(
     (one) => !(one.name === from.name && one.condition === given.is && one.from === from.by)
@@ -362,6 +370,8 @@ export interface EffectWhen {
   /** How many feet the one striking has run straight at the target. */
   run?: number;
   crit?: boolean;
+  /** Whether the die of the attack came up 20. */
+  twenty?: boolean;
   /** A share of the damage that is dealt, where a save took some off. */
   share?: number;
   magical?: boolean;
@@ -376,6 +386,8 @@ export interface EffectWhen {
 type DamageThrown = ReturnType<typeof rollDice>;
 
 function holds(battle: Battle, roll: DamageRoll, attacker: Fighter, target: Fighter, when: EffectWhen): boolean {
+  if (roll.vs && !roll.vs.includes(target.creature.type)) return false;
+  if (roll.not?.includes(target.creature.type)) return false;
   const key = roll.when ?? roll.instead;
   switch (key) {
     case undefined:
@@ -394,6 +406,8 @@ function holds(battle: Battle, roll: DamageRoll, attacker: Fighter, target: Figh
       return false;
     case 'range':
       return when.far ?? false;
+    case 'twenty':
+      return when.twenty ?? false;
   }
 }
 
@@ -429,7 +443,8 @@ export function averageHarm(
   rolls.forEach((roll, at) => {
     const type = kindFor(target, roll.type, first, when.magical ?? false);
     const averageEach = at === 0 && when.twice ? averageOfBetter : averageOf;
-    const average = averageEach(roll.dice, when.crit ? 2 : 1) + (at === 0 ? (when.plus ?? 0) : 0);
+    const average =
+      averageEach(roll.dice, when.crit && roll.when !== 'twenty' ? 2 : 1) + (at === 0 ? (when.plus ?? 0) : 0);
     sum += average * takesAs(target, type, when.magical ?? false);
   });
   return sum;
@@ -464,7 +479,8 @@ export function inflict(
   const rolls = rollsOf(battle, effect, attacker, target, when);
   const first = firstKind(rolls);
   const parts: DamagePart[] = rolls.map((roll, at) => {
-    const thrown = when.shared?.get(roll) ?? thrownFor(roll, when.crit ?? false, at === 0 && when.twice === true, draw);
+    const doubled = when.crit === true && roll.when !== 'twenty';
+    const thrown = when.shared?.get(roll) ?? thrownFor(roll, doubled, at === 0 && when.twice === true, draw);
     const plus = at === 0 ? (when.plus ?? 0) : 0;
     return {
       type: kindFor(target, roll.type, first, when.magical ?? false),
@@ -650,8 +666,15 @@ function isGrave(target: Fighter, asked: SaveAsked): boolean {
 /** A death save, rolled at the start of the turn of one who is down. */
 export function saveAgainstDeath(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
   if (!isDown(fighter) || fighter.steady || fighter.side !== 'party') return [];
+  const closer = traitOf(fighter, 'woundCloser');
+  if (closer && battle.edition === '5.1') {
+    fighter.steady = true;
+    return [{ is: 'steady', who: fighter.id }];
+  }
   const mode = battle.edition === '5.2.1' && traitOf(fighter, 'survivor') ? 'advantage' : 'plain';
-  const { face, again } = rollAgain(fighter, mode, rollD20(mode, draw), draw, 10);
+  const thrown = rollAgain(fighter, mode, rollD20(mode, draw), draw, 10);
+  const { again } = thrown;
+  const face = closer ? Math.max(10, thrown.face) : thrown.face;
   const rolled = { is: 'deathSave' as const, who: fighter.id, face, ...(again ? { again } : {}) };
   if (face === 20) {
     return [{ ...rolled, saved: fighter.saved ?? 0, failed: fighter.failed ?? 0 }, ...heal(battle, fighter, 1, FALLEN)];

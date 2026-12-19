@@ -14,7 +14,7 @@ import {
   weapon,
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
-import { ARMOURED } from '@axe/domain/rules5e/magic-items';
+import { ARMOURED, IN_CHAIN, IN_PLATE, SHIELD_TRAINED } from '@axe/domain/rules5e/gear-kit';
 import { ACTS_EARLY, FIGHTS_GUARDED, HEROIC, SAVAGE } from '@axe/domain/rules5e/roles/shared-features';
 import type { CreatureAction, SmallAction } from '@axe/domain/rules5e/rules-data';
 import { CLANKING } from '@axe/domain/rules5e/rules-data';
@@ -138,7 +138,7 @@ export const FIGHTER: RoleSheet = {
 
 function fighter({ level, edition, mod, skill }: Numbers): Made {
   const newer = edition === '5.2.1';
-  const strong = { mod: mod[STR], skill };
+  const strong = { mod: mod[STR], skill, by: 'str' as const };
   const longsword = weapon('Longsword', ['1d8', 'slashing'], strong, { reach: 5 }, newer ? { effect: SAP } : {});
   const javelin = weapon(
     'Javelin',
@@ -181,7 +181,7 @@ function fighter({ level, edition, mod, skill }: Numbers): Made {
   };
   return {
     ac: 19 + stepsAt(level, [5, 11]),
-    tags: ['shield', ARMOURED, CLANKING],
+    tags: ['shield', SHIELD_TRAINED, ARMOURED, CLANKING, ...(level >= 11 ? [IN_PLATE] : level >= 5 ? [] : [IN_CHAIN])],
     skills: {
       athletics: mod[STR] + skill,
       intimidation: mod[CHA] + skill,

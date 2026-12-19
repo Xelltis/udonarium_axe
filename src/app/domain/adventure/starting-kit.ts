@@ -1,11 +1,11 @@
 import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
 import { intoPouch, type RunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
+import { type Rarity } from '@axe/domain/rules5e/gear-kit';
 import {
   gearOf,
   gearRefusal,
   mayRead,
   potionsOf,
-  type Rarity,
   rarityOfScroll,
   scrollOf,
   takenOffFor,

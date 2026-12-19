@@ -118,9 +118,9 @@ export function creatureOfPiece(
 ): Creature | undefined {
   const key = readRulesKey(piece.rulesKey);
   if (!key) return undefined;
-  if ('own' in key) return withGear(ownCreatureOf(piece), worn);
+  if ('own' in key) return withGear(ownCreatureOf(piece), worn, key.edition);
   const creature = rules.creatureOf(key);
-  return creature && asTheSheetHasIt(piece, withGear(creature, worn));
+  return creature && asTheSheetHasIt(piece, withGear(creature, worn, key.edition));
 }
 
 /** The cell of a grid a piece stands on by its top left corner, or -1 for one off the board. */

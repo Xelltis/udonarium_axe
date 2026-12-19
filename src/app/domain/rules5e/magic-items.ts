@@ -1,39 +1,25 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import {
-  type AttackAction,
+  type GearPlace,
+  type ItemBook,
+  ownBlowsOf,
+  RARITIES,
+  type Rarity,
+  type ToldBy,
+  WARDED_KINDS,
+} from '@axe/domain/rules5e/gear-kit';
+import { GEAR } from '@axe/domain/rules5e/magic-gear';
+import {
   type BoonGiven,
   type Creature,
   type CreatureAction,
   DAMAGE_KINDS,
   type DamageKind,
-  RULES_EDITIONS,
+  DEFAULT_RULES_EDITION,
   type RulesEdition,
   type Spell,
   type SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
-import { moreDice } from '@axe/domain/rules5e/rules-dice';
-
-/** How hard something magic is to come by, the commonest first. */
-export const RARITIES = ['common', 'uncommon', 'rare', 'veryRare', 'legendary'] as const;
-export type Rarity = (typeof RARITIES)[number];
-
-/** The kinds of harm a potion or a ring may be proof against. */
-export const WARDED_KINDS: readonly DamageKind[] = DAMAGE_KINDS.filter(
-  (kind) => !['bludgeoning', 'piercing', 'slashing'].includes(kind)
-);
-
-/** What tells one thing of a name from another of it: a kind of harm, a blow it is struck by, or a spell. */
-type ToldBy = 'harm' | 'blow' | 'spell';
-
-interface ItemBook {
-  /** The English name of it. */
-  readonly name: string;
-  /** How hard it is to come by, or what each bonus of it is, from +1 on. */
-  readonly rarity: readonly Rarity[];
-  /** The same in the older edition where that has it otherwise, nothing at all where it has none of it. */
-  readonly older?: readonly Rarity[];
-  readonly of?: ToldBy;
-}
 
 /** What a potion does to whoever drinks it. */
 interface PotionBook extends ItemBook {
@@ -41,21 +27,6 @@ interface PotionBook extends ItemBook {
   readonly gives?: (of: string) => BoonGiven;
   /** How many rounds it lasts. */
   readonly lasts?: number;
-}
-
-/** Where something is worn, of which there is room for one, and for two rings. */
-export type GearPlace = 'weapon' | 'armour' | 'shield' | 'cloak' | 'ring' | 'arms' | 'neck' | 'feet' | 'hand' | 'bag';
-
-interface GearBook extends ItemBook {
-  readonly where: GearPlace;
-  /** The editions it has to be attuned to in, which nobody may be to more than {@link MOST_ATTUNED} things. */
-  readonly attuned?: readonly RulesEdition[];
-  /** What the name of a blow has to have in it in the older edition, where that is choosier. */
-  readonly olderBlow?: RegExp;
-  /** Whether it is any good to somebody. */
-  readonly suits: (creature: Creature, of: string) => boolean;
-  /** Somebody with it on. */
-  readonly does: (creature: Creature, plus: number, of: string) => Creature;
 }
 
 const HOUR = 600;
@@ -101,131 +72,10 @@ const POTIONS: Readonly<Record<string, PotionBook>> = {
   },
 };
 
-/** The tag of one in armour. */
-export const ARMOURED = 'armoured';
-/** The tag of one who goes without a sound. */
-export const SOFT_FOOTED = 'soft-footed';
-
 const SCROLL: ItemBook = { name: 'Spell Scroll', rarity: [], of: 'spell' };
 
-const GEAR: Readonly<Record<string, GearBook>> = {
-  weapon: {
-    name: 'Weapon',
-    rarity: ['uncommon', 'rare', 'veryRare'],
-    of: 'blow',
-    where: 'weapon',
-    suits: (creature, of) => blowNamed(creature, of) !== undefined,
-    does: (creature, plus, of) => withBlow(creature, of, (blow) => sharpened(blow, plus)),
-  },
-  'flame-tongue': {
-    name: 'Flame Tongue',
-    rarity: ['rare'],
-    of: 'blow',
-    where: 'weapon',
-    attuned: RULES_EDITIONS,
-    olderBlow: /sword/i,
-    suits: (creature, of) => blowNamed(creature, of)?.to === 'melee',
-    does: (creature, _, of) =>
-      withBlow(creature, of, (blow) => ({
-        ...blow,
-        magical: true,
-        hit: { ...blow.hit, damage: [...(blow.hit?.damage ?? []), { dice: '2d6', type: 'fire' }] },
-      })),
-  },
-  armour: {
-    name: 'Armor',
-    rarity: ['rare', 'veryRare', 'legendary'],
-    where: 'armour',
-    suits: (creature) => isTagged(creature, ARMOURED),
-    does: (creature, plus) => ({ ...creature, ac: creature.ac + plus }),
-  },
-  shield: {
-    name: 'Shield',
-    rarity: ['uncommon', 'rare', 'veryRare'],
-    where: 'shield',
-    suits: (creature) => isTagged(creature, 'shield'),
-    does: (creature, plus) => ({ ...creature, ac: creature.ac + plus }),
-  },
-  'bracers-of-defense': {
-    name: 'Bracers of Defense',
-    rarity: ['rare'],
-    where: 'arms',
-    attuned: RULES_EDITIONS,
-    suits: (creature) => isOwn(creature) || !(isTagged(creature, ARMOURED) || isTagged(creature, 'shield')),
-    does: (creature) => ({ ...creature, ac: creature.ac + 2 }),
-  },
-  'cloak-of-protection': {
-    name: 'Cloak of Protection',
-    rarity: ['uncommon'],
-    where: 'cloak',
-    attuned: RULES_EDITIONS,
-    suits: () => true,
-    does: guarded,
-  },
-  'ring-of-protection': {
-    name: 'Ring of Protection',
-    rarity: ['rare'],
-    where: 'ring',
-    attuned: RULES_EDITIONS,
-    suits: () => true,
-    does: guarded,
-  },
-  'ring-of-resistance': {
-    name: 'Ring of Resistance',
-    rarity: ['rare'],
-    of: 'harm',
-    where: 'ring',
-    attuned: ['5.1'],
-    suits: (creature, of) => !creature.resists?.includes(of as DamageKind),
-    does: (creature, _, of) => ({ ...creature, resists: [...(creature.resists ?? []), of as DamageKind] }),
-  },
-  'stone-of-good-luck': {
-    name: 'Stone of Good Luck',
-    rarity: ['uncommon'],
-    where: 'bag',
-    attuned: RULES_EDITIONS,
-    suits: () => true,
-    does: (creature) => ({
-      ...creature,
-      initiative: creature.initiative + 1,
-      passivePerception: creature.passivePerception + 1,
-      saves: creature.saves.map((save) => save + 1),
-      skills: Object.fromEntries(Object.entries(creature.skills ?? {}).map(([skill, bonus]) => [skill, bonus + 1])),
-    }),
-  },
-  'periapt-of-proof-against-poison': {
-    name: 'Periapt of Proof against Poison',
-    rarity: ['rare'],
-    where: 'neck',
-    attuned: ['5.2.1'],
-    suits: (creature) => !creature.immune?.includes('poison'),
-    does: (creature) => ({
-      ...creature,
-      immune: [...(creature.immune ?? []), 'poison'],
-      conditionImmune: [...(creature.conditionImmune ?? []), 'poisoned'],
-    }),
-  },
-  'boots-of-elvenkind': {
-    name: 'Boots of Elvenkind',
-    rarity: ['uncommon'],
-    where: 'feet',
-    suits: () => true,
-    does: (creature) => ({ ...creature, tags: [...(creature.tags ?? []), SOFT_FOOTED] }),
-  },
-  'wand-of-the-war-mage': {
-    name: 'Wand of the War Mage',
-    rarity: ['uncommon', 'rare', 'veryRare'],
-    where: 'hand',
-    attuned: RULES_EDITIONS,
-    suits: (creature) => castsOfOwn(creature).some(({ bonus }) => bonus !== undefined),
-    does: (creature, plus) => ({
-      ...creature,
-      actions: creature.actions?.map((action) =>
-        action.kind === 'spells' && action.bonus !== undefined ? { ...action, bonus: action.bonus + plus } : action
-      ),
-    }),
-  },
-};
+/** How many things there is room for in the places that have room for more than one. */
+const ROOM_IN: Partial<Record<GearPlace, number>> = { ring: 2, bag: Infinity };
 
 /** How many things somebody may be attuned to at once. */
 export const MOST_ATTUNED = 3;
@@ -260,7 +110,7 @@ export function magicItemOf(id: string): MagicItem | null {
   const isWhole = book.of === undefined ? of === '' : of !== '';
   const bonus = Number(plus);
   if (!isWhole || book.rarity.length > 1 !== bonus > 0) return null;
-  if (book.of === 'harm' && !WARDED_KINDS.includes(of as DamageKind)) return null;
+  if (book.of === 'harm' && !(book.kinds ?? WARDED_KINDS).includes(of as DamageKind)) return null;
   return { id, sort, base, name: book.name, plus: bonus, of, ...(book.of ? { toldBy: book.of } : {}) };
 }
 
@@ -297,10 +147,15 @@ export function gearOf(rarity: Rarity, edition: RulesEdition, party: readonly Cr
       if (one !== rarity) return [];
       const bare = all.length > 1 ? `${base}-${at + 1}` : base;
       const kinds =
-        book.of === 'harm' ? WARDED_KINDS : book.of === 'blow' ? [...new Set(party.flatMap(ownBlowsOf))] : [''];
-      const { olderBlow } = book;
+        book.of === 'harm'
+          ? (book.kinds ?? WARDED_KINDS)
+          : book.of === 'blow'
+            ? [...new Set(party.flatMap(ownBlowsOf))]
+            : [''];
+      const { blow, olderBlow } = book;
+      const named = edition === '5.1' ? (olderBlow ?? blow) : blow;
       return kinds
-        .filter((of) => edition !== '5.1' || !olderBlow || olderBlow.test(of))
+        .filter((of) => !named || named.test(of))
         .filter((of) => party.some((creature) => book.suits(creature, of)))
         .map((of) => (of === '' ? bare : `${bare}/${of}`));
     })
@@ -331,8 +186,9 @@ export function gearRefusal(
 }
 
 /**
- * What somebody takes off as they put something on: what they wear in the same place. Rings go by their
- * names, one of each of the two there are being as many as there are hands for.
+ * What somebody takes off as they put something on: the same thing where they have it on, and otherwise as
+ * much of what they wear in the same place as makes room for it, the longest worn first. There is room for
+ * two rings, and for any number of the things that are only carried.
  */
 export function takenOffFor(worn: readonly string[], id: string): string[] {
   const item = magicItemOf(id);
@@ -345,7 +201,9 @@ export function takenOffFor(worn: readonly string[], id: string): string[] {
     const other = magicItemOf(one);
     return other?.sort === 'gear' && placeOf(other) === placeOf(item);
   });
-  return placeOf(item) === 'ring' ? there.filter((one) => magicItemOf(one)?.base === item.base) : there;
+  const same = there.filter((one) => magicItemOf(one)?.base === item.base);
+  const room = ROOM_IN[GEAR[item.base].where] ?? 1;
+  return same.length > 0 || there.length < room ? same : there.slice(0, there.length - room + 1);
 }
 
 /** Whether something has to be attuned to in an edition. */
@@ -355,11 +213,15 @@ export function isAttuned(id: string, edition: RulesEdition): boolean {
 }
 
 /** A creature with what it wears on it, whatever is no good to it left out. */
-export function withGear(creature: Creature, worn: readonly string[] = []): Creature {
+export function withGear(
+  creature: Creature,
+  worn: readonly string[] = [],
+  edition: RulesEdition = DEFAULT_RULES_EDITION
+): Creature {
   return worn.reduce((dressed, id) => {
     const item = magicItemOf(id);
     if (item?.sort !== 'gear' || !GEAR[item.base].suits(creature, item.of)) return dressed;
-    return GEAR[item.base].does(dressed, item.plus, item.of);
+    return GEAR[item.base].does(dressed, item.plus, item.of, edition);
   }, creature);
 }
 
@@ -422,52 +284,4 @@ export function takeOutOfPouch(battle: Battle, id: string): boolean {
   if (count > 1) battle.pouch[id] = count - 1;
   else delete battle.pouch[id];
   return true;
-}
-
-function isOwn({ id }: Creature): boolean {
-  return id === 'own';
-}
-
-/** Whether a creature has a tag, which nobody knows of a character of somebody's own: they are taken to have it. */
-function isTagged(creature: Creature, tag: string): boolean {
-  return isOwn(creature) || creature.tags?.includes(tag) === true;
-}
-
-function guarded(creature: Creature): Creature {
-  return { ...creature, ac: creature.ac + 1, saves: creature.saves.map((save) => save + 1) };
-}
-
-function castsOfOwn({ actions }: Creature): SpellsAction[] {
-  return (actions ?? []).filter((action): action is SpellsAction => action.kind === 'spells');
-}
-
-function blowNamed({ actions, bonus }: Creature, name: string): AttackAction | undefined {
-  return [...(actions ?? []), ...(bonus ?? [])].find(
-    (action): action is AttackAction => action.kind === 'attack' && action.name === name
-  );
-}
-
-/** The blows a creature mostly strikes, by their names: none for one who does better with spells. */
-function ownBlowsOf(creature: Creature): string[] {
-  const spells = Math.max(0, ...castsOfOwn(creature).map(({ bonus }) => bonus ?? 0));
-  return (creature.actions ?? []).flatMap((action) =>
-    action.kind === 'attack' && !action.offHand && action.bonus > spells ? [action.name] : []
-  );
-}
-
-function withBlow(creature: Creature, name: string, change: (blow: AttackAction) => AttackAction): Creature {
-  const changed = (actions: CreatureAction[] | undefined): CreatureAction[] | undefined =>
-    actions?.map((action) => (action.kind === 'attack' && action.name === name ? change(action) : action));
-  const { actions, bonus } = creature;
-  return {
-    ...creature,
-    ...(actions ? { actions: changed(actions) } : {}),
-    ...(bonus ? { bonus: changed(bonus) } : {}),
-  };
-}
-
-function sharpened(blow: AttackAction, plus: number): AttackAction {
-  const [first, ...rest] = blow.hit?.damage ?? [];
-  const damage = first ? [{ ...first, dice: moreDice(first.dice, `${plus}`) }, ...rest] : rest;
-  return { ...blow, bonus: blow.bonus + plus, magical: true, hit: { ...blow.hit, damage } };
 }

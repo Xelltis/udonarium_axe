@@ -72,7 +72,7 @@ export class AdventurePouchService {
     GameObject.unwatched(() =>
       GameObject.batch(() => {
         if (key && bare) {
-          const [from, to] = [before, after].map((pouch) => withGear(bare, wornBy(pouch, mark)));
+          const [from, to] = [before, after].map((pouch) => withGear(bare, wornBy(pouch, mark), shelf.edition));
           growSheet(piece, from, to, { key, t: this.t, words });
         }
         keepPouch(run, after);

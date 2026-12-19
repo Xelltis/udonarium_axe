@@ -80,8 +80,12 @@ export interface DamageRoll {
   dice: string;
   /** One kind, a choice of several, or the kind of the blow it is added to. */
   type: DamageKind | DamageKind[] | 'same';
-  /** What has to hold for it to be rolled. */
-  when?: 'advantage' | 'bloodied' | 'hurt' | 'charge' | 'grappled';
+  /** What has to hold for it to be rolled; what a 20 on the die adds is not doubled as the rest of a critical hit is. */
+  when?: 'advantage' | 'bloodied' | 'hurt' | 'charge' | 'grappled' | 'range' | 'twenty';
+  /** The kinds of creature it is rolled against, where it is not against all. */
+  vs?: CreatureType[];
+  /** The kinds of creature it is not rolled against. */
+  not?: CreatureType[];
   /** What it takes the place of the first roll for, rather than being added to it. */
   instead?: 'twoHands' | 'range' | 'bloodied' | 'grappled' | 'charge' | 'advantage';
 }
@@ -180,6 +184,10 @@ export interface SaveAsked {
   spares?: string[];
   only?: CreatureType[];
   needs?: 'grappled';
+  /** The most hit points somebody may have left for it to be asked of them. */
+  atMostHp?: number;
+  /** Whether whoever does it chooses whom of those in its area it is asked of, and leaves its friends out. */
+  choosy?: boolean;
 }
 
 /** So many uses of any one of the actions named. */
@@ -197,6 +205,8 @@ export interface SpellKnown {
   slot?: number;
   /** Whether its book has it cast on oneself before a fight. */
   ahead?: boolean;
+  /** How many of the uses of what casts it one cast takes, where that is more than one. */
+  cost?: number;
 }
 
 interface ActionBase {
@@ -236,6 +246,20 @@ export interface AttackAction extends ActionBase {
   offHand?: boolean;
   /** Whether what it is struck with is magic. */
   magical?: boolean;
+  /** The ability it is struck with, where its calling tells of it. */
+  by?: Ability;
+  /** What a 20 on the die does besides, with something magic. */
+  onTwenty?: TwentyEffect;
+}
+
+/** What a weapon does as the die of its attack comes up 20. */
+export interface TwentyEffect {
+  /** A save it asks of whoever it hit. */
+  then?: SaveAsked;
+  /** What it deals more to one who keeps its head, as it takes the head off one who cannot. */
+  beheads?: DamageRoll;
+  /** The temporary hit points whoever strikes it gains, unless what it hit is of some kinds. */
+  feeds?: { tempHp: number; not: CreatureType[] };
 }
 
 export interface SaveAction extends ActionBase, SaveAsked {
@@ -302,8 +326,11 @@ export type TraitName =
   | 'aura'
   | 'brave'
   | 'charge'
+  | 'critProof'
+  | 'dartProof'
   | 'deathBurst'
   | 'discipleOfLife'
+  | 'displaced'
   | 'divineStrike'
   | 'dwarvenResilience'
   | 'elusive'
@@ -311,6 +338,7 @@ export type TraitName =
   | 'evasion'
   | 'feyAncestry'
   | 'flyby'
+  | 'freeAction'
   | 'halflingNimbleness'
   | 'hurtsToucher'
   | 'incorporeal'
@@ -320,6 +348,7 @@ export type TraitName =
   | 'luck'
   | 'magicResistance'
   | 'magicWeapons'
+  | 'missileWard'
   | 'naturallyStealthy'
   | 'nimbleEscape'
   | 'packTactics'
@@ -328,15 +357,19 @@ export type TraitName =
   | 'reckless'
   | 'regeneration'
   | 'savageAttacker'
+  | 'savesAnyway'
   | 'sculptSpells'
   | 'sharpCrit'
+  | 'slotBack'
   | 'sneakAttack'
+  | 'spellWard'
   | 'spiderClimb'
   | 'sunlightSensitivity'
   | 'supremeHealing'
   | 'survivor'
   | 'uncannyDodge'
-  | 'undeadFortitude';
+  | 'undeadFortitude'
+  | 'woundCloser';
 
 export interface CreatureTrait {
   name: string;

@@ -13,7 +13,7 @@ import {
   weapon,
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
-import { ARMOURED } from '@axe/domain/rules5e/magic-items';
+import { ARMOURED, IN_CHAIN, SHIELD_TRAINED } from '@axe/domain/rules5e/gear-kit';
 import { TOUGH } from '@axe/domain/rules5e/roles/shared-features';
 import { castingOf } from '@axe/domain/rules5e/roles/spells-action';
 import type { CreatureAction, SaveAction, SmallAction } from '@axe/domain/rules5e/rules-data';
@@ -195,7 +195,7 @@ function cleric(numbers: Numbers): Made {
   const { level, edition, mod, skill } = numbers;
   return {
     ac: 18,
-    tags: ['shield', ARMOURED, CLANKING],
+    tags: ['shield', SHIELD_TRAINED, ARMOURED, CLANKING, IN_CHAIN],
     skills: {
       insight: mod[WIS] + skill,
       medicine: mod[WIS] + skill,
@@ -203,7 +203,7 @@ function cleric(numbers: Numbers): Made {
       religion: mod[INT] + skill,
     },
     actions: [
-      weapon('Warhammer', ['1d8', 'bludgeoning'], { mod: mod[STR], skill }, { reach: 5 }),
+      weapon('Warhammer', ['1d8', 'bludgeoning'], { mod: mod[STR], skill, by: 'str' }, { reach: 5 }),
       castingOf(numbers, WIS),
       ...(level >= 2 ? channelled(numbers, edition === '5.2.1') : []),
     ],

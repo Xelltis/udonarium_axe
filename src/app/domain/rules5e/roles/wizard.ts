@@ -195,7 +195,7 @@ function wizard(numbers: Numbers): Made {
       perception: mod[WIS] + skill,
     },
     actions: [
-      weapon('Dagger', ['1d4', 'piercing'], { mod: mod[DEX], skill }, { reach: 5, range: [20, 60] }),
+      weapon('Dagger', ['1d4', 'piercing'], { mod: mod[DEX], skill, by: 'dex' }, { reach: 5, range: [20, 60] }),
       castingOf(numbers, INT),
     ],
     ...(armoured ? { traits: [MAGE_ARMOR_WORN] } : {}),

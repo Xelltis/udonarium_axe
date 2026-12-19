@@ -304,7 +304,8 @@ export function bestAim(battle: Battle, fighter: Fighter, use: Use, temper: Temp
     case 'save': {
       const against = againstOf(action, action);
       if (action.keg) return bestKeg(battle, fighter, temper);
-      if (action.area) return bestArea(battle, fighter, action.area, action, action.dc, against, temper, 0, false);
+      if (action.area)
+        return bestArea(battle, fighter, action.area, action, action.dc, against, temper, 0, action.choosy === true);
       const within = foes.filter(
         (one) =>
           feetBetween(battle.ground.grid, fighter, one) <= (action.range ?? 5) &&

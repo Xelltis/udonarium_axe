@@ -1,6 +1,7 @@
 import { ADVENTURER_ROLES, adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventurers';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { takeStep } from '@axe/domain/rules5e/choose';
+import { RARITIES } from '@axe/domain/rules5e/gear-kit';
 import { doByHand, type HandUse, handUsesOf } from '@axe/domain/rules5e/hand';
 import {
   gearOf,
@@ -8,7 +9,6 @@ import {
   isAttuned,
   magicItemOf,
   potionsOf,
-  RARITIES,
   rarityOfScroll,
   scrollOf,
   takenOffFor,

@@ -16,8 +16,9 @@ import {
   Use,
 } from '@axe/domain/rules5e/blows';
 import { canAct, dropEffects, feetLeft, hasBoon, hasCondition, speedOf, traitOf } from '@axe/domain/rules5e/conditions';
+import { SOFT_FOOTED } from '@axe/domain/rules5e/gear-kit';
 import { grant, heal } from '@axe/domain/rules5e/harm';
-import { magicItemOf, potionOf, pouchUsesOf, SOFT_FOOTED, takeOutOfPouch } from '@axe/domain/rules5e/magic-items';
+import { magicItemOf, potionOf, pouchUsesOf, takeOutOfPouch } from '@axe/domain/rules5e/magic-items';
 import type {
   ActionStep,
   AttackAction,
@@ -345,6 +346,7 @@ function strikeFrom(battle: Battle, fighter: Fighter, use: Use, target: Fighter,
   const beats = strike(battle, fighter, { ...beside, name: use.cast?.spell.id ?? action.name }, target, draw, {
     magical: true,
     plus: use.cast?.spell.plusAbility ? use.cast.plus : 0,
+    spell: use.cast !== undefined,
   });
   fighter.at = from.at;
   return beats;

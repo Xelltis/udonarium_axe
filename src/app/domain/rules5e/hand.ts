@@ -467,7 +467,7 @@ export function takenBy(battle: Battle, fighter: Fighter, key: string, at: numbe
   if (!area || !mayBePutAt(battle, fighter, use, area, at)) return null;
   const isKeg = action.kind === 'save' && action.keg === true;
   const asked = cast ? (cast.spell.kind === 'sleep' ? {} : cast.spell) : (action as SaveAsked);
-  const chooses = cast !== undefined && choosesWhom(fighter, cast.spell, area);
+  const chooses = cast ? choosesWhom(fighter, cast.spell, area) : (action as SaveAsked).choosy === true;
   const own = isKeg ? { cells: [at], caught: [] } : caughtIn(battle, fighter, area, at, asked, chooses);
   const isFire = isFiery(cast ? scaled(fighter, cast).fail : (action as SaveAsked).fail);
   const burnt = isFire ? blastsFrom(battle, own.cells).flatMap(({ cells }) => cells) : [];

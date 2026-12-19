@@ -185,7 +185,7 @@ export class AdventureBeginService {
       if (!key || !('role' in key) || key.seed === undefined || !bare) continue;
       const kit = kitGained({ creature: bare, seed: key.seed, worn: [] }, [0, key.level], shelf.edition, shelf.spells);
       pouch = kitInto(pouch, piece.sceneKey, kit);
-      if (kit.worn.length > 0) growSheet(piece, bare, withGear(bare, kit.worn), { key, t, words });
+      if (kit.worn.length > 0) growSheet(piece, bare, withGear(bare, kit.worn, shelf.edition), { key, t, words });
     }
     keepPouch(run, pouch);
   }

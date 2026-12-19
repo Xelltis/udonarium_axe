@@ -3,8 +3,9 @@ import { join } from 'node:path';
 
 import { TOUCHED_KINDS } from '@axe/domain/adventure/run-things';
 import { ADVENTURER_ROLES, adventurerOf, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
+import { RARITIES } from '@axe/domain/rules5e/gear-kit';
 import { type HandUse, handUsesOf } from '@axe/domain/rules5e/hand';
-import { potionsOf, RARITIES } from '@axe/domain/rules5e/magic-items';
+import { potionsOf } from '@axe/domain/rules5e/magic-items';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { SNARE_KINDS } from '@axe/domain/rules5e/snares';
 import {

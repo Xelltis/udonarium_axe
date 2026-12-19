@@ -12,7 +12,7 @@ import {
   weapon,
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
-import { ARMOURED } from '@axe/domain/rules5e/magic-items';
+import { ARMOURED, IN_STUDDED } from '@axe/domain/rules5e/gear-kit';
 import { ACTS_EARLY, BRAVE, DODGES, EVADES, LUCK } from '@axe/domain/rules5e/roles/shared-features';
 import type { CreatureAction } from '@axe/domain/rules5e/rules-data';
 
@@ -178,7 +178,7 @@ const AIM: CreatureAction = {
 
 function rogue({ level, edition, mod, skill }: Numbers): Made {
   const newer = edition === '5.2.1';
-  const deft = { mod: mod[DEX], skill };
+  const deft = { mod: mod[DEX], skill, by: 'dex' as const };
   const sword = weapon(
     'Shortsword',
     ['1d6', 'piercing'],
@@ -207,7 +207,7 @@ function rogue({ level, edition, mod, skill }: Numbers): Made {
   const sharp = (more: boolean): number => skill * (more ? 2 : 1);
   return {
     ac: (level >= 3 ? 12 : 11) + mod[DEX],
-    tags: [ARMOURED],
+    tags: [ARMOURED, ...(level >= 3 ? [IN_STUDDED] : [])],
     skills: {
       acrobatics: mod[DEX] + skill,
       insight: mod[WIS] + skill,

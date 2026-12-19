@@ -22,7 +22,7 @@ import {
   stopHolding,
   traitOf,
 } from '@axe/domain/rules5e/conditions';
-import { askSaves, die, grant, heal, hurt, inflict, isProofAgainst, kindsOf } from '@axe/domain/rules5e/harm';
+import { askSaves, die, grant, heal, hurt, inflict, isProofAgainst, kindsOf, takesAs } from '@axe/domain/rules5e/harm';
 import type {
   ActionStep,
   AttackAction,
@@ -106,6 +106,8 @@ export function strike(
     grazes?: boolean;
     /** Whether it is the attack of a cantrip. */
     cantrip?: boolean;
+    /** Whether it is the attack of a spell. */
+    spell?: boolean;
   } = {}
 ): Beat[] {
   if (target.dead || target.gone || attacker.dead) return [];
@@ -119,14 +121,15 @@ export function strike(
     if (!save.made) return beats;
   }
   if (traitOf(attacker, 'reckless') && !range.far && battle.turn === attacker.id) attacker.spent.reckless = true;
-  const mode = modeOfBlow(battle, attacker, target, range);
+  const turned = more.spell && traitOf(target, 'spellWard') ? { worse: 1 } : {};
+  const mode = modeOfBlow(battle, attacker, target, range, turned);
   const cover = coverBetween(battle.ground, attacker, target);
-  const ac = armourOf(target) + cover;
+  const ac = armourOf(target) + cover + (range.far ? (traitOf(target, 'missileWard')?.bonus ?? 0) : 0);
   const keen = traitOf(attacker, 'sharpCrit');
   const critFrom = keen ? (keen.crit ?? 19) : 20;
   const rolled = rollAttack(attacker, action.bonus, ac, mode, critFrom, draw);
   let { hit } = rolled;
-  const crit = hit && (rolled.crit || (feet <= 5 && isHelplessToBlows(target)));
+  const crit = hit && !traitOf(target, 'critProof') && (rolled.crit || (feet <= 5 && isHelplessToBlows(target)));
   attacker.hidden = undefined;
   const answer = hit && !rolled.crit ? turnAside(battle, attacker, target, rolled.roll.total - ac, range, draw) : null;
   if (answer?.turned) hit = false;
@@ -189,6 +192,7 @@ export function strike(
         far: range.far,
         run: attacker.spent.run,
         crit,
+        twenty: rolled.twenty,
         magical,
         plus: (more.plus ?? 0) + weapon,
         twice,
@@ -207,11 +211,56 @@ export function strike(
     beats.push(...askSaves(battle, attacker, [target], trample, { name: action.name }, draw));
   }
   const then = action.then;
-  if (then && !spared && isUp(target) && fits(target, then.maxSize) && !spares(target, then.spares)) {
+  if (then && !spared && isAskedOf(target, then)) {
     beats.push(...askSaves(battle, attacker, [target], then, { name: action.name }, draw));
+  }
+  if (rolled.twenty && action.onTwenty) {
+    beats.push(...atTwenty(battle, attacker, target, action, before - target.hp - target.tempHp, draw));
   }
   if (!range.far) beats.push(...burnToucher(battle, attacker, target, draw));
   return beats;
+}
+
+/** Whether a save that follows a blow is asked of whoever it hit. */
+function isAskedOf(target: Fighter, then: SaveAsked): boolean {
+  if (!isUp(target) || !fits(target, then.maxSize) || spares(target, then.spares)) return false;
+  if (then.only && !then.only.some((kind) => isOfKind(target, kind))) return false;
+  return then.atMostHp === undefined || target.hp <= then.atMostHp;
+}
+
+/** The kinds of creature with no head to lose. */
+const HEADLESS: readonly string[] = ['ooze', 'plant', 'elemental'];
+
+/**
+ * What a 20 on the die does with a weapon that does more for it: a save asked, temporary hit points for
+ * whoever struck by what the blow dealt, or a head off. One with legendary actions or resistance, one with
+ * no head, and one no blade cuts keeps its head and is dealt more instead.
+ */
+function atTwenty(
+  battle: Battle,
+  attacker: Fighter,
+  target: Fighter,
+  action: AttackAction,
+  dealt: number,
+  draw: Draw
+): Beat[] {
+  const { then, beheads, feeds } = action.onTwenty ?? {};
+  const beats: Beat[] = [];
+  const from = { name: action.name, by: attacker.id };
+  if (feeds && dealt > 0 && !feeds.not.includes(target.creature.type)) {
+    attacker.tempHp = Math.max(attacker.tempHp, feeds.tempHp);
+  }
+  if (then && isAskedOf(target, then)) beats.push(...askSaves(battle, attacker, [target], then, from, draw));
+  if (!beheads || target.dead || target.gone) return beats;
+  const { creature } = target;
+  const keeps =
+    (creature.legendary?.length ?? 0) > 0 ||
+    traitOf(target, 'legendaryResistance') !== undefined ||
+    creature.swarm === true ||
+    HEADLESS.includes(creature.type) ||
+    takesAs(target, 'slashing', true) === 0;
+  if (!keeps) return [...beats, ...die(battle, target, draw)];
+  return [...beats, ...inflict(battle, attacker, target, { damage: [beheads] }, from, { magical: true }, draw)];
 }
 
 /** Whether a blow is struck with magic, by what it is struck with or by who strikes it. */
@@ -350,7 +399,10 @@ function turnAside(
 ): { turned: boolean; more: number; beats: Beat[] } | null {
   if (target.reacted || !canAct(target) || by < 0) return null;
   for (const action of target.creature.reactions ?? []) {
-    if (action.kind === 'parry' && !range.far && action.ac && by < action.ac && canSee(battle, target, attacker)) {
+    if (action.kind !== 'parry' || !isReady(target, action)) continue;
+    if (range.far && action.range === undefined) continue;
+    if (action.ac && by < action.ac && canSee(battle, target, attacker)) {
+      if (action.perDay !== undefined) target.used[action.name] = (target.used[action.name] ?? 0) + 1;
       target.reacted = true;
       return {
         turned: true,
@@ -419,6 +471,7 @@ export function castsOf(battle: Battle, fighter: Fighter, as: Use['as'], paid?: 
       if (!spell || spell.kind === 'text' || spell.cast === 'long') continue;
       if (!(listed && as !== 'action') && spell.cast !== (as === 'legendary' ? 'action' : as)) continue;
       if (known.perDay !== undefined && (fighter.used[`spell:${spell.id}`] ?? 0) >= known.perDay) continue;
+      if (action !== paid && !affords(fighter, action, known)) continue;
       if (known.slot === undefined || known.slot === 0) {
         found.push({ as, action, cast: { spell, known, level: known.level ?? spell.level, ...casting } });
         continue;
@@ -432,6 +485,12 @@ export function castsOf(battle: Battle, fighter: Fighter, as: Use['as'], paid?: 
     }
   }
   return found;
+}
+
+/** Whether what casts a spell has the uses left that one cast of it takes. */
+function affords(fighter: Fighter, action: SpellsAction, { cost = 1 }: SpellKnown): boolean {
+  if (action.perDay === undefined || cost <= 1) return true;
+  return (fighter.used[action.pool ?? action.name] ?? 0) + cost <= action.perDay;
 }
 
 /** Whether a spell does more out of a slot above its own: more harm and the like, or more or stronger ones called up. */
@@ -494,7 +553,7 @@ export function spend(fighter: Fighter, use: Use): void {
   const isPaid = use.pending === true && action.kind === 'spells' && (action.casts ?? 1) > 1;
   if (!isPaid && (action.recharge !== undefined || action.perDay !== undefined)) {
     const key = action.pool ?? action.name;
-    fighter.used[key] = (fighter.used[key] ?? 0) + 1;
+    fighter.used[key] = (fighter.used[key] ?? 0) + (cast?.known.cost ?? 1);
   }
   if (!cast) return;
   if (action.kind === 'spells' && action.swap?.includes(cast.known)) fighter.spent.spellSwapped = action.name;
@@ -734,6 +793,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
             drain: spell.drain,
             grazes,
             cantrip: spell.level === 0,
+            spell: true,
           })
         );
       }
@@ -762,6 +822,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       break;
     case 'darts': {
       for (const [index, target] of targets.entries()) {
+        if (traitOf(target, 'dartProof')) continue;
         const parts = Array.from({ length: shotsFor(size.darts, targets.length, index) }, (_, dart) => {
           const thrown = rollDice(spell.damage?.[0].dice ?? '1d4+1', draw);
           const more = index === 0 && dart === 0 ? empowered : 0;
@@ -917,7 +978,7 @@ export function doSave(
 ): Beat[] {
   const at = aim.at ?? fighterOf(battle, aim.targets?.[0] ?? '')?.at ?? fighter.at;
   const area = action.area ? { ...action.area, range: action.area.range ?? 0 } : undefined;
-  const found = area ? caughtIn(battle, fighter, area, at, action, false) : null;
+  const found = area ? caughtIn(battle, fighter, area, at, action, action.choosy === true) : null;
   const targets = (found ? found.caught : (aim.targets ?? []).map((id) => fighterOf(battle, id))).filter(
     (one): one is Fighter => one !== undefined
   );

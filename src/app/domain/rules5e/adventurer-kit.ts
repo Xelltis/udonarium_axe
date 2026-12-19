@@ -1,4 +1,5 @@
 import type {
+  Ability,
   AttackAction,
   Creature,
   CreatureTrait,
@@ -143,7 +144,7 @@ export function until(feature: Feature, to: number): Feature {
 export function weapon(
   name: string,
   [dice, type]: readonly [dice: string, type: DamageKind],
-  { mod, skill }: { mod: number; skill: number },
+  { mod, skill, by }: { mod: number; skill: number; by?: Ability },
   reach: Partial<Pick<AttackAction, 'reach' | 'range'>>,
   { effect = {}, ...more }: Partial<AttackAction> & { effect?: HitEffect } = {}
 ): AttackAction {
@@ -153,6 +154,7 @@ export function weapon(
     text: '',
     to: reach.reach && reach.range ? 'either' : reach.range ? 'ranged' : 'melee',
     bonus: mod + skill,
+    ...(by ? { by } : {}),
     ...reach,
     hit: { damage: [{ dice: `${dice}${plus(more.offHand ? Math.min(0, mod) : mod)}`, type }], ...effect },
     ...more,

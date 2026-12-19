@@ -2,16 +2,8 @@ import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
 import type { Loot } from '@axe/domain/adventure/run-pouch';
 import type { RunTreasure } from '@axe/domain/adventure/run-records';
 import type { OpenedKind, RunThing } from '@axe/domain/adventure/run-things';
-import {
-  gearOf,
-  HEALING_POTIONS,
-  mayRead,
-  potionsOf,
-  RARITIES,
-  type Rarity,
-  rarityOfScroll,
-  scrollOf,
-} from '@axe/domain/rules5e/magic-items';
+import { RARITIES, type Rarity } from '@axe/domain/rules5e/gear-kit';
+import { gearOf, HEALING_POTIONS, mayRead, potionsOf, rarityOfScroll, scrollOf } from '@axe/domain/rules5e/magic-items';
 import type { Creature, RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
 import { type Draw, rollDice } from '@axe/domain/rules5e/rules-dice';
 

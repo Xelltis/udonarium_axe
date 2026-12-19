@@ -25,7 +25,7 @@ export function moverOf(fighter: Fighter): Mover {
     at: fighter.at,
     span: fighter.span,
     flies: flies(fighter),
-    sureFooted: traitOf(fighter, 'incorporeal') !== undefined,
+    sureFooted: traitOf(fighter, 'incorporeal') !== undefined || traitOf(fighter, 'freeAction') !== undefined,
     opens: fighter.creature.scores[3] > 3 && fighter.creature.type !== 'beast',
   };
 }

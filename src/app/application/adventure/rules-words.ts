@@ -93,7 +93,7 @@ export class RulesWords {
 
   /** The name of what a creature always has about it. */
   trait(name: string): string {
-    return this.names?.traits[name] ?? name;
+    return this.names?.traits[name] ?? (magicItemOf(name) ? this.item(name) : name);
   }
 
   /** What is told of one of the ready adventurers, or of something it has or does, by the English of it. */
