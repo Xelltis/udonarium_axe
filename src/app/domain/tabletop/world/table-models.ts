@@ -74,6 +74,12 @@ export interface TableWorldModel {
    */
   readonly pictureEffects?: string;
   /**
+   * For a piece's model, whether it is the piece pointed out to this seat, the piece a press would take
+   * up: an edge those effects make glow then glows at its rim alone, not over all of it, so that it is
+   * told from a model lit warm by the table's lights. As any where not given.
+   */
+  readonly pointedOut?: boolean;
+  /**
    * How opaque a piece's model is drawn apart from those effects, as less for a piece in stealth, the
    * same as its picture would be; whole where not given.
    */

@@ -8,6 +8,7 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
+import { POINTED_PIECE_COLOUR, PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -212,6 +213,42 @@ describe('TablePiecesService', () => {
       expect(pictureOf()?.pictureEffects).toBeUndefined();
     } finally {
       hero.destroy();
+    }
+  });
+
+  it('draws the piece a press would take up with its edge glowing, over the edge of its own, and stops once it is not', async () => {
+    const hero = GameCharacter.create('勇者', 1, '');
+    hero.location = { name: 'table', x: 100, y: 200 };
+    hero.pictureEffects = 'color:sepia glow:red';
+    const other = GameCharacter.create('戦士', 1, '');
+    other.location = { name: 'table', x: 200, y: 200 };
+    for (const one of [hero, other]) {
+      TestBed.inject(PiecePicturesService).show(one.identifier, { url: 'blob:pedestal', widthPx: 50, heightPx: 50 });
+    }
+    const codeOf = (one: GameCharacter) =>
+      pieces.sprites().find((sprite) => sprite.id === `${one.identifier}#picture`)?.pictureEffects?.code;
+    const pointed = TestBed.inject(PointedPieceService);
+
+    try {
+      await Promise.resolve();
+      expect([codeOf(hero), codeOf(other)]).toEqual(['color:sepia glow:red', undefined]);
+
+      const modelPointedOut = (one: GameCharacter) => pieces['modelSources'].pointedOut?.(one);
+      expect([modelPointedOut(hero), modelPointedOut(other)]).toEqual([false, false]);
+
+      pointed.point(hero);
+      expect([codeOf(hero), codeOf(other)]).toEqual([`color:sepia glow:${POINTED_PIECE_COLOUR}`, undefined]);
+      expect([modelPointedOut(hero), modelPointedOut(other)]).toEqual([true, false]);
+
+      pointed.point(other);
+      expect([codeOf(hero), codeOf(other)]).toEqual(['color:sepia glow:red', `glow:${POINTED_PIECE_COLOUR}`]);
+
+      pointed.point(null);
+      expect([codeOf(hero), codeOf(other)]).toEqual(['color:sepia glow:red', undefined]);
+    } finally {
+      pointed.point(null);
+      hero.destroy();
+      other.destroy();
     }
   });
 

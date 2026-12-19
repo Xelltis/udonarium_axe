@@ -91,6 +91,16 @@ describe('drawModel', () => {
     expect(shown('')).not.toHaveProperty('pictureEffects');
   });
 
+  it('marks the model of the piece pointed out to this seat, and no other', () => {
+    const one = knight();
+    const drawn = (pointedOut?: ModelSources['pointedOut']) =>
+      drawModel(one, floorPlace(0, 0), false, look, { ...held, pointedOut })[0];
+
+    expect(drawn(() => true).pointedOut).toBe(true);
+    expect(drawn(() => false)).not.toHaveProperty('pointedOut');
+    expect(drawn()).not.toHaveProperty('pointedOut');
+  });
+
   it('is drawn as faint as its picture would be, in stealth and looked through, and whole otherwise', () => {
     const one = knight();
     const pictureOf = (lookedThrough: string) =>

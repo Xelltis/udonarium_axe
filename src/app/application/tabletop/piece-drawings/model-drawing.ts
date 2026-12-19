@@ -23,6 +23,8 @@ export interface ModelSources {
   partFacesOf(character: GameCharacter): Pick<TableWorldModel, 'ownCopy' | 'cutFaces'>;
   /** The effects its picture shows this seat, as a code `readPictureEffects` reads; none where empty. */
   pictureLookOf(character: GameCharacter): string;
+  /** Whether the piece is the one pointed out to this seat, whose model glows at its rim alone; none where not given. */
+  pointedOut?(character: GameCharacter): boolean;
   /**
    * The piece it is seen as (`PieceLinksService.seenAs`), whose stealth draws it faint: the body it is
    * a part of; itself where not given.
@@ -71,6 +73,7 @@ export function drawModel(
       walking,
       ...from.partFacesOf(character),
       ...(effects ? { pictureEffects: effects } : {}),
+      ...(from.pointedOut?.(character) ? { pointedOut: true } : {}),
       ...(opacity < 1 ? { opacity } : {}),
     },
   ];
