@@ -4,9 +4,11 @@ import { ContextMenuAction, ContextMenuSeparator } from '@axe/application/ui/con
 import { buildPictureEffectMenu, type PictureEffectChanger } from '@axe/application/ui/picture-effect-context-menu';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { copyBeside } from '@axe/application/ui/tabletop-context-menu-actions';
+import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
+import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleSeeHidden } from '@axe/domain/peer/peer-role';
 import { FloorPicture, hasRoomForFloorPicture } from '@axe/domain/tabletop/floor-picture';
@@ -35,14 +37,20 @@ export interface MultiSelectionContextDeps {
   readonly pictureEffects?: PictureEffectChanger;
   /** Takes the pieces among the selection into the scene and back to a bench; see {@link buildCastMenu}. */
   readonly cast?: CastMover;
+  /**
+   * The groups for how the things selected are shown, what state they are in, and who sees and owns
+   * them (see `SelectionMenuGroups`). Left out where they are not offered.
+   */
+  readonly groups?: (objects: readonly TabletopObject[]) => ContextMenuAction[];
 }
 
 /**
  * Builds the context menu for several selected pieces at once.
  *
  * It offers copying the unlocked pieces this seat may handle, where it may make things besides
- * (`ContextMenuAction.makes`), and sending them to the graveyard, where it may handle any of the
- * selection at all, and clearing the selection.
+ * (`ContextMenuAction.makes`), and putting them away, where it may handle any of the selection at
+ * all, the characters into the shared inventory or this seat's own, and all of them into the
+ * graveyard, gathered as a piece's menu gathers them; and clearing the selection.
  * A picture laid on the floor is copied while its table has room for it, counted again after each
  * copy, and is never sent to the graveyard: it lies on the map rather than standing on it, and is taken
  * away by deleting it. Where the caller supplies the means, it says once that pictures were left out,
@@ -63,11 +71,41 @@ export function buildMultiSelectionContextMenu(
   const characters = objects.filter((o): o is GameCharacter => o instanceof GameCharacter);
   const pictureEffects = deps.pictureEffects ? buildPictureEffectMenu(characters, deps.pictureEffects, t) : [];
   const castMoves = deps.cast ? buildCastMenu(characters, deps.cast, t) : [];
+  const groups = deps.groups?.(objects) ?? [];
+  const stowed = movable.filter((o): o is GameCharacter => o instanceof GameCharacter);
+  const stowIn = (location: string) => () => {
+    for (const piece of stowed) piece.setLocation(location);
+    SoundEffect.play(PresetSound.piecePut);
+    selectionSignalService.clearSelection();
+  };
+  const putAwayEntries: ContextMenuAction[] = [
+    ...(stowed.length > 0
+      ? [
+          { name: t('feature.character.contextMenu.moveCommon'), action: stowIn('common') },
+          { name: t('feature.character.contextMenu.movePersonal'), action: stowIn(getMyPeerId()) },
+        ]
+      : []),
+    {
+      name: t('feature.character.contextMenu.moveGraveyard'),
+      action: () => {
+        for (const obj of movable) {
+          if (!(obj instanceof FloorPicture)) obj.setLocation('graveyard');
+        }
+        SoundEffect.play(PresetSound.sweep);
+        selectionSignalService.clearSelection();
+      },
+    },
+  ];
 
   const putAway: ContextMenuAction[] =
     handled.length < 1
       ? []
       : [
+          {
+            name: t('feature.character.contextMenu.putAwayGroup'),
+            action: undefined,
+            subActions: putAwayEntries,
+          },
           {
             name: t('feature.tabletop.selection.copyAll'),
             makes: 'thing',
@@ -85,15 +123,6 @@ export function buildMultiSelectionContextMenu(
               }
               if (leftOut) tellNoRoomForFloorPictures?.();
               if (cloned.length > 0) selectionSignalService.replaceSelection(cloned);
-            },
-          },
-          {
-            name: t('feature.tabletop.selection.moveAllGraveyard'),
-            action: () => {
-              for (const obj of movable) {
-                if (!(obj instanceof FloorPicture)) obj.setLocation('graveyard');
-              }
-              selectionSignalService.clearSelection();
             },
           },
           ContextMenuSeparator,
@@ -130,6 +159,7 @@ export function buildMultiSelectionContextMenu(
     ...(rollDice && dice.length > 0 ? [ContextMenuSeparator] : []),
     ...(castMoves.length > 0 ? [...castMoves, ContextMenuSeparator] : []),
     ...(pictureEffects.length > 0 ? [...pictureEffects, ContextMenuSeparator] : []),
+    ...(groups.length > 0 ? [...groups, ContextMenuSeparator] : []),
     ...putAway,
     {
       name: t('feature.tabletop.selection.clear'),
@@ -157,6 +187,7 @@ export interface TryBuildMultiSelectionContextMenuOptions {
   readonly tellNoRoomForFloorPictures?: () => void;
   readonly pictureEffects?: PictureEffectChanger;
   readonly cast?: CastMover;
+  readonly groups?: (objects: readonly TabletopObject[]) => ContextMenuAction[];
 }
 
 /**
@@ -182,6 +213,7 @@ export function tryBuildMultiSelectionContextMenu(
     tellNoRoomForFloorPictures,
     pictureEffects,
     cast,
+    groups,
   } = options;
   if (selectionSignalService.selectionSize() <= 1) return null;
   const selected = selectionSignalService.selectedObjects();
@@ -203,5 +235,6 @@ export function tryBuildMultiSelectionContextMenu(
     tellNoRoomForFloorPictures,
     pictureEffects,
     cast,
+    groups,
   });
 }

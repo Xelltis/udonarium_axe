@@ -69,8 +69,19 @@ function copiedByHand(piece: GameCharacter): void {
   });
 }
 
+/** The entry of a menu named by a key. */
+function entryNamed(menu: readonly ContextMenuAction[], key: string): ContextMenuAction {
+  return menu.find((entry) => entry.name === key)!;
+}
+
+const copyAllOf = (menu: readonly ContextMenuAction[]) => entryNamed(menu, 'feature.tabletop.selection.copyAll');
+const putAwayOf = (menu: readonly ContextMenuAction[]) =>
+  entryNamed(menu, 'feature.character.contextMenu.putAwayGroup').subActions!;
+const graveyardOf = (menu: readonly ContextMenuAction[]) =>
+  entryNamed(putAwayOf(menu), 'feature.character.contextMenu.moveGraveyard');
+
 describe('buildMultiSelectionContextMenu', () => {
-  it('offers list, copy all, graveyard and clear', () => {
+  it('offers list, putting away, copy all and clear', () => {
     const selection = new SelectionSignalService();
     const objs = [makeObj('a'), makeObj('b'), makeObj('c')];
     selection.replaceSelection(['a', 'b', 'c']);
@@ -83,8 +94,9 @@ describe('buildMultiSelectionContextMenu', () => {
 
     expect(menu[0].name).toContain('countLabel(3)');
     expect(menu[1]).toBe(ContextMenuSeparator);
-    expect((menu[2] as ContextMenuAction).name).toContain('copyAll');
-    expect((menu[3] as ContextMenuAction).name).toContain('moveAllGraveyard');
+    expect((menu[2] as ContextMenuAction).name).toBe('feature.character.contextMenu.putAwayGroup');
+    expect((menu[3] as ContextMenuAction).name).toContain('copyAll');
+    expect(menu[4]).toBe(ContextMenuSeparator);
     expect((menu[5] as ContextMenuAction).name).toContain('clear');
   });
 
@@ -97,9 +109,9 @@ describe('buildMultiSelectionContextMenu', () => {
     const deps = { t, selectionSignalService: selection, gridSize: 50, mayHandle };
     const putIn = (object: TabletopObject) => (object as unknown as { lastSetLocation?: string }).lastSetLocation;
 
-    (buildMultiSelectionContextMenu([mine, theirs], deps)[2] as ContextMenuAction).action?.();
+    copyAllOf(buildMultiSelectionContextMenu([mine, theirs], deps)).action?.();
     expect([...selection.selectedObjects()]).toEqual(['mine-clone']);
-    (buildMultiSelectionContextMenu([mine, theirs], deps)[3] as ContextMenuAction).action?.();
+    graveyardOf(buildMultiSelectionContextMenu([mine, theirs], deps)).action?.();
     expect([putIn(mine), putIn(theirs)]).toEqual(['graveyard', undefined]);
 
     const none = buildMultiSelectionContextMenu([theirs, makeObj('also-theirs')], deps);
@@ -137,7 +149,7 @@ describe('buildMultiSelectionContextMenu', () => {
       mayHandle: handlesAll,
     });
 
-    (menu[2] as ContextMenuAction).action?.();
+    copyAllOf(menu).action?.();
 
     expect(table.appendChild).toHaveBeenCalledTimes(1);
     expect((table.appendChild.mock.calls[0][0] as { identifier: string }).identifier).toBe('a-clone');
@@ -161,7 +173,7 @@ describe('buildMultiSelectionContextMenu', () => {
       mayHandle: handlesAll,
     });
 
-    (menu[2] as ContextMenuAction).action?.();
+    copyAllOf(menu).action?.();
 
     const pieces = ObjectStore.instance.getObjects(GameCharacter);
     const bodyCopy = pieces.find((piece) => piece !== body && !piece.isWrittenAsPart)!;
@@ -182,10 +194,89 @@ describe('buildMultiSelectionContextMenu', () => {
       gridSize: 50,
       mayHandle: handlesAll,
     });
-    const moveAll = menu[3] as ContextMenuAction;
+    const moveAll = graveyardOf(menu);
     moveAll.action?.();
     expect((a as unknown as { lastSetLocation?: string }).lastSetLocation).toBe('graveyard');
     expect((b as unknown as { lastSetLocation?: string }).lastSetLocation).toBeUndefined();
+  });
+
+  describe('putting the selection away', () => {
+    const made: GameCharacter[] = [];
+    afterEach(() => {
+      for (const piece of made.splice(0)) piece.destroy();
+    });
+
+    function onTable(name: string, isLock = false): GameCharacter {
+      const piece = GameCharacter.create(name, 1, '');
+      piece.setLocation('table');
+      piece.isLock = isLock;
+      made.push(piece);
+      return piece;
+    }
+
+    function menuFor(objects: TabletopObject[], selection: SelectionSignalService): ContextMenuAction[] {
+      selection.replaceSelection(objects.map((object) => object.identifier));
+      return buildMultiSelectionContextMenu(objects, {
+        t,
+        selectionSignalService: selection,
+        gridSize: 50,
+        mayHandle: handlesAll,
+      });
+    }
+
+    it('gathers the shared inventory, this seat’s own and the graveyard under one entry, as a piece’s menu does', () => {
+      const menu = menuFor([onTable('戦士'), makeObj('memo')], new SelectionSignalService());
+
+      expect(putAwayOf(menu).map((entry) => entry.name)).toEqual([
+        'feature.character.contextMenu.moveCommon',
+        'feature.character.contextMenu.movePersonal',
+        'feature.character.contextMenu.moveGraveyard',
+      ]);
+    });
+
+    it('puts the characters it may move into an inventory, leaving the rest and a locked one, and clears the selection', () => {
+      beMyself('peer-me');
+      const selection = new SelectionSignalService();
+      const warrior = onTable('戦士');
+      const thief = onTable('盗賊');
+      const locked = onTable('像', true);
+      const memo = makeObj('memo');
+
+      entryNamed(putAwayOf(menuFor([warrior, locked, memo], selection)), 'feature.character.contextMenu.moveCommon')
+        .action!();
+      expect([warrior.location.name, locked.location.name, selection.selectionSize()]).toEqual(['common', 'table', 0]);
+      expect((memo as unknown as { lastSetLocation?: string }).lastSetLocation).toBeUndefined();
+
+      entryNamed(putAwayOf(menuFor([thief, memo], selection)), 'feature.character.contextMenu.movePersonal').action!();
+      expect(thief.location.name).toBe('peer-me-peer');
+    });
+
+    it('offers no inventory where no character among the selection may be moved', () => {
+      const menu = menuFor([onTable('像', true), makeObj('memo')], new SelectionSignalService());
+
+      expect(putAwayOf(menu).map((entry) => entry.name)).toEqual(['feature.character.contextMenu.moveGraveyard']);
+    });
+  });
+
+  it('offers the groups given for the things selected, after the effects on pictures and before putting away', () => {
+    const selection = new SelectionSignalService();
+    const objs = [makeObj('a'), makeObj('b')];
+    const groups = vi.fn(() => [{ name: '表示と扱い', action: undefined, subActions: [] }]);
+
+    const menu = buildMultiSelectionContextMenu(objs, {
+      t,
+      selectionSignalService: selection,
+      gridSize: 50,
+      mayHandle: handlesAll,
+      groups,
+    });
+
+    expect(groups).toHaveBeenCalledWith(objs);
+    expect(menu.map((entry) => entry.name).slice(2, 5)).toEqual([
+      '表示と扱い',
+      '',
+      'feature.character.contextMenu.putAwayGroup',
+    ]);
   });
 
   describe('a picture laid on the floor among the selection', () => {
@@ -218,7 +309,7 @@ describe('buildMultiSelectionContextMenu', () => {
         mayHandle: handlesAll,
       });
 
-      (menu[3] as ContextMenuAction).action?.();
+      graveyardOf(menu).action?.();
 
       expect(picture.location.name).toBe('table');
       expect((piece as unknown as { lastSetLocation?: string }).lastSetLocation).toBe('graveyard');
@@ -231,13 +322,13 @@ describe('buildMultiSelectionContextMenu', () => {
       const selection = new SelectionSignalService();
       selection.replaceSelection([picture.identifier]);
       const copyAll = () =>
-        (
+        copyAllOf(
           buildMultiSelectionContextMenu([picture], {
             t,
             selectionSignalService: selection,
             gridSize: 50,
             mayHandle: handlesAll,
-          })[2] as ContextMenuAction
+          })
         ).action?.();
 
       copyAll();
@@ -263,7 +354,7 @@ describe('buildMultiSelectionContextMenu', () => {
         tellNoRoomForFloorPictures: full,
       });
 
-      (menu[2] as ContextMenuAction).action?.();
+      copyAllOf(menu).action?.();
 
       expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
       expect(selection.selectedObjects().has('a-clone')).toBe(true);

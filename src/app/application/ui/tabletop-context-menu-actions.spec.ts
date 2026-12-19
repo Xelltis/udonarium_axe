@@ -1,5 +1,7 @@
 import {
   buildAltitudeAction,
+  buildBulkAltitudeAction,
+  buildBulkToggleAction,
   buildCopyAction,
   buildDeleteAction,
   buildLockToggleAction,
@@ -9,6 +11,7 @@ import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
+import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { beMyself } from '@axe/testing/peer-context-stub';
 
@@ -148,6 +151,118 @@ describe('buildAltitudeAction()', () => {
     });
 
     expect(action.subActions?.map((sub) => sub.name)).toContain('影');
+  });
+});
+
+describe('buildBulkToggleAction()', () => {
+  const labels = { on: '☑ 名前を隠す', off: '☐ 名前を隠す' };
+  const flags = (...on: boolean[]) => on.map((value) => ({ on: value }));
+  const build = (items: { on: boolean }[], changed?: () => void) =>
+    buildBulkToggleAction(
+      items,
+      (item) => item.on,
+      (item, next) => (item.on = next),
+      labels,
+      { onChanged: changed }
+    );
+
+  beforeEach(() => {
+    vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+  });
+
+  it('is named as on while it is on for all, as off while it is off for all, and with the box filled while it is on for some', () => {
+    expect(build(flags(true, true)).name).toBe('☑ 名前を隠す');
+    expect(build(flags(false, false)).name).toBe('☐ 名前を隠す');
+    expect(build(flags(true, false)).name).toBe('■ 名前を隠す');
+    expect(
+      buildBulkToggleAction(
+        flags(true, false),
+        (item) => item.on,
+        () => undefined,
+        { on: 'on', off: 'off' }
+      ).name
+    ).toBe('■ off');
+  });
+
+  it('turns it on for all where it was on for some, and off for all where it was on for all, sounding once', () => {
+    const items = flags(true, false, false);
+    const changed = vi.fn();
+
+    build(items, changed).action!();
+    expect(items.map((item) => item.on)).toEqual([true, true, true]);
+    build(items, changed).action!();
+
+    expect(items.map((item) => item.on)).toEqual([false, false, false]);
+    expect(SoundEffect.play).toHaveBeenCalledTimes(2);
+    expect(SoundEffect.play).toHaveBeenCalledWith(PresetSound.sweep);
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
+  it('sets it without a sound where asked, as an entry for the state of one piece makes none', () => {
+    const items = flags(false, false);
+
+    buildBulkToggleAction(
+      items,
+      (item) => item.on,
+      (item, next) => (item.on = next),
+      labels,
+      { silent: true }
+    ).action!();
+
+    expect(items.map((item) => item.on)).toEqual([true, true]);
+    expect(SoundEffect.play).not.toHaveBeenCalled();
+  });
+
+  it('leaves alone the ones already as they are to be', () => {
+    const items = flags(true, false);
+    const setOn = vi.fn((item: { on: boolean }, next: boolean) => (item.on = next));
+
+    buildBulkToggleAction(items, (item) => item.on, setOn, labels).action!();
+
+    expect(setOn).toHaveBeenCalledOnce();
+    expect(setOn).toHaveBeenCalledWith(items[1], true);
+  });
+});
+
+describe('buildBulkAltitudeAction()', () => {
+  function target(overrides: Partial<TabletopObject> = {}) {
+    return { altitude: 3, posZ: 40, isAltitudeIndicate: false, ...overrides } as unknown as TabletopObject;
+  }
+
+  beforeEach(() => {
+    vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+  });
+
+  it('returns every one to the floor, sounding only where one was off it', () => {
+    const pieces = [target(), target({ altitude: 0, posZ: 0 } as Partial<TabletopObject>)];
+
+    buildBulkAltitudeAction(pieces, t).subActions![0].action!();
+    buildBulkAltitudeAction(pieces, t).subActions![0].action!();
+
+    expect(pieces.map((piece) => [piece.altitude, piece.posZ])).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(SoundEffect.play).toHaveBeenCalledOnce();
+  });
+
+  it('shows the height for all of them, or for none, as one entry', () => {
+    const pieces = [target({ isAltitudeIndicate: true } as Partial<TabletopObject>), target()];
+    const changed = vi.fn();
+
+    const action = buildBulkAltitudeAction(pieces, t, {
+      onChanged: changed,
+      extraActions: [{ name: '影', action: () => undefined }],
+    });
+    action.subActions![1].action!();
+
+    expect(action.subActions!.map((sub) => sub.name)).toEqual([
+      'feature.tabletop.contextMenu.altitudeZero',
+      '■ feature.tabletop.contextMenu.altitudeShowOff',
+      '影',
+    ]);
+    expect(pieces.map((piece) => piece.isAltitudeIndicate)).toEqual([true, true]);
+    expect(changed).toHaveBeenCalledOnce();
   });
 });
 

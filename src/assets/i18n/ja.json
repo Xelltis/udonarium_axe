@@ -3356,7 +3356,6 @@
         "rollAllDice": "ダイス{{count}}個をまとめて振る",
         "storeAllDice": "ダイス{{count}}個をコマにしまう",
         "copyAll": "選択をすべてコピー",
-        "moveAllGraveyard": "選択をすべて墓場へ",
         "clear": "選択をクリア"
       },
       "arrange": {

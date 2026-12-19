@@ -3356,7 +3356,6 @@
         "rollAllDice": "주사위 {{count}}개를 한꺼번에 굴리기",
         "storeAllDice": "주사위 {{count}}개를 말에 넣어두기",
         "copyAll": "선택 전부 복사",
-        "moveAllGraveyard": "선택 전부 무덤으로",
         "clear": "선택 해제"
       },
       "arrange": {

@@ -14,7 +14,8 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { heldToGameMasterByServer } from '@axe/domain/peer/server-held';
 import { ownerRuledByServer } from '@axe/domain/tabletop/withheld';
 
-interface DisclosableObject extends Disclosable {
+/** Something that carries a disclosure setting and may be owned, written and sent to the room. */
+export interface DisclosableObject extends Disclosable {
   owner?: string;
   update(): void;
 }
@@ -193,4 +194,140 @@ export function buildDisclosureContextMenu(
   }
 
   return [ContextMenuSeparator, ...entries];
+}
+
+/** A box ticked where something holds for every one of the things given, filled where for some alone, and empty where for none. */
+function bulkMark<T>(things: readonly T[], holds: (thing: T) => boolean): string {
+  const holding = things.filter((thing) => holds(thing)).length;
+  if (holding === 0) return UNCHECKED;
+  return holding === things.length ? CHECKED : '■ ';
+}
+
+/** Every candidate any of the things offers, each once, in the order they are first offered. */
+function candidatesOfAll(
+  things: readonly DisclosableObject[],
+  candidatesOf: (thing: DisclosableObject) => DisclosureCandidate[]
+): DisclosureCandidate[] {
+  const seen = new Map<string, DisclosureCandidate>();
+  for (const thing of things) {
+    for (const candidate of candidatesOf(thing)) {
+      if (!seen.has(candidate.userId)) seen.set(candidate.userId, candidate);
+    }
+  }
+  return [...seen.values()];
+}
+
+/**
+ * The disclosure and owner entries of the menu of a selection, for the things among it that carry a
+ * disclosure: what {@link buildDisclosureContextMenu} offers for one, each to be set for all of them
+ * at once, passing over every one `rules` does not let this seat change, or hand to the one chosen.
+ * A choice is ticked where it holds for every one of them, and filled where it holds for some alone; a
+ * press sets it for all of them, and a player chosen to see what every one holds is let go of by all.
+ * Empty where neither applies to any of them.
+ *
+ * `clearOwnerOf` answers, for a thing whose owner is not plainly cleared, what takes the place of that:
+ * a die kept to a seat is shown through the dice service, which says the face it shows in the chat.
+ */
+export function buildBulkDisclosureContextMenu(
+  objects: readonly DisclosableObject[],
+  t: TranslateFn,
+  rules: DisclosureRules,
+  clearOwnerOf: (object: DisclosableObject) => (() => void) | undefined = () => undefined
+): ContextMenuAction[] {
+  const editable = objects.filter((object) => rules.canEdit(object));
+  const ownable = objects.filter((object) => rules.canSetOwner(object));
+  const entries: ContextMenuAction[] = [];
+
+  if (editable.length > 0) {
+    const modeOf = (object: DisclosableObject) => normalizeDisclosureMode(object.disclosureMode);
+    const setMode = (mode: DisclosureMode) => () => {
+      for (const object of editable) {
+        if (modeOf(object) === mode) continue;
+        object.disclosureMode = mode;
+        object.update();
+      }
+    };
+    const modeEntry = (mode: DisclosureMode, key: string): ContextMenuAction => ({
+      name: bulkMark(editable, (object) => modeOf(object) === mode) + t(key),
+      action: setMode(mode),
+    });
+    const selectedSubActions: ContextMenuAction[] = candidatesOfAll(editable, audienceCandidates).map((peer) => {
+      const sees = (object: DisclosableObject) =>
+        modeOf(object) === DisclosureMode.Selected && object.disclosureUserIds.includes(peer.userId);
+      return {
+        name: bulkMark(editable, sees) + peer.name,
+        action: () => {
+          const letGo = editable.every(sees);
+          for (const object of editable) {
+            if (letGo) {
+              object.disclosureUserIds = toggleDisclosureUserId(object.disclosureUserIds, peer.userId);
+            } else if (!sees(object)) {
+              if (!object.disclosureUserIds.includes(peer.userId)) {
+                object.disclosureUserIds = toggleDisclosureUserId(object.disclosureUserIds, peer.userId);
+              }
+              object.disclosureMode = DisclosureMode.Selected;
+            } else continue;
+            object.update();
+          }
+        },
+      };
+    });
+    if (!selectedSubActions.length) {
+      selectedSubActions.push({ name: t(noCandidatesKey()), enabled: false });
+    }
+    entries.push({
+      name: t('feature.disclosure.label'),
+      subActions: [
+        modeEntry(DisclosureMode.All, 'feature.disclosure.all'),
+        {
+          name:
+            bulkMark(editable, (object) => modeOf(object) === DisclosureMode.Selected) +
+            t('feature.disclosure.selected'),
+          subActions: selectedSubActions,
+        },
+        modeEntry(DisclosureMode.GameMaster, 'feature.disclosure.gmOnly'),
+      ],
+    });
+  }
+
+  if (ownable.length > 0) {
+    const choice = (userId: string, name: string, give: (object: DisclosableObject) => void): ContextMenuAction[] => {
+      const holds = (object: DisclosableObject) => (object.owner ?? '') === userId;
+      const label = bulkMark(ownable, holds) + name;
+      const givable = ownable.filter((object) => rules.canSetOwnerTo(object, userId));
+      if (givable.length < 1) return ownable.some(holds) ? [{ name: label, enabled: false }] : [];
+      return [
+        {
+          name: label,
+          action: () => {
+            for (const object of givable) {
+              if (!holds(object) && rules.canSetOwnerTo(object, userId)) give(object);
+            }
+          },
+        },
+      ];
+    };
+    entries.push({
+      name: t('feature.disclosure.owner'),
+      subActions: [
+        ...choice('', t('feature.disclosure.ownerNone'), (object) => {
+          const clearOwner = clearOwnerOf(object);
+          if (clearOwner) {
+            clearOwner();
+            return;
+          }
+          object.owner = '';
+          object.update();
+        }),
+        ...candidatesOfAll(ownable, ownerCandidates).flatMap((peer) =>
+          choice(peer.userId, peer.name, (object) => {
+            object.owner = peer.userId;
+            object.update();
+          })
+        ),
+      ],
+    });
+  }
+
+  return entries;
 }

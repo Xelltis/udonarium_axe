@@ -48,6 +48,43 @@ export function buildToggleAction(
   };
 }
 
+export interface BulkToggleOptions {
+  /** Called once after a press has set every one. */
+  onChanged?: () => void;
+  /** Sets it without a sound, for an entry whose counterpart for one thing makes none. */
+  silent?: boolean;
+}
+
+/**
+ * An entry that flips something on or off for several things at once, named as `labels.on` while it
+ * is on for every one of them, as `labels.off` while it is off for every one, and as `labels.off` with
+ * its empty box filled while it is on for some alone. A press turns it off for all where it was on for
+ * all, and on for all otherwise, sounding once as an entry for one thing does.
+ */
+export function buildBulkToggleAction<T>(
+  items: readonly T[],
+  isOn: (item: T) => boolean,
+  setOn: (item: T, next: boolean) => void,
+  labels: { on: string; off: string },
+  options: BulkToggleOptions = {}
+): ContextMenuAction {
+  const onFor = items.filter((item) => isOn(item)).length;
+  const allOn = items.length > 0 && onFor === items.length;
+  return {
+    name: allOn ? labels.on : onFor === 0 ? labels.off : partlyOnLabel(labels.off),
+    action: () => {
+      for (const item of items) if (isOn(item) === allOn) setOn(item, !allOn);
+      if (!options.silent) SoundEffect.play(PresetSound.sweep);
+      options.onChanged?.();
+    },
+  };
+}
+
+/** The name of an entry for something on for some things alone: its name while off, with the box filled. */
+function partlyOnLabel(offLabel: string): string {
+  return offLabel.startsWith('☐') ? `■${offLabel.slice(1)}` : `■ ${offLabel}`;
+}
+
 export interface AltitudeActionOptions {
   /** Reset the altitude only, leaving the offset from the board alone. */
   keepPosZ?: boolean;
@@ -84,6 +121,46 @@ export function buildAltitudeAction(
           off: t('feature.tabletop.contextMenu.altitudeShowOff'),
         },
         options.onChanged
+      ),
+      ...(options.extraActions ?? []),
+    ],
+  };
+}
+
+/**
+ * The height entries of {@link buildAltitudeAction} for several things at once: setting every one
+ * back to the floor, and showing its height or not for all of them (see {@link buildBulkToggleAction}).
+ */
+export function buildBulkAltitudeAction(
+  targets: readonly TabletopObject[],
+  t: TranslateFn,
+  options: Pick<AltitudeActionOptions, 'onChanged' | 'extraActions'> = {}
+): ContextMenuAction {
+  return {
+    name: t('feature.tabletop.contextMenu.altitudeSetting'),
+    action: undefined,
+    subActions: [
+      {
+        name: t('feature.tabletop.contextMenu.altitudeZero'),
+        action: () => {
+          const raised = targets.filter((target) => target.altitude !== 0 || target.posZ !== 0);
+          if (raised.length === 0) return;
+          for (const target of raised) {
+            target.altitude = 0;
+            target.posZ = 0;
+          }
+          SoundEffect.play(PresetSound.sweep);
+        },
+      },
+      buildBulkToggleAction(
+        targets,
+        (target) => target.isAltitudeIndicate,
+        (target, next) => (target.isAltitudeIndicate = next),
+        {
+          on: t('feature.tabletop.contextMenu.altitudeShowOn'),
+          off: t('feature.tabletop.contextMenu.altitudeShowOff'),
+        },
+        { onChanged: options.onChanged }
       ),
       ...(options.extraActions ?? []),
     ],

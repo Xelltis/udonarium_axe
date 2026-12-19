@@ -26,6 +26,12 @@ import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { asMoveMode, MOVE_MODES } from '@axe/domain/tabletop/move/move-mode';
 import {
+  type PieceFlagRules,
+  type PieceFlagToggle,
+  pieceHandlingToggles,
+  pieceLookToggles,
+} from '@axe/features/character/game-character/piece-flag-toggles';
+import {
   buildPieceResetMenu,
   type PieceResetChoice,
 } from '@axe/features/character/game-character/piece-reset-context-menu';
@@ -526,20 +532,20 @@ export function buildGameCharacterContextMenuModel(
       ),
     ],
   });
+  const flagRules: PieceFlagRules = {
+    relist: () => inventoryService.notifyInventoryUpdate(),
+    setNameHidden: callbacks.onSetNameHidden ? (_piece, hidden) => callbacks.onSetNameHidden?.(hidden) : undefined,
+    marksNpc: PeerCursor.isMyselfGameMaster,
+    setUntargetable: callbacks.onSetUntargetable ? (_piece, on) => callbacks.onSetUntargetable?.(on) : undefined,
+  };
+  const flagEntry = (toggle: PieceFlagToggle): ContextMenuAction =>
+    buildToggleAction(toggle.isOn(char), (next) => toggle.setOn(char, next), {
+      on: t(toggle.on),
+      off: t(toggle.off),
+    });
   // One who may not hide a name still sees that it is hidden, and that the master alone may show it.
-  const nameToggle: ContextMenuAction[] = callbacks.onSetNameHidden
-    ? [
-        {
-          name: t(
-            char.hideName ? 'feature.character.contextMenu.hideNameOn' : 'feature.character.contextMenu.hideNameOff'
-          ),
-          action: () => {
-            callbacks.onSetNameHidden?.(!char.hideName);
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
-      ]
-    : char.hideName
+  const nameKeptByMaster: ContextMenuAction[] =
+    !callbacks.onSetNameHidden && char.hideName
       ? [
           {
             name: t('feature.character.contextMenu.hideNameOn') + t('feature.character.contextMenu.hideNameGmOnly'),
@@ -547,110 +553,9 @@ export function buildGameCharacterContextMenuModel(
           },
         ]
       : [];
-  const lookToggles: ContextMenuAction[] = [
-    ...nameToggle,
-    char.hideBuff
-      ? {
-          name: t('feature.character.contextMenu.hideBuffOn'),
-          action: () => {
-            char.hideBuff = false;
-            SoundEffect.play(PresetSound.sweep);
-          },
-        }
-      : {
-          name: t('feature.character.contextMenu.hideBuffOff'),
-          action: () => {
-            char.hideBuff = true;
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
-    ...(PeerCursor.isMyselfGameMaster
-      ? [
-          char.isNpc
-            ? {
-                name: t('feature.character.contextMenu.npcOn'),
-                action: () => {
-                  char.isNpc = false;
-                  SoundEffect.play(PresetSound.sweep);
-                },
-              }
-            : {
-                name: t('feature.character.contextMenu.npcOff'),
-                action: () => {
-                  char.isNpc = true;
-                  SoundEffect.play(PresetSound.sweep);
-                },
-              },
-        ]
-      : []),
-  ];
+  const lookToggles: ContextMenuAction[] = [...nameKeptByMaster, ...pieceLookToggles(flagRules).map(flagEntry)];
   const handlingToggles: ContextMenuAction[] = [
-    char.hideInventory
-      ? {
-          name: t('feature.character.contextMenu.hideInventoryOn'),
-          action: () => {
-            char.hideInventory = false;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        }
-      : {
-          name: t('feature.character.contextMenu.hideInventoryOff'),
-          action: () => {
-            char.hideInventory = true;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
-    char.noTurn
-      ? {
-          name: t('feature.character.contextMenu.noTurnOn'),
-          action: () => {
-            char.noTurn = false;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        }
-      : {
-          name: t('feature.character.contextMenu.noTurnOff'),
-          action: () => {
-            char.noTurn = true;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
-    char.nonTalkFlag
-      ? {
-          name: t('feature.character.contextMenu.nonTalkOn'),
-          action: () => {
-            char.nonTalkFlag = false;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        }
-      : {
-          name: t('feature.character.contextMenu.nonTalkOff'),
-          action: () => {
-            char.nonTalkFlag = true;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
-    ...(callbacks.onSetUntargetable
-      ? [
-          {
-            name: t(
-              char.isUntargetable
-                ? 'feature.character.contextMenu.untargetableOn'
-                : 'feature.character.contextMenu.untargetableOff'
-            ),
-            action: () => {
-              callbacks.onSetUntargetable?.(!char.isUntargetable);
-              SoundEffect.play(PresetSound.sweep);
-            },
-          },
-        ]
-      : []),
+    ...pieceHandlingToggles(flagRules).map(flagEntry),
     ...(callbacks.onSetHandHeld ? [buildHandHeldAction(char, callbacks, t)] : []),
     ...(callbacks.onSetResourceSliders
       ? [

@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { effect, inject, Injectable, untracked } from '@angular/core';
 import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { CharacterDiceService } from '@axe/application/dice/character-dice.service';
@@ -17,8 +17,11 @@ import {
 } from '@axe/application/ui/context-menu.service';
 import { tryBuildMultiSelectionContextMenu } from '@axe/application/ui/multi-selection-context-menu';
 import { PICTURE_EFFECTS_OFFERED } from '@axe/application/ui/picture-effect-context-menu';
+import { SELECTION_MENU_GROUPS, type SelectionMenuGroups } from '@axe/application/ui/selection-menu-groups';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
+import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { multiAngleFontScaleFactor } from '@axe/domain/tabletop/multi-angle-font-scale';
@@ -34,7 +37,9 @@ export interface PieceMenuModel {
  * Where a right-click on something on the board arrives.
  *
  * A group selection gets the bulk actions; only a single object earns the menu
- * built for that object alone.
+ * built for that object alone. The groups the bulk menu offers for how the things selected are shown
+ * and disclosed (see `SELECTION_MENU_GROUPS`) are fetched ahead once the loading screen has gone; a
+ * menu asked for before they have come opens once they have, and without them where they cannot be.
  */
 @Injectable({ providedIn: 'root' })
 export class PieceContextMenuService {
@@ -51,10 +56,59 @@ export class PieceContextMenuService {
   private readonly pictureEffects = inject(PictureEffectService);
   private readonly permissions = inject(RolePermissionService);
   private readonly castPlaces = inject(CastPlaceService);
+  private readonly fetchGroups = inject(SELECTION_MENU_GROUPS);
+  private groups: SelectionMenuGroups | null = null;
+  /** Whether the groups have come, or there are none to fetch. */
+  private groupsSettled = this.fetchGroups === null;
+  private loadingGroups: Promise<void> | null = null;
 
-  /** True when the bulk menu was opened. The caller stops there. */
+  constructor() {
+    const startup = inject(StartupLoadingService);
+    effect(() => {
+      if (startup.finished()) untracked(() => void this.loadGroups());
+    });
+  }
+
+  /** True when the bulk menu was opened, or is to open once its groups have come. The caller stops there. */
   openForSelection(self: TabletopObject, gridSize: number, position: PointerCoordinate): boolean {
-    const multi = tryBuildMultiSelectionContextMenu({
+    const multi = this.buildForSelection(self, gridSize);
+    if (!multi) return false;
+    if (this.groupsSettled) {
+      this.openSelectionMenu(position, multi);
+      return true;
+    }
+    void this.loadGroups().then(() => {
+      const ready = this.buildForSelection(self, gridSize);
+      if (ready) this.openSelectionMenu(position, ready);
+    });
+    return true;
+  }
+
+  private openSelectionMenu(position: PointerCoordinate, menu: ContextMenuAction[]): void {
+    this.contextMenuService.open(position, menu, this.t('feature.tabletop.selection.title'));
+  }
+
+  /** Fetches what builds the groups of the bulk menu; where it cannot be, it is asked for again next time. */
+  private loadGroups(): Promise<void> {
+    const fetchGroups = this.fetchGroups;
+    if (this.groupsSettled || !fetchGroups) return Promise.resolve();
+    this.loadingGroups ??= trackLazyLoad(
+      fetchGroups().then(
+        (groups) => {
+          this.groups = groups;
+          this.groupsSettled = true;
+        },
+        () => {
+          this.loadingGroups = null;
+        }
+      )
+    );
+    return this.loadingGroups;
+  }
+
+  private buildForSelection(self: TabletopObject, gridSize: number): ContextMenuAction[] | null {
+    const groups = this.groups;
+    return tryBuildMultiSelectionContextMenu({
       self,
       selectionSignalService: this.selectionSignalService,
       objectStore: this.objectStore,
@@ -71,11 +125,8 @@ export class PieceContextMenuService {
       tellNoRoomForFloorPictures: () => this.floorPictures.tellTableFull(),
       pictureEffects: PICTURE_EFFECTS_OFFERED ? this.pictureEffects : undefined,
       cast: this.castPlaces,
+      groups: groups ? (objects) => groups.groupsFor(objects) : undefined,
     });
-    if (!multi) return false;
-
-    this.contextMenuService.open(position, multi, this.t('feature.tabletop.selection.title'));
-    return true;
   }
 
   /**
