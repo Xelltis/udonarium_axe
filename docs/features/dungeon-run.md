@@ -54,7 +54,7 @@
 - **開ける物** — 宝箱・棺・樽・書架・荷車などは、隣に立って押すと開く（`ThingPressService`・`AdventureLootService`）。中身は開けたときに初めて決め、種と物から毎回同じになる。中身は金貨・回復の薬・SRDの魔法の品で、4階ごとに珍しい品の出やすさが上がる（`domain/adventure/run-loot`）。どの区域の階にも、開けられる物が一番多い区域の半分より多くあるように置き物を決める（`run-loot.spec`で比べる）。棺には死者が、宝箱にはミミックが潜むことがあり、鍵に毒針が仕込まれていることもある（`AdventureSurpriseService`、`domain/adventure/run-surprise`）。潜んでいた敵が出てくると、そのまま戦闘になる
 - **一度だけの物** — 清めの泉は一度だけ近くの冒険者を回復し、祠は祈ると加護か呪いを1つ与える（`AdventureWonderService`、`domain/rules5e/wonders`）。レバーは階のどこかの扉の鍵を開けて開く（`AdventureLeverService`）。敵のそばの火薬の樽には火をつけられる。冒険者も巻き込む樽は、誰を巻き込むかを出す探索の帯からだけ火をつけられる
 - **探索の帯** — 戦闘がないあいだ、卓の下端に「いまの場所でできること」を絵で並べる（`ExploreBandComponent`・`AtHandService`）。気づいていない敵を不意に打つ、樽に火をつける、罠を解除する、開ける、階段を降りる、休憩する。戦闘が始まると消える
-- **持ち物** — 持ち物（`pouch`）は冒険者全員で分け合う。戦闘の外で、薬を飲ませる、魔法の品を身につける・外す（`AdventurePouchService`・`RunPouchComponent`）
+- **持ち物** — 持ち物（`pouch`）は冒険者全員で分け合う。戦闘の外で、薬を飲ませる、魔法の品を身につける・外す（`AdventurePouchService`・`RunPouchComponent`）。力場のビーズと火球の首飾りの珠は戦闘中にアクションで投げる品で、戦闘の外では誰にも使えない
 
 ## 運ぶ・押す
 
