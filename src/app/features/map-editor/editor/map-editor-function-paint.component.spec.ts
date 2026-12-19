@@ -133,5 +133,39 @@ describe('MapEditorFunctionPaintComponent', () => {
         expect(state().functionSpec().terrain).toEqual({ ...before, [flag]: !before[flag] });
       }
     });
+
+    it('asks how many cells one picture covers only while the brush tiles its picture, and writes it', async () => {
+      const size = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="terrain-tile-size"]');
+      expect(size()).toBeNull();
+
+      state().setFunctionSpec({
+        ...state().functionSpec(),
+        terrain: { ...state().functionSpec().terrain, tiledTexture: true },
+      });
+      await fixture.whenStable();
+      const wide: HTMLInputElement = size()!.querySelector('[data-testid="terrain-tile-wide"]')!;
+      const high: HTMLInputElement = size()!.querySelector('[data-testid="terrain-tile-high"]')!;
+      wide.value = '2';
+      wide.dispatchEvent(new Event('input'));
+      high.value = '30';
+      high.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+
+      expect(state().functionSpec().terrain).toMatchObject({ tileCellsWide: 2, tileCellsHigh: 8 });
+    });
+
+    it('writes how the wall takes a piece walking at it', async () => {
+      const select = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="terrain-passage"]'
+      ) as HTMLSelectElement;
+      await fixture.whenStable();
+
+      expect(select.options).toHaveLength(3);
+      select.selectedIndex = 1;
+      select.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      expect(state().functionSpec().terrain.passage).toBe('shut');
+    });
   });
 });

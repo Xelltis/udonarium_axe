@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { MOVE_STEP_MS, PieceStepService } from '@axe/application/tabletop/piece-step.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -90,6 +91,66 @@ describe('AdventureLookoutService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('what putting one of the party down would come to, told before it is done', () => {
+    async function foreseen(rows: readonly string[], col: number, row: number, snares: object[] = []) {
+      const floor = await floorOf(...rows);
+      floor.run.snares = JSON.stringify(snares.map((one, nth) => ({ id: `t${nth}`, kind: 'pit', tier: 0, ...one })));
+      const board = TestBed.inject(AdventureBoardService).read(floor.run)!;
+      const one = board.cast.find(({ piece }) => piece === floor.piece('a'))!;
+      const plan = lookout.foresee(board, one, one.fighter.at)(row * rows[0].length + col);
+      const at = plan && plan.way[plan.steps];
+      return {
+        floor,
+        plan,
+        at: at === undefined || at === null ? null : [at % rows[0].length, Math.floor(at / rows[0].length)],
+      };
+    }
+
+    it('tells of a walk that goes all the way', async () => {
+      const { plan, at } = await foreseen(['a.....'], 5, 0);
+      expect(plan).toEqual(expect.objectContaining({ stop: null, door: null, isNoticed: false }));
+      expect(at).toEqual([5, 0]);
+    });
+
+    it('tells nothing of putting it down where it was taken up', async () => {
+      const { plan } = await foreseen(['a.....'], 0, 0);
+      expect(plan).toBeNull();
+    });
+
+    it('tells of the shut door it would stop at and open, and opens nothing', async () => {
+      const { floor, plan, at } = await foreseen(['a.#...', '..+...', '..#...'], 4, 1);
+      expect(plan).toEqual(expect.objectContaining({ stop: 'door', door: 8 }));
+      expect(at).toEqual([1, 1]);
+      expect(floor.doors[0].isDoorOpen).toBe(false);
+    });
+
+    it('tells of the end of the floor the party has seen', async () => {
+      vi.spyOn(TestBed.inject(VisionService), 'isCellShown').mockImplementation((_, cell) => cell < 4);
+      const { plan, at } = await foreseen(['a.......'], 7, 0);
+      expect(plan?.stop).toBe('unseen');
+      expect(at).toEqual([3, 0]);
+    });
+
+    it('tells of there being no way there', async () => {
+      const { plan, at } = await foreseen(['a.#...', '..#...'], 4, 0);
+      expect(plan?.stop).toBe('noWay');
+      expect(at).toBeNull();
+    });
+
+    it('tells of a foe the party sees making it out on the way', async () => {
+      const { plan } = await foreseen(['a..................B'], 15, 0);
+      expect(plan).toEqual(expect.objectContaining({ stop: 'noticed', isNoticed: true }));
+    });
+
+    it('tells nothing of a foe the party has not seen, nor of a trap nobody knows of', async () => {
+      const unseen = await foreseen(['a#B#......', '.#.#......', '..........'], 9, 2);
+      expect(unseen.plan).toEqual(expect.objectContaining({ stop: null, isNoticed: false }));
+      const trap = await foreseen(['a.....'], 5, 0, [{ cells: [3], look: [1, 1] }]);
+      expect(trap.plan).toEqual(expect.objectContaining({ stop: null }));
+      expect(trap.at).toEqual([5, 0]);
+    });
   });
 
   describe('on ground with traps', () => {

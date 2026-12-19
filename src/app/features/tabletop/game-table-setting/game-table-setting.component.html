@@ -511,6 +511,73 @@
             <span class="text-ui-dim text-[11px]">{{
               'feature.tabletop.tableSetting.magneticAnomalyHint' | transloco
             }}</span>
+
+            <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+              <input
+                type="checkbox"
+                class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+                [(ngModel)]="tableSeesUnderFloor"
+                name="tableSeesUnderFloor"
+                data-testid="table-sees-under-floor"
+                [disabled]="!isEditable"
+              />
+              {{ 'feature.tabletop.tableSetting.seesUnderFloor' | transloco }}
+            </label>
+            <span class="text-ui-dim text-[11px]">{{
+              'feature.tabletop.tableSetting.seesUnderFloorHint' | transloco
+            }}</span>
+          </div>
+        </div>
+
+        <div class="mb-3.5 flex flex-col gap-2" data-testid="table-minimap-section">
+          <div class="border-ui-accent border-l-2 border-solid pl-2">
+            <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{
+              'feature.tabletop.tableSetting.sectionMinimap' | transloco
+            }}</span>
+          </div>
+          <div class="flex flex-col gap-2.5">
+            <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
+              <span class="flex-1">{{ 'feature.tabletop.tableSetting.minimapRadius' | transloco }}</span>
+              <input
+                type="number"
+                class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent w-[4.5em] border border-solid px-1.5 py-1 text-right text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                [value]="tableMinimapRadius"
+                (change)="commitTableMinimapRadius($event)"
+                min="0"
+                [max]="maxMinimapRadius"
+                step="1"
+                data-testid="table-minimap-radius"
+                [attr.disabled]="!isEditable ? '' : null"
+              />
+              <span class="text-ui-dim text-[12px]">{{
+                'feature.tabletop.tableSetting.minimapCells' | transloco
+              }}</span>
+            </label>
+            <span class="text-ui-dim text-[11px]">{{
+              'feature.tabletop.tableSetting.minimapRadiusHint' | transloco: { most: maxMinimapRadius }
+            }}</span>
+            <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+              <input
+                type="checkbox"
+                class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+                [(ngModel)]="tableMinimapDoorsAsWalls"
+                name="tableMinimapDoorsAsWalls"
+                data-testid="table-minimap-doors-as-walls"
+                [disabled]="!isEditable"
+              />
+              {{ 'feature.tabletop.tableSetting.minimapDoorsAsWalls' | transloco }}
+            </label>
+            <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+              <input
+                type="checkbox"
+                class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+                [(ngModel)]="tableMinimapNoEntryAsFloor"
+                name="tableMinimapNoEntryAsFloor"
+                data-testid="table-minimap-no-entry-as-floor"
+                [disabled]="!isEditable"
+              />
+              {{ 'feature.tabletop.tableSetting.minimapNoEntryAsFloor' | transloco }}
+            </label>
           </div>
         </div>
 

@@ -34,6 +34,7 @@ import {
   SwitchRequirement,
   writeSwitchRequirements,
 } from '@axe/domain/tabletop/board-switch/switch-requirement';
+import { CarryHeight, readCarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { asTriggerRepeat, DEFAULT_TRIGGER_REPEAT, TriggerRepeat } from '@axe/domain/tabletop/trigger-event';
 
 /**
@@ -257,6 +258,8 @@ export interface SwitchCarry extends SwitchActionBase {
   row: number;
   /** The table it is carried onto. Empty keeps it on the one being looked at. */
   table: SwitchTargetRef;
+  /** How high it is set down, in cells, or null for on top of whatever stands on the cell. */
+  height: CarryHeight;
 }
 
 /** What a switch does to a setting of the table: leaves it, turns it on, or turns it off. */
@@ -447,7 +450,7 @@ const BARE_KEYS = ['kind', 'delayMs'];
 const SPAWN_KEYS = ['kind', 'delayMs', 'target', 'count', 'place'];
 const SHOW_TABLE_KEYS = ['kind', 'delayMs', 'table'];
 const SCENE_KEYS = ['kind', 'delayMs', 'scene', 'keepBgm', 'keepCast'];
-const CARRY_KEYS = ['kind', 'delayMs', 'col', 'row', 'table'];
+const CARRY_KEYS = ['kind', 'delayMs', 'col', 'row', 'table', 'height'];
 const TABLE_SETTING_KEYS = ['kind', 'delayMs', 'darkness', 'fog', 'image', 'bgm', 'bgmStop', 'bgs', 'bgsStop'];
 const CUE_KEYS = ['kind', 'delayMs', 'name'];
 
@@ -576,6 +579,7 @@ function readAction(raw: unknown, depth: number, budget: SwitchBudget): SwitchAc
       col: readSwitchCell(raw['col']),
       row: readSwitchCell(raw['row']),
       table: readSwitchTarget(raw['table']),
+      height: readCarryHeight(raw['height']),
       delayMs,
       extra: switchLeftOver(raw, CARRY_KEYS),
     };
@@ -727,6 +731,7 @@ function writeAction(action: SwitchAction, depth: number, budget: SwitchBudget):
         col: action.col,
         row: action.row,
         table: writeTarget(action.table),
+        ...(action.height !== null ? { height: action.height } : {}),
       };
     case 'tableSetting': {
       const written = {
@@ -941,7 +946,9 @@ export function newSwitchAction(kind: SwitchActionKind): SwitchAction {
   if (kind === 'showTable') return { kind, table: { identifier: '', name: '' }, delayMs: 0, extra: {} };
   if (kind === 'scene')
     return { kind, scene: { identifier: '', name: '' }, keepBgm: false, keepCast: false, delayMs: 0, extra: {} };
-  if (kind === 'carry') return { kind, col: 0, row: 0, table: { identifier: '', name: '' }, delayMs: 0, extra: {} };
+  if (kind === 'carry') {
+    return { kind, col: 0, row: 0, table: { identifier: '', name: '' }, height: null, delayMs: 0, extra: {} };
+  }
   if (kind === 'tableSetting') {
     return {
       kind,

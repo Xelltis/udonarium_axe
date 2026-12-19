@@ -6,6 +6,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
+import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { LightSettingsComponent } from '@axe/features/light-settings/light-settings.component';
@@ -39,7 +40,7 @@ describe('LightSourceComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps the cone’s handle out a moment after the pointer leaves the light, for it to reach the handle', () => {
+  it('keeps the cone’s handle out a moment after the pointer leaves the light, and lets a press through it while it is not out', () => {
     vi.useFakeTimers();
     const canHover = (TestBed.inject(ViewportService) as unknown as { _canHover: WritableSignal<boolean> })._canHover;
     const couldHover = canHover();
@@ -48,28 +49,66 @@ describe('LightSourceComponent', () => {
       light.lightAngle = 90;
       fixture.detectChanges();
       const root = fixture.nativeElement.querySelector('.group') as HTMLElement;
-      const grab = fixture.nativeElement.querySelector('.rotate-grab') as HTMLElement;
+      const grab = fixture.nativeElement.querySelector('[data-testid="light-turn-grab"]') as HTMLElement;
+      const out = () => [root.hasAttribute('data-handles-out'), !grab.classList.contains('pointer-events-none!')];
       expect(grab.className).toContain('in-data-handles-out:opacity-90');
+      expect(out()).toEqual([false, false]);
 
       root.dispatchEvent(new PointerEvent('pointerenter'));
       fixture.detectChanges();
-      expect(root.hasAttribute('data-handles-out')).toBe(true);
+      expect(out()).toEqual([true, true]);
 
       root.dispatchEvent(new PointerEvent('pointerleave'));
       fixture.detectChanges();
-      expect(root.hasAttribute('data-handles-out')).toBe(true);
+      expect(out()).toEqual([true, true]);
 
       vi.advanceTimersByTime(HOVER_GRACE_MS);
       fixture.detectChanges();
-      expect(root.hasAttribute('data-handles-out')).toBe(false);
+      expect(out()).toEqual([false, false]);
 
       canHover.set(false);
       root.dispatchEvent(new PointerEvent('pointerenter'));
       fixture.detectChanges();
-      expect(root.hasAttribute('data-handles-out')).toBe(false);
+      expect(out()).toEqual([false, false]);
+      root.dispatchEvent(new PointerEvent('pointerleave'));
+      vi.advanceTimersByTime(HOVER_GRACE_MS);
     } finally {
       canHover.set(couldHover);
       vi.useRealTimers();
+    }
+  });
+
+  it('brings the cone’s handle out of the light a finger last pressed, and of any light last pressed where the pointer cannot hover', () => {
+    const canHover = (TestBed.inject(ViewportService) as unknown as { _canHover: WritableSignal<boolean> })._canHover;
+    const couldHover = canHover();
+    const selection = TestBed.inject(SelectionSignalService);
+    try {
+      canHover.set(true);
+      light.lightAngle = 90;
+      fixture.detectChanges();
+      const root = fixture.nativeElement.querySelector('.group') as HTMLElement;
+      const grab = fixture.nativeElement.querySelector('[data-testid="light-turn-grab"]') as HTMLElement;
+      const out = () => [root.hasAttribute('data-handles-out'), !grab.classList.contains('pointer-events-none!')];
+
+      selection.pressObject(light.identifier, light.aliasName);
+      fixture.detectChanges();
+      expect(out()).toEqual([false, false]);
+
+      selection.pressObject(light.identifier, light.aliasName, true);
+      fixture.detectChanges();
+      expect(out()).toEqual([true, true]);
+
+      selection.pressObject('another', light.aliasName, true);
+      fixture.detectChanges();
+      expect(out()).toEqual([false, false]);
+
+      canHover.set(false);
+      selection.pressObject(light.identifier, light.aliasName);
+      fixture.detectChanges();
+      expect(out()).toEqual([true, true]);
+    } finally {
+      canHover.set(couldHover);
+      selection.clearSelection();
     }
   });
 

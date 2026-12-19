@@ -43,7 +43,7 @@ describe('SwitchFocusFieldsComponent', () => {
     expect(seen).toEqual([{ ...focus, on: 'presser' }]);
   });
 
-  it('writes the cell the views go to, within what a switch names', () => {
+  it('writes the cell the views go to, typed as the grid numbers it, within what a switch names', () => {
     const focus: SwitchFocus = { ...newSwitchAction('focus'), on: 'cell' };
     render(focus);
     expect(field('switch-action-target')).toBeNull();
@@ -52,7 +52,7 @@ describe('SwitchFocusFieldsComponent', () => {
     write('switch-action-row', '5000');
 
     expect(seen).toEqual([
-      { ...focus, col: 4 },
+      { ...focus, col: 3 },
       { ...focus, row: MAX_SWITCH_CELL },
     ]);
   });

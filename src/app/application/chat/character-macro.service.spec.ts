@@ -387,12 +387,15 @@ describe('CharacterMacroService', () => {
       expect(said?.text).toBe('2d6+2 呪歌 [術者、僧侶]');
     });
 
-    it('comes to the pieces drawn in a line with a draw', () => {
+    it('comes to the pieces drawn in a line with a draw, after the line telling what they were drawn from', () => {
       marked('ゴブリンA', 'ゴブリンB', 'ゴブリンC');
 
       const said = service.send(speaker, '2d6+{対象数} 攻撃 t:rand2', { tab });
 
-      expect(said?.text.split('\n').map((line) => line.replace(/ \[.*\]$/, ''))).toEqual(['2d6+2 攻撃', '2d6+2 攻撃']);
+      const [drawn, ...lines] = said?.text.split('\n') ?? [];
+      const names = lines.map((line) => /\[(.*)\]$/.exec(line)?.[1]);
+      expect(drawn).toBe(`(rand2[ゴブリンA,ゴブリンB,ゴブリンC]) ＞ ${names.join(',')}`);
+      expect(lines.map((line) => line.replace(/ \[.*\]$/, ''))).toEqual(['2d6+2 攻撃', '2d6+2 攻撃']);
     });
 
     it('comes to the pieces the caller names in place of those marked', () => {

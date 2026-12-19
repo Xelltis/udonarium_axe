@@ -3,6 +3,7 @@ import { PartyAlliance } from '@axe/domain/party/party-alliance';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { CellWalls, crossesWall } from '@axe/domain/tabletop/move/cell-walls';
 import { allowsDiagonal } from '@axe/domain/tabletop/move/diagonal-move';
 import {
   breakOutToll,
@@ -56,6 +57,11 @@ export interface WalkTerms {
   blocked: CellBits;
   /** The same, for a piece that means to jump: height stops it no longer, sheer faces still do. */
   leapt: CellBits;
+  /**
+   * The sides between cells a block that lets nobody through shuts, walking or jumping, or none.
+   * `options` already refuses a step across them; this is for a way worked out without its prices.
+   */
+  walls?: CellWalls | null;
   options: ReachOptions;
 }
 
@@ -96,8 +102,11 @@ export interface ReachInputs {
   readonly walk: number;
   /** What the zones make of the move; null where they say nothing of this piece. */
   readonly zones: ZoneReachTerms | null;
-  /** The ground the terrain closes to a walk and to a jump, the reach's own to write over. */
-  readonly closed: { readonly blocked: CellBits; readonly leapt: CellBits };
+  /**
+   * The ground the terrain closes to a walk and to a jump, the reach's own to write over, and the
+   * sides between cells it shuts to both, or null where it shuts none.
+   */
+  readonly closed: { readonly blocked: CellBits; readonly leapt: CellBits; readonly walls?: CellWalls | null };
   /** How high the ground stands under every cell. */
   readonly heights: Float64Array;
   /** How high the ground the piece sets out from stands. */
@@ -173,12 +182,16 @@ export function buildReach(inputs: ReachInputs): BuiltReach {
   // A piece that goes over what is in its way goes over a cliff of the ground as well.
   const cliffs = inputs.groundHeights && !going.clears ? inputs.groundHeights : null;
   const noStop = passage.noStop.isEmpty ? null : passage.noStop;
+  const walls = closed.walls && !closed.walls.isEmpty ? closed.walls : null;
+  const stepped = cliffs
+    ? (index: number, from: number) =>
+        isWalkableStep(cliffs[index], cliffs[from], table.gridSize) ? priced(index, from) : Number.POSITIVE_INFINITY
+    : priced;
   const options: ReachOptions = {
     diagonals: rules.diagonalMove,
-    costOf: cliffs
-      ? (index, from) =>
-          isWalkableStep(cliffs[index], cliffs[from], table.gridSize) ? priced(index, from) : Number.POSITIVE_INFINITY
-      : priced,
+    costOf: walls
+      ? (index, from) => (crossesWall(grid, walls, from, index) ? Number.POSITIVE_INFINITY : stepped(index, from))
+      : stepped,
     stopsAt: stopsWhere(held && mode === 'stop' ? held : null, zones?.stops ?? null),
     // Where a wide piece may stand is settled by what it may enter at all, above; what is
     // left here is ground somebody else is holding, which is crossed but not stopped on.
@@ -188,7 +201,7 @@ export function buildReach(inputs: ReachInputs): BuiltReach {
   const cells = reachableCells(grid, start, steps, (index) => blocked.get(index), options);
   return {
     view: { characterIdentifier: character.identifier, grid, cells, held, showsReach: true },
-    terms: { walk: steps, blocked, leapt, options },
+    terms: { walk: steps, blocked, leapt, walls, options },
     start,
   };
 }

@@ -58,8 +58,12 @@ export class AdventureLootService {
     });
   }
 
-  /** Whether one of the party can put a hand to something from where they stand. */
-  reaches({ battle }: AdventureBoard, { thing }: Pick<Untouched, 'thing'>, who: Fighter): boolean {
+  /** Whether one of the party can put a hand to something, or to some cells of the floor, from where they stand. */
+  reaches(
+    { battle }: AdventureBoard,
+    { thing }: { readonly thing: Pick<RunThing, 'x' | 'y' | 'w' | 'h'> },
+    who: Fighter
+  ): boolean {
     return isUp(who) && isBy(battle.ground, thing, who, IN_REACH);
   }
 

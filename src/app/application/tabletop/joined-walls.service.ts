@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
@@ -7,7 +8,14 @@ import { TablePiecesService } from '@axe/application/tabletop/table-pieces.servi
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { sameSet } from '@axe/core/util/same-set';
-import { type CellGrid, cellGridOf, cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
+import type { GameCharacter } from '@axe/domain/character/game-character';
+import {
+  type CellGrid,
+  cellGridOf,
+  cellIndexAt,
+  type CellPoint,
+  sameCellGrid,
+} from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import type { Doorway } from '@axe/domain/tabletop/pick/doorway-pick';
@@ -24,6 +32,7 @@ import {
   LOW_WALL_CELLS,
   type LowWalls,
   nearWallsOf,
+  standsInFront,
   towardEyeOf,
 } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModelGap } from '@axe/domain/tabletop/world/table-models';
@@ -60,6 +69,7 @@ export class JoinedWallsService {
   private readonly vision = inject(VisionService);
   private readonly pieces = inject(TablePiecesService);
   private readonly modelFits = inject(ModelFitService);
+  private readonly held = inject(HeldPlacesService);
 
   /**
    * The blocks this seat may see that are drawn as 3D models, each with its model and where the model
@@ -99,7 +109,10 @@ export class JoinedWallsService {
     return { grid, blocks: joinableBlocksOf([...walls.filter((wall) => !gapLookOf(wall)), ...gaps], grid) };
   });
 
-  /** The walls drawn low for what stands behind them to be seen, or null for a view no wall is lowered in. */
+  /**
+   * The walls drawn low for what stands behind them to be seen, with the doors among them that a piece
+   * in a hand stands behind, or null for a view no wall is lowered in.
+   */
   readonly low = computed<LowWalls | null>(() => {
     const toward = this.towardEye();
     const joined = toward ? this.joined() : null;
@@ -107,14 +120,46 @@ export class JoinedWallsService {
     const walls = new Set<number>();
     const gaps = new Set<number>();
     const posts = new Set<number>();
+    const doors = new Set<number>();
     for (const block of joined.blocks) {
       const kind = block.gap ? gaps : standsAlone(block.look) ? posts : walls;
       for (const cell of block.cells) kind.add(cell);
+      if (block.gap === 'door') for (const cell of block.cells) doors.add(cell);
     }
     const { grid } = joined;
     const isShown = (cell: number) => this.vision.isCellShown(grid, cell);
-    return { grid, cells: nearWallsOf(grid, walls, gaps, posts, this.standingCells(), toward, isShown) };
+    const cells = nearWallsOf(grid, walls, gaps, posts, this.standingCells(), toward, isShown);
+    const carried = this.carriedCells();
+    if (carried.length < 1 || doors.size < 1) return { grid, cells };
+    const opened = [...nearWallsOf(grid, walls, gaps, posts, carried, toward, isShown)].filter((cell) =>
+      doors.has(cell)
+    );
+    return opened.length > 0 ? { grid, cells, doors: new Set(opened) } : { grid, cells };
   });
+
+  /**
+   * The blocks drawn as models of their own, rather than joined into walls, that stand right in front of
+   * a piece in a hand as the eye looks down aslant and are tall enough to hide it: drawn faint while it is
+   * carried, for where it is put down to be seen.
+   */
+  readonly seenThrough = computed<ReadonlySet<string>>(
+    () => {
+      const carried = this.carriedCells();
+      const toward = carried.length > 0 ? this.towardEye() : null;
+      const through = new Set<string>();
+      if (!toward) return through;
+      const grid = this.board();
+      for (const { terrain, url } of this.modelled()) {
+        if (this.modelFits.isJoined(url) || !hidesWhatIsBehind(terrain.height)) continue;
+        const box = terrainBoxOf(terrain, grid.sizePx);
+        const middle = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
+        const reach = Math.max(terrain.width, terrain.depth) / 2;
+        if (standsInFront(grid, middle, reach, carried, toward)) through.add(terrain.identifier);
+      }
+      return through;
+    },
+    { equal: sameSet }
+  );
 
   /** The blocks any cell of which is drawn low now, each by which of its cells are: never a door, which stands to be opened. */
   readonly lowered = computed<ReadonlyMap<string, LoweredBlock>>(() => {
@@ -186,17 +231,29 @@ export class JoinedWallsService {
   private readonly standingCells = computed<readonly number[]>(
     () => {
       const grid = this.joined()?.grid;
-      if (!grid) return [];
-      const cells = new Set<number>();
-      for (const character of this.tabletop.characters) {
-        this.objectChange.versionOf(character.identifier)();
-        if (surfaceOf(character) !== 'floor' || !this.pieces.isShown(character)) continue;
-        const half = (Math.max(1, character.size) * grid.sizePx) / 2;
-        cells.add(cellIndexAt(grid, character.location.x + half, character.location.y + half));
-      }
-      return [...cells].filter((cell) => cell >= 0).sort((a, b) => a - b);
+      return grid ? this.cellsStoodOn(grid, this.tabletop.characters) : [];
     },
     { equal: sameNumbers }
+  );
+
+  /** The cells of the board the pieces in a hand stand on now, as they are carried about (see `HeldPlacesService`). */
+  private readonly carriedCells = computed<readonly number[]>(
+    () => {
+      const held = this.held.held();
+      if (held.size < 1) return [];
+      const carried = this.tabletop.characters.filter(({ identifier }) => held.has(identifier));
+      return this.cellsStoodOn(this.board(), carried);
+    },
+    { equal: sameNumbers }
+  );
+
+  /** The cells of the table in view. */
+  private readonly board = computed<CellGrid>(
+    () => {
+      const table = this.tabletop.currentTableMembers();
+      return cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+    },
+    { equal: sameCellGrid }
   );
 
   /**
@@ -230,6 +287,18 @@ export class JoinedWallsService {
         (depth > width ? 270 : depth < width ? 0 : model.turnDeg) +
         (look === 'door' && terrain.doorMirrored ? 180 : 0),
     };
+  }
+
+  /** The cells of a board some characters this seat is shown stand on, on the floor. */
+  private cellsStoodOn(grid: CellGrid, characters: readonly GameCharacter[]): number[] {
+    const cells = new Set<number>();
+    for (const character of characters) {
+      this.objectChange.versionOf(character.identifier)();
+      if (surfaceOf(character) !== 'floor' || !this.pieces.isShown(character)) continue;
+      const half = (Math.max(1, character.size) * grid.sizePx) / 2;
+      cells.add(cellIndexAt(grid, character.location.x + half, character.location.y + half));
+    }
+    return [...cells].filter((cell) => cell >= 0).sort((a, b) => a - b);
   }
 }
 

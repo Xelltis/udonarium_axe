@@ -55,6 +55,7 @@ import { partBodyOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { stealthOpacityOf } from '@axe/domain/tabletop/stealth-sight';
 import { benchIdOf, standsInPlay } from '@axe/domain/tabletop/table-surface';
 import { hasTerrainFaceImage } from '@axe/domain/tabletop/terrain-image-slots';
+import { readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import { eyeHeightPx, type OverlayPlan } from '@axe/domain/tabletop/vision-scene';
 
 /** How a piece is drawn: as a standing figure, a card, a die and so on. */
@@ -110,8 +111,11 @@ export interface ReplayBoardPiece {
   count: number;
   /** The cells of a mask scratched open, each as `column:row` within the mask. */
   openCells: readonly string[];
-  /** Whether its picture is laid a cell to a tile rather than stretched over it, as dungeon walls are. */
-  tiled: boolean;
+  /**
+   * How many cells one tile of its picture spans across and down, where its picture is tiled rather
+   * than stretched over it, as dungeon walls are; null where it is stretched.
+   */
+  tile: { readonly wide: number; readonly high: number } | null;
   /** How many cells tall it stands, for a block of terrain. */
   elevation: number;
   /** Which faces of a block of terrain are shown (`TerrainViewState`): 3 all, 1 the floor, 2 the walls, 0 none. */
@@ -690,7 +694,7 @@ function readPiece(
     words: null,
     count: 0,
     openCells: [],
-    tiled: false,
+    tile: null,
     elevation: 0,
     view: 3,
     door: null,
@@ -743,7 +747,9 @@ function readPiece(
         height: Math.max(0.25, numberOf(common('depth'), 1)),
         imageIdentifier: image('top') || image('floor') || image('imageIdentifier'),
         sideImageIdentifier: image('south') || image('wall'),
-        tiled: booleanOf(attribute('isTiledTexture')),
+        tile: booleanOf(attribute('isTiledTexture'))
+          ? { wide: readTileCells(attribute('tileCellsWide')), high: readTileCells(attribute('tileCellsHigh')) }
+          : null,
         elevation: Math.max(0, numberOf(common('height'), 1)),
         z: piece.z + numberOf(common('altitude')),
         view: numberOf(attribute('mode'), 3),

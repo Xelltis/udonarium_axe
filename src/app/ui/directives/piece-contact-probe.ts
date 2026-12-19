@@ -2,7 +2,9 @@ import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { footprintOf, TabletopOverlapRegistryEntry } from '@axe/application/ui/tabletop-overlap.service';
 import { ContactFootprint, ContactRider } from '@axe/domain/tabletop/contact-support';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { terrainStopsHand } from '@axe/domain/tabletop/move/blocked-cells';
 import { MoveBlock, turnedMoveBlock } from '@axe/domain/tabletop/move/blocked-path';
+import { terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { surfaceOf, TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainSlopeRoofOf, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
@@ -39,8 +41,9 @@ export function slopeTopReader(
 
 /**
  * What a piece can stand on: the footprint of every other piece on the same face, with how high
- * each stands and whether it may be climbed. With `sheer`, a block that blocks climbing may only be
- * stood beside.
+ * each stands and whether it may be climbed. With `sheer`, a block that blocks climbing or lets
+ * nobody through may only be stood beside. A block that lets everybody through is no footing for
+ * anything but another block built on it.
  */
 export function buildContactProbe(
   self: TabletopObject,
@@ -54,6 +57,9 @@ export function buildContactProbe(
   for (const entry of entries) {
     if (entry.object.identifier === self.identifier) continue;
     if (surfaceOf(entry.object) !== selfSurface) continue;
+    if (!(self instanceof Terrain) && entry.object instanceof Terrain && terrainPassageOf(entry.object) === 'open') {
+      continue;
+    }
     const left = entry.object.location.x;
     const top = entry.object.location.y;
     const footprint = footprintOf(entry, gridSize);
@@ -65,7 +71,7 @@ export function buildContactProbe(
       bottomZ: GravityService.contactBottomZ(entry.object, selfSurface, gridSize),
       topZ: GravityService.contactTopZ(entry.object, selfSurface, gridSize),
       rotate: entry.object instanceof Terrain ? entry.object.rotate : undefined,
-      climbable: !(sheer && entry.object instanceof Terrain && entry.object.blocksClimb),
+      climbable: !(sheer && entry.object instanceof Terrain && terrainStopsHand(entry.object)),
       topAt: slopeTopReader(entry.object, selfSurface, table),
       identifier: entry.object.identifier,
     });
@@ -102,7 +108,7 @@ export function climbSpread(width: number, height: number, gridSize: number): { 
   };
 }
 
-/** The ground the piece in hand may not walk onto: every closed block on its face that blocks climbing. */
+/** The ground the piece in hand may not walk onto: every closed block on its face that blocks climbing or lets nobody through. */
 export function buildClimbBlocks(
   self: TabletopObject,
   entries: readonly TabletopOverlapRegistryEntry[],
@@ -114,9 +120,8 @@ export function buildClimbBlocks(
   for (const entry of entries) {
     const object = entry.object;
     if (object.identifier === self.identifier) continue;
-    if (!(object instanceof Terrain) || !object.blocksClimb) continue;
+    if (!(object instanceof Terrain) || !terrainStopsHand(object)) continue;
     if (surfaceOf(object) !== selfSurface) continue;
-    if (object.isDoor && object.isDoorOpen) continue;
     const left = object.location.x;
     const top = object.location.y;
     const box = { minX: left, minY: top, maxX: left + object.width * gridSize, maxY: top + object.depth * gridSize };

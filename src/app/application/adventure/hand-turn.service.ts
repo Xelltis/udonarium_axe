@@ -114,6 +114,19 @@ export class HandTurnService {
   private readonly pointing = signal(NOWHERE, { equal: isSamePoint });
   /** What is pointed at now, for what would come of it to be seen before it is done. */
   readonly pointed = this.pointing.asReadonly();
+  private readonly offering = signal<{ readonly who: string; readonly nth: number; readonly cell: number } | null>(
+    null
+  );
+
+  /**
+   * The cell a walk was put down at that would draw a blow, asked about before it is done, while the turn
+   * it was put down in goes on; null for none.
+   */
+  readonly offered = computed<number | null>(() => {
+    const at = this.at();
+    const offer = this.offering();
+    return at && offer?.who === at.who && offer.nth === at.nth ? offer.cell : null;
+  });
 
   private readonly at = computed<HandAt | null>(
     () => {
@@ -226,6 +239,7 @@ export class HandTurnService {
       this.putDown();
       return;
     }
+    this.offering.set(null);
     this.chosen.set({ who: turn.current.mark, key: use.key });
     this.sharesOut.set(use.asks === 'ally' && use.most > 1);
     this.chosenWho.set(this.likeliest(use));
@@ -238,8 +252,9 @@ export class HandTurnService {
     this.pointing.set(at);
   }
 
-  /** Puts down whatever has been taken up. */
+  /** Puts down whatever has been taken up, and a walk asked about. */
   putDown(): void {
+    this.offering.set(null);
     this.chosen.set(null);
     this.chosenWho.set([]);
     this.pointing.set(NOWHERE);
@@ -295,6 +310,24 @@ export class HandTurnService {
     if (!this.turn()?.reach.cells.includes(cell)) return false;
     this.ask({ key: HAND_WALK, to: cell });
     return true;
+  }
+
+  /**
+   * Holds a walk of the one whose turn it is to a cell to be asked about before it is done, pointing the way
+   * there meanwhile.
+   */
+  offer(cell: number): void {
+    const at = this.at();
+    if (!at) return;
+    this.putDown();
+    this.offering.set({ who: at.who, nth: at.nth, cell });
+    this.pointing.set({ who: null, cell });
+  }
+
+  /** Does the walk asked about, and answers whether there is a way there. */
+  takeOffer(): boolean {
+    const cell = this.offered();
+    return cell !== null && this.walkTo(cell);
   }
 
   stand(): void {

@@ -97,8 +97,10 @@ test.describe('docking a panel at an edge of the screen', () => {
 
     await expect.poll(async () => (await chat.boundingBox())?.y).toBeCloseTo(ISLAND_GAP + third, 0);
     expect((await inventory.boundingBox())!.y).toBe(ISLAND_GAP);
+    await expect
+      .poll(async () => (await setting.boundingBox())?.y)
+      .toBeCloseTo(ISLAND_GAP + Math.round((2 * span) / 3), 0);
     const lowest = (await setting.boundingBox())!.y;
-    expect(lowest).toBeCloseTo(ISLAND_GAP + Math.round((2 * span) / 3), 0);
     const lines = page.getByTestId('panel-dock-split');
     await expect(lines).toHaveCount(2);
 

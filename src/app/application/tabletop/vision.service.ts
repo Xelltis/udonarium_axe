@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal, untracked } from '@an
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ShownPictureService } from '@axe/application/character/shown-picture.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
@@ -220,6 +221,7 @@ export class VisionService {
   }
   private readonly destroyRef = inject(DestroyRef);
   private readonly links = inject(PieceLinksService);
+  private readonly held = inject(HeldPlacesService);
   private readonly names = inject(PieceNameService);
   private readonly shownPictures = inject(ShownPictureService);
   /**
@@ -394,20 +396,23 @@ export class VisionService {
     if (!table) return null;
     const standing = this.standingSegments();
     if (!standing) return null;
-    const characters = this.objectStore.getObjects<GameCharacter>(GameCharacter);
+    const characters = this.charactersAsSeen();
     this.sceneKeys.clear();
     for (const character of characters) {
       this.sceneKeys.set(character.identifier, characterSceneKey(character, this.pictureUrlOf));
     }
-    return assembleScene(
-      table,
-      characters,
-      standing,
-      (identifier) => this.objectStore.get<GameCharacter>(identifier),
-      this.raisedGround(),
-      this.pictureUrlOf
-    );
+    return assembleScene(table, characters, standing, this.characterAsSeen, this.raisedGround(), this.pictureUrlOf);
   }
+
+  /** Every character, each read where the sight and the lights take it to stand (see `HeldPlacesService`). */
+  private charactersAsSeen(): GameCharacter[] {
+    return this.objectStore.getObjects<GameCharacter>(GameCharacter).map((character) => this.held.asSeen(character));
+  }
+
+  private readonly characterAsSeen = (identifier: string): GameCharacter | null => {
+    const character = this.objectStore.get<GameCharacter>(identifier);
+    return character && this.held.asSeen(character);
+  };
 
   /**
    * Whether a piece still gives the scene what it gave when the scene was last built.
@@ -420,7 +425,9 @@ export class VisionService {
     const built = this.sceneKeys.get(identifier);
     if (built === undefined) return false;
     const character = this.objectStore.get<GameCharacter>(identifier);
-    return character instanceof GameCharacter && characterSceneKey(character, this.pictureUrlOf) === built;
+    return (
+      character instanceof GameCharacter && characterSceneKey(this.held.asSeen(character), this.pictureUrlOf) === built
+    );
   }
 
   readonly cellGrid = computed<CellGrid | null>(() => {
@@ -607,7 +614,7 @@ export class VisionService {
     for (const character of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
       if (!character.isVisibleOnTable || !standsInPlay(character)) continue;
       this.objectChange.versionOf(character.identifier)();
-      const centre = pieceCentreOf(character, scene.gridSize);
+      const centre = pieceCentreOf(this.held.asSeen(character), scene.gridSize);
       const cell = cellIndexAt(cells.grid, centre.x, centre.y);
       if (cell >= 0 && cells.shared.get(cell)) found.add(character.identifier);
     }
@@ -1025,9 +1032,7 @@ export class VisionService {
     this.geometryEpoch();
     const table = this.currentTable();
     if (!table) return { lights: [], gridSize: 50 };
-    const lights = collectLights(table, this.objectStore.getObjects(GameCharacter), table.gridSize, (identifier) =>
-      this.objectStore.get<GameCharacter>(identifier)
-    );
+    const lights = collectLights(table, this.charactersAsSeen(), table.gridSize, this.characterAsSeen);
     const scene = this.scene();
     const seen = scene && this.active() ? lights.filter((light) => this.lightIsSeen(scene, light)) : lights;
     return { lights: seen, gridSize: table.gridSize };

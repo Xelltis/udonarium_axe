@@ -135,19 +135,42 @@ export function stepsToSnare(
   party: readonly Fighter[]
 ): number | null {
   if (flies(who)) return null;
-  const { grid } = battle.ground;
   const set = (battle.snares ?? []).filter((snare) => isSet(battle.edition, snare));
+  const onto = firstStepOnto(battle.ground.grid, who, way, set);
+  if (onto === null) return null;
+  const { step, stepped } = onto;
+  const isNoticed = (snare: Snare): boolean =>
+    snare.known === true ||
+    way.slice(0, step).some((at) => noticesSnare(battle, snare, who, at)) ||
+    party.some((other) => other.id !== who.id && noticesSnare(battle, snare, other));
+  return stepped.some(isNoticed) ? step - 1 : step;
+}
+
+/**
+ * How many steps of a way somebody is told they take before a trap stops them, by what the party knows: up to
+ * the first trap they know of. Null where there is none of those in the way. One nobody knows of yet is passed
+ * over, for what is told of a walk before it is walked not to give it away.
+ */
+export function stepsToKnownSnare(battle: Battle, who: Fighter, way: readonly number[]): number | null {
+  if (flies(who)) return null;
+  const known = (battle.snares ?? []).filter((snare) => snare.known === true && isSet(battle.edition, snare));
+  const onto = firstStepOnto(battle.ground.grid, who, way, known);
+  return onto === null ? null : onto.step - 1;
+}
+
+/** The first step of a way that comes onto any of some traps, and those it comes onto; null where none does. */
+function firstStepOnto(
+  grid: CellGrid,
+  who: Fighter,
+  way: readonly number[],
+  snares: readonly Snare[]
+): { readonly step: number; readonly stepped: readonly Snare[] } | null {
   for (let step = 1; step < way.length; step++) {
     const under = new Set(footprintOf(grid, { at: way[step], span: who.span }));
     const was = new Set(footprintOf(grid, { at: way[step - 1], span: who.span }));
     const isUnder = (cell: number): boolean => under.has(cell) && !was.has(cell);
-    const stepped = set.filter(({ cells }) => cells.some(isUnder));
-    if (stepped.length < 1) continue;
-    const isNoticed = (snare: Snare): boolean =>
-      snare.known === true ||
-      way.slice(0, step).some((at) => noticesSnare(battle, snare, who, at)) ||
-      party.some((other) => other.id !== who.id && noticesSnare(battle, snare, other));
-    return stepped.some(isNoticed) ? step - 1 : step;
+    const stepped = snares.filter(({ cells }) => cells.some(isUnder));
+    if (stepped.length > 0) return { step, stepped };
   }
   return null;
 }

@@ -294,6 +294,50 @@ describe('GameCharacter', () => {
     });
   });
 
+  describe('being kept from every aim', () => {
+    it('takes aims until it is kept so, and starts not kept so', () => {
+      expect([character.untargetable, character.isUntargetable]).toEqual(['', false]);
+      character.targeted = true;
+      expect(character.targeted).toBe(true);
+    });
+
+    it('takes the aim off as it is kept so, takes none while it is, and brings none back once it is let be', () => {
+      character.targeted = true;
+
+      character.setUntargetable(true);
+      expect([character.untargetable, character.targeted]).toEqual(['1', false]);
+      character.targeted = true;
+      expect(character.targeted).toBe(false);
+
+      character.setUntargetable(false);
+      expect([character.untargetable, character.targeted]).toEqual(['', false]);
+      character.targeted = true;
+      expect(character.targeted).toBe(true);
+    });
+
+    it('reads no aim on a piece whose setting is written straight in', () => {
+      character.targeted = true;
+
+      character.untargetable = '1';
+      expect(character.targeted).toBe(false);
+    });
+
+    it('takes the aim off as one elsewhere keeps it so, which their letting it be again does not bring back', () => {
+      const elsewhere = new GameCharacter();
+      elsewhere.initialize();
+      character.apply({ ...elsewhere.toContext(), identifier: character.identifier });
+      character.targeted = true;
+
+      elsewhere.setUntargetable(true);
+      character.apply({ ...elsewhere.toContext(), identifier: character.identifier });
+      expect([character.isUntargetable, character.targeted]).toEqual([true, false]);
+
+      elsewhere.setUntargetable(false);
+      character.apply({ ...elsewhere.toContext(), identifier: character.identifier });
+      expect([character.isUntargetable, character.targeted]).toEqual([false, false]);
+    });
+  });
+
   describe('touchChatColors', () => {
     it('sends on a colour that was written in place', () => {
       character.chatColorCode[0] = '#123456';

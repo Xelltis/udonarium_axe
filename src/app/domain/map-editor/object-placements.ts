@@ -104,7 +104,8 @@ export function objectPlacementsOf(cells: readonly string[], spec: ObjectPaintSp
  * model in place of its faces, which have nothing on them, and locked, as a generated field's trees
  * are, so that a press meant for a piece among them is not taken for one of them. One that stands in
  * the way is walked round rather than climbed onto, and hides what is behind it where the brush says
- * so; one walked over is a floor a piece steps up onto, as a field's crops are, which hides nothing.
+ * so; one walked over is a floor a piece steps up onto, as a field's crops are, which hides nothing,
+ * or one it walks through at the height of the floor where the brush says so.
  */
 function objectTerrainSpec(
   spec: ObjectPaintSpec,
@@ -121,6 +122,7 @@ function objectTerrainSpec(
     blocksSight: stands && spec.blocksSight,
     blocksLight: stands && spec.blocksSight,
     blocksClimb: stands,
+    passage: !stands && spec.passesThrough ? 'open' : 'auto',
     locked: true,
     model,
     paintedObject: true,

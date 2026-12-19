@@ -5,7 +5,10 @@ import {
   ContextMenuSeparator,
 } from '@axe/application/ui/context-menu.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import type { GameCharacterContextMenuModel } from '@axe/features/character/game-character/game-character-context-menu';
+import {
+  buildTargetEntry,
+  type GameCharacterContextMenuModel,
+} from '@axe/features/character/game-character/game-character-context-menu';
 
 /** What the menu of a piece the reader may look at but not handle does, each left out where it is not offered. */
 export interface ReadOnlyCharacterContextMenuCallbacks {
@@ -69,11 +72,8 @@ export function buildReadOnlyCharacterContextMenuModel(
     ...entry('stopFollowing', callbacks.onStopFollowing),
     ...entry('measureFrom', callbacks.onMeasureFrom),
   ];
-  const aim = callbacks.onToggleTarget;
   const aiming: ContextMenuAction[] = [
-    ...(aim
-      ? [{ name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'), action: () => aim() }]
-      : []),
+    ...buildTargetEntry(char, callbacks.onToggleTarget, t),
     ...entry('clearTargets', callbacks.onClearTargets),
   ];
   const radialGroups: ContextMenuRadialGroup[] = [

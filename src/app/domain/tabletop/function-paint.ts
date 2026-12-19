@@ -7,6 +7,8 @@ import {
   DEFAULT_HAZARD_ELEMENT,
   DEFAULT_HAZARD_KIND,
 } from '@axe/domain/tabletop/hazard-presets';
+import { readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
+import { asTerrainPassage, TerrainPassage } from '@axe/domain/tabletop/move/terrain-passage';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import {
   asMoveCostExtra,
@@ -14,6 +16,7 @@ import {
   DEFAULT_MOVE_COST_EXTRA,
 } from '@axe/domain/tabletop/table-move-cost';
 import { encodeSlopeSides, parseSlopeSides } from '@axe/domain/tabletop/terrain-slope';
+import { readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import {
   asTriggerMoment,
   asTriggerTarget,
@@ -24,6 +27,7 @@ import {
   TriggerMoment,
   TriggerTarget,
 } from '@axe/domain/tabletop/trigger-event';
+import { encodeTriggerRules, parseTriggerRules } from '@axe/domain/tabletop/trigger-rules';
 import {
   DEFAULT_DIRT,
   DEFAULT_ICE,
@@ -133,8 +137,14 @@ export interface TerrainPaintSpec {
   blocksLight: boolean;
   /** Whether a piece walks around it rather than up onto it. */
   blocksClimb: boolean;
+  /** How it takes a piece walking at it: as its walls say, nobody through, or everybody through. */
+  passage: TerrainPassage;
   /** Whether the picture repeats across the block rather than being stretched over it. */
   tiledTexture: boolean;
+  /** How many cells one tile of a tiled picture spans across, along a side and east to west on top. */
+  tileCellsWide: number;
+  /** How many cells one tile of a tiled picture spans up a side and north to south on top. */
+  tileCellsHigh: number;
   showsGrid: boolean;
   dropShadow: boolean;
   surfaceShading: boolean;
@@ -193,6 +203,11 @@ export interface ObjectPaintSpec {
   turnRandom: boolean;
   /** Whether a piece walks round each rather than over it. */
   blocksMove: boolean;
+  /**
+   * Whether a piece walks through one at the height of the floor rather than stepping up onto it;
+   * only one that does not stand in the way can.
+   */
+  passesThrough: boolean;
   /** Whether nobody sees past one; only one that stands in the way can. */
   blocksSight: boolean;
   /** What the scattering is drawn from, so that the same cells painted set them out the same way. */
@@ -281,6 +296,12 @@ export interface TriggerPaintSpec {
    * room to it: the table the room is looking at changes with the piece.
    */
   warpTable: string;
+  /** How high it sets them down, in cells, as text; empty for on top of whatever stands there. */
+  warpHeight: string;
+  /** The line said in place of the room's own when it takes or gives back; empty for the room's own. */
+  tookSay: string;
+  /** What it weighs about the piece it goes off under, as `encodeTriggerRules` writes it. */
+  rules: string;
   /**
    * What pressing the ground does, as `encodeSwitchDefinition` writes it, for ground that is
    * pressed rather than walked on. Empty for every other moment.
@@ -406,7 +427,10 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     blocksSight: true,
     blocksLight: true,
     blocksClimb: false,
+    passage: 'auto',
     tiledTexture: false,
+    tileCellsWide: 1,
+    tileCellsHigh: 1,
     showsGrid: false,
     dropShadow: true,
     surfaceShading: true,
@@ -447,6 +471,7 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     turn: 0,
     turnRandom: true,
     blocksMove: true,
+    passesThrough: false,
     blocksSight: true,
     seed: 1,
   },
@@ -490,6 +515,9 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     warpCol: 0,
     warpRow: 0,
     warpTable: '',
+    warpHeight: '',
+    tookSay: '',
+    rules: '',
     press: '',
   },
 };
@@ -634,7 +662,10 @@ function sanitizeTerrain(value: unknown): TerrainPaintSpec {
     blocksSight: flagIn(terrain, 'blocksSight', fallback.blocksSight),
     blocksLight: flagIn(terrain, 'blocksLight', fallback.blocksLight),
     blocksClimb: flagIn(terrain, 'blocksClimb', fallback.blocksClimb),
+    passage: asTerrainPassage(terrain['passage']),
     tiledTexture: flagIn(terrain, 'tiledTexture', fallback.tiledTexture),
+    tileCellsWide: readTileCells(terrain['tileCellsWide']),
+    tileCellsHigh: readTileCells(terrain['tileCellsHigh']),
     showsGrid: flagIn(terrain, 'showsGrid', fallback.showsGrid),
     dropShadow: flagIn(terrain, 'dropShadow', fallback.dropShadow),
     surfaceShading: flagIn(terrain, 'surfaceShading', fallback.surfaceShading),
@@ -670,6 +701,7 @@ function sanitizeObject(value: unknown): FunctionSpec['object'] {
     turn: amountIn(object, 'turn', fallback.turn, 0, 359),
     turnRandom: flagIn(object, 'turnRandom', fallback.turnRandom),
     blocksMove: flagIn(object, 'blocksMove', fallback.blocksMove),
+    passesThrough: flagIn(object, 'passesThrough', fallback.passesThrough),
     blocksSight: flagIn(object, 'blocksSight', fallback.blocksSight),
     seed: Math.round(amountIn(object, 'seed', fallback.seed, 0, 2 ** 31 - 1)),
   };
@@ -723,6 +755,9 @@ function sanitizeTrigger(value: unknown): TriggerPaintSpec {
     warpCol: countIn(trigger, 'warpCol', fallback.warpCol, 0, 999),
     warpRow: countIn(trigger, 'warpRow', fallback.warpRow, 0, 999),
     warpTable: textIn(trigger, 'warpTable', fallback.warpTable),
+    warpHeight: writeCarryHeight(readCarryHeight(textIn(trigger, 'warpHeight', fallback.warpHeight))),
+    tookSay: textIn(trigger, 'tookSay', fallback.tookSay),
+    rules: encodeTriggerRules(parseTriggerRules(textIn(trigger, 'rules', fallback.rules))),
     ...pressFields(trigger, fallback),
   };
 }

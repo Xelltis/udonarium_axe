@@ -1,7 +1,17 @@
 import { clamp } from '@axe/core/util/clamp';
 import { GROUND_CHUNK_SAMPLE_COUNT, GROUND_CHUNK_SAMPLES } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
-import { entryAlong, exitAlong, LegLimits, pathLength, stepsAlong, walkLeg } from '@axe/domain/tabletop/move/free-path';
+import { clearRunAlong } from '@axe/domain/tabletop/move/blocked-path';
+import {
+  entryAlong,
+  exitAlong,
+  LegLimits,
+  pathLength,
+  stepsAlong,
+  terrainMoveBlocks,
+  walkLeg,
+} from '@axe/domain/tabletop/move/free-path';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import { zoneCovers, ZoneShape } from '@axe/domain/tabletop/zone/zone-geometry';
 
 const OPEN: LegLimits = { budgetPx: 1000, blocks: [], gapPx: 0, shut: [], stops: [], escapes: [] };
@@ -155,6 +165,29 @@ describe('free paths', () => {
 
       expect(leg.end.x).toBeGreaterThan(150);
       expect(leg.end.x).toBeLessThan(250);
+    });
+  });
+
+  describe('the terrain a piece walking with no grid may not walk onto', () => {
+    function block(width: number, depth: number, height: number, passage: string): Terrain {
+      const terrain = Terrain.create('ブロック', width, depth, height, '', '');
+      terrain.location.x = 100;
+      terrain.location.y = 50;
+      terrain.passage = passage;
+      return terrain;
+    }
+
+    const across = (terrain: Terrain) =>
+      clearRunAlong({ x: 125, y: 25 }, { x: 125, y: 125 }, terrainMoveBlocks([terrain], 50, 1));
+
+    it('stops a piece at a board as thin and as low as nothing that lets nobody through', () => {
+      expect(across(block(1, 0, 0, 'shut'))).toBeLessThan(1);
+      expect(across(block(1, 0, 0, ''))).toBe(1);
+    });
+
+    it('lets a piece walk straight through a tall block that lets everybody through', () => {
+      expect(across(block(2, 2, 3, 'open'))).toBe(1);
+      expect(across(block(2, 2, 3, ''))).toBeLessThan(1);
     });
   });
 });

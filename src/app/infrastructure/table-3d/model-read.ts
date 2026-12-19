@@ -239,7 +239,7 @@ export function motionsOfModel(model: TableWorldModel): readonly ModelMotionFile
  */
 export function modelReadKeyOf(model: TableWorldModel): string {
   const shown = modelShownOf(model);
-  return `${modelBaseKeyOf(model)}${shown ? `${SHOWN_READ}${shown.code}|${shown.others}` : ''}`;
+  return `${modelBaseKeyOf(model)}${shown ? `${SHOWN_READ}${shown.code}|${shown.others}${shown.rimOnly ? '|rim' : ''}` : ''}`;
 }
 
 /** The key a model read is kept by but for what is added for the effects it is drawn with and how opaque. */

@@ -115,6 +115,10 @@ export class AdventureDeskService {
     effect(() => {
       if (this.seat.runs()) untracked(() => this.stir());
     });
+    effect(() => {
+      const marks = this.carriedMarks();
+      untracked(() => this.warden.holdCarried(marks));
+    });
     this.objectChange.objectChanged$.subscribe((event) => {
       if (LOOKED_FOR.includes(event.aliasName)) this.stir();
     }, destroyRef);
@@ -152,6 +156,19 @@ export class AdventureDeskService {
     if (party.length < 1) return;
     this.shownFloor = floor;
     this.focus.focusAround(party, PARTY_CELLS);
+  }
+
+  /** The marks of the pieces of the adventure the hands linked to the room are carrying, this seat's own among them. */
+  private carriedMarks(): Set<string> {
+    const marks = new Set<string>();
+    if (!this.run()) return marks;
+    this.objectChange.networkVersion();
+    this.objectChange.collectionOf(PeerCursor.aliasName)();
+    for (const cursor of PeerCursor.linkedCursors()) {
+      this.objectChange.versionOf(cursor.identifier)();
+      if (cursor.carrying) marks.add(cursor.carrying);
+    }
+    return marks;
   }
 
   private follow(run: DungeonRun | null): void {

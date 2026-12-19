@@ -1,10 +1,14 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { SWITCH_FOCUS_ON, SwitchFocus } from '@axe/domain/tabletop/board-switch/switch-effect-action';
-import { readSwitchCell, readSwitchWord } from '@axe/domain/tabletop/board-switch/switch-read';
+import { MAX_SWITCH_CELL, readSwitchWord } from '@axe/domain/tabletop/board-switch/switch-read';
 import {
   SwitchChoice,
   SwitchChoiceSelectComponent,
 } from '@axe/features/tabletop/board-switch/switch-choice-select.component';
+import {
+  TableCell,
+  UiCellNumberFieldsComponent,
+} from '@axe/ui/components/cell-number-fields/cell-number-fields.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -15,7 +19,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'switch-focus-fields',
   templateUrl: './switch-focus-fields.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SwitchChoiceSelectComponent, TranslocoModule],
+  imports: [SwitchChoiceSelectComponent, TranslocoModule, UiCellNumberFieldsComponent],
   host: { class: 'flex flex-col gap-1' },
 })
 export class SwitchFocusFieldsComponent {
@@ -25,13 +29,14 @@ export class SwitchFocusFieldsComponent {
   readonly actionChange = output<SwitchFocus>();
 
   protected readonly places = SWITCH_FOCUS_ON;
+  protected readonly maxCell = MAX_SWITCH_CELL;
 
   protected setOn(on: string): void {
     this.actionChange.emit({ ...this.action(), on: readSwitchWord(on, SWITCH_FOCUS_ON) });
   }
 
-  protected setCell(key: 'col' | 'row', value: string): void {
-    this.actionChange.emit({ ...this.action(), [key]: readSwitchCell(value) });
+  protected setCell(cell: TableCell): void {
+    this.actionChange.emit({ ...this.action(), col: cell.col, row: cell.row });
   }
 
   /** Points the views at a thing, by what it is called too. */

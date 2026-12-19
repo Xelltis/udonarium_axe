@@ -14,6 +14,7 @@ import {
   buildToggleAction,
 } from '@axe/application/ui/tabletop-context-menu-actions';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import { encodeTerrainPassage, TERRAIN_PASSAGES, terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { DOOR_STYLES, DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { drawnSlopeSides, SlopeSide, SQUARE_SLOPE_SIDES } from '@axe/domain/tabletop/terrain-slope';
 import { applyLightPreset, LightPreset } from '@axe/domain/tabletop/vision-types';
@@ -187,6 +188,19 @@ export function buildTerrainContextMenuModel(
       SoundEffect.play(PresetSound.sweep);
     },
   };
+  const passage = terrainPassageOf(terrain);
+  const passageAction: ContextMenuAction = {
+    name: t('feature.tabletop.contextMenu.passage'),
+    writes: terrain,
+    action: undefined,
+    subActions: TERRAIN_PASSAGES.map((choice) => ({
+      name: `${passage === choice ? '◉' : '○'} ${t(`feature.tabletop.contextMenu.passage_${choice}`)}`,
+      action: () => {
+        terrain.passage = encodeTerrainPassage(choice);
+        SoundEffect.play(PresetSound.sweep);
+      },
+    })),
+  };
   const doorHandActions = buildDoorHandEntries(terrain, doorHands, t);
   const doorStyleAction: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.doorStyle'),
@@ -319,7 +333,15 @@ export function buildTerrainContextMenuModel(
     subActions: createMenu.menuAt(objectPosition),
   };
 
-  const shapeActions = [altitudeAction, slopeAction, wallAction, climbAction, ...doorHandActions, doorStyleAction];
+  const shapeActions = [
+    altitudeAction,
+    slopeAction,
+    wallAction,
+    climbAction,
+    passageAction,
+    ...doorHandActions,
+    doorStyleAction,
+  ];
   const appearanceActions = [glassAction, tiledTextureAction, shadingAction, shadowAction, lightAction];
   const moveCreateActions = [...surfaceEntries, createAction];
   const objectActions = [...overlapEntries, lockAction, ...switchEntries, editAction, copyAction, deleteAction];
@@ -332,6 +354,7 @@ export function buildTerrainContextMenuModel(
     slopeAction,
     wallAction,
     climbAction,
+    passageAction,
     ...doorHandActions,
     doorStyleAction,
     glassAction,

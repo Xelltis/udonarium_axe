@@ -102,6 +102,11 @@ import {
   writeSwitchRequirements,
 } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { MAX_SWITCH_TIMERS } from '@axe/domain/tabletop/board-switch/switch-timer';
+import {
+  MAX_MINIMAP_RADIUS_CELLS,
+  minimapLookOf,
+  readMinimapRadius,
+} from '@axe/domain/tabletop/first-person/minimap-look';
 import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, FogMemory, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -115,8 +120,10 @@ import {
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { GroundChunk, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { MAX_CARRY_HEIGHT, readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { MoveBlockMap, moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { MAX_SQUARE_SPAN, squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
+import { MOVE_MODES } from '@axe/domain/tabletop/move/move-mode';
 import { MAX_CELL_PX, MIN_CELL_PX } from '@axe/domain/tabletop/rescale-table-contents';
 import { SHOWN_TO } from '@axe/domain/tabletop/shown-to';
 import { foregroundFitOf, foregroundOpacityOf, TABLE_FOREGROUND_FITS } from '@axe/domain/tabletop/table-foreground';
@@ -134,12 +141,25 @@ import {
   TopDownLookKey,
 } from '@axe/domain/tabletop/top-down-look';
 import {
+  MAX_TRIGGER_CONDITIONS,
+  readTriggerConditions,
+  TRIGGER_CONDITION_KINDS,
+  writeTriggerConditions,
+} from '@axe/domain/tabletop/trigger-conditions';
+import {
   isPressMoment,
   readSpentBy,
   TRIGGER_MOMENTS,
   TRIGGER_REPEATS,
   TRIGGER_TARGETS,
 } from '@axe/domain/tabletop/trigger-event';
+import {
+  encodeTriggerRules,
+  MAX_TRIGGER_RESULTS,
+  readTriggerResults,
+  TRIGGER_RESULT_SUBJECTS,
+  writeTriggerResults,
+} from '@axe/domain/tabletop/trigger-rules';
 import { EngagementZone } from '@axe/domain/tabletop/zone/engagement-zone';
 import { findOne } from '@axe/features/agent-tools/agent-lookup';
 import {
@@ -266,7 +286,7 @@ const SWITCH_ACTION_LIST_SCHEMA: AgentSchema = {
 };
 
 /** What the actions of a switch are written as, told beside both its lists. */
-const SWITCH_ACTIONS_TOLD = `Each waits delayMs (up to ${MAX_SWITCH_DELAY_MS}) after the one before, and is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal {target, copy, count 1-${MAX_SWITCH_SPAWN}, place: ${SWITCH_COPY_PLACES.join('|')}}, which brings back a thing put out of sight where it was, or where copy is true sets out count copies of it each press, the thing itself staying out of sight: origin where it was, a piece's copies on the nearest free cells round its own and anything else's lying there one on another, host round the switch and presser round the presser's piece, a cell apiece nearest first, each copy carrying no switch, and a piece's kept with the press as spawn keeps them; conceal {target}; door {target, move: toggle|open|close, toggle where left out}, which works a door on the table in view even when it is locked, leaving the lock as it is; spawn {target, count 1-${MAX_SWITCH_SPAWN}, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm, keepCast}, keepCast leaving every piece where it stands; carry {col, row counted from 0, table}; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop, bgs, bgsStop}, bgs being up to ${MAX_SWITCH_BGS} ambient sounds put on for the room, those playing going on, and bgsStop stopping every other one playing; switch {target, move: ${SWITCH_OTHER_MOVES.join('|')}}, which works another switch, a press going on through at most ${MAX_SWITCH_CHAIN} switches past the one pressed; flag {name, move: ${SWITCH_FLAG_MOVES.join('|')}, value}, which changes a flag of the room; area {centre: ${SWITCH_AREA_CENTRES.join('|')}, radius 0-${MAX_SWITCH_AREA_RADIUS}, side: ${SWITCH_AREA_SIDES.join('|')}, line, sharedRoll}, which has every piece on the table within radius steps of the switch, or of the presser's piece, say line as itself, the nearest first, so a line such as :HP-2d6 or &Poison+3 lands on each; side all reaches everyone, allies the presser's side and its allies, others the rest, npc the non-player pieces and pc the others, sides told as the table tells them; where sharedRoll is true and the presser speaks as a piece, that piece says it once aimed at them all, the dice rolled once and a line written for each; move {target, place: ${SWITCH_MOVE_PLACES.join('|')}, col, row counted from 0, dx, dy up to ${MAX_SWITCH_SHIFT} either way, lift in cells up to ${MAX_SWITCH_LIFT} either way, turn up to ${MAX_SWITCH_TURN} steps either way}, which moves a thing on the table in view: to sets the cell under its middle on col and row, by shifts it by dx and dy, then lift raises it, below 0 lowering it, and turn turns it clockwise a step of 90 degrees on squares and 60 on hexes, below 0 the other way; a piece goes as carry takes it, and a thing put out of sight stays; deal {deck, count 1-${MAX_SWITCH_DEAL}, to: ${SWITCH_DEAL_HANDS.join('|')}}, which deals from the top of a deck on the table into the hand of the presser's piece, or of the presser's own seat where they speak as no piece or the room offers pieces no hands, telling the game master alone where the deck runs short; handout {title, image, text}, which shows the presser alone a note with one of the room's pictures, titled with the switch where title is empty, and tells the game master alone who read it; clock {move: ${SWITCH_CLOCK_MOVES.join('|')}, steps up to ${MAX_SWITCH_CLOCK_STEPS} either way, period counted from 0 among the parts of the day up to ${MAX_SWITCH_PERIOD}, minutes past midnight up to ${LAST_SWITCH_MINUTE}}, which moves the story's clock: advance moves it on steps, back below 0, saying so in the chat where the clock is set to; period sets the part of the day on a clock told by parts, and minutes the time on one told by the hour, each left alone on the other kind of clock; focus {on: ${SWITCH_FOCUS_ON.join('|')}, col, row counted from 0, target}, which brings every screen's view to the switch, the presser's piece, the cell at col and row, or target, as the game master's call to look does, a piece flashing; a screen whose reader turned that call off, who looks out of a piece, or who cannot see the piece stays put, and a thing put out of sight is not gone to; turn {move: ${SWITCH_TURN_MOVES.join('|')}, who: ${SWITCH_TURN_WHO.join('|')}, target}, which for add puts pieces in the turn order where its sorting puts them, clearing their no-turn mark: who made the pieces an earlier spawn of the same press set down, presser the presser's piece, target a piece on the table; round moves the round on without asking about pieces yet to move, and next passes the turn on, each for whoever pressed it; branch {test, then, otherwise}, which goes on with the actions of then where the test passes and of otherwise where it fails, the test being {kind: roll, formula, secret}, a roll made as the presser's piece that passes where the dice system calls it a success (one with no target, or one the system does not roll, fails), or a flag or sheet test written as one of requires is, without consume; choice {prompt, options, announce}, which asks the presser alone to choose one of ${MIN_SWITCH_CHOICES} to ${MAX_SWITCH_CHOICES} options {label, actions} and goes on with the actions of the one chosen, telling the room which where announce is true; random {lots, announce}, which draws one of up to ${MAX_SWITCH_LOTS} lots {weight 1-${MAX_SWITCH_WEIGHT}, actions}, the heavier the likelier, and goes on with its actions, telling the room which where announce is true and the game master alone otherwise; timer {title, seconds 1-${MAX_SWITCH_TIMER_SECONDS}, audience: ${SWITCH_TIMER_AUDIENCES.join('|')}, actions}, which starts a countdown shown in a small window to the whole room, or to the presser and the game masters for presser, titled with the switch where title is empty, and goes on with its actions once it runs out, as the presser's piece, on the presser's seat or a game master's where that seat has left the room; a room runs up to ${MAX_SWITCH_TIMERS} at once, and a press starting one past that is told so and starts none; timerStop {title}, which stops every countdown running under the title, its actions left undone. A branch, choice, random or timer may be written in actions and in lists inside others up to ${MAX_SWITCH_DEPTH - 1} deep, and none in a list ${MAX_SWITCH_DEPTH} deep. A target, deck, table, scene, image, bgm or each sound of bgs is {identifier, name}; the target of switch names what the other switch hangs under, {identifier, name, face}. A switch does at most ${MAX_SWITCH_ACTIONS} actions in all, counting those of actions and off_actions and every one held inside another.`;
+const SWITCH_ACTIONS_TOLD = `Each waits delayMs (up to ${MAX_SWITCH_DELAY_MS}) after the one before, and is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal {target, copy, count 1-${MAX_SWITCH_SPAWN}, place: ${SWITCH_COPY_PLACES.join('|')}}, which brings back a thing put out of sight where it was, or where copy is true sets out count copies of it each press, the thing itself staying out of sight: origin where it was, a piece's copies on the nearest free cells round its own and anything else's lying there one on another, host round the switch and presser round the presser's piece, a cell apiece nearest first, each copy carrying no switch, and a piece's kept with the press as spawn keeps them; conceal {target}; door {target, move: toggle|open|close, toggle where left out}, which works a door on the table in view even when it is locked, leaving the lock as it is; spawn {target, count 1-${MAX_SWITCH_SPAWN}, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm, keepCast}, keepCast leaving every piece where it stands; carry {col, row counted from 0, table, height in cells up to ${MAX_CARRY_HEIGHT} either way}, which sets the piece down on top of whatever stands on the cell where height is left out and at height above the floor otherwise; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop, bgs, bgsStop}, bgs being up to ${MAX_SWITCH_BGS} ambient sounds put on for the room, those playing going on, and bgsStop stopping every other one playing; switch {target, move: ${SWITCH_OTHER_MOVES.join('|')}}, which works another switch, a press going on through at most ${MAX_SWITCH_CHAIN} switches past the one pressed; flag {name, move: ${SWITCH_FLAG_MOVES.join('|')}, value}, which changes a flag of the room; area {centre: ${SWITCH_AREA_CENTRES.join('|')}, radius 0-${MAX_SWITCH_AREA_RADIUS}, side: ${SWITCH_AREA_SIDES.join('|')}, line, sharedRoll}, which has every piece on the table within radius steps of the switch, or of the presser's piece, say line as itself, the nearest first, so a line such as :HP-2d6 or &Poison+3 lands on each; side all reaches everyone, allies the presser's side and its allies, others the rest, npc the non-player pieces and pc the others, sides told as the table tells them; where sharedRoll is true and the presser speaks as a piece, that piece says it once aimed at them all, the dice rolled once and a line written for each; move {target, place: ${SWITCH_MOVE_PLACES.join('|')}, col, row counted from 0, dx, dy up to ${MAX_SWITCH_SHIFT} either way, lift in cells up to ${MAX_SWITCH_LIFT} either way, turn up to ${MAX_SWITCH_TURN} steps either way}, which moves a thing on the table in view: to sets the cell under its middle on col and row, by shifts it by dx and dy, then lift raises it, below 0 lowering it, and turn turns it clockwise a step of 90 degrees on squares and 60 on hexes, below 0 the other way; a piece goes as carry takes it, and a thing put out of sight stays; deal {deck, count 1-${MAX_SWITCH_DEAL}, to: ${SWITCH_DEAL_HANDS.join('|')}}, which deals from the top of a deck on the table into the hand of the presser's piece, or of the presser's own seat where they speak as no piece or the room offers pieces no hands, telling the game master alone where the deck runs short; handout {title, image, text}, which shows the presser alone a note with one of the room's pictures, titled with the switch where title is empty, and tells the game master alone who read it; clock {move: ${SWITCH_CLOCK_MOVES.join('|')}, steps up to ${MAX_SWITCH_CLOCK_STEPS} either way, period counted from 0 among the parts of the day up to ${MAX_SWITCH_PERIOD}, minutes past midnight up to ${LAST_SWITCH_MINUTE}}, which moves the story's clock: advance moves it on steps, back below 0, saying so in the chat where the clock is set to; period sets the part of the day on a clock told by parts, and minutes the time on one told by the hour, each left alone on the other kind of clock; focus {on: ${SWITCH_FOCUS_ON.join('|')}, col, row counted from 0, target}, which brings every screen's view to the switch, the presser's piece, the cell at col and row, or target, as the game master's call to look does, a piece flashing; a screen whose reader turned that call off, who looks out of a piece, or who cannot see the piece stays put, and a thing put out of sight is not gone to; turn {move: ${SWITCH_TURN_MOVES.join('|')}, who: ${SWITCH_TURN_WHO.join('|')}, target}, which for add puts pieces in the turn order where its sorting puts them, clearing their no-turn mark: who made the pieces an earlier spawn of the same press set down, presser the presser's piece, target a piece on the table; round moves the round on without asking about pieces yet to move, and next passes the turn on, each for whoever pressed it; branch {test, then, otherwise}, which goes on with the actions of then where the test passes and of otherwise where it fails, the test being {kind: roll, formula, secret}, a roll made as the presser's piece that passes where the dice system calls it a success (one with no target, or one the system does not roll, fails), or a flag or sheet test written as one of requires is, without consume; choice {prompt, options, announce}, which asks the presser alone to choose one of ${MIN_SWITCH_CHOICES} to ${MAX_SWITCH_CHOICES} options {label, actions} and goes on with the actions of the one chosen, telling the room which where announce is true; random {lots, announce}, which draws one of up to ${MAX_SWITCH_LOTS} lots {weight 1-${MAX_SWITCH_WEIGHT}, actions}, the heavier the likelier, and goes on with its actions, telling the room which where announce is true and the game master alone otherwise; timer {title, seconds 1-${MAX_SWITCH_TIMER_SECONDS}, audience: ${SWITCH_TIMER_AUDIENCES.join('|')}, actions}, which starts a countdown shown in a small window to the whole room, or to the presser and the game masters for presser, titled with the switch where title is empty, and goes on with its actions once it runs out, as the presser's piece, on the presser's seat or a game master's where that seat has left the room; a room runs up to ${MAX_SWITCH_TIMERS} at once, and a press starting one past that is told so and starts none; timerStop {title}, which stops every countdown running under the title, its actions left undone. A branch, choice, random or timer may be written in actions and in lists inside others up to ${MAX_SWITCH_DEPTH - 1} deep, and none in a list ${MAX_SWITCH_DEPTH} deep. A target, deck, table, scene, image, bgm or each sound of bgs is {identifier, name}; the target of switch names what the other switch hangs under, {identifier, name, face}. A switch does at most ${MAX_SWITCH_ACTIONS} actions in all, counting those of actions and off_actions and every one held inside another. The col and row of a switch count from 0, one less than the column-row the table's grid writes on the cell, so the cell written 5-2 is col 4, row 1.`;
 
 /**
  * The kinds of the actions in a list, and in every list held inside those, that may not be written
@@ -776,6 +796,43 @@ export class AgentMapKinds {
             table.magneticAnomaly = value;
           }
         ),
+        flagField<GameTable>(
+          'sees_under_floor',
+          'Whether the clear parts of the floor picture (less than half opaque) are cut out of the floor, so sunk doors and blocks let down below the floor show through them, and the background beyond. Only how the floor is drawn: pieces move and stand as before.',
+          'write',
+          (table) => table.seesUnderFloor,
+          (table, value) => {
+            table.seesUnderFloor = value;
+          }
+        ),
+        numberField<GameTable>(
+          'minimap_radius',
+          'How many cells round the eye the first-person minimap reaches; 0 hides the minimap.',
+          'write',
+          { minimum: 0, maximum: MAX_MINIMAP_RADIUS_CELLS, integer: true },
+          (table) => minimapLookOf(table).radiusCells,
+          (table, value) => {
+            table.minimapRadius = readMinimapRadius(value);
+          }
+        ),
+        flagField<GameTable>(
+          'minimap_doors_as_walls',
+          'Whether the first-person minimap draws doors, shut or open, as wall.',
+          'write',
+          (table) => minimapLookOf(table).doorsAsWalls,
+          (table, value) => {
+            table.minimapDoorsAsWalls = value;
+          }
+        ),
+        flagField<GameTable>(
+          'minimap_no_entry_as_floor',
+          'Whether the first-person minimap draws ground nobody may enter as floor.',
+          'write',
+          (table) => minimapLookOf(table).noEntryAsFloor,
+          (table, value) => {
+            table.minimapNoEntryAsFloor = value;
+          }
+        ),
         numberField<GameTable>(
           'wall_height',
           'How tall the walls round the board stand, in cells.',
@@ -1202,7 +1259,7 @@ export class AgentMapKinds {
         ),
         text(
           'amount',
-          'How much it takes: a number or dice such as 2d6; a negative number gives instead.',
+          'How much it takes: a number or dice such as 2d6, names in braces such as {Strength} read off the sheet of the piece walking in; a negative number gives instead.',
           (trigger) => trigger.amount,
           (trigger, value) => {
             trigger.amount = value;
@@ -1230,7 +1287,7 @@ export class AgentMapKinds {
         ),
         text(
           'check',
-          'The roll it asks of whoever walks into it, such as a save.',
+          'The roll it asks of whoever walks into it, such as a save. Words with no Latin letter or number, such as 敏捷, are only asked for in the chat; a line the dice bot rolls, such as CC<={回避} or 2d6+{敏捷}>=10, is rolled as the piece under its dice bot, the resource changing once the dice are in by pass_amount where the bot calls it a success and by amount otherwise, a roll nothing answers in 30 seconds counting as missed.',
           (trigger) => trigger.check,
           (trigger, value) => {
             trigger.check = value;
@@ -1246,7 +1303,7 @@ export class AgentMapKinds {
         ),
         text(
           'check_roll',
-          'Dice it throws itself in place of asking, with check_target to reach.',
+          'Dice it throws itself in place of asking, with check_target to reach; names in braces are read off the sheet of the piece walking in, as in check_target and pass_amount, a name the sheet does not hold being read as 0 and the master told.',
           (trigger) => trigger.checkRoll,
           (trigger, value) => {
             trigger.checkRoll = value;
@@ -1284,6 +1341,82 @@ export class AgentMapKinds {
             trigger.cutIn = value;
           }
         ),
+        text(
+          'took_say',
+          'The line said in place of the usual one where it takes from or gives back to a resource, with {piece}, {resource}, {amount}, {reduced}, {left} and {max} filled in, or the same in Japanese ({コマ}, {リソース}, {量}, {軽減}, {残り}, {最大}); empty for the usual line, which ends with what is left of the resource.',
+          (trigger) => trigger.tookSay,
+          (trigger, value) => {
+            trigger.tookSay = value;
+          }
+        ),
+        this.kept({
+          name: 'conditions',
+          description: `What has to hold of the piece walking in for it to go off at all, every one of them, at most ${MAX_TRIGGER_CONDITIONS}: {kind, name, compare, value, mode, not}. kind is sheet (the number under name on the piece's sheet weighed against value), buff (whether the piece carries a state or buff called name), moveMode (whether it is getting about as mode: ${MOVE_MODES.join('|')}) or flag (the room's flag called name weighed against value; see switch-flag); compare is eq, ne, ge, le, gt or lt, ge where left out. Where not is true it goes off only where that does not hold, so {kind: moveMode, mode: fly, not: true} lets a flying piece by. A value the sheet does not hold does not hold, and one naming nothing asks nothing. Where they do not all hold nothing happens and no go is used, unmet_say alone being said.`,
+          schema: {
+            type: 'array',
+            maxItems: MAX_TRIGGER_CONDITIONS,
+            items: {
+              type: 'object',
+              properties: {
+                kind: { type: 'string', enum: TRIGGER_CONDITION_KINDS },
+                name: { type: 'string', maxLength: 100 },
+                compare: { type: 'string', enum: SWITCH_COMPARES },
+                value: { type: 'integer', minimum: -SWITCH_NUMBER_LIMIT, maximum: SWITCH_NUMBER_LIMIT },
+                mode: { type: 'string', enum: MOVE_MODES },
+                not: { type: 'boolean' },
+              },
+              required: ['kind'],
+              additionalProperties: true,
+            },
+          },
+          access: 'gm',
+          read: (trigger) => writeTriggerConditions(trigger.ruleBook.conditions),
+          put: (trigger, value) => {
+            trigger.rules = encodeTriggerRules({ ...trigger.ruleBook, conditions: readTriggerConditions(value) });
+          },
+        }),
+        text(
+          'reduce',
+          'What is taken off damage before it lands, never below 0: a number, or a value on the sheet of the piece walking in by its name, such as Armor; empty takes nothing off. It does not touch what is given back. A name the sheet does not hold is read as 0 and the master told.',
+          (trigger) => trigger.ruleBook.reduce,
+          (trigger, value) => {
+            trigger.rules = encodeTriggerRules({ ...trigger.ruleBook, reduce: value });
+          }
+        ),
+        text(
+          'unmet_say',
+          'The line said where its conditions keep it from going off, filled in as took_say is; empty says nothing.',
+          (trigger) => trigger.ruleBook.unmetSay,
+          (trigger, value) => {
+            trigger.rules = encodeTriggerRules({ ...trigger.ruleBook, unmetSay: value });
+          }
+        ),
+        this.kept({
+          name: 'results',
+          description: `What follows once it has gone off, weighed from the top, the first that holds alone happening, at most ${MAX_TRIGGER_RESULTS}: {subject, name, compare, value, say, cutIn, sound}. subject is left (what the resource it changed holds now), percent (that as a percentage of its full) or sheet (the number under name on the sheet of the piece it went off under); one with nothing to weigh, such as left where no resource was changed, does not hold. compare is eq, ne, ge, le, gt or lt, ge where left out. say is a line filled in as took_say is, and cutIn and sound are by name.`,
+          schema: {
+            type: 'array',
+            maxItems: MAX_TRIGGER_RESULTS,
+            items: {
+              type: 'object',
+              properties: {
+                subject: { type: 'string', enum: TRIGGER_RESULT_SUBJECTS },
+                name: { type: 'string', maxLength: 100 },
+                compare: { type: 'string', enum: SWITCH_COMPARES },
+                value: { type: 'integer', minimum: -SWITCH_NUMBER_LIMIT, maximum: SWITCH_NUMBER_LIMIT },
+                say: { type: 'string', maxLength: 200 },
+                cutIn: { type: 'string', maxLength: 200 },
+                sound: { type: 'string', maxLength: 200 },
+              },
+              additionalProperties: true,
+            },
+          },
+          access: 'gm',
+          read: (trigger) => writeTriggerResults(trigger.ruleBook.results),
+          put: (trigger, value) => {
+            trigger.rules = encodeTriggerRules({ ...trigger.ruleBook, results: readTriggerResults(value) });
+          },
+        }),
         this.kept(
           flagField<TableTrigger>(
             'warps',
@@ -1307,6 +1440,14 @@ export class AgentMapKinds {
             trigger.warpRow = square.row - 1;
           },
         }),
+        text(
+          'warp_height',
+          `How many cells above the floor it sets them down, up to ${MAX_CARRY_HEIGHT} either way; empty for on top of whatever stands where they land.`,
+          (trigger) => trigger.warpHeight,
+          (trigger, value) => {
+            trigger.warpHeight = writeCarryHeight(readCarryHeight(value));
+          }
+        ),
         {
           ...text(
             'warp_table',

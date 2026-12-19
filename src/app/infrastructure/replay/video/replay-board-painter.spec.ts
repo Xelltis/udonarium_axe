@@ -29,7 +29,7 @@ function piece(identifier: string, overrides: Partial<ReplayBoardPiece> = {}): R
     words: null,
     count: 0,
     openCells: [],
-    tiled: false,
+    tile: null,
     elevation: 0,
     view: 3,
     door: null,
@@ -579,7 +579,7 @@ describe('drawing the board of a replay video', () => {
       paintReplayBoard(
         canvas.ctx,
         {
-          scene: scene([wall({ view: 1, tiled: true, imageIdentifier: 'cobbles', x: 150, y: 200 })]),
+          scene: scene([wall({ view: 1, tile: { wide: 1, high: 1 }, imageIdentifier: 'cobbles', x: 150, y: 200 })]),
           before: null,
           camera: { x: 0, y: 0, width: 1000, height: 1000 },
           area: { x: 0, y: 0, width: 1000, height: 1000 },
@@ -607,6 +607,47 @@ describe('drawing the board of a replay video', () => {
       { a: 50 / 64, d: 50 / 64, e: -100, f: -25 },
       { a: 50 / 64, d: 50 / 64, e: -100, f: -25 },
     ]);
+    vi.unstubAllGlobals();
+  });
+
+  it('cuts the tiles of a face as many cells across and down as the block asks', () => {
+    vi.stubGlobal(
+      'DOMMatrix',
+      class {
+        a = 1;
+        b = 0;
+        c = 0;
+        d = 1;
+        e = 0;
+        f = 0;
+      }
+    );
+    const cobbles = image(64, 64);
+    const placed: { a: number; d: number }[] = [];
+    const canvas = recorder();
+    Object.assign(canvas.ctx, {
+      createPattern: () => ({ setTransform: ({ a, d }: { a: number; d: number }) => placed.push({ a, d }) }),
+    });
+
+    paintReplayBoard(
+      canvas.ctx,
+      {
+        scene: scene([wall({ view: 1, tile: { wide: 2, high: 3 }, imageIdentifier: 'cobbles', x: 150, y: 200 })]),
+        before: null,
+        camera: { x: 0, y: 0, width: 1000, height: 1000 },
+        area: { x: 0, y: 0, width: 1000, height: 1000 },
+        beat: null,
+        highlight: null,
+        dim: 0,
+        labelSize: 20,
+        popSize: 40,
+        fontFamily: 'sans-serif',
+        clockMs: 0,
+      },
+      { imageOf: (identifier) => (identifier === 'cobbles' ? cobbles : null) }
+    );
+
+    expect(placed).toEqual([{ a: 100 / 64, d: 150 / 64 }]);
     vi.unstubAllGlobals();
   });
 

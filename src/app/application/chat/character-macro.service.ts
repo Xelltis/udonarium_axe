@@ -71,7 +71,8 @@ export class CharacterMacroService {
    *
    * References to the piece's data in the line are filled in, and a line aimed at targets goes to
    * the pieces its marks gather (see `LineAimService.aim`), the pieces given standing in for the
-   * marked ones. Answers null, sending nothing, when there is no tab to speak
+   * marked ones, after the line telling what a draw among them was made from and drew where it draws.
+   * Answers null, sending nothing, when there is no tab to speak
    * into, or where the reader may not say lines as whom it is said as (`ChatMessageService.maySendAs`).
    * A line that opens with a round command, `&T`, is said as the command, which moves the round, and
    * then as the rest (see `TurnChatCommandService.say`); the stamp and what the line answers and
@@ -93,7 +94,8 @@ export class CharacterMacroService {
   /** Says one line as a piece into a tab, as {@link send} tells. */
   private sayLine(character: GameCharacter, line: string, tab: ChatTab, options: MacroSendOptions): ChatMessage | null {
     const aim = this.lineAim.aim(line, character, options.targets);
-    const message = buildMacroMessage(character, line, aim.targets, aim.refusal);
+    const built = buildMacroMessage(character, line, aim.targets, aim.refusal);
+    const message = aim.drawn ? { ...built, text: `${aim.drawn}\n${built.text}` } : built;
     const bubbles = this.resolveBubblesOption(character, options);
 
     return this.chatMessageService.sendMessage(

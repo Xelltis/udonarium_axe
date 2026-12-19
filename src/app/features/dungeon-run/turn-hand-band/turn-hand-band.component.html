@@ -398,26 +398,36 @@
 }
 
 @if (tip(); as tip) {
-  <div
-    class="bg-ui-panel text-ui-text shadow-ui-md border-ui-border-panel pointer-events-none fixed flex w-max max-w-58 flex-col gap-0.5 rounded-xl border border-solid px-3 py-2 text-sm/snug"
-    data-testid="turn-hand-tip"
-    role="status"
-    [style.left.px]="tipPlace()?.left"
-    [style.top.px]="tipPlace()?.top"
-    [style.zIndex]="zIndex"
+  <way-tip
+    testId="turn-hand-tip"
+    [isAsking]="tip.isAsking"
+    [warning]="tip.isDaring ? ('feature.dungeonRun.hand.daring' | transloco) : ''"
+    [lines]="tip.lines"
+    [spot]="tip.spot"
+    [title]="tip.title"
   >
-    <span class="truncate font-bold">{{ tip.title }}</span>
-    @for (line of tip.lines; track $index) {
-      <span class="text-[0.9em]">{{ line }}</span>
-    }
-    @if (tip.isDaring) {
-      <span class="flex items-center gap-1 text-[0.86em] text-amber-500">
-        <i class="material-icons text-[16px]!" aria-hidden="true">warning</i>
-        {{ 'feature.dungeonRun.hand.daring' | transloco }}
+    @if (tip.isAsking) {
+      <span class="mt-1.5 flex gap-1.5">
+        <button
+          type="button"
+          class="rounded-ui m-0 inline-flex min-h-8 cursor-pointer items-center gap-1 border-none bg-amber-600 px-2.5 text-[0.9em] font-bold whitespace-nowrap text-white hover:bg-amber-500"
+          data-testid="turn-hand-walk-daring"
+          (click)="takeOffer()"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">directions_walk</i>
+          {{ 'feature.dungeonRun.carry.walkDaring' | transloco }}
+        </button>
+        <button
+          type="button"
+          class="rounded-ui border-ui-border-panel text-ui-text hover:bg-ui-hover m-0 inline-flex min-h-8 cursor-pointer items-center border border-solid bg-transparent px-2.5 text-[0.9em] whitespace-nowrap"
+          data-testid="turn-hand-walk-drop"
+          (click)="dropOffer()"
+        >
+          {{ 'feature.dungeonRun.hand.cancel' | transloco }}
+        </button>
       </span>
-    }
-    @if (tip.spot.isPressed) {
+    } @else if (tip.spot.isPressed) {
       <span class="text-ui-accent text-[0.86em]">{{ 'feature.dungeonRun.hand.again' | transloco }}</span>
     }
-  </div>
+  </way-tip>
 }

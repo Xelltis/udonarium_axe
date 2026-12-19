@@ -18,6 +18,7 @@ import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT, GROUND_CHUNK_SAMPLES } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { ensureGroundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
 import { isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
 import { stepsFor } from '@axe/domain/tabletop/move/move-steps';
 import { countCells } from '@axe/domain/tabletop/move/reachable-cells';
@@ -94,6 +95,7 @@ describe('MoveRangeService', () => {
       setDown: nothing,
       walk: () => null,
       saysHowFar: (piece) => piece === watched,
+      footingAt: () => null,
     };
 
     service.show(watched);
@@ -120,6 +122,37 @@ describe('MoveRangeService', () => {
   it('shows nothing for a piece that could not take a step', () => {
     service.show(pieceAt(5, 5, 0));
     expect(service.range()).toBeNull();
+  });
+
+  it('goes the long way round a board as thin as nothing that lets nobody through, laid between two cells', () => {
+    const board = Terrain.create('板', 1, 0, 2, '', '');
+    board.location = { name: 'table', x: 2 * GRID, y: GRID };
+    board.passage = 'shut';
+    table.appendChild(board);
+    const piece = pieceAt(2, 0, 3);
+
+    const terms = service.termsOf(piece)!;
+    const goal = cellIndexOf(terms.grid, 2, 1);
+    const way = cheapestPath(terms.grid, terms.start, goal, terms.walk, (index) => terms.blocked.get(index), {
+      ...terms.options,
+    });
+
+    expect(terms.cells.get(goal)).toBe(true);
+    expect(way?.length).toBe(3);
+  });
+
+  it('walks straight through a big block that lets everybody through', () => {
+    const tree = Terrain.create('木', 2, 2, 3, '', '');
+    tree.location = { name: 'table', x: 4 * GRID, y: 4 * GRID };
+    tree.passage = 'open';
+    table.appendChild(tree);
+
+    service.show(pieceAt(3, 4, 3));
+
+    const view = service.range()!;
+    expect(view.cells.get(cellIndexOf(view.grid, 4, 4))).toBe(true);
+    expect(view.cells.get(cellIndexOf(view.grid, 5, 5))).toBe(true);
+    expect(view.cells.get(cellIndexOf(view.grid, 6, 4))).toBe(true);
   });
 
   it('walks round a wall rather than through it', () => {
@@ -1028,6 +1061,20 @@ describe('MoveRangeService and the ground an enemy holds', () => {
 
       table.moveRangeEnabled = false;
       expect(service.canStepTo(piece, at(6, 5))).toBe(false);
+    });
+
+    it('keeps a piece from stepping across a board that lets nobody through, range or no range', () => {
+      const board = Terrain.create('板', 1, 0, 2, '', '');
+      board.location = { name: 'table', x: 5 * GRID, y: 6 * GRID };
+      board.passage = 'shut';
+      table.appendChild(board);
+      const piece = pieceAt(5, 5, 2);
+
+      expect(service.canStepTo(piece, at(5, 6))).toBe(false);
+      expect(service.canStepTo(piece, at(4, 6))).toBe(true);
+
+      table.moveRangeEnabled = false;
+      expect(service.canStepTo(piece, at(5, 6))).toBe(false);
     });
 
     it('answers no for a cell that is not on the table', () => {

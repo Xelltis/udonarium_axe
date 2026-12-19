@@ -28,6 +28,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       effectLibrarySize: 'axe.effect.librarySize',
       featureGuideSeen: 'ui-feature-guide-seen',
       firstSteps: 'ui-first-steps',
+      firstPersonKeepLook: 'ui-first-person-keep-look',
       firstPersonPiece: 'ui-first-person-piece',
       foregroundSeeThrough: 'axe.foreground.seeThrough',
       generatedLightMotion: 'axe.generator.lightMotion',

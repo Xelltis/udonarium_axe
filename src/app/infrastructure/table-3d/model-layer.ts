@@ -213,6 +213,8 @@ export class ModelLayer {
   private readonly effectPlace = new Matrix4();
   /** How far the walls near the eye have sunk into the floor. */
   private readonly sinking = new WallSinking();
+  /** How far the doors near the eye that a piece in a hand stands behind have sunk into the floor. */
+  private readonly opening = new WallSinking();
 
   constructor(
     private readonly dress: (material: ModelSceneMaterial, moonlit: boolean, byLamps: boolean) => void,
@@ -287,14 +289,18 @@ export class ModelLayer {
     this.lay();
   }
 
-  /** Draws the joined walls that stand between the eye and the pieces low, sinking them a moment at a time; none with null. */
+  /**
+   * Draws the joined walls that stand between the eye and the pieces low, and the doors among them a
+   * piece in a hand stands behind, sinking them a moment at a time; none with null.
+   */
   setLowWalls(low: LowWalls | null): void {
     this.sinking.set(low);
+    this.opening.set(low?.doors ? { grid: low.grid, cells: low.doors } : null);
   }
 
   /** Whether any wall has sunk any of the way into the floor. */
   get hasSunk(): boolean {
-    return !this.sinking.level;
+    return !this.sinking.level || !this.opening.level;
   }
 
   /** The name of the motion the model of a piece plays now, or null where it plays none or stands in no copy of its own. */
@@ -331,7 +337,7 @@ export class ModelLayer {
     }
     if (through) this.lay();
     const turning = this.turns && this.turnHerdsTo(timeMs);
-    const sinking = this.sinking.advance(timeMs, this.turns);
+    const sinking = [this.sinking, this.opening].map((each) => each.advance(timeMs, this.turns)).includes(true);
     if (sinking) {
       for (const herd of this.herds.values()) if (herd.walls) this.placeWalls(herd, herd.walls);
       this.changed = true;
@@ -731,7 +737,7 @@ export class ModelLayer {
     herd.parts.forEach((part, index) => {
       let at = 0;
       for (const stand of walls.stands[index]) {
-        const share = stand.low ? this.sinking.shareOver(stand.over) : 0;
+        const share = stand.low ? (stand.door ? this.opening : this.sinking).shareOver(stand.over) : 0;
         if (share > 0) walls.sunk.add(index, stand, share);
         else if (!stand.onlyLow) part.setMatrixAt(at++, stand.tall);
       }

@@ -11,6 +11,7 @@ import { debounce } from '@axe/core/util/debounce';
 import { perfCounters, perfTimed } from '@axe/core/util/perf-counters';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { seatHeightOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { SurfaceDims, surfaceWorldBox } from '@axe/domain/tabletop/surface-space';
 import { boardSurfaceOf, surfaceOf, TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -184,6 +185,7 @@ export class GravityService {
     let maxZ = 0;
     for (const entry of entries) {
       if (entry.object.identifier === target.object.identifier) continue;
+      if (GravityService.letsThrough(target.object, entry.object)) continue;
       if (!GravityService.containsPoint(entry, center.x, center.y, gridSize)) continue;
       const topZ = GravityService.topZ(entry.object, gridSize);
       if (topZ > targetBottom + POSZ_EPSILON) continue;
@@ -201,9 +203,17 @@ export class GravityService {
    * beneath, never climbed out of.
    */
   private static liftsWhatIsInside(terrain: Terrain, gridSizePx: number, gridType: GridType): boolean {
-    if (terrain.blocksClimb) return false;
+    if (terrain.blocksClimb || terrainPassageOf(terrain) === 'open') return false;
     if (terrain.isDoor && terrain.isDoorOpen) return false;
     return terrainSlopeRoofOf(terrain, gridSizePx, gridType) != null;
+  }
+
+  /**
+   * Whether an object comes down through another rather than to rest on it: anything but a block comes
+   * down through a block that lets everybody through, to the floor or what is under it.
+   */
+  private static letsThrough(falling: TabletopObject, under: TabletopObject): boolean {
+    return !(falling instanceof Terrain) && under instanceof Terrain && terrainPassageOf(under) === 'open';
   }
 
   /** How high an object's top stands above the floor, in pixels, counting a terrain's own height. */
@@ -332,6 +342,7 @@ export class GravityService {
     let maxZ = 0;
     for (const c of bucket) {
       if (c.entry.object.identifier === targetId) continue;
+      if (GravityService.letsThrough(target.entry.object, c.entry.object)) continue;
       if (cx < c.minX || cx > c.maxX) continue;
       if (cy < c.minY || cy > c.maxY) continue;
       if (c.turned && !terrainCovers(c.turned, c.gridSizePx, cx, cy)) continue;

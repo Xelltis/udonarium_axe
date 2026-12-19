@@ -722,15 +722,18 @@ describe('ModelLayer', () => {
   });
 
   describe('a wall drawn out of a kit of many parts', () => {
-    /** A layer holding a wall's kit of a hub and a plain stretch, read, and a row of three cells of it laid. */
-    async function walled(fields: Partial<TableWorldModel> = {}) {
+    /**
+     * A layer holding a wall's kit of a hub, a plain stretch and a gap, an arch or a door, read, and a
+     * row of three cells of it laid.
+     */
+    async function walled(fields: Partial<TableWorldModel> = {}, gap: object = { look: 'arch', cells: 1 }) {
       const scene = new Group();
       scene.userData = { fit: 'joined', bays: 1 };
       const part = (userData: object) =>
         scene.add(Object.assign(new Mesh(new BoxGeometry(), new MeshStandardMaterial()), { userData }));
       part({ part: 'hub' });
       part({ look: '' });
-      part({ look: 'arch', cells: 1 });
+      part(gap);
       const dress = vi.fn();
       const layer = new ModelLayer(
         dress,
@@ -807,6 +810,22 @@ describe('ModelLayer', () => {
       layer.setLowWalls({ grid, cells: new Set([0]) });
       layer.advance(0);
       expect(counts()).toEqual([0, 0, 0, 1, 1, 1, 0]);
+      layer.dispose();
+    });
+
+    it('sinks the pier a door hangs on only among the doors drawn low', async () => {
+      const hung = [{ x: 25, y: 25, arms: [{ deg: 0, lengthPx: 25, gap: 'door' as const }] }];
+      const { layer, counts } = await walled({ joins: hung }, { look: 'door' });
+      expect(counts()).toEqual([1, 0, 0]);
+
+      layer.setLowWalls({ grid, cells: new Set([0, 1]) });
+      layer.advance(0);
+      expect(counts()).toEqual([1, 0, 0]);
+
+      layer.setLowWalls({ grid, cells: new Set(), doors: new Set([1]) });
+      layer.advance(0);
+      expect(counts()).toEqual([0, 0, 0, 1, 1]);
+      expect(layer.hasSunk).toBe(true);
       layer.dispose();
     });
 

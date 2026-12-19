@@ -292,6 +292,17 @@
           'feature.inventory.settingsTab.hideBuff' | transloco
         }}
       </label>
+      <label
+        class="text-ui-muted inline-flex cursor-pointer items-center gap-1.25 text-[0.82em] select-none [&_input[type=checkbox]]:cursor-pointer [&_input[type=checkbox]]:[accent-color:var(--ui-accent)]"
+        [title]="'feature.inventory.settingsTab.untargetableHint' | transloco"
+      >
+        <input
+          type="checkbox"
+          [ngModel]="untargetable()"
+          (ngModelChange)="setUntargetable($event)"
+          data-testid="settings-untargetable"
+        />{{ 'feature.inventory.settingsTab.untargetable' | transloco }}
+      </label>
     </div>
     <div class="flex items-center gap-1.5 text-[0.82em]">
       <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{

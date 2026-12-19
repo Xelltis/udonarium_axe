@@ -31,6 +31,7 @@ import {
   type GameCharacterMenuHost,
   GameCharacterMenuOpenerService,
 } from '@axe/features/character/game-character/game-character-menu-opener.service';
+import { PieceSelectionGroupsService } from '@axe/features/character/game-character/piece-selection-groups.service';
 import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service';
 import { handCanvasPressesOn } from '@axe/features/tabletop/game-table/canvas-presses';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
@@ -284,8 +285,11 @@ describe('every way the table handles a piece, where the room keeps a player to 
         selection.replaceSelection([held.identifier, piece('me').identifier]);
         const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
         TestBed.inject(PieceContextMenuService).openForSelection(held, 50, at);
-        const graveyard = (open.mock.calls.at(-1)?.[1] ?? []).find(
-          (entry) => entry.name === 'feature.tabletop.selection.moveAllGraveyard'
+        const putAway = (open.mock.calls.at(-1)?.[1] ?? []).find(
+          (entry) => entry.name === 'feature.character.contextMenu.putAwayGroup'
+        );
+        const graveyard = putAway?.subActions?.find(
+          (entry) => entry.name === 'feature.character.contextMenu.moveGraveyard'
         );
         open.mockRestore();
         graveyard?.action?.();
@@ -293,6 +297,18 @@ describe('every way the table handles a piece, where the room keeps a player to 
         held.setLocation('table');
         selection.clearSelection();
         return buried;
+      },
+    },
+    {
+      name: 'the settings the menu of the selection it is in sets for all',
+      handle: (held) => {
+        const handling = TestBed.inject(PieceSelectionGroupsService)
+          .groupsFor([held, piece('me')])
+          .find((group) => group.name === 'feature.character.contextMenu.handlingGroup');
+        handling?.subActions?.find((entry) => entry.name.endsWith('hideBuffOff'))?.action?.();
+        const hidden = held.hideBuff;
+        held.hideBuff = false;
+        return hidden;
       },
     },
     {

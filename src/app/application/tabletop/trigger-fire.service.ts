@@ -1,30 +1,24 @@
-import { inject, Injectable } from '@angular/core';
-import { PieceNameService } from '@axe/application/character/piece-name.service';
-import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
-import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { NamedCueService } from '@axe/application/media/named-cue.service';
+import { inject, Injectable, Injector, Type } from '@angular/core';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import type { TriggerSpringService } from '@axe/application/tabletop/trigger-spring.service';
 import { emitPieceStepped } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { newStatusAilment } from '@axe/domain/character/status-ailment';
-import { DataElement } from '@axe/domain/data/data-element';
-import { findReferencedElement } from '@axe/domain/data/element-reference';
 import { cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { CarryHeight } from '@axe/domain/tabletop/move/carry-height';
+import { crossesWall } from '@axe/domain/tabletop/move/cell-walls';
 import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
+import { setDownHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { cellHolding, isSquareGrid, moveGridOf, tableCellsOf } from '@axe/domain/tabletop/move/move-grid';
 import { pieceCellOf, pieceCornerInSquare, pieceCornerOn, standsAt } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
-import { rollTriggerAmount, triggerCatches, TriggerMoment, triggerPassTake } from '@axe/domain/tabletop/trigger-event';
+import { triggerCatches, TriggerMoment } from '@axe/domain/tabletop/trigger-event';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 
 /** One piece of ground going off, and what it came to. */
@@ -34,8 +28,18 @@ export interface TriggerFiring {
   taken: number;
   /** The name of what it was taken from, or nothing where the piece carried no such thing. */
   from: string;
+  /** What that resource holds after the change, or null where nothing was changed. */
+  left: number | null;
+  /** The full of that resource, or null where nothing was changed or it has none. */
+  most: number | null;
+  /** What was taken off the damage before it landed, or null where nothing was. */
+  reduced: number | null;
   /** What the ground threw for the piece, or nothing where it asked rather than threw. */
   rolled: number | null;
+  /** What it threw, its names in braces filled in from the piece's sheet; empty where it threw nothing. */
+  formula: string;
+  /** The number the throw had to reach, or null where nothing was thrown. */
+  bar: number | null;
   /** Whether that throw reached what it had to reach. False wherever nothing was thrown. */
   made: boolean;
 }
@@ -53,16 +57,18 @@ export class TriggerFireService {
     return TableSelecter.instance;
   }
   private readonly roomRules = inject(RoomRulesService);
-  private readonly chat = inject(ChatMessageService);
-  private readonly ailments = inject(StatusAilmentService);
   private readonly moveRange = inject(MoveRangeService);
-  private readonly cues = inject(NamedCueService);
   private readonly objectStore = inject(ObjectStore);
   private readonly tableBgm = inject(TableBgmService);
-  private readonly t = inject(TRANSLATE_FN);
-  private readonly names = inject(PieceNameService);
   private readonly links = inject(PieceLinksService);
   private readonly history = inject(TableHistoryService);
+  private readonly injector = inject(Injector);
+
+  /** What sets ground off, once it has been fetched (`fetchSpringAhead`). */
+  private spring: TriggerSpringService | null = null;
+
+  /** Steps and turns that found ground before what sets it off was at hand, waiting on it in the order they came. */
+  private waiting: Promise<void> | null = null;
 
   /** Where each piece was lifted from, so putting it down knows what it crossed to get here. */
   private readonly lifted = new Map<string, number>();
@@ -112,8 +118,12 @@ export class TriggerFireService {
     const budget = cellCount(grid);
     // Only the walls are kept. What an enemy holds and what a piece may stop on are answers
     // about walking, and a hand did not walk.
+    const walls = terms.walls ?? null;
     const way = cheapestPath(grid, from, to, budget, (index) => terms.blocked.get(index), {
       diagonals: terms.options.diagonals,
+      costOf: walls
+        ? (index, step) => (crossesWall(grid, walls, step, index) ? Number.POSITIVE_INFINITY : 1)
+        : undefined,
     });
     return way && way.length > 1 ? way : [from, to];
   }
@@ -174,17 +184,12 @@ export class TriggerFireService {
    * move that set it off.
    */
   stepped(piece: GameCharacter, grid: CellGrid, cell: number, ending: boolean, from = -1): TriggerFiring[] {
-    const firings = this.history.recordApart(() =>
-      this.fire(
-        piece,
-        grid,
-        cell,
-        ending,
-        (trigger) => trigger.firesOn === 'enter' || (trigger.firesOn === 'stop' && ending)
-      )
-    );
-    emitPieceStepped({ piece: piece.identifier, from, cell, ending });
-    return firings;
+    const wants = (trigger: TableTrigger) => trigger.firesOn === 'enter' || (trigger.firesOn === 'stop' && ending);
+    return this.springing(piece, grid, cell, wants, () => {
+      const firings = this.history.recordApart(() => this.fire(piece, grid, cell, ending, wants));
+      emitPieceStepped({ piece: piece.identifier, from, cell, ending });
+      return firings;
+    });
   }
 
   /**
@@ -203,12 +208,87 @@ export class TriggerFireService {
     const grid = moveGridOf(table);
     const cell = pieceCellOf(grid, piece, table.gridSize);
     if (cell < 0) return [];
-    return this.fire(piece, grid, cell, true, (trigger) => trigger.firesOn === moment);
+    const wants = (trigger: TableTrigger) => trigger.firesOn === moment;
+    return this.springing(piece, grid, cell, wants, () => this.fire(piece, grid, cell, true, wants));
+  }
+
+  /** Fetches what sets ground off ahead of the first piece of ground a piece walks into, as the table has it once the app has started. */
+  fetchSpringAhead(): Promise<void> {
+    return fetchSpring().then(
+      (type) => {
+        this.spring ??= this.injector.get(type);
+      },
+      () => undefined
+    );
+  }
+
+  /**
+   * Runs `work`, which sets off the ground over a cell, and answers with what went off.
+   *
+   * Run at once where what sets ground off is at hand, or where no ground over the cell would go off
+   * and nothing is waiting on it. Otherwise it waits for that to be fetched, behind whatever was
+   * already waiting, and nothing is answered: the step or the turn still springs what it found, in
+   * the order it came, and is still told after it.
+   */
+  private springing(
+    piece: GameCharacter,
+    grid: CellGrid,
+    cell: number,
+    wants: (trigger: TableTrigger) => boolean,
+    work: () => TriggerFiring[]
+  ): TriggerFiring[] {
+    if (this.spring || (!this.waiting && !this.anyAnswers(piece, grid, cell, wants))) return work();
+    const waiting = (this.waiting ?? this.fetchSpringAhead())
+      .then(() => {
+        work();
+      })
+      .catch(() => undefined);
+    this.waiting = waiting;
+    void waiting.then(() => {
+      if (this.waiting === waiting) this.waiting = null;
+    });
+    return [];
+  }
+
+  /** Whether any ground over the cell answers to `wants` and would go off under the piece, what it asks of the piece aside. */
+  private anyAnswers(
+    piece: GameCharacter,
+    grid: CellGrid,
+    cell: number,
+    wants: (trigger: TableTrigger) => boolean
+  ): boolean {
+    const under = tableCellsOf(grid, cell);
+    const round = this.round();
+    return triggersOn(this.tableSelecter.viewTable).some((trigger) =>
+      this.answers(trigger, piece, under, round, wants)
+    );
+  }
+
+  /**
+   * Whether a piece of ground over the cells answers to `wants` and has a go left for the piece this
+   * round, what it asks of the piece aside. Asked again for each piece of ground as the ground over a
+   * cell is sprung: ground with one go in it is spent by the first cell of it.
+   */
+  private answers(
+    trigger: TableTrigger,
+    piece: GameCharacter,
+    under: readonly { col: number; row: number }[],
+    round: number,
+    wants: (trigger: TableTrigger) => boolean
+  ): boolean {
+    return (
+      trigger.hasGoFor(piece.identifier, round) &&
+      under.some(({ col, row }) => trigger.covers(col, row)) &&
+      wants(trigger) &&
+      triggerCatches(trigger.catches, piece.isNpc)
+    );
   }
 
   /**
    * Every piece of ground over one cell that answers to `wants`, sprung in the order it is laid. On
    * a grid of squares, ground over any of the table's cells in the square is sprung, once each.
+   * Ground whose conditions the piece does not meet is passed over, its goes kept. Nothing goes off
+   * where what sets ground off could not be fetched.
    */
   private fire(
     piece: GameCharacter,
@@ -217,84 +297,24 @@ export class TriggerFireService {
     ending: boolean,
     wants: (trigger: TableTrigger) => boolean
   ): TriggerFiring[] {
+    const spring = this.spring;
     const table = this.tableSelecter.viewTable;
     const under = tableCellsOf(grid, cell);
     const firings: TriggerFiring[] = [];
     const round = this.round();
+    if (!spring) return firings;
     for (const trigger of triggersOn(table)) {
-      // Asked again each time: ground with one go in it is spent by the first cell of it.
-      if (!trigger.hasGoFor(piece.identifier, round)) continue;
-      if (!under.some(({ col, row }) => trigger.covers(col, row))) continue;
-      if (!wants(trigger)) continue;
-      if (!triggerCatches(trigger.catches, piece.isNpc)) continue;
-      firings.push(this.spring(trigger, piece, ending, round));
+      if (!this.answers(trigger, piece, under, round, wants)) continue;
+      if (!spring.meets(trigger, piece)) {
+        spring.passOver(trigger, piece);
+        continue;
+      }
+      firings.push(spring.spring(trigger, piece, round));
+      // Last of all, so the room reads what happened before the piece is gone from the place it
+      // happened in.
+      if (ending) this.carry(trigger, piece);
     }
     return firings;
-  }
-
-  private spring(trigger: TableTrigger, piece: GameCharacter, ending: boolean, round: number): TriggerFiring {
-    const thrown = this.throwFor(trigger);
-    const full = rollTriggerAmount(trigger.amount);
-    const taken = thrown?.made ? triggerPassTake(trigger.passAmount, full) : full;
-    const held = this.resourceOf(piece, trigger.element);
-    if (held) {
-      const current = Number(held.currentValue);
-      const start = Number.isFinite(current) ? current : 0;
-      const most = Number(held.value);
-      const next = start - taken;
-      // Given back rather than taken, a resource stops at the full it was written with, and one already
-      // past it is not brought down.
-      writeElementField(
-        held,
-        'currentValue',
-        taken < 0 && Number.isFinite(most) ? Math.max(start, Math.min(most, next)) : next
-      );
-    }
-    this.leave(trigger, piece);
-    trigger.spend(piece.identifier, round);
-    // Ground that was to give itself away does so by being seen, which is the one change to it
-    // the room is allowed to notice.
-    if (trigger.reveals && !trigger.found) trigger.found = true;
-    const firing = {
-      trigger,
-      taken,
-      from: held ? held.name : '',
-      rolled: thrown ? thrown.rolled : null,
-      made: thrown ? thrown.made : false,
-    };
-    // Neither the show nor the telling is what the ground is for, so neither is allowed to
-    // stop it: a room with no chat tab yet, or an effect that will not play, still takes the
-    // damage it was walked into.
-    try {
-      this.play(firing, piece);
-    } catch {
-      // The effect is a flourish; the ground did its work either way.
-    }
-    try {
-      this.announce(firing, piece);
-    } catch {
-      // Said or unsaid, the resource has already changed.
-    }
-    // Last of all, so the room reads what happened before the piece is gone from the place it
-    // happened in.
-    if (ending) this.carry(trigger, piece);
-    return firing;
-  }
-
-  /**
-   * The roll the ground makes for itself, or nothing where it asks for one instead.
-   *
-   * Thrown only where the ground has both dice to throw and a number to reach: a throw with
-   * nothing to clear settles nothing, and the ground is better off asking for it.
-   */
-  private throwFor(trigger: TableTrigger): { rolled: number; made: boolean } | null {
-    const dice = trigger.checkRoll.trim();
-    const target = trigger.checkTarget.trim();
-    if (dice.length < 1 || target.length < 1) return null;
-    const bar = Number(target);
-    if (!Number.isFinite(bar)) return null;
-    const rolled = rollTriggerAmount(dice);
-    return { rolled, made: rolled >= bar };
   }
 
   /**
@@ -312,19 +332,28 @@ export class TriggerFireService {
   private carry(trigger: TableTrigger, piece: GameCharacter): void {
     if (!trigger.warps) return;
     const landing = this.landing(trigger);
+    const height = trigger.warpLanding;
     if (this.heldCarries) {
       const carried = this.links.rideChainOf(piece).at(-1) ?? piece;
       if (!this.heldCarries.has(carried.identifier)) {
-        this.heldCarries.set(carried.identifier, { piece, col: trigger.warpCol, row: trigger.warpRow, table: landing });
+        this.heldCarries.set(carried.identifier, {
+          piece,
+          col: trigger.warpCol,
+          row: trigger.warpRow,
+          table: landing,
+          height,
+        });
       }
       return;
     }
-    this.carryTo(piece, trigger.warpCol, trigger.warpRow, landing);
+    this.carryTo(piece, trigger.warpCol, trigger.warpRow, landing, height);
   }
 
   /** The carries ground made while {@link carryingAfter} holds them back, by what is carried; null otherwise. */
-  private heldCarries: Map<string, { piece: GameCharacter; col: number; row: number; table: GameTable | null }> | null =
-    null;
+  private heldCarries: Map<
+    string,
+    { piece: GameCharacter; col: number; row: number; table: GameTable | null; height: CarryHeight }
+  > | null = null;
 
   /**
    * Runs `work`, holding back every carry the ground sprung in it makes until it is done, then
@@ -342,7 +371,7 @@ export class TriggerFireService {
       this.heldCarries = null;
       for (const carry of held) {
         try {
-          this.carryTo(carry.piece, carry.col, carry.row, carry.table);
+          this.carryTo(carry.piece, carry.col, carry.row, carry.table, carry.height);
         } catch {
           // A carry that will not go is no reason for the others, or the round, to stop.
         }
@@ -361,8 +390,12 @@ export class TriggerFireService {
    * the table keeps its pieces to the cells, on the cell itself as near as the square allows. What
    * goes where it goes, its parts, what rides it and what it holds, goes along, stood by the cells of
    * the table the room then looks at; the piece and what it rides go along held fast or not.
+   *
+   * The piece is set down on top of whatever stands on the cell of the table it lands on, as walking
+   * onto it would stand it, a face too sheer to climb included (`setDownHeightAt`), or at the height
+   * given, in cells. What goes along keeps its own height, as it does when the piece walks.
    */
-  carryTo(piece: GameCharacter, col: number, row: number, table: GameTable | null): void {
+  carryTo(piece: GameCharacter, col: number, row: number, table: GameTable | null, height: CarryHeight = null): void {
     if (!table || table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return;
     const grid = moveGridOf(table);
     const at = { col: Math.round(col), row: Math.round(row) };
@@ -381,12 +414,22 @@ export class TriggerFireService {
         })
       : pieceCornerOn(grid, carried, table.gridSize, to);
     const there = keeps ? standsAt(carried, corner) : pieceCellOf(grid, carried, table.gridSize) === to;
+    const half = (Math.max(1, carried.size) * table.gridSize) / 2;
+    const z =
+      height === null
+        ? setDownHeightAt(table.terrains, table.gridSize, corner.x + half, corner.y + half, table.gridType)
+        : height * table.gridSize;
     if (!floors && there) {
+      if (carried.posZ !== z) {
+        carried.posZ = z;
+        carried.update();
+      }
       this.links.carryBound(carried);
       this.links.standChainOn(chain);
       return;
     }
     carried.location = { name: carried.location.name, x: corner.x, y: corner.y };
+    carried.posZ = z;
     carried.update();
     // Turned to last, so that the room arrives to find the piece already standing where it fell.
     if (floors) {
@@ -412,126 +455,18 @@ export class TriggerFireService {
     }
     return this.tableSelecter.viewTable;
   }
+}
 
-  /**
-   * Leaves the piece in whatever state the ground was told to leave it in.
-   *
-   * The state is looked up in the room's list so that a poison painted once is the same poison
-   * everywhere. A name the room has never heard of is put on all the same, as a plain mark: a
-   * master who types one in is naming a state rather than asking the room for one.
-   */
-  private leave(trigger: TableTrigger, piece: GameCharacter): void {
-    const named = trigger.ailment.trim();
-    if (named.length < 1) return;
-    const known = this.ailments.ailments().find((held) => held.name === named);
-    const held = known ?? newStatusAilment(named);
-    const rounds = Math.max(0, Math.floor(trigger.ailmentRounds));
-    this.ailments.plant(piece, rounds > 0 ? { ...held, rounds } : held);
-  }
+let fetchingSpring: Promise<Type<TriggerSpringService>> | null = null;
 
-  /**
-   * Sets off whatever the ground was told to play, on the piece that set it off.
-   *
-   * Each of the three is tried on its own, so a cut-in nobody has made does not take the sound
-   * down with it.
-   */
-  private play(firing: TriggerFiring, piece: GameCharacter): void {
-    const trigger = firing.trigger;
-    this.cues.playEffect(trigger.effect, [piece]);
-    this.cues.playSound(trigger.sound);
-    this.cues.launchCutIn(trigger.cutIn);
-  }
-
-  /**
-   * Says in the room that the ground went off.
-   *
-   * Ground that nobody was shown is still ground that took something, and a table that is not
-   * told has no way of knowing whether anything happened at all. What is said is what was
-   * taken and from whom, never where the ground was: a trap that announces its own cell is a
-   * trap the party has found.
-   *
-   * Ground given a line of its own says that instead of saying merely that it went off, and
-   * still says what it took on a line after it: the description is the master's telling, and
-   * what a piece lost is the table's reckoning.
-   */
-  private announce(firing: TriggerFiring, piece: GameCharacter): void {
-    const trigger = firing.trigger;
-    const name = trigger.name.trim();
-    const called = name.length > 0 ? name : encodeI18nMessage('feature.tabletop.trigger.unnamed');
-    const said = trigger.say.trim();
-    if (said.length > 0)
-      this.tell(trigger, encodeI18nMessage('feature.tabletop.trigger.said', { trigger: called, say: said }));
-    if (firing.rolled !== null) {
-      this.tell(
-        trigger,
-        encodeI18nMessage('feature.tabletop.trigger.rolled', {
-          trigger: called,
-          piece: this.names.said(piece),
-          rolled: firing.rolled,
-          target: trigger.checkTarget.trim(),
-          outcome: encodeI18nMessage(firing.made ? 'feature.tabletop.trigger.made' : 'feature.tabletop.trigger.missed'),
-        })
-      );
+/** Fetches what sets ground off, once for the app, and again where it failed. */
+function fetchSpring(): Promise<Type<TriggerSpringService>> {
+  fetchingSpring ??= import('@axe/application/tabletop/trigger-spring.service').then(
+    (m) => m.TriggerSpringService,
+    (error: unknown) => {
+      fetchingSpring = null;
+      throw error;
     }
-    this.ask(trigger, piece, called);
-    if (firing.from.length > 0) {
-      this.tell(
-        trigger,
-        encodeI18nMessage('feature.tabletop.trigger.tookFrom', {
-          trigger: called,
-          piece: this.names.said(piece),
-          amount: Math.abs(firing.taken),
-          element: firing.from,
-          verb: encodeI18nMessage(firing.taken < 0 ? 'feature.tabletop.trigger.gave' : 'feature.tabletop.trigger.took'),
-        })
-      );
-      return;
-    }
-    // Ground that took nothing and described nothing still says it was walked into, or a table
-    // would have no way of telling a trap that did nothing from ground that is not trapped.
-    if (said.length < 1)
-      this.tell(
-        trigger,
-        encodeI18nMessage('feature.tabletop.trigger.sprang', { trigger: called, piece: this.names.said(piece) })
-      );
-  }
-
-  /**
-   * Asks whoever walked in for the roll the ground wants of them.
-   *
-   * Asked for rather than rolled. Which dice a table throws, and what counts as making it, are
-   * the game's business: a piece of ground that rolled for itself would have to know one game's
-   * terms, and a room playing another would be handed an answer in the wrong language.
-   */
-  private ask(trigger: TableTrigger, piece: GameCharacter, called: string): void {
-    const asked = trigger.check.trim();
-    if (asked.length < 1) return;
-    // Ground that threw for itself has already said what it rolled; asking as well would have
-    // the room roll for something already settled.
-    if (trigger.checkRoll.trim().length > 0 && trigger.checkTarget.trim().length > 0) return;
-    const target = trigger.checkTarget.trim();
-    const key = target.length > 0 ? 'feature.tabletop.trigger.asksFor' : 'feature.tabletop.trigger.asks';
-    this.tell(
-      trigger,
-      encodeI18nMessage(key, { trigger: called, piece: this.names.said(piece), check: asked, target })
-    );
-  }
-
-  /**
-   * Writes one line for a piece of ground, held back from the room where the ground is quiet.
-   *
-   * A held-back line is sent whole and kept from the room by the view, so the master reads it
-   * and nobody else does. It is sent from nobody in particular on purpose: sent from the seat
-   * that moved, the very player who was not to notice would be the one who could read it.
-   */
-  private tell(trigger: TableTrigger, text: string): void {
-    this.chat.sendSystemNotice('trigger', text, { secret: trigger.silent });
-  }
-
-  private resourceOf(piece: GameCharacter, name: string): DataElement | null {
-    const root = piece.rootDataElement;
-    if (!root || name.length < 1) return null;
-    const held = findReferencedElement(root, name);
-    return held && held.isNumberResource ? held : null;
-  }
+  );
+  return fetchingSpring;
 }

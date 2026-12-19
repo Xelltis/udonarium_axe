@@ -1,4 +1,4 @@
-import type { BufferGeometry, Material, Object3D } from 'three/webgpu';
+import type { BufferGeometry, EventDispatcher, Material, Object3D } from 'three/webgpu';
 
 /** What a thing was last looked at with, and the kind it came to. */
 interface Seen {
@@ -23,10 +23,20 @@ type Drawable = Object3D & {
  * stands, what its geometry carries, what it is and whether it throws a shadow. Kinds marked readied
  * are not handed back again, so the card can be readied for a new kind before the frame that first
  * draws it, rather than building it on that frame and holding the page up meanwhile.
+ *
+ * The card keeps what it built for a kind only while something drawn as it is about: once the last
+ * of them is let go of, or the material they wear is, it lets that go too, and the kind is handed back
+ * again for the next thing drawn as it. A piece carried by hand, drawn on its own and put back with
+ * the others as it is set down, is such a thing.
  */
 export class DrawnKinds {
   private readonly seen = new WeakMap<Object3D, Seen[]>();
   private readonly readied = new Set<string>();
+  /** How many things about are drawn as each kind. */
+  private readonly users = new Map<string, number>();
+  /** The kinds each thing about has been drawn as. */
+  private readonly worn = new WeakMap<Object3D, Set<string>>();
+  private readonly watched = new WeakSet<Material>();
 
   /**
    * The kinds the visible things of the scene are drawn as that have not been marked readied, and the
@@ -53,9 +63,9 @@ export class DrawnKinds {
     return { kinds: [...fresh], things };
   }
 
-  /** Marks kinds as readied, so they are not handed back again. */
+  /** Marks kinds as readied, so they are not handed back again; not one nothing about is drawn as any more. */
   markReadied(kinds: readonly string[]): void {
-    for (const kind of kinds) this.readied.add(kind);
+    for (const kind of kinds) if (this.users.has(kind)) this.readied.add(kind);
   }
 
   private kindOf(object: Object3D, material: Material, geometry: BufferGeometry, index: number): string {
@@ -75,6 +85,47 @@ export class DrawnKinds {
     const seen = kept ?? [];
     seen[index] = { material, version: material.version, geometry, castShadow: object.castShadow, kind };
     if (!kept) this.seen.set(object, seen);
+    this.wear(object, material, kind);
     return kind;
   }
+
+  /** Counts a thing among those drawn as a kind until it is let go of, and watches its material. */
+  private wear(object: Object3D, material: Material, kind: string): void {
+    let kinds = this.worn.get(object);
+    if (!kinds) {
+      kinds = new Set();
+      this.worn.set(object, kinds);
+      disposable(object).addEventListener('dispose', () => this.letGo(object));
+    }
+    if (kinds.has(kind)) return;
+    kinds.add(kind);
+    this.users.set(kind, (this.users.get(kind) ?? 0) + 1);
+    if (this.watched.has(material)) return;
+    this.watched.add(material);
+    const prefix = `${material.id}:`;
+    disposable(material).addEventListener('dispose', () => {
+      for (const one of this.readied) if (one.startsWith(prefix)) this.readied.delete(one);
+    });
+  }
+
+  /** Takes a thing let go of from those drawn as its kinds, forgetting a kind nothing is drawn as any more. */
+  private letGo(object: Object3D): void {
+    const kinds = this.worn.get(object);
+    if (!kinds) return;
+    this.worn.delete(object);
+    this.seen.delete(object);
+    for (const kind of kinds) {
+      const left = (this.users.get(kind) ?? 1) - 1;
+      if (left > 0) {
+        this.users.set(kind, left);
+        continue;
+      }
+      this.users.delete(kind);
+      this.readied.delete(kind);
+    }
+  }
+}
+
+function disposable(thing: Object3D | Material): EventDispatcher<{ dispose: object }> {
+  return thing as unknown as EventDispatcher<{ dispose: object }>;
 }

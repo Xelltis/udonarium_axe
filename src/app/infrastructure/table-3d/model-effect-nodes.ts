@@ -16,6 +16,7 @@ import {
   normalView,
   positionViewDirection,
   pow,
+  smoothstep,
   sRGBTransferEOTF,
   sRGBTransferOETF,
   vec4,
@@ -32,12 +33,21 @@ const GLOW_OVER_ALL = 0.3;
 /** How tightly the glow round a model's rim keeps to it, the higher the tighter. */
 const RIM_SHARPNESS = 2;
 
+/**
+ * How far a face of a model that glows about its outline alone turns from the eye where its glow
+ * begins, and where it is full: from 0 for facing the eye to 1 for seen edge on.
+ */
+const OUTLINE_FROM = 0.45;
+const OUTLINE_FULL = 0.8;
+
 /** What a model drawn with the effects on its piece's picture is drawn with, and how opaque it is drawn apart from them. */
 export interface ModelShown {
   /** The effects' code, as `writePictureEffects` writes it; empty for none. */
   readonly code: string;
   /** How opaque the model is drawn apart from the effects, as less for a piece in stealth. */
   readonly others: number;
+  /** Whether an edge the effects make glow glows at the model's rim alone, as on the piece pointed out; not where not given. */
+  readonly rimOnly?: boolean;
 }
 
 /**
@@ -61,10 +71,13 @@ export class ModelEffectNodes {
   readonly fades: boolean;
   /** Whether any of them makes the picture's edge glow, which the model glows for. */
   readonly glows: boolean;
+  /** Whether the model glows about its outline alone, rather than a little over all of it as well. */
+  readonly outlineOnly: boolean;
   private readonly values: PictureEffectValues;
 
   /** The nodes for the effects a code names, on a model whose opacity is `others` without them. */
   constructor(shown: ModelShown) {
+    this.outlineOnly = shown.rimOnly === true;
     this.effects = readPictureEffects(shown.code);
     this.moves = pictureEffectsMove(this.effects);
     const still = pictureEffectAt(this.effects, 0, { still: true });
@@ -111,11 +124,15 @@ export class ModelEffectNodes {
 
   /**
    * The glow the model gives off for an edge that glows, in the colour the edge glows in and as
-   * strongly: a little over all of it and the most at its rim, where it turns away from the eye.
+   * strongly: a little over all of it and the most at its rim, where it turns away from the eye; in a
+   * band about its outline alone where it is drawn so (`ModelShown.rimOnly`).
    */
   glow(): Node<'vec3'> {
-    const rim = pow(float(1).sub(abs(dot(normalView, positionViewDirection))), float(RIM_SHARPNESS));
-    return this.values.edgeColour.mul(this.values.edgeStrength.mul(mix(float(GLOW_OVER_ALL), float(1), rim)));
+    const turned = float(1).sub(abs(dot(normalView, positionViewDirection)));
+    const share = this.outlineOnly
+      ? smoothstep(float(OUTLINE_FROM), float(OUTLINE_FULL), turned)
+      : mix(float(GLOW_OVER_ALL), float(1), pow(turned, float(RIM_SHARPNESS)));
+    return this.values.edgeColour.mul(this.values.edgeStrength.mul(share));
   }
 }
 
@@ -123,8 +140,10 @@ export class ModelEffectNodes {
 export function modelShownOf(model: {
   readonly pictureEffects?: string;
   readonly opacity?: number;
+  readonly pointedOut?: boolean;
 }): ModelShown | null {
   const code = model.pictureEffects ?? '';
   const others = model.opacity ?? 1;
-  return code !== '' || others < 1 ? { code, others } : null;
+  if (code === '' && others >= 1) return null;
+  return model.pointedOut ? { code, others, rimOnly: true } : { code, others };
 }

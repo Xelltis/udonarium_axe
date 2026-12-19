@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { objectChanged$ } from '@axe/core/sync/object-event-extension';
@@ -416,6 +417,52 @@ describe('VisionService', () => {
 
       expect(service.scene()!.sightSegments).not.toBe(before);
       expect(service.scene()!.sightSegments).toEqual(before);
+    });
+  });
+
+  describe('a piece a hand is carrying', () => {
+    let held: HeldPlacesService;
+    let character: GameCharacter;
+
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      makeMyCursor('p1', PeerRole.Player);
+      makeDarkTable();
+      held = TestBed.inject(HeldPlacesService);
+      character = GameCharacter.create('PC', 1, '');
+      character.owner = 'p1';
+      character.visionType = VisionType.DARKVISION;
+      character.visionRange = 4;
+      character.location.x = 100;
+      character.location.y = 100;
+      await settle();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const eyeOf = () => service.scene()!.visionSources[0];
+
+    it('looks from where it was taken up, and builds the scene no more as it is taken up and carried about', async () => {
+      const before = service.scene();
+      held.hold(character);
+
+      character.location = { ...character.location, x: 400, y: 300 };
+      await announce('character', character.identifier);
+
+      expect(service.scene()).toBe(before);
+      expect(eyeOf()).toEqual(expect.objectContaining({ x: 125, y: 125 }));
+    });
+
+    it('looks from where it was put down once it is let go', async () => {
+      held.hold(character);
+      character.location = { ...character.location, x: 400, y: 300 };
+      await announce('character', character.identifier);
+
+      held.letGo(character.identifier);
+
+      expect(eyeOf()).toEqual(expect.objectContaining({ x: 425, y: 325 }));
     });
   });
 

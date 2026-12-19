@@ -1359,7 +1359,9 @@ describe('SwitchPressService', () => {
 
       await presses.press(
         switchWith({
-          actions: [{ kind: 'carry', col: 8, row: 3, table: { identifier: '', name: '' }, delayMs: 0, extra: {} }],
+          actions: [
+            { kind: 'carry', col: 8, row: 3, table: { identifier: '', name: '' }, height: null, delayMs: 0, extra: {} },
+          ],
         })
       );
 
@@ -1375,7 +1377,9 @@ describe('SwitchPressService', () => {
 
       await presses.press(
         switchWith({
-          actions: [{ kind: 'carry', col: 8, row: 3, table: { identifier: '', name: '' }, delayMs: 0, extra: {} }],
+          actions: [
+            { kind: 'carry', col: 8, row: 3, table: { identifier: '', name: '' }, height: null, delayMs: 0, extra: {} },
+          ],
         })
       );
 

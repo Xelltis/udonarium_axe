@@ -13,6 +13,11 @@ import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 export interface LowWalls {
   readonly grid: CellGrid;
   readonly cells: ReadonlySet<number>;
+  /**
+   * The cells of the doors drawn low as well, which stand otherwise to be found and opened: those in
+   * front of a piece a hand is carrying, for where it is put down to be seen. Left out for none.
+   */
+  readonly doors?: ReadonlySet<number>;
 }
 
 /** How high a wall drawn low stands, in cells. */
@@ -57,6 +62,8 @@ export function towardEyeOf(rotateDeg: number): CellPoint {
 /** How far in front of a piece a post stands in the way of it, in cells, and how far to either side of it. */
 const POST_HIDES_AHEAD = 3;
 const POST_HIDES_ASIDE = 0.55;
+/** How far a post reaches to either side of its middle, in cells, which `POST_HIDES_ASIDE` is told with. */
+const POST_REACH = 0.25;
 
 /**
  * The walls that hide, from an eye looking down over the board aslant, the ground the pieces stand on:
@@ -117,18 +124,29 @@ export function nearWallsOf(
     const corner = near[0] + near[1] - index;
     if (shut(corner)) low.add(corner);
   }
-  for (const post of posts) if (standsBefore(grid, post, standing, towardEye)) low.add(post);
+  for (const post of posts)
+    if (standsInFront(grid, cellCenterOf(grid, post), POST_REACH, standing, towardEye)) low.add(post);
   return low;
 }
 
-/** Whether a post stands right in front of any of the pieces, as the eye sees them. */
-function standsBefore(grid: CellGrid, post: number, standing: readonly number[], towardEye: CellPoint): boolean {
-  const at = cellCenterOf(grid, post);
+/**
+ * Whether a thing standing on the board stands right in front of any of the pieces, as the eye sees
+ * them: a few cells towards the eye from one, and no further to either side of it than a post that
+ * would hide it, past how far the thing reaches to either side of its middle, in cells. The thing is
+ * told by its middle, in table pixels, and the pieces by the cells they stand on.
+ */
+export function standsInFront(
+  grid: CellGrid,
+  middle: CellPoint,
+  reach: number,
+  standing: readonly number[],
+  towardEye: CellPoint
+): boolean {
   return standing.some((index) => {
     const from = cellCenterOf(grid, index);
-    const [dx, dy] = [(at.x - from.x) / grid.sizePx, (at.y - from.y) / grid.sizePx];
+    const [dx, dy] = [(middle.x - from.x) / grid.sizePx, (middle.y - from.y) / grid.sizePx];
     const ahead = dx * towardEye.x + dy * towardEye.y;
     const aside = Math.abs(dx * towardEye.y - dy * towardEye.x);
-    return ahead > 0 && ahead <= POST_HIDES_AHEAD && aside <= POST_HIDES_ASIDE;
+    return ahead > 0 && ahead <= POST_HIDES_AHEAD && aside <= POST_HIDES_ASIDE + Math.max(0, reach - POST_REACH);
   });
 }

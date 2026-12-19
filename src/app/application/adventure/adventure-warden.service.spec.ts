@@ -3,13 +3,14 @@ import { AdventureBoardService } from '@axe/application/adventure/adventure-boar
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { HandTurnService } from '@axe/application/adventure/hand-turn.service';
+import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { handOrder$, type HandOrderEvent } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DEFAULT_RUN_OPTIONS } from '@axe/domain/adventure/run-records';
-import type { GameCharacter } from '@axe/domain/character/game-character';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { pieceCornerOn } from '@axe/domain/tabletop/move/piece-on-grid';
@@ -127,6 +128,89 @@ describe('AdventureWardenService', () => {
     expect(PeerCursor.myCursor.carrying).toBe('');
   });
 
+  it('holds the piece it carries to where it was taken up for the sight, until it is put down', async () => {
+    const floor = await floorOf('a.....');
+    const piece = floor.piece('a');
+    const held = TestBed.inject(HeldPlacesService);
+    const from = { x: piece.location.x, y: piece.location.y };
+
+    warden.lifted(piece);
+    piece.location = { ...piece.location, x: 250, y: 0 };
+
+    expect(held.asSeen(piece).location).toEqual(expect.objectContaining(from));
+
+    warden.setDown([piece]);
+    warden.released();
+
+    expect(held.asSeen(piece)).toBe(piece);
+  });
+
+  it('tells what putting one of the party down would come to for as long as it is carried', async () => {
+    const floor = await floorOf('a.#...', '..+...', '..#...');
+    const piece = floor.piece('a');
+    warden.lifted(piece);
+    const carry = warden.carry()!;
+    const plan = carry.foresee!(10);
+    expect([carry.piece, carry.from, plan!.stop, plan!.way[plan!.steps]]).toEqual([piece, 0, 'door', 7]);
+    expect(floor.doors[0].isDoorOpen).toBe(false);
+
+    warden.setDown([piece]);
+    warden.released();
+    expect(warden.carry()).toBeNull();
+  });
+
+  it('tells nothing before of putting down a foe, nor anything a master who leads the adventure carries', async () => {
+    const floor = await floorOf('a.#B..', '..#...');
+    warden.lifted(floor.piece('B'));
+    expect(warden.carry()).toMatchObject({ piece: floor.piece('B'), foresee: null });
+    warden.released();
+
+    floor.run.options = JSON.stringify({ ...DEFAULT_RUN_OPTIONS, masterExplores: false });
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    warden.lifted(floor.piece('a'));
+    expect(warden.carry()).toMatchObject({ piece: floor.piece('a'), foresee: null });
+  });
+
+  it('stands one of the adventure it carries on the ground it would walk onto, never on top of a wall', async () => {
+    const floor = await floorOf('a.#$..', '......');
+    const piece = floor.piece('a');
+    const over = (col: number) => warden.footingAt(piece, col * 50 + 25, 25);
+    expect([over(2), over(3)]).toEqual([0, 50]);
+
+    warden.lifted(piece);
+    piece.posZ = 50;
+    expect([over(1), over(2), over(3)]).toEqual([0, 0, 50]);
+
+    floor.run.options = JSON.stringify({ ...DEFAULT_RUN_OPTIONS, masterExplores: false });
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    expect(over(2)).toBeNull();
+  });
+
+  it('leaves where anything else carried stands to what is under it', async () => {
+    const floor = await floorOf('a.#...');
+    const stranger = GameCharacter.create('旅人', 1, '');
+    stranger.location = { name: 'table', x: 250, y: 0 };
+    floor.table.appendChild(stranger);
+    expect(warden.footingAt(stranger, 125, 25)).toBeNull();
+  });
+
+  it('holds what other hands in the room carry, and lets it go once they put it down', async () => {
+    const floor = await floorOf('ab....');
+    const other = floor.piece('b');
+    const held = TestBed.inject(HeldPlacesService);
+    const from = { x: other.location.x, y: other.location.y };
+
+    warden.holdCarried(new Set([other.sceneKey, 'nobody']));
+    other.location = { ...other.location, x: 250, y: 0 };
+
+    expect(held.asSeen(other).location).toEqual(expect.objectContaining(from));
+    expect(held.asSeen(floor.piece('a'))).toBe(floor.piece('a'));
+
+    warden.holdCarried(new Set());
+
+    expect(held.asSeen(other)).toBe(other);
+  });
+
   it('walks a piece as far along a way as it may go, and has no say in a foe', async () => {
     const floor = await floorOf('a#B#......', '.#.#......', '..........');
     const all = way([0, 0], [0, 1], [1, 2], [2, 2], [3, 2], [4, 2]);
@@ -172,6 +256,11 @@ describe('AdventureWardenService', () => {
       return floor;
     }
 
+    it('stands one it carries on the ground it would walk onto as well', async () => {
+      const floor = await fought('a.#$....G');
+      expect([2, 3].map((col) => warden.footingAt(floor.piece('a'), col * 50 + 25, 25))).toEqual([0, 50]);
+    });
+
     it('asks for the walk of the one whose turn it is, put back where it was taken up', async () => {
       const floor = await fought('a.......G');
       carry(floor.piece('a'), 3, 0);
@@ -181,6 +270,20 @@ describe('AdventureWardenService', () => {
 
       carry(floor.piece('a'), 7, 0);
       expect([asked.length, told, floor.standing(floor.piece('a'))]).toEqual([1, [], [0, 0]]);
+    });
+
+    it('asks first about a walk put down where leaving a foe would draw a blow, put back meanwhile', async () => {
+      const floor = await fought('a....', 'G....');
+      warden.lifted(floor.piece('a'));
+      expect(warden.carry()!.foresee).toBeNull();
+      floor.piece('a').location = { ...floor.piece('a').location, x: 100, y: 0 };
+      warden.setDown([floor.piece('a')]);
+      warden.released();
+      expect(floor.standing(floor.piece('a'))).toEqual([0, 0]);
+      expect([asked, told, hand.offered()]).toEqual([[], [], 2]);
+
+      hand.takeOffer();
+      expect(asked).toMatchObject([{ key: 'walk', to: 2 }]);
     });
 
     it('puts one back that was carried farther than it has feet left for, and says so', async () => {

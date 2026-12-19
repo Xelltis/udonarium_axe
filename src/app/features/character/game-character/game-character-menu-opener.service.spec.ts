@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { PieceQuickActionsService } from '@axe/application/tabletop/piece-quick-actions.service';
 import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
 import { lazyLoadsSettled } from '@axe/core/util/lazy-loads';
@@ -59,6 +60,16 @@ describe('GameCharacterMenuOpenerService', () => {
 
     expect(opener.offered(character)).not.toContain('target');
     expect(opener.offered(character)).toContain('detail');
+  });
+
+  it('offers no aiming at a piece kept from every aim, viewed or not', () => {
+    const opener = TestBed.inject(GameCharacterMenuOpenerService);
+    character.setUntargetable(true);
+
+    expect(opener.offered(character)).not.toContain('target');
+    expect(opener.offered(character)).toContain('detail');
+    vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
+    expect(opener.offered(character)).toEqual([]);
   });
 
   it('opens what was pressed for before the menu came, each once and in turn, once it comes', async () => {

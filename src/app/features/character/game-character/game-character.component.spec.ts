@@ -1,4 +1,4 @@
-import { signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
@@ -14,8 +14,10 @@ import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { type MoveWarden, MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePartPickService } from '@axe/application/tabletop/piece-part-pick.service';
+import { PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
 import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -67,6 +69,17 @@ import { MovableDirective } from '@axe/ui/directives/movable.directive';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 import { TooltipDirective } from '@axe/ui/directives/tooltip.directive';
 import { HOVER_GRACE_MS } from '@axe/ui/tabletop/hover-grace';
+
+/** A piece hung with its detail, as the table hangs one on each piece. */
+@Component({
+  selector: 'piece-with-detail-host',
+  template: '<game-character [gameCharacter]="piece" [appTooltip]="piece"></game-character>',
+  imports: [GameCharacterComponent, TooltipDirective],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class PieceWithDetailHostComponent {
+  piece!: GameCharacter;
+}
 
 describe('GameCharacterComponent', () => {
   let component: GameCharacterComponent;
@@ -910,6 +923,51 @@ describe('GameCharacterComponent', () => {
       } finally {
         captive.destroy();
         ogre.destroy();
+      }
+    });
+  });
+
+  describe('the detail of a piece just put down', () => {
+    it('is kept shut until the pointer has left a piece carried and put down on an adventure, and not for a press alone, after a carry given up, or off one', () => {
+      const piece = GameCharacter.create('盗賊', 1, '');
+      piece.location = { name: 'table', x: 100, y: 100 };
+      const host = TestBed.createComponent(PieceWithDetailHostComponent);
+      host.componentInstance.piece = piece;
+      host.detectChanges();
+      const element = host.debugElement.query(By.directive(GameCharacterComponent));
+      const carried = element.componentInstance as GameCharacterComponent;
+      const heldBack = vi.spyOn(element.injector.get(TooltipDirective), 'holdBackUntilLeft');
+      const wardens = TestBed.inject(MoveWardenService);
+      const press = (carry: boolean) => {
+        carried.onGrab(new PointerEvent('pointerdown'));
+        if (carry) {
+          carried.onPickUp();
+          carried.onPutDown();
+        }
+        carried.onLetGo();
+      };
+
+      try {
+        press(true);
+        wardens.current = {
+          lifted: () => {},
+          released: () => {},
+          setDown: () => {},
+          walk: () => null,
+          saysHowFar: () => false,
+          footingAt: () => null,
+        } as unknown as MoveWarden;
+        press(false);
+        carried.onGrab(new PointerEvent('pointerdown'));
+        carried.onPickUp();
+        press(false);
+        expect(heldBack).not.toHaveBeenCalled();
+        press(true);
+        expect(heldBack).toHaveBeenCalledTimes(1);
+      } finally {
+        wardens.current = null;
+        host.destroy();
+        piece.destroy();
       }
     });
   });
@@ -2741,29 +2799,37 @@ describe('GameCharacterComponent', () => {
       }
     });
 
-    it('keeps the handles out a moment after the pointer leaves the piece, for it to reach one clear of the piece', () => {
+    it('keeps the handles out and pressable a moment after the pointer leaves the piece, and lets a press through hidden ones', () => {
       const character = withPicture('roll-grab-grace');
       const group = () => fixture.nativeElement.querySelector('[data-hud-box]') as HTMLElement;
       const out = () => group().hasAttribute('data-handles-out');
       vi.useFakeTimers();
 
+      const pressable = () =>
+        [testOf('turn-ring'), testOf('turn-grab'), headOf()].map(
+          (handle) => !!handle && !handle.classList.contains('pointer-events-none!')
+        );
       try {
         choose(character);
         for (const handle of [testOf('turn-ring')?.nextElementSibling, testOf('turn-grab'), headOf()]) {
           expect(handle?.className).toContain('in-data-handles-out:opacity-85');
         }
         expect(out()).toBe(false);
+        expect(pressable()).toEqual([false, false, false]);
 
         group().dispatchEvent(new Event('pointerenter'));
         fixture.detectChanges();
         expect(out()).toBe(true);
+        expect(pressable()).toEqual([true, true, true]);
 
         group().dispatchEvent(new Event('pointerleave'));
         fixture.detectChanges();
         expect(out()).toBe(true);
+        expect(pressable()).toEqual([true, true, true]);
         vi.advanceTimersByTime(HOVER_GRACE_MS);
         fixture.detectChanges();
         expect(out()).toBe(false);
+        expect(pressable()).toEqual([false, false, false]);
 
         hoverOf().set(false);
         group().dispatchEvent(new Event('pointerenter'));
@@ -2771,6 +2837,45 @@ describe('GameCharacterComponent', () => {
         expect(out()).toBe(false);
       } finally {
         vi.useRealTimers();
+        character.destroy();
+      }
+    });
+
+    it('brings the handles out for the piece pointed out alone where that is what the pointer is over, and lays none that tips it there', () => {
+      const character = withPicture('roll-grab-follow');
+      const group = () => fixture.nativeElement.querySelector('[data-hud-box]') as HTMLElement;
+      const out = () => group().hasAttribute('data-handles-out');
+      const pressable = () =>
+        [testOf('turn-ring'), testOf('turn-grab')].map(
+          (handle) => !!handle && !handle.classList.contains('pointer-events-none!')
+        );
+      const pointing = TestBed.inject(PointedPieceService);
+      const wardens = TestBed.inject(MoveWardenService);
+      const unfollow = pointing.follow();
+
+      try {
+        choose(character);
+        expect([group().classList.contains('group'), headOf() !== null]).toEqual([true, true]);
+
+        wardens.current = {} as MoveWarden;
+        fixture.detectChanges();
+        expect([group().classList.contains('group'), headOf()]).toEqual([false, null]);
+
+        group().dispatchEvent(new Event('pointerenter'));
+        fixture.detectChanges();
+        expect([out(), ...pressable()]).toEqual([false, false, false]);
+
+        pointing.point(character);
+        fixture.detectChanges();
+        expect([out(), ...pressable()]).toEqual([true, true, true]);
+
+        pointing.point(null);
+        fixture.detectChanges();
+        expect([out(), ...pressable()]).toEqual([false, false, false]);
+        group().dispatchEvent(new Event('pointerleave'));
+      } finally {
+        unfollow();
+        wardens.current = null;
         character.destroy();
       }
     });
@@ -3045,7 +3150,7 @@ describe('GameCharacterComponent', () => {
       }
     });
 
-    it('brings out the handles of the piece a finger last pressed on the table, and where the main pointer cannot hover lets only them be pressed, until it is in hand', () => {
+    it('brings out the handles of the piece a finger last pressed on the table, and lets only them be pressed of a piece the pointer is not over, until it is in hand', () => {
       const character = withPicture('turn-touch');
       drawPicture(character);
       const viewport = TestBed.inject(ViewportService) as unknown as {
@@ -3074,7 +3179,7 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
         expect(shownAtFull()).toBe(false);
         expect(sightOf).not.toHaveBeenCalled();
-        expect(pressable()).toEqual([true, true, true]);
+        expect(pressable()).toEqual([false, false, false]);
 
         selection.pressObject(character.identifier, 'character', true);
         fixture.detectChanges();
@@ -3087,7 +3192,7 @@ describe('GameCharacterComponent', () => {
         selection.pressObject(character.identifier, 'character');
         fixture.detectChanges();
         expect(shownAtFull()).toBe(false);
-        expect(pressable()).toEqual([true, true, true]);
+        expect(pressable()).toEqual([false, false, false]);
         selection.clearSelection();
 
         hover.set(false);

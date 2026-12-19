@@ -3,6 +3,7 @@ import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { FLAT_GROUND, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import {
+  footingHeightAt,
   groundHeightsOn,
   hopHeightAt,
   hopLiftFor,
@@ -11,6 +12,7 @@ import {
   landingHeightAt,
   landingHeightsOn,
   landingLeanAt,
+  setDownHeightAt,
   walkedHeightAt,
 } from '@axe/domain/tabletop/move/landing-height';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
@@ -47,6 +49,13 @@ describe('landingHeightAt', () => {
     expect(landingHeightAt([cliff], 50, 50, 50)).toBe(0);
   });
 
+  it('is the floor in a block that lets everybody through at the height of the floor', () => {
+    const tree = block({ x: 0, y: 0, h: 2 });
+    tree.passage = 'open';
+
+    expect(landingHeightAt([tree], 50, 50, 50)).toBe(0);
+  });
+
   it('is the floor under a door standing open', () => {
     const door = block({ x: 0, y: 0, h: 2 });
     door.doorStyle = DoorStyle.SWING;
@@ -67,6 +76,49 @@ describe('landingHeightAt', () => {
 
     expect(landingHeightAt([turned], 50, 75, 75)).toBe(0);
     expect(landingHeightAt([turned], 50, 175, 175)).toBe(100);
+  });
+});
+
+describe('setDownHeightAt', () => {
+  it('is the top of what stands there, the highest of a stack, or the floor where nothing does', () => {
+    const low = block({ x: 0, y: 0, h: 1, identifier: 'low' });
+    const high = block({ x: 0, y: 0, h: 1, altitude: 3, identifier: 'high' });
+
+    expect(setDownHeightAt([low, high], 50, 50, 50)).toBe(200);
+    expect(setDownHeightAt([low], 50, 500, 500)).toBe(0);
+  });
+
+  it('sets a piece on top of a face too sheer to climb, which nobody climbed', () => {
+    const tower = block({ x: 0, y: 0, h: 4 });
+    tower.blocksClimb = true;
+
+    expect(setDownHeightAt([tower], 50, 50, 50)).toBe(200);
+  });
+
+  it('sets a piece on the floor in a block that lets everybody through, and on top of one that does not', () => {
+    const tree = block({ x: 0, y: 0, h: 2 });
+    tree.passage = 'open';
+    expect(setDownHeightAt([tree], 50, 50, 50)).toBe(0);
+
+    tree.passage = 'shut';
+    expect(setDownHeightAt([tree], 50, 50, 50)).toBe(100);
+  });
+
+  it('sets a piece on the floor under a door standing open, and on a shut one', () => {
+    const door = block({ x: 0, y: 0, h: 2 });
+    door.doorStyle = DoorStyle.SWING;
+    door.isDoorOpen = true;
+    expect(setDownHeightAt([door], 50, 50, 50)).toBe(0);
+
+    door.isDoorOpen = false;
+    expect(setDownHeightAt([door], 50, 50, 50)).toBe(100);
+  });
+
+  it('passes over anything hung on a wall of the table', () => {
+    const shelf = block({ x: 0, y: 0, h: 2 });
+    shelf.location.surface = 'north-wall';
+
+    expect(setDownHeightAt([shelf], 50, 50, 50)).toBe(0);
   });
 });
 
@@ -113,6 +165,26 @@ describe('walkedHeightAt', () => {
 
   it('is got up onto where there is no room to walk under it', () => {
     expect(walked([block({ x: 0, y: 0, h: 1, altitude: 0.9 })], 0)).toBe(95);
+  });
+});
+
+describe('footingHeightAt', () => {
+  const SIZE = 50;
+  const footing = (terrains: Terrain[], fromPx: number) =>
+    footingHeightAt(terrains, SIZE, SIZE, SIZE, GridType.SQUARE, fromPx);
+
+  it('is the foot of what stands too high to step onto, and the top of what is a step up or lower', () => {
+    const wall = block({ x: 0, y: 0, h: 3, identifier: 'wall' });
+    const step = block({ x: 0, y: 0, h: 1, identifier: 'step' });
+    expect([footing([wall], 0), footing([step], 0)]).toEqual([0, 50]);
+    expect([footing([wall], 100), footing([step], 200)]).toEqual([150, 50]);
+  });
+
+  it('is the highest of what it could get onto, and the floor under what hangs overhead', () => {
+    const low = block({ x: 0, y: 0, h: 0.5, identifier: 'low' });
+    const high = block({ x: 0, y: 0, h: 2.5, identifier: 'high' });
+    expect(footing([low, high], 0)).toBe(25);
+    expect(footing([block({ x: 0, y: 0, h: 0.5, altitude: 2, identifier: 'bridge' })], 0)).toBe(0);
   });
 });
 

@@ -52,6 +52,11 @@ export interface TableWorldBoard {
   readonly pictureUrl: string;
   /** Whether the board is whitened a little, as it is while nothing is laid under it. */
   readonly veiled: boolean;
+  /**
+   * Whether the clear parts of the board's picture are cut out of it, so that what lies under the
+   * floor shows through them; how the board is drawn only.
+   */
+  readonly seesUnder: boolean;
   /** The board laid over the table's raised and sunk ground, or null where the ground is flat. */
   readonly ground: GroundMesh | null;
   /**
@@ -82,13 +87,21 @@ export interface TableWorldWall {
   readonly profile?: readonly { readonly at: number; readonly heightPx: number }[];
   /** The picture the face wears, or empty for none. */
   readonly pictureUrl: string;
-  /** The side of one tile of the picture, or 0 where the picture is stretched over the face. */
+  /** The width of one tile of the picture along the face, or 0 where the picture is stretched over the face. */
   readonly tilePx: number;
+  /** How tall one tile of the picture stands, where it is not as tall as it is wide; a tile is square otherwise. */
+  readonly tileUpPx?: number;
+  /**
+   * How far up its picture the face's foot stands, as a part of a tile, for a tiled picture taller
+   * than a cell laid on from the blocks under it; at the foot of the picture otherwise.
+   */
+  readonly vFrom?: number;
   /** Whether the face is glass, as a block with no picture on any face is. */
   readonly glass: boolean;
   /**
    * How far across its picture the face's first and second points stand, for a face that is a part
-   * of a wider one; a whole face runs across its picture from its first point.
+   * of a wider one or a tiled one laid on from the blocks beside it; a whole face runs across its
+   * picture from its first point otherwise.
    */
   readonly uFrom?: number;
   readonly uTo?: number;
@@ -291,6 +304,7 @@ export function tableWorldOf(
       shape,
       pictureUrl: pictureOf(table.imageIdentifier),
       veiled: !laidUnder,
+      seesUnder: table.seesUnderFloor,
       ground: groundMesh,
       floorGround: standing === ground ? groundMesh : meshOf(standing),
       floorSurface: standing,

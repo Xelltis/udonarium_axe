@@ -38,6 +38,7 @@ import {
   parseSwitchDefinition,
   SwitchDefinition,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { MAX_CELL_INDEX } from '@axe/domain/tabletop/cell-number';
 import {
   HazardPaintSpec,
   MAP_FUNCTION_ROLES,
@@ -57,12 +58,17 @@ import {
 } from '@axe/domain/tabletop/function-paint';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { HAZARD_KINDS, hazardPresetOf } from '@axe/domain/tabletop/hazard-presets';
+import { readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
+import { TERRAIN_PASSAGES } from '@axe/domain/tabletop/move/terrain-passage';
 import { asShownTo, SHOWN_TO, ShownTo } from '@axe/domain/tabletop/shown-to';
 import { DEFAULT_MOVE_COST_ROAD_COLOR, MOST_MOVE_COST_EXTRA } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { MAX_TILE_CELLS, readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import { asTriggerRepeat, TRIGGER_REPEATS, TriggerRepeat } from '@axe/domain/tabletop/trigger-event';
 import { TRIGGER_MOMENTS, TRIGGER_TARGETS } from '@axe/domain/tabletop/trigger-event';
+import { mayBeTriggerBotRoll } from '@axe/domain/tabletop/trigger-formula';
+import { encodeTriggerRules, parseTriggerRules } from '@axe/domain/tabletop/trigger-rules';
 import { FLOW_DIRECTIONS } from '@axe/domain/tabletop/water/water-flow';
 import {
   WATER_PRESET_IDS,
@@ -73,8 +79,12 @@ import {
 import { MAX_SURFACE_CELLS } from '@axe/domain/tabletop/water/water-surface';
 import { MapEditorObjectPaintComponent } from '@axe/features/map-editor/editor/map-editor-object-paint.component';
 import { EditorTool, MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import { MapEditorTriggerConditionsComponent } from '@axe/features/map-editor/editor/map-editor-trigger-conditions.component';
+import { MapEditorTriggerResultsComponent } from '@axe/features/map-editor/editor/map-editor-trigger-results.component';
 import { TextureIntakeService } from '@axe/features/map-editor/editor/texture-intake.service';
 import { SwitchDefinitionFieldsComponent } from '@axe/features/tabletop/board-switch/switch-definition-fields.component';
+import { UiCarryHeightFieldComponent } from '@axe/ui/components/carry-height-field/carry-height-field.component';
+import { UiCellNumberFieldsComponent } from '@axe/ui/components/cell-number-fields/cell-number-fields.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -109,7 +119,17 @@ const TERRAIN_FLAGS: readonly { key: TerrainFlag; labelKey: string }[] = [
   selector: 'map-editor-function-paint',
   templateUrl: './map-editor-function-paint.component.html',
   host: { class: 'contents' },
-  imports: [FormsModule, PercentPipe, TranslocoModule, SwitchDefinitionFieldsComponent, MapEditorObjectPaintComponent],
+  imports: [
+    FormsModule,
+    PercentPipe,
+    TranslocoModule,
+    SwitchDefinitionFieldsComponent,
+    MapEditorObjectPaintComponent,
+    UiCellNumberFieldsComponent,
+    UiCarryHeightFieldComponent,
+    MapEditorTriggerResultsComponent,
+    MapEditorTriggerConditionsComponent,
+  ],
 })
 export class MapEditorFunctionPaintComponent {
   protected readonly state = inject(MapEditorState);
@@ -134,6 +154,26 @@ export class MapEditorFunctionPaintComponent {
 
   protected readonly functionRoles = MAP_FUNCTION_ROLES;
 
+  protected readonly maxCell = MAX_CELL_INDEX;
+
+  /** How high the trigger being painted sets whoever it carries down, null for on top of what stands there. */
+  protected readonly warpHeight = computed(() => readCarryHeight(this.state.functionSpec().trigger.warpHeight));
+
+  protected readonly writeCarryHeight = writeCarryHeight;
+
+  /** What the ground being painted takes off damage, as it is kept with the rest it weighs. */
+  protected readonly triggerReduce = computed(() => parseTriggerRules(this.state.functionSpec().trigger.rules).reduce);
+
+  protected setTriggerReduce(reduce: string): void {
+    const rules = parseTriggerRules(this.state.functionSpec().trigger.rules);
+    this.setTriggerPaint({ rules: encodeTriggerRules({ ...rules, reduce }) });
+  }
+
+  /** Whether the roll the ground being painted asks for may be one the dice bot rolls as the piece. */
+  protected readonly checkRollsThroughBot = computed(() =>
+    mayBeTriggerBotRoll(this.state.functionSpec().trigger.check)
+  );
+
   protected setTerrainPaint(patch: Partial<TerrainPaintSpec>): void {
     const spec = this.state.functionSpec();
     this.state.setFunctionSpec({ ...spec, terrain: { ...spec.terrain, ...patch } });
@@ -145,6 +185,13 @@ export class MapEditorFunctionPaintComponent {
   protected setTerrainFlag(key: TerrainFlag, on: boolean): void {
     this.setTerrainPaint({ [key]: on });
   }
+
+  /** The most cells one tile of a tiled picture may span either way. */
+  protected readonly maxTileCells = MAX_TILE_CELLS;
+  protected readonly readTileCells = readTileCells;
+
+  /** The ways a block may take a piece walking at it, in the order they are offered. */
+  protected readonly terrainPassages = TERRAIN_PASSAGES;
 
   protected readonly triggerRepeats = TRIGGER_REPEATS;
 

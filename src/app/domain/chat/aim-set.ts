@@ -233,3 +233,18 @@ export function drawAimPick<T>(pieces: readonly T[], pick: AimPick, random: () =
   while (drawn.length < pick.count && left.length > 0) drawn.push(left.splice(indexOf(left.length), 1)[0]);
   return drawn;
 }
+
+/**
+ * The line that tells what a draw was made from and what it drew, as `choice` tells it:
+ * `(rand2[A,B,C]) ＞ A,C`, the draw written as it may be typed, with `repeatsWord` after the count of
+ * one that repeats, the names it was made from in the order gathered and those drawn in the order drawn.
+ */
+export function drawnAimLine(
+  pick: AimPick,
+  from: readonly string[],
+  drawn: readonly string[],
+  repeatsWord: string
+): string {
+  const word = `rand${pick.count}${pick.repeats ? repeatsWord : ''}`;
+  return `(${word}[${from.join(',')}]) ＞ ${drawn.join(',')}`;
+}

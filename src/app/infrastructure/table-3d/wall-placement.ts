@@ -84,6 +84,11 @@ export interface WallStand {
   readonly over: readonly CellPoint[];
   /** Whether it stands under the floor, out of sight, until the wall is drawn low. */
   readonly onlyLow?: boolean;
+  /**
+   * Whether it is a door, or the pier a door hangs on, which goes low only as the door does: told by the
+   * middles of the door's cells, among the doors drawn low (see `LowWalls.doors`).
+   */
+  readonly door?: boolean;
 }
 
 /** Where a joined wall's parts stand, as {@link wallStandsOf} has them, standing at their full height. */
@@ -103,7 +108,7 @@ export function joinedPlacementsOf(model: TableWorldModel, kit: WallKit): Matrix
  * next, so that its walls reach out to none. Drawn low, such a wall sinks into the floor until only its
  * top shows, and an arch sinks away whole, the wall on either side reaching out to it as it does to
  * wall. A door stands as it is, with its frame and the piers at either end of it, as it is there to be
- * found and opened.
+ * found and opened, and sinks with them as the wall does only among the doors drawn low.
  */
 export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][] {
   const gap = model.gap;
@@ -122,8 +127,10 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
       const alone = look !== undefined && hasLook(kit, look);
       if (alone ? part?.look === look : part?.hub) {
         const tall = middle.multiply(new Matrix4().makeScale(cell, height, cell)).multiply(within);
-        const hangsDoor = arms.some((arm) => arm.gap === 'door' && hasLook(kit, 'door'));
-        stands.push({ tall, low: sunk > 0 && !hangsDoor ? loweredBy(tall, sunk) : null, over: [{ x, y }] });
+        const low = sunk > 0 ? loweredBy(tall, sunk) : null;
+        const doors = hasLook(kit, 'door') ? arms.filter((arm) => arm.gap === 'door') : [];
+        if (doors.length < 1) stands.push({ tall, low, over: [{ x, y }] });
+        else stands.push({ tall, low, over: doors.map((arm) => beyond(arm, x, y)), door: true });
         continue;
       }
       for (const arm of arms) {
@@ -136,20 +143,23 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
           .multiply(new Matrix4().makeRotationY(-turn))
           .multiply(new Matrix4().makeScale(arm.lengthPx * 2, height, cell))
           .multiply(within);
-        const reach = arm.lengthPx * 2;
         stands.push({
           tall: onlyLow ? loweredBy(tall, height + 1) : tall,
           low: sunk > 0 ? loweredBy(tall, sunk) : null,
-          over: [
-            { x, y },
-            { x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach },
-          ],
+          over: [{ x, y }, beyond(arm, x, y)],
           ...(onlyLow ? { onlyLow } : {}),
         });
       }
     }
     return stands;
   });
+}
+
+/** The middle of the cell a cell reaches out to with an arm, in table pixels. */
+function beyond(arm: WallArm, x: number, y: number): CellPoint {
+  const turn = arm.deg * RADIANS;
+  const reach = arm.lengthPx * 2;
+  return { x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach };
 }
 
 /** Whether a half stretch of wall reaching out from the middle of a cell is drawn with a part of its kit. */
@@ -201,9 +211,12 @@ function gapStandsOf(model: TableWorldModel, kit: WallKit, gap: NonNullable<Tabl
       return placed.clone().multiply(swung).multiply(standing(tall)).multiply(within);
     };
     const tall = hung(height);
-    const sinks = gap.look === 'arch' && hidesWhatIsBehind(height / cell);
-    const low = sinks ? new Matrix4().makeTranslation(0, -height - 1, 0).multiply(tall) : null;
-    return [{ tall, low, over }];
+    if (!hidesWhatIsBehind(height / cell)) return [{ tall, low: null, over }];
+    if (gap.look === 'door') {
+      const low = new Matrix4().makeTranslation(0, cell * LOW_WALL_CELLS - height, 0).multiply(tall);
+      return [{ tall, low, over, door: true }];
+    }
+    return [{ tall, low: new Matrix4().makeTranslation(0, -height - 1, 0).multiply(tall), over }];
   });
 }
 

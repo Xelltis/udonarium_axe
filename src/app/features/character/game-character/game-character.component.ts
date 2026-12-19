@@ -166,6 +166,10 @@ export class GameCharacterComponent {
   private readonly moveRangeService = inject(MoveRangeService);
   private readonly triggerFire = inject(TriggerFireService);
   private readonly moveWarden = inject(MoveWardenService);
+  /** The detail of the piece, which the table hangs on it. */
+  private readonly detail = inject(TooltipDirective, { self: true, optional: true });
+  /** Whether the press now on the piece has carried it, rather than only pressed it. */
+  private carriedThisPress = false;
   private readonly movePlan = inject(MovePlannerService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly effectAutoPlay = inject(EffectAutoPlayService);
@@ -247,6 +251,11 @@ export class GameCharacterComponent {
   protected readonly hovered = this.turnHandles.hovered;
   /** Whether the pointer brings the handles out, a moment longer than it is over the piece. */
   protected readonly handlesOut = this.turnHandles.handlesOut;
+  /**
+   * Whether the handles come out for the piece a press would take up alone, rather than as the pointer
+   * passes over the piece's box, which then brings out nothing by itself being hovered.
+   */
+  protected readonly handlesFollowPress = this.turnHandles.followsPress;
   /** Which of the points round the ring the eye sees. */
   protected readonly turnRingSeen = this.turnHandles.ringSeen;
   /** The marks round the ring at every step a held Alt turns the piece to. */
@@ -1041,11 +1050,13 @@ export class GameCharacterComponent {
 
   /** Takes the piece up as a press starts, or turns the press away where the move is to be worked out. */
   onGrab(event: PointerEvent) {
+    this.carriedThisPress = false;
     this.carry.grab(event);
   }
 
   /** Starts carrying the piece: raises it, shows how far it may move and fires its pick-up triggers. */
   onPickUp() {
+    this.carriedThisPress = true;
     this.carry.pickUp();
   }
 
@@ -1054,8 +1065,14 @@ export class GameCharacterComponent {
     this.carry.putDown();
   }
 
-  /** Hides the move range once the press on the piece ends, and settles a piece put down. */
+  /**
+   * Hides the move range once the press on the piece ends, and settles a piece put down. On an
+   * adventure, a piece carried and put down keeps its detail shut until the pointer has left it, so
+   * that the detail does not open over the room the piece was carried into.
+   */
   onLetGo() {
+    if (this.carriedThisPress && this.moveWarden.current) this.detail?.holdBackUntilLeft();
+    this.carriedThisPress = false;
     this.carry.letGo();
   }
 

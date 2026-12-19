@@ -10,7 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { HandTurnService, isSamePoint, NOWHERE } from '@axe/application/adventure/hand-turn.service';
+import { type HandTurn, HandTurnService, isSamePoint, NOWHERE } from '@axe/application/adventure/hand-turn.service';
 import { RollShowService } from '@axe/application/adventure/roll-show.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { type TurnAim, type TurnAiming, TurnAimService } from '@axe/application/turn/turn-aim.service';
@@ -39,6 +39,7 @@ import {
   spreadOf,
   toldOfTile,
 } from '@axe/features/dungeon-run/turn-hand-band/hand-tiles';
+import { WayTipComponent } from '@axe/features/dungeon-run/way-tip/way-tip.component';
 import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive';
 import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
 import { FootBandDirective } from '@axe/ui/directives/foot-band.directive';
@@ -84,13 +85,9 @@ interface HandTip {
   readonly title: string;
   readonly lines: readonly string[];
   readonly isDaring: boolean;
+  /** Whether it asks whether to walk where the piece was put down, with buttons for either. */
+  readonly isAsking: boolean;
 }
-
-/** Enough room for a tip beside the pointer, in pixels, for it to keep to the table's part of the screen. */
-const TIP_WIDTH_PX = 232;
-const TIP_HEIGHT_PX = 124;
-/** The least between a tip and the edge of that, in pixels. */
-const TIP_GAP_PX = 8;
 
 /**
  * What a hand plays a turn from, drawn over the foot of the table with nothing behind it: who is up, what is
@@ -115,6 +112,7 @@ const TIP_GAP_PX = 8;
     TableToolDirective,
     SafePipe,
     TranslocoModule,
+    WayTipComponent,
   ],
   providers: [HandMarksService, HandPressService],
 })
@@ -260,38 +258,34 @@ export class TurnHandBandComponent {
     const spot = this.press.spot();
     const turn = this.turn();
     if (!spot || !turn) return null;
+    const offered = this.hand.offered();
+    if (offered !== null) return { ...this.walkTip(spot, turn, offered), isAsking: true };
     const { who, cell } = this.hand.pointed();
     const prospect = this.hand.prospects().find((one) => one.who === who);
     if (prospect) {
       if (spot.isFinger) return null;
       const lines = [this.oddsOf(prospect)];
       if (prospect.feet > 0) lines.push(this.say('walks', { cells: cellsOf(prospect.feet) }));
-      return { spot, title: this.nameOfPiece(prospect.who), lines, isDaring: prospect.isDaring };
+      return { spot, title: this.nameOfPiece(prospect.who), lines, isDaring: prospect.isDaring, isAsking: false };
     }
     const caught = this.caught();
-    if (caught) return { spot, title: this.armedName(), lines: [caught.said], isDaring: false };
-    if (this.armed() || cell === null || !turn.reach.cells.includes(cell)) return null;
-    const feet = turn.reach.feetTo(cell);
-    return {
-      spot,
-      title: this.say('walks', { cells: cellsOf(feet) }),
-      lines: [this.say('stays', { cells: cellsOf(turn.feet - feet) })],
-      isDaring: turn.reach.isDaring(cell),
-    };
+    if (caught) return { spot, title: this.armedName(), lines: [caught.said], isDaring: false, isAsking: false };
+    if (this.armed() || cell === null || cell === turn.current.fighter.at) return null;
+    if (turn.reach.cells.includes(cell)) return { ...this.walkTip(spot, turn, cell), isAsking: false };
+    if (!this.press.isCarrying()) return null;
+    const lines = [this.t('feature.dungeonRun.carry.goesBack')];
+    return { spot, title: this.t('feature.dungeonRun.carry.tooFar'), lines, isDaring: false, isAsking: false };
   });
 
-  /** Where the tip stands: beside a pointer, and clear over a finger, as far as the table's part of the screen has room. */
-  protected readonly tipPlace = computed(() => {
-    const spot = this.tip()?.spot;
-    if (!spot) return null;
-    const left = spot.isFinger ? spot.x - TIP_WIDTH_PX / 2 : spot.x + 18;
-    const top = spot.isFinger ? spot.y - TIP_HEIGHT_PX - 44 : spot.y + 18;
-    const range = this.dock.tableRange();
-    return {
-      left: Math.max(range.left + TIP_GAP_PX, Math.min(left, range.right - TIP_WIDTH_PX - TIP_GAP_PX)),
-      top: Math.max(range.top + TIP_GAP_PX, Math.min(top, range.bottom - TIP_HEIGHT_PX - TIP_GAP_PX)),
-    };
-  });
+  /** Walks the way asked about, where the piece was put down. */
+  protected takeOffer(): void {
+    this.hand.takeOffer();
+  }
+
+  /** Drops the walk asked about, the piece staying where it stood. */
+  protected dropOffer(): void {
+    this.hand.putDown();
+  }
 
   private readonly peeked = signal<Peeked | null>(null);
   /** The tile pointed at, or the one there is to choose, with what is told of it. */
@@ -439,6 +433,17 @@ export class TurnHandBandComponent {
 
   private pieceOf(mark: string): GameCharacter | undefined {
     return this.turn()?.board.cast.find((one) => one.mark === mark)?.piece;
+  }
+
+  /** What is told of a walk to a cell: how far it goes, what it leaves, and whether it draws a blow. */
+  private walkTip(spot: HandSpot, turn: HandTurn, cell: number): Omit<HandTip, 'isAsking'> {
+    const feet = turn.reach.feetTo(cell);
+    return {
+      spot,
+      title: this.say('walks', { cells: cellsOf(feet) }),
+      lines: [this.say('stays', { cells: cellsOf(turn.feet - feet) })],
+      isDaring: turn.reach.isDaring(cell),
+    };
   }
 
   private nameOfPiece(mark: string): string {

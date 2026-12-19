@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
+import { type ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { Network } from '@axe/core/network/network';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TextNote } from '@axe/domain/tabletop/text-note';
-import { buildDisclosureContextMenu } from '@axe/features/disclosure/disclosure-context-menu';
+import {
+  buildBulkDisclosureContextMenu,
+  buildDisclosureContextMenu,
+  type DisclosableObject,
+} from '@axe/features/disclosure/disclosure-context-menu';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 
 const t = (key: string) => key;
@@ -280,5 +285,157 @@ describe('buildDisclosureContextMenu', () => {
 
     expect(clearOwner).toHaveBeenCalledOnce();
     expect(kept.owner).toBe('p2');
+  });
+});
+
+describe('buildBulkDisclosureContextMenu', () => {
+  const original = PeerCursor.myCursor;
+  const everything = { canEdit: () => true, canSetOwner: () => true, canSetOwnerTo: () => true };
+
+  function foe(mode = 'gm', owner = ''): DisclosableObject & { owner: string } {
+    return { disclosureMode: mode, disclosureUserIds: [] as string[], owner, update: vi.fn() };
+  }
+
+  function subOf(menu: readonly ContextMenuAction[], group: string, fragment: string): ContextMenuAction {
+    const subActions = menu.find((entry) => entry.name.includes(group))!.subActions!;
+    return subActions.find((entry) => entry.name.includes(fragment))!;
+  }
+
+  function withPlayers(...userIds: string[]): void {
+    vi.spyOn(Network.instance, 'authorityPeerId', 'get').mockReturnValue(null);
+    vi.spyOn(Network.instance, 'peerContexts', 'get').mockReturnValue(
+      userIds.map((userId) => ({ peerId: `peer-${userId}` })) as never
+    );
+    vi.spyOn(PeerCursor, 'findByPeerId').mockImplementation(
+      (peerId) => ({ userId: peerId.slice(5), name: peerId.slice(5), isMine: false, isGameMaster: false }) as PeerCursor
+    );
+  }
+
+  beforeEach(() => {
+    setMe('gm', PeerRole.GameMaster);
+  });
+
+  afterEach(() => {
+    PeerCursor.myCursor = original;
+    vi.restoreAllMocks();
+  });
+
+  it('shows to everyone at once every foe kept for the game master, writing each once', () => {
+    const foes = [foe(), foe(), foe('all')];
+
+    subOf(buildBulkDisclosureContextMenu(foes, t, everything), 'feature.disclosure.label', 'feature.disclosure.all')
+      .action!();
+
+    expect(foes.map((each) => each.disclosureMode)).toEqual(['all', 'all', 'all']);
+    expect(foes.map((each) => (each.update as ReturnType<typeof vi.fn>).mock.calls.length)).toEqual([1, 1, 0]);
+  });
+
+  it('ticks a choice that holds for every one, fills it where it holds for some, and leaves it empty for none', () => {
+    const names = (foes: DisclosableObject[]) =>
+      find(buildBulkDisclosureContextMenu(foes, t, everything), 'feature.disclosure.label')!.subActions!.map(
+        (entry) => entry.name
+      );
+
+    expect(names([foe('all'), foe('gm')])).toEqual([
+      '■ feature.disclosure.all',
+      '☐ feature.disclosure.selected',
+      '■ feature.disclosure.gmOnly',
+    ]);
+    expect(names([foe('gm'), foe('gm')])[2]).toBe('☑ feature.disclosure.gmOnly');
+  });
+
+  it('shows a player what every one holds, and lets that player go from all of them once all are shown', () => {
+    withPlayers('p2', 'p3');
+    const shown = { ...foe('selected'), disclosureUserIds: ['p2'] };
+    const kept = foe('gm');
+    const choose = () =>
+      subOf(
+        buildBulkDisclosureContextMenu([shown, kept], t, everything),
+        'feature.disclosure.label',
+        'feature.disclosure.selected'
+      ).subActions!.find((entry) => entry.name.endsWith('p2'))!;
+
+    expect(choose().name).toBe('■ p2');
+    choose().action!();
+    expect([kept.disclosureMode, kept.disclosureUserIds, shown.disclosureUserIds]).toEqual([
+      'selected',
+      ['p2'],
+      ['p2'],
+    ]);
+    expect(choose().name).toBe('☑ p2');
+
+    choose().action!();
+    expect([kept.disclosureUserIds, shown.disclosureUserIds]).toEqual([[], []]);
+  });
+
+  it('passes over every one the rules keep from this seat', () => {
+    const mine = foe('gm', 'p1');
+    const theirs = foe('gm', 'p2');
+    const rules = {
+      canEdit: (object: DisclosableObject) => object === mine,
+      canSetOwner: (object: DisclosableObject) => object === mine,
+      canSetOwnerTo: (object: DisclosableObject) => object === mine,
+    };
+
+    const menu = buildBulkDisclosureContextMenu([mine, theirs], t, rules);
+    subOf(menu, 'feature.disclosure.label', 'feature.disclosure.all').action!();
+    subOf(menu, 'feature.disclosure.owner', 'feature.disclosure.ownerNone').action!();
+
+    expect([mine.disclosureMode, mine.owner, theirs.disclosureMode, theirs.owner]).toEqual(['all', '', 'gm', 'p2']);
+  });
+
+  it('hands every one to the seat chosen, and clears a die through what it is given', () => {
+    withPlayers('p2');
+    const piece = foe('all', 'p2');
+    const die = foe('all', 'p2');
+    const shownWithItsFace = vi.fn();
+    const clearOwnerOf = (object: DisclosableObject) => (object === die ? shownWithItsFace : undefined);
+
+    const menu = buildBulkDisclosureContextMenu([piece, die], t, everything, clearOwnerOf);
+    expect(find(menu, 'feature.disclosure.owner')!.subActions!.map((entry) => entry.name)).toEqual([
+      '☐ feature.disclosure.ownerNone',
+      '☐ gm',
+      '☑ p2',
+    ]);
+    subOf(menu, 'feature.disclosure.owner', 'feature.disclosure.ownerNone').action!();
+
+    expect([piece.owner, die.owner]).toEqual(['', 'p2']);
+    expect(shownWithItsFace).toHaveBeenCalledOnce();
+  });
+
+  it('shows greyed the owner some hold but none may be handed to, and leaves out one none may be handed to nor hold', () => {
+    const rules = {
+      ...everything,
+      canSetOwnerTo: (_: DisclosableObject, userId: string) => userId !== '' && userId !== 'gm',
+    };
+
+    const owner = find(
+      buildBulkDisclosureContextMenu([foe('all', ''), foe('all', 'p2')], t, rules),
+      'feature.disclosure.owner'
+    );
+
+    expect(owner!.subActions!.map((entry) => [entry.name, (entry as { enabled?: boolean }).enabled])).toEqual([
+      ['■ feature.disclosure.ownerNone', false],
+    ]);
+  });
+
+  it('says nobody is there to choose where no player is connected, and offers nothing where the rules allow nothing', () => {
+    withPlayers();
+    const chosen = subOf(
+      buildBulkDisclosureContextMenu([foe()], t, everything),
+      'feature.disclosure.label',
+      'feature.disclosure.selected'
+    ).subActions!;
+
+    expect(chosen.map((entry) => [entry.name, (entry as { enabled?: boolean }).enabled])).toEqual([
+      ['feature.disclosure.noPlayers', false],
+    ]);
+    expect(
+      buildBulkDisclosureContextMenu([foe()], t, {
+        canEdit: () => false,
+        canSetOwner: () => false,
+        canSetOwnerTo: () => false,
+      })
+    ).toEqual([]);
   });
 });

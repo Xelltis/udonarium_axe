@@ -1,0 +1,48 @@
+<!--
+  The door the mouse is over is outlined where it is drawn; over each shut door in reach a round with a
+  door in it and the word for opening it stands as one button, over the table and all on it.
+-->
+@if (outline(); as points) {
+  <svg
+    class="pointer-events-none fixed inset-0 size-full overflow-visible"
+    data-testid="door-outline"
+    aria-hidden="true"
+    [style.zIndex]="zIndex"
+  >
+    <polygon [attr.points]="points" fill="none" stroke="#ffd166" stroke-width="4" stroke-linejoin="round" />
+  </svg>
+}
+@for (mark of marks(); track mark.door.identifier) {
+  <button
+    type="button"
+    class="pointer-events-auto fixed m-0 flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-[#f3ead9] hover:bg-transparent hover:text-[#f3ead9] hover:shadow-none"
+    data-testid="door-mark"
+    [attr.data-door]="mark.door.identifier"
+    [attr.aria-label]="label()"
+    [style.left.px]="mark.left"
+    [style.top.px]="mark.top"
+    [style.zIndex]="zIndex"
+    (click)="open(mark.door, $event)"
+    (pointerenter)="hovered.set(mark.door)"
+    (pointerleave)="hovered.set(null)"
+  >
+    <span
+      class="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-solid border-[#ffd166] bg-[#0b0d12e6]"
+    >
+      <svg class="size-6" viewBox="-10 -12 20 24" aria-hidden="true">
+        <path
+          d="M-7 10 V-6 A7 7 0 0 1 7 -6 V10 Z"
+          fill="none"
+          stroke="#ffd166"
+          stroke-width="2.2"
+          stroke-linejoin="round"
+        />
+        <circle cx="3" cy="2" r="1.6" fill="#ffd166" />
+      </svg>
+    </span>
+    <span
+      class="rounded-md border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-2.5 py-1 text-sm/5 whitespace-nowrap"
+      >{{ name() }}</span
+    >
+  </button>
+}

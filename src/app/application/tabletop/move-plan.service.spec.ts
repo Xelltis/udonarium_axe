@@ -124,6 +124,7 @@ describe('MovePlanService', () => {
       setDown: () => undefined,
       walk,
       saysHowFar: () => false,
+      footingAt: () => null,
     });
 
     it('has them walk the piece along the way drawn, and closes once they have', async () => {

@@ -16,7 +16,8 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, cellCount, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
-import { blockedByTerrain, terrainBlocksJump } from '@axe/domain/tabletop/move/blocked-cells';
+import { blockedByTerrain, terrainBlocksJump, wallsByTerrain } from '@axe/domain/tabletop/move/blocked-cells';
+import { CellWalls, crossesWall } from '@axe/domain/tabletop/move/cell-walls';
 import {
   groundHeightsOn,
   isLevelWith,
@@ -176,7 +177,18 @@ export class MoveRangeService {
     const open = terms
       ? cell < terms.cells.count && terms.cells.get(cell)
       : (this.cellsToStandOn(character)?.(cell) ?? false);
-    return open && this.groundStepsTo(character, table, cell);
+    return open && this.groundStepsTo(character, table, cell) && !this.wallStandsBefore(character, table, cell);
+  }
+
+  /**
+   * Whether a block that lets nobody through shuts the side between the cell a piece stands on and
+   * the next: a reach may go round it, so a cell beyond it may be reached and still not be one step
+   * away.
+   */
+  private wallStandsBefore(character: GameCharacter, table: GameTable, cell: number): boolean {
+    const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+    const walls = wallsByTerrain(grid, table.terrains);
+    return crossesWall(grid, walls, pieceCellOf(grid, character, table.gridSize), cell);
   }
 
   /**
@@ -367,7 +379,8 @@ export class MoveRangeService {
     return {};
   });
 
-  private raster: { token: object; gridKey: string; blocked: CellBits; leapt: CellBits } | null = null;
+  private raster: { token: object; gridKey: string; blocked: CellBits; leapt: CellBits; walls: CellWalls } | null =
+    null;
   private prices: { token: object; gridKey: string; costs: Float64Array | null } | null = null;
   private groundHeights: { surface: GroundSurface; gridKey: string; heights: Float64Array | null } | null = null;
   private heights: {
@@ -378,7 +391,7 @@ export class MoveRangeService {
     levels: Map<number, CellBits | null>;
   } | null = null;
 
-  private rasterFor(grid: CellGrid): { blocked: CellBits; leapt: CellBits } {
+  private rasterFor(grid: CellGrid): { blocked: CellBits; leapt: CellBits; walls: CellWalls } {
     const token = this.terrainToken();
     const terrains = this.terrainList();
     const gridKey = gridKeyOf(grid);
@@ -388,6 +401,7 @@ export class MoveRangeService {
         gridKey,
         blocked: blockedByTerrain(grid, terrains),
         leapt: blockedByTerrain(grid, terrains, terrainBlocksJump),
+        walls: wallsByTerrain(grid, terrains),
       };
     }
     return this.raster;
@@ -567,6 +581,7 @@ export class MoveRangeService {
       closed: {
         blocked: paved ? paved.blocked.copy() : blockedByTerrain(grid, table.terrains),
         leapt: paved ? paved.leapt.copy() : blockedByTerrain(grid, table.terrains, terrainBlocksJump),
+        walls: paved ? paved.walls : wallsByTerrain(grid, table.terrains),
       },
       heights,
       standingPx: this.standingHeightOf(character, table, grid, start),

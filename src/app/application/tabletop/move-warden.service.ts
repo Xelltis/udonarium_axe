@@ -23,6 +23,12 @@ export interface MoveWarden {
    * then not drawn over. Read within a computation, it is followed.
    */
   saysHowFar(piece: GameCharacter): boolean;
+  /**
+   * How high a piece in a hand stands as it is carried over a point of the table, in table pixels: on
+   * the ground it would walk onto there from where it was taken up, rather than on whatever stands
+   * under it; null for a piece it has no say in, which stands on what is under it as any does.
+   */
+  footingAt(piece: GameCharacter, x: number, y: number): number | null;
 }
 
 /** Holds whoever has a say in how pieces get about now; nobody, in a room on no adventure. */

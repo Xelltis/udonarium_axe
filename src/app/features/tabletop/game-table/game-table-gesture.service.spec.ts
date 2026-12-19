@@ -15,8 +15,9 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { defaultSwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { floorPointUnder } from '@axe/domain/tabletop/camera/camera-grip';
 import { boardPointInMiddle } from '@axe/domain/tabletop/camera/isometric-view';
-import { orthographicScale } from '@axe/domain/tabletop/camera/table-camera';
+import { orthographicScale, pageOfTablePoint, tableSceneMatrix } from '@axe/domain/tabletop/camera/table-camera';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
@@ -652,8 +653,129 @@ describe('GameTableGestureService', () => {
       expect(service.viewPositionZ).toBe(MOUSE_ZOOM_MAX_Z + 200);
 
       wheel(-180);
-      expect(service.viewPositionZ).toBe(MOUSE_ZOOM_MAX_Z + 200 - 540);
+      expect(service.viewPositionZ).toBeCloseTo(
+        MOUSE_ZOOM_MAX_Z + 200 - 540 * ((TABLE_PERSPECTIVE_PX - MOUSE_ZOOM_MAX_Z - 200) / TABLE_PERSPECTIVE_PX),
+        6
+      );
     });
+
+    it('comes from the view the table opens with to as near as it goes in nine to eleven notches of a mouse wheel', () => {
+      let notches = 0;
+      while (service.viewPositionZ < MOUSE_ZOOM_MAX_Z && notches < 40) {
+        wheel(150);
+        notches++;
+      }
+
+      expect(notches).toBeGreaterThanOrEqual(9);
+      expect(notches).toBeLessThanOrEqual(11);
+    });
+  });
+
+  describe('keeping the point of the floor under the pointer', () => {
+    const LAYOUT = { left: 0, top: 0, width: 1280, height: 720, boardWidth: 2000, boardHeight: 1500 };
+    const gesture = () =>
+      service as unknown as {
+        onTableTouchTransform(...args: unknown[]): void;
+        onTableMouseTransform(...args: unknown[]): void;
+      };
+    /** A pointer event at a point of the page, as the gestures read one. */
+    const at = (x: number, y: number) => ({
+      clientX: x,
+      clientY: y,
+      button: 0,
+      cancelable: false,
+      preventDefault: () => undefined,
+    });
+    /** Where a point of the floor is drawn on the page in the view as it stands now. */
+    const drawnAt = (point: { x: number; y: number }) =>
+      pageOfTablePoint(tableSceneMatrix(service.tableView(), LAYOUT), point.x, point.y, 0);
+
+    beforeEach(() => {
+      TestBed.inject(TableCameraService).setLayout(LAYOUT);
+      service.isTableTransformMode = true;
+      document.body.focus();
+    });
+
+    it.each([
+      ['as the table opens', 0],
+      ['brought halfway in', 1500],
+      ['as near as the wheel brings it', MOUSE_ZOOM_MAX_Z],
+      ['far back', -4000],
+    ])('drags the point taken hold of along under the pointer, with the camera %s', (_, depth) => {
+      service.snapToViewPositionZ(depth);
+      const held = floorPointUnder(service.tableView(), LAYOUT, 500, 450)!;
+
+      gesture().onTableMouseTransform(70, -50, 0, 0, 0, 0, 'drag', at(570, 400));
+
+      expect(drawnAt(held).x).toBeCloseTo(570, 1);
+      expect(drawnAt(held).y).toBeCloseTo(400, 1);
+    });
+
+    it('drags the point a finger took hold of along under it as well', () => {
+      service.snapToViewPositionZ(-1000);
+      const held = floorPointUnder(service.tableView(), LAYOUT, 300, 500)!;
+
+      gesture().onTableTouchTransform(-40, 30, 0, 0, 0, 0, 'pan', at(260, 530));
+
+      expect(drawnAt(held).x).toBeCloseTo(260, 1);
+      expect(drawnAt(held).y).toBeCloseTo(530, 1);
+    });
+
+    it('drags a view laid flat without perspective as closely', () => {
+      service.setTransform(0, 0, 1200, -50, 0, 0);
+      service.orthographicProjection = true;
+      const held = floorPointUnder(service.tableView(), LAYOUT, 640, 360)!;
+
+      gesture().onTableMouseTransform(-90, 20, 0, 0, 0, 0, 'drag', at(550, 380));
+
+      expect(drawnAt(held).x).toBeCloseTo(550, 1);
+      expect(drawnAt(held).y).toBeCloseTo(380, 1);
+    });
+
+    it('brings the camera in and takes it back about the point of the floor under the pointer', () => {
+      const under = floorPointUnder(service.tableView(), LAYOUT, 300, 520)!;
+
+      gesture().onTableMouseTransform(0, 0, 150, 0, 0, 0, 'zoom', at(300, 520));
+      expect(service.viewPositionZ).toBeGreaterThan(0);
+      expect(drawnAt(under).x).toBeCloseTo(300, 1);
+      expect(drawnAt(under).y).toBeCloseTo(520, 1);
+
+      gesture().onTableMouseTransform(0, 0, -300, 0, 0, 0, 'zoom', at(300, 520));
+      expect(service.viewPositionZ).toBeLessThan(0);
+      expect(drawnAt(under).x).toBeCloseTo(300, 1);
+      expect(drawnAt(under).y).toBeCloseTo(520, 1);
+    });
+
+    it('brings the camera in about the middle where the pointer is over no floor, and from the keys', () => {
+      const { positionX, positionY } = service.tableView();
+
+      gesture().onTableMouseTransform(0, 0, 150, 0, 0, 0, 'zoom', at(640, -3000));
+      gesture().onTableMouseTransform(0, 0, 150, 0, 0, 0, 'keyboard', {
+        cancelable: false,
+        preventDefault: () => undefined,
+      });
+
+      expect(service.tableView()).toMatchObject({ positionX, positionY });
+      expect(service.viewPositionZ).toBeGreaterThan(0);
+    });
+  });
+
+  it('moves a view the table is not laid out for by as much as the pointer, at the middle of the board', () => {
+    const gesture = service as unknown as { onTableMouseTransform(...args: unknown[]): void };
+    service.isTableTransformMode = true;
+    document.body.focus();
+    service.snapToViewPositionZ(1500);
+    const { positionX } = service.tableView();
+
+    gesture.onTableMouseTransform(100, 0, 0, 0, 0, 0, 'drag', {
+      clientX: 600,
+      clientY: 300,
+      button: 0,
+      cancelable: false,
+      preventDefault: () => undefined,
+    });
+
+    expect(service.viewPositionX - positionX).toBeCloseTo(50, 6);
   });
 
   describe('how far the zoom limits follow the size of a cell', () => {
@@ -670,6 +792,11 @@ describe('GameTableGestureService', () => {
       const layout = { width: 1920, height: 1080, boardWidth: 32 * 50, boardHeight: 20 * 50 };
 
       expect(zoomOutLimitZ(50, layout)).toBe(ZOOM_MIN_Z);
+    });
+
+    it('takes a step as much shorter as the camera stands nearer than the view the table opens with', () => {
+      expect(zoomStepFor(50, TABLE_PERSPECTIVE_PX / 2)).toBeCloseTo(0.5, 6);
+      expect(zoomStepFor(50, MOUSE_ZOOM_MAX_Z)).toBeCloseTo(0.2, 6);
     });
 
     it('takes the usual step nearer than the usual limit, and longer ones as far again back past it', () => {

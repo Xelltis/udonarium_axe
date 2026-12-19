@@ -1,3 +1,4 @@
+import { cellLabelOf } from '@axe/domain/tabletop/cell-number';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import {
   hexCellCenter,
@@ -192,7 +193,7 @@ export class GridLineRender {
         const gy = h * gridSize;
         context.beginPath();
         context.strokeRect(gx, gy, gridSize, gridSize);
-        context.fillText(w + 1 + offLeft + '-' + (h + 1 + offTop), gx + gridSize / 2, gy + gridSize / 2);
+        context.fillText(cellLabelOf(w + offLeft, h + offTop), gx + gridSize / 2, gy + gridSize / 2);
       }
     }
   }
@@ -264,7 +265,7 @@ export class GridLineRender {
         if (cx < -gridSize || cx > canvasW + gridSize || cy < -gridSize || cy > canvasH + gridSize) continue;
 
         strokeHexPath(context, cx, cy, s, startAngle);
-        context.fillText(col + 1 + offCol + '-' + (row + 1 + offRow), cx, cy);
+        context.fillText(cellLabelOf(col + offCol, row + offRow), cx, cy);
       }
     }
   }
@@ -295,7 +296,7 @@ export class GridLineRender {
         if (drawLabels) {
           this.drawCellLabel(
             context,
-            `${prefix}${col + 1}-${row + 1}`,
+            `${prefix}${cellLabelOf(col, row)}`,
             gx + gridSize / 2,
             gy + gridSize / 2,
             labelMatrix
@@ -341,7 +342,7 @@ export class GridLineRender {
         if (cx < -gridSize || cx > widthPx + gridSize || cy < -gridSize || cy > heightPx + gridSize) continue;
 
         strokeHexPath(context, cx, cy, s, startAngle);
-        if (drawLabels) this.drawCellLabel(context, `${prefix}${col + 1}-${row + 1}`, cx, cy, labelMatrix);
+        if (drawLabels) this.drawCellLabel(context, `${prefix}${cellLabelOf(col, row)}`, cx, cy, labelMatrix);
       }
     }
   }

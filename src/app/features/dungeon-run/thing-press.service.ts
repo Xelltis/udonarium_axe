@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Injectable } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { AtHandService, type SnareAtHand } from '@axe/application/adventure/at-hand.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DoorService } from '@axe/application/tabletop/door.service';
@@ -7,6 +7,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { isOpenable } from '@axe/domain/adventure/run-things';
 import { MAP_PICK_LAYERS } from '@axe/domain/tabletop/pick/faint-pick';
+import type { Terrain } from '@axe/domain/tabletop/terrain';
 import { isOnTable, SLOP_PX, TABLE_LAYER } from '@axe/features/dungeon-run/table-press';
 import { type FloorMarkLayer, floorMarkLayersOf, layFloorMarks } from '@axe/ui/tabletop/floor-marks';
 
@@ -20,6 +21,8 @@ interface Pressed {
   /** Whether it has something done, and does not only say why it has not. */
   readonly isInReach: boolean;
   readonly press: () => void;
+  /** The door it opens, where it is a shut door in reach. */
+  readonly door?: Terrain;
 }
 
 /**
@@ -27,7 +30,9 @@ interface Pressed {
  * the traps the party knows of, and on the kegs of powder that foes stand by: one that somebody this seat plays is
  * near enough to is opened, seen to or lit by them, and one farther off says that they have to come nearer. A keg
  * that would catch one of the party too is lit in the band alone, which says whom, and a door the lever holds shut
- * says that a lever does. Those in reach are framed on the floor, and the pointer is a hand over them.
+ * says that a lever does. A shut door somebody this seat plays stands by is opened by this seat's hand, as a press
+ * on any door is, or found locked. Those in reach are framed on the floor, but for a door, which is framed where
+ * it is drawn as the pointer is over it (see `pointedDoor`), and the pointer is a hand over them all.
  */
 @Injectable()
 export class ThingPressService {
@@ -43,6 +48,9 @@ export class ThingPressService {
   private passed: PointerEvent | null = null;
   /** The layer of the page the pointer is shown as a hand over, while it is. */
   private shown: HTMLElement | null = null;
+  private readonly pointedAt = signal<Terrain | null>(null);
+  /** The shut door in reach the mouse is over, which a press opens, or null while it is over none. */
+  readonly pointedDoor = this.pointedAt.asReadonly();
 
   private readonly frames = computed<readonly FloorMarkLayer[]>(() => {
     const cellPx = this.tabletop.gridSize();
@@ -67,18 +75,25 @@ export class ThingPressService {
       for (const [type, listener] of listeners) document.removeEventListener(type, listener as EventListener, true);
       if (this.frame !== null) cancelAnimationFrame(this.frame);
       this.showHand(null);
+      this.pointedAt.set(null);
     });
   }
 
   /** Follows the pointer over the table, once a frame however often it tells of itself. */
   private readonly onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerType === 'touch' || (this.shown === null && this.frames().length < 1)) return;
+    const isAnyInReach = this.frames().length > 0 || this.atHand.doors().length > 0;
+    if (event.pointerType === 'touch' || (this.shown === null && !isAnyInReach)) return;
     this.passed = event;
     this.frame ??= requestAnimationFrame(() => {
       this.frame = null;
       const { passed } = this;
-      if (!passed || passed.buttons !== 0) return;
+      if (!passed) return;
+      if (passed.buttons !== 0) {
+        this.pointedAt.set(null);
+        return;
+      }
       const one = this.thingAt(passed.target, passed.clientX, passed.clientY);
+      this.pointedAt.set(one?.door ?? null);
       this.showHand(one?.isInReach ? document.querySelector<HTMLElement>(TABLE_LAYER) : null);
     });
   };
@@ -105,8 +120,14 @@ export class ThingPressService {
 
   /** What a press at a point of the page comes to, or null where something else takes it. */
   private thingAt(on: EventTarget | null, clientX: number, clientY: number): Pressed | null {
-    const [things, snares, kegs] = [this.atHand.things(), this.atHand.snares(), this.atHand.kegs()];
-    if (things.length + snares.length + kegs.length < 1 || !isOnTable(this.pick, on, clientX, clientY)) return null;
+    const [things, snares, kegs, doors] = [
+      this.atHand.things(),
+      this.atHand.snares(),
+      this.atHand.kegs(),
+      this.atHand.doors(),
+    ];
+    const count = things.length + snares.length + kegs.length + doors.length;
+    if (count < 1 || !isOnTable(this.pick, on, clientX, clientY)) return null;
     const target = this.pick.pressedAt(clientX, clientY)?.target;
     const thing = things.find(({ block }) => block.identifier === target?.id);
     if (thing) {
@@ -115,6 +136,8 @@ export class ThingPressService {
     }
     const door = this.atHand.barred().find(({ identifier }) => identifier === target?.id);
     if (door && this.doors.refusalOf(door) === 'locked') return this.pressed(false, () => {}, 'open.barred');
+    const shut = doors.find(({ identifier }) => identifier === target?.id);
+    if (shut) return { isInReach: true, press: () => this.openDoor(shut), door: shut };
     const keg = target && kegs.find(({ block }) => block?.identifier === target.id);
     if (keg)
       return this.pressed(keg.friends === '', () => this.atHand.light(keg), 'keg.friendsToo', { names: keg.friends });
@@ -124,6 +147,12 @@ export class ThingPressService {
     const isOver = ({ on: { x, y, w, h } }: SnareAtHand): boolean => col >= x && col < x + w && row >= y && row < y + h;
     const snare = snares.find(isOver);
     return snare ? this.pressed(snare.by !== null, () => this.atHand.seeTo(snare), 'snare.tooFar') : null;
+  }
+
+  /** Opens a shut door by this seat's hand, as a press on it does, or says that it is locked. */
+  openDoor(door: Terrain): void {
+    if (this.atHand.openDoor(door) !== 'locked') return;
+    this.snackbar.show(this.t('feature.tabletop.contextMenu.doorLocked'));
   }
 
   /** A press that does something, or else says why it has not. */

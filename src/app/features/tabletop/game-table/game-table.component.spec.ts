@@ -348,7 +348,7 @@ describe('GameTableComponent', () => {
     const hint = (): HTMLElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector('[data-testid="hold-hint"]');
 
-    const takeUp = (liftable: boolean) =>
+    const takeUp = (liftable: boolean, keptToWalk = false) =>
       TestBed.inject(HeldPieceService).take({
         identifier: 'held',
         x: 0,
@@ -358,6 +358,7 @@ describe('GameTableComponent', () => {
         altitude: 0,
         gridSize: 50,
         liftable,
+        keptToWalk,
       });
 
     it('says nothing while there is nothing in hand', () => {
@@ -382,6 +383,14 @@ describe('GameTableComponent', () => {
 
       expect(hint()?.textContent).toContain('ホイールで足場を上下に辿る');
       expect(hint()?.textContent).not.toContain('Shift');
+    });
+
+    it('says nothing of a piece kept to the ground it would walk onto, which the wheel does not move', () => {
+      takeUp(false, true);
+
+      fixture.detectChanges();
+
+      expect(hint()).toBeNull();
     });
 
     it('says nothing where there is no wheel to turn', () => {

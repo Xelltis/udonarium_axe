@@ -18,7 +18,7 @@ describe('painting ground that goes off and then walking into it', () => {
   let fire: TriggerFireService;
   let table: GameTable;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -28,6 +28,7 @@ describe('painting ground that goes off and then walking into it', () => {
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     paint = TestBed.inject(FunctionalPaintService);
     fire = TestBed.inject(TriggerFireService);
+    await fire.fetchSpringAhead();
   });
 
   afterEach(() => {

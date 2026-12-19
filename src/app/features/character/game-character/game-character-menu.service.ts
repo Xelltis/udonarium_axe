@@ -242,6 +242,7 @@ export class GameCharacterMenuService {
         onPlanMove: this.mayPlanMove(char) ? () => void this.movePlan.begin(char) : undefined,
         onToggleTarget: this.aimOf(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
+        onSetUntargetable: (on) => this.pieceTarget.setUntargetable(char, on),
         onViewFirstPerson: this.firstPerson.canLookOutOf(char)
           ? () => this.firstPerson.enterSeat(char.identifier)
           : undefined,

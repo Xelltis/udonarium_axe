@@ -7,7 +7,9 @@ import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN, TranslateFn } from '@axe/application/i18n/translate.token';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
+import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
+import { TriggerRollOutcome, TriggerRollService } from '@axe/application/tabletop/trigger-roll.service';
 import { pieceStepped$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -23,6 +25,7 @@ import { pieceCornerOn } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TriggerMoment } from '@axe/domain/tabletop/trigger-event';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -37,7 +40,7 @@ describe('TriggerFireService', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -46,6 +49,7 @@ describe('TriggerFireService', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
   });
 
   afterEach(() => {
@@ -301,6 +305,23 @@ describe('TriggerFireService', () => {
         expect(hpOf(hero)).toBe(17);
       });
 
+      it('goes round a board that lets nobody through, as the way does', () => {
+        Config.instance.handTracesWay = true;
+        trapAt(5, 5, { moment: 'enter' });
+        const board = Terrain.create('板', 0, 1, 2, '', '');
+        board.location = { name: 'table', x: 5 * GRID, y: 5 * GRID };
+        board.passage = 'shut';
+        table.appendChild(board);
+        const hero = heroWith(20);
+        standAt(hero, 4, 5);
+
+        service.pickedUp(hero);
+        standAt(hero, 6, 5);
+        service.putDown(hero);
+
+        expect(hpOf(hero)).toBe(20);
+      });
+
       it('is left alone for a piece with no walk of its own to work out', () => {
         Config.instance.handTracesWay = true;
         trapAt(5, 5, { moment: 'enter' });
@@ -407,6 +428,29 @@ describe('TriggerFireService', () => {
 
       expect(fired[0].rolled).toBeNull();
       expect(hpOf(hero)).toBe(10);
+    });
+
+    it('adds the numbers the piece’s sheet holds under the names its formulas write in braces', () => {
+      trapAt(5, 5, { amount: '10', checkRoll: '1d20+{敏捷}', checkTarget: '{回避}+2', passAmount: 'half' });
+      const hero = heroWith(20);
+      hero.detailDataElement!.appendChild(DataElement.create('敏捷', 3, {}));
+      hero.detailDataElement!.appendChild(DataElement.create('回避', 8, {}));
+      lands(8);
+
+      const fired = service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(fired[0]).toMatchObject({ formula: '1d20+3', rolled: 11, bar: 10, made: true });
+      expect(hpOf(hero)).toBe(15);
+    });
+
+    it('takes what a name on the piece’s sheet says', () => {
+      trapAt(5, 5, { amount: '{重さ}+1' });
+      const hero = heroWith(20);
+      hero.detailDataElement!.appendChild(DataElement.create('重さ', 4, {}));
+
+      service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(hpOf(hero)).toBe(15);
     });
 
     it('throws nothing for ground that only asks for a roll', () => {
@@ -645,7 +689,7 @@ describe('TriggerFireService and what the room is told', () => {
   /** Says the key and the words put into it, so a line can be read without any translation. */
   const spell: TranslateFn = (key, params) => [key, ...Object.values(params ?? {}).map((held) => `${held}`)].join('|');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, { provide: TRANSLATE_FN, useValue: spell }] });
     table = new GameTable();
     table.width = 12;
@@ -654,6 +698,7 @@ describe('TriggerFireService and what the room is told', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
     chat = TestBed.inject(ChatMessageService);
     vi.spyOn(chat, 'sendSystemNotice').mockReturnValue(null);
   });
@@ -717,6 +762,161 @@ describe('TriggerFireService and what the room is told', () => {
     expect(spoken()[1]).toContain('trigger.tookFrom');
   });
 
+  it('ends what it took with what is left of it and its full', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3' });
+
+    service.walked(heroWith(20), grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()[0]).toContain('trigger.tookFrom');
+    expect(spoken()[0]).toContain('trigger.leftOf|ライフ|17|20');
+  });
+
+  it('ends what it took with what is left alone where the resource has no full', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3' });
+    const hero = GameCharacter.create('英雄', 1, '');
+    hero.detailDataElement!.appendChild(
+      DataElement.create('ライフ', '', { type: DataElementType.NUMBER_RESOURCE, currentValue: 10 })
+    );
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()[0]).toContain('trigger.leftOnly|ライフ|7');
+  });
+
+  it('says the line it was given for what it took in place of its own, the words in braces filled in', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3', tookSay: '{コマ}は{リソース}を{量}失った（残り{残り}/{最大}）' });
+
+    service.walked(heroWith(20), grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()).toEqual(['英雄はライフを3失った（残り17/20）']);
+  });
+
+  it('says the line of the first of its results that the piece now passes, and of no other', () => {
+    trapAt(5, 5, {
+      element: 'ライフ',
+      amount: '3',
+      rules: JSON.stringify({
+        results: [
+          { subject: 'left', compare: 'le', value: 0, say: '{コマ}は倒れた' },
+          { subject: 'left', compare: 'le', value: 10, say: '重傷' },
+        ],
+      }),
+    });
+
+    service.walked(heroWith(2), grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()).toHaveLength(2);
+    expect(spoken()[1]).toBe('英雄は倒れた');
+  });
+
+  it('says nothing more where none of its results holds', () => {
+    trapAt(5, 5, {
+      element: 'ライフ',
+      amount: '3',
+      rules: JSON.stringify({ results: [{ subject: 'left', compare: 'le', value: 0, say: '倒れた' }] }),
+    });
+
+    service.walked(heroWith(20), grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()).toHaveLength(1);
+  });
+
+  it('does nothing to a piece it does not go off under, and says the line it was given for that', () => {
+    const notFlying = JSON.stringify({
+      conditions: [{ kind: 'moveMode', mode: 'fly', not: true }],
+      unmetSay: '{コマ}は宙を舞って罠を越えた',
+    });
+    const trap = trapAt(5, 5, { element: 'ライフ', amount: '3', repeat: 'once', rules: notFlying });
+    const flier = heroWith(20);
+    flier.moveMode = 'fly';
+
+    const firings = service.walked(flier, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(firings).toEqual([]);
+    expect(spoken()).toEqual(['英雄は宙を舞って罠を越えた']);
+    expect(Number(DataElement.findElementByReference(flier.rootDataElement!, 'ライフ')!.currentValue)).toBe(20);
+    expect(trap.hasGoFor(flier.identifier, -1)).toBe(true);
+  });
+
+  it('goes off under a piece that meets what it asks', () => {
+    const notFlying = JSON.stringify({ conditions: [{ kind: 'moveMode', mode: 'fly', not: true }] });
+    trapAt(5, 5, { element: 'ライフ', amount: '3', rules: notFlying });
+    const walker = heroWith(20);
+
+    service.walked(walker, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(Number(DataElement.findElementByReference(walker.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
+  });
+
+  it('weighs a flag of the room before it goes off', () => {
+    const keyed = JSON.stringify({ conditions: [{ kind: 'flag', name: '警報', compare: 'ge', value: 1 }] });
+    trapAt(5, 5, { element: 'ライフ', amount: '3', rules: keyed });
+    const walker = heroWith(20);
+
+    service.walked(walker, grid(), [at(4, 5), at(5, 5)]);
+    TestBed.inject(SwitchFlagService).change('警報', 'set', 1);
+    service.walked(walker, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(Number(DataElement.findElementByReference(walker.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
+  });
+
+  it('says the formula it threw, filled in from the sheet, and what it came to', () => {
+    trapAt(5, 5, { checkRoll: '2d6+{敏捷}', checkTarget: '10' });
+    const hero = heroWith(20);
+    hero.detailDataElement!.appendChild(DataElement.create('敏捷', 3, {}));
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()[0]).toContain('trigger.rolled|落とし穴|英雄|feature.tabletop.trigger.rolledFormula|2d6+3|11|10');
+  });
+
+  it('tells the master alone of a name the piece’s sheet holds nothing under, read as nought', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3+{重さ}' });
+    const hero = heroWith(20);
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(kept()).toEqual([expect.stringContaining('trigger.missingValue|落とし穴|英雄|{重さ}')]);
+    expect(Number(DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
+  });
+
+  it('takes what the piece’s sheet takes off the damage, never below nought, and says so', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3', rules: JSON.stringify({ reduce: '防護点' }) });
+    const hero = heroWith(20);
+    hero.detailDataElement!.appendChild(DataElement.create('防護点', 4, {}));
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(Number(DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue)).toBe(20);
+    expect(spoken()[0]).toContain('trigger.tookFrom|落とし穴|英雄|0|ライフ');
+    expect(spoken()[0]).toContain('trigger.reducedBy|4');
+  });
+
+  it('takes a number off the damage, and nothing off what it gives back', () => {
+    const hurt = heroWith(20);
+    trapAt(5, 5, { element: 'ライフ', amount: '5', rules: JSON.stringify({ reduce: '2' }) });
+    service.walked(hurt, grid(), [at(4, 5), at(5, 5)]);
+    expect(Number(DataElement.findElementByReference(hurt.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
+
+    const healed = heroWith(20);
+    DataElement.findElementByReference(healed.rootDataElement!, 'ライフ')!.currentValue = 10;
+    trapAt(6, 6, { element: 'ライフ', amount: '-5', rules: JSON.stringify({ reduce: '2' }) });
+    service.walked(healed, grid(), [at(5, 6), at(6, 6)]);
+    expect(Number(DataElement.findElementByReference(healed.rootDataElement!, 'ライフ')!.currentValue)).toBe(15);
+  });
+
+  it('does not stop a name in the amount below nought, as it does what is taken off', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3-{防護点}' });
+    const hero = heroWith(20);
+    DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue = 10;
+    hero.detailDataElement!.appendChild(DataElement.create('防護点', 4, {}));
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(Number(DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue)).toBe(11);
+  });
+
   it('keeps every line of a quiet trap back from the room', () => {
     trapAt(5, 5, { say: '糸が張ってある', silent: true, element: 'ライフ', amount: '3' });
 
@@ -747,6 +947,174 @@ describe('TriggerFireService and what the room is told', () => {
   });
 });
 
+describe('TriggerFireService and the roll it asks the dice bot for', () => {
+  let service: TriggerFireService;
+  let table: GameTable;
+  let chat: ChatMessageService;
+  let roll: ReturnType<typeof vi.fn>;
+  let answer: (outcome: TriggerRollOutcome) => void;
+
+  const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
+  const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
+  const spell: TranslateFn = (key, params) => [key, ...Object.values(params ?? {}).map((held) => `${held}`)].join('|');
+
+  beforeEach(async () => {
+    roll = vi.fn(
+      () =>
+        new Promise<TriggerRollOutcome>((resolve) => {
+          answer = resolve;
+        })
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        ...TEST_PROVIDERS,
+        { provide: TRANSLATE_FN, useValue: spell },
+        { provide: TriggerRollService, useValue: { roll } },
+      ],
+    });
+    table = new GameTable();
+    table.width = 12;
+    table.height = 12;
+    table.gridSize = GRID;
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
+    chat = TestBed.inject(ChatMessageService);
+    vi.spyOn(chat, 'sendSystemNotice').mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    vi.restoreAllMocks();
+  });
+
+  function trapAt(overrides: Partial<TableTrigger>): TableTrigger {
+    const trigger = new TableTrigger();
+    trigger.col = 5;
+    trigger.row = 5;
+    trigger.name = '毒の針';
+    trigger.element = 'ライフ';
+    trigger.amount = '10';
+    trigger.passAmount = 'half';
+    trigger.check = '2d6+{敏捷}>=10';
+    Object.assign(trigger, overrides);
+    trigger.initialize();
+    table.appendChild(trigger);
+    return trigger;
+  }
+
+  function hero(): GameCharacter {
+    const piece = GameCharacter.create('英雄', 1, '');
+    piece.detailDataElement!.appendChild(
+      DataElement.create('ライフ', 20, { type: DataElementType.NUMBER_RESOURCE, currentValue: 20 })
+    );
+    return piece;
+  }
+
+  const hpOf = (piece: GameCharacter) =>
+    Number(DataElement.findElementByReference(piece.rootDataElement!, 'ライフ')!.currentValue);
+  const lines = (secret: boolean) =>
+    vi
+      .mocked(chat.sendSystemNotice)
+      .mock.calls.flatMap(([, text, options]) =>
+        !!options?.secret === secret ? [decodeI18nMessage(text, spell)] : []
+      );
+  const walkOn = (piece: GameCharacter) => service.walked(piece, grid(), [at(4, 5), at(5, 5)]);
+
+  it('rolls the line as the piece and leaves the resource alone until the dice are in', () => {
+    trapAt({});
+    const piece = hero();
+
+    walkOn(piece);
+
+    expect(roll).toHaveBeenCalledWith(piece, '2d6+{敏捷}>=10');
+    expect(hpOf(piece)).toBe(20);
+  });
+
+  it('asks for nothing and does not say it was walked into while the dice are rolled', () => {
+    trapAt({ element: '' });
+
+    walkOn(hero());
+
+    expect(lines(false)).toEqual([]);
+  });
+
+  it('takes what is taken where the roll is made, and says so once the dice are in', async () => {
+    trapAt({});
+    const piece = hero();
+    walkOn(piece);
+
+    answer('made');
+
+    await vi.waitFor(() => expect(hpOf(piece)).toBe(15));
+    expect(lines(false)).toEqual([expect.stringContaining('trigger.tookFrom|毒の針|英雄|5|ライフ')]);
+  });
+
+  it('takes the whole of it where the roll is missed', async () => {
+    trapAt({});
+    const piece = hero();
+    walkOn(piece);
+
+    answer('missed');
+
+    await vi.waitFor(() => expect(hpOf(piece)).toBe(10));
+  });
+
+  it('takes the whole of it where nothing answers, telling the master alone', async () => {
+    trapAt({});
+    const piece = hero();
+    walkOn(piece);
+
+    answer('unanswered');
+
+    await vi.waitFor(() => expect(hpOf(piece)).toBe(10));
+    expect(lines(true)).toEqual([expect.stringContaining('trigger.unanswered|毒の針|英雄')]);
+  });
+
+  it('asks for the roll in words where the dice bot does not roll the line after all', async () => {
+    trapAt({ check: 'DEX' });
+    const piece = hero();
+    walkOn(piece);
+
+    answer('unrolled');
+
+    await vi.waitFor(() => expect(hpOf(piece)).toBe(10));
+    expect(lines(false)[0]).toContain('trigger.asks|毒の針|英雄|DEX');
+  });
+
+  it('rolls in secret for quiet ground', () => {
+    trapAt({ silent: true });
+
+    walkOn(hero());
+
+    expect(roll).toHaveBeenCalledWith(expect.anything(), 'S2d6+{敏捷}>=10');
+  });
+
+  it('asks at once, and rolls nothing, for words no dice bot rolls', () => {
+    trapAt({ check: '敏捷' });
+    const piece = hero();
+
+    walkOn(piece);
+
+    expect(roll).not.toHaveBeenCalled();
+    expect(hpOf(piece)).toBe(10);
+    expect(lines(false)[0]).toContain('trigger.asks|毒の針|英雄|敏捷');
+  });
+
+  it('does nothing, and tells nobody anything, for a piece gone from the room by the time the dice are in', async () => {
+    trapAt({});
+    const piece = hero();
+    walkOn(piece);
+    piece.destroy();
+
+    answer('unanswered');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(lines(true)).toEqual([]);
+  });
+});
+
 describe('TriggerFireService and the state it leaves a piece in', () => {
   let service: TriggerFireService;
   let ailments: StatusAilmentService;
@@ -755,7 +1123,7 @@ describe('TriggerFireService and the state it leaves a piece in', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -764,6 +1132,7 @@ describe('TriggerFireService and the state it leaves a piece in', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
     ailments = TestBed.inject(StatusAilmentService);
   });
 
@@ -853,7 +1222,7 @@ describe('TriggerFireService and the roll it asks for', () => {
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
   const spell: TranslateFn = (key, params) => [key, ...Object.values(params ?? {}).map((held) => `${held}`)].join('|');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, { provide: TRANSLATE_FN, useValue: spell }] });
     table = new GameTable();
     table.width = 12;
@@ -862,6 +1231,7 @@ describe('TriggerFireService and the roll it asks for', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
     chat = TestBed.inject(ChatMessageService);
     vi.spyOn(chat, 'sendSystemNotice').mockReturnValue(null);
   });
@@ -927,7 +1297,7 @@ describe('TriggerFireService and what is heard and seen', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -936,6 +1306,7 @@ describe('TriggerFireService and what is heard and seen', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
     cutIns = TestBed.inject(CutInService);
     vi.spyOn(cutIns, 'launch').mockReturnValue(true);
     vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
@@ -1000,6 +1371,28 @@ describe('TriggerFireService and what is heard and seen', () => {
     expect(cutIns.launch).not.toHaveBeenCalled();
   });
 
+  it('plays the cut-in of a result where the piece is left at nought or below, and not otherwise', () => {
+    const fallen = cutInNamed('戦闘不能');
+    trapAt({
+      element: 'ライフ',
+      amount: '3',
+      rules: JSON.stringify({ results: [{ subject: 'left', compare: 'le', value: 0, cutIn: '戦闘不能' }] }),
+    });
+    const piece = (hp: number) => {
+      const hero = GameCharacter.create('英雄', 1, '');
+      hero.detailDataElement!.appendChild(
+        DataElement.create('ライフ', hp, { type: DataElementType.NUMBER_RESOURCE, currentValue: hp })
+      );
+      return hero;
+    };
+
+    service.walked(piece(4), grid(), [at(4, 5), at(5, 5)]);
+    expect(cutIns.launch).not.toHaveBeenCalled();
+
+    service.walked(piece(3), grid(), [at(4, 5), at(5, 5)]);
+    expect(cutIns.launch).toHaveBeenCalledWith(fallen);
+  });
+
   it('shows the cut-in even where the sound is one the room has not got', () => {
     cutInNamed('落とし穴');
     trapAt({ sound: '無い', cutIn: '落とし穴' });
@@ -1018,7 +1411,7 @@ describe('TriggerFireService and the ground that carries a piece away', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -1027,6 +1420,7 @@ describe('TriggerFireService and the ground that carries a piece away', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
   });
 
   afterEach(() => {
@@ -1099,6 +1493,56 @@ describe('TriggerFireService and the ground that carries a piece away', () => {
 
     expect(cellOf(piece)).toBe(at(8, 8));
     expect(second.warps).toBe(true);
+  });
+
+  describe('and the height it sets the piece down at', () => {
+    function blockAt(col: number, row: number, height: number): Terrain {
+      const block = Terrain.create('台', 1, 1, height, '', '');
+      block.location.x = col * GRID;
+      block.location.y = row * GRID;
+      table.appendChild(block);
+      return block;
+    }
+
+    it('sets the piece on top of what stands where it lands', () => {
+      blockAt(1, 1, 2);
+      pitAt(5, 5);
+      const piece = heroAt(4, 5);
+
+      service.walked(piece, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(cellOf(piece)).toBe(at(1, 1));
+      expect(piece.posZ).toBe(2 * GRID);
+    });
+
+    it('sets the piece down at the height it was told, in cells, whatever stands there', () => {
+      blockAt(1, 1, 2);
+      pitAt(5, 5, { warpHeight: '0.5' });
+      const piece = heroAt(4, 5);
+
+      service.walked(piece, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(piece.posZ).toBe(0.5 * GRID);
+    });
+
+    it('brings a piece carried off a height down to the floor where nothing stands', () => {
+      pitAt(5, 5);
+      const piece = heroAt(4, 5);
+      piece.posZ = 3 * GRID;
+
+      service.walked(piece, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(piece.posZ).toBe(0);
+    });
+
+    it('sets a piece already on the cell it is carried to on top of what stands there', () => {
+      blockAt(6, 6, 1);
+      const piece = heroAt(6, 6);
+
+      service.carryTo(piece, 6, 6, table);
+
+      expect(piece.posZ).toBe(GRID);
+    });
   });
 
   it('carries a piece three cells across just as it carries one across the board', () => {
@@ -1183,7 +1627,7 @@ describe('TriggerFireService and the ground a turn brings round', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -1192,6 +1636,7 @@ describe('TriggerFireService and the ground a turn brings round', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
   });
 
   afterEach(() => {
@@ -1285,7 +1730,7 @@ describe('TriggerFireService and how often ground has another go', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -1296,6 +1741,7 @@ describe('TriggerFireService and how often ground has another go', () => {
     turnState = TurnState.instance;
     turnState.round = 1;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
   });
 
   afterEach(() => {
@@ -1378,5 +1824,78 @@ describe('TriggerFireService and how often ground has another go', () => {
     wadeIn(piece);
 
     expect(hpOf(piece)).toBe(14);
+  });
+});
+
+describe('TriggerFireService before what sets ground off has been fetched', () => {
+  let service: TriggerFireService;
+  let table: GameTable;
+
+  const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
+  const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    table = new GameTable();
+    table.width = 12;
+    table.height = 12;
+    table.gridSize = GRID;
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    service = TestBed.inject(TriggerFireService);
+  });
+
+  afterEach(() => {
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+  });
+
+  function heroWith(hp: number): GameCharacter {
+    const hero = GameCharacter.create('英雄', 1, '');
+    const resource = DataElement.create('ライフ', hp, { type: DataElementType.NUMBER_RESOURCE, currentValue: hp });
+    hero.detailDataElement!.appendChild(resource);
+    return hero;
+  }
+
+  function hpOf(piece: GameCharacter): number {
+    return Number(DataElement.findElementByReference(piece.rootDataElement!, 'ライフ')!.currentValue);
+  }
+
+  it('springs ground walked into once it is fetched, telling each step of the walk after it, in order', async () => {
+    const trap = new TableTrigger();
+    trap.col = 5;
+    trap.row = 5;
+    trap.element = 'ライフ';
+    trap.amount = '3';
+    trap.moment = 'enter';
+    trap.initialize();
+    table.appendChild(trap);
+    const hero = heroWith(20);
+    const heard: unknown[] = [];
+    const stop = pieceStepped$.subscribe((event) => heard.push({ cell: event.cell, hp: hpOf(hero) }));
+
+    const answered = service.walked(hero, grid(), [at(4, 5), at(5, 5), at(6, 5)]);
+    const meanwhile = { hp: hpOf(hero), heard: heard.length };
+    await service.fetchSpringAhead();
+    await settle();
+    stop();
+
+    expect(answered).toEqual([]);
+    expect(meanwhile).toEqual({ hp: 20, heard: 0 });
+    expect(heard).toEqual([
+      { cell: at(5, 5), hp: 17 },
+      { cell: at(6, 5), hp: 17 },
+    ]);
+  });
+
+  it('tells a step at once where no ground over the cell would go off and nothing is waiting', () => {
+    const hero = heroWith(20);
+    const heard: number[] = [];
+    const stop = pieceStepped$.subscribe((event) => heard.push(event.cell));
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+    stop();
+
+    expect(heard).toEqual([at(5, 5)]);
   });
 });

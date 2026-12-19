@@ -25,7 +25,8 @@ test('lays a buff on every piece on the table with ta& and takes it off them all
 
 /**
  * A line aimed at one of the marked pieces drawn by lot, as an attack that strikes one of those in
- * reach at random: rolled once, for the piece drawn alone, its name after the answer.
+ * reach at random: rolled once, for the piece drawn alone, its name after the answer, the line
+ * telling what the draw was made from and what it drew.
  */
 test('rolls a line with t:rand1 once, for one of the marked pieces drawn by lot', async ({ page }) => {
   await waitAppReady(page);
@@ -40,6 +41,10 @@ test('rolls a line with t:rand1 once, for one of the marked pieces drawn by lot'
   await expect(answers.last()).toContainText(/\[モンスター[AB]\]/, { timeout: 15000 });
   const said = page.locator('chat-message').filter({ hasText: 'なぎ払い' });
   await expect(said).toHaveCount(1);
-  await expect(said).not.toContainText('rand');
+  const draw = /\(rand1\[モンスター[AB],モンスター[AB]\]\) ＞ (モンスター[AB])/;
+  await expect(said).toContainText(draw);
+  await expect(said).not.toContainText('t:rand1');
+  const drawn = ((await said.textContent()) ?? '').match(draw)?.[1];
+  await expect(answers).toContainText(`[${drawn}]`);
   await expect(answers).toHaveCount(1);
 });

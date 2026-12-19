@@ -35,7 +35,7 @@ import { paintedColorOf } from '@axe/core/util/painted-color';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
-import { buildTextNoteContextMenuModel } from '@axe/features/tabletop/text-note/text-note-context-menu';
+import { withTextNoteMenu } from '@axe/features/tabletop/text-note/text-note-menu-entry';
 import {
   clearToBlankTable,
   mayPutAwayTutorial,
@@ -455,7 +455,9 @@ export class TextNoteComponent {
    * one.
    *
    * While the note is being edited the browser's own menu is left to the text area. In the flat
-   * view with a radial menu style chosen, it opens as a radial menu.
+   * view with a radial menu style chosen, it opens as a radial menu. What builds the note's own menu
+   * is fetched once the table is up; a right click before then opens it once it has arrived
+   * (`withTextNoteMenu`).
    */
   onContextMenu(e: MouseEvent) {
     this.pressed = false;
@@ -471,34 +473,36 @@ export class TextNoteComponent {
       this.tabletopService.currentTable,
       this.translateFn
     );
-    const menu = buildTextNoteContextMenuModel(
-      this.textNote(),
-      this.gridSize(),
-      this.inventoryService,
-      {
-        disclosure: this.disclosureService,
-        onSetUpright: (isUpright) => {
-          this.textNote().isUpright = isUpright;
+    withTextNoteMenu(this.injector, (build) => {
+      const menu = build(
+        this.textNote(),
+        this.gridSize(),
+        this.inventoryService,
+        {
+          disclosure: this.disclosureService,
+          onSetUpright: (isUpright) => {
+            this.textNote().isUpright = isUpright;
+          },
+          onShowDetail: () => this.showDetail(this.textNote()),
+          ...(mayPutAwayTutorial(this.boards, this.objectStore)
+            ? {
+                onPutAwayTutorial: () => {
+                  putAwayTutorial(this.boards, this.objectStore);
+                  SoundEffect.play(PresetSound.sweep);
+                },
+                onClearToBlankTable: () => {
+                  clearToBlankTable(this.boards, this.objectStore);
+                  SoundEffect.play(PresetSound.sweep);
+                },
+              }
+            : {}),
         },
-        onShowDetail: () => this.showDetail(this.textNote()),
-        ...(mayPutAwayTutorial(this.boards, this.objectStore)
-          ? {
-              onPutAwayTutorial: () => {
-                putAwayTutorial(this.boards, this.objectStore);
-                SoundEffect.play(PresetSound.sweep);
-              },
-              onClearToBlankTable: () => {
-                clearToBlankTable(this.boards, this.objectStore);
-                SoundEffect.play(PresetSound.sweep);
-              },
-            }
-          : {}),
-      },
-      this.translateFn,
-      surfaceEntries,
-      this.switchMenus.entriesFor(this.textNote())
-    );
-    this.pieceContextMenu.openPieceMenu(position, menu, this.title());
+        this.translateFn,
+        surfaceEntries,
+        this.switchMenus.entriesFor(this.textNote())
+      );
+      this.pieceContextMenu.openPieceMenu(position, menu, this.title());
+    });
   }
 
   /** Plays the pick-up sound when a drag or turn of the note starts. */

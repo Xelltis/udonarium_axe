@@ -6,14 +6,17 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { cellsToPutAt } from '@axe/domain/rules5e/hand';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
-import { cellCenterOf, cellCount, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
-import { walkedHeightAt } from '@axe/domain/tabletop/move/landing-height';
+import { cellCount, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import {
-  moveRangeOutline,
-  moveRangePolygons,
-  wayRunsOn,
-} from '@axe/features/tabletop/table-move-range-overlay/move-range-render';
+  type Levels,
+  levelsOn,
+  POINTED_LIFT,
+  WAY_COLOUR,
+  WAY_DARING,
+  wayLayersOf,
+} from '@axe/features/dungeon-run/way-marks';
+import { moveRangeOutline, moveRangePolygons } from '@axe/features/tabletop/table-move-range-overlay/move-range-render';
 import {
   type FloorFill,
   type FloorMark,
@@ -23,9 +26,8 @@ import {
   layFloorMarks,
 } from '@axe/ui/tabletop/floor-marks';
 
-/** How far over the ground each kind of mark lies: where to walk lowest, then what is pointed at, clear of it. */
+/** How far over the ground the ground to walk to lies, under what is pointed at. */
 const REACH_LIFT = 3;
-const POINTED_LIFT = 4;
 
 const REACH_FILL: FloorFill = { colour: 'rgb(90, 170, 255)', opacity: 0.2 };
 const REACH_EDGE: FloorStroke = { colour: 'rgba(120, 200, 255, 0.95)', widthPx: 3, round: true };
@@ -36,13 +38,6 @@ const PUT_FILL: FloorFill = { colour: 'rgb(255, 206, 140)', opacity: 0.14 };
 const PUT_EDGE: FloorStroke = { colour: 'rgb(255, 214, 150)', widthPx: 2, round: true, opacity: 0.4 };
 const TAKEN_FILL: FloorFill = { colour: 'rgb(255, 120, 50)', opacity: 0.34 };
 const TAKEN_EDGE: FloorStroke = { colour: 'rgba(255, 176, 110, 0.95)', widthPx: 4, round: true };
-
-const WAY_PX = 5;
-const WAY_COLOUR = 'rgba(255, 236, 140, 0.95)';
-const WAY_DARING = 'rgba(255, 132, 92, 0.98)';
-const WAY_SHADOW = 'rgba(0, 0, 0, 0.55)';
-const WAY_HEAD_PX = 16;
-const LANDING: FloorStroke = { colour: 'rgba(255, 255, 255, 0.95)', widthPx: 3 };
 
 const FOE_RING = 'rgb(255, 86, 72)';
 const FRIEND_RING = 'rgb(118, 232, 142)';
@@ -107,15 +102,7 @@ export class HandMarksService {
     const { who, cell } = this.hand.pointed();
     const to = this.hand.armed() ? this.hand.prospects().find((one) => one.who === who && one.feet > 0)?.from : cell;
     if (to === undefined || to === null || !reach.cells.includes(to)) return [];
-    const way = reach.wayTo(to);
-    const colour = reach.isDaring(to) ? WAY_DARING : WAY_COLOUR;
-    const heights = [...new Set(way.map(levels))];
-    return heights.map((height) => {
-      const isHere = (one: number): boolean => levels(one) === height;
-      const marks = wayRunsOn(way, isHere).flatMap((run) => lineMarks(grid, run, colour));
-      if (isHere(to)) marks.push(...endMarks(grid, way, colour));
-      return { heightPx: height + POINTED_LIFT, marks };
-    });
+    return wayLayersOf(grid, reach.wayTo(to), levels, reach.isDaring(to) ? WAY_DARING : WAY_COLOUR);
   }
 
   private ringLayers({ board }: HandTurn): FloorMarkLayer[] {
@@ -148,20 +135,8 @@ export class HandMarksService {
   }
 }
 
-type Levels = (cell: number) => number;
-
 function levelsOf({ board: { table, grid }, current }: HandTurn): Levels {
-  const { terrains } = table;
-  const known = new Map<number, number>();
-  return (cell) => {
-    let level = known.get(cell);
-    if (level === undefined) {
-      const { x, y } = cellCenterOf(grid, cell);
-      level = walkedHeightAt(terrains, grid.sizePx, x, y, grid.type, current.piece.posZ);
-      known.set(cell, level);
-    }
-    return level;
-  };
+  return levelsOn(table.terrains, grid, current.piece.posZ);
 }
 
 /** Cells filled in and edged, those at each height on a layer of their own. */
@@ -196,36 +171,4 @@ function areaLayers(
       })),
     ],
   }));
-}
-
-/** A stretch of a way, with a shadow under it. */
-function lineMarks(grid: CellGrid, way: readonly number[], colour: string): FloorMark[] {
-  const points = way.map((cell) => cellCenterOf(grid, cell));
-  return [
-    { kind: 'line', points, stroke: { colour: WAY_SHADOW, widthPx: WAY_PX + 3, round: true } },
-    { kind: 'line', points, stroke: { colour, widthPx: WAY_PX, round: true } },
-  ];
-}
-
-/** Where a way ends: the cell stood on, and the head of an arrow into it. */
-function endMarks(grid: CellGrid, way: readonly number[], colour: string): FloorMark[] {
-  const [before, end] = way.slice(-2).map((cell) => cellCenterOf(grid, cell));
-  const bits = new CellBits(cellCount(grid));
-  bits.set(way[way.length - 1]);
-  const [points] = moveRangePolygons(grid, bits);
-  const angle = Math.atan2(end.y - before.y, end.x - before.x);
-  const wing = (turn: number) => ({
-    x: end.x - WAY_HEAD_PX * Math.cos(angle + turn),
-    y: end.y - WAY_HEAD_PX * Math.sin(angle + turn),
-  });
-  return [
-    { kind: 'line', points, closed: true, stroke: LANDING },
-    {
-      kind: 'line',
-      points: [end, wing(Math.PI / 6), wing(-Math.PI / 6)],
-      closed: true,
-      fill: { colour },
-      stroke: { colour: WAY_SHADOW, widthPx: 2 },
-    },
-  ];
 }

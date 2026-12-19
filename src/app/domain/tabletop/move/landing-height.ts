@@ -3,15 +3,19 @@ import { cellCenterOf, cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND, groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
+import { terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { SurfaceLean, terrainLeanAt, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
 
-/** Whether a block is something a piece walked at ends up standing on top of. */
+/**
+ * Whether a block is something a piece walked at ends up standing on top of: never one that lets
+ * everybody through, which is walked through at the height of the floor.
+ */
 export function canBeStoodOn(terrain: Terrain): boolean {
   if (surfaceOf(terrain) !== 'floor') return false;
-  if (terrain.blocksClimb) return false;
+  if (terrain.blocksClimb || terrainPassageOf(terrain) === 'open') return false;
   return !(terrain.isDoor && terrain.isDoorOpen);
 }
 
@@ -34,9 +38,47 @@ export function landingHeightAt(
   gridType: GridType = GridType.SQUARE,
   ground: GroundSurface = FLAT_GROUND
 ): number {
+  return highestTopAt(terrains, gridSize, x, y, gridType, ground, canBeStoodOn);
+}
+
+/**
+ * Whether a block is something a piece set down by force ends up on top of: whatever stands on the
+ * floor but a door standing open and a block that lets everybody through. A face too sheer to climb is
+ * no answer to a piece that never climbed it, thrown onto the tower by a trap or carried there by a switch.
+ */
+export function canBeSetOn(terrain: Terrain): boolean {
+  if (surfaceOf(terrain) !== 'floor' || terrainPassageOf(terrain) === 'open') return false;
+  return !(terrain.isDoor && terrain.isDoorOpen);
+}
+
+/**
+ * How high a piece set down at a point by force stands there, with no ground raised, as the height a
+ * piece is kept at is read: on top of the highest thing there it can be set on ({@link canBeSetOn}),
+ * else on the floor.
+ */
+export function setDownHeightAt(
+  terrains: readonly Terrain[],
+  gridSize: number,
+  x: number,
+  y: number,
+  gridType: GridType = GridType.SQUARE
+): number {
+  return highestTopAt(terrains, gridSize, x, y, gridType, FLAT_GROUND, canBeSetOn);
+}
+
+/** How high the highest top at a point stands of the blocks that pass `standsOn`, or the ground there. */
+function highestTopAt(
+  terrains: readonly Terrain[],
+  gridSize: number,
+  x: number,
+  y: number,
+  gridType: GridType,
+  ground: GroundSurface,
+  standsOn: (terrain: Terrain) => boolean
+): number {
   let highest = ground.isFlat ? 0 : ground.heightAt(x / gridSize, y / gridSize) * gridSize;
   for (const terrain of terrains) {
-    if (!canBeStoodOn(terrain)) continue;
+    if (!standsOn(terrain)) continue;
     if (!terrainCovers(terrain, gridSize, x, y)) continue;
     const top = terrainTopPxAt(terrain, gridSize, gridType, x, y) + groundLiftOfBlock(ground, gridSize, terrain);
     if (top > highest) highest = top;
@@ -73,6 +115,29 @@ export function walkedHeightAt(
   }
   const hasRoom = overhead.every(({ foot }) => foot - standing >= HEAD_ROOM_CELLS * gridSize - LEVEL_TOLERANCE_PX);
   return hasRoom ? standing : Math.max(standing, ...overhead.map(({ top }) => top));
+}
+
+/**
+ * How high a piece carried over a point from a height stands on what it could get onto there: the
+ * highest top no higher than one step up from that height, or the floor. What stands too high to step
+ * onto, as a wall, it stands at the foot of rather than on top of, and what hangs out of reach overhead
+ * it stands under.
+ */
+export function footingHeightAt(
+  terrains: readonly Terrain[],
+  gridSize: number,
+  x: number,
+  y: number,
+  gridType: GridType,
+  fromPx: number
+): number {
+  let standing = 0;
+  for (const terrain of terrains) {
+    if (!canBeStoodOn(terrain) || !terrainCovers(terrain, gridSize, x, y)) continue;
+    const top = terrainTopPxAt(terrain, gridSize, gridType, x, y);
+    if (top <= fromPx || isWalkableStep(top, fromPx, gridSize)) standing = Math.max(standing, top);
+  }
+  return standing;
 }
 
 /**

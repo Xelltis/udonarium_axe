@@ -53,7 +53,7 @@ describe('SwitchMoveFieldsComponent', () => {
     ]);
   });
 
-  it('asks for the cell only when it is set on one, and for the shift only when it is shifted', () => {
+  it('asks for the cell by the numbers the grid writes only when it is set on one, and for the shift only when it is shifted', () => {
     render({ ...move, place: 'keep' });
     expect(field('switch-action-col')).toBeNull();
     expect(field('switch-action-move-dx')).toBeNull();
@@ -63,7 +63,7 @@ describe('SwitchMoveFieldsComponent', () => {
     write('switch-action-row', String(MAX_SWITCH_CELL + 5));
     expect(field('switch-action-move-dx')).toBeNull();
     expect(seen).toEqual([
-      { ...move, place: 'to', col: 6 },
+      { ...move, place: 'to', col: 5 },
       { ...move, place: 'to', row: MAX_SWITCH_CELL },
     ]);
 

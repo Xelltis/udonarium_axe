@@ -7,9 +7,10 @@
   -->
   @let id = gameCharacter()!.identifier;
   <div
-    class="group pointer-events-none size-full cursor-grab select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
+    class="pointer-events-none size-full cursor-grab select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
     #root
     data-hud-box
+    [class.group]="!handlesFollowPress()"
     appMovable
     [movable.option]="movableOption()"
     [movable.disable]="isLock || isPlanningMove()"

@@ -517,9 +517,10 @@
           <i class="material-icons">person</i>
         }
         <input
-          class="absolute right-0.5 bottom-0.5 size-3 cursor-pointer [accent-color:var(--ui-accent)]"
+          class="absolute right-0.5 bottom-0.5 size-3 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-default"
           type="checkbox"
           [checked]="$any(gameObject).targeted"
+          [disabled]="$any(gameObject).isUntargetable"
         />
       </div>
       <div class="flex min-w-0 flex-1 flex-col gap-1.25">

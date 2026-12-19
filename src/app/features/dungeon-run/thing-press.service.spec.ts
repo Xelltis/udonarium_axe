@@ -213,6 +213,42 @@ describe('ThingPressService', () => {
     expect(table.style.cursor).toBe('');
   });
 
+  it('opens a shut door somebody stands by at a press on it, and points it out with a hand as the mouse is over it', async () => {
+    await about('a+..+');
+    const [near, far] = floor.doors;
+    const presses = TestBed.inject(ThingPressService);
+    const over = (across: number) => {
+      sent('pointermove', { ...middle(across, 0), pointerType: 'mouse' });
+      return [presses.pointedDoor(), table.style.cursor];
+    };
+    expect([over(1), over(4)]).toEqual([
+      [near, 'pointer'],
+      [null, ''],
+    ]);
+    over(1);
+    sent('pointermove', { ...middle(1, 0), pointerType: 'mouse', buttons: 1 });
+    expect(presses.pointedDoor()).toBeNull();
+    press(1, 0);
+    expect([near.isDoorOpen, far.isDoorOpen, leftToTable, ask.mock.calls]).toEqual([true, false, [], []]);
+    press(4, 0);
+    expect(leftToTable).toEqual(['click']);
+  });
+
+  it('says a shut door somebody stands by is locked, and of one a lever holds that a lever opens it', async () => {
+    await about('a+..!', '=....');
+    const [locked, barred] = floor.doors;
+    locked.isDoorLocked = true;
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    press(1, 0);
+    press(0, 1);
+    const lever = '鍵がかかっています。この階のどこかにあるレバーで開きます';
+    expect([locked.isDoorOpen, barred.isDoorOpen, show.mock.calls]).toEqual([
+      false,
+      false,
+      [['鍵がかかっていて開かない'], [lever]],
+    ]);
+  });
+
   it('frames on the floor what is in reach', async () => {
     await about('$a..%');
     const [{ marks }, ...others] = TestBed.inject(ThingPressService)['frames']();

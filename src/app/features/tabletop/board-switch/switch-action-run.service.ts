@@ -337,7 +337,8 @@ export class SwitchActionRunService {
           piece,
           action.col,
           action.row,
-          named ? this.tableNamed(action.table) : this.tableSelecter.viewTable
+          named ? this.tableNamed(action.table) : this.tableSelecter.viewTable,
+          action.height
         );
         return;
       }

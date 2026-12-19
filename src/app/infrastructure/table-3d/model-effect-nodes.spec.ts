@@ -55,6 +55,13 @@ describe('ModelEffectNodes', () => {
     expect(new ModelEffectNodes({ code: 'color:sepia glow:red fade:ghost', others: 1 }).moves).toBe(false);
     expect(new ModelEffectNodes({ code: 'color:sepia blink:flash', others: 1 }).moves).toBe(true);
   });
+
+  it('glows a little over all of it and the most at its rim, and about its outline alone where it is drawn so', () => {
+    const glowsOf = (rimOnly?: boolean) =>
+      new ModelEffectNodes({ code: 'glow:yellow', others: 1, ...(rimOnly === undefined ? {} : { rimOnly }) })
+        .outlineOnly;
+    expect([glowsOf(), glowsOf(false), glowsOf(true)]).toEqual([false, false, true]);
+  });
 });
 
 describe('modelShownOf', () => {
@@ -63,5 +70,18 @@ describe('modelShownOf', () => {
     expect(modelShownOf({ pictureEffects: '', opacity: 1 })).toBeNull();
     expect(modelShownOf({ pictureEffects: 'color:mono' })).toEqual({ code: 'color:mono', others: 1 });
     expect(modelShownOf({ opacity: 0.5 })).toEqual({ code: '', others: 0.5 });
+  });
+
+  it('glows the model of the piece pointed out at its rim alone, and draws one pointed out with nothing on it whole', () => {
+    expect(modelShownOf({ pictureEffects: 'glow:#f0a43c', pointedOut: true })).toEqual({
+      code: 'glow:#f0a43c',
+      others: 1,
+      rimOnly: true,
+    });
+    expect(modelShownOf({ pictureEffects: 'glow:#f0a43c', pointedOut: false })).toEqual({
+      code: 'glow:#f0a43c',
+      others: 1,
+    });
+    expect(modelShownOf({ pointedOut: true })).toBeNull();
   });
 });

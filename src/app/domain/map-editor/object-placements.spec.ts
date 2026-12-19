@@ -160,6 +160,25 @@ describe('objectBlocksOf()', () => {
     expect(objectBlocksOf(['0,0'], spec, square, '')).toEqual([]);
   });
 
+  it('lays one walked through as a block everybody passes at the height of the floor, and one standing in the way as one going by its walls', () => {
+    const through = brush({
+      model: 'crop_wheat',
+      arrangement: 'cell',
+      size: 1,
+      blocksMove: false,
+      passesThrough: true,
+    });
+    const standing = brush({ passesThrough: true });
+
+    const [walked] = objectBlocksOf(['0,0'], through, square, 'held-tree');
+    const [stood] = objectBlocksOf(['0,0'], standing, square, 'held-oak');
+    const [stepped] = objectBlocksOf(['0,0'], { ...through, passesThrough: false }, square, 'held-wheat');
+
+    expect(walked.spec).toMatchObject({ passage: 'open', mode: TerrainViewState.FLOOR, blocksClimb: false });
+    expect(stood.spec.passage).toBe('auto');
+    expect(stepped.spec.passage).toBe('auto');
+  });
+
   it('lays each locked, as a generated field lays its trees, and marked as laid by the brush', () => {
     const [block] = objectBlocksOf(['0,0'], brush(), square, 'held-oak');
 

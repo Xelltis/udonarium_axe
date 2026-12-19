@@ -80,6 +80,24 @@ describe('sanitizeFunctionSpec()', () => {
     expect(spec.hazard.extraCost).toBe(0);
   });
 
+  it('keeps how many cells one tile of a wall covers, kept in range, and reads a brush saved before as one cell', () => {
+    const asked = sanitizeFunctionSpec({
+      terrain: { tiledTexture: true, tileCellsWide: 2, tileCellsHigh: 30 },
+    }).terrain;
+    const older = sanitizeFunctionSpec({ terrain: { tiledTexture: true, tileCellsWide: '' } }).terrain;
+
+    expect([asked.tileCellsWide, asked.tileCellsHigh]).toEqual([2, 8]);
+    expect([older.tileCellsWide, older.tileCellsHigh]).toEqual([1, 1]);
+  });
+
+  it('keeps how a wall takes a piece walking at it, and whether an object is walked through, reading a brush saved before as neither', () => {
+    const asked = sanitizeFunctionSpec({ terrain: { passage: 'shut' }, object: { passesThrough: true } });
+    const older = sanitizeFunctionSpec({ terrain: { passage: 'ajar' }, object: {} });
+
+    expect([asked.terrain.passage, asked.object.passesThrough]).toEqual(['shut', true]);
+    expect([older.terrain.passage, older.object.passesThrough]).toEqual(['auto', false]);
+  });
+
   it('hands back the defaults for a layer that carries nothing', () => {
     expect(sanitizeFunctionSpec(undefined)).toEqual(DEFAULT_FUNCTION_SPEC);
     expect(sanitizeFunctionSpec({})).toEqual(DEFAULT_FUNCTION_SPEC);
@@ -100,6 +118,28 @@ describe('sanitizeFunctionSpec()', () => {
     expect(sanitizeFunctionSpec({ terrain: { doorStyle: 'swing', doorLocked: true } }).terrain.doorLocked).toBe(true);
     expect(sanitizeFunctionSpec({ terrain: { doorStyle: 'swing' } }).terrain.doorLocked).toBe(false);
     expect(sanitizeFunctionSpec({ terrain: { doorStyle: 'swing', doorLocked: '1' } }).terrain.doorLocked).toBe(false);
+  });
+
+  it('keeps the height ground sets whoever it carries off down at, reading none or nonsense as on top of what stands there', () => {
+    const height = (warpHeight: unknown) => sanitizeFunctionSpec({ trigger: { warpHeight } }).trigger.warpHeight;
+
+    expect(height('2.5')).toBe('2.5');
+    expect(height('0')).toBe('0');
+    expect(height('')).toBe('');
+    expect(height('high')).toBe('');
+    expect(height('500')).toBe('99');
+    expect(sanitizeFunctionSpec({}).trigger.warpHeight).toBe('');
+  });
+
+  it('keeps the line ground says for what it takes, and what it weighs written the one way it is written', () => {
+    const trigger = sanitizeFunctionSpec({
+      trigger: { tookSay: '{コマ}は{量}失った', rules: '{ "results": [ { "subject": "left" } ] }' },
+    }).trigger;
+
+    expect(trigger.tookSay).toBe('{コマ}は{量}失った');
+    expect(JSON.parse(trigger.rules).results[0]).toMatchObject({ subject: 'left', compare: 'ge', value: 0 });
+    expect(sanitizeFunctionSpec({ trigger: { rules: 'broken' } }).trigger.rules).toBe('');
+    expect(sanitizeFunctionSpec({}).trigger).toMatchObject({ tookSay: '', rules: '' });
   });
 
   it('keeps whether a stretch of ground lets anything through', () => {

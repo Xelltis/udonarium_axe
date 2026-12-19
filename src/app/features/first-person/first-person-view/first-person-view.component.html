@@ -285,13 +285,15 @@
   </svg>
 </div>
 
-<canvas
-  #minimap
-  width="160"
-  height="160"
-  class="pointer-events-none absolute top-20 right-2 size-24 sm:top-auto sm:right-3 sm:bottom-3 sm:size-40"
-  data-testid="first-person-minimap"
-></canvas>
+@if (firstPerson.minimapLook().radiusCells > 0) {
+  <canvas
+    #minimap
+    width="160"
+    height="160"
+    class="pointer-events-none absolute top-20 right-2 size-24 sm:top-auto sm:right-3 sm:bottom-3 sm:size-40"
+    data-testid="first-person-minimap"
+  ></canvas>
+}
 
 <div
   class="pointer-events-none absolute bottom-0 flex flex-col items-start gap-2 p-3 text-white"
@@ -374,6 +376,18 @@
         {{ 'feature.firstPerson.hud.pressSwitch' | transloco }}
       </button>
     }
+    <button
+      type="button"
+      class="flex h-10 items-center gap-1 rounded-sm px-3 text-white"
+      data-testid="first-person-keep-look"
+      [class]="lookPreference.keepLook() ? 'bg-emerald-700/80 hover:bg-emerald-700' : 'bg-black/60 hover:bg-black/80'"
+      [attr.aria-pressed]="lookPreference.keepLook()"
+      [title]="'feature.firstPerson.hud.keepLookTitle' | transloco"
+      (click)="toggleKeepLook()"
+    >
+      <i class="material-icons text-[18px]!">push_pin</i>
+      {{ 'feature.firstPerson.hud.keepLook' | transloco }}
+    </button>
     <button
       type="button"
       class="flex h-10 items-center gap-1 rounded-sm px-3 text-white disabled:opacity-40"

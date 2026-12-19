@@ -715,6 +715,48 @@ describe('GameCharacterSheetComponent', () => {
 
       expect(terrain.isGrid).toBe(true);
     });
+
+    it('tiles the pictures from a box of its own, and asks how many cells one covers only while it does', async () => {
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('[data-testid="terrain-tile-size"]')).toBeNull();
+
+      (element.querySelector('[data-testid="terrain-tiled"]') as HTMLInputElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const leave = (testId: string, value: string) => {
+        const field = element.querySelector(`[data-testid="${testId}"]`) as HTMLInputElement;
+        field.value = value;
+        field.dispatchEvent(new Event('change'));
+        return field;
+      };
+      leave('terrain-tile-wide', '2');
+      const high = leave('terrain-tile-high', '12');
+      leave('terrain-tile-wide', '');
+
+      expect(terrain.isTiledTexture).toBe(true);
+      expect([terrain.tileCellsWide, terrain.tileCellsHigh]).toEqual([2, 8]);
+      expect(high.value).toBe('8');
+    });
+
+    it('says how the block takes a piece walking at it, keeping nothing for the way it always went', async () => {
+      const element = fixture.nativeElement as HTMLElement;
+      const select = element.querySelector('[data-testid="terrain-passage"]') as HTMLSelectElement;
+      await fixture.whenStable();
+      const choose = (index: number) => {
+        select.selectedIndex = index;
+        select.dispatchEvent(new Event('change'));
+      };
+
+      expect(Array.from(select.options, (option) => option.textContent?.trim())).toEqual([
+        '自動（壁と厚みで決める）',
+        '通れない（薄い板でも塞ぐ）',
+        '通れる（床の高さで通り抜ける）',
+      ]);
+      choose(2);
+      expect(terrain.passage).toBe('open');
+      choose(0);
+      expect(terrain.passage).toBe('');
+    });
   });
 
   describe('with nothing on the table to edit', () => {

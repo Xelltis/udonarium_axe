@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
+import { SELECTION_MENU_GROUPS, type SelectionMenuGroups } from '@axe/application/ui/selection-menu-groups';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
+import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { lazyLoadsSettled } from '@axe/core/util/lazy-loads';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { castPlaceRoom } from '@axe/testing/cast-place-room';
@@ -77,6 +80,86 @@ describe('PieceContextMenuService', () => {
 
     expect(service.openForSelection(outsider, 50, position)).toBe(false);
     expect(open).not.toHaveBeenCalled();
+  });
+
+  describe('the groups the bulk menu offers for the things selected', () => {
+    const groups: SelectionMenuGroups = { groupsFor: () => [{ name: '公開とオーナー', subActions: [] }] };
+    let fetchGroups: ReturnType<typeof vi.fn<() => Promise<SelectionMenuGroups>>>;
+
+    function withGroups(): void {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [...TEST_PROVIDERS, { provide: SELECTION_MENU_GROUPS, useValue: () => fetchGroups() }],
+      });
+      service = TestBed.inject(PieceContextMenuService);
+      contextMenu = TestBed.inject(ContextMenuService);
+      selection = TestBed.inject(SelectionSignalService);
+    }
+
+    function selectTwo(): GameCharacter {
+      const first = character('斥候');
+      const second = character('斥候の相棒');
+      selection.addSelection(first.identifier, first.aliasName);
+      selection.addSelection(second.identifier, second.aliasName);
+      return first;
+    }
+
+    const namesOf = (open: ReturnType<typeof vi.spyOn>, call = 0) =>
+      (open.mock.calls[call][1] as { name: string }[]).map((action) => action.name);
+
+    beforeEach(() => {
+      fetchGroups = vi.fn(() => Promise.resolve(groups));
+    });
+
+    it('opens a menu asked for before the groups have come once they have, with them', async () => {
+      withGroups();
+      const open = vi.spyOn(contextMenu, 'open').mockReturnValue(undefined as never);
+
+      expect(service.openForSelection(selectTwo(), 50, position)).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+      await lazyLoadsSettled();
+
+      expect(open).toHaveBeenCalledOnce();
+      expect(namesOf(open)).toContain('公開とオーナー');
+    });
+
+    it('fetches the groups ahead once the loading screen has gone, so the first press opens the menu at once', async () => {
+      withGroups();
+      const open = vi.spyOn(contextMenu, 'open').mockReturnValue(undefined as never);
+
+      TestBed.inject(StartupLoadingService).finish();
+      TestBed.tick();
+      await lazyLoadsSettled();
+      service.openForSelection(selectTwo(), 50, position);
+
+      expect(fetchGroups).toHaveBeenCalledOnce();
+      expect(namesOf(open)).toContain('公開とオーナー');
+    });
+
+    it('opens the menu without the groups where they cannot be fetched, and asks for them again next time', async () => {
+      fetchGroups = vi.fn(() => Promise.reject(new Error('offline')));
+      withGroups();
+      const open = vi.spyOn(contextMenu, 'open').mockReturnValue(undefined as never);
+      const first = selectTwo();
+
+      service.openForSelection(first, 50, position);
+      await lazyLoadsSettled();
+      expect(namesOf(open)).not.toContain('公開とオーナー');
+
+      fetchGroups = vi.fn(() => Promise.resolve(groups));
+      service.openForSelection(first, 50, position);
+      await lazyLoadsSettled();
+
+      expect(namesOf(open, 1)).toContain('公開とオーナー');
+    });
+
+    it('opens at once with no groups where none are offered', () => {
+      const open = vi.spyOn(contextMenu, 'open').mockReturnValue(undefined as never);
+
+      service.openForSelection(selectTwo(), 50, position);
+
+      expect(open).toHaveBeenCalledOnce();
+    });
   });
 
   describe('openPieceMenu', () => {

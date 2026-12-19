@@ -39,6 +39,7 @@ interface MutableChar {
   isNpc: boolean;
   isLock: boolean;
   targeted: boolean;
+  isUntargetable: boolean;
   setLocation: ReturnType<typeof vi.fn>;
   clone: ReturnType<typeof vi.fn>;
 }
@@ -60,6 +61,7 @@ function makeChar(overrides: Partial<MutableChar> = {}): MutableChar {
     isNpc: false,
     isLock: false,
     targeted: false,
+    isUntargetable: false,
     setLocation: vi.fn(),
     clone: vi.fn(() => ({ location: { x: 0, y: 0 }, update: vi.fn() })),
     ...overrides,
@@ -339,6 +341,20 @@ describe('buildGameCharacterContextMenu()', () => {
       expect(names(plain)).toContain('ターゲット');
       plain.find((action) => action.name === 'ターゲット')!.action!();
       expect(onToggleTarget).toHaveBeenCalled();
+    });
+
+    it('lists aiming at a piece kept from every aim as a row that cannot be pressed, telling why', () => {
+      const onToggleTarget = vi.fn();
+      const menu = buildGameCharacterContextMenu(
+        makeChar({ isUntargetable: true }) as unknown as GameCharacter,
+        50,
+        makeService(),
+        { ...callbacks(), onToggleTarget },
+        t
+      );
+
+      const row = menu.find((action) => action.name.startsWith('ターゲット'))!;
+      expect(row).toEqual({ name: 'ターゲット（ターゲットに取られない設定）', enabled: false });
     });
 
     it('offers to stop aiming at everything only while something is aimed at', () => {
@@ -668,6 +684,38 @@ describe('buildGameCharacterContextMenu()', () => {
     expect(names(groupOf(watching, '表示と扱い'))).toContain('☑ 手番をもたない');
   });
 
+  it('ticks keeping the piece from every aim, and turns it over through the menu’s caller', () => {
+    const onSetUntargetable = vi.fn();
+    const taking = buildGameCharacterContextMenu(
+      makeChar() as unknown as GameCharacter,
+      50,
+      makeService(),
+      { ...callbacks(), onSetUntargetable },
+      t
+    );
+    const off = groupOf(taking, '表示と扱い').find((m) => m.name === '☐ ターゲットに取られない')!;
+    off.action!();
+
+    const kept = buildGameCharacterContextMenu(
+      makeChar({ isUntargetable: true }) as unknown as GameCharacter,
+      50,
+      makeService(),
+      { ...callbacks(), onSetUntargetable },
+      t
+    );
+    groupOf(kept, '表示と扱い').find((m) => m.name === '☑ ターゲットに取られない')!.action!();
+
+    expect(onSetUntargetable.mock.calls).toEqual([[true], [false]]);
+    const without = buildGameCharacterContextMenu(
+      makeChar() as unknown as GameCharacter,
+      50,
+      makeService(),
+      callbacks(),
+      t
+    );
+    expect(names(groupOf(without, '表示と扱い'))).not.toContain('☐ ターゲットに取られない');
+  });
+
   it('ticks the item by whether it may speak', () => {
     const talking = buildGameCharacterContextMenu(
       makeChar({ nonTalkFlag: false }) as unknown as GameCharacter,
@@ -939,6 +987,19 @@ describe('the menu of a piece the reader may not view', () => {
     char.targeted = true;
     const aimed = buildUnviewableCharacterContextMenu(char, { onToggleTarget: toggle }, t);
     expect(aimed.map((entry) => entry.name)).toEqual(['✔ ' + t('feature.character.contextMenu.target')]);
+  });
+
+  it('lists aiming at one kept from every aim as a row that cannot be pressed, telling why', () => {
+    const char = { targeted: false, isUntargetable: true } as GameCharacter;
+
+    const aiming = buildUnviewableCharacterContextMenu(char, { onToggleTarget: vi.fn() }, t);
+
+    expect(aiming).toEqual([
+      {
+        name: t('feature.character.contextMenu.target') + t('feature.character.contextMenu.targetRefused'),
+        enabled: false,
+      },
+    ]);
   });
 
   it('offers the entries for its switches after aiming, which anybody may press', () => {

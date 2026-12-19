@@ -58,6 +58,12 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { LightSource } from '@axe/domain/tabletop/light-source';
+import {
+  encodeTerrainPassage,
+  TERRAIN_PASSAGES,
+  TerrainPassage,
+  terrainPassageOf,
+} from '@axe/domain/tabletop/move/terrain-passage';
 import { MAX_MODEL_SCALE, MIN_MODEL_SCALE, modelScaleOf, modelTurnOf } from '@axe/domain/tabletop/piece-model';
 import type { RulerEnd, RulerLine } from '@axe/domain/tabletop/ruler/ruler-line';
 import { SHOWN_TO, type ShownTo } from '@axe/domain/tabletop/shown-to';
@@ -80,6 +86,7 @@ import {
   TerrainViewState,
 } from '@axe/domain/tabletop/terrain';
 import { drawnSlopeSides, gridSlopeSides, type SlopeSide, slopeSidesOn } from '@axe/domain/tabletop/terrain-slope';
+import { MAX_TILE_CELLS, readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import { applyLightPreset, LightAnimation, LightCategory, LightPreset } from '@axe/domain/tabletop/vision-types';
 import { MAX_SURFACE_CELLS } from '@axe/domain/tabletop/water/water-surface';
 import {
@@ -757,6 +764,26 @@ export class AgentBoardKinds {
             terrain.isTiledTexture = value;
           }
         ),
+        numberField<Terrain>(
+          'tile_cells_wide',
+          'How many cells one tile of a tiled picture spans across: along a side, east to west on top.',
+          'write',
+          { minimum: 1, maximum: MAX_TILE_CELLS, integer: true },
+          (terrain) => readTileCells(terrain.tileCellsWide),
+          (terrain, value) => {
+            terrain.tileCellsWide = readTileCells(value);
+          }
+        ),
+        numberField<Terrain>(
+          'tile_cells_high',
+          'How many cells one tile of a tiled picture spans up a side, and north to south on top.',
+          'write',
+          { minimum: 1, maximum: MAX_TILE_CELLS, integer: true },
+          (terrain) => readTileCells(terrain.tileCellsHigh),
+          (terrain, value) => {
+            terrain.tileCellsHigh = readTileCells(value);
+          }
+        ),
         flagField<Terrain>(
           'blocks_sight',
           'Whether it stops sight (an open door lets sight through whatever this says).',
@@ -782,6 +809,16 @@ export class AgentBoardKinds {
           (terrain) => terrain.blocksClimb,
           (terrain, value) => {
             terrain.blocksClimb = value;
+          }
+        ),
+        choiceField<Terrain, TerrainPassage>(
+          'passage',
+          'How it takes a piece walking at it: auto as its walls and thickness say, shut lets nobody through however thin it is (on squares a board laid along the line between two squares shuts the step across it), open lets everybody through at the height of the floor however big it is, and nobody stands on top.',
+          'write',
+          TERRAIN_PASSAGES,
+          (terrain) => terrainPassageOf(terrain),
+          (terrain, value) => {
+            terrain.passage = encodeTerrainPassage(value);
           }
         ),
         choiceField<Terrain, DoorStyle>(

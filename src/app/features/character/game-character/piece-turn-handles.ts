@@ -1,6 +1,7 @@
 import { computed, DestroyRef, inject, signal } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
+import { PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -67,6 +68,7 @@ export class PieceTurnHandles {
   private readonly rotationGuide = inject(RotationGuideService);
   private readonly tabletopService = inject(TabletopService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly pointing = inject(PointedPieceService);
 
   /** Whether the pointer is over the piece or has only just left it. */
   private readonly hoverGrace = new HoverGrace();
@@ -76,12 +78,22 @@ export class PieceTurnHandles {
   }
 
   /**
+   * Whether what the pointer is over is the piece a press would take up, as on a table an adventure keeps
+   * (`PointedPieceService.followsPress`), rather than any piece whose box it is in: the handles then come
+   * out for that piece alone, and not as the pointer passes over the box, and none tips a piece over.
+   */
+  readonly followsPress = this.pointing.followsPress;
+
+  /**
    * The handle that tips the piece over, over a table drawn on a canvas: the corner of the picture it
    * stands against, its top right, and how far off that corner its middle lies, on the screen. It
    * stands beside the top of the picture, clear of it, so that a press on the picture takes hold of
-   * the piece, and clear of the knobs on the ring round the pedestal below it.
+   * the piece, and clear of the knobs on the ring round the pedestal below it. None where what the
+   * pointer is over follows the press, where it would stand over what stands behind the piece, as a
+   * door, out of reach of the pointer on the piece.
    */
   readonly rollHandles = computed(() => {
+    if (this.followsPress()) return [];
     const clear = this.host.handleSizePx() / 2 + this.host.handleGapPx();
     return [{ testId: 'roll-grab-head', corner: 1 as const, dx: clear, dy: this.host.handleSizePx() / 2 }];
   });
@@ -112,13 +124,13 @@ export class PieceTurnHandles {
   });
 
   /**
-   * Whether the handles take a press at all. Where the main pointer cannot hover, as the styles that
-   * bring the handles out on hover ask, nothing brings them out by passing over a piece, so only those
-   * of the piece last pressed do, as no other's are drawn; a tap beside a piece then reaches the
-   * table. Where it can, every piece's do, brought out by it over the piece, and a finger's press on
-   * them is taken as any other.
+   * Whether the handles take a press at all: only while they are out, so that a handle not shown
+   * lets a press through to what is seen where it would stand, as a door behind the piece or another
+   * piece. They are out while the pointer is over the piece or has only just left it, where the main
+   * pointer can hover; for the piece a finger last pressed, or, where it cannot hover and so brings
+   * nothing out by passing over a piece, the piece last pressed by anything; and while one is held.
    */
-  readonly pressable = computed(() => this.viewport.canHover() || this.pressChosen() || this.turning() !== null);
+  readonly pressable = computed(() => this.handlesOut() || this.pressChosen() || this.turning() !== null);
 
   /** The way the piece faces while it is turned, in whole degrees, as the turn under way reads it out. */
   readonly angle = computed(() => this.rotationGuide.turn()?.angle ?? shownAngle(this.host.rotate()));
@@ -197,11 +209,11 @@ export class PieceTurnHandles {
     if (this.turning() === 'turn' || this.host.flat()) return TURN_KNOB_ANGLES.map(() => true);
     const sight = this.pictureSight();
     const middle = this.ringMiddle();
-    if (!sight || !middle || !this.host.hasPicture()) {
+    const [handle] = this.rollHandles();
+    if (!sight || !middle || !handle || !this.host.hasPicture()) {
       return TURN_KNOB_ANGLES.map(() => true);
     }
     const corner = sight.cornerOnPage(1);
-    const [handle] = this.rollHandles();
     const roll = { x: corner.x + handle.dx, y: corner.y + handle.dy };
     const radius = this.ringShape().radius;
     return TURN_KNOB_ANGLES.map((angle) => {
@@ -222,9 +234,15 @@ export class PieceTurnHandles {
   /**
    * Whether the pointer brings the handles out, where the main pointer can hover: while it is over the
    * piece, and a moment after it leaves, for it to reach a handle standing clear of the piece across
-   * the table or another piece.
+   * the table or another piece. Where what it is over follows the press, while the piece is the one
+   * pointed out, a press where it is taking the piece up or turning it by a handle, and no longer.
    */
-  readonly handlesOut = computed(() => this.viewport.canHover() && this.hoverGrace.over());
+  readonly handlesOut = computed(() => {
+    if (!this.viewport.canHover()) return false;
+    if (!this.followsPress()) return this.hoverGrace.over();
+    const piece = this.host.character();
+    return !!piece && this.pointing.isPointed(piece);
+  });
 
   /** Says the pointer has come over the piece, or left it. */
   pointerOver(over: boolean): void {

@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
+import { type MoveWarden, MoveWardenService } from '@axe/application/tabletop/move-warden.service';
+import { PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
@@ -13,6 +15,7 @@ import {
   ringPathOf,
 } from '@axe/features/character/game-character/piece-turn-handles';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { HOVER_GRACE_MS } from '@axe/ui/tabletop/hover-grace';
 
 describe('ringPathOf', () => {
   it('is the whole circle where every point round it is seen', () => {
@@ -134,12 +137,32 @@ describe('PieceTurnHandles', () => {
     expect(handles.pressChosen()).toBe(false);
   });
 
-  it('lets the handles take a press where the pointer can hover, and else only those chosen or held', () => {
+  it('lets the handles take a press only while they are out, chosen or held, and not while hidden', () => {
     const { handles, state } = setup();
-    expect(handles.pressable()).toBe(true);
+    vi.useFakeTimers();
+    try {
+      expect(handles.pressable()).toBe(false);
 
-    canHover.set(false);
-    expect(handles.pressable()).toBe(false);
+      handles.pointerOver(true);
+      expect(handles.pressable()).toBe(true);
+
+      handles.pointerOver(false);
+      expect(handles.pressable()).toBe(true);
+      vi.advanceTimersByTime(HOVER_GRACE_MS);
+      expect(handles.pressable()).toBe(false);
+
+      touched.set(character.identifier);
+      expect(handles.pressable()).toBe(true);
+      touched.set(null);
+
+      canHover.set(false);
+      handles.pointerOver(true);
+      expect(handles.pressable()).toBe(false);
+      handles.pointerOver(false);
+      vi.advanceTimersByTime(HOVER_GRACE_MS);
+    } finally {
+      vi.useRealTimers();
+    }
 
     state.byHandle.set(true);
     expect(handles.pressable()).toBe(true);
@@ -147,6 +170,35 @@ describe('PieceTurnHandles', () => {
     state.byHandle.set(false);
     pressed.set(character.identifier);
     expect(handles.pressable()).toBe(true);
+  });
+
+  it('brings the handles out for the piece pointed out alone where that is what the pointer is over, with none that tips it', () => {
+    const { handles } = setup();
+    const pointing = TestBed.inject(PointedPieceService);
+    const wardens = TestBed.inject(MoveWardenService);
+    const unfollow = pointing.follow();
+    const other = GameCharacter.create('戦士', 1, '');
+    try {
+      wardens.current = {} as MoveWarden;
+      expect([handles.followsPress(), handles.rollHandles(), handles.handlesOut()]).toEqual([true, [], false]);
+
+      drawPicture(() => false);
+      handles.pointerOver(true);
+      expect(handles.handlesOut()).toBe(false);
+      pointing.point(other);
+      expect(handles.handlesOut()).toBe(false);
+      pointing.point(character);
+      expect([handles.handlesOut(), handles.pressable()]).toEqual([true, true]);
+      expect(handles.ring().knobs.every((knob) => knob.seen)).toBe(true);
+
+      canHover.set(false);
+      expect(handles.handlesOut()).toBe(false);
+    } finally {
+      handles.pointerOver(false);
+      unfollow();
+      wardens.current = null;
+      other.destroy();
+    }
   });
 
   it('draws the ring past a round pedestal, whole while nothing is weighed, with a knob in front and one behind', () => {

@@ -36,6 +36,7 @@ import { PieceLinksService } from '@axe/application/tabletop/piece-links.service
 import { PieceMotionsService, type PlayingPose } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePartPicturesService } from '@axe/application/tabletop/piece-part-pictures.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
+import { pointedLookOf, PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
@@ -196,6 +197,7 @@ export class TablePiecesService {
   private readonly links = inject(PieceLinksService);
   private readonly partPictures = inject(PiecePartPicturesService);
   private readonly pictureLooks = inject(PictureLookService);
+  private readonly pointedPieces = inject(PointedPieceService);
   private readonly eyes = inject(TableEyeService);
   private readonly topDownLook = inject(TopDownLookService);
   private readonly ground = inject(StandingGroundService);
@@ -275,6 +277,7 @@ export class TablePiecesService {
       return faces.cut ? { ownCopy: true, cutFaces: faces.cut } : { ownCopy: true };
     },
     pictureLookOf: (character) => this.pictureLookShown(character),
+    pointedOut: (character) => this.pointedPieces.isPointed(character),
     seenAs: (character) => this.links.seenAs(character),
   };
 
@@ -745,11 +748,13 @@ export class TablePiecesService {
   /**
    * The effects a character's picture shows this seat on the table, as a code `readPictureEffects`
    * reads, those laid by hand and the looks of the states it wears alike: what the table draws on a
-   * piece's picture, and on whatever else stands for the piece on it, asks here. Read while the piece
-   * is drawn, it draws the piece again as they change (see {@link PictureLookService}).
+   * piece's picture, and on whatever else stands for the piece on it, asks here, with the edge of the
+   * piece a press would take up glowing (see {@link PointedPieceService}). Read while the piece is
+   * drawn, it draws the piece again as they change (see {@link PictureLookService}).
    */
   private pictureLookShown(character: GameCharacter): string {
-    return this.pictureLooks.lookOf(character);
+    const code = this.pictureLooks.lookOf(character);
+    return this.pointedPieces.isPointed(character) ? pointedLookOf(code) : code;
   }
 
   /** The white boards, drawn from the pictures the page takes of their faces. */

@@ -106,7 +106,7 @@ describe('buildReplayBoardScene()', () => {
         words: null,
         count: 0,
         openCells: [],
-        tiled: false,
+        tile: null,
         elevation: 0,
         view: 3,
         door: null,
@@ -394,11 +394,24 @@ describe('built from real pieces', () => {
 
       expect(pieceOf(wall)).toMatchObject({
         imageIdentifier: 'cobbles',
-        tiled: true,
+        tile: { wide: 1, high: 1 },
         elevation: 3,
         view: 3,
         door: null,
       });
+    });
+
+    it('reads how many cells a tile of a dungeon wall spans, a wall saved before it could say reading one', () => {
+      const wall = hungOnTable(Terrain.create('wall', 4, 1, 3, 'bricks', 'cobbles'));
+      wall.isTiledTexture = true;
+      wall.tileCellsWide = 2;
+      wall.tileCellsHigh = 3;
+      const plain = hungOnTable(Terrain.create('plain', 1, 1, 1, 'bricks', 'cobbles'));
+      plain.isTiledTexture = true;
+      (plain as unknown as { tileCellsWide: string }).tileCellsWide = '';
+
+      expect(pieceOf(wall).tile).toEqual({ wide: 2, high: 3 });
+      expect(pieceOf(plain).tile).toEqual({ wide: 1, high: 1 });
     });
 
     it('reads a door, how it opens and whether it stands open', () => {

@@ -47,9 +47,16 @@ import {
 } from '@axe/domain/data/data-element';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
+import {
+  encodeTerrainPassage,
+  TERRAIN_PASSAGES,
+  TerrainPassage,
+  terrainPassageOf,
+} from '@axe/domain/tabletop/move/terrain-passage';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain, TERRAIN_FACES, TerrainFace } from '@axe/domain/tabletop/terrain';
+import { MAX_TILE_CELLS, readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { isWithheldHere } from '@axe/domain/tabletop/withheld';
 import { CharacterPortraitPanelComponent } from '@axe/features/character/game-character-sheet/character-portrait-panel.component';
@@ -432,6 +439,55 @@ export class GameCharacterSheetComponent {
     this.objectChange.versionOf(terrain.identifier)();
     return terrain.wallImage ?? ImageFile.Empty;
   });
+
+  /** Whether the terrain tiles its picture, and how many cells one tile spans each way; null for anything but terrain. */
+  readonly terrainTiling = computed(() => {
+    const terrain = this.terrain;
+    if (!terrain) return null;
+    this.objectChange.versionOf(terrain.identifier)();
+    return {
+      tiled: terrain.isTiledTexture,
+      wide: readTileCells(terrain.tileCellsWide),
+      high: readTileCells(terrain.tileCellsHigh),
+    };
+  });
+
+  /** The most cells one tile of a tiled picture may span either way. */
+  readonly maxTileCells = MAX_TILE_CELLS;
+
+  /** The ways a block may take a piece walking at it, in the order they are offered. */
+  readonly terrainPassages = TERRAIN_PASSAGES;
+
+  /** How the terrain takes a piece walking at it; null for anything but terrain. */
+  readonly terrainPassage = computed<TerrainPassage | null>(() => {
+    const terrain = this.terrain;
+    if (!terrain) return null;
+    this.objectChange.versionOf(terrain.identifier)();
+    return terrainPassageOf(terrain);
+  });
+
+  /** Sets how the terrain takes a piece walking at it. */
+  setTerrainPassage(passage: TerrainPassage): void {
+    const terrain = this.terrain;
+    if (terrain) terrain.passage = encodeTerrainPassage(passage);
+  }
+
+  /** Tiles the terrain's picture, or stretches it over each face again. */
+  setTerrainTiled(tiled: boolean): void {
+    const terrain = this.terrain;
+    if (terrain) terrain.isTiledTexture = tiled;
+  }
+
+  /**
+   * Sets how many cells one tile of the terrain's picture spans one way from what was typed, kept
+   * from 1 to the most; a field left empty keeps what the terrain had.
+   */
+  setTerrainTile(field: 'tileCellsWide' | 'tileCellsHigh', event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const terrain = this.terrain;
+    if (terrain && Number.isFinite(input.valueAsNumber)) terrain[field] = readTileCells(input.valueAsNumber);
+    if (terrain) input.value = String(readTileCells(terrain[field]));
+  }
 
   readonly terrainFaceImages = computed<{ face: TerrainFace; label: string; image: ImageFile }[]>(() => {
     this.objectChange.fileVersion();

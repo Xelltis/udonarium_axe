@@ -1,9 +1,12 @@
-import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { type HandPoint, HandTurnService, isSamePoint, NOWHERE } from '@axe/application/adventure/hand-turn.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { isTypingTarget } from '@axe/core/input/typing-target';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { cellOf } from '@axe/domain/adventure/run-board';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { MAP_PICK_LAYERS } from '@axe/domain/tabletop/pick/faint-pick';
@@ -18,6 +21,8 @@ export interface HandSpot {
   readonly isFinger: boolean;
   /** Whether it has been pressed once, and the next press does it. */
   readonly isPressed: boolean;
+  /** Where the pointer carrying a piece set out from, for what is told of it to keep clear of the way it came. */
+  readonly from?: { readonly x: number; readonly y: number };
 }
 
 /** A press on its way: where it went down, on what, and whether a finger's. */
@@ -34,6 +39,10 @@ interface Press {
  * over nothing, shows first what its press would come to and does it at the second on the same place, as
  * does a mouse where a walk would draw a blow or a friend would be caught.
  *
+ * The piece whose turn it is, carried, points at where it would be put down, and put down where its walk
+ * would draw a blow, it is asked about first, with the way there pointed meanwhile: a press on the same
+ * place, or the button for it, walks it, and Esc, a press elsewhere or the button for that drops it.
+ *
  * A press is taken to be where it went down: a browser tells of a finger's press at a control near it,
  * which is not what was pressed. One that is none of its business, on a door, on a piece with nothing
  * taken up, or at the end of turning the table, is left to the table.
@@ -41,18 +50,40 @@ interface Press {
 @Injectable()
 export class HandPressService {
   private readonly hand = inject(HandTurnService);
+  private readonly warden = inject(AdventureWardenService);
+  private readonly objectChange = inject(ObjectChangeService);
   private readonly aim = inject(TableAimService);
   private readonly pick = inject(TablePickService);
   private readonly store = inject(ObjectStore);
 
   private readonly where = signal<HandSpot | null>(null);
+  /** Where on the page a piece was put down that is asked about. */
+  private readonly dropped = signal<HandSpot | null>(null);
   /** Where on the page the hand points at something on the table, or null where it points at nothing. */
-  readonly spot = this.where.asReadonly();
+  readonly spot = computed(() => (this.hand.offered() === null ? this.where() : this.dropped()));
 
   private down: Press | null = null;
   private readonly waiting = signal(NOWHERE, { equal: isSamePoint });
-  /** What was pressed once and waits for the second press, nothing where nothing does. */
-  readonly pressed = this.waiting.asReadonly();
+  /** What was pressed once and waits for the second press, or a walk asked about; nothing where nothing does. */
+  readonly pressed = computed<HandPoint>(() => {
+    const cell = this.hand.offered();
+    return cell === null ? this.waiting() : { who: null, cell };
+  });
+
+  /** The cell the piece whose turn it is stands over while the hand carries it, or null while it does not. */
+  private readonly carriedCell = computed<number | null>(() => {
+    const carry = this.warden.carry();
+    const turn = this.hand.laidOut();
+    if (!carry || !turn || carry.piece !== turn.current.piece) return null;
+    this.objectChange.versionOf(carry.piece.identifier)();
+    return cellOf(carry.piece, turn.board.grid);
+  });
+  /** Whether the hand carries the piece whose turn it is. */
+  readonly isCarrying = computed(() => this.carriedCell() !== null);
+  /** Whether the hand carried the piece whose turn it is as the cell it stood over was last heard of. */
+  private wasCarrying = false;
+  /** Where on the page the pointer carrying it was last. */
+  private carriedAt: HandSpot | null = null;
   private frame: number | null = null;
   private passed: PointerEvent | null = null;
 
@@ -63,6 +94,10 @@ export class HandPressService {
       untracked(() => this.forget(isWaiting));
     });
     effect(() => this.aim.set(this.holdsSomething()));
+    effect(() => {
+      const cell = this.carriedCell();
+      untracked(() => this.follow(cell));
+    });
     const listeners: readonly [string, (event: never) => void][] = [
       ['pointermove', this.onPointerMove],
       ['pointerdown', this.onPointerDown],
@@ -86,6 +121,7 @@ export class HandPressService {
    */
   press(at: HandPoint, isUnseen: boolean): void {
     if (!this.isListening() || !this.meansSomething(at)) return;
+    if (this.hand.offered() !== null && !isSamePoint(at, this.pressed())) this.hand.putDown();
     if (this.isPlain(at, isUnseen) || isSamePoint(at, this.pressed())) {
       this.doAt(at);
       return;
@@ -101,8 +137,35 @@ export class HandPressService {
     if (!isWaiting) this.hand.point(NOWHERE);
   }
 
+  /**
+   * Points at the cell the piece whose turn it is stands over while the hand carries it. Once it is put
+   * down, the walk asked about is told of where it was put down, and with none, nothing is pointed at.
+   */
+  private follow(cell: number | null): void {
+    if (cell !== null) {
+      if (!this.wasCarrying) this.waiting.set(NOWHERE);
+      this.wasCarrying = true;
+      this.hand.point({ who: null, cell });
+      return;
+    }
+    if (!this.wasCarrying) return;
+    this.wasCarrying = false;
+    const at = this.carriedAt;
+    this.carriedAt = null;
+    this.dropped.set(at && { ...at, isPressed: true });
+    this.where.set(null);
+    if (this.hand.offered() === null) this.hand.point(NOWHERE);
+  }
+
   /** Follows the pointer over the table, once a frame however often it tells of itself. */
   private readonly onPointerMove = (event: PointerEvent): void => {
+    if (this.carriedCell() !== null) {
+      const { clientX: x, clientY: y } = event;
+      const from = this.down ? { x: this.down.x, y: this.down.y } : undefined;
+      this.carriedAt = { x, y, isFinger: event.pointerType === 'touch', isPressed: false, from };
+      this.where.set(this.carriedAt);
+      return;
+    }
     if (event.pointerType === 'touch' || !this.hand.laidOut()) return;
     this.passed = event;
     this.frame ??= requestAnimationFrame(() => {
@@ -116,7 +179,7 @@ export class HandPressService {
    * at a place the last one stays pointed at, so that the hand may go and say so in the band.
    */
   private passOver(event: PointerEvent): void {
-    if (event.buttons !== 0 || !this.isListening()) return;
+    if (event.buttons !== 0 || !this.isListening() || this.hand.offered() !== null) return;
     const { clientX: x, clientY: y } = event;
     const at = isOnTable(this.pick, event.target, x, y) ? this.pointAt(x, y) : null;
     if (!at || !this.meansSomething(at)) {
@@ -154,14 +217,16 @@ export class HandPressService {
   };
 
   private readonly onContextMenu = (event: MouseEvent): void => {
-    if (!this.holdsSomething() || !isOnTable(this.pick, event.target, event.clientX, event.clientY)) return;
+    if (!this.holdsSomething() && !this.isAsking()) return;
+    if (!isOnTable(this.pick, event.target, event.clientX, event.clientY)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     this.hand.putDown();
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' || !this.holdsSomething() || isTypingTarget(event.target)) return;
+    if (event.key !== 'Escape' || isTypingTarget(event.target)) return;
+    if (!this.holdsSomething() && !this.isAsking()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     this.hand.putDown();
@@ -175,6 +240,11 @@ export class HandPressService {
   /** Whether something taken up waits to be pointed, with the table the hand's to point it at. */
   private holdsSomething(): boolean {
     return this.hand.laidOut() !== null && this.hand.armed() !== null;
+  }
+
+  /** Whether a walk put down is asked about, with the table the hand's to answer on. */
+  private isAsking(): boolean {
+    return this.hand.laidOut() !== null && this.hand.offered() !== null;
   }
 
   /** Whether a press there is the hand's: on ground to walk to, or on whom or what something taken up is for. */

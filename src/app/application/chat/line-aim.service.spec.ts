@@ -67,7 +67,7 @@ describe('LineAimService', () => {
     it('says nothing is marked where nothing is', () => {
       piece('見ているだけ');
 
-      expect(service().aim('攻撃 t:HP-5', null)).toEqual({ targets: [], refusal: said('none') });
+      expect(service().aim('攻撃 t:HP-5', null)).toEqual({ targets: [], refusal: said('none'), drawn: '' });
     });
 
     it('takes the pieces given for the marked ones', () => {
@@ -164,6 +164,22 @@ describe('LineAimService', () => {
     });
   });
 
+  describe('a piece kept from every aim', () => {
+    it('is reached by no line, though it was marked before it was kept so, in any set or any draw', () => {
+      const front = party('前衛');
+      const speaker = piece('術者', { party: front });
+      piece('メモ', { party: front, marked: true }).setUntargetable(true);
+      piece('相手', { npc: true, marked: true });
+      draws = [0.99];
+
+      expect(names(service().aim('t:HP-1', null).targets)).toEqual(['相手']);
+      expect(names(service().aim('ta:HP-1', null).targets)).toEqual(['術者', '相手']);
+      expect(names(service().aim('tc:HP-1', speaker).targets)).toEqual(['術者']);
+      expect(names(service().aim('t[前衛]:HP-1', null).targets)).toEqual(['術者']);
+      expect(service().aim('ta:rand1', null).drawn).toBe('(rand1[術者,相手]) ＞ 相手');
+    });
+  });
+
   describe('a draw', () => {
     it('draws as many pieces as the line asks for, each once', () => {
       for (const name of ['A', 'B', 'C', 'D']) piece(name);
@@ -182,6 +198,23 @@ describe('LineAimService', () => {
     it('says the set gathers nobody before drawing from it', () => {
       expect(service().aim('2d6 t:rand2', null).refusal).toBe(said('none'));
     });
+
+    it('tells what a draw was made from and what it drew, a piece whose name is hidden named as everyone reads it', () => {
+      for (const name of ['A', 'B', 'C']) piece(name);
+      piece('D').hideName = true;
+      draws = [0.99, 0];
+
+      expect(service().aim('2d6+5 ta:rand2', null).drawn).toBe('(rand2[A,B,C,？？？]) ＞ ？？？,A');
+    });
+
+    it('tells a draw that repeats by the word for it, and tells nothing of a line that draws none', () => {
+      for (const name of ['A', 'B']) piece(name, { marked: true });
+      draws = [0.9, 0.9, 0];
+
+      const repeats = TestBed.inject(TRANSLATE_FN)('feature.chat.aim.repeatsWord');
+      expect(service().aim('t:HP-1 t:rand3重複', null).drawn).toBe(`(rand3${repeats}[A,B]) ＞ B,B,A`);
+      expect(service().aim('t:HP-1', null).drawn).toBe('');
+    });
   });
 
   describe('marks that cannot be read as one way to aim a line', () => {
@@ -193,7 +226,7 @@ describe('LineAimService', () => {
     ])('sends %s to nobody, saying why', (line, refusal) => {
       piece('相手A', { marked: true });
 
-      expect(service().aim(line, null)).toEqual({ targets: [], refusal: said(refusal) });
+      expect(service().aim(line, null)).toEqual({ targets: [], refusal: said(refusal), drawn: '' });
     });
   });
 

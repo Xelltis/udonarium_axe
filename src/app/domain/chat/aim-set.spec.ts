@@ -2,6 +2,7 @@ import {
   aimedCount,
   aimSetsAsMarked,
   drawAimPick,
+  drawnAimLine,
   isAimMarkProblem,
   readAimMarks,
   readLineAimMarks,
@@ -193,6 +194,13 @@ describe('the marks that gather a line’s targets', () => {
 
     it('draws nobody from nobody', () => {
       expect(drawAimPick([], { count: 3, repeats: true }, randoms(0))).toEqual([]);
+    });
+
+    it('tells what a draw was made from and what it drew, as choice tells it', () => {
+      expect(drawnAimLine({ count: 2, repeats: false }, pieces, ['D', 'A'], '重複')).toBe('(rand2[A,B,C,D]) ＞ D,A');
+      expect(drawnAimLine({ count: 3, repeats: true }, ['A', 'B'], ['B', 'B', 'A'], 'dup')).toBe(
+        '(rand3dup[A,B]) ＞ B,B,A'
+      );
     });
 
     it('counts the pieces a line goes to', () => {

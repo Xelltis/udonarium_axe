@@ -4,6 +4,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
@@ -695,6 +696,34 @@ describe('MovableDirective where a dragged piece comes to rest', () => {
     directive['liftByWheel'](new WheelEvent('wheel', { deltaY: -1, cancelable: true }));
 
     expect(directive.contactSupportZ(50, 50)).toBe(4 * GRID);
+  });
+
+  it('stands a piece kept to the ground it would walk onto there, which the wheel neither steps nor lifts', () => {
+    const wall = block({ identifier: 'wall', h: 3 });
+    const walker = GameCharacter.create('walker', 1, '');
+    const directive = mount(walker, [{ object: wall, w: 2, d: 2 }]);
+    const wardens = TestBed.inject(MoveWardenService);
+    wardens.current = {
+      lifted: () => undefined,
+      released: () => undefined,
+      setDown: () => undefined,
+      walk: () => null,
+      saysHowFar: () => false,
+      footingAt: (piece) => (piece === walker ? 0 : null),
+    };
+    grab(directive, { x: 50, y: 50 });
+    directive['footing'].takeUp();
+
+    expect(directive.contactSupportZ(50, 50)).toBe(0);
+    expect(TestBed.inject(HeldPieceService).held()).toMatchObject({ liftable: false, keptToWalk: true });
+
+    const shifted = new WheelEvent('wheel', { deltaY: -1, cancelable: true });
+    Object.defineProperty(shifted, 'shiftKey', { value: true });
+    directive['liftByWheel'](shifted);
+    directive['liftByWheel'](new WheelEvent('wheel', { deltaY: -1, cancelable: true }));
+
+    expect([directive.contactSupportZ(50, 50), walker.altitude]).toEqual([0, 0]);
+    wardens.current = null;
   });
 
   describe('holding a piece off the ground', () => {

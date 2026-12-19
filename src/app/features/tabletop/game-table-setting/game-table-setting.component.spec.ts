@@ -185,6 +185,65 @@ describe('GameTableSettingComponent', () => {
     });
   });
 
+  describe('the first-person minimap', () => {
+    let table: GameTable;
+
+    beforeEach(async () => {
+      table = new GameTable();
+      table.initialize();
+      component.selectGameTable(table.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      table.destroy();
+    });
+
+    function leaveRadiusAt(value: string): HTMLInputElement {
+      const field: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="table-minimap-radius"]');
+      field.value = value;
+      field.dispatchEvent(new Event('change'));
+      return field;
+    }
+
+    it('writes how far it reaches, kept in range, and keeps the reach where the field is left empty', () => {
+      leaveRadiusAt('10');
+      expect(table.minimapRadius).toBe(10);
+
+      const field = leaveRadiusAt('50');
+      expect(table.minimapRadius).toBe(20);
+      expect(field.value).toBe('20');
+
+      leaveRadiusAt('');
+      expect(table.minimapRadius).toBe(20);
+
+      leaveRadiusAt('0');
+      expect(table.minimapRadius).toBe(0);
+    });
+
+    it('draws doors as wall and no-entry ground as floor once their boxes are ticked', () => {
+      const box = (name: string): HTMLInputElement => fixture.nativeElement.querySelector(`input[name="${name}"]`);
+
+      box('tableMinimapDoorsAsWalls').click();
+      box('tableMinimapNoEntryAsFloor').click();
+
+      expect(table.minimapDoorsAsWalls).toBe(true);
+      expect(table.minimapNoEntryAsFloor).toBe(true);
+    });
+
+    it('shows what is under the floor through its clear parts once that box is ticked, and not before', () => {
+      const box: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="table-sees-under-floor"]');
+      expect(box.checked).toBe(false);
+
+      box.click();
+      expect(table.seesUnderFloor).toBe(true);
+
+      box.click();
+      expect(table.seesUnderFloor).toBe(false);
+    });
+  });
+
   describe('writing the picked table from its fields', () => {
     let table: GameTable;
 

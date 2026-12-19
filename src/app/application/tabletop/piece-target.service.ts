@@ -76,10 +76,20 @@ export class PieceTargetService {
 
   /**
    * Whether this seat may aim at a piece: one on the table in view, neither waiting on a bench nor taken
-   * out of the fight, and seen by this seat.
+   * out of the fight, set to take aims (see `GameCharacter.isUntargetable`), and seen by this seat.
    */
   mayAimAt(piece: GameCharacter): boolean {
-    return piece.isOutInPlay && piece.offField !== '1' && this.vision.isTokenVisible(piece);
+    return piece.isOutInPlay && piece.offField !== '1' && !piece.isUntargetable && this.vision.isTokenVisible(piece);
+  }
+
+  /**
+   * Keeps a piece from every aim, or lets it be aimed at again (see `GameCharacter.setUntargetable`).
+   * Kept so, it is taken out of what an effect held ready is cast at too.
+   */
+  setUntargetable(piece: GameCharacter, on: boolean): void {
+    if (on && this.effectTargeting.isPicking()) this.effectTargeting.unpick(piece.identifier);
+    piece.setUntargetable(on);
+    this.uiSignal.notifyTargetChange(piece.identifier, piece.aliasName);
   }
 
   /**

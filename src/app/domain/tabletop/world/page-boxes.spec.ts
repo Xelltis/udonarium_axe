@@ -1,6 +1,7 @@
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
 import { PickTarget } from '@axe/domain/tabletop/pick/pick-index';
 import {
+  blockOutlineOnPage,
   blockPageBoxes,
   COIN_PART,
   convexHull,
@@ -685,6 +686,55 @@ describe('blockPageBoxes', () => {
     expect([boxes.get('flat')!.beneath, boxes.get('flat')!.onGround]).toEqual([-2.5, true]);
     expect(boxes.get('draped')!.nearness).toBe(30);
     expect(boxes.get('draped')!.beneath).toBe(-2.8);
+  });
+});
+
+describe('blockOutlineOnPage', () => {
+  const leaf: PickTarget = {
+    id: 'door',
+    layer: 'terrain',
+    order: 0,
+    shapes: [
+      {
+        kind: 'prism',
+        outline: [
+          { x: 0, y: 0 },
+          { x: 100, y: 0 },
+          { x: 100, y: 10 },
+          { x: 0, y: 10 },
+        ],
+        base: 0,
+        top: 40,
+      },
+    ],
+  };
+  const tilted = new Matrix3D().identity();
+  tilted.m32 = -1;
+  const round = (points: readonly { x: number; y: number }[] | null) =>
+    points && [...points].map(({ x, y }) => `${x},${y}`).sort();
+
+  it('runs round the feet and the tops of the prisms a block is found by, as they are drawn', () => {
+    expect(round(blockOutlineOnPage(leaf, tilted))).toEqual(['0,-40', '0,10', '100,-40', '100,10']);
+  });
+
+  it('gives no outline of a block found by no prism, or with a corner behind the eye', () => {
+    const behind = new Matrix3D().identity();
+    behind.m44 = -1;
+    const picture: PickTarget = {
+      ...leaf,
+      shapes: [
+        {
+          kind: 'quad',
+          corners: [
+            { x: 0, y: 0, z: 0 },
+            { x: 10, y: 0, z: 0 },
+            { x: 10, y: 10, z: 0 },
+            { x: 0, y: 10, z: 0 },
+          ],
+        },
+      ],
+    };
+    expect([blockOutlineOnPage(picture, tilted), blockOutlineOnPage(leaf, behind)]).toEqual([null, null]);
   });
 });
 

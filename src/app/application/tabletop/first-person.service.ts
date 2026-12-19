@@ -44,6 +44,7 @@ import {
 } from '@axe/domain/tabletop/first-person/first-person-target';
 import { FirstPersonWorld, firstPersonWorldOf } from '@axe/domain/tabletop/first-person/first-person-world';
 import { freeStepClear } from '@axe/domain/tabletop/first-person/free-step';
+import { minimapLookOf, sameMinimapLook } from '@axe/domain/tabletop/first-person/minimap-look';
 import { MinimapView, minimapViewOf } from '@axe/domain/tabletop/first-person/minimap-view';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, CellGrid, cellGridOf, CellPoint, forEachCellInBox } from '@axe/domain/tabletop/fog/cell-grid';
@@ -358,12 +359,20 @@ export class FirstPersonService {
     };
   });
 
-  /** The minimap round the eye: the board as it stands, cut to what this seat has been shown. */
+  /** How this table asks the minimap to be drawn: how far round the eye, and what it keeps apart. */
+  readonly minimapLook = computed(() => minimapLookOf(this.table()), { equal: sameMinimapLook });
+
+  /**
+   * The minimap round the eye: the board as it stands, cut to what this seat has been shown and
+   * drawn as the table asks. None where the table has put the minimap away.
+   */
   readonly minimap = computed<MinimapView | null>(() => {
+    const look = this.minimapLook();
+    if (look.radiusCells < 1) return null;
     const ground = this.minimapGround();
     const pose = this.pose();
     if (!ground || !pose) return null;
-    return minimapViewOf({ ...ground, reveal: this.reveal() }, pose);
+    return minimapViewOf({ ...ground, reveal: this.reveal() }, pose, look);
   });
 
   /**

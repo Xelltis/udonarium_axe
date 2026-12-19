@@ -36,6 +36,7 @@ import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { ensureGroundFieldOn, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
 import { blockOrigin as gridBlockOrigin } from '@axe/domain/tabletop/map-grid';
 import { ensureMoveBlockMapOn, moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
+import { encodeTerrainPassage, terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { moveCostsOn, TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
@@ -44,6 +45,7 @@ import { TableSnapshot } from '@axe/domain/tabletop/table-snapshot';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { Terrain, TERRAIN_FACES } from '@axe/domain/tabletop/terrain';
 import { encodeSlopeSides, parseSlopeSides } from '@axe/domain/tabletop/terrain-slope';
+import { readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import { isPressMoment } from '@axe/domain/tabletop/trigger-event';
 
 /**
@@ -86,7 +88,10 @@ function layTerrainBlock(
   terrain.blocksSight = spec.blocksSight;
   terrain.blocksLight = spec.blocksLight;
   terrain.blocksClimb = spec.blocksClimb;
+  terrain.passage = encodeTerrainPassage(spec.passage);
   terrain.isTiledTexture = spec.tiledTexture;
+  terrain.tileCellsWide = readTileCells(spec.tileCellsWide);
+  terrain.tileCellsHigh = readTileCells(spec.tileCellsHigh);
   terrain.isGrid = spec.showsGrid;
   terrain.isDropShadow = spec.dropShadow;
   terrain.isSurfaceShading = spec.surfaceShading;
@@ -201,7 +206,10 @@ export function terrainSpecOf(terrain: Terrain, placement: BlockPlacement | null
     blocksSight: terrain.blocksSight,
     blocksLight: terrain.blocksLight,
     blocksClimb: terrain.blocksClimb,
+    passage: terrainPassageOf(terrain),
     tiledTexture: terrain.isTiledTexture,
+    tileCellsWide: readTileCells(terrain.tileCellsWide),
+    tileCellsHigh: readTileCells(terrain.tileCellsHigh),
     showsGrid: terrain.isGrid,
     dropShadow: terrain.isDropShadow,
     surfaceShading: terrain.isSurfaceShading,
@@ -296,6 +304,9 @@ function triggerSpecOf(trigger: TableTrigger): TriggerPaintSpec {
     warpCol: trigger.warpCol,
     warpRow: trigger.warpRow,
     warpTable: trigger.warpTable,
+    warpHeight: trigger.warpHeight,
+    tookSay: trigger.tookSay,
+    rules: trigger.rules,
     ...(trigger.pressSwitch ? { once: false, repeat: '', press: trigger.pressSwitch.definition } : { press: '' }),
   };
 }
@@ -496,6 +507,9 @@ export class FunctionalPaintService {
       trigger.warpCol = block.spec.warpCol;
       trigger.warpRow = block.spec.warpRow;
       trigger.warpTable = block.spec.warpTable;
+      trigger.warpHeight = block.spec.warpHeight;
+      trigger.tookSay = block.spec.tookSay;
+      trigger.rules = block.spec.rules;
       if (isPressMoment(block.spec.moment)) guardPressedGround(trigger);
       trigger.initialize();
       table.appendChild(trigger);

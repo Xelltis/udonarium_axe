@@ -1,6 +1,6 @@
 import { cellCenterOf, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/grid-type';
-import { cellsHungOn, nearWallsOf, towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
+import { cellsHungOn, nearWallsOf, standsInFront, towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
 
 describe('nearWallsOf()', () => {
   /** A board drawn as rows of cells: `#` wall, `+` a gap in it, `o` a post, anything else open ground. */
@@ -118,6 +118,24 @@ describe('cellsHungOn()', () => {
     expect(
       cellsHungOn(grid, { x: middle.x + (beside.x - middle.x) * 0.4, y: middle.y + (beside.y - middle.y) * 0.4 })
     ).toContain(45);
+  });
+});
+
+describe('standsInFront()', () => {
+  const grid = cellGridOf(9, 9, 50, GridType.SQUARE);
+  const piece = [cellIndexOf(grid, 4, 2)];
+  const inFront = (x: number, y: number, reach: number, rotateDeg = 0) =>
+    standsInFront(grid, { x: x * 50 + 25, y: y * 50 + 25 }, reach, piece, towardEyeOf(rotateDeg));
+
+  it('tells a thing a few cells towards the eye from a piece, and no thing behind it or further off', () => {
+    expect([inFront(4, 3, 0.5), inFront(4, 5, 0.5)]).toEqual([true, true]);
+    expect([inFront(4, 6, 0.5), inFront(4, 1, 0.5), inFront(4, 2, 0.5)]).toEqual([false, false, false]);
+    expect([inFront(5, 3, 0.5, 45), inFront(4, 5, 0.5, 90)]).toEqual([true, false]);
+  });
+
+  it('tells a thing beside the way towards the eye by how far it reaches to either side', () => {
+    expect([inFront(5, 3, 0.5), inFront(5, 3, 1)]).toEqual([false, true]);
+    expect([inFront(4.5, 3, 0), inFront(4.6, 3, 0.25), inFront(4.6, 3, 0.5)]).toEqual([true, false, true]);
   });
 });
 

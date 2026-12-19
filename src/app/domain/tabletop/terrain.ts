@@ -91,6 +91,13 @@ export class Terrain extends TabletopObject {
 
   @SyncVar() isGrid: boolean = false;
   @SyncVar() isTiledTexture: boolean = false;
+  /**
+   * How many cells one tile of a tiled picture spans across: along a side, and east to west on the
+   * top and underside. Read through `terrainTileOf`, which keeps it from 1 to 8.
+   */
+  @SyncVar() tileCellsWide: number = 1;
+  /** How many cells one tile of a tiled picture spans up a side, and north to south on the top and underside. */
+  @SyncVar() tileCellsHigh: number = 1;
 
   @SyncVar() blocksSight: boolean = true;
   @SyncVar() blocksLight: boolean = true;
@@ -102,6 +109,12 @@ export class Terrain extends TabletopObject {
    * steps up onto it. A cliff, a chasm wall or a pane of glass is not that, and says so here.
    */
   @SyncVar() blocksClimb: boolean = false;
+  /**
+   * How it takes a piece walking at it: empty as its walls and faces say, `shut` to let nobody
+   * through however thin it is, `open` to let everybody through at the height of the floor however
+   * big it is. Read through `terrainPassageOf`, which reads anything else as empty.
+   */
+  @SyncVar() passage: string = '';
 
   @SyncVar() doorStyle: string = DoorStyle.NONE;
   @SyncVar() isDoorOpen: boolean = false;

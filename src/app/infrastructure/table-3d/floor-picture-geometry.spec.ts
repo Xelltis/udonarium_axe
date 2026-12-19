@@ -17,6 +17,7 @@ function boardOf(cols: number, rows: number, options: Partial<TableWorldBoard> =
     shape: boardShapeOf(cols, rows, 50, GridType.SQUARE),
     pictureUrl: '',
     veiled: true,
+    seesUnder: false,
     ground: null,
     floorGround: null,
     floorSurface: FLAT_GROUND,

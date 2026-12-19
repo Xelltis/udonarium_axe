@@ -124,4 +124,21 @@ describe('MapEditorObjectPaintComponent', () => {
     expect(sight.disabled).toBe(true);
     expect(sight.checked).toBe(false);
   });
+
+  it('asks whether one a piece walks over is walked through at the height of the floor, and only of one', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const through = () => host().querySelector('[data-testid="object-passes-through"]') as HTMLInputElement | null;
+    expect(through()).toBeNull();
+
+    (host().querySelector('[data-testid="object-blocks-move"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    through()!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(state.functionSpec().object.passesThrough).toBe(true);
+    expect(host().textContent).toContain('大きくてもコマは床の高さのまま中を通り抜けます');
+  });
 });

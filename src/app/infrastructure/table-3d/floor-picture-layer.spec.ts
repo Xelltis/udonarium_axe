@@ -19,6 +19,7 @@ function boardOf(gridType: GridType): TableWorldBoard {
     shape: boardShapeOf(10, 10, 50, gridType),
     pictureUrl: '',
     veiled: true,
+    seesUnder: false,
     ground: null,
     floorGround: null,
     floorSurface: FLAT_GROUND,
