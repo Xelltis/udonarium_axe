@@ -31,6 +31,7 @@ import { TABLE_SCREEN } from '@axe/application/tabletop/table-screen';
 import { TargetSetsService } from '@axe/application/tabletop/target-sets.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WaterService } from '@axe/application/tabletop/water.service';
+import { FirstPersonPreferenceService } from '@axe/application/ui/first-person-preference.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { MotionService } from '@axe/application/ui/motion.service';
@@ -301,6 +302,7 @@ export class FirstPersonViewComponent {
     { equal: sameCeilings }
   );
   protected readonly looking = inject(FirstPersonLookService);
+  protected readonly lookPreference = inject(FirstPersonPreferenceService);
 
   private readonly width = signal(0);
   private readonly height = signal(0);
@@ -898,6 +900,11 @@ export class FirstPersonViewComponent {
 
   protected torch(): void {
     this.firstPerson.toggleTorch();
+  }
+
+  /** Keeps the look as the piece walks and turns, or lets each step look ahead again. */
+  protected toggleKeepLook(): void {
+    this.lookPreference.setKeepLook(!this.lookPreference.keepLook());
   }
 
   protected exit(): void {

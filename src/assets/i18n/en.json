@@ -580,6 +580,8 @@
         "examineTitle": "Opens or closes the door ahead; with no door there, presses the switch ahead or underfoot",
         "pressSwitch": "Press the switch",
         "pressSwitchTitle": "Presses the switch ahead or underfoot",
+        "keepLook": "Keep the view",
+        "keepLookTitle": "While on, the view stays where you turned it (looking down at your feet, say) as you walk and turn. Off, each step looks ahead again",
         "torchOn": "Light your torch",
         "torchOff": "Put out your torch",
         "clearTargets": "Clear targets"

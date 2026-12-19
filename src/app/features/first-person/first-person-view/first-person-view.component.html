@@ -376,6 +376,18 @@
     }
     <button
       type="button"
+      class="flex h-10 items-center gap-1 rounded-sm px-3 text-white"
+      data-testid="first-person-keep-look"
+      [class]="lookPreference.keepLook() ? 'bg-emerald-700/80 hover:bg-emerald-700' : 'bg-black/60 hover:bg-black/80'"
+      [attr.aria-pressed]="lookPreference.keepLook()"
+      [title]="'feature.firstPerson.hud.keepLookTitle' | transloco"
+      (click)="toggleKeepLook()"
+    >
+      <i class="material-icons text-[18px]!">push_pin</i>
+      {{ 'feature.firstPerson.hud.keepLook' | transloco }}
+    </button>
+    <button
+      type="button"
       class="flex h-10 items-center gap-1 rounded-sm px-3 text-white disabled:opacity-40"
       data-testid="first-person-torch"
       [class]="firstPerson.torchLit() ? 'bg-amber-700/80 hover:bg-amber-700' : 'bg-black/60 hover:bg-black/80'"

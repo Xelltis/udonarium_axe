@@ -47,6 +47,21 @@ describe('FirstPersonPreferenceService', () => {
     expect(TestBed.inject(FirstPersonPreferenceService).piece()).toBe('');
   });
 
+  it('looks ahead again at each step until this device is told to keep the look', () => {
+    expect(TestBed.inject(FirstPersonPreferenceService).keepLook()).toBe(false);
+  });
+
+  it('remembers keeping the look for the next window, and forgets it once turned off', () => {
+    TestBed.inject(FirstPersonPreferenceService).setKeepLook(true);
+    const reopened = reopen();
+    expect(reopened.keepLook()).toBe(true);
+
+    reopened.setKeepLook(false);
+
+    expect(localStorage.getItem(STORAGE_KEYS.firstPersonKeepLook)).toBeNull();
+    expect(reopen().keepLook()).toBe(false);
+  });
+
   it('holds the choice for the session where the browser will not keep it', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('refused');

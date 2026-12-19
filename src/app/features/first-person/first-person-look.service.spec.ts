@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { FirstPersonPreferenceService } from '@axe/application/ui/first-person-preference.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import type { FirstPersonPose } from '@axe/domain/tabletop/first-person/first-person-lattice';
 import { LOOK_PITCH_LIMIT_DEG, LOOK_REST, lookEased } from '@axe/domain/tabletop/first-person/first-person-look';
@@ -15,6 +16,7 @@ describe('FirstPersonLookService', () => {
   const piece = signal<{ identifier: string } | null>({ identifier: 'hero' });
   const pose = signal<FirstPersonPose | null>({ x: 0, y: 0, z: 0, yaw: 0 });
   const motion = signal(false);
+  const keepLook = signal(false);
   const lookAround = vi.fn();
   let look: FirstPersonLookService;
   let view: HTMLElement;
@@ -46,6 +48,7 @@ describe('FirstPersonLookService', () => {
     piece.set({ identifier: 'hero' });
     pose.set({ x: 0, y: 0, z: 0, yaw: 0 });
     motion.set(false);
+    keepLook.set(false);
     lookAround.mockClear();
     view = document.createElement('div');
     TestBed.configureTestingModule({
@@ -53,6 +56,7 @@ describe('FirstPersonLookService', () => {
         FirstPersonLookService,
         { provide: FirstPersonService, useValue: { piece, pose, lookAround } },
         { provide: MotionService, useValue: { enabled: motion } },
+        { provide: FirstPersonPreferenceService, useValue: { keepLook } },
       ],
     });
     look = TestBed.inject(FirstPersonLookService);
@@ -226,6 +230,33 @@ describe('FirstPersonLookService', () => {
     it('goes back once the piece moves or turns', () => {
       dragBy(20, 0);
       look.letGo();
+
+      pose.set({ x: 1, y: 0, z: 0, yaw: 0 });
+      TestBed.tick();
+
+      expect(look.look()).toEqual(LOOK_REST);
+    });
+
+    it('keeps where it was turned to as the piece walks and turns, where the screen keeps its look', () => {
+      keepLook.set(true);
+      dragBy(20, 30);
+      look.letGo();
+      const kept = look.look();
+
+      pose.set({ x: 1, y: 0, z: 0, yaw: 0 });
+      TestBed.tick();
+      pose.set({ x: 1, y: 0, z: 0, yaw: 90 });
+      TestBed.tick();
+
+      expect(look.look()).toEqual(kept);
+      expect(look.look()).not.toEqual(LOOK_REST);
+    });
+
+    it('goes back at the next step once the screen stops keeping its look', () => {
+      keepLook.set(true);
+      dragBy(20, 30);
+      look.letGo();
+      keepLook.set(false);
 
       pose.set({ x: 1, y: 0, z: 0, yaw: 0 });
       TestBed.tick();

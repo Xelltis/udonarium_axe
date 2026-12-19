@@ -580,6 +580,8 @@
         "examineTitle": "앞의 문을 열고 닫습니다. 문이 없으면 앞이나 발밑의 스위치를 누릅니다",
         "pressSwitch": "스위치 누르기",
         "pressSwitchTitle": "앞이나 발밑에 있는 스위치를 누릅니다",
+        "keepLook": "시점 유지",
+        "keepLookTitle": "켜 두면 걷거나 방향을 바꿔도 둘러본 방향(발밑을 내려다보는 등)을 유지합니다. 끄면 한 걸음마다 정면으로 돌아옵니다",
         "torchOn": "불을 켜기",
         "torchOff": "불을 끄기",
         "clearTargets": "타깃 해제"

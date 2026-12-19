@@ -1,5 +1,6 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { FirstPersonPreferenceService } from '@axe/application/ui/first-person-preference.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { capturePointer } from '@axe/core/input/pointer-capture';
 import { FirstPersonPose } from '@axe/domain/tabletop/first-person/first-person-lattice';
@@ -35,12 +36,14 @@ interface Press {
  * The look is the screen's own: it turns and tips the camera, never the piece, and is neither shared
  * nor kept. It stays where a drag leaves it, so the eye can be left on something while the hand goes
  * to the chat, and goes back to where the piece faces once the piece moves or turns, unless a drag is
- * under way. Looking out of another piece starts level and ahead.
+ * under way or the screen is set to keep its look as the piece goes, as for walking with the eyes on
+ * the floor. Looking out of another piece starts level and ahead.
  */
 @Injectable()
 export class FirstPersonLookService {
   private readonly firstPerson = inject(FirstPersonService);
   private readonly motion = inject(MotionService);
+  private readonly preference = inject(FirstPersonPreferenceService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly current = signal<FirstPersonLook>(LOOK_REST);
@@ -70,7 +73,7 @@ export class FirstPersonLookService {
       untracked(() => {
         const moved = standing !== null && pose !== null && pose !== standing;
         standing = pose;
-        if (moved && !this.draggingNow()) this.release();
+        if (moved && !this.draggingNow() && !this.preference.keepLook()) this.release();
       });
     });
     this.destroyRef.onDestroy(() => this.reset());
