@@ -103,8 +103,11 @@ export function wallGeometry(wall: TableWorldWall): BufferGeometry {
     if (wall.uFrom !== undefined && wall.uTo !== undefined) return wall.uFrom + (wall.uTo - wall.uFrom) * at;
     return wall.tilePx > 0 ? (length * at) / wall.tilePx : at;
   };
+  const tileUpPx = wall.tileUpPx ?? wall.tilePx;
   const up = (height: number) =>
-    wall.tilePx > 0 ? (height - wall.basePx) / wall.tilePx : (height - wall.basePx) / (highest - wall.basePx || 1);
+    wall.tilePx > 0
+      ? (wall.vFrom ?? 0) + (height - wall.basePx) / tileUpPx
+      : (height - wall.basePx) / (highest - wall.basePx || 1);
   const positions: number[] = [];
   const uvs: number[] = [];
   const turned = wall.profile?.length ? undefined : wall.uvs;

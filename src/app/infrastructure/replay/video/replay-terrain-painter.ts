@@ -12,8 +12,8 @@ type Point = { x: number; y: number };
 
 /**
  * A block of terrain seen from a little south of straight above, the way the table's tilted view
- * shows it: its top lifted by how tall it stands, tiled a cell to a picture where it is tiled as
- * dungeon walls are, and the faces turned towards the viewer below it in the picture of its sides,
+ * shows it: its top lifted by how tall it stands, tiled as many cells to a picture as it asks where
+ * it is tiled as dungeon walls are, and the faces turned towards the viewer below it in the picture of its sides,
  * shaded by how squarely they face. On a hex table a block is the patch of hexes the table gives it.
  * It casts a shadow as long as it is tall. A door standing open is moved out of the way it barred.
  */
@@ -50,7 +50,8 @@ export function paintTerrain(
   ctx.fill();
   ctx.restore();
 
-  if (lift > 0) paintSides(ctx, outline, raise, side ?? top, piece.tiled ? grid : 0);
+  const tile = piece.tile ? { x: piece.tile.wide * grid, y: piece.tile.high * grid } : null;
+  if (lift > 0) paintSides(ctx, outline, raise, side ?? top, tile);
   if (piece.view === 2) {
     ctx.strokeStyle = 'rgba(20, 22, 28, 0.9)';
     ctx.lineWidth = grid * 0.08;
@@ -67,7 +68,7 @@ export function paintTerrain(
   ctx.fillStyle = '#5d6270';
   ctx.fillRect(bounds.x + raise.x, bounds.y + raise.y, bounds.width, bounds.height);
   if (top) {
-    paintSurface(ctx, top, bounds.x + raise.x, bounds.y + raise.y, bounds.width, bounds.height, piece.tiled ? grid : 0);
+    paintSurface(ctx, top, bounds.x + raise.x, bounds.y + raise.y, bounds.width, bounds.height, tile);
   }
   ctx.restore();
 
@@ -116,7 +117,7 @@ function paintSides(
   outline: readonly Point[],
   raise: Point,
   picture: (CanvasImageSource & { width: number; height: number }) | null,
-  cell: number
+  tile: Point | null
 ): void {
   const { a: ma, b: mb, c: mc, d: md } = ctx.getTransform();
   const shown = outline.map((point) => ({ x: ma * point.x + mc * point.y, y: mb * point.x + md * point.y }));
@@ -143,7 +144,7 @@ function paintSides(
     const h = bounds.height || 1;
     ctx.fillStyle = '#4a4d57';
     ctx.fillRect(bounds.x, bounds.y, w, h);
-    if (picture) paintSurface(ctx, picture, bounds.x, bounds.y, w, h, cell);
+    if (picture) paintSurface(ctx, picture, bounds.x, bounds.y, w, h, tile);
     ctx.fillStyle = `rgba(0, 0, 0, ${(0.5 - 0.3 * southward).toFixed(3)})`;
     ctx.fillRect(bounds.x, bounds.y, w, h);
     ctx.restore();
@@ -253,16 +254,17 @@ function paintSurface(
   top: number,
   width: number,
   height: number,
-  cell: number
+  tile: Point | null
 ): void {
-  const pattern = cell > 0 && typeof DOMMatrix !== 'undefined' ? tilePatternOf(ctx, picture) : null;
+  const pattern =
+    tile && tile.x > 0 && tile.y > 0 && typeof DOMMatrix !== 'undefined' ? tilePatternOf(ctx, picture) : null;
   if (!pattern) {
     ctx.drawImage(picture, left, top, width, height);
     return;
   }
   tilePlacement ??= new DOMMatrix();
-  tilePlacement.a = cell / picture.width;
-  tilePlacement.d = cell / picture.height;
+  tilePlacement.a = tile!.x / picture.width;
+  tilePlacement.d = tile!.y / picture.height;
   tilePlacement.e = left;
   tilePlacement.f = top;
   pattern.setTransform(tilePlacement);

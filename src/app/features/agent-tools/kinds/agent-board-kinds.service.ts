@@ -80,6 +80,7 @@ import {
   TerrainViewState,
 } from '@axe/domain/tabletop/terrain';
 import { drawnSlopeSides, gridSlopeSides, type SlopeSide, slopeSidesOn } from '@axe/domain/tabletop/terrain-slope';
+import { MAX_TILE_CELLS, readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import { applyLightPreset, LightAnimation, LightCategory, LightPreset } from '@axe/domain/tabletop/vision-types';
 import { MAX_SURFACE_CELLS } from '@axe/domain/tabletop/water/water-surface';
 import {
@@ -755,6 +756,26 @@ export class AgentBoardKinds {
           (terrain) => terrain.isTiledTexture,
           (terrain, value) => {
             terrain.isTiledTexture = value;
+          }
+        ),
+        numberField<Terrain>(
+          'tile_cells_wide',
+          'How many cells one tile of a tiled picture spans across: along a side, east to west on top.',
+          'write',
+          { minimum: 1, maximum: MAX_TILE_CELLS, integer: true },
+          (terrain) => readTileCells(terrain.tileCellsWide),
+          (terrain, value) => {
+            terrain.tileCellsWide = readTileCells(value);
+          }
+        ),
+        numberField<Terrain>(
+          'tile_cells_high',
+          'How many cells one tile of a tiled picture spans up a side, and north to south on top.',
+          'write',
+          { minimum: 1, maximum: MAX_TILE_CELLS, integer: true },
+          (terrain) => readTileCells(terrain.tileCellsHigh),
+          (terrain, value) => {
+            terrain.tileCellsHigh = readTileCells(value);
           }
         ),
         flagField<Terrain>(

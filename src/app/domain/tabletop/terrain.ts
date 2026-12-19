@@ -91,6 +91,13 @@ export class Terrain extends TabletopObject {
 
   @SyncVar() isGrid: boolean = false;
   @SyncVar() isTiledTexture: boolean = false;
+  /**
+   * How many cells one tile of a tiled picture spans across: along a side, and east to west on the
+   * top and underside. Read through `terrainTileOf`, which keeps it from 1 to 8.
+   */
+  @SyncVar() tileCellsWide: number = 1;
+  /** How many cells one tile of a tiled picture spans up a side, and north to south on the top and underside. */
+  @SyncVar() tileCellsHigh: number = 1;
 
   @SyncVar() blocksSight: boolean = true;
   @SyncVar() blocksLight: boolean = true;

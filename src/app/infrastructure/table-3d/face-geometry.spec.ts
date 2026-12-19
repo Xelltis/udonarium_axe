@@ -270,3 +270,36 @@ describe('the shapes of the faces drawn on the canvas', () => {
     expect(Array.from(geometry.index!.array)).toEqual([0, 1, 2]);
   });
 });
+
+describe('the picture tiled on a side', () => {
+  it('lays a tile as wide and as tall as the side asks, from where the blocks beside and under it left off', () => {
+    const wall = wallGeometry({
+      ...face,
+      ax: 0,
+      ay: 0,
+      bx: 100,
+      by: 0,
+      basePx: 50,
+      topPx: 200,
+      tilePx: 100,
+      tileUpPx: 150,
+      vFrom: 1 / 3,
+      uFrom: 0.5,
+      uTo: 1.5,
+    });
+    const uvs = Array.from(wall.getAttribute('uv').array);
+    const us = new Set(uvs.filter((_, at) => at % 2 === 0).map((u) => u.toFixed(4)));
+    const vs = new Set(uvs.filter((_, at) => at % 2 === 1).map((v) => v.toFixed(4)));
+
+    expect([...us].sort()).toEqual(['0.5000', '1.5000']);
+    expect([...vs].sort()).toEqual([(1 / 3).toFixed(4), (4 / 3).toFixed(4)]);
+  });
+
+  it('lays a tile a cell square from the foot where the side asks nothing more', () => {
+    const wall = wallGeometry({ ...face, ax: 0, ay: 0, bx: 100, by: 0, basePx: 0, topPx: 100, tilePx: 50 });
+    const uvs = Array.from(wall.getAttribute('uv').array);
+
+    expect(new Set(uvs.filter((_, at) => at % 2 === 0))).toEqual(new Set([0, 2]));
+    expect(new Set(uvs.filter((_, at) => at % 2 === 1))).toEqual(new Set([0, 2]));
+  });
+});

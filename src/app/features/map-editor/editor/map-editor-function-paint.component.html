@@ -175,6 +175,38 @@
         />
         {{ flag.labelKey | transloco }}
       </label>
+      @if (flag.key === 'tiledTexture' && state.functionSpec().terrain.tiledTexture) {
+        <div class="flex items-center gap-1 pl-5" data-testid="terrain-tile-size">
+          <span class="text-ui-muted flex-1">{{ 'feature.mapEditor.function.terrainTileSize' | transloco }}</span>
+          <input
+            type="number"
+            min="1"
+            [max]="maxTileCells"
+            step="1"
+            class="bg-ui-input rounded-ui-sm w-12 p-1 text-right"
+            data-testid="terrain-tile-wide"
+            [attr.aria-label]="'feature.mapEditor.function.terrainTileWide' | transloco"
+            [ngModel]="state.functionSpec().terrain.tileCellsWide"
+            (ngModelChange)="setTerrainPaint({ tileCellsWide: readTileCells($event) })"
+          />
+          <span class="text-ui-muted">×</span>
+          <input
+            type="number"
+            min="1"
+            [max]="maxTileCells"
+            step="1"
+            class="bg-ui-input rounded-ui-sm w-12 p-1 text-right"
+            data-testid="terrain-tile-high"
+            [attr.aria-label]="'feature.mapEditor.function.terrainTileHigh' | transloco"
+            [ngModel]="state.functionSpec().terrain.tileCellsHigh"
+            (ngModelChange)="setTerrainPaint({ tileCellsHigh: readTileCells($event) })"
+          />
+          <span class="text-ui-muted">{{ 'feature.mapEditor.function.terrainTileCells' | transloco }}</span>
+        </div>
+        <p class="text-ui-muted pl-5 text-[10px]/snug">
+          {{ 'feature.mapEditor.function.terrainTileHint' | transloco }}
+        </p>
+      }
     }
   }
 

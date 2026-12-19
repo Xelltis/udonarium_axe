@@ -434,6 +434,8 @@ describe('FunctionalPaintService', () => {
                 height: 3,
                 mode: 2,
                 tiledTexture: true,
+                tileCellsWide: 2,
+                tileCellsHigh: 3,
                 showsGrid: true,
                 images: { ...DEFAULT_FUNCTION_SPEC.terrain.images, wall: 'stone', floor: 'grass', north: 'mural' },
               }),
@@ -447,6 +449,7 @@ describe('FunctionalPaintService', () => {
       expect(laid.height).toBe(3);
       expect(laid.mode).toBe(2);
       expect(laid.isTiledTexture).toBe(true);
+      expect([laid.tileCellsWide, laid.tileCellsHigh]).toEqual([2, 3]);
       expect(laid.isGrid).toBe(true);
       expect(laid.faceImageIdentifier('wall')).toBe('stone');
       expect(laid.faceImageIdentifier('floor')).toBe('grass');
@@ -753,6 +756,8 @@ describe('FunctionalPaintService', () => {
       before.mode = 2;
       before.isLocked = true;
       before.isTiledTexture = true;
+      before.tileCellsWide = 3;
+      before.tileCellsHigh = 2;
       before.isGrid = true;
       before.isDropShadow = false;
       before.isSurfaceShading = false;
@@ -789,6 +794,7 @@ describe('FunctionalPaintService', () => {
       expect([after.rotate, after.isAltitudeIndicate]).toEqual([30, true]);
       expect(after.altitude * table.gridSize + after.posZ).toBe(12);
       expect([after.mode, after.isLocked, after.isTiledTexture, after.isGrid]).toEqual([2, true, true, true]);
+      expect([after.tileCellsWide, after.tileCellsHigh]).toEqual([3, 2]);
       expect([after.isDropShadow, after.isSurfaceShading]).toEqual([false, false]);
       expect([after.blocksSight, after.blocksLight]).toEqual([false, false]);
       expect([after.doorStyle, after.isDoorOpen, after.doorMirrored]).toEqual(['slide', true, true]);

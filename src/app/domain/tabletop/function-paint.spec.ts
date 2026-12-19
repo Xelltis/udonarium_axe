@@ -80,6 +80,16 @@ describe('sanitizeFunctionSpec()', () => {
     expect(spec.hazard.extraCost).toBe(0);
   });
 
+  it('keeps how many cells one tile of a wall covers, kept in range, and reads a brush saved before as one cell', () => {
+    const asked = sanitizeFunctionSpec({
+      terrain: { tiledTexture: true, tileCellsWide: 2, tileCellsHigh: 30 },
+    }).terrain;
+    const older = sanitizeFunctionSpec({ terrain: { tiledTexture: true, tileCellsWide: '' } }).terrain;
+
+    expect([asked.tileCellsWide, asked.tileCellsHigh]).toEqual([2, 8]);
+    expect([older.tileCellsWide, older.tileCellsHigh]).toEqual([1, 1]);
+  });
+
   it('hands back the defaults for a layer that carries nothing', () => {
     expect(sanitizeFunctionSpec(undefined)).toEqual(DEFAULT_FUNCTION_SPEC);
     expect(sanitizeFunctionSpec({})).toEqual(DEFAULT_FUNCTION_SPEC);

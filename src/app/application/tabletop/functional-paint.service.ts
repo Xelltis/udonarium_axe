@@ -44,6 +44,7 @@ import { TableSnapshot } from '@axe/domain/tabletop/table-snapshot';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { Terrain, TERRAIN_FACES } from '@axe/domain/tabletop/terrain';
 import { encodeSlopeSides, parseSlopeSides } from '@axe/domain/tabletop/terrain-slope';
+import { readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import { isPressMoment } from '@axe/domain/tabletop/trigger-event';
 
 /**
@@ -87,6 +88,8 @@ function layTerrainBlock(
   terrain.blocksLight = spec.blocksLight;
   terrain.blocksClimb = spec.blocksClimb;
   terrain.isTiledTexture = spec.tiledTexture;
+  terrain.tileCellsWide = readTileCells(spec.tileCellsWide);
+  terrain.tileCellsHigh = readTileCells(spec.tileCellsHigh);
   terrain.isGrid = spec.showsGrid;
   terrain.isDropShadow = spec.dropShadow;
   terrain.isSurfaceShading = spec.surfaceShading;
@@ -202,6 +205,8 @@ export function terrainSpecOf(terrain: Terrain, placement: BlockPlacement | null
     blocksLight: terrain.blocksLight,
     blocksClimb: terrain.blocksClimb,
     tiledTexture: terrain.isTiledTexture,
+    tileCellsWide: readTileCells(terrain.tileCellsWide),
+    tileCellsHigh: readTileCells(terrain.tileCellsHigh),
     showsGrid: terrain.isGrid,
     dropShadow: terrain.isDropShadow,
     surfaceShading: terrain.isSurfaceShading,

@@ -715,6 +715,28 @@ describe('GameCharacterSheetComponent', () => {
 
       expect(terrain.isGrid).toBe(true);
     });
+
+    it('tiles the pictures from a box of its own, and asks how many cells one covers only while it does', async () => {
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('[data-testid="terrain-tile-size"]')).toBeNull();
+
+      (element.querySelector('[data-testid="terrain-tiled"]') as HTMLInputElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const leave = (testId: string, value: string) => {
+        const field = element.querySelector(`[data-testid="${testId}"]`) as HTMLInputElement;
+        field.value = value;
+        field.dispatchEvent(new Event('change'));
+        return field;
+      };
+      leave('terrain-tile-wide', '2');
+      const high = leave('terrain-tile-high', '12');
+      leave('terrain-tile-wide', '');
+
+      expect(terrain.isTiledTexture).toBe(true);
+      expect([terrain.tileCellsWide, terrain.tileCellsHigh]).toEqual([2, 8]);
+      expect(high.value).toBe('8');
+    });
   });
 
   describe('with nothing on the table to edit', () => {

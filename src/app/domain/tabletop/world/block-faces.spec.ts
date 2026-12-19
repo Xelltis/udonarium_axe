@@ -262,6 +262,56 @@ describe('the faces of the blocks', () => {
     expect(north.profile!.map((stop) => stop.heightPx)).toEqual([0, 100]);
   });
 
+  describe('a picture tiled more than a cell to a tile', () => {
+    /** A block one cell square and two high, its corner at (x, 50), tiling its picture `wide` by `high` cells. */
+    function tiledAt(x: number, wide: number, high: number, altitude = 0): Terrain {
+      const terrain = Terrain.create('tiled', 1, 1, 2, 'stone', 'grass');
+      terrain.location = { name: 'table', x, y: 50 };
+      terrain.altitude = altitude;
+      terrain.isTiledTexture = true;
+      terrain.tileCellsWide = wide;
+      terrain.tileCellsHigh = high;
+      made.push(terrain);
+      return terrain;
+    }
+    const south = (terrain: Terrain) => faces(terrain).walls.find((wall) => wall.id.endsWith(':south'))!;
+
+    it('runs a tile two cells wide on from one block to the next, so the seams fall every two cells', () => {
+      const west = south(tiledAt(100, 2, 2));
+      const east = south(tiledAt(150, 2, 2));
+
+      expect(west).toMatchObject({ ax: 100, bx: 150, tilePx: 100 });
+      expect(west.uFrom).toBeUndefined();
+      expect(east).toMatchObject({ ax: 150, bx: 200, uFrom: 0.5, uTo: 1 });
+    });
+
+    it('stands a tile as many cells tall as asked, laid on from the blocks under it', () => {
+      const foot = south(tiledAt(100, 1, 3));
+      const lifted = south(tiledAt(100, 1, 3, 1));
+
+      expect(foot).toMatchObject({ tilePx: 50, tileUpPx: 150 });
+      expect(foot.vFrom).toBeUndefined();
+      expect(lifted.vFrom).toBeCloseTo(1 / 3, 9);
+    });
+
+    it('lays a tile across the top east to west and north to south as asked', () => {
+      const top = faces(tiledAt(100, 2, 3)).caps[0];
+
+      const corner = top.outline.findIndex((point) => point.x === 150 && point.y === 100);
+      expect(top.uvs![corner].x).toBeCloseTo(1.5, 9);
+      expect(top.uvs![corner].y).toBeCloseTo(-100 / 150, 9);
+    });
+
+    it('lays a picture tiled a cell to a tile just as it always was, off the grid or on it', () => {
+      const off = south(tiledAt(125, 1, 1));
+
+      expect(off.tilePx).toBe(GRID);
+      expect(off.uFrom).toBeUndefined();
+      expect(off.tileUpPx).toBeUndefined();
+      expect(off.vFrom).toBeUndefined();
+    });
+  });
+
   describe('in the fog', () => {
     const half = { cols: 2, rows: 1, cleared: [true, false], brightness: [1, 1] };
 

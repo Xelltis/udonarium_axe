@@ -4,6 +4,7 @@ import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain, TerrainImageSlot } from '@axe/domain/tabletop/terrain';
 import { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
+import { terrainTileOf, tilePhaseOf } from '@axe/domain/tabletop/terrain-tile';
 import { SlopePoint, slopeProfileAlong, SlopeRoof } from '@axe/domain/tabletop/terrain-slope-roof';
 import { terrainSlopeRoofOf, terrainTopOutline } from '@axe/domain/tabletop/terrain-slope-surface';
 import type {
@@ -95,8 +96,12 @@ export function blockFacesOf(
     const block = laidOut(terrain, gridSize, gridType, liftOf(terrain));
     const boxSides = block.outline.length === 4 && !block.hex;
     const cut = cover && !cover.cleared.every((cell) => cell) && boxSides && !block.roof ? cover : null;
-    const tilePx = terrain.isTiledTexture ? gridSize : 0;
+    const tile = terrainTileOf(terrain, gridSize);
+    const tilePx = tile?.acrossPx ?? 0;
     const look = { tilePx, glass: !terrain.hasFaceImage };
+    const tall = tile && tile.upPx !== tile.acrossPx ? { tileUpPx: tile.upPx } : {};
+    const footPhase = tile ? tilePhaseOf(block.basePx, gridSize, tile.upPx) : 0;
+    const foot = footPhase > 0 ? { vFrom: footPhase } : {};
     const sideSheet: { sheet?: TableWorldSheet } = block.thin ? { sheet: 'outside' } : {};
     const capSheet: { sheet?: TableWorldSheet } = block.flat
       ? { sheet: block.basePx > 0 ? 'outside' : 'both' }
@@ -113,10 +118,9 @@ export function blockFacesOf(
         id: `${terrain.identifier}:${id}`,
         outline: onBoard,
         zPx,
-        uvs:
-          tilePx > 0
-            ? onBoard.map((point) => ({ x: point.x / tilePx, y: -point.y / tilePx }))
-            : block.stretched(outline),
+        uvs: tile
+          ? onBoard.map((point) => ({ x: point.x / tile.acrossPx, y: -point.y / tile.upPx }))
+          : block.stretched(outline),
         facing,
         pictureUrl: url,
         ...look,
@@ -135,10 +139,15 @@ export function blockFacesOf(
           ...(block.roof ? { profile: block.profileUnder(to, from) } : {}),
           pictureUrl: picture(side, 'wall'),
           ...look,
+          ...tall,
+          ...foot,
           ...sideSheet,
         };
         const length = Math.hypot(to.x - from.x, to.y - from.y);
         const spans = cut ? clearedAlong(cut, index) : [{ from: 0, to: 1, cell: '' }];
+        const phase = tile
+          ? tilePhaseOf(offsetAlong(toPoint(block.onBoard(to)), toPoint(block.onBoard(from))), gridSize, tilePx)
+          : 0;
         for (const span of spans) {
           const start = along(to, from, span.from);
           const end = along(to, from, span.to);
@@ -147,10 +156,10 @@ export function blockFacesOf(
             ...block.onBoard(start),
             ...renamed(block.onBoard(end)),
             ...face,
-            ...(cut
+            ...(cut || phase > 0
               ? {
-                  uFrom: tilePx > 0 ? (span.from * length) / tilePx : span.from,
-                  uTo: tilePx > 0 ? (span.to * length) / tilePx : span.to,
+                  uFrom: tilePx > 0 ? phase + (span.from * length) / tilePx : span.from,
+                  uTo: tilePx > 0 ? phase + (span.to * length) / tilePx : span.to,
                 }
               : {}),
           });
@@ -253,6 +262,16 @@ function clearedCells(cover: TerrainFogCover, width: number, depth: number): { c
     });
   });
   return cells;
+}
+
+/**
+ * How far along its own line from the board's corner a face running from one point to another
+ * starts, which lays a tiled picture on from one block to the next.
+ */
+function offsetAlong(from: TableWorldPoint, to: TableWorldPoint): number {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  if (length <= 0) return 0;
+  return (from.x * (to.x - from.x) + from.y * (to.y - from.y)) / length;
 }
 
 /** The point a part of the way from one point to another. */

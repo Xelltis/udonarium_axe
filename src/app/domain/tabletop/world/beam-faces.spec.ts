@@ -97,6 +97,23 @@ describe('the faces of the blocks put on the walls', () => {
     expect(top.uvs![top.ax === 350 ? 0 : 1]).toEqual({ x: 2, y: 0 });
   });
 
+  it('tiles a tiled picture as many cells across and down as the block asks', () => {
+    const square = beam();
+    square.isTiledTexture = true;
+    const wide = beam();
+    wide.isTiledTexture = true;
+    wide.tileCellsWide = 2;
+    wide.tileCellsHigh = 2;
+
+    const cell = faces(square).walls.find((wall) => wall.id.endsWith(':beam-top'))!;
+    const two = faces(wide).walls.find((wall) => wall.id.endsWith(':beam-top'))!;
+
+    cell.uvs!.forEach((uv, corner) => {
+      expect(two.uvs![corner].x).toBeCloseTo(uv.x / 2, 9);
+      expect(1 - two.uvs![corner].y).toBeCloseTo((1 - uv.y) / 2, 9);
+    });
+  });
+
   it('stands a block on another wall out from that wall', () => {
     const { walls } = faces(beam('west-wall'));
 

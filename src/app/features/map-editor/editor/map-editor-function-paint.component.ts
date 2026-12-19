@@ -63,6 +63,7 @@ import { asShownTo, SHOWN_TO, ShownTo } from '@axe/domain/tabletop/shown-to';
 import { DEFAULT_MOVE_COST_ROAD_COLOR, MOST_MOVE_COST_EXTRA } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { MAX_TILE_CELLS, readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import { asTriggerRepeat, TRIGGER_REPEATS, TriggerRepeat } from '@axe/domain/tabletop/trigger-event';
 import { TRIGGER_MOMENTS, TRIGGER_TARGETS } from '@axe/domain/tabletop/trigger-event';
 import { mayBeTriggerBotRoll } from '@axe/domain/tabletop/trigger-formula';
@@ -183,6 +184,10 @@ export class MapEditorFunctionPaintComponent {
   protected setTerrainFlag(key: TerrainFlag, on: boolean): void {
     this.setTerrainPaint({ [key]: on });
   }
+
+  /** The most cells one tile of a tiled picture may span either way. */
+  protected readonly maxTileCells = MAX_TILE_CELLS;
+  protected readonly readTileCells = readTileCells;
 
   protected readonly triggerRepeats = TRIGGER_REPEATS;
 

@@ -15,6 +15,7 @@ import {
   DEFAULT_MOVE_COST_EXTRA,
 } from '@axe/domain/tabletop/table-move-cost';
 import { encodeSlopeSides, parseSlopeSides } from '@axe/domain/tabletop/terrain-slope';
+import { readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import {
   asTriggerMoment,
   asTriggerTarget,
@@ -137,6 +138,10 @@ export interface TerrainPaintSpec {
   blocksClimb: boolean;
   /** Whether the picture repeats across the block rather than being stretched over it. */
   tiledTexture: boolean;
+  /** How many cells one tile of a tiled picture spans across, along a side and east to west on top. */
+  tileCellsWide: number;
+  /** How many cells one tile of a tiled picture spans up a side and north to south on top. */
+  tileCellsHigh: number;
   showsGrid: boolean;
   dropShadow: boolean;
   surfaceShading: boolean;
@@ -415,6 +420,8 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     blocksLight: true,
     blocksClimb: false,
     tiledTexture: false,
+    tileCellsWide: 1,
+    tileCellsHigh: 1,
     showsGrid: false,
     dropShadow: true,
     surfaceShading: true,
@@ -646,6 +653,8 @@ function sanitizeTerrain(value: unknown): TerrainPaintSpec {
     blocksLight: flagIn(terrain, 'blocksLight', fallback.blocksLight),
     blocksClimb: flagIn(terrain, 'blocksClimb', fallback.blocksClimb),
     tiledTexture: flagIn(terrain, 'tiledTexture', fallback.tiledTexture),
+    tileCellsWide: readTileCells(terrain['tileCellsWide']),
+    tileCellsHigh: readTileCells(terrain['tileCellsHigh']),
     showsGrid: flagIn(terrain, 'showsGrid', fallback.showsGrid),
     dropShadow: flagIn(terrain, 'dropShadow', fallback.dropShadow),
     surfaceShading: flagIn(terrain, 'surfaceShading', fallback.surfaceShading),
