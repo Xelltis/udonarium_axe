@@ -8,6 +8,7 @@ import {
   DEFAULT_HAZARD_KIND,
 } from '@axe/domain/tabletop/hazard-presets';
 import { readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
+import { asTerrainPassage, TerrainPassage } from '@axe/domain/tabletop/move/terrain-passage';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import {
   asMoveCostExtra,
@@ -136,6 +137,8 @@ export interface TerrainPaintSpec {
   blocksLight: boolean;
   /** Whether a piece walks around it rather than up onto it. */
   blocksClimb: boolean;
+  /** How it takes a piece walking at it: as its walls say, nobody through, or everybody through. */
+  passage: TerrainPassage;
   /** Whether the picture repeats across the block rather than being stretched over it. */
   tiledTexture: boolean;
   /** How many cells one tile of a tiled picture spans across, along a side and east to west on top. */
@@ -200,6 +203,11 @@ export interface ObjectPaintSpec {
   turnRandom: boolean;
   /** Whether a piece walks round each rather than over it. */
   blocksMove: boolean;
+  /**
+   * Whether a piece walks through one at the height of the floor rather than stepping up onto it;
+   * only one that does not stand in the way can.
+   */
+  passesThrough: boolean;
   /** Whether nobody sees past one; only one that stands in the way can. */
   blocksSight: boolean;
   /** What the scattering is drawn from, so that the same cells painted set them out the same way. */
@@ -419,6 +427,7 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     blocksSight: true,
     blocksLight: true,
     blocksClimb: false,
+    passage: 'auto',
     tiledTexture: false,
     tileCellsWide: 1,
     tileCellsHigh: 1,
@@ -462,6 +471,7 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     turn: 0,
     turnRandom: true,
     blocksMove: true,
+    passesThrough: false,
     blocksSight: true,
     seed: 1,
   },
@@ -652,6 +662,7 @@ function sanitizeTerrain(value: unknown): TerrainPaintSpec {
     blocksSight: flagIn(terrain, 'blocksSight', fallback.blocksSight),
     blocksLight: flagIn(terrain, 'blocksLight', fallback.blocksLight),
     blocksClimb: flagIn(terrain, 'blocksClimb', fallback.blocksClimb),
+    passage: asTerrainPassage(terrain['passage']),
     tiledTexture: flagIn(terrain, 'tiledTexture', fallback.tiledTexture),
     tileCellsWide: readTileCells(terrain['tileCellsWide']),
     tileCellsHigh: readTileCells(terrain['tileCellsHigh']),
@@ -690,6 +701,7 @@ function sanitizeObject(value: unknown): FunctionSpec['object'] {
     turn: amountIn(object, 'turn', fallback.turn, 0, 359),
     turnRandom: flagIn(object, 'turnRandom', fallback.turnRandom),
     blocksMove: flagIn(object, 'blocksMove', fallback.blocksMove),
+    passesThrough: flagIn(object, 'passesThrough', fallback.passesThrough),
     blocksSight: flagIn(object, 'blocksSight', fallback.blocksSight),
     seed: Math.round(amountIn(object, 'seed', fallback.seed, 0, 2 ** 31 - 1)),
   };

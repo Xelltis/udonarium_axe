@@ -59,6 +59,7 @@ import {
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { HAZARD_KINDS, hazardPresetOf } from '@axe/domain/tabletop/hazard-presets';
 import { readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
+import { TERRAIN_PASSAGES } from '@axe/domain/tabletop/move/terrain-passage';
 import { asShownTo, SHOWN_TO, ShownTo } from '@axe/domain/tabletop/shown-to';
 import { DEFAULT_MOVE_COST_ROAD_COLOR, MOST_MOVE_COST_EXTRA } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -188,6 +189,9 @@ export class MapEditorFunctionPaintComponent {
   /** The most cells one tile of a tiled picture may span either way. */
   protected readonly maxTileCells = MAX_TILE_CELLS;
   protected readonly readTileCells = readTileCells;
+
+  /** The ways a block may take a piece walking at it, in the order they are offered. */
+  protected readonly terrainPassages = TERRAIN_PASSAGES;
 
   protected readonly triggerRepeats = TRIGGER_REPEATS;
 

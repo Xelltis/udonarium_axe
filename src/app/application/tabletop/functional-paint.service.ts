@@ -36,6 +36,7 @@ import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { ensureGroundFieldOn, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
 import { blockOrigin as gridBlockOrigin } from '@axe/domain/tabletop/map-grid';
 import { ensureMoveBlockMapOn, moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
+import { encodeTerrainPassage, terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { moveCostsOn, TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
@@ -87,6 +88,7 @@ function layTerrainBlock(
   terrain.blocksSight = spec.blocksSight;
   terrain.blocksLight = spec.blocksLight;
   terrain.blocksClimb = spec.blocksClimb;
+  terrain.passage = encodeTerrainPassage(spec.passage);
   terrain.isTiledTexture = spec.tiledTexture;
   terrain.tileCellsWide = readTileCells(spec.tileCellsWide);
   terrain.tileCellsHigh = readTileCells(spec.tileCellsHigh);
@@ -204,6 +206,7 @@ export function terrainSpecOf(terrain: Terrain, placement: BlockPlacement | null
     blocksSight: terrain.blocksSight,
     blocksLight: terrain.blocksLight,
     blocksClimb: terrain.blocksClimb,
+    passage: terrainPassageOf(terrain),
     tiledTexture: terrain.isTiledTexture,
     tileCellsWide: readTileCells(terrain.tileCellsWide),
     tileCellsHigh: readTileCells(terrain.tileCellsHigh),

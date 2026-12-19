@@ -132,6 +132,16 @@ describe('GravityService.findSupportZ', () => {
     expect(z).toBe(2 * 50);
   });
 
+  it('holds up nothing but a block on a block that lets everybody through', () => {
+    const tree = makeTerrain({ x: 0, y: 0, w: 4, d: 4, h: 2, identifier: 'tree' });
+    (tree.object as Terrain).passage = 'open';
+    const piece = makeCharacter({ x: 50, y: 50, posZ: 300 });
+    const box = makeTerrain({ x: 50, y: 50, w: 1, d: 1, h: 1, identifier: 'box', posZ: 300 });
+
+    expect(GravityService.findSupportZ(piece, [tree, piece], 50)).toBe(0);
+    expect(GravityService.findSupportZ(box, [tree, box], 50)).toBe(2 * 50);
+  });
+
   it('takes the highest of several supports', () => {
     const low = makeTerrain({ x: 0, y: 0, w: 4, d: 4, h: 1, identifier: 'low' });
     const high = makeTerrain({ x: 0, y: 0, w: 4, d: 4, h: 3, identifier: 'high' });
@@ -281,6 +291,28 @@ describe('applying gravity through the spatial index', () => {
     applyNow(svc);
 
     expect(char.object.posZ).toBeCloseTo(50);
+  });
+
+  it('drops a character through a block that lets everybody through, down to the floor', () => {
+    const tree = makeTerrain({ x: 0, y: 0, w: 4, d: 4, h: 2, identifier: 'tree' });
+    (tree.object as Terrain).passage = 'open';
+    const char = makeCharacter({ x: 50, y: 50, posZ: 300 });
+    const svc = setup([tree, char]);
+
+    applyNow(svc);
+
+    expect(char.object.posZ).toBe(0);
+  });
+
+  it('leaves a piece standing inside a block that lets everybody through on the floor', () => {
+    const tree = makeTerrain({ x: 0, y: 0, w: 2, d: 2, h: 3, identifier: 'tree' });
+    (tree.object as Terrain).passage = 'open';
+    const char = makeCharacter({ x: 25, y: 25, posZ: 0 });
+    const svc = setup([tree, char]);
+
+    applyNow(svc);
+
+    expect(char.object.posZ).toBe(0);
   });
 
   it('leaves a piece kept above the ground inside a doorway where it is', () => {

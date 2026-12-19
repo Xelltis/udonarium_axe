@@ -153,5 +153,19 @@ describe('MapEditorFunctionPaintComponent', () => {
 
       expect(state().functionSpec().terrain).toMatchObject({ tileCellsWide: 2, tileCellsHigh: 8 });
     });
+
+    it('writes how the wall takes a piece walking at it', async () => {
+      const select = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="terrain-passage"]'
+      ) as HTMLSelectElement;
+      await fixture.whenStable();
+
+      expect(select.options).toHaveLength(3);
+      select.selectedIndex = 1;
+      select.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      expect(state().functionSpec().terrain.passage).toBe('shut');
+    });
   });
 });

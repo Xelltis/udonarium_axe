@@ -109,6 +109,12 @@ export class Terrain extends TabletopObject {
    * steps up onto it. A cliff, a chasm wall or a pane of glass is not that, and says so here.
    */
   @SyncVar() blocksClimb: boolean = false;
+  /**
+   * How it takes a piece walking at it: empty as its walls and faces say, `shut` to let nobody
+   * through however thin it is, `open` to let everybody through at the height of the floor however
+   * big it is. Read through `terrainPassageOf`, which reads anything else as empty.
+   */
+  @SyncVar() passage: string = '';
 
   @SyncVar() doorStyle: string = DoorStyle.NONE;
   @SyncVar() isDoorOpen: boolean = false;

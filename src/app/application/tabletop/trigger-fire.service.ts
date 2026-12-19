@@ -23,6 +23,7 @@ import { switchSheetValueOf } from '@axe/domain/tabletop/board-switch/switch-she
 import { cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { CarryHeight } from '@axe/domain/tabletop/move/carry-height';
+import { crossesWall } from '@axe/domain/tabletop/move/cell-walls';
 import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
 import { setDownHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { cellHolding, isSquareGrid, moveGridOf, tableCellsOf } from '@axe/domain/tabletop/move/move-grid';
@@ -143,8 +144,12 @@ export class TriggerFireService {
     const budget = cellCount(grid);
     // Only the walls are kept. What an enemy holds and what a piece may stop on are answers
     // about walking, and a hand did not walk.
+    const walls = terms.walls ?? null;
     const way = cheapestPath(grid, from, to, budget, (index) => terms.blocked.get(index), {
       diagonals: terms.options.diagonals,
+      costOf: walls
+        ? (index, step) => (crossesWall(grid, walls, step, index) ? Number.POSITIVE_INFINITY : 1)
+        : undefined,
     });
     return way && way.length > 1 ? way : [from, to];
   }

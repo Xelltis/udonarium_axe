@@ -1,6 +1,6 @@
 import { clamp } from '@axe/core/util/clamp';
 import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
-import { terrainBlocksMovement } from '@axe/domain/tabletop/move/blocked-cells';
+import { terrainBlocksMovement, terrainStopsHand } from '@axe/domain/tabletop/move/blocked-cells';
 import { clearRunAlong, MoveBlock, MovePoint, turnedMoveBlock } from '@axe/domain/tabletop/move/blocked-path';
 import { isWalkableStep } from '@axe/domain/tabletop/move/landing-height';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -222,8 +222,9 @@ export function groundRunAlong(from: MovePoint, to: MovePoint, ground: GroundSur
 }
 
 /**
- * The ground a piece walking with no grid may not walk onto: terrain too sheer to climb, and terrain
- * with walls rising more than a step above the floor. Each is grown by how far a piece wider than a
+ * The ground a piece walking with no grid may not walk onto: terrain too sheer to climb or letting
+ * nobody through, however low or thin, and terrain with walls rising more than a step above the floor;
+ * never terrain letting everybody through. Each is grown by how far a piece wider than a
  * cell hangs over its own middle, since the way is the path of that middle.
  */
 export function terrainMoveBlocks(terrains: readonly Terrain[], gridSize: number, pieceCells: number): MoveBlock[] {
@@ -232,7 +233,7 @@ export function terrainMoveBlocks(terrains: readonly Terrain[], gridSize: number
   for (const terrain of terrains) {
     if (!terrainBlocksMovement(terrain)) continue;
     const top = (terrain.altitude + terrain.height) * gridSize;
-    if (!terrain.blocksClimb && top <= gridSize) continue;
+    if (!terrainStopsHand(terrain) && top <= gridSize) continue;
     const left = terrain.location.x;
     const front = terrain.location.y;
     const box = {

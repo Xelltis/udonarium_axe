@@ -58,6 +58,12 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { LightSource } from '@axe/domain/tabletop/light-source';
+import {
+  encodeTerrainPassage,
+  TERRAIN_PASSAGES,
+  TerrainPassage,
+  terrainPassageOf,
+} from '@axe/domain/tabletop/move/terrain-passage';
 import { MAX_MODEL_SCALE, MIN_MODEL_SCALE, modelScaleOf, modelTurnOf } from '@axe/domain/tabletop/piece-model';
 import type { RulerEnd, RulerLine } from '@axe/domain/tabletop/ruler/ruler-line';
 import { SHOWN_TO, type ShownTo } from '@axe/domain/tabletop/shown-to';
@@ -803,6 +809,16 @@ export class AgentBoardKinds {
           (terrain) => terrain.blocksClimb,
           (terrain, value) => {
             terrain.blocksClimb = value;
+          }
+        ),
+        choiceField<Terrain, TerrainPassage>(
+          'passage',
+          'How it takes a piece walking at it: auto as its walls and thickness say, shut lets nobody through however thin it is (on squares a board laid along the line between two squares shuts the step across it), open lets everybody through at the height of the floor however big it is, and nobody stands on top.',
+          'write',
+          TERRAIN_PASSAGES,
+          (terrain) => terrainPassageOf(terrain),
+          (terrain, value) => {
+            terrain.passage = encodeTerrainPassage(value);
           }
         ),
         choiceField<Terrain, DoorStyle>(

@@ -3,15 +3,19 @@ import { cellCenterOf, cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND, groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
+import { terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { SurfaceLean, terrainLeanAt, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
 
-/** Whether a block is something a piece walked at ends up standing on top of. */
+/**
+ * Whether a block is something a piece walked at ends up standing on top of: never one that lets
+ * everybody through, which is walked through at the height of the floor.
+ */
 export function canBeStoodOn(terrain: Terrain): boolean {
   if (surfaceOf(terrain) !== 'floor') return false;
-  if (terrain.blocksClimb) return false;
+  if (terrain.blocksClimb || terrainPassageOf(terrain) === 'open') return false;
   return !(terrain.isDoor && terrain.isDoorOpen);
 }
 
@@ -39,11 +43,11 @@ export function landingHeightAt(
 
 /**
  * Whether a block is something a piece set down by force ends up on top of: whatever stands on the
- * floor but a door standing open. A face too sheer to climb is no answer to a piece that never climbed
- * it, thrown onto the tower by a trap or carried there by a switch.
+ * floor but a door standing open and a block that lets everybody through. A face too sheer to climb is
+ * no answer to a piece that never climbed it, thrown onto the tower by a trap or carried there by a switch.
  */
 export function canBeSetOn(terrain: Terrain): boolean {
-  if (surfaceOf(terrain) !== 'floor') return false;
+  if (surfaceOf(terrain) !== 'floor' || terrainPassageOf(terrain) === 'open') return false;
   return !(terrain.isDoor && terrain.isDoorOpen);
 }
 

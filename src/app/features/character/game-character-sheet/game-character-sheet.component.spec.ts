@@ -737,6 +737,26 @@ describe('GameCharacterSheetComponent', () => {
       expect([terrain.tileCellsWide, terrain.tileCellsHigh]).toEqual([2, 8]);
       expect(high.value).toBe('8');
     });
+
+    it('says how the block takes a piece walking at it, keeping nothing for the way it always went', async () => {
+      const element = fixture.nativeElement as HTMLElement;
+      const select = element.querySelector('[data-testid="terrain-passage"]') as HTMLSelectElement;
+      await fixture.whenStable();
+      const choose = (index: number) => {
+        select.selectedIndex = index;
+        select.dispatchEvent(new Event('change'));
+      };
+
+      expect(Array.from(select.options, (option) => option.textContent?.trim())).toEqual([
+        '自動（壁と厚みで決める）',
+        '通れない（薄い板でも塞ぐ）',
+        '通れる（床の高さで通り抜ける）',
+      ]);
+      choose(2);
+      expect(terrain.passage).toBe('open');
+      choose(0);
+      expect(terrain.passage).toBe('');
+    });
   });
 
   describe('with nothing on the table to edit', () => {

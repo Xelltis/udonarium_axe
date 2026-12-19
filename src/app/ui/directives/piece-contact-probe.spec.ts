@@ -64,6 +64,24 @@ describe('buildContactProbe()', () => {
     expect(buildContactProbe(self, [entry(cliff)], TABLE, true)[0].climbable).toBe(false);
     expect(buildContactProbe(self, [entry(cliff)], TABLE, false)[0].climbable).toBe(true);
   });
+
+  it('passes a piece through a block that lets everybody through, and a block carried into it as well', () => {
+    const self = GameCharacter.create('walker', 1, '');
+    const tree = block({ identifier: 'tree', h: 3 });
+    tree.passage = 'open';
+    const carried = block({ identifier: 'carried' });
+
+    expect(buildContactProbe(self, [entry(tree)], TABLE, false)).toHaveLength(0);
+    expect(buildContactProbe(carried, [entry(tree)], TABLE, false)).toHaveLength(1);
+  });
+
+  it('marks a block that lets nobody through as something to stand beside only for a sheer walker', () => {
+    const self = GameCharacter.create('walker', 1, '');
+    const fence = block({ identifier: 'fence' });
+    fence.passage = 'shut';
+
+    expect(buildContactProbe(self, [entry(fence)], TABLE, true)[0].climbable).toBe(false);
+  });
 });
 
 describe('slopeTopReader()', () => {
@@ -132,5 +150,18 @@ describe('buildClimbBlocks()', () => {
 
     expect(blocks).toHaveLength(1);
     expect(blocks[0]).toMatchObject({ minX: 90, minY: 100, maxX: 210, maxY: 150 });
+  });
+
+  it('takes a block that lets nobody through, low as it is, and leaves out one that lets everybody through', () => {
+    const self = GameCharacter.create('walker', 1, '');
+    const fence = block({ identifier: 'fence', x: 100, y: 100, w: 1, d: 0, h: 0 });
+    fence.passage = 'shut';
+    const tree = block({ identifier: 'tree', blocksClimb: true });
+    tree.passage = 'open';
+
+    const blocks = buildClimbBlocks(self, [entry(self), entry(fence), entry(tree)], GRID, { x: 0, y: 0 });
+
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]).toMatchObject({ minX: 100, minY: 100, maxX: 150, maxY: 100 });
   });
 });

@@ -26,6 +26,7 @@ interface MutableTerrain {
   isSurfaceShading: boolean;
   isDropShadow: boolean;
   isTiledTexture: boolean;
+  passage: string;
   doorStyle: string;
   isDoorOpen: boolean;
   isDoor: boolean;
@@ -54,6 +55,7 @@ function makeTerrain(overrides: Partial<MutableTerrain> = {}): MutableTerrain {
     isSurfaceShading: false,
     isDropShadow: false,
     isTiledTexture: false,
+    passage: '',
     doorStyle: 'none',
     isDoorOpen: false,
     isDoor: false,
@@ -121,6 +123,38 @@ describe('buildTerrainContextMenuModel()', () => {
     const ordinaryActions = model.actions.filter((action) => action.name.length > 0);
     const radialActions = model.radialGroups.flatMap((group) => group.actions);
     expect(new Set(radialActions)).toEqual(new Set(ordinaryActions));
+  });
+
+  it('offers how the block takes a piece walking at it in the shape group, and sets the one chosen', () => {
+    const terrain = makeTerrain();
+    const model = () =>
+      buildTerrainContextMenuModel(
+        terrain as unknown as Terrain,
+        50,
+        { x: 0, y: 0, z: 0 },
+        makeService(),
+        makeActionService(),
+        vi.fn(),
+        t
+      );
+    const passages = () => model().actions.find((item) => item.name === '通り抜け')!.subActions!;
+
+    expect(names(passages())).toEqual([
+      '◉ 自動（壁と厚みで決める）',
+      '○ 通れない（薄い板でも塞ぐ）',
+      '○ 通れる（床の高さで通り抜ける）',
+    ]);
+    expect(names(model().radialGroups.find((group) => group.name === '地形・扉')!.actions)).toContain('通り抜け');
+
+    passages()[1].action!();
+    expect(terrain.passage).toBe('shut');
+    expect(passages()[1].name.startsWith('◉')).toBe(true);
+
+    passages()[2].action!();
+    expect(terrain.passage).toBe('open');
+
+    passages()[0].action!();
+    expect(terrain.passage).toBe('');
   });
 
   it('offers three items for the altitude', () => {

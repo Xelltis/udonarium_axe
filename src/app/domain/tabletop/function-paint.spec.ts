@@ -90,6 +90,14 @@ describe('sanitizeFunctionSpec()', () => {
     expect([older.tileCellsWide, older.tileCellsHigh]).toEqual([1, 1]);
   });
 
+  it('keeps how a wall takes a piece walking at it, and whether an object is walked through, reading a brush saved before as neither', () => {
+    const asked = sanitizeFunctionSpec({ terrain: { passage: 'shut' }, object: { passesThrough: true } });
+    const older = sanitizeFunctionSpec({ terrain: { passage: 'ajar' }, object: {} });
+
+    expect([asked.terrain.passage, asked.object.passesThrough]).toEqual(['shut', true]);
+    expect([older.terrain.passage, older.object.passesThrough]).toEqual(['auto', false]);
+  });
+
   it('hands back the defaults for a layer that carries nothing', () => {
     expect(sanitizeFunctionSpec(undefined)).toEqual(DEFAULT_FUNCTION_SPEC);
     expect(sanitizeFunctionSpec({})).toEqual(DEFAULT_FUNCTION_SPEC);

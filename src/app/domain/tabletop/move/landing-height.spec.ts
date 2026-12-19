@@ -48,6 +48,13 @@ describe('landingHeightAt', () => {
     expect(landingHeightAt([cliff], 50, 50, 50)).toBe(0);
   });
 
+  it('is the floor in a block that lets everybody through at the height of the floor', () => {
+    const tree = block({ x: 0, y: 0, h: 2 });
+    tree.passage = 'open';
+
+    expect(landingHeightAt([tree], 50, 50, 50)).toBe(0);
+  });
+
   it('is the floor under a door standing open', () => {
     const door = block({ x: 0, y: 0, h: 2 });
     door.doorStyle = DoorStyle.SWING;
@@ -85,6 +92,15 @@ describe('setDownHeightAt', () => {
     tower.blocksClimb = true;
 
     expect(setDownHeightAt([tower], 50, 50, 50)).toBe(200);
+  });
+
+  it('sets a piece on the floor in a block that lets everybody through, and on top of one that does not', () => {
+    const tree = block({ x: 0, y: 0, h: 2 });
+    tree.passage = 'open';
+    expect(setDownHeightAt([tree], 50, 50, 50)).toBe(0);
+
+    tree.passage = 'shut';
+    expect(setDownHeightAt([tree], 50, 50, 50)).toBe(100);
   });
 
   it('sets a piece on the floor under a door standing open, and on a shut one', () => {

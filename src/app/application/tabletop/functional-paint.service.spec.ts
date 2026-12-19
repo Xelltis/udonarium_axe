@@ -758,6 +758,7 @@ describe('FunctionalPaintService', () => {
       before.isTiledTexture = true;
       before.tileCellsWide = 3;
       before.tileCellsHigh = 2;
+      before.passage = 'shut';
       before.isGrid = true;
       before.isDropShadow = false;
       before.isSurfaceShading = false;
@@ -795,6 +796,7 @@ describe('FunctionalPaintService', () => {
       expect(after.altitude * table.gridSize + after.posZ).toBe(12);
       expect([after.mode, after.isLocked, after.isTiledTexture, after.isGrid]).toEqual([2, true, true, true]);
       expect([after.tileCellsWide, after.tileCellsHigh]).toEqual([3, 2]);
+      expect(after.passage).toBe('shut');
       expect([after.isDropShadow, after.isSurfaceShading]).toEqual([false, false]);
       expect([after.blocksSight, after.blocksLight]).toEqual([false, false]);
       expect([after.doorStyle, after.isDoorOpen, after.doorMirrored]).toEqual(['slide', true, true]);

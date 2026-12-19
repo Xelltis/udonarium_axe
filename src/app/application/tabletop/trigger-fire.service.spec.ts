@@ -304,6 +304,23 @@ describe('TriggerFireService', () => {
         expect(hpOf(hero)).toBe(17);
       });
 
+      it('goes round a board that lets nobody through, as the way does', () => {
+        Config.instance.handTracesWay = true;
+        trapAt(5, 5, { moment: 'enter' });
+        const board = Terrain.create('板', 0, 1, 2, '', '');
+        board.location = { name: 'table', x: 5 * GRID, y: 5 * GRID };
+        board.passage = 'shut';
+        table.appendChild(board);
+        const hero = heroWith(20);
+        standAt(hero, 4, 5);
+
+        service.pickedUp(hero);
+        standAt(hero, 6, 5);
+        service.putDown(hero);
+
+        expect(hpOf(hero)).toBe(20);
+      });
+
       it('is left alone for a piece with no walk of its own to work out', () => {
         Config.instance.handTracesWay = true;
         trapAt(5, 5, { moment: 'enter' });

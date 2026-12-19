@@ -200,7 +200,21 @@
   <span>{{ 'feature.mapEditor.object.blocksSight' | transloco }}</span>
 </label>
 @if (!brush.blocksMove) {
-  <p class="text-ui-muted m-0 text-[10px]/snug">{{ 'feature.mapEditor.object.walkedOverHint' | transloco }}</p>
+  <label class="flex items-center gap-1.5">
+    <input
+      type="checkbox"
+      data-testid="object-passes-through"
+      [ngModel]="brush.passesThrough"
+      (ngModelChange)="setObjectPaint({ passesThrough: $event })"
+    />
+    <span>{{ 'feature.mapEditor.object.passesThrough' | transloco }}</span>
+  </label>
+  <p class="text-ui-muted m-0 text-[10px]/snug">
+    {{
+      (brush.passesThrough ? 'feature.mapEditor.object.passesThroughHint' : 'feature.mapEditor.object.walkedOverHint')
+        | transloco
+    }}
+  </p>
 }
 @if (brush.arrangement === 'scatter') {
   <button

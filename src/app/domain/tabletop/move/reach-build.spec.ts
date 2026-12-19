@@ -3,6 +3,8 @@ import { allianceOf } from '@axe/domain/party/party-alliance';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { CellWalls } from '@axe/domain/tabletop/move/cell-walls';
+import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
 import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
 import { buildReach, ReachInputs } from '@axe/domain/tabletop/move/reach-build';
 import { resolveRoomRules } from '@axe/domain/tabletop/room-rules';
@@ -67,6 +69,22 @@ describe('building a reach from what was read of the board', () => {
     shut.closed.leapt.set(at(1, 0));
 
     expect(buildReach(shut).view.cells.get(at(1, 0))).toBe(false);
+  });
+
+  it('goes round a side the terrain shuts rather than straight across it', () => {
+    const walls = new CellWalls(cellCount(moveGridOf(table)));
+    walls.close(at(2, 0), at(2, 1));
+    const from = at(2, 0);
+
+    const open = buildReach(inputs({ start: from, walk: 1 }));
+    const shut = buildReach(inputs({ start: from, walk: 1, closed: { ...inputs().closed, walls } }));
+    const way = cheapestPath(moveGridOf(table), from, at(2, 1), 99, () => false, shut.terms.options);
+
+    expect(open.view.cells.get(at(2, 1))).toBe(true);
+    expect(shut.view.cells.get(at(2, 1))).toBe(false);
+    expect(shut.view.cells.get(at(1, 1))).toBe(true);
+    expect(shut.terms.walls).toBe(walls);
+    expect(way?.length).toBe(3);
   });
 
   it('asks what the ground charges only of a piece that pays for the ground', () => {

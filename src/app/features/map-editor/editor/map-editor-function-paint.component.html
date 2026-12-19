@@ -175,6 +175,23 @@
         />
         {{ flag.labelKey | transloco }}
       </label>
+      @if (flag.key === 'blocksClimb') {
+        <label class="flex items-center justify-between gap-2">
+          <span class="text-ui-muted">{{ 'feature.mapEditor.function.terrainPassage' | transloco }}</span>
+          <select
+            class="bg-ui-input rounded-ui-sm w-40 px-1 py-0.5"
+            data-testid="terrain-passage"
+            [ngModel]="state.functionSpec().terrain.passage"
+            (ngModelChange)="setTerrainPaint({ passage: $event })"
+          >
+            @for (choice of terrainPassages; track choice) {
+              <option [ngValue]="choice">
+                {{ 'feature.mapEditor.function.terrainPassage_' + choice | transloco }}
+              </option>
+            }
+          </select>
+        </label>
+      }
       @if (flag.key === 'tiledTexture' && state.functionSpec().terrain.tiledTexture) {
         <div class="flex items-center gap-1 pl-5" data-testid="terrain-tile-size">
           <span class="text-ui-muted flex-1">{{ 'feature.mapEditor.function.terrainTileSize' | transloco }}</span>

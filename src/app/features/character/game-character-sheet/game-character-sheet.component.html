@@ -531,6 +531,24 @@
             }
           }
 
+          @if (terrainPassage(); as passage) {
+            <label class="text-ui-text mt-3 flex items-center gap-2 text-[13px]">
+              <span class="flex-1">{{ 'feature.inventory.sheet.passage' | transloco }}</span>
+              <select
+                class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[12px]"
+                data-testid="terrain-passage"
+                [ngModel]="passage"
+                (ngModelChange)="setTerrainPassage($event)"
+                name="terrainPassage"
+              >
+                @for (choice of terrainPassages; track choice) {
+                  <option [ngValue]="choice">{{ 'feature.inventory.sheet.passage_' + choice | transloco }}</option>
+                }
+              </select>
+            </label>
+            <p class="text-ui-dim mt-1 mb-0 text-[11px]">{{ 'feature.inventory.sheet.passageHint' | transloco }}</p>
+          }
+
           <h4 class="text-ui-muted mt-3 mb-2 text-[12px] font-semibold">
             {{ 'ui.pieceModel.model' | transloco }}
           </h4>
