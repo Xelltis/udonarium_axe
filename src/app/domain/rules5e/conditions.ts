@@ -106,7 +106,7 @@ export function speedOf(battle: Battle, fighter: Fighter): number {
   for (const boon of boonsOf(fighter)) {
     if (boon.fly) feet = Math.max(feet, boon.fly);
     if (boon.speed) feet += boon.speed;
-    if (boon.speedTimes) times *= boon.speedTimes;
+    if (boon.speedTimes !== undefined) times *= boon.speedTimes;
   }
   for (const one of fighter.effects) if (one.name === SLOWED) feet -= 10;
   return Math.max(0, Math.floor((feet * times) / 5) * 5 - exhaustionOf(fighter) * 5);
@@ -176,6 +176,12 @@ export function dropEffects(fighter: Fighter, which: (effect: EffectOn) => boole
   const shaped = dropped.find((one) => one.shapes);
   if (shaped && !fighter.effects.some((one) => one.shapes)) beats.push(...unshape(fighter, shaped.name));
   if (dropped.some((one) => one.binds) && !fighter.effects.some((one) => one.binds)) beats.push(...vanish(fighter));
+  const swayed = dropped.find((one) => one.sways);
+  if (swayed && fighter.home !== undefined && !fighter.effects.some((one) => one.sways)) {
+    fighter.side = fighter.home;
+    fighter.home = undefined;
+    beats.push({ is: 'sway', who: fighter.id, by: swayed.from, on: false });
+  }
   const told = new Set<string>();
   for (const one of dropped) {
     const gone = [...(one.condition ? [one.condition] : []), ...(one.boon?.conditions ?? [])];

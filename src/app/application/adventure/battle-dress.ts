@@ -5,6 +5,7 @@ import type { BuffKind } from '@axe/domain/character/buff-kind';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { type DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 import type { Fighter } from '@axe/domain/rules5e/battle';
+import { homeOf } from '@axe/domain/rules5e/battle';
 import { GONE } from '@axe/domain/rules5e/conditions';
 import { FALLEN, LOSES_ACTION, LOSES_TURN } from '@axe/domain/rules5e/harm';
 
@@ -61,7 +62,7 @@ export function undressFighter(piece: GameCharacter): void {
 
 /** Has a piece lie down or stand up as its fighter does. */
 export function layDown(piece: GameCharacter, fighter: Fighter): void {
-  const downed = fighter.side === 'party' && fighter.hp <= 0 ? '1' : '';
+  const downed = homeOf(fighter) === 'party' && fighter.hp <= 0 ? '1' : '';
   const prone = fighter.effects.some(({ condition }) => condition === 'prone') ? '1' : '';
   if (piece.downed !== downed) piece.downed = downed;
   if ((piece.prone || '') !== prone) piece.prone = prone;

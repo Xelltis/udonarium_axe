@@ -160,7 +160,7 @@ export class AdventureTurnService {
     }
 
     if (!isUp(current.fighter)) return this.press();
-    if (!actsByItself(current)) return false;
+    if (!actsByItself(current) && current.fighter.home === undefined) return false;
     if (!current.band) board.battle.rouses = this.lookout.wouldRouse(board);
     const beats = this.steps < MOST_STEPS ? takeStep(board.battle, current.fighter, this.fights.draw) : null;
     if (!beats) return this.press();

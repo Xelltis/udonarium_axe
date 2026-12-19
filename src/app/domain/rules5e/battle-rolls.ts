@@ -68,6 +68,7 @@ export function saveOddsOf(
   const cunning = traitOf(fighter, 'gnomeCunning');
   if (cunning && OF_THE_MIND.includes(ability) && (cunning.with !== 'magic' || against.spell)) better++;
   if (ability === 'dex' && hasCondition(fighter, 'restrained')) worse++;
+  if (boonsOf(fighter).some((boon) => boon.savesBadly?.includes(ability))) worse++;
   const cover = ability === 'dex' ? (against.cover ?? 0) : 0;
   const bonus = saveBonusOf(fighter, ability) + cover + auraOver(battle, fighter);
   return { mode: modeOf(better, worse), bonus, lost };

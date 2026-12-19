@@ -27,7 +27,7 @@ import {
 } from '@axe/domain/adventure/run-records';
 import { readRunTally } from '@axe/domain/adventure/run-tally';
 import { ROUND_S } from '@axe/domain/adventure/run-time';
-import { type BattleSide, type Fighter, isUp } from '@axe/domain/rules5e/battle';
+import { type BattleSide, type Fighter, homeOf, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { castAhead } from '@axe/domain/rules5e/blows';
 import { budgetOf } from '@axe/domain/rules5e/encounter';
@@ -212,7 +212,7 @@ export class AdventureFightService {
     const inTurn = (bands: readonly string[]): Comer[] => bands.map(comerOf).sort((a, b) => a.feet - b.feet);
     return comingIn(
       [...inTurn(roused), ...inTurn(hearing.filter((id) => !roused.includes(id)))],
-      going ? worthOf(battle.fighters.filter((one) => one.side === 'foes' && isUp(one))) : 0,
+      going ? worthOf(battle.fighters.filter((one) => homeOf(one) === 'foes' && isUp(one))) : 0,
       budgetOf(
         party.map(({ creature }) => creature.cr),
         hardestOf(readRunGrade(run.grade))

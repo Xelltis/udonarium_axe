@@ -1,4 +1,5 @@
 import type { Battle, BattleSide, Fighter, RolledAgain } from '@axe/domain/rules5e/battle';
+import { homeOf } from '@axe/domain/rules5e/battle';
 import { rollAgain } from '@axe/domain/rules5e/battle-rolls';
 import { traitOf } from '@axe/domain/rules5e/conditions';
 import { LOSES_TURN } from '@axe/domain/rules5e/harm';
@@ -63,13 +64,13 @@ function rollingTogether(fighters: readonly Fighter[]): Fighter[][] {
   const lots: Fighter[][] = [];
   const ofKind = new Map<string, Fighter[]>();
   for (const fighter of fighters) {
-    const kind = fighter.side === 'foes' ? ofKind.get(fighter.creature.id) : undefined;
+    const kind = homeOf(fighter) === 'foes' ? ofKind.get(fighter.creature.id) : undefined;
     if (kind) {
       kind.push(fighter);
       continue;
     }
     const lot = [fighter];
-    if (fighter.side === 'foes') ofKind.set(fighter.creature.id, lot);
+    if (homeOf(fighter) === 'foes') ofKind.set(fighter.creature.id, lot);
     lots.push(lot);
   }
   return lots;

@@ -81,13 +81,21 @@ export function castOf(
     if (!piece || !creature || piece.location.name !== 'table') return;
     const at = cellOf(piece, grid);
     if (at < 0) return;
-    const fighter = inItsShape(fighterOfPiece(piece, mark, side, creature, at, was), bestiary);
+    const fighter = asItsWillIs(inItsShape(fighterOfPiece(piece, mark, side, creature, at, was), bestiary));
     cast.push({ mark, piece, band, ally, fighter });
   };
   for (const mark of readMarks(run.heroes)) take(mark, 'party', null);
   for (const mark of readMarks(run.allies)) take(mark, 'party', null, true);
   for (const band of readRunBands(run.bands)) for (const mark of band.pieces) take(mark, 'foes', band);
   return cast;
+}
+
+/** A fighter on the side it fights for: the other than its own while another's will has taken its own. */
+function asItsWillIs(fighter: Fighter): Fighter {
+  if (!fighter.effects.some((one) => one.sways)) return fighter;
+  fighter.home = fighter.side;
+  fighter.side = fighter.side === 'party' ? 'foes' : 'party';
+  return fighter;
 }
 
 /** A fighter in the shape it was kept in, where it was in another than its own and the books still have that. */

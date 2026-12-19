@@ -1,5 +1,5 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterFrom, isUp } from '@axe/domain/rules5e/battle';
+import { fighterFrom, homeOf, isUp } from '@axe/domain/rules5e/battle';
 import {
   type BattleGround,
   cellsOfArea,
@@ -274,7 +274,7 @@ export function wouldNotice(
 /** Whether somebody notices a trap nobody knows of from a cell they stand on. */
 export function noticesSnare({ ground, edition }: Battle, snare: Snare, who: Fighter, at = who.at): boolean {
   if (snare.known || snare.cells.length < 1 || !isSet(edition, snare)) return false;
-  if (who.side !== 'party' || !isUp(who) || !wouldNotice(edition, snare, who)) return false;
+  if (homeOf(who) !== 'party' || !isUp(who) || !wouldNotice(edition, snare, who)) return false;
   const within = wouldNotice(edition, snare, who, false) ? NOTICED_FEET : LOOKED_OVER_FEET;
   const here = { at, span: who.span };
   return snare.cells.some((cell) => {
@@ -295,7 +295,7 @@ export function spotSnares(battle: Battle, lookers: readonly Fighter[] = battle.
 
 /** Whether a trap goes off under somebody: under one of the party alone, as whoever lives there knows of it. */
 export function setsOff(battle: Battle, snare: Snare, who: Fighter, before: number): boolean {
-  if (who.side !== 'party' || flies(who) || !isSet(battle.edition, snare) || snare.last === turnOf(battle))
+  if (homeOf(who) !== 'party' || flies(who) || !isSet(battle.edition, snare) || snare.last === turnOf(battle))
     return false;
   const was = new Set(footprintOf(battle.ground.grid, { at: before, span: who.span }));
   const isOn = (cell: number): boolean => snare.cells.includes(cell);

@@ -1,9 +1,11 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
-import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
+import { winnerOf } from '@axe/domain/rules5e/battle';
+import { bestAim, takeStep, temperOf } from '@axe/domain/rules5e/choose';
+import { feetLeft, stopHolding } from '@axe/domain/rules5e/conditions';
 import { doByHand, handReach, handUsesOf, prospectsOf } from '@axe/domain/rules5e/hand';
-import { die, hurt, inflict } from '@axe/domain/rules5e/harm';
+import { askSaves, die, hurt, inflict } from '@axe/domain/rules5e/harm';
 import type { AttackAction, ConditionName, Creature, RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
-import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
+import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 import { perform, usesOf } from '@axe/domain/rules5e/uses';
 import { battleOf, dealtTo, dummy, fighterIn, rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 
@@ -385,5 +387,247 @@ describe('the spells that shut a foe away', () => {
     expect(conditionsOf(huge.foe)).toEqual(['restrained']);
     const vast = fight(edition, ['telekinesis'], { size: 'gargantuan' });
     expect(() => cast(vast.battle, vast.me, 'telekinesis', 5, ['foe'], [1, 20])).toThrow();
+  });
+});
+
+describe('the spells that take a mind', () => {
+  /** A fight in which a foe is confused, its neighbours a hero on one hand and another foe on the other. */
+  function confused(edition: RulesEdition) {
+    const all = fight(edition, ['confusion']);
+    cast(all.battle, all.me, 'confusion', 4, all.other.at, [1, 20], [20, 20]);
+    return all;
+  }
+
+  /** The cell a fighter stands on, as its column and its row. */
+  const placeOf = (battle: Battle, who: Fighter): [number, number] => [
+    who.at % battle.ground.grid.cols,
+    Math.floor(who.at / battle.ground.grid.cols),
+  ];
+
+  it.each(EDITIONS)('scatter the wits of those in a sphere who fail, and no others, %s', (edition) => {
+    const { battle, me, foe, other } = fight(edition, ['confusion']);
+    cast(battle, me, 'confusion', 4, other.at, [1, 20], [20, 20]);
+    const addled = [foe, other].map((one) => one.effects.some(({ boon }) => boon?.addled));
+    expect(addled.filter(Boolean)).toHaveLength(1);
+    const one = addled[0] ? foe : other;
+    expect(one.reacted).toBe(true);
+    endTurn(battle, one, rolls([20, 20]));
+    expect(one.effects).toEqual([]);
+  });
+
+  it.each(EDITIONS)('reach five feet further for each level confusion is cast over its own, %s', (edition) => {
+    const far = (level: number): boolean => {
+      const { battle, me, foe } = fight(edition, ['confusion']);
+      cast(battle, me, 'confusion', level, foe.at + 3, [1, 20], [1, 20]);
+      return foe.effects.some(({ boon }) => boon?.addled);
+    };
+    expect([far(4), far(5)]).toEqual([false, true]);
+  });
+
+  it.each(EDITIONS)('send the confused wandering on a 1, with no action left, %s', (edition) => {
+    const { battle } = confused(edition);
+    const one = battle.fighters.find((each) => each.effects.some(({ boon }) => boon?.addled))!;
+    const [col, row] = placeOf(battle, one);
+    const beats = beginTurn(battle, one, rolls([1, 10], [1, edition === '5.1' ? 8 : 4]));
+    expect(beats).toContainEqual({ is: 'addled', who: one.id, name: 'confusion', face: 1, does: 'wander' });
+    expect(placeOf(battle, one)).toEqual([col, row - 5]);
+    expect(one.spent).toMatchObject({ action: true, bonus: true });
+    expect(takeStep(battle, one, rolls())).toBeNull();
+  });
+
+  it('sends the confused one of eight ways by the older rules and one of four by the newer', () => {
+    const went = (edition: RulesEdition, face: number): [number, number] => {
+      const { battle } = confused(edition);
+      const one = battle.fighters.find((each) => each.effects.some(({ boon }) => boon?.addled))!;
+      const [col, row] = placeOf(battle, one);
+      beginTurn(battle, one, rolls([1, 10], [face, edition === '5.1' ? 8 : 4]));
+      const [nowCol, nowRow] = placeOf(battle, one);
+      return [Math.sign(nowCol - col), Math.sign(nowRow - row)];
+    };
+    expect([went('5.1', 2), went('5.1', 4), went('5.1', 5)]).toEqual([
+      [1, -1],
+      [1, 1],
+      [0, 1],
+    ]);
+    expect([went('5.2.1', 1), went('5.2.1', 3)]).toEqual([
+      [0, -1],
+      [0, 1],
+    ]);
+  });
+
+  it.each(EDITIONS)('stop one who wanders at whoever stands in its way, %s', (edition) => {
+    const { battle, me, foe } = fight(edition, ['confusion']);
+    cast(battle, me, 'confusion', 4, foe.at + 3, [1, 20], [1, 20]);
+    cast(battle, me, 'confusion', 5, foe.at + 3, [1, 20], [20, 20]);
+    const at = foe.at;
+    beginTurn(battle, foe, rolls([1, 10], edition === '5.1' ? [3, 8] : [2, 4]));
+    expect(foe.at).toBe(at);
+  });
+
+  it.each(EDITIONS)('have the confused do nothing on a 2 to a 6, %s', (edition) => {
+    for (const face of [2, 6]) {
+      const { battle } = confused(edition);
+      const one = battle.fighters.find((each) => each.effects.some(({ boon }) => boon?.addled))!;
+      const at = one.at;
+      const beats = beginTurn(battle, one, rolls([face, 10]));
+      expect(beats).toContainEqual({ is: 'addled', who: one.id, name: 'confusion', face, does: 'still' });
+      expect(beats.some((beat) => beat.is === 'attack')).toBe(false);
+      expect([one.at, takeStep(battle, one, rolls())]).toEqual([at, null]);
+    }
+  });
+
+  it.each(EDITIONS)('have the confused strike one in its reach by lot on a 7 or an 8, friend or foe, %s', (edition) => {
+    const struck = (face: number, lot: number, of = 2): string[] => {
+      const { battle, me, foe } = fight(edition, ['confusion']);
+      cast(battle, me, 'confusion', 4, foe.at + 3, [1, 20], [1, 20]);
+      cast(battle, me, 'confusion', 5, foe.at + 3, [1, 20], [20, 20]);
+      const beats = beginTurn(battle, foe, rolls([face, 10], [lot, of], [15, 20]));
+      expect(takeStep(battle, foe, rolls())).toBeNull();
+      return beats.flatMap((beat) => (beat.is === 'attack' ? [beat.target] : []));
+    };
+    expect([struck(7, 1), struck(8, 2), struck(8, 2, 3)]).toEqual([['me'], ['foe2'], ['foe2']]);
+  });
+
+  it.each(EDITIONS)('leave the confused free on a 9 or a 10, %s', (edition) => {
+    const { battle } = confused(edition);
+    const one = battle.fighters.find((each) => each.effects.some(({ boon }) => boon?.addled))!;
+    const beats = beginTurn(battle, one, rolls([9, 10]));
+    expect(beats).toContainEqual({ is: 'addled', who: one.id, name: 'confusion', face: 9, does: 'free' });
+    expect(one.spent.action).toBeUndefined();
+    expect(one.spent.bonus).toBe(edition === '5.2.1' ? true : undefined);
+    expect(one.reacted).toBe(true);
+  });
+
+  it('sets a dancer dancing by the older rules with no save, and has it spend its action to stop', () => {
+    const { battle, me, foe } = fight('5.1', ['irresistible-dance']);
+    cast(battle, me, 'irresistible-dance', 6, ['foe']);
+    const dance = foe.effects.find((one) => one.boon?.speedTimes === 0);
+    expect(dance?.boon).toMatchObject({ attacksBadly: true, easyToHit: true, savesBadly: ['dex'] });
+    endTurn(battle, foe, rolls([20, 20]));
+    expect(foe.effects).toHaveLength(1);
+    beginTurn(battle, foe, rolls());
+    const failed = takeStep(battle, foe, rolls([1, 20]));
+    expect(failed).toContainEqual(expect.objectContaining({ is: 'save', ability: 'wis', made: false }));
+    expect([foe.spent.action, foe.effects.length]).toEqual([true, 1]);
+    beginTurn(battle, foe, rolls());
+    takeStep(battle, foe, rolls([20, 20]));
+    expect(foe.effects).toEqual([]);
+  });
+
+  it('has a dancer roll its saves of nimbleness for the worse', () => {
+    const dexSave = { kind: 'save', name: 'Blast', text: '', save: 'dex', dc: 10, fail: {} } as const;
+    const { battle, me, foe } = fight('5.1', ['irresistible-dance']);
+    cast(battle, me, 'irresistible-dance', 6, ['foe']);
+    const [roll] = askSaves(battle, me, [foe], dexSave, { name: 'Blast' }, rolls([15, 20], [5, 20]));
+    expect(roll).toMatchObject({ is: 'save', made: false });
+  });
+
+  it('has a dancer by the newer rules dance on a failed save, and only until its next turn ends on a made one', () => {
+    const failed = fight('5.2.1', ['irresistible-dance']);
+    cast(failed.battle, failed.me, 'irresistible-dance', 6, ['foe'], [1, 20]);
+    expect(conditionsOf(failed.foe)).toEqual(['charmed']);
+    expect(failed.foe.effects[0]).toMatchObject({ shakes: { ability: 'wis', dc: 13 } });
+    expect(failed.foe.effects[0].boon).toMatchObject({ attacksBadly: true, easyToHit: true, speedTimes: 0 });
+    const made = fight('5.2.1', ['irresistible-dance']);
+    cast(made.battle, made.me, 'irresistible-dance', 6, ['foe'], [20, 20]);
+    expect(made.foe.effects.map((one) => one.boon)).toEqual([{ speedTimes: 0, until: 'targetEnd' }]);
+    beginTurn(made.battle, made.foe, rolls());
+    expect(feetLeft(made.battle, made.foe)).toBe(0);
+    endTurn(made.battle, made.foe, rolls());
+    expect(made.foe.effects).toEqual([]);
+  });
+
+  it.each(EDITIONS)('leave one nothing can charm undanced, %s', (edition) => {
+    const { battle, me, foe } = fight(edition, ['irresistible-dance'], { conditionImmune: ['charmed'] });
+    expect(() => cast(battle, me, 'irresistible-dance', 6, ['foe'], [1, 20])).toThrow();
+    const dance = usesOf(battle, me, 'action').find((use) => use.cast?.spell.id === 'irresistible-dance')!;
+    perform(battle, me, dance, { targets: ['foe'] }, rolls([1, 20]));
+    expect(foe.effects).toEqual([]);
+  });
+
+  it.each(EDITIONS)('have one whose will is taken fight for the caster until a save as it is hurt, %s', (edition) => {
+    const { battle, me, foe, other, friend } = fight(edition, ['dominate-person'], { type: 'humanoid' });
+    const beats = cast(battle, me, 'dominate-person', 5, ['foe'], [1, 20], [1, 20]);
+    expect(beats).toContainEqual({ is: 'sway', who: 'foe', by: 'me', on: true });
+    expect([foe.side, foe.home, conditionsOf(foe)]).toEqual(['party', 'foes', ['charmed']]);
+    expect(winnerOf(battle)).toBeNull();
+    beginTurn(battle, foe, rolls());
+    expect(doByHand(battle, foe, { key: CLUB, targets: ['foe2'] }, rolls())).toBeNull();
+    expect(foe.spent.action).toBeUndefined();
+    const blows = takeStep(battle, foe, rolls([15, 20])) ?? [];
+    expect(blows.flatMap((beat) => (beat.is === 'attack' ? [beat.target] : []))).toEqual(['foe2']);
+    hurt(battle, foe, [{ amount: 1, type: 'fire' }], { by: 'foe2', name: 'Club' }, rolls([1, 20]));
+    expect(foe.side).toBe('party');
+    const freed = hurt(battle, foe, [{ amount: 1, type: 'fire' }], { by: 'foe2', name: 'Club' }, rolls([20, 20]));
+    expect(freed).toContainEqual({ is: 'sway', who: 'foe', by: 'me', on: false });
+    expect([foe.side, foe.home, conditionsOf(foe)]).toEqual(['foes', undefined, []]);
+    expect([other.side, friend.side]).toEqual(['foes', 'party']);
+  });
+
+  it.each(EDITIONS)('give the save against a taking of the will for the better, in a fight, %s', (edition) => {
+    const { battle, me, foe } = fight(edition, ['dominate-monster']);
+    cast(battle, me, 'dominate-monster', 8, ['foe'], [1, 20], [20, 20]);
+    expect(foe.home).toBeUndefined();
+  });
+
+  it.each(EDITIONS)('leave the will of one nothing can charm its own, %s', (edition) => {
+    const { battle, me, foe } = fight(edition, ['dominate-monster'], { conditionImmune: ['charmed'] });
+    cast(battle, me, 'dominate-monster', 8, ['foe'], [1, 20], [1, 20]);
+    expect([foe.side, foe.home, foe.effects]).toEqual(['foes', undefined, []]);
+  });
+
+  it.each(EDITIONS)('give a will back as the caster stops holding the spell, %s', (edition) => {
+    const { battle, me, foe } = fight(edition, ['dominate-monster']);
+    cast(battle, me, 'dominate-monster', 8, ['foe'], [1, 20], [1, 20]);
+    expect(foe.side).toBe('party');
+    stopHolding(battle, me);
+    expect([foe.side, foe.home]).toEqual(['foes', undefined]);
+  });
+
+  it.each(EDITIONS)('take the will of men only with the spell for men, %s', (edition) => {
+    const beasts = fight(edition, ['dominate-person', 'dominate-monster'], { type: 'beast' });
+    expect(() => cast(beasts.battle, beasts.me, 'dominate-person', 5, ['foe'], [1, 20], [1, 20])).toThrow();
+    cast(beasts.battle, beasts.me, 'dominate-monster', 8, ['foe'], [1, 20], [1, 20]);
+    expect(beasts.foe.side).toBe('party');
+  });
+
+  it.each(EDITIONS)(
+    'have a hero whose will is taken die no sooner than a hero does, and end no fight, %s',
+    (edition) => {
+      const battle = battleOf(
+        [
+          ['foe', caster(edition, 'dominate-monster'), 5, 5],
+          ['me', dummy({ hp: 20 }), 6, 5],
+        ],
+        { edition }
+      );
+      const [mage, me] = ['foe', 'me'].map((id) => fighterIn(battle, id));
+      cast(battle, mage, 'dominate-monster', 8, ['me'], [1, 20], [1, 20]);
+      expect([me.side, me.home, winnerOf(battle)]).toEqual(['foes', 'party', 'foes']);
+      hurt(battle, me, [{ amount: 25, type: 'fire' }], { by: 'foe', name: 'Club' }, rolls());
+      expect([me.dead, me.hp]).toEqual([undefined, 0]);
+      me.hp = 5;
+      me.effects = me.effects.filter((one) => one.sways);
+      mage.dead = true;
+      expect([me.side, winnerOf(battle)]).toEqual(['foes', 'party']);
+    }
+  );
+
+  it.each(EDITIONS)('have a storm of sleet throw down those who fail in it, %s', (edition) => {
+    const { battle, me, foe, friend } = fight(edition, ['sleet-storm']);
+    cast(battle, me, 'sleet-storm', 3, foe.at, ...Array.from({ length: 4 }, () => [20, 20] as const));
+    expect(battle.standing).toHaveLength(1);
+    expect([conditionsOf(foe), conditionsOf(friend)]).toEqual([[], []]);
+    beginTurn(battle, foe, rolls([1, 20]));
+    endTurn(battle, foe, rolls([1, 20]));
+    expect(conditionsOf(foe)).toEqual(['prone']);
+  });
+
+  it('halves what withers those about one who bears the aura of life, by the newer rules', () => {
+    const { battle, me, friend } = fight('5.2.1', ['aura-of-life']);
+    cast(battle, me, 'aura-of-life', 4, ['friend', 'me']);
+    hurt(battle, friend, [{ amount: 10, type: 'necrotic' }], { by: 'foe', name: 'Hex' }, rolls());
+    expect(friend.hp).toBe(195);
+    expect(rulesShelf('5.1').spellOf('aura-of-life')).toBeUndefined();
   });
 });

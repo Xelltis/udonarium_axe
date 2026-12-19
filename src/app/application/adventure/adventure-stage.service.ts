@@ -31,6 +31,7 @@ import type { GameCharacter } from '@axe/domain/character/game-character';
 import { effectBlowsOf } from '@axe/domain/effect/effect-blows';
 import type { EffectPreset } from '@axe/domain/effect/effect-preset';
 import type { Beat, Fighter } from '@axe/domain/rules5e/battle';
+import { homeOf } from '@axe/domain/rules5e/battle';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 
 /** How long each part of what is shown takes, in ms. */
@@ -361,7 +362,7 @@ export class AdventureStageService {
   private isOpen(board: AdventureBoard, { head, then }: BattleScene): boolean {
     if (head.is === 'walk') {
       const walker = castNamed(board, head.who)?.fighter;
-      if (walker?.side === 'foes') this.boards.shade(board, head.way);
+      if (walker && homeOf(walker) === 'foes') this.boards.shade(board, head.way);
       return walker !== undefined && head.way.some((at) => this.boards.isSeen(board, { ...walker, at }));
     }
     const targets = head.is === 'attack' ? [head.target] : head.is === 'use' ? head.targets : [];

@@ -218,7 +218,7 @@ export class AdventureSnareService {
       if (!board || caught.length < 1) return;
       this.settle(
         board,
-        caught.flatMap(({ fighter }) => breakLoose(fighter, this.fights.draw))
+        caught.flatMap(({ fighter }) => breakLoose(board.battle, fighter, this.fights.draw))
       );
       if (caught.some(({ fighter }) => holdOn(fighter))) this.struggle();
     }, STRUGGLE_MS);

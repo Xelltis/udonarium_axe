@@ -9639,6 +9639,9 @@
         "or": " 또는 ",
         "plus": " + ",
         "takesOut": "전투에서 제외",
+        "lays": "대상은 {{what}}",
+        "sways": "시전자에게 지배당해 그 편에서 싸움(피해를 받을 때마다 내성을 다시 굴림)",
+        "passes": "성공해도 {{what}}",
         "harm": "{{dice}} {{kind}}",
         "times": "{{of}} {{times}}회",
         "heals": "{{dice}} 회복",
@@ -9690,7 +9693,12 @@
           "proofAgainst": "{{conditions}} 상태가 되지 않음",
           "heartens": "차례 시작 시 임시 HP {{by}}",
           "heartensByCaster": "차례 시작 시 시전자의 능력 수정치만큼 임시 HP",
-          "wardsDeath": "HP가 0이 될 때 한 번만 HP 1로 버팀"
+          "wardsDeath": "HP가 0이 될 때 한 번만 HP 1로 버팀",
+          "addled": "반응 불가. 차례 시작 시 d10을 굴림(1은 무작위 방향으로 이동만, 2~6은 아무것도 하지 않음, 7~8은 간격 안의 무작위 하나를 근접 공격, 9~10은 자유롭게 행동)",
+          "savesBadly": "{{abilities}} 내성에 불리점",
+          "actionEnds": "행동을 써서 내성을 다시 굴릴 수 있음",
+          "untilTargetEnd": "다음 차례가 끝날 때까지",
+          "speedNone": "이동할 수 없음"
         },
         "holding": "집중: {{spell}}",
         "hiding": "숨어 있음",
@@ -10188,6 +10196,14 @@
         "summonMany": "{{what}} {{count}}마리 나타남",
         "vanish": "{{who}} 사라짐",
         "turnOn": "{{who}} 지배에서 벗어나 소환자에게 덤벼듦",
+        "sway": "{{who}}은(는) {{by}}에게 지배당해 그 편에서 싸운다",
+        "swayEnds": "{{who}}은(는) 지배에서 벗어났다",
+        "addled": {
+          "wander": "{{who}}은(는) 혼란에 빠져(d10={{face}}) 정처 없이 헤맨다",
+          "still": "{{who}}은(는) 혼란에 빠져(d10={{face}}) 아무것도 하지 않는다",
+          "strike": "{{who}}은(는) 혼란에 빠져(d10={{face}}) 가까운 누군가를 공격한다",
+          "free": "{{who}}은(는) 혼란에 빠졌지만(d10={{face}}) 이번 차례는 자유롭게 행동한다"
+        },
         "shape": "{{who}} {{into}}(으)로 변신",
         "shapeBack": "{{who}} 원래 모습으로 돌아옴",
         "deathSave": "{{who}}의 사망 내성 {{face}}(성공 {{saved}}·실패 {{failed}})",

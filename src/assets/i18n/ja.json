@@ -9214,6 +9214,9 @@
         "or": "か",
         "plus": "＋",
         "takesOut": "戦いから外す",
+        "lays": "相手は{{what}}",
+        "sways": "術者に心を支配され、その側で戦う（傷つくたびにセーヴをやり直す）",
+        "passes": "成功しても{{what}}",
         "harm": "{{dice}}{{kind}}",
         "times": "{{of}}を{{times}}回",
         "heals": "{{dice}}回復",
@@ -9265,7 +9268,12 @@
           "proofAgainst": "次の状態にならない（{{conditions}}）",
           "heartens": "手番の始めに一時HP{{by}}",
           "heartensByCaster": "手番の始めに術者の能力修正の一時HP",
-          "wardsDeath": "HPが0になるとき一度だけHP1で耐える"
+          "wardsDeath": "HPが0になるとき一度だけHP1で耐える",
+          "addled": "リアクション不可。手番の始めにd10を振る（1は無作為な方向へ移動だけ、2〜6は何もしない、7〜8は間合いの誰か1体を近接攻撃、9〜10は自由に動ける）",
+          "savesBadly": "{{abilities}}セーヴが不利",
+          "actionEnds": "アクションを使ってセーヴをやり直せる",
+          "untilTargetEnd": "次の手番の終わりまで",
+          "speedNone": "移動できない"
         },
         "holding": "集中：{{spell}}",
         "hiding": "隠れている",
@@ -9763,6 +9771,14 @@
         "summonMany": "{{what}}が{{count}}体現れた",
         "vanish": "{{who}}は消え去った",
         "turnOn": "{{who}}は支配を離れ、呼び出した者に牙をむいた",
+        "sway": "{{who}}は{{by}}に心を支配され、その側で戦う",
+        "swayEnds": "{{who}}は支配を振りほどいた",
+        "addled": {
+          "wander": "{{who}}は混乱している（d10={{face}}）。ふらふらとさまよう",
+          "still": "{{who}}は混乱している（d10={{face}}）。立ちつくして何もしない",
+          "strike": "{{who}}は混乱している（d10={{face}}）。近くの誰かに殴りかかる",
+          "free": "{{who}}は混乱している（d10={{face}}）。この手番は思うままに動ける"
+        },
         "shape": "{{who}}は{{into}}に姿を変えた",
         "shapeBack": "{{who}}は元の姿に戻った",
         "deathSave": "{{who}}の死亡セーヴ {{face}}（成功{{saved}}・失敗{{failed}}）",

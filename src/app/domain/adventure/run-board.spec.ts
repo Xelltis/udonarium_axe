@@ -2,7 +2,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { markRulesField, rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
-import { battleOf, castOf, cellOf, keepBattle } from '@axe/domain/adventure/run-board';
+import { battleOf, castOf, cellOf, keepBattle, keepFighters } from '@axe/domain/adventure/run-board';
 import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readFightersKept, readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -195,6 +195,32 @@ describe('run-board', () => {
     foe.prone = '';
     run.fighters = JSON.stringify({ [foe.sceneKey]: { effects: [{ name: 'trip', from: 'x', condition: 'prone' }] } });
     expect(read()[1].effects).toEqual([]);
+  });
+
+  it('has one whose will is taken fight for the other side while that lasts, a hero still a hero', () => {
+    const hero = piece('戦士', 3, 4);
+    const foe = piece('屍鬼', 7, 4);
+    const run = runOf([hero], [foe]);
+    const taken = { name: 'dominate-monster', from: 'x', condition: 'charmed', sways: true };
+    run.fighters = JSON.stringify({ [hero.sceneKey]: { effects: [taken] }, [foe.sceneKey]: { effects: [taken] } });
+    const read = () => castOf(run, everybody(), ground.grid, rules).map(({ fighter }) => fighter);
+    expect(read().map(({ side, home }) => [side, home])).toEqual([
+      ['foes', 'party'],
+      ['party', 'foes'],
+    ]);
+    rulesFieldOf(hero, 'hp')!.currentValue = '0';
+    expect(read()[0]).toMatchObject({ side: 'foes', home: 'party' });
+    expect(read()[0].dead).toBeUndefined();
+    keepFighters(run, read());
+    expect(read().map(({ side, home }) => [side, home])).toEqual([
+      ['foes', 'party'],
+      ['party', 'foes'],
+    ]);
+    run.fighters = '';
+    expect(read().map(({ side, home }) => [side, home])).toEqual([
+      ['party', undefined],
+      ['foes', undefined],
+    ]);
   });
 
   it('leaves one who died dead while it has no hit points, and has it back once given some', () => {

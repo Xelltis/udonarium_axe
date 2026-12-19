@@ -50,6 +50,12 @@ export interface EffectOn {
   shapes?: boolean;
   /** Whether the one it called up turns on the one who brought it, rather than going, as that one stops concentrating. */
   turnsOn?: boolean;
+  /** Whether it has the one it is on fight for the side of the one it is from. */
+  sways?: boolean;
+  /** The save rolled again each time the one it is on is hurt, which ends it where it is made. */
+  onHurt?: { ability: Ability; dc: number };
+  /** The save the one it is on may spend its action on, which ends it where it is made. */
+  shakes?: { ability: Ability; dc: number };
 }
 
 /** A shape a creature has been turned into, as is kept of it. */
@@ -140,6 +146,8 @@ export interface TurnSpent {
 export interface Fighter extends Footing {
   id: string;
   side: BattleSide;
+  /** The side it is of where its will is its own, while another has it fight for theirs. */
+  home?: BattleSide;
   creature: Creature;
   hp: number;
   maxHp: number;
@@ -341,6 +349,10 @@ export type Beat =
   | { is: 'vanish'; who: string }
   /** One called up turning on the side of the one who called it. */
   | { is: 'turnOn'; who: string }
+  /** One whose wits are scattered rolling its d10 as its turn starts, and what the face has it do. */
+  | { is: 'addled'; who: string; name: string; face: number; does: 'wander' | 'still' | 'strike' | 'free' }
+  /** One coming to fight for the side of another whose will has taken its own, or coming back to its own. */
+  | { is: 'sway'; who: string; by: string; on: boolean }
   /**
    * Somebody taking another shape by what something does, the creature of `into`, which the books call
    * `called`, or taking back its own where `into` is nothing.
@@ -397,6 +409,11 @@ export function othersAbout(battle: Battle, fighter: Fighter): Fighter[] {
   return [...battle.fighters, ...(battle.about ?? [])].filter((one) => one.id !== fighter.id && !one.dead && !one.gone);
 }
 
+/** The side a fighter is of by itself, whoever it is made to fight for now. */
+export function homeOf({ side, home }: Pick<Fighter, 'side' | 'home'>): BattleSide {
+  return home ?? side;
+}
+
 /** Everybody a fighter is against who is up. */
 export function foesOf(battle: Battle, fighter: Fighter): Fighter[] {
   return battle.fighters.filter((one) => one.side !== fighter.side && isUp(one));
@@ -407,10 +424,13 @@ export function friendsOf(battle: Battle, fighter: Fighter): Fighter[] {
   return battle.fighters.filter((one) => one.side === fighter.side && one.id !== fighter.id && isUp(one));
 }
 
-/** Whether a fight is over, and who is left standing; those a spell called up for somebody do not keep it going. */
+/**
+ * Whether a fight is over, and who is left standing; those a spell called up for somebody, and those made to
+ * fight for a side not their own, do not keep it going.
+ */
 export function winnerOf(battle: Battle): BattleSide | null {
   const standing = (side: BattleSide): boolean =>
-    battle.fighters.some((one) => one.side === side && isUp(one) && !one.calledBy);
+    battle.fighters.some((one) => one.side === side && isUp(one) && !one.calledBy && one.home === undefined);
   if (!standing('foes')) return 'party';
   return standing('party') ? null : 'foes';
 }

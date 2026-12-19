@@ -329,8 +329,12 @@ function withDivine(battle: Battle, attacker: Fighter, hit: HitEffect, may: bool
 /** The kind of those who never sleep, as elves, and those nothing tires. */
 export const SLEEPLESS = 'sleepless';
 
+/** The kind of those nothing can charm, whom what works by charming leaves be. */
+export const CHARMLESS = 'charmless';
+
 /** Whether a creature is of a kind an effect does not touch, by its type or by a word in its tags. */
 export function isOfKind({ creature: { type, tags, conditionImmune } }: Fighter, kind: string): boolean {
+  if (kind === CHARMLESS) return conditionImmune?.includes('charmed') === true;
   if (kind === SLEEPLESS) return tags?.includes('elf') === true || conditionImmune?.includes('exhaustion') === true;
   return type === kind || tags?.includes(kind) === true;
 }
@@ -658,9 +662,10 @@ export function attackOfSpell(fighter: Fighter, cast: SpellCast): AttackAction {
 }
 
 /** The area a spell covers, with how far off it may be put. */
-export function areaOfSpell(spell: Spell): EffectArea | undefined {
+export function areaOfSpell(spell: Spell, level = spell.level): EffectArea | undefined {
   if (!spell.area) return undefined;
-  return { ...spell.area, range: spell.area.range ?? spell.range ?? 0 };
+  const size = spell.area.size + (spell.slot?.size ?? 0) * Math.max(0, level - spell.level);
+  return { ...spell.area, size, range: spell.area.range ?? spell.range ?? 0 };
 }
 
 /** Everybody an area catches, the ones an effect spares left out. */
@@ -766,7 +771,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
     .map((id) => fighterOf(battle, id))
     .filter((one): one is Fighter => one !== undefined)
     .slice(0, Math.max(size.targets, size.rays, size.darts, 1));
-  const area = areaOfSpell(spell);
+  const area = areaOfSpell(spell, cast.level);
   const at = aim.at ?? targets[0]?.at ?? caster.at;
   const beats: Beat[] = [
     {
@@ -926,6 +931,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
     case 'word':
       for (const target of targets) {
         if (spell.hpAtMost !== undefined && target.hp > spell.hpAtMost) continue;
+        if (!takesHoldOf(target, spell)) continue;
         if (spell.kills) beats.push(...die(battle, target, draw));
         else beats.push(...inflict(battle, caster, target, spell.fail ?? {}, granted, { magical: true }, draw));
       }

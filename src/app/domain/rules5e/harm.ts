@@ -1,5 +1,5 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
+import { fighterOf, homeOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, footprintOf, GROUND, groundIs } from '@axe/domain/rules5e/battle-ground';
 import { rollAgain, rollSave, type SaveAgainst } from '@axe/domain/rules5e/battle-rolls';
 import {
@@ -123,6 +123,7 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
   if (target.hp <= 0) {
     return [...beats, ...fedBy(battle, target, from), ...fall(battle, target, over, shown, from, draw)];
   }
+  beats.push(...shakeSway(battle, target, draw));
   if (target.holding) {
     const dc = Math.min(30, Math.max(10, Math.floor(sum / 2)));
     const save = rollSave(battle, target, 'con', dc, { name: target.holding }, draw);
@@ -151,7 +152,7 @@ function fall(battle: Battle, target: Fighter, over: number, parts: DamagePart[]
     }
     return [save.beat, ...die(battle, target, draw)];
   }
-  if (target.side === 'foes' || target.called || over >= target.maxHp) return die(battle, target, draw);
+  if (homeOf(target) === 'foes' || target.called || over >= target.maxHp) return die(battle, target, draw);
   const beats: Beat[] = [{ is: 'down', who: target.id }];
   target.saved = 0;
   target.failed = 0;
@@ -371,11 +372,13 @@ export function grant(battle: Battle, target: Fighter, boon: BoonGiven, from: Ef
     boon: { ...boon },
     ...lasting,
     ...(boon.saveEnds && from.save ? { save: from.save } : {}),
+    ...(boon.actionEnds && from.save ? { shakes: from.save } : {}),
     ...(boon.sanctuary && from.save ? { dc: from.save.dc } : {}),
   });
   for (const condition of boon.conditions ?? []) {
     beats.push({ is: 'condition', who: target.id, name: from.name, condition, on: true });
   }
+  if (boon.addled) target.reacted = true;
   const freed = boon.proofAgainst;
   if (freed) beats.push(...dropEffects(target, (one) => one.condition !== undefined && freed.includes(one.condition)));
   if (!boon.conditions?.length) beats.push({ is: 'boon', who: target.id, name: from.name, on: true });
@@ -540,6 +543,7 @@ export function inflict(
       ...lastingOf(battle, effect.later.until, from, target),
     });
   }
+  if (effect.sways) beats.push(...sway(battle, attacker, target, from));
   if (effect.gone) {
     target.gone = true;
     target.effects.push({ name: GONE, from: from.by, ...lastingOf(battle, 'spell', from, target) });
@@ -553,6 +557,35 @@ export function inflict(
     });
   }
   return beats;
+}
+
+/** Charms a creature into fighting for the side of another, where it is not of it and can be charmed. */
+function sway(battle: Battle, source: Fighter, target: Fighter, from: EffectFrom): Beat[] {
+  if (target.home !== undefined || target.side === source.side) return [];
+  if (isProofAgainst(battle, target, 'charmed', source.id)) return [];
+  target.effects.push({
+    name: from.name,
+    from: from.by,
+    condition: 'charmed',
+    sways: true,
+    onHurt: from.save,
+    ...lastingOf(battle, 'spell', from, target),
+  });
+  target.home = target.side;
+  target.side = source.side;
+  return [
+    { is: 'condition', who: target.id, name: from.name, condition: 'charmed', on: true },
+    { is: 'sway', who: target.id, by: source.id, on: true },
+  ];
+}
+
+/** The save one whose will was taken rolls again as it is hurt, which gives it its will back where it is made. */
+function shakeSway(battle: Battle, target: Fighter, draw: Draw): Beat[] {
+  const on = target.effects.find((one) => one.sways && one.onHurt);
+  if (!on?.onHurt) return [];
+  const against = { name: on.name, spell: battle.spellOf(on.name) !== undefined, brings: ['charmed' as const] };
+  const save = rollSave(battle, target, on.onHurt.ability, on.onHurt.dc, against, draw);
+  return [save.beat, ...(save.made ? dropEffects(target, (one) => one === on) : [])];
 }
 
 /** Whether an effect is the end of a creature for being no harder to beat than it is. */
@@ -658,6 +691,9 @@ export function askSaves(
       const when = { magical: true, plus: from.plus, shared, share: 0.5 };
       beats.push(...inflict(battle, source, target, { damage: asked.fail?.damage }, effectFrom, when, draw));
     }
+    if (save.made && asked.made) {
+      beats.push(...inflict(battle, source, target, asked.made, effectFrom, { magical: true }, draw));
+    }
     if (asked.both && !target.dead && target.hp > 0) {
       beats.push(...inflict(battle, source, target, asked.both, effectFrom, { magical: true }, draw));
     }
@@ -685,7 +721,7 @@ function isGrave(target: Fighter, asked: SaveAsked): boolean {
 
 /** A death save, rolled at the start of the turn of one who is down. */
 export function saveAgainstDeath(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
-  if (!isDown(fighter) || fighter.steady || fighter.side !== 'party') return [];
+  if (!isDown(fighter) || fighter.steady || homeOf(fighter) !== 'party') return [];
   const closer = traitOf(fighter, 'woundCloser');
   if (closer && battle.edition === '5.1') {
     fighter.steady = true;

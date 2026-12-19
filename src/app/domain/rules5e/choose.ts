@@ -1,5 +1,5 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterOf, foesOf, friendsOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
+import { fighterOf, foesOf, friendsOf, homeOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import {
   coverBetween,
   FEET_A_CELL,
@@ -136,12 +136,16 @@ function worthOfEffect(battle: Battle, effect: HitEffect | undefined, source: Fi
   }
   if (effect.loses) share = Math.max(share, effect.loses === 'turn' ? 0.5 : 0.4);
   if (effect.gone) share = Math.max(share, 0.9);
+  if (effect.sways && target.home === undefined && !isProofAgainst(battle, target, 'charmed', source.id)) {
+    share = Math.max(share, 1.5);
+  }
   if (effect.slowed || (effect.push ?? 0) !== 0) share += 0.05;
   const later = (effect.later?.damage ?? []).reduce((sum, roll) => sum + averageOf(roll.dice), 0);
   return share * weightOf(target) + later + (effect.gives ? worthOfBane(effect.gives) : 0);
 }
 
 function worthOfBane(bane: BoonGiven): number {
+  if (bane.addled) return 8;
   if (bane.attacksBadly || bane.weak || bane.easyToHit) return 4;
   if (bane.rolls?.startsWith('-') || (bane.ac ?? 0) < 0) return 3.5;
   return 1;
@@ -551,7 +555,7 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
   const foes = foesOf(battle, fighter).filter((one) => takesHoldOf(one, spell));
   const inReach = (one: Fighter): boolean =>
     feetBetween(grid, fighter, one) <= Math.max(5, range) && hasLine(battle.ground, fighter, one);
-  const thrift = cast.slot && fighter.side === 'party' ? cast.slot * 1.6 : 0;
+  const thrift = cast.slot && homeOf(fighter) === 'party' ? cast.slot * 1.6 : 0;
   const plus = spell.plusAbility ? cast.plus : 0;
   const thrifty = (looked: Looked): Looked => ({ ...looked, worth: looked.worth - thrift });
   switch (spell.kind) {
@@ -575,7 +579,7 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
       const half = spell.half || isPotent(fighter, spell);
       const asked: SaveAsked = { ...spell, save: spell.save ?? 'dex', dc: cast.dc, fail: size.fail, half };
       const against = againstOf(asked, { name: spell.id, spell: true, eased: spell.eased });
-      const area = areaOfSpell(spell);
+      const area = areaOfSpell(spell, cast.level);
       if (!area) {
         return thrifty(
           pickSeveral(foes.filter(inReach), size.targets, (one) =>
@@ -859,6 +863,9 @@ export function takeStep(battle: Battle, fighter: Fighter, draw: Draw): Beat[] |
   const { spent } = fighter;
   const up = standUp(battle, fighter);
   if (up.length > 0) return up;
+  if (!spent.action && fighter.effects.some((one) => one.shakes)) {
+    return doPlain(battle, fighter, 'escape', 'action', draw);
+  }
   if (foesOf(battle, fighter).length === 0) return null;
   const feet = spent.walks >= MOST_WALKS ? 0 : feetLeft(battle, fighter);
   const busy = !spent.action || (spent.pending?.length ?? 0) > 0 || (hasBoon(fighter, 'extraAttack') && !spent.hasted);

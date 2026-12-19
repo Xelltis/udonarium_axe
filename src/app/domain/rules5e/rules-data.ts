@@ -138,6 +138,12 @@ export interface BoonGiven {
   proofAgainst?: ConditionName[];
   /** The temporary hit points it has again at the start of each of its turns. */
   heartens?: number;
+  /** Whether its wits are scattered: it takes no reactions, and a d10 says what it does with each of its turns. */
+  addled?: boolean;
+  /** The saves it rolls with disadvantage. */
+  savesBadly?: Ability[];
+  /** Whether the one it is on may spend its action on the save again, which ends it where it is made. */
+  actionEnds?: boolean;
   /** Whether it is left with one hit point the first time it would have none, which ends it. */
   wardsDeath?: boolean;
   wardedFrom?: CreatureType[];
@@ -172,6 +178,11 @@ export interface HitEffect {
   loses?: 'turn' | 'action';
   /** Whether it is taken out of the fight while the spell lasts. */
   gone?: boolean;
+  /**
+   * Whether it is charmed into fighting for the side of the one who did it while the spell lasts, rolling its
+   * save again each time it is hurt.
+   */
+  sways?: boolean;
 }
 
 export interface EffectArea {
@@ -193,6 +204,8 @@ export interface SaveAsked {
   worseBy?: number;
   half?: boolean;
   both?: HitEffect;
+  /** What becomes of whoever makes the save. */
+  made?: HitEffect;
   area?: EffectArea;
   range?: number;
   targets?: number;
@@ -582,6 +595,8 @@ export interface Spell {
   worse?: HitEffect;
   /** What becomes of whoever it is asked of, whether the save is made or not. */
   both?: HitEffect;
+  /** What becomes of whoever makes the save. */
+  made?: HitEffect;
   area?: EffectArea;
   targets?: number;
   only?: CreatureType[];
@@ -609,7 +624,7 @@ export interface Spell {
   /** How many more attacks a cantrip makes at each of those levels. */
   cantripRays?: number;
   /** What each level of slot above its own adds. */
-  slot?: { dice?: string; rays?: number; targets?: number; darts?: number; tempHp?: number };
+  slot?: { dice?: string; rays?: number; targets?: number; darts?: number; tempHp?: number; size?: number };
   text: string;
 }
 

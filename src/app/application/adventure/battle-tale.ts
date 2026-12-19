@@ -141,6 +141,10 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
     case 'vanish':
     case 'turnOn':
       return say(beat.is, { who: nameOf(beat.who) });
+    case 'addled':
+      return say(`addled.${beat.does}`, { who: nameOf(beat.who), face: beat.face });
+    case 'sway':
+      return say(beat.on ? 'sway' : 'swayEnds', { who: nameOf(beat.who), by: nameOf(beat.by) });
     case 'shape': {
       const who = nameOf(beat.who);
       if (beat.into === null) return say('shapeBack', { who });

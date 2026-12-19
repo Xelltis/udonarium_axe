@@ -4,6 +4,7 @@ import { rolledForWhat, shownRollOf } from '@axe/application/adventure/roll-tell
 import { callRollsShown } from '@axe/core/event/domain-events';
 import type { RollSeen } from '@axe/domain/adventure/rolls-seen';
 import { readRunOptions, type RunPace } from '@axe/domain/adventure/run-records';
+import { homeOf } from '@axe/domain/rules5e/battle';
 
 /** How long dice are watched, in ms. */
 export interface RollTempo {
@@ -62,7 +63,10 @@ export class AdventureRollsService {
     const castNamed = (id: string) => board.cast.find(({ mark }) => mark === id);
     const names = {
       pieceOf: (id: string) => (isKnown(id) ? (castNamed(id)?.piece.identifier ?? '') : ''),
-      isFoe: (id: string) => castNamed(id)?.fighter.side === 'foes',
+      isFoe: (id: string) => {
+        const one = castNamed(id);
+        return one !== undefined && homeOf(one.fighter) === 'foes';
+      },
       words,
     };
     callRollsShown({

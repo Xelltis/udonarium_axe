@@ -3,6 +3,7 @@ import { fighterOf, freshTurn, isDown, isUp } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, footprintOf } from '@axe/domain/rules5e/battle-ground';
 import { rollSave } from '@axe/domain/rules5e/battle-rolls';
 import { boonsOf, dropEffects, GONE, traitOf } from '@axe/domain/rules5e/conditions';
+import { actAddled } from '@axe/domain/rules5e/confusion';
 import { askSaves, heal, hurt, inflict, LOSES_ACTION, LOSES_TURN, saveAgainstDeath } from '@axe/domain/rules5e/harm';
 import type { EffectArea } from '@axe/domain/rules5e/rules-data';
 import { modifierOf } from '@axe/domain/rules5e/rules-data';
@@ -46,6 +47,7 @@ export function beginTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] 
   } else if (fighter.effects.some((one) => one.name === LOSES_ACTION)) {
     fighter.spent.action = true;
   }
+  beats.push(...actAddled(battle, fighter, draw));
   return beats;
 }
 

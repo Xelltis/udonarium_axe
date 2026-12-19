@@ -271,7 +271,7 @@ function askedBy(fighter: Fighter, use: Use): { asks: HandAsks; most: number } {
   if (cast && !standing) {
     const { spell } = cast;
     const size = scaled(fighter, cast);
-    const area = areaOfSpell(spell);
+    const area = areaOfSpell(spell, cast.level);
     if (spell.kind === 'step') return { asks: 'place', most: 1 };
     if (spell.kind === 'summon') return { asks: 'nothing', most: 1 };
     if (spell.kind === 'shape') return askedToShape(spell.shape?.on);
@@ -482,7 +482,7 @@ export function takenBy(battle: Battle, fighter: Fighter, key: string, at: numbe
 }
 
 function areaOf({ action, cast }: Use): EffectArea | undefined {
-  return cast ? areaOfSpell(cast.spell) : action.kind === 'save' ? action.area : undefined;
+  return cast ? areaOfSpell(cast.spell, cast.level) : action.kind === 'save' ? action.area : undefined;
 }
 
 /**
@@ -540,7 +540,7 @@ function mayStepTo(battle: Battle, fighter: Fighter, at: number, feet: number): 
  * cannot be done as the fight stands. A walk cut short by a blow leaves the rest undone.
  */
 export function doByHand(battle: Battle, fighter: Fighter, order: HandOrder, draw: Draw): Beat[] | null {
-  if (!canAct(fighter) || battle.turn !== fighter.id) return null;
+  if (!canAct(fighter) || battle.turn !== fighter.id || fighter.home !== undefined) return null;
   if (order.key === HAND_STAND) return orNone(standUp(battle, fighter));
   if (order.key === HAND_WALK) return order.to === undefined ? null : walkTo(battle, fighter, order.to, draw);
   const found = foundIn(battle, fighter).get(order.key);

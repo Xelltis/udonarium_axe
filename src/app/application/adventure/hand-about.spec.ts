@@ -32,7 +32,7 @@ const lineIn = (turn: HandTurn, key: string): string =>
 describe('what something a turn offers does, in a line', () => {
   it('has the numbers of whoever would do it', () => {
     expect(lineIn(turnOf('fighter', 1, '5.2.1'), 'action/blow/Longsword')).toBe(
-      '近接命中+5、間合い5フィート、1d8+3斬撃'
+      '近接命中+5、間合い5フィート、1d8+3斬撃、相手は攻撃が不利'
     );
     const wizard = turnOf('wizard', 3, '5.2.1');
     expect(lineIn(wizard, 'action/spell/fire-bolt/0')).toContain('1d10火');

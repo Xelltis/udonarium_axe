@@ -196,7 +196,11 @@ export class RulesWords {
       boon.hits ? said(hitsKeyOf(boon), { harm: this.more(boon.hits) }) : '',
       boon.marked ? said('marked', { harm: this.more(boon.marked) }) : '',
       speed !== 0 ? said('speed', { by: signed(Math.trunc(speed / FEET_A_CELL)) }) : '',
-      boon.speedTimes !== undefined ? said('speedTimes', { times: boon.speedTimes }) : '',
+      boon.speedTimes === undefined
+        ? ''
+        : boon.speedTimes > 0
+          ? said('speedTimes', { times: boon.speedTimes })
+          : said('speedNone'),
       boon.attacksWell ? said('attacksWell') : '',
       boon.attacksBadly ? said('attacksBadly') : '',
       boon.easyToHit ? said('easyToHit') : '',
@@ -218,6 +222,14 @@ export class RulesWords {
           ? said('heartens', { by: boon.heartens })
           : said('heartensByCaster'),
       boon.wardsDeath ? said('wardsDeath') : '',
+      boon.addled ? said('addled') : '',
+      boon.savesBadly?.length
+        ? said('savesBadly', {
+            abilities: boon.savesBadly.map((one) => this.ability(one)).join(this.t(`${GROUP}.comma`)),
+          })
+        : '',
+      boon.actionEnds ? said('actionEnds') : '',
+      boon.until === 'targetEnd' ? said('untilTargetEnd') : '',
     ]);
   }
 
@@ -293,7 +305,14 @@ export class RulesWords {
           return [line, ...this.save(spell.burst && { ...spell.burst, dc })];
         }
         case 'save':
-          return this.save({ save: spell.save ?? 'dex', dc, area: spell.area, fail, half: spell.half });
+          return this.save({
+            save: spell.save ?? 'dex',
+            dc,
+            area: spell.area,
+            fail,
+            half: spell.half,
+            made: spell.made,
+          });
         case 'sleep':
           return [spell.area ? this.area(spell.area) : '', said('sleeps', { dice })];
         case 'darts':
@@ -385,6 +404,8 @@ export class RulesWords {
     const fails = this.effect(asked.fail);
     if (fails.length > 0) parts.push(this.t(`${GROUP}.fails`, { what: this.joined(fails) }));
     if (asked.half) parts.push(this.t(`${GROUP}.half`));
+    const passes = this.effect(asked.made);
+    if (passes.length > 0) parts.push(this.t(`${GROUP}.passes`, { what: this.joined(passes) }));
     return parts;
   }
 
@@ -395,8 +416,15 @@ export class RulesWords {
   private effect(hit: HitEffect | undefined): string[] {
     const harm = (hit?.damage ?? []).filter((one) => !one.instead).map((one) => this.harm(one));
     const given = (hit?.conditions ?? []).map((one: ConditionGiven) => this.condition(one.is));
-    const out = hit?.gone ? [this.t(`${GROUP}.takesOut`)] : [];
-    return [...(harm.length > 0 ? [harm.join(this.t(`${GROUP}.plus`))] : []), ...given, ...out];
+    const out = [
+      ...(hit?.gone ? [this.t(`${GROUP}.takesOut`)] : []),
+      ...(hit?.sways ? [this.t(`${GROUP}.sways`)] : []),
+    ];
+    const told = hit?.gives
+      ? this.joined([this.boon(hit.gives), ...(hit.gives.conditions ?? []).map((one) => this.condition(one))])
+      : '';
+    const laid = told === '' ? [] : [this.t(`${GROUP}.lays`, { what: told })];
+    return [...(harm.length > 0 ? [harm.join(this.t(`${GROUP}.plus`))] : []), ...given, ...laid, ...out];
   }
 
   private get or(): string {

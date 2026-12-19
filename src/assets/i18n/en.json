@@ -9214,6 +9214,9 @@
         "or": " or ",
         "plus": " plus ",
         "takesOut": "out of the fight",
+        "lays": "the target: {{what}}",
+        "sways": "dominated, fighting on the caster's side (rolls the save again whenever hurt)",
+        "passes": "on a success still {{what}}",
         "harm": "{{dice}} {{kind}}",
         "times": "{{of}} ×{{times}}",
         "heals": "regains {{dice}}",
@@ -9265,7 +9268,12 @@
           "proofAgainst": "Cannot be {{conditions}}",
           "heartens": "{{by}} temporary HP at the start of each turn",
           "heartensByCaster": "Temporary HP of the caster's modifier at the start of each turn",
-          "wardsDeath": "Drops to 1 HP instead of 0, once"
+          "wardsDeath": "Drops to 1 HP instead of 0, once",
+          "addled": "No reactions. Rolls a d10 as each turn starts (1 moves in a random direction only, 2–6 does nothing, 7–8 strikes one creature in reach at random, 9–10 acts freely)",
+          "savesBadly": "Disadvantage on {{abilities}} saves",
+          "actionEnds": "May spend an action to roll the save again",
+          "untilTargetEnd": "until the end of its next turn",
+          "speedNone": "Cannot move"
         },
         "holding": "Concentrating: {{spell}}",
         "hiding": "Unseen",
@@ -9763,6 +9771,14 @@
         "summonMany": "{{count}} of {{what}} appear",
         "vanish": "{{who}} vanishes",
         "turnOn": "{{who}} breaks free and turns on the one who called it",
+        "sway": "{{who}} is dominated by {{by}} and fights on their side",
+        "swayEnds": "{{who}} shakes off the domination",
+        "addled": {
+          "wander": "{{who}} is confused (d10={{face}}) and wanders off",
+          "still": "{{who}} is confused (d10={{face}}) and does nothing",
+          "strike": "{{who}} is confused (d10={{face}}) and lashes out at someone near",
+          "free": "{{who}} is confused (d10={{face}}) but acts freely this turn"
+        },
         "shape": "{{who}} turns into {{into}}",
         "shapeBack": "{{who}} is in its own shape again",
         "deathSave": "{{who}}, death save: {{face}} ({{saved}} made, {{failed}} failed)",

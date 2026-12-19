@@ -11,6 +11,7 @@ import { darkenGround, groundOfTable } from '@axe/domain/adventure/table-ground'
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME, saidNameOf } from '@axe/domain/character/hidden-name';
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
+import { homeOf } from '@axe/domain/rules5e/battle';
 import { canSee } from '@axe/domain/rules5e/conditions';
 import { asRulesEdition, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { cellCenterOf, cellColRow, type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -107,7 +108,7 @@ export class AdventureBoardService {
 
   /** Whether anybody of the party, the fallen with them, sees somebody where they stand now, which the party always are. */
   isSeen({ cast, battle }: AdventureBoard, who: Fighter): boolean {
-    return who.side === 'party' || cast.some(({ band, fighter }) => !band && canSee(battle, fighter, who));
+    return homeOf(who) === 'party' || cast.some(({ band, fighter }) => !band && canSee(battle, fighter, who));
   }
 
   /**

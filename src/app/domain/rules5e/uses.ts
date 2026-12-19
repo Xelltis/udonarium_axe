@@ -1,7 +1,7 @@
-import type { Battle, Beat, Fighter, RollShown } from '@axe/domain/rules5e/battle';
-import { fighterOf, foesOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat, EffectOn, Fighter, RollShown } from '@axe/domain/rules5e/battle';
+import { fighterOf, foesOf, homeOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import { feetBetween, hasLine, standsBetween } from '@axe/domain/rules5e/battle-ground';
-import { castingAbilityOf, rollAgain } from '@axe/domain/rules5e/battle-rolls';
+import { castingAbilityOf, rollAgain, rollSave } from '@axe/domain/rules5e/battle-rolls';
 import {
   Aim,
   attackOfSpell,
@@ -136,7 +136,7 @@ export function usesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' 
 
 /** Putting a light to a keg of powder, for one of the party who has one in sight: no foe thinks of it. */
 function kegsToLight(battle: Battle, fighter: Fighter): Use[] {
-  const [nearest] = fighter.side === 'party' ? kegsInReach(battle, fighter) : [];
+  const [nearest] = homeOf(fighter) === 'party' ? kegsInReach(battle, fighter) : [];
   return nearest ? [{ as: 'action', action: lightingOf(nearest) }] : [];
 }
 
@@ -389,7 +389,7 @@ export function doPlain(
       return [told, ...grant(battle, target, { easyToHit: true, once: true, until: 'sourceStart' }, from, draw)];
     }
     case 'escape':
-      return [told, ...breakLoose(fighter, draw)];
+      return [told, ...breakLoose(battle, fighter, draw)];
   }
 }
 
@@ -440,15 +440,29 @@ export const PLAIN_NAMES: Readonly<Record<PlainAction, string>> = {
   escape: 'Escape',
 };
 
-/** What holds a fighter that it can break loose of. */
+/** What holds a fighter that it can break loose of: by strength or nimbleness, or by the save of what has it. */
 export function holdOn(fighter: Fighter): { dc: number; names: string[] } | null {
-  const holds = fighter.effects.filter((one) => one.escape !== undefined);
+  const holds = fighter.effects.filter((one) => one.escape !== undefined || one.shakes !== undefined);
   if (holds.length === 0) return null;
-  return { dc: Math.min(...holds.map((one) => one.escape ?? 10)), names: holds.map((one) => one.name) };
+  return {
+    dc: Math.min(...holds.map((one) => one.escape ?? one.shakes?.dc ?? 10)),
+    names: holds.map((one) => one.name),
+  };
+}
+
+/** Has a fighter roll the save of what has it and lets go of it at that, which ends it where the save is made. */
+function shakeLoose(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
+  const on = fighter.effects.find((one) => one.shakes !== undefined);
+  if (!on?.shakes) return [];
+  const against = { name: on.name, spell: battle.spellOf(on.name) !== undefined, grave: true };
+  const save = rollSave(battle, fighter, on.shakes.ability, on.shakes.dc, against, draw);
+  const same = (one: EffectOn): boolean => one.name === on.name && one.from === on.from;
+  return [save.beat, ...(save.made ? dropEffects(fighter, same) : [])];
 }
 
 /** Has a fighter try to break loose of what it is easiest to of all that holds it. */
-export function breakLoose(fighter: Fighter, draw: Draw): Beat[] {
+export function breakLoose(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
+  if (!fighter.effects.some((one) => one.escape !== undefined)) return shakeLoose(battle, fighter, draw);
   const { scores, skills } = fighter.creature;
   const bonus = Math.max(
     skills?.['athletics'] ?? modifierOf(scores[0]),
