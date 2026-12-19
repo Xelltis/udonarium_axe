@@ -36,6 +36,8 @@
     @if (!isLock() && isCone()) {
       <div
         class="rotate-grab border-ui-border-panel bg-ui-elevated text-ui-muted pointer-events-auto box-border flex size-7 cursor-default items-center justify-center rounded-full border-2 border-solid p-0 opacity-0 group-hover:opacity-90 in-data-handles-out:opacity-90 [&_.material-icons]:text-[18px]!"
+        data-testid="light-turn-grab"
+        [class.pointer-events-none!]="!handleOut()"
         [appHudPlace]="{ owner: id, at: grabPoint() }"
       >
         <i class="material-icons">autorenew</i>

@@ -21,6 +21,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
+import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { panelOptionAt, type PointerPanelBox } from '@axe/application/ui/sheet-panel';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -74,15 +75,24 @@ export class LightSourceComponent {
   private readonly translateFn = inject(TRANSLATE_FN);
   private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly viewport = inject(ViewportService);
+  private readonly selection = inject(SelectionSignalService);
 
   /** Whether the pointer is over the light or has only just left it. */
   protected readonly hover = new HoverGrace();
 
   /**
-   * Whether the pointer brings the cone's handle out, where the main pointer can hover: while it is
-   * over the light, and a moment after it leaves, for it to reach the handle on the floor below.
+   * Whether the cone's handle is out, and so takes a press, a handle not out letting a press through
+   * to what is seen where it would stand: where the main pointer can hover, while it is over the light
+   * and a moment after it leaves, for it to reach the handle on the floor below; and for the light a
+   * finger last pressed, or, where it cannot hover and so brings nothing out by passing over a light,
+   * the light last pressed by anything.
    */
-  protected readonly handleOut = computed(() => this.viewport.canHover() && this.hover.over());
+  protected readonly handleOut = computed(() => {
+    const id = this.lightSource().identifier;
+    const canHover = this.viewport.canHover();
+    const chosen = this.selection.touchedObject() === id || (!canHover && this.selection.pressedObject() === id);
+    return (canHover && this.hover.over()) || chosen;
+  });
 
   readonly isHiddenByFog = computed(() => {
     const piece = this.lightSource();
