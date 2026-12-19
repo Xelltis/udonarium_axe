@@ -136,6 +136,22 @@ describe.each(RULES_EDITIONS)('the data of the rules, %s', (edition) => {
       for (const action of actionsOf(one)) expect(action.text.length, one.id).toBeGreaterThan(10);
   });
 
+  it('gives no two things a creature has or does in one list the same name', () => {
+    const twice: string[] = [];
+    for (const one of monsters) {
+      for (const list of [one.traits, one.actions, one.bonus, one.reactions, one.legendary]) {
+        const names = (list ?? []).map((entry) => entry.name);
+        twice.push(...names.filter((name, at) => names.indexOf(name) !== at).map((name) => `${one.id}: ${name}`));
+      }
+    }
+    expect(twice).toEqual([]);
+  });
+
+  it('keeps the variants the book sets beside a stat block out of it', () => {
+    const texts = monsters.flatMap((one) => [...(one.traits ?? []), ...actionsOf(one)].map((entry) => entry.text));
+    expect(texts.filter((text) => text.includes('Variant:'))).toEqual([]);
+  });
+
   it('leaves no pair of hyphens where the lines of the book were joined', () => {
     const texts = [...monsters.flatMap(actionsOf), ...spells].map((one) => one.text);
     expect(texts.filter((text) => /\w--\w/.test(text))).toEqual([]);
@@ -165,6 +181,39 @@ describe('the numbers written the same in both books', () => {
     ['5.1', 'zombie', { ac: 8, hp: 22, cr: 0.25, xp: 50 }],
   ] as const)('%s %s', (edition, id, numbers) => {
     expect(rulesShelf(edition).monster(id)).toMatchObject(numbers);
+  });
+});
+
+describe('the stat blocks of the 5.1 book, apart from the lore written after them', () => {
+  const { monster } = rulesShelf('5.1');
+
+  /** The words of what a creature has or does, by the list it is in and its name. */
+  function wordsOf(id: string, list: 'traits' | 'actions' | 'reactions', name: string): string {
+    const entries: readonly { name: string; text: string }[] = monster(id)[list] ?? [];
+    const entry = entries.find((one) => one.name === name);
+    if (!entry) throw new Error(`no ${name} in the ${list} of ${id}`);
+    return entry.text;
+  }
+
+  it.each([
+    ['worg', 'actions', 'Bite', 'or be knocked prone.'],
+    ['acolyte', 'actions', 'Club', 'Hit: 2 (1d4) bludgeoning damage.'],
+    ['giant-shark', 'actions', 'Bite', 'Hit: 22 (3d10 + 6) piercing damage.'],
+    ['frog', 'traits', 'Standing Leap', 'with or without a running start.'],
+    ['bandit-captain', 'reactions', 'Parry', 'be wielding a melee weapon.'],
+    ['swarm-of-ravens', 'actions', 'Beaks', 'if the swarm has half of its hit points or fewer.'],
+  ] as const)('ends the %s %s %s where its stat block does', (id, list, name, end) => {
+    expect(wordsOf(id, list, name).endsWith(end)).toBe(true);
+  });
+
+  it('gives a giant rat only the bite of its own, not that of a diseased one', () => {
+    const bites = (monster('giant-rat').actions ?? []).filter((one) => one.name === 'Bite');
+    expect(bites).toHaveLength(1);
+    expect(bites[0].text).not.toContain('disease');
+  });
+
+  it('keeps the gaze of a basilisk, though the book sets its name in bold alone', () => {
+    expect(wordsOf('basilisk', 'traits', 'Petrifying Gaze')).toMatch(/^If a creature starts its turn within 30 feet/);
   });
 });
 
