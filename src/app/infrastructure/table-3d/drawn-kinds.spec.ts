@@ -34,6 +34,61 @@ describe('the kinds of thing a scene draws', () => {
     expect(kinds.unreadied(drawn)).toEqual({ kinds: [], things: [] });
   });
 
+  it('hands a kind back again once every thing drawn as it has been let go of, which the card forgets it with', () => {
+    const kinds = new DrawnKinds();
+    const look = new MeshBasicNodeMaterial();
+    const piece = new Mesh(new PlaneGeometry(1, 1), look);
+    const drawn = scene(piece);
+    kinds.markReadied(kinds.unreadied(drawn).kinds);
+
+    drawn.remove(piece);
+    piece.dispatchEvent({ type: 'dispose' });
+    const copy = new Mesh(new PlaneGeometry(1, 1), look);
+    drawn.add(copy);
+
+    expect(kinds.unreadied(drawn)).toEqual({ kinds: [expect.any(String)], things: [copy] });
+  });
+
+  it('keeps a kind readied while something drawn as it is still about', () => {
+    const kinds = new DrawnKinds();
+    const look = new MeshBasicNodeMaterial();
+    const piece = new Mesh(new PlaneGeometry(1, 1), look);
+    const drawn = scene(piece, new Mesh(new PlaneGeometry(1, 1), look));
+    kinds.markReadied(kinds.unreadied(drawn).kinds);
+
+    drawn.remove(piece);
+    piece.dispatchEvent({ type: 'dispose' });
+    drawn.add(new Mesh(new PlaneGeometry(1, 1), look));
+
+    expect(kinds.unreadied(drawn).kinds).toEqual([]);
+  });
+
+  it('hands a kind back again once its material has been let go of', () => {
+    const kinds = new DrawnKinds();
+    const look = new MeshBasicNodeMaterial();
+    const drawn = scene(new Mesh(new PlaneGeometry(1, 1), look));
+    kinds.markReadied(kinds.unreadied(drawn).kinds);
+
+    look.dispose();
+
+    expect(kinds.unreadied(drawn).kinds).toHaveLength(1);
+  });
+
+  it('marks nothing readied that nothing is drawn as any more', () => {
+    const kinds = new DrawnKinds();
+    const look = new MeshBasicNodeMaterial();
+    const piece = new Mesh(new PlaneGeometry(1, 1), look);
+    const drawn = scene(piece);
+    const fresh = kinds.unreadied(drawn).kinds;
+
+    drawn.remove(piece);
+    piece.dispatchEvent({ type: 'dispose' });
+    kinds.markReadied(fresh);
+    drawn.add(new Mesh(new PlaneGeometry(1, 1), look));
+
+    expect(kinds.unreadied(drawn).kinds).toEqual(fresh);
+  });
+
   it('hands back a thing again once its material has changed, or once it throws a shadow', () => {
     const kinds = new DrawnKinds();
     const look = new MeshBasicNodeMaterial();
