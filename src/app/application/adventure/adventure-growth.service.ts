@@ -8,9 +8,10 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { callPieceWord } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { readRulesKey } from '@axe/domain/adventure/rules-key';
-import { creatureOfPiece } from '@axe/domain/adventure/run-board';
+import { creatureOfPiece, keepPouch } from '@axe/domain/adventure/run-board';
 import { readRunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
 import { readMarks, readRunBands } from '@axe/domain/adventure/run-records';
+import { type Kit, kitGained, kitInto } from '@axe/domain/adventure/starting-kit';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { levelOf, nextLevelXp } from '@axe/domain/rules5e/adventurers';
@@ -26,7 +27,11 @@ interface Grown {
   readonly piece: GameCharacter;
   readonly before: number;
   readonly after: number;
+  /** What they gained that is magic with it, by what it goes by. */
+  readonly gained: readonly string[];
 }
+
+const NO_KIT: Kit = { worn: [], bag: [], gold: 0 };
 
 /**
  * Hands the party what their fights are worth, shared out alike, and has them grow as they come to a new
@@ -65,8 +70,11 @@ export class AdventureGrowthService {
     const lines = [say('said.xp', { each, total })];
     if (grown.length > 0) {
       lines.push(say('said.grown', { level }));
-      for (const { piece, before, after } of grown) {
+      for (const { piece, before, after, gained } of grown) {
         lines.push(say('said.grownOne', { name: saidNameOf(piece), before, after }));
+        for (const id of gained) {
+          lines.push(say('said.kit', { name: saidNameOf(piece), what: board.words.said().item(id) }));
+        }
       }
     }
     if (next !== null && party.some(growsWithThem))
@@ -74,10 +82,13 @@ export class AdventureGrowthService {
     return lines;
   }
 
-  /** Writes the sheets of those of the party below a level for that level, with what they wear, and answers who they were. */
+  /**
+   * Writes the sheets of those of the party below a level for that level, with what they wear, each given
+   * what the level brings them that is magic, and answers who they were.
+   */
   private grow({ run, shelf, words }: AdventureBoard, party: readonly GameCharacter[], level: number): Grown[] {
-    const pouch = readRunPouch(run.pouch);
-    return party.flatMap((piece) => {
+    let pouch = readRunPouch(run.pouch);
+    const grown = party.flatMap((piece) => {
       const key = readRulesKey(piece.rulesKey);
       if (!key || !('role' in key) || key.level >= level) return [];
       const reached = { ...key, level };
@@ -85,10 +96,18 @@ export class AdventureGrowthService {
       const to = shelf.creatureOf(reached);
       if (!from || !to) return [];
       const worn = wornBy(pouch, piece.sceneKey);
+      const kit =
+        key.seed === undefined
+          ? NO_KIT
+          : kitGained({ creature: to, seed: key.seed, worn }, [key.level, level], shelf.edition, shelf.spells);
+      pouch = kitInto(pouch, piece.sceneKey, kit);
       const told = { key: reached, t: this.t, words };
-      const { before, after } = growSheet(piece, withGear(from, worn), withGear(to, worn), told);
-      return [{ piece, before, after }];
+      const now = wornBy(pouch, piece.sceneKey);
+      const { before, after } = growSheet(piece, withGear(from, worn), withGear(to, now), told);
+      return [{ piece, before, after, gained: [...kit.worn, ...kit.bag] }];
     });
+    keepPouch(run, pouch);
+    return grown;
   }
 
   private show(party: readonly GameCharacter[], grown: readonly Grown[], each: number, level: number): void {

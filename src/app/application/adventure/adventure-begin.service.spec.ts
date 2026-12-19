@@ -17,8 +17,10 @@ import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { typeOwnNumber } from '@axe/domain/adventure/own-hero';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { type BookKey, readRulesKey } from '@axe/domain/adventure/rules-key';
 import { readRunBegan } from '@axe/domain/adventure/run-began';
 import type { RunCast } from '@axe/domain/adventure/run-board';
+import { readRunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
 import { DEFAULT_RUN_OPTIONS, readRunBands } from '@axe/domain/adventure/run-records';
 import { foesOf, heroesOf } from '@axe/domain/adventure/run-sides';
 import { readRunSnares } from '@axe/domain/adventure/run-snares';
@@ -34,6 +36,7 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { feetBetween, footprintOf, hasLine, hasRoom, reachOf } from '@axe/domain/rules5e/battle-ground';
+import { withGear } from '@axe/domain/rules5e/magic-items';
 import { cellCenterOf, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -107,6 +110,27 @@ describe('AdventureBeginService', () => {
     const [first, ...others] = A_WISH.heroes;
     const heroes = [{ ...first, level: 2 }, ...others.map((hero) => ({ ...hero, level: 4 }))];
     expect((await begins.begin({ ...A_WISH, heroes })).xp).toBe(300);
+  });
+
+  it('has those who begin above the first level begin with what their level brings them that is magic', async () => {
+    expect((await begins.begin(A_WISH)).pouch).toBe('');
+
+    const run = await begins.begin({ ...A_WISH, heroes: A_WISH.heroes.map((hero) => ({ ...hero, level: 11 })) });
+    const pouch = readRunPouch(run.pouch);
+    const worn = heroesIn(run).map(({ sceneKey }) => wornBy(pouch, sceneKey));
+    const carried = Object.values(pouch.items).reduce((sum, count) => sum + count, 0);
+    expect(worn.flat().length + carried).toBe(4 * 6);
+    expect(worn.every((on) => on.length > 0)).toBe(true);
+    expect(pouch.gold).toBeGreaterThanOrEqual(4 * 5250);
+
+    const boards = TestBed.inject(AdventureBoardService);
+    await boards.prepare(run);
+    const shelf = await TestBed.inject(RulesLibraryService).shelf('5.2.1');
+    for (const { piece, mark, fighter } of boards.read(run)!.cast.filter(({ band }) => !band)) {
+      const bare = shelf.creatureOf(readRulesKey(piece.rulesKey) as BookKey)!;
+      expect(fighter.creature).toEqual(withGear(bare, wornBy(pouch, mark)));
+      expect(Number(rulesFieldOf(piece, 'ac')!.value)).toBe(fighter.creature.ac);
+    }
   });
 
   it('goes on the adventure another seat began while this one was still building, and leaves no floor of its own', async () => {

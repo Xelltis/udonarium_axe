@@ -9827,6 +9827,7 @@
         "xp": "경험치: 1인당 {{each}}점(합계 {{total}}점)",
         "grown": "레벨 {{level}}이(가) 되었습니다",
         "grownOne": "{{name}}: 최대 HP {{before}}→{{after}}",
+        "kit": "{{name}} {{what}} 획득",
         "toNext": "레벨 {{level}}까지 {{left}}점 남음",
         "shortRest": "짧은 휴식을 취했습니다",
         "longRest": "긴 휴식을 취했습니다. HP·주문·히트 다이스가 모두 돌아왔습니다",

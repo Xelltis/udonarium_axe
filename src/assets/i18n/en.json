@@ -9402,6 +9402,7 @@
         "xp": "Experience: {{each}} each ({{total}} in all)",
         "grown": "The party reaches level {{level}}",
         "grownOne": "{{name}}: hit point maximum {{before}} to {{after}}",
+        "kit": "{{name}} gains {{what}}",
         "toNext": "{{left}} more to level {{level}}",
         "shortRest": "The party takes a short rest",
         "longRest": "The party takes a long rest. All hit points, spells and Hit Dice are back",

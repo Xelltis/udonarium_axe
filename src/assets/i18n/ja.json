@@ -9402,6 +9402,7 @@
         "xp": "経験点：1人{{each}}点（合計{{total}}点）",
         "grown": "レベル{{level}}になりました",
         "grownOne": "{{name}}：最大HP {{before}}→{{after}}",
+        "kit": "{{name}}は{{what}}を手に入れた",
         "toNext": "レベル{{level}}まであと{{left}}点",
         "shortRest": "短い休憩を取りました",
         "longRest": "長い休憩を取りました。HP・呪文・ヒットダイスがすべて戻りました",

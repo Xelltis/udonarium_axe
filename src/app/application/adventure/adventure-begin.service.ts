@@ -8,7 +8,7 @@ import {
   type FloorProgress,
 } from '@axe/application/adventure/adventure-floor.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
-import { takeOrderItemAway } from '@axe/application/adventure/adventure-sheet';
+import { growSheet, takeOrderItemAway } from '@axe/application/adventure/adventure-sheet';
 import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
 import { undressFighter } from '@axe/application/adventure/battle-dress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -20,7 +20,10 @@ import { bringThingsBack, putThingsAway } from '@axe/domain/adventure/away-thing
 import { type BroughtPiece, giveBackPiece, readBrought, takeDownPiece } from '@axe/domain/adventure/brought';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { readRulesKey } from '@axe/domain/adventure/rules-key';
 import { readRunBegan, type ReadyHero, type RunBegan } from '@axe/domain/adventure/run-began';
+import { keepPouch } from '@axe/domain/adventure/run-board';
+import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import {
   readMarks,
   readRoomBefore,
@@ -32,6 +35,7 @@ import {
 } from '@axe/domain/adventure/run-records';
 import { foesOf, heroesOf } from '@axe/domain/adventure/run-sides';
 import { dayOf, FRESH_RUN_TIME } from '@axe/domain/adventure/run-time';
+import { kitGained, kitInto } from '@axe/domain/adventure/starting-kit';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataSummarySetting, type SortOrder } from '@axe/domain/data/data-summary-setting';
 import { readGameClock, writeGameClock } from '@axe/domain/game-clock/game-clock';
@@ -41,6 +45,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { xpAtLevel } from '@axe/domain/rules5e/adventurers';
 import type { EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
+import { withGear } from '@axe/domain/rules5e/magic-items';
 import { asRulesEdition, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { markForScenes, piecesByKey } from '@axe/domain/scene/scene-cast';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -168,6 +173,23 @@ export class AdventureBeginService {
     giveBackPiece(piece, before);
   }
 
+  /**
+   * Gives each of the party the rules made what one of their level begins with that is magic: on them what
+   * they wear of it, written on their sheets, and the rest in the pouch they share.
+   */
+  private outfit(run: DungeonRun, heroes: readonly GameCharacter[], { shelf, words, t }: CastTools): void {
+    let pouch = readRunPouch(run.pouch);
+    for (const piece of heroes) {
+      const key = readRulesKey(piece.rulesKey);
+      const bare = key && 'role' in key && key.seed !== undefined ? shelf.creatureOf(key) : undefined;
+      if (!key || !('role' in key) || key.seed === undefined || !bare) continue;
+      const kit = kitGained({ creature: bare, seed: key.seed, worn: [] }, [0, key.level], shelf.edition, shelf.spells);
+      pouch = kitInto(pouch, piece.sceneKey, kit);
+      if (kit.worn.length > 0) growSheet(piece, bare, withGear(bare, kit.worn), { key, t, words });
+    }
+    keepPouch(run, pouch);
+  }
+
   private ownOf({ own }: RunWish): GameCharacter[] {
     return own.flatMap((identifier) => {
       const piece = this.store.get(identifier);
@@ -209,6 +231,7 @@ export class AdventureBeginService {
     run.heroes = JSON.stringify(markForScenes(heroes, this.store.getObjects<GameCharacter>(GameCharacter)));
     const readyLevels = wish.heroes.map(({ level }) => level);
     run.xp = readyLevels.length > 0 ? xpAtLevel(Math.min(...readyLevels)) : 0;
+    this.outfit(run, heroes, tools);
     this.floors.settle(run, floor, heroes, tools);
     run.before = JSON.stringify(takeRoomOver(this.t('feature.dungeonRun.sheet.order')));
     run.initialize();

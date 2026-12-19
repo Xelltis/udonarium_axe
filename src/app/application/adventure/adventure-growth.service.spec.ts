@@ -9,10 +9,15 @@ import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
+import { readRunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
+import { kitGained } from '@axe/domain/adventure/starting-kit';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-presets';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { adventurerOf } from '@axe/domain/rules5e/adventurers';
+import { withGear } from '@axe/domain/rules5e/magic-items';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+import { rulesShelf } from '@axe/testing/rules5e-fights';
 
 describe('AdventureGrowthService', () => {
   let store: ObjectStore;
@@ -107,6 +112,53 @@ describe('AdventureGrowthService', () => {
     floor.run.pouch = JSON.stringify({ gold: 0, items: {}, worn: { [grown.sceneKey]: ['weapon-1/Longsword'] } });
     expect(await rewarded(floor, ['G'])).toContain('a：最大HP 12→20');
     expect(sword()).toEqual(['1d20+6 長剣']);
+  });
+
+  it('gives one who comes to a level that brings something magic that thing, on them or in the pouch', async () => {
+    const floor = littleFloor(['a.G'], 'ogre');
+    const grown = floor.piece('a');
+    grown.rulesKey = writeRulesKey({ edition: '5.2.1', role: 'fighter', level: 4, seed: 'a' });
+    floor.run.xp = 6400;
+
+    const lines = await rewarded(floor, ['G']);
+
+    const pouch = readRunPouch(floor.run.pouch);
+    const gained = [...wornBy(pouch, grown.sceneKey), ...Object.keys(pouch.items)];
+    expect(gained).toHaveLength(1);
+    expect(lines.filter((line) => line.startsWith('aは') && line.endsWith('を手に入れた'))).toHaveLength(1);
+    expect(pouch.gold).toBeGreaterThanOrEqual(525);
+    const boards = TestBed.inject(AdventureBoardService);
+    expect(Number(rulesFieldOf(grown, 'ac')!.value)).toBe(
+      boards.read(floor.run)!.cast.find(({ piece }) => piece === grown)!.fighter.creature.ac
+    );
+  });
+
+  it('writes on the sheet of one who grows what the thing they gain and put on makes of them', async () => {
+    const { spells } = rulesShelf('5.2.1');
+    const armoured = Array.from({ length: 200 }, (_, at) => `s${at}`).flatMap((seed) => {
+      const to = adventurerOf('fighter', 5, '5.2.1', { spells, seed });
+      const { worn } = kitGained({ creature: to, seed, worn: [] }, [4, 5], '5.2.1', spells);
+      return withGear(to, worn).ac > to.ac ? [{ seed, ac: withGear(to, worn).ac }] : [];
+    });
+    expect(armoured.length).toBeGreaterThan(0);
+    const [{ seed, ac }] = armoured;
+    const floor = littleFloor(['a.G'], 'ogre');
+    const grown = floor.piece('a');
+    grown.rulesKey = writeRulesKey({ edition: '5.2.1', role: 'fighter', level: 4, seed });
+    floor.run.xp = 6400;
+
+    await rewarded(floor, ['G']);
+
+    expect(Number(rulesFieldOf(grown, 'ac')!.value)).toBe(ac);
+  });
+
+  it('gives nothing magic to one made before adventurers drew their choices, who has no seed', async () => {
+    const floor = littleFloor(['a.G'], 'ogre');
+    floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'fighter', level: 4 });
+    floor.run.xp = 6400;
+    const lines = await rewarded(floor, ['G']);
+    expect(lines.some((line) => line.endsWith('を手に入れた'))).toBe(false);
+    expect(floor.run.pouch).toBe('');
   });
 
   it('says nothing more of a next level to a party that grows no further', async () => {
