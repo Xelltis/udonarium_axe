@@ -11,7 +11,7 @@
 
 部屋の探索は、同期オブジェクト`DungeonRun`（`dungeon-run`、`domain/adventure/dungeon-run`）1つに書く。2つ以上あれば、`startedAt`の早いほうを使う（`DungeonRun.current()`）。
 
-- **欄** — 階を敷いた卓（`tableIdentifier`・`tableName`）、戻る卓（`homeIdentifier`・`homeName`）、区域・階・種・版・難しさ（`zone`・`floor`・`seed`・`edition`・`grade`）、細かい設定（`options`）、始めた人と時刻（`startedBy`・`startedAt`）、進める席（`claim`）、一時停止（`paused`）、冒険者（`heroes`）、連れてきたキャラクターの前の姿（`brought`）、経験点（`xp`）、敵の一団（`bands`）、戦った者の記録（`fighters`）、いまの戦闘（`fight`）、宝箱などの物（`things`）、罠（`snares`）、持ち物（`pouch`）、戦績（`tally`）、遊んだ時間を最後に書いた時刻（`clock`）、物語の時間（`storyTime`）、終わり方（`over`）、始めた形（`began`）、始める前の部屋の設定（`before`）
+- **欄** — 階を敷いた卓（`tableIdentifier`・`tableName`）、戻る卓（`homeIdentifier`・`homeName`）、区域・階・種・版・難しさ（`zone`・`floor`・`seed`・`edition`・`grade`）、細かい設定（`options`）、始めた人と時刻（`startedBy`・`startedAt`）、進める席（`claim`）、一時停止（`paused`）、冒険者（`heroes`）、呪文で呼び出した仲間（`allies`）、姿を変えた者の元の絵（`shaped`）、連れてきたキャラクターの前の姿（`brought`）、経験点（`xp`）、敵の一団（`bands`）、戦った者の記録（`fighters`）、いまの戦闘（`fight`）、宝箱などの物（`things`）、罠（`snares`）、持ち物（`pouch`）、戦績（`tally`）、遊んだ時間を最後に書いた時刻（`clock`）、物語の時間（`storyTime`）、終わり方（`over`）、始めた形（`began`）、始める前の部屋の設定（`before`）
 - **一覧は文字で持つ** — 一覧の欄はJSONの文字で書き、`run-records`と`run-text`の読み手で読む。ない値・読めない値・形の違う値は、何もないものとして読む
 - **コマは目印で指す** — コマの識別子は保存で変わるので、記録はコマをシーンと同じ目印（`GameCharacter.sceneKey`、`markForScenes`）で指す。卓は識別子と名前の両方を持ち、識別子で見つからなければ名前で探す（`DungeonRun.table`・`home`）
 - **細かい設定** — `options`は`readRunOptions`で読み、読めない欄は既定値（`DEFAULT_RUN_OPTIONS`）にする。GMも探索する（既定は入り）、1階の部屋数（16、5〜20）、罠の数（4、0〜8）、宝の多さ（`RUN_TREASURES`）、敵の動きを見せる速さ（`RUN_PACES`）、敵のコマの絵（`FOE_LOOKS`。既定は1体ずつの絵）、仲間が一緒に歩く（入り）、気づかれたマスで止める（入り）、不意打ち（入り）、倒れた人を敵が狙う（切り）、通った階を残す（切り）
@@ -79,11 +79,15 @@
 - **手で動かす手番** — 手番のコマを動かせる席に、卓の下端の帯（`TurnHandBandComponent`・`HandTurnService`）を出す。行動の絵を押してから相手を押すと、進める席に頼む。届く範囲と狙える相手は卓に描く（`HandMarksService`・`HandPressService`）。タッチでは1回目の押下で結果の見込みを出し、同じ所を2回目に押すと行う
 - **見せ方** — 進める席の`AdventureStageService`が、歩く・扉が開く・ダイス・エフェクト・HPの増減・倒れた者が墓場へ行く、を順に部屋へ書き、チャットにも1行ずつ残す。速さは見せる速さの設定で、ふつう・はやい・すぐ（`RUN_PACES`）。誰も見ていないページでは待たない。卓の下端の帯（`FightPaceBandComponent`）に誰の手番かを出し、率いる人には速さと一時停止を出す
 - **ダイス** — 進める席が振ったダイスを、`callRollsShown`で全員の画面に3Dで投げる（`RollShowService`・`RollShowComponent`）。色は振る側の色（冒険者は青、敵は赤）で、自分が動かすコマの振りは自分のダイスの色にする。冒険者が知らない敵の振りは誰のものとも言わず、知らない者どうしの振りは出さない。届いた知らせは残さないので、振っている途中に入った席には出ない
+- **呼び出す呪文** — クリーチャーを呼び出す呪文（`Spell.summon`）は、唱えた者の近くの空いたマスに、唱えた者の側の戦う者を足す（`callUp`、`domain/rules5e/summons`）。何を何体呼ぶかは、呪文が許す組のうち強さ（`mightOf`）の合計が最も大きい組に決める。呪文が自分のデータブロックを持つときは、唱えた段と唱えた者の数値でブロックを作る（`summonBlockOf`、`summon-blocks`）。呼び出された者は呪文に結ぶ効果（`EffectOn.binds`）を持ち、時間切れ・集中の中断・HP0のどれかでその効果が外れると消える（`vanish`）。5.1の精霊とフェイは、集中が切れると消えずに唱えた者の敵に回る（`turnLoose`）。呼び出された者だけが残っても、その側の勝ちにはしない（`winnerOf`）
+- **姿を変える呪文** — 姿を変える呪文（`Spell.shape`）は、相手の数値を変身先のクリーチャーのものに替える（`shapeInto`、`domain/rules5e/shapes`）。変身先は、味方には呪文が許すうちで最も強いもの、敵には最も弱いものを選ぶ（`formFor`）。嫌がる相手はセーヴに成功すれば変わらない。ダメージは変身先のHP（`Fighter.form`）が先に受け、それが0になると元の姿に戻って残りを元のHPが受ける。5.1では回復も変身先のHPに入る
+- **盤面に出す** — 進める席の`AdventureCalledService`が、ルールの出した結果（`summon`・`vanish`・`turnOn`・`shape`の`Beat`）を卓に写す。呼び出された者はコマとして置き、目印を`allies`（敵が呼んだなら唱えた敵の一団）に足す。持ち主と`autoPlay`は唱えた者と同じにするので、手で動かす冒険者が呼んだ者は手で動かす。消えるときはコマと記録を取り除く。姿を変えた者は、絵・3Dモデル・大きさを変身先のものに替え、元の姿を`shaped`に覚えておいて、戻るときと探索を終えるときに返す
+- **戦闘の外** — 呼び出された者と変身は戦闘が終わっても残り、階を降りるときも一緒に降りる。戦闘の外では、物語の時間が進んだ分だけ残り時間を減らす（`wearBetweenFights`）。階段に集まったか、降りられるか、経験点、遭遇の予算は、冒険者だけで数える
 - **狙いの線** — 誰が誰を狙っているかを`callAimTaken`で全員の床に矢印で出す（`AimMarksService`）。敵からは赤、冒険者からは青。その席が知らない側の端は、矢印ごと出さない
 
 ## 成長と結果
 
-- **経験点** — 戦闘に勝つと、倒した敵の経験点を、倒れている者も含めた冒険者で等分する（`xpEach`）。`AdventureGrowthService`が見本の冒険者のレベルを上げてシートを書き換え、連れてきたキャラクターのレベルは上げない。レベルは5まで（`MOST_LEVEL`）
+- **経験点** — 戦闘に勝つと、倒した敵の経験点を、倒れている者も含めた冒険者で等分する（`xpEach`）。`AdventureGrowthService`が見本の冒険者のレベルを上げてシートを書き換え、連れてきたキャラクターのレベルは上げない。レベルは20まで（`MOST_LEVEL`）
 - **倒れる** — HPが0になると倒れ、死亡セーヴは自分の手番に自動で振る
 - **終わり** — 最後の階（16階）の主を倒すと勝ち、冒険者が全員倒れると全滅（`RUN_ENDS`）。`AdventureTallyService`が、倒した数・倒したボス・降りた階・遊んだ時間を戦績（`tally`）に数え、終わったときに結果をチャットに出す。遊んだ時間は1分ごと（`BEAT_MS`）に書く。全滅のあとは何も起きないが、勝ったあとも階を歩き回れる
 
@@ -120,6 +124,7 @@
 ## 保存と互換
 
 - **保存** — `DungeonRun`は部屋の保存に入る（`Room`）。識別子を保ったまま書き、読み戻す（`toAttributesKeepingIdentifier`）。保存から戻すと、その探索の続きができる
+- **呼び出しと変身の欄** — `DungeonRun`の`allies`と`shaped`、戦った者の記録の`called`・`calledBy`・`form`は、v1.92.1で足した。空なら、誰も呼び出されておらず誰も姿を変えていない探索として読む。前の版で保存した探索はそのまま続けられる。呼び出された者がいる探索を前の版で開くと、そのコマは探索に関わらないコマとして卓に残る
 - **足した欄** — `DungeonRun`のほかに、`PeerCursor.adventureProtocol`と`carrying`（手で運んでいるコマ）、`GameCharacter`の`rulesKey`・`rulesOwn`・`autoPlay`、地形の`wallLook`を足した。どれも空なら、これまでどおりに読む
 - **前の版の席** — 探索を知らない版の席（`adventureProtocol`が空）は、コマが動くのを見るだけで、進める席にならない
 - **部屋のサーバー** — サーバーは決まった欄のほかは同期データを読まずに保存して配り、知らせも種類を選ばずに中継するので、探索のためのサーバーの変更はない
