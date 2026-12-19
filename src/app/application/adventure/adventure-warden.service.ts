@@ -4,6 +4,7 @@ import { AdventureLookoutService } from '@axe/application/adventure/adventure-lo
 import { HandTurnService } from '@axe/application/adventure/hand-turn.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import type { MoveWarden } from '@axe/application/tabletop/move-warden.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
@@ -27,18 +28,23 @@ export class AdventureWardenService implements MoveWarden {
   private readonly boards = inject(AdventureBoardService);
   private readonly lookout = inject(AdventureLookoutService);
   private readonly hand = inject(HandTurnService);
+  private readonly held = inject(HeldPlacesService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly snackbar = inject(SnackbarService);
   private readonly t = inject(TRANSLATE_FN);
 
   /** Where everybody stood as the hand took a piece up, by the marks of their pieces. */
   private lifting = new Map<string, number>();
+  /** The piece this seat's hand is carrying, by identifier; null while it carries none. */
+  private carried: string | null = null;
 
   lifted(piece: GameCharacter): void {
     const board = this.board();
     const taken = board?.cast.find((one) => one.piece === piece);
     if (!board || !taken) return;
     this.lifting = new Map(board.cast.map(({ mark, fighter }) => [mark, fighter.at]));
+    this.held.hold(piece);
+    this.carried = piece.identifier;
     const mine = PeerCursor.myCursor;
     if (mine) mine.carrying = taken.mark;
   }
@@ -47,6 +53,18 @@ export class AdventureWardenService implements MoveWarden {
     const mine = PeerCursor.myCursor;
     if (mine?.carrying) mine.carrying = '';
     this.lifting.clear();
+    if (this.carried !== null) this.held.letGo(this.carried);
+    this.carried = null;
+  }
+
+  /**
+   * Holds the pieces of the adventure the hands in the room are carrying, this seat's own among them, to
+   * where each stood as it was taken up, and lets every other go: nobody's seat looks from a piece in
+   * a hand until it is put down.
+   */
+  holdCarried(marks: ReadonlySet<string>): void {
+    const cast = this.board()?.cast ?? [];
+    this.held.holdOnly(cast.filter(({ mark }) => marks.has(mark)).map(({ piece }) => piece));
   }
 
   setDown(pieces: readonly GameCharacter[]): void {

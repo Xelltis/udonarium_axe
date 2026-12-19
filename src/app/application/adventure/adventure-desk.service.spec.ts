@@ -15,6 +15,7 @@ import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/figh
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
@@ -344,6 +345,24 @@ describe('AdventureDeskService', () => {
     PeerCursor.myCursor.carrying = '';
     await settled();
     expect(run.fight).not.toBe('');
+  });
+
+  it('holds a piece a hand in the room carries to where it was taken up for the sight, until it is put down', async () => {
+    const run = await went();
+    const [hero] = heroesIn(run);
+    const held = TestBed.inject(HeldPlacesService);
+    const from = { x: hero.location.x, y: hero.location.y };
+
+    PeerCursor.myCursor.carrying = hero.sceneKey;
+    await settled();
+    hero.location = { ...hero.location, x: from.x + 200 };
+
+    expect(held.asSeen(hero).location).toEqual(expect.objectContaining(from));
+
+    PeerCursor.myCursor.carrying = '';
+    await settled();
+
+    expect(held.asSeen(hero)).toBe(hero);
   });
 
   it('has a band that came to harm under the eyes of another seat come at the party for it', async () => {

@@ -3,6 +3,7 @@ import { AdventureBoardService } from '@axe/application/adventure/adventure-boar
 import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
 import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { HandTurnService } from '@axe/application/adventure/hand-turn.service';
+import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -125,6 +126,40 @@ describe('AdventureWardenService', () => {
     expect(PeerCursor.myCursor.carrying).toBe(piece.sceneKey);
     warden.released();
     expect(PeerCursor.myCursor.carrying).toBe('');
+  });
+
+  it('holds the piece it carries to where it was taken up for the sight, until it is put down', async () => {
+    const floor = await floorOf('a.....');
+    const piece = floor.piece('a');
+    const held = TestBed.inject(HeldPlacesService);
+    const from = { x: piece.location.x, y: piece.location.y };
+
+    warden.lifted(piece);
+    piece.location = { ...piece.location, x: 250, y: 0 };
+
+    expect(held.asSeen(piece).location).toEqual(expect.objectContaining(from));
+
+    warden.setDown([piece]);
+    warden.released();
+
+    expect(held.asSeen(piece)).toBe(piece);
+  });
+
+  it('holds what other hands in the room carry, and lets it go once they put it down', async () => {
+    const floor = await floorOf('ab....');
+    const other = floor.piece('b');
+    const held = TestBed.inject(HeldPlacesService);
+    const from = { x: other.location.x, y: other.location.y };
+
+    warden.holdCarried(new Set([other.sceneKey, 'nobody']));
+    other.location = { ...other.location, x: 250, y: 0 };
+
+    expect(held.asSeen(other).location).toEqual(expect.objectContaining(from));
+    expect(held.asSeen(floor.piece('a'))).toBe(floor.piece('a'));
+
+    warden.holdCarried(new Set());
+
+    expect(held.asSeen(other)).toBe(other);
   });
 
   it('walks a piece as far along a way as it may go, and has no say in a foe', async () => {
