@@ -390,14 +390,19 @@ function spellLists(fighter: Fighter, as: Use['as']): SpellsAction[] {
   return as === 'action' ? [...own, ...traits] : [...own, ...main, ...traits];
 }
 
-/** Every spell a creature can cast one way right now, the slot it takes chosen for it. */
-export function castsOf(battle: Battle, fighter: Fighter, as: Use['as']): Use[] {
+/**
+ * Every spell a creature can cast one way right now, the slot it takes chosen for it. A use of spells that
+ * casts several is `paid` for from its second cast on, and gives one of them over to a spell of its swap
+ * at most once.
+ */
+export function castsOf(battle: Battle, fighter: Fighter, as: Use['as'], paid?: SpellsAction): Use[] {
   const found: Use[] = [];
   for (const action of spellLists(fighter, as)) {
-    if (!isReady(fighter, action)) continue;
+    if (action !== paid && !isReady(fighter, action)) continue;
     const casting = castingOf(fighter, action);
     const listed = (fighter.creature[LISTS[as]] ?? []).includes(action);
-    for (const known of action.spells) {
+    const swaps = fighter.spent.spellSwapped === action.name ? [] : (action.swap ?? []);
+    for (const known of [...action.spells, ...swaps]) {
       const spell = battle.spellOf(known.spell);
       if (!spell || spell.kind === 'text' || spell.cast === 'long') continue;
       if (!(listed && as !== 'action') && spell.cast !== (as === 'legendary' ? 'action' : as)) continue;
@@ -415,6 +420,30 @@ export function castsOf(battle: Battle, fighter: Fighter, as: Use['as']): Use[] 
     }
   }
   return found;
+}
+
+/**
+ * Casts on oneself, as a fight begins, what one's book has cast so beforehand, each out of a slot left for
+ * it. What it brings lasts as the spell does, and a spell held by concentrating is held.
+ */
+export function castAhead(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
+  const beats: Beat[] = [];
+  for (const action of spellLists(fighter, 'action')) {
+    const { dc } = castingOf(fighter, action);
+    for (const known of action.spells.filter(({ ahead }) => ahead)) {
+      const spell = battle.spellOf(known.spell);
+      const [slot] = known.slot ? slotsLeft(fighter, action, known.slot) : [];
+      if (!spell || (known.slot && slot === undefined)) continue;
+      if (slot) fighter.used[`slot:${slot}`] = (fighter.used[`slot:${slot}`] ?? 0) + 1;
+      if (spell.kind !== 'gives' || (spell.concentration && fighter.holding)) continue;
+      if (spell.concentration) fighter.holding = spell.id;
+      const from = { name: spell.id, by: fighter.id, turns: spell.lasts ?? 600, held: spell.concentration };
+      beats.push(
+        ...grant(battle, fighter, spell.gives ?? {}, { ...from, save: { ability: spell.save ?? 'wis', dc } }, draw)
+      );
+    }
+  }
+  return beats;
 }
 
 /** The highest level of slot a fighter has any of, spent or not. */
@@ -445,11 +474,13 @@ export function isReady(fighter: Fighter, action: CreatureAction): boolean {
 /** Counts a use off what runs out: the slot, the uses in a day, the breath that has to come back. */
 export function spend(fighter: Fighter, use: Use): void {
   const { action, cast } = use;
-  if (action.recharge !== undefined || action.perDay !== undefined) {
+  const isPaid = use.pending === true && action.kind === 'spells' && (action.casts ?? 1) > 1;
+  if (!isPaid && (action.recharge !== undefined || action.perDay !== undefined)) {
     const key = action.pool ?? action.name;
     fighter.used[key] = (fighter.used[key] ?? 0) + 1;
   }
   if (!cast) return;
+  if (action.kind === 'spells' && action.swap?.includes(cast.known)) fighter.spent.spellSwapped = action.name;
   if (cast.known.perDay !== undefined) {
     fighter.used[`spell:${cast.spell.id}`] = (fighter.used[`spell:${cast.spell.id}`] ?? 0) + 1;
   }

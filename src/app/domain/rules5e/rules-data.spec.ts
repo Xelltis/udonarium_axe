@@ -41,14 +41,14 @@ function valuesOf(value: unknown, key: string): unknown[] {
 }
 
 const COUNTS: Readonly<Record<RulesEdition, { monsters: number; spells: number }>> = {
-  '5.2.1': { monsters: 330, spells: 218 },
-  '5.1': { monsters: 317, spells: 209 },
+  '5.2.1': { monsters: 330, spells: 339 },
+  '5.1': { monsters: 317, spells: 319 },
 };
 
 describe.each(RULES_EDITIONS)('the data of the rules, %s', (edition) => {
   const { monsters, spells } = rulesShelf(edition);
 
-  it('holds every monster of the book and every spell one of them or an adventurer casts', () => {
+  it('holds every monster and every spell of the book', () => {
     expect(monsters).toHaveLength(COUNTS[edition].monsters);
     expect(spells).toHaveLength(COUNTS[edition].spells);
     expect(new Set(monsters.map((one) => one.id)).size).toBe(monsters.length);
@@ -214,6 +214,69 @@ describe('the stat blocks of the 5.1 book, apart from the lore written after the
 
   it('keeps the gaze of a basilisk, though the book sets its name in bold alone', () => {
     expect(wordsOf('basilisk', 'traits', 'Petrifying Gaze')).toMatch(/^If a creature starts its turn within 30 feet/);
+  });
+});
+
+describe('the spells the stat blocks cast, read whole', () => {
+  /** The spells of a list of spells a creature has, each with what is said of it beside its name. */
+  function castBy(edition: RulesEdition, id: string, name: string): SpellKnown[] {
+    const { monster } = rulesShelf(edition);
+    const all = [
+      ...(monster(id).traits ?? []),
+      ...[monster(id).actions, monster(id).bonus].flatMap((one) => one ?? []),
+    ];
+    const found = all.find((one) => one.name === name);
+    if (!found || !('spells' in found) || !found.spells) throw new Error(`no ${name} for ${id}`);
+    return found.spells;
+  }
+
+  it('gives an archmage of the older book its time stop, and marks what it casts before a fight', () => {
+    const spells = castBy('5.1', 'archmage', 'Spellcasting');
+    expect(spells).toContainEqual({ spell: 'time-stop', slot: 9 });
+    expect(spells.filter(({ ahead }) => ahead).map(({ spell }) => spell)).toEqual([
+      'mage-armor',
+      'stoneskin',
+      'mind-blank',
+    ]);
+  });
+
+  it('lets a unicorn bless with either of the two spells its book names', () => {
+    expect(castBy('5.2.1', 'unicorn', "Unicorn's Blessing").map(({ spell }) => spell)).toEqual([
+      'cure-wounds',
+      'lesser-restoration',
+    ]);
+  });
+
+  it('has a pit fiend cast two fireballs, one of which it may give over to another spell', () => {
+    const hellfire = (rulesShelf('5.2.1').monster('pit-fiend').actions ?? []).find(
+      (one) => one.name === 'Hellfire Spellcasting'
+    );
+    expect(hellfire).toMatchObject({
+      kind: 'spells',
+      dc: 21,
+      casts: 2,
+      spells: [{ spell: 'fireball', level: 5 }],
+      swap: [{ spell: 'hold-monster', level: 7 }, { spell: 'wall-of-fire' }],
+    });
+  });
+});
+
+describe('the classes the spells of each book are on', () => {
+  const CLASSES = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard'];
+
+  it.each(RULES_EDITIONS)('puts every spell of %s on a class or more that casts spells', (edition) => {
+    for (const { id, classes } of rulesShelf(edition).spells) {
+      expect(classes?.length, id).toBeGreaterThan(0);
+      for (const one of classes ?? []) expect(CLASSES, id).toContain(one);
+    }
+  });
+
+  it('takes the lists of the older book from that book, which differ from those of the newer', () => {
+    const older = rulesShelf('5.1').spellOf;
+    const newer = rulesShelf('5.2.1').spellOf;
+    expect(older('augury')?.classes).toEqual(['cleric']);
+    expect(newer('augury')?.classes).toEqual(['cleric', 'druid', 'wizard']);
+    expect(older('eldritch-blast')?.classes).toEqual(['warlock']);
   });
 });
 

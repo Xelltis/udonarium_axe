@@ -64,6 +64,8 @@ export interface TurnSpent {
   swap?: string[];
   /** The spells that may be, where only some of them are. */
   swapSpells?: string[];
+  /** The spells by whose use a spell of its swap was cast, which allows no second. */
+  spellSwapped?: string;
   /** Whether a spell slot was used, of which there is one a turn. */
   slot?: boolean;
   /** Whether it struck recklessly, and is struck at as easily. */

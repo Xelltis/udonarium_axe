@@ -197,9 +197,10 @@ function pendingOf(battle: Battle, fighter: Fighter, pending: ActionStep[]): Use
   const names = new Set([...pending.flatMap((one) => one.of), ...swap]);
   return [...names].flatMap((name): Use[] => {
     const action = actionNamed(fighter, name);
-    if (!action || !isReady(fighter, action)) return [];
+    const paid = action?.kind === 'spells' && (action.casts ?? 1) > 1 ? action : undefined;
+    if (!action || (!paid && !isReady(fighter, action))) return [];
     if (action.kind === 'spells') {
-      return castsOf(battle, fighter, 'action')
+      return castsOf(battle, fighter, 'action', paid)
         .filter((use) => use.action === action)
         .filter((use) => !swap.includes(name) || !swapSpells || swapSpells.includes(use.cast?.spell.id ?? ''))
         .map((use) => ({ ...use, pending: true }));
@@ -247,6 +248,9 @@ export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, dr
     return strikeFrom(battle, fighter, use, target, draw);
   }
   if (!use.cast || action.kind === 'spells') spend(fighter, use);
+  if (action.kind === 'spells' && (action.casts ?? 1) > 1 && as === 'action' && !use.pending) {
+    spent.pending = [{ times: (action.casts ?? 1) - 1, of: [action.name] }];
+  }
   if (use.cast) {
     const { beats, comesOff } = readsScroll(fighter, use, draw);
     return comesOff ? [...beats, ...castSpell(battle, fighter, use, aim, draw)] : beats;

@@ -29,6 +29,7 @@ import { readRunTally } from '@axe/domain/adventure/run-tally';
 import { ROUND_S } from '@axe/domain/adventure/run-time';
 import { type BattleSide, type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
+import { castAhead } from '@axe/domain/rules5e/blows';
 import { budgetOf } from '@axe/domain/rules5e/encounter';
 import { type InitiativeRoll, orderOf, rollInitiative } from '@axe/domain/rules5e/initiative';
 import { clearAfterFight } from '@axe/domain/rules5e/resting';
@@ -244,6 +245,7 @@ export class AdventureFightService {
     const { run, battle } = board;
     const fighters = entering.map(({ fighter }) => fighter);
     const rolls = rollInitiative(battle, fighters, ambush ? 'foes' : null, this.draw);
+    for (const fighter of fighters) castAhead(battle, fighter, this.draw);
     for (const { piece, fighter, band } of entering) {
       const order = rulesFieldOf(piece, 'order');
       if (order) order.value = fighter.initiative;

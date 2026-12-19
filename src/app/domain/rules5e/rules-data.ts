@@ -195,6 +195,8 @@ export interface SpellKnown {
   perDay?: number;
   /** The level of slot it is prepared under. */
   slot?: number;
+  /** Whether its book has it cast on oneself before a fight. */
+  ahead?: boolean;
 }
 
 interface ActionBase {
@@ -266,6 +268,10 @@ export interface SpellsAction extends ActionBase {
   bonus?: number;
   spells: SpellKnown[];
   slots?: Record<string, number>;
+  /** How many of its spells one use of it casts, where that is more than one. */
+  casts?: number;
+  /** The spells one of those casts may be given over to, once a use. */
+  swap?: SpellKnown[];
 }
 
 export interface SmallAction extends ActionBase {

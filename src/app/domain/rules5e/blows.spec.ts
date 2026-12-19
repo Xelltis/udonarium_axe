@@ -1,11 +1,12 @@
 import type { Battle, Beat } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
-import { castsOf, strike } from '@axe/domain/rules5e/blows';
+import { castAhead, castsOf, strike } from '@axe/domain/rules5e/blows';
+import { armourOf } from '@axe/domain/rules5e/conditions';
 import { bring, grant } from '@axe/domain/rules5e/harm';
 import type { AttackAction, Creature, SpellsAction } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
-import { perform } from '@axe/domain/rules5e/uses';
-import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
+import { perform, usesOf } from '@axe/domain/rules5e/uses';
+import { battleOf, dummy, fighterIn, rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 
 const club = (dummy().actions ?? [])[0] as AttackAction;
 
@@ -347,5 +348,66 @@ describe('a spell cast', () => {
     );
     const beats = castNamed(battle, 'a', 'fireball', [], rolls(), 10 * 20 + 10);
     expect(told(beats, 'hurt').map((one) => one.who)).toEqual(['foe']);
+  });
+});
+
+describe('the spells a book has cast more than once with one action, or before a fight', () => {
+  const fiendOf = (): Creature => rulesShelf('5.2.1').monster('pit-fiend');
+
+  /** The spells a use of Hellfire Spellcasting can cast right now. */
+  function hellfire(battle: Battle): string[] {
+    return usesOf(battle, fighterIn(battle, 'foe'), 'action')
+      .filter((use) => use.action.name === 'Hellfire Spellcasting')
+      .map((use) => `${use.cast?.spell.id}:${use.cast?.level}`);
+  }
+
+  it('casts the fireballs of a pit fiend twice for one action, and counts the recharge once', () => {
+    const battle = battleOf(
+      [
+        ['foe', fiendOf(), 1, 1],
+        ['a', dummy({ hp: 200 }), 12, 12],
+      ],
+      { edition: '5.2.1' }
+    );
+    const fiend = fighterIn(battle, 'foe');
+    battle.turn = 'foe';
+    expect(hellfire(battle)).toEqual(['fireball:5', 'hold-monster:7', 'wall-of-fire:4']);
+    const first = usesOf(battle, fiend, 'action').find((use) => use.cast?.spell.id === 'fireball');
+    if (!first) throw new Error('no fireball');
+    perform(battle, fiend, first, { at: 12 * 20 + 12 }, rolls());
+    expect(fiend.spent.pending).toEqual([{ times: 1, of: ['Hellfire Spellcasting'] }]);
+    expect(hellfire(battle)).toEqual(['fireball:5', 'hold-monster:7', 'wall-of-fire:4']);
+    const second = usesOf(battle, fiend, 'action').find((use) => use.cast?.spell.id === 'hold-monster');
+    if (!second) throw new Error('no hold monster');
+    perform(battle, fiend, second, { targets: ['a'] }, rolls());
+    expect(fiend.spent.pending).toBeUndefined();
+    expect(fiend.used['Hellfire Spellcasting']).toBe(1);
+  });
+
+  it('gives only one of the two casts of a pit fiend over to another spell', () => {
+    const battle = battleOf(
+      [
+        ['foe', fiendOf(), 1, 1],
+        ['a', dummy({ hp: 200 }), 12, 12],
+      ],
+      { edition: '5.2.1' }
+    );
+    const fiend = fighterIn(battle, 'foe');
+    battle.turn = 'foe';
+    const first = usesOf(battle, fiend, 'action').find((use) => use.cast?.spell.id === 'wall-of-fire');
+    if (!first) throw new Error('no wall of fire');
+    perform(battle, fiend, first, { at: 12 * 20 + 10 }, rolls());
+    expect(hellfire(battle)).toEqual(['fireball:5']);
+  });
+
+  it('has an archmage of the older book cast its armour, its stoneskin and its mind blank before it fights', () => {
+    const battle = battleOf([['foe', rulesShelf('5.1').monster('archmage'), 1, 1]], { edition: '5.1' });
+    const mage = fighterIn(battle, 'foe');
+    expect(armourOf(mage)).toBe(12);
+    castAhead(battle, mage, rolls());
+    expect(armourOf(mage)).toBe(15);
+    expect(mage.holding).toBe('stoneskin');
+    expect(mage.effects.map((one) => one.name)).toEqual(['mage-armor', 'stoneskin']);
+    expect(mage.used).toEqual({ 'slot:1': 1, 'slot:4': 1, 'slot:8': 1 });
   });
 });
