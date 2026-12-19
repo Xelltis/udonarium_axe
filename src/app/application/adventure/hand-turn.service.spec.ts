@@ -134,6 +134,34 @@ describe('HandTurnService', () => {
     expect(asked[1]).toMatchObject({ key: HAND_END });
   });
 
+  it('holds a walk to be asked about, with the way there pointed, until it is walked or dropped', async () => {
+    await floorInFight(['a....', 'G....']);
+    hand.offer(2);
+    expect([hand.offered(), hand.pointed(), asked]).toEqual([2, { who: null, cell: 2 }, []]);
+    hand.putDown();
+    expect([hand.offered(), hand.pointed()]).toEqual([null, NOWHERE]);
+
+    hand.offer(2);
+    hand.choose(useOf(LONGSWORD));
+    expect(hand.offered()).toBeNull();
+    expect(hand.takeOffer()).toBe(false);
+    hand.putDown();
+
+    hand.offer(2);
+    expect(hand.takeOffer()).toBe(true);
+    expect(hand.offered()).toBeNull();
+    expect(asked).toMatchObject([{ key: 'walk', to: 2 }]);
+  });
+
+  it('forgets a walk asked about once the fight has come on', async () => {
+    const floor = await floorInFight(['a....', 'G....']);
+    const { who, nth } = now(floor);
+    hand.offer(2);
+    await turn.obey(floor.run, { who, nth, key: HAND_END }, PeerCursor.myCursor);
+    await settled();
+    expect(hand.offered()).toBeNull();
+  });
+
   it('keeps the turn as it stood while what was done is being shown', async () => {
     const floor = await floorInFight(['a..G..']);
     let during: unknown[] = [];

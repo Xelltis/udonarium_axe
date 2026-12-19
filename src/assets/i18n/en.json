@@ -9646,6 +9646,19 @@
         "byItself": "Act by itself",
         "sneak": "Go quietly"
       },
+      "carry": {
+        "tooFar": "It cannot walk this far",
+        "goesBack": "Let go, it goes back where it stood",
+        "walkDaring": "Walk and take the attack",
+        "staysPut": "Stays where it stands",
+        "held": "It cannot move",
+        "door": "Opens the door and stops",
+        "unseen": "Stops at the edge of the floor in sight",
+        "noticed": "Stops as foes notice it",
+        "seenBy": "Foes will notice it",
+        "snare": "Stops short of a trap the party knows of",
+        "crowded": "Stops short, as a companion stands there"
+      },
       "hand": {
         "label": "What {{name}} may do",
         "left": "{{cells}} cells left",

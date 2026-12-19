@@ -1,0 +1,23 @@
+<div
+  class="bg-ui-panel text-ui-text shadow-ui-md border-ui-border-panel fixed flex w-max max-w-58 flex-col gap-0.5 rounded-xl border border-solid px-3 py-2 text-sm/snug"
+  role="status"
+  [class.pointer-events-none]="!isAsking()"
+  [attr.data-testid]="testId()"
+  [style.bottom.px]="place().bottom"
+  [style.left.px]="place().left"
+  [style.right.px]="place().right"
+  [style.top.px]="place().top"
+  [style.zIndex]="zIndex"
+>
+  <span class="truncate font-bold">{{ title() }}</span>
+  @for (line of lines(); track $index) {
+    <span class="text-[0.9em]">{{ line }}</span>
+  }
+  @if (warning(); as warning) {
+    <span class="flex items-center gap-1 text-[0.86em] text-amber-500">
+      <i class="material-icons text-[16px]!" aria-hidden="true">warning</i>
+      {{ warning }}
+    </span>
+  }
+  <ng-content />
+</div>

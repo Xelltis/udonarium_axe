@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { HandTurnService, NOWHERE } from '@axe/application/adventure/hand-turn.service';
 import { RollShowService } from '@axe/application/adventure/roll-show.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
@@ -390,7 +391,41 @@ describe('TurnHandBandComponent', () => {
       await begun(['a....', 'G....']);
       await touch();
       expect(words('turn-hand-tip')).toBe('2マス歩く 残り4マス 離れるときに攻撃を受けます もう一度押すと実行します');
-      expect(parseFloat(found('turn-hand-tip')!.style.top)).toBeLessThan(200 - 124);
+      expect(innerHeight - parseFloat(found('turn-hand-tip')!.style.bottom)).toBe(200 - 44);
+    });
+
+    /** Carries the piece of the turn over a cell, the pointer at a point of the page, and lets go of it there. */
+    async function carriedTo(across: number, down: number, { letsGo = true } = {}): Promise<void> {
+      const warden = TestBed.inject(AdventureWardenService);
+      const piece = floor.piece('a');
+      warden.lifted(piece);
+      piece.location = { ...piece.location, x: across * 50, y: down * 50 };
+      await new Promise<void>((done) => queueMicrotask(done));
+      const at = { clientX: 300, clientY: 200, buttons: 1, bubbles: true };
+      document.dispatchEvent(new PointerEvent('pointermove', at));
+      await settled();
+      if (!letsGo) return;
+      warden.setDown([piece]);
+      warden.released();
+      await settled();
+    }
+
+    it('asks before a walk put down where it would draw a blow, and walks it or drops it as told', async () => {
+      await begun(['a....', 'G....']);
+      await carriedTo(2, 0);
+      expect(words('turn-hand-tip')).toBe('2マス歩く 残り4マス 離れるときに攻撃を受けます 攻撃を受けて歩く やめる');
+      await press('turn-hand-walk-drop');
+      expect([found('turn-hand-tip'), asked]).toEqual([null, []]);
+
+      await carriedTo(2, 0);
+      await press('turn-hand-walk-daring');
+      expect(asked).toMatchObject([{ key: 'walk', to: 2 }]);
+    });
+
+    it('says of a piece carried farther than it may walk that it goes back where it stood', async () => {
+      await begun(['a..........G']);
+      await carriedTo(9, 0, { letsGo: false });
+      expect(words('turn-hand-tip')).toBe('ここまでは歩けません 放すと元の場所に戻ります');
     });
 
     it('is nothing for a finger on somebody, who is lit up in the band', async () => {

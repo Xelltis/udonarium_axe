@@ -145,6 +145,32 @@ describe('AdventureWardenService', () => {
     expect(held.asSeen(piece)).toBe(piece);
   });
 
+  it('tells what putting one of the party down would come to for as long as it is carried', async () => {
+    const floor = await floorOf('a.#...', '..+...', '..#...');
+    const piece = floor.piece('a');
+    warden.lifted(piece);
+    const carry = warden.carry()!;
+    const plan = carry.foresee!(10);
+    expect([carry.piece, carry.from, plan!.stop, plan!.way[plan!.steps]]).toEqual([piece, 0, 'door', 7]);
+    expect(floor.doors[0].isDoorOpen).toBe(false);
+
+    warden.setDown([piece]);
+    warden.released();
+    expect(warden.carry()).toBeNull();
+  });
+
+  it('tells nothing before of putting down a foe, nor anything a master who leads the adventure carries', async () => {
+    const floor = await floorOf('a.#B..', '..#...');
+    warden.lifted(floor.piece('B'));
+    expect(warden.carry()).toMatchObject({ piece: floor.piece('B'), foresee: null });
+    warden.released();
+
+    floor.run.options = JSON.stringify({ ...DEFAULT_RUN_OPTIONS, masterExplores: false });
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    warden.lifted(floor.piece('a'));
+    expect(warden.carry()).toMatchObject({ piece: floor.piece('a'), foresee: null });
+  });
+
   it('holds what other hands in the room carry, and lets it go once they put it down', async () => {
     const floor = await floorOf('ab....');
     const other = floor.piece('b');
@@ -216,6 +242,20 @@ describe('AdventureWardenService', () => {
 
       carry(floor.piece('a'), 7, 0);
       expect([asked.length, told, floor.standing(floor.piece('a'))]).toEqual([1, [], [0, 0]]);
+    });
+
+    it('asks first about a walk put down where leaving a foe would draw a blow, put back meanwhile', async () => {
+      const floor = await fought('a....', 'G....');
+      warden.lifted(floor.piece('a'));
+      expect(warden.carry()!.foresee).toBeNull();
+      floor.piece('a').location = { ...floor.piece('a').location, x: 100, y: 0 };
+      warden.setDown([floor.piece('a')]);
+      warden.released();
+      expect(floor.standing(floor.piece('a'))).toEqual([0, 0]);
+      expect([asked, told, hand.offered()]).toEqual([[], [], 2]);
+
+      hand.takeOffer();
+      expect(asked).toMatchObject([{ key: 'walk', to: 2 }]);
     });
 
     it('puts one back that was carried farther than it has feet left for, and says so', async () => {

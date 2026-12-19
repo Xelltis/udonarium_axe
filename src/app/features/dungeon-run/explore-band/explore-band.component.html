@@ -98,3 +98,7 @@
 @if (peek(); as peek) {
   <deed-peek data-testid="explore-peek" [lines]="peek.lines" [name]="peek.name" [place]="peek.place" />
 }
+
+@if (carryTip(); as tip) {
+  <way-tip testId="carry-way-tip" [lines]="tip.lines" [spot]="tip.spot" [title]="tip.title" [warning]="tip.warning" />
+}

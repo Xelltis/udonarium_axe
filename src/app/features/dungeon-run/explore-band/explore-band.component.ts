@@ -12,6 +12,7 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
 import { isOpenable, isWonder, type TouchedKind } from '@axe/domain/adventure/run-things';
 import { dayOf, HOUR_S } from '@axe/domain/adventure/run-time';
+import { CarryWayService } from '@axe/features/dungeon-run/carry-way.service';
 import {
   DeedPeekComponent,
   type PeekPlace,
@@ -20,6 +21,7 @@ import {
 import { deedPicture, exploringPicture } from '@axe/features/dungeon-run/deed-tile/deed-picture';
 import { DeedTileComponent } from '@axe/features/dungeon-run/deed-tile/deed-tile.component';
 import { ThingPressService } from '@axe/features/dungeon-run/thing-press.service';
+import { WayTipComponent } from '@axe/features/dungeon-run/way-tip/way-tip.component';
 import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive';
 import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
 import { FootBandDirective } from '@axe/ui/directives/foot-band.directive';
@@ -68,11 +70,14 @@ interface ExploreTile {
     FadedEndsDirective,
     TableToolDirective,
     SafePipe,
+    WayTipComponent,
   ],
-  providers: [AtHandService, ThingPressService],
+  providers: [AtHandService, CarryWayService, ThingPressService],
 })
 export class ExploreBandComponent {
   private readonly atHand = inject(AtHandService);
+  /** What putting down one of the party carried would come to, told beside the pointer. */
+  protected readonly carryTip = inject(CarryWayService).tip;
   private readonly dock = inject(PanelDockService);
   private readonly transloco = inject(TranslocoService);
   private readonly language = toSignal(this.transloco.langChanges$, { initialValue: this.transloco.getActiveLang() });

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
 import { HandTurnService, NOWHERE } from '@axe/application/adventure/hand-turn.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TableAimService } from '@axe/application/tabletop/table-aim.service';
@@ -256,5 +257,71 @@ describe('HandPressService', () => {
     expect(isAiming()).toBe(true);
     sent('contextmenu', middle(2, 0));
     expect(hand.armed()).toBeNull();
+  });
+
+  describe('with the piece whose turn it is carried', () => {
+    const lift = () => {
+      TestBed.inject(AdventureWardenService).lifted(floor.piece('a'));
+      TestBed.tick();
+    };
+    /** Carries it over a cell, the pointer over its middle. */
+    const carryOver = async (across: number, down: number, pointerType = 'mouse') => {
+      const piece = floor.piece('a');
+      piece.location = { ...piece.location, x: across * CELL, y: down * CELL };
+      await new Promise<void>((done) => queueMicrotask(done));
+      sent('pointermove', { ...middle(across, down), buttons: 1, pointerType });
+    };
+    const letGo = () => {
+      const warden = TestBed.inject(AdventureWardenService);
+      warden.setDown([floor.piece('a')]);
+      warden.released();
+      TestBed.tick();
+    };
+
+    it('points at where it would be put down beside the pointer, and at nothing once it is let go', async () => {
+      await begun(['a.....#G']);
+      lift();
+      await carryOver(2, 0);
+      expect([hand.pointed(), press.isCarrying()]).toEqual([{ who: null, cell: 2 }, true]);
+      expect(press.spot()).toEqual({ x: 125, y: 25, isFinger: false, isPressed: false });
+      await carryOver(6, 0, 'touch');
+      expect([hand.pointed().cell, press.spot()?.isFinger]).toEqual([6, true]);
+      letGo();
+      expect([hand.pointed(), press.spot(), press.isCarrying(), asked]).toEqual([NOWHERE, null, false, []]);
+    });
+
+    it('asks about a walk put down where it would draw a blow, told where it was let go, and drops it at Esc', async () => {
+      await begun(['a....', 'G....']);
+      lift();
+      await carryOver(2, 0);
+      letGo();
+      expect([hand.offered(), hand.pointed(), press.pressed()]).toEqual([
+        2,
+        { who: null, cell: 2 },
+        { who: null, cell: 2 },
+      ]);
+      expect(press.spot()).toEqual({ x: 125, y: 25, isFinger: false, isPressed: true });
+      passOver(3, 0);
+      expect(hand.pointed().cell).toBe(2);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      TestBed.tick();
+      expect([hand.offered(), hand.pointed(), press.spot(), asked]).toEqual([null, NOWHERE, null, []]);
+    });
+
+    it('walks the way asked about at a press on the same place, and drops it for a press elsewhere', async () => {
+      await begun(['a....', 'G....']);
+      lift();
+      await carryOver(2, 0);
+      letGo();
+      pressAt([3, 0]);
+      expect([hand.offered(), asked, hand.pointed().cell]).toEqual([null, [], 3]);
+
+      lift();
+      await carryOver(2, 0);
+      letGo();
+      pressAt([2, 0]);
+      expect(asked).toMatchObject([{ key: 'walk', to: 2 }]);
+      expect(leftToTable).toEqual([]);
+    });
   });
 });
