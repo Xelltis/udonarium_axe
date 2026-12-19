@@ -40,7 +40,7 @@ describe('TriggerFireService', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -49,6 +49,7 @@ describe('TriggerFireService', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
   });
 
   afterEach(() => {
@@ -688,7 +689,7 @@ describe('TriggerFireService and what the room is told', () => {
   /** Says the key and the words put into it, so a line can be read without any translation. */
   const spell: TranslateFn = (key, params) => [key, ...Object.values(params ?? {}).map((held) => `${held}`)].join('|');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, { provide: TRANSLATE_FN, useValue: spell }] });
     table = new GameTable();
     table.width = 12;
@@ -697,6 +698,7 @@ describe('TriggerFireService and what the room is told', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
     chat = TestBed.inject(ChatMessageService);
     vi.spyOn(chat, 'sendSystemNotice').mockReturnValue(null);
   });
@@ -956,7 +958,7 @@ describe('TriggerFireService and the roll it asks the dice bot for', () => {
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
   const spell: TranslateFn = (key, params) => [key, ...Object.values(params ?? {}).map((held) => `${held}`)].join('|');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     roll = vi.fn(
       () =>
         new Promise<TriggerRollOutcome>((resolve) => {
@@ -977,6 +979,7 @@ describe('TriggerFireService and the roll it asks the dice bot for', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
     chat = TestBed.inject(ChatMessageService);
     vi.spyOn(chat, 'sendSystemNotice').mockReturnValue(null);
   });
@@ -1120,7 +1123,7 @@ describe('TriggerFireService and the state it leaves a piece in', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -1129,6 +1132,7 @@ describe('TriggerFireService and the state it leaves a piece in', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
     ailments = TestBed.inject(StatusAilmentService);
   });
 
@@ -1218,7 +1222,7 @@ describe('TriggerFireService and the roll it asks for', () => {
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
   const spell: TranslateFn = (key, params) => [key, ...Object.values(params ?? {}).map((held) => `${held}`)].join('|');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, { provide: TRANSLATE_FN, useValue: spell }] });
     table = new GameTable();
     table.width = 12;
@@ -1227,6 +1231,7 @@ describe('TriggerFireService and the roll it asks for', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
     chat = TestBed.inject(ChatMessageService);
     vi.spyOn(chat, 'sendSystemNotice').mockReturnValue(null);
   });
@@ -1292,7 +1297,7 @@ describe('TriggerFireService and what is heard and seen', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -1301,6 +1306,7 @@ describe('TriggerFireService and what is heard and seen', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
     cutIns = TestBed.inject(CutInService);
     vi.spyOn(cutIns, 'launch').mockReturnValue(true);
     vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
@@ -1405,7 +1411,7 @@ describe('TriggerFireService and the ground that carries a piece away', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -1414,6 +1420,7 @@ describe('TriggerFireService and the ground that carries a piece away', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
   });
 
   afterEach(() => {
@@ -1620,7 +1627,7 @@ describe('TriggerFireService and the ground a turn brings round', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -1629,6 +1636,7 @@ describe('TriggerFireService and the ground a turn brings round', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
   });
 
   afterEach(() => {
@@ -1722,7 +1730,7 @@ describe('TriggerFireService and how often ground has another go', () => {
   const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
   const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     table = new GameTable();
     table.width = 12;
@@ -1733,6 +1741,7 @@ describe('TriggerFireService and how often ground has another go', () => {
     turnState = TurnState.instance;
     turnState.round = 1;
     service = TestBed.inject(TriggerFireService);
+    await service.fetchSpringAhead();
   });
 
   afterEach(() => {
@@ -1815,5 +1824,78 @@ describe('TriggerFireService and how often ground has another go', () => {
     wadeIn(piece);
 
     expect(hpOf(piece)).toBe(14);
+  });
+});
+
+describe('TriggerFireService before what sets ground off has been fetched', () => {
+  let service: TriggerFireService;
+  let table: GameTable;
+
+  const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
+  const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    table = new GameTable();
+    table.width = 12;
+    table.height = 12;
+    table.gridSize = GRID;
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    service = TestBed.inject(TriggerFireService);
+  });
+
+  afterEach(() => {
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+  });
+
+  function heroWith(hp: number): GameCharacter {
+    const hero = GameCharacter.create('英雄', 1, '');
+    const resource = DataElement.create('ライフ', hp, { type: DataElementType.NUMBER_RESOURCE, currentValue: hp });
+    hero.detailDataElement!.appendChild(resource);
+    return hero;
+  }
+
+  function hpOf(piece: GameCharacter): number {
+    return Number(DataElement.findElementByReference(piece.rootDataElement!, 'ライフ')!.currentValue);
+  }
+
+  it('springs ground walked into once it is fetched, telling each step of the walk after it, in order', async () => {
+    const trap = new TableTrigger();
+    trap.col = 5;
+    trap.row = 5;
+    trap.element = 'ライフ';
+    trap.amount = '3';
+    trap.moment = 'enter';
+    trap.initialize();
+    table.appendChild(trap);
+    const hero = heroWith(20);
+    const heard: unknown[] = [];
+    const stop = pieceStepped$.subscribe((event) => heard.push({ cell: event.cell, hp: hpOf(hero) }));
+
+    const answered = service.walked(hero, grid(), [at(4, 5), at(5, 5), at(6, 5)]);
+    const meanwhile = { hp: hpOf(hero), heard: heard.length };
+    await service.fetchSpringAhead();
+    await settle();
+    stop();
+
+    expect(answered).toEqual([]);
+    expect(meanwhile).toEqual({ hp: 20, heard: 0 });
+    expect(heard).toEqual([
+      { cell: at(5, 5), hp: 17 },
+      { cell: at(6, 5), hp: 17 },
+    ]);
+  });
+
+  it('tells a step at once where no ground over the cell would go off and nothing is waiting', () => {
+    const hero = heroWith(20);
+    const heard: number[] = [];
+    const stop = pieceStepped$.subscribe((event) => heard.push(event.cell));
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+    stop();
+
+    expect(heard).toEqual([at(5, 5)]);
   });
 });

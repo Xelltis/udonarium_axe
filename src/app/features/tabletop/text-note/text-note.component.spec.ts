@@ -17,6 +17,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { TextNoteComponent } from '@axe/features/tabletop/text-note/text-note.component';
+import { fetchTextNoteMenuAhead } from '@axe/features/tabletop/text-note/text-note-menu-entry';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
@@ -472,7 +473,7 @@ describe('TextNoteComponent', () => {
       note.destroy();
     });
 
-    function openMenu(mode2d: boolean, menuStyle: 'four-way' | 'radial' | 'standard'): void {
+    async function openMenu(mode2d: boolean, menuStyle: 'four-way' | 'radial' | 'standard'): Promise<void> {
       const table = TestBed.inject(TabletopService).currentTable;
       table.mode2d = mode2d;
       table.tabletopMenuStyle = menuStyle;
@@ -480,15 +481,16 @@ describe('TextNoteComponent', () => {
       fixture.detectChanges();
       vi.spyOn(TestBed.inject(PieceContextMenuService), 'openForSelection').mockReturnValue(false);
       TestBed.inject(PointerDeviceService).primeForContextMenu(240, 180);
+      await fetchTextNoteMenuAhead();
 
       component.onContextMenu(new MouseEvent('contextmenu', { cancelable: true }));
     }
 
-    it.each(['four-way', 'radial'] as const)('opens the four-way menu when the style is %s', (style) => {
+    it.each(['four-way', 'radial'] as const)('opens the four-way menu when the style is %s', async (style) => {
       const menus = TestBed.inject(ContextMenuService);
       const openRadial = vi.spyOn(menus, 'openRadial').mockImplementation(() => undefined);
       const openOrdinary = vi.spyOn(menus, 'open').mockImplementation(() => undefined);
-      openMenu(true, style);
+      await openMenu(true, style);
 
       expect(openRadial).toHaveBeenCalledWith(
         expect.objectContaining({ x: 240, y: 180 }),
@@ -508,11 +510,11 @@ describe('TextNoteComponent', () => {
       expect(openOrdinary).not.toHaveBeenCalled();
     });
 
-    it('keeps the ordinary menu outside 2D mode', () => {
+    it('keeps the ordinary menu outside 2D mode', async () => {
       const menus = TestBed.inject(ContextMenuService);
       const openRadial = vi.spyOn(menus, 'openRadial').mockImplementation(() => undefined);
       const openOrdinary = vi.spyOn(menus, 'open').mockImplementation(() => undefined);
-      openMenu(false, 'radial');
+      await openMenu(false, 'radial');
 
       expect(openOrdinary).toHaveBeenCalledWith(
         expect.objectContaining({ x: 240, y: 180 }),

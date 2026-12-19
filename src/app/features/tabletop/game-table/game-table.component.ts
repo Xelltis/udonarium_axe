@@ -52,6 +52,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
+import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -151,6 +152,7 @@ import { TerrainComponent } from '@axe/features/tabletop/terrain/terrain.compone
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
 import { TerrainBatchService } from '@axe/features/tabletop/terrain-batch/terrain-batch.service';
 import { TextNoteComponent } from '@axe/features/tabletop/text-note/text-note.component';
+import { fetchTextNoteMenuAhead } from '@axe/features/tabletop/text-note/text-note-menu-entry';
 import { TableVisionVolumeOverlayComponent } from '@axe/features/tabletop/vision-volume/table-vision-volume-overlay.component';
 import { WhiteBoardComponent } from '@axe/features/tabletop/white-board/white-board.component';
 import { BackdropDirective } from '@axe/ui/directives/backdrop.directive';
@@ -243,6 +245,7 @@ export class GameTableComponent {
   private readonly contextMenus = inject(ContextMenuService);
   private readonly tableHistory = inject(TableHistoryService);
   private readonly switchPresses = inject(SwitchPressService);
+  private readonly triggerFire = inject(TriggerFireService);
   /** The playing of replays, whose routes are drawn on the floor, and fetched, only while one is played on the table. */
   protected readonly replay = inject(ReplayStateService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
@@ -635,6 +638,8 @@ export class GameTableComponent {
         void trackLazyLoad(this.contextMenus.fetchPlainMenuAhead());
         void this.tableHistory.start();
         void trackLazyLoad(this.switchPresses.fetchRunAhead());
+        void trackLazyLoad(this.triggerFire.fetchSpringAhead());
+        void trackLazyLoad(fetchTextNoteMenuAhead());
         void trackLazyLoad(fetchFaintPressAhead());
       });
     });
