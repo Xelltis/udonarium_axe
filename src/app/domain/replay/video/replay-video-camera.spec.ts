@@ -29,7 +29,7 @@ function piece(identifier: string, x: number, y: number): ReplayBoardPiece {
     words: null,
     count: 0,
     openCells: [],
-    tiled: false,
+    tile: null,
     elevation: 0,
     view: 3,
     door: null,
