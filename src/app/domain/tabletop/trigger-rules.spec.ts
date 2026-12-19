@@ -1,0 +1,120 @@
+import {
+  encodeTriggerRules,
+  MAX_TRIGGER_RESULTS,
+  newTriggerResult,
+  parseTriggerRules,
+  TriggerResult,
+  triggerResultFor,
+  TriggerResultWeighing,
+} from '@axe/domain/tabletop/trigger-rules';
+
+describe('trigger rules', () => {
+  const result = (change: Partial<TriggerResult>): TriggerResult => ({ ...newTriggerResult(), ...change });
+
+  describe('as they are stored', () => {
+    it('reads nothing stored, as ground painted before stored, as weighing nothing', () => {
+      expect(parseTriggerRules('')).toEqual({ results: [], extra: {} });
+      expect(parseTriggerRules('   ')).toEqual({ results: [], extra: {} });
+    });
+
+    it('reads what does not parse, or is not a record, as weighing nothing', () => {
+      expect(parseTriggerRules('{results')).toEqual({ results: [], extra: {} });
+      expect(parseTriggerRules('[1, 2]')).toEqual({ results: [], extra: {} });
+    });
+
+    it('writes ground that weighs nothing as nothing at all', () => {
+      expect(encodeTriggerRules({ results: [], extra: {} })).toBe('');
+    });
+
+    it('reads back what it wrote', () => {
+      const rules = {
+        results: [
+          result({
+            subject: 'percent',
+            compare: 'lt',
+            value: 25,
+            say: '{コマ}は息が荒い',
+            cutIn: '瀕死',
+            sound: '鼓動',
+          }),
+          result({ subject: 'sheet', name: 'MP', compare: 'ge', value: 10 }),
+        ],
+        extra: {},
+      };
+
+      expect(parseTriggerRules(encodeTriggerRules(rules))).toEqual(rules);
+    });
+
+    it('hands on what a newer version wrote, on the rules and on each result', () => {
+      const written = JSON.stringify({
+        results: [{ subject: 'left', compare: 'le', value: 0, glow: 'red' }],
+        conditionsOfTomorrow: [1],
+      });
+
+      const read = parseTriggerRules(written);
+
+      expect(read.extra).toEqual({ conditionsOfTomorrow: [1] });
+      expect(read.results[0].extra).toEqual({ glow: 'red' });
+      expect(JSON.parse(encodeTriggerRules(read))).toMatchObject({
+        conditionsOfTomorrow: [1],
+        results: [{ glow: 'red' }],
+      });
+    });
+
+    it('reads no more results than the most, and a result with no subject as weighing what is left', () => {
+      const many = JSON.stringify({ results: [{}, {}, {}, {}, {}] });
+
+      const read = parseTriggerRules(many);
+
+      expect(read.results).toHaveLength(MAX_TRIGGER_RESULTS);
+      expect(read.results[0].subject).toBe('left');
+    });
+  });
+
+  describe('triggerResultFor', () => {
+    const weighing = (change: Partial<TriggerResultWeighing> = {}): TriggerResultWeighing => ({
+      left: 5,
+      most: 20,
+      sheet: () => null,
+      ...change,
+    });
+
+    it('answers the first result from the top that passes', () => {
+      const fallen = result({ compare: 'le', value: 0, say: 'fallen' });
+      const hurt = result({ compare: 'le', value: 10, say: 'hurt' });
+
+      expect(triggerResultFor([fallen, hurt], weighing({ left: -1 }))).toBe(fallen);
+      expect(triggerResultFor([fallen, hurt], weighing({ left: 5 }))).toBe(hurt);
+      expect(triggerResultFor([fallen, hurt], weighing({ left: 15 }))).toBeNull();
+    });
+
+    it('weighs what is left as a percentage of its full', () => {
+      const low = result({ subject: 'percent', compare: 'le', value: 25 });
+
+      expect(triggerResultFor([low], weighing({ left: 5, most: 20 }))).toBe(low);
+      expect(triggerResultFor([low], weighing({ left: 6, most: 20 }))).toBeNull();
+    });
+
+    it('passes nothing that weighs what is left where nothing was changed, or a percentage of no full', () => {
+      const left = result({ compare: 'le', value: 0 });
+      const percent = result({ subject: 'percent', compare: 'le', value: 100 });
+
+      expect(triggerResultFor([left], weighing({ left: null }))).toBeNull();
+      expect(triggerResultFor([percent], weighing({ most: null }))).toBeNull();
+      expect(triggerResultFor([percent], weighing({ most: 0 }))).toBeNull();
+    });
+
+    it('weighs a value on the sheet by its name, and passes nothing the sheet does not hold', () => {
+      const rich = result({ subject: 'sheet', name: 'MP', compare: 'ge', value: 10 });
+      const sheet = (name: string) => (name === 'MP' ? 12 : null);
+
+      expect(triggerResultFor([rich], weighing({ sheet }))).toBe(rich);
+      expect(triggerResultFor([{ ...rich, name: '気力' }], weighing({ sheet }))).toBeNull();
+      expect(triggerResultFor([{ ...rich, name: '' }], weighing({ sheet }))).toBeNull();
+    });
+
+    it('passes nothing that weighs what this version cannot read', () => {
+      expect(triggerResultFor([result({ subject: 'luck', compare: 'ge', value: 0 })], weighing())).toBeNull();
+    });
+  });
+});

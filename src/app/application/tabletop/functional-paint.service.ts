@@ -297,6 +297,8 @@ function triggerSpecOf(trigger: TableTrigger): TriggerPaintSpec {
     warpRow: trigger.warpRow,
     warpTable: trigger.warpTable,
     warpHeight: trigger.warpHeight,
+    tookSay: trigger.tookSay,
+    rules: trigger.rules,
     ...(trigger.pressSwitch ? { once: false, repeat: '', press: trigger.pressSwitch.definition } : { press: '' }),
   };
 }
@@ -498,6 +500,8 @@ export class FunctionalPaintService {
       trigger.warpRow = block.spec.warpRow;
       trigger.warpTable = block.spec.warpTable;
       trigger.warpHeight = block.spec.warpHeight;
+      trigger.tookSay = block.spec.tookSay;
+      trigger.rules = block.spec.rules;
       if (isPressMoment(block.spec.moment)) guardPressedGround(trigger);
       trigger.initialize();
       table.appendChild(trigger);

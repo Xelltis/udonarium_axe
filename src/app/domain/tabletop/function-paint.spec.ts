@@ -113,6 +113,17 @@ describe('sanitizeFunctionSpec()', () => {
     expect(sanitizeFunctionSpec({}).trigger.warpHeight).toBe('');
   });
 
+  it('keeps the line ground says for what it takes, and what it weighs written the one way it is written', () => {
+    const trigger = sanitizeFunctionSpec({
+      trigger: { tookSay: '{コマ}は{量}失った', rules: '{ "results": [ { "subject": "left" } ] }' },
+    }).trigger;
+
+    expect(trigger.tookSay).toBe('{コマ}は{量}失った');
+    expect(JSON.parse(trigger.rules).results[0]).toMatchObject({ subject: 'left', compare: 'ge', value: 0 });
+    expect(sanitizeFunctionSpec({ trigger: { rules: 'broken' } }).trigger.rules).toBe('');
+    expect(sanitizeFunctionSpec({}).trigger).toMatchObject({ tookSay: '', rules: '' });
+  });
+
   it('keeps whether a stretch of ground lets anything through', () => {
     expect(sanitizeFunctionSpec({ moveCost: { blocks: true } }).moveCost.blocks).toBe(true);
     expect(sanitizeFunctionSpec({}).moveCost.blocks).toBe(false);

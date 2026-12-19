@@ -75,6 +75,7 @@ import {
 import { MAX_SURFACE_CELLS } from '@axe/domain/tabletop/water/water-surface';
 import { MapEditorObjectPaintComponent } from '@axe/features/map-editor/editor/map-editor-object-paint.component';
 import { EditorTool, MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import { MapEditorTriggerResultsComponent } from '@axe/features/map-editor/editor/map-editor-trigger-results.component';
 import { TextureIntakeService } from '@axe/features/map-editor/editor/texture-intake.service';
 import { SwitchDefinitionFieldsComponent } from '@axe/features/tabletop/board-switch/switch-definition-fields.component';
 import { UiCarryHeightFieldComponent } from '@axe/ui/components/carry-height-field/carry-height-field.component';
@@ -121,6 +122,7 @@ const TERRAIN_FLAGS: readonly { key: TerrainFlag; labelKey: string }[] = [
     MapEditorObjectPaintComponent,
     UiCellNumberFieldsComponent,
     UiCarryHeightFieldComponent,
+    MapEditorTriggerResultsComponent,
   ],
 })
 export class MapEditorFunctionPaintComponent {

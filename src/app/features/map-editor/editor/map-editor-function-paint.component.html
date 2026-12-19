@@ -521,6 +521,20 @@
       <p class="text-ui-muted text-[10px]/snug">
         {{ 'feature.mapEditor.function.triggerAmountHint' | transloco }}
       </p>
+      <label class="flex flex-col gap-1">
+        <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerTookSay' | transloco }}</span>
+        <input
+          type="text"
+          class="bg-ui-input rounded-ui-sm w-full px-1 py-0.5"
+          data-testid="trigger-took-say"
+          [placeholder]="'feature.mapEditor.function.triggerTookSayPlaceholder' | transloco"
+          [ngModel]="state.functionSpec().trigger.tookSay"
+          (ngModelChange)="setTriggerPaint({ tookSay: $event })"
+        />
+        <span class="text-ui-dim text-[10px]/snug">
+          {{ 'feature.mapEditor.function.triggerTookSayHint' | transloco }}
+        </span>
+      </label>
       <label class="flex items-center justify-between gap-2">
         <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerTargets' | transloco }}</span>
         <select
@@ -759,6 +773,12 @@
           }
         </select>
       </label>
+      <map-editor-trigger-results
+        [rules]="state.functionSpec().trigger.rules"
+        [soundNames]="soundNames()"
+        [cutInNames]="cutInNames()"
+        (rulesChange)="setTriggerPaint({ rules: $event })"
+      />
     }
     <label class="flex items-center justify-between gap-2">
       <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerOpen' | transloco }}</span>

@@ -19,6 +19,7 @@ import {
   TriggerTarget,
   writeSpentBy,
 } from '@axe/domain/tabletop/trigger-event';
+import { parseTriggerRules, TriggerRules } from '@axe/domain/tabletop/trigger-rules';
 
 /**
  * Ground that does something to whoever walks onto it.
@@ -117,6 +118,16 @@ export class TableTrigger extends ObjectNode {
   /** The name of what it takes from, and how much. A resource of the piece that walked in. */
   @SyncVar() element: string = '';
   @SyncVar() amount: string = '';
+  /**
+   * The line said in place of the room's own when it takes or gives back, the words in braces filled
+   * in by `fillTriggerLine`. Empty says the room's own line, what is left included.
+   */
+  @SyncVar() tookSay: string = '';
+  /**
+   * What it weighs about the piece it goes off under, as JSON: empty, as ground painted before it
+   * could weigh anything is read, weighs nothing. See {@link ruleBook}.
+   */
+  @SyncVar() rules: string = '';
   /** The effect played on whoever sets it off, by name. Empty plays nothing. */
   @SyncVar() effect: string = '';
   /**
@@ -162,6 +173,11 @@ export class TableTrigger extends ObjectNode {
    * otherwise read the finding as a different painting and lay down a fresh, unsprung trap.
    */
   @SyncVar() found: boolean = false;
+
+  /** What it weighs about the piece it goes off under, read from {@link rules}. */
+  get ruleBook(): TriggerRules {
+    return parseTriggerRules(this.rules);
+  }
 
   /** How high it sets whoever it carries down, in cells, or null for on top of whatever stands there. */
   get warpLanding(): CarryHeight {

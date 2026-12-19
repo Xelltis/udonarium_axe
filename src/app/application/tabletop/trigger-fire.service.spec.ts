@@ -718,6 +718,65 @@ describe('TriggerFireService and what the room is told', () => {
     expect(spoken()[1]).toContain('trigger.tookFrom');
   });
 
+  it('ends what it took with what is left of it and its full', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3' });
+
+    service.walked(heroWith(20), grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()[0]).toContain('trigger.tookFrom');
+    expect(spoken()[0]).toContain('trigger.leftOf|ライフ|17|20');
+  });
+
+  it('ends what it took with what is left alone where the resource has no full', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3' });
+    const hero = GameCharacter.create('英雄', 1, '');
+    hero.detailDataElement!.appendChild(
+      DataElement.create('ライフ', '', { type: DataElementType.NUMBER_RESOURCE, currentValue: 10 })
+    );
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()[0]).toContain('trigger.leftOnly|ライフ|7');
+  });
+
+  it('says the line it was given for what it took in place of its own, the words in braces filled in', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3', tookSay: '{コマ}は{リソース}を{量}失った（残り{残り}/{最大}）' });
+
+    service.walked(heroWith(20), grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()).toEqual(['英雄はライフを3失った（残り17/20）']);
+  });
+
+  it('says the line of the first of its results that the piece now passes, and of no other', () => {
+    trapAt(5, 5, {
+      element: 'ライフ',
+      amount: '3',
+      rules: JSON.stringify({
+        results: [
+          { subject: 'left', compare: 'le', value: 0, say: '{コマ}は倒れた' },
+          { subject: 'left', compare: 'le', value: 10, say: '重傷' },
+        ],
+      }),
+    });
+
+    service.walked(heroWith(2), grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()).toHaveLength(2);
+    expect(spoken()[1]).toBe('英雄は倒れた');
+  });
+
+  it('says nothing more where none of its results holds', () => {
+    trapAt(5, 5, {
+      element: 'ライフ',
+      amount: '3',
+      rules: JSON.stringify({ results: [{ subject: 'left', compare: 'le', value: 0, say: '倒れた' }] }),
+    });
+
+    service.walked(heroWith(20), grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()).toHaveLength(1);
+  });
+
   it('keeps every line of a quiet trap back from the room', () => {
     trapAt(5, 5, { say: '糸が張ってある', silent: true, element: 'ライフ', amount: '3' });
 
@@ -999,6 +1058,28 @@ describe('TriggerFireService and what is heard and seen', () => {
     walkOn();
 
     expect(cutIns.launch).not.toHaveBeenCalled();
+  });
+
+  it('plays the cut-in of a result where the piece is left at nought or below, and not otherwise', () => {
+    const fallen = cutInNamed('戦闘不能');
+    trapAt({
+      element: 'ライフ',
+      amount: '3',
+      rules: JSON.stringify({ results: [{ subject: 'left', compare: 'le', value: 0, cutIn: '戦闘不能' }] }),
+    });
+    const piece = (hp: number) => {
+      const hero = GameCharacter.create('英雄', 1, '');
+      hero.detailDataElement!.appendChild(
+        DataElement.create('ライフ', hp, { type: DataElementType.NUMBER_RESOURCE, currentValue: hp })
+      );
+      return hero;
+    };
+
+    service.walked(piece(4), grid(), [at(4, 5), at(5, 5)]);
+    expect(cutIns.launch).not.toHaveBeenCalled();
+
+    service.walked(piece(3), grid(), [at(4, 5), at(5, 5)]);
+    expect(cutIns.launch).toHaveBeenCalledWith(fallen);
   });
 
   it('shows the cut-in even where the sound is one the room has not got', () => {

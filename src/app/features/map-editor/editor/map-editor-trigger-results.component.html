@@ -1,0 +1,115 @@
+<div class="flex flex-col gap-1.5" data-testid="trigger-results">
+  <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerResults' | transloco }}</span>
+  @for (result of results(); track $index; let index = $index) {
+    <div
+      class="border-ui-border-panel flex flex-col gap-1 rounded-[3px] border border-solid p-1"
+      data-testid="trigger-result"
+    >
+      <div class="flex items-center gap-1">
+        <select
+          class="bg-ui-input rounded-ui-sm min-w-0 flex-1 px-1 py-0.5"
+          data-testid="trigger-result-subject"
+          [attr.aria-label]="'feature.mapEditor.function.triggerResultSubject' | transloco"
+          (change)="setSubject(index, $any($event.target).value)"
+        >
+          @for (subject of subjects; track subject) {
+            <option [value]="subject" [selected]="result.subject === subject">
+              {{ 'feature.mapEditor.function.triggerResultSubject_' + subject | transloco }}
+            </option>
+          }
+        </select>
+        @if (result.subject === 'sheet') {
+          <input
+            type="text"
+            class="bg-ui-input rounded-ui-sm w-16 min-w-0 px-1 py-0.5"
+            data-testid="trigger-result-name"
+            [attr.aria-label]="'feature.mapEditor.function.triggerResultName' | transloco"
+            [placeholder]="'feature.mapEditor.function.triggerResultNamePlaceholder' | transloco"
+            [value]="result.name"
+            (change)="setName(index, $any($event.target).value)"
+          />
+        }
+        <select
+          class="bg-ui-input rounded-ui-sm w-12 shrink-0 px-1 py-0.5"
+          data-testid="trigger-result-compare"
+          [attr.aria-label]="'feature.mapEditor.function.triggerResultCompare' | transloco"
+          (change)="setCompare(index, $any($event.target).value)"
+        >
+          @for (compare of compares; track compare) {
+            <option [value]="compare" [selected]="result.compare === compare">
+              {{ 'feature.boardSwitch.compare.' + compare | transloco }}
+            </option>
+          }
+        </select>
+        <input
+          type="number"
+          class="bg-ui-input rounded-ui-sm w-14 shrink-0 px-1 py-0.5"
+          data-testid="trigger-result-value"
+          [attr.aria-label]="'feature.mapEditor.function.triggerResultValue' | transloco"
+          [value]="result.value"
+          (change)="setValue(index, $any($event.target))"
+        />
+        <button
+          type="button"
+          class="text-ui-muted hover:text-ui-text m-0 shrink-0 cursor-pointer border-0 bg-transparent px-1"
+          data-testid="trigger-result-remove"
+          [attr.aria-label]="'feature.mapEditor.function.triggerResultRemove' | transloco"
+          [title]="'feature.mapEditor.function.triggerResultRemove' | transloco"
+          (click)="remove(index)"
+        >
+          ×
+        </button>
+      </div>
+      <input
+        type="text"
+        class="bg-ui-input rounded-ui-sm w-full px-1 py-0.5"
+        data-testid="trigger-result-say"
+        [attr.aria-label]="'feature.mapEditor.function.triggerResultSay' | transloco"
+        [placeholder]="'feature.mapEditor.function.triggerResultSayPlaceholder' | transloco"
+        [value]="result.say"
+        (change)="setSay(index, $any($event.target).value)"
+      />
+      <div class="flex items-center gap-1">
+        <select
+          class="bg-ui-input rounded-ui-sm min-w-0 flex-1 px-1 py-0.5"
+          data-testid="trigger-result-cut-in"
+          [attr.aria-label]="'feature.mapEditor.function.triggerCutIn' | transloco"
+          (change)="setCutIn(index, $any($event.target).value)"
+        >
+          <option value="" [selected]="result.cutIn === ''">
+            {{ 'feature.mapEditor.function.triggerCutIn' | transloco }}:
+            {{ 'feature.mapEditor.function.triggerMediaNone' | transloco }}
+          </option>
+          @for (name of cutInNames(); track name) {
+            <option [value]="name" [selected]="result.cutIn === name">{{ name }}</option>
+          }
+        </select>
+        <select
+          class="bg-ui-input rounded-ui-sm min-w-0 flex-1 px-1 py-0.5"
+          data-testid="trigger-result-sound"
+          [attr.aria-label]="'feature.mapEditor.function.triggerSound' | transloco"
+          (change)="setSound(index, $any($event.target).value)"
+        >
+          <option value="" [selected]="result.sound === ''">
+            {{ 'feature.mapEditor.function.triggerSound' | transloco }}:
+            {{ 'feature.mapEditor.function.triggerMediaNone' | transloco }}
+          </option>
+          @for (name of soundNames(); track name) {
+            <option [value]="name" [selected]="result.sound === name">{{ name }}</option>
+          }
+        </select>
+      </div>
+    </div>
+  }
+  @if (results().length < most) {
+    <button
+      type="button"
+      class="bg-ui-input rounded-ui-sm hover:bg-ui-hover m-0 cursor-pointer self-start border-0 px-2 py-0.5"
+      data-testid="trigger-result-add"
+      (click)="add()"
+    >
+      {{ 'feature.mapEditor.function.triggerResultAdd' | transloco }}
+    </button>
+  }
+  <span class="text-ui-dim text-[10px]/snug">{{ 'feature.mapEditor.function.triggerResultsHint' | transloco }}</span>
+</div>

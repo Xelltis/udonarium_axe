@@ -17,6 +17,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { newStatusAilment } from '@axe/domain/character/status-ailment';
 import { DataElement } from '@axe/domain/data/data-element';
 import { findReferencedElement } from '@axe/domain/data/element-reference';
+import { switchSheetValueOf } from '@axe/domain/tabletop/board-switch/switch-sheet';
 import { cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { CarryHeight } from '@axe/domain/tabletop/move/carry-height';
@@ -27,6 +28,8 @@ import { pieceCellOf, pieceCornerInSquare, pieceCornerOn, standsAt } from '@axe/
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { rollTriggerAmount, triggerCatches, TriggerMoment, triggerPassTake } from '@axe/domain/tabletop/trigger-event';
+import { fillTriggerLine, TriggerLineValues } from '@axe/domain/tabletop/trigger-line';
+import { triggerResultFor } from '@axe/domain/tabletop/trigger-rules';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 
 /** One piece of ground going off, and what it came to. */
@@ -36,6 +39,10 @@ export interface TriggerFiring {
   taken: number;
   /** The name of what it was taken from, or nothing where the piece carried no such thing. */
   from: string;
+  /** What that resource holds after the change, or null where nothing was changed. */
+  left: number | null;
+  /** The full of that resource, or null where nothing was changed or it has none. */
+  most: number | null;
   /** What the ground threw for the piece, or nothing where it asked rather than threw. */
   rolled: number | null;
   /** Whether that throw reached what it had to reach. False wherever nothing was thrown. */
@@ -239,6 +246,8 @@ export class TriggerFireService {
     const full = rollTriggerAmount(trigger.amount);
     const taken = thrown?.made ? triggerPassTake(trigger.passAmount, full) : full;
     const held = this.resourceOf(piece, trigger.element);
+    let left: number | null = null;
+    let ceiling: number | null = null;
     if (held) {
       const current = Number(held.currentValue);
       const start = Number.isFinite(current) ? current : 0;
@@ -251,6 +260,9 @@ export class TriggerFireService {
         'currentValue',
         taken < 0 && Number.isFinite(most) ? Math.max(start, Math.min(most, next)) : next
       );
+      const now = Number(held.currentValue);
+      left = Number.isFinite(now) ? now : null;
+      ceiling = String(held.value).trim().length > 0 && Number.isFinite(most) ? most : null;
     }
     this.leave(trigger, piece);
     trigger.spend(piece.identifier, round);
@@ -261,6 +273,8 @@ export class TriggerFireService {
       trigger,
       taken,
       from: held ? held.name : '',
+      left,
+      most: ceiling,
       rolled: thrown ? thrown.rolled : null,
       made: thrown ? thrown.made : false,
     };
@@ -276,6 +290,11 @@ export class TriggerFireService {
       this.announce(firing, piece);
     } catch {
       // Said or unsaid, the resource has already changed.
+    }
+    try {
+      this.follow(firing, piece);
+    } catch {
+      // What follows is told and shown; the ground did its work either way.
     }
     // Last of all, so the room reads what happened before the piece is gone from the place it
     // happened in.
@@ -477,7 +496,8 @@ export class TriggerFireService {
    *
    * Ground given a line of its own says that instead of saying merely that it went off, and
    * still says what it took on a line after it: the description is the master's telling, and
-   * what a piece lost is the table's reckoning.
+   * what a piece lost is the table's reckoning. That line ends with what is left of the resource,
+   * or is the line the ground was given for it (`tookSay`), its words in braces filled in.
    */
   private announce(firing: TriggerFiring, piece: GameCharacter): void {
     const trigger = firing.trigger;
@@ -500,15 +520,21 @@ export class TriggerFireService {
     }
     this.ask(trigger, piece, called);
     if (firing.from.length > 0) {
+      const written = trigger.tookSay.trim();
       this.tell(
         trigger,
-        encodeI18nMessage('feature.tabletop.trigger.tookFrom', {
-          trigger: called,
-          piece: this.names.said(piece),
-          amount: Math.abs(firing.taken),
-          element: firing.from,
-          verb: encodeI18nMessage(firing.taken < 0 ? 'feature.tabletop.trigger.gave' : 'feature.tabletop.trigger.took'),
-        })
+        written.length > 0
+          ? fillTriggerLine(written, this.lineValues(firing, piece))
+          : encodeI18nMessage('feature.tabletop.trigger.tookFrom', {
+              trigger: called,
+              piece: this.names.said(piece),
+              amount: Math.abs(firing.taken),
+              element: firing.from,
+              verb: encodeI18nMessage(
+                firing.taken < 0 ? 'feature.tabletop.trigger.gave' : 'feature.tabletop.trigger.took'
+              ),
+              after: this.leftLine(firing),
+            })
       );
       return;
     }
@@ -519,6 +545,44 @@ export class TriggerFireService {
         trigger,
         encodeI18nMessage('feature.tabletop.trigger.sprang', { trigger: called, piece: this.names.said(piece) })
       );
+  }
+
+  /**
+   * What is left of the resource the ground changed, as the room's own line ends with it: the full
+   * after it where the resource has one. Nothing where nothing was changed.
+   */
+  private leftLine(firing: TriggerFiring): string {
+    if (firing.left === null) return '';
+    const key = firing.most === null ? 'feature.tabletop.trigger.leftOnly' : 'feature.tabletop.trigger.leftOf';
+    return encodeI18nMessage(key, { element: firing.from, left: firing.left, most: firing.most });
+  }
+
+  /** What a line written for the ground fills its words in braces with. */
+  private lineValues(firing: TriggerFiring, piece: GameCharacter): TriggerLineValues {
+    return {
+      piece: this.names.said(piece),
+      resource: firing.from,
+      amount: Math.abs(firing.taken),
+      left: firing.left,
+      most: firing.most,
+    };
+  }
+
+  /**
+   * Does the first of the ground's results, from the top, that the piece now passes: says its line,
+   * plays its sound and its cut-in. What is weighed is the piece as the ground left it.
+   */
+  private follow(firing: TriggerFiring, piece: GameCharacter): void {
+    const result = triggerResultFor(firing.trigger.ruleBook.results, {
+      left: firing.left,
+      most: firing.most,
+      sheet: (name) => switchSheetValueOf(piece, name)?.amount ?? null,
+    });
+    if (!result) return;
+    const said = result.say.trim();
+    if (said.length > 0) this.tell(firing.trigger, fillTriggerLine(said, this.lineValues(firing, piece)));
+    this.cues.playSound(result.sound);
+    this.cues.launchCutIn(result.cutIn);
   }
 
   /**

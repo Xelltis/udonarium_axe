@@ -25,6 +25,7 @@ import {
   TriggerMoment,
   TriggerTarget,
 } from '@axe/domain/tabletop/trigger-event';
+import { encodeTriggerRules, parseTriggerRules } from '@axe/domain/tabletop/trigger-rules';
 import {
   DEFAULT_DIRT,
   DEFAULT_ICE,
@@ -284,6 +285,10 @@ export interface TriggerPaintSpec {
   warpTable: string;
   /** How high it sets them down, in cells, as text; empty for on top of whatever stands there. */
   warpHeight: string;
+  /** The line said in place of the room's own when it takes or gives back; empty for the room's own. */
+  tookSay: string;
+  /** What it weighs about the piece it goes off under, as `encodeTriggerRules` writes it. */
+  rules: string;
   /**
    * What pressing the ground does, as `encodeSwitchDefinition` writes it, for ground that is
    * pressed rather than walked on. Empty for every other moment.
@@ -494,6 +499,8 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     warpRow: 0,
     warpTable: '',
     warpHeight: '',
+    tookSay: '',
+    rules: '',
     press: '',
   },
 };
@@ -728,6 +735,8 @@ function sanitizeTrigger(value: unknown): TriggerPaintSpec {
     warpRow: countIn(trigger, 'warpRow', fallback.warpRow, 0, 999),
     warpTable: textIn(trigger, 'warpTable', fallback.warpTable),
     warpHeight: writeCarryHeight(readCarryHeight(textIn(trigger, 'warpHeight', fallback.warpHeight))),
+    tookSay: textIn(trigger, 'tookSay', fallback.tookSay),
+    rules: encodeTriggerRules(parseTriggerRules(textIn(trigger, 'rules', fallback.rules))),
     ...pressFields(trigger, fallback),
   };
 }

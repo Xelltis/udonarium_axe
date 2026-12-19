@@ -141,6 +141,13 @@ import {
   TRIGGER_REPEATS,
   TRIGGER_TARGETS,
 } from '@axe/domain/tabletop/trigger-event';
+import {
+  encodeTriggerRules,
+  MAX_TRIGGER_RESULTS,
+  readTriggerResults,
+  TRIGGER_RESULT_SUBJECTS,
+  writeTriggerResults,
+} from '@axe/domain/tabletop/trigger-rules';
 import { EngagementZone } from '@axe/domain/tabletop/zone/engagement-zone';
 import { findOne } from '@axe/features/agent-tools/agent-lookup';
 import {
@@ -1285,6 +1292,40 @@ export class AgentMapKinds {
             trigger.cutIn = value;
           }
         ),
+        text(
+          'took_say',
+          'The line said in place of the usual one where it takes from or gives back to a resource, with {piece}, {resource}, {amount}, {left} and {max} filled in, or the same in Japanese ({コマ}, {リソース}, {量}, {残り}, {最大}); empty for the usual line, which ends with what is left of the resource.',
+          (trigger) => trigger.tookSay,
+          (trigger, value) => {
+            trigger.tookSay = value;
+          }
+        ),
+        this.kept({
+          name: 'results',
+          description: `What follows once it has gone off, weighed from the top, the first that holds alone happening, at most ${MAX_TRIGGER_RESULTS}: {subject, name, compare, value, say, cutIn, sound}. subject is left (what the resource it changed holds now), percent (that as a percentage of its full) or sheet (the number under name on the sheet of the piece it went off under); one with nothing to weigh, such as left where no resource was changed, does not hold. compare is eq, ne, ge, le, gt or lt, ge where left out. say is a line filled in as took_say is, and cutIn and sound are by name.`,
+          schema: {
+            type: 'array',
+            maxItems: MAX_TRIGGER_RESULTS,
+            items: {
+              type: 'object',
+              properties: {
+                subject: { type: 'string', enum: TRIGGER_RESULT_SUBJECTS },
+                name: { type: 'string', maxLength: 100 },
+                compare: { type: 'string', enum: SWITCH_COMPARES },
+                value: { type: 'integer', minimum: -SWITCH_NUMBER_LIMIT, maximum: SWITCH_NUMBER_LIMIT },
+                say: { type: 'string', maxLength: 200 },
+                cutIn: { type: 'string', maxLength: 200 },
+                sound: { type: 'string', maxLength: 200 },
+              },
+              additionalProperties: true,
+            },
+          },
+          access: 'gm',
+          read: (trigger) => writeTriggerResults(trigger.ruleBook.results),
+          put: (trigger, value) => {
+            trigger.rules = encodeTriggerRules({ ...trigger.ruleBook, results: readTriggerResults(value) });
+          },
+        }),
         this.kept(
           flagField<TableTrigger>(
             'warps',
