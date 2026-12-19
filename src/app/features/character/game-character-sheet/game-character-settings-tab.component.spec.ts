@@ -58,6 +58,31 @@ describe('GameCharacterSettingsTabComponent', () => {
     expect(told?.textContent).toContain('GMのみ');
   });
 
+  it('keeps the piece from every aim by its box, ticked as the piece is kept so, and lets it be aimed at again', async () => {
+    const box = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-testid="settings-untargetable"]')!;
+    character.targeted = true;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(box().checked).toBe(false);
+
+    box().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect([character.isUntargetable, character.targeted, box().checked]).toEqual([true, false, true]);
+
+    box().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect([character.isUntargetable, box().checked]).toEqual([false, false]);
+
+    character.setUntargetable(true);
+    TestBed.inject(ObjectChangeService).notifyChanged(character.identifier);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(box().checked).toBe(true);
+  });
+
   it('files the piece under the folder typed as the path is stored, showing it so, and writes nothing where it is filed already', () => {
     const input = document.createElement('input');
     const typed = (value: string) => {

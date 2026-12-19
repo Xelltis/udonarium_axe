@@ -164,6 +164,22 @@ describe('LineAimService', () => {
     });
   });
 
+  describe('a piece kept from every aim', () => {
+    it('is reached by no line, though it was marked before it was kept so, in any set or any draw', () => {
+      const front = party('前衛');
+      const speaker = piece('術者', { party: front });
+      piece('メモ', { party: front, marked: true }).setUntargetable(true);
+      piece('相手', { npc: true, marked: true });
+      draws = [0.99];
+
+      expect(names(service().aim('t:HP-1', null).targets)).toEqual(['相手']);
+      expect(names(service().aim('ta:HP-1', null).targets)).toEqual(['術者', '相手']);
+      expect(names(service().aim('tc:HP-1', speaker).targets)).toEqual(['術者']);
+      expect(names(service().aim('t[前衛]:HP-1', null).targets)).toEqual(['術者']);
+      expect(service().aim('ta:rand1', null).drawn).toBe('(rand1[術者,相手]) ＞ 相手');
+    });
+  });
+
   describe('a draw', () => {
     it('draws as many pieces as the line asks for, each once', () => {
       for (const name of ['A', 'B', 'C', 'D']) piece(name);

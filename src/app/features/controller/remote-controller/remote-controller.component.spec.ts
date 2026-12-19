@@ -569,6 +569,21 @@ describe('RemoteControllerComponent', () => {
       expect(char.targeted).toBe(true);
     });
 
+    it('takes no tick for a piece kept from every aim, whose box cannot be pressed', () => {
+      const memo = createChar('メモ');
+      memo.setLocation('table');
+      memo.setUntargetable(true);
+      component.selectTab.set('table');
+      fixture.detectChanges();
+
+      component.targetBlockClick(memo);
+      component.allBoxCheck({ check: true });
+
+      expect(memo.targeted).toBe(false);
+      const card = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="remote-target-メモ"]')!;
+      expect(card.querySelector('input')!.disabled).toBe(true);
+    });
+
     it('says the targets have changed', () => {
       const uiSignalService = TestBed.inject(UiSignalService);
       const spy = vi.spyOn(uiSignalService, 'notifyTargetChange');

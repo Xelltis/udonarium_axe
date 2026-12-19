@@ -92,6 +92,17 @@ describe('GameCharacterMenuService', () => {
     expect(actions.length).toBeGreaterThan(5);
   });
 
+  it('keeps the piece from every aim from its display and handling group, taking off the aim on it', () => {
+    seeTable(false, 'standard');
+    character.targeted = true;
+    service.open(character, host(), at);
+    const handling = open.mock.calls[0][1].find((action) => action.name === '表示と扱い')!;
+
+    handling.subActions!.find((action) => action.name === '☐ ターゲットに取られない')!.action!();
+
+    expect([character.isUntargetable, character.targeted]).toEqual([true, false]);
+  });
+
   it('offers a piece its way into the scene or back to a bench, on a table with a place for characters alone', () => {
     const ways = ['登場する', '控えに戻る'];
     const offered = (piece: GameCharacter) => {

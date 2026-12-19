@@ -442,6 +442,49 @@ describe('save and load round trip', () => {
     });
   });
 
+  describe('a character kept from every aim', () => {
+    it('is still kept so once the room is saved and read back, and one not kept so still is not', () => {
+      const memo = GameCharacter.create('メモ', 1, '');
+      memo.setUntargetable(true);
+      const foe = GameCharacter.create('敵', 1, '');
+      const written = [memo, foe].map((piece) => piece.toAttributes()['untargetable']);
+      expect(written).toEqual(['1', '']);
+
+      const back = written.map(
+        (value) => serializer.parseXml(`<character untargetable="${value}"></character>`) as GameCharacter
+      );
+
+      expect(back.map((piece) => piece.isUntargetable)).toEqual([true, false]);
+    });
+
+    it('reads a piece saved before there was the setting as taking aims', () => {
+      const old = serializer.parseXml('<character isNpc="true"></character>') as GameCharacter;
+
+      expect([old.untargetable, old.isUntargetable]).toEqual(['', false]);
+      old.targeted = true;
+      expect(old.targeted).toBe(true);
+    });
+
+    it('writes the setting empty for a piece never kept so, as one more attribute an older version passes over', () => {
+      const piece = GameCharacter.create('コマ', 1, '');
+
+      expect(piece.toAttributes()['untargetable']).toBe('');
+    });
+
+    it('reads taking aims from an older peer that sends the piece without the setting, or with it empty', () => {
+      const piece = GameCharacter.create('コマ', 1, '');
+      piece.setUntargetable(true);
+      const context = piece.toContext();
+      const { untargetable: _left, ...without } = context.syncData['attributes'] as Record<string, unknown>;
+
+      piece.apply({ ...context, syncData: { ...context.syncData, attributes: without } });
+      expect(piece.isUntargetable).toBe(false);
+
+      piece.apply({ ...context, syncData: { ...context.syncData, attributes: { ...without, untargetable: '' } } });
+      expect(piece.isUntargetable).toBe(false);
+    });
+  });
+
   describe('a place for characters and the scenes that name them', () => {
     afterEach(() => {
       for (const scene of BoardScene.all()) scene.destroy();

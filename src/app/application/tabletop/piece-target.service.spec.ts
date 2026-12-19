@@ -525,6 +525,83 @@ describe('PieceTargetService', () => {
     for (const piece of [fighting, resting, away, unseen]) piece.destroy();
   });
 
+  describe('a piece kept from every aim', () => {
+    const made: GameCharacter[] = [];
+    const on = (name: string, x: number) => {
+      const one = GameCharacter.create(name, 1, '');
+      one.location = { name: 'table', x, y: 0 };
+      made.push(one);
+      return one;
+    };
+    afterEach(() => {
+      for (const piece of made.splice(0)) piece.destroy();
+    });
+
+    it('is left out of what it may aim at while kept so, and taken back once it may be aimed at again', () => {
+      const foe = on('敵', 0);
+      const memo = on('メモ', 50);
+      expect(service().aimable()).toEqual([foe, memo]);
+
+      const changes = TestBed.inject(ObjectChangeService);
+      service().setUntargetable(memo, true);
+      changes.notifyChanged(memo.identifier);
+      expect(service().mayAimAt(memo)).toBe(false);
+      expect(service().aimable()).toEqual([foe]);
+
+      service().setUntargetable(memo, false);
+      changes.notifyChanged(memo.identifier);
+      expect(service().aimable()).toEqual([foe, memo]);
+    });
+
+    it('takes the aim off as it is kept so, saying so, and brings no aim back once it may be aimed at again', () => {
+      const memo = on('メモ', 0);
+      const signal = TestBed.inject(UiSignalService).targetChange;
+      service().toggle(memo);
+      expect(service().onTable()).toEqual([memo]);
+
+      service().setUntargetable(memo, true);
+      expect([memo.targeted, service().onTable(), service().anything()]).toEqual([false, [], false]);
+      expect(signal()).toEqual({ identifier: memo.identifier, className: memo.aliasName });
+
+      service().setUntargetable(memo, false);
+      expect(memo.targeted).toBe(false);
+    });
+
+    it('takes no aim from a press, a set of pieces, a key or a range', () => {
+      const foe = on('敵', 0);
+      const memo = on('メモ', 50);
+      service().setUntargetable(memo, true);
+
+      service().toggle(memo);
+      service().setOnly([foe, memo]);
+      expect([foe.targeted, memo.targeted]).toEqual([true, false]);
+
+      expect(service().aimNext(foe, 1)).toBeNull();
+      const range = RangeArea.create('円', 1, 2, 50);
+      range.type = 'CIRCLE';
+      range.location = { name: 'table', x: 25, y: 25 };
+      service().targetInsideRange(range, 50);
+      expect([foe.targeted, memo.targeted]).toEqual([true, false]);
+      range.destroy();
+    });
+
+    it('is taken out of what an effect held ready is cast at as it is kept so', () => {
+      const memo = on('メモ', 0);
+      const targeting = TestBed.inject(EffectTargetingService);
+      const preset = new EffectPreset();
+      preset.initialize();
+      preset.targeting = 'single';
+      targeting.begin(preset);
+      service().setOnly([memo]);
+      expect(targeting.picks()).toEqual([memo.identifier]);
+
+      service().setUntargetable(memo, true);
+
+      expect([targeting.picks(), memo.targeted]).toEqual([[], false]);
+      targeting.cancel();
+    });
+  });
+
   it('aims at the pieces of the other side from a piece one at a time, nearest first, on and back, each alone', () => {
     const on = (name: string, x: number, side: string) => {
       const one = GameCharacter.create(name, 1, '');

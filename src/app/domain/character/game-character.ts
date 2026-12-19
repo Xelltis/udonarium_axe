@@ -2,7 +2,7 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
-import { GameObject } from '@axe/core/sync/game-object';
+import { GameObject, type ObjectContext } from '@axe/core/sync/game-object';
 import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
@@ -140,6 +140,12 @@ export class GameCharacter extends OwnedTabletopObject {
    * (`hand:@<identifier>`); empty otherwise, as on a piece saved before there were such hands.
    */
   @SyncVar() handHeld: string = '';
+  /**
+   * `1` while the piece takes no aim from anybody, as one kept for notes or for counting resources:
+   * no line aimed at targets reaches it and nothing marks it as aimed at; empty otherwise, as on a
+   * piece saved before there was the setting.
+   */
+  @SyncVar() untargetable: string = '';
   /**
    * The mark the scenes and an adventure name the piece by, given it as one of them first takes it
    * down; empty before that. It goes with the piece through a save, as its identifier does not, and no
@@ -415,13 +421,14 @@ export class GameCharacter extends OwnedTabletopObject {
   private _targeted: boolean = false;
   /**
    * Whether this piece is ticked as a target in the remote controller. Kept in this browser alone
-   * and never synced.
+   * and never synced. A piece that takes no aim (see {@link isUntargetable}) is never one, and is
+   * not made one.
    */
   get targeted(): boolean {
-    return this._targeted;
+    return this._targeted && !this.isUntargetable;
   }
   set targeted(flag: boolean) {
-    this._targeted = flag;
+    this._targeted = flag && !this.isUntargetable;
   }
 
   private _selectedPortraitIndex: number = 0;
@@ -601,6 +608,30 @@ export class GameCharacter extends OwnedTabletopObject {
   /** Whether the piece holds a hand of cards of its own. */
   get holdsHand(): boolean {
     return this.handHeld === '1';
+  }
+
+  /** Whether the piece takes no aim from anybody (see {@link untargetable}). */
+  get isUntargetable(): boolean {
+    return this.untargetable === '1';
+  }
+
+  /**
+   * Keeps the piece from every aim, or lets it be aimed at again. Keeping it so takes off the aim this
+   * browser had on it, as one who sets it in another does (see {@link apply}), so letting it be aimed
+   * at again brings no aim back.
+   */
+  setUntargetable(on: boolean): void {
+    if (on) this._targeted = false;
+    this.untargetable = on ? '1' : '';
+  }
+
+  /**
+   * Applies a synced update. One that keeps the piece from every aim takes off the aim this browser
+   * had on it, as {@link setUntargetable} does where it is set.
+   */
+  override apply(context: ObjectContext) {
+    super.apply(context);
+    if (this.isUntargetable) this._targeted = false;
   }
 
   /**

@@ -5,6 +5,7 @@ import { PictureLookService } from '@axe/application/character/picture-look.serv
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
@@ -78,6 +79,7 @@ export class GameCharacterSettingsTabComponent {
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly ride = inject(RideService);
+  private readonly pieceTarget = inject(PieceTargetService);
   private readonly pictureEffects = inject(PictureEffectService);
   private readonly pictureLooks = inject(PictureLookService);
   private readonly pictureEffectPanel = inject(PictureEffectPanelOpenerService);
@@ -303,6 +305,18 @@ export class GameCharacterSettingsTabComponent {
     const image = event.target as HTMLImageElement;
     if (!(image.naturalWidth > 0 && image.naturalHeight > 0)) return;
     this.loadedAspect.set({ url: this.komaImageUrl(), aspect: image.naturalWidth / image.naturalHeight });
+  }
+
+  /** Whether the piece takes no aim from anybody (see `GameCharacter.isUntargetable`), read again as it changes. */
+  protected readonly untargetable = computed(() => {
+    const char = this.character();
+    this.objectChange.versionOf(char.identifier)();
+    return char.isUntargetable;
+  });
+
+  /** Keeps the piece from every aim or lets it be aimed at again, from the settings tab's checkbox. */
+  setUntargetable(value: boolean): void {
+    this.pieceTarget.setUntargetable(this.character(), value);
   }
 
   /** Turns the fixed piece image size on or off, from the settings tab's checkbox. */

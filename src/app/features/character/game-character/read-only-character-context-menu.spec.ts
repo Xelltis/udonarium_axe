@@ -57,6 +57,19 @@ describe('buildReadOnlyCharacterContextMenu', () => {
     expect(onToggleTarget).toHaveBeenCalledOnce();
   });
 
+  it('lists aiming at a piece kept from every aim as a row that cannot be pressed, telling why', () => {
+    const menu = buildReadOnlyCharacterContextMenu(
+      { targeted: false, isUntargetable: true } as GameCharacter,
+      { onShowDetail: vi.fn(), onToggleTarget: vi.fn() },
+      t
+    );
+
+    expect(menu.at(-1)).toEqual({
+      name: 'feature.character.contextMenu.targetfeature.character.contextMenu.targetRefused',
+      enabled: false,
+    });
+  });
+
   it('offers the entries for its switches last, which anybody may press', () => {
     const press = { name: 'press' };
 

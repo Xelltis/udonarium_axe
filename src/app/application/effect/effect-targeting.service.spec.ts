@@ -474,6 +474,18 @@ describe('EffectTargetingService', () => {
     });
   });
 
+  it('takes no piece kept from every aim, by a press or among pieces aimed at by a key, a range or a list', () => {
+    characters[1].setUntargetable(true);
+    service.begin(preset);
+
+    expect(service.canPick(characters[1].identifier)).toBe(false);
+    service.pick(characters[1].identifier);
+    service.pickOnly([characters[1].identifier, characters[2].identifier]);
+
+    expect(service.picks()).toEqual([characters[2].identifier]);
+    expect([characters[1].targeted, characters[2].targeted]).toEqual([false, true]);
+  });
+
   it('casts nothing for a seat made a guest while it aimed, calling the aiming off', () => {
     PeerCursor.createMyCursor();
     const fired = vi.spyOn(TestBed.inject(EffectCastService), 'fire');
@@ -654,6 +666,17 @@ describe('EffectTargetingService', () => {
       service.pick(characters[1].identifier);
 
       expect(service.picks()).not.toContain(characters[0].identifier);
+    });
+
+    it('never reaches a piece kept from every aim, and takes no centre from a press on one', () => {
+      characters[1].setUntargetable(true);
+      service.begin(preset);
+
+      service.pick(characters[1].identifier);
+      expect([service.picks(), service.epicenter()]).toEqual([[], '']);
+
+      service.pick(characters[2].identifier);
+      expect(service.picks()).toEqual([characters[2].identifier, characters[3].identifier]);
     });
 
     it('moves the centre when chosen again', () => {

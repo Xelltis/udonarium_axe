@@ -85,6 +85,8 @@ export interface GameCharacterContextMenuCallbacks {
   onToggleTarget?: () => void;
   /** Stops aiming at everything. Left out where nothing is aimed at. */
   onClearTargets?: () => void;
+  /** Keeps the piece from every aim, or lets it be aimed at again (see `GameCharacter.isUntargetable`). */
+  onSetUntargetable?: (on: boolean) => void;
   onViewFirstPerson?: () => void;
   /** Starts measuring from the piece with the ruler. Left out for a seat that has no ruler, as one watching. */
   onMeasureFrom?: () => void;
@@ -206,15 +208,30 @@ export function buildUnviewableCharacterContextMenu(
   callbacks: Pick<GameCharacterContextMenuCallbacks, 'onToggleTarget' | 'onClearTargets'>,
   t: TranslateFn
 ): ContextMenuAction[] {
-  const aim = callbacks.onToggleTarget;
   return [
-    ...(aim
-      ? [{ name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'), action: () => aim() }]
-      : []),
+    ...buildTargetEntry(char, callbacks.onToggleTarget, t),
     ...(callbacks.onClearTargets
       ? [{ name: t('feature.character.contextMenu.clearTargets'), action: () => callbacks.onClearTargets?.() }]
       : []),
   ];
+}
+
+/**
+ * The entry that aims at a piece or lets go of it, ticked while it is aimed at, or none where the
+ * menu offers no aiming. A piece kept from every aim (see `GameCharacter.isUntargetable`) has it as
+ * a row that cannot be pressed, telling why.
+ */
+export function buildTargetEntry(
+  char: GameCharacter,
+  aim: (() => void) | undefined,
+  t: TranslateFn
+): ContextMenuAction[] {
+  if (!aim) return [];
+  const name = t('feature.character.contextMenu.target');
+  if (char.isUntargetable) {
+    return [{ name: name + t('feature.character.contextMenu.targetRefused'), enabled: false }];
+  }
+  return [{ name: (char.targeted ? '✔ ' : '') + name, action: () => aim() }];
 }
 
 /**
@@ -619,6 +636,21 @@ export function buildGameCharacterContextMenuModel(
             SoundEffect.play(PresetSound.sweep);
           },
         },
+    ...(callbacks.onSetUntargetable
+      ? [
+          {
+            name: t(
+              char.isUntargetable
+                ? 'feature.character.contextMenu.untargetableOn'
+                : 'feature.character.contextMenu.untargetableOff'
+            ),
+            action: () => {
+              callbacks.onSetUntargetable?.(!char.isUntargetable);
+              SoundEffect.play(PresetSound.sweep);
+            },
+          },
+        ]
+      : []),
     ...(callbacks.onSetHandHeld ? [buildHandHeldAction(char, callbacks, t)] : []),
     ...(callbacks.onSetResourceSliders
       ? [
@@ -674,14 +706,7 @@ export function buildGameCharacterContextMenuModel(
     ...overlapEntries,
     buildLockToggleAction(char.isLock, (next) => (char.isLock = next), t),
     buildCopyAction(char, gridSize, t),
-    ...(callbacks.onToggleTarget
-      ? [
-          {
-            name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'),
-            action: () => callbacks.onToggleTarget?.(),
-          } as ContextMenuAction,
-        ]
-      : []),
+    ...buildTargetEntry(char, callbacks.onToggleTarget, t),
     ...(callbacks.onClearTargets
       ? [
           {

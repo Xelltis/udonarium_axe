@@ -377,9 +377,9 @@ export class EffectTargetingService {
     else this.pick(identifier);
   }
 
-  /** Whether the effect held ready can be cast at a piece: one on the table that is not its caster kept out. */
+  /** Whether the effect held ready can be cast at a piece (see {@link targetOf}). */
   canPick(identifier: string): boolean {
-    return this.isPicking() && !this.isCasterKeptOut(identifier) && this.characterOf(identifier) !== null;
+    return this.isPicking() && this.targetOf(identifier) !== null;
   }
 
   /** Takes a piece out of what the effect held ready is cast at, leaving where an area is centred as it is. */
@@ -391,16 +391,14 @@ export class EffectTargetingService {
 
   /**
    * Chooses exactly these targets, as aiming at pieces by a key, a range or a list does while the
-   * effect is held ready, in their order and as many as the effect takes; the caster kept out of them
-   * is passed over. An area is centred on the first of them, and taken away with none. Nothing while
-   * no effect is held ready.
+   * effect is held ready, in their order and as many as the effect takes; any it may not be cast at
+   * (see {@link targetOf}) is passed over. An area is centred on the first of them, and taken away with
+   * none. Nothing while no effect is held ready.
    */
   pickOnly(identifiers: readonly string[]): void {
     const preset = this._preset();
     if (!preset) return;
-    const wanted = identifiers.filter(
-      (identifier) => !this.isCasterKeptOut(identifier) && this.characterOf(identifier)
-    );
+    const wanted = identifiers.filter((identifier) => this.targetOf(identifier));
     if (preset.areaRadiusCells > 0) {
       const center = wanted.length > 0 ? this.characterOf(wanted[0]) : null;
       this._epicenter.set(center?.identifier ?? '');
@@ -412,14 +410,14 @@ export class EffectTargetingService {
   }
 
   /**
-   * Chooses a target, or unchooses it. Filling the limit casts nothing. The caster of an effect that
-   * needs somebody else is not chosen, as the centre of an area either.
+   * Chooses a target, or unchooses it. Filling the limit casts nothing. Only a piece it may be cast at
+   * is chosen, as the centre of an area too (see {@link targetOf}).
    */
   pick(identifier: string): void {
     const preset = this._preset();
-    if (!preset || this.isCasterKeptOut(identifier)) return;
+    if (!preset) return;
 
-    const character = this.characterOf(identifier);
+    const character = this.targetOf(identifier);
     if (!character) return;
 
     // An area attack rechooses everything it catches in one click.
@@ -502,18 +500,15 @@ export class EffectTargetingService {
    * Takes everything within the radius of the centre piece, nearest first, each piece read where it
    * puts what is laid on the table for it (see `PiecePlaceService.floorPlaceOf`), a piece on a wall
    * or a board on the floor under its feet. A piece in an engagement zone stands at the zone's centre
-   * for this, so a zone the area reaches is reached whole; a piece waiting on a bench or taken out of the
-   * fight is never reached, and neither is the caster of an effect that needs somebody else.
+   * for this, so a zone the area reaches is reached whole; a piece taken out of the fight is never
+   * reached, and neither is one the effect may not be cast at (see {@link targetOf}).
    */
   private areaPicks(preset: EffectPreset, center: GameCharacter): string[] {
     const gridSize = this.tabletopService.gridSize();
     const reading = this.zones.reading();
     const origin = this.place.floorPlaceOf(center, reading.pointOf(center));
     const candidates = this.tabletopService.characters
-      .filter(
-        (character) =>
-          character.isOutInPlay && character.offField !== '1' && !this.isCasterKeptOut(character.identifier)
-      )
+      .filter((character) => character.offField !== '1' && this.targetOf(character.identifier))
       .map((character) => ({
         identifier: character.identifier,
         ...this.place.floorPlaceOf(character, reading.pointOf(character)),
@@ -551,6 +546,16 @@ export class EffectTargetingService {
     const selected = this.selectionSignalService.selectedObject();
     if (!selected) return '';
     return this.characterOf(selected.identifier)?.identifier ?? '';
+  }
+
+  /**
+   * The piece the effect held ready may be cast at by its identifier: one on the table, set to take
+   * aims (see `GameCharacter.isUntargetable`), and not the caster kept out; null for any other.
+   */
+  private targetOf(identifier: string): GameCharacter | null {
+    const character = this.characterOf(identifier);
+    if (!character || character.isUntargetable || this.isCasterKeptOut(identifier)) return null;
+    return character;
   }
 
   private characterOf(identifier: string): GameCharacter | null {
