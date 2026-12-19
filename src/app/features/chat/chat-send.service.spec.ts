@@ -157,13 +157,17 @@ describe('ChatSendService', () => {
     expect(sent().contexts.map((context) => context.object?.name)).toEqual(['戦士', '僧侶']);
   });
 
-  it('sends a line with a draw to as many of the pieces as it asks for', () => {
+  it('sends a line with a draw to as many of the pieces as it asks for, telling first what it drew them from', () => {
     for (const name of ['相手A', '相手B', '相手C']) marked(name);
 
     service.send(tab, line({ text: '2d6 t:rand2' }));
 
-    expect(sent().contexts).toHaveLength(2);
-    expect(sent().text.split('\n')).toHaveLength(2);
+    const drawn = sent().contexts.map((context) => context.object?.name);
+    expect(drawn).toHaveLength(2);
+    expect(sent().text.split('\n')).toEqual([
+      `(rand2[相手A,相手B,相手C]) ＞ ${drawn.join(',')}`,
+      ...drawn.map((name) => `2d6 [${name}]`),
+    ]);
   });
 
   it('says why a line goes to nobody where its marks cannot be read as one way to aim it', () => {

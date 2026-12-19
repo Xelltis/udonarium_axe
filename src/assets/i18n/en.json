@@ -5119,7 +5119,8 @@
         "mixed": "A line can gather its targets only one way",
         "picks": "A line can hold only one rand",
         "count": "rand picks from 1 to 20",
-        "repeatsAtOnce": "A rand with repeats cannot go with an area"
+        "repeatsAtOnce": "A rand with repeats cannot go with an area",
+        "repeatsWord": "dup"
       },
       "window": {
         "scrollNewCount": "{{count}} new messages",

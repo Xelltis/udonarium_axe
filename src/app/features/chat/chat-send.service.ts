@@ -40,7 +40,8 @@ export class ChatSendService {
    * each piece it goes to (see `LineAimService.aim`), filled in against that piece and tagged with
    * its name, with the parts that change the speaker's own resources or buffs taken out after the
    * first copy so they apply once, or once for them all where it is aimed at them all at once, as
-   * `t:範囲` aims it (see `aimedAt`); where it goes to none, what is said in its place tells why. Nothing is sent when
+   * `t:範囲` aims it (see `aimedAt`), after the line telling what a draw among them was made from and
+   * drew where it draws; where it goes to none, what is said in its place tells why. Nothing is sent when
    * the reader may not speak in the tab, nor as a piece they may not say lines as
    * (`ChatMessageService.maySendAs`). A line marked for the ticker is also shown there. A stamp
    * with nothing said goes as a line of its own, with nothing read out of the words standing in for
@@ -90,7 +91,7 @@ export class ChatSendService {
       } else {
         appendAttachmentImages(aimed.attachmentImageIdentifiers);
         const sent = aimedAt(aimed, aim.targets, fillIn);
-        outtext = sent.text;
+        outtext = aim.drawn ? `${aim.drawn}\n${sent.text}` : sent.text;
         messageTargetContext.push(...sent.contexts);
       }
     } else {

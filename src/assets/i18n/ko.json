@@ -5119,7 +5119,8 @@
         "mixed": "한 줄에 쓸 수 있는 타깃 모으는 방법은 하나입니다",
         "picks": "한 줄에 쓸 수 있는 rand는 하나입니다",
         "count": "rand로 고를 수 있는 수는 1~20입니다",
-        "repeatsAtOnce": "중복 있는 rand와 범위는 함께 쓸 수 없습니다"
+        "repeatsAtOnce": "중복 있는 rand와 범위는 함께 쓸 수 없습니다",
+        "repeatsWord": "dup"
       },
       "window": {
         "scrollNewCount": "새 메시지 {{count}}건",

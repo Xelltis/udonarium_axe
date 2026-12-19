@@ -3,7 +3,8 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PartyService } from '@axe/application/party/party.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { AimRefusal, AimSet, drawAimPick, GatheredAim } from '@axe/domain/chat/aim-set';
+import { saidNameOf } from '@axe/domain/character/hidden-name';
+import { AimRefusal, AimSet, drawAimPick, drawnAimLine, GatheredAim } from '@axe/domain/chat/aim-set';
 import { aimMarksOfLine } from '@axe/domain/chat/character-macro';
 
 /** The pieces a line aimed at targets goes to, or what is said in its place where it goes to none. */
@@ -12,6 +13,11 @@ export interface LineAim {
   readonly targets: readonly GameCharacter[];
   /** What is said in place of the line where `targets` is empty; empty where it is not. */
   readonly refusal: string;
+  /**
+   * The line said first that tells what the line's draw was made from and what it drew (see
+   * `drawnAimLine`), each piece named as everyone reads it; empty where the line draws none.
+   */
+  readonly drawn: string;
 }
 
 const MARKED: AimSet = { kind: 'marked' };
@@ -35,19 +41,26 @@ export class LineAimService {
 
   /**
    * The pieces a line goes to: those its set gathers (see {@link gather}), or as many of them as its
-   * draw asks for, drawn by lot here, on the seat that sends it. `marked` stands for the pieces
-   * marked on the table where given, as a remote controller's own picks do. A line whose marks
-   * cannot be read as one way to aim it, or whose set gathers nobody, goes to none, and what is said
-   * in its place tells why.
+   * draw asks for, drawn by lot here, on the seat that sends it, with the line that tells the draw.
+   * `marked` stands for the pieces marked on the table where given, as a remote controller's own
+   * picks do. A line whose marks cannot be read as one way to aim it, or whose set gathers nobody,
+   * goes to none, and what is said in its place tells why.
    */
   aim(line: string, speaker: GameCharacter | null, marked?: readonly GameCharacter[]): LineAim {
     const marks = aimMarksOfLine(line, speaker);
     const set = marks.set ?? MARKED;
-    if (marks.problem) return { targets: [], refusal: this.refusalText(marks.problem, set) };
+    if (marks.problem) return { targets: [], refusal: this.refusalText(marks.problem, set), drawn: '' };
     const gathered = this.gather(set, speaker, marked);
-    if (gathered.refusal) return { targets: [], refusal: this.refusalText(gathered.refusal, set) };
-    const targets = marks.pick ? drawAimPick(gathered.pieces, marks.pick, this.random) : gathered.pieces;
-    return { targets, refusal: '' };
+    if (gathered.refusal) return { targets: [], refusal: this.refusalText(gathered.refusal, set), drawn: '' };
+    if (!marks.pick) return { targets: gathered.pieces, refusal: '', drawn: '' };
+    const targets = drawAimPick(gathered.pieces, marks.pick, this.random);
+    const names = (pieces: readonly GameCharacter[]) => pieces.map((piece) => saidNameOf(piece));
+    const repeatsWord = this.t('feature.chat.aim.repeatsWord');
+    return {
+      targets,
+      refusal: '',
+      drawn: drawnAimLine(marks.pick, names(gathered.pieces), names(targets), repeatsWord),
+    };
   }
 
   /**

@@ -5119,7 +5119,8 @@
         "mixed": "1行に書けるターゲットの集め方は1つです",
         "picks": "1行に書ける rand は1つです",
         "count": "rand で選べる数は1〜20です",
-        "repeatsAtOnce": "重複ありの rand と範囲は一緒に使えません"
+        "repeatsAtOnce": "重複ありの rand と範囲は一緒に使えません",
+        "repeatsWord": "重複"
       },
       "window": {
         "scrollNewCount": "{{count}}件の新着メッセージ",
