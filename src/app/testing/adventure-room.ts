@@ -53,7 +53,10 @@ export function shelfOf(edition: RulesEdition): RulesShelf {
   return {
     edition,
     monsters,
-    creatureOf: (key) => ('monster' in key ? monster(key.monster) : adventurerOf(key.role, key.level, key.edition)),
+    creatureOf: (key) =>
+      'monster' in key
+        ? monster(key.monster)
+        : adventurerOf(key.role, key.level, key.edition, { spells, seed: key.seed }),
     spells,
     spellOf,
   };

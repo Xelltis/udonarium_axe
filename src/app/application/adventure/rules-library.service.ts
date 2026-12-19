@@ -66,7 +66,9 @@ export class RulesLibraryService {
       edition,
       monsters,
       creatureOf: (key) =>
-        'monster' in key ? creatures.get(key.monster) : adventurerOf(key.role, key.level, key.edition),
+        'monster' in key
+          ? creatures.get(key.monster)
+          : adventurerOf(key.role, key.level, key.edition, { spells, seed: key.seed }),
       spells,
       spellOf: (id) => cast.get(id),
     };

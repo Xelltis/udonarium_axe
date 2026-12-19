@@ -49,6 +49,14 @@ export function rollDice(text: string, draw: Draw, times = 1): DiceThrown & { re
   return { sides, faces, plus, total: Math.max(0, faces.reduce((sum, face) => sum + face, 0) + plus) };
 }
 
+/** The dice as though each came up as high as it can. */
+export function highestOf(text: string): DiceThrown & { readonly total: number } {
+  const dice = diceOf(text);
+  if (!dice) return { sides: 0, faces: [], plus: 0, total: 0 };
+  const faces = Array.from({ length: dice.count }, () => dice.sides);
+  return { sides: dice.sides, faces, plus: dice.plus, total: Math.max(0, dice.count * dice.sides + dice.plus) };
+}
+
 /** The dice of some rolls that had any, as they are told of with what came of them; nothing where none had. */
 export function thrownOf(...rolls: readonly (DiceThrown | undefined)[]): { thrown?: readonly DiceThrown[] } {
   const thrown = rolls.filter((roll): roll is DiceThrown => roll !== undefined && roll.faces.length > 0);

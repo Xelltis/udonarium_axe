@@ -861,7 +861,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         type: 'integer',
         description: 'The level the ready adventurers begin at. Leave out for 1.',
         minimum: 1,
-        maximum: 5,
+        maximum: 20,
       },
       fighters: { type: 'integer', minimum: 0, maximum: 6 },
       clerics: { type: 'integer', minimum: 0, maximum: 6 },

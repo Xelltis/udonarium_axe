@@ -5,6 +5,7 @@ import type { RulesWords } from '@axe/application/adventure/rules-words';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { BUNDLED_PIECE_MODELS } from '@axe/core/storage/bundled-models';
 import type { ImageStorage } from '@axe/core/storage/image-storage';
+import { seedOf } from '@axe/core/util/seeded-random';
 import type { PlannedBand } from '@axe/domain/adventure/adventure-bands';
 import { settleOwnSheet } from '@axe/domain/adventure/own-hero';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
@@ -70,7 +71,8 @@ function giveTorch(piece: GameCharacter): void {
 }
 
 function makeHero({ role, level, name }: ReadyHero, number: number, party: string, tools: CastTools): GameCharacter {
-  const key: RulesKey = { edition: tools.shelf.edition, role, level };
+  const seed = (seedOf(`${party}/${role}/${number}`) >>> 0).toString(36);
+  const key: RulesKey = { edition: tools.shelf.edition, role, level, seed };
   const creature = tools.shelf.creatureOf(key)!;
   const called = tools.words.creature(creature);
   const hero = make(creature, key, name?.trim() || (number > 0 ? `${called} ${number}` : called), tools);

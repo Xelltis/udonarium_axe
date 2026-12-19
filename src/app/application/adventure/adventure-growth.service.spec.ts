@@ -111,9 +111,9 @@ describe('AdventureGrowthService', () => {
 
   it('says nothing more of a next level to a party that grows no further', async () => {
     const floor = littleFloor(['a.G'], 'ogre');
-    floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'fighter', level: 5 });
-    floor.run.xp = 6500;
-    expect(await rewarded(floor, ['G'])).toEqual(['経験点：1人450点（合計6950点）']);
+    floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'fighter', level: 20 });
+    floor.run.xp = 355000;
+    expect(await rewarded(floor, ['G'])).toEqual(['経験点：1人450点（合計355450点）']);
   });
 
   it('says nothing of a next level where nobody is to grow, and grows nobody of somebody’s own', async () => {

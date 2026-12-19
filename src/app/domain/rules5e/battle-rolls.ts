@@ -152,8 +152,10 @@ export function rollSave(
   const boons = boonDice(fighter, draw);
   const added = bonus + boons.sum;
   const least = against.grave && !lost ? dc - added : 0;
-  const { faces, face, again } = rollAgain(fighter, mode, rolled, draw, least);
-  const total = face + added;
+  const first = rollAgain(fighter, mode, rolled, draw, least);
+  const { faces, face, again, more } = least > 0 ? standFirm(fighter, mode, first, least, draw) : { ...first, more: 0 };
+  const shown = added + more;
+  const total = face + shown;
   let made = !lost && total >= dc;
   let chosen = false;
   const will = traitOf(fighter, 'legendaryResistance');
@@ -168,11 +170,30 @@ export function rollSave(
     name: against.name,
     ability,
     dc,
-    roll: { faces, mode, bonus: added, total, ...(again ? { again } : {}), ...boons.told },
+    roll: { faces, mode, bonus: shown, total, ...(again ? { again } : {}), ...boons.told },
     made,
     ...(chosen ? { chosen } : {}),
   };
   return { made, by: dc - total, beat };
+}
+
+/**
+ * Has one who will not be beaten roll a save it failed again, as often between two long rests as it may,
+ * adding what its calling lets it to the new roll, which stands whatever it is.
+ */
+function standFirm(
+  fighter: Fighter,
+  mode: RollMode,
+  rolled: TestRoll,
+  least: number,
+  draw: Draw
+): TestRoll & { more: number } {
+  const firm = traitOf(fighter, 'indomitable');
+  if (!firm || rolled.face >= least || (fighter.used[firm.name] ?? 0) >= (firm.perDay ?? 0))
+    return { ...rolled, more: 0 };
+  fighter.used[firm.name] = (fighter.used[firm.name] ?? 0) + 1;
+  const again = rollD20(mode, draw);
+  return { ...again, again: { by: firm.name, from: rolled.face }, more: firm.bonus ?? 0 };
 }
 
 /** Whether a blow is struck from a way off, and whether from further than is easy. */
@@ -221,6 +242,7 @@ export function modeOfBlow(
   if (hasBoon(target, 'hardToHit')) worse++;
   if (target.dodging && canAct(target) && !unseen) worse++;
   if (range.long || (range.far && isCrowded(battle, attacker))) worse++;
+  if (traitOf(target, 'elusive') && canAct(target)) better = 0;
   return modeOf(better, worse);
 }
 

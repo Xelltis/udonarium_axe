@@ -35,7 +35,7 @@ import type {
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
 import { CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
-import { Draw, moreDice, rollD20, rollDice, rollDie, type RollMode } from '@axe/domain/rules5e/rules-dice';
+import { Draw, highestOf, moreDice, rollD20, rollDice, rollDie, type RollMode } from '@axe/domain/rules5e/rules-dice';
 import { burn, isFiery } from '@axe/domain/rules5e/snares';
 
 /** What somebody can do, out of everything written for it. */
@@ -102,6 +102,8 @@ export function strike(
     drain?: boolean;
     /** Whether a miss deals half of the damage all the same. */
     grazes?: boolean;
+    /** Whether it is the attack of a cantrip. */
+    cantrip?: boolean;
   } = {}
 ): Beat[] {
   if (target.dead || target.gone || attacker.dead) return [];
@@ -118,7 +120,8 @@ export function strike(
   const mode = modeOfBlow(battle, attacker, target, range);
   const cover = coverBetween(battle.ground, attacker, target);
   const ac = armourOf(target) + cover;
-  const critFrom = traitOf(attacker, 'sharpCrit') ? 19 : 20;
+  const keen = traitOf(attacker, 'sharpCrit');
+  const critFrom = keen ? (keen.crit ?? 19) : 20;
   const rolled = rollAttack(attacker, action.bonus, ac, mode, critFrom, draw);
   let { hit } = rolled;
   const crit = hit && (rolled.crit || (feet <= 5 && isHelplessToBlows(target)));
@@ -150,12 +153,11 @@ export function strike(
   const spared = action.spares?.some((kind) => isOfKind(target, kind)) ?? false;
   const small = fits(target, action.maxSize);
   const magical = more.magical === true || isMagical(attacker, action);
-  const effect = withSneak(
+  const effect = withDivine(
     battle,
     attacker,
-    target,
-    withCharge(attacker, action, small ? action.hit : plainOf(action.hit)),
-    mode
+    withSneak(battle, attacker, target, withCharge(attacker, action, small ? action.hit : plainOf(action.hit)), mode),
+    !more.magical || (battle.edition === '5.2.1' && more.cantrip === true)
   );
   const weapon = boonsOf(attacker).reduce((sum, boon) => sum + (boon.weapon ?? 0), 0);
   const dodged = crit ? false : dodgesHalf(battle, attacker, target);
@@ -244,6 +246,14 @@ function withSneak(battle: Battle, attacker: Fighter, target: Fighter, hit: HitE
   if (mode !== 'advantage' && !hasFriendBeside(battle, attacker, target)) return hit;
   attacker.spent.sneaked = true;
   return { ...hit, damage: [...(hit.damage ?? []), { dice: sneak.dice, type: 'same' }] };
+}
+
+/** The dice of a strike blessed by a god, which a blow with a weapon, or a cantrip by the newer rules, deals once in its own turn. */
+function withDivine(battle: Battle, attacker: Fighter, hit: HitEffect, may: boolean): HitEffect {
+  const blessed = traitOf(attacker, 'divineStrike');
+  if (!blessed?.dice || !may || attacker.spent.blessed || battle.turn !== attacker.id) return hit;
+  attacker.spent.blessed = true;
+  return { ...hit, damage: [...(hit.damage ?? []), { dice: blessed.dice, type: 'radiant' }] };
 }
 
 /** The kind of those who never sleep, as elves, and those nothing tires. */
@@ -595,6 +605,11 @@ export function choosesWhom(caster: Fighter, spell: Spell, area: EffectArea): bo
   return area.shape === 'emanation' && spell.stays !== undefined;
 }
 
+/** Whether one damage roll of a spell adds the caster's modifier, being an evocation of one who has learnt that. */
+export function isEmpowered(caster: Fighter, spell: Spell): boolean {
+  return spell.school === 'evocation' && traitOf(caster, 'empoweredEvocation') !== undefined;
+}
+
 /** Whether a spell hurts those it misses or who resist it by half, being a cantrip of one who has learnt that. */
 export function isPotent(caster: Fighter, { level }: Spell): boolean {
   return level === 0 && traitOf(caster, 'potentCantrip') !== undefined;
@@ -676,6 +691,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
     beats.push(...stopHolding(battle, caster));
     caster.holding = spell.id;
   }
+  const empowered = isEmpowered(caster, spell) ? cast.plus : 0;
   const from = {
     name: spell.id,
     by: caster.id,
@@ -684,7 +700,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
     dc: cast.dc,
     turns: spell.lasts ?? 600,
     held: spell.concentration,
-    plus: spell.plusAbility ? cast.plus : 0,
+    plus: (spell.plusAbility ? cast.plus : 0) + empowered,
   };
   const granted = { ...from, save: { ability: spell.save ?? ('wis' as const), dc: cast.dc } };
   const grazes = isPotent(caster, spell);
@@ -706,10 +722,11 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
         beats.push(
           ...strike(battle, caster, { ...action, name: spell.id }, alive, draw, {
             magical: true,
-            plus: spell.plusAbility ? cast.plus : 0,
+            plus: (spell.plusAbility ? cast.plus : 0) + (ray === 0 ? empowered : 0),
             from: { held: spell.concentration, turns: spell.lasts ?? 600, dc: cast.dc },
             drain: spell.drain,
             grazes,
+            cantrip: spell.level === 0,
           })
         );
       }
@@ -738,9 +755,11 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       break;
     case 'darts': {
       for (const [index, target] of targets.entries()) {
-        const parts = Array.from({ length: shotsFor(size.darts, targets.length, index) }, () => {
+        const parts = Array.from({ length: shotsFor(size.darts, targets.length, index) }, (_, dart) => {
           const thrown = rollDice(spell.damage?.[0].dice ?? '1d4+1', draw);
-          return { type: 'force' as const, amount: thrown.total, thrown };
+          const more = index === 0 && dart === 0 ? empowered : 0;
+          const told = { ...thrown, plus: thrown.plus + more };
+          return { type: 'force' as const, amount: thrown.total + more, thrown: told };
         });
         beats.push(...hurt(battle, target, parts, { by: caster.id, name: spell.id, magical: true }, draw));
       }
@@ -749,7 +768,8 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
     case 'heal':
       for (const target of targets) {
         const gentle = traitOf(caster, 'discipleOfLife') && cast.slot ? 2 + cast.slot : 0;
-        const thrown = rollDice(size.dice ?? '1d8', draw);
+        const dice = size.dice ?? '1d8';
+        const thrown = traitOf(caster, 'supremeHealing') ? highestOf(dice) : rollDice(dice, draw);
         const plus = (spell.plusAbility ? cast.plus : 0) + gentle;
         const told = { ...thrown, plus: thrown.plus + plus };
         beats.push(...heal(battle, target, thrown.total + plus, spell.id, caster.id, told));

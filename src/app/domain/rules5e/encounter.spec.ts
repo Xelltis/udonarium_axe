@@ -132,8 +132,9 @@ describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
 
 describe('growing and resting', () => {
   it('reaches a level at the experience the book gives it', () => {
-    expect([0, 299, 300, 899, 900, 2700, 6500, 99999].map(levelOf)).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
-    expect([1, 4, 5].map(nextLevelXp)).toEqual([300, 6500, null]);
+    const xp = [0, 299, 300, 899, 900, 2700, 6500, 99999, 100000, 354999, 355000, 9999999];
+    expect(xp.map(levelOf)).toEqual([1, 1, 2, 2, 3, 4, 5, 11, 12, 19, 20, 20]);
+    expect([1, 4, 5, 19, 20].map(nextLevelXp)).toEqual([300, 6500, 14000, 355000, null]);
   });
 
   it('spends hit dice at a short rest only for what is missing, and nothing on one who lies fallen', () => {

@@ -633,7 +633,8 @@ function isGrave(target: Fighter, asked: SaveAsked): boolean {
 /** A death save, rolled at the start of the turn of one who is down. */
 export function saveAgainstDeath(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
   if (!isDown(fighter) || fighter.steady || fighter.side !== 'party') return [];
-  const { face, again } = rollAgain(fighter, 'plain', rollD20('plain', draw), draw, 10);
+  const mode = battle.edition === '5.2.1' && traitOf(fighter, 'survivor') ? 'advantage' : 'plain';
+  const { face, again } = rollAgain(fighter, mode, rollD20(mode, draw), draw, 10);
   const rolled = { is: 'deathSave' as const, who: fighter.id, face, ...(again ? { again } : {}) };
   if (face === 20) {
     return [{ ...rolled, saved: fighter.saved ?? 0, failed: fighter.failed ?? 0 }, ...heal(battle, fighter, 1, FALLEN)];

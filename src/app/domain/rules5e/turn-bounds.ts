@@ -5,6 +5,7 @@ import { rollSave } from '@axe/domain/rules5e/battle-rolls';
 import { dropEffects, GONE, traitOf } from '@axe/domain/rules5e/conditions';
 import { askSaves, heal, hurt, inflict, LOSES_ACTION, LOSES_TURN, saveAgainstDeath } from '@axe/domain/rules5e/harm';
 import type { EffectArea } from '@axe/domain/rules5e/rules-data';
+import { modifierOf } from '@axe/domain/rules5e/rules-data';
 import { Draw, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
 import { catchBy } from '@axe/domain/rules5e/standing-spells';
 
@@ -29,6 +30,7 @@ export function beginTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] 
   if (isDown(fighter)) return [...beats, ...saveAgainstDeath(battle, fighter, draw)];
   beats.push(...comeDue(battle, fighter, (one) => one.until === 'targetStart', draw));
   beats.push(...closeWounds(battle, fighter));
+  beats.push(...rally(battle, fighter));
   beats.push(...recover(fighter, draw));
   for (const other of battle.fighters) {
     const aura = traitOf(other, 'aura');
@@ -100,6 +102,13 @@ function closeWounds(battle: Battle, fighter: Fighter): Beat[] {
   fighter.hurtBy = undefined;
   if (!trait?.heals || stopped || fighter.hp >= fighter.maxHp) return [];
   return heal(battle, fighter, trait.heals, trait.name, fighter.id);
+}
+
+/** What one who will not fall gets back as its turn begins, while it has no more than half its hit points. */
+function rally(battle: Battle, fighter: Fighter): Beat[] {
+  const trait = traitOf(fighter, 'survivor');
+  if (!trait || fighter.hp <= 0 || fighter.hp * 2 > fighter.maxHp) return [];
+  return heal(battle, fighter, 5 + modifierOf(fighter.creature.scores[2]), trait.name, fighter.id);
 }
 
 /** Rolls for what comes back only on a good enough die. */

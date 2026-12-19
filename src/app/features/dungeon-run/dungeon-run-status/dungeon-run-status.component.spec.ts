@@ -95,9 +95,12 @@ describe('DungeonRunStatusComponent', () => {
     expect([...said('run-level'), ...said('run-xp'), width()]).toEqual(['レベル2', '経験点 600/900', '50%']);
     run.xp = 7000;
     await settled();
+    expect([...said('run-level'), ...said('run-xp')]).toEqual(['レベル5', '経験点 7000/14000']);
+    run.xp = 400000;
+    await settled();
     expect([...said('run-level'), ...said('run-xp'), width()]).toEqual([
-      'レベル5',
-      '経験点 7000（これ以上は上がりません）',
+      'レベル20',
+      '経験点 400000（これ以上は上がりません）',
       '100%',
     ]);
   });

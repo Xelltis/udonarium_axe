@@ -304,13 +304,17 @@ export type TraitName =
   | 'charge'
   | 'deathBurst'
   | 'discipleOfLife'
+  | 'divineStrike'
   | 'dwarvenResilience'
+  | 'elusive'
+  | 'empoweredEvocation'
   | 'evasion'
   | 'feyAncestry'
   | 'flyby'
   | 'halflingNimbleness'
   | 'hurtsToucher'
   | 'incorporeal'
+  | 'indomitable'
   | 'inspired'
   | 'legendaryResistance'
   | 'luck'
@@ -329,6 +333,8 @@ export type TraitName =
   | 'sneakAttack'
   | 'spiderClimb'
   | 'sunlightSensitivity'
+  | 'supremeHealing'
+  | 'survivor'
   | 'uncannyDodge'
   | 'undeadFortitude';
 
@@ -356,6 +362,8 @@ export interface CreatureTrait {
   slots?: Record<string, number>;
   /** The dice of a sneak attack. */
   dice?: string;
+  /** The least roll of the d20 an attack is a critical hit on. */
+  crit?: number;
 }
 
 export interface CreatureSpeed {

@@ -72,6 +72,8 @@ export interface TurnSpent {
   reckless?: boolean;
   /** Whether the dice of a sneak attack were dealt, which they may be once in anybody's turn. */
   sneaked?: boolean;
+  /** Whether the dice of a divine strike were dealt, which they may be once in its own turn. */
+  blessed?: boolean;
   /** Whether the dice of a blow were thrown twice for the better, which they may be as often. */
   savaged?: boolean;
   /** Whether it struck with a light weapon, for the other hand to strike after it. */

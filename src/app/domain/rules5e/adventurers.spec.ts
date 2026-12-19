@@ -1,9 +1,13 @@
-import { type CasterRole, spellsReadyOf } from '@axe/domain/rules5e/adventurer-spells';
-import { ADVENTURER_ROLES, adventurerOf, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
+import { type BookCaster, spellsReadyOf } from '@axe/domain/rules5e/adventurer-spells';
+import { ADVENTURER_ROLES, adventurerOf, type AdventurerRole, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import { type AttackAction, type Creature, RULES_EDITIONS, type SpellsAction } from '@axe/domain/rules5e/rules-data';
+import { highestSlotOf, readyCountOf, slotsOf } from '@axe/domain/rules5e/spell-learning';
 import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 
-const LEVELS = Array.from({ length: MOST_LEVEL }, (_, at) => at + 1);
+/** The levels an adventurer made before any drew its choices is kept the same at. */
+const LEVELS = [1, 2, 3, 4, 5];
+const ALL_LEVELS = Array.from({ length: MOST_LEVEL }, (_, at) => at + 1);
+const SEEDS = ['a', 'k2x9', 'zz', '7'];
 
 describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (edition) => {
   const isNewer = edition === '5.2.1';
@@ -19,7 +23,7 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
     expect(of(role, 3).scores).toEqual(first);
   });
 
-  it.each(['cleric', 'wizard'] as CasterRole[])('%s has as many spells ready as the table gives it', (role) => {
+  it.each(['cleric', 'wizard'] as BookCaster[])('%s has as many spells ready as the table gives it', (role) => {
     const { spellOf } = rulesShelf(edition);
     const own = (level: number) => spellsReadyOf(role, level, edition).filter(({ isExtra }) => !isExtra);
     const counts = LEVELS.map((level) => [
@@ -42,7 +46,7 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
   });
 
   it('casts what is ready but for what was cast ahead, the slot of that gone with it', () => {
-    const casting = (role: CasterRole, level: number) =>
+    const casting = (role: BookCaster, level: number) =>
       of(role, level).actions!.find((one): one is SpellsAction => one.kind === 'spells')!;
     for (const level of LEVELS) {
       expect(casting('wizard', level).spells.map(({ spell }) => spell)).not.toContain('mage-armor');
@@ -62,10 +66,16 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
 
   it('is told of in Japanese down to the last word', () => {
     const { told, traits } = rulesNames();
+    const { spells } = rulesShelf(edition);
     const lost: string[] = [];
+    const all = [
+      ...LEVELS.map((level) => (role: AdventurerRole) => of(role, level)),
+      ...SEEDS.flatMap((seed) =>
+        ALL_LEVELS.map((level) => (role: AdventurerRole) => adventurerOf(role, level, edition, { spells, seed }))
+      ),
+    ];
     for (const role of ADVENTURER_ROLES) {
-      for (const level of LEVELS) {
-        const made = of(role, level);
+      for (const made of all.map((make) => make(role))) {
         const doings = [...(made.actions ?? []), ...(made.bonus ?? [])];
         const texts = [made.origin ?? '', ...[...(made.traits ?? []), ...doings].map(({ text }) => text)];
         for (const text of texts) if (text && !told[text]) lost.push(text);
@@ -107,5 +117,90 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
     expect(blows('cleric')).toEqual([isNewer ? 'Warhammer +4 1d8+1' : 'Warhammer +5 1d8+2']);
     expect(blows('rogue').sort()).toEqual(['Off-Hand Dagger +7 1d4', 'Shortbow +7 1d6+4', 'Shortsword +7 1d6+4']);
     expect(blows('wizard')).toEqual([isNewer ? 'Dagger +5 1d4+2' : 'Dagger +6 1d4+3']);
+  });
+});
+
+describe.each(RULES_EDITIONS)('somebody grown to the twentieth level by the choices it drew, %s', (edition) => {
+  const { spells, spellOf } = rulesShelf(edition);
+  const of = (role: AdventurerRole, level: number, seed = 'k2x9'): Creature =>
+    adventurerOf(role, level, edition, { spells, seed });
+  const casting = (made: Creature) => made.actions?.find((one): one is SpellsAction => one.kind === 'spells');
+
+  it.each(ADVENTURER_ROLES)('%s raises its abilities or takes a feat, never past twenty', (role) => {
+    for (const seed of SEEDS) {
+      const totals = ALL_LEVELS.map((level) => of(role, level, seed).scores.reduce((sum, one) => sum + one, 0));
+      for (const [at, total] of totals.entries()) {
+        if (at > 0) expect(total, `${seed} ${at + 1}`).toBeGreaterThanOrEqual(totals[at - 1]);
+      }
+      expect(totals[19]).toBeGreaterThan(totals[0]);
+      for (const level of ALL_LEVELS) {
+        const most = edition === '5.2.1' && level >= 19 ? 30 : 20;
+        expect(Math.max(...of(role, level, seed).scores), `${seed} ${level}`).toBeLessThanOrEqual(most);
+      }
+    }
+  });
+
+  it('draws the same at the same seed, and something else at another', () => {
+    const ready = (seed: string) => JSON.stringify(casting(of('wizard', 20, seed))?.spells);
+    expect(ready('a')).toBe(ready('a'));
+    expect(new Set(SEEDS.map(ready)).size).toBeGreaterThan(1);
+  });
+
+  it.each(['cleric', 'wizard'] as const)(
+    '%s chooses as many spells as its level lets it, out of its own list',
+    (role) => {
+      const ability = role === 'cleric' ? 4 : 3;
+      for (const seed of SEEDS) {
+        for (const level of ALL_LEVELS) {
+          const made = of(role, level, seed);
+          const spellsOf = casting(made)!.spells;
+          const top = highestSlotOf(role, level, edition);
+          for (const { spell, slot } of spellsOf) {
+            const found = spellOf(spell);
+            expect(found?.classes, spell).toContain(role);
+            if (slot !== undefined) expect([slot, found?.level], spell).toEqual([slot, slot]);
+            if (slot !== undefined) expect(slot, spell).toBeLessThanOrEqual(top);
+          }
+          expect(casting(made)!.slots, `${seed} ${level}`).toEqual(
+            Object.fromEntries(
+              Object.entries(slotsOf(role, level, edition)).map(([at, count]) => [
+                at,
+                at === '1' && role === 'wizard' && made.traits?.some(({ name }) => name === 'Mage Armor')
+                  ? count - 1
+                  : count,
+              ])
+            )
+          );
+          const modifier = Math.floor((made.scores[ability] - 10) / 2);
+          const written = new Set(spellsOf.filter(({ slot }) => slot !== undefined).map(({ spell }) => spell));
+          expect(written.size, `${seed} ${level}`).toBeGreaterThanOrEqual(
+            readyCountOf(role, level, edition, modifier) - 1
+          );
+        }
+      }
+    }
+  );
+
+  it('keeps what it chose before as it grows', () => {
+    for (const seed of SEEDS) {
+      for (const level of ALL_LEVELS.slice(1)) {
+        const names = (at: number) => new Set(casting(of('cleric', at, seed))!.spells.map(({ spell }) => spell));
+        const before = names(level - 1);
+        const now = names(level);
+        for (const one of before) expect(now.has(one), `${seed} ${level} ${one}`).toBe(true);
+      }
+    }
+  });
+
+  it('has all its calling brings it by the twentieth level', () => {
+    const named = (role: AdventurerRole) => (of(role, 20).traits ?? []).map(({ name }) => name);
+    expect(named('fighter')).toEqual(expect.arrayContaining(['Superior Critical', 'Indomitable', 'Survivor']));
+    expect(named('fighter')).not.toContain('Improved Critical');
+    expect(named('cleric')).toEqual(expect.arrayContaining(['Supreme Healing', 'Divine Intervention']));
+    expect(named('rogue')).toEqual(expect.arrayContaining(['Elusive', 'Stroke of Luck']));
+    expect(named('wizard')).toEqual(expect.arrayContaining(['Signature Spells', 'Spell Mastery', 'Overchannel']));
+    const many = of('fighter', 20).actions?.find(({ kind }) => kind === 'multi');
+    expect(many?.name).toBe('Three Extra Attacks');
+    expect(of('fighter', 20).traits?.find(({ name }) => name === 'Indomitable')?.perDay).toBe(3);
   });
 });
