@@ -1,17 +1,21 @@
 import {
   afterNextRender,
   ComponentRef,
+  computed,
   DestroyRef,
   Directive,
+  effect,
   inject,
   Injectable,
   InjectionToken,
   input,
   Type,
+  untracked,
   ViewContainerRef,
 } from '@angular/core';
 import { type MousePlace, PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
 import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
@@ -73,6 +77,8 @@ interface TooltipSession {
   readonly at: MousePlace;
   /** The window the detail opened in, which it is laid out by and closes with. */
   readonly view: Window;
+  /** Whether a finger's tap opened it, rather than the mouse resting over the host. */
+  readonly tapped: boolean;
   deleteOff?: () => void;
   /** Stops watching the thing for being moved from where a detail was opened beside it. */
   movedOff?: () => void;
@@ -99,6 +105,7 @@ export class TooltipDirective {
   private readonly panels = inject(TooltipPanelSource);
   private readonly reloadNotice = inject(ReloadNoticeService);
   private readonly dock = inject(PanelDockService);
+  private readonly pointing = inject(PointedPieceService);
   /**
    * The tooltip of the thing this one's host is drawn inside, as a part's row is drawn inside its
    * body's piece: while the pointer is over this one, that one stands aside.
@@ -113,6 +120,18 @@ export class TooltipDirective {
   /** Whether no tooltip opens for now, as over a look on the ground locked in place; one open closes. */
   readonly off = input(false, { alias: 'appTooltipOff' });
 
+  /**
+   * Whether the host's piece is the piece pointed out, where what the pointer is over is the piece a
+   * press would take up rather than any piece whose box it is in (`PointedPieceService.followsPress`),
+   * as on a table an adventure keeps; null where the host's box tells it, as for anything but a piece
+   * on such a table, and for a row drawn inside a piece, which takes a press of its own.
+   */
+  private readonly pointedHere = computed<boolean | null>(() => {
+    const object = this.tabletopObject();
+    if (this.outer || !this.pointing.followsPress() || !(object instanceof GameCharacter)) return null;
+    return this.pointing.isPointed(object);
+  });
+
   private callbackOnMouseEnter = (e: Event) => this.onMouseEnter(e as MouseEvent);
   private callbackOnMouseLeave = (e: Event) => this.onMouseLeave(e as MouseEvent);
   private callbackOnMouseDown = (e: Event) => this.onMouseDown(e as MouseEvent);
@@ -126,6 +145,8 @@ export class TooltipDirective {
   private waitingIn: HTMLElement | null = null;
 
   private tooltipSession: TooltipSession | null = null;
+  /** Whether the detail stays shut until the pointer has left the host (see `holdBackUntilLeft`). */
+  private heldBack = false;
   private tooltipRotationDegrees = 0;
   private tapGesture: TapGestureHandle | null = null;
   /** Whether a tap just now belonged to a tooltip inside this one's host, which has shown its own detail for it. */
@@ -144,6 +165,31 @@ export class TooltipDirective {
       this.clearTimer();
       this.close();
     });
+    effect(() => {
+      const pointed = this.pointedHere();
+      if (pointed !== null) untracked(() => this.followPointing(pointed));
+    });
+  }
+
+  /**
+   * Follows the piece pointed out, where that tells what the pointer is over, while the mouse is in the
+   * host: the detail starts to close as something else is pointed out there, as a door behind the piece,
+   * and stays, or waits to open, as the piece is pointed out again, as leaving the host and coming back
+   * over it would. A detail a finger opened is left as it is, as is one held back.
+   */
+  private followPointing(pointed: boolean): void {
+    const at = this.pointerDeviceService.mouseAt;
+    if (!at || !this.isTopmostAt(at) || this.tooltipSession?.tapped) return;
+    if (!pointed) {
+      if (this.openTooltipTimer) clearTimeout(this.openTooltipTimer);
+      this.openTooltipTimer = null;
+      if (this.hasTooltip() && !this.closeTooltipTimer) this.startCloseTimer();
+      return;
+    }
+    if (this.heldBack) return;
+    if (this.closeTooltipTimer) clearTimeout(this.closeTooltipTimer);
+    this.closeTooltipTimer = null;
+    if (!this.hasTooltip() && !this.openTooltipTimer) this.startOpenTimer();
   }
 
   private onTap(point: TapPoint) {
@@ -163,8 +209,19 @@ export class TooltipDirective {
     this.open({ document: host.ownerDocument, x: point.x, y: point.y }, true);
   }
 
+  /**
+   * Keeps the detail shut until the pointer has left the host, as for a piece just put down where the
+   * pointer still rests on it, whose detail would otherwise open over where it was put as soon as the
+   * pointer stopped. Coming back over the host opens it as ever.
+   */
+  holdBackUntilLeft(): void {
+    this.heldBack = true;
+    this.clearTimer();
+    if (this.hasTooltip()) this.close();
+  }
+
   private onMouseEnter(e: MouseEvent) {
-    if (!this.tabletopObject()) return;
+    if (!this.tabletopObject() || this.heldBack) return;
     this.outer?.clearTimer();
     this.clearTimer();
     this.tooltipRotationDegrees = this.rotationDegreesAt(e.clientX, e.clientY);
@@ -172,6 +229,7 @@ export class TooltipDirective {
   }
 
   private onMouseLeave(e: MouseEvent) {
+    this.heldBack = false;
     if (!this.tabletopObject() && !this.hasTooltip()) return;
     this.clearTimer();
     if (this.hasTooltip()) this.startCloseTimer();
@@ -249,8 +307,16 @@ export class TooltipDirective {
         this.startOpenTimer();
         return;
       }
-      if (this.isTopmostAt(at)) this.open(at);
+      if (this.isOverAt(at)) this.open(at);
     }, OPEN_DELAY_MS);
+  }
+
+  /**
+   * Whether the mouse is over the host where it rests: the host is the topmost thing there, and, where
+   * what the pointer is over is the piece a press would take up, the host's piece is that one.
+   */
+  private isOverAt(at: MousePlace): boolean {
+    return this.isTopmostAt(at) && this.pointedHere() !== false;
   }
 
   /** Whether the host is the topmost thing where the mouse is, in the host's own window, or holds what is. */
@@ -303,7 +369,7 @@ export class TooltipDirective {
         if (!this.waitingForPanel) return;
         const now = this.pointerDeviceService.mouseAt;
         if (tapped) this.open(at, true);
-        else if (now && this.isTopmostAt(now)) this.open(now);
+        else if (now && this.isOverAt(now)) this.open(now);
         else this.stopWaitingForPanel();
       })
       .catch((reason: unknown) => {
@@ -347,7 +413,7 @@ export class TooltipDirective {
     const view = (parentViewContainerRef.element.nativeElement as Node).ownerDocument?.defaultView ?? window;
     const seats = this.edgeSeats(view);
     const refs: ComponentRef<TooltipPanelInstance>[] = [];
-    const session: TooltipSession = { refs, seats, at, view, detach: () => {} };
+    const session: TooltipSession = { refs, seats, at, view, tapped, detach: () => {} };
     this.tooltipSession = session;
 
     for (const seat of seats ?? [null]) {
@@ -438,7 +504,7 @@ export class TooltipDirective {
     if (!sameEdgeDetailSeats(session.seats, this.seatsIn(session.view))) {
       // Building the seats again clears the timers, so a detail on its way out keeps going.
       const wasClosing = this.closeTooltipTimer !== null;
-      this.open(session.at);
+      this.open(session.at, session.tapped);
       if (wasClosing && this.hasTooltip()) this.startCloseTimer();
       return;
     }

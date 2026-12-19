@@ -8,8 +8,11 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService, ObjectDeleteEvent } from '@axe/application/sync/object-change.service';
+import { type MoveWarden, MoveWardenService } from '@axe/application/tabletop/move-warden.service';
+import { PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
 import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
@@ -266,6 +269,132 @@ describe('TooltipDirective', () => {
     expect(panels()).toHaveLength(4);
   });
 
+  it('keeps the detail shut where it is held back until the pointer has left the piece, and opens it on coming back', async () => {
+    const piece = fixture.nativeElement.querySelector('[data-testid="first-piece"]') as HTMLElement;
+    const detail = fixture.debugElement.query(By.css('[data-testid="first-piece"]')).injector.get(TooltipDirective);
+    enter(piece);
+    detail.holdBackUntilLeft();
+    await wait(OPEN_WAIT_MS);
+    moveTo(piece, 0, 10);
+    await wait(OPEN_WAIT_MS);
+    expect(panels()).toHaveLength(0);
+    await unhover('first-piece');
+    await hover('first-piece');
+    expect(panels()).toHaveLength(4);
+
+    detail.holdBackUntilLeft();
+    fixture.detectChanges();
+    expect(panels()).toHaveLength(0);
+  });
+
+  describe('on a table where what the pointer is over is the piece a press would take up, as an adventure keeps', () => {
+    let pointing: PointedPieceService;
+    let unfollow: () => void;
+    const element = (testId: string) => fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
+    const pointOut = async (piece: TabletopObject | null, ms: number) => {
+      pointing.point(piece as GameCharacter | null);
+      TestBed.tick();
+      await wait(ms);
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      pointing = TestBed.inject(PointedPieceService);
+      unfollow = pointing.follow();
+      TestBed.inject(MoveWardenService).current = {} as MoveWarden;
+      TestBed.tick();
+    });
+
+    afterEach(() => {
+      TestBed.inject(MoveWardenService).current = null;
+      unfollow();
+    });
+
+    it('opens the detail of a piece only while it is pointed out, closes it as a thing behind is, and opens it again', async () => {
+      await hover('first-piece');
+      expect(panels()).toHaveLength(0);
+
+      await pointOut(host.first, OPEN_WAIT_MS);
+      expect(panels()).toHaveLength(4);
+
+      await pointOut(null, CLOSE_WAIT_MS);
+      expect(panels()).toHaveLength(0);
+
+      await pointOut(host.first, OPEN_WAIT_MS);
+      expect(panels()).toHaveLength(4);
+
+      await pointOut(host.second, OPEN_WAIT_MS);
+      expect(panels()).toHaveLength(4);
+      await pointOut(host.second, CLOSE_WAIT_MS);
+      expect(panels()).toHaveLength(0);
+    });
+
+    it('keeps the detail of a piece held back shut as it is pointed out, until the pointer has left it', async () => {
+      const detail = fixture.debugElement.query(By.css('[data-testid="first-piece"]')).injector.get(TooltipDirective);
+      enter(element('first-piece'));
+      detail.holdBackUntilLeft();
+
+      await pointOut(host.first, OPEN_WAIT_MS);
+      expect(panels()).toHaveLength(0);
+
+      await unhover('first-piece');
+      await hover('first-piece');
+      expect(panels()).toHaveLength(4);
+    });
+
+    it('keeps it open while the pointer goes over the piece another is pointed out from, as onto the detail itself', async () => {
+      await pointOut(host.first, 0);
+      await hover('first-piece');
+      expect(panels()).toHaveLength(4);
+
+      moveTo(element('second-piece'), 600, 600);
+      TestBed.inject(PointerDeviceService).mouseAt = { document, x: 600, y: 600 };
+      await pointOut(null, CLOSE_WAIT_MS);
+      expect(panels()).toHaveLength(4);
+    });
+
+    it('lets a row inside a piece, which takes a press of its own, show its detail with no piece pointed out', async () => {
+      table.hoverDetailPlacement = 'piece';
+      const head = makeCharacter('頭');
+      host.part.set(head);
+      fixture.detectChanges();
+
+      enter(element('body-piece'));
+      enter(element('part-row'));
+      await wait(OPEN_WAIT_MS);
+      fixture.detectChanges();
+
+      expect(panels().map((panel) => panel.tabletopObject)).toEqual([head]);
+    });
+
+    it('leaves a detail a finger opened as it is, whatever is pointed out', async () => {
+      const viewport = TestBed.inject(ViewportService) as unknown as { _isTouch: { set(touch: boolean): void } };
+      viewport._isTouch.set(true);
+      try {
+        const piece = element('first-piece');
+        moveTo(piece, 5, 5);
+        for (const [type, fingers] of [
+          ['touchstart', 1],
+          ['touchend', 0],
+        ] as const) {
+          const event = new Event(type, { bubbles: true });
+          const touch = { clientX: 5, clientY: 5 };
+          Object.defineProperty(event, 'changedTouches', { value: [touch] });
+          Object.defineProperty(event, 'touches', { value: fingers > 0 ? [touch] : [] });
+          piece.dispatchEvent(event);
+        }
+        fixture.detectChanges();
+        expect(panels()).toHaveLength(4);
+
+        await pointOut(host.first, OPEN_WAIT_MS);
+        await pointOut(host.second, CLOSE_WAIT_MS);
+        expect(panels()).toHaveLength(4);
+      } finally {
+        viewport._isTouch.set(false);
+      }
+    });
+  });
+
   it('opens no detail while something is being aimed over the table, and opens it again after', async () => {
     const aim = TestBed.inject(TableAimService);
     aim.set(true);
@@ -427,6 +556,24 @@ describe('TooltipDirective', () => {
       await wait(OPEN_WAIT_MS);
 
       expect(shown()).toEqual([host.body]);
+    });
+
+    it('keeps the detail of a piece held back shut when the pointer leaves the row for the rest of the piece', async () => {
+      enter(element('body-piece'));
+      fixture.debugElement
+        .query(By.css('[data-testid="body-piece"]'))
+        .injector.get(TooltipDirective)
+        .holdBackUntilLeft();
+      enter(element('part-row'));
+      await wait(OPEN_WAIT_MS);
+      fixture.detectChanges();
+      standAt(element('body-picture'), 0, 30);
+      element('part-row').dispatchEvent(
+        new MouseEvent('mouseleave', { relatedTarget: element('body-picture'), clientX: 0, clientY: 30 })
+      );
+      await wait(CLOSE_WAIT_MS);
+
+      expect(shown()).toEqual([]);
     });
 
     it('leaves the detail of the piece to show over a row with no detail of its own', async () => {
