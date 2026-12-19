@@ -7,6 +7,7 @@ import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN, TranslateFn } from '@axe/application/i18n/translate.token';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
+import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { pieceStepped$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -775,6 +776,45 @@ describe('TriggerFireService and what the room is told', () => {
     service.walked(heroWith(20), grid(), [at(4, 5), at(5, 5)]);
 
     expect(spoken()).toHaveLength(1);
+  });
+
+  it('does nothing to a piece it does not go off under, and says the line it was given for that', () => {
+    const notFlying = JSON.stringify({
+      conditions: [{ kind: 'moveMode', mode: 'fly', not: true }],
+      unmetSay: '{コマ}は宙を舞って罠を越えた',
+    });
+    const trap = trapAt(5, 5, { element: 'ライフ', amount: '3', repeat: 'once', rules: notFlying });
+    const flier = heroWith(20);
+    flier.moveMode = 'fly';
+
+    const firings = service.walked(flier, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(firings).toEqual([]);
+    expect(spoken()).toEqual(['英雄は宙を舞って罠を越えた']);
+    expect(Number(DataElement.findElementByReference(flier.rootDataElement!, 'ライフ')!.currentValue)).toBe(20);
+    expect(trap.hasGoFor(flier.identifier, -1)).toBe(true);
+  });
+
+  it('goes off under a piece that meets what it asks', () => {
+    const notFlying = JSON.stringify({ conditions: [{ kind: 'moveMode', mode: 'fly', not: true }] });
+    trapAt(5, 5, { element: 'ライフ', amount: '3', rules: notFlying });
+    const walker = heroWith(20);
+
+    service.walked(walker, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(Number(DataElement.findElementByReference(walker.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
+  });
+
+  it('weighs a flag of the room before it goes off', () => {
+    const keyed = JSON.stringify({ conditions: [{ kind: 'flag', name: '警報', compare: 'ge', value: 1 }] });
+    trapAt(5, 5, { element: 'ライフ', amount: '3', rules: keyed });
+    const walker = heroWith(20);
+
+    service.walked(walker, grid(), [at(4, 5), at(5, 5)]);
+    TestBed.inject(SwitchFlagService).change('警報', 'set', 1);
+    service.walked(walker, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(Number(DataElement.findElementByReference(walker.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
   });
 
   it('keeps every line of a quiet trap back from the room', () => {

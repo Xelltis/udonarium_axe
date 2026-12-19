@@ -549,6 +549,11 @@
           }
         </select>
       </label>
+      <map-editor-trigger-conditions
+        [rules]="state.functionSpec().trigger.rules"
+        [ailmentNames]="ailmentNames()"
+        (rulesChange)="setTriggerPaint({ rules: $event })"
+      />
       <label class="flex items-center justify-between gap-2">
         <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerRepeat' | transloco }}</span>
         <select

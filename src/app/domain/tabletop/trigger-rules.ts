@@ -5,6 +5,11 @@ import {
   readSwitchCompare,
   SwitchCompare,
 } from '@axe/domain/tabletop/board-switch/switch-requirement';
+import {
+  readTriggerConditions,
+  TriggerCondition,
+  writeTriggerConditions,
+} from '@axe/domain/tabletop/trigger-conditions';
 
 /** As many results as one piece of ground may weigh after it goes off. */
 export const MAX_TRIGGER_RESULTS = 3;
@@ -38,8 +43,12 @@ export interface TriggerResult {
   extra: Record<string, unknown>;
 }
 
-/** What ground weighs about the piece it went off under, stored as one piece of JSON. */
+/** What ground weighs about the piece it goes off under, stored as one piece of JSON. */
 export interface TriggerRules {
+  /** What has to hold of the piece walking in for the ground to go off at all. */
+  conditions: TriggerCondition[];
+  /** The line said where a condition keeps the ground from going off; empty says nothing. */
+  unmetSay: string;
   /** What happens after it goes off, weighed from the top: only the first that passes happens. */
   results: TriggerResult[];
   /** Whatever a newer version wrote and this one cannot read, kept as it came. */
@@ -57,11 +66,11 @@ export interface TriggerResultWeighing {
 }
 
 const RESULT_KEYS = ['subject', 'name', 'compare', 'value', 'say', 'cutIn', 'sound'];
-const RULES_KEYS = ['results'];
+const RULES_KEYS = ['conditions', 'unmetSay', 'results'];
 
 /** Ground that weighs nothing. */
 export function emptyTriggerRules(): TriggerRules {
-  return { results: [], extra: {} };
+  return { conditions: [], unmetSay: '', results: [], extra: {} };
 }
 
 /** A result as one is first added: at nought or below what is left, doing nothing yet. */
@@ -97,7 +106,12 @@ export function parseTriggerRules(text: string): TriggerRules {
     return emptyTriggerRules();
   }
   if (!isSwitchRecord(raw)) return emptyTriggerRules();
-  return { results: readTriggerResults(raw['results']), extra: switchLeftOver(raw, RULES_KEYS) };
+  return {
+    conditions: readTriggerConditions(raw['conditions']),
+    unmetSay: readSwitchText(raw['unmetSay']),
+    results: readTriggerResults(raw['results']),
+    extra: switchLeftOver(raw, RULES_KEYS),
+  };
 }
 
 /** The results of ground, read from a stored list: no more than the most, anything else read as none. */
@@ -125,8 +139,18 @@ export function writeTriggerResults(results: readonly TriggerResult[]): Record<s
 
 /** What ground weighs, as it is stored: nothing at all where it weighs nothing. */
 export function encodeTriggerRules(rules: TriggerRules): string {
-  if (rules.results.length < 1 && Object.keys(rules.extra).length < 1) return '';
-  return JSON.stringify({ ...rules.extra, results: writeTriggerResults(rules.results) });
+  const empty =
+    rules.conditions.length < 1 &&
+    rules.unmetSay.length < 1 &&
+    rules.results.length < 1 &&
+    Object.keys(rules.extra).length < 1;
+  if (empty) return '';
+  return JSON.stringify({
+    ...rules.extra,
+    conditions: writeTriggerConditions(rules.conditions),
+    unmetSay: rules.unmetSay,
+    results: writeTriggerResults(rules.results),
+  });
 }
 
 /** The number a result weighs, or null where there is nothing to weigh, as a percentage of no full. */

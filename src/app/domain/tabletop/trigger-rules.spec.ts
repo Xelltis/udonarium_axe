@@ -1,4 +1,5 @@
 import {
+  emptyTriggerRules,
   encodeTriggerRules,
   MAX_TRIGGER_RESULTS,
   newTriggerResult,
@@ -13,21 +14,23 @@ describe('trigger rules', () => {
 
   describe('as they are stored', () => {
     it('reads nothing stored, as ground painted before stored, as weighing nothing', () => {
-      expect(parseTriggerRules('')).toEqual({ results: [], extra: {} });
-      expect(parseTriggerRules('   ')).toEqual({ results: [], extra: {} });
+      expect(parseTriggerRules('')).toEqual(emptyTriggerRules());
+      expect(parseTriggerRules('   ')).toEqual(emptyTriggerRules());
     });
 
     it('reads what does not parse, or is not a record, as weighing nothing', () => {
-      expect(parseTriggerRules('{results')).toEqual({ results: [], extra: {} });
-      expect(parseTriggerRules('[1, 2]')).toEqual({ results: [], extra: {} });
+      expect(parseTriggerRules('{results')).toEqual(emptyTriggerRules());
+      expect(parseTriggerRules('[1, 2]')).toEqual(emptyTriggerRules());
     });
 
     it('writes ground that weighs nothing as nothing at all', () => {
-      expect(encodeTriggerRules({ results: [], extra: {} })).toBe('');
+      expect(encodeTriggerRules(emptyTriggerRules())).toBe('');
     });
 
     it('reads back what it wrote', () => {
       const rules = {
+        conditions: [],
+        unmetSay: '',
         results: [
           result({
             subject: 'percent',
@@ -40,6 +43,18 @@ describe('trigger rules', () => {
           result({ subject: 'sheet', name: 'MP', compare: 'ge', value: 10 }),
         ],
         extra: {},
+      };
+
+      expect(parseTriggerRules(encodeTriggerRules(rules))).toEqual(rules);
+    });
+
+    it('reads back the conditions and the line said where one keeps the ground from going off', () => {
+      const rules = {
+        ...emptyTriggerRules(),
+        conditions: [
+          { kind: 'moveMode', name: '', compare: 'ge' as const, value: 0, mode: 'fly', not: true, extra: {} },
+        ],
+        unmetSay: '{コマ}は罠を越えた',
       };
 
       expect(parseTriggerRules(encodeTriggerRules(rules))).toEqual(rules);

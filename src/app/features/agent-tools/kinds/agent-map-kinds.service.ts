@@ -118,6 +118,7 @@ import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { MAX_CARRY_HEIGHT, readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { MoveBlockMap, moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { MAX_SQUARE_SPAN, squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
+import { MOVE_MODES } from '@axe/domain/tabletop/move/move-mode';
 import { MAX_CELL_PX, MIN_CELL_PX } from '@axe/domain/tabletop/rescale-table-contents';
 import { SHOWN_TO } from '@axe/domain/tabletop/shown-to';
 import { foregroundFitOf, foregroundOpacityOf, TABLE_FOREGROUND_FITS } from '@axe/domain/tabletop/table-foreground';
@@ -134,6 +135,12 @@ import {
   TopDownLook,
   TopDownLookKey,
 } from '@axe/domain/tabletop/top-down-look';
+import {
+  MAX_TRIGGER_CONDITIONS,
+  readTriggerConditions,
+  TRIGGER_CONDITION_KINDS,
+  writeTriggerConditions,
+} from '@axe/domain/tabletop/trigger-conditions';
 import {
   isPressMoment,
   readSpentBy,
@@ -1298,6 +1305,40 @@ export class AgentMapKinds {
           (trigger) => trigger.tookSay,
           (trigger, value) => {
             trigger.tookSay = value;
+          }
+        ),
+        this.kept({
+          name: 'conditions',
+          description: `What has to hold of the piece walking in for it to go off at all, every one of them, at most ${MAX_TRIGGER_CONDITIONS}: {kind, name, compare, value, mode, not}. kind is sheet (the number under name on the piece's sheet weighed against value), buff (whether the piece carries a state or buff called name), moveMode (whether it is getting about as mode: ${MOVE_MODES.join('|')}) or flag (the room's flag called name weighed against value; see switch-flag); compare is eq, ne, ge, le, gt or lt, ge where left out. Where not is true it goes off only where that does not hold, so {kind: moveMode, mode: fly, not: true} lets a flying piece by. A value the sheet does not hold does not hold, and one naming nothing asks nothing. Where they do not all hold nothing happens and no go is used, unmet_say alone being said.`,
+          schema: {
+            type: 'array',
+            maxItems: MAX_TRIGGER_CONDITIONS,
+            items: {
+              type: 'object',
+              properties: {
+                kind: { type: 'string', enum: TRIGGER_CONDITION_KINDS },
+                name: { type: 'string', maxLength: 100 },
+                compare: { type: 'string', enum: SWITCH_COMPARES },
+                value: { type: 'integer', minimum: -SWITCH_NUMBER_LIMIT, maximum: SWITCH_NUMBER_LIMIT },
+                mode: { type: 'string', enum: MOVE_MODES },
+                not: { type: 'boolean' },
+              },
+              required: ['kind'],
+              additionalProperties: true,
+            },
+          },
+          access: 'gm',
+          read: (trigger) => writeTriggerConditions(trigger.ruleBook.conditions),
+          put: (trigger, value) => {
+            trigger.rules = encodeTriggerRules({ ...trigger.ruleBook, conditions: readTriggerConditions(value) });
+          },
+        }),
+        text(
+          'unmet_say',
+          'The line said where its conditions keep it from going off, filled in as took_say is; empty says nothing.',
+          (trigger) => trigger.ruleBook.unmetSay,
+          (trigger, value) => {
+            trigger.rules = encodeTriggerRules({ ...trigger.ruleBook, unmetSay: value });
           }
         ),
         this.kept({

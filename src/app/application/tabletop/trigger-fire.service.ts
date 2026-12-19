@@ -10,6 +10,7 @@ import { TableHistoryService } from '@axe/application/tabletop/history/table-his
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { emitPieceStepped } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
@@ -24,9 +25,11 @@ import { CarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
 import { setDownHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { cellHolding, isSquareGrid, moveGridOf, tableCellsOf } from '@axe/domain/tabletop/move/move-grid';
+import { asMoveMode } from '@axe/domain/tabletop/move/move-mode';
 import { pieceCellOf, pieceCornerInSquare, pieceCornerOn, standsAt } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
+import { triggerConditionsMet } from '@axe/domain/tabletop/trigger-conditions';
 import { rollTriggerAmount, triggerCatches, TriggerMoment, triggerPassTake } from '@axe/domain/tabletop/trigger-event';
 import { fillTriggerLine, TriggerLineValues } from '@axe/domain/tabletop/trigger-line';
 import { triggerResultFor } from '@axe/domain/tabletop/trigger-rules';
@@ -72,6 +75,7 @@ export class TriggerFireService {
   private readonly names = inject(PieceNameService);
   private readonly links = inject(PieceLinksService);
   private readonly history = inject(TableHistoryService);
+  private readonly flags = inject(SwitchFlagService);
 
   /** Where each piece was lifted from, so putting it down knows what it crossed to get here. */
   private readonly lifted = new Map<string, number>();
@@ -218,6 +222,7 @@ export class TriggerFireService {
   /**
    * Every piece of ground over one cell that answers to `wants`, sprung in the order it is laid. On
    * a grid of squares, ground over any of the table's cells in the square is sprung, once each.
+   * Ground whose conditions the piece does not meet is passed over, its goes kept.
    */
   private fire(
     piece: GameCharacter,
@@ -236,9 +241,42 @@ export class TriggerFireService {
       if (!under.some(({ col, row }) => trigger.covers(col, row))) continue;
       if (!wants(trigger)) continue;
       if (!triggerCatches(trigger.catches, piece.isNpc)) continue;
+      if (!this.meets(trigger, piece)) {
+        this.passOver(trigger, piece);
+        continue;
+      }
       firings.push(this.spring(trigger, piece, ending, round));
     }
     return firings;
+  }
+
+  /** Whether everything the ground asks of the piece walking in holds, so that it goes off. */
+  private meets(trigger: TableTrigger, piece: GameCharacter): boolean {
+    const conditions = trigger.ruleBook.conditions;
+    if (conditions.length < 1) return true;
+    return triggerConditionsMet(conditions, {
+      sheet: (name) => switchSheetValueOf(piece, name)?.amount ?? null,
+      carries: (name) => name.length > 0 && piece.buffs.find(name) !== null,
+      moveMode: asMoveMode(piece.moveMode),
+      flag: (name) => this.flags.valueOf(name),
+    });
+  }
+
+  /**
+   * Says the line the ground was given for a piece it did not go off under, if any. Nothing else
+   * happens: the piece keeps what it has, and the ground keeps its goes.
+   */
+  private passOver(trigger: TableTrigger, piece: GameCharacter): void {
+    const said = trigger.ruleBook.unmetSay.trim();
+    if (said.length < 1) return;
+    try {
+      this.tell(
+        trigger,
+        fillTriggerLine(said, { piece: this.names.said(piece), resource: '', amount: 0, left: null, most: null })
+      );
+    } catch {
+      // Unsaid, the ground has still let the piece by.
+    }
   }
 
   private spring(trigger: TableTrigger, piece: GameCharacter, ending: boolean, round: number): TriggerFiring {
