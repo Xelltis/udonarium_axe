@@ -5,6 +5,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.service';
 import { LightSlotsService } from '@axe/application/tabletop/light-slots.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
@@ -1337,6 +1338,39 @@ describe('Table3dService', () => {
     ]);
     expect([...world.walls, ...world.caps].filter((face) => face.id.startsWith(block.identifier))).toEqual([]);
     table.destroy();
+  });
+
+  it('draws faint a block drawn as a model right in front of a piece in a hand, while it is carried', async () => {
+    const scene = service();
+    vi.spyOn(TestBed.inject(ModelStorage), 'get').mockImplementation(
+      (identifier: string) => ({ isReady: true, url: `blob:${identifier}` }) as never
+    );
+    const table = new GameTable();
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    const camera = TestBed.inject(TableCameraService);
+    camera.setLayout({ left: 0, top: 0, width: 1280, height: 800, boardWidth: 1000, boardHeight: 750 });
+    camera.showView({ ...DEFAULT_TABLE_CAMERA_VIEW, rotateX: 55, rotateZ: 0, orthographic: true });
+    const shelf = Terrain.create('本棚', 1, 1, 1.8, '', '');
+    shelf.location = { name: 'table', x: 100, y: 150 };
+    shelf.modelIdentifier = 'shelf';
+    table.appendChild(shelf);
+    const piece = GameCharacter.create('騎士', 1, '');
+    piece.location = { name: 'table', x: 100, y: 100 };
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const opacity = () => scene.world().models.find(({ owner }) => owner === shelf.identifier)?.opacity;
+    const held = TestBed.inject(HeldPlacesService);
+
+    try {
+      expect(opacity()).toBeUndefined();
+      held.hold(piece);
+      expect(opacity()).toBe(0.35);
+      held.letGo(piece.identifier);
+      expect(opacity()).toBeUndefined();
+    } finally {
+      piece.destroy();
+      table.destroy();
+    }
   });
 
   it('draws a block given a model anew once the model is given motions, which are part of how it is read', async () => {

@@ -298,7 +298,7 @@ export class Table3dService {
         backdrops: this.backdrops(),
         models: seen([
           ...this.pieces.models(),
-          ...this.terrainModelsInWater(),
+          ...this.terrainModelsSeen(),
           ...this.pieces.faintModels(),
           ...this.faintTerrainModels(),
         ]),
@@ -513,6 +513,20 @@ export class Table3dService {
       const current = currents.get(model.owner);
       return current ? { ...model, current } : model;
     });
+  });
+
+  /**
+   * The blocks drawn as models, those standing in front of a piece in a hand faint while it is carried
+   * (see `JoinedWallsService.seenThrough`): worked out again as those change, without the blocks' models
+   * being worked out again with them.
+   */
+  private readonly terrainModelsSeen = computed<readonly TableWorldModel[]>(() => {
+    const models = this.terrainModelsInWater();
+    const through = this.joinedWalls.seenThrough();
+    if (through.size < 1) return models;
+    return models.map((model) =>
+      through.has(model.owner) ? { ...model, opacity: (model.opacity ?? 1) * SEEN_PAST_OPACITY } : model
+    );
   });
 
   /**
@@ -1156,6 +1170,9 @@ const WEATHER_CEILING_CELLS = 10;
 
 /** How near the camera that follows a piece about still draws, in table pixels: a few cells off it, a wall may stand close. */
 const FOLLOWING_NEAR_PX = 4;
+
+/** How opaque a block standing in front of a piece in a hand is drawn while the piece is carried, as a share of how opaque it is otherwise. */
+const SEEN_PAST_OPACITY = 0.35;
 
 /** No faces, the same every time, as a table holding no block out of sight draws faint. */
 const NO_FAINT_FACES: { readonly walls: readonly TableWorldWall[]; readonly caps: readonly TableWorldCap[] } = {

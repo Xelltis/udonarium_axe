@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
@@ -120,6 +121,44 @@ describe('JoinedWallsService', () => {
 
     camera.showView({ ...ASLANT, orthographic: false });
     expect(walls.lowered().size).toBe(0);
+  });
+
+  describe('with a piece in a hand', () => {
+    it('draws low the doors in front of it as well, and none behind it or once it is let go', () => {
+      const { door, piece } = room();
+      const held = TestBed.inject(HeldPlacesService);
+      const doorCell = 7 * 20 + 9;
+      expect(walls.low()?.cells.has(doorCell)).toBe(true);
+      expect(walls.low()?.doors).toBeUndefined();
+
+      held.hold(piece);
+      expect([...(walls.low()?.doors ?? [])]).toEqual([doorCell]);
+      expect(walls.lowered().has(door.identifier)).toBe(false);
+
+      camera.showView({ ...ASLANT, rotateZ: 225 });
+      expect(walls.low()?.doors).toBeUndefined();
+
+      camera.showView(ASLANT);
+      held.letGo(piece.identifier);
+      expect(walls.low()?.doors).toBeUndefined();
+    });
+
+    it('draws faint the blocks of models of their own right in front of it, tall enough to hide it', () => {
+      vi.mocked(TestBed.inject(ModelFitService).isJoined).mockImplementation((url) => !url.endsWith('shelf'));
+      const { piece } = room();
+      const prop = (x: number, y: number, height: number) =>
+        block(x, y, 1, 1, { modelIdentifier: 'shelf', height }).identifier;
+      const [before, low, behind] = [prop(8, 8, 1.8), prop(8, 7, 0.9), prop(6, 6, 1.8)];
+      const held = TestBed.inject(HeldPlacesService);
+      expect(walls.seenThrough().size).toBe(0);
+
+      held.hold(piece);
+      expect([...walls.seenThrough()]).toEqual([before]);
+      expect(walls.seenThrough().has(low) || walls.seenThrough().has(behind)).toBe(false);
+
+      held.letGo(piece.identifier);
+      expect(walls.seenThrough().size).toBe(0);
+    });
   });
 
   describe('lights', () => {

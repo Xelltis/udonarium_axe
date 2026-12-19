@@ -148,24 +148,35 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     expect(wallStandsOf(block({ joins, heightPx: 50 }), kit)[0][0].low).toBeNull();
   });
 
-  it('sinks an arch away whole, and keeps a door standing with its frame and its leaves', () => {
+  it('sinks an arch away whole, and a door with its frame and its leaves as a wall sinks, only among the doors drawn low', () => {
     const [[arch]] = wallStandsOf(
       block({ altitudePx: 55, heightPx: 45, gap: { look: 'arch', cells: 1, deg: 0 } }),
       kitOf({ look: 'arch', cells: 1 })
     );
     expect(at(arch.low!, 0, 1, 0)[1]).toBeLessThan(0);
+    expect(arch.door).toBeUndefined();
 
     const kit = kitOf({ look: 'door' }, { look: 'door', swing: { hinge: new Vector3(), deg: 90 } });
-    const [[frame], [leaf]] = wallStandsOf(block({ gap: { look: 'door', cells: 1, deg: 0 } }), kit);
-    expect([frame.low, leaf.low]).toEqual([null, null]);
+    const door = (heightPx: number) => wallStandsOf(block({ heightPx, gap: { look: 'door', cells: 1, deg: 0 } }), kit);
+    const [[frame], [leaf]] = door(100);
+    expect([frame.door, leaf.door]).toEqual([true, true]);
+    expect([frame, leaf].map((stand) => at(stand.low!, 0, 1, 0))).toEqual([
+      [125, 17, 75],
+      [125, 17, 75],
+    ]);
+    expect(frame.over).toEqual([{ x: 125, y: 75 }]);
+    expect(door(50)[0][0].low).toBeNull();
   });
 
-  it('keeps the piers a door hangs between standing with it, where the kit has the door', () => {
+  it('sinks the piers a door hangs between only with the door, told by its cell, where the kit has the door', () => {
     const joins = [cell(125, 75, arm(0, { gap: 'door' }), arm(180)), cell(75, 75, arm(0))];
-    const hubsLow = (kit: WallKit) => wallStandsOf(block({ joins }), kit)[0].map((stand) => stand.low !== null);
+    const hubs = (kit: WallKit) => wallStandsOf(block({ joins }), kit)[0];
 
-    expect(hubsLow(kitOf({ hub: true }, { look: 'door' }))).toEqual([false, true]);
-    expect(hubsLow(kitOf({ hub: true }, { look: '' }))).toEqual([true, true]);
+    const [pier, hub] = hubs(kitOf({ hub: true }, { look: 'door' }));
+    expect([pier.door, hub.door]).toEqual([true, undefined]);
+    expect([pier.over, hub.over]).toEqual([[{ x: 175, y: 75 }], [{ x: 75, y: 75 }]]);
+    expect(at(pier.low!, 0, 1, 0)).toEqual([125, 17, 75]);
+    expect(hubs(kitOf({ hub: true }, { look: '' })).map((stand) => stand.door ?? false)).toEqual([false, false]);
   });
 
   it('keeps the wall either side of an arch under the floor until it is drawn low, and leaves it out beside a door', () => {
