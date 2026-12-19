@@ -132,14 +132,15 @@ export class AdventureWardenService implements MoveWarden {
   }
 
   /**
-   * With no fight on, one of the adventure stands as it is carried on the floor it would walk onto, from
-   * the height it was taken up at, and never on a wall, an arch or anything else too high to step onto,
-   * as putting it down walks it there. Asked of one about to be taken up, it is told from where it stands.
+   * One of the adventure stands as it is carried on the floor it would walk onto, from the height it was
+   * taken up at, and never on a wall, an arch or anything else too high to step onto, as putting it down
+   * walks it there, or puts it back, in a fight as out of one. Asked of one about to be taken up, it is
+   * told from where it stands.
    */
   footingAt(piece: GameCharacter, x: number, y: number): number | null {
     const carried = this.carrying()?.piece === piece ? this.carrying() : null;
     const board = carried?.board ?? this.board();
-    if (!board || isFight(board) || this.isLax(board) || !board.cast.some((one) => one.piece === piece)) return null;
+    if (!board || this.isLax(board) || !board.cast.some((one) => one.piece === piece)) return null;
     const { table, grid } = board;
     return footingHeightAt(table.terrains, grid.sizePx, x, y, grid.type, carried?.posZ ?? piece.posZ);
   }

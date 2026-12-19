@@ -256,6 +256,11 @@ describe('AdventureWardenService', () => {
       return floor;
     }
 
+    it('stands one it carries on the ground it would walk onto as well', async () => {
+      const floor = await fought('a.#$....G');
+      expect([2, 3].map((col) => warden.footingAt(floor.piece('a'), col * 50 + 25, 25))).toEqual([0, 50]);
+    });
+
     it('asks for the walk of the one whose turn it is, put back where it was taken up', async () => {
       const floor = await fought('a.......G');
       carry(floor.piece('a'), 3, 0);
