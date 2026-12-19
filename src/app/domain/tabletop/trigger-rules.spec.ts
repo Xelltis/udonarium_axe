@@ -4,6 +4,7 @@ import {
   MAX_TRIGGER_RESULTS,
   newTriggerResult,
   parseTriggerRules,
+  triggerReduceFormula,
   TriggerResult,
   triggerResultFor,
   TriggerResultWeighing,
@@ -31,6 +32,7 @@ describe('trigger rules', () => {
       const rules = {
         conditions: [],
         unmetSay: '',
+        reduce: '',
         results: [
           result({
             subject: 'percent',
@@ -56,6 +58,12 @@ describe('trigger rules', () => {
         ],
         unmetSay: '{コマ}は罠を越えた',
       };
+
+      expect(parseTriggerRules(encodeTriggerRules(rules))).toEqual(rules);
+    });
+
+    it('reads back what is taken off damage', () => {
+      const rules = { ...emptyTriggerRules(), reduce: '防護点' };
 
       expect(parseTriggerRules(encodeTriggerRules(rules))).toEqual(rules);
     });
@@ -130,6 +138,18 @@ describe('trigger rules', () => {
 
     it('passes nothing that weighs what this version cannot read', () => {
       expect(triggerResultFor([result({ subject: 'luck', compare: 'ge', value: 0 })], weighing())).toBeNull();
+    });
+  });
+
+  describe('triggerReduceFormula', () => {
+    it('reads a number as it is, and a bare name as the value on the sheet under it', () => {
+      expect(triggerReduceFormula(' 4 ')).toBe('4');
+      expect(triggerReduceFormula('防護点')).toBe('{防護点}');
+    });
+
+    it('leaves a formula that names its values in braces as it is, and nothing as nothing', () => {
+      expect(triggerReduceFormula('{防護点}+1')).toBe('{防護点}+1');
+      expect(triggerReduceFormula('  ')).toBe('');
     });
   });
 });

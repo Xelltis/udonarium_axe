@@ -521,6 +521,20 @@
       <p class="text-ui-muted text-[10px]/snug">
         {{ 'feature.mapEditor.function.triggerAmountHint' | transloco }}
       </p>
+      <label class="flex items-center justify-between gap-2">
+        <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerReduce' | transloco }}</span>
+        <input
+          type="text"
+          class="bg-ui-input rounded-ui-sm w-28 px-1 py-0.5"
+          data-testid="trigger-reduce"
+          [placeholder]="'feature.mapEditor.function.triggerReducePlaceholder' | transloco"
+          [ngModel]="triggerReduce()"
+          (ngModelChange)="setTriggerReduce($event)"
+        />
+      </label>
+      <p class="text-ui-muted text-[10px]/snug">
+        {{ 'feature.mapEditor.function.triggerReduceHint' | transloco }}
+      </p>
       <label class="flex flex-col gap-1">
         <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerTookSay' | transloco }}</span>
         <input

@@ -862,6 +862,42 @@ describe('TriggerFireService and what the room is told', () => {
     expect(Number(DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
   });
 
+  it('takes what the piece’s sheet takes off the damage, never below nought, and says so', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3', rules: JSON.stringify({ reduce: '防護点' }) });
+    const hero = heroWith(20);
+    hero.detailDataElement!.appendChild(DataElement.create('防護点', 4, {}));
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(Number(DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue)).toBe(20);
+    expect(spoken()[0]).toContain('trigger.tookFrom|落とし穴|英雄|0|ライフ');
+    expect(spoken()[0]).toContain('trigger.reducedBy|4');
+  });
+
+  it('takes a number off the damage, and nothing off what it gives back', () => {
+    const hurt = heroWith(20);
+    trapAt(5, 5, { element: 'ライフ', amount: '5', rules: JSON.stringify({ reduce: '2' }) });
+    service.walked(hurt, grid(), [at(4, 5), at(5, 5)]);
+    expect(Number(DataElement.findElementByReference(hurt.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
+
+    const healed = heroWith(20);
+    DataElement.findElementByReference(healed.rootDataElement!, 'ライフ')!.currentValue = 10;
+    trapAt(6, 6, { element: 'ライフ', amount: '-5', rules: JSON.stringify({ reduce: '2' }) });
+    service.walked(healed, grid(), [at(5, 6), at(6, 6)]);
+    expect(Number(DataElement.findElementByReference(healed.rootDataElement!, 'ライフ')!.currentValue)).toBe(15);
+  });
+
+  it('does not stop a name in the amount below nought, as it does what is taken off', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3-{防護点}' });
+    const hero = heroWith(20);
+    DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue = 10;
+    hero.detailDataElement!.appendChild(DataElement.create('防護点', 4, {}));
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(Number(DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue)).toBe(11);
+  });
+
   it('keeps every line of a quiet trap back from the room', () => {
     trapAt(5, 5, { say: '糸が張ってある', silent: true, element: 'ライフ', amount: '3' });
 

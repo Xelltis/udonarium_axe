@@ -6,6 +6,8 @@ export interface TriggerLineValues {
   resource: string;
   /** How much was taken or given back, without its sign. */
   amount: number;
+  /** What was taken off the damage before it landed, or null where nothing was. */
+  reduced: number | null;
   /** What the resource holds after the change, or null where none was changed. */
   left: number | null;
   /** The full the resource was written with, or null where it has none. */
@@ -27,12 +29,14 @@ const TRIGGER_LINE_WORDS: Readonly<Record<string, keyof TriggerLineValues>> = {
   left: 'left',
   最大: 'most',
   max: 'most',
+  軽減: 'reduced',
+  reduced: 'reduced',
 };
 
 /**
  * A line written for ground with the words in braces it knows filled in: `{コマ}` the piece,
- * `{リソース}` the resource, `{量}` how much, `{残り}` what is left and `{最大}` the full, or the same
- * in English. A word it does not know is left as it was written, and one naming nothing, such as
+ * `{リソース}` the resource, `{量}` how much, `{軽減}` what was taken off it, `{残り}` what is left and
+ * `{最大}` the full, or the same in English. A word it does not know is left as it was written, and one naming nothing, such as
  * the full of a resource that has none, is left empty.
  */
 export function fillTriggerLine(line: string, values: TriggerLineValues): string {

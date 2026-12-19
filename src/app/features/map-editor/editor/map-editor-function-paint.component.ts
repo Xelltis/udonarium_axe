@@ -66,6 +66,7 @@ import { TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { asTriggerRepeat, TRIGGER_REPEATS, TriggerRepeat } from '@axe/domain/tabletop/trigger-event';
 import { TRIGGER_MOMENTS, TRIGGER_TARGETS } from '@axe/domain/tabletop/trigger-event';
 import { mayBeTriggerBotRoll } from '@axe/domain/tabletop/trigger-formula';
+import { encodeTriggerRules, parseTriggerRules } from '@axe/domain/tabletop/trigger-rules';
 import { FLOW_DIRECTIONS } from '@axe/domain/tabletop/water/water-flow';
 import {
   WATER_PRESET_IDS,
@@ -157,6 +158,14 @@ export class MapEditorFunctionPaintComponent {
   protected readonly warpHeight = computed(() => readCarryHeight(this.state.functionSpec().trigger.warpHeight));
 
   protected readonly writeCarryHeight = writeCarryHeight;
+
+  /** What the ground being painted takes off damage, as it is kept with the rest it weighs. */
+  protected readonly triggerReduce = computed(() => parseTriggerRules(this.state.functionSpec().trigger.rules).reduce);
+
+  protected setTriggerReduce(reduce: string): void {
+    const rules = parseTriggerRules(this.state.functionSpec().trigger.rules);
+    this.setTriggerPaint({ rules: encodeTriggerRules({ ...rules, reduce }) });
+  }
 
   /** Whether the roll the ground being painted asks for may be one the dice bot rolls as the piece. */
   protected readonly checkRollsThroughBot = computed(() =>

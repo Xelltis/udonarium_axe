@@ -1301,7 +1301,7 @@ export class AgentMapKinds {
         ),
         text(
           'took_say',
-          'The line said in place of the usual one where it takes from or gives back to a resource, with {piece}, {resource}, {amount}, {left} and {max} filled in, or the same in Japanese ({コマ}, {リソース}, {量}, {残り}, {最大}); empty for the usual line, which ends with what is left of the resource.',
+          'The line said in place of the usual one where it takes from or gives back to a resource, with {piece}, {resource}, {amount}, {reduced}, {left} and {max} filled in, or the same in Japanese ({コマ}, {リソース}, {量}, {軽減}, {残り}, {最大}); empty for the usual line, which ends with what is left of the resource.',
           (trigger) => trigger.tookSay,
           (trigger, value) => {
             trigger.tookSay = value;
@@ -1333,6 +1333,14 @@ export class AgentMapKinds {
             trigger.rules = encodeTriggerRules({ ...trigger.ruleBook, conditions: readTriggerConditions(value) });
           },
         }),
+        text(
+          'reduce',
+          'What is taken off damage before it lands, never below 0: a number, or a value on the sheet of the piece walking in by its name, such as Armor; empty takes nothing off. It does not touch what is given back. A name the sheet does not hold is read as 0 and the master told.',
+          (trigger) => trigger.ruleBook.reduce,
+          (trigger, value) => {
+            trigger.rules = encodeTriggerRules({ ...trigger.ruleBook, reduce: value });
+          }
+        ),
         text(
           'unmet_say',
           'The line said where its conditions keep it from going off, filled in as took_say is; empty says nothing.',

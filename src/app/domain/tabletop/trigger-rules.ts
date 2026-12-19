@@ -49,6 +49,11 @@ export interface TriggerRules {
   conditions: TriggerCondition[];
   /** The line said where a condition keeps the ground from going off; empty says nothing. */
   unmetSay: string;
+  /**
+   * What is taken off damage before it lands: a number, or a value on the piece's sheet by its name,
+   * such as 防護点. Empty takes nothing off.
+   */
+  reduce: string;
   /** What happens after it goes off, weighed from the top: only the first that passes happens. */
   results: TriggerResult[];
   /** Whatever a newer version wrote and this one cannot read, kept as it came. */
@@ -66,11 +71,11 @@ export interface TriggerResultWeighing {
 }
 
 const RESULT_KEYS = ['subject', 'name', 'compare', 'value', 'say', 'cutIn', 'sound'];
-const RULES_KEYS = ['conditions', 'unmetSay', 'results'];
+const RULES_KEYS = ['conditions', 'unmetSay', 'reduce', 'results'];
 
 /** Ground that weighs nothing. */
 export function emptyTriggerRules(): TriggerRules {
-  return { conditions: [], unmetSay: '', results: [], extra: {} };
+  return { conditions: [], unmetSay: '', reduce: '', results: [], extra: {} };
 }
 
 /** A result as one is first added: at nought or below what is left, doing nothing yet. */
@@ -109,6 +114,7 @@ export function parseTriggerRules(text: string): TriggerRules {
   return {
     conditions: readTriggerConditions(raw['conditions']),
     unmetSay: readSwitchText(raw['unmetSay']),
+    reduce: readSwitchText(raw['reduce']),
     results: readTriggerResults(raw['results']),
     extra: switchLeftOver(raw, RULES_KEYS),
   };
@@ -142,6 +148,7 @@ export function encodeTriggerRules(rules: TriggerRules): string {
   const empty =
     rules.conditions.length < 1 &&
     rules.unmetSay.length < 1 &&
+    rules.reduce.trim().length < 1 &&
     rules.results.length < 1 &&
     Object.keys(rules.extra).length < 1;
   if (empty) return '';
@@ -149,6 +156,7 @@ export function encodeTriggerRules(rules: TriggerRules): string {
     ...rules.extra,
     conditions: writeTriggerConditions(rules.conditions),
     unmetSay: rules.unmetSay,
+    reduce: rules.reduce,
     results: writeTriggerResults(rules.results),
   });
 }
@@ -182,4 +190,16 @@ export function triggerResultFor(
     if (held !== null && passesSwitchCompare(held, result.compare, result.value)) return result;
   }
   return null;
+}
+
+/**
+ * What is taken off damage, written as a formula its names are filled in from: a number as it is, a
+ * name with no braces as the value on the sheet under it, anything else, such as `{防護点}+1`, as it
+ * is. Empty where nothing is taken off.
+ */
+export function triggerReduceFormula(reduce: string): string {
+  const written = reduce.trim();
+  if (written.length < 1) return '';
+  if (Number.isFinite(Number(written)) || written.includes('{')) return written;
+  return `{${written}}`;
 }

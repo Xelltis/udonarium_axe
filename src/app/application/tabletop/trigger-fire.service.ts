@@ -34,7 +34,7 @@ import { triggerConditionsMet } from '@axe/domain/tabletop/trigger-conditions';
 import { rollTriggerAmount, triggerCatches, TriggerMoment, triggerPassTake } from '@axe/domain/tabletop/trigger-event';
 import { fillTriggerFormula, mayBeTriggerBotRoll, readTriggerTarget } from '@axe/domain/tabletop/trigger-formula';
 import { fillTriggerLine, TriggerLineValues } from '@axe/domain/tabletop/trigger-line';
-import { triggerResultFor } from '@axe/domain/tabletop/trigger-rules';
+import { triggerReduceFormula, triggerResultFor } from '@axe/domain/tabletop/trigger-rules';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 
 /** One piece of ground going off, and what it came to. */
@@ -48,6 +48,8 @@ export interface TriggerFiring {
   left: number | null;
   /** The full of that resource, or null where nothing was changed or it has none. */
   most: number | null;
+  /** What was taken off the damage before it landed, or null where nothing was. */
+  reduced: number | null;
   /** What the ground threw for the piece, or nothing where it asked rather than threw. */
   rolled: number | null;
   /** What it threw, its names in braces filled in from the piece's sheet; empty where it threw nothing. */
@@ -59,11 +61,12 @@ export interface TriggerFiring {
 }
 
 /** What a firing changed where no resource was changed, or none yet. */
-const UNCHANGED: Pick<TriggerFiring, 'taken' | 'from' | 'left' | 'most'> = {
+const UNCHANGED: Pick<TriggerFiring, 'taken' | 'from' | 'left' | 'most' | 'reduced'> = {
   taken: 0,
   from: '',
   left: null,
   most: null,
+  reduced: null,
 };
 
 /**
@@ -287,7 +290,14 @@ export class TriggerFireService {
     try {
       this.tell(
         trigger,
-        fillTriggerLine(said, { piece: this.names.said(piece), resource: '', amount: 0, left: null, most: null })
+        fillTriggerLine(said, {
+          piece: this.names.said(piece),
+          resource: '',
+          amount: 0,
+          reduced: null,
+          left: null,
+          most: null,
+        })
       );
     } catch {
       // Unsaid, the ground has still let the piece by.
@@ -355,18 +365,21 @@ export class TriggerFireService {
 
   /**
    * Changes the resource the ground names by what it takes, or by what it takes where the roll was
-   * made, and answers with what changed.
+   * made, and answers with what changed. Damage has what the ground takes off it for the piece taken
+   * off first, and is never brought below nought by it; what is given back has nothing taken off.
    */
   private change(
     trigger: TableTrigger,
     piece: GameCharacter,
     fill: (formula: string) => string,
     made: boolean
-  ): Pick<TriggerFiring, 'taken' | 'from' | 'left' | 'most'> {
+  ): Pick<TriggerFiring, 'taken' | 'from' | 'left' | 'most' | 'reduced'> {
     const full = rollTriggerAmount(fill(trigger.amount));
-    const taken = made ? triggerPassTake(fill(trigger.passAmount), full) : full;
+    const landing = made ? triggerPassTake(fill(trigger.passAmount), full) : full;
+    const reduced = landing > 0 ? this.reductionOf(trigger, fill) : null;
+    const taken = reduced === null ? landing : Math.max(0, landing - reduced);
     const held = this.resourceOf(piece, trigger.element);
-    if (!held) return { ...UNCHANGED, taken };
+    if (!held) return { ...UNCHANGED, taken, reduced };
     const current = Number(held.currentValue);
     const start = Number.isFinite(current) ? current : 0;
     const most = Number(held.value);
@@ -381,10 +394,21 @@ export class TriggerFireService {
     const now = Number(held.currentValue);
     return {
       taken,
+      reduced,
       from: held.name,
       left: Number.isFinite(now) ? now : null,
       most: String(held.value).trim().length > 0 && Number.isFinite(most) ? most : null,
     };
+  }
+
+  /**
+   * What the ground takes off damage for the piece: a number, or a value on its sheet, read as nought
+   * where the sheet holds none. Null where the ground takes nothing off.
+   */
+  private reductionOf(trigger: TableTrigger, fill: (formula: string) => string): number | null {
+    const formula = triggerReduceFormula(trigger.ruleBook.reduce);
+    if (formula.length < 1) return null;
+    return readTriggerTarget(fill(formula)) ?? 0;
   }
 
   /** Does what follows the change, as `follow` tells, without letting it stop the ground. */
@@ -740,6 +764,10 @@ export class TriggerFireService {
             verb: encodeI18nMessage(
               firing.taken < 0 ? 'feature.tabletop.trigger.gave' : 'feature.tabletop.trigger.took'
             ),
+            cut:
+              firing.reduced === null
+                ? ''
+                : encodeI18nMessage('feature.tabletop.trigger.reducedBy', { amount: firing.reduced }),
             after: this.leftLine(firing),
           })
     );
@@ -762,6 +790,7 @@ export class TriggerFireService {
       piece: this.names.said(piece),
       resource: firing.from,
       amount: Math.abs(firing.taken),
+      reduced: firing.reduced,
       left: firing.left,
       most: firing.most,
     };
