@@ -118,6 +118,29 @@ export function walkedHeightAt(
 }
 
 /**
+ * How high a piece carried over a point from a height stands on what it could get onto there: the
+ * highest top no higher than one step up from that height, or the floor. What stands too high to step
+ * onto, as a wall, it stands at the foot of rather than on top of, and what hangs out of reach overhead
+ * it stands under.
+ */
+export function footingHeightAt(
+  terrains: readonly Terrain[],
+  gridSize: number,
+  x: number,
+  y: number,
+  gridType: GridType,
+  fromPx: number
+): number {
+  let standing = 0;
+  for (const terrain of terrains) {
+    if (!canBeStoodOn(terrain) || !terrainCovers(terrain, gridSize, x, y)) continue;
+    const top = terrainTopPxAt(terrain, gridSize, gridType, x, y);
+    if (top <= fromPx || isWalkableStep(top, fromPx, gridSize)) standing = Math.max(standing, top);
+  }
+  return standing;
+}
+
+/**
  * How high the ground stands in every cell of the grid, read at the middle of each cell.
  *
  * The same answer {@link landingHeightAt} gives, for the whole board at once: a piece walks

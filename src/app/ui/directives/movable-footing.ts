@@ -1,6 +1,7 @@
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ALTITUDE_STEP_CELLS, steppedAltitude } from '@axe/domain/tabletop/altitude-step';
@@ -41,6 +42,8 @@ export interface MovableFootingSources {
   readonly overlap: TabletopOverlapService;
   readonly rolePermission: RolePermissionService;
   readonly heldPiece: HeldPieceService;
+  /** Whoever has a say of their own in how pieces get about, which may keep the piece to where it would walk. */
+  readonly warden: MoveWardenService;
   /** The piece in hand and where it is shown. */
   readonly place: MovableFootingPlace;
   /** Whether the piece lies on the floor alone, standing on nothing. */
@@ -74,6 +77,8 @@ export class MovableFooting {
    */
   supportZ(centerX: number, centerY: number): number {
     if (this.from.floorOnly()) return 0;
+    const walked = this.walkedFootingAt(centerX, centerY);
+    if (walked !== null) return walked;
     if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
     const self = this.from.place.piece;
     if (!self) return findContactSupportZ(this.contactProbe, centerX, centerY);
@@ -90,6 +95,7 @@ export class MovableFooting {
    * no longer following the surface it was resting on.
    */
   stepLevel(self: TabletopObject, center: () => { x: number; y: number }, isUp: boolean): boolean {
+    if (this.isKeptToWalk()) return false;
     if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
     const rider = this.contactRider(self);
     const at = center();
@@ -110,7 +116,7 @@ export class MovableFooting {
    * gravity's to write, and gravity would put a floating piece straight back down.
    */
   sendAloft(self: TabletopObject, isUp: boolean): boolean {
-    if (surfaceOf(self) !== 'floor') return false;
+    if (surfaceOf(self) !== 'floor' || this.isKeptToWalk()) return false;
 
     const next = steppedAltitude(self.altitude, isUp, ALTITUDE_STEP_CELLS);
     if (next !== self.altitude) {
@@ -189,10 +195,28 @@ export class MovableFooting {
     });
   }
 
+  /**
+   * How high the piece in hand stands over a point, in table pixels, where whoever has a say in how
+   * pieces get about keeps it to the ground it would walk onto there (see `MoveWarden.footingAt`); null
+   * where it stands on what is under it.
+   */
+  private walkedFootingAt(x: number, y: number): number | null {
+    const self = this.from.place.piece;
+    if (!(self instanceof GameCharacter)) return null;
+    return this.from.warden.current?.footingAt(self, x, y) ?? null;
+  }
+
+  /** Whether the piece in hand is kept to the ground it would walk onto where it is now. */
+  private isKeptToWalk(): boolean {
+    const { posX, posY, width, height } = this.from.place;
+    return this.walkedFootingAt(posX + width / 2, posY + height / 2) !== null;
+  }
+
   private showHeldPiece(altitude: number): void {
     const self = this.from.place.piece;
     if (!self) return;
     const place = this.from.place;
+    const keptToWalk = this.isKeptToWalk();
     this.from.heldPiece.take({
       identifier: self.identifier,
       x: place.posX,
@@ -201,7 +225,8 @@ export class MovableFooting {
       heightPx: place.height,
       altitude,
       gridSize: this.from.gridSize(),
-      liftable: surfaceOf(self) === 'floor',
+      liftable: surfaceOf(self) === 'floor' && !keptToWalk,
+      ...(keptToWalk ? { keptToWalk } : {}),
     });
   }
 

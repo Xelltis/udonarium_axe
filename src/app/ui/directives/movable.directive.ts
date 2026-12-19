@@ -14,6 +14,7 @@ import { PointerCoordinate, PointerDeviceService } from '@axe/application/input/
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeEvent, ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
@@ -101,6 +102,7 @@ export class MovableDirective implements MovableInteractionContext {
   }
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly heldPiece = inject(HeldPieceService);
+  private readonly moveWarden = inject(MoveWardenService);
   private readonly multiMovableService = inject(MultiMovableService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletopOverlap = inject(TabletopOverlapService);
@@ -117,6 +119,7 @@ export class MovableDirective implements MovableInteractionContext {
     overlap: this.tabletopOverlap,
     rolePermission: this.rolePermission,
     heldPiece: this.heldPiece,
+    warden: this.moveWarden,
     place: this,
     floorOnly: () => this.floorOnly,
     gridSize: () => this.tableGridSize(),

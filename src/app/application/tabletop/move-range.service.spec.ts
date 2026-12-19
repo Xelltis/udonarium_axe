@@ -95,6 +95,7 @@ describe('MoveRangeService', () => {
       setDown: nothing,
       walk: () => null,
       saysHowFar: (piece) => piece === watched,
+      footingAt: () => null,
     };
 
     service.show(watched);

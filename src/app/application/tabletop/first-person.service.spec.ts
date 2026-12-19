@@ -530,6 +530,7 @@ describe('FirstPersonService', () => {
         setDown: nothing,
         walk,
         saysHowFar: () => true,
+        footingAt: () => null,
       };
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);

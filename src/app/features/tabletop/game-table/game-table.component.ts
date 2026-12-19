@@ -952,12 +952,13 @@ export class GameTableComponent {
    *
    * Left unsaid where there is no wheel to turn and no key to hold, and where the planned
    * move is already speaking from this band. A piece on a wall has no height of its own, so
-   * it is offered the footholds and not the air.
+   * it is offered the footholds and not the air, and one kept to the ground it would walk onto
+   * is offered neither.
    */
   protected readonly holdHint = computed<{ footing: string; lift: string | null } | null>(() => {
     if (this.viewport.isTouch() || this.isPlanningMove()) return null;
     const held = this.heldPiece.held();
-    if (!held) return null;
+    if (!held || held.keptToWalk) return null;
     return {
       footing: 'feature.tabletop.holdHint.footing',
       lift: held.liftable ? 'feature.tabletop.holdHint.lift' : null,

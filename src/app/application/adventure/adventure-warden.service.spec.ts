@@ -10,7 +10,7 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { handOrder$, type HandOrderEvent } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DEFAULT_RUN_OPTIONS } from '@axe/domain/adventure/run-records';
-import type { GameCharacter } from '@axe/domain/character/game-character';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { pieceCornerOn } from '@axe/domain/tabletop/move/piece-on-grid';
@@ -169,6 +169,29 @@ describe('AdventureWardenService', () => {
     PeerCursor.myCursor.role = PeerRole.GameMaster;
     warden.lifted(floor.piece('a'));
     expect(warden.carry()).toMatchObject({ piece: floor.piece('a'), foresee: null });
+  });
+
+  it('stands one of the adventure it carries on the ground it would walk onto, never on top of a wall', async () => {
+    const floor = await floorOf('a.#$..', '......');
+    const piece = floor.piece('a');
+    const over = (col: number) => warden.footingAt(piece, col * 50 + 25, 25);
+    expect([over(2), over(3)]).toEqual([0, 50]);
+
+    warden.lifted(piece);
+    piece.posZ = 50;
+    expect([over(1), over(2), over(3)]).toEqual([0, 0, 50]);
+
+    floor.run.options = JSON.stringify({ ...DEFAULT_RUN_OPTIONS, masterExplores: false });
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    expect(over(2)).toBeNull();
+  });
+
+  it('leaves where anything else carried stands to what is under it', async () => {
+    const floor = await floorOf('a.#...');
+    const stranger = GameCharacter.create('旅人', 1, '');
+    stranger.location = { name: 'table', x: 250, y: 0 };
+    floor.table.appendChild(stranger);
+    expect(warden.footingAt(stranger, 125, 25)).toBeNull();
   });
 
   it('holds what other hands in the room carry, and lets it go once they put it down', async () => {

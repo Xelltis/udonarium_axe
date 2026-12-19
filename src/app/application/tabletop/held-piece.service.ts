@@ -11,6 +11,11 @@ export interface HeldPiece {
   readonly gridSize: number;
   /** Whether height is this piece's to have, which is a thing of the floor rather than a wall. */
   readonly liftable: boolean;
+  /**
+   * Whether it is kept to the ground it would walk onto as it is carried (see `MoveWarden.footingAt`),
+   * and so is neither stepped through what it can stand on nor lifted by the wheel.
+   */
+  readonly keptToWalk?: boolean;
 }
 
 /**

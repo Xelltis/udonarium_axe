@@ -13,6 +13,7 @@ import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records'
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
+import { footingHeightAt } from '@axe/domain/tabletop/move/landing-height';
 
 /** A piece of the adventure this seat's hand is carrying, and what putting it down somewhere would come to. */
 export interface HandCarry {
@@ -128,6 +129,19 @@ export class AdventureWardenService implements MoveWarden {
     const board = this.boards.read(run);
     const one = board?.cast.find((other) => other.piece === piece);
     return !!board && !!one && isFight(board) && !this.isLax(board) && this.hasSay(one);
+  }
+
+  /**
+   * With no fight on, one of the adventure stands as it is carried on the floor it would walk onto, from
+   * the height it was taken up at, and never on a wall, an arch or anything else too high to step onto,
+   * as putting it down walks it there. Asked of one about to be taken up, it is told from where it stands.
+   */
+  footingAt(piece: GameCharacter, x: number, y: number): number | null {
+    const carried = this.carrying()?.piece === piece ? this.carrying() : null;
+    const board = carried?.board ?? this.board();
+    if (!board || isFight(board) || this.isLax(board) || !board.cast.some((one) => one.piece === piece)) return null;
+    const { table, grid } = board;
+    return footingHeightAt(table.terrains, grid.sizePx, x, y, grid.type, carried?.posZ ?? piece.posZ);
   }
 
   /** Asks for one to be walked to a cell in its turn, or says why it stays, and answers whether it was asked. */

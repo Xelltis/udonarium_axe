@@ -3,6 +3,7 @@ import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { FLAT_GROUND, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import {
+  footingHeightAt,
   groundHeightsOn,
   hopHeightAt,
   hopLiftFor,
@@ -164,6 +165,26 @@ describe('walkedHeightAt', () => {
 
   it('is got up onto where there is no room to walk under it', () => {
     expect(walked([block({ x: 0, y: 0, h: 1, altitude: 0.9 })], 0)).toBe(95);
+  });
+});
+
+describe('footingHeightAt', () => {
+  const SIZE = 50;
+  const footing = (terrains: Terrain[], fromPx: number) =>
+    footingHeightAt(terrains, SIZE, SIZE, SIZE, GridType.SQUARE, fromPx);
+
+  it('is the foot of what stands too high to step onto, and the top of what is a step up or lower', () => {
+    const wall = block({ x: 0, y: 0, h: 3, identifier: 'wall' });
+    const step = block({ x: 0, y: 0, h: 1, identifier: 'step' });
+    expect([footing([wall], 0), footing([step], 0)]).toEqual([0, 50]);
+    expect([footing([wall], 100), footing([step], 200)]).toEqual([150, 50]);
+  });
+
+  it('is the highest of what it could get onto, and the floor under what hangs overhead', () => {
+    const low = block({ x: 0, y: 0, h: 0.5, identifier: 'low' });
+    const high = block({ x: 0, y: 0, h: 2.5, identifier: 'high' });
+    expect(footing([low, high], 0)).toBe(25);
+    expect(footing([block({ x: 0, y: 0, h: 0.5, altitude: 2, identifier: 'bridge' })], 0)).toBe(0);
   });
 });
 
