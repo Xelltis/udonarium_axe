@@ -617,7 +617,7 @@
             (ngModelChange)="setTriggerPaint({ checkRoll: $event })"
           />
         </label>
-        @if (state.functionSpec().trigger.checkRoll.length > 0) {
+        @if (state.functionSpec().trigger.checkRoll.length > 0 || checkRollsThroughBot()) {
           <label class="flex items-center justify-between gap-2">
             <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerPassAmount' | transloco }}</span>
             <input

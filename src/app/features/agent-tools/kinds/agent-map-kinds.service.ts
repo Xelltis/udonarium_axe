@@ -1217,7 +1217,7 @@ export class AgentMapKinds {
         ),
         text(
           'amount',
-          'How much it takes: a number or dice such as 2d6; a negative number gives instead.',
+          'How much it takes: a number or dice such as 2d6, names in braces such as {Strength} read off the sheet of the piece walking in; a negative number gives instead.',
           (trigger) => trigger.amount,
           (trigger, value) => {
             trigger.amount = value;
@@ -1245,7 +1245,7 @@ export class AgentMapKinds {
         ),
         text(
           'check',
-          'The roll it asks of whoever walks into it, such as a save.',
+          'The roll it asks of whoever walks into it, such as a save. Words with no Latin letter or number, such as 敏捷, are only asked for in the chat; a line the dice bot rolls, such as CC<={回避} or 2d6+{敏捷}>=10, is rolled as the piece under its dice bot, the resource changing once the dice are in by pass_amount where the bot calls it a success and by amount otherwise, a roll nothing answers in 30 seconds counting as missed.',
           (trigger) => trigger.check,
           (trigger, value) => {
             trigger.check = value;
@@ -1261,7 +1261,7 @@ export class AgentMapKinds {
         ),
         text(
           'check_roll',
-          'Dice it throws itself in place of asking, with check_target to reach.',
+          'Dice it throws itself in place of asking, with check_target to reach; names in braces are read off the sheet of the piece walking in, as in check_target and pass_amount, a name the sheet does not hold being read as 0 and the master told.',
           (trigger) => trigger.checkRoll,
           (trigger, value) => {
             trigger.checkRoll = value;

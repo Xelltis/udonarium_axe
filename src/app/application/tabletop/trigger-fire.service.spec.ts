@@ -9,6 +9,7 @@ import { CutInService } from '@axe/application/media/cut-in.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
+import { TriggerRollOutcome, TriggerRollService } from '@axe/application/tabletop/trigger-roll.service';
 import { pieceStepped$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -409,6 +410,29 @@ describe('TriggerFireService', () => {
 
       expect(fired[0].rolled).toBeNull();
       expect(hpOf(hero)).toBe(10);
+    });
+
+    it('adds the numbers the piece’s sheet holds under the names its formulas write in braces', () => {
+      trapAt(5, 5, { amount: '10', checkRoll: '1d20+{敏捷}', checkTarget: '{回避}+2', passAmount: 'half' });
+      const hero = heroWith(20);
+      hero.detailDataElement!.appendChild(DataElement.create('敏捷', 3, {}));
+      hero.detailDataElement!.appendChild(DataElement.create('回避', 8, {}));
+      lands(8);
+
+      const fired = service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(fired[0]).toMatchObject({ formula: '1d20+3', rolled: 11, bar: 10, made: true });
+      expect(hpOf(hero)).toBe(15);
+    });
+
+    it('takes what a name on the piece’s sheet says', () => {
+      trapAt(5, 5, { amount: '{重さ}+1' });
+      const hero = heroWith(20);
+      hero.detailDataElement!.appendChild(DataElement.create('重さ', 4, {}));
+
+      service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+      expect(hpOf(hero)).toBe(15);
     });
 
     it('throws nothing for ground that only asks for a roll', () => {
@@ -817,6 +841,27 @@ describe('TriggerFireService and what the room is told', () => {
     expect(Number(DataElement.findElementByReference(walker.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
   });
 
+  it('says the formula it threw, filled in from the sheet, and what it came to', () => {
+    trapAt(5, 5, { checkRoll: '2d6+{敏捷}', checkTarget: '10' });
+    const hero = heroWith(20);
+    hero.detailDataElement!.appendChild(DataElement.create('敏捷', 3, {}));
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(spoken()[0]).toContain('trigger.rolled|落とし穴|英雄|feature.tabletop.trigger.rolledFormula|2d6+3|11|10');
+  });
+
+  it('tells the master alone of a name the piece’s sheet holds nothing under, read as nought', () => {
+    trapAt(5, 5, { element: 'ライフ', amount: '3+{重さ}' });
+    const hero = heroWith(20);
+
+    service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
+
+    expect(kept()).toEqual([expect.stringContaining('trigger.missingValue|落とし穴|英雄|{重さ}')]);
+    expect(Number(DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
+  });
+
   it('keeps every line of a quiet trap back from the room', () => {
     trapAt(5, 5, { say: '糸が張ってある', silent: true, element: 'ライフ', amount: '3' });
 
@@ -844,6 +889,173 @@ describe('TriggerFireService and what the room is told', () => {
     service.walked(hero, grid(), [at(4, 5), at(5, 5)]);
 
     expect(Number(DataElement.findElementByReference(hero.rootDataElement!, 'ライフ')!.currentValue)).toBe(17);
+  });
+});
+
+describe('TriggerFireService and the roll it asks the dice bot for', () => {
+  let service: TriggerFireService;
+  let table: GameTable;
+  let chat: ChatMessageService;
+  let roll: ReturnType<typeof vi.fn>;
+  let answer: (outcome: TriggerRollOutcome) => void;
+
+  const grid = () => cellGridOf(table.width, table.height, GRID, GridType.SQUARE);
+  const at = (col: number, row: number) => cellIndexOf(grid(), col, row);
+  const spell: TranslateFn = (key, params) => [key, ...Object.values(params ?? {}).map((held) => `${held}`)].join('|');
+
+  beforeEach(() => {
+    roll = vi.fn(
+      () =>
+        new Promise<TriggerRollOutcome>((resolve) => {
+          answer = resolve;
+        })
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        ...TEST_PROVIDERS,
+        { provide: TRANSLATE_FN, useValue: spell },
+        { provide: TriggerRollService, useValue: { roll } },
+      ],
+    });
+    table = new GameTable();
+    table.width = 12;
+    table.height = 12;
+    table.gridSize = GRID;
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    service = TestBed.inject(TriggerFireService);
+    chat = TestBed.inject(ChatMessageService);
+    vi.spyOn(chat, 'sendSystemNotice').mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    vi.restoreAllMocks();
+  });
+
+  function trapAt(overrides: Partial<TableTrigger>): TableTrigger {
+    const trigger = new TableTrigger();
+    trigger.col = 5;
+    trigger.row = 5;
+    trigger.name = '毒の針';
+    trigger.element = 'ライフ';
+    trigger.amount = '10';
+    trigger.passAmount = 'half';
+    trigger.check = '2d6+{敏捷}>=10';
+    Object.assign(trigger, overrides);
+    trigger.initialize();
+    table.appendChild(trigger);
+    return trigger;
+  }
+
+  function hero(): GameCharacter {
+    const piece = GameCharacter.create('英雄', 1, '');
+    piece.detailDataElement!.appendChild(
+      DataElement.create('ライフ', 20, { type: DataElementType.NUMBER_RESOURCE, currentValue: 20 })
+    );
+    return piece;
+  }
+
+  const hpOf = (piece: GameCharacter) =>
+    Number(DataElement.findElementByReference(piece.rootDataElement!, 'ライフ')!.currentValue);
+  const lines = (secret: boolean) =>
+    vi
+      .mocked(chat.sendSystemNotice)
+      .mock.calls.flatMap(([, text, options]) =>
+        !!options?.secret === secret ? [decodeI18nMessage(text, spell)] : []
+      );
+  const walkOn = (piece: GameCharacter) => service.walked(piece, grid(), [at(4, 5), at(5, 5)]);
+
+  it('rolls the line as the piece and leaves the resource alone until the dice are in', () => {
+    trapAt({});
+    const piece = hero();
+
+    walkOn(piece);
+
+    expect(roll).toHaveBeenCalledWith(piece, '2d6+{敏捷}>=10');
+    expect(hpOf(piece)).toBe(20);
+  });
+
+  it('asks for nothing and does not say it was walked into while the dice are rolled', () => {
+    trapAt({ element: '' });
+
+    walkOn(hero());
+
+    expect(lines(false)).toEqual([]);
+  });
+
+  it('takes what is taken where the roll is made, and says so once the dice are in', async () => {
+    trapAt({});
+    const piece = hero();
+    walkOn(piece);
+
+    answer('made');
+
+    await vi.waitFor(() => expect(hpOf(piece)).toBe(15));
+    expect(lines(false)).toEqual([expect.stringContaining('trigger.tookFrom|毒の針|英雄|5|ライフ')]);
+  });
+
+  it('takes the whole of it where the roll is missed', async () => {
+    trapAt({});
+    const piece = hero();
+    walkOn(piece);
+
+    answer('missed');
+
+    await vi.waitFor(() => expect(hpOf(piece)).toBe(10));
+  });
+
+  it('takes the whole of it where nothing answers, telling the master alone', async () => {
+    trapAt({});
+    const piece = hero();
+    walkOn(piece);
+
+    answer('unanswered');
+
+    await vi.waitFor(() => expect(hpOf(piece)).toBe(10));
+    expect(lines(true)).toEqual([expect.stringContaining('trigger.unanswered|毒の針|英雄')]);
+  });
+
+  it('asks for the roll in words where the dice bot does not roll the line after all', async () => {
+    trapAt({ check: 'DEX' });
+    const piece = hero();
+    walkOn(piece);
+
+    answer('unrolled');
+
+    await vi.waitFor(() => expect(hpOf(piece)).toBe(10));
+    expect(lines(false)[0]).toContain('trigger.asks|毒の針|英雄|DEX');
+  });
+
+  it('rolls in secret for quiet ground', () => {
+    trapAt({ silent: true });
+
+    walkOn(hero());
+
+    expect(roll).toHaveBeenCalledWith(expect.anything(), 'S2d6+{敏捷}>=10');
+  });
+
+  it('asks at once, and rolls nothing, for words no dice bot rolls', () => {
+    trapAt({ check: '敏捷' });
+    const piece = hero();
+
+    walkOn(piece);
+
+    expect(roll).not.toHaveBeenCalled();
+    expect(hpOf(piece)).toBe(10);
+    expect(lines(false)[0]).toContain('trigger.asks|毒の針|英雄|敏捷');
+  });
+
+  it('does nothing, and tells nobody anything, for a piece gone from the room by the time the dice are in', async () => {
+    trapAt({});
+    const piece = hero();
+    walkOn(piece);
+    piece.destroy();
+
+    answer('unanswered');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(lines(true)).toEqual([]);
   });
 });
 

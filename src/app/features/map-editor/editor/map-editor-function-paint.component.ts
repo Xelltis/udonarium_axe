@@ -65,6 +65,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { asTriggerRepeat, TRIGGER_REPEATS, TriggerRepeat } from '@axe/domain/tabletop/trigger-event';
 import { TRIGGER_MOMENTS, TRIGGER_TARGETS } from '@axe/domain/tabletop/trigger-event';
+import { mayBeTriggerBotRoll } from '@axe/domain/tabletop/trigger-formula';
 import { FLOW_DIRECTIONS } from '@axe/domain/tabletop/water/water-flow';
 import {
   WATER_PRESET_IDS,
@@ -156,6 +157,11 @@ export class MapEditorFunctionPaintComponent {
   protected readonly warpHeight = computed(() => readCarryHeight(this.state.functionSpec().trigger.warpHeight));
 
   protected readonly writeCarryHeight = writeCarryHeight;
+
+  /** Whether the roll the ground being painted asks for may be one the dice bot rolls as the piece. */
+  protected readonly checkRollsThroughBot = computed(() =>
+    mayBeTriggerBotRoll(this.state.functionSpec().trigger.check)
+  );
 
   protected setTerrainPaint(patch: Partial<TerrainPaintSpec>): void {
     const spec = this.state.functionSpec();

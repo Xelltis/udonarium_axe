@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
@@ -11,6 +11,7 @@ import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
+import { TriggerRollOutcome, TriggerRollService } from '@axe/application/tabletop/trigger-roll.service';
 import { emitPieceStepped } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
@@ -31,6 +32,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { triggerConditionsMet } from '@axe/domain/tabletop/trigger-conditions';
 import { rollTriggerAmount, triggerCatches, TriggerMoment, triggerPassTake } from '@axe/domain/tabletop/trigger-event';
+import { fillTriggerFormula, mayBeTriggerBotRoll, readTriggerTarget } from '@axe/domain/tabletop/trigger-formula';
 import { fillTriggerLine, TriggerLineValues } from '@axe/domain/tabletop/trigger-line';
 import { triggerResultFor } from '@axe/domain/tabletop/trigger-rules';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
@@ -48,9 +50,21 @@ export interface TriggerFiring {
   most: number | null;
   /** What the ground threw for the piece, or nothing where it asked rather than threw. */
   rolled: number | null;
+  /** What it threw, its names in braces filled in from the piece's sheet; empty where it threw nothing. */
+  formula: string;
+  /** The number the throw had to reach, or null where nothing was thrown. */
+  bar: number | null;
   /** Whether that throw reached what it had to reach. False wherever nothing was thrown. */
   made: boolean;
 }
+
+/** What a firing changed where no resource was changed, or none yet. */
+const UNCHANGED: Pick<TriggerFiring, 'taken' | 'from' | 'left' | 'most'> = {
+  taken: 0,
+  from: '',
+  left: null,
+  most: null,
+};
 
 /**
  * Ground that goes off under a piece, set off by the seat that moved the piece.
@@ -76,6 +90,7 @@ export class TriggerFireService {
   private readonly links = inject(PieceLinksService);
   private readonly history = inject(TableHistoryService);
   private readonly flags = inject(SwitchFlagService);
+  private readonly injector = inject(Injector);
 
   /** Where each piece was lifted from, so putting it down knows what it crossed to get here. */
   private readonly lifted = new Map<string, number>();
@@ -279,41 +294,27 @@ export class TriggerFireService {
     }
   }
 
+  /**
+   * Sets the ground off under the piece. Where it asks for a roll the dice bot makes, the roll is made
+   * as the piece and the resource is left alone until the dice are in (`rollThenChange`); everything
+   * else the ground does is done at once.
+   */
   private spring(trigger: TableTrigger, piece: GameCharacter, ending: boolean, round: number): TriggerFiring {
-    const thrown = this.throwFor(trigger);
-    const full = rollTriggerAmount(trigger.amount);
-    const taken = thrown?.made ? triggerPassTake(trigger.passAmount, full) : full;
-    const held = this.resourceOf(piece, trigger.element);
-    let left: number | null = null;
-    let ceiling: number | null = null;
-    if (held) {
-      const current = Number(held.currentValue);
-      const start = Number.isFinite(current) ? current : 0;
-      const most = Number(held.value);
-      const next = start - taken;
-      // Given back rather than taken, a resource stops at the full it was written with, and one already
-      // past it is not brought down.
-      writeElementField(
-        held,
-        'currentValue',
-        taken < 0 && Number.isFinite(most) ? Math.max(start, Math.min(most, next)) : next
-      );
-      const now = Number(held.currentValue);
-      left = Number.isFinite(now) ? now : null;
-      ceiling = String(held.value).trim().length > 0 && Number.isFinite(most) ? most : null;
-    }
+    const sheet = this.sheetOf(piece);
+    const asked = this.botRollOf(trigger);
+    const thrown = asked === null ? this.throwFor(trigger, sheet.fill) : null;
+    const change = asked === null ? this.change(trigger, piece, sheet.fill, thrown?.made ?? false) : UNCHANGED;
     this.leave(trigger, piece);
     trigger.spend(piece.identifier, round);
     // Ground that was to give itself away does so by being seen, which is the one change to it
     // the room is allowed to notice.
     if (trigger.reveals && !trigger.found) trigger.found = true;
-    const firing = {
+    const firing: TriggerFiring = {
       trigger,
-      taken,
-      from: held ? held.name : '',
-      left,
-      most: ceiling,
+      ...change,
       rolled: thrown ? thrown.rolled : null,
+      formula: thrown ? thrown.formula : '',
+      bar: thrown ? thrown.bar : null,
       made: thrown ? thrown.made : false,
     };
     // Neither the show nor the telling is what the ground is for, so neither is allowed to
@@ -325,19 +326,164 @@ export class TriggerFireService {
       // The effect is a flourish; the ground did its work either way.
     }
     try {
-      this.announce(firing, piece);
+      this.announce(firing, piece, asked !== null);
     } catch {
       // Said or unsaid, the resource has already changed.
     }
+    if (asked === null) this.followUp(firing, piece);
+    this.tellMissing(trigger, piece, sheet.missing);
+    if (asked !== null) void this.rollThenChange(trigger, piece, asked);
+    // Last of all, so the room reads what happened before the piece is gone from the place it
+    // happened in.
+    if (ending) this.carry(trigger, piece);
+    return firing;
+  }
+
+  /**
+   * Reads numbers off the piece's sheet by name into what the ground writes in braces, noting each
+   * name the sheet holds none under.
+   */
+  private sheetOf(piece: GameCharacter): { fill: (formula: string) => string; missing: string[] } {
+    const missing: string[] = [];
+    const fill = (formula: string): string => {
+      const filled = fillTriggerFormula(formula, (name) => switchSheetValueOf(piece, name)?.amount ?? null);
+      for (const name of filled.missing) if (!missing.includes(name)) missing.push(name);
+      return filled.text;
+    };
+    return { fill, missing };
+  }
+
+  /**
+   * Changes the resource the ground names by what it takes, or by what it takes where the roll was
+   * made, and answers with what changed.
+   */
+  private change(
+    trigger: TableTrigger,
+    piece: GameCharacter,
+    fill: (formula: string) => string,
+    made: boolean
+  ): Pick<TriggerFiring, 'taken' | 'from' | 'left' | 'most'> {
+    const full = rollTriggerAmount(fill(trigger.amount));
+    const taken = made ? triggerPassTake(fill(trigger.passAmount), full) : full;
+    const held = this.resourceOf(piece, trigger.element);
+    if (!held) return { ...UNCHANGED, taken };
+    const current = Number(held.currentValue);
+    const start = Number.isFinite(current) ? current : 0;
+    const most = Number(held.value);
+    const next = start - taken;
+    // Given back rather than taken, a resource stops at the full it was written with, and one already
+    // past it is not brought down.
+    writeElementField(
+      held,
+      'currentValue',
+      taken < 0 && Number.isFinite(most) ? Math.max(start, Math.min(most, next)) : next
+    );
+    const now = Number(held.currentValue);
+    return {
+      taken,
+      from: held.name,
+      left: Number.isFinite(now) ? now : null,
+      most: String(held.value).trim().length > 0 && Number.isFinite(most) ? most : null,
+    };
+  }
+
+  /** Does what follows the change, as `follow` tells, without letting it stop the ground. */
+  private followUp(firing: TriggerFiring, piece: GameCharacter): void {
     try {
       this.follow(firing, piece);
     } catch {
       // What follows is told and shown; the ground did its work either way.
     }
-    // Last of all, so the room reads what happened before the piece is gone from the place it
-    // happened in.
-    if (ending) this.carry(trigger, piece);
-    return firing;
+  }
+
+  /**
+   * The line the ground asks the piece to roll through the dice bot, or null where it asks no such
+   * thing: where it asks nothing, throws for itself, or asks in words no dice bot rolls.
+   */
+  private botRollOf(trigger: TableTrigger): string | null {
+    const asked = trigger.check.trim();
+    if (asked.length < 1 || this.throwsItself(trigger)) return null;
+    return mayBeTriggerBotRoll(asked) ? asked : null;
+  }
+
+  /** Whether the ground throws its own dice against a number, rather than asking for a roll. */
+  private throwsItself(trigger: TableTrigger): boolean {
+    return trigger.checkRoll.trim().length > 0 && trigger.checkTarget.trim().length > 0;
+  }
+
+  /**
+   * Rolls what the ground asks as the piece through its dice bot, secretly where the ground is quiet,
+   * and once the dice are in changes the resource by how the roll came out: by what is taken where the
+   * roll was made, and by the whole amount otherwise. A roll nothing answers in time counts as missed,
+   * and the master alone is told so; a line the dice bot will not roll after all is asked for as words
+   * are, the whole amount being taken. The change is taken back on its own, and is not made to a piece
+   * no longer in the room.
+   */
+  private async rollThenChange(trigger: TableTrigger, piece: GameCharacter, line: string): Promise<void> {
+    let outcome: TriggerRollOutcome;
+    try {
+      outcome = await this.injector.get(TriggerRollService).roll(piece, trigger.silent ? `S${line}` : line);
+    } catch {
+      outcome = 'unanswered';
+    }
+    if (this.objectStore.get(piece.identifier) !== piece) return;
+    this.history.recordApart(() => {
+      const sheet = this.sheetOf(piece);
+      const made = outcome === 'made';
+      const firing: TriggerFiring = {
+        trigger,
+        ...this.change(trigger, piece, sheet.fill, made),
+        rolled: null,
+        formula: '',
+        bar: null,
+        made,
+      };
+      try {
+        const called = this.calledOf(trigger);
+        if (outcome === 'unanswered') this.tellMaster(this.said('unanswered', trigger, piece));
+        if (outcome === 'unrolled') this.ask(trigger, piece, called);
+        this.announceChange(firing, piece, called);
+      } catch {
+        // Said or unsaid, the resource has already changed.
+      }
+      this.followUp(firing, piece);
+      this.tellMissing(trigger, piece, sheet.missing);
+    });
+  }
+
+  /** Tells the master alone which names the ground wrote that the piece's sheet holds no number under. */
+  private tellMissing(trigger: TableTrigger, piece: GameCharacter, missing: readonly string[]): void {
+    if (missing.length < 1) return;
+    try {
+      this.tellMaster(
+        encodeI18nMessage('feature.tabletop.trigger.missingValue', {
+          trigger: this.calledOf(trigger),
+          piece: this.names.said(piece),
+          names: missing.map((name) => `{${name}}`).join(' '),
+        })
+      );
+    } catch {
+      // Untold, the names were still read as nought.
+    }
+  }
+
+  /** A line naming the ground and the piece, under one of the ground's keys. */
+  private said(key: string, trigger: TableTrigger, piece: GameCharacter): string {
+    return encodeI18nMessage(`feature.tabletop.trigger.${key}`, {
+      trigger: this.calledOf(trigger),
+      piece: this.names.said(piece),
+    });
+  }
+
+  /** What the ground is called in the chat: its name, or the word for an unnamed one. */
+  private calledOf(trigger: TableTrigger): string {
+    const name = trigger.name.trim();
+    return name.length > 0 ? name : encodeI18nMessage('feature.tabletop.trigger.unnamed');
+  }
+
+  /** Writes one line the master alone reads, sent from nobody, as a quiet trap's lines are. */
+  private tellMaster(text: string): void {
+    this.chat.sendSystemNotice('trigger', text, { secret: true });
   }
 
   /**
@@ -346,14 +492,16 @@ export class TriggerFireService {
    * Thrown only where the ground has both dice to throw and a number to reach: a throw with
    * nothing to clear settles nothing, and the ground is better off asking for it.
    */
-  private throwFor(trigger: TableTrigger): { rolled: number; made: boolean } | null {
-    const dice = trigger.checkRoll.trim();
-    const target = trigger.checkTarget.trim();
-    if (dice.length < 1 || target.length < 1) return null;
-    const bar = Number(target);
-    if (!Number.isFinite(bar)) return null;
-    const rolled = rollTriggerAmount(dice);
-    return { rolled, made: rolled >= bar };
+  private throwFor(
+    trigger: TableTrigger,
+    fill: (formula: string) => string
+  ): { rolled: number; made: boolean; formula: string; bar: number } | null {
+    if (!this.throwsItself(trigger)) return null;
+    const bar = readTriggerTarget(fill(trigger.checkTarget));
+    if (bar === null) return null;
+    const formula = fill(trigger.checkRoll.trim());
+    const rolled = rollTriggerAmount(formula);
+    return { rolled, made: rolled >= bar, formula, bar };
   }
 
   /**
@@ -534,13 +682,14 @@ export class TriggerFireService {
    *
    * Ground given a line of its own says that instead of saying merely that it went off, and
    * still says what it took on a line after it: the description is the master's telling, and
-   * what a piece lost is the table's reckoning. That line ends with what is left of the resource,
-   * or is the line the ground was given for it (`tookSay`), its words in braces filled in.
+   * what a piece lost is the table's reckoning (`announceChange`).
+   *
+   * Ground rolling through the dice bot asks for nothing and does not say it was walked into, the
+   * roll saying both; what it took is said once the dice are in.
    */
-  private announce(firing: TriggerFiring, piece: GameCharacter): void {
+  private announce(firing: TriggerFiring, piece: GameCharacter, rolling: boolean): void {
     const trigger = firing.trigger;
-    const name = trigger.name.trim();
-    const called = name.length > 0 ? name : encodeI18nMessage('feature.tabletop.trigger.unnamed');
+    const called = this.calledOf(trigger);
     const said = trigger.say.trim();
     if (said.length > 0)
       this.tell(trigger, encodeI18nMessage('feature.tabletop.trigger.said', { trigger: called, say: said }));
@@ -550,39 +699,51 @@ export class TriggerFireService {
         encodeI18nMessage('feature.tabletop.trigger.rolled', {
           trigger: called,
           piece: this.names.said(piece),
+          formula:
+            firing.formula.length > 0
+              ? encodeI18nMessage('feature.tabletop.trigger.rolledFormula', { formula: firing.formula })
+              : '',
           rolled: firing.rolled,
-          target: trigger.checkTarget.trim(),
+          target: firing.bar ?? '',
           outcome: encodeI18nMessage(firing.made ? 'feature.tabletop.trigger.made' : 'feature.tabletop.trigger.missed'),
         })
       );
     }
-    this.ask(trigger, piece, called);
-    if (firing.from.length > 0) {
-      const written = trigger.tookSay.trim();
-      this.tell(
-        trigger,
-        written.length > 0
-          ? fillTriggerLine(written, this.lineValues(firing, piece))
-          : encodeI18nMessage('feature.tabletop.trigger.tookFrom', {
-              trigger: called,
-              piece: this.names.said(piece),
-              amount: Math.abs(firing.taken),
-              element: firing.from,
-              verb: encodeI18nMessage(
-                firing.taken < 0 ? 'feature.tabletop.trigger.gave' : 'feature.tabletop.trigger.took'
-              ),
-              after: this.leftLine(firing),
-            })
-      );
-      return;
-    }
+    if (!rolling) this.ask(trigger, piece, called);
+    if (this.announceChange(firing, piece, called)) return;
     // Ground that took nothing and described nothing still says it was walked into, or a table
     // would have no way of telling a trap that did nothing from ground that is not trapped.
-    if (said.length < 1)
+    if (said.length < 1 && !rolling)
       this.tell(
         trigger,
         encodeI18nMessage('feature.tabletop.trigger.sprang', { trigger: called, piece: this.names.said(piece) })
       );
+  }
+
+  /**
+   * Says what the ground took from or gave back to the resource, ending with what is left of it, or
+   * the line the ground was given for that (`tookSay`), its words in braces filled in. Answers whether
+   * it said anything, which it does not where no resource was changed.
+   */
+  private announceChange(firing: TriggerFiring, piece: GameCharacter, called: string): boolean {
+    if (firing.from.length < 1) return false;
+    const written = firing.trigger.tookSay.trim();
+    this.tell(
+      firing.trigger,
+      written.length > 0
+        ? fillTriggerLine(written, this.lineValues(firing, piece))
+        : encodeI18nMessage('feature.tabletop.trigger.tookFrom', {
+            trigger: called,
+            piece: this.names.said(piece),
+            amount: Math.abs(firing.taken),
+            element: firing.from,
+            verb: encodeI18nMessage(
+              firing.taken < 0 ? 'feature.tabletop.trigger.gave' : 'feature.tabletop.trigger.took'
+            ),
+            after: this.leftLine(firing),
+          })
+    );
+    return true;
   }
 
   /**
@@ -635,7 +796,7 @@ export class TriggerFireService {
     if (asked.length < 1) return;
     // Ground that threw for itself has already said what it rolled; asking as well would have
     // the room roll for something already settled.
-    if (trigger.checkRoll.trim().length > 0 && trigger.checkTarget.trim().length > 0) return;
+    if (this.throwsItself(trigger)) return;
     const target = trigger.checkTarget.trim();
     const key = target.length > 0 ? 'feature.tabletop.trigger.asksFor' : 'feature.tabletop.trigger.asks';
     this.tell(
