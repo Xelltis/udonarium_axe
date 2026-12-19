@@ -86,6 +86,19 @@ describe('RulesWords', () => {
       expect(line('hex')).toBe('かけた者の攻撃が当たると+1d6壊死、集中が要る');
       expect(words.boon({ hits: [{ dice: '2', type: 'same' }], hitsBy: 'strength' })).toBe('近接の一撃に+2');
     });
+
+    it('says what a spell guards a friend from, and that a foe is shut away', () => {
+      const line = (id: string, level?: number) => castingOf(words, spellOf(id)!, level);
+      expect(line('heroism')).toBe('次の状態にならない（恐怖）、手番の始めに術者の能力修正の一時HP、集中が要る');
+      expect(line('freedom-of-movement')).toBe('次の状態にならない（麻痺、拘束、つかまれている）');
+      expect(line('mind-blank')).toBe('精神ダメージを受けない、次の状態にならない（魅了）');
+      expect(line('death-ward')).toBe('HPが0になるとき一度だけHP1で耐える');
+      expect(line('maze')).toBe('戦いから外す、集中が要る');
+      expect(line('banishment')).toBe('難易度13の魅力セーヴ、失敗すると戦いから外す、集中が要る');
+      expect(line('power-word-stun')).toBe('HP150以下の相手を朦朧にする');
+      expect(line('shining-smite')).toBe('次に当てた近接の一撃に+2d6光輝、集中が要る');
+      expect(words.boon({ heartens: 4 })).toBe('手番の始めに一時HP4');
+    });
   });
 
   it('calls the spell only a thing casts by the name of the thing', () => {

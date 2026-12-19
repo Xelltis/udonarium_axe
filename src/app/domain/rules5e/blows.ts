@@ -883,6 +883,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       const gives = { ...spell.gives };
       if (gives.tempHp && size.tempHp) gives.tempHp = moreDice(gives.tempHp, `${size.tempHp}`);
       if (size.hits) gives.hits = size.hits;
+      if (gives.heartens !== undefined) gives.heartens += from.plus;
       for (const target of spell.on === 'self' ? [caster] : targets) {
         beats.push(...grant(battle, target, gives, granted, draw));
       }
@@ -924,7 +925,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       break;
     case 'word':
       for (const target of targets) {
-        if (target.hp > (spell.hpAtMost ?? 0)) continue;
+        if (spell.hpAtMost !== undefined && target.hp > spell.hpAtMost) continue;
         if (spell.kills) beats.push(...die(battle, target, draw));
         else beats.push(...inflict(battle, caster, target, spell.fail ?? {}, granted, { magical: true }, draw));
       }

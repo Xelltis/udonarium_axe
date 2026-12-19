@@ -132,6 +132,14 @@ export interface BoonGiven {
   burnsToucher?: string;
   resists?: DamageKind[];
   resistsOneOf?: DamageKind[];
+  /** The kinds of damage it takes nothing from. */
+  immune?: DamageKind[];
+  /** The conditions it cannot be brought under, which end as it comes where it is under them. */
+  proofAgainst?: ConditionName[];
+  /** The temporary hit points it has again at the start of each of its turns. */
+  heartens?: number;
+  /** Whether it is left with one hit point the first time it would have none, which ends it. */
+  wardsDeath?: boolean;
   wardedFrom?: CreatureType[];
   conditions?: ConditionName[];
   /** Whether it ends as the one who has it attacks or casts. */

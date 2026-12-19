@@ -1,8 +1,9 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
 import { doByHand, handReach, handUsesOf, prospectsOf } from '@axe/domain/rules5e/hand';
-import { hurt } from '@axe/domain/rules5e/harm';
-import type { AttackAction, Creature, RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import { die, hurt, inflict } from '@axe/domain/rules5e/harm';
+import type { AttackAction, ConditionName, Creature, RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
 import { perform, usesOf } from '@axe/domain/rules5e/uses';
 import { battleOf, dealtTo, dummy, fighterIn, rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 
@@ -243,5 +244,146 @@ describe('the spells that burn and mend', () => {
     expect(conditionsOf(me)).toEqual(['invisible']);
     blow(battle, me);
     expect(conditionsOf(me)).toEqual([]);
+  });
+});
+
+/** Has a foe lay a condition on somebody with no save, and tells what that one then bears. */
+function laid(battle: Battle, on: Fighter, is: ConditionName): string[] {
+  inflict(battle, fighterIn(battle, 'foe'), on, { conditions: [{ is }] }, { by: 'foe', name: 'Hex' }, {}, rolls());
+  return conditionsOf(on);
+}
+
+describe('the spells that guard a friend', () => {
+  it.each(EDITIONS)('hearten a friend each turn and keep it from fear, %s', (edition) => {
+    const { battle, me, friend } = fight(edition, ['heroism']);
+    cast(battle, me, 'heroism', 1, ['friend']);
+    expect(friend.tempHp).toBe(0);
+    beginTurn(battle, friend, rolls());
+    expect(friend.tempHp).toBe(3);
+    expect(laid(battle, friend, 'frightened')).toEqual([]);
+    expect(laid(battle, friend, 'poisoned')).toEqual(['poisoned']);
+    friend.tempHp = 10;
+    beginTurn(battle, friend, rolls());
+    expect(friend.tempHp).toBe(10);
+    beginTurn(battle, me, rolls());
+    expect(me.tempHp).toBe(0);
+  });
+
+  it.each(EDITIONS)('hearten one more for each level heroism is cast over its own, %s', (edition) => {
+    const { battle, me, friend } = fight(edition, ['heroism']);
+    expect(() => cast(battle, me, 'heroism', 1, ['friend', 'me'])).toThrow();
+    cast(battle, me, 'heroism', 2, ['friend', 'me']);
+    beginTurn(battle, me, rolls());
+    beginTurn(battle, friend, rolls());
+    expect([me.tempHp, friend.tempHp]).toEqual([3, 3]);
+  });
+
+  it.each(EDITIONS)('free a friend of what holds it and keep it free, %s', (edition) => {
+    const { battle, me, friend } = fight(edition, ['freedom-of-movement']);
+    expect(laid(battle, friend, 'restrained')).toEqual(['restrained']);
+    laid(battle, friend, 'poisoned');
+    cast(battle, me, 'freedom-of-movement', 4, ['friend']);
+    expect(conditionsOf(friend)).toEqual(['poisoned']);
+    expect(laid(battle, friend, 'paralyzed')).toEqual(['poisoned']);
+    expect(laid(battle, friend, 'grappled')).toEqual(['poisoned']);
+  });
+
+  it.each(EDITIONS)('shut a mind to harm and to charm, %s', (edition) => {
+    const { battle, me, friend } = fight(edition, ['mind-blank']);
+    cast(battle, me, 'mind-blank', 8, ['friend']);
+    hurt(battle, friend, [{ amount: 10, type: 'psychic' }], { by: 'foe', name: 'Hex' }, rolls());
+    expect(friend.hp).toBe(200);
+    hurt(battle, friend, [{ amount: 10, type: 'fire' }], { by: 'foe', name: 'Hex' }, rolls());
+    expect(friend.hp).toBe(190);
+    expect(laid(battle, friend, 'charmed')).toEqual([]);
+  });
+
+  it.each(EDITIONS)('halve what poison does to a friend, %s', (edition) => {
+    const { battle, me, friend } = fight(edition, ['protection-from-poison']);
+    cast(battle, me, 'protection-from-poison', 2, ['friend']);
+    hurt(battle, friend, [{ amount: 10, type: 'poison' }], { by: 'foe', name: 'Hex' }, rolls());
+    expect(friend.hp).toBe(195);
+  });
+
+  it.each(EDITIONS)('keep a warded friend at one hit point, once, %s', (edition) => {
+    const { battle, me, friend } = fight(edition, ['death-ward']);
+    cast(battle, me, 'death-ward', 4, ['friend']);
+    hurt(battle, friend, [{ amount: 50, type: 'fire' }], { by: 'foe', name: 'Hex' }, rolls());
+    expect(friend.effects.some((one) => one.boon?.wardsDeath)).toBe(true);
+    hurt(battle, friend, [{ amount: 500, type: 'fire' }], { by: 'foe', name: 'Hex' }, rolls());
+    expect([friend.hp, !friend.dead, friend.effects.length]).toEqual([1, true, 0]);
+    hurt(battle, friend, [{ amount: 500, type: 'fire' }], { by: 'foe', name: 'Hex' }, rolls());
+    expect(friend.hp).toBe(0);
+  });
+
+  it.each(EDITIONS)('spend the ward in place of a life that is ended outright, %s', (edition) => {
+    const { battle, me, friend } = fight(edition, ['death-ward']);
+    cast(battle, me, 'death-ward', 4, ['friend']);
+    die(battle, friend, rolls());
+    expect([friend.hp, !friend.dead, friend.effects.length]).toEqual([200, true, 0]);
+    die(battle, friend, rolls());
+    expect(friend.dead).toBe(true);
+  });
+
+  it.each(EDITIONS)('calm the fear and the charm of several at once, %s', (edition) => {
+    const { battle, me, friend } = fight(edition, ['calm-emotions']);
+    laid(battle, friend, 'frightened');
+    laid(battle, me, 'charmed');
+    cast(battle, me, 'calm-emotions', 2, ['friend', 'me']);
+    expect([conditionsOf(friend), conditionsOf(me)]).toEqual([[], []]);
+    expect(laid(battle, friend, 'frightened')).toEqual([]);
+  });
+});
+
+describe('what one who chooses for itself makes of a guarding spell', () => {
+  /** What casting a spell is worth to the one who casts, as it chooses for itself. */
+  function worthOf({ battle, me }: ReturnType<typeof fight>, spell: string): number {
+    const use = usesOf(battle, me, 'action').find((one) => one.cast?.spell.id === spell)!;
+    return bestAim(battle, me, use, temperOf(me)).worth;
+  }
+
+  it.each(EDITIONS)('frees a held friend and leaves a free one be, %s', (edition) => {
+    const free = fight(edition, ['freedom-of-movement']);
+    const held = fight(edition, ['freedom-of-movement']);
+    laid(held.battle, held.friend, 'restrained');
+    expect(worthOf(free, 'freedom-of-movement')).toBeLessThanOrEqual(0);
+    expect(worthOf(held, 'freedom-of-movement')).toBeGreaterThan(0);
+  });
+
+  it.each(EDITIONS)('wards one near death and leaves the hale be, %s', (edition) => {
+    const hale = fight(edition, ['death-ward']);
+    const hurting = fight(edition, ['death-ward']);
+    hurting.friend.hp = 20;
+    hurting.me.hp = 1;
+    expect(worthOf(hale, 'death-ward')).toBeLessThanOrEqual(0);
+    expect(worthOf(hurting, 'death-ward')).toBeGreaterThan(0);
+  });
+
+  it.each(EDITIONS)('sees worth in heartening and in shutting the strong away, %s', (edition) => {
+    const all = fight(edition, ['heroism', 'maze', 'mind-blank']);
+    expect(worthOf(all, 'heroism')).toBeGreaterThan(0);
+    expect(worthOf(all, 'mind-blank')).toBeLessThanOrEqual(0);
+    expect(worthOf(all, 'maze')).toBeGreaterThan(0);
+  });
+});
+
+describe('the spells that shut a foe away', () => {
+  it.each(EDITIONS.flatMap((edition) => [['maze', 8, edition] as const, ['forcecage', 7, edition] as const]))(
+    'have %s take a foe of any strength out of the fight with no save, %s %s',
+    (spell, level, edition) => {
+      const { battle, me, foe, other } = fight(edition, [spell]);
+      cast(battle, me, spell, level, ['foe']);
+      expect([foe.gone, other.gone]).toEqual([true, undefined]);
+    }
+  );
+
+  it.each(EDITIONS)('hold a foe no larger than huge in the air where it fails, %s', (edition) => {
+    const huge = fight(edition, ['telekinesis'], { size: 'huge' });
+    cast(huge.battle, huge.me, 'telekinesis', 5, ['foe'], [20, 20]);
+    expect(conditionsOf(huge.foe)).toEqual([]);
+    cast(huge.battle, huge.me, 'telekinesis', 5, ['foe'], [1, 20]);
+    expect(conditionsOf(huge.foe)).toEqual(['restrained']);
+    const vast = fight(edition, ['telekinesis'], { size: 'gargantuan' });
+    expect(() => cast(vast.battle, vast.me, 'telekinesis', 5, ['foe'], [1, 20])).toThrow();
   });
 });

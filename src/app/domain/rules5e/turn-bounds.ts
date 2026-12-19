@@ -2,7 +2,7 @@ import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle
 import { fighterOf, freshTurn, isDown, isUp } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, footprintOf } from '@axe/domain/rules5e/battle-ground';
 import { rollSave } from '@axe/domain/rules5e/battle-rolls';
-import { dropEffects, GONE, traitOf } from '@axe/domain/rules5e/conditions';
+import { boonsOf, dropEffects, GONE, traitOf } from '@axe/domain/rules5e/conditions';
 import { askSaves, heal, hurt, inflict, LOSES_ACTION, LOSES_TURN, saveAgainstDeath } from '@axe/domain/rules5e/harm';
 import type { EffectArea } from '@axe/domain/rules5e/rules-data';
 import { modifierOf } from '@axe/domain/rules5e/rules-data';
@@ -31,6 +31,7 @@ export function beginTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] 
   beats.push(...comeDue(battle, fighter, (one) => one.until === 'targetStart', draw));
   beats.push(...closeWounds(battle, fighter));
   beats.push(...rally(battle, fighter));
+  beats.push(...hearten(fighter));
   beats.push(...recover(fighter, draw));
   for (const other of battle.fighters) {
     const aura = traitOf(other, 'aura');
@@ -109,6 +110,14 @@ function rally(battle: Battle, fighter: Fighter): Beat[] {
   const trait = traitOf(fighter, 'survivor');
   if (!trait || fighter.hp <= 0 || fighter.hp * 2 > fighter.maxHp) return [];
   return heal(battle, fighter, 5 + modifierOf(fighter.creature.scores[2]), trait.name, fighter.id);
+}
+
+/** The temporary hit points a boon gives one again as its turn begins, where it has fewer. */
+function hearten(fighter: Fighter): Beat[] {
+  const amount = Math.max(0, ...boonsOf(fighter).map((boon) => boon.heartens ?? 0));
+  if (amount <= fighter.tempHp) return [];
+  fighter.tempHp = amount;
+  return [{ is: 'shielded', who: fighter.id, amount, tempHp: amount }];
 }
 
 /** Rolls for what comes back only on a good enough die. */

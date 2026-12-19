@@ -60,6 +60,7 @@ export function takesAs(target: Fighter, type: DamageKind, magical: boolean): 1 
   const { immune, resists, vulnerable } = target.creature;
   const plain = !magical && STEEL.includes(type);
   if (immune?.includes(type) || (plain && immune?.includes('nonmagical'))) return 0;
+  if (boonsOf(target).some((boon) => boon.immune?.includes(type))) return 0;
   const weak = vulnerable?.includes(type) ?? false;
   const tough =
     resists?.includes(type) ||
@@ -97,7 +98,8 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
   const dealt = sum - soaked - worn;
   const wasDown = isDown(target);
   const over = dealt - target.hp;
-  target.hp = Math.max(0, target.hp - dealt);
+  const ward = !wasDown && dealt > 0 && over >= 0 ? target.effects.find((one) => one.boon?.wardsDeath) : undefined;
+  target.hp = ward ? 1 : Math.max(0, target.hp - dealt);
   const beats: Beat[] = [
     {
       is: 'hurt',
@@ -112,6 +114,7 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
     },
   ];
   if (sum <= 0) return beats;
+  if (ward) beats.push(...dropEffects(target, (one) => one === ward));
   target.spent.struck = true;
   if (target.form?.hp !== undefined && target.form.hp <= 0)
     beats.push(...dropEffects(target, (one) => one.shapes === true));
@@ -172,6 +175,9 @@ function failDying(battle: Battle, target: Fighter, times: number, outright: boo
 /** Kills a creature outright, with whatever its death sets off. */
 export function die(battle: Battle, target: Fighter, draw: Draw): Beat[] {
   if (target.dead) return [];
+  if (target.hp > 0 && target.effects.some((one) => one.boon?.wardsDeath)) {
+    return dropEffects(target, (one) => one.boon?.wardsDeath === true);
+  }
   if (target.called) return [...vanish(target), ...stopHolding(battle, target), ...letGo(battle, target)];
   target.hp = 0;
   target.dead = true;
@@ -290,6 +296,7 @@ function lastingOf(battle: Battle, until: EffectEnd | undefined, from: EffectFro
 /** Whether a creature cannot be brought under a condition. */
 export function isProofAgainst(battle: Battle, target: Fighter, condition: ConditionGiven['is'], by: string): boolean {
   if (target.creature.conditionImmune?.includes(condition)) return true;
+  if (boonsOf(target).some((boon) => boon.proofAgainst?.some((one) => one === condition))) return true;
   if (condition !== 'charmed' && condition !== 'frightened') return false;
   const type = fighterOf(battle, by)?.creature.type;
   return type !== undefined && boonsOf(target).some((boon) => boon.wardedFrom?.includes(type));
@@ -369,6 +376,8 @@ export function grant(battle: Battle, target: Fighter, boon: BoonGiven, from: Ef
   for (const condition of boon.conditions ?? []) {
     beats.push({ is: 'condition', who: target.id, name: from.name, condition, on: true });
   }
+  const freed = boon.proofAgainst;
+  if (freed) beats.push(...dropEffects(target, (one) => one.condition !== undefined && freed.includes(one.condition)));
   if (!boon.conditions?.length) beats.push({ is: 'boon', who: target.id, name: from.name, on: true });
   return beats;
 }

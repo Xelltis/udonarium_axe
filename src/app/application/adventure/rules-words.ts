@@ -32,6 +32,12 @@ const GROUP = 'feature.dungeonRun.rules';
 /** The words for how often something may be done, by what a short rest brings back of it. */
 const PER = { all: 'perRest', one: 'perRestOne', none: 'perDay' } as const;
 
+/** The words for what a boon adds to blows: to the next one only, to those from near, or to all with a weapon. */
+function hitsKeyOf({ once, hitsBy }: BoonGiven): string {
+  if (once) return hitsBy ? 'hitsOnce' : 'hitsOnceAny';
+  return hitsBy ? 'hitsNear' : 'hits';
+}
+
 /**
  * The words the rules of an adventure are told in: the names of the books in the language the screen is
  * in where there are any, in English where there are not, and short lines of what an action does.
@@ -187,7 +193,7 @@ export class RulesWords {
       boon.ac ? said('ac', { by: signed(boon.ac) }) : '',
       boon.rolls ? said('rolls', { by: boon.rolls }) : '',
       boon.weapon ? said('weapon', { by: signed(boon.weapon) }) : '',
-      boon.hits ? said(boon.once ? 'hitsOnce' : boon.hitsBy ? 'hitsNear' : 'hits', { harm: this.more(boon.hits) }) : '',
+      boon.hits ? said(hitsKeyOf(boon), { harm: this.more(boon.hits) }) : '',
       boon.marked ? said('marked', { harm: this.more(boon.marked) }) : '',
       speed !== 0 ? said('speed', { by: signed(Math.trunc(speed / FEET_A_CELL)) }) : '',
       boon.speedTimes !== undefined ? said('speedTimes', { times: boon.speedTimes }) : '',
@@ -198,6 +204,20 @@ export class RulesWords {
       boon.resists?.length
         ? said('resists', { kinds: boon.resists.map((kind) => this.damage(kind)).join(this.t(`${GROUP}.comma`)) })
         : '',
+      boon.immune?.length
+        ? said('immune', { kinds: boon.immune.map((kind) => this.damage(kind)).join(this.t(`${GROUP}.comma`)) })
+        : '',
+      boon.proofAgainst?.length
+        ? said('proofAgainst', {
+            conditions: boon.proofAgainst.map((one) => this.condition(one)).join(this.t(`${GROUP}.comma`)),
+          })
+        : '',
+      boon.heartens === undefined
+        ? ''
+        : boon.heartens > 0
+          ? said('heartens', { by: boon.heartens })
+          : said('heartensByCaster'),
+      boon.wardsDeath ? said('wardsDeath') : '',
     ]);
   }
 
@@ -292,6 +312,7 @@ export class RulesWords {
         case 'steady':
           return [said('steadies')];
         case 'word':
+          if (spell.hpAtMost === undefined) return this.effect(spell.fail);
           return spell.kills
             ? [said('kills', { hp: spell.hpAtMost })]
             : [said('word', { hp: spell.hpAtMost, what: this.joined(this.effect(spell.fail)) })];
@@ -374,7 +395,8 @@ export class RulesWords {
   private effect(hit: HitEffect | undefined): string[] {
     const harm = (hit?.damage ?? []).filter((one) => !one.instead).map((one) => this.harm(one));
     const given = (hit?.conditions ?? []).map((one: ConditionGiven) => this.condition(one.is));
-    return [...(harm.length > 0 ? [harm.join(this.t(`${GROUP}.plus`))] : []), ...given];
+    const out = hit?.gone ? [this.t(`${GROUP}.takesOut`)] : [];
+    return [...(harm.length > 0 ? [harm.join(this.t(`${GROUP}.plus`))] : []), ...given, ...out];
   }
 
   private get or(): string {

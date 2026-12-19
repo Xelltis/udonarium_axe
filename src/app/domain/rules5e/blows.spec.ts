@@ -407,7 +407,7 @@ describe('the spells a book has cast more than once with one action, or before a
     castAhead(battle, mage, rolls());
     expect(armourOf(mage)).toBe(15);
     expect(mage.holding).toBe('stoneskin');
-    expect(mage.effects.map((one) => one.name)).toEqual(['mage-armor', 'stoneskin']);
+    expect(mage.effects.map((one) => one.name)).toEqual(['mage-armor', 'stoneskin', 'mind-blank']);
     expect(mage.used).toEqual({ 'slot:1': 1, 'slot:4': 1, 'slot:8': 1 });
   });
 });

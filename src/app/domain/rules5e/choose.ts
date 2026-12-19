@@ -674,11 +674,18 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
     }
     case 'word':
       return pickOne(foes.filter(inReach), (one) =>
-        one.hp <= (spell.hpAtMost ?? 0) ? (spell.kills ? one.hp * 1.5 : weightOf(one)) : 0
+        spell.hpAtMost === undefined || one.hp <= spell.hpAtMost ? (spell.kills ? one.hp * 1.5 : weightOf(one)) : 0
       );
     default:
       return NOTHING;
   }
+}
+
+/** Whether a boon would end a condition somebody is under now. */
+function freesFrom(one: Fighter, gift: BoonGiven): boolean {
+  return one.effects.some(
+    ({ condition }) => condition !== undefined && gift.proofAgainst?.includes(condition) === true
+  );
 }
 
 /** Whom a spell that helps is best laid on, and what that is worth over a fight. */
@@ -714,6 +721,9 @@ function bestGift(
     if (gift.hits) worth += gift.hits.reduce((sum, roll) => sum + averageOf(roll.dice), 0) * (gift.once ? 1 : 2);
     if (gift.sanctuary) worth += one !== fighter && one.hp * 3 <= one.maxHp ? 6 : 0;
     if (gift.wardedFrom?.some((type) => foes.some((foe) => foe.creature.type === type))) worth += 3;
+    if (gift.heartens !== undefined) worth += (gift.heartens + cast.plus) * 2;
+    if (gift.wardsDeath) worth += one.hp * 2 <= one.maxHp ? 9 : 3;
+    if (gift.immune || gift.proofAgainst) worth += freesFrom(one, gift) ? 10 : 1;
     return worth * early;
   };
   return pickSeveral(whom, most, worthTo);
