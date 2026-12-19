@@ -1,3 +1,65 @@
+## [1.92.0](https://github.com/Xelltis/udonarium_axe/compare/v1.91.0...v1.92.0) (2026-12-19)
+
+### ✨ Features
+
+* **adventure:** foresee where a piece put down would walk, from what the party knows ([1ab2eed](https://github.com/Xelltis/udonarium_axe/commit/1ab2eede2d8ede9b91a8e3949620a4f55c117d56))
+* **adventure:** keep a carried piece to the ground it would walk onto in a fight too ([56cf875](https://github.com/Xelltis/udonarium_axe/commit/56cf8756e74978fe0245aeb536b490615420a677))
+* **character:** let a piece be set never to be a target ([eafddef](https://github.com/Xelltis/udonarium_axe/commit/eafddefe88516f7609ebdce59b8473c1ba203205))
+* **chat:** tell what a draw among the targets was made from and what it drew ([31db4b3](https://github.com/Xelltis/udonarium_axe/commit/31db4b3c73a3d4a170d1ab30ff9e92cae821a4c3))
+* **dungeon-run:** bring out the card and handles of the piece a press would take up alone ([cac0fcd](https://github.com/Xelltis/udonarium_axe/commit/cac0fcda3ba5bdbbb2395ff103d270bd8263902a))
+* **dungeon-run:** keep a carried piece to the ground it would walk onto ([4add1ad](https://github.com/Xelltis/udonarium_axe/commit/4add1ad1c2fa327c39ed00e83bd438452a51c1e2))
+* **dungeon-run:** keep the sight where a carried piece was taken up ([486fc2c](https://github.com/Xelltis/udonarium_axe/commit/486fc2cf9cf70dff649efd3d3c7507dd31e75885))
+* **dungeon-run:** open the door a piece stands before, and mark each door at hand to open ([55efbaa](https://github.com/Xelltis/udonarium_axe/commit/55efbaa4768c39efd9f4129ec09155d26c7b232a))
+* **dungeon-run:** point out the piece a press would take up, glowing about its outline ([b75325e](https://github.com/Xelltis/udonarium_axe/commit/b75325ed96533cc3fb71c4c818377fc724fa6934))
+* **dungeon-run:** sink the door and fade the tall prop in front of a piece in a hand ([d76c902](https://github.com/Xelltis/udonarium_axe/commit/d76c90219bf208234925c8570fb9e4bb84ebb6ae))
+* **dungeon-run:** tell what letting go of a carried piece would come to before it is let go ([83c984d](https://github.com/Xelltis/udonarium_axe/commit/83c984de9f4a15255165c24002914b2ae0e5c454))
+* **first-person:** keep the view where it was turned as the piece walks ([a6c0466](https://github.com/Xelltis/udonarium_axe/commit/a6c0466a33d597a01b3e58c344216cd98580713d))
+* **first-person:** let a table set how far its minimap reaches and what it gives away ([6eff113](https://github.com/Xelltis/udonarium_axe/commit/6eff113639208d59a1326fe9bc60780e078cc069))
+* **tabletop:** ask for cells by the numbers the table's grid writes on them ([16becde](https://github.com/Xelltis/udonarium_axe/commit/16becde7881396e67fa964eff6f3c85a12bd50ef))
+* **tabletop:** keep the floor taken hold of under the pointer, and zoom toward it ([176b159](https://github.com/Xelltis/udonarium_axe/commit/176b15988192bf063d32b95ca2143ecc3fa0ed40))
+* **tabletop:** let a table show what is under its floor through the clear parts of its picture ([c9df67d](https://github.com/Xelltis/udonarium_axe/commit/c9df67d0da8e28bf5e18c8b8ff4b891184696ef6))
+* **tabletop:** let ground go off only for pieces that meet what it asks ([d6ec63f](https://github.com/Xelltis/udonarium_axe/commit/d6ec63f8dc6bbe7432646bb10c2494460348f047))
+* **tabletop:** let ground roll as the piece and read the piece's sheet in its formulas ([45cd64b](https://github.com/Xelltis/udonarium_axe/commit/45cd64b619ee5767c3ccbbbf137aab6ca192a164))
+* **tabletop:** let ground take a piece's own protection off the damage it deals ([d387eee](https://github.com/Xelltis/udonarium_axe/commit/d387eeed5cc19ac6a164656cc9072516211f8ee4))
+* **tabletop:** set a piece carried off by force on top of what stands where it lands ([07f2919](https://github.com/Xelltis/udonarium_axe/commit/07f2919254e202c524a7db264fcfdd0d66a1c56a))
+* **tabletop:** set how a selection is shown, its state and who sees it from its menu ([7caa8e0](https://github.com/Xelltis/udonarium_axe/commit/7caa8e0c4a459f64c0bac937017884c3999a5d5d))
+* **tabletop:** take a crowded party's piece by its whole picture, and a door just behind a wall ([63c958d](https://github.com/Xelltis/udonarium_axe/commit/63c958d37aaa766c141ae57d8622aa96fb377f41))
+* **tabletop:** tell what is left after ground changes a resource, and let ground follow it up ([3b2ca8a](https://github.com/Xelltis/udonarium_axe/commit/3b2ca8ae8a65e1aeeb604d2d1d7b8e2ad201f109))
+* **terrain:** let a block say it lets nobody through, or everybody ([5154f1e](https://github.com/Xelltis/udonarium_axe/commit/5154f1e3e8c9312a40b73cf84542031c9174f71a))
+* **terrain:** let a tiled picture cover more than one cell each way ([7c2caa8](https://github.com/Xelltis/udonarium_axe/commit/7c2caa8e6daa640b5513cda9382338dafb3e68fe))
+
+### 🐛 Bug Fixes
+
+* **i18n:** add the Korean words told while carrying a piece in a dungeon run ([43f16b2](https://github.com/Xelltis/udonarium_axe/commit/43f16b270490a042b39bb6824cf7f8871d464b7e))
+* **tabletop:** let the cone handle of a light take a press only while it is out ([f271767](https://github.com/Xelltis/udonarium_axe/commit/f271767a180103492c67af12226bea8816a986d5))
+
+### ⚡ Performance
+
+* **table-3d:** ready a kind again once nothing drawn as it is left ([aaa84f8](https://github.com/Xelltis/udonarium_axe/commit/aaa84f8c172638739091000b5d0337fc0d866c7e))
+* **tabletop:** fetch what sprung ground does and a shared note's menu once the table is up ([b87d4db](https://github.com/Xelltis/udonarium_axe/commit/b87d4dbe404b5015ef2db2e789d786023a13d232))
+
+### 📝 Documentation
+
+* **dungeon-run:** describe carrying pieces and pressing pieces and doors in a dungeon ([a94d18d](https://github.com/Xelltis/udonarium_axe/commit/a94d18d6822bc6f71da8a0adedc124e9e2430aba))
+* **release-notes:** add v1.92.0 ([63b756c](https://github.com/Xelltis/udonarium_axe/commit/63b756c17b9c861e234cd736321381ad85f25fca))
+
+### ✅ Tests
+
+* **dungeon-run:** tell the range guard why the way tip reads the window size ([3c8bb9f](https://github.com/Xelltis/udonarium_axe/commit/3c8bb9f159684663573dc720839bc43301962dd7))
+* **e2e:** bring the pointer over a piece before taking hold of its tilt handle ([d0fcb37](https://github.com/Xelltis/udonarium_axe/commit/d0fcb3791b2fc3da97994654c14d1a0ee6fa299d))
+* **e2e:** read the line a draw among the targets now tells ([de9d1ba](https://github.com/Xelltis/udonarium_axe/commit/de9d1ba2a9ff27de66eaedce67a509f5bc538259))
+* **e2e:** run held clocks on while a panel comes to rest ([060452e](https://github.com/Xelltis/udonarium_axe/commit/060452e0ffb5de818bf60384799ab9e9d55258b5))
+* **e2e:** take a panel to be at rest only once its box holds still for two frames ([9186f0e](https://github.com/Xelltis/udonarium_axe/commit/9186f0e123cb6a018542d92b1ab7bd1ed0ba3d71))
+* **minigame:** find a point of a scene on a whole pixel of the page ([4556ee9](https://github.com/Xelltis/udonarium_axe/commit/4556ee9ea3ef954596189216faa6d3631e9c6269))
+* **panel-dock:** wait for the panel pushed down the column as well as the one let go of ([e92a3fb](https://github.com/Xelltis/udonarium_axe/commit/e92a3fbb266b809fc450eace27ca5295d85e331a))
+* **replay:** build the camera's board pieces with the tile they now carry ([3b59e8a](https://github.com/Xelltis/udonarium_axe/commit/3b59e8adc7558893776d79a4e806fd8ea017b419))
+* **visual:** take the first-person pictures again with the button that keeps the look ([f8d4749](https://github.com/Xelltis/udonarium_axe/commit/f8d4749cc55067264abc3edad49a5c32a791488d))
+* **visual:** take the setting up of a model and the ditch dug from a pond again ([2e60ae6](https://github.com/Xelltis/udonarium_axe/commit/2e60ae6123ebec5ca86f6657d0a83b3841ab81a4))
+
+### 💄 Style
+
+* clear the warnings the linter gave ([313f532](https://github.com/Xelltis/udonarium_axe/commit/313f53247a13b7a6125b71ab53c94c2de8175ff7))
+
 ## [1.91.0](https://github.com/Xelltis/udonarium_axe/compare/v1.90.0...v1.91.0) (2026-12-18)
 
 ### ✨ Features
