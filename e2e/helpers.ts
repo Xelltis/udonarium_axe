@@ -836,15 +836,19 @@ const TOGGLES: Readonly<Record<string, string>> = {
  * there lands where the panel no longer is by the time the button is let go. A panel left floating
  * as another is docked at an edge goes along with the room the floating panels have, a frame after
  * the docked one has its place, at once and without moving there: the panel is taken to stand where
- * it stays once its box is the same two frames running.
+ * it stays once its box is the same two frames running. Where the page's clocks are held, no frame
+ * comes by itself, and the frames are run on from here instead (`stepClock`).
  */
 export async function panelAtRest(within: Locator) {
-  await within.evaluate(async (element) => {
+  const page = within.page();
+  const held = clockHeld(page);
+  await within.evaluate(async (element, held) => {
     const panel = element.closest('[data-testid="ui-panel"]') ?? element;
     const ending = panel
       .getAnimations({ subtree: true })
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
     await Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
+    if (held) return;
     let before = '';
     for (let frame = 0; frame < 60; frame++) {
       await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -853,7 +857,18 @@ export async function panelAtRest(within: Locator) {
       if (now === before) return;
       before = now;
     }
-  });
+  }, held);
+  if (!held) return;
+  let before = '';
+  for (let frame = 0; frame < 60; frame++) {
+    await stepClock(page);
+    const now = await within.evaluate((element) => {
+      const box = (element.closest('[data-testid="ui-panel"]') ?? element).getBoundingClientRect();
+      return `${box.x},${box.y},${box.width},${box.height}`;
+    });
+    if (now === before) return;
+    before = now;
+  }
 }
 
 /**
