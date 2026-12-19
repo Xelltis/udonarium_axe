@@ -101,9 +101,16 @@ export class RulesWords {
     return this.names?.told?.[text] ?? text;
   }
 
-  /** The name of a spell by its id. */
+  /**
+   * The name of a spell by its id. One only a thing casts goes by the name of the thing, and one only a
+   * calling casts by the name of what the calling does.
+   */
   spell(id: string): string {
-    return this.names?.spells[id] ?? (magicItemOf(id) ? this.item(id) : (this.spellNamed(id)?.name ?? id));
+    const known = this.names?.spells[id];
+    if (known) return known;
+    if (magicItemOf(id)) return this.item(id);
+    const name = this.spellNamed(id)?.name;
+    return name ? (this.names?.actions[name] ?? name) : id;
   }
 
   /**
@@ -180,6 +187,8 @@ export class RulesWords {
       boon.ac ? said('ac', { by: signed(boon.ac) }) : '',
       boon.rolls ? said('rolls', { by: boon.rolls }) : '',
       boon.weapon ? said('weapon', { by: signed(boon.weapon) }) : '',
+      boon.hits ? said(boon.once ? 'hitsOnce' : boon.hitsBy ? 'hitsNear' : 'hits', { harm: this.more(boon.hits) }) : '',
+      boon.marked ? said('marked', { harm: this.more(boon.marked) }) : '',
       speed !== 0 ? said('speed', { by: signed(Math.trunc(speed / FEET_A_CELL)) }) : '',
       boon.speedTimes !== undefined ? said('speedTimes', { times: boon.speedTimes }) : '',
       boon.attacksWell ? said('attacksWell') : '',
@@ -190,6 +199,14 @@ export class RulesWords {
         ? said('resists', { kinds: boon.resists.map((kind) => this.damage(kind)).join(this.t(`${GROUP}.comma`)) })
         : '',
     ]);
+  }
+
+  /** What is dealt more on a blow, but for what is only dealt to some kinds of creature. */
+  private more(rolls: readonly DamageRoll[]): string {
+    return rolls
+      .filter(({ vs }) => !vs)
+      .map((one) => this.harm(one))
+      .join(this.t(`${GROUP}.comma`));
   }
 
   /** A roll of harm, as `1d6+2 piercing`; one whose kind is a choice names the first of them. */
@@ -264,7 +281,8 @@ export class RulesWords {
         case 'heal':
           return [this.t(`${GROUP}.heals`, { dice: spell.plusAbility ? moreDice(dice, `${plus}`) : dice })];
         case 'gives':
-          return [this.gives({ ...spell.gives }, tempHp)];
+        case 'mark':
+          return [this.gives({ ...spell.gives, ...(size.hits ? { hits: size.hits } : {}) }, tempHp)];
         case 'step':
           return [said('step', { feet: spell.distance })];
         case 'cure':

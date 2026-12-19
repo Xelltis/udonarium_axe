@@ -117,7 +117,9 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
     beats.push(...dropEffects(target, (one) => one.shapes === true));
   beats.push(...dropEffects(target, (one) => one.until === 'hurt'));
   if (wasDown) return [...beats, ...failDying(battle, target, from.crit ? 2 : 1, over >= target.maxHp)];
-  if (target.hp <= 0) return [...beats, ...fall(battle, target, over, shown, from, draw)];
+  if (target.hp <= 0) {
+    return [...beats, ...fedBy(battle, target, from), ...fall(battle, target, over, shown, from, draw)];
+  }
   if (target.holding) {
     const dc = Math.min(30, Math.max(10, Math.floor(sum / 2)));
     const save = rollSave(battle, target, 'con', dc, { name: target.holding }, draw);
@@ -125,6 +127,15 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
     if (!save.made) beats.push(...stopHolding(battle, target));
   }
   return beats;
+}
+
+/** The temporary hit points one gains for bringing a foe down, where its calling gives it any. */
+function fedBy(battle: Battle, target: Fighter, { by }: HarmFrom): Beat[] {
+  const winner = battle.fighters.find((one) => one.id === by);
+  const amount = winner && winner.side !== target.side ? (traitOf(winner, 'feedsOnKill')?.heals ?? 0) : 0;
+  if (!winner || winner.dead || amount <= winner.tempHp) return [];
+  winner.tempHp = amount;
+  return [{ is: 'shielded', who: winner.id, amount, tempHp: amount }];
 }
 
 function fall(battle: Battle, target: Fighter, over: number, parts: DamagePart[], from: HarmFrom, draw: Draw): Beat[] {

@@ -359,6 +359,16 @@ export function bestAim(battle: Battle, fighter: Fighter, use: Use, temper: Temp
       return { worth: foes.some((one) => feetBetween(battle.ground.grid, fighter, one) <= 5) ? 12 : 0, aim: {} };
     case 'gives': {
       if (action.gives?.attacksWell) return { worth: wantsAim(battle, fighter, temper) ? 3 : 0, aim: {} };
+      if (action.gives?.rolls && action.range !== undefined) {
+        const inReach = (one: Fighter): boolean =>
+          feetBetween(battle.ground.grid, fighter, one) <= action.range! && isUp(one);
+        const lacks = (one: Fighter): boolean => !one.effects.some((effect) => effect.name === action.name);
+        return pickOne(alliesToHelp(battle, fighter).filter(inReach).filter(lacks), () => (foes.length > 0 ? 4 : 0));
+      }
+      if (action.gives?.hits && action.range === undefined) {
+        const has = fighter.effects.some((one) => one.name === action.name);
+        return { worth: has || foes.length === 0 ? 0 : 8, aim: { targets: [fighter.id] } };
+      }
       const beset = foes.some((one) => feetBetween(battle.ground.grid, one, fighter) <= 5);
       const has = action.gives?.conditions?.every((one) => hasCondition(fighter, one)) ?? false;
       return { worth: has || beset || foes.length === 0 ? 0 : 3, aim: { targets: [fighter.id] } };
@@ -367,6 +377,9 @@ export function bestAim(battle: Battle, fighter: Fighter, use: Use, temper: Temp
       return NOTHING;
   }
 }
+
+/** How many blows a mark laid on somebody is reckoned to tell on, as one chooses whether to lay it. */
+const MARK_BLOWS = 3;
 
 /** Whether a steady hand would tell: a target in reach already, and nothing yet to make it easy. */
 function wantsAim(battle: Battle, fighter: Fighter, temper: Temper): boolean {
@@ -580,6 +593,14 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
     }
     case 'gives':
       return thrifty(bestGift(battle, fighter, cast, size.targets, inReach));
+    case 'mark': {
+      const each = (spell.gives?.marked ?? []).reduce((sum, roll) => sum + averageOf(roll.dice), 0);
+      return thrifty(
+        pickOne(foes.filter(inReach), (one) =>
+          one.hp > each * 2 ? each * MARK_BLOWS * likingFor(battle, fighter, one, temper) : 0
+        )
+      );
+    }
     case 'raise': {
       const lost = battle.fighters.filter(
         (one) => one.side === fighter.side && one.dead && !one.called && inReach(one)
@@ -689,6 +710,7 @@ function bestGift(
     if (gift.resists?.includes('slashing')) worth += 7;
     if (gift.burnsToucher) worth += 5;
     if (gift.weapon) worth += 3;
+    if (gift.hits) worth += gift.hits.reduce((sum, roll) => sum + averageOf(roll.dice), 0) * (gift.once ? 1 : 2);
     if (gift.sanctuary) worth += one !== fighter && one.hp * 3 <= one.maxHp ? 6 : 0;
     if (gift.wardedFrom?.some((type) => foes.some((foe) => foe.creature.type === type))) worth += 3;
     return worth * early;

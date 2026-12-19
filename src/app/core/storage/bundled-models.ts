@@ -1,17 +1,25 @@
 /**
- * The 3D models bundled with the app that the sample room's pieces are drawn as, each by the
+ * The 3D models bundled with the app that the sample room's pieces and the adventurers of a dungeon are drawn as, each by the
  * SHA-256 of its bytes, which is what a piece names its model by. Every seat reads them from beside
  * its own page, so they are never traded between peers, put up to a room's server or saved with a
  * room.
  */
 export const BUNDLED_PIECE_MODELS = {
   archer: '042c3c29c0a06d57320b124b7eee418ed0b6d8bb9fe3c85fd912ffb7670f9b33',
+  barbarian: 'b4576b4bd85061c0f33a7f897598939a91d90b1c9e23de0b88838b751b800c9b',
+  bard: '9734ac365bf94e55dc0f3950ff8567203e4d782c344e2aaf55659ba11925ea71',
   dragon: 'ecbf0a148d84f43031502689ca8f28df2159a5be1c376f697c0c6c930805d72a',
+  druid: '3d637541782d809e5f898745cfedee43b458bfc5465a9da2694337d63433ce70',
   goblin: '97d3d57f20f20e5ef3c4993c5d68b5c4ad5fb594373567536bf459b7706daeca',
   golem: '1e60d58f3b80a89fa6f4f601d60b0a1470b54c4189cea5e08eaaf13a727ce69a',
   knight: '442259934e6edc4b52d1a3e57b1670e04439a6cfa8d3363bc6e3e9476bde46f1',
+  monk: '12b2ec68838783f5e152f0dc7ca153db2e700402f911724a70f2d7108f401ff6',
   orc: '4c01bcef4e4672dd0bef0f119584f010f346f452509e3271dd781b9ad9414219',
+  paladin: 'b1e81ab9414c2d672a7dd9486fd56418409297f3eb19584331e40914737dd153',
+  ranger: 'ae8b09f12b6af8a87a5e2c355322d103ffb228ea064f811dd09038ed1b2676ef',
+  sorcerer: '9eab0a5f0fd67c46572dcfb4de23f5ad120d9b25611e9fa703f5fb5d49bdbf21',
   thief: '605b0eb2b28c0654b57acda2d25a5fbf0b23d41a69b10a830853754857b8edc7',
+  warlock: '6505b6e777ada24f94dca76bf3f7c3e53cf363becd6111f425775b9f2d9bc50a',
   warrior: 'e3b14996ade47c1c6a02da866e3528317c785f29283c66e5d1411ec9e6417f56',
   wizard: '683f7e41b37848e0fac919aef75c37881f986e4a739282087b5a298c60288650',
 } as const;

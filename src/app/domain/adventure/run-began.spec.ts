@@ -26,7 +26,7 @@ describe('run-began', () => {
       zone: 'moon',
       floor: 99,
       heroes: [
-        { role: 'bard', level: 1 },
+        { role: 'jester', level: 1 },
         { role: 'rogue', level: 70, name: '' },
       ],
     };

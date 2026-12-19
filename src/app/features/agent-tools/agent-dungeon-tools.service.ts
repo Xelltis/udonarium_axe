@@ -1,7 +1,7 @@
 import { inject, Injectable, Injector } from '@angular/core';
 import type { RunWish } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { anySeed, MOST_HEROES } from '@axe/application/adventure/run-draft';
+import { anySeed, DEFAULT_RUN_DRAFT, MOST_HEROES } from '@axe/application/adventure/run-draft';
 import type { AgentHandler } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
@@ -34,6 +34,14 @@ export const AGENT_PARTY_ARGS: Readonly<Record<AdventurerRole, string>> = {
   cleric: 'clerics',
   rogue: 'rogues',
   wizard: 'wizards',
+  barbarian: 'barbarians',
+  bard: 'bards',
+  druid: 'druids',
+  monk: 'monks',
+  paladin: 'paladins',
+  ranger: 'rangers',
+  sorcerer: 'sorcerers',
+  warlock: 'warlocks',
 };
 
 /**
@@ -124,7 +132,7 @@ export class AgentDungeonTools {
     const counted = ADVENTURER_ROLES.some((role) => typeof args[AGENT_PARTY_ARGS[role]] === 'number');
     const countOf = (role: AdventurerRole): number => {
       if (counted) return wholeArg(args, AGENT_PARTY_ARGS[role], 0);
-      return brought.length > 0 ? 0 : 1;
+      return brought.length > 0 ? 0 : DEFAULT_RUN_DRAFT.party[role];
     };
     const level = wholeArg(args, 'level', 1);
     const heroes = ADVENTURER_ROLES.flatMap((role) => Array.from({ length: countOf(role) }, () => ({ role, level })));

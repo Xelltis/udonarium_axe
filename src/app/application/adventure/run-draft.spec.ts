@@ -10,7 +10,10 @@ import {
   withOwn,
 } from '@axe/application/adventure/run-draft';
 import { DEFAULT_RUN_OPTIONS } from '@axe/domain/adventure/run-records';
+import { ADVENTURER_ROLES } from '@axe/domain/rules5e/adventurers';
 import { describe, expect, it } from 'vitest';
+
+const NOBODY = Object.fromEntries(ADVENTURER_ROLES.map((role) => [role, 0])) as PartyDraft;
 
 describe('what an adventure is about to be begun with', () => {
   it('comes as it is first set where nothing was kept, or what was kept cannot be read', () => {
@@ -26,7 +29,7 @@ describe('what an adventure is about to be begun with', () => {
       grade: 'high' as const,
       edition: '5.1' as const,
       level: 5,
-      party: { fighter: 2, cleric: 0, rogue: 1, wizard: 0 },
+      party: { ...NOBODY, fighter: 2, rogue: 1 },
       options: { ...DEFAULT_RUN_OPTIONS, rooms: 12 },
     };
     expect(readRunDraft(JSON.stringify(chosen))).toEqual(chosen);
@@ -36,7 +39,7 @@ describe('what an adventure is about to be begun with', () => {
     const kept = { zone: 'nowhere', floor: 99, grade: 'easy', level: 0, edition: '4', party: { fighter: 3 } };
     expect(readRunDraft(JSON.stringify(kept))).toEqual({
       ...DEFAULT_RUN_DRAFT,
-      party: { fighter: 3, cleric: 0, rogue: 0, wizard: 0 },
+      party: { ...NOBODY, fighter: 3 },
     });
     expect(readRunDraft('{"floor":2.5,"level":"3","party":{"fighter":0}}')).toEqual(DEFAULT_RUN_DRAFT);
     expect(readRunDraft('{"party":{"fighter":6,"cleric":6}}').party).toEqual(DEFAULT_RUN_DRAFT.party);
@@ -44,7 +47,7 @@ describe('what an adventure is about to be begun with', () => {
 
   const withParty = (party: Partial<PartyDraft>, own: readonly string[] = []): RunDraft => ({
     ...DEFAULT_RUN_DRAFT,
-    party: { fighter: 0, cleric: 0, rogue: 0, wizard: 0, ...party },
+    party: { ...NOBODY, ...party },
     own,
   });
 
@@ -87,7 +90,7 @@ describe('what an adventure is about to be begun with', () => {
   });
 
   it('makes one to go down for each that was asked for, all of the one level', () => {
-    const wish = wishOf({ ...DEFAULT_RUN_DRAFT, level: 3, party: { fighter: 2, cleric: 0, rogue: 0, wizard: 1 } }, 77);
+    const wish = wishOf({ ...DEFAULT_RUN_DRAFT, level: 3, party: { ...NOBODY, fighter: 2, wizard: 1 } }, 77);
     expect(wish).toEqual({
       zone: DEFAULT_RUN_DRAFT.zone,
       floor: DEFAULT_RUN_DRAFT.floor,

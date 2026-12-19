@@ -14,6 +14,7 @@ import {
 } from '@axe/domain/rules5e/conditions';
 import { boonsOf, exhaustionOf } from '@axe/domain/rules5e/conditions';
 import type { Ability, AttackAction, ConditionName, DamageKind } from '@axe/domain/rules5e/rules-data';
+import { ABILITIES, modifierOf } from '@axe/domain/rules5e/rules-data';
 import {
   chanceOfFace,
   diceOf,
@@ -44,6 +45,9 @@ export interface SaveAgainst {
   grave?: boolean;
 }
 
+/** The abilities of the mind. */
+const OF_THE_MIND: readonly Ability[] = ['int', 'wis', 'cha'];
+
 /** How a creature rolls a save, and what it adds. */
 export function saveOddsOf(
   battle: Battle,
@@ -60,9 +64,31 @@ export function saveOddsOf(
   if (against.brings?.includes('charmed') && traitOf(fighter, 'feyAncestry')) better++;
   if (isPoison(battle, against) && traitOf(fighter, 'dwarvenResilience')) better++;
   if (ability === 'dex' && fighter.dodging && canAct(fighter)) better++;
+  if (ability === 'dex' && traitOf(fighter, 'dangerSense') && canAct(fighter)) better++;
+  const cunning = traitOf(fighter, 'gnomeCunning');
+  if (cunning && OF_THE_MIND.includes(ability) && (cunning.with !== 'magic' || against.spell)) better++;
   if (ability === 'dex' && hasCondition(fighter, 'restrained')) worse++;
-  const bonus = saveBonusOf(fighter, ability) + (ability === 'dex' ? (against.cover ?? 0) : 0);
+  const cover = ability === 'dex' ? (against.cover ?? 0) : 0;
+  const bonus = saveBonusOf(fighter, ability) + cover + auraOver(battle, fighter);
   return { mode: modeOf(better, worse), bonus, lost };
+}
+
+const CHARISMA = ABILITIES.indexOf('cha');
+
+/**
+ * What an aura of somebody on its side adds to the saves of a creature: the most any of those near enough
+ * and able to act lends, its own among them, as several of them do not add up. Where nothing is written of
+ * how much one lends, it is the charisma modifier of whoever has it, and no less than 1.
+ */
+function auraOver(battle: Battle, fighter: Fighter): number {
+  let most = 0;
+  for (const other of battle.fighters) {
+    const aura = other.side === fighter.side && !other.dead && !other.gone ? traitOf(other, 'auraOfProtection') : null;
+    if (!aura || !canAct(other)) continue;
+    if (feetBetween(battle.ground.grid, other, fighter) > (aura.area?.size ?? 10)) continue;
+    most = Math.max(most, aura.bonus ?? Math.max(1, modifierOf(other.creature.scores[CHARISMA])));
+  }
+  return most;
 }
 
 /** Whether a save is against poison: what poisons, and by the earlier rules whatever deals its kind of harm too. */
@@ -150,6 +176,7 @@ export function rollSave(
   const { mode, bonus, lost } = saveOddsOf(battle, fighter, ability, against);
   const rolled = rollD20(mode, draw);
   const boons = boonDice(fighter, draw);
+  fighter.effects = fighter.effects.filter((one) => !(one.boon?.once === true && one.boon.rolls !== undefined));
   const added = bonus + boons.sum;
   const least = against.grave && !lost ? dc - added : 0;
   const first = rollAgain(fighter, mode, rolled, draw, least);
@@ -286,7 +313,7 @@ function isHeldByAnother(attacker: Fighter, target: Fighter): boolean {
 /** What a creature adds to its attacks beyond what the attack itself says, without the dice of boons. */
 export function attackBonusOf(fighter: Fighter): number {
   let more = -exhaustionOf(fighter) * 2;
-  for (const boon of boonsOf(fighter)) if (boon.weapon) more += boon.weapon;
+  for (const boon of boonsOf(fighter)) more += (boon.weapon ?? 0) + (boon.toHit ?? 0);
   return more;
 }
 

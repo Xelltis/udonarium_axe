@@ -77,10 +77,21 @@ describe('RulesWords', () => {
       expect(line('bless')).toContain('集中が要る');
       expect(line('misty-step')).toBe('30フィートまで瞬間移動');
     });
+
+    it('says what a spell adds to blows, grown by its slot, and what a mark does', () => {
+      const line = (id: string, level?: number) => castingOf(words, spellOf(id)!, level);
+      expect(line('divine-favor')).toBe('武器の一撃に+1d4光輝');
+      expect(line('divine-smite')).toBe('次に当てた近接の一撃に+2d8光輝');
+      expect(line('divine-smite', 3)).toBe('次に当てた近接の一撃に+4d8光輝');
+      expect(line('hex')).toBe('かけた者の攻撃が当たると+1d6壊死、集中が要る');
+      expect(words.boon({ hits: [{ dice: '2', type: 'same' }], hitsBy: 'strength' })).toBe('近接の一撃に+2');
+    });
   });
 
   it('calls the spell only a thing casts by the name of the thing', () => {
     expect([words.spell('staff-of-the-python'), words.spell('fireball')]).toEqual(['大蛇の杖', '火球']);
+    expect([words.spell('wild-shape-0.5'), words.spell('no-such-spell')]).toEqual(['野生の姿', 'no-such-spell']);
+    expect(new RulesWords(ja, null, spellOf).spell('wild-shape-0.5')).toBe('Wild Shape');
     expect(words.itemDoes('elemental-gem-of-fire')).toContain('火の精霊');
   });
 

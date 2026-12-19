@@ -51,6 +51,8 @@ export interface Birth {
   shape?: Partial<Creature>;
   /** Hit points more for each level. */
   tough?: number;
+  /** The level from which it has them, for all its levels, where that is not the first. */
+  toughFrom?: number;
   /** Whether its proficiency counts for who acts first. */
   isAlert?: boolean;
   /** The list it chose two cantrips and one level 1 spell of, for the feat of its past. */
@@ -82,7 +84,13 @@ export interface CastingSheet {
   secretsAt?: (edition: RulesEdition) => LearningAsked['secretsAt'];
   extraAt?: (edition: RulesEdition) => LearningAsked['extraAt'];
   /** What becomes of the spells it has, once chosen, at a level: some cast without a slot, some more. */
-  after?: (ready: readonly SpellReady[], level: number, rank: Ranking, spells: readonly Spell[]) => SpellReady[];
+  after?: (
+    ready: readonly SpellReady[],
+    level: number,
+    rank: Ranking,
+    spells: readonly Spell[],
+    edition: RulesEdition
+  ) => SpellReady[];
 }
 
 /** A choice of its calling it makes at levels, out of a list, such as an invocation of a warlock. */

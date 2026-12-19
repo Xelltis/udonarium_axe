@@ -9,6 +9,8 @@ import { rulesShelf } from '@axe/testing/rules5e-fights';
 import { describe, expect, it } from 'vitest';
 
 const FOES = 'src/assets/images/foes';
+/** The pictures no creature is drawn as any more, kept for the rooms saved while one was. */
+const KEPT = ['druid.webp'];
 
 describe('lookOf', () => {
   const monsters = RULES_EDITIONS.flatMap((edition) => rulesShelf(edition).monsters);
@@ -22,7 +24,7 @@ describe('lookOf', () => {
 
   it('bundles no picture that nothing is drawn as', () => {
     const used = new Set(looks.map(({ look }) => look.url.split('/').pop()));
-    expect(readdirSync(FOES).filter((name) => !used.has(name))).toEqual([]);
+    expect(readdirSync(FOES).filter((name) => !used.has(name))).toEqual(KEPT);
   });
 
   it('draws a creature as a figure of its own kind, and one without any by a picture of it', () => {
@@ -30,7 +32,13 @@ describe('lookOf', () => {
     expect(lookOf(monster('goblin-boss')).model).toBe('goblin');
     expect(lookOf(monster('hobgoblin-captain')).model).toBeUndefined();
     expect(lookOf(monster('skeleton'))).toEqual({ url: './assets/images/foes/skeleton.webp' });
-    expect(adventurers.map((one) => lookOf(one).model)).toEqual(['knight', 'warrior', 'thief', 'wizard']);
+    expect(adventurers.map((one) => lookOf(one).model)).toEqual([
+      'knight',
+      'warrior',
+      'thief',
+      'wizard',
+      ...ADVENTURER_ROLES.slice(4),
+    ]);
   });
 
   it('draws one that goes by another name in the other edition as the same', () => {

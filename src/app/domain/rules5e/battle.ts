@@ -120,6 +120,8 @@ export interface TurnSpent {
   sneaked?: boolean;
   /** Whether the dice of a divine strike were dealt, which they may be once in its own turn. */
   blessed?: boolean;
+  /** Whether what its calling adds to one blow in each of its turns was dealt. */
+  preyed?: boolean;
   /** Whether the dice of a blow were thrown twice for the better, which they may be as often. */
   savaged?: boolean;
   /** Whether it struck with a light weapon, for the other hand to strike after it. */

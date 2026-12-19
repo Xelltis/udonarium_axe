@@ -61,13 +61,14 @@ export function formFor(battle: Battle, caster: Fighter, asked: ShapeAsked, targ
 export function shapeInto(
   target: Fighter,
   form: Creature,
-  from: { name: string; by: string; held?: boolean; turns?: number; mind?: boolean }
+  from: { name: string; by: string; held?: boolean; turns?: number; mind?: boolean; hp?: number }
 ): Beat[] {
   const beats = dropEffects(target, (one) => one.shapes === true);
   const own = target.creature;
   target.unshaped = own;
   target.creature = shapedOf(own, form, from.mind ?? false);
-  target.form = { id: form.id, hp: form.hp, maxHp: form.hp, ...(from.mind ? { mind: true } : {}) };
+  const hp = from.hp ?? form.hp;
+  target.form = { id: form.id, hp, maxHp: hp, ...(from.mind ? { mind: true } : {}) };
   target.span = CELLS_OF_SIZE[form.size];
   target.effects.push({
     name: from.name,

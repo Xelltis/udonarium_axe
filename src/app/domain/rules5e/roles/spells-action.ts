@@ -23,8 +23,8 @@ export function castingOf({ ready, slots, mod, skill }: Numbers, ability: number
     bonus,
     spells: ready
       .filter(({ isAhead }) => !isAhead)
-      .flatMap(({ spell, level, isFree, isOnlyFree, isAtWill }): SpellKnown[] => [
-        ...(isFree ? [{ spell, perDay: 1 }] : []),
+      .flatMap(({ spell, level, isFree, freeTimes, isOnlyFree, isAtWill }): SpellKnown[] => [
+        ...(isFree ? [{ spell, perDay: freeTimes ?? 1 }] : []),
         ...(isAtWill ? [{ spell }] : []),
         ...(isOnlyFree ? [] : [level > 0 ? { spell, slot: level } : { spell }]),
       ]),

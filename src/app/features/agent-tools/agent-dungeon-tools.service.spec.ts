@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBeginService, type RunWish } from '@axe/application/adventure/adventure-begin.service';
-import { MOST_HEROES } from '@axe/application/adventure/run-draft';
+import { DEFAULT_RUN_DRAFT, MOST_HEROES, wishOf as wishOfDraft } from '@axe/application/adventure/run-draft';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import type { AgentArraySchema, AgentObjectSchema } from '@axe/core/agent/agent-schema';
 import { agentToolOf } from '@axe/core/agent/agent-tools';
@@ -94,7 +94,7 @@ describe('AgentDungeonTools', () => {
     const wish = wishOf(begin);
     expect(wish).toMatchObject({ zone: 'cathedral', floor: 1, edition: '5.2.1', grade: 'moderate', own: [] });
     expect(wish.options).toEqual(DEFAULT_RUN_OPTIONS);
-    expect(wish.heroes).toEqual(ADVENTURER_ROLES.map((role) => ({ role, level: 1 })));
+    expect(wish.heroes).toEqual(wishOfDraft(DEFAULT_RUN_DRAFT, 0).heroes);
     expect(Number.isInteger(wish.seed)).toBe(true);
   });
 

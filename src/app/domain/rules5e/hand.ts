@@ -363,7 +363,8 @@ function weightOf(reach: HandReach, cell: number): number {
 function isMeant(fighter: Fighter, { use }: Found, asks: HandAsks, target: Fighter): boolean {
   if (target.gone || target.idle) return false;
   if (asks !== 'anyone' && (asks === 'foe') === (target.side === fighter.side)) return false;
-  if (use?.action.kind === 'heal' && use.action.on === 'others' && target === fighter) return false;
+  const forOthers = use?.action.kind === 'heal' || use?.action.kind === 'gives' ? use.action.on === 'others' : false;
+  if (forOthers && target === fighter) return false;
   const spell = use?.standing ? undefined : use?.cast?.spell;
   if (spell?.kind === 'raise') return target.dead === true && !target.called;
   if (spell?.kind === 'steady') return isDown(target) && !target.steady;

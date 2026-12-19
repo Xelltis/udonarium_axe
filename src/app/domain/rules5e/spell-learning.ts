@@ -14,6 +14,8 @@ export interface SpellReady {
   isExtra?: boolean;
   /** Whether it may be cast once between two long rests without a slot. */
   isFree?: boolean;
+  /** How many times it may be cast so, where that is more than once. */
+  freeTimes?: number;
   /** Whether it may only be cast that once, with no slot at all. */
   isOnlyFree?: boolean;
   /** Whether it is cast ahead, before anybody goes down. */

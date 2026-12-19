@@ -59,6 +59,8 @@ const MOST_EPIC_SCORE = 30;
 
 /** The levels of the books before anybody drew its choices, which an adventurer without a seed keeps. */
 const UNDRAWN_LEVELS = 5;
+/** The callings there were then. One of any other draws its choices by an empty seed where it has none. */
+const UNDRAWN_ROLES: readonly AdventurerRole[] = ['fighter', 'cleric', 'rogue', 'wizard'];
 
 /**
  * An adventurer of a role and a level, made to the same shape as a monster so that it fights the same way:
@@ -76,7 +78,7 @@ export function adventurerOf(
   const lv = Math.min(MOST_LEVEL, Math.max(1, Math.floor(level)));
   const sheet = ROLE_SHEETS[role];
   const birth = sheet.born[edition];
-  const isUndrawn = seed === undefined && lv <= UNDRAWN_LEVELS;
+  const isUndrawn = seed === undefined && lv <= UNDRAWN_LEVELS && UNDRAWN_ROLES.includes(role);
   const drawn = seed ?? '';
   const draw = seededRandom(seedOf(`${drawn}/${role}/${edition}/growth`));
   const { scoresAt, feats } = isUndrawn
@@ -102,8 +104,8 @@ export function adventurerOf(
     rank: rankingOf(`${drawn}/${role}/${edition}/make`),
   };
   const { traits: made = [], ...shaped } = sheet.make(numbers);
-  const { tough = 0, isAlert, origin, shape } = birth;
-  const more = lv * (mod[CON] + tough);
+  const { tough = 0, toughFrom = 1, isAlert, origin, shape } = birth;
+  const more = lv * (mod[CON] + (lv >= toughFrom ? tough : 0));
   const proficient = sheet.savesAt?.(lv, edition) ?? sheet.saves;
   const taken = feats.flatMap((id) => FEATS[edition].find((one) => one.id === id) ?? []);
   const traits: CreatureTrait[] = [...featuresOf(role, lv, edition), ...taken.map(({ trait }) => trait), ...made];
@@ -251,7 +253,7 @@ function readyOf(
   const ready = [...given, ...chosen].map((one) =>
     sheet.unarmoured && one.spell === 'mage-armor' ? { ...one, isAhead: true } : one
   );
-  return casting.after ? casting.after(ready, level, rank, spells) : ready;
+  return casting.after ? casting.after(ready, level, rank, spells, edition) : ready;
 }
 
 /** The spells somebody has for more than one reason, each once, with all that any of the reasons lets it do. */

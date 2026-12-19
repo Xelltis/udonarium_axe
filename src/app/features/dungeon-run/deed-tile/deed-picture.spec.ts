@@ -104,6 +104,9 @@ describe('the picture of anything else', () => {
     expect(deed('Cunning Action: Dash')).toBe(deedPicture('dash'));
     expect(deed('Divine Spark (Harm)')).toBe(deedPicture('divine-spark-harm'));
     expect(deed('覚醒')).toBe(deedPicture('deed'));
+    expect(deed("Land's Aid")).toBe(deedPicture('lands-aid'));
+    expect(blow('wild-shape-0.5', { sort: 'spell' })).toBe(deedPicture('wild-shape'));
+    expect(blow('Stunning Strike')).toBe(deedPicture('weapons/unarmed'));
     expect([deedSlugOf('Second Wind'), isPicturedDeed('second-wind'), isPicturedDeed('end')]).toEqual([
       'second-wind',
       true,

@@ -64,53 +64,53 @@
       <p class="text-ui-muted m-0 text-xs font-semibold" data-testid="run-hero-count">
         {{ 'feature.dungeonRun.setup.party' | transloco: { count: heroCount() } }}
       </p>
-      <ul class="m-0 grid list-none grid-cols-1 gap-1.5 p-0 @min-[400px]:grid-cols-2">
+      <ul class="m-0 grid list-none grid-cols-2 gap-1.5 p-0">
         @for (role of roles; track role.id) {
           @let count = draft().party[role.id];
           <li
-            class="border-ui-border-panel bg-ui-input rounded-ui flex flex-col gap-1 border border-solid px-2 py-1.5"
+            class="border-ui-border-panel bg-ui-input rounded-ui flex items-center gap-1 border border-solid p-1 @min-[400px]:gap-1.5 @min-[400px]:px-1.5"
             [attr.data-testid]="'run-hero-' + role.id"
+            [title]="
+              ('feature.dungeonRun.role.' + role.id | transloco) +
+              '\n' +
+              ('feature.dungeonRun.roleNote.' + role.id | transloco)
+            "
           >
-            <div class="flex items-center gap-2">
-              <img
-                class="size-9 shrink-0 rounded-full bg-black/20 object-cover object-top transition-opacity"
-                [class.opacity-35]="count < 1"
-                [src]="role.picture"
-                alt=""
-                draggable="false"
-              />
-              <span class="min-w-0 flex-1 truncate font-semibold">{{
-                'feature.dungeonRun.role.' + role.id | transloco
-              }}</span>
-              <button
-                class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40"
-                type="button"
-                [attr.aria-label]="
-                  'feature.dungeonRun.setup.fewer'
-                    | transloco: { role: 'feature.dungeonRun.role.' + role.id | transloco }
-                "
-                [attr.data-testid]="'run-fewer-' + role.id"
-                [disabled]="busy() || count < 1 || heroCount() < 2"
-                (click)="heroes(role.id, -1)"
-              >
-                <i class="material-icons text-[16px]!" aria-hidden="true">remove</i>
-              </button>
-              <span class="w-3 text-center font-semibold tabular-nums">{{ count }}</span>
-              <button
-                class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40"
-                type="button"
-                [attr.aria-label]="
-                  'feature.dungeonRun.setup.more'
-                    | transloco: { role: 'feature.dungeonRun.role.' + role.id | transloco }
-                "
-                [attr.data-testid]="'run-more-' + role.id"
-                [disabled]="busy() || heroCount() >= mostHeroes"
-                (click)="heroes(role.id, 1)"
-              >
-                <i class="material-icons text-[16px]!" aria-hidden="true">add</i>
-              </button>
-            </div>
-            <p class="text-ui-dim m-0 text-[11px]/snug">{{ 'feature.dungeonRun.roleNote.' + role.id | transloco }}</p>
+            <img
+              class="hidden size-9 shrink-0 rounded-full bg-black/20 object-cover object-top transition-opacity @min-[400px]:block"
+              [class.opacity-35]="count < 1"
+              [src]="role.picture"
+              alt=""
+              draggable="false"
+            />
+            <span class="min-w-0 flex-1 truncate font-semibold">{{
+              'feature.dungeonRun.role.' + role.id | transloco
+            }}</span>
+            <button
+              class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40 @min-[400px]:size-7"
+              type="button"
+              [attr.aria-label]="
+                'feature.dungeonRun.setup.fewer' | transloco: { role: 'feature.dungeonRun.role.' + role.id | transloco }
+              "
+              [attr.data-testid]="'run-fewer-' + role.id"
+              [disabled]="busy() || count < 1 || heroCount() < 2"
+              (click)="heroes(role.id, -1)"
+            >
+              <i class="material-icons text-[16px]!" aria-hidden="true">remove</i>
+            </button>
+            <span class="w-3 text-center font-semibold tabular-nums">{{ count }}</span>
+            <button
+              class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40 @min-[400px]:size-7"
+              type="button"
+              [attr.aria-label]="
+                'feature.dungeonRun.setup.more' | transloco: { role: 'feature.dungeonRun.role.' + role.id | transloco }
+              "
+              [attr.data-testid]="'run-more-' + role.id"
+              [disabled]="busy() || heroCount() >= mostHeroes"
+              (click)="heroes(role.id, 1)"
+            >
+              <i class="material-icons text-[16px]!" aria-hidden="true">add</i>
+            </button>
           </li>
         }
       </ul>

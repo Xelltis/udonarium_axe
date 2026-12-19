@@ -113,6 +113,14 @@ export interface BoonGiven {
   dash?: boolean;
   extraAttack?: boolean;
   weapon?: number;
+  /** What it adds to its attack rolls and to nothing else. */
+  toHit?: number;
+  /** What its own blows with a weapon deal more as they hit: all of them, or those of {@link BoonGiven.hitsBy}. */
+  hits?: DamageRoll[];
+  /** The blows that deal it: those struck from near, or those struck from near with strength. */
+  hitsBy?: 'melee' | 'strength';
+  /** What the blows of the one who brought it deal more to the one it is on. */
+  marked?: DamageRoll[];
   images?: number;
   sanctuary?: boolean;
   hardToHit?: boolean;
@@ -250,6 +258,10 @@ export interface AttackAction extends ActionBase {
   by?: Ability;
   /** What a 20 on the die does besides, with something magic. */
   onTwenty?: TwentyEffect;
+  /** Whether a use of it is counted only as it hits. */
+  paidOnHit?: boolean;
+  /** Whether it is only ever struck as one of the blows of an attack of several. */
+  stepOnly?: boolean;
 }
 
 /** What a weapon does as the die of its attack comes up 20. */
@@ -322,23 +334,30 @@ export type CreatureAction = AttackAction | SaveAction | MultiAction | SpellsAct
 
 export type TraitName =
   | 'aggressive'
+  | 'agonizing'
   | 'amphibious'
   | 'aura'
+  | 'auraOfProtection'
   | 'brave'
   | 'charge'
   | 'critProof'
+  | 'dangerSense'
   | 'dartProof'
   | 'deathBurst'
   | 'discipleOfLife'
   | 'displaced'
   | 'divineStrike'
   | 'dwarvenResilience'
+  | 'elementalAffinity'
   | 'elusive'
   | 'empoweredEvocation'
   | 'evasion'
+  | 'everyBlow'
+  | 'feedsOnKill'
   | 'feyAncestry'
   | 'flyby'
   | 'freeAction'
+  | 'gnomeCunning'
   | 'halflingNimbleness'
   | 'hurtsToucher'
   | 'incorporeal'
@@ -351,8 +370,11 @@ export type TraitName =
   | 'missileWard'
   | 'naturallyStealthy'
   | 'nimbleEscape'
+  | 'oncePerTurnBlow'
   | 'packTactics'
+  | 'pactMagic'
   | 'potentCantrip'
+  | 'potentSpellcasting'
   | 'quickToAct'
   | 'reckless'
   | 'regeneration'
@@ -361,6 +383,7 @@ export type TraitName =
   | 'sculptSpells'
   | 'sharpCrit'
   | 'slotBack'
+  | 'slotsRecovered'
   | 'sneakAttack'
   | 'spellWard'
   | 'spiderClimb'
@@ -397,6 +420,8 @@ export interface CreatureTrait {
   dice?: string;
   /** The least roll of the d20 an attack is a critical hit on. */
   crit?: number;
+  /** The kind of harm a spell has to deal for it to bear on the spell. */
+  deals?: DamageKind;
 }
 
 export interface CreatureSpeed {
@@ -454,6 +479,7 @@ export type SpellKind =
   | 'darts'
   | 'heal'
   | 'gives'
+  | 'mark'
   | 'step'
   | 'cure'
   | 'raise'
@@ -520,6 +546,8 @@ export interface ShapeAsked {
   on: 'self' | 'one' | 'allies';
   /** Whether one turned keeps its mind and what it has learnt: its Intelligence, Wisdom and Charisma, and its spells. */
   mind?: boolean;
+  /** Whether the shape has as many hit points over its own as the caster's level, rather than those of the shape. */
+  hp?: 'level';
 }
 
 export interface Spell {
@@ -566,6 +594,8 @@ export interface Spell {
   shape?: ShapeAsked;
   /** What a cantrip gains at the fifth, eleventh and seventeenth level. */
   cantrip?: string;
+  /** How many more attacks a cantrip makes at each of those levels. */
+  cantripRays?: number;
   /** What each level of slot above its own adds. */
   slot?: { dice?: string; rays?: number; targets?: number; darts?: number; tempHp?: number };
   text: string;

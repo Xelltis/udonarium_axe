@@ -866,10 +866,18 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
       fighters: { type: 'integer', minimum: 0, maximum: 6 },
       clerics: { type: 'integer', minimum: 0, maximum: 6 },
       rogues: { type: 'integer', minimum: 0, maximum: 6 },
-      wizards: {
+      wizards: { type: 'integer', minimum: 0, maximum: 6 },
+      barbarians: { type: 'integer', minimum: 0, maximum: 6 },
+      bards: { type: 'integer', minimum: 0, maximum: 6 },
+      druids: { type: 'integer', minimum: 0, maximum: 6 },
+      monks: { type: 'integer', minimum: 0, maximum: 6 },
+      paladins: { type: 'integer', minimum: 0, maximum: 6 },
+      rangers: { type: 'integer', minimum: 0, maximum: 6 },
+      sorcerers: { type: 'integer', minimum: 0, maximum: 6 },
+      warlocks: {
         type: 'integer',
         description:
-          'How many ready adventurers of each kind go down, six in all at the most with the characters brought. Leave all four out for one of each, or for none where characters are brought.',
+          'How many ready adventurers of each of the twelve kinds go down, six in all at the most with the characters brought. Leave all twelve out for a fighter, a cleric, a rogue and a wizard, or for none where characters are brought.',
         minimum: 0,
         maximum: 6,
       },

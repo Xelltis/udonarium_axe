@@ -11,6 +11,7 @@ import {
   rollAttack,
   rollSave,
 } from '@axe/domain/rules5e/battle-rolls';
+import { ridersOf, withRiders } from '@axe/domain/rules5e/blow-riders';
 import {
   armourOf,
   boonsOf,
@@ -27,6 +28,7 @@ import type {
   ActionStep,
   AttackAction,
   CreatureAction,
+  DamageRoll,
   EffectArea,
   HitEffect,
   SaveAsked,
@@ -154,15 +156,23 @@ export function strike(
     const from = { name: action.name, by: attacker.id };
     return [...beats, ...inflict(battle, attacker, target, plainOf(action.hit) ?? {}, from, half, draw)];
   }
+  if (action.paidOnHit) {
+    const key = action.pool ?? action.name;
+    attacker.used[key] = (attacker.used[key] ?? 0) + 1;
+  }
   if (hitsImage(target, draw)) return [...beats, { is: 'boon', who: target.id, name: 'mirror-image', on: false }];
   const spared = action.spares?.some((kind) => isOfKind(target, kind)) ?? false;
   const small = fits(target, action.maxSize);
   const magical = more.magical === true || isMagical(attacker, action);
-  const effect = withDivine(
-    battle,
-    attacker,
-    withSneak(battle, attacker, target, withCharge(attacker, action, small ? action.hit : plainOf(action.hit)), mode),
-    !more.magical || (battle.edition === '5.2.1' && more.cantrip === true)
+  const riders = ridersOf(battle, attacker, target, action, { far: range.far, spell: more.magical === true });
+  const effect = withRiders(
+    withDivine(
+      battle,
+      attacker,
+      withSneak(battle, attacker, target, withCharge(attacker, action, small ? action.hit : plainOf(action.hit)), mode),
+      !more.magical || (battle.edition === '5.2.1' && more.cantrip === true)
+    ),
+    riders
   );
   const weapon = boonsOf(attacker).reduce((sum, boon) => sum + (boon.weapon ?? 0), 0);
   const dodged = crit ? false : dodgesHalf(battle, attacker, target);
@@ -206,6 +216,7 @@ export function strike(
       ...heal(battle, attacker, Math.floor((before - target.hp - target.tempHp) / 2), action.name, attacker.id)
     );
   }
+  beats.push(...dropEffects(attacker, (one) => riders.spent.includes(one)));
   attacker.spent.run = undefined;
   if (trample && isUp(target)) {
     beats.push(...askSaves(battle, attacker, [target], trample, { name: action.name }, draw));
@@ -551,7 +562,8 @@ export function isReady(fighter: Fighter, action: CreatureAction): boolean {
 export function spend(fighter: Fighter, use: Use): void {
   const { action, cast } = use;
   const isPaid = use.pending === true && action.kind === 'spells' && (action.casts ?? 1) > 1;
-  if (!isPaid && (action.recharge !== undefined || action.perDay !== undefined)) {
+  const onHit = action.kind === 'attack' && action.paidOnHit === true;
+  if (!isPaid && !onHit && (action.recharge !== undefined || action.perDay !== undefined)) {
     const key = action.pool ?? action.name;
     fighter.used[key] = (fighter.used[key] ?? 0) + (cast?.known.cost ?? 1);
   }
@@ -587,6 +599,8 @@ export interface SpellScaled {
   rays: number;
   darts: number;
   tempHp: number;
+  /** What it adds to the blows of the one it is on, where it adds anything. */
+  hits?: DamageRoll[];
 }
 
 /** Scales a spell to the level it is cast at, and a cantrip to who casts it. */
@@ -600,9 +614,10 @@ export function scaled(fighter: Fighter, { spell, level }: SpellCast): SpellScal
     fail: grown(spell.fail, more, times),
     ...(spell.dice ? { dice: more ? moreDice(spell.dice, more, times) : spell.dice } : {}),
     targets: (spell.targets ?? 1) + (spell.slot?.targets ?? 0) * above,
-    rays: (spell.rays ?? 1) + (spell.slot?.rays ?? 0) * above,
+    rays: (spell.rays ?? 1) + (spell.slot?.rays ?? 0) * above + (spell.cantripRays ?? 0) * tier,
     darts: (spell.darts ?? 0) + (spell.slot?.darts ?? 0) * above,
     tempHp: (spell.slot?.tempHp ?? 0) * above,
+    ...(spell.gives?.hits ? { hits: grown({ damage: spell.gives.hits }, more, times).damage } : {}),
   };
 }
 
@@ -671,9 +686,20 @@ export function choosesWhom(caster: Fighter, spell: Spell, area: EffectArea): bo
   return area.shape === 'emanation' && spell.stays !== undefined;
 }
 
-/** Whether one damage roll of a spell adds the caster's modifier, being an evocation of one who has learnt that. */
+/**
+ * Whether one damage roll of a spell adds the caster's modifier: an evocation of one who has learnt that, or
+ * a spell that deals the kind of harm one is akin to.
+ */
 export function isEmpowered(caster: Fighter, spell: Spell): boolean {
-  return spell.school === 'evocation' && traitOf(caster, 'empoweredEvocation') !== undefined;
+  if (spell.school === 'evocation' && traitOf(caster, 'empoweredEvocation') !== undefined) return true;
+  if (spell.level === 0 && traitOf(caster, 'potentSpellcasting') !== undefined) return true;
+  const akin = traitOf(caster, 'elementalAffinity')?.deals;
+  return akin !== undefined && kindsOf(spell.hit ?? spell.fail ?? { damage: spell.damage }).includes(akin);
+}
+
+/** What every ray of a spell adds of the caster's modifier, for one who has learnt to make that spell hurt more. */
+function agonyOf(caster: Fighter, { spell, plus }: SpellCast): number {
+  return traitOf(caster, 'agonizing')?.with === spell.id ? Math.max(0, plus) : 0;
 }
 
 /** Whether a spell hurts those it misses or who resist it by half, being a cantrip of one who has learnt that. */
@@ -788,7 +814,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
         beats.push(
           ...strike(battle, caster, { ...action, name: spell.id }, alive, draw, {
             magical: true,
-            plus: (spell.plusAbility ? cast.plus : 0) + (ray === 0 ? empowered : 0),
+            plus: (spell.plusAbility ? cast.plus : 0) + (ray === 0 ? empowered : 0) + agonyOf(caster, cast),
             from: { held: spell.concentration, turns: spell.lasts ?? 600, dc: cast.dc },
             drain: spell.drain,
             grazes,
@@ -843,9 +869,11 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
         beats.push(...heal(battle, target, thrown.total + plus, spell.id, caster.id, told));
       }
       break;
-    case 'gives': {
+    case 'gives':
+    case 'mark': {
       const gives = { ...spell.gives };
       if (gives.tempHp && size.tempHp) gives.tempHp = moreDice(gives.tempHp, `${size.tempHp}`);
+      if (size.hits) gives.hits = size.hits;
       for (const target of spell.on === 'self' ? [caster] : targets) {
         beats.push(...grant(battle, target, gives, granted, draw));
       }
@@ -911,7 +939,8 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
           beats.push(save.beat);
           if (save.made) continue;
         }
-        const lasting = { name: spell.id, by: caster.id, held: spell.concentration, mind: asked.mind };
+        const hp = asked.hp === 'level' ? { hp: Math.floor(caster.creature.cr) } : {};
+        const lasting = { name: spell.id, by: caster.id, held: spell.concentration, mind: asked.mind, ...hp };
         beats.push(...shapeInto(target, form, { ...lasting, ...(spell.lasts ? { turns: spell.lasts } : {}) }));
       }
       break;

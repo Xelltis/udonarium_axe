@@ -20,6 +20,14 @@ const FIGURES: Readonly<Record<string, BundledPieceModel>> = {
   cleric: 'warrior',
   rogue: 'thief',
   wizard: 'wizard',
+  barbarian: 'barbarian',
+  bard: 'bard',
+  druid: 'druid',
+  monk: 'monk',
+  paladin: 'paladin',
+  ranger: 'ranger',
+  sorcerer: 'sorcerer',
+  warlock: 'warlock',
 };
 
 /** The creatures that are drawn as another is: the same one by its name in the other edition, or one of its kin. */

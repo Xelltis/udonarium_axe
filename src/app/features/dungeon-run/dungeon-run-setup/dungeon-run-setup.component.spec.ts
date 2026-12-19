@@ -7,6 +7,7 @@ import { DEFAULT_RUN_DRAFT, readRunDraft } from '@axe/application/adventure/run-
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { ADVENTURER_ROLES } from '@axe/domain/rules5e/adventurers';
 import { DungeonRunSetupComponent } from '@axe/features/dungeon-run/dungeon-run-setup/dungeon-run-setup.component';
 import { provideTranslocoTesting } from '@axe/testing/transloco-testing';
 
@@ -149,7 +150,8 @@ describe('DungeonRunSetupComponent', () => {
     for (const role of ['fighter', 'fighter', 'fighter', 'cleric', 'rogue']) await press(`run-fewer-${role}`);
     expect(said('run-hero-count')).toContain('1人');
     expect(find('run-fewer-wizard').disabled).toBe(true);
-    expect(kept().party).toEqual({ fighter: 0, cleric: 0, rogue: 0, wizard: 1 });
+    expect(kept().party).toMatchObject({ fighter: 0, cleric: 0, rogue: 0, wizard: 1, warlock: 0 });
+    expect(Object.keys(kept().party)).toEqual([...ADVENTURER_ROLES]);
   });
 
   it('takes a character of somebody’s own along, who stays chosen for the next time', async () => {

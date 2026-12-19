@@ -46,7 +46,7 @@ const WEAPONS: Readonly<Record<string, string>> = {
   sling: 'sling|スリング|投石',
   spear: 'spear|スピア|槍',
   trident: 'trident|トライデント|三叉槍|三つ又',
-  unarmed: 'unarmed|punch|fist|kick|素手|拳|パンチ|キック|蹴り',
+  unarmed: 'unarmed|stunning strike|punch|fist|kick|素手|朦朧の一撃|拳|パンチ|キック|蹴り',
   'war-pick': 'war pick|warpick|ウォーピック|つるはし',
   warhammer: 'warhammer|hammer|ウォーハンマー|戦槌|ハンマー|槌',
   whip: 'whip|ウィップ|ムチ|鞭',
@@ -59,21 +59,41 @@ const WORDS: readonly (readonly [word: string, weapon: string])[] = Object.entri
 
 /** What anybody may do and what the adventurers know, by the name it goes by written as a file is named. */
 const DEEDS: readonly string[] = [
+  'abjure-foes',
   'action-surge',
+  'adrenaline-rush',
+  'bardic-inspiration',
+  'breath-weapon',
   'dash',
   'disengage',
   'divine-spark-harm',
   'divine-spark-healing',
   'dodge',
+  'draconic-flight',
+  'dragon-wings',
   'escape',
   'help',
   'hide',
+  'lands-aid',
+  'lay-on-hands',
   'light-keg',
+  'natures-veil',
+  'patient-defense',
   'preserve-life',
+  'rage',
+  'sacred-weapon',
   'second-wind',
   'steady-aim',
+  'step-of-the-wind',
+  'tireless',
+  'turn-the-unholy',
   'turn-undead',
+  'vanish',
+  'wholeness-of-body',
 ];
+
+/** The one picture of a druid turning into a beast, whatever the beasts it may turn into by its level. */
+const WILD_SHAPE = 'wild-shape';
 
 /** What a rogue does with its cunning is what anybody does, done faster. */
 const CUNNING = /^cunning-action-/;
@@ -81,7 +101,7 @@ const CUNNING = /^cunning-action-/;
 /** Everything there is a picture of, but for the spells, of which every one the fight does has one. */
 export const PICTURED = {
   weapons: Object.keys(WEAPONS),
-  deeds: [...DEEDS, 'blow-far', 'blow-near', 'deed', 'end', 'items', 'scroll', 'spells', 'stand'],
+  deeds: [...DEEDS, 'blow-far', 'blow-near', 'deed', 'end', 'items', 'scroll', 'spells', 'stand', WILD_SHAPE],
 } as const;
 
 /** The picture of what a button of the turn does, by the name of its file. */
@@ -95,10 +115,11 @@ export function exploringPicture(what: 'ambush' | 'descend' | 'open' | 'disarm' 
   return deedPicture(`explore/${kind ? `${what}-${written}` : what}`);
 }
 
-/** The name a deed goes by as its picture is named: `Divine Spark (Harm)` as `divine-spark-harm`. */
+/** The name a deed goes by as its picture is named: `Divine Spark (Harm)` as `divine-spark-harm`, `Land's Aid` as `lands-aid`. */
 export function deedSlugOf(name: string): string {
   const slug = name
     .toLowerCase()
+    .replace(/['’]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
   return slug.replace(CUNNING, '');
@@ -113,6 +134,7 @@ export function isPicturedDeed(slug: string): boolean {
 export function pictureOfUse({ sort, name, scroll, isFar }: HandUse): string {
   switch (sort) {
     case 'spell':
+      if (name.startsWith(`${WILD_SHAPE}-`)) return deedPicture(WILD_SHAPE);
       return deedPicture(CALLING_THINGS.includes(name) ? `items/${name}` : `spells/${name}`);
     case 'item':
       return deedPicture(scroll ? `spells/${scroll}` : `potions/${name.split('/')[0]}`);

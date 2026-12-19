@@ -51,8 +51,11 @@ export function restShort(fighter: Fighter, draw: Draw): DiceThrown | null {
     if (used > 0) fighter.used[name] = used;
     else delete fighter.used[name];
   }
-  if (traits?.some(({ name }) => name === ARCANE_RECOVERY) && !fighter.used[ARCANE_RECOVERY]) {
-    recoverSlots(fighter);
+  for (const { name } of traits?.filter((one) => one.name === ARCANE_RECOVERY || one.does === 'slotsRecovered') ?? []) {
+    if (!fighter.used[name]) recoverSlots(fighter, name);
+  }
+  if (traits?.some(({ does }) => does === 'pactMagic')) {
+    for (const key of Object.keys(fighter.used)) if (key.startsWith('slot:')) delete fighter.used[key];
   }
   for (const { name } of traits?.filter(({ does }) => does === 'slotBack') ?? []) {
     if (!fighter.used[name] && giveSlotBack(fighter, 3)) fighter.used[name] = 1;
@@ -71,14 +74,17 @@ function giveSlotBack(fighter: Fighter, most: number): boolean {
   return false;
 }
 
-/** Gives back slots whose levels come to half the level of one who goes by levels, the highest first. */
-function recoverSlots(fighter: Fighter): void {
+/**
+ * Gives back slots whose levels come to half the level of one who goes by levels, the highest first, and
+ * counts it against what gives them back, by its name.
+ */
+function recoverSlots(fighter: Fighter, by: string): void {
   let left = Math.ceil(fighter.creature.cr / 2);
   for (let level = Math.min(5, left); level >= 1 && left > 0; level--) {
     while (left >= level && (fighter.used[`slot:${level}`] ?? 0) > 0) {
       fighter.used[`slot:${level}`]--;
       left -= level;
-      fighter.used[ARCANE_RECOVERY] = 1;
+      fighter.used[by] = 1;
     }
   }
 }

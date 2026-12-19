@@ -69,6 +69,7 @@ export function isOffHand(action: CreatureAction): boolean {
 /** One use, or the several an attack may be struck by or a list of spells holds. */
 function spreadOut(fighter: Fighter, action: CreatureAction, as: Use['as']): Use[] {
   if (!isReady(fighter, action) || (isOffHand(action) && (as !== 'bonus' || !fighter.spent.light))) return [];
+  if (action.kind === 'attack' && action.stepOnly) return [];
   if (action.kind === 'multi') {
     if (action.after === 'bloodiedHit' && !fighter.spent.blooded) return [];
     return [action.steps, ...(action.or ? [action.or] : [])]
@@ -122,7 +123,7 @@ export function usesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' 
   if (spent.action) {
     if (!hasBoon(fighter, 'extraAttack') || spent.hasted) return [];
     return (creature.actions ?? [])
-      .filter((one) => one.kind === 'attack' && !isOffHand(one) && isReady(fighter, one))
+      .filter((one) => one.kind === 'attack' && !isOffHand(one) && !one.stepOnly && isReady(fighter, one))
       .map((action) => ({ as, action }));
   }
   return [
@@ -260,7 +261,10 @@ export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, dr
   const target = fighterOf(battle, aim.targets?.[0] ?? '');
   switch (action.kind) {
     case 'multi':
-      spent.pending = (use.steps ?? action.steps).map((one) => ({ ...one, of: [...one.of] }));
+      spent.pending = [
+        ...(as === 'bonus' ? (spent.pending ?? []) : []),
+        ...(use.steps ?? action.steps).map((one) => ({ ...one, of: [...one.of] })),
+      ];
       spent.swap = action.swap;
       spent.swapSpells = spellsNamedIn(battle, fighter, action.text);
       return [];

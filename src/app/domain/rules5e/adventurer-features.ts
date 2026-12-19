@@ -1,12 +1,33 @@
 import type { RoleSheet } from '@axe/domain/rules5e/adventurer-kit';
+import { BARBARIAN } from '@axe/domain/rules5e/roles/barbarian';
+import { BARD } from '@axe/domain/rules5e/roles/bard';
 import { CLERIC } from '@axe/domain/rules5e/roles/cleric';
+import { DRUID } from '@axe/domain/rules5e/roles/druid';
 import { FIGHTER } from '@axe/domain/rules5e/roles/fighter';
+import { MONK } from '@axe/domain/rules5e/roles/monk';
+import { PALADIN } from '@axe/domain/rules5e/roles/paladin';
+import { RANGER } from '@axe/domain/rules5e/roles/ranger';
 import { ROGUE } from '@axe/domain/rules5e/roles/rogue';
+import { SORCERER } from '@axe/domain/rules5e/roles/sorcerer';
+import { WARLOCK } from '@axe/domain/rules5e/roles/warlock';
 import { WIZARD } from '@axe/domain/rules5e/roles/wizard';
 import type { CreatureTrait, RulesEdition } from '@axe/domain/rules5e/rules-data';
 
-/** Those who go down into a dungeon when nobody brings a character of their own. */
-export const ADVENTURER_ROLES = ['fighter', 'cleric', 'rogue', 'wizard'] as const;
+/** Those who go down into a dungeon when nobody brings a character of their own: the four of a first party, then the rest by name. */
+export const ADVENTURER_ROLES = [
+  'fighter',
+  'cleric',
+  'rogue',
+  'wizard',
+  'barbarian',
+  'bard',
+  'druid',
+  'monk',
+  'paladin',
+  'ranger',
+  'sorcerer',
+  'warlock',
+] as const;
 export type AdventurerRole = (typeof ADVENTURER_ROLES)[number];
 
 /** All the rules tell of each calling. */
@@ -15,6 +36,14 @@ export const ROLE_SHEETS: Readonly<Record<AdventurerRole, RoleSheet>> = {
   cleric: CLERIC,
   rogue: ROGUE,
   wizard: WIZARD,
+  barbarian: BARBARIAN,
+  bard: BARD,
+  druid: DRUID,
+  monk: MONK,
+  paladin: PALADIN,
+  ranger: RANGER,
+  sorcerer: SORCERER,
+  warlock: WARLOCK,
 };
 
 /** What an adventurer of a level has about it for its people, its past and its calling. */

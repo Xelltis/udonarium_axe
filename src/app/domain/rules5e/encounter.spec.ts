@@ -70,7 +70,7 @@ describe('what a fight may be worth', () => {
   });
 });
 
-describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
+describe.each(RULES_EDITIONS)('the adventurers, %s', (edition) => {
   it.each(ADVENTURER_ROLES)('%s has what it fights with written and named', (role) => {
     const names = rulesNames();
     const { spellOf } = rulesShelf(edition);
@@ -83,7 +83,7 @@ describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
           for (const { spell } of action.spells) expect(spellOf(spell), spell).toBeDefined();
         if (action.kind === 'multi') {
           for (const name of action.steps.flatMap((one) => one.of)) {
-            expect(made.actions?.some((one) => one.name === name)).toBe(true);
+            expect([...(made.actions ?? []), ...(made.bonus ?? [])].some((one) => one.name === name)).toBe(true);
           }
         }
       }
@@ -108,12 +108,28 @@ describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
             [11, 43],
             [10, 43],
             [8, 32],
+            [14, 55],
+            [9, 33],
+            [10, 43],
+            [10, 38],
+            [12, 44],
+            [12, 44],
+            [8, 37],
+            [10, 38],
           ]
         : [
             [12, 44],
             [11, 43],
             [10, 38],
             [7, 27],
+            [14, 55],
+            [10, 38],
+            [10, 43],
+            [10, 38],
+            [11, 39],
+            [11, 44],
+            [9, 42],
+            [10, 38],
           ]
     );
     const slots = (level: number): unknown => {

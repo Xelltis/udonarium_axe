@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Battle, Beat, Fighter, fighterFrom, isUp, winnerOf } from '@axe/domain/rules5e/battle';
 import { BattleGround, openGround } from '@axe/domain/rules5e/battle-ground';
 import { takeLegendary, takeStep } from '@axe/domain/rules5e/choose';
+import { withFeatureSpells } from '@axe/domain/rules5e/feature-spells';
 import { withItemSpells } from '@axe/domain/rules5e/magic-called';
 import { CELLS_OF_SIZE, Creature, RulesEdition, RulesNames, Spell } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
@@ -36,7 +37,10 @@ export function rulesShelf(edition: RulesEdition): RulesShelf {
       if (!found) throw new Error(`no monster ${id} in ${edition}`);
       return found;
     },
-    spellOf: withItemSpells((id) => byId.get(id), edition),
+    spellOf: withFeatureSpells(
+      withItemSpells((id) => byId.get(id), edition),
+      edition
+    ),
   };
   shelves.set(edition, shelf);
   return shelf;
@@ -159,4 +163,14 @@ export function fightOut(battle: Battle, draw: Draw, mostRounds = 30): Beat[] {
     }
   }
   return beats;
+}
+
+/** What was dealt to somebody in what happened, by the kinds of harm. */
+export function dealtTo(beats: readonly Beat[], target: string): Record<string, number> {
+  const wounds = beats.filter(
+    (beat): beat is Extract<Beat, { is: 'hurt' }> => beat.is === 'hurt' && beat.who === target
+  );
+  const dealt: Record<string, number> = {};
+  for (const { type, amount } of wounds.flatMap(({ parts }) => parts)) dealt[type] = (dealt[type] ?? 0) + amount;
+  return dealt;
 }

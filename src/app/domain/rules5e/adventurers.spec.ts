@@ -8,19 +8,26 @@ import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 const LEVELS = [1, 2, 3, 4, 5];
 const ALL_LEVELS = Array.from({ length: MOST_LEVEL }, (_, at) => at + 1);
 const SEEDS = ['a', 'k2x9', 'zz', '7'];
+const FIRST_PARTY = ['fighter', 'cleric', 'rogue', 'wizard'] as const;
+/** What the people of the older rules add to the abilities where it is not three: a human one to each, a half-elf four. */
+const OLDER_GIFTS: Partial<Record<AdventurerRole, number>> = { fighter: 6, monk: 6, sorcerer: 6, bard: 4 };
+const total = (scores: readonly number[]): number => scores.reduce((sum, score) => sum + score, 0);
 
 describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (edition) => {
   const isNewer = edition === '5.2.1';
   const of = (role: (typeof ADVENTURER_ROLES)[number], level: number): Creature => adventurerOf(role, level, edition);
 
   it.each(ADVENTURER_ROLES)('%s spreads the array out, and adds what its people or its past gives it', (role) => {
+    const first = of(role, 1).scores;
+    const gift = isNewer ? 3 : (OLDER_GIFTS[role] ?? 3);
+    expect(total(first)).toBe(15 + 14 + 13 + 12 + 10 + 8 + gift);
+    expect(of(role, 3).scores).toEqual(first);
+  });
+
+  it.each(FIRST_PARTY)('%s of a first party raises what it lives by at the fourth level', (role) => {
     const [first, grown] = [1, 4].map((level) => of(role, level).scores);
-    const total = (scores: readonly number[]) => scores.reduce((sum, score) => sum + score, 0);
-    const array = 15 + 14 + 13 + 12 + 10 + 8;
-    expect(total(first)).toBe(array + (role === 'fighter' && !isNewer ? 6 : 3));
     expect(total(grown)).toBe(total(first) + 2);
     expect(Math.max(...grown)).toBe(18);
-    expect(of(role, 3).scores).toEqual(first);
   });
 
   it.each(['cleric', 'wizard'] as BookCaster[])('%s has as many spells ready as the table gives it', (role) => {
@@ -98,12 +105,28 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
             [1, 14, 'medium', 30, 18, [1, 1, 2, -1, 7, 4]],
             [7, 14, 'small', 30, 16, [-1, 7, 3, 4, 1, 0]],
             [2, 14, 'medium', 30, 15, [-1, 2, 2, 7, 4, 0]],
+            [1, 14, 'medium', 40, 14, [7, 1, 6, -1, 1, 0]],
+            [5, 14, 'medium', 30, 14, [-1, 5, 1, 0, 1, 6]],
+            [1, 17, 'small', 30, 17, [-1, 1, 3, 4, 7, 0]],
+            [7, 12, 'medium', 40, 16, [4, 7, 2, 0, 2, -1]],
+            [0, 11, 'medium', 30, 20, [4, 0, 2, -1, 4, 5]],
+            [7, 18, 'medium', 35, 16, [4, 7, 2, 0, 2, -1]],
+            [5, 11, 'medium', 30, 15, [-1, 2, 5, 0, 1, 6]],
+            [2, 11, 'medium', 30, 14, [-1, 2, 2, 0, 4, 7]],
           ]
         : [
             [2, 14, 'medium', 30, 20, [7, 2, 5, -1, 1, 0]],
             [0, 14, 'medium', 25, 18, [2, 0, 2, -1, 7, 4]],
             [4, 15, 'small', 25, 16, [-1, 7, 2, 4, 2, 0]],
             [3, 14, 'medium', 30, 16, [-1, 3, 1, 7, 4, 0]],
+            [1, 14, 'medium', 40, 14, [7, 1, 6, -1, 1, 0]],
+            [3, 14, 'medium', 30, 15, [-1, 6, 2, 0, 1, 7]],
+            [1, 16, 'small', 25, 14, [-1, 1, 3, 5, 6, 0]],
+            [3, 12, 'medium', 40, 15, [4, 6, 2, 0, 2, -1]],
+            [0, 11, 'medium', 30, 20, [4, 0, 1, -1, 4, 6]],
+            [4, 15, 'medium', 30, 16, [4, 7, 2, 0, 2, -1]],
+            [2, 12, 'medium', 30, 15, [-1, 2, 6, 0, 2, 6]],
+            [2, 11, 'medium', 30, 14, [-1, 2, 2, 0, 4, 7]],
           ]
     );
   });
@@ -126,7 +149,7 @@ describe.each(RULES_EDITIONS)('somebody grown to the twentieth level by the choi
     adventurerOf(role, level, edition, { spells, seed });
   const casting = (made: Creature) => made.actions?.find((one): one is SpellsAction => one.kind === 'spells');
 
-  it.each(ADVENTURER_ROLES)('%s raises its abilities or takes a feat, never past twenty', (role) => {
+  it.each(ADVENTURER_ROLES)('%s raises its abilities or takes a feat, never past what the book lets it', (role) => {
     for (const seed of SEEDS) {
       const totals = ALL_LEVELS.map((level) => of(role, level, seed).scores.reduce((sum, one) => sum + one, 0));
       for (const [at, total] of totals.entries()) {
@@ -134,7 +157,7 @@ describe.each(RULES_EDITIONS)('somebody grown to the twentieth level by the choi
       }
       expect(totals[19]).toBeGreaterThan(totals[0]);
       for (const level of ALL_LEVELS) {
-        const most = edition === '5.2.1' && level >= 19 ? 30 : 20;
+        const most = edition === '5.2.1' && level >= 19 ? 30 : role === 'barbarian' && level === 20 ? 24 : 20;
         expect(Math.max(...of(role, level, seed).scores), `${seed} ${level}`).toBeLessThanOrEqual(most);
       }
     }
