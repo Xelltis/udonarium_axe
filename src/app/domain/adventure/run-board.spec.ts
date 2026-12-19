@@ -147,7 +147,7 @@ describe('run-board', () => {
       [bitten.id]: { effects: bitten.effects },
     });
     expect(readRunFight(run.fight)).toMatchObject({ round: 3, standing: [{ spell: 'web', turns: 9 }] });
-    expect(read()).toEqual(battle);
+    expect({ ...read(), bestiary: null }).toEqual({ ...battle, bestiary: null });
   });
 
   it('has those who are no part of the fight stand about, and nobody where none is going on', () => {

@@ -11,6 +11,7 @@ import {
   readRunFight,
   readRunGrade,
   readRunOptions,
+  readShaped,
   RUN_ROOMS,
   writeRunClaim,
 } from '@axe/domain/adventure/run-records';
@@ -124,5 +125,16 @@ describe('what a dungeon run keeps as text', () => {
     const claim = { seat: 'peer:with:colons', count: 12 };
     expect(readRunClaim(writeRunClaim(claim))).toEqual(claim);
     expect(readRunClaim('12:')).toBeNull();
+  });
+
+  it('reads what those in another shape were drawn as, leaving out one that says too little of it', () => {
+    const shaped = { a: { picture: 'p', model: 'm', size: 2 }, b: { picture: 'p', size: 1 } };
+    const broken = { c: { model: 'm', size: 1 }, d: { picture: 'p', model: '', size: 0 }, e: 'p' };
+    expect(readShaped(JSON.stringify({ ...shaped, ...broken }))).toEqual({
+      a: shaped.a,
+      b: { picture: 'p', model: '', size: 1 },
+    });
+    expect(readShaped('')).toEqual({});
+    expect(readShaped('[1]')).toEqual({});
   });
 });

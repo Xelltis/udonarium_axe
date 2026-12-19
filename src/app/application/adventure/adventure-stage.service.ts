@@ -1,5 +1,6 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureCalledService } from '@axe/application/adventure/adventure-called.service';
 import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
 import { dressFighter, layDown } from '@axe/application/adventure/battle-dress';
 import { taleOf } from '@axe/application/adventure/battle-tale';
@@ -79,6 +80,7 @@ type Showing = (beat: Beat) => void;
 @Injectable({ providedIn: 'root' })
 export class AdventureStageService {
   private readonly boards = inject(AdventureBoardService);
+  private readonly called = inject(AdventureCalledService);
   private readonly rolls = inject(AdventureRollsService);
   private readonly doors = inject(DoorService);
   private readonly presets = inject(EffectLibraryService);
@@ -325,8 +327,9 @@ export class AdventureStageService {
         if (falls > 0 && 'roll' in beat && beat.roll) this.sayIn(falls, call);
         else call();
       }
+      this.called.come(board, beat);
       const cast = castNamed(board, beat.who);
-      if (!cast) return;
+      if (!cast || beat.is === 'vanish') return;
       const { piece, fighter } = cast;
       if (beat.is === 'hurt' || beat.is === 'heal') {
         const hp = rulesFieldOf(piece, 'hp');
@@ -368,13 +371,15 @@ export class AdventureStageService {
   /** Writes how everybody of a board stands now on their sheets. */
   private dress(board: AdventureBoard): void {
     this.write(() => {
-      for (const { piece, fighter } of board.cast) dressFighter(piece, fighter, friendsOf(board, fighter), board.words);
+      for (const { piece, fighter } of board.cast) {
+        if (this.store.get(piece.identifier)) dressFighter(piece, fighter, friendsOf(board, fighter), board.words);
+      }
     });
   }
 
   private tell(board: AdventureBoard, scenes: readonly BattleScene[]): void {
     const names = {
-      nameOf: (id: string) => this.boards.saidName(board, id),
+      nameOf: (id: string) => this.boards.saidName(board, id) || this.called.saidName(id),
       isHero: (id: string) => castNamed(board, id)?.band === null,
       words: board.words.said(),
     };

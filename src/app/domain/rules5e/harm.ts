@@ -11,6 +11,7 @@ import {
   SLOWED,
   stopHolding,
   traitOf,
+  vanish,
 } from '@axe/domain/rules5e/conditions';
 import type {
   Ability,
@@ -91,7 +92,9 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
   }
   const soaked = Math.min(target.tempHp, sum);
   target.tempHp -= soaked;
-  const dealt = sum - soaked;
+  const worn = Math.min(target.form?.hp ?? 0, sum - soaked);
+  if (target.form?.hp !== undefined) target.form.hp -= worn;
+  const dealt = sum - soaked - worn;
   const wasDown = isDown(target);
   const over = dealt - target.hp;
   target.hp = Math.max(0, target.hp - dealt);
@@ -109,6 +112,8 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
     },
   ];
   if (sum <= 0) return beats;
+  if (target.form?.hp !== undefined && target.form.hp <= 0)
+    beats.push(...dropEffects(target, (one) => one.shapes === true));
   beats.push(...dropEffects(target, (one) => one.until === 'hurt'));
   if (wasDown) return [...beats, ...failDying(battle, target, from.crit ? 2 : 1, over >= target.maxHp)];
   if (target.hp <= 0) return [...beats, ...fall(battle, target, over, shown, from, draw)];
@@ -131,7 +136,7 @@ function fall(battle: Battle, target: Fighter, over: number, parts: DamagePart[]
     }
     return [save.beat, ...die(battle, target, draw)];
   }
-  if (target.side === 'foes' || over >= target.maxHp) return die(battle, target, draw);
+  if (target.side === 'foes' || target.called || over >= target.maxHp) return die(battle, target, draw);
   const beats: Beat[] = [{ is: 'down', who: target.id }];
   target.saved = 0;
   target.failed = 0;
@@ -155,6 +160,7 @@ function failDying(battle: Battle, target: Fighter, times: number, outright: boo
 /** Kills a creature outright, with whatever its death sets off. */
 export function die(battle: Battle, target: Fighter, draw: Draw): Beat[] {
   if (target.dead) return [];
+  if (target.called) return [...vanish(target), ...stopHolding(battle, target), ...letGo(battle, target)];
   target.hp = 0;
   target.dead = true;
   const beats: Beat[] = [{ is: 'dead', who: target.id }, ...stopHolding(battle, target), ...letGo(battle, target)];
@@ -193,6 +199,16 @@ export function kindsOf(effect: HitEffect | undefined): DamageKind[] {
   return [...found];
 }
 
+/**
+ * Gives the shape a creature is in hit points back, by the older rules, under which the shape is what is
+ * healed while it lasts; answers how many of those given went to it, which is all of them.
+ */
+function mendShape(battle: Battle, { form }: Fighter, amount: number): number {
+  if (battle.edition !== '5.1' || form?.hp === undefined || form.maxHp === undefined) return 0;
+  form.hp = Math.min(form.maxHp, form.hp + amount);
+  return amount;
+}
+
 /** Gives a creature hit points back, up to all it has, and puts one who is down back up. */
 export function heal(
   battle: Battle,
@@ -205,14 +221,15 @@ export function heal(
   if (target.dead || target.gone || amount <= 0) return [];
   const wasDown = target.hp <= 0;
   const before = target.hp;
-  target.hp = Math.min(target.maxHp, target.hp + amount);
+  const mended = mendShape(battle, target, amount);
+  target.hp = Math.min(target.maxHp, target.hp + amount - mended);
   const beats: Beat[] = [
     {
       is: 'heal',
       who: target.id,
       ...(by ? { by } : {}),
       name,
-      amount: target.hp - before,
+      amount: target.hp - before + mended,
       hp: target.hp,
       ...thrownOf(thrown),
     },

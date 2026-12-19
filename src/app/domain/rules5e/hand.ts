@@ -15,7 +15,7 @@ import {
 import { bestAim, dreadOf, outlookOf, saveOutlook, standingAt, temperOf } from '@axe/domain/rules5e/choose';
 import { canAct, feetLeft, hasCondition } from '@axe/domain/rules5e/conditions';
 import { againstOf } from '@axe/domain/rules5e/harm';
-import type { CreatureAction, EffectArea, PlainAction, SaveAsked } from '@axe/domain/rules5e/rules-data';
+import type { CreatureAction, EffectArea, PlainAction, SaveAsked, ShapeAsked } from '@axe/domain/rules5e/rules-data';
 import { averageOf, type Draw } from '@axe/domain/rules5e/rules-dice';
 import { blastsFrom, isFiery, kegsInReach, standingOn } from '@axe/domain/rules5e/snares';
 import {
@@ -31,8 +31,11 @@ import {
 import { othersInTheWay, reachFor, walk } from '@axe/domain/rules5e/walking';
 
 /** What has to be pointed at before a use is done. */
-export const HAND_ASKS = ['nothing', 'foe', 'ally', 'around', 'place'] as const;
-/** Nobody; one of the other side; one of the own side; the ground about the fighter itself, to see whom it takes in; a cell. */
+export const HAND_ASKS = ['nothing', 'foe', 'ally', 'anyone', 'around', 'place'] as const;
+/**
+ * Nobody; one of the other side; one of the own side; one of either; the ground about the fighter itself, to
+ * see whom it takes in; a cell.
+ */
 export type HandAsks = (typeof HAND_ASKS)[number];
 
 /** Something a hand may have a fighter do in its turn. */
@@ -268,6 +271,8 @@ function askedBy(fighter: Fighter, use: Use): { asks: HandAsks; most: number } {
     const size = scaled(fighter, cast);
     const area = areaOfSpell(spell);
     if (spell.kind === 'step') return { asks: 'place', most: 1 };
+    if (spell.kind === 'summon') return { asks: 'nothing', most: 1 };
+    if (spell.kind === 'shape') return askedToShape(spell.shape?.on);
     if ((spell.kind === 'save' || spell.kind === 'sleep') && area) return { asks: asksOfArea(area), most: 1 };
     if (spell.on === 'self') return { asks: 'nothing', most: 1 };
     if (HELPING.includes(spell.kind)) return { asks: 'ally', most: size.targets };
@@ -289,7 +294,15 @@ function askedBy(fighter: Fighter, use: Use): { asks: HandAsks; most: number } {
   }
 }
 
+/** How many a spell turns into other shapes at once where it says any number of them. */
+const MOST_SHAPED = 12;
 const HELPING: readonly string[] = ['heal', 'gives', 'cure', 'raise', 'steady'];
+
+/** Whom a spell that turns somebody into another shape is pointed at: nobody where it is its caster's own. */
+function askedToShape(on: ShapeAsked['on'] | undefined): { asks: HandAsks; most: number } {
+  if (on === 'allies') return { asks: 'ally', most: MOST_SHAPED };
+  return on === 'one' ? { asks: 'anyone', most: 1 } : { asks: 'nothing', most: 1 };
+}
 
 function asksOfArea(area: EffectArea): HandAsks {
   return area.shape === 'emanation' && !(area.range ?? 0) ? 'around' : 'place';
@@ -319,7 +332,7 @@ export function prospectsOf(battle: Battle, fighter: Fighter, key: string, reach
   const found = foundIn(battle, fighter).get(key);
   if (!found) return [];
   const { asks } = told(battle, fighter, key, found, true);
-  if (asks !== 'foe' && asks !== 'ally') return [];
+  if (asks !== 'foe' && asks !== 'ally' && asks !== 'anyone') return [];
   const near = [...reach.cells].sort((a, b) => weightOf(reach, a) - weightOf(reach, b));
   return battle.fighters.flatMap((target): Prospect[] => {
     if (!isMeant(fighter, found, asks, target)) return [];
@@ -347,10 +360,11 @@ function weightOf(reach: HandReach, cell: number): number {
 
 /** Whether somebody is of those a use is meant for, however far off. */
 function isMeant(fighter: Fighter, { use }: Found, asks: HandAsks, target: Fighter): boolean {
-  if (target.gone || target.idle || (asks === 'foe') === (target.side === fighter.side)) return false;
+  if (target.gone || target.idle) return false;
+  if (asks !== 'anyone' && (asks === 'foe') === (target.side === fighter.side)) return false;
   if (use?.action.kind === 'heal' && use.action.on === 'others' && target === fighter) return false;
   const spell = use?.standing ? undefined : use?.cast?.spell;
-  if (spell?.kind === 'raise') return target.dead === true;
+  if (spell?.kind === 'raise') return target.dead === true && !target.called;
   if (spell?.kind === 'steady') return isDown(target) && !target.steady;
   if (asks === 'foe' && !isUp(target)) return false;
   if (target.dead) return false;

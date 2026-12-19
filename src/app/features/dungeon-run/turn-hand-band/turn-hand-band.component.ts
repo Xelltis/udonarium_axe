@@ -245,8 +245,15 @@ export class TurnHandBandComponent {
   protected readonly hint = computed(() => {
     if (!isSamePoint(this.press.pressed(), NOWHERE)) return 'feature.dungeonRun.hand.again';
     const asks = this.armed()?.asks;
-    const hints = { place: 'choosePlace', around: 'choosePlace', ally: 'chooseAlly', foe: 'chooseWhom', nothing: '' };
-    const isAlone = (asks === 'foe' || asks === 'ally') && this.targets().length < 1;
+    const hints = {
+      place: 'choosePlace',
+      around: 'choosePlace',
+      ally: 'chooseAlly',
+      foe: 'chooseWhom',
+      anyone: 'chooseWhom',
+      nothing: '',
+    };
+    const isAlone = (asks === 'foe' || asks === 'ally' || asks === 'anyone') && this.targets().length < 1;
     return `feature.dungeonRun.hand.${isAlone ? 'nobody' : hints[asks ?? 'nothing']}`;
   });
 

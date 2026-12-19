@@ -277,6 +277,10 @@ export class RulesWords {
           return spell.kills
             ? [said('kills', { hp: spell.hpAtMost })]
             : [said('word', { hp: spell.hpAtMost, what: this.joined(this.effect(spell.fail)) })];
+        case 'summon':
+          return [said('summons')];
+        case 'shape':
+          return [said('shapes')];
         default:
           return [];
       }

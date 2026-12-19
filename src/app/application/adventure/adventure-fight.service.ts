@@ -156,22 +156,20 @@ export class AdventureFightService {
     GameObject.unwatched(() =>
       GameObject.batch(() => {
         const party = board.cast.filter(({ band }) => !band);
+        const fighters = party.map(({ fighter }) => fighter);
         for (const { piece, fighter } of party) {
-          clearAfterFight(fighter);
+          clearAfterFight(fighter, fighters);
           dressFighter(piece, fighter, () => true, board.words);
           const order = rulesFieldOf(piece, 'order');
           if (order) order.value = '';
         }
-        keepFighters(
-          run,
-          party.map(({ fighter }) => fighter)
-        );
+        keepFighters(run, fighters);
         run.fight = '';
         if (winner === 'party') told.push(...this.growth.reward(board, fight.bands));
       })
     );
     if (winner === 'party') told.push(...this.clock.fallen(board));
-    this.clock.pass(board, fight.round * ROUND_S);
+    this.clock.pass(board, fight.round * ROUND_S, { wears: false });
     this.stopRounds();
     this.chat.sendSystemNotice('adventure', encodeI18nList(told, '\n'));
     if (winner === 'foes') this.tallies.close(run, 'lost');

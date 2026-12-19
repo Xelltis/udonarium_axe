@@ -118,6 +118,41 @@ export function makeFoes(
   );
 }
 
+/** Where and as whose one a spell calls up is made. */
+export interface CalledAsked {
+  readonly name: string;
+  /** The cell it comes to stand on, of a floor so many cells wide, each so many pixels across. */
+  readonly at: number;
+  readonly columns: number;
+  readonly cellPx: number;
+  /** The side it is of, and whether that is the foes'. */
+  readonly party: string;
+  readonly isFoe: boolean;
+}
+
+/**
+ * Makes one a spell calls up where it comes to stand: drawn as the creature it is, or as the foes are drawn
+ * where it is one of theirs, and with eyes to open the map by where it goes with the party.
+ */
+export function makeCalled(
+  creature: Creature,
+  { name, at, columns, cellPx, party, isFoe }: CalledAsked,
+  tools: CastTools
+): GameCharacter {
+  const key = { edition: tools.shelf.edition, monster: creature.id };
+  const look = isFoe ? foeLookOf(creature, tools.foeLook ?? 'pictures') : lookOf(creature);
+  const piece = make(creature, key, name, tools, look);
+  piece.partyIdentifier = party;
+  piece.location = { name: 'table', x: (at % columns) * cellPx, y: Math.floor(at / columns) * cellPx };
+  if (isFoe) {
+    piece.isNpc = true;
+    piece.visionType = VisionType.BLIND;
+  } else {
+    piece.visionRange = HERO_SIGHT_CELLS;
+  }
+  return piece;
+}
+
 function make(
   creature: Creature,
   key: RulesKey,

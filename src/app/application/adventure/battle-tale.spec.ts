@@ -250,4 +250,48 @@ describe('battle-tale', () => {
       expect(line).not.toMatch(/feature\.|@i18n|\{\{|undefined/);
     }
   });
+  it('tells of those a spell calls up, each kind once with how many of it came', () => {
+    const summon = (as: string, id: string, name: string): Beat => ({
+      is: 'summon',
+      who: 'c',
+      as,
+      called: { id },
+      name,
+      at: 0,
+      spell: 'conjure-animals',
+      initiative: 10,
+    });
+    const use: Beat = {
+      is: 'use',
+      who: 'c',
+      name: 'Conjure Animals',
+      as: 'action',
+      targets: [],
+      spell: 'conjure-animals',
+    };
+    const [line] = told(
+      use,
+      summon('w1', 'wolf', 'Wolf'),
+      summon('w2', 'wolf', 'Wolf'),
+      summon('b', 'brown-bear', 'Brown Bear')
+    );
+    const { words } = names;
+    const said = (text: string): string => decodeI18nMessage(text, createSyncTranslate('ja'));
+    expect(line).toContain(`${said(words.creature({ id: 'wolf', name: 'Wolf' }))}が2体現れた`);
+    expect(line).toContain(`${said(words.creature({ id: 'brown-bear', name: 'Brown Bear' }))}が現れた`);
+    expect(line.match(/現れた/g)).toHaveLength(2);
+  });
+
+  it('tells of one called up going or turning on its caster, and of a shape taken and given back', () => {
+    const bear = decodeI18nMessage(
+      names.words.creature({ id: 'brown-bear', name: 'Brown Bear' }),
+      createSyncTranslate('ja')
+    );
+    expect(told({ is: 'vanish', who: 's' })).toEqual(['スケルトンは消え去った']);
+    expect(told({ is: 'turnOn', who: 's' })).toEqual(['スケルトンは支配を離れ、呼び出した者に牙をむいた']);
+    expect(
+      told({ is: 'shape', who: 'f', name: 'polymorph', into: 'brown-bear', called: 'Brown Bear', by: 'c' })
+    ).toEqual([`戦士は${bear}に姿を変えた`]);
+    expect(told({ is: 'shape', who: 'f', name: 'polymorph', into: null })).toEqual(['戦士は元の姿に戻った']);
+  });
 });

@@ -35,7 +35,10 @@ export function taleOf({ head, then }: BattleScene, names: TaleNames): string {
   const about =
     head.is === 'attack' ? head.target : head.is === 'use' && head.targets.length === 1 ? head.targets[0] : '';
   const begins = told(head, '', names);
-  const came = then.map((beat) => told(beat, about, names)).filter((one) => one !== '');
+  const came = [
+    ...then.map((beat) => told(beat, about, names)).filter((one) => one !== ''),
+    ...calledUp([head, ...then], names),
+  ];
   if (begins === '' && came.length < 1) return '';
   if (begins === '' || came.length < 1) return begins || encodeI18nList(came, COMMA);
   return say('then', { begins, came: encodeI18nList(came, COMMA) });
@@ -135,9 +138,31 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
       return say('hide', { who: nameOf(beat.who), total: beat.total });
     case 'lose':
       return say('lose', { who: nameOf(beat.who), what: words.doing(beat.spell) });
+    case 'vanish':
+    case 'turnOn':
+      return say(beat.is, { who: nameOf(beat.who) });
+    case 'shape': {
+      const who = nameOf(beat.who);
+      if (beat.into === null) return say('shapeBack', { who });
+      return say('shape', { who, into: words.creature({ id: beat.into, name: beat.called ?? beat.into }) });
+    }
     default:
       return '';
   }
+}
+
+/** Those a thing done called up, each kind of them told once with how many of it came. */
+function calledUp(beats: readonly Beat[], { words }: TaleNames): string[] {
+  const kinds = new Map<string, { name: string; count: number }>();
+  for (const beat of beats) {
+    if (beat.is !== 'summon') continue;
+    const kind = kinds.get(beat.called.id) ?? { name: beat.name, count: 0 };
+    kinds.set(beat.called.id, { ...kind, count: kind.count + 1 });
+  }
+  return [...kinds].map(([id, { name, count }]) => {
+    const what = words.creature({ id, name });
+    return count > 1 ? say('summonMany', { what, count }) : say('summon', { what });
+  });
 }
 
 /** The harm somebody took, kind by kind, its one named unless the line is about nobody else. */

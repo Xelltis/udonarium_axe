@@ -9300,7 +9300,9 @@
           "steadies": "keeps one who has fallen from dying",
           "sleeps": "puts {{dice}} HP of creatures to sleep, the weakest first",
           "kills": "slays one with {{hp}} HP or fewer",
-          "word": "{{what}} for one with {{hp}} HP or fewer"
+          "word": "{{what}} for one with {{hp}} HP or fewer",
+          "summons": "Calls up creatures to fight alongside",
+          "shapes": "Turns one into another creature"
         },
         "gives": {
           "hp": "maximum HP +{{by}}",
@@ -9599,6 +9601,12 @@
         "steady": "{{who}} is stable",
         "gone": "{{who}} is gone",
         "back": "{{who}} is back",
+        "summon": "{{what}} appears",
+        "summonMany": "{{count}} of {{what}} appear",
+        "vanish": "{{who}} vanishes",
+        "turnOn": "{{who}} breaks free and turns on the one who called it",
+        "shape": "{{who}} turns into {{into}}",
+        "shapeBack": "{{who}} is in its own shape again",
         "deathSave": "{{who}}, death save: {{face}} ({{saved}} made, {{failed}} failed)",
         "deathSaveStruck": "{{who}} is struck while down ({{saved}} made, {{failed}} failed)",
         "recharge": "{{who}} can use {{what}} again",

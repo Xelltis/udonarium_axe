@@ -5,6 +5,7 @@ import { BattleGround, openGround } from '@axe/domain/rules5e/battle-ground';
 import { takeLegendary, takeStep } from '@axe/domain/rules5e/choose';
 import { CELLS_OF_SIZE, Creature, RulesEdition, RulesNames, Spell } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { bestiaryOf } from '@axe/domain/rules5e/summon-blocks';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 
 const ROOT = 'src/assets/rules/';
@@ -122,6 +123,7 @@ export function battleOf(
     round: 1,
     turn: fighters[0]?.[0] ?? '',
     spellOf: rulesShelf(edition).spellOf,
+    bestiary: bestiaryOf(rulesShelf(edition).monsters, edition),
   };
 }
 
@@ -132,11 +134,14 @@ export function fighterIn(battle: Battle, id: string): Fighter {
   return found;
 }
 
-/** Fights a fight out, everybody seeing to itself, and gives back everything that happened. */
+/**
+ * Fights a fight out, everybody seeing to itself, and gives back everything that happened. Whoever comes into
+ * it on the way, as one a spell calls up does, acts from the round after.
+ */
 export function fightOut(battle: Battle, draw: Draw, mostRounds = 30): Beat[] {
-  const order = [...battle.fighters].sort((a, b) => b.initiative - a.initiative);
   const beats: Beat[] = [];
   for (; battle.round <= mostRounds && !winnerOf(battle); battle.round++) {
+    const order = [...battle.fighters].sort((a, b) => b.initiative - a.initiative);
     for (const fighter of order) {
       if (fighter.dead || winnerOf(battle)) continue;
       beats.push(...beginTurn(battle, fighter, draw));

@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { AdventureCalledService } from '@axe/application/adventure/adventure-called.service';
 import { bringHero, type CastTools, lightTheWay, makeHeroes } from '@axe/application/adventure/adventure-cast';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import {
@@ -66,6 +67,7 @@ export interface RunWish {
  */
 @Injectable({ providedIn: 'root' })
 export class AdventureBeginService {
+  private readonly called = inject(AdventureCalledService);
   private readonly floors = inject(AdventureFloorService);
   private readonly fights = inject(AdventureFightService);
   private readonly tallies = inject(AdventureTallyService);
@@ -137,7 +139,13 @@ export class AdventureBeginService {
       GameObject.batch(() => {
         const named = piecesByKey(this.store.getObjects<GameCharacter>(GameCharacter));
         const brought = new Map(readBrought(run.brought).map((one) => [one.mark, one]));
-        for (const mark of [...readMarks(run.heroes), ...readRunBands(run.bands).flatMap(({ pieces }) => pieces)]) {
+        this.called.unshapeAll(run);
+        const marks = [
+          ...readMarks(run.heroes),
+          ...readMarks(run.allies),
+          ...readRunBands(run.bands).flatMap(({ pieces }) => pieces),
+        ];
+        for (const mark of marks) {
           const piece = named.get(mark);
           const before = brought.get(mark);
           if (piece && before) this.sendBack(piece, before);

@@ -151,6 +151,24 @@ export function readRunEnd(raw: unknown): RunEnd | null {
   return RUN_ENDS.find((end) => end === raw) ?? null;
 }
 
+/** What a piece was drawn as and how many cells it took before it took another shape. */
+export interface ShapedFrom {
+  readonly picture: string;
+  readonly model: string;
+  readonly size: number;
+}
+
+/** Reads what those in another shape were drawn as in their own, by their marks; one that says too little is left out. */
+export function readShaped(raw: unknown): Record<string, ShapedFrom> {
+  const shaped: Record<string, ShapedFrom> = {};
+  for (const [mark, one] of Object.entries(recordOf(parsed(raw)))) {
+    const { picture, model, size } = recordOf(one);
+    if (typeof picture !== 'string' || typeof size !== 'number' || !(size > 0)) continue;
+    shaped[mark] = { picture, model: typeof model === 'string' ? model : '', size };
+  }
+  return shaped;
+}
+
 /** Reads a list of the marks pieces go by. */
 export function readMarks(raw: unknown): string[] {
   return strings(parsed(raw));

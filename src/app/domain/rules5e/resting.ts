@@ -87,11 +87,20 @@ export function restLong(fighter: Fighter, edition: RulesEdition): boolean {
   return true;
 }
 
-/** Takes off a fighter what does not outlast the fight it came in. */
-export function clearAfterFight(fighter: Fighter): void {
-  takeBackLent(fighter, fighter.effects);
-  fighter.effects = [];
-  fighter.holding = undefined;
+/**
+ * Takes off a fighter what does not outlast the fight it came in. What binds one called up to its spell and
+ * what keeps one in another shape do, and so does their caster's hold on them, found among those it is
+ * cleared with.
+ */
+export function clearAfterFight(fighter: Fighter, others: readonly Fighter[] = [fighter]): void {
+  const outlasting = fighter.effects.filter((one) => one.binds || one.shapes);
+  takeBackLent(
+    fighter,
+    fighter.effects.filter((one) => !outlasting.includes(one))
+  );
+  fighter.effects = outlasting;
+  const stillHeld = others.some((other) => other.effects.some((one) => one.held && one.from === fighter.id));
+  if (!stillHeld) fighter.holding = undefined;
   fighter.spent = freshTurn();
   fighter.reacted = undefined;
   fighter.dodging = undefined;

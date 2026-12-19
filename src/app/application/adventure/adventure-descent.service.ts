@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureCalledService } from '@axe/application/adventure/adventure-called.service';
 import { AdventureFloorService } from '@axe/application/adventure/adventure-floor.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
@@ -36,6 +37,7 @@ import { piecesByKey } from '@axe/domain/scene/scene-cast';
 export class AdventureDescentService {
   private readonly adventure = inject(AdventureRunService);
   private readonly boards = inject(AdventureBoardService);
+  private readonly called = inject(AdventureCalledService);
   private readonly chat = inject(ChatMessageService);
   private readonly floors = inject(AdventureFloorService);
   private readonly seat = inject(AdventureSeatService);
@@ -52,14 +54,14 @@ export class AdventureDescentService {
   mayAsk(board: AdventureBoard, seat: PeerCursor): boolean {
     if (this.adventure.mayLead(seat)) return true;
     const isTheirs = board.cast.some(
-      (one) => !one.band && isUp(one.fighter) && this.adventure.mayPlay(one.piece, seat)
+      (one) => !one.band && !one.ally && isUp(one.fighter) && this.adventure.mayPlay(one.piece, seat)
     );
     return isTheirs && this.isGathered(board);
   }
 
   /** Whether everybody of the party on their feet stands by the stairs. */
   isGathered({ cast, battle, run }: AdventureBoard): boolean {
-    const party = cast.flatMap(({ band, fighter }) => (!band && isUp(fighter) ? [fighter] : []));
+    const party = cast.flatMap(({ band, ally, fighter }) => (!band && !ally && isUp(fighter) ? [fighter] : []));
     return isPartyAtStairs(battle.ground, run.things, party);
   }
 
@@ -96,7 +98,7 @@ export class AdventureDescentService {
           this.leave(run);
           run.zone = zoneOfFloor(floor).id;
           run.floor = floor;
-          this.floors.settle(run, built, this.partyOf(run), tools);
+          this.floors.settle(run, built, this.partyOf(run), tools, this.called.alliesOf(run));
         })
       );
       this.floors.enter(run);
@@ -115,7 +117,7 @@ export class AdventureDescentService {
   private mayGo(run: DungeonRun): boolean {
     if (DungeonRun.current() !== run || run.isLost || !this.seat.runs() || readRunFight(run.fight)) return false;
     const board = stairsOf(run.things) && this.boards.read(run);
-    return !!board && board.cast.some(({ band, fighter }) => !band && isUp(fighter));
+    return !!board && board.cast.some(({ band, ally, fighter }) => !band && !ally && isUp(fighter));
   }
 
   /** Counts in what was done on the floor, and takes its foes away with all that was kept of them. */
@@ -124,7 +126,7 @@ export class AdventureDescentService {
     const named = piecesByKey(this.store.getObjects<GameCharacter>(GameCharacter));
     for (const { pieces } of readRunBands(run.bands)) for (const mark of pieces) named.get(mark)?.destroy();
     const kept = readFightersKept(run.fighters);
-    const heroes = readMarks(run.heroes);
+    const heroes = [...readMarks(run.heroes), ...readMarks(run.allies)];
     run.fighters = JSON.stringify(
       Object.fromEntries(heroes.flatMap((mark) => (kept[mark] ? [[mark, kept[mark]]] : [])))
     );

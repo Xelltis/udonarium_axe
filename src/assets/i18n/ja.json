@@ -9300,7 +9300,9 @@
           "steadies": "倒れている仲間の命をつなぐ",
           "sleeps": "HPの低い順に、合計{{dice}}ぶんを眠らせる",
           "kills": "HP{{hp}}以下の相手を倒す",
-          "word": "HP{{hp}}以下の相手を{{what}}にする"
+          "word": "HP{{hp}}以下の相手を{{what}}にする",
+          "summons": "クリーチャーを呼び出し、共に戦わせる",
+          "shapes": "別のクリーチャーの姿に変える"
         },
         "gives": {
           "hp": "最大HP+{{by}}",
@@ -9599,6 +9601,12 @@
         "steady": "{{who}}の容体が落ち着いた",
         "gone": "{{who}}の姿が消えた",
         "back": "{{who}}が戻ってきた",
+        "summon": "{{what}}が現れた",
+        "summonMany": "{{what}}が{{count}}体現れた",
+        "vanish": "{{who}}は消え去った",
+        "turnOn": "{{who}}は支配を離れ、呼び出した者に牙をむいた",
+        "shape": "{{who}}は{{into}}に姿を変えた",
+        "shapeBack": "{{who}}は元の姿に戻った",
         "deathSave": "{{who}}の死亡セーヴ {{face}}（成功{{saved}}・失敗{{failed}}）",
         "deathSaveStruck": "{{who}}の死亡セーヴに失敗が付いた（成功{{saved}}・失敗{{failed}}）",
         "recharge": "{{who}}の{{what}}がまた使えるようになった",

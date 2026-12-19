@@ -17,6 +17,7 @@ import type { GameCharacter } from '@axe/domain/character/game-character';
 import {
   type Battle,
   type BattleSide,
+  type Bestiary,
   type EffectOn,
   type Fighter,
   fighterFrom,
@@ -26,12 +27,16 @@ import { type BattleGround, FEET_A_CELL } from '@axe/domain/rules5e/battle-groun
 import { FALLEN } from '@axe/domain/rules5e/harm';
 import { withGear } from '@axe/domain/rules5e/magic-items';
 import { asRulesEdition, CELLS_OF_SIZE, type Creature, type Spell } from '@axe/domain/rules5e/rules-data';
+import { shapedOf } from '@axe/domain/rules5e/shapes';
 import { groundAfter, type Snare } from '@axe/domain/rules5e/snares';
+import { bestiaryOf } from '@axe/domain/rules5e/summon-blocks';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 
 /** What the rules know that a piece does not say itself. */
 export interface BoardRules {
+  /** The monsters of the books, for what spells call up or turn somebody into; none where there are no books at hand. */
+  readonly monsters?: readonly Creature[];
   creatureOf(key: BookKey): Creature | undefined;
   spellOf(id: string): Spell | undefined;
 }
@@ -41,8 +46,10 @@ export interface RunCast {
   /** The mark its piece goes by, which is also its name in a fight. */
   readonly mark: string;
   readonly piece: GameCharacter;
-  /** The band it belongs to, or null for one of the party. */
+  /** The band it belongs to, or null for one of the party and for one a spell called up to go with it. */
   readonly band: RunBand | null;
+  /** Whether a spell called it up to go with the party, of which it is no hero. */
+  readonly ally: boolean;
   readonly fighter: Fighter;
 }
 
@@ -62,19 +69,39 @@ export function castOf(
   const named = piecesByKey(pieces);
   const kept = readFightersKept(run.fighters);
   const pouch = readRunPouch(run.pouch);
+  const bestiary = bestiaryOf(rules.monsters ?? [], asRulesEdition(run.edition));
   const cast: RunCast[] = [];
-  const take = (mark: string, side: BattleSide, band: RunBand | null): void => {
+  const take = (mark: string, side: BattleSide, band: RunBand | null, ally = false): void => {
     const piece = named.get(mark);
-    const creature = piece && creatureOfPiece(piece, rules, wornBy(pouch, mark));
+    const was = kept[mark];
+    const called = piece && was?.called ? bestiary.of(was.called) : undefined;
+    const creature = called
+      ? asTheSheetHasIt(piece!, called)
+      : piece && creatureOfPiece(piece, rules, wornBy(pouch, mark));
     if (!piece || !creature || piece.location.name !== 'table') return;
     const at = cellOf(piece, grid);
     if (at < 0) return;
-    const fighter = fighterOfPiece(piece, mark, side, creature, at, kept[mark]);
-    cast.push({ mark, piece, band, fighter });
+    const fighter = inItsShape(fighterOfPiece(piece, mark, side, creature, at, was), bestiary);
+    cast.push({ mark, piece, band, ally, fighter });
   };
   for (const mark of readMarks(run.heroes)) take(mark, 'party', null);
+  for (const mark of readMarks(run.allies)) take(mark, 'party', null, true);
   for (const band of readRunBands(run.bands)) for (const mark of band.pieces) take(mark, 'foes', band);
   return cast;
+}
+
+/** A fighter in the shape it was kept in, where it was in another than its own and the books still have that. */
+function inItsShape(fighter: Fighter, bestiary: Bestiary): Fighter {
+  const form = fighter.form && bestiary.of({ id: fighter.form.id });
+  if (!fighter.form || !form) {
+    delete fighter.form;
+    fighter.effects = fighter.effects.filter((one) => !one.shapes);
+    return fighter;
+  }
+  fighter.unshaped = fighter.creature;
+  fighter.creature = shapedOf(fighter.creature, form, fighter.form.mind === true);
+  fighter.span = CELLS_OF_SIZE[form.size];
+  return fighter;
 }
 
 /**
@@ -125,12 +152,18 @@ export function battleOf(
     round,
     turn: fight?.who ?? '',
     spellOf: rules.spellOf,
+    bestiary: bestiaryOf(rules.monsters ?? [], asRulesEdition(run.edition)),
   };
 }
 
-/** Writes down what is to be kept of everybody in a fight, of what they share, and of the fight itself. */
+/**
+ * Writes down what is to be kept of everybody in a fight, of what they share, and of the fight itself. Whoever
+ * came into it since it was read, as one a spell called up does, is written among those in it.
+ */
 export function keepBattle(run: DungeonRun, battle: Battle, fight: RunFight): void {
-  const text = JSON.stringify({ ...fight, standing: battle.standing } satisfies RunFight);
+  const came = battle.fighters.flatMap(({ id }) => (fight.order.includes(id) ? [] : [id]));
+  const order = came.length > 0 ? [...fight.order, ...came] : fight.order;
+  const text = JSON.stringify({ ...fight, order, standing: battle.standing } satisfies RunFight);
   keepFighters(run, battle.fighters);
   if (battle.pouch) keepPouch(run, { ...readRunPouch(run.pouch), items: battle.pouch });
   if (battle.snares) keepSnares(run, battle.snares);
@@ -190,6 +223,9 @@ const KEPT_AS_IS = [
   'hurtBy',
   'gone',
   'idle',
+  'called',
+  'calledBy',
+  'form',
 ] as const satisfies readonly (keyof FighterKept)[];
 
 /** A creature with the armour class, the initiative and the speed of its sheet, where somebody has changed them by hand. */

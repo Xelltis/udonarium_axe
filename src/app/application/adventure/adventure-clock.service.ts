@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { AdventureBoard } from '@axe/application/adventure/adventure-board.service';
+import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
 import { dressFighter } from '@axe/application/adventure/battle-dress';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -11,6 +12,7 @@ import {
   dayOf,
   HOUR_S,
   readRunTime,
+  ROUND_S,
   type RunTime,
   timeOn,
   WAKE_DIE,
@@ -21,6 +23,7 @@ import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { Config } from '@axe/domain/peer/config';
 import { isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
+import { wearBetweenFights } from '@axe/domain/rules5e/conditions';
 import { type Draw, rollDie } from '@axe/domain/rules5e/rules-dice';
 
 /** Where the party stood when the board was last looked over, and on which floor. */
@@ -38,6 +41,7 @@ interface Footing {
  */
 @Injectable({ providedIn: 'root' })
 export class AdventureClockService {
+  private readonly stage = inject(AdventureStageService);
   private readonly chat = inject(ChatMessageService);
 
   /** Where the dice come from, for a test to load them. */
@@ -54,10 +58,22 @@ export class AdventureClockService {
    * Has so many seconds go by. Those of the party who lie fallen come round on time, with a hit point,
    * and the room is told so.
    */
-  pass(board: AdventureBoard, seconds: number): void {
+  pass(board: AdventureBoard, seconds: number, { wears = true } = {}): void {
     const { time, woken } = timeOn(this.withWakes(board, this.timeOf(board.run)), seconds);
     this.write(board.run, time);
     this.wake(board, woken);
+    if (wears) this.wear(board, seconds);
+  }
+
+  /**
+   * Has the spells that called somebody up or keep somebody in another shape run out with no fight on, where
+   * their time is up: a fight counts their rounds itself.
+   */
+  private wear(board: AdventureBoard, seconds: number): void {
+    const fighters = board.cast.map(({ fighter }) => fighter);
+    const beats = wearBetweenFights(fighters, seconds / ROUND_S);
+    GameObject.unwatched(() => GameObject.batch(() => keepFighters(board.run, fighters)));
+    if (beats.length > 0) this.stage.showAtOnce(board, beats);
   }
 
   /**

@@ -36,7 +36,9 @@ import type {
 } from '@axe/domain/rules5e/rules-data';
 import { CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
 import { Draw, highestOf, moreDice, rollD20, rollDice, rollDie, type RollMode } from '@axe/domain/rules5e/rules-dice';
+import { formFor, shapeInto } from '@axe/domain/rules5e/shapes';
 import { burn, isFiery } from '@axe/domain/rules5e/snares';
+import { callUp } from '@axe/domain/rules5e/summons';
 
 /** What somebody can do, out of everything written for it. */
 export interface Use {
@@ -423,13 +425,18 @@ export function castsOf(battle: Battle, fighter: Fighter, as: Use['as'], paid?: 
       }
       if (battle.turn === fighter.id && fighter.spent.slot && as !== 'reaction') continue;
       for (const slot of slotsLeft(fighter, action, known.slot)) {
-        if (slot > known.slot && !spell.slot) break;
+        if (slot > known.slot && !growsWithSlot(spell)) break;
         found.push({ as, action, cast: { spell, known, level: slot, slot, ...casting } });
         if (as === 'reaction') break;
       }
     }
   }
   return found;
+}
+
+/** Whether a spell does more out of a slot above its own: more harm and the like, or more or stronger ones called up. */
+function growsWithSlot({ slot, summon }: Spell): boolean {
+  return slot !== undefined || (summon !== undefined && (!!summon.more || !!summon.at || !!summon.block));
 }
 
 /**
@@ -802,7 +809,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       break;
     case 'raise':
       for (const target of targets) {
-        if (!target.dead) continue;
+        if (!target.dead || target.called) continue;
         target.dead = undefined;
         beats.push(...heal(battle, target, spell.hp ?? 1, spell.id, caster.id));
       }
@@ -829,6 +836,25 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
         beats.push(...dropEffects(target, (one) => battle.spellOf(one.name) !== undefined));
       }
       break;
+    case 'summon':
+      beats.push(...callUp(battle, caster, cast, at, draw));
+      break;
+    case 'shape': {
+      const asked = spell.shape;
+      for (const target of asked?.on === 'self' ? [caster] : targets) {
+        const form = asked && !target.dead && formFor(battle, caster, asked, target);
+        if (!form) continue;
+        if (target.side !== caster.side) {
+          const against = { name: spell.id, spell: true };
+          const save = rollSave(battle, target, spell.save ?? 'wis', cast.dc, against, draw);
+          beats.push(save.beat);
+          if (save.made) continue;
+        }
+        const lasting = { name: spell.id, by: caster.id, held: spell.concentration, mind: asked.mind };
+        beats.push(...shapeInto(target, form, { ...lasting, ...(spell.lasts ? { turns: spell.lasts } : {}) }));
+      }
+      break;
+    }
     case 'counter':
     case 'text':
       break;

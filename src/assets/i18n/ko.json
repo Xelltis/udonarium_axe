@@ -9725,7 +9725,9 @@
           "steadies": "쓰러진 동료가 죽지 않게 함",
           "sleeps": "HP가 낮은 순으로 합계 {{dice}}만큼 잠재움",
           "kills": "HP {{hp}} 이하의 상대를 쓰러뜨림",
-          "word": "HP {{hp}} 이하의 상대를 {{what}} 상태로 만듦"
+          "word": "HP {{hp}} 이하의 상대를 {{what}} 상태로 만듦",
+          "summons": "크리처를 불러내 함께 싸우게 함",
+          "shapes": "다른 크리처의 모습으로 바꿈"
         },
         "gives": {
           "hp": "최대 HP +{{by}}",
@@ -10024,6 +10026,12 @@
         "steady": "{{who}} 안정됨",
         "gone": "{{who}} 사라짐",
         "back": "{{who}} 돌아옴",
+        "summon": "{{what}} 나타남",
+        "summonMany": "{{what}} {{count}}마리 나타남",
+        "vanish": "{{who}} 사라짐",
+        "turnOn": "{{who}} 지배에서 벗어나 소환자에게 덤벼듦",
+        "shape": "{{who}} {{into}}(으)로 변신",
+        "shapeBack": "{{who}} 원래 모습으로 돌아옴",
         "deathSave": "{{who}}의 사망 내성 {{face}}(성공 {{saved}}·실패 {{failed}})",
         "deathSaveStruck": "{{who}}의 사망 내성에 실패 추가(성공 {{saved}}·실패 {{failed}})",
         "recharge": "{{who}}의 {{what}} 다시 사용 가능",

@@ -44,6 +44,52 @@ export interface EffectOn {
   held?: boolean;
   /** What becomes of one who fails the save a second time. */
   worse?: HitEffect;
+  /** Whether the one it is on was called up by it, and goes once it ends. */
+  binds?: boolean;
+  /** Whether it keeps the one it is on in another shape, which it takes back once it ends. */
+  shapes?: boolean;
+  /** Whether the one it called up turns on the one who brought it, rather than going, as that one stops concentrating. */
+  turnsOn?: boolean;
+}
+
+/** A shape a creature has been turned into, as is kept of it. */
+export interface FighterForm {
+  /** The creature of the books it is turned into. */
+  id: string;
+  /** Hit points of the shape, which go before its own, and all it had; nothing where the shape has none of its own. */
+  hp?: number;
+  maxHp?: number;
+  /** Whether it keeps its mind: its Intelligence, Wisdom and Charisma, and what it has learnt. */
+  mind?: boolean;
+}
+
+/**
+ * What one called up is, as it is written down: a creature of the books, or the stat block of a spell, which
+ * the level it was cast at and its caster's numbers make.
+ */
+export interface CalledUp {
+  id: string;
+  block?: CalledBlock;
+}
+
+/** The numbers a stat block of a spell is made by. */
+export interface CalledBlock {
+  level: number;
+  /** The caster's spell attack bonus, save difficulty, spellcasting modifier and proficiency bonus. */
+  bonus: number;
+  dc: number;
+  plus: number;
+  prof: number;
+  /** What of its kinds it is, where the block is of several: a spider or a wasp, a fiend or a fey. */
+  form?: string;
+}
+
+/** The creatures a fight may call up or turn somebody into. */
+export interface Bestiary {
+  /** All the creatures of the books, to choose from. */
+  readonly all: readonly Creature[];
+  /** One called up as it is written down, or undefined for one the books have no such creature for. */
+  of(called: CalledUp): Creature | undefined;
 }
 
 /** What a creature has done so far in its turn. */
@@ -125,6 +171,13 @@ export interface Fighter extends Footing {
   gone?: boolean;
   /** Whether it moves in the fight at all; one that only stands there is struck at and no more. */
   idle?: boolean;
+  /** What it was called up as by a spell, and by whom; nothing for one that came of itself. */
+  called?: CalledUp;
+  calledBy?: string;
+  /** The shape it has been turned into, while it is. */
+  form?: FighterForm;
+  /** What it is in its own shape, while it is in another. Not kept: it is made again from what it is. */
+  unshaped?: Creature;
 }
 
 /** A spell that stays where it was cast. */
@@ -162,6 +215,8 @@ export interface Battle {
   turn: string;
   /** The spell of an id, in the edition the fight is fought by. */
   spellOf: (id: string) => Spell | undefined;
+  /** The creatures that may be called up or turned into, in the edition the fight is fought by; none where it has no books at hand. */
+  bestiary?: Bestiary;
   /** Whether somebody who ended a walk on a cell would bring more enemies upon its side, where there are any to. */
   rouses?: (fighter: Fighter, cell: number) => boolean;
 }
@@ -265,7 +320,28 @@ export type Beat =
   /** Somebody noticing a trap before it goes off. */
   | { is: 'spotted'; who: string; name: string; cells: number[] }
   /** Somebody seeing to a trap, with the roll where that takes one. */
-  | { is: 'disarm'; who: string; name: string; dc?: number; roll?: RollShown; made: boolean };
+  | { is: 'disarm'; who: string; name: string; dc?: number; roll?: RollShown; made: boolean }
+  /** Somebody calling another up by a spell, which comes into the fight where it stands. */
+  | {
+      is: 'summon';
+      who: string;
+      as: string;
+      called: CalledUp;
+      /** What the books call it. */
+      name: string;
+      at: number;
+      spell: string;
+      initiative: number;
+    }
+  /** One called up going, as the spell it was called by ends or it drops. */
+  | { is: 'vanish'; who: string }
+  /** One called up turning on the side of the one who called it. */
+  | { is: 'turnOn'; who: string }
+  /**
+   * Somebody taking another shape by what something does, the creature of `into`, which the books call
+   * `called`, or taking back its own where `into` is nothing.
+   */
+  | { is: 'shape'; who: string; name: string; into: string | null; by?: string; called?: string };
 
 /** The fighter of an id. */
 export function fighterOf(battle: Battle, id: string): Fighter | undefined {
@@ -327,9 +403,10 @@ export function friendsOf(battle: Battle, fighter: Fighter): Fighter[] {
   return battle.fighters.filter((one) => one.side === fighter.side && one.id !== fighter.id && isUp(one));
 }
 
-/** Whether a fight is over, and who is left standing. */
+/** Whether a fight is over, and who is left standing; those a spell called up for somebody do not keep it going. */
 export function winnerOf(battle: Battle): BattleSide | null {
-  const standing = (side: BattleSide): boolean => battle.fighters.some((one) => one.side === side && isUp(one));
+  const standing = (side: BattleSide): boolean =>
+    battle.fighters.some((one) => one.side === side && isUp(one) && !one.calledBy);
   if (!standing('foes')) return 'party';
   return standing('party') ? null : 'foes';
 }

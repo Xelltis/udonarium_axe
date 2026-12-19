@@ -149,7 +149,7 @@ export class AdventureTurnService {
     if (!current || !board.battle.fighters.includes(current.fighter)) {
       const piece = this.store.get(this.turns.currentIdentifier);
       const isOfIt = piece instanceof GameCharacter && fight.order.includes(piece.sceneKey);
-      return (current !== undefined || isOfIt) && this.press();
+      return (current !== undefined || isOfIt || !piece) && this.press();
     }
     this.presses = 0;
     if (current.fighter.dead) return this.press();

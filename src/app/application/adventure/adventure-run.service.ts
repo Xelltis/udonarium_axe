@@ -108,7 +108,7 @@ export class AdventureRunService {
     const run = this.run();
     if (!run || !piece.sceneKey) return null;
     const band = readRunBands(run.bands).find(({ pieces }) => pieces.includes(piece.sceneKey)) ?? null;
-    if (!band && !readMarks(run.heroes).includes(piece.sceneKey)) return null;
+    if (!band && !isOfParty(run, piece.sceneKey)) return null;
     return { isFoe: band !== null, actsByItself: actsByItself({ piece, band }) };
   }
 
@@ -128,7 +128,7 @@ export class AdventureRunService {
     const run = this.run();
     if (!run || !seat || !piece.sceneKey) return false;
     if (readRunBands(run.bands).some(({ pieces }) => pieces.includes(piece.sceneKey))) return this.mayLead(seat);
-    if (!readMarks(run.heroes).includes(piece.sceneKey)) return false;
+    if (!isOfParty(run, piece.sceneKey)) return false;
     if (seat.isGameMaster) return true;
     const reader: PlayReader = { role: seat.role, userId: seat.userId, inRoom: this.isInRoom() };
     return mayHandle(this.permission.limits(), reader, limitSubjectOf(piece)) && !this.isAnothers(piece, seat);
@@ -179,4 +179,9 @@ export class AdventureRunService {
     if (this.barred()) return;
     GameObject.unwatched(() => (run.paused = stops ? '1' : ''));
   }
+}
+
+/** Whether a mark is one of the party's: one of them, or one a spell called up to go with them. */
+function isOfParty(run: DungeonRun, mark: string): boolean {
+  return readMarks(run.heroes).includes(mark) || readMarks(run.allies).includes(mark);
 }

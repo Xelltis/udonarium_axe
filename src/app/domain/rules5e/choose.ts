@@ -2,6 +2,7 @@ import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { fighterOf, foesOf, friendsOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import {
   coverBetween,
+  FEET_A_CELL,
   feetBetween,
   Footing,
   footprintOf,
@@ -45,6 +46,7 @@ import type {
   SaveAsked,
 } from '@axe/domain/rules5e/rules-data';
 import { averageOf, Draw } from '@axe/domain/rules5e/rules-dice';
+import { worthOfShape } from '@axe/domain/rules5e/shapes';
 import {
   type Blast,
   blastAsked,
@@ -55,8 +57,10 @@ import {
   standingOn,
 } from '@axe/domain/rules5e/snares';
 import { cellsOfStanding } from '@axe/domain/rules5e/standing-spells';
+import { calledBy, harmARound, hasCalled, roomFor } from '@axe/domain/rules5e/summons';
 import { actionNamed, doPlain, healingOf, holdOn, perform, standUp, usesOf } from '@axe/domain/rules5e/uses';
 import { blowInPassing, reachFor, walk } from '@axe/domain/rules5e/walking';
+import type { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 
 /** What a creature cares for when it picks whom to turn on. */
 export interface Temper {
@@ -504,6 +508,25 @@ function aimsOf(battle: Battle, fighter: Fighter, area: EffectArea, foes: readon
   });
 }
 
+/** How many rounds one called up is counted on to fight for, and how much of what it deals to land. */
+const SUMMON_ROUNDS = 3;
+const SUMMON_LANDS = 0.6;
+/** How many rounds an enemy turned into something harmless is counted on to stay so. */
+const SHAPE_ROUNDS = 2;
+
+/** The cell so many feet from a fighter toward another, or as near that one as it gets. */
+function stepToward(grid: CellGrid, from: Fighter, to: Fighter | undefined, feet: number): number {
+  if (!to) return from.at;
+  const cells = Math.floor(feet / FEET_A_CELL);
+  const across = (to.at % grid.cols) - (from.at % grid.cols);
+  const down = Math.floor(to.at / grid.cols) - Math.floor(from.at / grid.cols);
+  const far = Math.max(Math.abs(across), Math.abs(down), 1);
+  const share = Math.min(1, cells / far, Math.max(0, far - 1) / far);
+  const col = (from.at % grid.cols) + Math.round(across * share);
+  const row = Math.floor(from.at / grid.cols) + Math.round(down * share);
+  return row * grid.cols + col;
+}
+
 function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Temper): Looked {
   const { spell } = cast;
   if (spell.concentration && fighter.holding) return NOTHING;
@@ -557,7 +580,9 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
     case 'gives':
       return thrifty(bestGift(battle, fighter, cast, size.targets, inReach));
     case 'raise': {
-      const lost = battle.fighters.filter((one) => one.side === fighter.side && one.dead && inReach(one));
+      const lost = battle.fighters.filter(
+        (one) => one.side === fighter.side && one.dead && !one.called && inReach(one)
+      );
       return lost[0] ? { worth: 30, aim: { targets: [lost[0].id] } } : NOTHING;
     }
     case 'steady': {
@@ -592,6 +617,37 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
         if (worth > best.worth) best = { worth, aim: { at } };
       }
       return thrifty(best);
+    }
+    case 'summon': {
+      if (hasCalled(battle, fighter, spell.id) || foes.length === 0) return NOTHING;
+      const called = calledBy(battle, fighter, cast);
+      const toward = [...foes].sort((a, b) => feetBetween(grid, fighter, a) - feetBetween(grid, fighter, b))[0];
+      const at = stepToward(grid, fighter, toward, Math.max(5, range));
+      const room = roomFor(battle, fighter, called, at).length;
+      if (room === 0 || spell.summon?.idle) return NOTHING;
+      const each = harmARound(called[0].creature) * SUMMON_ROUNDS * SUMMON_LANDS + called[0].creature.hp * 0.3;
+      return thrifty({ worth: each * room, aim: { at } });
+    }
+    case 'shape': {
+      const asked = spell.shape;
+      if (!asked) return NOTHING;
+      const hurtOnes = [fighter, ...friendsOf(battle, fighter).filter(inReach)].filter(
+        (one) => one.hp * 2 <= one.maxHp || (asked.on === 'self' && one === fighter)
+      );
+      const whom =
+        asked.on === 'self' ? hurtOnes.filter((one) => one === fighter) : [...hurtOnes, ...foes.filter(inReach)];
+      return thrifty(
+        pickSeveral(
+          asked.on === 'allies' ? whom.filter((one) => one.side === fighter.side) : whom,
+          size.targets,
+          (one) => {
+            const worth = worthOfShape(battle, fighter, cast, one);
+            if (one.side === fighter.side) return worth;
+            const fails = 1 - chanceToSave(battle, one, spell.save ?? 'wis', cast.dc, { name: spell.id, spell: true });
+            return worth * SHAPE_ROUNDS * fails;
+          }
+        )
+      );
     }
     case 'word':
       return pickOne(foes.filter(inReach), (one) =>

@@ -429,7 +429,65 @@ export type SpellKind =
   | 'word'
   | 'counter'
   | 'dispel'
+  | 'summon'
+  | 'shape'
   | 'text';
+
+/**
+ * One way a spell calls creatures up: so many of them, either of some kinds the books have at most so strong,
+ * or of the creatures it names.
+ */
+export interface SummonWay {
+  count: number;
+  /** The most challenge each may be of, where they are of kinds. */
+  cr?: number;
+  /** The creatures of the books it may be, by their ids, where it names them. */
+  ids?: string[];
+}
+
+/** What a spell calls up to fight beside its caster. */
+export interface SummonAsked {
+  /** The ways it may call them; the caster takes the one that does most. */
+  ways: SummonWay[];
+  /** The kinds of the books' creatures it calls, for the ways that do not name them. */
+  kinds?: CreatureType[];
+  /** The ways a higher slot calls instead, by its level, where they are not the ways at their own level. */
+  at?: Record<string, SummonWay[]>;
+  /**
+   * What each level of slot above the spell's own adds: as many again of each way, a level of challenge more,
+   * or so many more of each.
+   */
+  more?: { times?: Record<string, number>; cr?: number; count?: number };
+  /** The stat block of the spell's own it calls, which the level it is cast at and its caster's numbers make. */
+  block?: string;
+  /** Whether what it calls takes its turns right after the caster's, rather than rolling for its own. */
+  after?: boolean;
+  /** Whether what it calls turns on the caster's side once the caster stops concentrating, rather than going. */
+  turnsOn?: boolean;
+  /** Whether what it calls never strikes anybody, as a familiar does not, and only stands by. */
+  idle?: boolean;
+  /** Whether it calls as many times each way's count as the caster's spellcasting modifier, and one at the least. */
+  perPlus?: boolean;
+  /** What of its kinds the stat block it calls is: a spider, a fiend, a size. */
+  form?: string;
+  /** The rounds what it calls stays, where that is not as long as the spell lasts. */
+  lasts?: number;
+}
+
+/** What a spell turns a creature into. */
+export interface ShapeAsked {
+  /** The kinds of creature it may turn one into; nothing for any but a construct or an undead. */
+  kinds?: CreatureType[];
+  /**
+   * The most challenge the shape may be of: that of the one it turns, or its level where it has none; the
+   * caster's level; or a number.
+   */
+  most: 'own' | 'caster' | number;
+  /** Whom it may be laid on: the caster only, one creature it chooses, or any of its own side. */
+  on: 'self' | 'one' | 'allies';
+  /** Whether one turned keeps its mind and what it has learnt: its Intelligence, Wisdom and Charisma, and its spells. */
+  mind?: boolean;
+}
 
 export interface Spell {
   id: string;
@@ -471,6 +529,8 @@ export interface Spell {
   kills?: boolean;
   slows?: boolean;
   stays?: { as: 'zone' | 'bonus'; speed?: number };
+  summon?: SummonAsked;
+  shape?: ShapeAsked;
   /** What a cantrip gains at the fifth, eleventh and seventeenth level. */
   cantrip?: string;
   /** What each level of slot above its own adds. */

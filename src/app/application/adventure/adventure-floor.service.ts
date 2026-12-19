@@ -123,7 +123,8 @@ export class AdventureFloorService {
     run: DungeonRun,
     { map: { table }, layout }: BuiltFloor,
     heroes: readonly GameCharacter[],
-    tools: CastTools
+    tools: CastTools,
+    allies: readonly GameCharacter[] = []
   ): void {
     const zone = adventureZoneOf(run.zone);
     table.fogColor = zone.fog;
@@ -133,9 +134,10 @@ export class AdventureFloorService {
     const slow = table.children.filter((child): child is TableMoveCost => child instanceof TableMoveCost);
     const grid = cellGridOf(table.width, table.height, DUNGEON_GRID_SIZE, table.gridType);
     const ground = groundOfTable(grid, terrains, slow, triggersOn(table));
-    const spans = heroes.map(({ size }) => Math.max(1, Math.round(size) || 1));
+    const coming = [...heroes, ...allies];
+    const spans = coming.map(({ size }) => Math.max(1, Math.round(size) || 1));
     const stands = musterParty(layout, ground, layout.mouth ?? layout.entrance, spans);
-    heroes.forEach((hero, index) => {
+    coming.forEach((hero, index) => {
       const { col, row } = cellColRow(grid, stands[index]);
       hero.location = { name: 'table', x: col * DUNGEON_GRID_SIZE, y: row * DUNGEON_GRID_SIZE };
       hero.posZ = 0;

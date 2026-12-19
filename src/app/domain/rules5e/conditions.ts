@@ -2,6 +2,7 @@ import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle
 import { fighterOf, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween, GROUND, groundIs, hasLine } from '@axe/domain/rules5e/battle-ground';
 import type { Ability, BoonGiven, ConditionName, CreatureTrait, TraitName } from '@axe/domain/rules5e/rules-data';
+import { CELLS_OF_SIZE } from '@axe/domain/rules5e/rules-data';
 
 /** Conditions that keep a creature from doing anything, each of them bringing incapacitation with it. */
 const HELPLESS: readonly ConditionName[] = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
@@ -172,6 +173,9 @@ export function dropEffects(fighter: Fighter, which: (effect: EffectOn) => boole
   fighter.effects = fighter.effects.filter((one) => !dropped.includes(one));
   takeBackLent(fighter, dropped);
   const beats: Beat[] = [];
+  const shaped = dropped.find((one) => one.shapes);
+  if (shaped && !fighter.effects.some((one) => one.shapes)) beats.push(...unshape(fighter, shaped.name));
+  if (dropped.some((one) => one.binds) && !fighter.effects.some((one) => one.binds)) beats.push(...vanish(fighter));
   const told = new Set<string>();
   for (const one of dropped) {
     const gone = [...(one.condition ? [one.condition] : []), ...(one.boon?.conditions ?? [])];
@@ -188,12 +192,66 @@ export function dropEffects(fighter: Fighter, which: (effect: EffectOn) => boole
   return beats;
 }
 
+/**
+ * Has time go by with no fight on for what binds those called up to their spells and keeps those in another
+ * shape there, which nothing else counts down then: so many rounds, at the end of which those whose time is
+ * up go, or take their own shape back.
+ */
+export function wearBetweenFights(fighters: readonly Fighter[], rounds: number): Beat[] {
+  const beats: Beat[] = [];
+  for (const fighter of fighters) {
+    if (fighter.dead) continue;
+    const timed = fighter.effects.filter((one) => (one.binds || one.shapes) && one.turns !== undefined);
+    for (const one of timed) one.turns = one.turns! - rounds;
+    beats.push(...dropEffects(fighter, (one) => timed.includes(one) && one.turns! <= 0));
+  }
+  return beats;
+}
+
+/** Gives a creature its own shape back, where it is in another. */
+export function unshape(fighter: Fighter, name: string): Beat[] {
+  if (!fighter.form) return [];
+  if (fighter.unshaped) {
+    fighter.creature = fighter.unshaped;
+    fighter.span = CELLS_OF_SIZE[fighter.unshaped.size];
+  }
+  fighter.form = undefined;
+  fighter.unshaped = undefined;
+  return [{ is: 'shape', who: fighter.id, name, into: null }];
+}
+
+/** Takes one who was called up out of the world for good, as what called it ends or it drops. */
+export function vanish(fighter: Fighter): Beat[] {
+  if (fighter.dead) return [];
+  fighter.hp = 0;
+  fighter.dead = true;
+  fighter.effects = [];
+  return [{ is: 'vanish', who: fighter.id }];
+}
+
+/**
+ * Turns those a creature called up that do not go as it stops concentrating against its side: they stay as
+ * long as they would have, under nobody.
+ */
+function turnLoose(battle: Battle, fighter: Fighter): Beat[] {
+  const beats: Beat[] = [];
+  for (const other of battle.fighters) {
+    const bound = other.effects.find((one) => one.binds && one.turnsOn && one.held && one.from === fighter.id);
+    if (!bound || other.dead) continue;
+    other.effects = other.effects.filter((one) => one !== bound);
+    other.side = fighter.side === 'party' ? 'foes' : 'party';
+    other.calledBy = undefined;
+    beats.push({ is: 'turnOn', who: other.id });
+  }
+  return beats;
+}
+
 /** Ends what a creature was holding by concentrating, wherever it lies. */
 export function stopHolding(battle: Battle, fighter: Fighter): Beat[] {
   const spell = fighter.holding;
   if (!spell) return [];
   fighter.holding = undefined;
-  const beats: Beat[] = [{ is: 'lose', who: fighter.id, spell }];
+  const beats: Beat[] = [{ is: 'lose', who: fighter.id, spell }, ...turnLoose(battle, fighter)];
   battle.standing = battle.standing.filter((one) => !(one.held && one.from === fighter.id));
   for (const other of battle.fighters) {
     beats.push(...dropEffects(other, (one) => one.held === true && one.from === fighter.id));
