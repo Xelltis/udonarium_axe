@@ -7,6 +7,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PlacedRulerService } from '@axe/application/tabletop/placed-ruler.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { SolidRangeService } from '@axe/application/tabletop/solid-range.service';
@@ -113,6 +114,7 @@ export class TablePickService {
   private readonly floorPictureRules = inject(FloorPictureService);
   private readonly faint = inject(FaintConcealedService);
   private readonly injector = inject(Injector);
+  private readonly wardens = inject(MoveWardenService);
 
   /**
    * Each block's target, kept until the block or the table's grid changes, or the ground it stands on
@@ -125,6 +127,8 @@ export class TablePickService {
   >();
   /** Each picture laid on the floor's target, kept until it, its place, the grid, the ground or its picture's mask changes. */
   private readonly floorPicturesMade = new Map<string, { key: string; ground: GroundSurface; target: PickTarget }>();
+  /** The characters' targets solid throughout, kept with the pieces' targets they were made from. */
+  private wholesMade: { of: readonly PickTarget[]; whole: readonly PickTarget[] } | null = null;
   /** The pieces' targets, kept until the pieces, the camera or the ground change. */
   private pieceTargetsMade: {
     sprites: readonly TableWorldSprite[];
@@ -175,6 +179,11 @@ export class TablePickService {
    */
   pressedAt(pageX: number, pageY: number): PickHit | null {
     const hits = passingSolids(this.shownAt(pageX, pageY));
+    const pressed = this.pressedAmong(hits);
+    return this.wardens.current ? this.pressedOnAdventure(pressed, hits, pageX, pageY) : pressed;
+  }
+
+  private pressedAmong(hits: readonly PickHit[]): PickHit | null {
     const first = hits[0];
     if (!first || !this.lockedBlock(first.target)) return first ?? null;
     for (const hit of hits) {
@@ -182,6 +191,55 @@ export class TablePickService {
       return MAP_PICK_LAYERS.includes(hit.target.layer) ? first : hit;
     }
     return first;
+  }
+
+  /**
+   * What a press is for on a table whose pieces get about by an adventure's rules, besides what
+   * {@link pressedAt} says of any table: a door standing just behind the wall a press lands on (see
+   * {@link doorJustBehind}) is pressed rather than the wall, as a wall is drawn thinner than it is
+   * picked; and a press that lands on no piece and on nothing pressed for itself, but on the picture of
+   * a character standing in front of what it lands on, where the picture is clear, is for that
+   * character, the nearest the eye of them, so that one of a party crowded together is taken by the
+   * whole of its picture. Where another piece is seen through the clear part of a picture, the one seen
+   * is pressed.
+   */
+  private pressedOnAdventure(
+    pressed: PickHit | null,
+    hits: readonly PickHit[],
+    pageX: number,
+    pageY: number
+  ): PickHit | null {
+    const block = pressed && this.lockedBlock(pressed.target) ? pressed : null;
+    const door = block && this.doorJustBehind(block, hits);
+    if (door) return door;
+    if (pressed && !block && !MAP_PICK_LAYERS.includes(pressed.target.layer)) return pressed;
+    if (pressed?.target.layer === TERRAIN_PICK_LAYER && !block) return pressed;
+    const ray = this.rayAt(pageX, pageY);
+    const whole = ray && pickFirst(this.wholeCharacters(), ray);
+    return whole && (!pressed || whole.t < pressed.t) ? whole : pressed;
+  }
+
+  /**
+   * The door a line of sight meets next past a locked block, no farther across the table from where it
+   * meets the block than a cell reaches corner to corner; null where it meets something else next, or a
+   * door farther off.
+   */
+  private doorJustBehind(block: PickHit, hits: readonly PickHit[]): PickHit | null {
+    const next = hits.find((hit) => hit !== block);
+    const thing = next && this.objectStore.get(next.target.id);
+    if (!next || !(thing instanceof Terrain) || !thing.isDoor) return null;
+    const reach = Math.max(this.tabletop.currentTable.gridSize, 1) * Math.SQRT2;
+    return Math.hypot(next.point.x - block.point.x, next.point.y - block.point.y) <= reach ? next : null;
+  }
+
+  /** The characters' targets solid over the whole of their pictures, clear parts and all, kept as long as theirs are. */
+  private wholeCharacters(): readonly PickTarget[] {
+    const targets = this.pieceTargets();
+    if (this.wholesMade?.of !== targets) {
+      const whole = targets.filter(({ layer }) => layer === CHARACTER_PICK_LAYER).map(solidThroughout);
+      this.wholesMade = { of: targets, whole };
+    }
+    return this.wholesMade.whole;
   }
 
   /**
@@ -812,6 +870,14 @@ export class TablePickService {
 /** The corners a sprite is picked by: its own shape where it is see-through, the box round it otherwise. */
 function spritePickCorners(sprite: TableWorldSprite, eye: ReturnType<typeof eyeAxesOf>) {
   return sprite.seeThrough ? spriteCorners(sprite, eye) : spriteBoxCorners(sprite, eye);
+}
+
+/** The layer the characters' pictures are picked on. */
+const CHARACTER_PICK_LAYER = 'character';
+
+/** A target as solid over every part of its pictures, the clear parts too. */
+function solidThroughout({ opaqueAt: _clear, ...solid }: PickTarget): PickTarget {
+  return solid;
 }
 
 /** Whether a target is a range standing up off the table. */

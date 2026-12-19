@@ -5,6 +5,7 @@ import { PictureSizeService } from '@axe/application/storage/picture-size.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.service';
+import { type MoveWarden, MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
@@ -837,6 +838,85 @@ describe('TablePickService', () => {
 
     expect(service.pickAt(solid.x, solid.y)?.target.id).toBe(character.identifier);
     expect(service.pickAt(clear.x, clear.y)).toBeNull();
+  });
+
+  describe('on an adventure', () => {
+    beforeEach(() => {
+      TestBed.inject(MoveWardenService).current = {} as MoveWarden;
+    });
+
+    afterEach(() => {
+      TestBed.inject(MoveWardenService).current = null;
+    });
+
+    it('takes a character by the clear parts of its picture, unless another piece shows through them', async () => {
+      const character = await standHero();
+      const { clear } = heroHalves();
+      expect(service.pressedAt(clear.x, clear.y)?.target.id).toBe(character.identifier);
+
+      TestBed.inject(MoveWardenService).current = null;
+      expect(service.pressedAt(clear.x, clear.y)).toBeNull();
+
+      TestBed.inject(MoveWardenService).current = {} as MoveWarden;
+      const behind = service.landingAt(clear.x, clear.y);
+      const die = DiceSymbol.create('D6', DiceType.D6, 1);
+      die.location = { name: 'table', x: Math.floor(behind.x / GRID) * GRID, y: Math.floor(behind.y / GRID) * GRID };
+      await settled();
+      expect(service.pressedAt(clear.x, clear.y)?.target.id).toBe(die.identifier);
+    });
+
+    it('keeps a press on a block standing in front of the clear part of a picture', async () => {
+      await standHero();
+      const { clear } = heroHalves();
+      const block = blockAt(5, 6);
+      await settled();
+      expect(service.allAt(clear.x, clear.y)[0]?.target.id).toBe(block.identifier);
+
+      expect(service.pressedAt(clear.x, clear.y)?.target.id).toBe(block.identifier);
+      block.isLocked = true;
+      expect(service.pressedAt(clear.x, clear.y)?.target.id).toBe(block.identifier);
+    });
+
+    it('gives a press on the clear part of a picture to a door seen through it', async () => {
+      await standHero();
+      const { clear } = heroHalves();
+      const behind = service.landingAt(clear.x, clear.y);
+      const door = blockAt(Math.floor(behind.x / GRID), Math.floor(behind.y / GRID));
+      door.doorStyle = DoorStyle.SWING;
+      await settled();
+      expect(service.allAt(clear.x, clear.y)[0]?.target.id).toBe(door.identifier);
+
+      expect(service.pressedAt(clear.x, clear.y)?.target.id).toBe(door.identifier);
+      door.isLocked = true;
+      expect(service.pressedAt(clear.x, clear.y)?.target.id).toBe(door.identifier);
+    });
+
+    it('presses a door just behind the wall a press lands on, and not one a cell farther off', async () => {
+      const wall = blockAt(5, 6);
+      wall.isLocked = true;
+      const door = blockAt(5, 5);
+      door.doorStyle = DoorStyle.SWING;
+      await settled();
+      const shared = pageOfTablePoint(camera.sceneMatrix()!, 5.5 * GRID, 6 * GRID, GRID);
+      expect(service.allAt(shared.x, shared.y).map((hit) => hit.target.id)).toEqual([wall.identifier, door.identifier]);
+
+      expect(service.pressedAt(shared.x, shared.y)?.target.id).toBe(door.identifier);
+      door.doorStyle = DoorStyle.NONE;
+      expect(service.pressedAt(shared.x, shared.y)?.target.id).toBe(wall.identifier);
+      door.doorStyle = DoorStyle.SWING;
+      TestBed.inject(MoveWardenService).current = null;
+      expect(service.pressedAt(shared.x, shared.y)?.target.id).toBe(wall.identifier);
+
+      TestBed.inject(MoveWardenService).current = {} as MoveWarden;
+      door.location = { name: 'table', x: 5 * GRID, y: 3 * GRID };
+      await settled();
+      const backEdge = pageOfTablePoint(camera.sceneMatrix()!, 5.5 * GRID, 6 * GRID + 5, 2 * GRID);
+      expect(service.allAt(backEdge.x, backEdge.y).map((hit) => hit.target.id)).toEqual([
+        wall.identifier,
+        door.identifier,
+      ]);
+      expect(service.pressedAt(backEdge.x, backEdge.y)?.target.id).toBe(wall.identifier);
+    });
   });
 
   it('tells what of the floor a character’s picture hides and where its corners lie, and one standing in for a model hides as much', async () => {
