@@ -433,7 +433,8 @@ test.describe('pieces picked by the shapes the canvas draws them with', () => {
     await expect(character.getByTestId('roll-grab-foot')).toHaveCount(0);
 
     const grab = middleOf(headBox);
-    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.move(middleOf(upright).x, middleOf(upright).y);
+    await page.mouse.move(grab.x, grab.y, { steps: 5 });
     await page.mouse.down();
     await page.mouse.move(grab.x + 10, grab.y + 40, { steps: 5 });
     await page.mouse.move(grab.x + 10, grab.y + 90, { steps: 5 });
