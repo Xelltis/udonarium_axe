@@ -23,6 +23,7 @@ import {
   rangeOfSpell,
   scaled,
   SpellCast,
+  takesHoldOf,
   throwsTwice,
   Use,
 } from '@axe/domain/rules5e/blows';
@@ -547,7 +548,7 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
   const { grid } = battle.ground;
   const size = scaled(fighter, cast);
   const range = rangeOfSpell(spell);
-  const foes = foesOf(battle, fighter).filter((one) => !spell.only || spell.only.some((kind) => isOfKind(one, kind)));
+  const foes = foesOf(battle, fighter).filter((one) => takesHoldOf(one, spell));
   const inReach = (one: Fighter): boolean =>
     feetBetween(grid, fighter, one) <= Math.max(5, range) && hasLine(battle.ground, fighter, one);
   const thrift = cast.slot && fighter.side === 'party' ? cast.slot * 1.6 : 0;

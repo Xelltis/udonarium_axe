@@ -572,9 +572,13 @@ export interface Spell {
   save?: Ability;
   fail?: HitEffect;
   worse?: HitEffect;
+  /** What becomes of whoever it is asked of, whether the save is made or not. */
+  both?: HitEffect;
   area?: EffectArea;
   targets?: number;
   only?: CreatureType[];
+  /** The largest it takes hold of. */
+  maxSize?: CreatureSize;
   spares?: string[];
   eased?: boolean;
   burst?: SaveAsked;

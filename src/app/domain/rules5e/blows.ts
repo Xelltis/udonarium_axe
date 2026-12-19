@@ -234,9 +234,17 @@ export function strike(
 
 /** Whether a save that follows a blow is asked of whoever it hit. */
 function isAskedOf(target: Fighter, then: SaveAsked): boolean {
-  if (!isUp(target) || !fits(target, then.maxSize) || spares(target, then.spares)) return false;
-  if (then.only && !then.only.some((kind) => isOfKind(target, kind))) return false;
+  if (!isUp(target) || !takesHoldOf(target, then)) return false;
   return then.atMostHp === undefined || target.hp <= then.atMostHp;
+}
+
+/**
+ * Whether somebody is of those an effect takes hold of at all: of its kinds where it names any, none of those
+ * it spares, and no larger than the largest it holds.
+ */
+export function takesHoldOf(target: Fighter, asked: Pick<SaveAsked, 'only' | 'spares' | 'maxSize'>): boolean {
+  if (!fits(target, asked.maxSize) || spares(target, asked.spares)) return false;
+  return !asked.only || asked.only.some((kind) => isOfKind(target, kind));
 }
 
 /** The kinds of creature with no head to lose. */
@@ -672,9 +680,7 @@ export function caughtIn(
       !one.gone &&
       (one.id !== source.id || (area.shape !== 'emanation' && (area.range ?? 0) > 0)) &&
       (!foesOnly || one.side !== source.side) &&
-      !spares(one, asked.spares) &&
-      (!asked.only || asked.only.some((kind) => isOfKind(one, kind))) &&
-      fits(one, asked.maxSize) &&
+      takesHoldOf(one, asked) &&
       footprintOf(battle.ground.grid, one).some((cell) => set.has(cell))
   );
   return { cells, caught };
@@ -844,7 +850,10 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
         const chosen = spell.targets ? caught.filter((one) => one.side !== caster.side).slice(0, size.targets) : caught;
         beats.push(...askSaves(battle, caster, chosen, asked, from, draw));
         if (isFiery(asked.fail)) beats.push(...burn(battle, cells, caster, draw));
-      } else beats.push(...askSaves(battle, caster, targets, asked, from, draw));
+      } else {
+        const held = targets.filter((one) => takesHoldOf(one, spell));
+        beats.push(...askSaves(battle, caster, held, asked, from, draw));
+      }
       break;
     case 'darts': {
       for (const [index, target] of targets.entries()) {

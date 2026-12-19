@@ -10,6 +10,7 @@ import {
   isPotent,
   rangeOfSpell,
   scaled,
+  takesHoldOf,
   type Use,
 } from '@axe/domain/rules5e/blows';
 import { bestAim, dreadOf, outlookOf, saveOutlook, standingAt, temperOf } from '@axe/domain/rules5e/choose';
@@ -375,7 +376,7 @@ function isMeant(fighter: Fighter, { use }: Found, asks: HandAsks, target: Fight
     if (needs === 'grappled' && !hasCondition(target, 'grappled')) return false;
     if (spares?.some((kind) => isOfKind(target, kind))) return false;
   }
-  return !spell?.only || spell.only.some((kind) => isOfKind(target, kind));
+  return !spell || takesHoldOf(target, spell);
 }
 
 /** Whether a use reaches somebody from where the fighter stands. */
