@@ -897,6 +897,35 @@ describe('FirstPersonService', () => {
       expect(tones.get(cellIndexOf(grid, 5, 5))).toBe('floor');
     });
 
+    it('draws doors as wall and reaches only as far as the table asks', () => {
+      const door = block(4 * GRID + 0.375 * GRID, 5 * GRID, 0.25, 1);
+      door.doorStyle = DoorStyle.SWING;
+      const piece = pieceAt(5, 5, 90);
+      service().enterSeat(piece.identifier);
+      const grid = cellGridOf(12, 12, GRID, GridType.SQUARE);
+
+      table.minimapDoorsAsWalls = true;
+      table.minimapRadius = 1;
+      touch(table.identifier);
+      const cells = service().minimap()!.cells;
+
+      expect(cells.find((cell) => cell.index === cellIndexOf(grid, 4, 5))?.tone).toBe('wall');
+      expect(cells.some((cell) => cell.index === cellIndexOf(grid, 3, 5))).toBe(false);
+    });
+
+    it('puts the map away where the table asks for none, and brings it back', () => {
+      const piece = pieceAt(5, 5, 90);
+      service().enterSeat(piece.identifier);
+
+      table.minimapRadius = 0;
+      touch(table.identifier);
+      expect(service().minimap()).toBeNull();
+
+      table.minimapRadius = 3;
+      touch(table.identifier);
+      expect(service().minimap()?.radiusPx).toBe(3 * GRID);
+    });
+
     it('works the board out again only when the board changes, not as the eye turns', async () => {
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);

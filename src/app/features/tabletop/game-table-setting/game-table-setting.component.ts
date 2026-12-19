@@ -35,6 +35,11 @@ import { soundFileName } from '@axe/domain/media/preset-sound-labels';
 import { tableBgmModeOf } from '@axe/domain/media/table-bgm';
 import { encodeCutInIdentifiers, parseCutInIdentifiers } from '@axe/domain/media/table-cut-in';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import {
+  MAX_MINIMAP_RADIUS_CELLS,
+  minimapLookOf,
+  readMinimapRadius,
+} from '@axe/domain/tabletop/first-person/minimap-look';
 import { ensureFogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { asFogMode, DEFAULT_FOG_COLOR, FOG_MODES, FogMode } from '@axe/domain/tabletop/fog/fog-mode';
 import { FilterType, GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
@@ -346,6 +351,42 @@ export class GameTableSettingComponent {
   }
   set tableMagneticAnomaly(value: boolean) {
     if (this.isEditable && this.selectedTable) this.selectedTable.magneticAnomaly = value;
+  }
+
+  /** The furthest the first-person minimap may reach. */
+  readonly maxMinimapRadius = MAX_MINIMAP_RADIUS_CELLS;
+
+  /** How many cells round the eye the first-person minimap reaches on the picked table. */
+  get tableMinimapRadius(): number {
+    return minimapLookOf(this.selectedTable).radiusCells;
+  }
+
+  /**
+   * Sets how far the first-person minimap reaches from what was typed, kept in range; a field
+   * left empty keeps what the table had.
+   */
+  commitTableMinimapRadius(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    if (this.isEditable && this.selectedTable && Number.isFinite(field.valueAsNumber)) {
+      this.selectedTable.minimapRadius = readMinimapRadius(field.valueAsNumber);
+    }
+    field.value = String(this.tableMinimapRadius);
+  }
+
+  /** Whether the first-person minimap draws the picked table's doors as wall. */
+  get tableMinimapDoorsAsWalls(): boolean {
+    return minimapLookOf(this.selectedTable).doorsAsWalls;
+  }
+  set tableMinimapDoorsAsWalls(value: boolean) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.minimapDoorsAsWalls = value;
+  }
+
+  /** Whether the first-person minimap draws ground nobody may enter on the picked table as floor. */
+  get tableMinimapNoEntryAsFloor(): boolean {
+    return minimapLookOf(this.selectedTable).noEntryAsFloor;
+  }
+  set tableMinimapNoEntryAsFloor(value: boolean) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.minimapNoEntryAsFloor = value;
   }
 
   /** How dark the picked table is, as a percentage. */

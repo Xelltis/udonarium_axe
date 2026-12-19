@@ -102,6 +102,11 @@ import {
   writeSwitchRequirements,
 } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { MAX_SWITCH_TIMERS } from '@axe/domain/tabletop/board-switch/switch-timer';
+import {
+  MAX_MINIMAP_RADIUS_CELLS,
+  minimapLookOf,
+  readMinimapRadius,
+} from '@axe/domain/tabletop/first-person/minimap-look';
 import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, FogMemory, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -789,6 +794,34 @@ export class AgentMapKinds {
           (table) => table.magneticAnomaly,
           (table, value) => {
             table.magneticAnomaly = value;
+          }
+        ),
+        numberField<GameTable>(
+          'minimap_radius',
+          'How many cells round the eye the first-person minimap reaches; 0 hides the minimap.',
+          'write',
+          { minimum: 0, maximum: MAX_MINIMAP_RADIUS_CELLS, integer: true },
+          (table) => minimapLookOf(table).radiusCells,
+          (table, value) => {
+            table.minimapRadius = readMinimapRadius(value);
+          }
+        ),
+        flagField<GameTable>(
+          'minimap_doors_as_walls',
+          'Whether the first-person minimap draws doors, shut or open, as wall.',
+          'write',
+          (table) => minimapLookOf(table).doorsAsWalls,
+          (table, value) => {
+            table.minimapDoorsAsWalls = value;
+          }
+        ),
+        flagField<GameTable>(
+          'minimap_no_entry_as_floor',
+          'Whether the first-person minimap draws ground nobody may enter as floor.',
+          'write',
+          (table) => minimapLookOf(table).noEntryAsFloor,
+          (table, value) => {
+            table.minimapNoEntryAsFloor = value;
           }
         ),
         numberField<GameTable>(

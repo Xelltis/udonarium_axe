@@ -602,6 +602,13 @@ describe('FirstPersonViewComponent', () => {
     expect(element(mount()).querySelector('[data-testid="first-person-minimap"]')).not.toBeNull();
   });
 
+  it('leaves the map out where the table asks for none', () => {
+    table.minimapRadius = 0;
+    lookOutOf(pieceAt(4, 7));
+
+    expect(element(mount()).querySelector('[data-testid="first-person-minimap"]')).toBeNull();
+  });
+
   it('marks the piece it is looking at when it is clicked, and takes the mark off again', () => {
     const enemy = pieceAt(4, 4);
     lookOutOf(pieceAt(4, 7));

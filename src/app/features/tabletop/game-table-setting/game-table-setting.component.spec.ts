@@ -185,6 +185,54 @@ describe('GameTableSettingComponent', () => {
     });
   });
 
+  describe('the first-person minimap', () => {
+    let table: GameTable;
+
+    beforeEach(async () => {
+      table = new GameTable();
+      table.initialize();
+      component.selectGameTable(table.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      table.destroy();
+    });
+
+    function leaveRadiusAt(value: string): HTMLInputElement {
+      const field: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="table-minimap-radius"]');
+      field.value = value;
+      field.dispatchEvent(new Event('change'));
+      return field;
+    }
+
+    it('writes how far it reaches, kept in range, and keeps the reach where the field is left empty', () => {
+      leaveRadiusAt('10');
+      expect(table.minimapRadius).toBe(10);
+
+      const field = leaveRadiusAt('50');
+      expect(table.minimapRadius).toBe(20);
+      expect(field.value).toBe('20');
+
+      leaveRadiusAt('');
+      expect(table.minimapRadius).toBe(20);
+
+      leaveRadiusAt('0');
+      expect(table.minimapRadius).toBe(0);
+    });
+
+    it('draws doors as wall and no-entry ground as floor once their boxes are ticked', () => {
+      const box = (name: string): HTMLInputElement => fixture.nativeElement.querySelector(`input[name="${name}"]`);
+
+      box('tableMinimapDoorsAsWalls').click();
+      box('tableMinimapNoEntryAsFloor').click();
+
+      expect(table.minimapDoorsAsWalls).toBe(true);
+      expect(table.minimapNoEntryAsFloor).toBe(true);
+    });
+  });
+
   describe('writing the picked table from its fields', () => {
     let table: GameTable;
 

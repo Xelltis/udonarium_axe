@@ -104,6 +104,12 @@ describe('GameTable', () => {
       expect(table.magneticAnomaly).toBe(false);
     });
 
+    it('draws the usual minimap, a table saved before it could ask included', () => {
+      const table = new GameTable();
+      table.initialize();
+      expect([table.minimapRadius, table.minimapDoorsAsWalls, table.minimapNoEntryAsFloor]).toEqual([5, false, false]);
+    });
+
     it('starts twenty cells wide', () => {
       const table = new GameTable();
       table.initialize();

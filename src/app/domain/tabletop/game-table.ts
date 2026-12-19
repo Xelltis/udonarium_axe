@@ -5,6 +5,7 @@ import { ObjectNode } from '@axe/core/sync/object-node';
 import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutInMultiDirectionMode } from '@axe/domain/tabletop/cut-in-multi-direction';
+import { MINIMAP_RADIUS_CELLS } from '@axe/domain/tabletop/first-person/minimap-look';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { DEFAULT_FOG_COLOR, DEFAULT_FOG_MODE, FogMode } from '@axe/domain/tabletop/fog/fog-mode';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -137,6 +138,16 @@ export class GameTable extends ObjectNode {
    * the room: a party that walks out of it should get their bearings back.
    */
   @SyncVar() magneticAnomaly: boolean = false;
+  /**
+   * How many cells round the eye the first-person minimap reaches on this table, 0 putting it
+   * away. Read through `minimapLookOf`, which keeps it in range and reads a field with no number
+   * in it as the default.
+   */
+  @SyncVar() minimapRadius: number = MINIMAP_RADIUS_CELLS;
+  /** Whether the first-person minimap draws this table's doors as wall, so it does not give them away. */
+  @SyncVar() minimapDoorsAsWalls: boolean = false;
+  /** Whether the first-person minimap draws ground nobody may enter as floor, so it does not give it away. */
+  @SyncVar() minimapNoEntryAsFloor: boolean = false;
   @SyncVar() wallHeight: number = 10;
   @SyncVar() northWallImageIdentifier: string = 'imageIdentifier';
   @SyncVar() eastWallImageIdentifier: string = 'imageIdentifier';
