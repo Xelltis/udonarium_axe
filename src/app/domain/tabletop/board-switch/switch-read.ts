@@ -1,4 +1,5 @@
 import type { SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { MAX_CELL_INDEX } from '@axe/domain/tabletop/cell-number';
 
 /** Whether a stored value is a record of its own, as opposed to a list, nothing or a plain value. */
 export function isSwitchRecord(value: unknown): value is Record<string, unknown> {
@@ -55,7 +56,7 @@ export function readSwitchCount(value: unknown, least: number, most: number, fal
 }
 
 /** As far across or down as a cell a switch names may lie, counted from nought. */
-export const MAX_SWITCH_CELL = 999;
+export const MAX_SWITCH_CELL = MAX_CELL_INDEX;
 
 /** A cell's column or row read from what was stored: a whole number from nought to the most, else nought. */
 export function readSwitchCell(value: unknown): number {

@@ -38,6 +38,7 @@ import {
   parseSwitchDefinition,
   SwitchDefinition,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { MAX_CELL_INDEX } from '@axe/domain/tabletop/cell-number';
 import {
   HazardPaintSpec,
   MAP_FUNCTION_ROLES,
@@ -75,6 +76,7 @@ import { MapEditorObjectPaintComponent } from '@axe/features/map-editor/editor/m
 import { EditorTool, MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { TextureIntakeService } from '@axe/features/map-editor/editor/texture-intake.service';
 import { SwitchDefinitionFieldsComponent } from '@axe/features/tabletop/board-switch/switch-definition-fields.component';
+import { UiCellNumberFieldsComponent } from '@axe/ui/components/cell-number-fields/cell-number-fields.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -109,7 +111,14 @@ const TERRAIN_FLAGS: readonly { key: TerrainFlag; labelKey: string }[] = [
   selector: 'map-editor-function-paint',
   templateUrl: './map-editor-function-paint.component.html',
   host: { class: 'contents' },
-  imports: [FormsModule, PercentPipe, TranslocoModule, SwitchDefinitionFieldsComponent, MapEditorObjectPaintComponent],
+  imports: [
+    FormsModule,
+    PercentPipe,
+    TranslocoModule,
+    SwitchDefinitionFieldsComponent,
+    MapEditorObjectPaintComponent,
+    UiCellNumberFieldsComponent,
+  ],
 })
 export class MapEditorFunctionPaintComponent {
   protected readonly state = inject(MapEditorState);
@@ -133,6 +142,8 @@ export class MapEditorFunctionPaintComponent {
   protected readonly functionTools: EditorTool[] = ['functionPaint', 'functionErase'];
 
   protected readonly functionRoles = MAP_FUNCTION_ROLES;
+
+  protected readonly maxCell = MAX_CELL_INDEX;
 
   protected setTerrainPaint(patch: Partial<TerrainPaintSpec>): void {
     const spec = this.state.functionSpec();

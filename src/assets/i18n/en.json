@@ -6162,8 +6162,7 @@
         "triggerCutIn": "Cut-in",
         "triggerMediaNone": "None",
         "triggerWarps": "Carry it to another cell",
-        "triggerWarpCol": "Column",
-        "triggerWarpRow": "Row",
+        "triggerWarpCell": "Cell to send to",
         "triggerWarpHint": "Carries a piece that ends its move here to the cell named. Picking another table takes the whole room to it",
         "triggerMoment_turnStart": "As its turn begins, if it stands here",
         "triggerMoment_turnEnd": "As its turn ends, if it stands here",
@@ -7565,8 +7564,6 @@
         "other": "stored"
       },
       "showTableHint": "Switches everyone's view to the chosen table (a scene change).",
-      "carryCol": "Column",
-      "carryRow": "Row",
       "carryHere": "Stay on the current table",
       "carryHint": "Moves the presser's selected character to the given cell. Choosing another table moves everyone's view too.",
       "setting": {
@@ -11320,6 +11317,11 @@
       "manage": "Manage stamp sets",
       "searchPlaceholder": "Search by name",
       "noMatch": "No stamp matches"
+    },
+    "cellNumber": {
+      "col": "Column",
+      "row": "Row",
+      "onTable": "Table cell {{label}}"
     }
   },
   "error": {}

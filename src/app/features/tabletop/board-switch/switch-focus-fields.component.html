@@ -7,30 +7,14 @@
   (picked)="setOn($event)"
 ></select>
 @if (action().on === 'cell') {
-  <div class="flex items-center gap-2 text-[12px]">
-    <label class="text-ui-muted flex items-center gap-1">
-      {{ 'feature.boardSwitch.carryCol' | transloco }}
-      <input
-        type="number"
-        min="0"
-        class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
-        data-testid="switch-action-col"
-        [value]="action().col"
-        (change)="setCell('col', $any($event.target).value)"
-      />
-    </label>
-    <label class="text-ui-muted flex items-center gap-1">
-      {{ 'feature.boardSwitch.carryRow' | transloco }}
-      <input
-        type="number"
-        min="0"
-        class="border-ui-border-panel bg-ui-elevated text-ui-text w-14 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
-        data-testid="switch-action-row"
-        [value]="action().row"
-        (change)="setCell('row', $any($event.target).value)"
-      />
-    </label>
-  </div>
+  <ui-cell-number-fields
+    colTestId="switch-action-col"
+    rowTestId="switch-action-row"
+    [col]="action().col"
+    [row]="action().row"
+    [most]="maxCell"
+    (cellChange)="setCell($event)"
+  />
 } @else if (action().on === 'thing') {
   <select
     switchChoice

@@ -6,11 +6,15 @@ import {
   SWITCH_MOVE_PLACES,
   SwitchMove,
 } from '@axe/domain/tabletop/board-switch/switch-effect-action';
-import { readSwitchCell, readSwitchCount, readSwitchWord } from '@axe/domain/tabletop/board-switch/switch-read';
+import { MAX_SWITCH_CELL, readSwitchCount, readSwitchWord } from '@axe/domain/tabletop/board-switch/switch-read';
 import {
   SwitchChoice,
   SwitchChoiceSelectComponent,
 } from '@axe/features/tabletop/board-switch/switch-choice-select.component';
+import {
+  TableCell,
+  UiCellNumberFieldsComponent,
+} from '@axe/ui/components/cell-number-fields/cell-number-fields.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -21,7 +25,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'switch-move-fields',
   templateUrl: './switch-move-fields.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SwitchChoiceSelectComponent, TranslocoModule],
+  imports: [SwitchChoiceSelectComponent, TranslocoModule, UiCellNumberFieldsComponent],
   host: { class: 'flex flex-col gap-1' },
 })
 export class SwitchMoveFieldsComponent {
@@ -34,6 +38,7 @@ export class SwitchMoveFieldsComponent {
   protected readonly maxShift = MAX_SWITCH_SHIFT;
   protected readonly maxLift = MAX_SWITCH_LIFT;
   protected readonly maxTurn = MAX_SWITCH_TURN;
+  protected readonly maxCell = MAX_SWITCH_CELL;
 
   /** Points the move at a thing, by what it is called too. */
   protected setTarget(identifier: string): void {
@@ -45,8 +50,8 @@ export class SwitchMoveFieldsComponent {
     this.actionChange.emit({ ...this.action(), place: readSwitchWord(place, SWITCH_MOVE_PLACES) });
   }
 
-  protected setCell(key: 'col' | 'row', value: string): void {
-    this.actionChange.emit({ ...this.action(), [key]: readSwitchCell(value) });
+  protected setCell(cell: TableCell): void {
+    this.actionChange.emit({ ...this.action(), col: cell.col, row: cell.row });
   }
 
   protected setShift(key: 'dx' | 'dy', value: string): void {

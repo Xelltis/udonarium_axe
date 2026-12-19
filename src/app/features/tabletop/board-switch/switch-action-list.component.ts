@@ -58,7 +58,7 @@ import {
   SwitchRandom,
   SwitchTimer,
 } from '@axe/domain/tabletop/board-switch/switch-nested-action';
-import { readSwitchCell } from '@axe/domain/tabletop/board-switch/switch-read';
+import { MAX_SWITCH_CELL } from '@axe/domain/tabletop/board-switch/switch-read';
 import { SwitchTest } from '@axe/domain/tabletop/board-switch/switch-requirement';
 import { CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -85,6 +85,10 @@ import { SwitchTestFieldsComponent } from '@axe/features/tabletop/board-switch/s
 import { SwitchTimerFieldsComponent } from '@axe/features/tabletop/board-switch/switch-timer-fields.component';
 import { SwitchTimerStopFieldsComponent } from '@axe/features/tabletop/board-switch/switch-timer-stop-fields.component';
 import { SwitchTurnFieldsComponent } from '@axe/features/tabletop/board-switch/switch-turn-fields.component';
+import {
+  TableCell,
+  UiCellNumberFieldsComponent,
+} from '@axe/ui/components/cell-number-fields/cell-number-fields.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -114,6 +118,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     SwitchMoveFieldsComponent,
     SwitchOtherFieldsComponent,
     SwitchTestFieldsComponent,
+    UiCellNumberFieldsComponent,
     SwitchTimerFieldsComponent,
     SwitchTimerStopFieldsComponent,
     TranslocoModule,
@@ -143,6 +148,7 @@ export class SwitchActionListComponent {
 
   protected readonly readers = SWITCH_SECRET_READERS;
   protected readonly maxActions = MAX_SWITCH_ACTIONS;
+  protected readonly maxCell = MAX_SWITCH_CELL;
   protected readonly leafKinds = SWITCH_LEAF_KINDS;
   protected readonly maxChoices = MAX_SWITCH_CHOICES;
   protected readonly maxLots = MAX_SWITCH_LOTS;
@@ -346,10 +352,9 @@ export class SwitchActionListComponent {
     if (key !== 'table' && held.kind === 'tableSetting') this.replace(index, { ...held, [key]: ref });
   }
 
-  protected setCell(index: number, key: 'col' | 'row', value: string): void {
+  protected setCell(index: number, cell: TableCell): void {
     const held = this.actions()[index];
-    const cell = readSwitchCell(value);
-    if (held?.kind === 'carry') this.replace(index, { ...held, [key]: cell });
+    if (held?.kind === 'carry') this.replace(index, { ...held, col: cell.col, row: cell.row });
   }
 
   protected setToggle(index: number, key: 'darkness' | 'fog', value: string): void {

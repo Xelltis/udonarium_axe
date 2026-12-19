@@ -44,6 +44,7 @@
 
 - **GMだけ** — 権限は`BoardSwitchService.canEdit`（`PeerRole.GameMaster`）で判定する。押した端末が中身を読む必要があるため、同期データは全員に届く。中身を隠すのはデータではなく画面の側。右クリックの「スイッチを設定…」「スイッチを試しに押す」「押された記録を消す」「スイッチを外す」もGMにだけ出し、扉には付けない。地形では当たった面の「この面にスイッチを設定…（北の面）」と「地形全体にスイッチを設定…」を並べる。塗りには右クリックメニューが無いので、卓のメニューの「押された記録を消す」から元に戻す
 - **パネル** — `BoardSwitchEditorComponent`は変えるたびにスイッチへ書くので、保存のボタンはない。上から、ラベル・発言者・タブ・ダイスボット、動く時と動き方、押せる条件、動作の一覧の順に並べる。押せる条件は、既定から変えたものがあるときだけ開いて出す（`switchAsksOfPresser`）。動作を足すメニューは8つのまとまり（`SWITCH_ACTION_GROUPS`）に分け、入れ子の深さで置けない種類は出さない（`switchActionGroupsAt`）。面のスイッチのパネルの題には面の名前を出す
+- **マスの欄** — 動作でマスを決める欄（運ぶ・物を動かす・画面を寄せる）と、イベントの飛び先の欄は`UiCellNumberFieldsComponent`（`ui/components/cell-number-fields`）で、卓の格子が書く番号（左上が1-1）で書かせる。保存は0始まりのままで、番号と保存の行き来は`cellNumberOf` / `cellIndexOfNumber`、格子の番号は`cellLabelOf`（`domain/tabletop/cell-number`）の1か所で決める。AI連携は今までどおり0始まりで書く
 - **印** — `SwitchMarksService`が、見ているテーブルでスイッチの付いた物と面の上に、ラベルと面の名前の印を出す。いま何もしないスイッチの印は薄くする。塗った地面は盤面にラベルを書くので、印を出さない。印はGMにだけ出し（`BoardSwitchService.marksShown`）、「表示」のメニューの「スイッチの印」（`PieceOverlayPreferenceService.switchMarks`、既定は入）で隠せる
 - **フラグの一覧** — 卓のメニューの「フラグ…」とスイッチのパネルから開く（`SwitchFlagPanelService`）。GMは値を見て直せる。1つの席に1つだけ開き、開き直すと前に出す
 

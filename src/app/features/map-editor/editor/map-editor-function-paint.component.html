@@ -661,30 +661,18 @@
         />
       </label>
       @if (state.functionSpec().trigger.warps) {
-        <label class="flex items-center justify-between gap-2">
-          <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerWarpCol' | transloco }}</span>
-          <input
-            type="number"
-            min="0"
-            step="1"
-            class="bg-ui-input rounded-ui-sm w-16 px-1 py-0.5"
-            data-testid="trigger-warp-col"
-            [ngModel]="state.functionSpec().trigger.warpCol"
-            (ngModelChange)="setTriggerPaint({ warpCol: +$event })"
+        <div class="flex flex-col gap-1">
+          <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerWarpCell' | transloco }}</span>
+          <ui-cell-number-fields
+            colTestId="trigger-warp-col"
+            rowTestId="trigger-warp-row"
+            fieldClass="bg-ui-input rounded-ui-sm w-14 px-1 py-0.5"
+            [col]="state.functionSpec().trigger.warpCol"
+            [row]="state.functionSpec().trigger.warpRow"
+            [most]="maxCell"
+            (cellChange)="setTriggerPaint({ warpCol: $event.col, warpRow: $event.row })"
           />
-        </label>
-        <label class="flex items-center justify-between gap-2">
-          <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerWarpRow' | transloco }}</span>
-          <input
-            type="number"
-            min="0"
-            step="1"
-            class="bg-ui-input rounded-ui-sm w-16 px-1 py-0.5"
-            data-testid="trigger-warp-row"
-            [ngModel]="state.functionSpec().trigger.warpRow"
-            (ngModelChange)="setTriggerPaint({ warpRow: +$event })"
-          />
-        </label>
+        </div>
         @if (otherTables().length > 0) {
           <label class="flex items-center justify-between gap-2">
             <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerWarpTable' | transloco }}</span>

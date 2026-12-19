@@ -1,0 +1,29 @@
+<label class="text-ui-muted flex items-center gap-1">
+  {{ 'ui.cellNumber.col' | transloco }}
+  <input
+    type="number"
+    min="1"
+    step="1"
+    [max]="mostShown()"
+    [class]="fieldClass()"
+    [attr.data-testid]="colTestId()"
+    [value]="colShown()"
+    (change)="set('col', $any($event.target))"
+  />
+</label>
+<label class="text-ui-muted flex items-center gap-1">
+  {{ 'ui.cellNumber.row' | transloco }}
+  <input
+    type="number"
+    min="1"
+    step="1"
+    [max]="mostShown()"
+    [class]="fieldClass()"
+    [attr.data-testid]="rowTestId()"
+    [value]="rowShown()"
+    (change)="set('row', $any($event.target))"
+  />
+</label>
+<span class="text-ui-muted" data-testid="cell-label">{{
+  'ui.cellNumber.onTable' | transloco: { label: label() }
+}}</span>
