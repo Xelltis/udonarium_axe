@@ -5,6 +5,7 @@ import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { blowNamed, type GearBook, IN_PLATE, isKnownAs, WARDED_KINDS } from '@axe/domain/rules5e/gear-kit';
 import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
 import { saveAgainstDeath } from '@axe/domain/rules5e/harm';
+import { CALLING_GEMS } from '@axe/domain/rules5e/magic-called';
 import { GEAR } from '@axe/domain/rules5e/magic-gear';
 import { gearOf, gearRefusal, magicItemOf, takenOffFor, withGear } from '@axe/domain/rules5e/magic-items';
 import { restShort } from '@axe/domain/rules5e/resting';
@@ -66,7 +67,7 @@ describe('everything magic there is to wear and to hold', () => {
   it('has a name in Japanese and a line of what it does in each language', () => {
     const { items } = rulesNames();
     expect(Object.keys(GEAR).filter((base) => !items[base])).toEqual([]);
-    const thrown = ['bead-of-force', 'necklace-of-fireballs'];
+    const thrown = ['bead-of-force', 'necklace-of-fireballs', ...Object.keys(CALLING_GEMS)];
     expect([...thrown, 'potion-of-flying', 'restorative-ointment'].filter((base) => !items[base])).toEqual([]);
     for (const language of ['ja', 'en', 'ko']) {
       const words = JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf8'));

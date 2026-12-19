@@ -74,8 +74,8 @@ export interface GearBook extends ItemBook {
   readonly blow?: RegExp;
   /** The same in the older edition, where that is choosier. */
   readonly olderBlow?: RegExp;
-  /** Whether it is any good to somebody. */
-  readonly suits: (creature: Creature, of: string) => boolean;
+  /** Whether it is any good to somebody, as an edition has it. */
+  readonly suits: (creature: Creature, of: string, edition: RulesEdition) => boolean;
   /** Somebody with it on, as an edition has it. */
   readonly does: (creature: Creature, plus: number, of: string, edition: RulesEdition) => Creature;
 }

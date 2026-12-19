@@ -8,6 +8,7 @@ import {
   type ToldBy,
   WARDED_KINDS,
 } from '@axe/domain/rules5e/gear-kit';
+import { CALLING_GEMS } from '@axe/domain/rules5e/magic-called';
 import { GEAR } from '@axe/domain/rules5e/magic-gear';
 import {
   type BoonGiven,
@@ -97,6 +98,7 @@ const POTIONS: Readonly<Record<string, PotionBook>> = {
     rarity: ['rare'],
     thrown: (name) => ({ kind: 'spells', name, text: '', dc: 15, bonus: 7, spells: [{ spell: 'fireball' }] }),
   },
+  ...CALLING_GEMS,
   'potion-of-speed': {
     name: 'Potion of Speed',
     rarity: ['veryRare'],
@@ -203,7 +205,7 @@ export function gearOf(rarity: Rarity, edition: RulesEdition, party: readonly Cr
       const named = edition === '5.1' ? (olderBlow ?? blow) : blow;
       return kinds
         .filter((of) => !named || named.test(of))
-        .filter((of) => party.some((creature) => book.suits(creature, of)))
+        .filter((of) => party.some((creature) => book.suits(creature, of, edition)))
         .map((of) => (of === '' ? bare : `${bare}/${of}`));
     })
   );
@@ -224,7 +226,7 @@ export function gearRefusal(
   edition: RulesEdition
 ): GearRefusal | null {
   const item = magicItemOf(id);
-  if (item?.sort !== 'gear' || !GEAR[item.base].suits(creature, item.of)) return 'unsuited';
+  if (item?.sort !== 'gear' || !GEAR[item.base].suits(creature, item.of, edition)) return 'unsuited';
   if (worn.includes(id)) return 'worn';
   if (!isAttuned(id, edition)) return null;
   const off = takenOffFor(worn, id);
@@ -267,7 +269,7 @@ export function withGear(
 ): Creature {
   return worn.reduce((dressed, id) => {
     const item = magicItemOf(id);
-    if (item?.sort !== 'gear' || !GEAR[item.base].suits(creature, item.of)) return dressed;
+    if (item?.sort !== 'gear' || !GEAR[item.base].suits(creature, item.of, edition)) return dressed;
     return GEAR[item.base].does(dressed, item.plus, item.of, edition);
   }, creature);
 }

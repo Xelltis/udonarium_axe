@@ -5,6 +5,7 @@ import { TOUCHED_KINDS } from '@axe/domain/adventure/run-things';
 import { ADVENTURER_ROLES, adventurerOf, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import { RARITIES } from '@axe/domain/rules5e/gear-kit';
 import { type HandUse, handUsesOf } from '@axe/domain/rules5e/hand';
+import { CALLING_GEAR } from '@axe/domain/rules5e/magic-called';
 import { potionsOf } from '@axe/domain/rules5e/magic-items';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { SNARE_KINDS } from '@axe/domain/rules5e/snares';
@@ -52,6 +53,7 @@ describe('the pictures of what a turn offers', () => {
     expect(picturesIn('spells')).toEqual([...new Set(spells)].sort());
     const potions = EDITIONS.flatMap((edition) => RARITIES.flatMap((rarity) => potionsOf(rarity, edition)));
     expect(picturesIn('potions')).toEqual([...new Set(potions.map((id) => id.split('/')[0]))].sort());
+    expect(picturesIn('items')).toEqual(Object.keys(CALLING_GEAR).sort());
   });
 
   it('are of the very thing for all an adventurer may do at any level', () => {
@@ -113,5 +115,8 @@ describe('the picture of anything else', () => {
     const item = (name: string, scroll?: string) => blow(name, { sort: 'item', ...(scroll ? { scroll } : {}) });
     expect(item('spell-scroll/fireball', 'fireball')).toBe(deedPicture('spells/fireball'));
     expect(item('potion-of-resistance/fire')).toBe(deedPicture('potions/potion-of-resistance'));
+    expect(item('elemental-gem-of-fire')).toBe(deedPicture('potions/elemental-gem-of-fire'));
+    expect(blow('staff-of-the-python', { sort: 'spell' })).toBe(deedPicture('items/staff-of-the-python'));
+    expect(blow('fireball', { sort: 'spell' })).toBe(deedPicture('spells/fireball'));
   });
 });

@@ -3,6 +3,7 @@ import type { HandTurn } from '@axe/application/adventure/hand-turn.service';
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { ADVENTURER_ROLES, adventurerOf, type AdventurerRole, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import { handUsesOf } from '@axe/domain/rules5e/hand';
+import { withGear } from '@axe/domain/rules5e/magic-items';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { battleOf, dummy, fighterIn, rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
@@ -59,6 +60,15 @@ describe('what something a turn offers does, in a line', () => {
       ['spell-scroll/magic-missile', expect.stringContaining('3本')],
       ['potion-of-healing', '2d4+2回復'],
     ]);
+  });
+
+  it('tells of what a thing does by the line of the thing, thrown out of the pouch or cast by it', () => {
+    const turn = turnOf('fighter', 3, '5.2.1', { 'necklace-of-fireballs': 1 });
+    const { fighter } = turn.current;
+    fighter.creature = withGear(fighter.creature, ['staff-of-the-python']);
+    const lines = Object.fromEntries(handUsesOf(turn.battle, fighter).map((use) => [use.key, lineOfUse(turn, use)]));
+    expect(lines['action/pouch/necklace-of-fireballs']).toContain('戦闘中にアクションで投げる');
+    expect(lines['action/spell/staff-of-the-python/0']).toContain('巨大締めつけ蛇');
   });
 
   it('leaves no spell any of the party knows without a line, whichever the edition', () => {

@@ -1,4 +1,5 @@
 import type { HandUse } from '@axe/domain/rules5e/hand';
+import { CALLING_THINGS } from '@axe/domain/rules5e/magic-called';
 
 const HOME = './assets/images/deeds';
 
@@ -112,7 +113,7 @@ export function isPicturedDeed(slug: string): boolean {
 export function pictureOfUse({ sort, name, scroll, isFar }: HandUse): string {
   switch (sort) {
     case 'spell':
-      return deedPicture(`spells/${name}`);
+      return deedPicture(CALLING_THINGS.includes(name) ? `items/${name}` : `spells/${name}`);
     case 'item':
       return deedPicture(scroll ? `spells/${scroll}` : `potions/${name.split('/')[0]}`);
     case 'blow':

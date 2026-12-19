@@ -3,6 +3,7 @@ import type { RulesWords } from '@axe/application/adventure/rules-words';
 import type { Fighter } from '@axe/domain/rules5e/battle';
 import { attackOfSpell, scaled, type SpellCast } from '@axe/domain/rules5e/blows';
 import { type HandUse, useBehind } from '@axe/domain/rules5e/hand';
+import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 import type { AttackAction } from '@axe/domain/rules5e/rules-data';
 import { moreDice } from '@axe/domain/rules5e/rules-dice';
 
@@ -15,7 +16,7 @@ export function lineOfUse(
   { key, sort, name, scroll }: HandUse
 ): string {
   const { fighter } = current;
-  if (sort === 'item' && !scroll) return words.itemDoes(name);
+  if ((sort === 'item' && !scroll) || (sort === 'spell' && magicItemOf(name))) return words.itemDoes(name);
   const use = useBehind(battle, fighter, key);
   if (!use) return '';
   return use.cast ? lineOfCast(words, fighter, use.cast) : words.line(use.action);

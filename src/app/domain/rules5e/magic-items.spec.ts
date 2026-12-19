@@ -235,9 +235,9 @@ describe('the pouch a party shares', () => {
         { edition, pouch: { 'bead-of-force': 1, 'necklace-of-fireballs': 1 } }
       );
       const me = fighterIn(battle, 'me');
-      expect(uses(battle, me, 'item').map(({ as, name, asks }) => [as, name, asks])).toEqual([
-        ['action', 'bead-of-force', 'place'],
-        ['action', 'necklace-of-fireballs', 'place'],
+      expect(uses(battle, me, 'item').map(({ as, name, asks, scroll }) => [as, name, asks, scroll])).toEqual([
+        ['action', 'bead-of-force', 'place', undefined],
+        ['action', 'necklace-of-fireballs', 'place', undefined],
       ]);
       const at = 5 * 20 + 10;
       const burst = doByHand(battle, me, { key: 'action/pouch/necklace-of-fireballs', at }, rolls([1, 20])) ?? [];

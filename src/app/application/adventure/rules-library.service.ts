@@ -4,6 +4,7 @@ import { RulesWords } from '@axe/application/adventure/rules-words';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import type { BookKey } from '@axe/domain/adventure/rules-key';
 import { adventurerOf } from '@axe/domain/rules5e/adventurers';
+import { withItemSpells } from '@axe/domain/rules5e/magic-called';
 import type { Creature, RulesEdition, RulesNames, Spell } from '@axe/domain/rules5e/rules-data';
 import { TranslocoService } from '@jsverse/transloco';
 import { version as APP_VERSION } from '@pkg';
@@ -70,7 +71,7 @@ export class RulesLibraryService {
           ? creatures.get(key.monster)
           : adventurerOf(key.role, key.level, key.edition, { spells, seed: key.seed }),
       spells,
-      spellOf: (id) => cast.get(id),
+      spellOf: withItemSpells((id) => cast.get(id), edition),
     };
   }
 

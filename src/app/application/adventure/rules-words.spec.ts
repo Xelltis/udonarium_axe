@@ -79,6 +79,11 @@ describe('RulesWords', () => {
     });
   });
 
+  it('calls the spell only a thing casts by the name of the thing', () => {
+    expect([words.spell('staff-of-the-python'), words.spell('fireball')]).toEqual(['大蛇の杖', '火球']);
+    expect(words.itemDoes('elemental-gem-of-fire')).toContain('火の精霊');
+  });
+
   it('tells what something magic does, a healing potion by its dice', () => {
     expect(['potion-of-healing', 'potion-of-resistance/fire', 'shield-1'].map((id) => words.itemDoes(id))).toEqual([
       '2d4+2回復',

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Battle, Beat, Fighter, fighterFrom, isUp, winnerOf } from '@axe/domain/rules5e/battle';
 import { BattleGround, openGround } from '@axe/domain/rules5e/battle-ground';
 import { takeLegendary, takeStep } from '@axe/domain/rules5e/choose';
+import { withItemSpells } from '@axe/domain/rules5e/magic-called';
 import { CELLS_OF_SIZE, Creature, RulesEdition, RulesNames, Spell } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { bestiaryOf } from '@axe/domain/rules5e/summon-blocks';
@@ -35,7 +36,7 @@ export function rulesShelf(edition: RulesEdition): RulesShelf {
       if (!found) throw new Error(`no monster ${id} in ${edition}`);
       return found;
     },
-    spellOf: (id) => byId.get(id),
+    spellOf: withItemSpells((id) => byId.get(id), edition),
   };
   shelves.set(edition, shelf);
   return shelf;

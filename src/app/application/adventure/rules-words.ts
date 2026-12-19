@@ -103,7 +103,7 @@ export class RulesWords {
 
   /** The name of a spell by its id. */
   spell(id: string): string {
-    return this.names?.spells[id] ?? this.spellNamed(id)?.name ?? id;
+    return this.names?.spells[id] ?? (magicItemOf(id) ? this.item(id) : (this.spellNamed(id)?.name ?? id));
   }
 
   /**

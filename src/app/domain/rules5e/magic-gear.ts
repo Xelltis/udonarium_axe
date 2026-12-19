@@ -25,6 +25,7 @@ import {
   withTag,
   withTrait,
 } from '@axe/domain/rules5e/gear-kit';
+import { CALLING_GEAR } from '@axe/domain/rules5e/magic-called';
 import { CHARGED_GEAR } from '@axe/domain/rules5e/magic-charged';
 import { bowsHarder, MAGIC_WEAPONS } from '@axe/domain/rules5e/magic-weapons';
 import {
@@ -616,4 +617,5 @@ export const GEAR: Readonly<Record<string, GearBook>> = {
   ...MAGIC_WEAPONS,
   ...WORN_GEAR,
   ...CHARGED_GEAR,
+  ...CALLING_GEAR,
 };

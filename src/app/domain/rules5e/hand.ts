@@ -15,6 +15,7 @@ import {
 import { bestAim, dreadOf, outlookOf, saveOutlook, standingAt, temperOf } from '@axe/domain/rules5e/choose';
 import { canAct, feetLeft, hasCondition } from '@axe/domain/rules5e/conditions';
 import { againstOf } from '@axe/domain/rules5e/harm';
+import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 import type { CreatureAction, EffectArea, PlainAction, SaveAsked, ShapeAsked } from '@axe/domain/rules5e/rules-data';
 import { averageOf, type Draw } from '@axe/domain/rules5e/rules-dice';
 import { blastsFrom, isFiery, kegsInReach, standingOn } from '@axe/domain/rules5e/snares';
@@ -241,7 +242,7 @@ function told(battle: Battle, fighter: Fighter, key: string, { first, use, plain
     as,
     sort: action.pouch ? 'item' : cast ? 'spell' : action.kind === 'attack' ? 'blow' : 'deed',
     name: cast && !action.pouch ? cast.spell.id : action.name,
-    ...(cast && action.pouch ? { scroll: cast.spell.id } : {}),
+    ...(cast && action.pouch && magicItemOf(action.name)?.sort === 'scroll' ? { scroll: cast.spell.id } : {}),
     ...askedBy(fighter, use),
     times: Math.max(1, times),
     ...left,
