@@ -1,6 +1,13 @@
 import type { Battle, Beat, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
 import { fighterOf, isDown, isUp } from '@axe/domain/rules5e/battle';
-import { cellsOfArea, coverBetween, feetBetween, footprintOf } from '@axe/domain/rules5e/battle-ground';
+import {
+  cellsOfArea,
+  coverBetween,
+  feetBetween,
+  type Footing,
+  footprintOf,
+  hasLine,
+} from '@axe/domain/rules5e/battle-ground';
 import {
   BlowRange,
   castingAbilityOf,
@@ -749,6 +756,36 @@ export function attackOfSpell(fighter: Fighter, cast: SpellCast, feet?: number):
   };
 }
 
+/**
+ * Whether the middle of an area may be put at a cell: within its reach of whoever puts it, and in their sight.
+ * One called down again from under what a spell left reaches as far from where that was made as it says.
+ */
+export function mayPutAreaAt(
+  battle: Battle,
+  fighter: Fighter,
+  area: EffectArea,
+  at: number,
+  standing?: StandingSpell
+): boolean {
+  const { ground } = battle;
+  const spot = { at, span: 1 };
+  const { from, feet } = areaReachOf(battle, fighter, area, standing);
+  return feetBetween(ground.grid, from, spot) <= feet && hasLine(ground, fighter, spot);
+}
+
+/** Where the middle of an area is put out from, and how many feet from there it may go (see `mayPutAreaAt`). */
+export function areaReachOf(
+  battle: Battle,
+  fighter: Fighter,
+  area: EffectArea,
+  standing?: StandingSpell
+): { from: Footing; feet: number } {
+  const under = standing && battle.spellOf(standing.spell)?.stays?.under;
+  return under !== undefined && standing?.centre !== undefined
+    ? { from: { at: standing.centre, span: 1 }, feet: under }
+    : { from: fighter, feet: area.range ?? 0 };
+}
+
 /** The area a spell covers, with how far off it may be put. */
 export function areaOfSpell(spell: Spell, level = spell.level): EffectArea | undefined {
   if (!spell.area) return undefined;
@@ -849,11 +886,15 @@ function countered(battle: Battle, caster: Fighter, cast: SpellCast, draw: Draw)
   return { beats: [], stopped: false };
 }
 
-/** Casts a spell. */
+/**
+ * Casts a spell, or calls down once more what one its caster left to come again does: that is no casting, so
+ * nothing counters it, and the caster's hold on the spell and what it left stay as they were.
+ */
 export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Draw): Beat[] {
   const { cast } = use;
   if (!cast) return [];
   const { spell } = cast;
+  const again = use.standing !== undefined;
   const size = scaled(caster, cast);
   const targets = (aim.targets ?? [])
     .map((id) => fighterOf(battle, id))
@@ -874,11 +915,13 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       types: kindsOf(spell.hit ?? spell.fail ?? { damage: spell.damage }),
     },
   ];
-  const answer = countered(battle, caster, cast, draw);
-  beats.push(...answer.beats);
-  if (answer.stopped) return beats;
+  if (!again) {
+    const answer = countered(battle, caster, cast, draw);
+    beats.push(...answer.beats);
+    if (answer.stopped) return beats;
+  }
   beats.push(...dropEffects(caster, (one) => one.boon?.endsOnAct === true || one.boon?.sanctuary === true));
-  if (spell.concentration) {
+  if (spell.concentration && !again) {
     beats.push(...stopHolding(battle, caster));
     caster.holding = spell.id;
   }
@@ -1057,7 +1100,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
     case 'text':
       break;
   }
-  if (spell.stays) {
+  if (spell.stays && !again) {
     battle.standing.push({
       spell: spell.id,
       from: caster.id,
@@ -1068,6 +1111,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       turns: spell.lasts ?? 600,
       ...(spell.concentration ? { held: true } : {}),
       ...(spell.stays.as === 'bonus' ? { at } : {}),
+      ...(spell.stays.as === 'again' ? { centre: caster.at } : {}),
       ...(spell.stays.as === 'zone' && area && area.range
         ? { cells: cellsOfArea(battle.ground, area, caster, at), centre: at }
         : {}),

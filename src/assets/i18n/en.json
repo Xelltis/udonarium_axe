@@ -9251,7 +9251,8 @@
           "line": "{{size}}-ft. line, {{width}} ft. wide",
           "emanation": "{{size}}-ft. emanation",
           "sphere": "{{size}}-ft.-radius sphere",
-          "cube": "{{size}}-ft. cube"
+          "cube": "{{size}}-ft. cube",
+          "near": "within {{size}} ft. of a point"
         },
         "casts": "DC {{dc}}, {{bonus}} to hit",
         "limit": {

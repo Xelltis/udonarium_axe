@@ -1,12 +1,14 @@
 import type { Battle, Beat, StandingSpell } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
-import { areaOfSpell } from '@axe/domain/rules5e/blows';
+import { areaOfSpell, castsOf, mayPutAreaAt } from '@axe/domain/rules5e/blows';
+import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
 import { canSee } from '@axe/domain/rules5e/conditions';
 import { actAddled } from '@axe/domain/rules5e/confusion';
-import type { AttackAction, RulesEdition, SmallAction } from '@axe/domain/rules5e/rules-data';
-import { driftStanding, enterStanding, standIn } from '@axe/domain/rules5e/standing-spells';
+import { cellsToPutAt } from '@axe/domain/rules5e/hand';
+import type { AttackAction, Creature, RulesEdition, SmallAction, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import { cellsOfStanding, driftStanding, enterStanding, standIn } from '@axe/domain/rules5e/standing-spells';
 import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
-import { perform } from '@axe/domain/rules5e/uses';
+import { perform, usesOf } from '@axe/domain/rules5e/uses';
 import { walk } from '@axe/domain/rules5e/walking';
 import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
 
@@ -304,5 +306,133 @@ describe('an area that spreads around corners', () => {
     ground.cells[cell(7, 7)] = GROUND.door | GROUND.opaque;
     ground.cells[cell(7, 8)] = GROUND.solid | GROUND.opaque;
     expect(cellsOfArea(ground, { ...sphere, spreads: true }, from, cell(5, 5))).not.toContain(cell(8, 5));
+  });
+});
+
+describe('a spell that comes again', () => {
+  const casting = (spells: SpellsAction['spells'], slots?: SpellsAction['slots']): Creature =>
+    dummy({
+      hp: 200,
+      actions: [
+        { kind: 'spells', name: 'Spellcasting', text: '', dc: 13, bonus: 5, spells, ...(slots ? { slots } : {}) },
+      ],
+    });
+  /**
+   * A caster of a storm that may be cast once a day, foes about the point it is first called down at, and one
+   * who would counter it, its reaction spent as it is cast.
+   */
+  function storm(edition: RulesEdition): Battle {
+    const battle = battleOf(
+      [
+        ['a', casting([{ spell: 'call-lightning', perDay: 1 }]), 2, 10],
+        ['foe', dummy({ hp: 200 }), 10, 10],
+        ['foe2', dummy({ hp: 200 }), 11, 11],
+        ['foe3', dummy({ hp: 200 }), 12, 10],
+        ['foeWary', casting([{ spell: 'counterspell', slot: 3 }], { '3': 1 }), 5, 15],
+      ],
+      { edition }
+    );
+    fighterIn(battle, 'foeWary').reacted = true;
+    return battle;
+  }
+  const calling = (battle: Battle) =>
+    usesOf(battle, fighterIn(battle, 'a'), 'action').find((use) => use.standing?.spell === 'call-lightning');
+
+  it('calls lightning down on all within five feet of the point, a step across a corner counting as one', () => {
+    const battle = storm('5.1');
+    const [cast] = castsOf(battle, fighterIn(battle, 'a'), 'action');
+    const beats = perform(battle, fighterIn(battle, 'a'), cast, { at: cell(10, 10) }, rolls());
+
+    expect(asked(beats)).toEqual(['foe', 'foe2']);
+    expect(battle.standing).toEqual([expect.objectContaining({ spell: 'call-lightning', centre: cell(2, 10) })]);
+    expect(battle.standing[0].cells).toBeUndefined();
+    expect(cellsOfStanding(battle, battle.standing[0]).size).toBe(0);
+  });
+
+  it('is put by a hand within its reach, which reaches but sixty feet under the storm in the newer book', () => {
+    const older = storm('5.1');
+    const newer = storm('5.2.1');
+
+    expect(cellsToPutAt(older, fighterIn(older, 'a'), 'action/spell/call-lightning/0')).toContain(cell(15, 10));
+    expect(cellsToPutAt(newer, fighterIn(newer, 'a'), 'action/spell/call-lightning/0')).toContain(cell(14, 10));
+    expect(cellsToPutAt(newer, fighterIn(newer, 'a'), 'action/spell/call-lightning/0')).not.toContain(cell(15, 10));
+  });
+
+  it('is called down again with the action of a later turn at no slot, while its caster holds the spell', () => {
+    const battle = storm('5.1');
+    const a = fighterIn(battle, 'a');
+    perform(battle, a, castsOf(battle, a, 'action')[0], { at: cell(10, 10) }, rolls());
+    expect(calling(battle)).toBeUndefined();
+
+    beginTurn(battle, a, rolls());
+    lay(battle, 'moonbeam', cell(16, 16));
+    expect(usesOf(battle, a, 'action').flatMap(({ standing }) => (standing ? [standing.spell] : []))).toEqual([
+      'call-lightning',
+    ]);
+    fighterIn(battle, 'foeWary').reacted = false;
+    const again = calling(battle)!;
+    const beats = perform(battle, a, again, { at: cell(13, 10) }, rolls());
+
+    expect(asked(beats)).toEqual(['foe3']);
+    expect(beats.flatMap((beat) => (beat.is === 'use' ? [beat.spell] : []))).toEqual(['call-lightning']);
+    expect(a.used['spell:call-lightning']).toBe(1);
+    expect(a.holding).toBe('call-lightning');
+    expect(battle.standing.map(({ spell }) => spell)).toEqual(['call-lightning', 'moonbeam']);
+  });
+
+  it('is called down under the storm in the newer book, and anywhere its caster reaches in the older', () => {
+    const put = (edition: RulesEdition, at: number) => {
+      const battle = storm(edition);
+      const a = fighterIn(battle, 'a');
+      perform(battle, a, castsOf(battle, a, 'action')[0], { at: cell(10, 10) }, rolls());
+      beginTurn(battle, a, rolls());
+      a.at = cell(16, 10);
+      const { action, standing } = calling(battle)!;
+      return action.kind === 'save' && mayPutAreaAt(battle, a, action.area!, at, standing);
+    };
+
+    expect(put('5.2.1', cell(14, 10))).toBe(true);
+    expect(put('5.2.1', cell(15, 10))).toBe(false);
+    expect(put('5.2.1', cell(19, 0))).toBe(false);
+    expect(put('5.1', cell(15, 10))).toBe(true);
+    expect(put('5.1', cell(19, 0))).toBe(true);
+
+    const newer = storm('5.2.1');
+    const a = fighterIn(newer, 'a');
+    perform(newer, a, castsOf(newer, a, 'action')[0], { at: cell(10, 10) }, rolls());
+    beginTurn(newer, a, rolls());
+    a.at = cell(16, 10);
+    const pressed = cellsToPutAt(newer, a, 'action/standing/call-lightning');
+    expect(pressed).toContain(cell(14, 10));
+    expect(pressed).not.toContain(cell(15, 10));
+  });
+
+  it('is called down by the caster where it catches the most foes', () => {
+    const battle = storm('5.1');
+    const a = fighterIn(battle, 'a');
+    perform(battle, a, castsOf(battle, a, 'action')[0], { at: cell(2, 2) }, rolls());
+    beginTurn(battle, a, rolls());
+    const { aim, worth } = bestAim(battle, a, calling(battle)!, temperOf(a));
+
+    expect(aim.targets?.sort()).toEqual(['foe', 'foe2', 'foe3']);
+    battle.standing[0].level = 5;
+    expect(bestAim(battle, a, calling(battle)!, temperOf(a)).worth).toBeGreaterThan(worth);
+  });
+
+  it('is called down under the storm in the newer book though its caster has gone far from it', () => {
+    const battle = storm('5.2.1');
+    const a = fighterIn(battle, 'a');
+    for (const [id, col, row] of [
+      ['foe', 3, 3],
+      ['foe2', 4, 4],
+      ['foe3', 4, 3],
+    ] as const) {
+      fighterIn(battle, id).at = cell(col, row);
+    }
+    perform(battle, a, castsOf(battle, a, 'action')[0], { at: cell(4, 4) }, rolls());
+    beginTurn(battle, a, rolls());
+    a.at = cell(19, 19);
+
+    expect(bestAim(battle, a, calling(battle)!, temperOf(a)).aim.targets?.sort()).toEqual(['foe', 'foe2', 'foe3']);
   });
 });

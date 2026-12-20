@@ -4,6 +4,7 @@ import { feetBetween, hasLine, standsBetween } from '@axe/domain/rules5e/battle-
 import { castingAbilityOf, rollAgain, rollSave } from '@axe/domain/rules5e/battle-rolls';
 import {
   Aim,
+  areaOfSpell,
   attackOfSpell,
   castingOf,
   castsOf,
@@ -11,6 +12,7 @@ import {
   doSave,
   highestSlotOf,
   isReady,
+  scaled,
   spend,
   strike,
   Use,
@@ -130,9 +132,31 @@ export function usesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' 
   return [
     ...(creature.actions ?? []).filter((one) => one.kind !== 'spells').flatMap((one) => spreadOut(fighter, one, as)),
     ...castsOf(battle, fighter, 'action'),
+    ...battle.standing.filter((one) => one.from === fighter.id).flatMap((one) => callOf(battle, fighter, one)),
     ...fromPouch(battle, fighter, 'action'),
     ...kegsToLight(battle, fighter),
   ];
+}
+
+/** Calling down once more with the action what a spell the fighter left to come again does, at no slot. */
+function callOf(battle: Battle, fighter: Fighter, standing: Battle['standing'][number]): Use[] {
+  const spell = battle.spellOf(standing.spell);
+  if (spell?.stays?.as !== 'again' || !spell.save) return [];
+  const { level, dc, bonus, plus } = standing;
+  const cast = { spell, known: { spell: spell.id }, level, dc, bonus, plus };
+  const area = areaOfSpell(spell, level);
+  const { fail } = scaled(fighter, cast);
+  const action: CreatureAction = {
+    kind: 'save',
+    name: spell.name,
+    text: spell.text,
+    save: spell.save,
+    dc,
+    ...(area ? { area } : {}),
+    ...(fail ? { fail } : {}),
+    ...(spell.half ? { half: true } : {}),
+  };
+  return [{ as: 'action', action, cast, standing }];
 }
 
 /** Putting a light to a keg of powder, for one of the party who has one in sight: no foe thinks of it. */
@@ -252,7 +276,7 @@ function carryOut(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Dr
     fighter.legendaryUsed = (fighter.legendaryUsed ?? 0) + (action.cost ?? 1);
     if (/can.t take this action again/i.test(action.text)) fighter.used[`legendary:${action.name}`] = 1;
   }
-  if (use.standing) {
+  if (use.standing && use.cast?.spell.stays?.as !== 'again') {
     const target = fighterOf(battle, aim.targets?.[0] ?? '');
     if (!target || action.kind !== 'attack') return [];
     use.standing.at = target.at;

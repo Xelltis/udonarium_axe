@@ -9251,7 +9251,8 @@
           "line": "長さ{{size}}・幅{{width}}フィートの直線",
           "emanation": "周囲{{size}}フィート",
           "sphere": "半径{{size}}フィートの球",
-          "cube": "一辺{{size}}フィートの立方体"
+          "cube": "一辺{{size}}フィートの立方体",
+          "near": "点から{{size}}フィート以内"
         },
         "casts": "難易度{{dc}}・命中{{bonus}}",
         "limit": {

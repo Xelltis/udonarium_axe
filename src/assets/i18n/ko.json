@@ -9676,7 +9676,8 @@
           "line": "길이 {{size}}·폭 {{width}}피트 직선",
           "emanation": "주위 {{size}}피트",
           "sphere": "반경 {{size}}피트 구",
-          "cube": "한 변 {{size}}피트 정육면체"
+          "cube": "한 변 {{size}}피트 정육면체",
+          "near": "지점에서 {{size}}피트 이내"
         },
         "casts": "난이도 {{dc}}·명중 {{bonus}}",
         "limit": {

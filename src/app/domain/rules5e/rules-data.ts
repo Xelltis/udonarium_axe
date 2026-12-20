@@ -205,8 +205,12 @@ export interface HitEffect {
   unholds?: boolean;
 }
 
+/**
+ * The shape an effect covers. One `near` a point takes in everything within so many feet of it, a step across
+ * a corner counting as one along a side, as the feet between two creatures are counted.
+ */
 export interface EffectArea {
-  shape: 'cone' | 'line' | 'emanation' | 'sphere' | 'cube';
+  shape: 'cone' | 'line' | 'emanation' | 'sphere' | 'cube' | 'near';
   /** Feet long, for a cone or a line; feet across a side, for a cube; feet around, for the rest. */
   size: number;
   width?: number;
@@ -675,10 +679,13 @@ export type ZoneTime = 'enter' | 'start' | 'end';
  * asks only of those wholly in it, one that `drifts` rolls so many feet away from its caster as the
  * caster's turn starts, the way the caster chooses where it is `steered`, asking of those it comes over
  * where it `meets` them, and one with `holdSave`
- * makes those holding a spell in it roll a constitution save to keep it as they are asked.
+ * makes those holding a spell in it roll a constitution save to keep it as they are asked. One that comes
+ * `again` lets its caster do what it did when cast once more with its action on each later turn, at no slot,
+ * where it is put within so many feet of where it was cast if it is called down from `under` something.
  */
 export interface StaysAsked {
-  as: 'zone' | 'bonus';
+  as: 'zone' | 'bonus' | 'again';
+  under?: number;
   speed?: number;
   on?: ZoneTime[];
   quiet?: boolean;

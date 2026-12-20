@@ -104,7 +104,7 @@ describe.each(RULES_EDITIONS)('the data of the rules, %s', (edition) => {
         expect(ABILITIES, `${one.id}: ${JSON.stringify(save)}`).toContain(save as SaveAsked['save']);
       }
       for (const area of valuesOf(one, 'area') as EffectArea[]) {
-        expect(['cone', 'line', 'emanation', 'sphere', 'cube'], one.id).toContain(area.shape);
+        expect(['cone', 'line', 'emanation', 'sphere', 'cube', 'near'], one.id).toContain(area.shape);
         expect(area.size, one.id).toBeGreaterThanOrEqual(5);
       }
     }

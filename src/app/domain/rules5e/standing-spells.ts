@@ -20,12 +20,12 @@ import type { Draw } from '@axe/domain/rules5e/rules-dice';
 /** When a lasting area asks its save of a creature: as the creature enters it, starts or ends its turn in it, or as the area comes over it. */
 export type ZoneAsk = ZoneTime | 'meet';
 
-/** The cells a standing spell lies on right now. */
+/** The cells a standing spell lies on right now: none for what lies nowhere, as a weapon or a storm overhead. */
 export function cellsOfStanding(battle: Battle, standing: StandingSpell): ReadonlySet<number> {
   if (standing.cells) return new Set(standing.cells);
   const spell = battle.spellOf(standing.spell);
   const source = fighterOf(battle, standing.from);
-  const area = spell ? areaOfSpell(spell, standing.level) : undefined;
+  const area = spell?.stays?.as === 'zone' ? areaOfSpell(spell, standing.level) : undefined;
   if (!area || !source) return new Set();
   return new Set(cellsOfArea(battle.ground, area, source, source.at));
 }

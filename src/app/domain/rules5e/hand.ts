@@ -1,6 +1,14 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { fighterOf, freshTurn, isDown, isUp } from '@axe/domain/rules5e/battle';
-import { feetBetween, footprintOf, hasLine, hasRoom, type Reach, wayTo } from '@axe/domain/rules5e/battle-ground';
+import {
+  feetBetween,
+  footprintOf,
+  hasLine,
+  hasRoom,
+  isThrownArea,
+  type Reach,
+  wayTo,
+} from '@axe/domain/rules5e/battle-ground';
 import {
   areaOfSpell,
   attackOfSpell,
@@ -9,6 +17,7 @@ import {
   choosesWhom,
   isOfKind,
   isPotent,
+  mayPutAreaAt,
   rangeOfSpell,
   scaled,
   takesHoldOf,
@@ -499,7 +508,7 @@ export function cellsToPutAt(battle: Battle, fighter: Fighter, key: string): num
   const steps = stepOf(use);
   if (steps !== null) return inReach((cell) => mayStepTo(battle, fighter, cell, steps));
   const area = areaOf(use);
-  return area && isThrown(area) ? inReach((cell) => mayBePutAt(battle, fighter, use, area, cell)) : [];
+  return area && isThrownArea(area) ? inReach((cell) => mayBePutAt(battle, fighter, use, area, cell)) : [];
 }
 
 /** The cell a use does the most good put at or turned toward, for a hand to begin from, or null where none does any. */
@@ -514,18 +523,18 @@ function stepOf({ action, cast }: Use): number | null {
   return action.kind === 'step' ? (action.distance ?? 30) : null;
 }
 
-function isThrown({ shape, range = 0 }: EffectArea): boolean {
-  return shape === 'sphere' || (shape === 'cube' && range > 0);
-}
-
 /** Whether an area may be put at a cell, or turned toward it. */
-function mayBePutAt(battle: Battle, fighter: Fighter, { action }: Use, area: EffectArea, at: number): boolean {
-  const { ground } = battle;
+function mayBePutAt(
+  battle: Battle,
+  fighter: Fighter,
+  { action, standing }: Use,
+  area: EffectArea,
+  at: number
+): boolean {
   if (action.kind === 'save' && action.keg) return kegsInReach(battle, fighter).some(({ from }) => from === at);
   if (asksOfArea(area) === 'around') return true;
-  if (!isThrown(area)) return at !== fighter.at;
-  const spot = { at, span: 1 };
-  return feetBetween(ground.grid, fighter, spot) <= (area.range ?? 0) && hasLine(ground, fighter, spot);
+  if (!isThrownArea(area)) return at !== fighter.at;
+  return mayPutAreaAt(battle, fighter, area, at, standing);
 }
 
 function mayStepTo(battle: Battle, fighter: Fighter, at: number, feet: number): boolean {

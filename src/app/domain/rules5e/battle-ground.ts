@@ -380,7 +380,7 @@ export function cellsOfArea(ground: BattleGround, area: EffectArea, from: Footin
   const aimCol = (aim % grid.cols) + 0.5;
   const aimRow = Math.floor(aim / grid.cols) + 0.5;
   const size = area.size / FEET_A_CELL;
-  const thrown = area.shape === 'sphere' || (area.shape === 'cube' && (area.range ?? 0) > 0);
+  const thrown = isThrownArea(area);
   const away = Math.hypot(aimCol - fromCol, aimRow - fromRow) || 1;
   const turn = { x: (aimCol - fromCol) / away, y: (aimRow - fromRow) / away };
   const edge = from.span / 2 / Math.max(Math.abs(turn.x), Math.abs(turn.y), 0.01);
@@ -409,6 +409,11 @@ export function cellsOfArea(ground: BattleGround, area: EffectArea, from: Footin
     }
   }
   return found;
+}
+
+/** Whether an area is put at a point away from whoever makes it, rather than going out from them. */
+export function isThrownArea({ shape, range = 0 }: EffectArea): boolean {
+  return shape === 'sphere' || shape === 'near' || (shape === 'cube' && range > 0);
 }
 
 /** The cells about a cell, along each side and across each corner. */
@@ -473,6 +478,8 @@ function insideOf(
   switch (area.shape) {
     case 'sphere':
       return (x, y) => Math.hypot(x - aimCol, y - aimRow) <= size + 0.1;
+    case 'near':
+      return (x, y) => Math.max(Math.abs(x - aimCol), Math.abs(y - aimRow)) <= size + 0.1;
     case 'emanation':
       return (x, y) => {
         const across = Math.max(0, Math.abs(x - fromCol) - half + 0.5);

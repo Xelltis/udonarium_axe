@@ -1,4 +1,4 @@
-import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
 import { fighterOf, foesOf, friendsOf, homeOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import {
   coverBetween,
@@ -7,6 +7,7 @@ import {
   Footing,
   footprintOf,
   hasLine,
+  isThrownArea,
   Reach,
   wayTo,
 } from '@axe/domain/rules5e/battle-ground';
@@ -14,6 +15,7 @@ import { chanceToHit, chanceToSave, modeOfBlow, rangeOfBlow, type SaveAgainst } 
 import {
   Aim,
   areaOfSpell,
+  areaReachOf,
   attackOfSpell,
   castsMagic,
   caughtIn,
@@ -21,6 +23,7 @@ import {
   isMagical,
   isOfKind,
   isPotent,
+  mayPutAreaAt,
   rangeOfSpell,
   scaled,
   SpellCast,
@@ -311,7 +314,18 @@ export function bestAim(battle: Battle, fighter: Fighter, use: Use, temper: Temp
       const against = againstOf(action, action);
       if (action.keg) return bestKeg(battle, fighter, temper);
       if (action.area)
-        return bestArea(battle, fighter, action.area, action, action.dc, against, temper, 0, action.choosy === true);
+        return bestArea(
+          battle,
+          fighter,
+          action.area,
+          action,
+          action.dc,
+          against,
+          temper,
+          0,
+          action.choosy === true,
+          standing
+        );
       const within = foes.filter(
         (one) =>
           feetBetween(battle.ground.grid, fighter, one) <= (action.range ?? 5) &&
@@ -441,15 +455,16 @@ function bestArea(
   against: SaveAgainst,
   temper: Temper,
   plus: number,
-  foesOnly: boolean
+  foesOnly: boolean,
+  standing?: StandingSpell
 ): Looked {
   const { grid } = battle.ground;
   const foes = foesOf(battle, fighter);
-  const span = area.size + (area.range ?? 0);
-  const near = foes.filter((one) => feetBetween(grid, fighter, one) <= span + 5);
+  const { from, feet } = areaReachOf(battle, fighter, area, standing);
+  const near = foes.filter((one) => feetBetween(grid, from, one) <= area.size + feet + 5);
   if (near.length === 0) return NOTHING;
   let best = NOTHING;
-  for (const at of aimsOf(battle, fighter, area, near)) {
+  for (const at of aimsOf(battle, fighter, area, near, standing)) {
     const { cells, caught } = caughtIn(battle, fighter, area, at, asked, foesOnly);
     const blasts = isFiery(asked.fail) ? blastsFrom(battle, cells) : [];
     const struck = [...cells, ...blasts.flatMap((blast) => blast.cells)];
@@ -491,7 +506,13 @@ function isAnyAboutOn({ ground, about = [] }: Battle, cells: readonly number[]):
 }
 
 /** Cells worth turning an area at: each enemy, half way between two of them, and beside them. */
-function aimsOf(battle: Battle, fighter: Fighter, area: EffectArea, foes: readonly Fighter[]): number[] {
+function aimsOf(
+  battle: Battle,
+  fighter: Fighter,
+  area: EffectArea,
+  foes: readonly Fighter[],
+  standing?: StandingSpell
+): number[] {
   const { grid } = battle.ground;
   if (area.shape === 'emanation' && !(area.range ?? 0)) return [fighter.at];
   const middles = foes.map((one) => ({
@@ -503,7 +524,7 @@ function aimsOf(battle: Battle, fighter: Fighter, area: EffectArea, foes: readon
     if (col < 0 || row < 0 || col >= grid.cols || row >= grid.rows) return;
     found.add(row * grid.cols + col);
   };
-  const thrown = area.shape === 'sphere' || (area.shape === 'cube' && (area.range ?? 0) > 0);
+  const thrown = isThrownArea(area);
   middles.forEach((one, at) => {
     add(one.col, one.row);
     if (thrown) {
@@ -522,10 +543,7 @@ function aimsOf(battle: Battle, fighter: Fighter, area: EffectArea, foes: readon
     }
   });
   if (!thrown) return [...found];
-  return [...found].filter((cell) => {
-    const spot = { at: cell, span: 1 };
-    return feetBetween(grid, fighter, spot) <= (area.range ?? 0) && hasLine(battle.ground, fighter, spot);
-  });
+  return [...found].filter((cell) => mayPutAreaAt(battle, fighter, area, cell, standing));
 }
 
 /** How many rounds one called up is counted on to fight for, and how much of what it deals to land. */
