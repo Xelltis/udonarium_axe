@@ -8,6 +8,7 @@ import {
   PieceQuickActionsPort,
   PieceQuickActionsService,
 } from '@axe/application/tabletop/piece-quick-actions.service';
+import type { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
 import { trackLazyLoad } from '@axe/core/util/lazy-loads';
@@ -127,6 +128,14 @@ export class GameCharacterMenuOpenerService implements PieceQuickActionsPort {
   run(char: GameCharacter, action: PieceQuickAction, at: PointerCoordinate): void {
     if (!this.offered(char).includes(action)) return;
     this.withMenu((menu) => menu.run(char, action, at));
+  }
+
+  /**
+   * Hands `take` what a character's face off the table offers of its menu for this seat, once the menu
+   * has come (see {@link GameCharacterMenuService.faceEntriesFor}).
+   */
+  withFaceEntries(char: GameCharacter, take: (entries: readonly ContextMenuAction[]) => void): void {
+    this.withMenu((menu) => take(menu.faceEntriesFor(char)));
   }
 
   /** Opens a character's menu at a position, as {@link GameCharacterMenuService.open} does. */

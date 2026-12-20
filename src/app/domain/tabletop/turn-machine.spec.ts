@@ -1,4 +1,5 @@
 import {
+  roundActOut,
   roundAdvance,
   roundCloseInPassing,
   roundEndTurn,
@@ -8,6 +9,7 @@ import {
   roundNext,
   roundReset,
   roundSide,
+  roundUnact,
   TurnEffect,
   TurnOutcome,
   TurnSnapshot,
@@ -399,6 +401,187 @@ describe('a turn ended by the piece taking it', () => {
     expect(roundEndTurn(aUp, table()).state).toEqual(roundNext(aUp, table()).state);
 
     expect(roundEndTurn(redOpen, free).state).toEqual(roundNext(redOpen, free).state);
+  });
+});
+
+describe('a turn taken and ended at once', () => {
+  it('opens and closes the turn of a piece not up, leaving whoever is up up', () => {
+    const aUp = press(IDLE, 2);
+    const outcome = roundActOut(aUp, table(), 'b')!;
+
+    expect(outcome.state).toMatchObject({ phase: 'acting', currentIdentifier: 'a', acted: ['b'] });
+    expect(outcome.state.turnStart).toBe(aUp.turnStart);
+    expect(done(outcome)).toEqual([
+      'actOutAnnounce:b',
+      'buffs:turnStart:b',
+      'started:b',
+      'ground:turnStart:b',
+      'ground:turnEnd:b',
+      'buffs:turnEnd:b',
+      'turnEnded',
+    ]);
+    expect(roundNext(outcome.state, table()).state.phase).toBe('roundEnd');
+  });
+
+  it('ends the turn of the piece up, as ending its turn does', () => {
+    const aUp = press(IDLE, 2);
+
+    expect(roundActOut(aUp, table(), 'a')).toEqual(roundEndTurn(aUp, table()));
+  });
+
+  it('ends the turn of the piece up though it had had one this round before it was given the turn again', () => {
+    const again = { ...press(IDLE, 2), acted: ['a'] };
+
+    expect(roundActOut(again, table(), 'a')).toEqual(roundEndTurn(again, table()));
+  });
+
+  it('takes those that take their turn in the piece’s along', () => {
+    const carried = table({ order: ['a', 'b'], companionsOf: (id) => (id === 'b' ? ['m'] : []) });
+    const outcome = roundActOut(press(IDLE, 2, carried), carried, 'b')!;
+
+    expect(outcome.state.acted).toEqual(['b', 'm']);
+    expect(done(outcome)).toEqual([
+      'actOutAnnounce:b',
+      'buffs:turnStart:b',
+      'started:b',
+      'ground:turnStart:b',
+      'buffs:turnStart:m',
+      'started:m',
+      'ground:turnStart:m',
+      'ground:turnEnd:b',
+      'buffs:turnEnd:b',
+      'ground:turnEnd:m',
+      'buffs:turnEnd:m',
+      'turnEnded',
+    ]);
+  });
+
+  it('stops a piece waiting, opening only a turn that had not begun before it began to wait', () => {
+    const bWaits = roundHold(press(IDLE, 1), table(), 'b')!.state;
+    const fresh = roundActOut(roundNext(bWaits, table()).state, table(), 'b')!;
+    expect(fresh.state.holding.held).toEqual([]);
+    expect(done(fresh)).toContain('started:b');
+
+    const aWaitsUp = roundHold(press(IDLE, 2), table(), 'a')!.state;
+    const begun = roundActOut(aWaitsUp, table(), 'a')!;
+    expect(begun.state).toMatchObject({ currentIdentifier: 'b', acted: ['a'] });
+    expect(begun.state.holding).toEqual({ held: [], begun: [], interrupted: [], givenBack: [] });
+    expect(done(begun)).toEqual(['actOutAnnounce:a', 'ground:turnEnd:a', 'buffs:turnEnd:a', 'turnEnded']);
+  });
+
+  it('counts down again an opening given back as the piece began to wait, and nothing else of it', () => {
+    const giving = table({ givesBackOnHold: true });
+    const aWaits = roundHold(press(IDLE, 2, giving), giving, 'a')!.state;
+    const outcome = roundActOut(aWaits, giving, 'a')!;
+
+    expect(done(outcome)).toEqual([
+      'actOutAnnounce:a',
+      'buffs:turnStart:a',
+      'ground:turnEnd:a',
+      'buffs:turnEnd:a',
+      'turnEnded',
+    ]);
+    expect(outcome.state.holding.givenBack).toEqual([]);
+  });
+
+  it('closes a turn stepped into without opening it again, and does not take it up again', () => {
+    const bWaits = roundHold(press(IDLE, 1), table(), 'b')!.state;
+    const bStepsIn = roundInterrupt(roundNext(bWaits, table()).state, table(), 'b')!.state;
+    const outcome = roundActOut(bStepsIn, table(), 'a')!;
+
+    expect(outcome.state).toMatchObject({ currentIdentifier: 'b', acted: ['a'] });
+    expect(outcome.state.holding.interrupted).toEqual([]);
+    expect(done(outcome)).toEqual(['actOutAnnounce:a', 'ground:turnEnd:a', 'buffs:turnEnd:a', 'turnEnded']);
+    expect(roundNext(outcome.state, table()).state.phase).toBe('roundEnd');
+  });
+
+  it('is refused before a round, after one, for a piece that has had its turn and for one the round does not reach', () => {
+    const aUp = press(IDLE, 2);
+    const bDone = roundActOut(aUp, table(), 'b')!.state;
+
+    expect(roundActOut(IDLE, table(), 'a')).toBeNull();
+    expect(roundActOut(press(IDLE, 4), table(), 'a')).toBeNull();
+    expect(roundActOut(bDone, table(), 'b')).toBeNull();
+    expect(roundActOut(aUp, table(), 'z')).toBeNull();
+    expect(roundActOut(press(IDLE, 1), table(), 'a')!.state).toMatchObject({ phase: 'roundStart', acted: ['a'] });
+  });
+
+  describe('taken side by side', () => {
+    const free = table({
+      mode: 'faction',
+      factionPhaseMode: 'free',
+      order: ['a1', 'a2', 'b1'],
+      sides: [
+        { side: 'red', members: ['a1', 'a2'] },
+        { side: 'blue', members: ['b1'] },
+      ],
+      sideOf: (id) => (id.startsWith('a') ? 'red' : id.startsWith('b') ? 'blue' : null),
+    });
+    const redOpen = press(IDLE, 2, free);
+
+    it('leaves the side to choose while somebody on it is still to move, and opens the next once nobody is', () => {
+      const a1Done = roundActOut(redOpen, free, 'a1')!;
+      expect(a1Done.state).toMatchObject({ currentSide: 'red', currentIdentifier: '', acted: ['a1'] });
+      expect(done(a1Done)).not.toContain('side:blue');
+
+      const redDone = roundActOut(a1Done.state, free, 'a2')!;
+      expect(redDone.state).toMatchObject({ currentSide: 'blue', currentIdentifier: '' });
+      expect(done(redDone)).toContain('side:blue');
+    });
+
+    it('opens no side while somebody is up', () => {
+      const a1Up = roundGiveTurn(redOpen, free, 'a1')!.state;
+      const outcome = roundActOut(a1Up, free, 'a2')!;
+
+      expect(outcome.state).toMatchObject({ currentSide: 'red', currentIdentifier: 'a1', acted: ['a2'] });
+      expect(done(outcome)).not.toContain('side:blue');
+    });
+  });
+});
+
+describe('a turn marked as not had', () => {
+  it('lets the round come to the piece again, leaving what its turn counted down', () => {
+    const bDone = roundActOut(press(IDLE, 2), table(), 'b')!.state;
+    const outcome = roundUnact(bDone, table(), 'b')!;
+
+    expect(outcome.state).toMatchObject({ currentIdentifier: 'a', acted: [] });
+    expect(done(outcome)).toEqual(['unactAnnounce:b']);
+    expect(roundNext(outcome.state, table()).state).toMatchObject({ currentIdentifier: 'b', acted: ['a'] });
+  });
+
+  it('takes those that take their turn in the piece’s along', () => {
+    const carried = table({ order: ['a', 'b'], companionsOf: (id) => (id === 'b' ? ['m'] : []) });
+    const bDone = roundActOut(press(IDLE, 2, carried), carried, 'b')!.state;
+
+    expect(roundUnact(bDone, carried, 'b')!.state.acted).toEqual([]);
+  });
+
+  it('comes back to a side that has had its phase once the side up is done', () => {
+    const sides = table({
+      mode: 'faction',
+      factionPhaseMode: 'initiative',
+      order: ['a1', 'a2', 'b1'],
+      sides: [
+        { side: 'red', members: ['a1', 'a2'] },
+        { side: 'blue', members: ['b1'] },
+      ],
+      sideOf: (id) => (id.startsWith('a') ? 'red' : id.startsWith('b') ? 'blue' : null),
+    });
+    const b1Up = press(IDLE, 4, sides);
+    expect(b1Up).toMatchObject({ currentSide: 'blue', currentIdentifier: 'b1', acted: ['a1', 'a2'] });
+
+    const a1Again = roundUnact(b1Up, sides, 'a1')!.state;
+    expect(roundNext(a1Again, sides).state).toMatchObject({ currentSide: 'red', currentIdentifier: 'a1' });
+  });
+
+  it('is refused for the piece up, one still to move, and outside a round', () => {
+    const aUp = press(IDLE, 2);
+    const aUpAgain = { ...aUp, acted: ['a'] };
+
+    expect(roundUnact(aUpAgain, table(), 'a')).toBeNull();
+    expect(roundUnact(aUp, table(), 'b')).toBeNull();
+    expect(roundUnact({ ...press(IDLE, 4), acted: ['a'] }, table(), 'a')).toBeNull();
+    expect(roundUnact({ ...aUp, acted: ['z'] }, table(), 'z')).toBeNull();
   });
 });
 

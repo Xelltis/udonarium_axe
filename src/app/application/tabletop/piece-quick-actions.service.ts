@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
+import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 
 /**
@@ -16,14 +17,20 @@ export interface PieceQuickActionsPort {
   offered(piece: GameCharacter): readonly PieceQuickAction[];
   /** Does one of them, as picking it from the piece's menu would. */
   run(piece: GameCharacter, action: PieceQuickAction, at: PointerCoordinate): void;
+  /**
+   * Hands `take` what the piece's face off the table offers of its menu for this seat, once the menu
+   * has come: what the piece is in a fight, and what opens its sheet and its palettes.
+   */
+  withFaceEntries(piece: GameCharacter, take: (entries: readonly ContextMenuAction[]) => void): void;
 }
 
 /**
- * The way from a piece's detail to what its right-click menu does.
+ * The way from a piece shown off the table, in its detail or as its face on the turn order bar, to
+ * what its right-click menu does.
  *
- * The detail is drawn by a part of the app that knows nothing of the menu, and the menu belongs to
- * the part that draws the piece; the owner of the menu hands itself in here, and the detail asks
- * here. Where nobody has, nothing is offered.
+ * Those are drawn by parts of the app that know nothing of the menu, and the menu belongs to the part
+ * that draws the piece; the owner of the menu hands itself in here, and they ask here. Where nobody
+ * has, nothing is offered.
  */
 @Injectable({ providedIn: 'root' })
 export class PieceQuickActionsService {
@@ -43,5 +50,11 @@ export class PieceQuickActionsService {
 
   run(piece: GameCharacter, action: PieceQuickAction, at: PointerCoordinate): void {
     this.port?.run(piece, action, at);
+  }
+
+  /** Hands `take` what the piece's face offers of its menu, as {@link PieceQuickActionsPort.withFaceEntries} does; none where nobody owns it. */
+  withFaceEntries(piece: GameCharacter, take: (entries: readonly ContextMenuAction[]) => void): void {
+    if (this.port) this.port.withFaceEntries(piece, take);
+    else take([]);
   }
 }

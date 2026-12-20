@@ -1,11 +1,15 @@
 import { BuffTiming } from '@axe/domain/character/buff-timing';
 import { FactionPhaseMode, TurnOrderMode } from '@axe/domain/tabletop/turn-order-mode';
-import { mayHoldTurn, mayInterruptTurn } from '@axe/domain/tabletop/turn-roster';
+import { mayActOutTurn, mayHoldTurn, mayInterruptTurn, mayUnactTurn } from '@axe/domain/tabletop/turn-roster';
 import { nextSide, resolveCurrentSide, SideGroup } from '@axe/domain/tabletop/turn-side';
 import { NO_HOLDING, TurnHolding, TurnPhase, turnStartMark } from '@axe/domain/tabletop/turn-state';
 
-/** What the chat is told as a piece is handed the turn, begins to wait, steps in or is gone back to. */
-export type TurnAnnouncement = 'announce' | 'holdAnnounce' | 'interruptAnnounce' | 'resumeAnnounce';
+/**
+ * What the chat is told as a piece is handed the turn, begins to wait, steps in, is gone back to, has
+ * its turn taken and ended at once, or is marked as not having had it.
+ */
+export type TurnAnnouncement =
+  'announce' | 'holdAnnounce' | 'interruptAnnounce' | 'resumeAnnounce' | 'actOutAnnounce' | 'unactAnnounce';
 
 /** Where the round stands. */
 export interface TurnSnapshot {
@@ -182,6 +186,42 @@ export function roundGiveTurn(
   return new TurnRun(state, table, live).giveTurn(identifier);
 }
 
+/**
+ * Has a piece take its turn and end it at once, as though it had been handed the turn and said it was
+ * done; null where it may not (see `mayActOutTurn`).
+ *
+ * For the piece up, this ends its turn as `roundEndTurn` does. For any other, whoever is up stays up:
+ * the piece's turn opens and closes in between, its buffs counted down at both, whatever it stands on
+ * set off and whatever waits on a turn told, and it has had its turn this round. A piece waiting to step
+ * in stops waiting, and of a turn whose opening ran already, before it began to wait or was stepped in
+ * front of, only the close runs. Where a side moves freely through its phase and nobody is up, the next
+ * side's phase opens once nobody on the side is left to move, as it does when a turn is ended.
+ */
+export function roundActOut(
+  state: TurnSnapshot,
+  table: TurnTable,
+  identifier: string,
+  live?: TurnLive
+): TurnOutcome | null {
+  if (!mayActOutTurn(state, table.order, identifier)) return null;
+  return new TurnRun(state, table, live).actOut(identifier);
+}
+
+/**
+ * Marks a piece as not having had its turn this round, with those that take theirs in its, for the
+ * round to come to it again; null where it may not (see `mayUnactTurn`). What its turn counted down
+ * stays as it is: only taking the round back puts that back.
+ */
+export function roundUnact(
+  state: TurnSnapshot,
+  table: TurnTable,
+  identifier: string,
+  live?: TurnLive
+): TurnOutcome | null {
+  if (!mayUnactTurn(state, table.order, identifier)) return null;
+  return new TurnRun(state, table, live).unact(identifier);
+}
+
 /** Closes the round, where one is under way, and begins the next, whoever is still to move. */
 export function roundAdvance(state: TurnSnapshot, table: TurnTable, live?: TurnLive): TurnOutcome {
   return new TurnRun(state, table, live).advance();
@@ -303,6 +343,27 @@ class TurnRun {
     return this.outcome();
   }
 
+  actOut(identifier: string): TurnOutcome {
+    if (this.state.phase === 'acting' && this.state.currentIdentifier === identifier) return this.endTurn();
+    const steppedInto = this.leaveSteppedInto(identifier);
+    const { begun, givenBack } = this.release(identifier);
+    this.announce(identifier, 'actOutAnnounce');
+    if (!steppedInto && (!begun || givenBack)) this.openTurnOf(identifier, begun);
+    for (const id of [identifier, ...this.table.companionsOf(identifier)]) {
+      if (!this.isActed(id)) this.closeTurnOf(id);
+    }
+    this.do({ kind: 'turnEnded' });
+    this.openNextSideWhereDone();
+    return this.outcome();
+  }
+
+  unact(identifier: string): TurnOutcome {
+    const freed = new Set([identifier, ...this.table.companionsOf(identifier)]);
+    this.write({ acted: this.state.acted.filter((id) => !freed.has(id)) });
+    this.announce(identifier, 'unactAnnounce');
+    return this.outcome();
+  }
+
   advance(): TurnOutcome {
     if (this.state.phase === 'acting' || this.state.phase === 'roundStart') this.finishRound();
     this.beginRound(this.state.round + 1);
@@ -385,6 +446,29 @@ class TurnRun {
     }
     if (holding.interrupted.length > 0) this.write({ holding: { ...holding, interrupted: [] } });
     return false;
+  }
+
+  /**
+   * Takes a piece off the turns stepped into that are to be taken up again, and says whether it was
+   * one: its opening ran when it was first handed the turn.
+   */
+  private leaveSteppedInto(identifier: string): boolean {
+    const holding = this.state.holding;
+    if (!holding.interrupted.includes(identifier)) return false;
+    this.write({ holding: { ...holding, interrupted: holding.interrupted.filter((id) => id !== identifier) } });
+    return true;
+  }
+
+  /**
+   * Where a side moves freely through its phase and nobody is up, opens the next side's phase once
+   * nobody on the side is left to move, as ending a turn does.
+   */
+  private openNextSideWhereDone(): void {
+    const { phase, currentIdentifier } = this.state;
+    if (this.table.mode !== 'faction' || phase !== 'acting' || currentIdentifier.length > 0) return;
+    const side = roundSide(this.state, this.table);
+    if (this.firstWaiting(this.membersOfSide(side))) return;
+    this.openSide(nextSide(side, this.table.sides, (group) => this.hasWaiting(group)));
   }
 
   /** Where the round is taken side by side, stands it on the side of the piece being handed the turn. */
@@ -565,6 +649,14 @@ class TurnRun {
     this.enterActing(identifier, announcement);
     this.write({ opening: this.table.givesBackOnHold === true && (!begun || givenBack) ? identifier : '' });
     if (begun && !givenBack) return;
+    this.openTurnOf(identifier, begun);
+  }
+
+  /**
+   * Runs the opening of a piece's turn and of those taking theirs in it: their buffs counted down and,
+   * for a turn not begun before, whatever waits on a turn told and whatever they stand on set off.
+   */
+  private openTurnOf(identifier: string, begun: boolean): void {
     for (const id of [identifier, ...this.table.companionsOf(identifier)]) {
       this.do({ kind: 'buffs', timing: 'turnStart', identifier: id });
       if (begun) continue;

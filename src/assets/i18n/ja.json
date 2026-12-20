@@ -2304,6 +2304,10 @@
       "interruptAnnounceUnseen": "見えない相手が割り込んで行動します。",
       "resumeAnnounce": "{{name}} の行動に戻ります。",
       "resumeAnnounceUnseen": "見えない相手の行動に戻ります。",
+      "actOutAnnounce": "{{name}} は行動済みになりました。",
+      "actOutAnnounceUnseen": "見えない相手が行動済みになりました。",
+      "unactAnnounce": "{{name}} の行動済みを外しました。",
+      "unactAnnounceUnseen": "見えない相手の行動済みを外しました。",
       "undo": "1つ前に戻す",
       "retreatRound": "ラウンドを戻す",
       "retreatRoundAnnounce": "ラウンド{{n}}に戻しました。",
@@ -10155,6 +10159,10 @@
         "later": "1つ後へ"
       },
       "openRoundSettings": "部屋設定の戦闘を開く",
+      "face": {
+        "actOut": "行動済みにする",
+        "unact": "行動済みを外す"
+      },
       "sideMoves": "{{name}}の順番を変える"
     }
   },

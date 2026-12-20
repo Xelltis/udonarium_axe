@@ -283,7 +283,10 @@ export function collectRegisteredEffects(char: GameCharacter): string[] {
  */
 function buildBattleAction(
   char: GameCharacter,
-  callbacks: GameCharacterContextMenuCallbacks,
+  callbacks: Pick<
+    GameCharacterContextMenuCallbacks,
+    'onPlayBattle' | 'onShowBattle' | 'onSetBattleSide' | 'battleSide'
+  >,
   t: TranslateFn
 ): ContextMenuAction {
   const sides: (BattleSide | null)[] = ['left', 'right', null];
@@ -305,6 +308,48 @@ function buildBattleAction(
         : []),
     ],
   };
+}
+
+/** What a piece's face off the table offers of its menu, each entry left out where its callback is. */
+export type CharacterFaceCallbacks = Pick<
+  GameCharacterContextMenuCallbacks,
+  'onToggleTarget' | 'onClearTargets' | 'onPlayBattle' | 'onShowBattle' | 'onSetBattleSide' | 'battleSide'
+> &
+  Partial<
+    Pick<
+      GameCharacterContextMenuCallbacks,
+      'onShowBuffEdit' | 'onShowDetail' | 'onShowChatPalette' | 'onShowRemoteController'
+    >
+  >;
+
+/**
+ * What a piece's face off the table, as on the turn order bar, offers of the piece's menu: what it is
+ * in a fight, that is aiming at it, its buffs, the battle stage and what fights bring of its state and
+ * its zones (`fight`), and then what opens its sheet, its chat palette and its remote controller. An
+ * entry whose callback is left out is left out, and the separator goes with a group left empty.
+ */
+export function buildCharacterFaceMenu(
+  char: GameCharacter,
+  callbacks: CharacterFaceCallbacks,
+  t: TranslateFn,
+  fight: readonly ContextMenuAction[] = []
+): ContextMenuAction[] {
+  const entry = (key: string, does: (() => void) | undefined): ContextMenuAction[] =>
+    does ? [{ name: t(`feature.character.contextMenu.${key}`), action: () => does() }] : [];
+  const fighting = [
+    ...buildUnviewableCharacterContextMenu(char, callbacks, t),
+    ...entry('editBuff', callbacks.onShowBuffEdit),
+    ...(callbacks.onShowBattle ? [buildBattleAction(char, callbacks, t)] : []),
+    ...fight,
+  ];
+  const opening = [
+    ...entry('showDetail', callbacks.onShowDetail),
+    ...entry('showChatPalette', callbacks.onShowChatPalette),
+    ...entry('showRemoteController', callbacks.onShowRemoteController),
+  ];
+  return fighting.length > 0 && opening.length > 0
+    ? [...fighting, ContextMenuSeparator, ...opening]
+    : [...fighting, ...opening];
 }
 
 function capitalize(value: string): string {

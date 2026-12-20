@@ -2,9 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CreatureTypesService } from '@axe/application/adventure/creature-types.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
+import { PieceQuickActionsService } from '@axe/application/tabletop/piece-quick-actions.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { type TurnAiming, TurnAimService } from '@axe/application/turn/turn-aim.service';
@@ -640,6 +642,126 @@ describe('TurnBarComponent', () => {
       expect(names()).toEqual(['戦士', 'グール', '盗賊', '頭']);
       expect(partsFrame()).toBeNull();
       expect(faceOf(head).dataset['partFace']).toBeUndefined();
+    });
+  });
+
+  describe('the menu of a face', () => {
+    let menus: MockInstance<ContextMenuService['open']>;
+
+    beforeEach(() => {
+      menus = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      vi.spyOn(TestBed.inject(PieceQuickActionsService), 'withFaceEntries').mockImplementation((_, take) =>
+        take([{ name: '詳細を見る', action: () => undefined }])
+      );
+      vi.spyOn(ToolDockDirective.prototype, 'withMenuEntries').mockImplementation((open) =>
+        open([{ name: '上にドッキング', action: () => undefined }])
+      );
+    });
+
+    /** Right-clicks a face, and hands back what its menu offers and what the menu is called, or null where none opened. */
+    async function menuOf(face: HTMLElement): Promise<{ title: string; offered: ContextMenuAction[] } | null> {
+      TestBed.inject(PointerDeviceService).primeForContextMenu(0, 0);
+      menus.mockClear();
+      const opened = face.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await settled();
+      const call = menus.mock.calls[0];
+      if (opened && !call) return null;
+      return { title: call[2]!, offered: call[1] };
+    }
+    const offered = async (one: GameCharacter) =>
+      ((await menuOf(faceOf(one)))?.offered ?? []).map((entry) => entry.name);
+    const press = async (one: GameCharacter, name: string) =>
+      (await menuOf(faceOf(one)))!.offered.find((entry) => entry.name === name)!.action!();
+
+    it('offers the turn and the round settings, then what the piece offers, under its name and without the docking', async () => {
+      turnOf(pieces[0]);
+      await shown();
+
+      const menu = (await menuOf(faceOf(pieces[1])))!;
+
+      expect(menu.title).toBe('グール');
+      expect(menu.offered.map((entry) => entry.name)).toEqual([
+        'この手番にする',
+        '行動済みにする',
+        '待機させる',
+        '部屋設定の戦闘を開く',
+        '',
+        '詳細を見る',
+      ]);
+    });
+
+    it('has a piece not up take its turn and end it, leaving whoever is up, and marks it as not having had it again', async () => {
+      turnOf(pieces[0]);
+      await shown();
+
+      await press(pieces[1], '行動済みにする');
+      expect(turnState.currentIdentifier).toBe(pieces[0].identifier);
+      expect(turnState.actedIdentifiers).toEqual([pieces[1].identifier]);
+      expect(await offered(pieces[1])).toContain('行動済みを外す');
+
+      await press(pieces[1], '行動済みを外す');
+      expect(turnState.actedIdentifiers).toEqual([]);
+      expect(await offered(pieces[1])).toContain('行動済みにする');
+    });
+
+    it('ends the turn of the piece up, and gives the turn to another', async () => {
+      turnOf(pieces[0]);
+      await shown();
+
+      await press(pieces[0], '行動済みにする');
+      expect(turnState.currentIdentifier).toBe(pieces[1].identifier);
+
+      await press(pieces[2], 'この手番にする');
+      expect(turnState.currentIdentifier).toBe(pieces[2].identifier);
+    });
+
+    it('has a piece wait, and one waiting step in', async () => {
+      turnOf(pieces[0]);
+      await shown();
+
+      await press(pieces[1], '待機させる');
+      expect(turnState.currentIdentifier).toBe(pieces[0].identifier);
+      await press(pieces[1], '割り込む');
+      expect(turnState.currentIdentifier).toBe(pieces[1].identifier);
+    });
+
+    it('offers nothing of the turn of a piece this seat may not take it for, nor to somebody watching', async () => {
+      turnOf(pieces[0]);
+      await shown();
+      const handles = vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(false);
+
+      expect(await offered(pieces[1])).toEqual(['部屋設定の戦闘を開く', '', '詳細を見る']);
+
+      handles.mockRestore();
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      expect(await offered(pieces[1])).toEqual(['詳細を見る']);
+    });
+
+    it('offers neither acting out nor waiting once the round has ended', async () => {
+      turnOf(pieces[0], { phase: 'roundEnd' });
+      await shown();
+
+      const listed = await offered(pieces[1]);
+      expect(listed).toContain('この手番にする');
+      expect(listed).not.toContain('行動済みにする');
+      expect(listed).not.toContain('待機させる');
+    });
+
+    it('offers nothing of the turn of a part, which acts in its body’s', async () => {
+      const head = piece('頭', 3, { ridingOn: pieces[1].identifier, rideSeat: 'part' });
+      turnOf(pieces[0]);
+      await shown();
+
+      expect(await offered(head)).not.toContain('この手番にする');
+      expect(await offered(pieces[1])).toContain('この手番にする');
+    });
+
+    it('opens nothing of its own on the face of somebody unseen', async () => {
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((one) => one !== pieces[1]);
+      turnOf(pieces[1]);
+      await shown();
+
+      expect(await menuOf(faces()[0])).toBeNull();
     });
   });
 

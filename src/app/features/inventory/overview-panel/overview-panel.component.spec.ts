@@ -1361,7 +1361,11 @@ describe('OverviewPanelComponent', () => {
       localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
       offered = [...PIECE_QUICK_ACTIONS];
       run = vi.fn<PieceQuickActionsPort['run']>();
-      takeBack = TestBed.inject(PieceQuickActionsService).provide({ offered: () => offered, run });
+      takeBack = TestBed.inject(PieceQuickActionsService).provide({
+        offered: () => offered,
+        run,
+        withFaceEntries: (_, take) => take([]),
+      });
       character = GameCharacter.create('盗賊', 1, '');
       component.tabletopObject = character;
     });
@@ -1445,6 +1449,7 @@ describe('OverviewPanelComponent', () => {
       takeBack = TestBed.inject(PieceQuickActionsService).provide({
         offered: () => [...PIECE_QUICK_ACTIONS],
         run: vi.fn<PieceQuickActionsPort['run']>(),
+        withFaceEntries: (_, take) => take([]),
       });
     });
 

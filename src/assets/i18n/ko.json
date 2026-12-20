@@ -2304,6 +2304,10 @@
       "interruptAnnounceUnseen": "보이지 않는 상대가 끼어들어 행동합니다.",
       "resumeAnnounce": "{{name}}의 차례로 돌아갑니다.",
       "resumeAnnounceUnseen": "보이지 않는 상대의 차례로 돌아갑니다.",
+      "actOutAnnounce": "{{name}}은(는) 행동 완료가 되었습니다.",
+      "actOutAnnounceUnseen": "보이지 않는 상대가 행동 완료가 되었습니다.",
+      "unactAnnounce": "{{name}}의 행동 완료를 해제했습니다.",
+      "unactAnnounceUnseen": "보이지 않는 상대의 행동 완료를 해제했습니다.",
       "undo": "한 단계 되돌리기",
       "retreatRound": "라운드 되돌리기",
       "retreatRoundAnnounce": "라운드 {{n}}(으)로 되돌렸습니다.",
@@ -10580,6 +10584,10 @@
         "later": "한 칸 뒤로"
       },
       "openRoundSettings": "방 설정의 전투 열기",
+      "face": {
+        "actOut": "행동 완료로 하기",
+        "unact": "행동 완료 해제"
+      },
       "sideMoves": "{{name}}의 순서 바꾸기"
     }
   },

@@ -536,6 +536,74 @@ describe('GameCharacterMenuService', () => {
     expect(openRadial).not.toHaveBeenCalled();
   });
 
+  describe('what the piece’s face off the table offers of its menu', () => {
+    const word = (key: string) => TestBed.inject(TRANSLATE_FN)(`feature.character.contextMenu.${key}`);
+    const face = () => service.faceEntriesFor(character);
+    /** An entry of the menu a right-click on the piece opens, found in the groups too. */
+    function onTable(name: string): ContextMenuAction | undefined {
+      seeTable(false, 'standard');
+      open.mockClear();
+      service.open(character, host(), at);
+      const find = (actions: readonly ContextMenuAction[]): ContextMenuAction | undefined =>
+        actions.find((action) => action.name === name) ??
+        actions.flatMap((action) => action.subActions ?? []).find((action) => action.name === name);
+      return find(open.mock.calls[0][1]);
+    }
+
+    it('is aiming, its buffs, the battle stage and its state, then its sheet, chat palette and remote controller', () => {
+      expect(named(face())).toEqual([
+        word('target'),
+        word('editBuff'),
+        word('battle'),
+        'コマの状態',
+        '',
+        word('showDetail'),
+        word('showChatPalette'),
+        word('showRemoteController'),
+      ]);
+    });
+
+    it('offers each as the menu on the table does', () => {
+      const permission = TestBed.inject(RolePermissionService);
+      vi.spyOn(permission, 'isGameMaster').mockReturnValue(true);
+      vi.spyOn(permission, 'canEditTabletop').mockReturnValue(true);
+      expect(named(face().find((entry) => entry.name === word('battle'))!.subActions!)).toHaveLength(5);
+      for (const entry of face().filter((one) => one.name)) {
+        expect(named(entry.subActions ?? [])).toEqual(named(onTable(entry.name)!.subActions ?? []));
+      }
+    });
+
+    it('does what each says, aiming at the piece and opening its sheet', () => {
+      const openSheet = vi.spyOn(TestBed.inject(ObjectPanelService), 'openSheet').mockImplementation(() => undefined);
+      const press = (name: string) => face().find((entry) => entry.name === name)!.action!();
+
+      press(word('target'));
+      press(word('showDetail'));
+
+      expect(character.targeted).toBe(true);
+      expect(openSheet).toHaveBeenCalledTimes(1);
+      expect(openSheet.mock.calls[0][0]).toBe(character);
+    });
+
+    it('offers aiming and the sheet of a piece the reader may not handle, and aiming alone at one they may not view', () => {
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(false);
+      expect(named(face())).toEqual([word('target'), '', word('showDetail')]);
+
+      vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
+      expect(named(face())).toEqual([word('target')]);
+    });
+
+    it('is handed over through the menu’s opener, the piece drawn on the table or not', async () => {
+      const opener = TestBed.inject(GameCharacterMenuOpenerService);
+      const take = vi.fn();
+      opener.withFaceEntries(character, take);
+      await opener.load();
+
+      expect(take).toHaveBeenCalledTimes(1);
+      expect(named(take.mock.calls[0][0])).toEqual(named(face()));
+    });
+  });
+
   it('opens the sheet of the piece from its menu', () => {
     seeTable(false, 'standard');
     const openSheet = vi.spyOn(TestBed.inject(ObjectPanelService), 'openSheet').mockImplementation(() => undefined);

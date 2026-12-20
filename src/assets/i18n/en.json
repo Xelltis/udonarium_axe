@@ -2304,6 +2304,10 @@
       "interruptAnnounceUnseen": "Someone unseen steps in and acts.",
       "resumeAnnounce": "Back to {{name}}'s turn.",
       "resumeAnnounceUnseen": "Back to the turn of someone unseen.",
+      "actOutAnnounce": "{{name}}'s turn is marked as taken.",
+      "actOutAnnounceUnseen": "An unseen piece's turn is marked as taken.",
+      "unactAnnounce": "{{name}} is marked as not having had a turn.",
+      "unactAnnounceUnseen": "Someone unseen is marked as not having had a turn.",
       "undo": "Step back",
       "retreatRound": "Take the round back",
       "retreatRoundAnnounce": "Back to round {{n}}.",
@@ -10155,6 +10159,10 @@
         "later": "One place later"
       },
       "openRoundSettings": "Open the battle settings of the room",
+      "face": {
+        "actOut": "Mark as acted",
+        "unact": "Unmark as acted"
+      },
       "sideMoves": "Change where {{name}} comes in the round"
     }
   },

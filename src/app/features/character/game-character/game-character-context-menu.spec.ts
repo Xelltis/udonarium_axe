@@ -15,6 +15,7 @@ import { encodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
+  buildCharacterFaceMenu,
   buildGameCharacterContextMenu,
   buildGameCharacterContextMenuModel,
   buildUnviewableCharacterContextMenu,
@@ -1011,5 +1012,58 @@ describe('the menu of a piece the reader may not view', () => {
     expect(model.actions.at(-1)).toBe(press);
     expect(model.actions.at(-2)!.type).toBe(ContextMenuType.SEPARATOR);
     expect(model.radialGroups.flatMap((group) => group.actions)).toContain(press);
+  });
+});
+
+describe('what a piece’s face off the table offers of its menu', () => {
+  const word = (key: string) => t(`feature.character.contextMenu.${key}`);
+  const char = { targeted: false } as GameCharacter;
+  const named = (actions: readonly { name: string }[]) => actions.map((entry) => entry.name);
+
+  it('puts what the piece is in a fight first and what opens it after, each where its callback is given', () => {
+    const done: string[] = [];
+    const does = (what: string) => () => void done.push(what);
+    const state = { name: 'コマの状態', action: does('state') };
+
+    const menu = buildCharacterFaceMenu(
+      char,
+      {
+        onToggleTarget: does('target'),
+        onClearTargets: does('clearTargets'),
+        onShowBuffEdit: does('buff'),
+        onShowBattle: does('battle'),
+        onShowDetail: does('detail'),
+        onShowChatPalette: does('palette'),
+        onShowRemoteController: does('remote'),
+      },
+      t,
+      [state]
+    );
+    for (const entry of menu) entry.action?.();
+
+    expect(named(menu)).toEqual([
+      word('target'),
+      word('clearTargets'),
+      word('editBuff'),
+      word('battle'),
+      'コマの状態',
+      '',
+      word('showDetail'),
+      word('showChatPalette'),
+      word('showRemoteController'),
+    ]);
+    expect(menu[5].type).toBe(ContextMenuType.SEPARATOR);
+    expect(done).toEqual(['target', 'clearTargets', 'buff', 'state', 'detail', 'palette', 'remote']);
+    expect(named(menu[3].subActions ?? [])).toEqual([word('battleEffect')]);
+  });
+
+  it('leaves out what its callback is not given for, and the separator with a group left empty', () => {
+    expect(named(buildCharacterFaceMenu(char, { onToggleTarget: vi.fn(), onShowDetail: vi.fn() }, t))).toEqual([
+      word('target'),
+      '',
+      word('showDetail'),
+    ]);
+    expect(named(buildCharacterFaceMenu(char, { onToggleTarget: vi.fn() }, t))).toEqual([word('target')]);
+    expect(named(buildCharacterFaceMenu(char, { onShowDetail: vi.fn() }, t))).toEqual([word('showDetail')]);
   });
 });

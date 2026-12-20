@@ -111,6 +111,23 @@ describe('TurnOrderService', () => {
       expect(turnState.holding).toBe(standing.holding);
     });
 
+    it('neither marks a piece as having had its turn nor takes the mark off', () => {
+      beSeat(PeerRole.Player);
+      service.next();
+      service.next();
+      service.actOut(chars[1].identifier);
+      const acted = [...turnState.actedIdentifiers];
+
+      beSeat(PeerRole.Guest);
+      service.actOut(chars[2].identifier);
+      service.unact(chars[1].identifier);
+
+      expect(acted).toEqual([chars[1].identifier]);
+      expect(service.mayActOut(chars[2].identifier)).toBe(false);
+      expect(service.mayUnact(chars[1].identifier)).toBe(false);
+      expect(turnState.actedIdentifiers).toEqual(acted);
+    });
+
     it('is not asked what to do about the pieces still waiting', async () => {
       beSeat(PeerRole.Player);
       service.next();

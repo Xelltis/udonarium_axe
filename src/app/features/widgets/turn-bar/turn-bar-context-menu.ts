@@ -33,6 +33,69 @@ export function buildTurnBarSideMenu(
   ];
 }
 
+/** How a piece stands in the round, as the menu of its face offers what may be done with its turn. */
+export interface FaceTurn {
+  /** Whether a round is under way, outside which a piece neither acts out nor is marked, waits nor steps in. */
+  readonly inRound: boolean;
+  /** Whether its turn is the one being taken. */
+  readonly isNow: boolean;
+  /** Whether it has had its turn this round. */
+  readonly isActed: boolean;
+  /** Whether it waits to step in. */
+  readonly isHeld: boolean;
+  readonly mayActOut: boolean;
+  readonly mayUnact: boolean;
+  readonly mayHold: boolean;
+  readonly mayInterrupt: boolean;
+}
+
+/** What the menu of a face on the turn order bar does. */
+export interface FaceMenuDoes {
+  setCurrent(): void;
+  actOut(): void;
+  unact(): void;
+  hold(): void;
+  interrupt(): void;
+  /** Opens the round's part of the room settings; left out for a reader who may not change them. */
+  readonly openRoundSettings?: () => void;
+}
+
+/**
+ * The menu of a face on the turn order bar.
+ *
+ * First what goes with the round: for a reader who may take the turn for the piece (`turn`), giving the
+ * piece the turn and, while a round is under way, having it take its turn and end it at once or, once
+ * it has, marking it as not having had it, and having it wait or, while it waits, step in, each shown
+ * but not to be pressed where it cannot be done, as giving the turn to the piece up; and opening the
+ * round's part of the room settings for a reader who may change them. Then what the piece's own menu
+ * offers of it off the table (`piece`).
+ */
+export function buildTurnBarFaceMenu(
+  turn: FaceTurn | null,
+  does: FaceMenuDoes,
+  t: TranslateFn,
+  piece: readonly ContextMenuAction[] = []
+): ContextMenuAction[] {
+  const openRoundSettings = does.openRoundSettings;
+  const round: ContextMenuAction[] = [
+    ...(turn
+      ? [{ name: t('feature.turnOrder.setCurrent'), enabled: !turn.isNow, action: () => does.setCurrent() }]
+      : []),
+    ...(turn?.inRound
+      ? [
+          turn.isActed && !turn.isNow
+            ? { name: t('feature.turnBar.face.unact'), enabled: turn.mayUnact, action: () => does.unact() }
+            : { name: t('feature.turnBar.face.actOut'), enabled: turn.mayActOut, action: () => does.actOut() },
+          turn.isHeld
+            ? { name: t('feature.turnOrder.interrupt'), enabled: turn.mayInterrupt, action: () => does.interrupt() }
+            : { name: t('feature.turnOrder.hold'), enabled: turn.mayHold, action: () => does.hold() },
+        ]
+      : []),
+    ...(openRoundSettings ? [{ name: t('feature.turnBar.openRoundSettings'), action: () => openRoundSettings() }] : []),
+  ];
+  return round.length > 0 && piece.length > 0 ? [...round, ContextMenuSeparator, ...piece] : [...round, ...piece];
+}
+
 /** How the round stands in the room's settings, as the menu of the turn order bar's round offers it. */
 export interface RoundSettings {
   readonly mode: TurnOrderMode;
