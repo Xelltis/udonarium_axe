@@ -1,4 +1,4 @@
-import type { BattleGround, Footing } from '@axe/domain/rules5e/battle-ground';
+import { type BattleGround, type Footing, footprintOf, GROUND } from '@axe/domain/rules5e/battle-ground';
 import type {
   Ability,
   ActionStep,
@@ -218,6 +218,10 @@ export interface StandingSpell {
   caught?: string[];
   /** The round it was cast in, for what its caster may move only on its later turns. */
   round?: number;
+  /** The space it fills, which nobody passes through or stops in. */
+  fills?: Footing;
+  /** The damage it has dealt in all, for one that is gone after so much. */
+  dealt?: number;
 }
 
 /** A fight: the ground, everybody in it, and whose turn it is. */
@@ -341,6 +345,8 @@ export type Beat =
   | { is: 'recharge'; who: string; name: string; face: number; ready: boolean }
   | { is: 'hide'; who: string; total: number; roll?: RollShown }
   | { is: 'lose'; who: string; spell: string }
+  /** What a spell left going, as it has done all it may. */
+  | { is: 'fade'; who: string; spell: string }
   /** A trap going off under somebody: where it comes from, and the cells it strikes. */
   | { is: 'sprung'; who: string; name: string; at: number; cells: number[] }
   /** Somebody noticing a trap before it goes off. */
@@ -416,6 +422,31 @@ export function isUp(fighter: Fighter): boolean {
 /** Whether a fighter lies dying or steady, and may still be brought back up. */
 export function isDown(fighter: Fighter): boolean {
   return !fighter.dead && !fighter.gone && fighter.hp <= 0;
+}
+
+/** The ground with the spaces the spells left fill made solid, so that nobody passes through them or stops there. */
+export function groundFilledBy(ground: BattleGround, standing: readonly StandingSpell[]): BattleGround {
+  return withSpaces(ground, standing, true);
+}
+
+/**
+ * Takes away the spells left that are not to be kept, opening again the spaces they filled, each of which
+ * was open ground where it was put.
+ */
+export function dropStanding(battle: Battle, keep: (one: StandingSpell) => boolean): void {
+  const gone = battle.standing.filter((one) => !keep(one));
+  if (gone.length < 1) return;
+  battle.standing = battle.standing.filter(keep);
+  battle.ground = withSpaces(battle.ground, gone, false);
+}
+
+/** The ground with the spaces some spells left fill made solid, or open again. */
+function withSpaces(ground: BattleGround, standing: readonly StandingSpell[], filled: boolean): BattleGround {
+  const spaces = standing.flatMap(({ fills }) => (fills ? footprintOf(ground.grid, fills) : []));
+  if (spaces.length < 1) return ground;
+  const cells = ground.cells.slice();
+  for (const cell of spaces) cells[cell] = filled ? cells[cell] | GROUND.solid : cells[cell] & ~GROUND.solid;
+  return { grid: ground.grid, cells };
 }
 
 /** Everybody else who takes up room on the board, whether they have a part in the fight or not. */

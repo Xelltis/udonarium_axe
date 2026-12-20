@@ -300,6 +300,11 @@ describe('battle-tale', () => {
     expect(told({ is: 'drift', who: 'c', spell: 'cloudkill', feet: 10 })).toEqual([`神官の${cloud}が10フィート流れた`]);
   });
 
+  it('tells of what a spell left going once it has done all it may', () => {
+    const guardian = decodeI18nMessage(names.words.doing('guardian-of-faith'), createSyncTranslate('ja'));
+    expect(told({ is: 'fade', who: 'c', spell: 'guardian-of-faith' })).toEqual([`神官の${guardian}が消え去った`]);
+  });
+
   it('tells how far a caster moves what its spell left', () => {
     const beam = decodeI18nMessage(names.words.doing('moonbeam'), createSyncTranslate('ja'));
     expect(told({ is: 'shift', who: 'c', spell: 'moonbeam', feet: 30 })).toEqual([`神官が${beam}を30フィート動かした`]);

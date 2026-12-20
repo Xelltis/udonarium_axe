@@ -1,5 +1,5 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterOf, freshTurn, isDown, isUp } from '@axe/domain/rules5e/battle';
+import { dropStanding, fighterOf, freshTurn, isDown, isUp } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, footprintOf } from '@axe/domain/rules5e/battle-ground';
 import { rollAgain, rollSave } from '@axe/domain/rules5e/battle-rolls';
 import { boonsOf, dropEffects, GONE, stopHolding, traitOf } from '@axe/domain/rules5e/conditions';
@@ -227,7 +227,7 @@ function wearOff(battle: Battle, fighter: Fighter): Beat[] {
     }
   }
   for (const standing of battle.standing) if (standing.from === fighter.id) standing.turns--;
-  battle.standing = battle.standing.filter((one) => one.turns > 0);
+  dropStanding(battle, (one) => one.turns > 0);
   const held = fighter.holding;
   if (held && !battle.standing.some((one) => one.from === fighter.id && one.held) && !isHeldAnywhere(battle, fighter)) {
     fighter.holding = undefined;

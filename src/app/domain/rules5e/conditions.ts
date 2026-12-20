@@ -1,5 +1,5 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterOf, isUp } from '@axe/domain/rules5e/battle';
+import { dropStanding, fighterOf, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween, footprintOf, GROUND, groundIs, hasLine, lineMeets } from '@axe/domain/rules5e/battle-ground';
 import type { Ability, BoonGiven, ConditionName, CreatureTrait, TraitName } from '@axe/domain/rules5e/rules-data';
 import { CELLS_OF_SIZE } from '@axe/domain/rules5e/rules-data';
@@ -276,7 +276,7 @@ export function stopHolding(battle: Battle, fighter: Fighter): Beat[] {
   if (!spell) return [];
   fighter.holding = undefined;
   const beats: Beat[] = [{ is: 'lose', who: fighter.id, spell }, ...turnLoose(battle, fighter)];
-  battle.standing = battle.standing.filter((one) => !(one.held && one.from === fighter.id));
+  dropStanding(battle, (one) => !(one.held && one.from === fighter.id));
   for (const other of battle.fighters) {
     beats.push(...dropEffects(other, (one) => one.held === true && one.from === fighter.id));
     if (other.gone && !other.effects.some((one) => one.name === GONE)) {

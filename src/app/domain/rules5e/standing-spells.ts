@@ -1,5 +1,5 @@
 import type { Battle, Beat, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
-import { fighterOf, isUp } from '@axe/domain/rules5e/battle';
+import { dropStanding, fighterOf, isUp } from '@axe/domain/rules5e/battle';
 import {
   cellsOfArea,
   FEET_A_CELL,
@@ -36,7 +36,8 @@ export function cellsOfStanding(battle: Battle, standing: StandingSpell): Readon
 function touches(battle: Battle, standing: StandingSpell, fighter: Fighter): boolean {
   if (standing.at !== undefined) return false;
   const source = fighterOf(battle, standing.from);
-  return standing.cells !== undefined || source?.side !== fighter.side;
+  const foesOnly = standing.cells === undefined || battle.spellOf(standing.spell)?.stays?.enemies === true;
+  return !foesOnly || source?.side !== fighter.side;
 }
 
 /** Whether a space lies in a standing spell: any of it, or, for one asking of those wholly in it, all of it. */
@@ -64,17 +65,19 @@ export function slowsHere(battle: Battle, fighter: Fighter, cell: number): boole
 }
 
 /**
- * What the spells a fighter steps into do to it: those whose area it was not in where it stood a step before.
- * An area that goes about with the fighter, as one emanating from it does, comes over others with the step,
- * and asks of them where it meets them.
+ * What the spells a fighter steps into do to it: those whose area it was not in where it stood a step before,
+ * and those that ask of one moving about in them. An area that goes about with the fighter, as one emanating
+ * from it does, comes over others with the step, and asks of them where it meets them.
  */
 export function enterStanding(battle: Battle, fighter: Fighter, from: number, draw: Draw): Beat[] {
-  return [...battle.standing].flatMap((standing) => [
-    ...(liesIn(battle, standing, { at: from, span: fighter.span })
-      ? []
-      : catchBy(battle, standing, fighter, draw, 'enter')),
-    ...comesOver(battle, standing, fighter, from, draw),
-  ]);
+  return [...battle.standing].flatMap((standing) => {
+    const inAlready = liesIn(battle, standing, { at: from, span: fighter.span });
+    const asks = !inAlready || battle.spellOf(standing.spell)?.stays?.moving === true;
+    return [
+      ...(asks ? catchBy(battle, standing, fighter, draw, 'enter') : []),
+      ...comesOver(battle, standing, fighter, from, draw),
+    ];
+  });
 }
 
 /** What an area going about with a fighter does to those it comes over as the fighter steps from a cell. */
@@ -135,7 +138,10 @@ export function catchBy(battle: Battle, standing: StandingSpell, fighter: Fighte
   return [...keepHold(battle, standing, stays, fighter, draw), ...askOf(battle, standing, fighter, draw)];
 }
 
-/** Has a fighter roll the save of what a spell left against it, as its caster cast it. */
+/**
+ * Has a fighter roll the save of what a spell left against it, as its caster cast it. What is gone after
+ * dealing so much goes once the damage it has dealt comes to that.
+ */
 function askOf(battle: Battle, standing: StandingSpell, fighter: Fighter, draw: Draw): Beat[] {
   const spell = battle.spellOf(standing.spell);
   const source = fighterOf(battle, standing.from);
@@ -147,7 +153,14 @@ function askOf(battle: Battle, standing: StandingSpell, fighter: Fighter, draw: 
     fail: scaled(source, { spell, known: { spell: spell.id }, level: standing.level, dc: 0, bonus: 0, plus: 0 }).fail,
   };
   const from = { name: spell.id, spell: true, dc: standing.dc, turns: standing.turns, held: standing.held };
-  return askSaves(battle, source, [fighter], asked, from, draw);
+  const beats = askSaves(battle, source, [fighter], asked, from, draw);
+  const most = spell.stays?.deals;
+  if (most === undefined) return beats;
+  const harm = beats.reduce((sum, beat) => sum + (beat.is === 'hurt' && beat.name === spell.id ? beat.amount : 0), 0);
+  standing.dealt = (standing.dealt ?? 0) + harm;
+  if (standing.dealt < most) return beats;
+  dropStanding(battle, (one) => one !== standing);
+  return [...beats, { is: 'fade', who: standing.from, spell: standing.spell }];
 }
 
 /** Has one holding a spell in an area that asks it to keep hold roll a constitution save against the area, or let the spell go. */

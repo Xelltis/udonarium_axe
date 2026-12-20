@@ -22,6 +22,7 @@ import {
   type Fighter,
   fighterFrom,
   freshTurn,
+  groundFilledBy,
 } from '@axe/domain/rules5e/battle';
 import { type BattleGround, FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import { FALLEN } from '@axe/domain/rules5e/harm';
@@ -149,12 +150,13 @@ export function battleOf(
   const fighters = cast.map(({ fighter }) => fighter);
   const byMark = new Map(fighters.map((fighter) => [fighter.id, fighter]));
   const snares = readRunSnares(run.snares);
+  const standing = fight ? fight.standing.map((one) => ({ ...one })) : [];
   return {
     edition: asRulesEdition(run.edition),
-    ground: groundAfter(ground, snares),
+    ground: groundFilledBy(groundAfter(ground, snares), standing),
     fighters: fight ? fight.order.flatMap((mark) => byMark.get(mark) ?? []) : fighters,
     about: fight ? fighters.filter(({ id }) => !fight.order.includes(id)) : [],
-    standing: fight ? fight.standing.map((one) => ({ ...one })) : [],
+    standing,
     snares,
     pouch: { ...readRunPouch(run.pouch).items },
     round,

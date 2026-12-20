@@ -137,7 +137,8 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
     case 'hide':
       return say('hide', { who: nameOf(beat.who), total: beat.total });
     case 'lose':
-      return say('lose', { who: nameOf(beat.who), what: words.doing(beat.spell) });
+    case 'fade':
+      return say(beat.is, { who: nameOf(beat.who), what: words.doing(beat.spell) });
     case 'drift':
     case 'shift':
       return say(beat.is, { who: nameOf(beat.who), what: words.doing(beat.spell), feet: beat.feet });

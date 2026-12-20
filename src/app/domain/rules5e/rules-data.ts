@@ -220,6 +220,11 @@ export interface EffectArea {
   range?: number;
   /** Whether its middle is a thing that takes up a space on the ground, put only on open ground where nobody stands. */
   unoccupied?: boolean;
+  /**
+   * How many cells across the thing at its middle is, where that is more than one: its cell is that of the
+   * thing's top left corner, and the area is measured from every side of it.
+   */
+  span?: number;
 }
 
 /** A save somebody is made to roll, and what becomes of them. */
@@ -684,7 +689,10 @@ export type ZoneTime = 'enter' | 'start' | 'end';
  * makes those holding a spell in it roll a constitution save to keep it as they are asked. One that comes
  * `again` lets its caster do what it did when cast once more with its action on each later turn, at no slot,
  * where it is put within so many feet of where it was cast if it is called down from `under` something.
- * One that `moves` may be moved by its caster as that says.
+ * One that `moves` may be moved by its caster as that says. One that asks of `enemies` asks only of the
+ * caster's foes, and one that asks of those `moving` asks of a creature moving to a space in it though it
+ * was in it already, as well as of one coming into it. What `fills` the space it was put in lets nobody pass
+ * through that or stop there, and one that `deals` so much is gone once it has dealt that much in all.
  */
 export interface StaysAsked {
   as: 'zone' | 'bonus' | 'again';
@@ -701,6 +709,10 @@ export interface StaysAsked {
   meets?: boolean;
   onlyAppearing?: boolean;
   holdSave?: boolean;
+  enemies?: boolean;
+  moving?: boolean;
+  fills?: boolean;
+  deals?: number;
 }
 
 /**

@@ -1,14 +1,13 @@
 import type { Battle, Beat, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
-import { fighterOf, isDown, isUp } from '@axe/domain/rules5e/battle';
+import { fighterOf, groundFilledBy, isDown, isUp } from '@axe/domain/rules5e/battle';
 import {
   cellsOfArea,
   coverBetween,
   feetBetween,
   type Footing,
   footprintOf,
-  GROUND,
-  groundIs,
   hasLine,
+  hasRoom,
 } from '@axe/domain/rules5e/battle-ground';
 import {
   BlowRange,
@@ -758,12 +757,15 @@ export function attackOfSpell(fighter: Fighter, cast: SpellCast, feet?: number):
   };
 }
 
-/** Whether a cell is open ground with nobody standing on it, where a thing that takes up a space may be put. */
-function isOpenSpace(battle: Battle, at: number): boolean {
-  const { ground } = battle;
+/** Whether a space is open ground with nobody standing in it, where a thing that takes it up may be put. */
+function isOpenSpace(battle: Battle, space: Footing): boolean {
+  const { grid } = battle.ground;
+  const cells = footprintOf(grid, space);
   return (
-    !groundIs(ground, at, GROUND.solid | GROUND.gap | GROUND.door) &&
-    !battle.fighters.some((one) => !one.dead && footprintOf(ground.grid, one).includes(at))
+    hasRoom(battle.ground, space) &&
+    ![...battle.fighters, ...(battle.about ?? [])].some(
+      (one) => !one.dead && footprintOf(grid, one).some((cell) => cells.includes(cell))
+    )
   );
 }
 
@@ -780,9 +782,9 @@ export function mayPutAreaAt(
   standing?: StandingSpell
 ): boolean {
   const { ground } = battle;
-  const spot = { at, span: 1 };
+  const spot = { at, span: area.span ?? 1 };
   const { from, feet } = areaReachOf(battle, fighter, area, standing);
-  if (area.unoccupied && !isOpenSpace(battle, at)) return false;
+  if (area.unoccupied && !isOpenSpace(battle, spot)) return false;
   return feetBetween(ground.grid, from, spot) <= feet && hasLine(ground, fighter, spot);
 }
 
@@ -832,7 +834,7 @@ export function caughtIn(
 /** Whether a spell lets its caster choose whom it touches, by what it is or by what the caster has learnt. */
 export function choosesWhom(caster: Fighter, spell: Spell, area: EffectArea): boolean {
   if (spell.school === 'evocation' && traitOf(caster, 'sculptSpells')) return true;
-  return area.shape === 'emanation' && spell.stays !== undefined;
+  return spell.stays?.enemies === true || (area.shape === 'emanation' && spell.stays !== undefined);
 }
 
 /**
@@ -1114,7 +1116,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       break;
   }
   if (spell.stays && !again) {
-    battle.standing.push({
+    const left: StandingSpell = {
       spell: spell.id,
       from: caster.id,
       level: cast.level,
@@ -1130,7 +1132,10 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
         ? { cells: cellsOfArea(battle.ground, area, caster, at), centre: at }
         : {}),
       ...(appeared.length > 0 ? { caught: appeared } : {}),
-    });
+      ...(spell.stays.fills && area && at !== undefined ? { fills: { at, span: area.span ?? 1 } } : {}),
+    };
+    battle.standing.push(left);
+    battle.ground = groundFilledBy(battle.ground, [left]);
   }
   return beats;
 }

@@ -9803,6 +9803,7 @@
         "recharge": "{{who}}の{{what}}がまた使えるようになった",
         "hide": "{{who}}が隠れた（隠密{{total}}）",
         "lose": "{{who}}の{{what}}が途切れた",
+        "fade": "{{who}}の{{what}}が消え去った",
         "drift": "{{who}}の{{what}}が{{feet}}フィート流れた",
         "shift": "{{who}}が{{what}}を{{feet}}フィート動かした",
         "again": "{{line}}、{{by}}で出目{{from}}を振り直し",

@@ -384,7 +384,7 @@ export function cellsOfArea(ground: BattleGround, area: EffectArea, from: Footin
   const away = Math.hypot(aimCol - fromCol, aimRow - fromRow) || 1;
   const turn = { x: (aimCol - fromCol) / away, y: (aimRow - fromRow) / away };
   const edge = from.span / 2 / Math.max(Math.abs(turn.x), Math.abs(turn.y), 0.01);
-  const start: Footing = thrown ? { at: aim, span: 1 } : from;
+  const start: Footing = thrown ? { at: aim, span: area.span ?? 1 } : from;
   const holds = insideOf(area, size, {
     from,
     grid,
@@ -478,8 +478,10 @@ function insideOf(
   switch (area.shape) {
     case 'sphere':
       return (x, y) => Math.hypot(x - aimCol, y - aimRow) <= size + 0.1;
-    case 'near':
-      return (x, y) => Math.max(Math.abs(x - aimCol), Math.abs(y - aimRow)) <= size + 0.1;
+    case 'near': {
+      const over = ((area.span ?? 1) - 1) / 2;
+      return (x, y) => Math.max(Math.abs(x - aimCol - over), Math.abs(y - aimRow - over)) - over <= size + 0.1;
+    }
     case 'emanation':
       return (x, y) => {
         const across = Math.max(0, Math.abs(x - fromCol) - half + 0.5);

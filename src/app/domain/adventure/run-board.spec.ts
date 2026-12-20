@@ -7,7 +7,7 @@ import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readFightersKept, readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
-import { openGround } from '@axe/domain/rules5e/battle-ground';
+import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { markForScenes } from '@axe/domain/scene/scene-cast';
 import { dummy, rulesShelf } from '@axe/testing/rules5e-fights';
 
@@ -148,6 +148,21 @@ describe('run-board', () => {
     });
     expect(readRunFight(run.fight)).toMatchObject({ round: 3, standing: [{ spell: 'web', turns: 9 }] });
     expect({ ...read(), bestiary: null }).toEqual({ ...battle, bestiary: null });
+  });
+
+  it('fills again the spaces the spells left fill as the fight is read, and no others', () => {
+    const hero = piece('戦士', 3, 4);
+    const foe = piece('屍鬼', 7, 4);
+    const run = runOf([hero], [foe]);
+    const guardian = { spell: 'guardian-of-faith', from: hero.sceneKey, level: 4, dc: 13, bonus: 0, plus: 0, turns: 9 };
+    const fight = { bands: ['0'], order: [hero.sceneKey, foe.sceneKey], who: hero.sceneKey, round: 1, nth: 0 };
+    run.fight = JSON.stringify({ ...fight, standing: [{ ...guardian, fills: { at: 45, span: 2 } }, guardian] });
+
+    const { ground: read } = battleOf(run, castOf(run, everybody(), ground.grid, rules), ground, rules, 1);
+
+    expect([45, 46, 65, 66].map((cell) => read.cells[cell] & GROUND.solid)).toEqual([1, 1, 1, 1]);
+    expect([...read.cells].filter((one) => one !== 0)).toHaveLength(4);
+    expect(ground.cells.every((one) => one === 0)).toBe(true);
   });
 
   it('has those who are no part of the fight stand about, and nobody where none is going on', () => {

@@ -9803,6 +9803,7 @@
         "recharge": "{{who}} can use {{what}} again",
         "hide": "{{who}} hides (Stealth {{total}})",
         "lose": "{{who}} loses {{what}}",
+        "fade": "{{who}}'s {{what}} fades away",
         "drift": "{{who}}'s {{what}} drifts {{feet}} feet",
         "shift": "{{who}} moves {{what}} {{feet}} feet",
         "again": "{{line}}, {{by}} reroll of a {{from}}",

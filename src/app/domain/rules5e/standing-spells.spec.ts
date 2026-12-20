@@ -15,9 +15,9 @@ import {
   standIn,
   whereShifted,
 } from '@axe/domain/rules5e/standing-spells';
-import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
+import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 import { perform, usesOf } from '@axe/domain/rules5e/uses';
-import { walk } from '@axe/domain/rules5e/walking';
+import { reachFor, walk } from '@axe/domain/rules5e/walking';
 import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
 
 const COLS = 20;
@@ -725,5 +725,125 @@ describe('an area that goes about with its caster', () => {
     const beats = perform(battle, fighterIn(battle, 'a'), { as: 'bonus', action: step }, { at: cell(7, 10) }, rolls());
 
     expect(asked(beats)).toEqual(['foe']);
+  });
+});
+
+describe('a guardian that keeps a space', () => {
+  /** A caster of a guardian of faith, a friend and a foe, on the ground given. */
+  function keeper(edition: RulesEdition, ground = openGround(COLS, COLS)): Battle {
+    return battleOf(
+      [
+        ['a', casting([{ spell: 'guardian-of-faith', slot: 4 }], { '4': 1 }), 2, 10],
+        ['friend', dummy({ hp: 200 }), 8, 9],
+        ['foe', dummy({ hp: 200 }), 12, 10],
+      ],
+      { edition, ground }
+    );
+  }
+  /** Has the caster set the guardian with its top left corner at a cell. */
+  const raise = (battle: Battle, at: number) => {
+    const a = fighterIn(battle, 'a');
+    return perform(battle, a, castsOf(battle, a, 'action')[0], { at }, rolls());
+  };
+  const along = (row: number, from: number, to: number) =>
+    Array.from({ length: Math.abs(to - from) + 1 }, (_, nth) => cell(from + nth * Math.sign(to - from), row));
+  const FILLED = [cell(5, 9), cell(6, 9), cell(5, 10), cell(6, 10)];
+
+  it('is set in an open space two cells across, within reach and sight, where nobody stands', () => {
+    const ground = openGround(COLS, COLS);
+    ground.cells[cell(7, 4)] = GROUND.solid | GROUND.opaque;
+    const battle = keeper('5.1', ground);
+    battle.about = battleOf([['foe3', dummy(), 5, 15]]).fighters;
+    const area = areaOfSpell(battle.spellOf('guardian-of-faith')!)!;
+    const may = (col: number, row: number) => mayPutAreaAt(battle, fighterIn(battle, 'a'), area, cell(col, row));
+
+    expect([may(5, 9), may(8, 11), may(0, 3)]).toEqual([true, true, true]);
+    expect([may(7, 8), may(6, 3), may(4, 14), may(9, 11), may(19, 8)]).toEqual([false, false, false, false, false]);
+  });
+
+  it('asks only foes moving to a space within ten feet of it, the first time on a turn, though they were near it', () => {
+    const battle = keeper('5.1');
+    raise(battle, cell(5, 9));
+    const foe = fighterIn(battle, 'foe');
+    const friend = fighterIn(battle, 'friend');
+
+    expect(asked(walk(battle, foe, along(10, 12, 8), 30, rolls()))).toEqual(['foe']);
+    expect(asked(walk(battle, foe, along(10, 8, 7), 30, rolls()))).toEqual([]);
+    expect(asked(standIn(battle, foe, 'start', rolls()))).toEqual([]);
+
+    beginTurn(battle, friend, rolls());
+    expect(asked(walk(battle, foe, [cell(7, 10), cell(8, 11)], 30, rolls()))).toEqual(['foe']);
+    expect(asked(walk(battle, friend, along(9, 8, 7), 30, rolls()))).toEqual([]);
+  });
+
+  it('asks a foe starting its turn near it in the newer book, and not in the older', () => {
+    const asks = (edition: RulesEdition) => {
+      const battle = keeper(edition);
+      raise(battle, cell(5, 9));
+      const foe = fighterIn(battle, 'foe');
+      foe.at = cell(8, 10);
+      return asked(standIn(battle, foe, 'start', rolls()));
+    };
+
+    expect(asks('5.2.1')).toEqual(['foe']);
+    expect(asks('5.1')).toEqual([]);
+  });
+
+  it('reaches past a wall from any side of itself', () => {
+    const ground = openGround(COLS, COLS);
+    for (let row = 0; row <= 10; row++) ground.cells[cell(4, row)] = GROUND.solid | GROUND.opaque;
+    const battle = keeper('5.1', ground);
+    raise(battle, cell(5, 9));
+
+    expect(cellsOfStanding(battle, battle.standing[0])).toContain(cell(3, 11));
+  });
+
+  it('fills its space, so that nobody passes through it or stops in it, till it is gone', () => {
+    const battle = keeper('5.1');
+    raise(battle, cell(5, 9));
+    const reach = reachFor(battle, fighterIn(battle, 'a'), 30);
+
+    expect(FILLED.map((one) => battle.ground.cells[one] & GROUND.solid)).toEqual([1, 1, 1, 1]);
+    expect(battle.ground.cells[cell(4, 9)]).toBe(0);
+    expect(FILLED.map((one) => reach.feet[one])).toEqual([Infinity, Infinity, Infinity, Infinity]);
+
+    battle.standing[0].turns = 1;
+    endTurn(battle, fighterIn(battle, 'a'), rolls());
+    expect(battle.standing).toEqual([]);
+    expect(FILLED.map((one) => battle.ground.cells[one])).toEqual([0, 0, 0, 0]);
+  });
+
+  it('is gone once it has dealt sixty damage in all, its space open again', () => {
+    const battle = keeper('5.1');
+    raise(battle, cell(5, 9));
+    const standing = battle.standing[0];
+    const foe = fighterIn(battle, 'foe');
+
+    walk(battle, foe, along(10, 12, 8), 30, rolls([20, 20]));
+    expect(standing.dealt).toBe(10);
+    standing.dealt = 40;
+    foe.at = cell(12, 10);
+    beginTurn(battle, fighterIn(battle, 'friend'), rolls());
+    const beats = walk(battle, foe, along(10, 12, 8), 30, rolls([1, 20]));
+
+    expect(beats.at(-1)).toEqual({ is: 'fade', who: 'a', spell: 'guardian-of-faith' });
+    expect(battle.standing).toEqual([]);
+    expect(FILLED.map((one) => battle.ground.cells[one])).toEqual([0, 0, 0, 0]);
+  });
+
+  it('is set by a hand or by its caster to burn foes alone, with friends near it or not', () => {
+    const battle = keeper('5.1');
+    const a = fighterIn(battle, 'a');
+    const foe = fighterIn(battle, 'foe');
+    foe.at = cell(9, 12);
+    foe.hp = 30;
+    const cast = castsOf(battle, a, 'action')[0];
+
+    expect(takenBy(battle, a, 'action/spell/guardian-of-faith/4', cell(6, 10))?.caught).toEqual([
+      { who: 'foe', isFriend: false },
+    ]);
+    const { aim, worth } = bestAim(battle, a, cast, temperOf(a));
+    expect(worth).toBeGreaterThan(0);
+    expect(aim.targets).toEqual(['foe']);
   });
 });

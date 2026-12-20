@@ -533,7 +533,10 @@ function isAnyAboutOn({ ground, about = [] }: Battle, cells: readonly number[]):
   return about.some((one) => isUp(one) && footprintOf(ground.grid, one).some((cell) => within.has(cell)));
 }
 
-/** Cells worth turning an area at: each enemy, half way between two of them, and beside them. */
+/**
+ * Cells worth turning an area at: each enemy, half way between two of them, and beside them. What takes up a
+ * space is put anywhere it would reach an enemy from, there being nobody where it stands.
+ */
 function aimsOf(
   battle: Battle,
   fighter: Fighter,
@@ -553,9 +556,15 @@ function aimsOf(
     found.add(row * grid.cols + col);
   };
   const thrown = isThrownArea(area);
+  const around = Math.floor(area.size / FEET_A_CELL);
+  const span = area.span ?? 1;
   middles.forEach((one, at) => {
     add(one.col, one.row);
-    if (thrown) {
+    if (area.unoccupied) {
+      for (let dy = 1 - span - around; dy <= around; dy++) {
+        for (let dx = 1 - span - around; dx <= around; dx++) add(one.col + dx, one.row + dy);
+      }
+    } else if (thrown) {
       const off = Math.max(1, Math.floor(area.size / 10));
       for (const [dx, dy] of [
         [off, 0],
