@@ -9,8 +9,8 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatBubbleColors, chatBubbleOf, chatColorOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
+import { speaksInPieceColors } from '@axe/domain/chat/chat-speaker-colors';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { ChatColorSettingComponent } from '@axe/features/chat/chat-color-setting/chat-color-setting.component';
 import { chatColorStyle, readableOnPage } from '@axe/ui/pipes/chat-color-style.pipe';
 
@@ -64,7 +64,7 @@ export class ChatInputColors {
    */
   private colorsFromCharacter(object: unknown): object is GameCharacter {
     this.objectChange.trackMyCursor();
-    return object instanceof GameCharacter && canRoleEdit(PeerCursor.myRole);
+    return speaksInPieceColors(object, PeerCursor.myRole);
   }
 
   /**
@@ -158,7 +158,7 @@ export class ChatInputColors {
   openSetting(): void {
     if (this.panelService.closeSingle(COLOR_SETTING_PANEL)) return;
     const object = this.objectStore.get(this.host.sendFrom());
-    const character = object instanceof GameCharacter && canRoleEdit(PeerCursor.myRole) ? object : null;
+    const character = speaksInPieceColors(object, PeerCursor.myRole) ? object : null;
     const coordinate = this.pointerDeviceService.pointers[0];
     const title = character?.name.length
       ? this.t('feature.chat.input.colorSettingWithChar', { name: character.name })

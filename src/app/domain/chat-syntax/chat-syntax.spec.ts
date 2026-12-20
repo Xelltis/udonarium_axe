@@ -1,3 +1,4 @@
+import { CHAT_COLORS } from '@axe/domain/chat/chat-decoration';
 import { type ChatSyntaxScan, scanChatSyntax, type SyntaxKind } from '@axe/domain/chat-syntax/chat-syntax';
 import { lexDiceCommand } from '@axe/domain/chat-syntax/dice-command-lexer';
 
@@ -56,6 +57,50 @@ describe('scanChatSyntax', () => {
 
       expect(textsOf(scan, 'turn')).toEqual(['&T']);
       expect(textsOf(scan, 'buff')).toEqual([]);
+    });
+  });
+
+  describe('the bubble’s colour written in a line', () => {
+    it('reads it wherever it stands, its colour and the name it is written with', () => {
+      const scan = scanChatSyntax('こんにちは［吹き出し：桃］と[bubble:むらさきいろ]');
+
+      expect(textsOf(scan, 'bubble')).toEqual(['［吹き出し：桃］', '[bubble:むらさきいろ]']);
+      expect(markersOf(scan, 'bubble')).toEqual(['［', '：', '］', '[', ':', ']']);
+      expect(scan.spans.filter((span) => span.kind === 'bubble')).toEqual([
+        expect.objectContaining({ color: CHAT_COLORS.pink, written: '桃' }),
+        expect.objectContaining({ color: null, written: 'むらさきいろ' }),
+      ]);
+      const field = scan.spans.find((span) => span.kind === 'bubble')!.parts.find((part) => part.role === 'field')!;
+      expect(scan.text.slice(field.from, field.to)).toBe('桃');
+    });
+
+    it('reads a round command and a roll after one at the start of the line as at its start', () => {
+      const scan = scanChatSyntax('[吹き出し:桃] &T 2d6 命中');
+
+      expect(textsOf(scan, 'turn')).toEqual(['&T']);
+      expect(textsOf(scan, 'roll')).toEqual(['2d6']);
+      expect(textsOf(scanChatSyntax('[吹き出し:桃]2d6 命中'), 'roll')).toEqual(['2d6']);
+    });
+
+    it('reads the rest of the line as if one naming a colour the chat knows were not there', () => {
+      expect(textsOf(scanChatSyntax('攻撃[吹き出し:赤]&T'), 'buff')).toEqual(['&T']);
+      expect(textsOf(scanChatSyntax('[吹き出し:むらさきいろ]2d6'), 'roll')).toEqual([]);
+      expect(textsOf(scanChatSyntax('\\[吹き出し:桃]&T'), 'turn')).toEqual([]);
+      expect(textsOf(scanChatSyntax('\\[吹き出し:桃]&T'), 'bubble')).toEqual([]);
+    });
+
+    it('reads a line with one later in it from the line’s own start, as the line goes out', () => {
+      const scan = scanChatSyntax(' 3 2d6 [吹き出し:赤]');
+      const plain = scanChatSyntax(' 3 2d6');
+
+      expect(textsOf(scan, 'repeat')).toEqual(textsOf(plain, 'repeat'));
+      expect(textsOf(scan, 'roll')).toEqual(textsOf(plain, 'roll'));
+      expect(textsOf(scanChatSyntax('3 2d6 [吹き出し:赤]'), 'repeat')).toEqual(['3']);
+    });
+
+    it('reads one alone in the line as the words it is said as', () => {
+      expect(textsOf(scanChatSyntax('[吹き出し:桃]'), 'bubble')).toEqual(['[吹き出し:桃]']);
+      expect(textsOf(scanChatSyntax('[吹き出し:桃]&T'), 'turn')).toEqual(['&T']);
     });
   });
 

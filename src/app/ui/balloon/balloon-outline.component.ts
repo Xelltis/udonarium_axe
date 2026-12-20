@@ -59,6 +59,8 @@ export class BalloonOutlineComponent {
   readonly of = input<string | number>('');
   /** Whether it casts a shadow on what is behind it. */
   readonly shaded = input(true);
+  /** The colour its body is filled with in place of the shape's own, as `#rrggbb`; the shape's own where empty. */
+  readonly ground = input('');
 
   private readonly box = signal<BalloonBox | null>(null, {
     equal: (a, b) => a?.width === b?.width && a?.height === b?.height && a?.letter === b?.letter,
@@ -70,7 +72,7 @@ export class BalloonOutlineComponent {
     const box = this.box();
     if (!box) return null;
     const letter = box.letter * balloonWordsScale(this.shape());
-    return balloonOutline(this.shape(), { ...box, letter, tailAt: this.tailAt() }, seedOf(this.of()));
+    return balloonOutline(this.shape(), { ...box, letter, tailAt: this.tailAt() }, seedOf(this.of()), this.ground());
   });
 
   protected readonly strokes = computed(() => this.outline()?.strokes ?? []);

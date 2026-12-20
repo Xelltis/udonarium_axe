@@ -107,6 +107,12 @@ Change the speaker's sheet values by name.
 - \`《vs》\` with a damage line shows a battle cut-in of the attack.
 - A last word matching a cut-in's name shows it (if it may be started from chat); \`@name\` plays its sound only.
 
+## The bubble
+- \`[bubble:pink]\` (or \`[吹き出し:桃]\`) anywhere in a line colours the bubble it is shown in: in the log, over its
+  piece on the table, by its portrait and in the novel view. The colour is red, orange, yellow, green, cyan, blue,
+  purple, pink, gray, white or black, or \`#rgb\` / \`#rrggbb\`. It is taken out of the line said; the last one
+  written wins. A line without it, spoken as a piece the seat may edit, takes that piece's chat_bubbles.
+
 ## Portraits and pictures
 - \`@2\` or \`@笑顔\` as the last word picks the portrait the line is spoken with, counted from 1 or by the name given
   to the picture; \`@hide\` speaks it with none. The word is taken out of the line said. It leaves the picture the

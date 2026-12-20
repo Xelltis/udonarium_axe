@@ -22,6 +22,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
+import { takeBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
 import { chatBubbleOf, chatColorOf } from '@axe/domain/chat/chat-color';
 import { keptFromDecoration } from '@axe/domain/chat/chat-decoration';
 import { liftImageReferences } from '@axe/domain/chat/chat-image-references';
@@ -370,7 +371,9 @@ export class ChatMessageService {
    *
    * Image references to the speaker's data are lifted out into attachments, a trailing portrait
    * command picks the portrait and is removed from the text, and a line sent under a dice system is
-   * tagged with it. A line from a seat that chose how its dice look carries that look, for the dice
+   * tagged with it. A bubble's colour written in the line, `[吹き出し:桃]`, is taken out of it and of
+   * every copy aimed at a target, and the line sits in it in place of `bubbles` (see
+   * {@link takeBubbleNotation}). A line from a seat that chose how its dice look carries that look, for the dice
    * bot's answer to throw them in; a guest's carries no picture, since a guest may not add to the
    * room's images. A line not whispered to anyone also records who this reader last spoke as, which
    * `sendSystemMessageAsLastSpeaker` follows. A stamp sent with the line goes under it, with the
@@ -419,14 +422,14 @@ export class ChatMessageService {
     text = fillTargetCount(fillTargetNumber(text, toBeat), () => targetCount);
     messageTargetContext = messageTargetContext?.map((context) => ({
       ...context,
-      text: fillTargetCount(fillTargetNumber(context.text, toBeat), () => targetCount),
+      text: takeBubbleNotation(fillTargetCount(fillTargetNumber(context.text, toBeat), () => targetCount)).text,
     }));
     const resolvedMessage = liftImageReferences(
       text,
       speaker instanceof GameCharacter ? speaker.rootDataElement : null,
       attachmentImageIdentifiers ?? []
     );
-    const stamped = this.inlineStampsGoingOut(resolvedMessage.text);
+    const stamped = this.lineGoingOut(resolvedMessage.text);
     text = stamped.text;
     const attachments = [
       ...resolvedMessage.attachmentImageIdentifiers,
@@ -467,8 +470,9 @@ export class ChatMessageService {
     if (quoteOf) {
       chatMessage.quoteOf = quoteOf;
     }
-    if (bubbles?.light) chatMessage.messBubbleLight = bubbles.light;
-    if (bubbles?.dark) chatMessage.messBubbleDark = bubbles.dark;
+    const worn = stamped.bubble ? { light: stamped.bubble, dark: stamped.bubble } : bubbles;
+    if (worn?.light) chatMessage.messBubbleLight = worn.light;
+    if (worn?.dark) chatMessage.messBubbleDark = worn.dark;
     if (vnEmote) chatMessage.vnEmote = vnEmote;
     if (answers && toBeat() != null) chatMessage.answersTargetNumber = '1';
     const together = (messageTargetContext ?? []).filter((context) => context.together && context.object);
@@ -513,7 +517,8 @@ export class ChatMessageService {
    * This is how something on the table talks: a door or a chest saying what it is. Dice in the line
    * are rolled for it, and the result comes back under the same name. It leaves alone who this
    * reader last spoke as, since the reader did not say it, and nothing in the line reaches a
-   * piece's resources, since no piece is speaking. Its stamps go out as those of a line said anew.
+   * piece's resources, since no piece is speaking. Its stamps and the bubble's colour written in it go
+   * out as those of a line said anew.
    * A `{目標値}` in it is filled in with the number to beat for that name, as for a piece, and a
    * `{対象数}` with nought, as it is aimed at nobody.
    */
@@ -527,7 +532,7 @@ export class ChatMessageService {
     const toBeat = targetNumberOnce(chatTab, { identifier: '', name });
     const answers = holdsTargetNumber(text) && toBeat() != null;
     text = fillTargetCount(fillTargetNumber(text, toBeat), () => targetCountOf(null));
-    const stamped = this.inlineStampsGoingOut(text);
+    const stamped = this.lineGoingOut(text);
     text = stamped.text;
     const dicebot = this.objectStore.get<DiceBot>('DiceBot')!;
     const chatMessage: ChatMessageContext = {
@@ -544,6 +549,7 @@ export class ChatMessageService {
       ...this.speakerMarks(),
     };
     if (answers) chatMessage.answersTargetNumber = '1';
+    if (stamped.bubble) chatMessage.messBubbleLight = chatMessage.messBubbleDark = stamped.bubble;
     if (stamped.pictures.length > 0) {
       chatMessage.attachmentImageIdentifiers = JSON.stringify(stamped.pictures);
       chatMessage.stampAttachments = JSON.stringify(stamped.pictures);
@@ -558,8 +564,8 @@ export class ChatMessageService {
    * Says prepared words into a tab as they were written: under a name of their own, as a piece, or as
    * the room itself. Nothing in them is rolled or read as a command, so a passage opening with
    * `1d100` goes out as written however long it is, its last word plays a cut-in as any line's
-   * does, and no piece's resources or portrait change. The stamps put in it go out as those of a
-   * line said anew. Whispered to the players named, only they and the sender read it. None but the
+   * does, and no piece's resources or portrait change. The stamps put in it and the bubble's colour
+   * written in it go out as those of a line said anew, the colour in place of the piece's bubbles. Whispered to the players named, only they and the sender read it. None but the
    * system speaks where the reader may not speak, nor anyone in the system tab, nor a piece the reader
    * may not say lines as ({@link maySendAs}), which the reader is told. Said as a piece with no colour
    * given, it goes out in the piece's first colour and bubbles, as a line typed as it does.
@@ -572,7 +578,7 @@ export class ChatMessageService {
   ): ChatMessage | null {
     if (as.kind !== 'system' && !canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
     if (as.kind === 'character' && !this.passesSpeaker(as.character.identifier)) return null;
-    const stamped = this.inlineStampsGoingOut(text);
+    const stamped = this.lineGoingOut(text);
     const to = (options.to ?? []).filter((identifier) => identifier.length > 0);
     const toNames = to.map((identifier) => this.findObjectName(identifier)).join(', ');
     const named = (name: string) => (toNames ? `${name} > ${toNames}` : name);
@@ -608,6 +614,7 @@ export class ChatMessageService {
       }
     }
     if (to.length > 0) chatMessage.to = to.map((identifier) => this.whisperTo(identifier)).join(' ');
+    if (stamped.bubble) chatMessage.messBubbleLight = chatMessage.messBubbleDark = stamped.bubble;
     if (stamped.pictures.length > 0) {
       chatMessage.attachmentImageIdentifiers = JSON.stringify(stamped.pictures);
       chatMessage.stampAttachments = JSON.stringify(stamped.pictures);
@@ -616,8 +623,9 @@ export class ChatMessageService {
   }
 
   /**
-   * Rewrites a line already sent, as a line said anew goes out: a stamp put inside it that this
-   * version does not know, or the room does not let be sent, is written as its name, and the
+   * Rewrites a line already sent, as a line said anew goes out: a bubble's colour written in it gives
+   * the line that bubble, one written in none keeping the bubble it had, a stamp put inside it that
+   * this version does not know, or the room does not let be sent, is written as its name, and the
    * pictures from the room's sets among its attachments follow the stamps it now holds, those it
    * no longer holds going with them, those the room has stopped since among them. A picture
    * attached by hand stays, a stamp in the line showing it too or not, and so does that of a stamp
@@ -628,7 +636,7 @@ export class ChatMessageService {
    */
   editMessage(message: ChatMessage, text: string, staging: string, at: number): void {
     if (message.sentStamp) text = joinStampLine(text, standInForStamp(message.text ?? ''));
-    const stamped = this.inlineStampsGoingOut(text);
+    const stamped = this.lineGoingOut(text);
     const under = stampOf(message.stamp ?? '');
     const kept = under?.kind === 'image' ? under.imageIdentifier : null;
     const recorded = message.stampAttachmentList;
@@ -636,6 +644,8 @@ export class ChatMessageService {
     const attached = message.attachmentImageIdentifierList.filter((picture) => !before.includes(picture));
     const attachments = [...attached, ...stamped.pictures.filter((picture) => !attached.includes(picture))];
     message.edit(stamped.text, staging, at);
+    if (stamped.bubble && message.messBubbleLight !== stamped.bubble) message.messBubbleLight = stamped.bubble;
+    if (stamped.bubble && message.messBubbleDark !== stamped.bubble) message.messBubbleDark = stamped.bubble;
     const written = attachments.length > 0 ? JSON.stringify(attachments) : '';
     if ((message.attachmentImageIdentifiers ?? '') !== written) message.attachmentImageIdentifiers = written;
     if (stamped.pictures.length > 0 || recorded !== null) {
@@ -645,12 +655,18 @@ export class ChatMessageService {
   }
 
   /**
-   * The stamps put inside a line as it goes out. One this version does not know, or one the room
-   * does not let be sent, is written as its name instead, with a space between it and any word it
-   * touches, as a stamp ends a word for the commands in a line; a picture from the room's sets goes
-   * among the attachments as well, for the room saved to carry it.
+   * A line as it goes out, said anew or written again, and the bubble written in it.
+   *
+   * The bubble's colour written in it, `[吹き出し:桃]`, is taken out of the words and comes back as
+   * `bubble` (see {@link takeBubbleNotation}), for the line to sit in on a light and on a dark page
+   * alike, whatever bubble it was given else; null where none is written. Of the stamps put inside
+   * it, one this version does not know, or one the room does not let be sent, is written as its name
+   * instead, with a space between it and any word it touches, as a stamp ends a word for the commands
+   * in a line; a picture from the room's sets goes among the attachments as well, for the room saved
+   * to carry it.
    */
-  private inlineStampsGoingOut(text: string): { text: string; pictures: string[] } {
+  private lineGoingOut(said: string): { text: string; pictures: string[]; bubble: string | null } {
+    const { text, color: bubble } = takeBubbleNotation(said);
     const pictures: string[] = [];
     let out = '';
     let at = 0;
@@ -667,7 +683,7 @@ export class ChatMessageService {
       }
       at = site.to;
     }
-    return { text: out + text.slice(at), pictures };
+    return { text: out + text.slice(at), pictures, bubble };
   }
 
   /**

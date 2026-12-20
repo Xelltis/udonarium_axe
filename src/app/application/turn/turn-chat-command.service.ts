@@ -5,6 +5,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { bubbleNotationOf, liftBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import {
@@ -41,20 +42,26 @@ export class TurnChatCommandService {
    * comes back is the last said; for a command that waits on an answer, as the next round does
    * while pieces are still to move, the word's line comes back and the rest is said once answered.
    * A line said as one the seat may not say lines as (`ChatMessageService.maySendAs`) goes to `send`
-   * whole, where it is not said, so no command in it is carried out either.
+   * whole, where it is not said, so no command in it is carried out either. A bubble's colour written
+   * in the line, `[吹き出し:桃]`, is lifted out of it before the command is looked for (see
+   * `liftBubbleNotation`), for the command to be read wherever the colour was written, and each text
+   * said of the line is given that colour written at its start, for it to sit in that bubble.
    */
   say<T>(line: string, sendFrom: string, tab: ChatTab, send: (text: string, last: boolean) => T): T {
-    const site = readTurnChatCommand(line);
+    const lifted = liftBubbleNotation(line);
+    const site = readTurnChatCommand(lifted.text);
     if (!site || !this.chat.maySendAs(sendFrom)) return send(line, true);
 
-    const word = line.slice(site.from, site.to);
-    const rest = turnChatCommandRest(line, site);
-    const said = send(word, rest.length < 1);
+    const bubble = lifted.color ? bubbleNotationOf(lifted.color, 'en') : '';
+    const sendInBubble = (text: string, last: boolean) => send(`${bubble}${text}`, last);
+    const word = lifted.text.slice(site.from, site.to);
+    const rest = turnChatCommandRest(lifted.text, site);
+    const said = sendInBubble(word, rest.length < 1);
     const done = this.run(site.command, word, sendFrom, tab);
     if (rest.length < 1) return said;
-    if (!done) return send(rest, true);
+    if (!done) return sendInBubble(rest, true);
     done
-      .then(() => send(rest, true))
+      .then(() => sendInBubble(rest, true))
       .catch((reason: unknown) => Logger.warn('[TurnChatCommand] the rest of the line was not said', reason));
     return said;
   }

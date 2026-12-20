@@ -18,10 +18,12 @@ import type { BalloonBox, BalloonOutline } from '@axe/ui/balloon/balloon-types';
  * balloon is drawn round two letters and round forty with spikes, bumps and waves of the same size.
  *
  * The more there is in the box, the closer the edge keeps to it. What is uneven about a shape is
- * uneven the same way each time for one `seed`, so a balloon drawn again is the balloon it was.
+ * uneven the same way each time for one `seed`, so a balloon drawn again is the balloon it was. A
+ * `ground`, as `#rrggbb`, fills the body the words stand on in place of the shape's own, and leaves its
+ * edge and what it is decked with as they are.
  */
-export function balloonOutline(shape: BalloonShape, box: BalloonBox, seed: number): BalloonOutline {
-  const pen = new BalloonPen(box, seed);
+export function balloonOutline(shape: BalloonShape, box: BalloonBox, seed: number, ground = ''): BalloonOutline {
+  const pen = new BalloonPen(box, seed, ground);
   DRAWN[shape](pen);
   return pen.outline();
 }
@@ -193,12 +195,12 @@ function musicNote(x: number, y: number, size: number): BalloonPath {
 /** How each shape is drawn. */
 const DRAWN: Readonly<Record<BalloonShape, (pen: BalloonPen) => void>> = {
   normal(pen) {
-    pen.drawJoined(rounds(pen.w, pen.h, 0.85 * pen.u), tailOf(pen, 0.9, 0.5), WHITE, '#333', 0.1);
+    pen.drawJoined(rounds(pen.w, pen.h, 0.85 * pen.u), tailOf(pen, 0.9, 0.5), pen.body(WHITE), '#333', 0.1);
   },
 
   shout(pen) {
     const spikes = { squared: pen.squared(3.2), apart: 1.75, least: 7, bowed: 0 };
-    pen.draw(spiked(pen, { ...spikes, length: [0.6, 1.15], tail: 1.9 }), WHITE, '#1c1c22', 0.13);
+    pen.draw(spiked(pen, { ...spikes, length: [0.6, 1.15], tail: 1.9 }), pen.body(WHITE), '#1c1c22', 0.13);
   },
 
   scream(pen) {
@@ -208,7 +210,7 @@ const DRAWN: Readonly<Record<BalloonShape, (pen: BalloonPen) => void>> = {
     const seed = Math.floor(pen.roll() * 4294967296);
     const drawn = (path: BalloonPath) => spiked(pen.reseeded(seed), { ...spikes, ...reach }, path);
     pen.draw(drawn(new BalloonPath(-3, 1.07)), '#d4192b');
-    pen.draw(drawn(new BalloonPath()), WHITE, '#111', 0.2);
+    pen.draw(drawn(new BalloonPath()), pen.body(WHITE), '#111', 0.2);
   },
 
   flash(pen) {
@@ -231,7 +233,7 @@ const DRAWN: Readonly<Record<BalloonShape, (pen: BalloonPen) => void>> = {
       if (i === 0) inside.move(within);
       else inside.line(within);
     });
-    pen.draw(inside.close(), WHITE);
+    pen.draw(inside.close(), pen.body(WHITE));
     pen.draw(rays, '#15151b');
   },
 
@@ -247,14 +249,14 @@ const DRAWN: Readonly<Record<BalloonShape, (pen: BalloonPen) => void>> = {
       .curve([x + 0.5 * u, foot + u], [x - 0.4 * u, foot + 1.35 * u], [x - 0.7 * u, foot + 1.5 * u])
       .curve([x + 0.7 * u, foot + 1.5 * u], [x + 1.1 * u, foot + 0.7 * u], [x + 0.8 * u, foot])
       .close();
-    pen.drawJoined(body.close(), tail, WHITE, '#2d5f9e', 0.12);
+    pen.drawJoined(body.close(), tail, pen.body(WHITE), '#2d5f9e', 0.12);
   },
 
   falter(pen) {
     pen.drawJoined(
       waved(pen, 5, 1.15, 0.1, false),
       tailOf(pen, 0.75, 0.28, edgeFoot(pen, 5)),
-      '#f7f8fb',
+      pen.body('#f7f8fb'),
       '#5a6378',
       0.08
     );
@@ -262,24 +264,24 @@ const DRAWN: Readonly<Record<BalloonShape, (pen: BalloonPen) => void>> = {
 
   whisper(pen) {
     const { u, foot, tailAt: x } = pen;
-    pen.draw(rounds(pen.w, pen.h, 0.95 * u), '#fffffff0', '#64708a', 0.1, [0.42, 0.3]);
+    pen.draw(rounds(pen.w, pen.h, 0.95 * u), pen.body('#fffffff0'), '#64708a', 0.1, [0.42, 0.3]);
     const breath = new BalloonPath().move([x - 0.35 * u, foot + 0.25 * u]).line([x - 0.15 * u, foot + 0.95 * u]);
     pen.draw(breath, 'none', '#64708a', 0.1);
   },
 
   thought(pen) {
     const { u } = pen;
-    pen.draw(bumped(pen, pen.squared(2.8), 2.3), WHITE, '#3c4456', 0.1);
+    pen.draw(bumped(pen, pen.squared(2.8), 2.3), pen.body(WHITE), '#3c4456', 0.1);
     const { drawnFoot, tailAt: x } = pen;
-    pen.draw(disc(u, x - 0.5 * u, drawnFoot + 0.45 * u, 0.42), WHITE, '#3c4456', 0.1);
-    pen.draw(disc(u, x - 0.1 * u, drawnFoot + 1.25 * u, 0.23), WHITE, '#3c4456', 0.1);
+    pen.draw(disc(u, x - 0.5 * u, drawnFoot + 0.45 * u, 0.42), pen.body(WHITE), '#3c4456', 0.1);
+    pen.draw(disc(u, x - 0.1 * u, drawnFoot + 1.25 * u, 0.23), pen.body(WHITE), '#3c4456', 0.1);
   },
 
   melody(pen) {
     const { u, w, foot } = pen;
     const squared = pen.squared(3.2);
     const body = waved(pen, squared, 1.9, 0.2, true);
-    pen.drawJoined(body, tailOf(pen, 1.1, 0.5, edgeFoot(pen, squared)), '#fff6cf', '#b8730a', 0.12);
+    pen.drawJoined(body, tailOf(pen, 1.1, 0.5, edgeFoot(pen, squared)), pen.body('#fff6cf'), '#b8730a', 0.12);
     for (const [x, y, size] of [
       [w / 2 + 0.5 * u, -foot - 0.5 * u, 1.05],
       [-w / 2 - 0.7 * u, foot * 0.1, 0.8],
@@ -291,7 +293,7 @@ const DRAWN: Readonly<Record<BalloonShape, (pen: BalloonPen) => void>> = {
 
   love(pen) {
     const { u, w, foot } = pen;
-    pen.draw(bumped(pen, pen.squared(3), 1.7), '#ffeaf2', '#d8437a', 0.11);
+    pen.draw(bumped(pen, pen.squared(3), 1.7), pen.body('#ffeaf2'), '#d8437a', 0.11);
     const { drawnFoot, tailAt: x } = pen;
     pen.draw(heart(x - 0.35 * u, drawnFoot + 0.55 * u, 0.42 * u), '#e8558c');
     pen.draw(heart(x + 0.05 * u, drawnFoot + 1.3 * u, 0.26 * u), '#e8558c');
@@ -329,7 +331,7 @@ const DRAWN: Readonly<Record<BalloonShape, (pen: BalloonPen) => void>> = {
         )
         .curve([middle - neck, y + long * 0.3], [to + neck, y], [to, y]);
     }
-    pen.draw(path.bend([-x - 0.5 * u, 0], start).close(), '#1b1322', '#b79bd6', 0.1);
+    pen.draw(path.bend([-x - 0.5 * u, 0], start).close(), pen.body('#1b1322'), '#b79bd6', 0.1);
   },
 
   device(pen) {
@@ -350,7 +352,7 @@ const DRAWN: Readonly<Record<BalloonShape, (pen: BalloonPen) => void>> = {
       if (i === 0) spark.move(point);
       else spark.line(point);
     });
-    pen.drawJoined(cutBox(w, h, 0.85 * u), spark.close(), '#e9fbff', '#0c5f74', 0.13);
+    pen.drawJoined(cutBox(w, h, 0.85 * u), spark.close(), pen.body('#e9fbff'), '#0c5f74', 0.13);
     pen.draw(cutBox(pen.w - 0.06 * u, pen.h - 0.06 * u, 0.6 * u), 'none', '#0c5f7499', 0.05);
   },
 };

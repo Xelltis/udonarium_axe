@@ -74,8 +74,9 @@
                 <div
                   class="vn-balloon-box relative flex w-max min-w-16 flex-col px-[1.15em] py-[0.6em] text-[15px]/relaxed wrap-break-word"
                   [class]="balloonBoxClass(balloon)"
+                  [style.color]="balloonInkOf(balloon)"
                 >
-                  <ui-balloon-outline [shape]="balloon.shape" [of]="balloon.key" />
+                  <ui-balloon-outline [shape]="balloon.shape" [of]="balloon.key" [ground]="balloonGroundOf(balloon)" />
                   @if (balloonMarkOf(balloon); as mark) {
                     <ui-emotion-mark
                       class="absolute -top-7 -right-6 z-20"

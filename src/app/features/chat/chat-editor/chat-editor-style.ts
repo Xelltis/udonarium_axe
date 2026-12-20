@@ -28,7 +28,7 @@ const CHAT_EDITOR_CSS = `
 .chat-rich .chat-chip-stamp{display:inline-flex;vertical-align:middle;margin:0 1px;border-radius:4px}
 .chat-rich .ProseMirror-selectednode{outline:2px solid var(--ui-accent);outline-offset:1px}
 .chat-rich ruby.chat-chip-ruby{padding:0 1px;border-radius:3px;background:color-mix(in srgb,currentColor 8%,transparent)}
-.chat-rich :is(.chat-rich-roll,.chat-rich-resource,.chat-rich-buff,.chat-rich-reference,.chat-rich-effect,.chat-rich-cut-in,.chat-rich-portrait,.chat-rich-dice-token,.chat-rich-tab){border-radius:3px;background:color-mix(in srgb,var(--syntax-tint) 24%,transparent);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.chat-rich :is(.chat-rich-roll,.chat-rich-resource,.chat-rich-buff,.chat-rich-reference,.chat-rich-effect,.chat-rich-cut-in,.chat-rich-portrait,.chat-rich-dice-token,.chat-rich-tab,.chat-rich-balloon){border-radius:3px;background:color-mix(in srgb,var(--syntax-tint) 24%,transparent);box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .chat-rich .chat-rich-roll{--syntax-tint:${CHAT_COLORS.blue};font-weight:600}
 .chat-rich .chat-rich-resource{--syntax-tint:${CHAT_COLORS.orange}}
 .chat-rich .chat-rich-buff{--syntax-tint:${CHAT_COLORS.purple}}
@@ -37,6 +37,7 @@ const CHAT_EDITOR_CSS = `
 .chat-rich .chat-rich-portrait{--syntax-tint:${CHAT_COLORS.green}}
 .chat-rich .chat-rich-dice-token{--syntax-tint:${CHAT_COLORS.blue}}
 .chat-rich .chat-rich-quiet{opacity:.6}
+.chat-rich .chat-rich-balloon{--syntax-tint:${CHAT_COLORS.gray}}
 .chat-rich .chat-rich-tab{--syntax-tint:${CHAT_COLORS.purple};font-weight:700}
 .chat-rich .chat-lint-error{text-decoration:underline wavy var(--ui-danger) 1px;text-underline-offset:3px;text-decoration-skip-ink:none}
 .chat-rich .chat-lint-warning{text-decoration:underline wavy var(--ui-warning) 1px;text-underline-offset:3px;text-decoration-skip-ink:none}

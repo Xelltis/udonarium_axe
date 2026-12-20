@@ -13,6 +13,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { ThemeService } from '@axe/application/ui/theme.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -51,6 +52,7 @@ import { VisualNovelSoundBoardComponent } from '@axe/features/visual-novel/visua
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { TranslocoService } from '@jsverse/transloco';
 import GameSystemClass from 'bcdice/lib/game_system';
@@ -1038,6 +1040,28 @@ describe('VisualNovelOverlayComponent', () => {
     expect(component.narrationKind()).toBe('location');
     expect(component.isTyping()).toBe(false);
     expect(component.currentFullText()).toBe('忘れられた森');
+  });
+
+  it('fills the balloon with the bubble the line asks for on this reader’s page, writing on it in black or white', () => {
+    const theme = TestBed.inject(ThemeService);
+    theme.theme.set('light');
+    addMessage('こんにちは', 'アリス', addImage());
+    const line = tab.chatMessages.at(-1)!;
+    line.messBubbleLight = '#ffcc88';
+    line.messBubbleDark = '#223344';
+    createComponent();
+    const outline = () => fixture.debugElement.query(By.directive(BalloonOutlineComponent)).componentInstance;
+    const box = () => fixture.nativeElement.querySelector('[data-testid="vn-balloon"] .vn-balloon-box') as HTMLElement;
+
+    expect([outline().ground(), box().style.color]).toEqual(['#ffcc88', '#000000']);
+    theme.theme.set('dark');
+    fixture.detectChanges();
+    expect([outline().ground(), box().style.color]).toEqual(['#223344', '#ffffff']);
+    line.messBubbleDark = '#ffeeaa';
+    TestBed.inject(ObjectChangeService).notifyChanged(line.identifier);
+    fixture.detectChanges();
+    expect([outline().ground(), box().style.color]).toEqual(['#ffeeaa', '#000000']);
+    theme.theme.set('auto');
   });
 
   it('sizes the text in the balloon from the setting', () => {

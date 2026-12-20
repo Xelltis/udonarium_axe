@@ -144,6 +144,7 @@ const KIND_CLASSES: Partial<Record<SyntaxKind, string>> = {
   cutIn: 'chat-rich-cut-in',
   effect: 'chat-rich-effect',
   diceToken: 'chat-rich-dice-token',
+  bubble: 'chat-rich-balloon',
   quote: 'chat-rich-quiet',
   vnSuffix: 'chat-rich-quiet',
   paletteVariable: 'chat-rich-quiet',
@@ -1001,7 +1002,8 @@ export class ChatEditorField implements ChatTextField {
       const from = out.toPos(span.from, 1);
       const to = out.toPos(span.to, -1);
       if (from >= to) continue;
-      decorations.push(Decoration.inline(from, to, { class: className }));
+      const tint = span.kind === 'bubble' && span.color ? { style: `--syntax-tint:${span.color}` } : {};
+      decorations.push(Decoration.inline(from, to, { class: className, ...tint }));
     }
   }
 

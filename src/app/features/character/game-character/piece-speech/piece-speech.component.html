@@ -5,6 +5,7 @@
       aria-hidden="true"
       class="relative flex w-max max-w-[16em] origin-bottom flex-col items-center gap-[0.3em] px-[0.8em] py-[0.45em] text-[1.3em] leading-snug"
       [class]="look()"
+      [style.color]="ink()"
       [style.margin-top.px]="outline.reach().above"
       [style.margin-bottom.px]="outline.reach().below"
     >
@@ -13,6 +14,7 @@
         [shape]="shown.shape"
         [of]="shown.messageIdentifier"
         [shaded]="!renderLite.active()"
+        [ground]="ground()"
       />
       @if (shown.stamp) {
         @defer (on immediate) {

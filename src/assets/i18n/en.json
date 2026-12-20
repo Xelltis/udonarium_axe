@@ -5258,7 +5258,8 @@
         "pink": "Pink",
         "gray": "Gray",
         "white": "White",
-        "black": "Black"
+        "black": "Black",
+        "bubble": "Bubble colour"
       },
       "tab": {
         "unnamedCharacter": "Unnamed character",
@@ -5823,6 +5824,10 @@
         "stamp": {
           "unknown": "“{{name}}” is a stamp this version does not have, so its name is shown instead",
           "denied": "“{{name}}” is a stamp this room has stopped, so its name is sent instead"
+        },
+        "bubble": {
+          "unknownColor": "\"{{color}}\" is not a colour the bubble can be, so it goes out as written. Write a colour name such as red or blue, or #rrggbb",
+          "nothingSaid": "A bubble colour alone is not a line, so it goes out as written. Add what is said"
         }
       },
       "syntax": {
@@ -5890,7 +5895,9 @@
         "normal": "Normal",
         "clearColor": "No colour",
         "applyRuby": "Add",
-        "removeRuby": "Remove the ruby"
+        "removeRuby": "Remove the ruby",
+        "clearBubble": "Take the bubble colour off",
+        "bubbleOf": "Make the bubble {{color}}"
       }
     },
     "visualNovel": {
@@ -8866,7 +8873,7 @@
           "name": "Chat notation",
           "summary": "Things done just by typing them: changing a resource, putting on a buff, showing a portrait or a cut-in, ruby text and more.",
           "way": "Speak as a piece and send a line such as “:HP-5”. The manual lists every notation.",
-          "keywords": "syntax commands markup ruby bold colour resource"
+          "keywords": "syntax commands markup ruby bold colour bubble balloon resource"
         },
         "chatTools": {
           "name": "Working on a line (chat tools)",

@@ -223,6 +223,21 @@ describe('PortraitStageService', () => {
       expect(shown()).toEqual([]);
     });
 
+    it('draws a balloon in the colour its line asked for, and in the new one where the line is given another', async () => {
+      const colours = () => stage.balloonsOf(tab.identifier).map((one) => [one.messBubbleLight, one.messBubbleDark]);
+      const line = say('ヒロ', 2, 'やあ', { messBubbleLight: '#ffeeee', messBubbleDark: '#330000' });
+      vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
+      expect(colours()).toEqual([['#ffeeee', '#330000']]);
+
+      line.messBubbleDark = '#003300';
+      await changesAnnounced();
+      expect(colours()).toEqual([['#ffeeee', '#003300']]);
+
+      line.messBubbleLight = '#eeffee';
+      await changesAnnounced();
+      expect(colours()).toEqual([['#eeffee', '#003300']]);
+    });
+
     it('takes a balloon down when its line is deleted, and shows the new words of an edited one', async () => {
       const line = say('ヒロ', 2, 'こんにちは');
       vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);

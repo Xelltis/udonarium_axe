@@ -37,6 +37,14 @@ export interface ChatLineColors {
 }
 
 /**
+ * The bubble a line asked for on a page of the shade it is looked at on, or an empty string where it asked
+ * for none there and sits in the page's own.
+ */
+export function chatBubbleShown(line: Readonly<ChatLineColors>, dark: boolean): string {
+  return (dark ? line.messBubbleDark : line.messBubbleLight) ?? '';
+}
+
+/**
  * The colours a line takes from the one it answers.
  *
  * A dice result is the system speaking, but the roll was somebody's, and the answer stands

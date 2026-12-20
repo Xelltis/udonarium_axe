@@ -8,6 +8,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import type { PanelFrame } from '@axe/application/ui/panel.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { ThemeService } from '@axe/application/ui/theme.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -17,6 +18,7 @@ import type { DockSide } from '@axe/domain/ui/panel-dock';
 import { encodeVnEmote, VN_EMOTE_DEFAULT, VN_EMOTION_MARK_CHARS } from '@axe/domain/visual-novel/vn-emote';
 import { ChatPortraitImageComponent } from '@axe/features/chat/chat-portrait-img/chat-portrait-img.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 
 describe('ChatPortraitImageComponent', () => {
@@ -459,6 +461,19 @@ describe('ChatPortraitImageComponent', () => {
           await speak();
           expect(drawnPortraits()).toBe(2);
           expect(balloons()).toHaveLength(1);
+        });
+
+        it('fills the balloon with the bubble the line asked for on this reader’s page, writing on it in black or white', async () => {
+          TestBed.inject(ThemeService).theme.set('light');
+          await speak({ messBubbleLight: '#ffcc88', messBubbleDark: '#223344' });
+          const box = balloons()[0].querySelector<HTMLElement>('.vn-balloon-box')!;
+          const outline = fixture.debugElement.query(By.directive(BalloonOutlineComponent)).componentInstance;
+
+          expect([outline.ground(), box.style.color]).toEqual(['#ffcc88', '#000000']);
+          TestBed.inject(ThemeService).theme.set('dark');
+          fixture.detectChanges();
+          expect([outline.ground(), box.style.color]).toEqual(['#223344', '#ffffff']);
+          TestBed.inject(ThemeService).theme.set('auto');
         });
 
         it('draws the balloon in the shape the line asks for', async () => {

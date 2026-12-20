@@ -160,6 +160,15 @@ function effectOfName(name: string): TagEffect | null {
   return key ? effectOfKey(key) : null;
 }
 
+/**
+ * The colour a colour tag's name stands for as `#rrggbb`, a name in any of the three languages or `#rgb`
+ * or `#rrggbb`, or null for a name that is not a colour the chat knows.
+ */
+export function chatColorNamed(name: string): string | null {
+  const effect = effectOfName(name);
+  return effect?.kind === 'color' ? effect.value : null;
+}
+
 function effectOfKey(key: ChatTagKey): TagEffect {
   if (key === 'bold' || key === 'italic' || key === 'strike') return { kind: key };
   if (key === 'small' || key === 'large' || key === 'huge') return { kind: 'size', value: key };

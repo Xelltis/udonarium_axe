@@ -5,6 +5,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { emitDiceTableMessage, emitResourceEditMessage, emitSendMessage } from '@axe/core/event/domain-events';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { CHAT_COLORS } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -343,6 +344,31 @@ describe('TurnChatCommandService', () => {
 
     it('carries what goes with the whole line on the command where nothing follows it', () => {
       expect(say('&RS', PeerCursor.myCursor.identifier)).toEqual([{ text: '&RS', last: true, up: '', round: 0 }]);
+    });
+
+    it('reads the command after the bubble written at the start of the line, and says each part in that bubble', () => {
+      turns.next();
+      turns.next();
+      const bubble = `[bubble:${CHAT_COLORS.pink}]`;
+
+      const said = say('[吹き出し:桃] &TE 2d6', PeerCursor.myCursor.identifier);
+
+      expect(said).toEqual([
+        { text: `${bubble}&TE`, last: false, up: hero.identifier, round: 1 },
+        { text: `${bubble}2d6`, last: true, up: squire.identifier, round: 1 },
+      ]);
+    });
+
+    it('says a line whole, the bubble in it, where no command follows the bubble or it is written as words', () => {
+      turns.next();
+      turns.next();
+
+      expect(say('[吹き出し:桃]こんにちは', PeerCursor.myCursor.identifier)).toEqual([
+        { text: '[吹き出し:桃]こんにちは', last: true, up: hero.identifier, round: 1 },
+      ]);
+      expect(say('\\[吹き出し:桃]&TE', PeerCursor.myCursor.identifier)).toEqual([
+        { text: '\\[吹き出し:桃]&TE', last: true, up: hero.identifier, round: 1 },
+      ]);
     });
   });
 

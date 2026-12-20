@@ -136,6 +136,23 @@
           {{ 'feature.chat.toolbar.clearColor' | transloco }}
         </button>
       }
+      <div class="text-ui-muted text-[11px]">{{ 'feature.chat.decoration.bubble' | transloco }}</div>
+      <div class="grid grid-cols-6 gap-1">
+        @for (color of colors; track color.key) {
+          <button
+            type="button"
+            class="border-ui-border-panel rounded-ui-sm size-6 cursor-pointer border border-solid p-0"
+            [attr.data-testid]="'chat-toolbar-bubble-' + color.key"
+            [style.background-color]="color.value"
+            [title]="colorLabel(color.key)"
+            [attr.aria-label]="'feature.chat.toolbar.bubbleOf' | transloco: { color: colorLabel(color.key) }"
+            (click)="setBubble(color.key)"
+          ></button>
+        }
+      </div>
+      <button type="button" [class]="rowClass" data-testid="chat-toolbar-bubble-clear" (click)="setBubble(null)">
+        {{ 'feature.chat.toolbar.clearBubble' | transloco }}
+      </button>
     }
     @case ('ruby') {
       <label class="flex flex-col gap-0.5">

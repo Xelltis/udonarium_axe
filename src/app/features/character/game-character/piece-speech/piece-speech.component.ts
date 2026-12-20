@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { SpeechBubble } from '@axe/application/chat/speech-bubble.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
-import { balloonInkClass, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
+import { ThemeService } from '@axe/application/ui/theme.service';
+import { balloonGroundOf, balloonInkClass, balloonInkOn, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
 import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
@@ -23,11 +24,21 @@ const STAMP_PX = 56;
 })
 export class PieceSpeechComponent {
   protected readonly renderLite = inject(RenderLiteService);
+  private readonly theme = inject(ThemeService);
   protected readonly stampPx = STAMP_PX;
   protected readonly wordsClass = balloonWordsClass;
 
   /** What the piece is saying, or null for one that says nothing now. */
   readonly bubble = input.required<SpeechBubble | null>();
+
+  /** The colour the body of the balloon is filled with on this reader's shade of page, empty for the shape's own. */
+  protected readonly ground = computed(() => {
+    const bubble = this.bubble();
+    return bubble ? balloonGroundOf(bubble, this.theme.resolved() === 'dark') : '';
+  });
+
+  /** The colour the words are written in on a ground the line asked for, null for the shape's own. */
+  protected readonly ink = computed(() => balloonInkOn(this.ground()));
 
   /**
    * The classes the bubble is written and comes up with: an ordinary one popping up from the piece, one of

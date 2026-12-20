@@ -294,8 +294,9 @@
       <div
         class="vn-balloon-box relative flex w-max min-w-20 flex-col px-[1.15em] py-[0.7em] wrap-break-word"
         [class]="classes(balloonInkClass(balloonShape()), bubbleEnterClass(), bubbleTextSizeClass())"
+        [style.color]="balloonInk()"
       >
-        <ui-balloon-outline [shape]="balloonShape()" [of]="message.identifier" />
+        <ui-balloon-outline [shape]="balloonShape()" [of]="message.identifier" [ground]="balloonGround()" />
         @if (emotionMark(); as mark) {
           <ui-emotion-mark class="absolute -top-7 -right-6 z-20" [look]="mark" />
         }

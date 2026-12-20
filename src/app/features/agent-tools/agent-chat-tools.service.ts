@@ -10,8 +10,12 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import { diceRolled$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import type { GameCharacter } from '@axe/domain/character/game-character';
+import { liftBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
+import { chatBubbleOf } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { composeChatOutgoing } from '@axe/domain/chat/chat-outgoing';
+import { speaksInPieceColors } from '@axe/domain/chat/chat-speaker-colors';
 import type { ChatTab } from '@axe/domain/chat/chat-tab';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
@@ -104,16 +108,19 @@ export class AgentChatTools {
   /**
    * Says a line as the seat or one of its pieces, and waits a while for the dice bot's answer where it
    * rolls. A line the AI says as its own speech (`speaks`), rather than one a tool says for it, is where
-   * it is shown typing next (`AgentActivity.voice`).
+   * it is shown typing next (`AgentActivity.voice`). The line sits in the bubble written in it,
+   * `[吹き出し:桃]`, which is lifted out before the rest is read, or else in the bubble of the speaker's
+   * first colour, as the chat box says a line with the first swatch.
    */
   async say(
-    text: string,
+    written: string,
     as: string,
     tabName: string,
     to: string,
     signal?: AbortSignal,
     speaks = false
   ): Promise<AgentSaid> {
+    const { text, color: bubble } = liftBubbleNotation(written);
     const turn = readTurnChatCommand(text);
     if (turn && turnChatCommandRest(text, turn).length > 0) {
       throw new AgentToolError(
@@ -134,7 +141,7 @@ export class AgentChatTools {
       sendTo,
       portraitIndex: 0,
       color: '',
-      bubbles: { light: '', dark: '' },
+      bubbles: bubble ? { light: bubble, dark: bubble } : chatBubbleOf(this.colorsOf(sendFrom), 0),
       replyTo: '',
       quoteOf: '',
       toTicker: false,
@@ -202,6 +209,12 @@ export class AgentChatTools {
         .filter((note) => note.kind === 'cutIn')
         .map((note) => ({ ...stretch(note), name: note.label })),
     };
+  }
+
+  /** Whose colours a line said as `sendFrom` is said in, as the chat box has it (see `speaksInPieceColors`). */
+  private colorsOf(sendFrom: string): GameCharacter | PeerCursor | null {
+    const speaker = this.objectStore.get(sendFrom);
+    return speaksInPieceColors(speaker, PeerCursor.myRole) ? speaker : PeerCursor.myCursor;
   }
 
   /** The chat tab a line goes to, which this seat must be let speak in, as the chat box lets it. */

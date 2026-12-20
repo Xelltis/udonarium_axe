@@ -6,6 +6,7 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ThemeService } from '@axe/application/ui/theme.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -29,6 +30,7 @@ import { readableMessageName, readableMessageText } from '@axe/features/visual-n
 import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';
+import { balloonGroundOf, balloonInkOn } from '@axe/ui/balloon/balloon-look';
 import { vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
 import { vnEmotionMarkLook, vnPortraitMotionClass } from '@axe/ui/visual-novel/vn-emote-look';
 
@@ -64,6 +66,7 @@ export class VnStageViewService {
   private readonly playback = inject(VisualNovelPlaybackService);
   private readonly balloonShapes = inject(BalloonShapeService);
   private readonly isCompact = inject(ViewportService).isCompact;
+  private readonly theme = inject(ThemeService);
 
   private readonly chatTab = this.playback.chatTab;
   private readonly messages = this.playback.messages;
@@ -82,6 +85,20 @@ export class VnStageViewService {
   readonly balloonShape = computed(() =>
     balloonShapeFor(this.currentEmote().shape, this.playback.currentFullText(), this.balloonShapes.followsWords())
   );
+
+  /**
+   * The colour the body of the balloon of the line being read is filled with on this reader's shade of
+   * page, empty for the shape's own.
+   */
+  readonly balloonGround = computed(() => {
+    const message = this.currentMessage();
+    if (!message) return '';
+    this.objectChange.versionOf(message.identifier)();
+    return balloonGroundOf(message, this.theme.resolved() === 'dark');
+  });
+
+  /** The colour the words of that balloon are written in on a ground its line asked for, null for the shape's own. */
+  readonly balloonInk = computed(() => balloonInkOn(this.balloonGround()));
 
   /** The class the balloon comes up with. */
   readonly bubbleEnterClass = computed(() =>

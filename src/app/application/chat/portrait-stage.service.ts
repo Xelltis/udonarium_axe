@@ -234,7 +234,7 @@ export class PortraitStageService {
     this.write(at, balloon);
   }
 
-  /** Looks again at a shown line that changed: takes its balloon down or shows its new words. */
+  /** Looks again at a shown line that changed: takes its balloon down or shows its new words and look. */
   private recheck(messageIdentifier: string): void {
     for (const [at, shown] of this.shown) {
       if (shown.messageIdentifier !== messageIdentifier) continue;
@@ -251,7 +251,9 @@ export class PortraitStageService {
         line.shape === was.shape &&
         line.animation === was.animation &&
         line.portraitEmote === was.portraitEmote &&
-        line.emotionMark === was.emotionMark;
+        line.emotionMark === was.emotionMark &&
+        line.messBubbleLight === was.messBubbleLight &&
+        line.messBubbleDark === was.messBubbleDark;
       if (same) continue;
       const balloon = {
         ...was,
@@ -261,6 +263,8 @@ export class PortraitStageService {
         animation: line.animation,
         portraitEmote: line.portraitEmote,
         emotionMark: line.emotionMark,
+        messBubbleLight: line.messBubbleLight,
+        messBubbleDark: line.messBubbleDark,
       };
       this.shown.set(at, { ...shown, balloon });
       this.write(at, balloon);

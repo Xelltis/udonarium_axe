@@ -1,4 +1,6 @@
+import { contrastRatio, parseHexColor, relativeLuminance } from '@axe/core/util/tonal-color';
 import type { BalloonShape } from '@axe/domain/chat/balloon-shape';
+import { chatBubbleShown, type ChatLineColors } from '@axe/domain/chat/chat-color';
 
 /** How many times its usual size the words of a balloon are written, for the shapes that write them otherwise. */
 const WORDS_SCALE: Partial<Record<BalloonShape, number>> = { scream: 1.22, whisper: 0.92 };
@@ -35,4 +37,34 @@ export function balloonWordsClass(shape: BalloonShape): string {
 /** The class of the colour everything in a balloon of a shape is written in, the same in either theme. */
 export function balloonInkClass(shape: BalloonShape): string {
   return INK_CLASS[shape] ?? 'text-[#1f1f26]';
+}
+
+/**
+ * The ground a balloon is filled with for the bubble a line asked for on the shade of page it is looked
+ * at on, as `#rrggbb`: empty, for the shape's own, where it asked for none there or for what is not a
+ * colour written `#rgb` or `#rrggbb`.
+ */
+export function balloonGroundOf(line: Readonly<ChatLineColors>, dark: boolean): string {
+  const bubble = chatBubbleShown(line, dark).trim();
+  const rgb = bubble.startsWith('#') ? parseHexColor(bubble) : null;
+  if (!rgb) return '';
+  return `#${rgb
+    .map((channel) =>
+      Math.round(channel * 255)
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`;
+}
+
+/**
+ * The colour everything in a balloon is written in on a ground of its own: black or white, whichever
+ * stands out the more from it, which is never by less than 4.5 to 1. Null on the shape's own ground,
+ * where the words are written as the shape has them (see {@link balloonInkClass}).
+ */
+export function balloonInkOn(ground: string): string | null {
+  const rgb = ground ? parseHexColor(ground) : null;
+  if (!rgb) return null;
+  const luminance = relativeLuminance(rgb);
+  return contrastRatio(luminance, 0) >= contrastRatio(luminance, 1) ? '#000000' : '#ffffff';
 }

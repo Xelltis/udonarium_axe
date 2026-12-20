@@ -41,6 +41,10 @@ export interface StagedLine {
   readonly portraitEmote: VnPortraitEmote;
   /** The mark on the balloon, as novel mode puts it on the line's. */
   readonly emotionMark: VnEmotionMark;
+  /** The bubble the line asked for on a light page, empty for the shape's own. */
+  readonly messBubbleLight: string;
+  /** The bubble the line asked for on a dark page, empty for the shape's own. */
+  readonly messBubbleDark: string;
 }
 
 /** The place a line stood its speaker's portrait in, or null where it stood none there. */
@@ -60,8 +64,8 @@ function spokenInPlace(line: ChatMessage): boolean {
  *
  * A line said aloud by a character standing in a place shows its words, or its stamp, as a bubble
  * over a piece does. The tool's answer to a roll shows the whole result, over the place of the line
- * it answers (`rollSource`, see `ChatTab.findRollSource`), as long as that line would come up
- * itself; an answer kept secret or said to some of the room does not. `followsWords` is whether the room
+ * it answers (`rollSource`, see `ChatTab.findRollSource`), in its balloon, as long as that line would
+ * come up itself; an answer kept secret or said to some of the room does not. `followsWords` is whether the room
  * has balloons take the shape of their words, which a result, said by nobody, never does.
  */
 export function stagedLineOf(
@@ -85,7 +89,10 @@ function bodyOf(line: ChatMessage): string {
   return vnBodyOf(line.vnEmote, `${line.text ?? ''}`);
 }
 
-/** Where a line's speaker stands, who it is, the shape and motion of its balloon, and the speaker's motion and mark. */
+/**
+ * Where a line's speaker stands, who it is, the shape, motion and colour of its balloon, and the speaker's
+ * motion and mark.
+ */
 function lookOf(line: ChatMessage, followsWords: boolean): Omit<StagedLine, 'text' | 'stamp'> {
   const emote = vnEmoteOf(line.vnEmote, `${line.text ?? ''}`);
   return {
@@ -95,5 +102,7 @@ function lookOf(line: ChatMessage, followsWords: boolean): Omit<StagedLine, 'tex
     animation: emote.bubbleAnimation,
     portraitEmote: emote.portraitEmote,
     emotionMark: emote.emotionMark,
+    messBubbleLight: `${line.messBubbleLight ?? ''}`,
+    messBubbleDark: `${line.messBubbleDark ?? ''}`,
   };
 }

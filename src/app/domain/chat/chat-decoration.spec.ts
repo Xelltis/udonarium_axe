@@ -5,6 +5,7 @@ import {
   CHAT_FONT_KEYS,
   CHAT_TAG_NAMES,
   chatColorHalo,
+  chatColorNamed,
   ChatDecoration,
   chatDecorationLayout,
   chatDecorationMarks,
@@ -344,5 +345,19 @@ describe('keptFromDecoration', () => {
 
     expect(withoutChatDecoration(line)).toBe('［赤］ 文 ［/］');
     expect(decoratedRunsOf(line).every((run) => run.decoration === null)).toBe(true);
+  });
+});
+
+describe('chatColorNamed', () => {
+  it('reads a colour by its name in any of the three languages, or written as a number', () => {
+    for (const name of ['桃', 'ピンク', 'pink', ' PINK ', '분홍'])
+      expect(chatColorNamed(name), name).toBe(CHAT_COLORS.pink);
+    expect(chatColorNamed('#FC8')).toBe('#ffcc88');
+    expect(chatColorNamed('#ffcc88')).toBe('#ffcc88');
+  });
+
+  it('reads no colour from a name that is not one, nor from the name of another decoration', () => {
+    for (const name of ['むらさきいろ', '太字', '明朝', '大', '#ffcc8', ''])
+      expect(chatColorNamed(name), name).toBeNull();
   });
 });

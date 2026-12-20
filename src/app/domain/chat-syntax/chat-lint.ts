@@ -16,6 +16,7 @@ import { pictureEffectAskedInRoom } from '@axe/domain/character/picture-look-of'
 import { findStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { type GatheredAim, isAimMarkProblem, readLineAimMarks } from '@axe/domain/chat/aim-set';
+import { takeBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
 import { decoratedRunsOf } from '@axe/domain/chat/chat-decoration';
 import { emptiesUnanswered, type PaletteVariable, textTargetsCharacter } from '@axe/domain/chat/chat-palette';
 import {
@@ -178,6 +179,8 @@ export const CHAT_LINT_CODES = [
   'vn.duplicate',
   'stamp.unknown',
   'stamp.denied',
+  'bubble.unknownColor',
+  'bubble.nothingSaid',
 ] as const;
 
 /** What a finding is about. */
@@ -529,6 +532,10 @@ function lintMessage(
         if (!stampOf(span.id)) add(span, 'info', 'stamp.unknown', { params: { name: span.label } });
         else if (context.stampAllowed && !context.stampAllowed(span.id))
           add(span, 'warning', 'stamp.denied', { params: { name: span.label } });
+        break;
+      case 'bubble':
+        if (span.color === null) add(span, 'warning', 'bubble.unknownColor', { params: { color: span.written } });
+        else if (takeBubbleNotation(text).color === null) add(span, 'info', 'bubble.nothingSaid');
         break;
       case 'vnSuffix':
         if (!span.site.read) {

@@ -367,6 +367,41 @@ describe('AgentAssetKinds', () => {
       expect(goblin.location.name).toBe('graveyard');
     });
 
+    it('reads and writes the bubble each of a piece’s chat colours is shown on, and refuses one that is no colour', () => {
+      const goblin = pieceAt('ゴブリン', 2, 2);
+      goblin.chatBubbleLight = ['#ffeeee', '', ''];
+      goblin.chatBubbleDark = ['#330000', '', ''];
+      const update = vi.spyOn(goblin, 'update');
+
+      expect(get('character', goblin.identifier)['chat_bubbles']).toEqual([
+        { light: '#ffeeee', dark: '#330000' },
+        { light: '', dark: '' },
+        { light: '', dark: '' },
+      ]);
+      const bubbles = [
+        { light: '', dark: '' },
+        { light: '#abc', dark: '#123456' },
+        { light: '#FFF0F5', dark: '' },
+      ];
+      expect(change('character', goblin.identifier, { chat_bubbles: bubbles })).toMatchObject({
+        chat_bubbles: bubbles,
+      });
+      expect(goblin.chatBubbleLight).toEqual(['', '#abc', '#FFF0F5']);
+      expect(goblin.chatBubbleDark).toEqual(['', '#123456', '']);
+      expect(update).toHaveBeenCalled();
+
+      for (const wrong of ['pink', '#12345', 'url(x)']) {
+        const refused = [
+          { light: '', dark: '' },
+          { light: '', dark: wrong },
+          { light: '', dark: '' },
+        ];
+        expect(() => change('character', goblin.identifier, { chat_bubbles: refused })).toThrow(/A bubble is a colour/);
+      }
+      expect(() => change('character', goblin.identifier, { chat_bubbles: bubbles.slice(1) })).toThrow();
+      expect(goblin.chatBubbleDark).toEqual(['', '#123456', '']);
+    });
+
     it('tips a piece over and stands it up again as the handle beside its picture does, within the turn the handle makes', () => {
       const goblin = pieceAt('ゴブリン', 2, 2);
 
@@ -410,6 +445,7 @@ describe('AgentAssetKinds', () => {
       expect(read).toMatchObject({ name: 'ドラゴン', size: 1, shown_to: 'gm' });
       expect(read).not.toHaveProperty('vision_type');
       expect(read).not.toHaveProperty('chat_colours');
+      expect(read).not.toHaveProperty('chat_bubbles');
       expect(() => change('character', dragon.identifier, { size: 3 })).toThrow(/may not open this piece/);
       expect(dragon.size).toBe(1);
     });

@@ -1,9 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import type { SpeechBubble } from '@axe/application/chat/speech-bubble.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
+import { ThemeService } from '@axe/application/ui/theme.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PieceSpeechComponent } from '@axe/features/character/game-character/piece-speech/piece-speech.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 
 describe('PieceSpeechComponent', () => {
   let fixture: ComponentFixture<PieceSpeechComponent>;
@@ -14,6 +17,8 @@ describe('PieceSpeechComponent', () => {
     shape: 'normal',
     text: 'やあ',
     stamp: null,
+    messBubbleLight: '',
+    messBubbleDark: '',
     ...some,
   });
 
@@ -54,5 +59,22 @@ describe('PieceSpeechComponent', () => {
 
     expect(bubbleOf()?.className).toContain('animate-speech-pop');
     expect(bubbleOf()?.className).not.toContain('vn-enter-shout');
+  });
+
+  it('fills the balloon with the bubble its line asked for on this reader’s page, and writes on it in black or white', () => {
+    const outline = () => fixture.debugElement.query(By.directive(BalloonOutlineComponent)).componentInstance;
+    const theme = TestBed.inject(ThemeService);
+    theme.theme.set('light');
+
+    says(said({ messBubbleLight: '#ffcc88', messBubbleDark: '#223344' }));
+    expect([outline().ground(), bubbleOf()!.style.color]).toEqual(['#ffcc88', '#000000']);
+
+    theme.theme.set('dark');
+    fixture.detectChanges();
+    expect([outline().ground(), bubbleOf()!.style.color]).toEqual(['#223344', '#ffffff']);
+
+    says(said({ key: 2 }));
+    expect([outline().ground(), bubbleOf()!.style.color]).toEqual(['', '']);
+    theme.theme.set('auto');
   });
 });

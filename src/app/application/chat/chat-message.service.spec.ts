@@ -8,6 +8,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { setPortraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { CHAT_COLORS } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -527,6 +528,92 @@ describe('ChatMessageService', () => {
           Config.instance.stampRules = OPEN_STAMP_RULES;
         }
       });
+    });
+  });
+
+  describe('the bubble’s colour written in a line', () => {
+    let service: ChatMessageService;
+    let chatTab: ChatTab;
+    const given = { light: '#111111', dark: '#222222' };
+    const bubblesOf = (message: ChatMessage) => [message.messBubbleLight, message.messBubbleDark];
+
+    beforeEach(() => {
+      service = TestBed.inject(ChatMessageService);
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      chatTab = new ChatTab();
+      chatTab.initialize();
+      ObjectStore.instance.add(chatTab);
+    });
+
+    afterEach(() => {
+      chatTab.destroy();
+      PeerCursor.myCursor = null!;
+    });
+
+    function said(text: string, context?: string): ChatMessage {
+      const none = undefined;
+      const contexts = context === undefined ? none : [{ text: context, object: null }];
+      const me = PeerCursor.myCursor.identifier;
+      return service.sendMessage(chatTab, text, null, me, none, 0, '', contexts, none, none, none, given)!;
+    }
+
+    it('is taken out of the words and gives the line its bubble on either page, in place of the one given', () => {
+      const message = said('[吹き出し:桃]こんにちは');
+
+      expect(message.text).toBe('こんにちは');
+      expect(bubblesOf(message)).toEqual([CHAT_COLORS.pink, CHAT_COLORS.pink]);
+      expect(bubblesOf(said('こんにちは'))).toEqual([given.light, given.dark]);
+    });
+
+    it('is taken out of every copy of the line aimed at a target, as out of the line', () => {
+      const copies: string[] = [];
+      const off = sendMessage$.subscribe((event) => copies.push(event.messageTarget?.text ?? ''));
+      try {
+        said('[吹き出し:桃]2d6', '[吹き出し:桃]2d6');
+      } finally {
+        off();
+      }
+
+      expect(copies).toEqual(['2d6']);
+    });
+
+    it('leaves a colour the chat does not know as the words, and one written as words without its backslash', () => {
+      const unknown = said('[吹き出し:むらさきいろ]やあ');
+      const escaped = said('\\[吹き出し:桃]は色');
+
+      expect([unknown.text, escaped.text]).toEqual(['[吹き出し:むらさきいろ]やあ', '[吹き出し:桃]は色']);
+      expect(bubblesOf(unknown)).toEqual([given.light, given.dark]);
+      expect(bubblesOf(escaped)).toEqual([given.light, given.dark]);
+    });
+
+    it('gives its bubble to a line said under a name of its own', () => {
+      const message = service.sendAsNamed(chatTab, '[bubble:#fc8]扉が開く', null, '扉');
+
+      expect(message.text).toBe('扉が開く');
+      expect(bubblesOf(message)).toEqual(['#ffcc88', '#ffcc88']);
+    });
+
+    it('gives its bubble to prepared words said as a piece, in place of the piece’s own', () => {
+      const hero = GameCharacter.create('ヒロ', 1, '');
+      hero.chatBubbleLight = ['#ffeeee', '', ''];
+      hero.chatBubbleDark = ['#330000', '', ''];
+
+      const message = service.sendVerbatim(chatTab, '[吹き出し:青]行くぞ', { kind: 'character', character: hero })!;
+
+      expect(message.text).toBe('行くぞ');
+      expect(bubblesOf(message)).toEqual([CHAT_COLORS.blue, CHAT_COLORS.blue]);
+      hero.destroy();
+    });
+
+    it('gives a line written again the bubble written in it, and leaves the one it had where none is', () => {
+      const message = said('まずは');
+
+      service.editMessage(message, 'まずは[吹き出し:緑]', '', 2000);
+      expect([message.text, ...bubblesOf(message)]).toEqual(['まずは', CHAT_COLORS.green, CHAT_COLORS.green]);
+
+      service.editMessage(message, 'やはり', '', 3000);
+      expect([message.text, ...bubblesOf(message)]).toEqual(['やはり', CHAT_COLORS.green, CHAT_COLORS.green]);
     });
   });
 
