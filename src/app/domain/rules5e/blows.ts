@@ -902,6 +902,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
     fail: size.fail,
     half: spell.half || grazes,
   };
+  let appeared: string[] = [];
   switch (spell.kind) {
     case 'attack': {
       for (let ray = 0; ray < size.rays; ray++) {
@@ -941,7 +942,10 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       if (area) {
         const { cells, caught } = caughtIn(battle, caster, area, at, spell, choosesWhom(caster, spell, area));
         const chosen = spell.targets ? caught.filter((one) => one.side !== caster.side).slice(0, size.targets) : caught;
-        beats.push(...askSaves(battle, caster, chosen, asked, from, draw));
+        if (!spell.stays?.quiet) {
+          beats.push(...askSaves(battle, caster, chosen, asked, from, draw));
+          if (spell.stays?.once) appeared = chosen.map((one) => one.id);
+        }
         if (isFiery(asked.fail)) beats.push(...burn(battle, cells, caster, draw));
       } else {
         const held = targets.filter((one) => takesHoldOf(one, spell));
@@ -1065,8 +1069,9 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       ...(spell.concentration ? { held: true } : {}),
       ...(spell.stays.as === 'bonus' ? { at } : {}),
       ...(spell.stays.as === 'zone' && area && area.range
-        ? { cells: cellsOfArea(battle.ground, area, caster, at) }
+        ? { cells: cellsOfArea(battle.ground, area, caster, at), centre: at }
         : {}),
+      ...(appeared.length > 0 ? { caught: appeared } : {}),
     });
   }
   return beats;

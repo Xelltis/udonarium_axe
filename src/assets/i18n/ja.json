@@ -9798,6 +9798,7 @@
         "recharge": "{{who}}の{{what}}がまた使えるようになった",
         "hide": "{{who}}が隠れた（隠密{{total}}）",
         "lose": "{{who}}の{{what}}が途切れた",
+        "drift": "{{who}}の{{what}}が{{feet}}フィート流れた",
         "again": "{{line}}、{{by}}で出目{{from}}を振り直し",
         "scrollRead": "{{who}}は{{what}}を{{total}}で読み取った（難易度{{dc}}）",
         "scrollLost": "{{who}}は{{what}}を{{total}}で読み取れず、巻物は崩れた（難易度{{dc}}）",

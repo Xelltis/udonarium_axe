@@ -294,4 +294,9 @@ describe('battle-tale', () => {
     ).toEqual([`戦士は${bear}に姿を変えた`]);
     expect(told({ is: 'shape', who: 'f', name: 'polymorph', into: null })).toEqual(['戦士は元の姿に戻った']);
   });
+
+  it('tells how far a cloud a spell left drifts', () => {
+    const cloud = decodeI18nMessage(names.words.doing('cloudkill'), createSyncTranslate('ja'));
+    expect(told({ is: 'drift', who: 'c', spell: 'cloudkill', feet: 10 })).toEqual([`神官の${cloud}が10フィート流れた`]);
+  });
 });

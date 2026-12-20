@@ -10223,6 +10223,7 @@
         "recharge": "{{who}}의 {{what}} 다시 사용 가능",
         "hide": "{{who}} 숨음(은신 {{total}})",
         "lose": "{{who}}의 {{what}} 끊어짐",
+        "drift": "{{who}}의 {{what}} {{feet}}피트 흘러감",
         "again": "{{line}}, {{by}}(으)로 주사위 {{from}} 다시 굴림",
         "scrollRead": "{{who}}은(는) {{what}}을(를) {{total}}로 읽어냄(난이도 {{dc}})",
         "scrollLost": "{{who}}은(는) {{what}}을(를) {{total}}로 읽지 못했고, 두루마리는 바스러짐(난이도 {{dc}})",

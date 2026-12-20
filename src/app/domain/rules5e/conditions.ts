@@ -1,6 +1,6 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
 import { fighterOf, isUp } from '@axe/domain/rules5e/battle';
-import { feetBetween, GROUND, groundIs, hasLine } from '@axe/domain/rules5e/battle-ground';
+import { feetBetween, footprintOf, GROUND, groundIs, hasLine, lineMeets } from '@axe/domain/rules5e/battle-ground';
 import type { Ability, BoonGiven, ConditionName, CreatureTrait, TraitName } from '@axe/domain/rules5e/rules-data';
 import { CELLS_OF_SIZE } from '@axe/domain/rules5e/rules-data';
 
@@ -127,7 +127,11 @@ export function findsOut(fighter: Fighter, { hidden }: Fighter, duller = 0): boo
   return hidden === undefined || hidden < fighter.creature.passivePerception - duller;
 }
 
-/** Whether a creature can see another, for the light, for what hides it, and for what is between. */
+/**
+ * Whether a creature can see another, for the light, for what hides it, and for what is between: a
+ * spell that heavily obscures where it lies hides whoever is in it from anybody, and anybody in it from
+ * whoever is not, as it does what is past it, unless it is felt for rather than seen.
+ */
 export function canSee(battle: Battle, fighter: Fighter, other: Fighter): boolean {
   const feet = feetBetween(battle.ground.grid, fighter, other);
   const senses = fighter.creature.senses ?? {};
@@ -135,11 +139,25 @@ export function canSee(battle: Battle, fighter: Fighter, other: Fighter): boolea
   if (!hasLine(battle.ground, fighter, other)) return false;
   if (feet <= (senses.blindsight ?? 0) || feet <= (senses.tremorsense ?? 0)) return true;
   if (hasCondition(fighter, 'blinded')) return false;
+  if (isObscuredBetween(battle, fighter, other)) return false;
   if (feet <= (senses.truesight ?? 0)) return true;
   if (hasCondition(other, 'invisible')) return false;
   if (!findsOut(fighter, other)) return false;
   if (!groundIs(battle.ground, other.at, GROUND.dark)) return true;
   return feet <= (senses.darkvision ?? 0);
+}
+
+/** Whether a spell that heavily obscures where it lies stands on either of two creatures, or between them. */
+function isObscuredBetween(battle: Battle, fighter: Fighter, other: Fighter): boolean {
+  const fog = new Set<number>();
+  for (const standing of battle.standing) {
+    if (!standing.cells || battle.spellOf(standing.spell)?.obscures !== 'heavy') continue;
+    for (const cell of standing.cells) fog.add(cell);
+  }
+  if (fog.size < 1) return false;
+  const { grid } = battle.ground;
+  const inFog = (one: Fighter) => footprintOf(grid, one).some((cell) => fog.has(cell));
+  return inFog(fighter) || inFog(other) || lineMeets(grid, fighter, other, fog);
 }
 
 /** Whether something frightens a creature that it can see. */

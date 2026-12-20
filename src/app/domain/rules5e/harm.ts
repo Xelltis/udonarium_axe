@@ -535,6 +535,7 @@ export function inflict(
   const given = [...(effect.conditions ?? [])];
   if (effect.charged && (when.run ?? 0) >= effect.charged.moved) given.push(...(effect.charged.conditions ?? []));
   for (const one of given) beats.push(...bring(battle, target, one, from, worse));
+  if (effect.unholds) beats.push(...stopHolding(battle, target));
   const push = effect.push ?? (effect.charged && (when.run ?? 0) >= effect.charged.moved ? effect.charged.push : 0);
   if (push) beats.push(...shove(battle, attacker, target, push));
   if (effect.slowed) {

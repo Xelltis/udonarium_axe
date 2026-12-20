@@ -204,6 +204,8 @@ export interface StandingSpell {
   from: string;
   /** The cells it lies on; nothing for one that goes about with its caster. */
   cells?: number[];
+  /** The cell its middle stands on, for an area that moves. */
+  centre?: number;
   /** The cell a weapon of force hovers at. */
   at?: number;
   level: number;
@@ -266,6 +268,8 @@ export interface RollShown {
 export type Beat =
   | { is: 'turn'; who: string; round: number }
   | { is: 'walk'; who: string; way: number[]; feet: number; how: 'walk' | 'fly' | 'step' | 'pushed' }
+  /** A caster's lasting area rolling some feet away from it. */
+  | { is: 'drift'; who: string; spell: string; feet: number }
   | { is: 'stand'; who: string }
   | { is: 'open'; who: string; cell: number }
   | {

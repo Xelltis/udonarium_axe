@@ -4,6 +4,7 @@ import { feetBetween, footprintOf, hasRoom } from '@axe/domain/rules5e/battle-gr
 import { strike } from '@axe/domain/rules5e/blows';
 import { canAct, feetLeft, flies } from '@axe/domain/rules5e/conditions';
 import { type Draw, rollDie } from '@axe/domain/rules5e/rules-dice';
+import { enterWhereMoved } from '@axe/domain/rules5e/standing-spells';
 import { blowInPassing, walk } from '@axe/domain/rules5e/walking';
 
 /** The ways one who wanders may be sent: north first and round by the east, every other one a diagonal. */
@@ -85,5 +86,7 @@ function lashOut(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
       !one.gone &&
       feetBetween(battle.ground.grid, fighter, one) <= (blow.reach ?? FEET_A_STEP)
   );
-  return near.length > 0 ? strike(battle, fighter, blow, near[rollDie(near.length, draw) - 1], draw) : [];
+  if (near.length === 0) return [];
+  const struck = strike(battle, fighter, blow, near[rollDie(near.length, draw) - 1], draw);
+  return [...struck, ...enterWhereMoved(battle, struck, draw)];
 }

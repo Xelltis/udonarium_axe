@@ -29,6 +29,7 @@ import type {
 import { CLANKING, CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
 import { Draw, modeOf, rollD20, rollDice } from '@axe/domain/rules5e/rules-dice';
 import { kegsInReach, lightingOf, lightKeg } from '@axe/domain/rules5e/snares';
+import { enterWhereMoved } from '@axe/domain/rules5e/standing-spells';
 
 /** An action by the name it goes by, out of everything a creature can do. */
 export function actionNamed(fighter: Fighter, name: string): CreatureAction | undefined {
@@ -228,9 +229,16 @@ function takeOff(fighter: Fighter, name: string): void {
  * Does what a fighter has chosen to do, and counts it off what the fighter has to spend.
  *
  * An attack of several blows only begins: its blows are then struck one at a time, so that whoever
- * strikes them can turn on somebody else or step between two of them.
+ * strikes them can turn on somebody else or step between two of them. Whoever it moves otherwise than
+ * by walking then meets the spells left lying where it comes (see `enterWhereMoved`).
  */
 export function perform(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Draw): Beat[] {
+  const beats = carryOut(battle, fighter, use, aim, draw);
+  return [...beats, ...enterWhereMoved(battle, beats, draw)];
+}
+
+/** What {@link perform} does, before those it moved meet the spells left lying. */
+function carryOut(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Draw): Beat[] {
   const { action, as } = use;
   const { spent } = fighter;
   if (action.pouch && !takeOutOfPouch(battle, action.name)) return [];

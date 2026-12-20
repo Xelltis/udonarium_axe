@@ -8,7 +8,7 @@ import { askSaves, heal, hurt, inflict, LOSES_ACTION, LOSES_TURN, saveAgainstDea
 import type { EffectArea } from '@axe/domain/rules5e/rules-data';
 import { ABILITIES, modifierOf } from '@axe/domain/rules5e/rules-data';
 import { Draw, rollD20, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
-import { catchBy } from '@axe/domain/rules5e/standing-spells';
+import { driftStanding, standIn } from '@axe/domain/rules5e/standing-spells';
 
 /** What happens as a fighter's turn begins, and the fighter made ready to act. */
 export function beginTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
@@ -46,7 +46,8 @@ export function beginTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] 
     const asked = { save: aura.save, dc: aura.dc, fail: aura.fail, half: aura.half };
     beats.push(...askSaves(battle, other, [fighter], asked, { name: aura.name }, draw));
   }
-  if (battle.edition === '5.1') beats.push(...standIn(battle, fighter, draw));
+  beats.push(...driftStanding(battle, fighter, draw));
+  beats.push(...standIn(battle, fighter, 'start', draw));
   if (fighter.effects.some((one) => one.name === LOSES_TURN)) {
     fighter.spent = { ...fighter.spent, action: true, bonus: true, feet: 10000 };
   } else if (fighter.effects.some((one) => one.name === LOSES_ACTION)) {
@@ -90,7 +91,7 @@ export function endTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
   fighter.spent.pending = undefined;
   if (isUp(fighter)) {
     beats.push(...comeDue(battle, fighter, (one) => one.until === 'targetEnd' && !one.fresh, draw));
-    if (battle.edition === '5.2.1') beats.push(...standIn(battle, fighter, draw));
+    beats.push(...standIn(battle, fighter, 'end', draw));
     beats.push(...shakeOff(battle, fighter, draw));
     const aura = traitOf(fighter, 'aura');
     if (aura?.fail && !aura.save && isUp(fighter)) {
@@ -108,10 +109,6 @@ export function endTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
 function isAround(battle: Battle, source: Fighter, other: Fighter, area: EffectArea | undefined): boolean {
   const cells = new Set(cellsOfArea(battle.ground, area ?? { shape: 'emanation', size: 5 }, source, source.at));
   return footprintOf(battle.ground.grid, other).some((cell) => cells.has(cell));
-}
-
-function standIn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
-  return [...battle.standing].flatMap((standing) => catchBy(battle, standing, fighter, draw));
 }
 
 function comeDue(battle: Battle, fighter: Fighter, which: (one: EffectOn) => boolean, draw: Draw): Beat[] {

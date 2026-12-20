@@ -201,6 +201,8 @@ export interface HitEffect {
    * save again each time it is hurt.
    */
   sways?: boolean;
+  /** Whether a creature holding a spell lets it go. */
+  unholds?: boolean;
 }
 
 export interface EffectArea {
@@ -208,6 +210,8 @@ export interface EffectArea {
   /** Feet long, for a cone or a line; feet across a side, for a cube; feet around, for the rest. */
   size: number;
   width?: number;
+  /** Whether it spreads around corners, reaching wherever within it is open to its middle, seen from there or not. */
+  spreads?: boolean;
   /** Feet away its middle may be put. */
   range?: number;
 }
@@ -636,7 +640,9 @@ export interface Spell {
   hpAtMost?: number;
   kills?: boolean;
   slows?: boolean;
-  stays?: { as: 'zone' | 'bonus'; speed?: number };
+  stays?: StaysAsked;
+  /** How much it hides what is in it and what is seen through it: 'heavy' blocks sight as darkness does. */
+  obscures?: 'heavy';
   summon?: SummonAsked;
   shape?: ShapeAsked;
   /** What a cantrip gains at the fifth, eleventh and seventeenth level. */
@@ -655,6 +661,35 @@ export interface Spell {
   /** The ways it may be cast, one of which whoever casts it chooses: each is the spell with what it says in place. */
   ways?: SpellWay[];
   text: string;
+}
+
+/** A time a lasting area asks its save of a creature besides its appearing, as each book words it. */
+export type ZoneTime = 'enter' | 'start' | 'end';
+
+/**
+ * What a spell leaves behind it: an area that stays where it was cast, or a weapon of force. An area asks
+ * its save of whoever is in it as it appears, unless it is `quiet`, and then at the times it is `on`: as a
+ * creature enters it, which asks but the first time on a turn unless it asks at `eachEntry`, and as a
+ * creature in it starts or ends its turn. One asked `once` asks a creature but once a turn whatever brings
+ * it on; one that asks `onlyAppearing` asks as it appears and never again. One that asks of the `whole`
+ * asks only of those wholly in it, one that `drifts` rolls so many feet away from its caster as the
+ * caster's turn starts, the way the caster chooses where it is `steered`, asking of those it comes over
+ * where it `meets` them, and one with `holdSave`
+ * makes those holding a spell in it roll a constitution save to keep it as they are asked.
+ */
+export interface StaysAsked {
+  as: 'zone' | 'bonus';
+  speed?: number;
+  on?: ZoneTime[];
+  quiet?: boolean;
+  once?: boolean;
+  eachEntry?: boolean;
+  whole?: boolean;
+  drifts?: number;
+  steered?: boolean;
+  meets?: boolean;
+  onlyAppearing?: boolean;
+  holdSave?: boolean;
 }
 
 /** One of the ways a spell may be cast: what tells it from the others, and what of the spell it puts in place. */

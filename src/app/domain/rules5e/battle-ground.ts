@@ -329,9 +329,13 @@ function drawLine(ground: BattleGround, from: Footing, to: Footing): boolean {
 
 /** Whether a creature stands between two others, on the line from the middle of the one to that of the other. */
 export function standsBetween(grid: CellGrid, from: Footing, to: Footing, other: Footing): boolean {
+  return lineMeets(grid, from, to, new Set(footprintOf(grid, other)));
+}
+
+/** Whether the line from the middle of one creature to that of another runs over any of some cells, past its ends. */
+export function lineMeets(grid: CellGrid, from: Footing, to: Footing, cells: ReadonlySet<number>): boolean {
   const [start] = spotsOf(grid, from);
   const [end] = spotsOf(grid, to);
-  const cells = new Set(footprintOf(grid, other));
   const steps = Math.ceil(Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y)) * 4);
   for (let at = 1; at < steps; at++) {
     const col = Math.floor(start.x + ((end.x - start.x) * at) / steps);
@@ -366,7 +370,8 @@ export function coverBetween(ground: BattleGround, from: Footing, to: Footing): 
  *
  * A sphere, and a cube thrown some way off, sit around the cell; a cone, a line and a cube that
  * starts from the creature are turned toward it; an emanation goes out from the creature on every
- * side. Cells behind a wall from where the effect starts are left out.
+ * side. Cells behind a wall from where the effect starts are left out, but for an effect that spreads
+ * around corners, which reaches them by going round.
  */
 export function cellsOfArea(ground: BattleGround, area: EffectArea, from: Footing, aim: number): number[] {
   const { grid, cells } = ground;
@@ -391,6 +396,7 @@ export function cellsOfArea(ground: BattleGround, area: EffectArea, from: Footin
     edge,
     thrown,
   });
+  const around = area.spreads ? spreadFrom(ground, start, Math.floor(size + 0.1)) : null;
   const reachCells = Math.ceil(size + from.span + 1);
   const midCol = Math.floor(thrown ? aimCol : fromCol);
   const midRow = Math.floor(thrown ? aimRow : fromRow);
@@ -399,10 +405,52 @@ export function cellsOfArea(ground: BattleGround, area: EffectArea, from: Footin
     for (let col = Math.max(0, midCol - reachCells); col <= Math.min(grid.cols - 1, midCol + reachCells); col++) {
       const cell = row * grid.cols + col;
       if ((cells[cell] & GROUND.solid) !== 0 || !holds(col + 0.5, row + 0.5)) continue;
-      if (cell === start.at || hasLine(ground, start, { at: cell, span: 1 })) found.push(cell);
+      if (cell === start.at || around?.has(cell) || hasLine(ground, start, { at: cell, span: 1 })) found.push(cell);
     }
   }
   return found;
+}
+
+/** The cells about a cell, along each side and across each corner. */
+export const NEIGHBOURS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+];
+
+/**
+ * The cells open to a space within so many steps around corners, for an effect that spreads: a wall
+ * or a shut door stops it, and it does not squeeze across a corner between two walls.
+ */
+function spreadFrom(ground: BattleGround, from: Footing, steps: number): ReadonlySet<number> {
+  const { grid, cells } = ground;
+  const shut = (col: number, row: number) => (cells[cellIndexOf(grid, col, row)] & (GROUND.solid | GROUND.door)) !== 0;
+  let edge = footprintOf(grid, from).filter((cell) => !shut(cell % grid.cols, Math.floor(cell / grid.cols)));
+  const reached = new Set(edge);
+  for (let step = 0; step < steps && edge.length > 0; step++) {
+    const next: number[] = [];
+    for (const cell of edge) {
+      const col = cell % grid.cols;
+      const row = Math.floor(cell / grid.cols);
+      for (const [dx, dy] of NEIGHBOURS) {
+        const toCol = col + dx;
+        const toRow = row + dy;
+        if (toCol < 0 || toRow < 0 || toCol >= grid.cols || toRow >= grid.rows || shut(toCol, toRow)) continue;
+        if (dx !== 0 && dy !== 0 && shut(toCol, row) && shut(col, toRow)) continue;
+        const to = cellIndexOf(grid, toCol, toRow);
+        if (reached.has(to)) continue;
+        reached.add(to);
+        next.push(to);
+      }
+    }
+    edge = next;
+  }
+  return reached;
 }
 
 function insideOf(

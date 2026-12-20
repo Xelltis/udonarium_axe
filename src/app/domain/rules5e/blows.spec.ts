@@ -5,6 +5,7 @@ import { armourOf } from '@axe/domain/rules5e/conditions';
 import { bring, grant } from '@axe/domain/rules5e/harm';
 import type { AttackAction, Creature, SpellsAction } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
 import { perform, usesOf } from '@axe/domain/rules5e/uses';
 import { battleOf, dummy, fighterIn, rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 
@@ -324,7 +325,7 @@ describe('a spell cast', () => {
     expect(countered(2, 4)).toEqual([[], false]);
   });
 
-  it('stays where it was cast, and catches whoever is in it', () => {
+  it('stays where it was cast, and catches whoever is in it as its turn starts, asking nothing as it appears', () => {
     const battle = battleOf([
       ['a', caster([{ spell: 'web', slot: 1 }]), 1, 1],
       ['foe', dummy(), 8, 8],
@@ -332,6 +333,9 @@ describe('a spell cast', () => {
     castNamed(battle, 'a', 'web', [], rolls([1, 20]), 8 * 20 + 8);
     expect(battle.standing).toHaveLength(1);
     expect(battle.standing[0].cells).toContain(8 * 20 + 8);
+    expect(fighterIn(battle, 'foe').effects).toEqual([]);
+
+    beginTurn(battle, fighterIn(battle, 'foe'), rolls([1, 20]));
     expect(fighterIn(battle, 'foe').effects[0]).toMatchObject({ condition: 'restrained', escape: 13 });
   });
 

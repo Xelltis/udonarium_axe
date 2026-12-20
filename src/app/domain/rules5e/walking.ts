@@ -17,7 +17,7 @@ import { type AttackAction, CREATURE_SIZES } from '@axe/domain/rules5e/rules-dat
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { averageOf } from '@axe/domain/rules5e/rules-dice';
 import { shutBySnares, spotSnares, stepOnSnares } from '@axe/domain/rules5e/snares';
-import { enterStanding, slowsHere } from '@axe/domain/rules5e/standing-spells';
+import { enterStanding, enterWhereMoved, slowsHere } from '@axe/domain/rules5e/standing-spells';
 
 /** How a fighter gets about. */
 export function moverOf(fighter: Fighter): Mover {
@@ -170,7 +170,8 @@ export function walk(battle: Battle, fighter: Fighter, way: number[], feetAllowe
       for (const { foe, blow } of drawn) {
         foe.reacted = true;
         beats.push({ is: 'use', who: foe.id, name: blow.name, as: 'reaction', targets: [fighter.id] });
-        beats.push(...strike(battle, foe, blow, fighter, draw));
+        const struck = strike(battle, foe, blow, fighter, draw);
+        beats.push(...struck, ...enterWhereMoved(battle, struck, draw));
       }
       if (!isUp(fighter) || speedOf(battle, fighter) === 0) break;
     }
@@ -189,7 +190,7 @@ export function walk(battle: Battle, fighter: Fighter, way: number[], feetAllowe
     left -= feet;
     pieceFeet += feet;
     piece.push(next);
-    const caught = enterStanding(battle, fighter, draw);
+    const caught = enterStanding(battle, fighter, before, draw);
     if (caught.length > 0) {
       tell();
       beats.push(...caught);
