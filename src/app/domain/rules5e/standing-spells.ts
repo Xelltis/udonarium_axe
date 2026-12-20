@@ -63,11 +63,30 @@ export function slowsHere(battle: Battle, fighter: Fighter, cell: number): boole
   );
 }
 
-/** What the spells a fighter steps into do to it: those whose area it was not in where it stood a step before. */
+/**
+ * What the spells a fighter steps into do to it: those whose area it was not in where it stood a step before.
+ * An area that goes about with the fighter, as one emanating from it does, comes over others with the step,
+ * and asks of them where it meets them.
+ */
 export function enterStanding(battle: Battle, fighter: Fighter, from: number, draw: Draw): Beat[] {
-  return [...battle.standing].flatMap((standing) =>
-    liesIn(battle, standing, { at: from, span: fighter.span }) ? [] : catchBy(battle, standing, fighter, draw, 'enter')
-  );
+  return [...battle.standing].flatMap((standing) => [
+    ...(liesIn(battle, standing, { at: from, span: fighter.span })
+      ? []
+      : catchBy(battle, standing, fighter, draw, 'enter')),
+    ...comesOver(battle, standing, fighter, from, draw),
+  ]);
+}
+
+/** What an area going about with a fighter does to those it comes over as the fighter steps from a cell. */
+function comesOver(battle: Battle, standing: StandingSpell, fighter: Fighter, from: number, draw: Draw): Beat[] {
+  if (standing.from !== fighter.id || standing.cells) return [];
+  const end = fighter.at;
+  fighter.at = from;
+  const before = battle.fighters.filter((one) => liesIn(battle, standing, one));
+  fighter.at = end;
+  return battle.fighters
+    .filter((one) => !before.includes(one))
+    .flatMap((one) => catchBy(battle, standing, one, draw, 'meet'));
 }
 
 /**

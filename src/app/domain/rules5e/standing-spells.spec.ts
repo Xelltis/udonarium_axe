@@ -676,3 +676,54 @@ describe('a spell its caster moves', () => {
     expect(bestAim(battle, a, shifting(battle, 'bonus')!, temperOf(a)).worth).toBeCloseTo(2 * beside.worth);
   });
 });
+
+describe('an area that goes about with its caster', () => {
+  /** A caster of spirit guardians that has just called them up, a friend, and foes some way off. */
+  function guarded(edition: RulesEdition): Battle {
+    const battle = battleOf(
+      [
+        ['a', casting([{ spell: 'spirit-guardians', slot: 3 }], { '3': 1 }), 2, 10],
+        ['friend', dummy({ hp: 200 }), 9, 9],
+        ['foe', dummy({ hp: 200 }), 10, 10],
+        ['foe2', dummy({ hp: 200 }), 16, 16],
+      ],
+      { edition }
+    );
+    const a = fighterIn(battle, 'a');
+    perform(battle, a, castsOf(battle, a, 'action')[0], {}, rolls());
+    beginTurn(battle, a, rolls());
+    return battle;
+  }
+  const row = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, nth) => cell(from + nth, 10));
+
+  it('asks the foes it comes over as its caster walks, where the newer book has it, but once a turn', () => {
+    const newer = guarded('5.2.1');
+    const a = fighterIn(newer, 'a');
+    fighterIn(newer, 'foe2').at = cell(4, 12);
+
+    expect(asked(walk(newer, a, row(2, 7), 30, rolls()))).toEqual(['foe']);
+    expect(asked(walk(newer, a, row(7, 8), 30, rolls()))).toEqual([]);
+
+    const older = guarded('5.1');
+    expect(asked(walk(older, fighterIn(older, 'a'), row(2, 7), 30, rolls()))).toEqual([]);
+  });
+
+  it('asks a foe it passes over on the way, though the walk ends past it', () => {
+    const battle = guarded('5.2.1');
+    const a = fighterIn(battle, 'a');
+    a.at = cell(1, 10);
+    fighterIn(battle, 'foe').at = cell(5, 13);
+
+    expect(asked(walk(battle, a, row(1, 9), 60, rolls()))).toEqual(['foe']);
+    expect(feetBetween(battle.ground.grid, a, fighterIn(battle, 'foe'))).toBeGreaterThan(15);
+  });
+
+  it('asks the foes it comes over as its caster steps by magic or is pushed', () => {
+    const battle = guarded('5.2.1');
+    const step: SmallAction = { kind: 'step', name: 'Misty Step', text: '' };
+
+    const beats = perform(battle, fighterIn(battle, 'a'), { as: 'bonus', action: step }, { at: cell(7, 10) }, rolls());
+
+    expect(asked(beats)).toEqual(['foe']);
+  });
+});
