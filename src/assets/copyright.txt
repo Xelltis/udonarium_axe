@@ -32,8 +32,8 @@ Comment: 本プロジェクトで作成した素材です。作り方は次の�
  作者がAdobe Fireflyで作った絵から、ローカルのComfyUIでPixal3D（Tencent ARC、MIT）と
  TRELLIS.2のVAE（Microsoft、MIT）によって生成し、台座と欠けた面を作図で直してmeshoptで圧縮したもの。
  生成の途中で、背景を抜くのにBiRefNet（MIT）、絵の特徴を読むのにDINOv3（Meta、DINOv3 License）と
- NAF（Apache License 2.0）、画角を見積もるのにMoGe-2（Microsoft、重みはCC BY-NC-SA 4.0）を使っている。
- MoGe-2の重みは非営利の利用に限られ、本プロジェクトは非営利で使った。どのモデルの重みも配布物には含まれない。
+ NAF（Apache License 2.0）を使っている。
+ どのモデルの重みも配布物には含まれない。
  images/piece_*_3d.webpは、models/pieces/の同じ名前のモデルをthree.jsで背景なしに描いたもの。
  images/avatar_default.pngとimages/loading.pngは作図
  （loading.pngは12コマのAPNG）。
