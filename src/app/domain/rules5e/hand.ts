@@ -1,4 +1,4 @@
-import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
 import { fighterOf, freshTurn, isDown, isUp } from '@axe/domain/rules5e/battle';
 import {
   feetBetween,
@@ -30,6 +30,7 @@ import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 import type { CreatureAction, EffectArea, PlainAction, SaveAsked, ShapeAsked } from '@axe/domain/rules5e/rules-data';
 import { averageOf, type Draw } from '@axe/domain/rules5e/rules-dice';
 import { blastsFrom, isFiery, kegsInReach, standingOn } from '@axe/domain/rules5e/snares';
+import { shiftReachOf, whereShifted } from '@axe/domain/rules5e/standing-spells';
 import {
   actionNamed,
   doPlain,
@@ -303,6 +304,7 @@ function askedBy(fighter: Fighter, use: Use): { asks: HandAsks; most: number } {
     case 'gives':
       return { asks: action.range === undefined ? 'nothing' : 'ally', most: 1 };
     case 'step':
+    case 'shift':
       return { asks: 'place', most: 1 };
     default:
       return { asks: 'nothing', most: 1 };
@@ -475,6 +477,7 @@ export function takenBy(battle: Battle, fighter: Fighter, key: string, at: numbe
   const use = foundIn(battle, fighter).get(key)?.use;
   if (!use || at < 0 || at >= battle.ground.cells.length) return null;
   const { action, cast } = use;
+  if (action.kind === 'shift' && use.standing) return shiftTaken(battle, fighter, use.standing, at);
   const steps = stepOf(use);
   if (steps !== null) return mayStepTo(battle, fighter, at, steps) ? { cells: [at], caught: [] } : null;
   const area = areaOf(use);
@@ -492,6 +495,16 @@ export function takenBy(battle: Battle, fighter: Fighter, key: string, at: numbe
   };
 }
 
+/** What moving what a spell left to a cell takes in: the cells it comes to lie on, and those on them. */
+function shiftTaken(battle: Battle, fighter: Fighter, standing: StandingSpell, at: number): Taken | null {
+  const shifted = whereShifted(battle, standing, at);
+  const spell = battle.spellOf(standing.spell);
+  const area = spell && areaOfSpell(spell, standing.level);
+  if (!shifted || !spell || !area) return null;
+  const { cells, caught } = caughtIn(battle, fighter, area, shifted.end, spell, false);
+  return { cells, caught: caught.map(({ id, side }) => ({ who: id, isFriend: side === fighter.side })) };
+}
+
 function areaOf({ action, cast }: Use): EffectArea | undefined {
   return cast ? areaOfSpell(cast.spell, cast.level) : action.kind === 'save' ? action.area : undefined;
 }
@@ -505,6 +518,7 @@ export function cellsToPutAt(battle: Battle, fighter: Fighter, key: string): num
   if (!use) return [];
   const { cells } = battle.ground;
   const inReach = (isOne: (cell: number) => boolean): number[] => [...cells.keys()].filter(isOne);
+  if (use.action.kind === 'shift' && use.standing) return [...shiftReachOf(battle, use.standing).cells];
   const steps = stepOf(use);
   if (steps !== null) return inReach((cell) => mayStepTo(battle, fighter, cell, steps));
   const area = areaOf(use);

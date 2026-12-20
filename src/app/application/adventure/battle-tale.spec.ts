@@ -299,4 +299,9 @@ describe('battle-tale', () => {
     const cloud = decodeI18nMessage(names.words.doing('cloudkill'), createSyncTranslate('ja'));
     expect(told({ is: 'drift', who: 'c', spell: 'cloudkill', feet: 10 })).toEqual([`神官の${cloud}が10フィート流れた`]);
   });
+
+  it('tells how far a caster moves what its spell left', () => {
+    const beam = decodeI18nMessage(names.words.doing('moonbeam'), createSyncTranslate('ja'));
+    expect(told({ is: 'shift', who: 'c', spell: 'moonbeam', feet: 30 })).toEqual([`神官が${beam}を30フィート動かした`]);
+  });
 });

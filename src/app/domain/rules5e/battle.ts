@@ -216,6 +216,8 @@ export interface StandingSpell {
   held?: boolean;
   /** Who it has caught this turn. */
   caught?: string[];
+  /** The round it was cast in, for what its caster may move only on its later turns. */
+  round?: number;
 }
 
 /** A fight: the ground, everybody in it, and whose turn it is. */
@@ -270,6 +272,8 @@ export type Beat =
   | { is: 'walk'; who: string; way: number[]; feet: number; how: 'walk' | 'fly' | 'step' | 'pushed' }
   /** A caster's lasting area rolling some feet away from it. */
   | { is: 'drift'; who: string; spell: string; feet: number }
+  /** A caster moving what its spell left some feet. */
+  | { is: 'shift'; who: string; spell: string; feet: number }
   | { is: 'stand'; who: string }
   | { is: 'open'; who: string; cell: number }
   | {

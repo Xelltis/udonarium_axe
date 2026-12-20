@@ -16,6 +16,8 @@ import { stopHolding } from '@axe/domain/rules5e/conditions';
 import { askSaves } from '@axe/domain/rules5e/harm';
 import type { EffectArea, SaveAsked, StaysAsked, ZoneTime } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { burn, isFiery } from '@axe/domain/rules5e/snares';
+import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 
 /** When a lasting area asks its save of a creature: as the creature enters it, starts or ends its turn in it, or as the area comes over it. */
 export type ZoneAsk = ZoneTime | 'meet';
@@ -111,23 +113,22 @@ export function catchBy(battle: Battle, standing: StandingSpell, fighter: Fighte
   if (counted && standing.caught?.includes(fighter.id)) return [];
   if (!liesIn(battle, standing, fighter)) return [];
   if (counted) (standing.caught ??= []).push(fighter.id);
+  return [...keepHold(battle, standing, stays, fighter, draw), ...askOf(battle, standing, fighter, draw)];
+}
+
+/** Has a fighter roll the save of what a spell left against it, as its caster cast it. */
+function askOf(battle: Battle, standing: StandingSpell, fighter: Fighter, draw: Draw): Beat[] {
+  const spell = battle.spellOf(standing.spell);
+  const source = fighterOf(battle, standing.from);
+  if (!spell?.save || !source) return [];
   const asked: SaveAsked = {
     ...spell,
     save: spell.save,
     dc: standing.dc,
     fail: scaled(source, { spell, known: { spell: spell.id }, level: standing.level, dc: 0, bonus: 0, plus: 0 }).fail,
   };
-  return [
-    ...keepHold(battle, standing, stays, fighter, draw),
-    ...askSaves(
-      battle,
-      source,
-      [fighter],
-      asked,
-      { name: spell.id, spell: true, dc: standing.dc, turns: standing.turns, held: standing.held },
-      draw
-    ),
-  ];
+  const from = { name: spell.id, spell: true, dc: standing.dc, turns: standing.turns, held: standing.held };
+  return askSaves(battle, source, [fighter], asked, from, draw);
 }
 
 /** Has one holding a spell in an area that asks it to keep hold roll a constitution save against the area, or let the spell go. */
@@ -152,16 +153,160 @@ export function driftStanding(battle: Battle, caster: Fighter, draw: Draw): Beat
     if (standing.from !== caster.id || !feet || !area || standing.centre === undefined || !standing.cells) continue;
     const centre = driftedTo(battle, caster, standing.centre, area, feet, spell?.stays?.steered === true);
     if (centre === standing.centre) continue;
-    const before = battle.fighters.filter((one) => liesIn(battle, standing, one));
     const moved = feetBetween(battle.ground.grid, { at: standing.centre, span: 1 }, { at: centre, span: 1 });
-    standing.centre = centre;
-    standing.cells = cellsOfArea(battle.ground, area, caster, centre);
     beats.push({ is: 'drift', who: caster.id, spell: standing.spell, feet: moved });
-    for (const one of battle.fighters) {
-      if (!before.includes(one)) beats.push(...catchBy(battle, standing, one, draw, 'meet'));
-    }
+    beats.push(...moveStanding(battle, standing, area, caster, centre, draw));
   }
   return beats;
+}
+
+/** Puts the middle of what a spell left at a cell, and asks its save of those it comes over where it meets them. */
+function moveStanding(
+  battle: Battle,
+  standing: StandingSpell,
+  area: EffectArea,
+  from: Footing,
+  centre: number,
+  draw: Draw
+): Beat[] {
+  const before = battle.fighters.filter((one) => liesIn(battle, standing, one));
+  standing.centre = centre;
+  standing.cells = cellsOfArea(battle.ground, area, from, centre);
+  return battle.fighters
+    .filter((one) => !before.includes(one))
+    .flatMap((one) => catchBy(battle, standing, one, draw, 'meet'));
+}
+
+/** Where a caster may move what its spell left (see `StaysMoved`), and the way it goes to each place. */
+export interface ShiftReach {
+  readonly cells: readonly number[];
+  wayTo(cell: number): number[];
+}
+
+const NOWHERE: ShiftReach = { cells: [], wayTo: () => [] };
+
+/** Where a caster may move what its spell left, as the spell says it is moved. */
+export function shiftReachOf(battle: Battle, standing: StandingSpell): ShiftReach {
+  const moves = battle.spellOf(standing.spell)?.stays?.moves;
+  const { centre } = standing;
+  if (!moves || centre === undefined) return NOWHERE;
+  return moves.rolls ? rollingReach(battle, centre, moves.feet) : liftedReach(battle, centre, moves.feet);
+}
+
+/** Every cell up to so many feet from a middle that is not in a wall, gone to straight. */
+function liftedReach(battle: Battle, centre: number, feet: number): ShiftReach {
+  const { ground } = battle;
+  const from = { at: centre, span: 1 };
+  const cells = [...ground.cells.keys()].filter(
+    (cell) =>
+      cell !== centre &&
+      !groundIs(ground, cell, GROUND.solid) &&
+      feetBetween(ground.grid, from, { at: cell, span: 1 }) <= feet
+  );
+  const within = new Set(cells);
+  return { cells, wayTo: (cell) => (within.has(cell) ? [centre, cell] : []) };
+}
+
+/** How many cells of a drop in a row a thing rolled along the ground jumps across: ten feet of it. */
+const LEAP_CELLS = 2;
+
+/**
+ * Every cell a thing rolled along the ground gets to within so many feet, and the creatures it may roll into.
+ * A step is five feet whichever way it goes; it keeps out of walls, shut doors and those about who are no part
+ * of the fight, cuts no corner of a wall, and jumps a drop two cells across but stops over none. It rolls into
+ * the first creature in its way, from a cell it could stop at, and goes no further.
+ */
+function rollingReach(battle: Battle, centre: number, feet: number): ShiftReach {
+  const { ground } = battle;
+  const { grid } = ground;
+  const layers = LEAP_CELLS + 1;
+  const spent = new Float64Array(ground.cells.length * layers).fill(Infinity);
+  const back = new Int32Array(ground.cells.length * layers).fill(-1);
+  const rams = new Map<number, number>();
+  const creatures = new Set(battle.fighters.flatMap((one) => (one.dead || one.gone ? [] : footprintOf(grid, one))));
+  const about = new Set((battle.about ?? []).flatMap((one) => footprintOf(grid, one)));
+  const open = (cell: number): boolean =>
+    cell >= 0 && !groundIs(ground, cell, GROUND.solid | GROUND.door) && !about.has(cell);
+  const queue = [centre * layers];
+  spent[centre * layers] = 0;
+  for (let head = 0; head < queue.length; head++) {
+    const state = queue[head];
+    const at = Math.floor(state / layers);
+    const col = at % grid.cols;
+    const row = Math.floor(at / grid.cols);
+    for (const [dx, dy] of NEIGHBOURS) {
+      const next = cellIndexOf(grid, col + dx, row + dy);
+      const cost = spent[state] + FEET_A_CELL;
+      if (!open(next) || cost > feet) continue;
+      if (dx !== 0 && dy !== 0 && (!open(cellIndexOf(grid, col + dx, row)) || !open(cellIndexOf(grid, col, row + dy))))
+        continue;
+      if (creatures.has(next)) {
+        if (state % layers === 0 && !rams.has(next)) rams.set(next, state);
+        continue;
+      }
+      const leap = groundIs(ground, next, GROUND.gap) ? (state % layers) + 1 : 0;
+      const into = next * layers + leap;
+      if (leap > LEAP_CELLS || spent[into] <= cost) continue;
+      spent[into] = cost;
+      back[into] = state;
+      queue.push(into);
+    }
+  }
+  const lastOf = (cell: number): number =>
+    rams.get(cell) ?? (cell !== centre && spent[cell * layers] < Infinity ? cell * layers : -1);
+  const cells = [...ground.cells.keys()].filter((cell) => lastOf(cell) >= 0);
+  return {
+    cells,
+    wayTo: (cell) => {
+      const way: number[] = [];
+      for (let state = lastOf(cell); state >= 0; state = back[state]) way.unshift(Math.floor(state / layers));
+      return rams.has(cell) ? [...way, cell] : way;
+    },
+  };
+}
+
+/** Where what a spell left comes to as its caster moves it to a cell, the way it goes, and whom it rolls into. */
+export function whereShifted(
+  battle: Battle,
+  standing: StandingSpell,
+  to: number,
+  reach = shiftReachOf(battle, standing)
+): { way: number[]; end: number; rammed?: Fighter } | null {
+  const way = reach.wayTo(to);
+  if (way.length < 2) return null;
+  const rolls = battle.spellOf(standing.spell)?.stays?.moves?.rolls === true;
+  const rammed = rolls
+    ? battle.fighters.find((one) => !one.dead && !one.gone && footprintOf(battle.ground.grid, one).includes(to))
+    : undefined;
+  const path = rammed ? way.slice(0, -1) : way;
+  return { way: path, end: path[path.length - 1], ...(rammed ? { rammed } : {}) };
+}
+
+/**
+ * Moves what a spell left to a cell as its caster has it (see `StaysMoved`): what it comes over is asked
+ * where it meets those, what burns sets alight what it rolls over, and one it rolls into makes its save.
+ */
+export function shiftStanding(
+  battle: Battle,
+  caster: Fighter,
+  standing: StandingSpell,
+  to: number,
+  draw: Draw
+): Beat[] {
+  const spell = battle.spellOf(standing.spell);
+  const area = spell ? areaOfSpell(spell, standing.level) : undefined;
+  const shifted = whereShifted(battle, standing, to);
+  if (!spell || !area || !shifted || standing.centre === undefined) return [];
+  const { way, end, rammed } = shifted;
+  const feet = spell.stays?.moves?.rolls
+    ? (way.length - 1) * FEET_A_CELL
+    : feetBetween(battle.ground.grid, { at: standing.centre, span: 1 }, { at: end, span: 1 });
+  return [
+    { is: 'shift', who: caster.id, spell: standing.spell, feet },
+    ...(isFiery(spell.fail) ? burn(battle, way.slice(1), caster, draw) : []),
+    ...moveStanding(battle, standing, area, caster, end, draw),
+    ...(rammed ? askOf(battle, standing, rammed, draw) : []),
+  ];
 }
 
 /** Where the middle of a drifting area comes to, rolling so many feet a cell at a time. */

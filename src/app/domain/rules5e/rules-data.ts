@@ -218,6 +218,8 @@ export interface EffectArea {
   spreads?: boolean;
   /** Feet away its middle may be put. */
   range?: number;
+  /** Whether its middle is a thing that takes up a space on the ground, put only on open ground where nobody stands. */
+  unoccupied?: boolean;
 }
 
 /** A save somebody is made to roll, and what becomes of them. */
@@ -360,7 +362,7 @@ export interface SpellsAction extends ActionBase {
 }
 
 export interface SmallAction extends ActionBase {
-  kind: 'move' | 'slip' | 'step' | 'heal' | 'gives' | 'parry' | 'surge' | 'hide' | 'text';
+  kind: 'move' | 'slip' | 'step' | 'heal' | 'gives' | 'parry' | 'surge' | 'hide' | 'shift' | 'text';
   move?: number;
   feet?: number;
   distance?: number;
@@ -682,10 +684,12 @@ export type ZoneTime = 'enter' | 'start' | 'end';
  * makes those holding a spell in it roll a constitution save to keep it as they are asked. One that comes
  * `again` lets its caster do what it did when cast once more with its action on each later turn, at no slot,
  * where it is put within so many feet of where it was cast if it is called down from `under` something.
+ * One that `moves` may be moved by its caster as that says.
  */
 export interface StaysAsked {
   as: 'zone' | 'bonus' | 'again';
   under?: number;
+  moves?: StaysMoved;
   speed?: number;
   on?: ZoneTime[];
   quiet?: boolean;
@@ -697,6 +701,19 @@ export interface StaysAsked {
   meets?: boolean;
   onlyAppearing?: boolean;
   holdSave?: boolean;
+}
+
+/**
+ * How a caster moves what its spell left: up to so many feet with one of its turn's actions, from its turn
+ * after the one it was cast on where that waits till `later`. What `rolls` goes along the ground, over what
+ * stands but five feet high and across a drop ten feet wide, and stops at the first creature it rolls into,
+ * which makes its save.
+ */
+export interface StaysMoved {
+  feet: number;
+  as: 'action' | 'bonus';
+  later?: boolean;
+  rolls?: boolean;
 }
 
 /** One of the ways a spell may be cast: what tells it from the others, and what of the spell it puts in place. */

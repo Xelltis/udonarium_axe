@@ -31,7 +31,7 @@ import type {
 import { CLANKING, CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
 import { Draw, modeOf, rollD20, rollDice } from '@axe/domain/rules5e/rules-dice';
 import { kegsInReach, lightingOf, lightKeg } from '@axe/domain/rules5e/snares';
-import { enterWhereMoved } from '@axe/domain/rules5e/standing-spells';
+import { enterWhereMoved, shiftStanding } from '@axe/domain/rules5e/standing-spells';
 
 /** An action by the name it goes by, out of everything a creature can do. */
 export function actionNamed(fighter: Fighter, name: string): CreatureAction | undefined {
@@ -116,6 +116,7 @@ export function usesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' 
         .filter((one) => one.kind !== 'gives' || !one.gives?.attacksWell || spent.feet === 0)
         .flatMap((one) => spreadOut(fighter, one, as)),
       ...castsOf(battle, fighter, 'bonus'),
+      ...shiftsOf(battle, fighter, 'bonus'),
       ...fromPouch(battle, fighter, 'bonus'),
       ...weapons,
       ...(traitOf(fighter, 'nimbleEscape') ? [{ as, action: SLIP }] : []),
@@ -133,9 +134,22 @@ export function usesOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' 
     ...(creature.actions ?? []).filter((one) => one.kind !== 'spells').flatMap((one) => spreadOut(fighter, one, as)),
     ...castsOf(battle, fighter, 'action'),
     ...battle.standing.filter((one) => one.from === fighter.id).flatMap((one) => callOf(battle, fighter, one)),
+    ...shiftsOf(battle, fighter, 'action'),
     ...fromPouch(battle, fighter, 'action'),
     ...kegsToLight(battle, fighter),
   ];
+}
+
+/** Moving what the fighter's spells left one way, each as its spell says, from its later turns where it waits for those. */
+function shiftsOf(battle: Battle, fighter: Fighter, as: 'action' | 'bonus'): Use[] {
+  return battle.standing.flatMap((standing) => {
+    const spell = standing.from === fighter.id ? battle.spellOf(standing.spell) : undefined;
+    const moves = spell?.stays?.moves;
+    if (!spell || moves?.as !== as || (moves.later && standing.round === battle.round)) return [];
+    const { level, dc, bonus, plus } = standing;
+    const action: CreatureAction = { kind: 'shift', name: spell.name, text: spell.text, distance: moves.feet };
+    return [{ as, action, cast: { spell, known: { spell: spell.id }, level, dc, bonus, plus }, standing }];
+  });
 }
 
 /** Calling down once more with the action what a spell the fighter left to come again does, at no slot. */
@@ -275,6 +289,9 @@ function carryOut(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Dr
   if (as === 'legendary') {
     fighter.legendaryUsed = (fighter.legendaryUsed ?? 0) + (action.cost ?? 1);
     if (/can.t take this action again/i.test(action.text)) fighter.used[`legendary:${action.name}`] = 1;
+  }
+  if (use.standing && action.kind === 'shift') {
+    return aim.at === undefined ? [] : shiftStanding(battle, fighter, use.standing, aim.at, draw);
   }
   if (use.standing && use.cast?.spell.stays?.as !== 'again') {
     const target = fighterOf(battle, aim.targets?.[0] ?? '');

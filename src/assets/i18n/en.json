@@ -9804,6 +9804,7 @@
         "hide": "{{who}} hides (Stealth {{total}})",
         "lose": "{{who}} loses {{what}}",
         "drift": "{{who}}'s {{what}} drifts {{feet}} feet",
+        "shift": "{{who}} moves {{what}} {{feet}} feet",
         "again": "{{line}}, {{by}} reroll of a {{from}}",
         "scrollRead": "{{who}} makes out the {{what}} with {{total}} (DC {{dc}})",
         "scrollLost": "{{who}} cannot make out the {{what}} with {{total}}, and it crumbles (DC {{dc}})",

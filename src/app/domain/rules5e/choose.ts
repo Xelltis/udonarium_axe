@@ -61,7 +61,7 @@ import {
   kegsInReach,
   standingOn,
 } from '@axe/domain/rules5e/snares';
-import { cellsOfStanding } from '@axe/domain/rules5e/standing-spells';
+import { cellsOfStanding, shiftReachOf, whereShifted } from '@axe/domain/rules5e/standing-spells';
 import { calledBy, harmARound, hasCalled, roomFor } from '@axe/domain/rules5e/summons';
 import { actionNamed, doPlain, healingOf, holdOn, perform, standUp, usesOf } from '@axe/domain/rules5e/uses';
 import { blowInPassing, reachFor, walk } from '@axe/domain/rules5e/walking';
@@ -337,6 +337,8 @@ export function bestAim(battle: Battle, fighter: Fighter, use: Use, temper: Temp
         worthOfSaves(battle, fighter, action, [one], action.dc, against, temper)
       );
     }
+    case 'shift':
+      return standing ? bestShift(battle, fighter, standing, temper) : NOTHING;
     case 'multi': {
       let worth = 0;
       let aim: Aim = {};
@@ -472,6 +474,32 @@ function bestArea(
     const own = worthOfSaves(battle, fighter, asked, caught, dc, against, temper, plus);
     const worth = own + worthOfBlasts(battle, fighter, blasts, temper);
     if (worth > best.worth) best = { worth, aim: { at, targets: caught.map((one) => one.id) } };
+  }
+  return best;
+}
+
+/**
+ * Where what a spell left is best moved to: for those it would lie over there instead of where it lies, and
+ * the save of one it rolls into on the way.
+ */
+function bestShift(battle: Battle, fighter: Fighter, standing: StandingSpell, temper: Temper): Looked {
+  const spell = battle.spellOf(standing.spell);
+  const area = spell && areaOfSpell(spell, standing.level);
+  if (!spell?.save || !area || standing.centre === undefined) return NOTHING;
+  const { level, dc, bonus, plus } = standing;
+  const fail = scaled(fighter, { spell, known: { spell: spell.id }, level, dc, bonus, plus }).fail;
+  const asked: SaveAsked = { ...spell, save: spell.save, dc, fail };
+  const against = againstOf(asked, { name: spell.id, spell: true });
+  const worthOf = (who: readonly Fighter[]): number => worthOfSaves(battle, fighter, asked, who, dc, against, temper);
+  const worthAt = (centre: number): number => worthOf(caughtIn(battle, fighter, area, centre, spell, false).caught);
+  const now = worthAt(standing.centre);
+  const reach = shiftReachOf(battle, standing);
+  let best = NOTHING;
+  for (const cell of reach.cells) {
+    const shifted = whereShifted(battle, standing, cell, reach);
+    if (!shifted) continue;
+    const worth = worthAt(shifted.end) - now + (shifted.rammed ? worthOf([shifted.rammed]) : 0);
+    if (worth > best.worth) best = { worth, aim: { at: cell } };
   }
   return best;
 }

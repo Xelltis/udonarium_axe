@@ -1,12 +1,20 @@
 import type { Battle, Beat, StandingSpell } from '@axe/domain/rules5e/battle';
-import { cellsOfArea, GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
+import { cellsOfArea, feetBetween, GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { areaOfSpell, castsOf, mayPutAreaAt } from '@axe/domain/rules5e/blows';
 import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
 import { canSee } from '@axe/domain/rules5e/conditions';
 import { actAddled } from '@axe/domain/rules5e/confusion';
-import { cellsToPutAt } from '@axe/domain/rules5e/hand';
+import { cellsToPutAt, handUsesOf, takenBy } from '@axe/domain/rules5e/hand';
 import type { AttackAction, Creature, RulesEdition, SmallAction, SpellsAction } from '@axe/domain/rules5e/rules-data';
-import { cellsOfStanding, driftStanding, enterStanding, standIn } from '@axe/domain/rules5e/standing-spells';
+import { kegAt } from '@axe/domain/rules5e/snares';
+import {
+  cellsOfStanding,
+  driftStanding,
+  enterStanding,
+  shiftReachOf,
+  standIn,
+  whereShifted,
+} from '@axe/domain/rules5e/standing-spells';
 import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
 import { perform, usesOf } from '@axe/domain/rules5e/uses';
 import { walk } from '@axe/domain/rules5e/walking';
@@ -31,6 +39,15 @@ function fight(edition: RulesEdition, ground = openGround(COLS, COLS)): Battle {
     { edition, ground }
   );
 }
+
+/** One who casts some spells, from some slots. */
+const casting = (spells: SpellsAction['spells'], slots?: SpellsAction['slots']): Creature =>
+  dummy({
+    hp: 200,
+    actions: [
+      { kind: 'spells', name: 'Spellcasting', text: '', dc: 13, bonus: 5, spells, ...(slots ? { slots } : {}) },
+    ],
+  });
 
 /** Lays a spell the caster left, its middle at a cell. */
 function lay(battle: Battle, spell: string, centre: number): StandingSpell {
@@ -310,13 +327,6 @@ describe('an area that spreads around corners', () => {
 });
 
 describe('a spell that comes again', () => {
-  const casting = (spells: SpellsAction['spells'], slots?: SpellsAction['slots']): Creature =>
-    dummy({
-      hp: 200,
-      actions: [
-        { kind: 'spells', name: 'Spellcasting', text: '', dc: 13, bonus: 5, spells, ...(slots ? { slots } : {}) },
-      ],
-    });
   /**
    * A caster of a storm that may be cast once a day, foes about the point it is first called down at, and one
    * who would counter it, its reaction spent as it is cast.
@@ -366,9 +376,10 @@ describe('a spell that comes again', () => {
 
     beginTurn(battle, a, rolls());
     lay(battle, 'moonbeam', cell(16, 16));
-    expect(usesOf(battle, a, 'action').flatMap(({ standing }) => (standing ? [standing.spell] : []))).toEqual([
-      'call-lightning',
-    ]);
+    const fromStanding = usesOf(battle, a, 'action').flatMap(({ action, standing }) =>
+      standing ? [`${action.kind}:${standing.spell}`] : []
+    );
+    expect(fromStanding).toEqual(['save:call-lightning', 'shift:moonbeam']);
     fighterIn(battle, 'foeWary').reacted = false;
     const again = calling(battle)!;
     const beats = perform(battle, a, again, { at: cell(13, 10) }, rolls());
@@ -434,5 +445,234 @@ describe('a spell that comes again', () => {
     a.at = cell(19, 19);
 
     expect(bestAim(battle, a, calling(battle)!, temperOf(a)).aim.targets?.sort()).toEqual(['foe', 'foe2', 'foe3']);
+  });
+});
+
+describe('a spell its caster moves', () => {
+  const shifting = (battle: Battle, as: 'action' | 'bonus') =>
+    usesOf(battle, fighterIn(battle, 'a'), as).find(({ action }) => action.kind === 'shift');
+  /** Ground with a row of cells made something from a column to another. */
+  const withRow = (row: number, from: number, to: number, kind: number, ground = openGround(COLS, COLS)) => {
+    for (let col = from; col <= to; col++) ground.cells[cell(col, row)] = kind;
+    return ground;
+  };
+  /** Ground with whole columns made something. */
+  const withColumns = (cols: readonly number[], kind: number, ground = openGround(COLS, COLS)) => {
+    for (const col of cols) for (let row = 0; row < COLS; row++) ground.cells[cell(col, row)] = kind;
+    return ground;
+  };
+  /** A corridor along the tenth row, walled from the third column on. */
+  const corridor = () =>
+    withRow(11, 3, COLS - 1, GROUND.solid | GROUND.opaque, withRow(9, 3, COLS - 1, GROUND.solid | GROUND.opaque));
+
+  it('moves a beam with the action of each turn after the one it was cast in, up to sixty feet', () => {
+    const battle = battleOf(
+      [
+        ['a', casting([{ spell: 'moonbeam', slot: 2 }], { '2': 1 }), 2, 2],
+        ['foe', dummy({ hp: 200 }), 19, 19],
+      ],
+      { edition: '5.1', ground: withRow(4, 5, 5, GROUND.solid | GROUND.opaque) }
+    );
+    const a = fighterIn(battle, 'a');
+    perform(battle, a, castsOf(battle, a, 'action')[0], { at: cell(2, 4) }, rolls());
+    beginTurn(battle, a, rolls());
+    expect(shifting(battle, 'action')).toBeUndefined();
+
+    battle.round = 2;
+    const reach = cellsToPutAt(battle, a, 'action/standing/moonbeam');
+
+    expect(shifting(battle, 'bonus')).toBeUndefined();
+    expect(reach).toContain(cell(14, 4));
+    expect(reach).toContain(cell(8, 4));
+    expect(reach).not.toContain(cell(15, 4));
+    expect(reach).not.toContain(cell(5, 4));
+    expect(reach).not.toContain(cell(2, 4));
+  });
+
+  it('asks those a beam is moved onto in the newer book, and not in the older', () => {
+    const moved = (edition: RulesEdition) => {
+      const battle = fight(edition);
+      const standing = lay(battle, 'moonbeam', cell(4, 10));
+      const beats = perform(battle, fighterIn(battle, 'a'), shifting(battle, 'action')!, { at: cell(10, 10) }, rolls());
+      return { battle, beats, standing };
+    };
+    const { battle, beats, standing } = moved('5.2.1');
+
+    expect(beats[0]).toEqual({ is: 'shift', who: 'a', spell: 'moonbeam', feet: 30 });
+    expect(asked(beats)).toEqual(['foe']);
+    expect(standing.centre).toBe(cell(10, 10));
+    expect(standing.cells).toEqual(
+      cellsOfArea(battle.ground, areaOfSpell(battle.spellOf('moonbeam')!)!, fighterIn(battle, 'a'), cell(10, 10))
+    );
+    expect(asked(moved('5.1').beats)).toEqual([]);
+  });
+
+  it('sets a sphere of fire only on open ground where nobody stands, and lights but what is in its cell', () => {
+    const ground = openGround(COLS, COLS);
+    ground.cells[cell(6, 10)] = GROUND.gap;
+    ground.cells[cell(6, 11)] = GROUND.solid;
+    ground.cells[cell(6, 12)] = GROUND.door;
+    const battle = battleOf(
+      [
+        ['a', casting([{ spell: 'flaming-sphere', slot: 2 }], { '2': 2 }), 2, 10],
+        ['foe', dummy({ hp: 200 }), 10, 10],
+      ],
+      { edition: '5.2.1', ground }
+    );
+    const a = fighterIn(battle, 'a');
+    const area = areaOfSpell(battle.spellOf('flaming-sphere')!)!;
+    const put = [cell(10, 10), cell(6, 10), cell(6, 11), cell(6, 12), cell(6, 9)];
+    expect(put.map((at) => mayPutAreaAt(battle, a, area, at))).toEqual([false, false, false, false, true]);
+    fighterIn(battle, 'foe').dead = true;
+    expect(mayPutAreaAt(battle, a, area, cell(10, 10))).toBe(true);
+
+    battle.snares = [kegAt('beside', cell(9, 4), 0)];
+    const beside = perform(battle, a, castsOf(battle, a, 'action')[0], { at: cell(8, 4) }, rolls());
+    expect(beside.filter(({ is }) => is === 'sprung')).toEqual([]);
+
+    beginTurn(battle, a, rolls());
+    battle.snares = [kegAt('under', cell(8, 16), 0)];
+    const under = perform(battle, a, castsOf(battle, a, 'action')[0], { at: cell(8, 16) }, rolls());
+    expect(under.filter(({ is }) => is === 'sprung')).toEqual([expect.objectContaining({ at: cell(8, 16) })]);
+  });
+
+  it('burns those within five feet of the sphere as their turns end, a step across a corner counting as one', () => {
+    const battle = fight('5.1');
+    lay(battle, 'flaming-sphere', cell(9, 9));
+    const foe = fighterIn(battle, 'foe');
+
+    expect(asked(standIn(battle, foe, 'start', rolls()))).toEqual([]);
+    expect(asked(standIn(battle, foe, 'end', rolls()))).toEqual(['foe']);
+    foe.at = cell(11, 9);
+    expect(asked(standIn(battle, foe, 'end', rolls()))).toEqual([]);
+  });
+
+  it('rolls the sphere up to thirty feet with a bonus action, jumping a drop ten feet across but stopping over none', () => {
+    const reachOver = (gaps: readonly number[]) => {
+      const battle = fight('5.1', withColumns(gaps, GROUND.gap));
+      lay(battle, 'flaming-sphere', cell(5, 3));
+      expect(shifting(battle, 'action')).toBeUndefined();
+      return cellsToPutAt(battle, fighterIn(battle, 'a'), 'bonus/standing/flaming-sphere');
+    };
+    const open = reachOver([]);
+    expect(open).not.toContain(cell(5, 3));
+    expect(open).toContain(cell(11, 3));
+    expect(open).not.toContain(cell(12, 3));
+
+    const narrow = reachOver([6, 7]);
+    expect(narrow).toContain(cell(8, 3));
+    expect(narrow).not.toContain(cell(6, 3));
+    expect(narrow).not.toContain(cell(7, 3));
+
+    const wide = reachOver([6, 7, 8]);
+    expect(wide).not.toContain(cell(9, 3));
+    expect(wide).not.toContain(cell(8, 3));
+  });
+
+  it('keeps the sphere out of walls, shut doors and those who are no part of the fight, and round a wall’s corner', () => {
+    const ground = withColumns([7], GROUND.solid | GROUND.opaque);
+    ground.cells[cell(7, 3)] = GROUND.door | GROUND.opaque;
+    ground.cells[cell(4, 3)] = GROUND.solid;
+    const battle = fight('5.1', ground);
+    battle.about = battleOf([['foe3', dummy(), 4, 2]]).fighters;
+    const standing = lay(battle, 'flaming-sphere', cell(5, 3));
+    const reach = shiftReachOf(battle, standing);
+
+    expect(reach.cells).toContain(cell(6, 3));
+    expect(reach.cells).not.toContain(cell(7, 3));
+    expect(reach.cells).not.toContain(cell(8, 3));
+    expect(reach.cells).not.toContain(cell(4, 2));
+    expect(reach.wayTo(cell(4, 4))).toEqual([cell(5, 3), cell(5, 4), cell(4, 4)]);
+    const beats = perform(battle, fighterIn(battle, 'a'), shifting(battle, 'bonus')!, { at: cell(4, 4) }, rolls());
+    expect(beats[0]).toEqual({ is: 'shift', who: 'a', spell: 'flaming-sphere', feet: 10 });
+  });
+
+  it('rolls the sphere into the first creature in its way, stopping before it, and that one makes its save', () => {
+    const battle = fight('5.1', corridor());
+    const standing = lay(battle, 'flaming-sphere', cell(6, 10));
+    const reach = shiftReachOf(battle, standing);
+    expect(reach.cells).toContain(cell(10, 10));
+    expect(reach.cells).not.toContain(cell(11, 10));
+
+    const beats = perform(battle, fighterIn(battle, 'a'), shifting(battle, 'bonus')!, { at: cell(10, 10) }, rolls());
+
+    expect(beats[0]).toEqual({ is: 'shift', who: 'a', spell: 'flaming-sphere', feet: 15 });
+    expect(asked(beats)).toEqual(['foe']);
+    expect(standing.centre).toBe(cell(9, 10));
+
+    fighterIn(battle, 'foe').dead = true;
+    expect(shiftReachOf(battle, standing).cells).toContain(cell(12, 10));
+    expect(whereShifted(battle, standing, cell(10, 10))).toEqual(
+      expect.not.objectContaining({ rammed: expect.anything() })
+    );
+  });
+
+  it('rolls the sphere into none from over a drop, but into one beside it without moving', () => {
+    const ground = corridor();
+    ground.cells[cell(9, 10)] = GROUND.gap;
+    const battle = fight('5.1', ground);
+    const standing = lay(battle, 'flaming-sphere', cell(8, 10));
+    expect(shiftReachOf(battle, standing).cells).not.toContain(cell(10, 10));
+
+    const beside = fight('5.1', corridor());
+    const stays = lay(beside, 'flaming-sphere', cell(9, 10));
+    const beats = perform(beside, fighterIn(beside, 'a'), shifting(beside, 'bonus')!, { at: cell(10, 10) }, rolls());
+    expect(beats[0]).toEqual({ is: 'shift', who: 'a', spell: 'flaming-sphere', feet: 0 });
+    expect(asked(beats)).toEqual(['foe']);
+    expect(stays.centre).toBe(cell(9, 10));
+  });
+
+  it('lights what burns in the cells the sphere rolls through, and not what lies beside its way', () => {
+    const lit = (keg: number) => {
+      const battle = fight('5.1', corridor());
+      battle.snares = [kegAt('k', keg, 0)];
+      lay(battle, 'flaming-sphere', cell(4, 10));
+      const beats = perform(battle, fighterIn(battle, 'a'), shifting(battle, 'bonus')!, { at: cell(8, 10) }, rolls());
+      return beats.filter(({ is }) => is === 'sprung').length;
+    };
+
+    expect(lit(cell(6, 10))).toBe(1);
+    expect(lit(cell(9, 10))).toBe(0);
+  });
+
+  it('is moved by a hand to where it rolls, taking in those about where it comes to rest and whom it rolls into', () => {
+    const battle = fight('5.1');
+    const standing = lay(battle, 'flaming-sphere', cell(6, 10));
+    const a = fighterIn(battle, 'a');
+    const key = 'bonus/standing/flaming-sphere';
+    const taken = takenBy(battle, a, key, cell(10, 10));
+    const end = whereShifted(battle, standing, cell(10, 10))!.end;
+
+    expect(handUsesOf(battle, a).find((use) => use.key === key)).toEqual(expect.objectContaining({ asks: 'place' }));
+    expect(cellsToPutAt(battle, a, key)).toEqual(shiftReachOf(battle, standing).cells);
+    expect(taken?.caught).toEqual([{ who: 'foe', isFriend: false }]);
+    expect(taken?.cells).toEqual(cellsOfArea(battle.ground, areaOfSpell(battle.spellOf('flaming-sphere')!)!, a, end));
+    expect(takenBy(battle, a, key, cell(14, 10))).toBeNull();
+  });
+
+  it('is rolled by its caster to burn foes, and left where it lies when no foe is within its reach', () => {
+    const battle = fight('5.1');
+    const standing = lay(battle, 'flaming-sphere', cell(5, 10));
+    const a = fighterIn(battle, 'a');
+    const { aim, worth } = bestAim(battle, a, shifting(battle, 'bonus')!, temperOf(a));
+    const end = whereShifted(battle, standing, aim.at!)!.end;
+
+    expect(worth).toBeGreaterThan(0);
+    expect(feetBetween(battle.ground.grid, { at: end, span: 1 }, fighterIn(battle, 'foe'))).toBeLessThanOrEqual(5);
+
+    standing.centre = cell(2, 2);
+    expect(bestAim(battle, a, shifting(battle, 'bonus')!, temperOf(a)).aim.at).toBeUndefined();
+  });
+
+  it('is rolled by its caster into a foe beside it, for the save that asks over the one it asks there anyway', () => {
+    const battle = fight('5.1', corridor());
+    const standing = lay(battle, 'flaming-sphere', cell(9, 10));
+    const a = fighterIn(battle, 'a');
+    const beside = bestAim(battle, a, shifting(battle, 'bonus')!, temperOf(a));
+
+    expect(beside.aim.at).toBe(cell(10, 10));
+    expect(beside.worth).toBeGreaterThan(0);
+    standing.centre = cell(5, 10);
+    expect(bestAim(battle, a, shifting(battle, 'bonus')!, temperOf(a)).worth).toBeCloseTo(2 * beside.worth);
   });
 });

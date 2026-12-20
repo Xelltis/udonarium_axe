@@ -6,6 +6,8 @@ import {
   feetBetween,
   type Footing,
   footprintOf,
+  GROUND,
+  groundIs,
   hasLine,
 } from '@axe/domain/rules5e/battle-ground';
 import {
@@ -756,9 +758,19 @@ export function attackOfSpell(fighter: Fighter, cast: SpellCast, feet?: number):
   };
 }
 
+/** Whether a cell is open ground with nobody standing on it, where a thing that takes up a space may be put. */
+function isOpenSpace(battle: Battle, at: number): boolean {
+  const { ground } = battle;
+  return (
+    !groundIs(ground, at, GROUND.solid | GROUND.gap | GROUND.door) &&
+    !battle.fighters.some((one) => !one.dead && footprintOf(ground.grid, one).includes(at))
+  );
+}
+
 /**
- * Whether the middle of an area may be put at a cell: within its reach of whoever puts it, and in their sight.
- * One called down again from under what a spell left reaches as far from where that was made as it says.
+ * Whether the middle of an area may be put at a cell: within its reach of whoever puts it, and in their sight,
+ * and where nobody stands for one that takes up the space. One called down again from under what a spell
+ * left reaches as far from where that was made as it says.
  */
 export function mayPutAreaAt(
   battle: Battle,
@@ -770,6 +782,7 @@ export function mayPutAreaAt(
   const { ground } = battle;
   const spot = { at, span: 1 };
   const { from, feet } = areaReachOf(battle, fighter, area, standing);
+  if (area.unoccupied && !isOpenSpace(battle, at)) return false;
   return feetBetween(ground.grid, from, spot) <= feet && hasLine(ground, fighter, spot);
 }
 
@@ -989,7 +1002,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
           beats.push(...askSaves(battle, caster, chosen, asked, from, draw));
           if (spell.stays?.once) appeared = chosen.map((one) => one.id);
         }
-        if (isFiery(asked.fail)) beats.push(...burn(battle, cells, caster, draw));
+        if (isFiery(asked.fail)) beats.push(...burn(battle, area.unoccupied ? [at] : cells, caster, draw));
       } else {
         const held = targets.filter((one) => takesHoldOf(one, spell));
         beats.push(...askSaves(battle, caster, held, asked, from, draw));
@@ -1112,6 +1125,7 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
       ...(spell.concentration ? { held: true } : {}),
       ...(spell.stays.as === 'bonus' ? { at } : {}),
       ...(spell.stays.as === 'again' ? { centre: caster.at } : {}),
+      ...(spell.stays.moves?.later ? { round: battle.round } : {}),
       ...(spell.stays.as === 'zone' && area && area.range
         ? { cells: cellsOfArea(battle.ground, area, caster, at), centre: at }
         : {}),
