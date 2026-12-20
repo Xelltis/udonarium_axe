@@ -553,7 +553,12 @@ export function inflict(
   if (effect.sways) beats.push(...sway(battle, attacker, target, from));
   if (effect.gone) {
     target.gone = true;
-    target.effects.push({ name: GONE, from: from.by, ...lastingOf(battle, 'spell', from, target) });
+    target.effects.push({
+      name: GONE,
+      from: from.by,
+      ...(effect.wayOut ? { wayOut: { ...effect.wayOut, name: from.name } } : {}),
+      ...lastingOf(battle, 'spell', from, target),
+    });
     beats.push({ is: 'gone', who: target.id });
   }
   if (effect.loses && battle.turn !== target.id) {

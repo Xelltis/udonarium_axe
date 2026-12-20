@@ -1,7 +1,7 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { winnerOf } from '@axe/domain/rules5e/battle';
 import { bestAim, takeStep, temperOf } from '@axe/domain/rules5e/choose';
-import { feetLeft, stopHolding } from '@axe/domain/rules5e/conditions';
+import { feetLeft, GONE, stopHolding } from '@axe/domain/rules5e/conditions';
 import { doByHand, handReach, handUsesOf, prospectsOf } from '@axe/domain/rules5e/hand';
 import { askSaves, die, hurt, inflict } from '@axe/domain/rules5e/harm';
 import type { AttackAction, ConditionName, Creature, RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
@@ -424,6 +424,62 @@ describe('the spells that shut a foe away', () => {
       expect([foe.gone, other.gone]).toEqual([true, undefined]);
     }
   );
+
+  it.each(EDITIONS)(
+    'have one in the maze spend its action on a hard check of its wits, turn by turn, %s',
+    (edition) => {
+      const { battle, me, foe } = fight(edition, ['maze'], { scores: [10, 10, 10, 14, 10, 10] });
+      cast(battle, me, 'maze', 8, ['foe']);
+      const lost = beginTurn(battle, foe, rolls([17, 20]));
+      expect(lost.find((beat) => beat.is === 'save')).toMatchObject({ ability: 'int', dc: 20, made: false });
+      expect(lost.find((beat) => beat.is === 'save')).toMatchObject({ roll: { bonus: 2, total: 19 } });
+      expect(lost.find((beat) => beat.is === 'save')).toMatchObject({ name: 'maze' });
+      expect([foe.gone, me.holding, foe.spent.action]).toEqual([true, 'maze', undefined]);
+      const found = beginTurn(battle, foe, rolls([18, 20]));
+      expect(found.map((beat) => beat.is)).toEqual(expect.arrayContaining(['save', 'lose', 'back']));
+      expect([foe.gone, me.holding, foe.spent.action]).toEqual([undefined, undefined, true]);
+      expect(foe.effects).toEqual([]);
+    }
+  );
+
+  it('has the skill of looking into things help find the way out by the newer rules, and no skill by the older', () => {
+    const keen = { scores: [10, 10, 10, 10, 10, 10], skills: { investigation: 6 } };
+    const newer = fight('5.2.1', ['maze'], keen);
+    cast(newer.battle, newer.me, 'maze', 8, ['foe']);
+    beginTurn(newer.battle, newer.foe, rolls([14, 20]));
+    expect(newer.foe.gone).toBeUndefined();
+    const older = fight('5.1', ['maze'], keen);
+    cast(older.battle, older.me, 'maze', 8, ['foe']);
+    beginTurn(older.battle, older.foe, rolls([14, 20]));
+    expect(older.foe.gone).toBe(true);
+  });
+
+  it('has a minotaur walk out of the maze without a roll by the older rules, and roll as any other by the newer', () => {
+    const older = fight('5.1', ['maze'], { id: 'minotaur' });
+    cast(older.battle, older.me, 'maze', 8, ['foe']);
+    const out = beginTurn(older.battle, older.foe, rolls([1, 20]));
+    expect([older.foe.gone, out.some((beat) => beat.is === 'save')]).toEqual([undefined, false]);
+    const newer = fight('5.2.1', ['maze'], { id: 'minotaur' });
+    cast(newer.battle, newer.me, 'maze', 8, ['foe']);
+    beginTurn(newer.battle, newer.foe, rolls([1, 20]));
+    expect(newer.foe.gone).toBe(true);
+  });
+
+  it('has one that finds the way out of what nobody holds come back, the thing that kept it away gone', () => {
+    const { battle, me, foe } = fight('5.1', []);
+    foe.gone = true;
+    foe.effects.push({ name: GONE, from: me.id, wayOut: { ability: 'int', dc: 10, name: 'a maze' } });
+    const found = beginTurn(battle, foe, rolls([10, 20]));
+    expect(found.map((beat) => beat.is)).toEqual(expect.arrayContaining(['save', 'back']));
+    expect([foe.gone, foe.effects, foe.spent.action]).toEqual([undefined, [], true]);
+  });
+
+  it.each(EDITIONS)('leave one in the cage no check to walk out by, %s', (edition) => {
+    const { battle, me, foe } = fight(edition, ['forcecage']);
+    cast(battle, me, 'forcecage', 7, ['foe']);
+    expect(beginTurn(battle, foe, rolls([20, 20])).some((beat) => beat.is === 'save')).toBe(false);
+    expect(foe.gone).toBe(true);
+  });
 
   it.each(EDITIONS)('hold a foe no larger than huge in the air where it fails, %s', (edition) => {
     const huge = fight(edition, ['telekinesis'], { size: 'huge' });

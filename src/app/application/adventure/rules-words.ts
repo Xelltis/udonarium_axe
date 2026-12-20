@@ -24,6 +24,7 @@ import type {
   Spell,
   SpellKnown,
   SpellsAction,
+  WayOut,
 } from '@axe/domain/rules5e/rules-data';
 import { moreDice } from '@axe/domain/rules5e/rules-dice';
 import { snareCalled, type SnareKind } from '@axe/domain/rules5e/snares';
@@ -413,11 +414,21 @@ export class RulesWords {
     return this.t(`${GROUP}.area.${shape}`, { size, width: width ?? 5 });
   }
 
+  private wayOut({ ability, dc, skill, knows }: WayOut): string {
+    const check = skill
+      ? this.t(`${GROUP}.skilled`, { ability: this.ability(ability), skill: this.skill(skill) })
+      : this.ability(ability);
+    const sure = (knows ?? []).map((id) => this.creature({ id, name: id.charAt(0).toUpperCase() + id.slice(1) }));
+    const told = this.t(`${GROUP}.wayOut`, { check, dc });
+    return sure.length > 0 ? told + this.t(`${GROUP}.wayOutSure`, { who: this.joined(sure) }) : told;
+  }
+
   private effect(hit: HitEffect | undefined): string[] {
     const harm = (hit?.damage ?? []).filter((one) => !one.instead).map((one) => this.harm(one));
     const given = (hit?.conditions ?? []).map((one: ConditionGiven) => this.condition(one.is));
     const out = [
       ...(hit?.gone ? [this.t(`${GROUP}.takesOut`)] : []),
+      ...(hit?.wayOut ? [this.wayOut(hit.wayOut)] : []),
       ...(hit?.sways ? [this.t(`${GROUP}.sways`)] : []),
     ];
     const told = hit?.gives

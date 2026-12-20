@@ -160,6 +160,18 @@ export interface BoonGiven {
   until?: EffectEnd;
 }
 
+/**
+ * The check one taken out of the fight spends its action on, turn by turn, to find its way back: the
+ * ability, how hard it is, the skill that helps where the rules name one, and the creatures that find
+ * the way without rolling.
+ */
+export interface WayOut {
+  ability: Ability;
+  dc: number;
+  skill?: string;
+  knows?: string[];
+}
+
 export interface HitEffect {
   damage?: DamageRoll[];
   conditions?: ConditionGiven[];
@@ -180,6 +192,8 @@ export interface HitEffect {
   loses?: 'turn' | 'action';
   /** Whether it is taken out of the fight while the spell lasts. */
   gone?: boolean;
+  /** How one taken out of the fight finds its way back, which ends the spell. */
+  wayOut?: WayOut;
   /**
    * Whether it is charmed into fighting for the side of the one who did it while the spell lasts, rolling its
    * save again each time it is hurt.

@@ -93,7 +93,13 @@ describe('RulesWords', () => {
       expect(line('freedom-of-movement')).toBe('次の状態にならない（麻痺、拘束、つかまれている）');
       expect(line('mind-blank')).toBe('精神ダメージを受けない、次の状態にならない（魅了）');
       expect(line('death-ward')).toBe('HPが0になるとき一度だけHP1で耐える');
-      expect(line('maze')).toBe('戦いから外す、集中が要る');
+      expect(line('maze')).toBe(
+        '戦いから外す、手番ごとに行動を使い、知力〈捜査〉の判定（難易度20）に成功すると戻ってきて呪文が終わる、集中が要る'
+      );
+      const older = rulesShelf('5.1').spellOf('maze')!;
+      expect(castingOf(words, older)).toBe(
+        '戦いから外す、手番ごとに行動を使い、知力の判定（難易度20）に成功すると戻ってきて呪文が終わる（ミノタウロスは必ず成功する）、集中が要る'
+      );
       expect(line('banishment')).toBe('難易度13の魅力セーヴ、失敗すると戦いから外す、集中が要る');
       expect(line('power-word-stun')).toBe('HP150以下の相手を朦朧にする');
       expect(line('shining-smite')).toBe('次に当てた近接の一撃に+2d6光輝、集中が要る');

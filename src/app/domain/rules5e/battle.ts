@@ -12,6 +12,7 @@ import type {
   HitEffect,
   RulesEdition,
   Spell,
+  WayOut,
 } from '@axe/domain/rules5e/rules-data';
 import type { DiceThrown, RollMode } from '@axe/domain/rules5e/rules-dice';
 import type { Snare } from '@axe/domain/rules5e/snares';
@@ -56,6 +57,11 @@ export interface EffectOn {
   onHurt?: { ability: Ability; dc: number };
   /** The save the one it is on may spend its action on, which ends it where it is made. */
   shakes?: { ability: Ability; dc: number };
+  /**
+   * The check the one it keeps out of the fight spends its action on, which ends the spell where it is made,
+   * and the name of that spell.
+   */
+  wayOut?: WayOut & { name: string };
 }
 
 /** A shape a creature has been turned into, as is kept of it. */

@@ -1,13 +1,13 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
 import { fighterOf, freshTurn, isDown, isUp } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, footprintOf } from '@axe/domain/rules5e/battle-ground';
-import { rollSave } from '@axe/domain/rules5e/battle-rolls';
-import { boonsOf, dropEffects, GONE, traitOf } from '@axe/domain/rules5e/conditions';
+import { rollAgain, rollSave } from '@axe/domain/rules5e/battle-rolls';
+import { boonsOf, dropEffects, GONE, stopHolding, traitOf } from '@axe/domain/rules5e/conditions';
 import { actAddled } from '@axe/domain/rules5e/confusion';
 import { askSaves, heal, hurt, inflict, LOSES_ACTION, LOSES_TURN, saveAgainstDeath } from '@axe/domain/rules5e/harm';
 import type { EffectArea } from '@axe/domain/rules5e/rules-data';
-import { modifierOf } from '@axe/domain/rules5e/rules-data';
-import { Draw, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
+import { ABILITIES, modifierOf } from '@axe/domain/rules5e/rules-data';
+import { Draw, rollD20, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
 import { catchBy } from '@axe/domain/rules5e/standing-spells';
 
 /** What happens as a fighter's turn begins, and the fighter made ready to act. */
@@ -27,7 +27,12 @@ export function beginTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] 
     beats.push(...dropEffects(other, (one) => one.until === 'sourceStart' && one.from === fighter.id));
   }
   beats.push(...dropEffects(fighter, (one) => one.until === 'targetStart' && !one.later));
-  if (fighter.dead || fighter.gone) return beats;
+  if (fighter.dead) return beats;
+  if (fighter.gone) {
+    beats.push(...seekWayOut(battle, fighter, draw));
+    if (fighter.gone) return beats;
+    fighter.spent.action = true;
+  }
   if (isDown(fighter)) return [...beats, ...saveAgainstDeath(battle, fighter, draw)];
   beats.push(...comeDue(battle, fighter, (one) => one.until === 'targetStart', draw));
   beats.push(...closeWounds(battle, fighter));
@@ -48,6 +53,34 @@ export function beginTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] 
     fighter.spent.action = true;
   }
   beats.push(...actAddled(battle, fighter, draw));
+  return beats;
+}
+
+/**
+ * Has one kept out of the fight spend its action looking for the way back, where there is one: a check
+ * against how hard the way is to find. Finding it ends the spell that keeps it away.
+ */
+function seekWayOut(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
+  const on = fighter.effects.find((one) => one.name === GONE && one.wayOut !== undefined);
+  if (!on?.wayOut) return [];
+  const { ability, dc, skill, knows, name } = on.wayOut;
+  const beats: Beat[] = [];
+  let made = knows?.includes(fighter.creature.id) === true;
+  if (!made) {
+    const { scores, skills } = fighter.creature;
+    const bonus = (skill ? skills?.[skill] : undefined) ?? modifierOf(scores[ABILITIES.indexOf(ability)]);
+    const { faces, face, again } = rollAgain(fighter, 'plain', rollD20('plain', draw), draw);
+    const total = face + bonus;
+    made = total >= dc;
+    const roll = { faces, mode: 'plain' as const, bonus, total, ...(again ? { again } : {}) };
+    beats.push({ is: 'save', who: fighter.id, name, ability, dc, roll, made });
+  }
+  if (!made) return beats;
+  const caster = fighterOf(battle, on.from);
+  if (caster?.holding !== undefined && on.held) return [...beats, ...stopHolding(battle, caster)];
+  beats.push(...dropEffects(fighter, (one) => one === on));
+  fighter.gone = undefined;
+  beats.push({ is: 'back', who: fighter.id });
   return beats;
 }
 
