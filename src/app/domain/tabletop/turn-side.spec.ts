@@ -9,6 +9,8 @@ import {
   resolveCurrentSide,
   SidedPiece,
   SideGroup,
+  sideMoved,
+  sideMovesOf,
   sideOfPiece,
   UNASSIGNED_SIDE,
 } from '@axe/domain/tabletop/turn-side';
@@ -151,8 +153,21 @@ describe('nextSide()', () => {
     expect(nextSide('a', groups, none)).toBe('b');
   });
 
-  it('ends the round after the last side', () => {
-    expect(nextSide('c', groups, none)).toBe('');
+  it('ends the round once no side has anybody left to act', () => {
+    expect(nextSide('c', groups, (group) => group.side === 'c')).toBe('');
+  });
+
+  it('comes back to a side put ahead of this one that has still to move', () => {
+    const waiting = (group: SideGroup<SidedPiece>) => group.side !== 'b';
+
+    expect(nextSide('b', groups, waiting)).toBe('a');
+  });
+
+  it('takes the sides still to move as the order now stands', () => {
+    const turned = [groups[2], groups[0], groups[1]];
+    const waiting = (group: SideGroup<SidedPiece>) => group.side !== 'a';
+
+    expect(nextSide('a', turned, waiting)).toBe('c');
   });
 
   it('starts at the first side when the round is on none', () => {
@@ -165,8 +180,47 @@ describe('nextSide()', () => {
     expect(nextSide('a', groups, done)).toBe('c');
   });
 
-  it('ends the round where nobody after this side has anything left', () => {
+  it('ends the round where nobody has anything left', () => {
     expect(nextSide('a', groups, () => false)).toBe('');
+  });
+});
+
+describe('sideMoved()', () => {
+  const order = ['a', 'b', 'c', 'd'];
+
+  it('moves a side one place earlier or later', () => {
+    expect(sideMoved(order, 'b', 'earlier')).toEqual(['b', 'a', 'c', 'd']);
+    expect(sideMoved(order, 'c', 'earlier')).toEqual(['a', 'c', 'b', 'd']);
+    expect(sideMoved(order, 'b', 'later')).toEqual(['a', 'c', 'b', 'd']);
+  });
+
+  it('puts a side at the head and keeps the rest as they were', () => {
+    expect(sideMoved(order, 'c', 'first')).toEqual(['c', 'a', 'b', 'd']);
+  });
+
+  it('moves nothing past the head or the end', () => {
+    expect(sideMoved(order, 'a', 'earlier')).toBeNull();
+    expect(sideMoved(order, 'a', 'first')).toBeNull();
+    expect(sideMoved(order, 'd', 'later')).toBeNull();
+  });
+
+  it('moves nothing not in the order', () => {
+    expect(sideMoved(order, 'x', 'first')).toBeNull();
+  });
+
+  it('passes over the sides that take no part, which keep their places', () => {
+    const shown = (side: string) => side !== 'b';
+
+    expect(sideMoved(order, 'c', 'earlier', shown)).toEqual(['c', 'a', 'b', 'd']);
+    expect(sideMoved(order, 'a', 'later', shown)).toEqual(['b', 'c', 'a', 'd']);
+  });
+
+  it('counts a side as first or last where only sides taking no part stand beyond it', () => {
+    const shown = (side: string) => side === 'b' || side === 'c';
+
+    expect(sideMoved(order, 'b', 'earlier', shown)).toBeNull();
+    expect(sideMoved(order, 'b', 'first', shown)).toBeNull();
+    expect(sideMoved(order, 'c', 'later', shown)).toBeNull();
   });
 });
 
@@ -177,5 +231,19 @@ describe('describeSide()', () => {
 
   it('gives the ones on no party the name it is handed', () => {
     expect(describeSide(UNASSIGNED_SIDE, [heroes], 'その他')).toEqual({ name: 'その他', color: '' });
+  });
+});
+
+describe('sideMovesOf()', () => {
+  const order = ['a', 'b', 'c'];
+
+  it('says a side may go every way but past the head or the end', () => {
+    expect(sideMovesOf(order, 'a')).toEqual({ first: false, earlier: false, later: true });
+    expect(sideMovesOf(order, 'b')).toEqual({ first: true, earlier: true, later: true });
+    expect(sideMovesOf(order, 'c')).toEqual({ first: true, earlier: true, later: false });
+  });
+
+  it('counts only the sides taking part', () => {
+    expect(sideMovesOf(order, 'b', (side) => side !== 'a')).toEqual({ first: false, earlier: false, later: true });
   });
 });

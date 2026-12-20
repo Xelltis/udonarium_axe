@@ -10572,7 +10572,14 @@
       "creatureType": "유형",
       "rounds": "{{count}}라운드 남음",
       "goTo": "누르면 말이 있는 곳을 봅니다",
-      "aimAt": "누르면 이 상대를 선택합니다"
+      "aimAt": "누르면 이 상대를 선택합니다",
+      "sideMove": {
+        "first": "선공으로",
+        "earlier": "한 칸 앞으로",
+        "later": "한 칸 뒤로"
+      },
+      "openRoundSettings": "방 설정의 전투 열기",
+      "sideMoves": "{{name}}의 순서 바꾸기"
     }
   },
   "app": {

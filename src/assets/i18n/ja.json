@@ -10147,7 +10147,14 @@
       "creatureType": "種別",
       "rounds": "あと{{count}}ラウンド",
       "goTo": "押すとコマのいる所を見ます",
-      "aimAt": "押すとこの相手を選びます"
+      "aimAt": "押すとこの相手を選びます",
+      "sideMove": {
+        "first": "先攻にする",
+        "earlier": "1つ先へ",
+        "later": "1つ後へ"
+      },
+      "openRoundSettings": "部屋設定の戦闘を開く",
+      "sideMoves": "{{name}}の順番を変える"
     }
   },
   "app": {

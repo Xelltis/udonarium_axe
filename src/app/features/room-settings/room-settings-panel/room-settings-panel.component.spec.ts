@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RoomSettingsViewService } from '@axe/application/ui/room-settings-view.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { Config } from '@axe/domain/peer/config';
@@ -74,6 +75,18 @@ describe('RoomSettingsPanelComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="room-settings-dice"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[name="turnOrderMode"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[name="zocMode"]')).toBeNull();
+  });
+
+  it('opens on the part it is asked for, and on the general part again once it is closed', async () => {
+    const view = TestBed.inject(RoomSettingsViewService);
+    view.show('battle');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[name="turnOrderMode"]')).not.toBeNull();
+
+    fixture.destroy();
+
+    expect(view.tab()).toBe('general');
   });
 
   it('shows the round only under the part it belongs to', async () => {

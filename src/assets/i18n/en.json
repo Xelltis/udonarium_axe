@@ -10147,7 +10147,14 @@
       "creatureType": "Type",
       "rounds": "{{count}} rounds left",
       "goTo": "Press to look at the piece",
-      "aimAt": "Press to choose them"
+      "aimAt": "Press to choose them",
+      "sideMove": {
+        "first": "Go first",
+        "earlier": "One place earlier",
+        "later": "One place later"
+      },
+      "openRoundSettings": "Open the battle settings of the room",
+      "sideMoves": "Change where {{name}} comes in the round"
     }
   },
   "app": {

@@ -2,13 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, output } from '@a
 import { FormsModule } from '@angular/forms';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { SideOrderService } from '@axe/application/turn/side-order.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Party } from '@axe/domain/party/party';
-import { Config } from '@axe/domain/peer/config';
 import { FACTION_PHASE_MODES, TURN_ORDER_MODES } from '@axe/domain/tabletop/turn-order-mode';
-import { describeSide, encodeFactionOrder, normalizeFactionOrder } from '@axe/domain/tabletop/turn-side';
+import { describeSide } from '@axe/domain/tabletop/turn-side';
 import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -29,8 +28,8 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class RoomRoundSettingsComponent {
   private readonly access = inject(RoomSettingsAccessService);
   private readonly objectStore = inject(ObjectStore);
-  private readonly objectChange = inject(ObjectChangeService);
   private readonly turnOrder = inject(TurnOrderService);
+  private readonly sideOrder = inject(SideOrderService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly language = inject(LanguageService);
 
@@ -63,32 +62,16 @@ export class RoomRoundSettingsComponent {
    * which names the side of the pieces on no party.
    */
   readonly factionOrder = computed<{ side: string; name: string; color: string }[]>(() => {
-    const config = this.access.config();
     this.language.currentLang();
-    this.objectChange.collectionOf(Party.aliasName)();
+    const order = this.sideOrder.order();
     const parties = this.objectStore.getObjects<Party>(Party);
-    for (const party of parties) this.objectChange.versionOf(party.identifier)();
     const unassigned = this.t('feature.turnOrder.unassignedSide');
-    return this.sidesInOrder(config, parties).map((side) => ({ side, ...describeSide(side, parties, unassigned) }));
+    return order.map((side) => ({ side, ...describeSide(side, parties, unassigned) }));
   });
 
-  /** The sides in the order the round takes them as the room's settings stand this instant. */
-  private sidesInOrder(config: Config, parties: Party[]): string[] {
-    return normalizeFactionOrder(config.factionOrder, parties, { skipUnassigned: config.factionSkipUnassigned });
-  }
-
-  /** The order of the sides as the room writes it down, which only moving a side does. */
-  private readonly writtenFactionOrder = this.access.setting('factionOrder');
-
-  /** Moves one side up or down the order, which is the only time the order is written down. */
+  /** Moves one side up or down the order, past every side the room has: the only time the order is written down. */
   moveSide(side: string, by: number): void {
-    if (!this.access.mayChange('factionOrder')) return;
-    const order = this.sidesInOrder(Config.instance, this.objectStore.getObjects<Party>(Party));
-    const from = order.indexOf(side);
-    const to = from + by;
-    if (from < 0 || to < 0 || to >= order.length) return;
-    order.splice(to, 0, ...order.splice(from, 1));
-    this.writtenFactionOrder.value = encodeFactionOrder(order);
+    this.sideOrder.move(side, by < 0 ? 'earlier' : 'later');
   }
 
   /** Whether buffs count down as the round goes; set through the round itself. */

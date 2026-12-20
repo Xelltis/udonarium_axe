@@ -25,6 +25,7 @@
       class="group pointer-events-auto relative mt-1 flex shrink-0 cursor-grab leading-none active:cursor-grabbing"
       [class]="look().round"
       data-testid="turn-bar-round"
+      (contextmenu)="onRoundMenu($event)"
       [class.h-15]="!mobile.isActive()"
       [class.w-11]="!mobile.isActive()"
       [class.h-12]="mobile.isActive()"
@@ -80,14 +81,59 @@
             </div>
           }
           @case ('side') {
+            @let moves = sideMoves().get(entry.side);
             <div
-              class="pointer-events-auto flex shrink-0 items-center border-0 border-l-3 border-solid pl-1.5 text-[11px]/tight font-bold"
+              class="group/side pointer-events-auto flex shrink-0 gap-1 border-0 border-l-3 border-solid pl-1.5 text-[11px]/tight font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               data-testid="turn-bar-side"
+              [attr.data-side-key]="entry.key"
               [class]="look().side"
               [style.height.px]="isInColumn() ? null : sizeOf(false).height"
               [style.border-color]="entry.color"
+              [attr.tabindex]="moves ? 0 : null"
+              (contextmenu)="onSideMenu(entry, $event)"
+              (pointerup)="onSideTapped(entry, $event)"
             >
-              <span class="line-clamp-3 break-all">{{ entry.name }}</span>
+              <span class="break-all" data-testid="turn-bar-side-name" [class]="sideNameClasses(!!moves)">{{
+                entry.name
+              }}</span>
+              @if (moves) {
+                <span
+                  class="invisible flex shrink-0 items-center gap-1 group-focus-within/side:visible group-hover/side:visible"
+                  [class.visible!]="tappedSide() === entry.key"
+                  role="group"
+                  data-testid="turn-bar-side-moves"
+                  [attr.aria-label]="'feature.turnBar.sideMoves' | transloco: { name: entry.name }"
+                >
+                  <button
+                    type="button"
+                    class="m-0 flex size-6 cursor-pointer items-center justify-center rounded-full border-none p-0 disabled:cursor-not-allowed disabled:opacity-30"
+                    [class]="look().sideMove"
+                    data-testid="turn-bar-side-earlier"
+                    [disabled]="!moves.earlier"
+                    [title]="'feature.turnBar.sideMove.earlier' | transloco"
+                    [attr.aria-label]="'feature.turnBar.sideMove.earlier' | transloco"
+                    (click)="moveSide(entry.side, 'earlier', $event)"
+                  >
+                    <i class="material-icons text-[18px]!" aria-hidden="true">{{
+                      isInColumn() ? 'keyboard_arrow_up' : 'chevron_left'
+                    }}</i>
+                  </button>
+                  <button
+                    type="button"
+                    class="m-0 flex size-6 cursor-pointer items-center justify-center rounded-full border-none p-0 disabled:cursor-not-allowed disabled:opacity-30"
+                    [class]="look().sideMove"
+                    data-testid="turn-bar-side-later"
+                    [disabled]="!moves.later"
+                    [title]="'feature.turnBar.sideMove.later' | transloco"
+                    [attr.aria-label]="'feature.turnBar.sideMove.later' | transloco"
+                    (click)="moveSide(entry.side, 'later', $event)"
+                  >
+                    <i class="material-icons text-[18px]!" aria-hidden="true">{{
+                      isInColumn() ? 'keyboard_arrow_down' : 'chevron_right'
+                    }}</i>
+                  </button>
+                </span>
+              }
             </div>
           }
           @case ('turn') {

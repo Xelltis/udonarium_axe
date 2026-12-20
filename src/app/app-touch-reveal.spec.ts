@@ -41,6 +41,9 @@ const REACHED_ANOTHER_WAY: Record<string, Record<string, string>> = {
   'dice-symbol.component.html': {
     'hover:[&_.material-icons]:inline': 'the icons show while the die is pressed',
   },
+  'turn-bar.component.html': {
+    'group-hover/side:visible': 'a press on the side’s heading shows its arrows, and a press held on it the same moves',
+  },
 };
 
 function escapeClass(name: string): string {

@@ -303,6 +303,46 @@ describe('the round taken side by side', () => {
     expect(outcome?.state).toMatchObject({ currentSide: 'blue', currentIdentifier: 'b1', acted: ['a1'] });
   });
 
+  describe('put in a new order in the middle of the round', () => {
+    const three = table({
+      mode: 'faction',
+      factionPhaseMode: 'initiative',
+      order: ['a1', 'a2', 'b1', 'c1'],
+      sides: [
+        { side: 'red', members: ['a1', 'a2'] },
+        { side: 'blue', members: ['b1'] },
+        { side: 'green', members: ['c1'] },
+      ],
+      sideOf: (id) => ({ a: 'red', b: 'blue', c: 'green' })[id[0]] ?? null,
+    });
+    const [red, blue, green] = three.sides;
+
+    it('keeps the side and the piece up, and takes the sides still to move by the new order', () => {
+      const firstOfRed = press(IDLE, 2, three);
+      expect(firstOfRed).toMatchObject({ currentSide: 'red', currentIdentifier: 'a1' });
+      const turned = { ...three, sides: [green, red, blue] };
+
+      const secondOfRed = roundNext(firstOfRed, turned).state;
+      expect(secondOfRed).toMatchObject({ currentSide: 'red', currentIdentifier: 'a2' });
+      const ofGreen = roundNext(secondOfRed, turned).state;
+      expect(ofGreen).toMatchObject({ currentSide: 'green', currentIdentifier: 'c1' });
+      const ofBlue = roundNext(ofGreen, turned).state;
+      expect(ofBlue).toMatchObject({ currentSide: 'blue', currentIdentifier: 'b1' });
+      expect(roundNext(ofBlue, turned).state.phase).toBe('roundEnd');
+      expect(press(ofBlue, 3, turned)).toMatchObject({ round: 2, currentSide: 'green', currentIdentifier: 'c1' });
+    });
+
+    it('does not come back to a side that has had its phase, put after the one up', () => {
+      const ofBlue = press(IDLE, 4, three);
+      expect(ofBlue).toMatchObject({ currentSide: 'blue', currentIdentifier: 'b1' });
+      const turned = { ...three, sides: [blue, green, red] };
+
+      const ofGreen = roundNext(ofBlue, turned).state;
+      expect(ofGreen).toMatchObject({ currentSide: 'green', currentIdentifier: 'c1' });
+      expect(roundNext(ofGreen, turned).state.phase).toBe('roundEnd');
+    });
+  });
+
   it('stands on a side still there when the one held has gone', () => {
     expect(roundSide({ currentSide: 'green', acted: ['a1', 'a2'] }, sides)).toBe('blue');
     expect(roundSide({ currentSide: 'red', acted: [] }, sides)).toBe('red');
