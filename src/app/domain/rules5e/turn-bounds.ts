@@ -8,7 +8,7 @@ import { askSaves, heal, hurt, inflict, LOSES_ACTION, LOSES_TURN, saveAgainstDea
 import type { EffectArea } from '@axe/domain/rules5e/rules-data';
 import { ABILITIES, modifierOf } from '@axe/domain/rules5e/rules-data';
 import { Draw, rollD20, rollDice, rollDie } from '@axe/domain/rules5e/rules-dice';
-import { driftStanding, standIn } from '@axe/domain/rules5e/standing-spells';
+import { driftStanding, leftBehind, standIn } from '@axe/domain/rules5e/standing-spells';
 
 /** What happens as a fighter's turn begins, and the fighter made ready to act. */
 export function beginTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
@@ -228,6 +228,7 @@ function wearOff(battle: Battle, fighter: Fighter): Beat[] {
   }
   for (const standing of battle.standing) if (standing.from === fighter.id) standing.turns--;
   dropStanding(battle, (one) => one.turns > 0);
+  beats.push(...leftBehind(battle));
   const held = fighter.holding;
   if (held && !battle.standing.some((one) => one.from === fighter.id && one.held) && !isHeldAnywhere(battle, fighter)) {
     fighter.holding = undefined;

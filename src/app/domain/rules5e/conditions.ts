@@ -143,8 +143,20 @@ export function canSee(battle: Battle, fighter: Fighter, other: Fighter): boolea
   if (feet <= (senses.truesight ?? 0)) return true;
   if (hasCondition(other, 'invisible')) return false;
   if (!findsOut(fighter, other)) return false;
-  if (!groundIs(battle.ground, other.at, GROUND.dark)) return true;
+  if (!groundIs(battle.ground, other.at, GROUND.dark) || isLitBySpell(battle, other.at)) return true;
   return feet <= (senses.darkvision ?? 0);
+}
+
+/** Whether a spell left sheds light on a cell: over all its area, or so many feet around its middle, walls keeping it out. */
+function isLitBySpell(battle: Battle, cell: number): boolean {
+  const spot = { at: cell, span: 1 };
+  return battle.standing.some(({ spell, cells, centre }) => {
+    const lights = battle.spellOf(spell)?.stays?.lights;
+    if (lights === 'area') return cells?.includes(cell) === true;
+    if (lights === undefined || centre === undefined) return false;
+    const middle = { at: centre, span: 1 };
+    return feetBetween(battle.ground.grid, middle, spot) <= lights && hasLine(battle.ground, middle, spot);
+  });
 }
 
 /** Whether a spell that heavily obscures where it lies stands on either of two creatures, or between them. */

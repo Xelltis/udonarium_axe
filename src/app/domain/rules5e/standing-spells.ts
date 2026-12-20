@@ -12,7 +12,7 @@ import {
 } from '@axe/domain/rules5e/battle-ground';
 import { rollSave } from '@axe/domain/rules5e/battle-rolls';
 import { areaOfSpell, scaled } from '@axe/domain/rules5e/blows';
-import { stopHolding } from '@axe/domain/rules5e/conditions';
+import { dropEffects, stopHolding } from '@axe/domain/rules5e/conditions';
 import { askSaves } from '@axe/domain/rules5e/harm';
 import type { EffectArea, SaveAsked, StaysAsked, ZoneTime } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
@@ -70,13 +70,28 @@ export function slowsHere(battle: Battle, fighter: Fighter, cell: number): boole
  * from it does, comes over others with the step, and asks of them where it meets them.
  */
 export function enterStanding(battle: Battle, fighter: Fighter, from: number, draw: Draw): Beat[] {
-  return [...battle.standing].flatMap((standing) => {
-    const inAlready = liesIn(battle, standing, { at: from, span: fighter.span });
-    const asks = !inAlready || battle.spellOf(standing.spell)?.stays?.moving === true;
-    return [
-      ...(asks ? catchBy(battle, standing, fighter, draw, 'enter') : []),
-      ...comesOver(battle, standing, fighter, from, draw),
-    ];
+  return [
+    ...leftBehind(battle, [fighter]),
+    ...[...battle.standing].flatMap((standing) => {
+      const inAlready = liesIn(battle, standing, { at: from, span: fighter.span });
+      const asks = !inAlready || battle.spellOf(standing.spell)?.stays?.moving === true;
+      return [
+        ...(asks ? catchBy(battle, standing, fighter, draw, 'enter') : []),
+        ...comesOver(battle, standing, fighter, from, draw),
+      ];
+    }),
+  ];
+}
+
+/**
+ * Ends what a spell keeps on fighters only while they are in its area, on those that are in no area its caster
+ * left of it: for they have gone out of it, or it has moved off them, or it is gone.
+ */
+export function leftBehind(battle: Battle, fighters: readonly Fighter[] = battle.fighters): Beat[] {
+  return fighters.flatMap((fighter) => {
+    const isIn = (name: string, from: string): boolean =>
+      battle.standing.some((one) => one.spell === name && one.from === from && liesIn(battle, one, fighter));
+    return dropEffects(fighter, (one) => one.until === 'leaves' && !isIn(one.name, one.from));
   });
 }
 
@@ -160,7 +175,7 @@ function askOf(battle: Battle, standing: StandingSpell, fighter: Fighter, draw: 
   standing.dealt = (standing.dealt ?? 0) + harm;
   if (standing.dealt < most) return beats;
   dropStanding(battle, (one) => one !== standing);
-  return [...beats, { is: 'fade', who: standing.from, spell: standing.spell }];
+  return [...beats, { is: 'fade', who: standing.from, spell: standing.spell }, ...leftBehind(battle)];
 }
 
 /** Has one holding a spell in an area that asks it to keep hold roll a constitution save against the area, or let the spell go. */
@@ -204,9 +219,12 @@ function moveStanding(
   const before = battle.fighters.filter((one) => liesIn(battle, standing, one));
   standing.centre = centre;
   standing.cells = cellsOfArea(battle.ground, area, from, centre);
-  return battle.fighters
-    .filter((one) => !before.includes(one))
-    .flatMap((one) => catchBy(battle, standing, one, draw, 'meet'));
+  return [
+    ...leftBehind(battle),
+    ...battle.fighters
+      .filter((one) => !before.includes(one))
+      .flatMap((one) => catchBy(battle, standing, one, draw, 'meet')),
+  ];
 }
 
 /** Where a caster may move what its spell left (see `StaysMoved`), and the way it goes to each place. */

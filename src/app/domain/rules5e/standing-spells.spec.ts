@@ -2,10 +2,11 @@ import type { Battle, Beat, StandingSpell } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, feetBetween, GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { areaOfSpell, castsOf, mayPutAreaAt } from '@axe/domain/rules5e/blows';
 import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
-import { canSee } from '@axe/domain/rules5e/conditions';
+import { canSee, stopHolding } from '@axe/domain/rules5e/conditions';
 import { actAddled } from '@axe/domain/rules5e/confusion';
 import { cellsToPutAt, handUsesOf, takenBy } from '@axe/domain/rules5e/hand';
 import type { AttackAction, Creature, RulesEdition, SmallAction, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import { formFor, shapeInto } from '@axe/domain/rules5e/shapes';
 import { kegAt } from '@axe/domain/rules5e/snares';
 import {
   cellsOfStanding,
@@ -845,5 +846,179 @@ describe('a guardian that keeps a space', () => {
     const { aim, worth } = bestAim(battle, a, cast, temperOf(a));
     expect(worth).toBeGreaterThan(0);
     expect(aim.targets).toEqual(['foe']);
+  });
+});
+
+describe('the light and the hold of a spell left', () => {
+  const shifting = (battle: Battle) =>
+    usesOf(battle, fighterIn(battle, 'a'), 'action').find(({ action }) => action.kind === 'shift');
+  /** A fight on ground too dark to see into, or the ground given. */
+  const dark = (edition: RulesEdition, ground = openGround(COLS, COLS)) => {
+    ground.cells.forEach((kind, at) => (ground.cells[at] = kind | GROUND.dark));
+    return fight(edition, ground);
+  };
+  const sees = (battle: Battle) => canSee(battle, fighterIn(battle, 'a'), fighterIn(battle, 'foe'));
+  const saves = (beats: readonly Beat[]) => beats.flatMap((beat) => (beat.is === 'save' ? [beat.roll.mode] : []));
+  const shapeAsked = (battle: Battle) => battle.spellOf('polymorph')!.shape!;
+  /** Turns the foe into a wolf by the caster's polymorph. */
+  const wolfed = (battle: Battle) =>
+    shapeInto(
+      fighterIn(battle, 'foe'),
+      battle.bestiary!.all.find(({ id }) => id === 'wolf')!,
+      {
+        name: 'polymorph',
+        by: 'a',
+      }
+    );
+
+  it('lights the dark over a beam and around a sphere of fire, but past no wall', () => {
+    const lit = (spell: string, centre: number, ground?: ReturnType<typeof openGround>) => {
+      const battle = dark('5.1', ground);
+      lay(battle, spell, centre);
+      return sees(battle);
+    };
+    const walled = openGround(COLS, COLS);
+    for (let col = 8; col <= 12; col++) walled.cells[cell(col, 6)] = GROUND.solid | GROUND.opaque;
+
+    expect(sees(dark('5.1'))).toBe(false);
+    expect([lit('moonbeam', cell(10, 10)), lit('moonbeam', cell(13, 10))]).toEqual([true, false]);
+    expect([lit('flaming-sphere', cell(2, 10)), lit('flaming-sphere', cell(1, 10))]).toEqual([true, false]);
+    expect([lit('flaming-sphere', cell(10, 3)), lit('flaming-sphere', cell(10, 3), walled)]).toEqual([true, false]);
+  });
+
+  it('has a shapechanger save against the beam at a disadvantage in the older book, and nobody else', () => {
+    const modes = (edition: RulesEdition, tags: string[], shifted = false) => {
+      const battle = fight(edition);
+      lay(battle, 'moonbeam', cell(10, 10));
+      const foe = fighterIn(battle, 'foe');
+      foe.creature = { ...foe.creature, tags };
+      if (shifted) wolfed(battle);
+      return saves(standIn(battle, foe, edition === '5.1' ? 'start' : 'end', rolls()));
+    };
+
+    expect(modes('5.1', ['shapechanger'])).toEqual(['disadvantage']);
+    expect(modes('5.1', ['shapechanger'], true)).toEqual(['plain']);
+    expect(modes('5.1', [])).toEqual(['plain']);
+    expect(modes('5.2.1', ['shapechanger'])).toEqual(['plain']);
+  });
+
+  it('turns one in another shape back as it fails in the newer book, and keeps it in its own while it is in the beam', () => {
+    const battle = fight('5.2.1');
+    const standing = lay(battle, 'moonbeam', cell(10, 10));
+    const foe = fighterIn(battle, 'foe');
+    wolfed(battle);
+    foe.at = cell(10, 10);
+
+    const beats = standIn(battle, foe, 'end', rolls([1, 20]));
+
+    expect(beats).toContainEqual(expect.objectContaining({ is: 'shape', who: 'foe', into: null }));
+    expect(foe.form).toBeUndefined();
+    expect(formFor(battle, fighterIn(battle, 'a'), shapeAsked(battle), foe)).toBeUndefined();
+    walk(battle, foe, [cell(10, 10), cell(11, 10)], 30, rolls());
+    expect(formFor(battle, fighterIn(battle, 'a'), shapeAsked(battle), foe)).toBeUndefined();
+
+    walk(battle, foe, [cell(11, 10), cell(12, 10)], 30, rolls());
+    expect(formFor(battle, fighterIn(battle, 'a'), shapeAsked(battle), foe)).toBeDefined();
+    walk(battle, foe, [cell(12, 10), cell(11, 10)], 30, rolls());
+    expect(formFor(battle, fighterIn(battle, 'a'), shapeAsked(battle), foe)).toBeDefined();
+    expect(standing.caught).toContain('foe');
+  });
+
+  it('keeps no one in its own shape who was in it already in the newer book, and every shapechanger in the older', () => {
+    const kept = (edition: RulesEdition, tags: string[], shifted: boolean) => {
+      const battle = fight(edition);
+      lay(battle, 'moonbeam', cell(10, 10));
+      const foe = fighterIn(battle, 'foe');
+      foe.creature = { ...foe.creature, tags };
+      if (shifted) wolfed(battle);
+      foe.at = cell(10, 10);
+      standIn(battle, foe, edition === '5.1' ? 'start' : 'end', rolls([1, 20], [1, 20]));
+      return { kept: foe.effects.some((one) => one.keepsShape), shifted: foe.form !== undefined };
+    };
+
+    expect(kept('5.2.1', [], false)).toEqual({ kept: false, shifted: false });
+    expect(kept('5.1', ['shapechanger'], false)).toEqual({ kept: true, shifted: false });
+    expect(kept('5.1', ['shapechanger'], true)).toEqual({ kept: false, shifted: true });
+    expect(kept('5.1', [], true)).toEqual({ kept: false, shifted: true });
+  });
+
+  it('lets one go from its own shape as the beam is moved off it, or as its caster stops holding it', () => {
+    const held = () => {
+      const battle = fight('5.1');
+      const foe = fighterIn(battle, 'foe');
+      foe.creature = { ...foe.creature, tags: ['shapechanger'] };
+      lay(battle, 'moonbeam', cell(10, 10));
+      standIn(battle, foe, 'start', rolls([1, 20], [1, 20]));
+      return battle;
+    };
+    const keptIn = (battle: Battle) => fighterIn(battle, 'foe').effects.some((one) => one.keepsShape);
+
+    const moved = held();
+    expect(keptIn(moved)).toBe(true);
+    perform(moved, fighterIn(moved, 'a'), shifting(moved)!, { at: cell(16, 3) }, rolls());
+    expect(keptIn(moved)).toBe(false);
+
+    const dropped = held();
+    fighterIn(dropped, 'a').holding = 'moonbeam';
+    stopHolding(dropped, fighterIn(dropped, 'a'));
+    expect(keptIn(dropped)).toBe(false);
+  });
+
+  it('keeps one in its own shape once, however often it fails in the beam', () => {
+    const battle = fight('5.1');
+    const foe = fighterIn(battle, 'foe');
+    foe.creature = { ...foe.creature, tags: ['shapechanger'] };
+    lay(battle, 'moonbeam', cell(10, 10));
+
+    standIn(battle, foe, 'start', rolls([1, 20], [1, 20]));
+    standIn(battle, foe, 'start', rolls([1, 20], [1, 20]));
+
+    expect(foe.effects.filter((one) => one.keepsShape)).toHaveLength(1);
+  });
+
+  it('lets one go from its own shape as the beam is moved off it, though another beam or another spell of the caster lies on it', () => {
+    const moved = (other: (beam: StandingSpell) => StandingSpell) => {
+      const battle = fight('5.1');
+      const foe = fighterIn(battle, 'foe');
+      foe.creature = { ...foe.creature, tags: ['shapechanger'] };
+      const beam = lay(battle, 'moonbeam', cell(10, 10));
+      standIn(battle, foe, 'start', rolls([1, 20], [1, 20]));
+      battle.standing.push(other(beam));
+      perform(battle, fighterIn(battle, 'a'), shifting(battle)!, { at: cell(16, 3) }, rolls());
+      return foe.effects.some((one) => one.keepsShape);
+    };
+
+    expect(moved((beam) => ({ ...beam, from: 'foe2' }))).toBe(false);
+    expect(moved((beam) => ({ ...beam, spell: 'guardian-of-faith', held: false }))).toBe(false);
+  });
+
+  it('lets one go from what a spell keeps on it while it is in its area, as the spell is spent', () => {
+    const battle = fight('5.2.1');
+    const foe = fighterIn(battle, 'foe');
+    const guardian = lay(battle, 'guardian-of-faith', foe.at);
+    guardian.held = false;
+    guardian.dealt = 59;
+    foe.effects.push({ name: 'guardian-of-faith', from: 'a', until: 'leaves' });
+
+    const beats = standIn(battle, foe, 'start', rolls([1, 20]));
+
+    expect(beats).toContainEqual(expect.objectContaining({ is: 'fade', spell: 'guardian-of-faith' }));
+    expect(foe.effects).toEqual([]);
+  });
+
+  it('lets one go from its own shape as the beam runs out, and its caster with it', () => {
+    const battle = fight('5.1');
+    const foe = fighterIn(battle, 'foe');
+    foe.creature = { ...foe.creature, tags: ['shapechanger'] };
+    const standing = lay(battle, 'moonbeam', cell(10, 10));
+    fighterIn(battle, 'a').holding = 'moonbeam';
+    standIn(battle, foe, 'start', rolls([1, 20], [1, 20]));
+    expect(foe.effects.some((one) => one.keepsShape)).toBe(true);
+    standing.turns = 1;
+
+    endTurn(battle, fighterIn(battle, 'a'), rolls());
+
+    expect(foe.effects.some((one) => one.keepsShape)).toBe(false);
+    expect(fighterIn(battle, 'a').holding).toBeUndefined();
   });
 });

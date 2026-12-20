@@ -76,7 +76,9 @@ export type EffectEnd =
   | 'escape'
   | 'hurt'
   /** As it is hurt by the one it is from, or by one of that one's side. */
-  | 'harmed';
+  | 'harmed'
+  /** As it is in the area of the spell it is from no more: it leaves that, or that moves off it or ends. */
+  | 'leaves';
 
 export interface DamageRoll {
   dice: string;
@@ -250,6 +252,13 @@ export interface SaveAsked {
   atMostHp?: number;
   /** Whether whoever does it chooses whom of those in its area it is asked of, and leaves its friends out. */
   choosy?: boolean;
+  /** A word of the tags of those who make the save at a disadvantage, as they are now. */
+  harderOn?: string;
+  /**
+   * Whom failing it turns back into their own shape and keeps in that while they are in its area: shapechangers
+   * as they are now, or any who are in another shape.
+   */
+  keepsShape?: 'shapechanger' | 'shifted';
 }
 
 /** So many uses of any one of the actions named. */
@@ -654,6 +663,8 @@ export interface Spell {
   stays?: StaysAsked;
   /** How much it hides what is in it and what is seen through it: 'heavy' blocks sight as darkness does. */
   obscures?: 'heavy';
+  harderOn?: string;
+  keepsShape?: 'shapechanger' | 'shifted';
   summon?: SummonAsked;
   shape?: ShapeAsked;
   /** What a cantrip gains at the fifth, eleventh and seventeenth level. */
@@ -693,6 +704,7 @@ export type ZoneTime = 'enter' | 'start' | 'end';
  * caster's foes, and one that asks of those `moving` asks of a creature moving to a space in it though it
  * was in it already, as well as of one coming into it. What `fills` the space it was put in lets nobody pass
  * through that or stop there, and one that `deals` so much is gone once it has dealt that much in all.
+ * What `lights` sheds light over its area, or so many feet around its middle, the dark there seen into.
  */
 export interface StaysAsked {
   as: 'zone' | 'bonus' | 'again';
@@ -713,6 +725,7 @@ export interface StaysAsked {
   moving?: boolean;
   fills?: boolean;
   deals?: number;
+  lights?: number | 'area';
 }
 
 /**

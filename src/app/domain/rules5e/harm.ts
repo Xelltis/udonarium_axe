@@ -1,5 +1,5 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterOf, homeOf, isDown, isUp, othersAbout } from '@axe/domain/rules5e/battle';
+import { fighterOf, homeOf, isDown, isTagged, isUp, othersAbout } from '@axe/domain/rules5e/battle';
 import { cellsOfArea, footprintOf, GROUND, groundIs } from '@axe/domain/rules5e/battle-ground';
 import { rollAgain, rollSave, type SaveAgainst } from '@axe/domain/rules5e/battle-rolls';
 import {
@@ -661,11 +661,11 @@ export interface AskedBy extends Partial<EffectFrom> {
 
 /** What a save is rolled against: what asks for it, and what failing it brings. */
 export function againstOf(
-  { fail, worse }: Pick<SaveAsked, 'fail' | 'worse'>,
+  { fail, worse, harderOn }: Pick<SaveAsked, 'fail' | 'worse' | 'harderOn'>,
   { name, spell, eased }: Pick<AskedBy, 'name' | 'spell' | 'eased'>
 ): SaveAgainst {
   const brings = [...(fail?.conditions ?? []), ...(worse?.conditions ?? [])].map(({ is }) => is);
-  return { name, spell, eased, brings, deals: kindsOf(fail) };
+  return { name, spell, eased, brings, deals: kindsOf(fail), ...(harderOn ? { harderOn } : {}) };
 }
 
 /** Asks every one of some creatures for a save, and deals each what it comes to. */
@@ -700,6 +700,7 @@ export function askSaves(
       const later = asked.worse && asked.worseBy === undefined ? asked.worse : undefined;
       const when = { magical: true, plus: from.plus, shared, ...(spry ? { share: 0.5 } : {}) };
       beats.push(...inflict(battle, source, target, effect, effectFrom, when, draw, later));
+      beats.push(...keepShape(battle, target, asked, effectFrom));
     } else if (asked.half && !spry) {
       const when = { magical: true, plus: from.plus, shared, share: 0.5 };
       beats.push(...inflict(battle, source, target, { damage: asked.fail?.damage }, effectFrom, when, draw));
@@ -710,6 +711,24 @@ export function askSaves(
     if (asked.both && !target.dead && target.hp > 0) {
       beats.push(...inflict(battle, source, target, asked.both, effectFrom, { magical: true }, draw));
     }
+  }
+  return beats;
+}
+
+/**
+ * Turns one who failed a save that keeps shapes back into its own shape, where it is one of those it keeps, and
+ * keeps it in that while it is in the area of what asked it.
+ */
+function keepShape(battle: Battle, target: Fighter, { keepsShape }: SaveAsked, from: EffectFrom): Beat[] {
+  if (!keepsShape || (keepsShape === 'shifted' ? !target.form : !isTagged(target, keepsShape))) return [];
+  const beats = dropEffects(target, (one) => one.shapes === true);
+  if (!target.effects.some((one) => one.keepsShape && one.name === from.name && one.from === from.by)) {
+    target.effects.push({
+      name: from.name,
+      from: from.by,
+      keepsShape: true,
+      ...lastingOf(battle, 'leaves', from, target),
+    });
   }
   return beats;
 }

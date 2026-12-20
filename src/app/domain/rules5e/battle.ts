@@ -49,6 +49,8 @@ export interface EffectOn {
   binds?: boolean;
   /** Whether it keeps the one it is on in another shape, which it takes back once it ends. */
   shapes?: boolean;
+  /** Whether it keeps the one it is on in its own shape, so that it takes no other while it lasts. */
+  keepsShape?: boolean;
   /** Whether the one it called up turns on the one who brought it, rather than going, as that one stops concentrating. */
   turnsOn?: boolean;
   /** Whether it has the one it is on fight for the side of the one it is from. */
@@ -412,6 +414,11 @@ export function fighterFrom(
     spent: freshTurn(),
     used: {},
   };
+}
+
+/** Whether a creature has a word among its tags as it is now: in another shape, among the tags of that. */
+export function isTagged({ creature }: Fighter, tag: string): boolean {
+  return creature.tags?.includes(tag) === true;
 }
 
 /** Whether a fighter is still up and in the fight. */

@@ -1,5 +1,5 @@
 import type { Battle, Beat, EffectOn, Fighter, RolledAgain, RollShown } from '@axe/domain/rules5e/battle';
-import { foesOf, friendsOf } from '@axe/domain/rules5e/battle';
+import { foesOf, friendsOf, isTagged } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import {
   canAct,
@@ -43,6 +43,8 @@ export interface SaveAgainst {
   cover?: number;
   /** Whether failing it is bad enough to choose not to. */
   grave?: boolean;
+  /** A word of the tags of those who roll it at a disadvantage. */
+  harderOn?: string;
 }
 
 /** The abilities of the mind. */
@@ -69,6 +71,7 @@ export function saveOddsOf(
   if (cunning && OF_THE_MIND.includes(ability) && (cunning.with !== 'magic' || against.spell)) better++;
   if (ability === 'dex' && hasCondition(fighter, 'restrained')) worse++;
   if (boonsOf(fighter).some((boon) => boon.savesBadly?.includes(ability))) worse++;
+  if (against.harderOn && isTagged(fighter, against.harderOn)) worse++;
   const cover = ability === 'dex' ? (against.cover ?? 0) : 0;
   const bonus = saveBonusOf(fighter, ability) + cover + auraOver(battle, fighter);
   return { mode: modeOf(better, worse), bonus, lost };

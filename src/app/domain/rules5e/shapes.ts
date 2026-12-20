@@ -42,6 +42,7 @@ function fitsAt(battle: Battle, target: Fighter, form: Creature): boolean {
  * own side, the weakest for one it is against, of those there is room for where it stands.
  */
 export function formFor(battle: Battle, caster: Fighter, asked: ShapeAsked, target: Fighter): Creature | undefined {
+  if (target.effects.some((one) => one.keepsShape)) return undefined;
   const own = target.unshaped ?? target.creature;
   const most = asked.most === 'own' ? own.cr : asked.most === 'caster' ? caster.creature.cr : asked.most;
   const forms = (battle.bestiary?.all ?? []).filter(
