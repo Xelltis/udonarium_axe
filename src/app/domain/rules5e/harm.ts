@@ -119,6 +119,12 @@ export function hurt(battle: Battle, target: Fighter, parts: DamagePart[], from:
   if (target.form?.hp !== undefined && target.form.hp <= 0)
     beats.push(...dropEffects(target, (one) => one.shapes === true));
   beats.push(...dropEffects(target, (one) => one.until === 'hurt'));
+  const harmer = fighterOf(battle, from.by ?? '');
+  if (harmer) {
+    beats.push(
+      ...dropEffects(target, (one) => one.until === 'harmed' && fighterOf(battle, one.from)?.side === harmer.side)
+    );
+  }
   if (wasDown) return [...beats, ...failDying(battle, target, from.crit ? 2 : 1, over >= target.maxHp)];
   if (target.hp <= 0) {
     return [...beats, ...fedBy(battle, target, from), ...fall(battle, target, over, shown, from, draw)];
@@ -288,6 +294,7 @@ function lastingOf(battle: Battle, until: EffectEnd | undefined, from: EffectFro
     case 'targetStart':
       return { until };
     case 'hurt':
+    case 'harmed':
       return { until, turns: from.turns ?? 10, fresh: battle.turn === from.by, ...held };
     default:
       return { ...(until ? { until } : {}), ...held };

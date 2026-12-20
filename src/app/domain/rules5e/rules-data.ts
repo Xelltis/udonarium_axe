@@ -74,7 +74,9 @@ export type EffectEnd =
   | 'spell'
   | 'grapple'
   | 'escape'
-  | 'hurt';
+  | 'hurt'
+  /** As it is hurt by the one it is from, or by one of that one's side. */
+  | 'harmed';
 
 export interface DamageRoll {
   dice: string;
@@ -625,8 +627,15 @@ export interface Spell {
   cantripRays?: number;
   /** What each level of slot above its own adds. */
   slot?: { dice?: string; rays?: number; targets?: number; darts?: number; tempHp?: number; size?: number };
+  /** The ways it may be cast, one of which whoever casts it chooses: each is the spell with what it says in place. */
+  ways?: SpellWay[];
   text: string;
 }
+
+/** One of the ways a spell may be cast: what tells it from the others, and what of the spell it puts in place. */
+export type SpellWay = { id: string } & Partial<
+  Pick<Spell, 'kind' | 'save' | 'on' | 'targets' | 'area' | 'only' | 'spares' | 'fail' | 'made' | 'gives' | 'eased'>
+>;
 
 /**
  * The names of the books in another language, by the id of a monster or a spell, or by the English name,

@@ -64,6 +64,8 @@ export interface SpellCast {
   level: number;
   /** The level of slot it takes, where it takes one. */
   slot?: number;
+  /** The way of the spell's it is cast, where the spell has several; `spell` is then the spell that way. */
+  way?: string;
   dc: number;
   bonus: number;
   /** The caster's modifier, for what adds it. */
@@ -496,18 +498,28 @@ export function castsOf(battle: Battle, fighter: Fighter, as: Use['as'], paid?: 
       if (known.perDay !== undefined && (fighter.used[`spell:${spell.id}`] ?? 0) >= known.perDay) continue;
       if (action !== paid && !affords(fighter, action, known)) continue;
       if (known.slot === undefined || known.slot === 0) {
-        found.push({ as, action, cast: { spell, known, level: known.level ?? spell.level, ...casting } });
+        for (const cast of waysOf(spell)) {
+          found.push({ as, action, cast: { ...cast, known, level: known.level ?? spell.level, ...casting } });
+        }
         continue;
       }
       if (battle.turn === fighter.id && fighter.spent.slot && as !== 'reaction') continue;
       for (const slot of slotsLeft(fighter, action, known.slot)) {
         if (slot > known.slot && !growsWithSlot(spell)) break;
-        found.push({ as, action, cast: { spell, known, level: slot, slot, ...casting } });
+        for (const cast of waysOf(spell)) {
+          found.push({ as, action, cast: { ...cast, known, level: slot, slot, ...casting } });
+        }
         if (as === 'reaction') break;
       }
     }
   }
   return found;
+}
+
+/** A spell each way it may be cast, the first of them the one taken where nobody chooses; itself where it has but one. */
+export function waysOf(spell: Spell): { spell: Spell; way?: string }[] {
+  if (!spell.ways?.length) return [{ spell }];
+  return spell.ways.map(({ id, ...put }) => ({ spell: { ...spell, ...put }, way: id }));
 }
 
 /** Whether what casts a spell has the uses left that one cast of it takes. */

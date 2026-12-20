@@ -94,6 +94,34 @@
                 {{ slotNameOf(level) }}
               </button>
             }
+            @if (armedWays().length > 1) {
+              <span
+                class="inline-flex flex-wrap items-center gap-1.5"
+                role="group"
+                [attr.aria-label]="'feature.dungeonRun.hand.wayHead' | transloco"
+                data-testid="turn-hand-ways"
+              >
+                <span class="text-[12px] text-[#c9b994]" aria-hidden="true">{{
+                  'feature.dungeonRun.hand.wayHead' | transloco
+                }}</span>
+                @for (way of armedWays(); track way.key) {
+                  <button
+                    type="button"
+                    class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center rounded-full border border-solid px-2.5 text-[12px] whitespace-nowrap shadow-none hover:shadow-none"
+                    [class]="
+                      way.key === armed.key
+                        ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+                        : 'border-[#6b5a3c] bg-transparent text-[#f3ead9] hover:bg-white/15'
+                    "
+                    [attr.aria-pressed]="way.key === armed.key"
+                    [attr.data-testid]="'turn-hand-way-' + way.way"
+                    (click)="castAt(way, $event)"
+                  >
+                    {{ wayNameOf(way) }}
+                  </button>
+                }
+              </span>
+            }
           </span>
           <span class="inline-flex flex-wrap items-center justify-center gap-1.5 sm:order-3">
             @if (armed.asks === 'foe' && armed.most > 1 && targets().length > 1) {

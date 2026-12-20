@@ -10280,6 +10280,11 @@
         "spent": "{{what}}: 사용함",
         "spells": "주문",
         "slot": "{{level}}레벨",
+        "wayHead": "지시",
+        "way": {
+          "leave": "떠나게 한다",
+          "stop": "싸움을 멈추게 한다"
+        },
         "uses": "{{count}} 남음",
         "byItself": "맡기기",
         "byItselfNote": "이 말의 차례를 자동으로 진행합니다",

@@ -51,7 +51,10 @@ function fight(edition: RulesEdition, ids: readonly string[], foe: Partial<Creat
   return { battle, me, foe: enemy, other, friend };
 }
 
-/** Casts a spell by hand, at a level and at those named, with the dice given and middling ones after them. */
+/**
+ * Casts a spell by hand, at a level and at those named, with the dice given and middling ones after them. A spell
+ * cast one of several ways is named with the way after a colon.
+ */
 function cast(
   battle: Battle,
   who: Fighter,
@@ -60,10 +63,12 @@ function cast(
   targets: string[] | number = [],
   ...faces: (readonly [number, number])[]
 ) {
-  const { cast: as } = rulesShelf(battle.edition).spellOf(spell)!;
+  const [id, way] = spell.split(':');
+  const { cast: as } = rulesShelf(battle.edition).spellOf(id)!;
   who.spent = { feet: 0, dashed: 0, walks: 0 };
   const aim = typeof targets === 'number' ? { at: targets } : { targets };
-  const beats = doByHand(battle, who, { key: `${as}/spell/${spell}/${level}`, ...aim }, rolls(...faces));
+  const key = `${as}/spell/${id}/${level}${way ? `/${way}` : ''}`;
+  const beats = doByHand(battle, who, { key, ...aim }, rolls(...faces));
   if (!beats) throw new Error(`${spell} could not be cast`);
   return beats;
 }
@@ -136,18 +141,59 @@ describe('the spells that add to a blow', () => {
 });
 
 describe('the spells that take a foe out of a fight', () => {
-  it.each(EDITIONS)('have one who takes a suggestion stand by until it is hurt, %s', (edition) => {
-    const { battle, me, foe } = fight(edition, ['suggestion', 'mass-suggestion']);
-    expect(handUsesOf(battle, me).find(({ key }) => key === 'action/spell/mass-suggestion/6')).toMatchObject({
+  it.each(EDITIONS)('offer a suggestion two ways, to leave the fight or to stop fighting, %s', (edition) => {
+    const { battle, me } = fight(edition, ['suggestion', 'mass-suggestion']);
+    const keys = handUsesOf(battle, me)
+      .filter(({ name }) => name === 'suggestion' || name === 'mass-suggestion')
+      .filter(({ slot }) => slot === 2 || slot === 6)
+      .map(({ key, way }) => [key, way]);
+    expect(keys).toEqual([
+      ['action/spell/suggestion/2/leave', 'leave'],
+      ['action/spell/suggestion/2/stop', 'stop'],
+      ['action/spell/mass-suggestion/6/leave', 'leave'],
+      ['action/spell/mass-suggestion/6/stop', 'stop'],
+    ]);
+    expect(handUsesOf(battle, me).find(({ key }) => key === 'action/spell/mass-suggestion/6/stop')).toMatchObject({
       asks: 'foe',
       most: 12,
     });
-    cast(battle, me, 'suggestion', 2, ['foe'], [20, 20]);
-    expect(conditionsOf(foe)).toEqual([]);
-    cast(battle, me, 'suggestion', 2, ['foe'], [1, 20]);
+    expect(doByHand(battle, me, { key: 'action/spell/suggestion/2', targets: ['foe'] }, rolls())).toBeNull();
+  });
+
+  it.each(EDITIONS)('send one who takes a suggestion to leave away while the spell lasts, %s', (edition) => {
+    const { battle, me, foe } = fight(edition, ['suggestion']);
+    cast(battle, me, 'suggestion:leave', 2, ['foe'], [20, 20]);
+    expect(foe.gone).toBeUndefined();
+    cast(battle, me, 'suggestion:leave', 2, ['foe'], [1, 20]);
+    expect(foe.gone).toBe(true);
+    stopHolding(battle, me);
+    expect(foe.gone).toBeUndefined();
+  });
+
+  it.each(EDITIONS)('have one told to stop fighting stand by until the side of the caster harms it, %s', (edition) => {
+    const { battle, me, foe, friend, other } = fight(edition, ['suggestion']);
+    cast(battle, me, 'suggestion:stop', 2, ['foe'], [1, 20]);
     expect(conditionsOf(foe)).toEqual(['charmed', 'incapacitated']);
-    hurt(battle, foe, [{ amount: 1, type: 'fire' }], { by: 'me', name: 'Club' }, rolls());
+    hurt(battle, foe, [{ amount: 1, type: 'fire' }], { by: 'foe2', name: 'Club' }, rolls());
+    expect(conditionsOf(foe)).toEqual(['charmed', 'incapacitated']);
+    hurt(battle, foe, [{ amount: 1, type: 'fire' }], { by: 'friend', name: 'Club' }, rolls());
     expect(conditionsOf(foe)).toEqual([]);
+    expect([friend.side, other.side]).toEqual(['party', 'foes']);
+  });
+
+  it.each(EDITIONS)('leave one nothing can charm to its own will, %s', (edition) => {
+    const { battle, me, foe } = fight(edition, ['suggestion'], { conditionImmune: ['charmed'] });
+    expect(() => cast(battle, me, 'suggestion:stop', 2, ['foe'], [1, 20])).toThrow();
+    expect(foe.effects).toEqual([]);
+  });
+
+  it.each(EDITIONS)('have one who chooses for itself send a foe away rather than stop it, %s', (edition) => {
+    const { battle, me } = fight(edition, ['suggestion']);
+    const [best] = usesOf(battle, me, 'action')
+      .filter((use) => use.cast?.spell.id === 'suggestion')
+      .map((use) => ({ way: use.cast?.way, worth: bestAim(battle, me, use, temperOf(me)).worth }))
+      .sort((a, b) => b.worth - a.worth);
+    expect(best.way).toBe('leave');
   });
 
   it.each(EDITIONS)('charm a beast and nothing else with the friendship of animals, %s', (edition) => {

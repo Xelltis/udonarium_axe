@@ -201,8 +201,17 @@ export class TurnHandBandComponent {
   protected readonly armedLevels = computed<readonly HandUse[]>(() => {
     const spell = this.spells().find((tile) => this.isArmed(tile));
     if (!spell) return [];
-    const ready = spell.ways.filter(({ isReady }) => isReady);
+    const way = this.armed()?.way;
+    const ready = spell.ways.filter((one) => one.isReady && one.way === way);
     return ready.length > 1 || (ready[0]?.slot ?? spell.level) !== spell.level ? ready : [];
+  });
+
+  /** The ways what has been taken up may be cast, at the level it is to be cast at, where there are several. */
+  protected readonly armedWays = computed<readonly HandUse[]>(() => {
+    const spell = this.spells().find((tile) => this.isArmed(tile));
+    const armed = this.armed();
+    if (!spell || !armed) return [];
+    return spell.ways.filter((one) => one.isReady && one.slot === armed.slot && one.way !== undefined);
   });
 
   /** Those it may be turned on, the nearest first, and after them those only reached by drawing a blow. */
@@ -391,6 +400,10 @@ export class TurnHandBandComponent {
 
   protected slotNameOf(use: HandUse): string {
     return slotName(use, this.say);
+  }
+
+  protected wayNameOf({ way }: HandUse): string {
+    return this.say(`way.${way}`);
   }
 
   protected point(who: string | null): void {

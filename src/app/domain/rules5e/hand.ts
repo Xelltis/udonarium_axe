@@ -59,6 +59,8 @@ export interface HandUse {
   readonly left?: number;
   /** The level of the slot a spell takes. */
   readonly slot?: number;
+  /** The way of a spell's it is cast, where the spell has several. */
+  readonly way?: string;
   /** Whether it is a blow struck from afar and nothing else. */
   readonly isFar?: boolean;
   /** Whether it takes neither the action of the turn nor the bonus action. */
@@ -199,7 +201,7 @@ function foundIn(battle: Battle, fighter: Fighter): Map<string, Found> {
 function keyOf({ as, action, cast, standing }: Use): string {
   if (action.pouch) return `${as}/pouch/${action.name}`;
   if (standing) return `${as}/standing/${standing.spell}`;
-  if (cast) return `${as}/spell/${cast.spell.id}/${cast.slot ?? 0}`;
+  if (cast) return `${as}/spell/${cast.spell.id}/${cast.slot ?? 0}${cast.way ? `/${cast.way}` : ''}`;
   return `${as}/${action.kind === 'attack' ? 'blow' : 'deed'}/${action.name}`;
 }
 
@@ -248,6 +250,7 @@ function told(battle: Battle, fighter: Fighter, key: string, { first, use, plain
     times: Math.max(1, times),
     ...left,
     ...(cast?.slot && !standing ? { slot: cast.slot } : {}),
+    ...(cast?.way && !standing ? { way: cast.way } : {}),
     ...(action.kind === 'attack' && action.to === 'ranged' ? { isFar: true } : {}),
     ...(action.free ? { isFree: true } : {}),
     isReady,

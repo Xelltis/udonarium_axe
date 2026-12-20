@@ -9855,6 +9855,11 @@
         "spent": "{{what}}：使った",
         "spells": "呪文",
         "slot": "{{level}}環",
+        "wayHead": "指示",
+        "way": {
+          "leave": "立ち去らせる",
+          "stop": "戦いをやめさせる"
+        },
         "uses": "残り{{count}}",
         "byItself": "おまかせ",
         "byItselfNote": "このコマの手番を自動で進めます",

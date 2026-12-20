@@ -217,13 +217,13 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
 export async function floorInFight(
   rows: readonly string[],
   goes = 'a',
-  { role = 'fighter' }: { role?: AdventurerRole } = {}
+  { role = 'fighter', level = 1, seed }: { role?: AdventurerRole; level?: number; seed?: string } = {}
 ): Promise<LittleFloor> {
   markProtocols(PeerCursor.myCursor);
   const fights = TestBed.inject(AdventureFightService);
   fights.draw = () => 0.3;
   const floor = littleFloor(rows);
-  floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role, level: 1 });
+  floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role, level, ...(seed === undefined ? {} : { seed }) });
   floor.run.options = changeRunOptions('', { pace: 'instant' });
   TestBed.inject(AdventureSeatService).claim(floor.run);
   TestBed.tick();

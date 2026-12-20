@@ -249,6 +249,33 @@ describe('TurnHandBandComponent', () => {
     expect(idsOf('turn-hand-level-')).toEqual([]);
   });
 
+  it('has a spell there are two ways to cast chosen between them beside its levels, the first way to begin with', async () => {
+    await begun(['a......', '......G'], 'a', { role: 'wizard', level: 5, seed: 's7' });
+    await press('turn-hand-spell-list');
+    expect(idsOf('turn-hand-use-').filter((key) => key.includes('suggestion'))).toEqual([
+      'action/spell/suggestion/2/leave',
+    ]);
+    await press('turn-hand-use-action/spell/ice-knife/1');
+    expect(found('turn-hand-ways')).toBeNull();
+    await press('turn-hand-spell-list');
+    await press('turn-hand-use-action/spell/suggestion/2/leave');
+    expect(found('turn-hand-ways')!.getAttribute('aria-label')).toBe('指示');
+    expect(idsOf('turn-hand-way-').map((way) => words(`turn-hand-way-${way}`))).toEqual([
+      '立ち去らせる',
+      '戦いをやめさせる',
+    ]);
+    expect(idsOf('turn-hand-way-').map((way) => found(`turn-hand-way-${way}`)!.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+    ]);
+    await press('turn-hand-way-stop');
+    expect(hand.armed()?.key).toBe('action/spell/suggestion/2/stop');
+    expect(found('turn-hand-way-stop')!.getAttribute('aria-pressed')).toBe('true');
+    expect(idsOf('turn-hand-level-')).toEqual([]);
+    await press('turn-hand-way-leave');
+    expect(hand.armed()?.key).toBe('action/spell/suggestion/2/leave');
+  });
+
   it('lays out what the party carries at a list of its own, while they carry anything', async () => {
     await begun(['ab.....', '......G'], 'a', { role: 'wizard' });
     expect(found('turn-hand-item-list')).toBeNull();

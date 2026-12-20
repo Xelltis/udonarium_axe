@@ -9855,6 +9855,11 @@
         "spent": "{{what}}: spent",
         "spells": "Spells",
         "slot": "Lv {{level}}",
+        "wayHead": "Suggest",
+        "way": {
+          "leave": "Leave the fight",
+          "stop": "Stop fighting"
+        },
         "uses": "{{count}} left",
         "byItself": "Auto",
         "byItselfNote": "Has the turns of this piece go by themselves",
