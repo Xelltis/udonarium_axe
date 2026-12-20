@@ -276,6 +276,16 @@ describe('TurnHandBandComponent', () => {
     expect(hand.armed()?.key).toBe('action/spell/suggestion/2/leave');
   });
 
+  it('heads the ways of a cantrip struck with a weapon by what they choose between', async () => {
+    await begun(['a......', '......G'], 'a', { role: 'wizard', seed: 's2' });
+    await press('turn-hand-spell-list');
+    await press('turn-hand-use-action/spell/true-strike/0/weapon');
+    expect(found('turn-hand-ways')!.getAttribute('aria-label')).toBe('ダメージ');
+    expect(idsOf('turn-hand-way-').map((way) => words(`turn-hand-way-${way}`))).toEqual(['武器の種別', '光輝']);
+    await press('turn-hand-way-radiant');
+    expect(hand.armed()?.key).toBe('action/spell/true-strike/0/radiant');
+  });
+
   it('lays out what the party carries at a list of its own, while they carry anything', async () => {
     await begun(['ab.....', '......G'], 'a', { role: 'wizard' });
     expect(found('turn-hand-item-list')).toBeNull();

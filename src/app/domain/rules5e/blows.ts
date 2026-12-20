@@ -4,6 +4,7 @@ import { cellsOfArea, coverBetween, feetBetween, footprintOf } from '@axe/domain
 import {
   BlowRange,
   castingAbilityOf,
+  countsNow,
   hasFriendBeside,
   modeOfBlow,
   rangeOfBlow,
@@ -37,7 +38,17 @@ import type {
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
 import { CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
-import { Draw, highestOf, moreDice, rollD20, rollDice, rollDie, type RollMode } from '@axe/domain/rules5e/rules-dice';
+import {
+  diceOf,
+  diceText,
+  Draw,
+  highestOf,
+  moreDice,
+  rollD20,
+  rollDice,
+  rollDie,
+  type RollMode,
+} from '@axe/domain/rules5e/rules-dice';
 import { formFor, shapeInto } from '@axe/domain/rules5e/shapes';
 import { burn, isFiery } from '@axe/domain/rules5e/snares';
 import { callUp } from '@axe/domain/rules5e/summons';
@@ -150,7 +161,7 @@ export function strike(
     types: kindsOf(action.hit),
   });
   if (answer) beats.push(...answer.beats);
-  beats.push(...spendOnce(attacker, target));
+  beats.push(...spendOnce(battle, attacker, target));
   beats.push(...dropEffects(attacker, (one) => one.boon?.endsOnAct === true || one.boon?.sanctuary === true));
   if (!hit) {
     if (!more.grazes) return beats;
@@ -349,14 +360,15 @@ function fits(target: Fighter, most: (typeof CREATURE_SIZES)[number] | undefined
   return most === undefined || CREATURE_SIZES.indexOf(target.creature.size) <= CREATURE_SIZES.indexOf(most);
 }
 
-function spendOnce(attacker: Fighter, target: Fighter): Beat[] {
+function spendOnce(battle: Battle, attacker: Fighter, target: Fighter): Beat[] {
   return [
     ...dropEffects(
       target,
       (one) =>
         one.boon?.once === true &&
         (one.boon.easyToHit === true || one.boon.hardToHit === true) &&
-        (!one.boon.ownOnly || one.from === attacker.id)
+        (!one.boon.ownOnly || one.from === attacker.id) &&
+        countsNow(battle, one)
     ),
     ...dropEffects(
       attacker,
@@ -492,7 +504,7 @@ export function castsOf(battle: Battle, fighter: Fighter, as: Use['as'], paid?: 
     const listed = (fighter.creature[LISTS[as]] ?? []).includes(action);
     const swaps = fighter.spent.spellSwapped === action.name ? [] : (action.swap ?? []);
     for (const known of [...action.spells, ...swaps]) {
-      const spell = battle.spellOf(known.spell);
+      const spell = armed(fighter, battle.spellOf(known.spell));
       if (!spell || spell.kind === 'text' || spell.cast === 'long') continue;
       if (!(listed && as !== 'action') && spell.cast !== (as === 'legendary' ? 'action' : as)) continue;
       if (known.perDay !== undefined && (fighter.used[`spell:${spell.id}`] ?? 0) >= known.perDay) continue;
@@ -514,6 +526,13 @@ export function castsOf(battle: Battle, fighter: Fighter, as: Use['as'], paid?: 
     }
   }
   return found;
+}
+
+/** A spell as one who holds weapons casts it: one struck with a weapon reaches as far as they do, and is not there without one. */
+function armed(fighter: Fighter, spell: Spell | undefined): Spell | undefined {
+  if (!spell?.blow) return spell;
+  const range = weaponReachOf(fighter);
+  return range === null ? undefined : { ...spell, range };
 }
 
 /** A spell each way it may be cast, the first of them the one taken where nobody chooses; itself where it has but one. */
@@ -656,9 +675,66 @@ export function rangeOfSpell(spell: Spell): number {
   return spell.range ?? 0;
 }
 
-/** The attack a spell makes, in the shape of any other. */
-export function attackOfSpell(fighter: Fighter, cast: SpellCast): AttackAction {
+/** Whether what a spell strikes with is its own magic, and not a weapon swung as part of it. */
+export function castsMagic(spell: Spell): boolean {
+  return spell.blow === undefined;
+}
+
+/** The blows with a weapon somebody holds, one for each weapon. */
+function weaponsOf(fighter: Fighter): AttackAction[] {
+  return (fighter.creature.actions ?? []).filter(
+    (one): one is AttackAction => one.kind === 'attack' && one.plus !== undefined && !one.offHand
+  );
+}
+
+/** How far the weapons somebody holds reach, the farthest of them, or null for one who holds none. */
+export function weaponReachOf(fighter: Fighter): number | null {
+  const weapons = weaponsOf(fighter);
+  if (weapons.length === 0) return null;
+  return Math.max(...weapons.map((one) => Math.max(one.reach ?? 5, ...(one.range ?? []))));
+}
+
+/**
+ * The blow a spell strikes with a weapon the caster holds: the weapon that reaches so far without being
+ * the worse for it, the first of them where no distance is told, struck by the ability the spell is cast
+ * with in place of the weapon's own.
+ */
+function weaponBlow(fighter: Fighter, cast: SpellCast, feet: number | undefined): AttackAction | undefined {
   const { spell } = cast;
+  const rank = (one: AttackAction): number => {
+    if (feet === undefined) return 0;
+    const range = rangeOfBlow(one, feet);
+    return !range ? 3 : !range.far ? 0 : range.long ? 2 : 1;
+  };
+  const ranked = weaponsOf(fighter).map((one) => ({ one, rank: rank(one) }));
+  const weapon = ranked.find(({ rank: at }) => at === Math.min(...ranked.map((each) => each.rank)))?.one;
+  if (!weapon) return undefined;
+  const shift = cast.plus - (weapon.plus ?? 0);
+  const [first, ...rest] = weapon.hit?.damage ?? [];
+  const dice = first ? diceOf(first.dice) : null;
+  const tier = tierOf(fighter.creature.cr);
+  const more = spell.blow?.more;
+  const damage = [
+    ...(first
+      ? [
+          {
+            ...first,
+            dice: dice ? diceText({ ...dice, plus: dice.plus + shift }) : first.dice,
+            type: spell.as ?? first.type,
+          },
+        ]
+      : []),
+    ...rest,
+    ...(more && tier > 0 ? [{ ...more, dice: moreDice(more.dice, more.dice, tier - 1) }] : []),
+  ];
+  return { ...weapon, name: spell.name, text: spell.text, bonus: weapon.bonus + shift, hit: { ...weapon.hit, damage } };
+}
+
+/** The attack a spell makes, in the shape of any other; `feet` is how far off what it is made on stands. */
+export function attackOfSpell(fighter: Fighter, cast: SpellCast, feet?: number): AttackAction {
+  const { spell } = cast;
+  const blow = spell.blow ? weaponBlow(fighter, cast, feet) : undefined;
+  if (blow) return blow;
   const range = rangeOfSpell(spell);
   const near = spell.to === 'melee' || (range <= 5 && spell.to !== 'ranged');
   const reach = spell.stays?.as === 'bonus' ? 5 : Math.max(5, range);
@@ -828,21 +904,21 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
   };
   switch (spell.kind) {
     case 'attack': {
-      const action = attackOfSpell(caster, cast);
       for (let ray = 0; ray < size.rays; ray++) {
         const target = targets[ray % Math.max(1, targets.length)];
         if (!target || (target.dead && targets.every((one) => one.dead))) break;
         const alive = target.dead ? targets.find((one) => !one.dead) : target;
         if (!alive) break;
+        const action = attackOfSpell(caster, cast, feetBetween(battle.ground.grid, caster, alive));
         beats.push(
           ...strike(battle, caster, { ...action, name: spell.id }, alive, draw, {
-            magical: true,
+            magical: castsMagic(spell),
             plus: (spell.plusAbility ? cast.plus : 0) + (ray === 0 ? empowered : 0) + agonyOf(caster, cast),
             from: { held: spell.concentration, turns: spell.lasts ?? 600, dc: cast.dc },
             drain: spell.drain,
             grazes,
             cantrip: spell.level === 0,
-            spell: true,
+            spell: castsMagic(spell),
           })
         );
       }

@@ -162,6 +162,7 @@ export function weapon(
     text: '',
     to: reach.reach && reach.range ? 'either' : reach.range ? 'ranged' : 'melee',
     bonus: mod + skill,
+    plus: mod,
     ...(by ? { by } : {}),
     ...reach,
     hit: { damage: [{ dice: `${dice}${plus(more.offHand ? Math.min(0, mod) : mod)}`, type }], ...effect },

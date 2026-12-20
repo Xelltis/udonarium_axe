@@ -204,7 +204,7 @@ export class RulesWords {
           : said('speedNone'),
       boon.attacksWell ? said('attacksWell') : '',
       boon.attacksBadly ? said('attacksBadly') : '',
-      boon.easyToHit ? said('easyToHit') : '',
+      boon.easyToHit ? said(boon.laterTurns ? 'easyToHitLater' : boon.ownOnly ? 'easyToHitOwn' : 'easyToHit') : '',
       boon.hardToHit ? said('hardToHit') : '',
       boon.resists?.length
         ? said('resists', { kinds: boon.resists.map((kind) => this.damage(kind)).join(this.t(`${GROUP}.comma`)) })

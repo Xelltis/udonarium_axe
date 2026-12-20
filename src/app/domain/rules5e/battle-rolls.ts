@@ -1,4 +1,4 @@
-import type { Battle, Beat, Fighter, RolledAgain, RollShown } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat, EffectOn, Fighter, RolledAgain, RollShown } from '@axe/domain/rules5e/battle';
 import { foesOf, friendsOf } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import {
@@ -269,7 +269,7 @@ export function modeOfBlow(
     if (feet <= 5) better++;
     else worse++;
   }
-  if (isMarked(attacker, target) || target.spent.reckless) better++;
+  if (isMarked(battle, attacker, target) || target.spent.reckless) better++;
   if (unseen) better++;
   if (attacker.spent.reckless && !range.far) better++;
   if (hasBoon(attacker, 'attacksWell')) better++;
@@ -302,8 +302,15 @@ export function isCrowded(battle: Battle, fighter: Fighter): boolean {
 }
 
 /** Whether a creature is easier to hit for something laid on it that bears on this attacker. */
-function isMarked(attacker: Fighter, target: Fighter): boolean {
-  return target.effects.some((one) => one.boon?.easyToHit && (!one.boon.ownOnly || one.from === attacker.id));
+function isMarked(battle: Battle, attacker: Fighter, target: Fighter): boolean {
+  return target.effects.some(
+    (one) => one.boon?.easyToHit && (!one.boon.ownOnly || one.from === attacker.id) && countsNow(battle, one)
+  );
+}
+
+/** Whether something that waits for the later turns of the one it is from counts as things stand. */
+export function countsNow(battle: Battle, one: EffectOn): boolean {
+  return !one.boon?.laterTurns || (!one.fresh && battle.turn === one.from);
 }
 
 function isHeldByAnother(attacker: Fighter, target: Fighter): boolean {

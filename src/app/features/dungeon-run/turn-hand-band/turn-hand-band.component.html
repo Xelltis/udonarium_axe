@@ -98,12 +98,10 @@
               <span
                 class="inline-flex flex-wrap items-center gap-1.5"
                 role="group"
-                [attr.aria-label]="'feature.dungeonRun.hand.wayHead' | transloco"
+                [attr.aria-label]="wayHead()"
                 data-testid="turn-hand-ways"
               >
-                <span class="text-[12px] text-[#c9b994]" aria-hidden="true">{{
-                  'feature.dungeonRun.hand.wayHead' | transloco
-                }}</span>
+                <span class="text-[12px] text-[#c9b994]" aria-hidden="true">{{ wayHead() }}</span>
                 @for (way of armedWays(); track way.key) {
                   <button
                     type="button"

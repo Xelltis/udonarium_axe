@@ -4,6 +4,7 @@ import { feetBetween, footprintOf, hasLine, hasRoom, type Reach, wayTo } from '@
 import {
   areaOfSpell,
   attackOfSpell,
+  castsMagic,
   caughtIn,
   choosesWhom,
   isOfKind,
@@ -421,10 +422,8 @@ function outlook(battle: Battle, fighter: Fighter, { use }: Found, target: Fight
   const size = scaled(fighter, cast);
   switch (spell.kind) {
     case 'attack': {
-      const { chance, harm } = outlookOf(battle, fighter, attackOfSpell(fighter, cast), target, {
-        magical: true,
-        plus,
-      });
+      const blow = attackOfSpell(fighter, cast, feetBetween(battle.ground.grid, fighter, target));
+      const { chance, harm } = outlookOf(battle, fighter, blow, target, { magical: castsMagic(spell), plus });
       return { is: 'hit', chance, amount: harm, times: size.rays };
     }
     case 'darts':

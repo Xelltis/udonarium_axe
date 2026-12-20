@@ -115,6 +115,18 @@ describe('RulesWords', () => {
         '難易度13の判断力セーヴ、失敗すると術者に心を支配され、その側で戦う（傷つくたびにセーヴをやり直す）、集中が要る'
       );
     });
+
+    it('says who a mark makes a foe easy to hit for, and from when', () => {
+      expect([
+        words.boon({ easyToHit: true }),
+        words.boon({ easyToHit: true, ownOnly: true }),
+        words.boon({ easyToHit: true, ownOnly: true, laterTurns: true }),
+      ]).toEqual([
+        '攻撃されると有利',
+        'かけた者に攻撃されると有利',
+        'かけた者の次の手番から、かけた者に攻撃されると有利',
+      ]);
+    });
   });
 
   it('calls the spell only a thing casts by the name of the thing', () => {

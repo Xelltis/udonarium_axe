@@ -9690,6 +9690,8 @@
           "attacksWell": "공격이 유리",
           "attacksBadly": "공격이 불리",
           "easyToHit": "공격받으면 유리",
+          "easyToHitOwn": "건 자에게 공격받으면 유리",
+          "easyToHitLater": "건 자의 다음 차례부터, 건 자에게 공격받으면 유리",
           "hardToHit": "공격받으면 불리",
           "resists": "{{kinds}}에 저항",
           "immune": "{{kinds}} 면역",
@@ -10283,10 +10285,15 @@
         "spent": "{{what}}: 사용함",
         "spells": "주문",
         "slot": "{{level}}레벨",
-        "wayHead": "지시",
+        "wayHeads": {
+          "leave": "지시",
+          "weapon": "피해"
+        },
         "way": {
           "leave": "떠나게 한다",
-          "stop": "싸움을 멈추게 한다"
+          "stop": "싸움을 멈추게 한다",
+          "weapon": "무기의 종류",
+          "radiant": "광휘"
         },
         "uses": "{{count}} 남음",
         "byItself": "맡기기",

@@ -9265,6 +9265,8 @@
           "attacksWell": "攻撃が有利",
           "attacksBadly": "攻撃が不利",
           "easyToHit": "攻撃されると有利",
+          "easyToHitOwn": "かけた者に攻撃されると有利",
+          "easyToHitLater": "かけた者の次の手番から、かけた者に攻撃されると有利",
           "hardToHit": "攻撃されると不利",
           "resists": "{{kinds}}に抵抗",
           "immune": "{{kinds}}ダメージを受けない",
@@ -9858,10 +9860,15 @@
         "spent": "{{what}}：使った",
         "spells": "呪文",
         "slot": "{{level}}環",
-        "wayHead": "指示",
+        "wayHeads": {
+          "leave": "指示",
+          "weapon": "ダメージ"
+        },
         "way": {
           "leave": "立ち去らせる",
-          "stop": "戦いをやめさせる"
+          "stop": "戦いをやめさせる",
+          "weapon": "武器の種別",
+          "radiant": "光輝"
         },
         "uses": "残り{{count}}",
         "byItself": "おまかせ",

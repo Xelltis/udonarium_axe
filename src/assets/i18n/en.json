@@ -9265,6 +9265,8 @@
           "attacksWell": "Advantage on attacks",
           "attacksBadly": "Disadvantage on attacks",
           "easyToHit": "Attacked with advantage",
+          "easyToHitOwn": "Attacked with advantage by the one who gave it",
+          "easyToHitLater": "Attacked with advantage by the one who gave it, from that one's next turn",
           "hardToHit": "Attacked with disadvantage",
           "resists": "Resists {{kinds}}",
           "immune": "Immune to {{kinds}}",
@@ -9858,10 +9860,15 @@
         "spent": "{{what}}: spent",
         "spells": "Spells",
         "slot": "Lv {{level}}",
-        "wayHead": "Suggest",
+        "wayHeads": {
+          "leave": "Suggest",
+          "weapon": "Damage"
+        },
         "way": {
           "leave": "Leave the fight",
-          "stop": "Stop fighting"
+          "stop": "Stop fighting",
+          "weapon": "The weapon's own",
+          "radiant": "Radiant"
         },
         "uses": "{{count}} left",
         "byItself": "Auto",

@@ -15,6 +15,7 @@ import {
   Aim,
   areaOfSpell,
   attackOfSpell,
+  castsMagic,
   caughtIn,
   choosesWhom,
   isMagical,
@@ -560,9 +561,10 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
   const thrifty = (looked: Looked): Looked => ({ ...looked, worth: looked.worth - thrift });
   switch (spell.kind) {
     case 'attack': {
-      const action = attackOfSpell(fighter, cast);
-      const more = { magical: true, plus, grazes: isPotent(fighter, spell) };
-      const best = pickOne(foes.filter(inReach), (one) => worthOfBlow(battle, fighter, action, one, temper, more));
+      const more = { magical: castsMagic(spell), plus, grazes: isPotent(fighter, spell) };
+      const best = pickOne(foes.filter(inReach), (one) =>
+        worthOfBlow(battle, fighter, attackOfSpell(fighter, cast, feetBetween(grid, fighter, one)), one, temper, more)
+      );
       const lasting = spell.stays ? 2 : 1;
       return thrifty({ ...best, worth: best.worth * size.rays * lasting });
     }

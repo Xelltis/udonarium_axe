@@ -214,6 +214,9 @@ export class TurnHandBandComponent {
     return spell.ways.filter((one) => one.isReady && one.slot === armed.slot && one.way !== undefined);
   });
 
+  /** What the ways of what has been taken up are a choice of, which the first of them tells. */
+  protected readonly wayHead = computed(() => this.say(`wayHeads.${this.armedWays()[0]?.way ?? ''}`));
+
   /** Those it may be turned on, the nearest first, and after them those only reached by drawing a blow. */
   protected readonly targets = computed<readonly TargetChip[]>(() =>
     this.hand

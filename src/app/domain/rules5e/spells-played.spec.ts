@@ -1,5 +1,6 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { winnerOf } from '@axe/domain/rules5e/battle';
+import { strike } from '@axe/domain/rules5e/blows';
 import { bestAim, takeStep, temperOf } from '@axe/domain/rules5e/choose';
 import { feetLeft, GONE, stopHolding } from '@axe/domain/rules5e/conditions';
 import { doByHand, handReach, handUsesOf, prospectsOf } from '@axe/domain/rules5e/hand';
@@ -130,13 +131,165 @@ describe('the spells that add to a blow', () => {
     expect(rulesShelf('5.1').spellOf('conjure-minor-elementals')!.kind).toBe('summon');
   });
 
-  it('have one who sees how a foe guards itself strike the better once, by the older rules', () => {
-    const { battle, me } = fight('5.1', ['true-strike']);
-    cast(battle, me, 'true-strike', 0);
-    expect(me.effects.map(({ boon }) => boon)).toEqual([{ attacksWell: true, once: true }]);
-    blow(battle, me);
-    expect(me.effects).toEqual([]);
-    expect(rulesShelf('5.2.1').spellOf('true-strike')!.kind).toBe('text');
+  it('have one who sees how a foe guards itself strike it the better once, in its next turn, by the older rules', () => {
+    const { battle, me, foe, other, friend } = fight('5.1', ['true-strike']);
+    const modeOf = (who: Fighter, target: Fighter): string | undefined => {
+      const club = who.creature.actions!.find((one) => one.name === 'Club') as AttackAction;
+      const beats = strike(battle, who, club, target, rolls([15, 20], [15, 20]));
+      return beats.find((beat) => beat.is === 'attack')?.roll.mode;
+    };
+    other.at = foe.at + battle.ground.grid.cols;
+    beginTurn(battle, me, rolls());
+    cast(battle, me, 'true-strike', 0, ['foe']);
+    expect(foe.effects.map(({ boon }) => boon)).toEqual([
+      { easyToHit: true, once: true, ownOnly: true, laterTurns: true },
+    ]);
+    expect([me.holding, modeOf(me, foe)]).toEqual(['true-strike', 'plain']);
+    endTurn(battle, me, rolls());
+    beginTurn(battle, friend, rolls());
+    expect([modeOf(friend, foe), modeOf(me, foe), foe.effects.length]).toEqual(['plain', 'plain', 1]);
+    endTurn(battle, friend, rolls());
+    beginTurn(battle, me, rolls());
+    expect([modeOf(me, other), foe.effects.length]).toEqual(['plain', 1]);
+    expect([modeOf(me, foe), foe.effects.length]).toEqual(['advantage', 0]);
+    expect(modeOf(me, foe)).toBe('plain');
+  });
+
+  it('have the insight of the older rules gone by the end of the next turn, struck with or not', () => {
+    const { battle, me, foe } = fight('5.1', ['true-strike']);
+    beginTurn(battle, me, rolls());
+    cast(battle, me, 'true-strike', 0, ['foe']);
+    endTurn(battle, me, rolls());
+    expect(foe.effects.length).toBe(1);
+    beginTurn(battle, me, rolls());
+    endTurn(battle, me, rolls());
+    expect([foe.effects.length, me.holding]).toEqual([0, undefined]);
+  });
+});
+
+describe('the cantrip of the newer rules that strikes with a weapon', () => {
+  /** One who casts by charisma with a club it swings by strength and a sling by no ability at all. */
+  function armed(cr = 1) {
+    const all = fight('5.2.1', ['true-strike']);
+    const actions = all.me.creature.actions!.map((one) =>
+      one.kind === 'attack' ? { ...one, plus: one.name === 'Club' ? 2 : 0 } : one
+    );
+    all.me.creature = { ...all.me.creature, cr, actions };
+    return all;
+  }
+
+  it('is offered two ways, to deal the harm of the weapon or radiant harm, to one who holds a weapon', () => {
+    const { battle, me } = armed();
+    const keys = handUsesOf(battle, me).map(({ key }) => key);
+    expect(keys.filter((key) => key.includes('true-strike'))).toEqual([
+      'action/spell/true-strike/0/weapon',
+      'action/spell/true-strike/0/radiant',
+    ]);
+    const none = fight('5.2.1', ['true-strike']);
+    expect(handUsesOf(none.battle, none.me).some(({ key }) => key.includes('true-strike'))).toBe(false);
+  });
+
+  it('strikes with the weapon by the ability the spell is cast with, to hit and to harm', () => {
+    const { battle, me } = armed();
+    const beats = cast(battle, me, 'true-strike:weapon', 0, ['foe'], [15, 20], [4, 6]);
+    expect(beats.find((beat) => beat.is === 'attack')).toMatchObject({ far: false, roll: { bonus: 5, total: 20 } });
+    expect(dealtTo(beats, 'foe')).toEqual({ bludgeoning: 7 });
+  });
+
+  it('deals radiant harm in place of the weapon own where that is chosen', () => {
+    const { battle, me } = armed();
+    expect(dealtTo(cast(battle, me, 'true-strike:radiant', 0, ['foe'], [15, 20], [4, 6]), 'foe')).toEqual({
+      radiant: 7,
+    });
+  });
+
+  it('strikes with the weapon that reaches a foe far off', () => {
+    const { battle, me, foe } = armed();
+    foe.at += 4;
+    const beats = cast(battle, me, 'true-strike:weapon', 0, ['foe'], [15, 20], [2, 4]);
+    expect(beats.find((beat) => beat.is === 'attack')).toMatchObject({ far: true, roll: { bonus: 7 } });
+    expect(dealtTo(beats, 'foe')).toEqual({ bludgeoning: 5 });
+  });
+
+  it('takes the weapon held in the main hand, and every harm it deals', () => {
+    const { battle, me } = armed();
+    const club = me.creature.actions!.find((one): one is AttackAction => one.kind === 'attack' && one.name === 'Club')!;
+    const burning = { ...club, hit: { damage: [...club.hit!.damage!, { dice: '1d6', type: 'fire' as const }] } };
+    const offHand = { ...club, offHand: true, hit: { damage: [{ dice: '1d6', type: 'bludgeoning' as const }] } };
+    me.creature = {
+      ...me.creature,
+      actions: [offHand, burning, ...me.creature.actions!.filter((one) => one !== club)],
+    };
+    expect(dealtTo(cast(battle, me, 'true-strike:weapon', 0, ['foe'], [15, 20], [4, 6], [2, 6]), 'foe')).toEqual({
+      bludgeoning: 7,
+      fire: 2,
+    });
+  });
+
+  it('strikes from afar with the weapon that is not the worse for the distance', () => {
+    const { battle, me, foe } = armed();
+    const dagger: AttackAction = { ...SLING, name: 'Dagger', range: [20, 60], plus: 0 };
+    const piercing = { ...dagger, hit: { damage: [{ dice: '1d4', type: 'piercing' as const }] } };
+    me.creature = { ...me.creature, actions: [piercing, ...me.creature.actions!] };
+    foe.at += 4;
+    const beats = cast(battle, me, 'true-strike:weapon', 0, ['foe'], [15, 20], [2, 4]);
+    expect(beats.find((beat) => beat.is === 'attack')).toMatchObject({ far: true, roll: { faces: [15] } });
+    expect(dealtTo(beats, 'foe')).toEqual({ bludgeoning: 5 });
+  });
+
+  it('is a blow of the weapon, which what wards off magic does not turn and what wards off steel does', () => {
+    const ward = { name: 'Ward', text: '', does: 'spellWard' as const };
+    const warded = () => {
+      const all = armed();
+      all.foe.creature = { ...all.foe.creature, resists: ['nonmagical'], traits: [ward] };
+      return all;
+    };
+    const ahead = warded();
+    const odds = (way: string) =>
+      prospectsOf(ahead.battle, ahead.me, `action/spell/true-strike/0/${way}`, handReach(ahead.battle, ahead.me)).find(
+        ({ who }) => who === 'foe'
+      );
+    expect(odds('weapon')).toMatchObject({ is: 'hit' });
+    const [weapon, radiant] = [odds('weapon'), odds('radiant')].map((one) => (one?.is === 'hit' ? one.amount : 0));
+    expect(weapon * 2).toBeLessThan(radiant + 1);
+    const worths = usesOf(ahead.battle, ahead.me, 'action')
+      .filter((use) => use.cast?.spell.id === 'true-strike')
+      .map((use) => [use.cast?.way, bestAim(ahead.battle, ahead.me, use, temperOf(ahead.me)).worth] as const);
+    expect(worths.map(([way]) => way)).toEqual(['weapon', 'radiant']);
+    expect(worths[0][1]).toBeLessThan(worths[1][1]);
+    const { battle, me } = warded();
+    const beats = cast(battle, me, 'true-strike:weapon', 0, ['foe'], [15, 20], [4, 6]);
+    expect(beats.find((beat) => beat.is === 'attack')).toMatchObject({ roll: { faces: [15], mode: 'plain' } });
+    expect(dealtTo(beats, 'foe')).toEqual({ bludgeoning: 3 });
+    expect(dealtTo(cast(battle, me, 'true-strike:radiant', 0, ['foe'], [15, 20], [4, 6]), 'foe')).toEqual({
+      radiant: 7,
+    });
+  });
+
+  it.each([
+    [5, [[5, 6]], { bludgeoning: 7, radiant: 5 }],
+    [
+      11,
+      [
+        [5, 6],
+        [3, 6],
+      ],
+      { bludgeoning: 7, radiant: 8 },
+    ],
+    [
+      17,
+      [
+        [5, 6],
+        [3, 6],
+        [1, 6],
+      ],
+      { bludgeoning: 7, radiant: 9 },
+    ],
+  ] as const)('adds radiant harm as the caster grows, at level %i', (level, more, dealt) => {
+    const { battle, me } = armed(level);
+    expect(dealtTo(cast(battle, me, 'true-strike:weapon', 0, ['foe'], [15, 20], [4, 6], ...more), 'foe')).toEqual(
+      dealt
+    );
   });
 });
 

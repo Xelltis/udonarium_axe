@@ -156,6 +156,8 @@ export interface BoonGiven {
   once?: boolean;
   /** Whether it only bears on blows struck by the one who brought it. */
   ownOnly?: boolean;
+  /** Whether it counts only in the turns of the one it is from that come after the turn it was given in. */
+  laterTurns?: boolean;
   saveEnds?: boolean;
   until?: EffectEnd;
 }
@@ -293,6 +295,8 @@ export interface AttackAction extends ActionBase {
   magical?: boolean;
   /** The ability it is struck with, where its calling tells of it. */
   by?: Ability;
+  /** What an ability adds to its roll and to its damage, where it is a blow with a weapon somebody holds. */
+  plus?: number;
   /** What a 20 on the die does besides, with something magic. */
   onTwenty?: TwentyEffect;
   /** Whether a use of it is counted only as it hits. */
@@ -641,6 +645,13 @@ export interface Spell {
   cantripRays?: number;
   /** What each level of slot above its own adds. */
   slot?: { dice?: string; rays?: number; targets?: number; darts?: number; tempHp?: number; size?: number };
+  /**
+   * Makes its attack a blow with a weapon the caster holds, struck by the ability it casts with; `more` is
+   * what the blow deals besides for each tier a cantrip has grown by.
+   */
+  blow?: { more?: DamageRoll };
+  /** The kind of harm its blow deals in place of the weapon's own. */
+  as?: DamageKind;
   /** The ways it may be cast, one of which whoever casts it chooses: each is the spell with what it says in place. */
   ways?: SpellWay[];
   text: string;
@@ -648,7 +659,10 @@ export interface Spell {
 
 /** One of the ways a spell may be cast: what tells it from the others, and what of the spell it puts in place. */
 export type SpellWay = { id: string } & Partial<
-  Pick<Spell, 'kind' | 'save' | 'on' | 'targets' | 'area' | 'only' | 'spares' | 'fail' | 'made' | 'gives' | 'eased'>
+  Pick<
+    Spell,
+    'kind' | 'save' | 'on' | 'targets' | 'area' | 'only' | 'spares' | 'fail' | 'made' | 'gives' | 'eased' | 'as'
+  >
 >;
 
 /**
