@@ -505,7 +505,7 @@ export class RunPouchComponent {
     const edition = this.edition();
     const pouch = this.pouch();
     const bare = creature.bare ?? creature;
-    const bar = wearingBar(pouch, mark, bare, id, edition);
+    const bar = wearingBar(pouch, mark, creature.unenchanted ?? creature, id, edition);
     if (bar) return { mark, name, note: this.refused(bar, creature), isOpen: false };
     const off = takenOffFor(wornBy(pouch, mark), id).map((one) => words.item(one));
     const attuned = attunedTo(pouch, mark, edition);

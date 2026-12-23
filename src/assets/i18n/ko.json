@@ -9800,7 +9800,8 @@
           "spell": "주문",
           "magic": "마법",
           "plants": "움직임을 방해하는 마법의 식물",
-          "turning": "퇴치"
+          "turning": "퇴치",
+          "aimedSpell": "자신만을 노린 주문"
         },
         "creatureType": {
           "aberration": "기괴체",
@@ -10871,7 +10872,20 @@
             "delayed": "1행동 주문은 d20이 11 이상이면 다음 차례에 효과(그 차례의 행동을 사용)",
             "somatic": "동작 요소가 있는 주문은 25% 확률로 실패"
           },
-          "tracked": "시전자에게 위치가 알려져 시전자에게서 숨을 수 없고 투명도 시전자에게는 소용없음"
+          "tracked": "시전자에게 위치가 알려져 시전자에게서 숨을 수 없고 투명도 시전자에게는 소용없음",
+          "shieldAloft": "방패가 저절로 떠서 지키고 손이 빈다",
+          "immunePlain": "마법이 아닌 피해를 받지 않는다",
+          "walkTimes": "걷는 속도 {{times}}배",
+          "overIce": "얼음과 눈의 험지를 무시",
+          "spellsHit": "주문 명중 {{by}}",
+          "spellsPastCover": "주문 공격이 절반 엄폐를 무시",
+          "everySave": "모든 내성 {{by}}",
+          "warmed": "추위에 지치지 않는다",
+          "dullsEach": "{{kind}} 피해를 받을 때마다 피해 합계를 {{dice}} 줄인다",
+          "turnsSpells": {
+            "twenty": "자신만을 노린 7레벨 이하 주문은 내성 눈이 20이면 시전자에게 되돌아간다",
+            "made": "7레벨 이하 주문은 내성에 성공하면 듣지 않는다. 자신만을 노린 것은 반응으로 시전자에게 되돌릴 수 있다"
+          }
         },
         "holding": "집중: {{spell}}",
         "aloft": "공중 {{feet}}피트",
@@ -10967,6 +10981,14 @@
           },
           "robe-of-stars": {
             "astral": "아스트랄계 출입"
+          },
+          "rod-of-alertness": {
+            "aura": "수호의 빛"
+          },
+          "shield-of-the-cavalier": {
+            "bash": "강타",
+            "fells": "넘어뜨리기",
+            "field": "수호의 장"
           }
         },
         "store": {
@@ -11001,7 +11023,8 @@
             "plain": "1이면 마법의 힘을 잃음",
             "into": "1이면 {{what}}이(가) 됨"
           },
-          "regains": "20이면 {{dice}} 회복"
+          "regains": "20이면 {{dice}} 회복",
+          "crumbles": "다 쓰면 부서져 사라진다"
         },
         "itemDoes": {
           "ammunition": "사격 무기로 쏠 때 쓸 탄약으로 고를 수 있음. 명중과 피해에 +{{plus}}. 명중하면 평범한 탄약이 됨",
@@ -11050,7 +11073,7 @@
           "stone-of-good-luck": "판정과 내성에 +1",
           "periapt-of-proof-against-poison": "독성 피해도 중독도 막음",
           "boots-of-elvenkind": "은신 판정이 유리해짐",
-          "wand-of-the-war-mage": "주문 명중에 +{{plus}}",
+          "wand-of-the-war-mage": "손에 들고 있는 동안 주문 명중에 +{{plus}}. 주문 공격은 절반 엄폐를 무시한다",
           "frost-brand": "{{of}} 명중 시 냉기 피해 1d6 추가. 들고 있는 동안 화염 피해 절반, 얼어붙는 추위 속에서는 10피트를 밝게, 그 너머 10피트를 어둑하게 비춤. 뽑을 때 30피트 안의 마법이 아닌 불꽃을 끌 수 있음",
           "dragon-slayer": "{{of}}의 명중과 피해에 +1. 용에게는 3d6 추가",
           "giant-slayer": "{{of}}의 명중과 피해에 +1. 거인에게는 2d6 추가, 근력 내성(DC 15) 실패 시 넘어짐",
@@ -11077,31 +11100,31 @@
           "thunderous-greatclub": "근력이 20이 됨. {{of}} 명중 시 천둥 피해 1d8(물건에는 3d8) 추가. 행동으로 울리면 30피트 원뿔 안은 근력 내성(DC 15) 실패 시 넘어지고 물건은 천둥 피해 3d8. 행동으로 땅을 치면 주위 50피트가 흔들려, 땅에 있는 이는 민첩 내성(DC 20) 실패 시 넘어지고 벽과 문은 타격 피해 50. 깊이 30피트의 틈을 하나 열 수도 있음",
           "quarterstaff-of-the-acrobat": "{{of}}의 명중과 피해에 +2. 보너스 행동으로 10피트의 어스름한 빛을 켜거나 끄고, 다른 보너스 행동으로 10피트 장대나 6인치 막대로 바꾸거나 되돌림. 지팡이나 장대일 때 민첩(곡예) 판정 유리. 지팡이일 때 던질 수 있고(30/120피트) 곧바로 손에 돌아옴. 명중한 공격을 반응으로 AC+5로 흘려낼 수 있음",
           "adamantine-armour": "치명타를 받아도 일반 명중이 됨",
-          "mithral-armour": "무거운 갑옷이어도 은신 판정이 불리해지지 않음",
+          "mithral-armour": "은신 판정에 불리점이 없고, 근력이 얼마든 느려지지 않는다",
           "armour-of-resistance": "{{of}} 피해 절반",
-          "armour-of-invulnerability": "타격·관통·참격 피해 절반(5.1은 마법이 아닌 공격만)",
-          "dragon-scale-mail": "AC+1. {{of}} 피해 절반",
-          "dwarven-plate": "AC+2. 판금 갑옷을 입는 사람만",
-          "elven-chain": "AC+1. 사슬 갑옷을 입는 사람만",
-          "glamoured-studded-leather": "AC+1. 징 박힌 가죽 갑옷을 입는 사람만",
-          "animated-shield": "AC+2. 방패 없이 싸우는, 방패에 숙련된 사람만",
-          "arrow-catching-shield": "원거리 공격에 대해 AC+2",
+          "armour-of-invulnerability": "타격·관통·참격 피해가 절반(5.1은 마법이 아닌 모든 피해). 행동으로 10분간 그 피해를 전혀 받지 않는다",
+          "dragon-scale-mail": "AC+1. {{kind}} 피해가 절반이 되고, 용의 숨결(5.1은 두려운 존재감도)에 대한 내성에 이점. 행동으로 가장 가까운 {{of}}의 방향과 거리를 안다",
+          "dwarven-plate": "AC+2. 뜻에 반해 땅을 따라 움직여질 때, 반응으로 그 거리를 최대 10피트 줄일 수 있다",
+          "elven-chain": "AC+1. 갑옷 숙련이 없는 사람도 숙련된 사람처럼 입을 수 있다",
+          "glamoured-studded-leather": "AC+1",
+          "animated-shield": "추가 행동으로 명령어를 말하면 1분간 방패가 떠서 저절로 지키고 두 손이 빈다. 다시 추가 행동으로 끝난다. 행동불능이 되어도 끝나며, 손이 비어 있지 않으면 방패는 바닥에 떨어진다",
+          "arrow-catching-shield": "원거리 공격에 대해 AC+2. 5피트 안의 아군이 원거리 공격의 표적이 될 때, 반응으로 자신이 대신 표적이 될 수 있다",
           "sentinel-shield": "우선권 굴림 유리, 수동 감지에 +5",
-          "shield-of-the-cavalier": "AC+2. 공격 1회를 방패 강타로 대체(역장 2d6+2+근력 수정치, 10피트 밀침)",
+          "shield-of-the-cavalier": "AC+2. 공격 1회를 방패 강타로 할 수 있다(역장 2d6+2+근력 수정치. 10피트까지 밀고, 자신과 같은 크기까지는 넘어뜨릴 수 있다). 자신이나 5피트 안의 보이는 아군이 공격받거나 범위 효과에 휘말릴 때, 반응으로 주위에 수호의 장을 친다. 안과 밖은 서로 아무것도 통하지 않고, 정신 집중하는 동안 최대 1분 지속된다",
           "spellguard-shield": "주문에 대한 내성 굴림 유리, 주문 공격은 불리",
-          "bracers-of-archery": "장궁과 단궁의 피해에 +2",
+          "bracers-of-archery": "롱보우와 숏보우에 숙련되고, 그 피해에 +2",
           "cloak-of-displacement": "자신에 대한 공격이 불리. 피해를 입으면 다음 자기 차례까지 멈춤",
           "cloak-of-elvenkind": "은신 판정 유리",
-          "mantle-of-spell-resistance": "주문에 대한 내성 굴림 유리",
-          "ring-of-warmth": "냉기 피해 절반",
+          "mantle-of-spell-resistance": "주문에 대한 내성에 이점",
+          "ring-of-warmth": "5.1은 냉기 피해가 절반. 5.2.1은 냉기 피해를 받을 때마다 2d8 줄인다. 추위에 지치지 않는다",
           "ring-of-evasion": "실패한 민첩 내성을 성공으로 바꿈(반응)",
           "ring-of-free-action": "험지에서 느려지지 않음. 주문으로 마비·포박되지 않음",
-          "ring-of-spell-turning": "주문에 대한 내성 굴림 유리",
+          "ring-of-spell-turning": "5.1은 자신만을 노린 주문에 대한 내성에 이점, 눈이 20이면 7레벨 이하 주문이 시전자에게 되돌아간다. 5.2.1은 주문에 대한 내성에 이점, 성공하면 7레벨 이하 주문이 듣지 않고, 자신만을 노린 것은 반응으로 되돌릴 수 있다",
           "amulet-of-health": "건강이 19가 됨",
           "brooch-of-shielding": "역장 피해 절반. Magic Missile을 받지 않음",
           "periapt-of-wound-closure": "죽음 내성에 실패하지 않음. 짧은 휴식에서 생명 주사위 회복 2배",
-          "scarab-of-protection": "주문에 대한 내성 굴림 유리(5.2.1은 AC+1도)",
-          "belt-of-dwarvenkind": "건강 +2(20까지). 독성 피해 절반, 독에 대한 내성 유리. 암시야 60피트",
+          "scarab-of-protection": "주문에 대한 내성에 이점(5.2.1은 AC+1도). 사령술 주문이나 언데드가 하는 일에 대한 내성에 실패했을 때, 반응으로 충전 1을 써서 성공으로 바꿀 수 있다",
+          "belt-of-dwarvenkind": "건강 +2(20까지). 드워프가 아니면 독 피해가 절반이 되고, 독에 대한 내성에 이점, 암시야 60피트도 얻는다",
           "belt-of-hill-giant-strength": "근력이 21이 됨",
           "belt-of-stone-giant-strength": "근력이 23이 됨",
           "belt-of-frost-giant-strength": "근력이 23이 됨",
@@ -11112,15 +11135,15 @@
           "headband-of-intellect": "지능이 19가 됨",
           "horseshoes-of-speed": "발굽이 있는 동물에게 다는 네 개 한 벌의 편자. 걷는 속도가 30피트 늘어난다",
           "horseshoes-of-a-zephyr": "발굽이 있는 동물에게 다는 네 개 한 벌의 편자. 땅 위로 조금 떠서 나아가므로 물과 용암 위도 건너고, 발자국을 남기지 않으며, 이동하기 어려운 지형에도 방해받지 않는다. 하루 12시간까지 탈진 없이 여행할 수 있다",
-          "goggles-of-night": "암시야 60피트(5.2.1은 기존 암시야에 +60피트)",
-          "boots-of-the-winterlands": "냉기 피해 절반",
+          "goggles-of-night": "암시야 60피트. 원래 암시야가 있으면 그 거리가 60피트 늘어난다",
+          "boots-of-the-winterlands": "냉기 피해가 절반. 얼음과 눈의 험지를 보통 땅처럼 걷는다",
           "boots-of-striding-and-springing": "속도가 30피트 밑으로 내려가지 않고 멀리 뛸 수 있음",
           "ring-of-jumping": "도약을 자신에게 몇 번이든 시전",
           "gloves-of-swimming-and-climbing": "걷는 속도로 기어오르고 헤엄칠 수 있음",
           "slippers-of-spider-climbing": "걷는 속도로 벽과 천장을 타고 움직일 수 있음",
           "rope-of-climbing": "명령대로 움직여 스스로 묶이는 밧줄. 구덩이에서 혼자 올라올 수 있음",
           "robe-of-the-archmagi": "갑옷 없이 AC가 15+민첩 수정치. 주문에 대한 내성 유리. 주문 명중과 난이도에 +2",
-          "rod-of-alertness": "우선권 굴림 유리, 수동 감지에 +5",
+          "rod-of-alertness": "손에 들고 있는 동안 우선권과 감지 판정에 이점. 행동으로 선악 탐지·마법 탐지·독과 질병 탐지·투명 보기를 몇 번이든 쓴다. 땅에 꽂으면 10분간 60피트를 밝게 비추고, 그 안의 아군은 AC와 내성에 +1, 투명한 자의 위치도 안다. 누군가 행동으로 뽑으면 끝난다",
           "pearl-of-power": "행동으로 사용한 주문 슬롯 1개를 회복. 5.1에서는 4레벨 이상의 슬롯이 3레벨로 돌아오고, 5.2.1에서는 3레벨 이하만 회복",
           "ioun-stone-of-agility": "민첩 +2(20까지)",
           "ioun-stone-of-fortitude": "건강 +2(20까지)",
@@ -11142,11 +11165,11 @@
           "staff-of-fire": "화염 피해 절반. Burning Hands(1), Fireball(3), Wall of Fire(4)",
           "staff-of-frost": "냉기 피해 절반. Ice Storm(4), Wall of Ice(4), Cone of Cold(5)",
           "staff-of-healing": "Cure Wounds(1충전당 1레벨, 최대 4레벨), Lesser Restoration(2), Mass Cure Wounds(5)",
-          "staff-of-power": "AC·내성·주문 명중에 +2. 충전으로 공격 주문 시전",
-          "staff-of-the-magi": "주문 명중에 +2. 충전으로 여러 주문 시전",
+          "staff-of-power": "손에 들고 있는 동안 AC·내성·주문 명중에 +2. 충전으로 공격 주문을 쓴다",
+          "staff-of-the-magi": "손에 들고 있는 동안 주문 명중에 +2. 충전으로 많은 주문을 쓴다",
           "staff-of-charming": "Charm Person(1), Command(1)",
           "staff-of-swarming-insects": "Giant Insect(4), Insect Plague(5)",
-          "staff-of-the-woodlands": "주문 명중에 +2. Barkskin(2), Wall of Thorns(6)",
+          "staff-of-the-woodlands": "손에 들고 있는 동안 주문 명중에 +2. 나무껍질 피부(2), 가시 벽(6)",
           "staff-of-thunder-and-lightning": "120피트 직선에 전격 9d6(민첩 내성 DC 17 성공 시 절반)",
           "ring-of-the-ram": "60피트 안에 명중 +7 공격. 1~3충전을 쓰고, 1충전마다 역장 2d10과 5피트 밀침",
           "ring-of-invisibility": "행동으로 투명해지고 추가 행동으로 돌아온다. 5.1에서는 공격하거나 주문을 시전해도 돌아온다",
@@ -11160,7 +11183,7 @@
           "winged-boots": "비행한다. 5.2.1은 한 번에 1시간, 속도 30피트. 5.1은 합쳐서 4시간, 걷는 속도로. 시간이 다하면 천천히 내려온다",
           "wings-of-flying": "행동으로 1시간 비행(60피트). 행동으로 일찍 끝낼 수 있음",
           "broom-of-flying": "행동으로 비행(50피트)",
-          "boots-of-speed": "추가 행동으로 이동이 2배가 되고, 기회공격이 불리해짐. 다시 추가 행동으로 끝남",
+          "boots-of-speed": "추가 행동으로 이동 속도가 2배가 되고(5.1은 걷는 속도만), 기회 공격이 불리점이 된다. 다시 추가 행동으로 끝난다",
           "periapt-of-health": "HP 2d4+2 회복. 독에 대한 내성 유리",
           "rope-of-entanglement": "20피트 안의 1체는 민첩 내성(DC 15) 실패 시 포박",
           "iron-bands": "60피트 안의 초대형 이하 1체에게 던짐. 명중 시 포박",
@@ -11573,7 +11596,9 @@
           "wardedFrom": "언데드나 악마 등에게 공격받으면 불리",
           "foils": "{{kinds}}에게 공격받으면 불리",
           "savesWellFrom": "{{kinds}}이(가) 강요하는 내성에 이점",
-          "savesWellFromSpells": "{{kinds}}의 주문에 대한 내성에 이점"
+          "savesWellFromSpells": "{{kinds}}의 주문에 대한 내성에 이점",
+          "savesWellFromBreath": "{{kinds}}의 숨결에 대한 내성에 이점",
+          "savesWellFromBreathAndPresence": "{{kinds}}의 숨결과 두려운 존재감에 대한 내성에 이점"
         },
         "good": {
           "abacus": "주판",
@@ -11648,6 +11673,7 @@
           "saddle-pack": "짐 안장",
           "saddle-riding": "승용 안장",
           "saddlebags": "안장 가방",
+          "barding": "{{armour}} 마갑",
           "silk-rope": "비단 밧줄(50피트)",
           "sack": "자루",
           "scale": "상인의 저울",
@@ -11881,6 +11907,7 @@
           "saddle-pack": "동물에게 얹는다. 짐을 싣기 위한 안장",
           "saddle-riding": "동물에게 얹는다. 타기 위한 안장",
           "saddlebags": "동물에게 얹는다. 짐을 넣는 가방",
+          "barding": "동물에게 입힌다. {{does}}",
           "animal": "속도 {{feet}}피트. {{carries}}파운드까지 나른다",
           "silk-rope": "보통 밧줄처럼 쓰며 무게는 절반이다",
           "sack": "30파운드까지 들어간다",
@@ -12383,7 +12410,8 @@
           "madness-imagined": "보이지 않는 친구",
           "madness-flippant": "뭐든 웃음",
           "madness-murderous": "살인의 쾌락",
-          "omen-toll": "목숨을 깎는 저주"
+          "omen-toll": "목숨을 깎는 저주",
+          "pull-out": "땅에서 뽑기"
         },
         "ethereal": "에테르계",
         "inGround": "땅속",
@@ -12442,7 +12470,19 @@
           "planes": "다른 차원의 영향",
           "legends": "이 층의 이름난 자의 전승"
         },
-        "chosenUpTo": "범위 안에서 고른 {{count}}체까지"
+        "chosenUpTo": "범위 안에서 고른 {{count}}체까지",
+        "dragon": {
+          "black": "흑룡",
+          "blue": "청룡",
+          "brass": "황동룡",
+          "bronze": "청동룡",
+          "copper": "구리룡",
+          "gold": "금룡",
+          "green": "녹룡",
+          "red": "적룡",
+          "silver": "은룡",
+          "white": "백룡"
+        }
       },
       "sheet": {
         "acProne": "엎드린 동안의 AC",
@@ -12615,6 +12655,8 @@
         "triesInVain": "{{name}}이(가) {{what}}을(를) 시험해 보았지만 자신에게는 쓸 수 없습니다",
         "findsOut": "{{name}}이(가) {{what}}을(를) 착용해 보고 {{is}}임을 알아냈습니다",
         "cannotTakeOff": "{{name}}은(는) 저주 때문에 {{what}}을(를) 벗을 수 없습니다",
+        "willNotWear": "{{name}}은(는) 금속으로 된 {{what}}을(를) 걸치지 않습니다",
+        "putOnUnpractised": "{{name}}이(가) {{what}}을(를) 장비했습니다. 다루는 데 익숙하지 않은 방어구라 제대로 기능하지 않습니다",
         "tastes": "{{name}}이(가) 맛을 보고 물약의 정체를 알아냈습니다: {{what}}",
         "attuned": "{{name}}이(가) {{what}}에 조율했습니다",
         "attunedCursed": "{{name}}이(가) {{what}}에 조율했습니다. 이 물품에는 저주가 걸려 있었습니다",
@@ -12934,7 +12976,9 @@
           "temperate": "온대",
           "arid": "건조 지대",
           "polar": "극지",
-          "tropical": "열대"
+          "tropical": "열대",
+          "scale-mail": "비늘 갑옷",
+          "leather": "가죽 갑옷"
         }
       },
       "barred": {
@@ -13693,7 +13737,11 @@
           "falls": "{{who}}이(가) 태세를 갖췄다(아군이 쓰러지면 {{what}})",
           "unseen": "{{who}}이(가) 태세를 갖췄다"
         },
-        "finishWasted": "{{who}}은(는) {{what}}의 시전을 마치지 못해 주문이 낭비되었다"
+        "finishWasted": "{{who}}은(는) {{what}}의 시전을 마치지 못해 주문이 낭비되었다",
+        "shedsShield": "{{who}}의 방패가 바닥에 떨어졌다",
+        "spellTurned": "{{who}}은(는) {{by}}(으)로 {{what}}을(를) {{to}}에게 되돌렸다",
+        "aidBreaks": "{{line}}, {{by}}(으)로 성공 처리(마지막 충전을 써서 부서졌다)",
+        "uproots": "{{who}}은(는) 꽂혀 있던 것을 땅에서 뽑았다"
       },
       "over": {
         "miss": "빗나감",
@@ -14125,7 +14173,9 @@
           "sleep": "수면",
           "stunning": "충격",
           "stored": "주문을 담는다",
-          "narrower": "좁히기"
+          "narrower": "좁히기",
+          "brace-10": "10피트 줄이기",
+          "brace-5": "5피트 줄이기"
         },
         "uses": "{{count}} 남음",
         "byItself": "맡기기",
@@ -14386,6 +14436,8 @@
           "gather": "앞선 전투에서 쏜 탄약을 찾아 절반을 되찾습니다. 다음 전투가 시작되면 주울 수 없습니다",
           "anoint": "눈이 썩는 병에 걸린 사람에게 연고 1회분을 만들어 눈에 바릅니다. SRD 5.1에서는 아이브라이트 꽃 1송이를 씁니다",
           "dress": "모습을 바꿀 때 바닥에 떨어뜨린 갑옷과 장비를 다시 착용합니다. 갑옷의 무게에 따라 1~10분이 걸립니다",
+          "don-shield": "일행의 짐에서 방패를 꺼내 팔에 찹니다. 양손이 차 있으면 들고 있는 것을 넣거나 떨어뜨립니다",
+          "doff-shield": "팔의 방패를 벗어 짐에 넣고 손을 비웁니다",
           "dodge": "다음 자기 차례까지 공격을 덜 맞고, 민첩 내성이 유리해집니다",
           "end-concentration": "집중하고 있는 주문을 끝냅니다. 차례의 행동을 쓰지 않습니다",
           "rise-or-sink": "자신을 공중에 띄운 주문으로 한 턴에 20피트까지 오르거나 내려갑니다. 차례의 행동을 쓰지 않습니다",
@@ -14613,7 +14665,11 @@
         "done": "이것으로 정하기",
         "waits": "{{name}}의 대답을 기다리고 있습니다",
         "waitsUnseen": "상대의 대답을 기다리고 있습니다",
-        "takeOver": "대신 대답하기"
+        "takeOver": "대신 대답하기",
+        "deflects": "{{who}}의 {{what}}에 대한 내성에 성공했습니다. {{who}}에게 되돌릴 수 있습니다",
+        "braces": "{{who}}의 {{what}}에 밀려납니다. 버텨서 밀리는 거리를 줄일 수 있습니다",
+        "engulfs": "{{who}}의 {{what}}에 {{target}}이(가) 휘말립니다",
+        "dons": "{{what}}: 어느 방패를 찰지 고를 수 있습니다"
       },
       "notItsTurn": "전투 중에는 그 말의 차례에 움직일 수 있습니다",
       "tooFar": "이번 차례에 남은 이동으로는 거기까지 걸어갈 수 없습니다",
@@ -14820,6 +14876,12 @@
         },
         "worn": "장비 중",
         "clad": "동물이 걸친 것",
+        "wornArmour": "입고 있는 방어구",
+        "armourNote": {
+          "swaps": "{{what}}과(와) 갈아입음",
+          "unpractised": "익숙하지 않음",
+          "unwilling": "금속은 입지 않음"
+        },
         "whoClad": "어느 동물에게 채웁니까",
         "cladNone": "채울 수 있는 동물이 없습니다",
         "cladBar": {

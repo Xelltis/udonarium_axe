@@ -43,6 +43,7 @@ import { trulyOf } from '@axe/domain/rules5e/own-shapes';
 import type { Curable } from '@axe/domain/rules5e/rules-data';
 import { TRUE_SHAPE } from '@axe/domain/rules5e/rules-data';
 import { readCallWay } from '@axe/domain/rules5e/summons';
+import { walkOf } from '@axe/domain/rules5e/wearing';
 import { BendChipsComponent } from '@axe/features/dungeon-run/bend-chips/bend-chips.component';
 import {
   DeedPeekComponent,
@@ -263,7 +264,8 @@ export class TurnHandBandComponent {
   /** The cells it may walk in a turn, each of them to be walked yet or not: more than that where it dashed. */
   protected readonly steps = computed<readonly boolean[]>(() => {
     const left = this.cellsLeft();
-    const whole = cellsOf(this.turn()?.current.fighter.creature.speed.walk ?? 0);
+    const creature = this.turn()?.current.fighter.creature;
+    const whole = creature ? cellsOf(walkOf(creature)) : 0;
     return Array.from({ length: Math.max(left, whole) }, (_, at) => at < left);
   });
 

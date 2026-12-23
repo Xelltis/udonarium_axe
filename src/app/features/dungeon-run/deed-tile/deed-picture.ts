@@ -1,7 +1,10 @@
 import { DEVICE, gearBehind } from '@axe/domain/rules5e/gear-names';
 import type { HandUse } from '@axe/domain/rules5e/hand';
+import { trueName } from '@axe/domain/rules5e/item-names';
+import { wholeOfPart } from '@axe/domain/rules5e/item-stores';
 import { CALLING_THINGS } from '@axe/domain/rules5e/magic-called';
-import { itemBehind } from '@axe/domain/rules5e/magic-items';
+import { GEAR } from '@axe/domain/rules5e/magic-gear';
+import { isMagicArm, itemBehind } from '@axe/domain/rules5e/magic-items';
 import { VIALS } from '@axe/domain/rules5e/poison-vials';
 import { itemOfBlow, UNARMED } from '@axe/domain/rules5e/weapons';
 
@@ -104,6 +107,7 @@ const DEEDS: readonly string[] = [
   'dodge',
   'doff-armor',
   'doff-shield',
+  'don-shield',
   'draconic-flight',
   'draconic-presence',
   'drag-along',
@@ -217,6 +221,7 @@ const DEEDS: readonly string[] = [
   'possess-a-humanoid',
   'preserve-life',
   'primeval-awareness',
+  'pull-out',
   'put-down-sphere',
   'put-light-down',
   'put-on-equipment',
@@ -279,6 +284,50 @@ const DEEDS: readonly string[] = [
   'wild-resurgence-wild-shape',
 ];
 
+/** The magic things there is a picture of, but for those that call something up, of which every one has one. */
+export const THINGS: readonly string[] = [
+  'animated-shield',
+  'armour-of-invulnerability',
+  'boots-of-speed',
+  'broom-of-flying',
+  'cloak-of-invisibility',
+  'dragon-scale-mail',
+  'flame-tongue',
+  'iron-bands',
+  'periapt-of-health',
+  'pipes-of-haunting',
+  'plate-armour-of-etherealness',
+  'ring-of-invisibility',
+  'ring-of-the-ram',
+  'robe-of-scintillating-colors',
+  'robe-of-stars',
+  'rod-of-alertness',
+  'rope-of-entanglement',
+  'shield-of-the-cavalier',
+  'staff-of-charming',
+  'staff-of-fire',
+  'staff-of-frost',
+  'staff-of-healing',
+  'staff-of-power',
+  'staff-of-swarming-insects',
+  'staff-of-the-magi',
+  'staff-of-the-woodlands',
+  'staff-of-thunder-and-lightning',
+  'sun-blade',
+  'sword-of-sharpness',
+  'wand-of-binding',
+  'wand-of-fear',
+  'wand-of-fireballs',
+  'wand-of-lightning-bolts',
+  'wand-of-magic-missiles',
+  'wand-of-paralysis',
+  'wand-of-polymorph',
+  'wand-of-the-war-mage',
+  'wand-of-web',
+  'winged-boots',
+  'wings-of-flying',
+];
+
 /** Those of them there are words of their own for, besides what is told of them by their numbers (`hand.about`). */
 export const TOLD: readonly string[] = [
   'abjure-foes',
@@ -296,6 +345,8 @@ export const TOLD: readonly string[] = [
   'divine-spark-harm',
   'divine-spark-healing',
   'dodge',
+  'doff-shield',
+  'don-shield',
   'draconic-flight',
   'drag-along',
   'dragon-wings',
@@ -347,6 +398,7 @@ export const SAME: Readonly<Record<string, string>> = {
   'gaze-of-two-minds-extend': 'gaze-of-two-minds',
   'intimidating-presence-extend': 'intimidating-presence',
   'intimidating-presence-rage': 'intimidating-presence',
+  jump: 'spells/jump',
   'let-the-save-fail': 'let-saves-fail',
   'retract-wings': 'dismiss-dragon-wings',
 };
@@ -403,15 +455,15 @@ export function pictureOfUse({ sort, name, scroll, isFar }: HandUse): string {
     case 'dismiss':
     case 'spell':
       if (name.startsWith(`${WILD_SHAPE}-`)) return deedPicture(WILD_SHAPE);
-      return deedPicture(CALLING_THINGS.includes(name) ? `items/${name}` : `spells/${name}`);
+      return thingPicture(name) ?? deedPicture(`spells/${name}`);
     case 'item':
       return gearPicture(name) ?? deedPicture(scroll ? `spells/${scroll}` : `potions/${name.split('/')[0]}`);
     case 'blow':
-      return deedPicture(weaponOf(name) ?? (isFar ? 'blow-far' : 'blow-near'));
+      return thingStruckWith(name) ?? deedPicture(weaponOf(name) ?? (isFar ? 'blow-far' : 'blow-near'));
     case 'pickUp':
     case 'draw':
     case 'stow':
-      return CALLING_THINGS.includes(name) ? deedPicture(`items/${name}`) : weaponPicture(name);
+      return isMagicArm(name) ? weaponPicture(name) : (thingPicture(name) ?? weaponPicture(name));
     case 'release':
     case 'mount':
     case 'anoint':
@@ -424,9 +476,26 @@ export function pictureOfUse({ sort, name, scroll, isFar }: HandUse): string {
     default: {
       if (name === UNARMED) return weaponPicture(name);
       const slug = deedSlugOf(name);
-      return deedPicture(isPicturedDeed(slug) ? slug : itemBehind(name) ? 'items' : 'deed');
+      return isPicturedDeed(slug) ? deedPicture(slug) : (thingPicture(name) ?? deedPicture('deed'));
     }
   }
+}
+
+/**
+ * The picture of something magic, by what it goes by or what a part of what it does does: its own, of those there is one
+ * of, or one for all of them; nothing for what is no such thing.
+ */
+function thingPicture(name: string): string | undefined {
+  const [written] = wholeOfPart(trueName(name)).id.split('/');
+  const base = itemBehind(name)?.base ?? written;
+  if (!Object.hasOwn(GEAR, base) && itemBehind(name) === null) return undefined;
+  return deedPicture([...CALLING_THINGS, ...THINGS].includes(base) ? `items/${base}` : 'items');
+}
+
+/** The picture of something magic one strikes with that is no weapon, or nothing where a blow is with none of those. */
+function thingStruckWith(name: string): string | undefined {
+  const { id } = wholeOfPart(name);
+  return isMagicArm(id) || itemOfBlow(name) !== undefined ? undefined : thingPicture(id);
 }
 
 /**

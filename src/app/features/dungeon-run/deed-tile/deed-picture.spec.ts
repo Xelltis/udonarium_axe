@@ -3,10 +3,11 @@ import { join } from 'node:path';
 
 import { TOUCHED_KINDS } from '@axe/domain/adventure/run-things';
 import { ADVENTURER_ROLES, adventurerOf, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
-import { RARITIES } from '@axe/domain/rules5e/gear-kit';
+import { ownBlowsOf, RARITIES } from '@axe/domain/rules5e/gear-kit';
 import { type HandUse, handUsesOf } from '@axe/domain/rules5e/hand';
 import { CALLING_GEAR } from '@axe/domain/rules5e/magic-called';
-import { potionsOf } from '@axe/domain/rules5e/magic-items';
+import { GEAR } from '@axe/domain/rules5e/magic-gear';
+import { clothesAmong, gearOf, isMagicArm, potionsOf, withGear } from '@axe/domain/rules5e/magic-items';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { SNARE_KINDS, type SnareKind } from '@axe/domain/rules5e/snares';
 import {
@@ -17,6 +18,7 @@ import {
   PICTURED,
   pictureOfUse,
   SAME,
+  THINGS,
   TOLD,
 } from '@axe/features/dungeon-run/deed-tile/deed-picture';
 import { battleOf, dummy, fighterIn, rulesShelf } from '@axe/testing/rules5e-fights';
@@ -58,7 +60,8 @@ describe('the pictures of what a turn offers', () => {
     expect(picturesIn('spells')).toEqual([...new Set(spells)].sort());
     const potions = EDITIONS.flatMap((edition) => RARITIES.flatMap((rarity) => potionsOf(rarity, edition)));
     expect(picturesIn('potions')).toEqual([...new Set(potions.map((id) => id.split('/')[0]))].sort());
-    expect(picturesIn('items')).toEqual(Object.keys(CALLING_GEAR).sort());
+    expect(picturesIn('items')).toEqual([...Object.keys(CALLING_GEAR), ...THINGS].sort());
+    expect(THINGS.filter((base) => !Object.hasOwn(GEAR, base))).toEqual([]);
   });
 
   it.each(EDITIONS.flatMap((edition) => ADVENTURER_ROLES.map((role) => [role, edition] as const)))(
@@ -76,6 +79,32 @@ describe('the pictures of what a turn offers', () => {
         const uses = handUsesOf(battle, fighterIn(battle, 'me'));
         expect(uses.filter((use) => general.includes(pictureOfUse(use))).map(({ name }) => name)).toEqual([]);
       }
+    }
+  );
+
+  it.each(EDITIONS)(
+    'are there for all that is done with anything magic one has on or holds, by the %s rules',
+    (edition) => {
+      const isThere = (use: HandUse): boolean =>
+        pictureOfUse(use) !== deedPicture('items') && existsSync(join(process.cwd(), 'src', pictureOfUse(use)));
+      const missing = new Set<string>();
+      for (const role of ['fighter', 'wizard', 'druid'] as const) {
+        const { spells } = rulesShelf(edition);
+        const made = (clothes = {}) => adventurerOf(role, 11, edition, { spells, clothes });
+        const blows = ownBlowsOf(made()).slice(0, 1);
+        for (const id of RARITIES.flatMap((rarity) => gearOf(rarity, edition, [made()]))) {
+          if (isMagicArm(id) && !blows.some((blow) => id.endsWith(`/${blow}`))) continue;
+          const battle = battleOf(
+            [
+              ['me', withGear(made(clothesAmong([id])), [id], edition), 1, 1],
+              ['foe1', dummy(), 2, 1],
+            ],
+            { edition }
+          );
+          for (const use of handUsesOf(battle, fighterIn(battle, 'me'))) if (!isThere(use)) missing.add(use.name);
+        }
+      }
+      expect([...missing]).toEqual([]);
     }
   );
 
@@ -131,7 +160,7 @@ describe('the picture of anything else', () => {
     expect(blow('wild-shape-0.5', { sort: 'spell' })).toBe(deedPicture('wild-shape'));
     expect(blow('Stunning Strike')).toBe(deedPicture('weapons/unarmed'));
     expect(deed('Retract Wings')).toBe(deedPicture('dismiss-dragon-wings'));
-    expect(deed('wand-of-magic-missiles')).toBe(deedPicture('items'));
+    expect(deed('wand-of-magic-missiles')).toBe(deedPicture('items/wand-of-magic-missiles'));
     expect([deedSlugOf('Second Wind'), isPicturedDeed('second-wind'), isPicturedDeed('end')]).toEqual([
       'second-wind',
       true,

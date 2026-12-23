@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AtHandService, SIGHT_MS } from '@axe/application/adventure/at-hand.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { type RunPouch, writeRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readRunBands } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -89,6 +90,53 @@ describe('RunGoodsComponent', () => {
     expect(said('run-shops-note')).toEqual(['階段のそばに集まるか、この階の敵をすべて倒すと、買い物に行けます']);
   });
 
+  describe('of armour', () => {
+    let ask: ReturnType<typeof vi.fn<AdventureRunService['ask']>>;
+
+    /** A party with some goods between them, whose `d` is a wizard, who has never been trained in any armour. */
+    async function among(goods: RunPouch['goods'], ...rows: string[]): Promise<void> {
+      await carrying(goods ?? {}, rows);
+      if (rows.join('').includes('d')) {
+        floor.piece('d').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'wizard', level: 1 });
+      }
+      ask = vi.fn<AdventureRunService['ask']>();
+      vi.spyOn(TestBed.inject(AdventureRunService), 'ask').mockImplementation(ask);
+      await settled();
+    }
+
+    const markOf = (letter: string) => floor.piece(letter).sceneKey;
+
+    it('shows what each of the party wears, to be taken off by whoever plays them', async () => {
+      await among({}, 'ab..');
+      expect(all('run-clad-armour')).toHaveLength(1);
+      expect(said('run-clad-one')).toEqual([expect.stringMatching(/^a.*鎖帷子.*盾/), expect.stringMatching(/^b.*盾/)]);
+      all('run-unclad-chain-mail')[0].click();
+      expect(ask.mock.calls).toEqual([['takeOff', markOf('a'), 'chain-mail']]);
+      floor.piece('a').owner = sitAsPlayer().userId = 'somebody else';
+      await settled();
+      expect(all('run-unclad-chain-mail').length).toBeLessThan(2);
+    });
+
+    it('asks who is to put on a suit of it, and says what comes off for it and who is not trained in it', async () => {
+      await among({ plate: 1 }, 'ad..');
+      all('run-good-plate')[0].click();
+      await settled();
+      expect(said('run-clad-who')).toEqual([
+        expect.stringMatching(/^a.*鎖帷子と着替える/),
+        expect.stringMatching(/^d.*慣れていない/),
+      ]);
+      all('run-clad-who')[1].click();
+      expect(ask.mock.calls).toEqual([['putOn', markOf('d'), 'plate']]);
+    });
+
+    it('offers nobody another shield who has one on the arm', async () => {
+      await among({ shield: 1 }, 'ad..');
+      all('run-good-shield')[0].click();
+      await settled();
+      expect(all('run-clad-who').map(({ disabled }) => !disabled)).toEqual([false, true]);
+    });
+  });
+
   describe('of the animals', () => {
     let ask: ReturnType<typeof vi.fn<AdventureRunService['ask']>>;
 
@@ -108,7 +156,8 @@ describe('RunGoodsComponent', () => {
 
     it('shows what each has on, to be taken off again by whoever plays it', async () => {
       await stabled({}, ['saddle-riding'], ['horseshoes-of-speed']);
-      expect(said('run-clad-one')).toEqual([expect.stringMatching(/^m.*乗用の鞍.*疾走の蹄鉄/)]);
+      const worn = expect.stringMatching(/^a.*鎖帷子.*盾/);
+      expect(said('run-clad-one')).toEqual([worn, expect.stringMatching(/^m.*乗用の鞍.*疾走の蹄鉄/)]);
       for (const id of ['saddle-riding', 'horseshoes-of-speed']) all(`run-unclad-${id}`)[0].click();
       expect(ask.mock.calls).toEqual([
         ['takeOff', markOf('m'), 'saddle-riding'],
@@ -116,7 +165,7 @@ describe('RunGoodsComponent', () => {
       ]);
       floor.piece('m').owner = sitAsPlayer().userId = 'somebody else';
       await settled();
-      expect(said('run-clad-one')).toHaveLength(1);
+      expect(said('run-clad-one')).toHaveLength(2);
       expect(all('run-unclad-saddle-riding')).toHaveLength(0);
     });
 

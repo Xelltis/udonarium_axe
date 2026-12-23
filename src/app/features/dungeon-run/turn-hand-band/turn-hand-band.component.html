@@ -77,12 +77,12 @@
             <b class="text-[#ffd166]">{{ armedName() }}</b>
             <span class="min-w-0 sm:order-2" data-testid="turn-hand-hint">
               @if (picks(); as picks) {
-                @for (times of [picks.refused]; track times) {
+                @for (one of [picks]; track one.refused) {
                   <span
                     class="inline-block text-[#c9b994]"
-                    [class.animate-limit-glow]="times > 0"
+                    [class.animate-limit-glow]="one.refused > 0"
                     data-testid="turn-hand-picks-most"
-                    >{{ picks.said }}</span
+                    >{{ one.said }}</span
                   >
                 }
               } @else if (wall(); as wall) {

@@ -9375,7 +9375,8 @@
           "spell": "spells",
           "magic": "magic",
           "plants": "magical plants that hinder movement",
-          "turning": "being turned"
+          "turning": "being turned",
+          "aimedSpell": "spells aimed at them alone"
         },
         "creatureType": {
           "aberration": "Aberration",
@@ -10446,7 +10447,20 @@
             "delayed": "a 1-action spell takes effect next turn on a d20 of 11+ (using that turn's action)",
             "somatic": "a spell with a somatic component fails 25% of the time"
           },
-          "tracked": "the caster always knows where it is: it can't hide from the caster, and being invisible does it no good against the caster"
+          "tracked": "the caster always knows where it is: it can't hide from the caster, and being invisible does it no good against the caster",
+          "shieldAloft": "a shield hovers and guards by itself, leaving a hand free",
+          "immunePlain": "takes no damage that no magic deals",
+          "walkTimes": "walks {{times}} times as fast",
+          "overIce": "ice and snow are no difficult terrain",
+          "spellsHit": "{{by}} to the attack rolls of its spells",
+          "spellsPastCover": "its spell attacks ignore half cover",
+          "everySave": "{{by}} to every save",
+          "warmed": "the cold of a place does nothing to it",
+          "dullsEach": "takes {{dice}} off the damage each time it is dealt {{kind}} damage",
+          "turnsSpells": {
+            "twenty": "a spell of level 7 or lower aimed at them alone goes back at its caster on a 20 for the save",
+            "made": "a spell of level 7 or lower does nothing to them once they save, and one aimed at them alone may be turned back on its caster with a reaction"
+          }
         },
         "holding": "Concentrating: {{spell}}",
         "aloft": "Aloft {{feet}} ft",
@@ -10542,6 +10556,14 @@
           },
           "robe-of-stars": {
             "astral": "to the Astral Plane and back"
+          },
+          "rod-of-alertness": {
+            "aura": "Protective Aura"
+          },
+          "shield-of-the-cavalier": {
+            "bash": "Forceful Bash",
+            "fells": "Knock it prone",
+            "field": "Protective Field"
           }
         },
         "store": {
@@ -10576,7 +10598,8 @@
             "plain": "1 and its magic is lost",
             "into": "1 and it is but {{what}}"
           },
-          "regains": "20 and {{dice}} come back"
+          "regains": "20 and {{dice}} come back",
+          "crumbles": "crumbles as the last is spent"
         },
         "itemDoes": {
           "ammunition": "Chosen as what a ranged weapon shoots: +{{plus}} to the attack and to its damage. One that hits is no longer magic",
@@ -10625,7 +10648,7 @@
           "stone-of-good-luck": "+1 to checks and saves",
           "periapt-of-proof-against-poison": "No poison damage, and never poisoned",
           "boots-of-elvenkind": "Advantage on Stealth checks",
-          "wand-of-the-war-mage": "+{{plus}} to hit with spells",
+          "wand-of-the-war-mage": "While you hold it, +{{plus}} to the attack rolls of your spells, which ignore half cover",
           "frost-brand": "{{of}} deals 1d6 more cold damage on a hit. While it is held, fire damage is halved, and in freezing cold it sheds bright light for 10 feet and dim light for 10 more. As it is drawn, it can put out all nonmagical flames within 30 feet",
           "dragon-slayer": "+1 to hit and damage with {{of}}, and 3d6 more against dragons",
           "giant-slayer": "+1 to hit and damage with {{of}}. Against giants 2d6 more, and prone on a failed DC 15 strength save",
@@ -10652,31 +10675,31 @@
           "thunderous-greatclub": "Strength 20. {{of}} deals 1d8 more thunder damage, 3d8 to things. Struck as an action, it knocks prone in a 30-foot cone on a failed DC 15 strength save and deals things there 3d8 thunder damage. Struck against the ground as an action, it shakes 50 feet around: prone on a failed DC 20 dexterity save, 50 bludgeoning damage to walls and doors, and a fissure 30 feet deep if wanted",
           "quarterstaff-of-the-acrobat": "+2 to hit and damage with {{of}}. A bonus action lights or puts out dim light for 10 feet; another turns it into a 10-foot pole or a 6-inch rod, or back. Advantage on Dexterity (Acrobatics) checks as a staff or a pole. As a staff it can be thrown 30/120 feet and flies back at once, and a reaction gives +5 AC against an attack that hit",
           "adamantine-armour": "A critical hit against you is a normal hit",
-          "mithral-armour": "No disadvantage on stealth from loud armour",
+          "mithral-armour": "No disadvantage on Stealth checks, and no strength is asked to go at full speed",
           "armour-of-resistance": "Half of {{of}} damage",
-          "armour-of-invulnerability": "Half of bludgeoning, piercing and slashing damage (by 5.1 only from attacks that are not magic)",
-          "dragon-scale-mail": "AC+1. Half of {{of}} damage",
-          "dwarven-plate": "AC+2, for one in plate armour",
-          "elven-chain": "AC+1, for one in chain mail",
-          "glamoured-studded-leather": "AC+1, for one in studded leather",
-          "animated-shield": "AC+2, for one trained with shields who fights without one",
-          "arrow-catching-shield": "AC+2 against ranged attacks",
+          "armour-of-invulnerability": "Half of bludgeoning, piercing and slashing damage (by 5.1, of any damage no magic deals). An action makes you immune to it for 10 minutes",
+          "dragon-scale-mail": "AC+1. Half of {{kind}} damage, and advantage on saves against the breath of dragons (by 5.1, their frightful presence too). An action tells the way to the closest {{of}} and how far it is",
+          "dwarven-plate": "AC+2. When something moves you along the ground against your will, your reaction makes that up to 10 feet less",
+          "elven-chain": "AC+1. Anyone wears it as one trained in it, whatever armor they are trained in",
+          "glamoured-studded-leather": "AC+1",
+          "animated-shield": "A bonus action and a command word have the shield hover and guard you by itself for a minute, leaving both hands free. Another ends it, as does being incapacitated, and it falls to the floor if you have no hand free",
+          "arrow-catching-shield": "AC+2 against ranged attacks. When somebody of your side within 5 feet is the target of one, your reaction makes you the target instead",
           "sentinel-shield": "Advantage on initiative, +5 to passive perception",
-          "shield-of-the-cavalier": "AC+2. One attack may be a bash with it: 2d6 + 2 + strength modifier force damage, and a push of 10 feet",
+          "shield-of-the-cavalier": "AC+2. One of your attacks may be a bash with the shield (force, 2d6+2 and your Strength modifier; it pushes up to 10 feet, and may knock down what is no larger than you). When you or an ally you see within 5 feet is attacked or caught in an area, your reaction puts a field up about you that nothing passes either way, for as long as you concentrate, up to a minute",
           "spellguard-shield": "Advantage on saves against spells, and spell attacks against you have disadvantage",
-          "bracers-of-archery": "+2 damage with longbows and shortbows",
+          "bracers-of-archery": "Proficiency with the longbow and the shortbow, and +2 to their damage",
           "cloak-of-displacement": "Attacks against you have disadvantage, until you take damage and until your next turn after it",
           "cloak-of-elvenkind": "Advantage on stealth",
           "mantle-of-spell-resistance": "Advantage on saves against spells",
-          "ring-of-warmth": "Half of cold damage",
+          "ring-of-warmth": "By 5.1, half of cold damage. By 5.2.1, 2d8 off cold damage each time you take any. The cold of a place does nothing to you",
           "ring-of-evasion": "A failed dexterity save succeeds instead, as a reaction",
           "ring-of-free-action": "Rough ground does not slow you. No spell paralyzes or restrains you",
-          "ring-of-spell-turning": "Advantage on saves against spells",
+          "ring-of-spell-turning": "By 5.1, advantage on saves against spells aimed at you alone, and on a 20 one of level 7 or lower goes back at its caster. By 5.2.1, advantage on saves against spells; once you save, one of level 7 or lower does nothing, and one aimed at you alone may be turned back with your reaction",
           "amulet-of-health": "Constitution 19",
           "brooch-of-shielding": "Half of force damage, and none from Magic Missile",
           "periapt-of-wound-closure": "No failed death saves. Hit dice give back twice as much at a short rest",
-          "scarab-of-protection": "Advantage on saves against spells, and AC+1 by 5.2.1",
-          "belt-of-dwarvenkind": "Constitution +2, up to 20. Half of poison damage, advantage on saves against poison, darkvision 60 feet",
+          "scarab-of-protection": "Advantage on saves against spells (by 5.2.1, AC+1 too). When you fail a save against a necromancy spell or what an undead does, your reaction and 1 charge make it a success",
+          "belt-of-dwarvenkind": "Constitution +2, up to 20. One who is no dwarf also takes half of poison damage, has advantage on saves against poison, and darkvision out to 60 feet",
           "belt-of-hill-giant-strength": "Strength 21",
           "belt-of-stone-giant-strength": "Strength 23",
           "belt-of-frost-giant-strength": "Strength 23",
@@ -10687,15 +10710,15 @@
           "headband-of-intellect": "Intelligence 19",
           "horseshoes-of-speed": "A set of four for an animal with hooves. Its walking speed increases by 30 feet",
           "horseshoes-of-a-zephyr": "A set of four for an animal with hooves. It hovers a little above the ground: it crosses water and lava, leaves no tracks and ignores difficult terrain. It travels up to 12 hours a day without exhaustion",
-          "goggles-of-night": "Darkvision 60 feet, or 60 feet more by 5.2.1 for one who has it",
-          "boots-of-the-winterlands": "Half of cold damage",
+          "goggles-of-night": "Darkvision out to 60 feet, or 60 feet farther than you have it already",
+          "boots-of-the-winterlands": "Half of cold damage. Ice and snow are no difficult terrain for you",
           "boots-of-striding-and-springing": "Speed of 30 feet at the least, and long jumps",
           "ring-of-jumping": "Casts Jump on its wearer as often as they like",
           "gloves-of-swimming-and-climbing": "Climbs and swims as fast as they walk",
           "slippers-of-spider-climbing": "Climbs walls and ceilings as fast as they walk",
           "rope-of-climbing": "A rope that goes and ties itself where it is told, to climb out of a pit alone",
           "robe-of-the-archmagi": "Without armour AC is 15 + dexterity modifier. Advantage on saves against spells. +2 to spell attacks and save DCs",
-          "rod-of-alertness": "Advantage on initiative, +5 to passive perception",
+          "rod-of-alertness": "While you hold it, advantage on initiative and Perception. An action casts detect evil and good, detect magic, detect poison and disease or see invisibility, as often as you like. Planted in the ground, it lights 60 feet brightly for 10 minutes: your side has +1 to AC and saves there, and knows where anyone invisible is. It ends as somebody pulls it out with an action",
           "pearl-of-power": "With an action, one spent spell slot comes back: by 5.1 one of level 4 or higher as one of level 3, by 5.2.1 only one of level 3 or lower",
           "ioun-stone-of-agility": "Dexterity +2, up to 20",
           "ioun-stone-of-fortitude": "Constitution +2, up to 20",
@@ -10717,11 +10740,11 @@
           "staff-of-fire": "Half of fire damage. Burning Hands (1), Fireball (3), Wall of Fire (4)",
           "staff-of-frost": "Half of cold damage. Ice Storm (4), Wall of Ice (4), Cone of Cold (5)",
           "staff-of-healing": "Cure Wounds (1 charge a level, up to level 4), Lesser Restoration (2), Mass Cure Wounds (5)",
-          "staff-of-power": "+2 to AC, saves and spell attacks. Casts attacking spells out of its charges",
-          "staff-of-the-magi": "+2 to spell attacks. Casts many spells out of its charges",
+          "staff-of-power": "While you hold it, +2 to AC, saves and the attack rolls of your spells. Casts spells of battle out of its charges",
+          "staff-of-the-magi": "While you hold it, +2 to the attack rolls of your spells. Casts many spells out of its charges",
           "staff-of-charming": "Charm Person (1), Command (1)",
           "staff-of-swarming-insects": "Giant Insect (4), Insect Plague (5)",
-          "staff-of-the-woodlands": "+2 to spell attacks. Barkskin (2), Wall of Thorns (6)",
+          "staff-of-the-woodlands": "While you hold it, +2 to the attack rolls of your spells. Barkskin (2), wall of thorns (6)",
           "staff-of-thunder-and-lightning": "A line of 120 feet: 9d6 lightning damage, half on a DC 17 dexterity save",
           "ring-of-the-ram": "An attack at +7 within 60 feet: 2d10 force damage and a push of 5 feet for each of the 1 to 3 charges used",
           "ring-of-invisibility": "Invisible with an action till a Bonus Action ends it, by 5.1 also till you attack or cast a spell",
@@ -10735,7 +10758,7 @@
           "winged-boots": "Flies: 30 feet for an hour by 5.2.1, by 5.1 as fast as you walk for four hours in all. Comes down slowly as it runs out",
           "wings-of-flying": "Flies 60 feet for an hour with an action; another action ends it early",
           "broom-of-flying": "Flies 50 feet with an action",
-          "boots-of-speed": "Twice the speed with a bonus action, and opportunity attacks against you have disadvantage; another bonus action ends it",
+          "boots-of-speed": "A bonus action doubles your speed (by 5.1, your walking speed alone) and has opportunity attacks against you at disadvantage. Another ends it",
           "periapt-of-health": "2d4+2 hit points back. Advantage on saves against poison",
           "rope-of-entanglement": "One creature within 20 feet is restrained on a failed DC 15 dexterity save",
           "iron-bands": "Thrown at a creature of size Huge or smaller within 60 feet, which is restrained on a hit",
@@ -11148,7 +11171,9 @@
           "wardedFrom": "attacked with disadvantage by undead, fiends and the like",
           "foils": "attacked with disadvantage by {{kinds}}",
           "savesWellFrom": "advantage on saves {{kinds}} force",
-          "savesWellFromSpells": "advantage on saves against the spells of {{kinds}}"
+          "savesWellFromSpells": "advantage on saves against the spells of {{kinds}}",
+          "savesWellFromBreath": "advantage on saves against the breath of {{kinds}}",
+          "savesWellFromBreathAndPresence": "advantage on saves against the breath and the frightful presence of {{kinds}}"
         },
         "good": {
           "abacus": "Abacus",
@@ -11223,6 +11248,7 @@
           "saddle-pack": "Pack saddle",
           "saddle-riding": "Riding saddle",
           "saddlebags": "Saddlebags",
+          "barding": "Barding ({{armour}})",
           "silk-rope": "Silk Rope (50 ft.)",
           "sack": "Sack",
           "scale": "Merchant’s Scale",
@@ -11456,6 +11482,7 @@
           "saddle-pack": "Goes on an animal, to tie its load to",
           "saddle-riding": "Goes on an animal, to sit in",
           "saddlebags": "Go on an animal, to carry things in",
+          "barding": "Goes on an animal: {{does}}",
           "animal": "Speed {{feet}} feet. Carries up to {{carries}} pounds",
           "silk-rope": "Used as any rope, at half the weight",
           "sack": "It holds up to 30 lb.",
@@ -11958,7 +11985,8 @@
           "madness-imagined": "Imaginary Friend",
           "madness-flippant": "Flippant",
           "madness-murderous": "Murderous",
-          "omen-toll": "Curse of the Toll"
+          "omen-toll": "Curse of the Toll",
+          "pull-out": "Pull it out of the ground"
         },
         "ethereal": "Ethereal Plane",
         "inGround": "Underground",
@@ -12017,7 +12045,19 @@
           "planes": "the influence of other planes",
           "legends": "the lore of a legend on this floor"
         },
-        "chosenUpTo": "up to {{count}} of the user's choice in it"
+        "chosenUpTo": "up to {{count}} of the user's choice in it",
+        "dragon": {
+          "black": "black dragon",
+          "blue": "blue dragon",
+          "brass": "brass dragon",
+          "bronze": "bronze dragon",
+          "copper": "copper dragon",
+          "gold": "gold dragon",
+          "green": "green dragon",
+          "red": "red dragon",
+          "silver": "silver dragon",
+          "white": "white dragon"
+        }
       },
       "sheet": {
         "acProne": "Armor Class while prone",
@@ -12190,6 +12230,8 @@
         "triesInVain": "{{name}} tries {{what}}, and it is no good to them",
         "findsOut": "{{name}} tries {{what}} on and finds it is {{is}}",
         "cannotTakeOff": "A curse keeps {{what}} on {{name}}",
+        "willNotWear": "{{name}} will wear no {{what}}, which is of metal",
+        "putOnUnpractised": "{{name}} puts on {{what}}, without the training to use it well",
         "tastes": "{{name}} takes a taste and can tell: {{what}}",
         "attuned": "{{name}} is attuned to {{what}}",
         "attunedCursed": "{{name}} is attuned to {{what}}, and under the curse on it",
@@ -12509,7 +12551,9 @@
           "temperate": "Temperate land",
           "arid": "Arid land",
           "polar": "Polar land",
-          "tropical": "Tropical land"
+          "tropical": "Tropical land",
+          "scale-mail": "Scale Mail",
+          "leather": "Leather Armor"
         }
       },
       "barred": {
@@ -13268,7 +13312,11 @@
           "falls": "{{who}} gets ready: {{what}} as a friend goes down",
           "unseen": "{{who}} gets ready"
         },
-        "finishWasted": "{{who}} can't finish casting {{what}}, and the spell is wasted"
+        "finishWasted": "{{who}} can't finish casting {{what}}, and the spell is wasted",
+        "shedsShield": "{{who}}’s shield fell to the floor",
+        "spellTurned": "{{who}} turned {{what}} back on {{to}} with {{by}}",
+        "aidBreaks": "{{line}}, made to succeed by {{by}}, which spent its last charge and crumbled",
+        "uproots": "{{who}} pulled what was planted there out of the ground"
       },
       "over": {
         "miss": "Miss",
@@ -13700,7 +13748,9 @@
           "sleep": "Sleep",
           "stunning": "Stunning",
           "stored": "Store a spell",
-          "narrower": "Narrow"
+          "narrower": "Narrow",
+          "brace-10": "10 feet less",
+          "brace-5": "5 feet less"
         },
         "uses": "{{count}} left",
         "byItself": "Auto",
@@ -13961,6 +14011,8 @@
           "gather": "Searches for what was shot in the last fight, and has half of it again. Once another fight begins it is lost",
           "anoint": "Makes a dose of ointment and puts it to the eyes of whoever has the rot in them. By SRD 5.1 it uses up a flower of eyebright",
           "dress": "Put on again the armor and gear let fall when changing shape. It takes 1 to 10 minutes, by the weight of the armor",
+          "don-shield": "Takes a shield out of what the party carries and straps it on, stowing or dropping what is in the way",
+          "doff-shield": "Takes the shield off and stows it, for a free hand",
           "dodge": "Until your next turn, attacks on you are at a disadvantage and your Dexterity saves at an advantage",
           "end-concentration": "Ends the spell concentrated on, taking nothing of the turn",
           "rise-or-sink": "Goes up or down as much as 20 feet a turn by the spell that holds you in the air, taking nothing of the turn",
@@ -14188,7 +14240,11 @@
         "done": "That is all",
         "waits": "Waiting for {{name}} to decide",
         "waitsUnseen": "Waiting for the other side to decide",
-        "takeOver": "Answer instead"
+        "takeOver": "Answer instead",
+        "deflects": "You saved against {{who}}’s {{what}}: you may turn it back on them",
+        "braces": "{{who}}’s {{what}} moves you: you may brace yourself and be moved less far",
+        "engulfs": "{{who}}’s {{what}} takes in {{target}}",
+        "dons": "{{what}}: you may choose which shield"
       },
       "notItsTurn": "In a fight a piece moves in its own turn",
       "tooFar": "It cannot walk that far in what is left of its turn",
@@ -14395,6 +14451,12 @@
         },
         "worn": "Worn",
         "clad": "On the animals",
+        "wornArmour": "Armor worn",
+        "armourNote": {
+          "swaps": "In place of {{what}}",
+          "unpractised": "No training in it",
+          "unwilling": "Wears no metal"
+        },
         "whoClad": "Which animal does it go on?",
         "cladNone": "There is no animal to put it on",
         "cladBar": {
