@@ -10,8 +10,5 @@ website/.vitepress/cache
 # Working files of the yomiyasu skill (git-ignored)
 .yomiyasu
 
-# The rules' data, one creature or spell a line, written by a script
-src/assets/rules
-
 # The slices of the bundled blood-dripping Mincho, written by the script that cuts the font
 src/assets/fonts/chidare-mincho/400.css
