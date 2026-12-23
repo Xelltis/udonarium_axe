@@ -36,7 +36,11 @@ import { partOf } from '@axe/domain/rules5e/item-stores';
 import { mayTakeUp } from '@axe/domain/rules5e/magic-arms';
 import { CALLING_GEAR } from '@axe/domain/rules5e/magic-called';
 import { CHARGED_GEAR } from '@axe/domain/rules5e/magic-charged';
+import { ODDMENTS } from '@axe/domain/rules5e/magic-oddments';
+import { RINGS } from '@axe/domain/rules5e/magic-rings';
+import { VESSELS } from '@axe/domain/rules5e/magic-vessels';
 import { bowsHarder, isWithBow, MAGIC_WEAPONS } from '@axe/domain/rules5e/magic-weapons';
+import { WONDERS } from '@axe/domain/rules5e/magic-wonders';
 import {
   type Ability,
   type ArmourName,
@@ -50,6 +54,7 @@ import {
   STEEL,
 } from '@axe/domain/rules5e/rules-data';
 import { moreDice } from '@axe/domain/rules5e/rules-dice';
+import { MISSILE_ATTRACTION, STORIED_WEAPONS } from '@axe/domain/rules5e/storied-weapons';
 
 const BOTH = RULES_EDITIONS;
 const NEWER: readonly RulesEdition[] = ['5.2.1'];
@@ -98,6 +103,9 @@ const byCaster: GearBook['suits'] = (creature, _, edition) => wearsAnyones(creat
 const byArcane: GearBook['suits'] = (creature, _, edition) =>
   wearsAnyones(creature, edition) ||
   (isOwn(creature) ? isCaster(creature) : ['wizard', 'sorcerer', 'warlock'].includes(creature.id));
+
+/** What the clawed gauntlets of demon armour have whoever wears it strike unarmed with. */
+const CLAWS = { dice: '1d8', type: 'slashing', toHit: 1, toHarm: 1 } as const;
 
 const EVERY_SUIT = Object.keys(ARMOURS) as ArmourName[];
 /** What adamantine and mithral are worked into: any medium or heavy armour but hide. */
@@ -354,6 +362,44 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
     suits: () => true,
     does: (creature) => ({ ...creature, ac: creature.ac + 1 }),
   },
+  'armour-of-vulnerability': {
+    name: 'Armor of Vulnerability',
+    rarity: ['rare'],
+    of: 'harm',
+    kinds: STEEL,
+    where: 'armour',
+    attuned: BOTH,
+    made: { '5.1': ['plate'], '5.2.1': EVERY_SUIT },
+    curse: {
+      tellsItself: true,
+      does: (creature, _, of) => ({
+        ...creature,
+        vulnerable: [...new Set([...(creature.vulnerable ?? []), ...STEEL.filter((kind) => kind !== of)])],
+      }),
+    },
+    suits: () => true,
+    does: (creature, _, of) => withResists(creature, of as DamageKind),
+  },
+  'demon-armour': {
+    name: 'Demon Armor',
+    rarity: ['veryRare'],
+    where: 'armour',
+    attuned: BOTH,
+    made: { '5.1': ['plate'], '5.2.1': EVERY_SUIT },
+    curse: {
+      byWearing: true,
+      clings: true,
+      does: (creature) => withBoon(creature, partOf('demon-armour', 'curse'), { cowedBy: ['demon'] }),
+    },
+    suits: () => true,
+    does: (creature, _, __, edition, ___, id) => {
+      const tongues = creature.tongues ?? [];
+      const clawed = withBoon({ ...creature, ac: creature.ac + 1 }, id, {
+        unarmed: { ...CLAWS, ...(edition === '5.1' ? { magical: true } : {}) },
+      });
+      return tongues.includes('abyssal') ? clawed : { ...clawed, tongues: [...tongues, 'abyssal'] };
+    },
+  },
   shield: {
     name: 'Shield',
     rarity: ['uncommon', 'rare', 'veryRare'],
@@ -378,6 +424,7 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
     does: (creature, _, __, ___, ____, id) =>
       withTrait(creature, id, 'missileWard', { bonus: 2, catches: { feet: 5 } }),
   },
+  'shield-of-missile-attraction': MISSILE_ATTRACTION,
   'sentinel-shield': {
     name: 'Sentinel Shield',
     rarity: ['uncommon'],
@@ -812,7 +859,12 @@ const PLAIN_WEAPON: GearBook = {
 export const GEAR: Readonly<Record<string, GearBook>> = {
   weapon: PLAIN_WEAPON,
   ...MAGIC_WEAPONS,
+  ...STORIED_WEAPONS,
   ...WORN_GEAR,
   ...CHARGED_GEAR,
   ...CALLING_GEAR,
+  ...RINGS,
+  ...WONDERS,
+  ...VESSELS,
+  ...ODDMENTS,
 };

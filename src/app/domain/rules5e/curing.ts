@@ -10,12 +10,15 @@ import type { Ability, ConditionName, Curable, PooledHealing, Spell } from '@axe
 import { ABILITIES } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { cursedThingsOn, looseCurse } from '@axe/domain/rules5e/uncursing';
+import { exhaustionOf } from '@axe/domain/rules5e/weariness';
 
 /** What puts an end to ills: a spell cast at some level, or what is no spell and has none. */
 export interface Curing extends Pick<Spell, 'conditions' | 'lifts' | 'endsOne' | 'laidBy' | 'expels'> {
   /** What it is told of by, and the name something says it is cured by (see `BoonGiven.curedBy`). */
   readonly id: string;
   readonly level?: number;
+  /** Whether it takes off every level of exhaustion there is. */
+  readonly liftsAll?: true;
 }
 
 /** What a spell cast at some level cures. */
@@ -26,9 +29,9 @@ export function curingOf({ id, conditions, lifts, endsOne, laidBy, expels }: Spe
 /** What a use of a turn cures of the one it is done to: a spell, or an action that heals, by its store or its touch. */
 export function curingBy({ action, cast }: Use): Curing {
   if (cast) return curingOf(cast.spell, cast.level);
-  if (action.kind !== 'heal') return { id: action.name };
-  const { name: id, conditions, lifts, endsOne, pooled } = action;
-  if (!pooled) return { id, conditions, lifts, endsOne };
+  if (action.kind !== 'heal' && action.kind !== 'gives') return { id: action.name };
+  const { name: id, conditions, lifts, liftsAll, endsOne, pooled } = action;
+  if (!pooled) return { id, conditions, lifts, endsOne, liftsAll };
   return { id, conditions: pooled.cures.filter((one): one is ConditionName => one !== 'disease') };
 }
 
@@ -178,6 +181,11 @@ export function cure(battle: Battle, curing: Curing, target: Fighter, draw: Draw
   const loosed = curing.endsOne ? (thing === undefined ? [] : [thing]) : cursedBy(curing, target);
   for (const id of loosed) beats.push(...looseCurse(battle, target, id));
   if (curing.lifts?.includes('exhaustion')) beats.push(...easeExhaustion(target));
+  while (curing.liftsAll && exhaustionOf(target) > 0) {
+    const eased = easeExhaustion(target);
+    if (eased.length < 1) break;
+    beats.push(...eased);
+  }
   const back = new Set(curing.lifts?.includes('maxHp') ? givenBackBy(battle, target) : []);
   const amount = giveBackMost(target, (one) => back.has(one));
   return amount > 0 ? [...beats, { is: 'restored', who: target.id, name: curing.id, amount }] : beats;

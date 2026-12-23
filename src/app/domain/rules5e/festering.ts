@@ -8,7 +8,7 @@ import { bring, type EffectFrom, hurt, partsOf, takesAs, tellOf } from '@axe/dom
 import { inspiring } from '@axe/domain/rules5e/inspired-dice';
 import { seal } from '@axe/domain/rules5e/kept-wounds';
 import type { Festering, Tending } from '@axe/domain/rules5e/rules-data';
-import { type Draw } from '@axe/domain/rules5e/rules-dice';
+import { diceOf, type Draw } from '@axe/domain/rules5e/rules-dice';
 import { endSpell } from '@axe/domain/rules5e/save-holds';
 
 /** An effect on somebody that goes on harming it (see `Festering`). */
@@ -36,6 +36,26 @@ export function festerOn(battle: Battle, whose: Fighter, at: 'start' | 'end', dr
       if (fighter.effects.includes(one)) beats.push(...festerOnce(battle, fighter, one, draw));
     }
     beats.push(...closeAfter(battle, fighter, due, draw));
+    if (fighter === whose && at === 'end') beats.push(...waneAtEnd(battle, fighter, draw));
+  }
+  return beats;
+}
+
+/** Has somebody save against each thing that goes on harming it the less for each such save (see `Festering.wanes`). */
+function waneAtEnd(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
+  const beats: Beat[] = [];
+  for (const one of festersOn(fighter)) {
+    const { wanes, damage } = one.festers;
+    if (!wanes || !fighter.effects.includes(one) || (!isUp(fighter) && !isDown(fighter))) continue;
+    const { beat, made } = rollSave(battle, fighter, wanes.save, wanes.dc, againstWhatLies(battle, one), draw);
+    beats.push(beat);
+    if (!made) continue;
+    const less = damage.flatMap((roll) => {
+      const { count, sides } = diceOf(roll.dice) ?? { count: 0, sides: 6 };
+      return count > 1 ? [{ ...roll, dice: `${count - 1}d${sides}` }] : [];
+    });
+    if (less.length > 0) one.festers = { ...one.festers, damage: less };
+    else beats.push(...dropEffects(fighter, ({ name, from }) => name === one.name && from === one.from));
   }
   return beats;
 }

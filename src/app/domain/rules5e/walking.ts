@@ -612,8 +612,9 @@ function tollsOf(battle: Battle, fighter: Fighter): (up: number | undefined, gai
   const isRoughened = (space: Footing): boolean =>
     roughening.some(({ one, roughens }) => feetBetween(grid, one, space) <= roughens);
   const isAtHomeOnIce = goesOverIce(fighter);
+  const isOverRubble = hasBoon(fighter, 'overRubble');
   const isRough = (cell: number): boolean =>
-    groundIs(ground, cell, GROUND.rough) && !(isAtHomeOnIce && ground.ices?.has(cell));
+    groundIs(ground, cell, GROUND.rough) && !(ground.ices?.has(cell) ? isAtHomeOnIce : isOverRubble);
   return (up, gait) => {
     const held = heldOff(battle, fighter, up);
     const slowing = isAway ? unslowed : slowingFor(battle, fighter, up);

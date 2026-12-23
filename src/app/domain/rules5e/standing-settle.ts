@@ -10,26 +10,32 @@ import { loseSight } from '@axe/domain/rules5e/carried-along';
 import { goOffAll } from '@axe/domain/rules5e/charges';
 import { slipAnchors } from '@axe/domain/rules5e/climbing-gear';
 import { settleTurning } from '@axe/domain/rules5e/cloud-forms';
-import { allOn, dropEffects, stopHolding } from '@axe/domain/rules5e/conditions';
+import { allOn, dropEffects, settleHale, stopHolding } from '@axe/domain/rules5e/conditions';
 import { trailBehind } from '@axe/domain/rules5e/conjured-helpers';
+import { settleDancers } from '@axe/domain/rules5e/dancing-swords';
 import { settleDonned, settleShields, settleUnworn } from '@axe/domain/rules5e/donning';
 import { settleEngrossed } from '@axe/domain/rules5e/engrossed';
 import { washOff } from '@axe/domain/rules5e/envenoming';
+import { settleBarriers } from '@axe/domain/rules5e/force-cubes';
 import { unpin } from '@axe/domain/rules5e/grappling';
 import { settleWornOut } from '@axe/domain/rules5e/hastened';
 import { freeSouls } from '@axe/domain/rules5e/haunting';
+import { settleHelms } from '@axe/domain/rules5e/helm-gems';
 import { breakThinIce } from '@axe/domain/rules5e/ice';
 import { settleImmersed } from '@axe/domain/rules5e/immersion';
 import { settleJars } from '@axe/domain/rules5e/jar-settling';
 import { settleLamps } from '@axe/domain/rules5e/lamps-doused';
+import { settleSpheres } from '@axe/domain/rules5e/lightning-spheres';
 import { quenchOverlaps, winkOut } from '@axe/domain/rules5e/lights';
 import { followWithHands, letHandsGo } from '@axe/domain/rules5e/made-hands';
 import { makeRoom } from '@axe/domain/rules5e/making-room';
 import { settleMarks } from '@axe/domain/rules5e/marks';
 import { settleImages } from '@axe/domain/rules5e/mere-images';
+import { settleOaths } from '@axe/domain/rules5e/oaths';
 import { settlePlanes } from '@axe/domain/rules5e/planes';
 import { settleRiding } from '@axe/domain/rules5e/riding';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { settleSmitten } from '@axe/domain/rules5e/smitten';
 import { washAway } from '@axe/domain/rules5e/soaking';
 import { grantedIn, leaveDomes, leftBehind } from '@axe/domain/rules5e/standing-spells';
 import { settleStilled } from '@axe/domain/rules5e/stilled-magic';
@@ -37,6 +43,7 @@ import { settleInside } from '@axe/domain/rules5e/swallowing';
 import { tidedBy } from '@axe/domain/rules5e/tides';
 import { settleUpended } from '@axe/domain/rules5e/upended';
 import { blowAway } from '@axe/domain/rules5e/winds';
+import { settleHeldUp } from '@axe/domain/rules5e/worn-settle';
 
 /** Ends what bore somebody through the air till they were down again, as they are (see `BoonGiven.tillLanded`). */
 function settleLanded({ fighters }: Battle): Beat[] {
@@ -116,6 +123,14 @@ export function settleStanding(battle: Battle, draw: Draw): Beat[] {
     ...settleDonned(battle),
     ...settleUnworn(battle),
     ...settleLanded(battle),
+    ...settleSmitten(battle, draw),
+    ...settleHeldUp(battle),
+    ...settleSpheres(battle, draw),
+    ...settleDancers(battle),
+    ...settleOaths(battle),
+    ...settleBarriers(battle),
+    ...settleHelms(battle),
+    ...settleHale(battle),
     ...settleShields(battle),
     ...settleEngrossed(battle),
     ...settleImages(battle),

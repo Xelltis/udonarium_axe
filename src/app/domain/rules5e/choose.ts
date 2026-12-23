@@ -61,6 +61,7 @@ import { asItIsBid, bid, biddingsOf, blowOfBidding } from '@axe/domain/rules5e/b
 import { ridersOf, withRiders } from '@axe/domain/rules5e/blow-riders';
 import {
   Aim,
+  allAbout,
   areaOfSpell,
   type AreaPick,
   areaPickOf,
@@ -834,7 +835,7 @@ export function outlookOf(
   const range = blowRangeTo(battle, attacker, action, target, more);
   if (!range) return none;
   if (missesSurely(battle, attacker, target, action, range)) return { ...none, reaches: true };
-  const cover = coverAgainst(attacker, action, coverFrom(battle, more.origin ?? attacker, target));
+  const cover = coverAgainst(attacker, action, coverFrom(battle, more.origin ?? attacker, target), target);
   const mode = modeOfBlow(battle, attacker, target, range, { action });
   const shift = strikeShiftOf(attacker, action, battle.edition);
   const bonus = action.bonus + shift.hit + openingAt(target, attacker) + surerAt(action, target);
@@ -852,7 +853,7 @@ export function outlookOf(
     far: range.far,
     run: attacker.spent.run,
     magical,
-    struck: strikesWith(battle, action, more.magical),
+    struck: strikesWith(battle, action, more.magical, range.far),
     plus: (more.plus ?? 0) + shift.harm,
     twice: throwsTwice(attacker, action),
     lows: action.lows,
@@ -973,10 +974,14 @@ function nearestSeen(battle: Battle, fighter: Fighter): string[] {
   return seen.filter((one) => farOf(one) === nearest).map(({ id }) => id);
 }
 
-/** Has one gone berserk spend its action striking at things, as it does with no creature near enough to it. */
-function smash({ id, side, spent }: Fighter): Beat[] | null {
+/**
+ * Has one gone berserk spend its action striking at things, as it does with no creature near enough to it; one a curse
+ * drove to that does nothing but go nearer to them.
+ */
+function smash({ id, side, spent, effects }: Fighter): Beat[] | null {
   if (side !== 'wild' || spent.action) return null;
   spent.action = true;
+  if (effects.some(({ wildWith }) => wildWith !== undefined)) return [];
   return [{ is: 'smash', who: id }];
 }
 
@@ -1061,6 +1066,12 @@ function worthOfBlow(
     const against = againstOf(then, by, attacker.id);
     const save = saveOutlook(battle, attacker, then, target, then.dc ?? 10, against);
     worth += outlook.chance * (save.harm + save.fails * worthOfEffect(battle, then.fail, attacker, target));
+    for (const one of then.around === undefined ? [] : allAbout(battle, attacker, target, then)) {
+      if (one === target || !isUp(one)) continue;
+      const { fails } = saveOutlook(battle, attacker, then, one, then.dc ?? 10, against);
+      const shaken = outlook.chance * fails * worthOfEffect(battle, then.fail, attacker, one);
+      worth += one.side === attacker.side ? -FRIENDS_WEIGH * shaken : shaken;
+    }
   }
   return worth * likingFor(battle, attacker, target, temper) - lost;
 }

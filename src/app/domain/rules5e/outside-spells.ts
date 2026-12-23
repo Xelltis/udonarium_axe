@@ -1,3 +1,4 @@
+import { controlSphere, maySendSphere } from '@axe/domain/rules5e/annihilation';
 import type { Battle, Beat, Fighter, KeptWhen, StandingSpell } from '@axe/domain/rules5e/battle';
 import { fighterOf } from '@axe/domain/rules5e/battle';
 import { rollSave } from '@axe/domain/rules5e/battle-rolls';
@@ -6,11 +7,15 @@ import { mayRaiseDome } from '@axe/domain/rules5e/domes';
 import { DOOR_WORKS, type DoorWork, type DoorWrought, mayWorkAt, workAt } from '@axe/domain/rules5e/door-spells';
 import { FARE_WORKS, type FareWork, workOnFare } from '@axe/domain/rules5e/fare-spells';
 import { mayForbid } from '@axe/domain/rules5e/forbidden-ground';
+import { giveGoods } from '@axe/domain/rules5e/gear-held';
 import { inscribe, mayInscribeAt } from '@axe/domain/rules5e/glyphs';
 import { type EffectFrom, inflict } from '@axe/domain/rules5e/harm';
 import { leaveForJar } from '@axe/domain/rules5e/jar-settling';
+import { lessonOf } from '@axe/domain/rules5e/lesson-books';
 import { isStumpNear } from '@axe/domain/rules5e/lopping';
+import { peerInto } from '@axe/domain/rules5e/orb-peering';
 import { MIND_WORKS, type MindWork, workOnMinds } from '@axe/domain/rules5e/reading-minds';
+import { ROUNDS_A_DAY } from '@axe/domain/rules5e/rounds';
 import type { EffectArea, Spell } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { keepOnItself } from '@axe/domain/rules5e/spells-kept';
@@ -20,6 +25,7 @@ import { type Landing, mayTravel, mayTravelTo, type Travel, travel, TRAVELS } fr
 import { uncurseThing } from '@axe/domain/rules5e/uncursing';
 import { mayWater, mayWaterAt, WATER_WORKS, waterAt, type WaterWork } from '@axe/domain/rules5e/water-made';
 import { mayWither, plantToWither, witherAt } from '@axe/domain/rules5e/withering';
+import type { WonderSort } from '@axe/domain/rules5e/wonder-tables';
 
 /**
  * What a spell does that is no matter of harm, healing or boons, but of the place its caster is in (see `castOutside`).
@@ -28,10 +34,24 @@ export type Working =
   | { readonly does: 'tells'; readonly telling: Telling }
   | { readonly does: DoorWork | WaterWork }
   /** Has to do with what the party eats and drinks (see `workOnFare`). */
-  | { readonly does: FareWork }
+  | { readonly does: FareWork; readonly made?: { readonly food: number; readonly gallons: number } }
+  /** What a die settles by a table of the thing that does it (see `castWonder`). */
+  | { readonly does: 'wonders'; readonly by: WonderSort }
+  /** So many of some goods, that whoever does it has from then on. */
+  | { readonly does: 'yields'; readonly goods: string; readonly count?: number; readonly pouch?: true }
+  /** What nothing here does, but whoever runs the adventure says what comes of. */
+  | { readonly does: 'judged' }
+  /** Lets out whoever is in a bottle (see `uncork`), and draws a card that has something befall one (see `drawFate`). */
+  | { readonly does: 'uncorks' | 'draws' }
+  /** Has the sphere of annihilation go where it is pointed (see `controlSphere`). */
+  | { readonly does: 'sends' }
+  /** Looks into an orb for power over it (see `peerInto`), and has whoever read a book be the better for it. */
+  | { readonly does: 'peers' | 'teaches' }
   /** Has to do with the minds about its caster, as long as it lasts (see `workOnMinds`). */
   | { readonly does: MindWork }
-  | { readonly does: 'jars' | 'dwells' | 'stops' }
+  | { readonly does: 'jars' | 'stops' }
+  /** Opens a dwelling out of the world, for so many days shared out among those who stay there where that is told. */
+  | { readonly does: 'dwells'; readonly days?: number }
   /** Ends the hold something cursed has on whoever is attuned to it (see `uncurseThing`). */
   | { readonly does: 'looses'; readonly item: string }
   /** Kills a plant that is no creature (see `witherAt`). */
@@ -57,6 +77,9 @@ export type Wrought =
   | { readonly is: 'fed'; readonly food: number; readonly gallons: number }
   | { readonly is: 'poured'; readonly gallons: number }
   | { readonly is: 'purified'; readonly at: number }
+  /** So many of some goods come to hand, and what whoever runs the adventure is to say what comes of. */
+  | { readonly is: 'yielded'; readonly goods: string; readonly count: number }
+  | { readonly is: 'judged' | 'taught' }
   /** A plant that has withered and died where it stands. */
   | { readonly is: 'withered'; readonly at: number }
   /** A spell kept in another till something comes to pass, and one that takes effect now that it has. */
@@ -92,6 +115,8 @@ export function asksOutside({ works }: Spell): WorkingAsks {
   if (!works) return 'nothing';
   if (works.does === 'inscribes' || works.does === 'withers' || works.does === 'purifies') return 'place';
   if (works.does === 'readsMind') return 'anyone';
+  if (works.does === 'wonders') return ['beans', 'patches'].includes(works.by) ? 'nothing' : 'place';
+  if (works.does === 'sends') return 'place';
   return isDoorWork(works.does) || isWaterWork(works.does) || (isTravel(works.does) && GOES_TO.includes(works.does))
     ? 'place'
     : 'nothing';
@@ -128,6 +153,8 @@ export function placesOutside(battle: Battle, caster: Fighter, spell: Spell): ((
   if (does === 'inscribes') return (cell) => mayInscribeAt(battle, caster, spell, cell);
   if (does === 'withers') return (cell) => plantToWither(battle, caster, spell, cell) !== undefined;
   if (does && isTravel(does)) return (cell) => mayTravelTo(battle, caster, does, cell);
+  if (does === 'wonders') return (cell) => mayWaterAt(battle, caster, spell, cell);
+  if (does === 'sends') return (cell) => maySendSphere(battle, caster, spell, cell);
   return (cell) => cell >= 0 && cell < cells.length;
 }
 
@@ -181,10 +208,13 @@ export function castOutside(
 ): Beat[] {
   const { beats, stands } = strain(battle, caster, cast, from, draw);
   if (!stands) return beats;
-  const does = cast.spell.works?.does;
-  if (does === 'dwells') {
+  const { works } = cast.spell;
+  const does = works?.does;
+  if (works?.does === 'dwells') {
     battle.standing = battle.standing.filter(({ spell, from: by }) => by !== caster.id || spell !== cast.spell.id);
-    battle.standing.push({ ...left, centre: caster.at, dwelling: true });
+    const guests = battle.fighters.filter(({ side, dead, gone }) => side === caster.side && !dead && !gone);
+    const turns = works.days ? Math.floor(works.days / Math.max(1, guests.length)) * ROUNDS_A_DAY : left.turns;
+    battle.standing.push({ ...left, turns, centre: caster.at, dwelling: true });
     return [...beats, { is: 'works', who: caster.id, name: cast.spell.id, wrought: { is: 'dwelling' } }];
   }
   if (does === 'inscribes') {
@@ -193,6 +223,23 @@ export function castOutside(
   if (does === 'keeps') return [...beats, ...keepOnItself(battle, caster, cast, left.turns, asked)];
   if (does === 'jars') return [...beats, ...leaveForJar(battle, caster, left, draw)];
   if (does === 'stops') return [...beats, ...stopTime(battle, caster, cast.spell.id, draw)];
+  if (works?.does === 'yields') {
+    const { goods, count = 1, pouch } = works;
+    if (pouch) battle.pouch = { ...battle.pouch, [goods]: (battle.pouch?.[goods] ?? 0) + count };
+    else giveGoods(battle, goods, count);
+    return [...beats, { is: 'works', who: caster.id, name: cast.spell.id, wrought: { is: 'yielded', goods, count } }];
+  }
+  if (works?.does === 'sends') return [...beats, ...controlSphere(battle, caster, at, draw)];
+  if (works?.does === 'peers') return [...beats, ...peerInto(battle, caster, cast.spell.id, draw)];
+  if (works?.does === 'teaches') {
+    const ability = lessonOf(cast.spell.id);
+    const learnt = ability ? [{ who: caster.id, id: `gift-of-a-book/${ability}`, as: 'learnt' }] : [];
+    battle.gearCame = [...(battle.gearCame ?? []), ...learnt];
+    return [...beats, { is: 'works', who: caster.id, name: cast.spell.id, wrought: { is: 'taught' } }];
+  }
+  if (works?.does === 'judged') {
+    return [...beats, { is: 'works', who: caster.id, name: cast.spell.id, wrought: { is: 'judged' } }];
+  }
   if (does === 'withers') return at === undefined ? beats : [...beats, ...witherAt(battle, caster, cast.spell, at)];
   if (cast.spell.works?.does === 'looses') return [...beats, ...uncurseThing(battle, caster, cast.spell.works.item)];
   if (does && isDoorWork(does)) {

@@ -58,9 +58,9 @@ export function dragonTold(told: string): DragonKind | undefined {
 
 /**
  * What tells one thing of a name from another of it: a kind of harm, a blow it is struck by, a spell, a kind of
- * ammunition, with the kind of creature it slays, or a kind of dragon.
+ * ammunition, with the kind of creature it slays, a kind of dragon, or an ability.
  */
-export type ToldBy = 'harm' | 'blow' | 'spell' | 'ammo' | 'dragon';
+export type ToldBy = 'harm' | 'blow' | 'spell' | 'ammo' | 'dragon' | 'beads' | 'ability';
 
 /** What the books tell of something magic, whatever sort of thing it is. */
 export interface ItemBook {
@@ -141,6 +141,8 @@ export interface GearBook extends ItemBook {
    * no magic is in; none where the book does not have it be struck with.
    */
   readonly strikes?: Partial<Readonly<Record<RulesEdition, number | 'plain'>>>;
+  /** The weapons it is struck with as, being none of the tables by its own name, the one it is at first before the rest. */
+  readonly strikesAs?: readonly string[];
   /** Whether it is any good to somebody, as an edition has it. */
   readonly suits: (creature: Creature, of: string, edition: RulesEdition) => boolean;
   /**
@@ -150,8 +152,12 @@ export interface GearBook extends ItemBook {
   readonly attunes?: (creature: Creature, of: string, edition: RulesEdition, attuned: readonly string[]) => boolean;
   /** What it does only so often, and when it can again (see `ItemStore`). */
   readonly holds?: StoresHeld | ((edition: RulesEdition) => StoresHeld | undefined);
+  /** The same for something whose stores hang on what tells it from others of the name. */
+  readonly holdsBy?: (of: string) => StoresHeld;
   /** The curse on it. */
   readonly curse?: CurseBook;
+  /** What a weapon does for one who is not attuned to it, by the blows with it, where it is no plain one even so. */
+  readonly loosely?: (creature: Creature, blow: string, edition: RulesEdition) => Creature | undefined;
   /**
    * The armour class it gives one who wears no armour, before their dexterity and all that goes beside a base (see
    * `Creature.acMore`): the best base there is counts, and no two of them.
@@ -165,7 +171,8 @@ export interface GearBook extends ItemBook {
   readonly puts?: 'first' | 'last';
   /**
    * Somebody with it on, as an edition has it: a weapon by what the blows with it go by (see `blowOfItem`), and any thing
-   * by what it goes by itself, which what it does is named by for its store to be found (see `stamped`).
+   * by what it goes by itself, which what it does is named by for its store to be found (see `stamped`); with all that
+   * is `worn` with it that does anything for them.
    */
   readonly does: (
     creature: Creature,
@@ -173,7 +180,8 @@ export interface GearBook extends ItemBook {
     of: string,
     edition: RulesEdition,
     blow: string,
-    id: string
+    id: string,
+    worn: readonly string[]
   ) => Creature;
 }
 

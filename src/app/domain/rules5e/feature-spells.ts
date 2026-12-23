@@ -1,17 +1,24 @@
 import { staffFormOf } from '@axe/domain/rules5e/acrobats-staff';
 import { afterHitSpellOf } from '@axe/domain/rules5e/after-hit-spells';
+import { flamesOfHelm } from '@axe/domain/rules5e/brilliant-helm';
+import { freedFromFlask } from '@axe/domain/rules5e/captives';
 import { creatureCallOf } from '@axe/domain/rules5e/creature-calls';
 import { creatureZoneOf } from '@axe/domain/rules5e/creature-zones';
+import { forceCubeOf } from '@axe/domain/rules5e/cube-faces';
 import { energyLadderOf } from '@axe/domain/rules5e/energy-bow';
 import { giantBoonOf } from '@axe/domain/rules5e/giant-boons';
 import { groveOf } from '@axe/domain/rules5e/groves';
 import { kindledWeaponOf } from '@axe/domain/rules5e/kindled-weapons';
 import { laidGearOf } from '@axe/domain/rules5e/laid-gear';
 import { lookedUp } from '@axe/domain/rules5e/looked-up';
+import { lordlyDeedOf } from '@axe/domain/rules5e/lordly-rod';
 import type { RulesEdition, Spell, SpellKnown, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import { danceOf } from '@axe/domain/rules5e/sword-dance';
 import { greatclubDeedOf } from '@axe/domain/rules5e/thunderous-greatclub';
 import { venomousDaggerOf } from '@axe/domain/rules5e/venomous-dagger';
+import { vesselDeedOf } from '@axe/domain/rules5e/vessel-deeds';
 import { wildShapeAsked } from '@axe/domain/rules5e/wild-shapes';
+import { wonderOf } from '@axe/domain/rules5e/wonder-tables';
 
 /** The rounds of a day, of an hour, of ten minutes, and of a minute. */
 const DAY = 14400;
@@ -246,6 +253,13 @@ export function spellOfFeature(id: string, edition: RulesEdition): Spell | undef
     greatclubDeedOf(id) ??
     venomousDaggerOf(id, edition) ??
     staffFormOf(id) ??
+    danceOf(id) ??
+    lordlyDeedOf(id, edition) ??
+    forceCubeOf(id, edition) ??
+    flamesOfHelm(id) ??
+    wonderOf(id, edition) ??
+    vesselDeedOf(id, edition) ??
+    freedFromFlask(id) ??
     laidGearOf(id, edition)
   );
 }

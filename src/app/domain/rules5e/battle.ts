@@ -102,6 +102,7 @@ import type { Waking } from '@axe/domain/rules5e/slain-rise';
 import { isRolling, type SnareClueId, type SnareStopId } from '@axe/domain/rules5e/snare-rules';
 import type { Pored, Snare } from '@axe/domain/rules5e/snares';
 import type { TimeStopped } from '@axe/domain/rules5e/stopped-time';
+import { usesLeftOf } from '@axe/domain/rules5e/stores';
 import type { TakenAs } from '@axe/domain/rules5e/taken';
 import type { Asked, Learnt } from '@axe/domain/rules5e/telling';
 import type { Lock } from '@axe/domain/rules5e/thieving';
@@ -281,6 +282,8 @@ export interface EffectOn {
   averts?: LooksAway;
   /** Whether the one it is on is gone berserk, and against everybody (see `goBerserk`). */
   wild?: boolean;
+  /** The weapon alone one gone wild strikes with, by its blows, till it is by itself (see `CreatureTrait.crazes`). */
+  wildWith?: string;
   /** Whether the one it is on comes along as the one who brought it moves (see `bringAlong`). */
   carried?: boolean;
   /** Whether the one who brought it takes but half of the damage it is dealt, and the one it is on as much. */
@@ -808,6 +811,8 @@ export interface StoreWait {
   readonly waits?: readonly number[];
   /** How long it has lain idle since it last filled by that, for one that does. */
   readonly unused?: number;
+  /** The spells cast into it, for what those are cast into (see `CreatureTrait.keepsSpells`). */
+  readonly spells?: readonly SpellStored[];
 }
 
 /**
@@ -1110,6 +1115,13 @@ export interface LedTurn {
 
 /** A spell that stays where it was cast. */
 export interface StandingSpell {
+  /** How many spheres of lightning were put up at once, for one that puts those up (see `settleSpheres`). */
+  sparks?: number;
+  /** How many feet it has spread since it was put up, and whether it lies on where it is till that is over. */
+  spread?: number;
+  settled?: true;
+  /** How many times what hovers has struck, for one that does so but so often (see `StaysAsked.strikes`). */
+  struck?: number;
   spell: string;
   from: string;
   /** The cells it lies on; nothing for one that goes about with its caster. */
@@ -1872,6 +1884,16 @@ export type Beat =
   | { is: 'dresses'; who: string }
   /** A creature picking up a weapon of its own that it lost hold of. */
   | { is: 'pickUp'; who: string; name: string }
+  /** The die that settled what something did as it was used, and what came of it by the table of that. */
+  | { is: 'wonder'; who: string; name: string; sides: number; face: number; came: string }
+  /** The d100 for whether a thing broke by being used, and how often in a hundred it does. */
+  | { is: 'risks'; who: string; name: string; face: number; chance: number; isBroken?: true }
+  /** The charges a cube of force lost by some magic coming at its barrier, and whether that is down for want of any. */
+  | { is: 'wearsAway'; who: string; name: string; count: number; isOver?: boolean }
+  /** The d20 for a helm set with gems whose wearer was burnt by a spell, and how many beams' worth it went up in. */
+  | { is: 'flares'; who: string; name: string; face: number; count?: number }
+  /** A sword that hovered back in the hand of whoever tossed it, or on the floor for want of one free or of a way. */
+  | { is: 'comesToHand'; who: string; name: string; falls?: boolean }
   /** What a creature found again of what it shot, how many of each by what it is counted by (see `gatherUp`). */
   | { is: 'gathers'; who: string; found: Readonly<Record<string, number>> }
   /** A death save, with how it was thrown and whether it was made; or one failed for harm taken, thrown for none. */
@@ -2117,7 +2139,16 @@ export type Beat =
    * A spell cast into a guardian for it to hold, or a guardian having been told to cast the one it holds, or being
    * about to as what it was to cast it at has come to pass (see `storeSpell`).
    */
-  | { is: 'stores'; who: string; at: string; spell: string; level: number; as: 'kept' | 'ordered' | 'due' }
+  | {
+      is: 'stores';
+      who: string;
+      at: string;
+      spell: string;
+      level: number;
+      as: 'kept' | 'ordered' | 'due';
+      /** The thing it is cast into, where it is one and no guardian. */
+      in?: string;
+    }
   /** One going into the body of somebody and having the use of it, or coming out of it again. */
   | { is: 'possess'; who: string; by: string; name: string; on: boolean }
   /**
@@ -2595,9 +2626,12 @@ export function spellLeft(
     stage = 1,
     stormy,
     water,
-  }: Pick<StandingSpell, 'spell' | 'way' | 'stage' | 'turned' | 'kinds' | 'stormy' | 'water'>
+    spread,
+  }: Pick<StandingSpell, 'spell' | 'way' | 'stage' | 'turned' | 'kinds' | 'stormy' | 'water' | 'spread'>
 ): Spell | undefined {
-  const found = spellOf(spell);
+  const asCast = spellOf(spell);
+  const found =
+    asCast?.area && spread ? { ...asCast, area: { ...asCast.area, size: asCast.area.size + spread } } : asCast;
   const known = found && ruledSpell(spellInWay(found, way), water);
   const cast = known && stormy ? inStorm(known) : known;
   const drawn = cast?.circle && kinds ? { ...cast, circle: { ...cast.circle, of: kinds } } : cast;
@@ -2696,8 +2730,9 @@ export function hasScoreFor(
  * light about it does not by that alone (see `boonsAbout`).
  */
 export function traitCounts(fighter: Fighter, trait: CreatureTrait): boolean {
-  const { counts, leastScore } = trait;
+  const { counts, leastScore, whileLeft } = trait;
   if (!hasScoreFor(fighter, { leastScore }) || !isAtHand(fighter, trait)) return false;
+  if (whileLeft !== undefined && usesLeftOf(fighter, whileLeft) < 1) return false;
   switch (counts) {
     case undefined:
       return true;
@@ -2790,8 +2825,11 @@ export function catchesIn(
 }
 
 /** Whether somebody bears another no ill will, for all that it fights it (see `BoonGiven.indifferentTo`). */
-export function isIndifferentTo({ effects }: Fighter, { id }: Fighter): boolean {
-  return effects.some(({ boon }) => boon?.indifferentTo?.includes(id) === true);
+export function isIndifferentTo({ effects, creature }: Fighter, other: Fighter): boolean {
+  if (effects.some(({ boon }) => boon?.indifferentTo?.includes(other.id) === true)) return true;
+  return traitBoonsOf(other.creature).some(
+    (trait) => trait.boon.befriends?.includes(creature.id) === true && traitCounts(other, trait)
+  );
 }
 
 /**

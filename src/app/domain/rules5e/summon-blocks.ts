@@ -14,6 +14,7 @@ import type {
   RulesEdition,
 } from '@axe/domain/rules5e/rules-data';
 import { turnedThingOf } from '@axe/domain/rules5e/turned-things';
+import { wondrousCreatureOf } from '@axe/domain/rules5e/wondrous-creatures';
 
 /** The stat blocks spells call up of their own, which no monster of the books is. */
 export const SUMMON_BLOCKS = ['draconic-spirit', 'giant-insect', 'animated-object', 'otherworldly-steed'] as const;
@@ -350,7 +351,7 @@ export function bestiaryOf(all: readonly Creature[], edition: RulesEdition): Bes
       if (copy) return copy;
       if (isAnimatedThing(id)) return animatedThingOf(id, byId, edition);
       const ofBook = settled === undefined ? byId.get(id) : settledAs(id, settled);
-      const creature = block ? blockOf(id, block) : (ofBook ?? turnedThingOf(id));
+      const creature = block ? blockOf(id, block) : (ofBook ?? wondrousCreatureOf(id, edition) ?? turnedThingOf(id));
       return creature && calledRemade(creature, { type, countsAs, made });
     },
   };

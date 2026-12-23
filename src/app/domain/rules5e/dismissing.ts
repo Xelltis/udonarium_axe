@@ -1,10 +1,12 @@
-import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
-import { canAct } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat, EffectOn, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
+import { canAct, fighterOf } from '@axe/domain/rules5e/battle';
+import { footprintOf } from '@axe/domain/rules5e/battle-ground';
 import { allOn, dropEffects, isHeldBack } from '@axe/domain/rules5e/conditions';
 import type { CreatureAction, Spell } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { endSpell } from '@axe/domain/rules5e/save-holds';
 import { settleStanding } from '@axe/domain/rules5e/standing-settle';
+import { cellsOfStanding } from '@axe/domain/rules5e/standing-spells';
 
 /**
  * A spell of a caster's own it may put an end to, by its id, or what something it wears or holds does for it, by the
@@ -30,8 +32,8 @@ function isOf(caster: Fighter, { from, until, binds, isFading, hold, boon }: Eff
  * rules to any that lasts some time, which takes nothing, and by either to those that say so, which takes an action.
  */
 function dismissedBy({ edition }: Battle, { id, lasts, notSpell, dismissed }: Spell): Dismissal | undefined {
-  if (notSpell) return undefined;
   if (dismissed) return { spell: id, takes: 'action' };
+  if (notSpell) return undefined;
   return edition === '5.2.1' && lasts !== null && lasts > 0 ? { spell: id, takes: 'nothing' } : undefined;
 }
 
@@ -63,7 +65,7 @@ function isDoneBy(name: string): (effect: EffectOn) => boolean {
 export function dismissable(battle: Battle, caster: Fighter): Dismissal[] {
   if (!canAct(caster)) return [];
   const standing = [...battle.standing, ...(battle.aside ?? [])].filter(
-    ({ from, forGood }) => from === caster.id && !forGood
+    ({ from, forGood, settled }) => from === caster.id && !forGood && !settled
   );
   const laid = battle.fighters.flatMap((one) => allOn(one).filter((effect) => isOf(caster, effect)));
   const names = new Set([...standing.map(({ spell }) => spell), ...laid.map(({ name }) => name)]);
@@ -73,6 +75,21 @@ export function dismissable(battle: Battle, caster: Fighter): Dismissal[] {
       return (spell && dismissedBy(battle, spell)) ?? [];
     })
     .concat(quitted(caster));
+}
+
+/**
+ * Has what a thing let out lie on where it is as whoever let it out puts an end to it, for as long as that takes to be
+ * gone (see `Spell.lingers`); it answers whether it does.
+ */
+function settleWhereItIs(battle: Battle, left: StandingSpell): boolean {
+  const { lingers } = battle.spellOf(left.spell) ?? {};
+  const caster = fighterOf(battle, left.from);
+  if (!lingers || !caster) return false;
+  left.cells = [...new Set([...footprintOf(battle.ground.grid, caster), ...cellsOfStanding(battle, left)])];
+  left.centre = caster.at;
+  left.turns = lingers;
+  left.settled = true;
+  return true;
 }
 
 /**
@@ -106,6 +123,8 @@ export function dismiss(battle: Battle, caster: Fighter, name: string, draw: Dra
   if (quitted(caster).some(({ spell }) => spell === name)) {
     return [...beats, ...dropEffects(caster, isDoneBy(name)), ...settleStanding(battle, draw)];
   }
+  const left = battle.standing.find(({ spell, from }) => spell === name && from === caster.id);
+  if (left && settleWhereItIs(battle, left)) return [...beats, ...settleStanding(battle, draw)];
   beats.push(...endSpell(battle, caster.id, name));
   for (const other of battle.fighters) {
     beats.push(...dropEffects(other, (effect) => effect.name === name && isOf(caster, effect)));

@@ -1,5 +1,6 @@
 import { decide } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
+import { boonsOf } from '@axe/domain/rules5e/battle';
 import { bodyWeightOf, weightOfOwn } from '@axe/domain/rules5e/burdens';
 import { dropEffects, scoreShiftOf } from '@axe/domain/rules5e/conditions';
 import { byHarm, weaponsByHarm, weaponsHeldBy, weaponsOn } from '@axe/domain/rules5e/dropped-weapons';
@@ -142,9 +143,9 @@ export function fillingOf(
 function armsOf(fighter: Fighter, action: AttackAction): Imbued[] {
   if (fighter.stilled) return [];
   const isBare = BARE.test(action.name);
-  return fighter.effects.flatMap(({ boon }) => {
-    const isIt = boon?.arms !== undefined && isStruckWith(fighter.creature, action, boon.arms.weapon);
-    const filled = isBare ? boon?.unarmed : isIt ? boon.arms : undefined;
+  return boonsOf(fighter).flatMap(({ arms, unarmed }) => {
+    const isIt = arms !== undefined && isStruckWith(fighter.creature, action, arms.weapon);
+    const filled = isBare ? unarmed : isIt ? arms : undefined;
     return filled ? [filled] : [];
   });
 }

@@ -12,6 +12,7 @@ import type { ItemStore } from '@axe/domain/rules5e/item-stores';
 import type {
   CalledMade,
   Creature,
+  CreatureAction,
   RulesEdition,
   Spell,
   SpellKnown,
@@ -30,8 +31,15 @@ type Count = readonly [newer: number, older: string];
 interface Calling {
   readonly name: string;
   readonly rarity: readonly Rarity[];
-  /** The creature of the books it calls, by its id. */
-  readonly calls: string;
+  /** The creature of the books it calls, by its id, or those one of which a die picks. */
+  readonly calls: string | readonly string[];
+  /** Whether what it calls is gone as the sun next rises, and whether it only goes where it is taken. */
+  readonly tillDawn?: true;
+  readonly tame?: true;
+  /** Whether each hour what it calls stays takes a charge, whoever calls it saying how many. */
+  readonly byTheHour?: number;
+  /** What whoever has it may do besides while what it calls is there. */
+  readonly lets?: (id: string) => readonly CreatureAction[];
   readonly count?: Count;
   /** The hours what it calls stays, or nothing for as long as it stands. */
   readonly hours?: number;
@@ -103,7 +111,12 @@ const figurine = (
   rarity: Rarity,
   calls: string,
   [hours, wait]: readonly [hours: number, days: number],
-  { several = 1, ...more }: Partial<Pick<Calling, 'several' | 'made' | 'unruly' | 'commands'>> = {}
+  {
+    several = 1,
+    ...more
+  }: Partial<
+    Pick<CallingGear, 'several' | 'made' | 'unruly' | 'commands' | 'tame' | 'lets' | 'byTheHour' | 'holds'>
+  > = {}
 ): CallingGear => ({
   name: `Figurine of Wondrous Power (${name})`,
   rarity: [rarity],
@@ -116,6 +129,19 @@ const figurine = (
   sent: () => ({ takes: 'action', beside: true }),
   ...(several > 1 ? { several } : {}),
   ...more,
+});
+
+/** A bag of tricks, by the creatures one of which each fuzzy thing pulled out of it turns into, by a d8. */
+const bag = (name: string, calls: readonly string[]): CallingGear => ({
+  name: `Bag of Tricks (${name})`,
+  rarity: ['uncommon'],
+  where: 'bag',
+  calls,
+  hours: 24,
+  range: 20,
+  holds: { most: 3, back: 'dawn' },
+  follows: true,
+  tillDawn: true,
 });
 
 const horn = (name: string, rarity: Rarity, count: Count, meets?: CallingGear['meets']): CallingGear => ({
@@ -202,6 +228,57 @@ const KEPT: Readonly<Record<string, CallingGear>> = {
     }),
   }),
   'figurine-of-the-serpentine-owl': figurine('Serpentine Owl', 'rare', 'giant-owl', [8, 2]),
+  'figurine-of-the-ebony-fly': figurine('Ebony Fly', 'rare', 'giant-fly', [12, 2]),
+  'figurine-of-the-goat-of-traveling': figurine('Ivory Goat of Traveling', 'rare', 'riding-horse', [24, 7], {
+    byTheHour: 24,
+    holds: { most: 24, back: 'hours', hours: days(7), from: 'empty', charges: true },
+  }),
+  'figurine-of-the-goat-of-travail': figurine('Ivory Goat of Travail', 'rare', 'giant-goat', [3, 30]),
+  'figurine-of-the-goat-of-terror': figurine('Ivory Goat of Terror', 'rare', 'giant-goat', [3, 15], {
+    tame: true,
+    made: () => ({ dreadful: true }),
+  }),
+  'figurine-of-the-silver-raven': figurine('Silver Raven', 'uncommon', 'raven', [12, 2], {
+    lets: (id) => [
+      {
+        kind: 'spells',
+        name: `${id}:messenger`,
+        text: '',
+        whileCalled: id,
+        spells: [{ spell: 'animal-messenger', as: { onlyIds: ['raven'] } }],
+      },
+    ],
+  }),
+  'gray-bag-of-tricks': bag('Gray', [
+    'weasel',
+    'giant-rat',
+    'badger',
+    'boar',
+    'panther',
+    'giant-badger',
+    'dire-wolf',
+    'giant-elk',
+  ]),
+  'rust-bag-of-tricks': bag('Rust', [
+    'rat',
+    'owl',
+    'mastiff',
+    'goat',
+    'giant-goat',
+    'giant-boar',
+    'lion',
+    'brown-bear',
+  ]),
+  'tan-bag-of-tricks': bag('Tan', [
+    'jackal',
+    'ape',
+    'baboon',
+    'axe-beak',
+    'black-bear',
+    'giant-weasel',
+    'giant-hyena',
+    'tiger',
+  ]),
   'silver-horn-of-valhalla': horn('Silver', 'rare', [2, '2d4+2']),
   'brass-horn-of-valhalla': horn('Brass', 'rare', [3, '3d4+3'], isOneOf(SIMPLE_ARMED)),
   'bronze-horn-of-valhalla': horn(
@@ -226,6 +303,7 @@ export function spellOfItem(id: string, edition: RulesEdition): Spell | undefine
   if (!Object.hasOwn(CALLINGS, id)) return undefined;
   const { name, calls, count, hours, held, olderAsSpell, range, several, follows, sent, made, unruly, commands } =
     CALLINGS[id];
+  const { tillDawn, tame, byTheHour } = CALLINGS[id];
   const isOlder = edition === '5.1';
   const asSpell = olderAsSpell === true && isOlder;
   const dismissed = sent?.(edition);
@@ -238,11 +316,17 @@ export function spellOfItem(id: string, edition: RulesEdition): Spell | undefine
     school: 'conjuration',
     cast: 'action',
     range,
-    lasts: hours === undefined ? 0 : hours * HOUR,
+    lasts: hours === undefined ? 0 : (byTheHour ? 1 : hours) * HOUR,
+    ...(byTheHour
+      ? { slot: { longer: Array.from({ length: byTheHour }, (_, from) => ({ from, lasts: (from + 1) * HOUR })) } }
+      : {}),
     ...(held || asSpell ? { concentration: true } : {}),
     kind: 'summon',
     summon: {
-      ways: [{ ...dice, ids: [calls] }],
+      ways: [{ ...dice, ids: typeof calls === 'string' ? [calls] : [...calls] }],
+      ...(typeof calls === 'string' ? {} : { byDie: true }),
+      ...(tillDawn ? { tied: { dawn: true } } : {}),
+      ...(tame ? { tame: true } : {}),
       ...(asSpell ? { turnsOn: true } : {}),
       ...(follows && !isOlder ? { after: true } : {}),
       ...(dismissed ? { dismissed } : {}),
@@ -257,7 +341,7 @@ export function spellOfItem(id: string, edition: RulesEdition): Spell | undefine
 }
 
 /** The things that take no word of command: what is blown, or broken, or thrown. */
-const WORDLESS = /horn-of-valhalla$|^elemental-gem-/;
+const WORDLESS = /horn-of-valhalla$|^elemental-gem-|-bag-of-tricks$/;
 
 /**
  * What a thing calls by, as many at a time as whoever calls chooses where there are several, `against` them where they
@@ -275,7 +359,7 @@ function castOf(name: string, several?: number, against?: SummonAsked): SpellsAc
 /** The things that are kept and call a creature up, as things to wear and to hold. */
 export const CALLING_GEAR: Readonly<Record<string, GearBook>> = Object.fromEntries(
   Object.entries(KEPT).map(
-    ([base, { name, rarity, where, attuned, suits, meets, holds, several }]): [string, GearBook] => [
+    ([base, { name, rarity, where, attuned, suits, meets, holds, several, byTheHour, lets }]): [string, GearBook] => [
       base,
       {
         name,
@@ -288,7 +372,9 @@ export const CALLING_GEAR: Readonly<Record<string, GearBook>> = Object.fromEntri
         suits: (creature, _, edition) => suits?.(creature, edition) ?? true,
         does: (creature, _, __, edition) => {
           const isTheirs = !meets || meets(creature);
-          return withAction(creature, castOf(base, several, isTheirs ? undefined : spellOfItem(base, edition)?.summon));
+          const against = isTheirs ? undefined : spellOfItem(base, edition)?.summon;
+          const calling = withAction(creature, castOf(base, byTheHour ?? several, against));
+          return (lets?.(base) ?? []).reduce((all, one) => withAction(all, one), calling);
         },
       },
     ]

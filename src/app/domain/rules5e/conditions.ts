@@ -43,7 +43,7 @@ import { windDown } from '@axe/domain/rules5e/hastened';
 import { hears } from '@axe/domain/rules5e/hushed';
 import { isUnderwater } from '@axe/domain/rules5e/immersion';
 import { countsAsOneOf } from '@axe/domain/rules5e/kin';
-import { isBright, isDarkBetween, isInBrightLight, isLit, sunOn } from '@axe/domain/rules5e/light-sources';
+import { isBright, isDarkBetween, isInBrightLight, isLit, isRevealed, sunOn } from '@axe/domain/rules5e/light-sources';
 import { isBrokenBy } from '@axe/domain/rules5e/loose-objects';
 import { seesThrough } from '@axe/domain/rules5e/mere-images';
 import { giftsToRider } from '@axe/domain/rules5e/mount-gifts';
@@ -214,11 +214,12 @@ export function checkBonusOf(fighter: Fighter, ability: Ability, skill?: string)
 
 /** A score of a creature's less what was taken off it, or what something on it has it be instead. */
 export function scoreOf(fighter: Fighter, ability: Ability): number {
-  const set = boonWith(fighter, ({ scores }) => scores?.[ability] !== undefined)?.scores?.[ability];
-  if (set !== undefined) return set;
+  const sets = boonWith(fighter, ({ scores }) => scores?.[ability] !== undefined);
+  const set = sets?.scores?.[ability];
+  if (set !== undefined && !sets?.onlyRaises) return set;
   let taken = 0;
   for (const { lowers } of fighter.effects) taken += lowers?.[ability] ?? 0;
-  return fighter.creature.scores[ABILITIES.indexOf(ability)] - taken;
+  return Math.max(set ?? 0, fighter.creature.scores[ABILITIES.indexOf(ability)] - taken);
 }
 
 /**
@@ -807,7 +808,7 @@ export function looksAwayFrom({ effects }: Fighter, { id }: Fighter, how: LooksA
  */
 function seesUnseen(battle: Battle, fighter: Fighter, other: Fighter, feet: number): boolean {
   const within = boonsOf(fighter).map(({ seesInvisible = -1 }) => (seesInvisible === true ? Infinity : seesInvisible));
-  if (isTrackedBy(battle, other, fighter) || feet <= Math.max(-1, ...within)) return true;
+  if (isTrackedBy(battle, other, fighter) || feet <= Math.max(-1, ...within) || isRevealed(battle, other)) return true;
   return feet <= (sensesOf(fighter).trueForms ?? -1) && isVeiledBySpells(battle, other);
 }
 
@@ -1078,6 +1079,24 @@ export function layAside(fighter: Fighter, conditions: readonly ConditionName[],
 }
 
 /**
+ * Has the diseases on whoever has something that keeps them from doing anything to them (see `BoonGiven.stillsIll`) lie
+ * there and do nothing, those they took hit points for given back meanwhile; and do so again once that is over.
+ */
+export function settleHale(battle: Battle): Beat[] {
+  return battle.fighters.flatMap((one) => {
+    const isHale = boonsOf(one).some(({ stillsIll }) => stillsIll);
+    const isIll = ({ ails }: EffectOn): boolean => ails === 'disease';
+    if (!isHale) return one.suspended?.some(isIll) ? comeBack(one) : [];
+    const chosen = one.effects.filter(isIll);
+    if (chosen.length < 1) return [];
+    const aside = withTied(one.effects, chosen);
+    const beats = takeOff(one, aside, false);
+    keepAside(one, [...(one.suspended ?? []), ...aside]);
+    return beats;
+  });
+}
+
+/**
  * Lays aside what of the magic on a creature is not laid aside so already, and what lies on it only under that, for as
  * long as it is where all magic is stilled (see `Fighter.stilled`): what they add to the most hit points it has with
  * them, what is left of the temporary ones they lent it, and the shape one of them keeps it in, to be taken on again.
@@ -1118,8 +1137,9 @@ export function wakeStilled(fighter: Fighter): Beat[] {
 function comeBack(fighter: Fighter): Beat[] {
   const { suspended } = fighter;
   if (!suspended) return [];
-  const isKeptOff = ({ condition, stilled, mad }: EffectOn): boolean =>
+  const isKeptOff = ({ condition, stilled, mad, ails }: EffectOn): boolean =>
     stilled === true ||
+    (ails === 'disease' && boonsOf(fighter).some(({ stillsIll }) => stillsIll)) ||
     (mad !== undefined && boonsOf(fighter).some(({ stillsMad }) => stillsMad)) ||
     (condition !== undefined && boonsOf(fighter).some(({ proofAgainst }) => proofAgainst?.includes(condition)));
   const stays = withTied(suspended, suspended.filter(isKeptOff));

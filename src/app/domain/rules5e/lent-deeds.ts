@@ -12,11 +12,17 @@ export function lentFreely({ effects }: Fighter): CreatureAction[] {
  * to it (see `BoonGiven.shed`), and turning into a wisp of cloud or out of one (see `BoonGiven.cloud`).
  */
 export function lentDeeds(fighter: Fighter): CreatureAction[] {
-  const lent = fighter.effects.flatMap(({ name, boon }): CreatureAction[] => [
-    ...(boon?.lets && !boon.lets.free ? [asLent(boon.lets)] : []),
-    ...(boon?.shed ? [{ kind: 'ends' as const, name: boon.shed, text: '', ends: [name], magic: true }] : []),
-  ]);
-  return [...lent, ...turningsOf(fighter)];
+  const lent = fighter.effects.flatMap(({ boon }): CreatureAction[] =>
+    boon?.lets && !boon.lets.free ? [asLent(boon.lets)] : []
+  );
+  return [...lent, ...sheddings(fighter), ...turningsOf(fighter)];
+}
+
+/** Putting an end to what lies on a fighter, for what says that is done so, with its action or with its bonus action. */
+export function sheddings({ effects }: Fighter, as?: 'bonus'): CreatureAction[] {
+  return effects.flatMap(({ name, boon }): CreatureAction[] =>
+    boon?.shed && boon.shedAs === as ? [{ kind: 'ends', name: boon.shed, text: '', ends: [name], magic: true }] : []
+  );
 }
 
 /** What one is lent to do, as it does it: what asks a save asks it at the difficulty it was given at. */

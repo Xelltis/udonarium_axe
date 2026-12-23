@@ -6,6 +6,7 @@ import { boonsOf, fighterOf, headsLeft, homeOf, isUp, settleBack, spellLeft } fr
 import { FEET_A_CELL, feetBetween, type Footing, isOnStone } from '@axe/domain/rules5e/battle-ground';
 import { againstWhatLies, rangeOfBlow, rollSave } from '@axe/domain/rules5e/battle-rolls';
 import { berryDeeds, berryHandings, eatBerry, handleBerries } from '@axe/domain/rules5e/berries';
+import { isBesideTheFrenzy } from '@axe/domain/rules5e/berserk';
 import {
   Aim,
   areaOfSpell,
@@ -22,6 +23,7 @@ import {
   strike,
   strikeThing,
   Use,
+  waysOf,
 } from '@axe/domain/rules5e/blows';
 import { boundsOf } from '@axe/domain/rules5e/bounding';
 import { burrow, burrowsOf } from '@axe/domain/rules5e/burrowing';
@@ -34,6 +36,7 @@ import { beginTurning, isCloud } from '@axe/domain/rules5e/cloud-forms';
 import { commandBy, commandsOf } from '@axe/domain/rules5e/commanding';
 import { steer } from '@axe/domain/rules5e/compelled';
 import {
+  bringBack,
   canAct,
   dropEffects,
   feetLeft,
@@ -61,6 +64,7 @@ import { orderBy, ordersOf } from '@axe/domain/rules5e/dominating';
 import { doubleDeeds, feetMoved } from '@axe/domain/rules5e/doubles';
 import { carryStuck, isLostWith } from '@axe/domain/rules5e/dropped-weapons';
 import { eatThrough } from '@axe/domain/rules5e/dug-ways';
+import { tire } from '@axe/domain/rules5e/exposure';
 import { deliver, mayByItself } from '@axe/domain/rules5e/familiars';
 import { tend } from '@axe/domain/rules5e/festering';
 import { giveAid } from '@axe/domain/rules5e/first-aid';
@@ -99,8 +103,8 @@ import { layDown, leaveLying } from '@axe/domain/rules5e/laid-things';
 import { legendaryUsesOf } from '@axe/domain/rules5e/lairs';
 import { lampDeeds, torchBlowsOf } from '@axe/domain/rules5e/lamp-deeds';
 import { readyLashes } from '@axe/domain/rules5e/lashing';
-import { payFor } from '@axe/domain/rules5e/leisurely';
-import { lentDeeds, lentFreely } from '@axe/domain/rules5e/lent-deeds';
+import { isCastNow, payFor } from '@axe/domain/rules5e/leisurely';
+import { lentDeeds, lentFreely, sheddings } from '@axe/domain/rules5e/lent-deeds';
 import { heldAloft } from '@axe/domain/rules5e/levitating';
 import { isInBrightLight } from '@axe/domain/rules5e/light-sources';
 import { endCasting, goOnCasting } from '@axe/domain/rules5e/long-casting';
@@ -112,6 +116,7 @@ import { flit, isInJar, mayFlit } from '@axe/domain/rules5e/magic-jar';
 import { asStep, begin, mayBeginBy, openSteps, takeOff, waysNow } from '@axe/domain/rules5e/many-blows';
 import { inEachMastery } from '@axe/domain/rules5e/masteries';
 import { study } from '@axe/domain/rules5e/mere-images';
+import { insteadOf, misfire } from '@axe/domain/rules5e/misfiring';
 import { beginAnew, isStillLoading, mayUseOther, noteAttack } from '@axe/domain/rules5e/noting-blows';
 import { fadeInLight } from '@axe/domain/rules5e/phantasms';
 import { broughtAlong, cross, wayBack } from '@axe/domain/rules5e/planes';
@@ -124,6 +129,7 @@ import { mirrorDeeds } from '@axe/domain/rules5e/reflections';
 import { LIGHTS_EACH, lightWaysOf, relight } from '@axe/domain/rules5e/relighting';
 import { giveSlotsBack, hasSpentSlots } from '@axe/domain/rules5e/resting';
 import { isOpen, openByAction, openedByBonus, turnTo } from '@axe/domain/rules5e/right-after';
+import { risk } from '@axe/domain/rules5e/risking';
 import type {
   Ability,
   ActionStep,
@@ -136,7 +142,7 @@ import type {
   SmallAction,
   StaysMoved,
 } from '@axe/domain/rules5e/rules-data';
-import { type Spell, TRUE_SHAPE, WHOEVER } from '@axe/domain/rules5e/rules-data';
+import { CREATURE_SIZES, type Spell, TRUE_SHAPE, WHOEVER } from '@axe/domain/rules5e/rules-data';
 import { Draw, highestOf } from '@axe/domain/rules5e/rules-dice';
 import { endSpell } from '@axe/domain/rules5e/save-holds';
 import { readsScroll } from '@axe/domain/rules5e/scroll-reading';
@@ -205,7 +211,10 @@ function stepsThatWork(
         if (one.kind === 'text' || !isReady(fighter, one)) return false;
         return !isLostWith(battle, fighter, one) && !hasNoHandsFor(battle, fighter, one);
       });
-      const all = [...own, ...barelyFor(battle, fighter, action, of)];
+      const all = [...own, ...barelyFor(battle, fighter, action, of)].filter((name) => {
+        const one = deedNamed(battle, fighter, name);
+        return !one || !isBesideTheFrenzy(battle, fighter, one);
+      });
       return { ...step, times: perHead ? headsLeft(fighter) : times, of: all };
     })
     .filter(({ of }) => of.length > 0);
@@ -395,6 +404,7 @@ function openTo(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' | 'lege
         ...quittingsOf(fighter),
         ...lampDeeds(battle, fighter, 'bonus'),
         ...sendingsOf(battle, fighter, 'bonus'),
+        ...sheddings(fighter, 'bonus'),
       ].map((action): Use => ({ as, action })),
     ];
   }
@@ -791,13 +801,19 @@ function madeEachWay(as: Use['as'], action: CreatureAction): Use[] {
 
 /** What a fighter may do one way with what its side carries: what is in its pouch, and its gear (see `gearDeeds`). */
 export function fromPouch(battle: Battle, fighter: Fighter, as: 'action' | 'bonus'): Use[] {
-  const used = pouchUsesOf(battle, fighter, as).map(({ action, cast }): Use => {
-    if (!cast || action.kind !== 'spells') return { as, action };
+  const used = pouchUsesOf(battle, fighter, as).flatMap(({ action, cast, way: poured }): Use[] => {
+    if (!cast || action.kind !== 'spells') return [{ as, action }];
     const { dc = 13, bonus = 5 } = action;
     const { spell, known } = cast;
+    if (!isCastNow(battle, fighter, action, spell)) return [];
     const { plus } = castingOf(fighter, action);
     const charges = known.cost ? { charges: known.cost } : {};
-    return { as, action, cast: { spell, known, level: known.level ?? spell.level, dc, bonus, plus, ...charges } };
+    const level = known.level ?? spell.level;
+    return waysOf(battle, fighter, spell, level).map((one): Use => {
+      const way = poured ?? one.way;
+      const own = { spell: one.spell, known, level, dc, bonus, plus, ...charges, ...(way ? { way } : {}) };
+      return { as, action, cast: own };
+    });
   });
   const gear = gearDeeds(battle, fighter, as).flatMap((action) => madeEachWay(as, action));
   return [...used, ...readingsOf(battle, fighter, as), ...gear];
@@ -918,12 +934,23 @@ function strikesBlows({ action }: Use): boolean {
   return action.kind === 'attack' || action.kind === 'multi';
 }
 
+/** How many vials of an oil it takes to cover somebody with it: one, and one more for each size above medium. */
+function vialsFor(battle: Battle, { action, cast }: Use, { targets }: Aim): number {
+  const whom = action.minutes && !cast ? fighterOf(battle, targets?.[0] ?? '') : undefined;
+  return whom ? 1 + Math.max(0, CREATURE_SIZES.indexOf(whom.creature.size) - CREATURE_SIZES.indexOf('medium')) : 1;
+}
+
 /** What {@link perform} does, before those it moved meet the spells left lying. */
 function carryOut(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Draw): Beat[] {
   const { action, as } = use;
   const { spent } = fighter;
   if (use.released) return castSpell(battle, fighter, use, aim, draw);
-  if (action.pouch && !use.chants && !takeOutOfPouch(battle, pouchNameOf(action), use.cast?.charges)) return [];
+  if (
+    action.pouch &&
+    !use.chants &&
+    !takeOutOfPouch(battle, pouchNameOf(action), use.cast?.charges ?? vialsFor(battle, use, aim))
+  )
+    return [];
   if (action.gear !== undefined && !action.keepsGear && !takeGoods(battle, action.gear)) return [];
   if (action.unknown) knowFromUse(battle, action);
   if (action.kind !== 'move' && !strikesBlows(use)) spent.onFoot = undefined;
@@ -942,6 +969,24 @@ function carryOut(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Dr
     fighter.legendaryUsed = (fighter.legendaryUsed ?? 0) + (action.cost ?? 1);
     if (/can.t take this action again/i.test(action.text)) (fighter.legendaryTaken ??= []).push(action.name);
   }
+  if (action.strains !== undefined)
+    return [...strain(battle, fighter, action, draw), ...carriedOut(battle, fighter, use, aim, draw)];
+  return carriedOut(battle, fighter, use, aim, draw);
+}
+
+/** Has somebody who does what strains them a second time between two long rests save not to be the more exhausted. */
+function strain(battle: Battle, fighter: Fighter, { name, strains = 0 }: CreatureAction, draw: Draw): Beat[] {
+  const again = `${name}/again`;
+  const isAgain = (fighter.used[again] ?? 0) > 0;
+  fighter.used[again] = 1;
+  if (!isAgain) return [];
+  return tire(battle, fighter, strains, { name, by: fighter.id, brings: ['exhaustion'] }, draw);
+}
+
+/** What {@link carryOut} does once what doing it takes is spent. */
+function carriedOut(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Draw): Beat[] {
+  const { action, as } = use;
+  const { spent } = fighter;
   if (action.kind === 'resize' && use.cast) return resize(fighter, use.cast.spell, action.distance ?? 0);
   if (action.kind === 'steer') return steer(battle, fighter, aim.at);
   if (action.kind === 'orders' && action.commands) return commandBy(battle, fighter, action, aim);
@@ -978,19 +1023,36 @@ function carryOut(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Dr
   if (action.kind === 'spells' && (action.casts ?? 1) > 1 && as === 'action' && !use.pending) {
     spent.pending = [{ times: (action.casts ?? 1) - 1, of: [action.name] }];
   }
-  return [...comeOf(battle, fighter, use, aim, draw), ...spared];
+  if (!action.risks) return [...comeOf(battle, fighter, use, aim, draw), ...spared];
+  if (action.risks.each) {
+    const { beats, isBroken } = risk(battle, fighter, action, draw);
+    return isBroken ? beats : [...beats, ...comeOf(battle, fighter, use, aim, draw), ...spared];
+  }
+  const done = comeOf(battle, fighter, use, aim, draw);
+  return [...done, ...spared, ...risk(battle, fighter, action, draw).beats];
 }
 
 /** What comes of what a fighter does, all it takes counted off already. */
 function comeOf(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Draw): Beat[] {
   if (use.cast) {
+    const missed = misfire(battle, fighter, use, draw);
+    const instead = missed.instead === undefined ? undefined : insteadOf(battle, use.cast, missed.instead);
+    if (instead) return [...missed.beats, ...castSpell(battle, fighter, { ...use, cast: instead }, aim, draw)];
     const { beats, comesOff } = readsScroll(battle, fighter, use, draw);
+    beats.unshift(...missed.beats);
     if (comesOff) beats.push(...castSpell(battle, fighter, use, aim, draw));
     if (takesWords(use)) fighter.hidden = undefined;
     return [...beats, ...settleAsking(fighter, use.action, draw)];
   }
   const readied = readyHands(battle, fighter, use);
   return [...readied, ...comeOfDeed(battle, fighter, use, aim, draw)];
+}
+
+/** The one alone a deed lets go of, where it does but one: whom its doer picks, or the one it has had the longest. */
+function loosenedBy(battle: Battle, { id }: Fighter, { letsGo, letsGoOne }: SmallAction, aim: Aim): string | undefined {
+  if (!letsGoOne) return undefined;
+  if (letsGoOne === true) return aim.targets?.[0] ?? '';
+  return battle.fighters.find((one) => one.effects.some(({ name, from }) => name === letsGo && from === id))?.id ?? '';
 }
 
 /** What comes of what a fighter does that is no casting of a spell, what it takes in hand first left out. */
@@ -1073,7 +1135,8 @@ function comeOfDeed(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: 
         { is: 'use', who: fighter.id, name: action.name, as, targets: action.letsGoOne ? (aim.targets ?? []) : [] },
         ...(action.letsGo === undefined
           ? []
-          : letGoOf(battle, fighter, action.letsGo, action.letsGoOne ? (aim.targets?.[0] ?? '') : undefined)),
+          : letGoOf(battle, fighter, action.letsGo, loosenedBy(battle, fighter, action, aim))),
+        ...(action.letsGoOne === 'oldest' ? battle.fighters.flatMap((one) => bringBack(battle, one)) : []),
         ...(over?.boon?.cloud
           ? beginTurning(battle, fighter, over, draw)
           : dropEffects(fighter, (one) => one === over)),
@@ -1103,7 +1166,11 @@ function comeOfDeed(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: 
       if (action.still) stopMoving(fighter);
       const aimed = action.range !== undefined && target ? target : fighter;
       const whom = action.through ? fighter : aimed;
-      const turns = turnsLeftIn(fighter, action.name, battle.edition) ?? action.lasts ?? 600;
+      const told: Beat[] = [];
+      const times = action.lastsTimes
+        ? throwFor(battle, fighter, action.lastsTimes, action.name, draw, tellOf(told)).total
+        : 1;
+      const turns = turnsLeftIn(fighter, action.name, battle.edition) ?? (action.lasts ?? 600) * times;
       const from = { name: action.name, by: fighter.id, turns, held: action.holds };
       const isLetGo = action.holds || (fighter.holding !== undefined && action.ends?.includes(fighter.holding));
       const letGo = isLetGo ? stopHolding(battle, fighter) : [];
@@ -1114,6 +1181,8 @@ function comeOfDeed(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: 
         { is: 'use', who: fighter.id, name: action.name, as, targets: [aimed.id] },
         ...letGo,
         ...dropEffects(fighter, ({ name }) => action.ends?.includes(name) === true),
+        ...told,
+        ...(action.conditions || action.lifts ? cure(battle, curingBy(use), whom, draw, fighter) : []),
         ...grant(battle, whom, gives, from, draw),
         ...(action.thenHides ? [lieInWait(battle, fighter, draw)] : []),
       ];
@@ -1315,7 +1384,9 @@ function strikeAsSent(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw
   const target = pickedToStrike(battle, fighter, use, at, aim);
   const space = sentSpace(battle, at, target);
   const moved = sendOn(battle, fighter, standing, space);
-  return target ? [...moved, ...strikeFrom(battle, fighter, use, target, draw, space)] : moved;
+  if (!target) return moved;
+  if (use.cast?.spell.stays?.strikes) standing.struck = (standing.struck ?? 0) + 1;
+  return [...moved, ...strikeFrom(battle, fighter, use, target, draw, space)];
 }
 
 /** A blow struck by a weapon that hovers somewhere else than its caster, from the space of it where that is told. */

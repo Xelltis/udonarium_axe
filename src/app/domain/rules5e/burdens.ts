@@ -113,8 +113,9 @@ export function burdenOf(
   spellOf: (id: string) => Spell | undefined
 ): Burden {
   const own = party.reduce((sum, one) => sum + weightOfOwn(one, edition), 0);
+  const stowed = party.reduce((sum, one) => sum + boonsOf(one).reduce((all, { stows = 0 }) => all + stows, 0), 0);
   return {
-    load: own + weightOfShared(shared, edition, spellOf),
+    load: own + Math.max(0, weightOfShared(shared, edition, spellOf) - stowed),
     most: party.reduce((sum, one) => sum + carriedAtMost(one), 0),
   };
 }

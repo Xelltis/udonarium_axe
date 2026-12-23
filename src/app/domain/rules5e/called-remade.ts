@@ -26,7 +26,9 @@ export function calledRemade(
 ): Creature {
   const kind =
     type || countsAs ? { ...creature, ...(type ? { type } : {}), ...(countsAs ? { countsAs } : {}) } : creature;
-  return made ? invested(withSenses(withWits(withSpeed(kind, made.speed), made.wits), made), made) : kind;
+  return made
+    ? dreaded(invested(withSenses(withWits(withSpeed(kind, made.speed), made.wits), made), made), made)
+    : kind;
 }
 
 function withSpeed(creature: Creature, walk: number | undefined): Creature {
@@ -108,4 +110,27 @@ function darkened(dealt: DamageRoll): DamageRoll {
   if (dealt.type === 'same') return dealt;
   const kinds: DamageKind[] = [dealt.type].flat();
   return kinds.some((kind) => PLAIN.includes(kind)) ? { ...dealt, type: [...new Set([...kinds, ...DARKER])] } : dealt;
+}
+
+/** How hard the look of a goat of terror is to bear, and how far it goes, in feet. */
+const TERROR = { dc: 15, feet: 30 } as const;
+
+/** One with as many hit points as it is to have, and a terror to those near it as long as somebody rides it. */
+function dreaded(creature: Creature, { hp, dreadful }: CalledMade): Creature {
+  const made = hp === undefined ? creature : { ...creature, hp };
+  if (!dreadful) return made;
+  const terror: CreatureTrait = {
+    name: 'Goat of Terror',
+    text: '',
+    does: 'aura',
+    whileRidden: true,
+    choosy: true,
+    save: 'wis',
+    dc: TERROR.dc,
+    area: { shape: 'emanation', size: TERROR.feet },
+    byMagic: true,
+    inures: { after: 'saved' },
+    fail: { conditions: [{ is: 'frightened', until: 'minute', saveEnds: true }] },
+  };
+  return { ...made, traits: [...(made.traits ?? []), terror] };
 }

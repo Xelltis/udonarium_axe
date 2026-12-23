@@ -8,6 +8,7 @@ import {
   heightsReached,
   type Stretch,
 } from '@axe/domain/rules5e/battle-ground';
+import { stopsMagic } from '@axe/domain/rules5e/cube-faces';
 import type { EffectArea, Spell } from '@axe/domain/rules5e/rules-data';
 
 /**
@@ -25,14 +26,14 @@ export interface MagicCast {
  * Whether what a spell leaves about its caster keeps something from coming in: magic, all of it or that of some spells,
  * or creatures (see `Spell.stills`, `Spell.shutsOut`, `Spell.hedges`).
  */
-export function isWard({ stills, shutsOut, hedges }: Spell): boolean {
-  return stills === true || shutsOut !== undefined || hedges !== undefined;
+export function isWard({ stills, shutsOut, hedges, barrier }: Spell): boolean {
+  return stills === true || shutsOut !== undefined || hedges !== undefined || barrier !== undefined;
 }
 
 /** Whether a spell left keeps magic out of its area. */
 function keepsMagicOut(battle: Battle, { spell }: StandingSpell): boolean {
-  const { stills, shutsOut } = battle.spellOf(spell) ?? {};
-  return stills === true || shutsOut !== undefined;
+  const { stills, shutsOut, barrier } = battle.spellOf(spell) ?? {};
+  return stills === true || shutsOut !== undefined || barrier !== undefined;
 }
 
 /**
@@ -84,7 +85,8 @@ function keepsOut(
   cells: ReadonlySet<number>,
   { spell, level, castAt }: MagicCast
 ): boolean {
-  const { stills, shutsOut, dome, level: least = 0 } = battle.spellOf(ward.spell) ?? {};
+  const { stills, shutsOut, dome, barrier, level: least = 0 } = battle.spellOf(ward.spell) ?? {};
+  if (barrier) return !spell.barrier && stopsMagic(barrier, spell);
   if (stills) return !spell.mundane && !spell.stills && !spell.unstilled;
   if (!shutsOut || spell.notSpell) return false;
   if (castAt !== undefined && cells.has(castAt) && !dome) return false;

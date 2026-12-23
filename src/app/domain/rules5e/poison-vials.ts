@@ -58,6 +58,11 @@ const WAYS: Readonly<Record<PoisonId, PoisonWay>> = {
   'wyvern-poison': 'injury',
 };
 
+/** Whether something is a poison that is breathed in, by what it goes by. */
+export function isInhaled(name: string): boolean {
+  return Object.hasOwn(WAYS, name) && WAYS[name as PoisonId] === 'inhaled';
+}
+
 /** What a dose drawn from a creature that has no name of its own among the vials goes by, before that creature's id. */
 const DRAWN = 'venom-of-';
 

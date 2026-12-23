@@ -6,6 +6,7 @@ import { undoLock } from '@axe/domain/rules5e/door-spells';
 import { FIXTURE_SORTS, fixtureIdOf, fixtureOfId, type FixtureSort } from '@axe/domain/rules5e/fixture-ids';
 import type { GearId } from '@axe/domain/rules5e/gear-goods';
 import { goodsLeft, hasGoodsAtHand } from '@axe/domain/rules5e/gear-held';
+import { isAtHand } from '@axe/domain/rules5e/grips';
 import { BURST } from '@axe/domain/rules5e/handling';
 import { cellsOfStone } from '@axe/domain/rules5e/rolling-stones';
 import type { CreatureTrait } from '@axe/domain/rules5e/rules-data';
@@ -264,7 +265,9 @@ const PRIED_DC = 20;
 
 /** What somebody has to hand for bursting something of a sort open: of its own, and of what its party has. */
 function helpToBurst(battle: Battle, who: Fighter, sort: FixtureSort): NonNullable<CreatureTrait['forces']>[] {
-  const own = (who.creature.traits ?? []).flatMap(({ forces }) => (forces ? [forces] : []));
+  const own = (who.creature.traits ?? []).flatMap((trait) =>
+    trait.forces && isAtHand(who, trait) ? [trait.forces] : []
+  );
   const has = (id: GearId): boolean => hasGoodsAtHand(battle, who) && goodsLeft(battle, id) > 0;
   return [...own, ...(has('crowbar') ? [LEVER] : []), ...(sort === 'door' && has('portable-ram') ? [RAM] : [])];
 }

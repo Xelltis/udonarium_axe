@@ -20,6 +20,7 @@ function leads(battle: Battle, fighter: Fighter, { sways, swaysWithin, boon, fro
  */
 export function takeSide(battle: Battle, fighter: Fighter): Beat[] {
   if (fighter.dead || fighter.side === 'wild') return [];
+  fighter.idle = undefined;
   const own = homeOf(fighter);
   const on = fighter.effects.find((one) => leads(battle, fighter, one));
   if (on?.boon?.turnsInto) return [];

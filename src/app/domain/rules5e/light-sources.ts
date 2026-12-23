@@ -92,8 +92,9 @@ export function glowsOf(battle: Battle): Glow[] {
       cells: footprintOf(battle.ground.grid, on),
     });
     const given = on.effects.flatMap((effect): Glow[] => {
-      const shed = effect.boon?.sheds;
-      if (!shed) return [];
+      const own = effect.boon?.sheds;
+      if (!own) return [];
+      const shed = lightOfLantern(on, own);
       const spell = battle.spellOf(effect.name);
       if (spell?.aura && !canAct(on)) return [];
       const level = spell && endsByLevel(spell) ? { level: effect.level ?? spell.level } : {};
@@ -107,6 +108,18 @@ export function glowsOf(battle: Battle): Glow[] {
     return [...given, ...held];
   });
   return [...left, ...laid];
+}
+
+/** Whether somebody stands in bright light that has what is invisible be seen (see `Shed.reveals`). */
+export function isRevealed(battle: Battle, one: Footing): boolean {
+  if (!battle.fighters.some(({ effects }) => effects.some(({ boon }) => boon?.sheds?.reveals))) return false;
+  const cells = footprintOf(battle.ground.grid, one);
+  return glowsOf(battle).some((glow) => glow.shed.reveals && cells.some((cell) => shinesOn(battle, glow, cell, true)));
+}
+
+/** The light of a lantern about somebody, but for a little of it where that is covered (see `BoonGiven.hooded`). */
+function lightOfLantern(on: Fighter, shed: Shed): Shed {
+  return shed.reveals && on.effects.some(({ boon }) => boon?.hooded) ? { bright: 0, dim: 5 } : shed;
 }
 
 /** The light a spell left sheds, as a `Glow`; nothing for one that sheds none. */

@@ -21,6 +21,7 @@ import { outlook } from '@axe/domain/rules5e/hand';
 import { hears } from '@axe/domain/rules5e/hushed';
 import type { CreatureTrait, SpellsAction } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { castIntoThing, keeperFor, keeperNamed } from '@axe/domain/rules5e/spells-in-things';
 import { wearerOf } from '@axe/domain/rules5e/stood-by';
 
 /** What a guardian holding a spell for whoever wears its amulet is called in the books, and casting that. */
@@ -60,7 +61,8 @@ export function storingFor(battle: Battle, wearer: Fighter, use: Use): Use | und
   const guardian = battle.fighters.find(
     (one) => holdsFor(battle, one, wearer, cast) && isInReach(battle, wearer, one, cast)
   );
-  return guardian ? { ...use, stores: guardian.id } : undefined;
+  const into = guardian?.id ?? keeperFor(battle, wearer, use);
+  return into === undefined ? undefined : { ...use, stores: into };
 }
 
 /**
@@ -87,6 +89,7 @@ function isInReach({ ground }: Battle, wearer: Fighter, guardian: Fighter, { spe
  * casts it at the word of whoever wears its amulet may be told as well when else it is to (see `StoredWhen`).
  */
 export function storeSpell(battle: Battle, caster: Fighter, into: string, cast: SpellCast): Beat[] {
+  if (keeperNamed(into)) return castIntoThing(battle, caster, into, heldAs(caster, cast), cast);
   const guardian = fighterOf(battle, into);
   if (!guardian) return [];
   const when = storesOf(guardian)?.ordered ? whenChosen(battle, caster, guardian, cast) : undefined;

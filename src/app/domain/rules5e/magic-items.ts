@@ -25,12 +25,15 @@ import { BEAD_OF_FORCE } from '@axe/domain/rules5e/item-spells';
 import { isOnlyWeapon, type ItemStore, partOf, stamped, storesIn, wholeOfPart } from '@axe/domain/rules5e/item-stores';
 import { takenUp } from '@axe/domain/rules5e/magic-arms';
 import { CALLING_GEMS } from '@axe/domain/rules5e/magic-called';
+import { DRINKS } from '@axe/domain/rules5e/magic-drinks';
 import { GEAR } from '@axe/domain/rules5e/magic-gear';
+import { POWDERS } from '@axe/domain/rules5e/magic-powders';
 import { bestSuitFor, suitIn } from '@axe/domain/rules5e/magic-suits';
+import { PLAIN_BEADS } from '@axe/domain/rules5e/magic-wonders';
+import type { PotionBook } from '@axe/domain/rules5e/potion-kit';
 import {
   ABILITIES,
   type ArmourName,
-  type BoonGiven,
   type Creature,
   type CreatureAction,
   DAMAGE_KINDS,
@@ -38,28 +41,13 @@ import {
   DEFAULT_RULES_EDITION,
   modifierOf,
   type RulesEdition,
-  type SmallAction,
   type Spell,
   type SpellBent,
   type SpellKnown,
   type SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
-import { blowOfItem, blowOfStaff, itemOfBlow } from '@axe/domain/rules5e/weapons';
+import { blowOfItem, blowOfStaff, blowOfThing, itemOfBlow } from '@axe/domain/rules5e/weapons';
 import { shieldOf } from '@axe/domain/rules5e/wearing';
-
-/** What a potion does to whoever drinks it. */
-interface PotionBook extends ItemBook {
-  readonly heals?: string;
-  /** What it ends besides on one it heals. */
-  readonly cures?: Pick<SmallAction, 'conditions' | 'lifts'>;
-  readonly gives?: (of: string, edition: RulesEdition) => BoonGiven;
-  /** How many rounds it lasts. */
-  readonly lasts?: number;
-  /** What throwing it does, or up to so many of them at once, for a thing that is thrown in a fight and never drunk. */
-  readonly thrown?: (id: string, edition: RulesEdition, count: number) => SpellsAction;
-  /** Whether it is ammunition, which is shot with a weapon, or an oil weapons and ammunition are coated with. */
-  readonly arms?: 'shot' | 'coats';
-}
 
 const HOUR = 600;
 const MINUTE = 10;
@@ -156,6 +144,8 @@ const POTIONS: Readonly<Record<string, PotionBook>> = {
     },
   },
   ...CALLING_GEMS,
+  ...DRINKS,
+  ...POWDERS,
   'potion-of-speed': {
     name: 'Potion of Speed',
     rarity: ['veryRare'],
@@ -358,9 +348,11 @@ export function gearOf(rarity: Rarity, edition: RulesEdition, party: readonly Cr
           ? (book.kinds ?? WARDED_KINDS)
           : book.of === 'dragon'
             ? DRAGONS_TOLD
-            : book.of === 'blow'
-              ? [...new Set(party.flatMap(ownBlowsOf))].filter((name) => itemOfBlow(name) === undefined)
-              : [''];
+            : book.of === 'beads'
+              ? [PLAIN_BEADS]
+              : book.of === 'blow'
+                ? [...new Set(party.flatMap(ownBlowsOf))].filter((name) => itemOfBlow(name) === undefined)
+                : [''];
       const { blow, olderBlow } = book;
       const named = edition === '5.1' ? (olderBlow ?? blow) : blow;
       return kinds
@@ -517,7 +509,9 @@ export function curseOf(id: string): string {
 export function storesOf(id: string, edition: RulesEdition): ReadonlyMap<string, ItemStore> {
   const { id: whole } = wholeOfPart(trueName(id));
   const item = magicItemOf(whole);
-  return item?.sort === 'gear' ? storesIn(GEAR[item.base].holds, whole, edition) : new Map();
+  if (item?.sort !== 'gear') return new Map();
+  const { holds, holdsBy } = GEAR[item.base];
+  return storesIn(holdsBy?.(item.of) ?? holds, whole, edition);
 }
 
 /** The store that is counted under a name, or nothing where no thing has one of it. */
@@ -532,7 +526,8 @@ export function storeNamed(name: string, edition: RulesEdition): ItemStore | und
 export function isPlainlyOfUse(id: string, edition: RulesEdition): boolean {
   const item = itemBehind(id);
   if (item === null) return false;
-  return placeOf(item) === 'weapon' || CLOTHES.includes(placeOf(item)) || strikingOf(item, edition) !== undefined;
+  const isStruckWithToo = strikingOf(item, edition) !== undefined || GEAR[item.base]?.strikesAs !== undefined;
+  return placeOf(item) === 'weapon' || CLOTHES.includes(placeOf(item)) || isStruckWithToo;
 }
 
 /** How something is struck with that is a staff (see `GearBook.strikes`). */
@@ -575,14 +570,20 @@ function countsOn(book: GearBook, creature: Creature, { of, suit }: MagicItem, e
   return (isClothing || !CLOTHES.includes(book.where)) && isGoodTo(book, creature, of, edition);
 }
 
-/** What somebody wears, each once, in the order it is put on (see `GearBook.puts`). */
+/** What somebody wears, each thing once, in the order it is put on (see `GearBook.puts`). */
 function inTurn(worn: readonly string[]): string[] {
   const turnOf = (name: string): number => {
     const item = wornBehind(name);
     const puts = item?.sort === 'gear' ? GEAR[item.base].puts : undefined;
     return puts === 'first' ? 0 : puts === 'last' ? 2 : 1;
   };
-  return [...new Set(worn)].sort((a, b) => turnOf(a) - turnOf(b));
+  const once = worn.filter((name, at) => isGift(name) || worn.indexOf(name) === at);
+  return once.sort((a, b) => turnOf(a) - turnOf(b));
+}
+
+/** Whether a name is of something somebody has for good and not of a thing: each of several of one name counts. */
+function isGift(name: string): boolean {
+  return magicItemOf(name)?.toldBy === 'ability';
 }
 
 /** The place whose things are themselves what the armour class of their wearer goes by (see `Creature.acMore`). */
@@ -620,13 +621,13 @@ export function withGear(
     }
     if (isPlain) {
       if (CLOTHES.includes(book.where) && isWorn(book, creature, item.suit, edition)) places.add(book.where);
-      return dressed;
+      return book.loosely?.(dressed, blowOfItem(wholeOfPart(name).id), edition) ?? dressed;
     }
     if (!countsOn(book, armed, item, edition)) return dressed;
     places.add(book.where);
     gear.push(name);
     if (book.base !== undefined) bases.push(book.base);
-    const does = book.does(dressed, item.plus, item.of, edition, blowOfItem(name), trueName(name));
+    const does = book.does(dressed, item.plus, item.of, edition, blowOfItem(name), trueName(name), worn);
     const made = stamped(asStaff(does, item, trueName(name), edition), storesOf(name, edition));
     if (!BASES.includes(book.where)) acMore += acAdded(dressed, made);
     return made;
@@ -660,7 +661,13 @@ function armedBy(creature: Creature, worn: readonly string[], edition: RulesEdit
     if (strikingOf(item, edition) !== undefined) {
       return takenUp(armed, { name: blowOfStaff(trueName(id)), of: STAFF, count: 1 }, edition);
     }
-    if (GEAR[item.base].where !== 'weapon') return armed;
+    const { where, strikesAs } = GEAR[item.base];
+    if (strikesAs) {
+      const made = isOnlyWeapon(name) ? strikesAs.slice(0, 1) : strikesAs;
+      const thing = trueName(id);
+      return made.reduce((all, of) => takenUp(all, { name: blowOfThing(thing, of), of, count: 1 }, edition), armed);
+    }
+    if (where !== 'weapon') return armed;
     return takenUp(
       armed,
       { name: blowOfItem(id), of: item.of, count: worn.filter((one) => one === name).length },
@@ -679,7 +686,12 @@ function acAdded(before: Creature, after: Creature): number {
 export interface PouchUse {
   readonly action: CreatureAction;
   readonly cast?: { readonly spell: Spell; readonly known: SpellKnown };
+  /** How else than by drinking it, where it is used another way. */
+  readonly way?: string;
 }
+
+/** The way an oil is used that is poured out on the ground. */
+const POURED = 'pour';
 
 /**
  * What a fighter may do out of the pouch its side shares, but for the scrolls in it (see `scrollsFor`): drink a potion
@@ -703,13 +715,17 @@ export function pouchUsesOf(
     if (item?.sort === 'potion') {
       const told = unknown ? { unknown: true as const } : {};
       const action: CreatureAction = { ...potionOf(item, edition, count), ...told };
-      const takes = item.thrown || edition === '5.1' ? 'action' : 'bonus';
-      if (takes !== as && !isQuick) return [];
-      if (action.kind !== 'spells') return [{ action }];
-      return action.spells.flatMap((known) => {
-        const spell = spellOf(known.spell);
-        return spell ? [{ action, cast: { spell: { ...spell, ...known.as } as Spell, known } }] : [];
-      });
+      const castsOf = (one: SpellsAction, way?: string): PouchUse[] =>
+        one.spells.flatMap((known) => {
+          const spell = spellOf(known.spell);
+          const cast = spell && { spell: { ...spell, ...known.as } as Spell, known };
+          return cast ? [{ action: one, cast, ...(way ? { way } : {}) }] : [];
+        });
+      const poured = as === 'action' || isQuick ? pouringOf(item) : undefined;
+      const pouring = poured ? castsOf(poured, POURED) : [];
+      const takes = item.thrown || action.minutes || edition === '5.1' ? 'action' : 'bonus';
+      if ((takes !== as && !isQuick) || (action.minutes && !leisure)) return pouring;
+      return [...(action.kind === 'spells' ? castsOf(action) : [{ action }]), ...pouring];
     }
     return [];
   });
@@ -736,12 +752,31 @@ export function mayRead(
  * or what throwing does for a thing that is thrown, of which there are so many to throw.
  */
 export function potionOf({ id, base, of }: MagicItem, edition: RulesEdition = '5.2.1', count = 1): CreatureAction {
-  const { heals, cures, gives, lasts, thrown } = POTIONS[base];
+  const { heals, cures, gives, lasts, lastsTimes, harms, casts, minutes, thrown } = POTIONS[base];
   if (thrown) return { ...thrown(id, edition, count), pouch: true };
-  const common = { name: id, text: '', range: 5, pouch: true } as const;
-  return gives
-    ? { kind: 'gives', ...common, gives: gives(of, edition), lasts }
-    : { kind: 'heal', ...common, dice: heals ?? '1', ...cures };
+  const common = { name: id, text: '', range: 5, pouch: true, ...(minutes ? { minutes } : {}) } as const;
+  const brewed = casts?.(edition);
+  if (brewed) {
+    const { spell, dc = 13 } = brewed;
+    return { kind: 'spells', name: id, text: '', pouch: true, dc, bonus: dc - 8, spells: [spell] };
+  }
+  if (harms) return { kind: 'save', ...common, drunk: true, targets: 1, ...harms(edition) };
+  if (!gives) return { kind: 'heal', ...common, dice: heals ?? '1', ...cures };
+  const times = lastsTimes?.[edition];
+  return {
+    kind: 'gives',
+    ...common,
+    gives: gives(of, edition),
+    lasts: typeof lasts === 'number' ? lasts : lasts?.[edition],
+    ...(times ? { lastsTimes: times } : {}),
+    ...cures,
+  };
+}
+
+/** What pouring one out on the ground does instead of drinking it, for an oil that is any good so. */
+function pouringOf({ id, base }: MagicItem): SpellsAction | undefined {
+  const { poured } = POTIONS[base];
+  return poured && { kind: 'spells', name: id, text: '', pouch: true, dc: 13, bonus: 5, spells: [poured] };
 }
 
 /**

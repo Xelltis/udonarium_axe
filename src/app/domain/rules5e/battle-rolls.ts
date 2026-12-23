@@ -38,6 +38,7 @@ import { isDisplaced, isDodging } from '@axe/domain/rules5e/dodging';
 import { isHeldBy } from '@axe/domain/rules5e/fit-for';
 import { isInStrongWind } from '@axe/domain/rules5e/foul-weather';
 import { isSqueezed } from '@axe/domain/rules5e/gait';
+import { isKnownAs } from '@axe/domain/rules5e/gear-kit';
 import { impededBy } from '@axe/domain/rules5e/immersion';
 import { easedForRoll } from '@axe/domain/rules5e/inspired-dice';
 import { countsAsOneOf } from '@axe/domain/rules5e/kin';
@@ -45,11 +46,14 @@ import { ledBy } from '@axe/domain/rules5e/leading';
 import { isSureBy, leastOf } from '@axe/domain/rules5e/least-rolls';
 import { isOutlinedAt } from '@axe/domain/rules5e/light-sources';
 import { isFarFromDear } from '@axe/domain/rules5e/madness';
+import { isSworn, isUnfaithful } from '@axe/domain/rules5e/oaths';
+import { isInhaled } from '@axe/domain/rules5e/poison-vials';
 import type {
   Ability,
   AttackAction,
   BoonGiven,
   ConditionName,
+  Creature,
   CreatureSize,
   DamageKind,
   SaveAsked,
@@ -152,6 +156,11 @@ function meetsNoMore(fighter: Fighter, { name, by }: SaveAgainst): void {
   fighter.effects = fighter.effects.filter(({ boon }) => boon?.meets !== met);
 }
 
+/** Whether what asks for a save, or the thing that is a part of, has had somebody before (see `CalledMade.wiseTo`). */
+function isWiseTo({ called }: Fighter, name: string): boolean {
+  return called?.made?.wiseTo !== undefined && called.made.wiseTo === name.split(':')[0];
+}
+
 /** How a creature rolls a save, and what it adds. */
 export function saveOddsOf(
   battle: Battle,
@@ -170,6 +179,7 @@ export function saveOddsOf(
   if (isAgainst(battle, against, 'magic') && traitOf(fighter, 'magicResistance')) better++;
   if (against.eased) better++;
   if (against.hindered) worse++;
+  if (isWiseTo(fighter, against.name)) better++;
   if (isAsLargeAs(against.easedFor)) better++;
   if (against.brings?.includes('frightened') && traitOf(fighter, 'brave')) better++;
   if (against.brings?.includes('charmed') && traitOf(fighter, 'feyAncestry')) better++;
@@ -199,6 +209,8 @@ export function saveOddsOf(
   if (against.holds && hasBoon(fighter, 'holdsBadly')) worse++;
   const isHeldWell = fighter.holding !== undefined && fighter.holdsWell === fighter.holding;
   if (against.holds && (isHeldWell || traitOf(fighter, 'holdsWell'))) better++;
+  const forcing = against.by === undefined || against.by === fighter.id ? undefined : fighterOf(battle, against.by);
+  if (forcing && isCowedBy(fighter, forcing.creature)) worse++;
   if (against.harderOn?.some((kind) => fighter.creature.type === kind || isTagged(fighter, kind))) worse++;
   const cover = ability === 'dex' && !against.uncovered ? coverFrom(battle, against.from, fighter) : 0;
   const bonus = saveBonusOf(fighter, ability) + cover + auraOver(battle, fighter) - wornBy(battle, fighter).d20;
@@ -274,11 +286,23 @@ function isAgainst(battle: Battle, against: SaveAgainst, what: SaveTopic): boole
       return against.spell === true || against.magic === true;
     case 'turning':
       return against.turns === true;
+    case 'vapours':
+      return isOfVapours(against);
     case 'plants':
       return against.name !== undefined && OF_PLANTS.has(against.name);
     default:
       return against.brings?.includes(what) === true;
   }
+}
+
+/** The spells that fill the air with something harmful, by their ids. */
+const OF_VAPOURS: ReadonlySet<string> = new Set(['cloudkill', 'incendiary-cloud', 'stinking-cloud']);
+/** The breaths of dragons and the like that are of gas, by what they are called. */
+const GASES = /\b(?:Acid|Poison|Sleep|Slowing|Weakening|Paralyzing|Petrifying|Enervating|Rust|Steam)\b.*Breath/;
+
+/** Whether a save is against gas or vapour that is breathed in, a poison of that sort among them. */
+function isOfVapours({ name = '' }: SaveAgainst): boolean {
+  return OF_VAPOURS.has(name) || GASES.test(name) || isInhaled(name);
 }
 
 /** The spells whose saves the earlier rules call saves against poison though they neither poison nor harm, by their ids. */
@@ -510,8 +534,8 @@ export function modeOfBlow(
   const wards = boonsOf(target);
   const isBlurred = wards.some(({ hardToHit }) => hardToHit === 'seen') && !seesPastIllusions(battle, attacker, target);
   if (wards.some(({ hardToHit }) => hardToHit === true) || isBlurred || isGuarded(attacker, target)) worse++;
-  const isWarded = ({ wardedFrom = [], foils = [] }: BoonGiven): boolean =>
-    countsAsOneOf(attacker.creature, [...wardedFrom, ...foils]);
+  const isWarded = ({ wardedFrom = [], foils = [], baneOf = [] }: BoonGiven): boolean =>
+    countsAsOneOf(attacker.creature, [...wardedFrom, ...foils]) || isAmong(attacker.creature, baneOf);
   if (wards.some(isWarded)) worse++;
   if (isCircledFrom(battle, target, attacker)) worse++;
   if (more.action?.spell && traitOf(target, 'spellWard')) worse++;
@@ -601,7 +625,11 @@ function strikerReasons(
   const ability = action && abilityOfBlow(attacker.creature, action, battle.edition);
   if (ability && boonsOf(attacker).some((boon) => boon.testsBadly?.includes(ability))) worse++;
   if (!sees && (hasCondition(attacker, 'blinded') || !traitOf(attacker, 'strikesUnseen'))) worse++;
-  if (range.long || (range.far && isCrowded(battle, attacker))) worse++;
+  const isOath = action !== undefined && isSworn(attacker, target, action);
+  if (isOath) better++;
+  if (action && isUnfaithful(battle, attacker, action)) worse++;
+  if (target && isCowedBy(attacker, target.creature)) worse++;
+  if ((range.long && !isOath) || (range.far && isCrowded(battle, attacker))) worse++;
   return { better, worse };
 }
 
@@ -633,10 +661,22 @@ function attacksBadlyAt(attacker: Fighter, target?: Fighter): boolean {
 /** Whether what is on one striking makes its blow the better, one of the kind and at one of those it does that for. */
 function strikesWell(battle: Battle, attacker: Fighter, { far }: BlowRange, target?: Fighter): boolean {
   return boonsAbout(battle, attacker).some(
-    ({ attacksWell, attacksWellOn }) =>
-      (attacksWell === true || (attacksWell === 'melee' && !far)) &&
-      (attacksWellOn === undefined || (target !== undefined && isStruckWell(battle, attacker, target, attacksWellOn)))
+    ({ attacksWell, attacksWellOn, baneOf }) =>
+      (target !== undefined && baneOf !== undefined && isAmong(target.creature, baneOf)) ||
+      ((attacksWell === true || (attacksWell === 'melee' && !far)) &&
+        (attacksWellOn === undefined ||
+          (target !== undefined && isStruckWell(battle, attacker, target, attacksWellOn))))
   );
+}
+
+/** Whether a creature is one of some, told by their kinds or by their own ids. */
+function isAmong(creature: Creature, those: readonly string[]): boolean {
+  return those.includes(creature.id) || countsAsOneOf(creature, those);
+}
+
+/** Whether somebody fares the worse against a creature for the kind of that, or a word in its tags. */
+function isCowedBy(one: Fighter, other: Creature): boolean {
+  return boonsOf(one).some(({ cowedBy }) => cowedBy?.some((kind) => isAmong(other, [kind]) || isKnownAs(other, kind)));
 }
 
 /** Whether somebody is one of those another strikes the better (see `StruckWell`). */

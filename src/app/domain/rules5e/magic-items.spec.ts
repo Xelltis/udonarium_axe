@@ -69,7 +69,7 @@ describe('what something magic goes by', () => {
   });
 
   it('is as hard to come by as an edition has it', () => {
-    expect(potionsOf('common', '5.2.1')).toEqual(['potion-of-healing', 'potion-of-climbing']);
+    expect(potionsOf('common', '5.2.1')).toEqual(['potion-of-healing', 'potion-of-climbing', 'bead-of-nourishment']);
     expect(potionsOf('rare', '5.2.1')).toContain('potion-of-invisibility');
     expect(potionsOf('rare', '5.1')).not.toContain('potion-of-invisibility');
     expect(potionsOf('veryRare', '5.1')).toContain('potion-of-invisibility');

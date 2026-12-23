@@ -44,6 +44,7 @@ export function breathesWater(fighter: Fighter): boolean {
 
 function stiflingOn(battle: Battle, fighter: Fighter): Stifling[] {
   if (isImprisoned(fighter)) return [];
+  if (hasBoon(fighter, 'breathesAnything')) return [];
   const isAtHome = breathesWater(fighter);
   return fighter.effects.filter(
     (one): one is Stifling =>

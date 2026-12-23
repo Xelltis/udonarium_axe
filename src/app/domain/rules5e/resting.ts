@@ -137,7 +137,8 @@ function rollHitDice(fighter: Fighter, { rollsOn, throwDie, least }: RestChoices
     const ahead = { sides, left, hp, maxHp, worth: (sides + 1) / 2 + con, faces };
     if (left < 1 || hp >= maxHp || !rollsOn(fighter, ahead)) break;
     const face = throwDie(fighter, sides);
-    const healed = mendedByDie(fighter, Math.max(least, face + con) * (closes ? 2 : 1));
+    const given = hasBoon(fighter, 'diceMost') ? sides : face;
+    const healed = mendedByDie(fighter, Math.max(least, given + con) * (closes ? 2 : 1));
     faces.push(face);
     back += healed;
     if (isOfShape) {

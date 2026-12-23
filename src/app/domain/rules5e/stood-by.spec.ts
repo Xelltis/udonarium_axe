@@ -76,7 +76,7 @@ describe.each(EDITIONS)('a shield that draws arrows to whoever bears it, by the 
   it('has no say in it where it is forced to, for a foe as well, and spells may be left out of that', () => {
     const forced = (action: AttackAction, side: Fighter['side']): string => {
       const cursed = withTrait(dummy({ hp: 5 }), 'Curse', 'missileWard', {
-        catches: { feet: 10, forced: true, weapon: true },
+        catches: { feet: 10, forced: true, weapon: 'afar' },
       });
       const { battle, friend, me, foe } = shot({ mine: cursed });
       Object.assign(me, { side, reacted: true, at: 5 * 20 + 3, hp: 5 });

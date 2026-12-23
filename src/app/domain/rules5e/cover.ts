@@ -4,6 +4,7 @@ import { coverBetween, type Footing } from '@axe/domain/rules5e/battle-ground';
 import { boonsAbout } from '@axe/domain/rules5e/conditions';
 import { isBehindCreatures } from '@axe/domain/rules5e/creature-cover';
 import { coverOfHands } from '@axe/domain/rules5e/made-hands';
+import { isSworn } from '@axe/domain/rules5e/oaths';
 import type { AttackAction } from '@axe/domain/rules5e/rules-data';
 
 /**
@@ -29,8 +30,16 @@ export function coverFrom(battle: Battle, from: Footing | undefined, target: Fig
 
 /**
  * What of the cover before somebody or something an attack of somebody's goes by: half cover is nothing to a spell of
- * one who sees past it (see `BoonGiven.spellsPastCover`).
+ * one who sees past it (see `BoonGiven.spellsPastCover`), and none but total cover is anything to a shot at whom the one
+ * who shoots has sworn to bring down.
  */
-export function coverAgainst(attacker: Fighter, { spell }: Pick<AttackAction, 'spell'>, cover: 0 | 2 | 5): 0 | 2 | 5 {
+export function coverAgainst(
+  attacker: Fighter,
+  action: Pick<AttackAction, 'name' | 'spell'>,
+  cover: 0 | 2 | 5,
+  target?: Pick<Fighter, 'id'>
+): 0 | 2 | 5 {
+  const { spell } = action;
+  if (isSworn(attacker, target, action)) return 0;
   return cover === 2 && spell === true && hasBoon(attacker, 'spellsPastCover') ? 0 : cover;
 }

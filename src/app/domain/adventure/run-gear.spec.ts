@@ -16,6 +16,7 @@ import {
   goneFrom,
   isStuck,
   learned,
+  learntBy,
   lostFrom,
   parted,
   putAway,
@@ -26,8 +27,10 @@ import {
   wear,
   wearingBar,
   withApart,
+  withLearnt,
 } from '@axe/domain/adventure/run-gear';
 import type { RunPouch } from '@axe/domain/adventure/run-pouch';
+import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import type { GearBook } from '@axe/domain/rules5e/gear-kit';
 import { asUnknown } from '@axe/domain/rules5e/item-names';
 import { asOnlyWeapon } from '@axe/domain/rules5e/item-stores';
@@ -36,7 +39,7 @@ import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { blowOfItem, itemOfBlow } from '@axe/domain/rules5e/weapons';
 import { withHouseGear } from '@axe/testing/house-gear';
 import { heroOf } from '@axe/testing/rules5e-adventurers';
-import { rolls } from '@axe/testing/rules5e-fights';
+import { dummy, rolls } from '@axe/testing/rules5e-fights';
 
 const E: RulesEdition = '5.2.1';
 const EMPTY: RunPouch = { gold: 0, items: {}, worn: {} };
@@ -420,5 +423,17 @@ describe('something put away', () => {
       items: { [CLOAK]: 1, [stealer]: 1, [asUnknown(stealer)]: 1 },
       kept: { [stealer]: [{ [stealer]: { used: 5 } }] },
     });
+  });
+});
+
+describe('what one of the party has for good', () => {
+  it('is on them whatever they wear, twice where they have it twice, and is read back with the rest', () => {
+    const once = withLearnt(readRunPouch('{}'), 'me', 'gift-of-the-star/str');
+    const twice = withLearnt(once, 'me', 'gift-of-the-star/str');
+    expect(gearAtWork(twice, 'me', '5.1')).toEqual(['gift-of-the-star/str', 'gift-of-the-star/str']);
+    expect(gearAtWork(twice, 'other', '5.1')).toEqual([]);
+    expect(learntBy(readRunPouch(JSON.stringify(twice)), 'me')).toHaveLength(2);
+    const { scores } = withGear(dummy(), gearAtWork(twice, 'me', '5.1'), '5.1');
+    expect(scores[0] - dummy().scores[0]).toBe(4);
   });
 });

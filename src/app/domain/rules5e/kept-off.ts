@@ -12,6 +12,7 @@ import {
 import { circledOff } from '@axe/domain/rules5e/circles';
 import { offTether } from '@axe/domain/rules5e/climbing-gear';
 import { comesFrom } from '@axe/domain/rules5e/conditions';
+import { pressesBarrier } from '@axe/domain/rules5e/force-cubes';
 import { hinderedByHands } from '@axe/domain/rules5e/made-hands';
 import { sentAlong } from '@axe/domain/rules5e/sent-along';
 
@@ -47,11 +48,12 @@ export function shunnedBy(battle: Battle, fighter: Fighter): Shunned[] {
 export function heldOff(battle: Battle, fighter: Fighter, up = fighter.up): (from: number, to: number) => boolean {
   if (isInside(fighter) || isUnderground(fighter)) return () => true;
   const [hedges, circles] = [hedgedOff(battle, fighter, up), circledOff(battle, fighter, up)];
-  const hands = hinderedByHands(battle, fighter);
+  const [hands, presses] = [hinderedByHands(battle, fighter), pressesBarrier(battle, fighter)];
   const isAloft = hasBoon(fighter, 'lofted') && (up ?? 0) > 0;
   const lets = (at: number): boolean => !isAloft || isBesideWall(battle.ground, { at, span: fighter.span, up });
   const isTooFar = offTether(battle, fighter);
-  return (from, to) => hedges(from, to) || circles(from, to) || hands(from, to) || !lets(from) || isTooFar(to);
+  return (from, to) =>
+    hedges(from, to) || circles(from, to) || hands(from, to) || presses(from, to) || !lets(from) || isTooFar(to);
 }
 
 /**

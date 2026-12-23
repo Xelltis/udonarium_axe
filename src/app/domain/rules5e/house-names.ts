@@ -30,6 +30,7 @@ export const HOUSE_NAMES = [
   'ashore',
   'coming-back',
   'back-to-the-ground',
+  'douse-the-flames',
   'burrow',
   'burrow-under',
   'burning',

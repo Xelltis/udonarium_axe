@@ -13,6 +13,7 @@ import {
   rarityOfScroll,
   scrollOf,
 } from '@axe/domain/rules5e/magic-items';
+import { beadsDrawn } from '@axe/domain/rules5e/magic-wonders';
 import type { Creature, RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
 import { type Draw, rollDice } from '@axe/domain/rules5e/rules-dice';
 
@@ -91,7 +92,7 @@ export function lootOf(asked: LootAsked): Loot {
 export function allFound(id: string, draw: Draw): string[] {
   const dice = foundTogether(id);
   const many = dice === undefined ? 1 : Math.max(1, rollDice(dice, draw).total);
-  return Array<string>(many).fill(slayingDrawn(id, draw));
+  return Array<string>(many).fill(beadsDrawn(slayingDrawn(id, draw), draw));
 }
 
 function aPotion(asked: LootAsked, draw: Draw): string | null {

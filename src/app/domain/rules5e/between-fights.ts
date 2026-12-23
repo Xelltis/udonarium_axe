@@ -19,6 +19,7 @@ import { letTimePass } from '@axe/domain/rules5e/passing-time';
 import { lieDead } from '@axe/domain/rules5e/raising';
 import { restShort } from '@axe/domain/rules5e/resting';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { rollDice } from '@axe/domain/rules5e/rules-dice';
 import { runFull } from '@axe/domain/rules5e/save-holds';
 import { wakeMeanwhile } from '@axe/domain/rules5e/slain-rise';
 import { lastTillDispelled } from '@axe/domain/rules5e/till-dispelled';
@@ -45,6 +46,41 @@ function mendMeanwhile(battle: Battle, fighter: Fighter, rounds: number): Beat[]
 function regenerateMeanwhile(battle: Battle, fighter: Fighter, rounds: number, draw: Draw): Beat[] {
   const { beats, left } = fighter.escaped ? bideEscaped(battle, fighter, rounds, draw) : { beats: [], left: rounds };
   return fighter.hp > 0 && left > 0 ? [...beats, ...closeOver(battle, fighter, left)] : beats;
+}
+
+/** The rounds a minute and a day are. */
+const MINUTE = 10;
+const DAY = 14400;
+
+/**
+ * Has what somebody wears give them hit points back each so many minutes, while they have any left, and a part of the
+ * body grow back that was cut off (see `CreatureTrait.closes`).
+ */
+function closeMeanwhile(battle: Battle, fighter: Fighter, rounds: number, draw: Draw): Beat[] {
+  const beats: Beat[] = [];
+  if (fighter.hp < 1) return beats;
+  for (const { name, closes, limbs } of fighter.creature.traits ?? []) {
+    if (closes) {
+      const since = `${name}/since`;
+      const gone = (fighter.used[since] ?? 0) + rounds;
+      const each = closes.minutes * MINUTE;
+      fighter.used[since] = gone % each;
+      const times = Math.floor(gone / each);
+      if (times > 0 && fighter.hp < fighter.maxHp) {
+        const amount = Array.from({ length: times }, () => rollDice(closes.dice, draw).total).reduce(
+          (a, b) => a + b,
+          0
+        );
+        beats.push(...heal(battle, fighter, amount, name, fighter.id));
+      }
+    }
+    const lost = limbs ? fighter.effects.find(({ boon }) => boon?.maimed !== undefined) : undefined;
+    if (!lost?.boon || !limbs) continue;
+    const left = (lost.boon.regrows ?? rollDice(limbs, draw).total * DAY) - rounds;
+    lost.boon = { ...lost.boon, regrows: Math.max(1, left) };
+    if (left <= 0) beats.push(...regrow(fighter, DAY));
+  }
+  return beats;
 }
 
 /** Has one that was knocked out, and lay there for all the hour that takes, have had the short rest it began with that. */
@@ -78,7 +114,7 @@ export function wearBetweenFights(battle: Battle, rounds: number, draw: Draw, is
     beats.push(...letTimePass(battle, fighter, rounds, draw, { isFighting: false, isResting, away }));
     if (fighter.dead) continue;
     beats.push(...mendMeanwhile(battle, fighter, rounds), ...regrow(fighter, rounds));
-    beats.push(...regenerateMeanwhile(battle, fighter, rounds, draw));
+    beats.push(...regenerateMeanwhile(battle, fighter, rounds, draw), ...closeMeanwhile(battle, fighter, rounds, draw));
     beats.push(...shakeOffMeanwhile(battle, fighter, rounds, draw));
     const timed = allOn(fighter).filter(({ turns }) => turns !== undefined);
     for (const one of timed) {

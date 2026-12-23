@@ -59,7 +59,7 @@ import {
   type SaveAgainst,
   savedBy,
 } from '@axe/domain/rules5e/battle-rolls';
-import { calmDown } from '@axe/domain/rules5e/berserk';
+import { calmDown, goCrazed } from '@axe/domain/rules5e/berserk';
 import { endAsDown } from '@axe/domain/rules5e/bonds';
 import { bracedBy } from '@axe/domain/rules5e/bracing';
 import { brokenWithCalled } from '@axe/domain/rules5e/broken-with-called';
@@ -109,6 +109,7 @@ import { growUp } from '@axe/domain/rules5e/growing';
 import { bearsWith } from '@axe/domain/rules5e/guardian-bond';
 import { thingToLayBy } from '@axe/domain/rules5e/had-things';
 import { heat, smart } from '@axe/domain/rules5e/heated';
+import { flareUp } from '@axe/domain/rules5e/helm-gems';
 import { washWithHolyWater } from '@axe/domain/rules5e/holy-water';
 import { isUnderwater, outOfWater } from '@axe/domain/rules5e/immersion';
 import type { Imprisonment } from '@axe/domain/rules5e/imprisoning';
@@ -177,6 +178,7 @@ import { noteReturn, noteWaking, returnsItself } from '@axe/domain/rules5e/slain
 import { burn, fallIn, pitUnder, type Snare } from '@axe/domain/rules5e/snares';
 import { isUnmoved, type SpellBearing } from '@axe/domain/rules5e/spell-proof';
 import { keptOff } from '@axe/domain/rules5e/spell-turning';
+import { capture } from '@axe/domain/rules5e/spells-in-things';
 import { splitApart } from '@axe/domain/rules5e/splitting';
 import { settleDying } from '@axe/domain/rules5e/stable';
 import { driveStake } from '@axe/domain/rules5e/staking';
@@ -190,6 +192,7 @@ import { endByDoing } from '@axe/domain/rules5e/unmasking';
 import { exhaustionOf, halveWorn, isWornToDeath } from '@axe/domain/rules5e/weariness';
 import { isAtHomeInWebs } from '@axe/domain/rules5e/webs';
 import { windBars } from '@axe/domain/rules5e/wind-walls';
+import { rouseRings } from '@axe/domain/rules5e/worn-settle';
 import { givesIn, yielded } from '@axe/domain/rules5e/yielding';
 
 /** So much damage of one kind. */
@@ -314,6 +317,7 @@ export function howTaken(target: Fighter, type: DamageKind, magical: boolean, de
       (plain && resists?.includes('nonmagical')) ||
       thin === 'half' ||
       (isPlain && boons.some((boon) => boon.resistsPlain)) ||
+      (struck?.far !== undefined && boons.some((boon) => holdsOffShots(boon, struck))) ||
       (isPlain && STEEL.includes(type) && boons.some((boon) => boon.resistsSteel)) ||
       hasCondition(target, 'petrified') ||
       boons.some((boon) => boon.resists?.includes(type) || boon.resistsOneOf?.[0] === type));
@@ -337,6 +341,12 @@ function partTaken(
   dealt: DealtIn
 ): Taken {
   return howTaken(scalds ? outOfWater(target) : target, type, magical, dealt);
+}
+
+/** Whether what a boon keeps off half of is what a weapon struck from afar deals (see `BoonGiven.resistsShots`). */
+function holdsOffShots({ resistsShots }: BoonGiven, { by, far }: Struck): boolean {
+  if (resistsShots === undefined || by === 'spell') return false;
+  return resistsShots === 'afar' || far === 'shot';
 }
 
 /** Damage that does no harm at all. */
@@ -611,6 +621,7 @@ function deal(
     beats.push(...bring(battle, target, { is: 'stunned', until: 'targetEnd' }, { name, by }));
   }
   if (harmer && !from.asked) beats.push(...saveAsWronged(battle, target, harmer, draw));
+  if (harmer) beats.push(...goCrazed(battle, target, harmer, draw));
   beats.push(...saveAsHurt(battle, target, from.by, draw));
   if (target.holding && !holdsFirmly(target)) {
     const dc = dcToHold(battle, sum + (from.joins?.sum ?? 0));
@@ -848,6 +859,7 @@ export function die(battle: Battle, target: Fighter, draw: Draw): Beat[] {
   target.escaped = undefined;
   noteReturn(target, draw);
   const beats: Beat[] = [{ is: 'dead', who: target.id }, ...broken, ...endPossession(battle, target)];
+  beats.push(...rouseRings(battle, target));
   beats.push(...stopActing(battle, target), ...revert(battle, target));
   for (const other of battle.fighters) {
     beats.push(
@@ -1315,7 +1327,7 @@ export function bring(
   if (target.dead || target.gone) return [];
   const calms = calmsOver(target, given, from);
   if (calms.length > 0) return bringAside(battle, target, calms, given, from, kept);
-  if (isProofAgainst(battle, target, given.is, from.by)) return [];
+  if (!given.despite && isProofAgainst(battle, target, given.is, from.by)) return [];
   if (isUnbound(target) && isUnboundBy(battle, given.is, from)) return [];
   if (given.webbing && isAtHomeInWebs(target, 'walks', 'slips')) return [];
   if (given.ails === 'disease' && isProofAgainstDisease(target)) return [];
@@ -1993,6 +2005,10 @@ export function inflict(
   }
   if (effect.possesses) beats.push(...possess(battle, attacker, target, from));
   if (effect.jars) beats.push(...takeBody(battle, attacker, target));
+  if (effect.captures) {
+    capture(attacker, effect.captures, target);
+    beats.push(...sendAway(target, from));
+  }
   if (effect.gone) {
     target.gone = true;
     target.effects.push({
@@ -2037,8 +2053,10 @@ export function festersAlready(target: Fighter, { kind }: Festering): boolean {
 }
 
 /** How much of some damage there is in all, or of one kind of it. */
-function amountOf(taken: readonly DamagePart[], kind: true | DamageKind): number {
-  return taken.reduce((sum, { type, amount }) => sum + (kind === true || type === kind ? amount : 0), 0);
+function amountOf(taken: readonly DamagePart[], kind: true | 'half' | DamageKind): number {
+  const isAll = kind === true || kind === 'half';
+  const sum = taken.reduce((all, { type, amount }) => all + (isAll || type === kind ? amount : 0), 0);
+  return kind === 'half' ? Math.floor(sum / 2) : sum;
 }
 
 /**
@@ -2890,6 +2908,9 @@ export function askSaves(
         const kept = { worse: later, hold: each.hold, full: each.full };
         beats.push(...inflict(battle, source, target, effect, effectFrom, when, draw, kept));
         beats.push(...keepShape(battle, target, each, effectFrom));
+        const isBurnt =
+          from.spell && takenIn(beats.slice(before), target).some(({ type, amount }) => type === 'fire' && amount > 0);
+        if (isBurnt) beats.push(...flareUp(battle, target, draw));
       } else if (each.half && !spry && !isSpared) {
         const when = { ...magic, asked: true, plus, shared: most ? mostOf(each.fail) : thrown, share: 0.5 };
         beats.push(...inflict(battle, source, target, plainHarmOf(each.fail), effectFrom, when, draw));

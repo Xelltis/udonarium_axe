@@ -64,6 +64,7 @@ import { bearsOn } from '@axe/domain/rules5e/boon-dice';
 import { exposeToFire, ignite, igniteTies } from '@axe/domain/rules5e/burning-webs';
 import { hoverBeside, mayCall } from '@axe/domain/rules5e/called-out-of';
 import { stirUp } from '@axe/domain/rules5e/calming';
+import { drawFate } from '@axe/domain/rules5e/card-drawing';
 import { castingOfSpell } from '@axe/domain/rules5e/casting-numbers';
 import { mayCastBeside, noteCast } from '@axe/domain/rules5e/casts-a-turn';
 import { layCharge } from '@axe/domain/rules5e/charges';
@@ -116,6 +117,7 @@ import {
 } from '@axe/domain/rules5e/fit-for';
 import { ram } from '@axe/domain/rules5e/fixtures';
 import { throwInto, throwOf } from '@axe/domain/rules5e/flinging';
+import { wearBarriers } from '@axe/domain/rules5e/force-cubes';
 import { freezeWater } from '@axe/domain/rules5e/freezing';
 import { gentleOf } from '@axe/domain/rules5e/gentle-healing';
 import { goWhileOpen } from '@axe/domain/rules5e/going-at-once';
@@ -177,7 +179,9 @@ import { magicItemOf, takeOutOfPouch } from '@axe/domain/rules5e/magic-items';
 import { mayEnter } from '@axe/domain/rules5e/magic-jar';
 import { moveMark } from '@axe/domain/rules5e/marks';
 import { armourOfImage, breakImage, drawnToImage, hitsImage } from '@axe/domain/rules5e/mirror-images';
+import { pulledOf } from '@axe/domain/rules5e/misfiring';
 import { steedAlong } from '@axe/domain/rules5e/mounted';
+import { swear } from '@axe/domain/rules5e/oaths';
 import { outlineIn } from '@axe/domain/rules5e/outlining';
 import { castOutside, mayWork } from '@axe/domain/rules5e/outside-spells';
 import { dealsDamage, mostDealt, mostThrown, overchannels, wearOut } from '@axe/domain/rules5e/overchannel';
@@ -242,6 +246,7 @@ import {
   Draw,
   highestOf,
   moreDice,
+  rollDice,
   rollDie,
   type RollMode,
 } from '@axe/domain/rules5e/rules-dice';
@@ -256,6 +261,7 @@ import { shotsAt } from '@axe/domain/rules5e/shots';
 import { isSealedOff, shutAbout, shutIn, shutInAt } from '@axe/domain/rules5e/shutting';
 import { layToRest } from '@axe/domain/rules5e/slain-rise';
 import { slotKeyOf } from '@axe/domain/rules5e/slot-keys';
+import { slotsLent, spendLent } from '@axe/domain/rules5e/slots-lent';
 import { burn, isFiery } from '@axe/domain/rules5e/snares';
 import { soundOf } from '@axe/domain/rules5e/sounds';
 import { absorbedBy } from '@axe/domain/rules5e/spell-absorbing';
@@ -263,6 +269,7 @@ import { bendAgainst, bendAhead, bentBeat, empowering, foesAmong, letMarksGo } f
 import { isUnmoved, reflects } from '@axe/domain/rules5e/spell-proof';
 import { hasRestedBy, restBySpell } from '@axe/domain/rules5e/spell-rests';
 import { heldBySave } from '@axe/domain/rules5e/spell-turning';
+import { listsKept, takeOutOfThing } from '@axe/domain/rules5e/spells-in-things';
 import { keepsAnother, keptWaysOf } from '@axe/domain/rules5e/spells-kept';
 import { healInLight, litBy } from '@axe/domain/rules5e/spirit-lights';
 import { spreadMark } from '@axe/domain/rules5e/spreading-mark';
@@ -295,6 +302,7 @@ import { sharesTongue } from '@axe/domain/rules5e/tongues';
 import { burnToucher } from '@axe/domain/rules5e/touching';
 import type { TradeMade } from '@axe/domain/rules5e/trades';
 import { isOffGround, witnessesOf } from '@axe/domain/rules5e/trodden-ground';
+import { uncork } from '@axe/domain/rules5e/uncorking';
 import { unmake } from '@axe/domain/rules5e/unmaking';
 import { endByDoing } from '@axe/domain/rules5e/unmasking';
 import { mayStepTo, stepTo } from '@axe/domain/rules5e/walking';
@@ -309,6 +317,8 @@ import { harderBy } from '@axe/domain/rules5e/well-cast';
 import { isKeptBackByWind, isTurnedByWind } from '@axe/domain/rules5e/wind-walls';
 import { drawsOnSlots, wishedOf } from '@axe/domain/rules5e/wishing';
 import { plantWaysOf } from '@axe/domain/rules5e/withering';
+import { wondersOf } from '@axe/domain/rules5e/wonder-tables';
+import { castWonder } from '@axe/domain/rules5e/wonders-cast';
 
 /** What somebody can do, out of everything written for it. */
 export interface Use {
@@ -372,6 +382,8 @@ export interface SpellCast {
    * with (see `SpellsAction.restoredBySlot`).
    */
   restores?: number;
+  /** The rod whose energy the slot is made of, where it is none of its caster's own (see `slotsLent`). */
+  rod?: string;
   /** Whether it is cast as a ritual, ten minutes longer and out of no slot. */
   ritual?: true;
   /** The scroll it is read off, by what that goes by, which is gone once it is cast (see `scrollsFor`). */
@@ -565,6 +577,7 @@ function strikeAt(
   if (target.dead || target.gone || attacker.dead || !takesAttack(battle, attacker)) return [];
   if (!mayStrikeAt(battle, attacker, target, action)) return [];
   const beats: Beat[] = guardWith(battle, attacker, action, target.id, draw);
+  beats.push(...swear(battle, attacker, action, target));
   attacker.spent.hit = undefined;
   beats.push(...hurlBolt(battle, attacker, action, target, draw));
   if (action.bolts?.forgoes) {
@@ -599,7 +612,7 @@ function strikeAt(
     modeOfBlow(battle, attacker, target, range, { action, better, worse, forgoes: isGivenUp });
   const aimedAt: AskAbout = { is: 'attack', who: attacker.id, at: target.id, name: action.name };
   const { mode, aids } = isSure ? { mode: modeWith(0) } : easedForRoll(battle, attacker, aimedAt, modeWith, draw);
-  const cover = coverAgainst(attacker, action, coverFrom(battle, more.origin ?? attacker, target));
+  const cover = coverAgainst(attacker, action, coverFrom(battle, more.origin ?? attacker, target), target);
   const warded = range.far ? (traitOf(target, 'missileWard')?.bonus ?? 0) : 0;
   const ac = isMirrored
     ? armourOfImage(target) + cover
@@ -751,7 +764,7 @@ function strikeAt(
       critTimes: action.critTimes,
       twenty: rolled?.twenty === true,
       magical,
-      struck: strikesWith(battle, action, more.magical),
+      struck: strikesWith(battle, action, more.magical, range.far),
       asked: true,
       plus:
         (more.plus ?? 0) + shift.harm + addsNow(battle, attacker, target.id, action.name, more.adds, more.isMoreToCome),
@@ -815,7 +828,8 @@ function strikeAt(
       origin: more.origin ?? attacker,
       taken: takenIn(dealt, target),
     };
-    beats.push(...askSaves(battle, attacker, [target], then, asked, draw));
+    const ones = then.around === undefined ? [target] : allAbout(battle, attacker, target, then);
+    beats.push(...askSaves(battle, attacker, ones, then, asked, draw));
   }
   beats.push(...emptyByHit(attacker, action));
   if (action.onTwenty && (crit || rolled?.twenty)) {
@@ -828,6 +842,24 @@ function strikeAt(
   beats.push(...cleaveOn(battle, attacker, action, target, draw));
   if (battle.turn !== attacker.id) beats.push(...followInPassing(battle, attacker, draw));
   return beats;
+}
+
+/** Whoever is as near one struck as what follows the blow asks everybody there, with that one (see `SaveAsked.around`). */
+export function allAbout(
+  { fighters, ground }: Battle,
+  attacker: Fighter,
+  target: Fighter,
+  { around = 0, sparesSelf }: Pick<SaveAsked, 'around' | 'sparesSelf'>
+): Fighter[] {
+  return fighters.filter(
+    (one) =>
+      one === target ||
+      (!one.dead &&
+        !one.gone &&
+        !(sparesSelf && one === attacker) &&
+        feetBetween(ground.grid, target, one) <= around &&
+        hasLine(ground, target, one))
+  );
 }
 
 /** Notes whom a fighter has attacked since its turn began. */
@@ -1158,6 +1190,10 @@ export function takesHoldOf(
   asked: Pick<
     SaveAsked,
     | 'only'
+    | 'onlyIds'
+    | 'swimmers'
+    | 'grounded'
+    | 'alignedTo'
     | 'spares'
     | 'sparesSelf'
     | 'maxSize'
@@ -1207,6 +1243,10 @@ export function takesHoldOf(
   if (asked.seen && !seesAbout(battle, target)) return false;
   if (asked.fail?.possesses && !mayPossess(battle, source, target)) return false;
   if (asked.fail?.jars && !mayEnter(battle, source, target)) return false;
+  if (asked.onlyIds && !asked.onlyIds.includes(target.creature.id)) return false;
+  if (asked.swimmers && !target.creature.speed.swim) return false;
+  if (asked.grounded && isOffGround(target)) return false;
+  if (asked.alignedTo && !new RegExp(`\\b${asked.alignedTo}\\b`).test(target.creature.alignment ?? '')) return false;
   return !asked.only || asked.only.some((kind) => isOfKind(target, kind)) || !!reachedWithin(battle, target, asked);
 }
 
@@ -1295,11 +1335,12 @@ export function isMagical(attacker: Fighter, { name, magical }: AttackAction): b
 }
 
 /** What a blow strikes with, as far as that counts for how it is taken (see `takesAs`). */
-export function strikesWith({ edition }: Battle, action: AttackAction, isSpell = false): Struck {
+export function strikesWith({ edition }: Battle, action: AttackAction, isSpell = false, far = false): Struck {
   if (isSpell || action.spell) return { by: 'spell' };
-  const { name, metal, through } = action;
+  const { name, metal, through, to } = action;
   const by = isNamedForWeapon(edition, name) ? 'weapon' : 'body';
-  return { by, ...(metal ? { metal } : {}), ...(through ? { through } : {}) };
+  const from = far ? { far: to === 'ranged' && !action.hurled ? ('shot' as const) : ('afar' as const) } : {};
+  return { by, ...from, ...(metal ? { metal } : {}), ...(through ? { through } : {}) };
 }
 
 /**
@@ -1745,7 +1786,14 @@ function spellLists(fighter: Fighter, as: Use['as']): SpellsAction[] {
     .filter((one) => one.kind === 'spells')
     .map((one) => ({ ...one, kind: 'spells', spells: one.spells ?? [] }) as SpellsAction);
   const main = (creature.actions ?? []).filter((one): one is SpellsAction => one.kind === 'spells');
-  return as === 'action' ? [...own, ...traits] : [...own, ...main, ...traits];
+  const lent = fighter.effects.flatMap(({ name, boon }): SpellsAction[] => {
+    const { dc = 13, spells = [], wishes } = boon?.casts ?? {};
+    const counted = wishes
+      ? { name: `${name}:granted`, perDay: wishes, asked: true as const, wishes: true as const }
+      : {};
+    return boon?.casts ? [{ kind: 'spells', name, text: '', dc, bonus: dc - 8, spells: [...spells], ...counted }] : [];
+  });
+  return as === 'action' ? [...own, ...traits, ...lent] : [...own, ...main, ...traits, ...lent];
 }
 
 /** Whether casting a spell uses up a slot, its own or one that what it is cast by draws on. */
@@ -1760,7 +1808,10 @@ function takesSlot(action: CreatureAction, { slot }: SpellCast): boolean {
  * on the creature keeps it from (see `isBarred`).
  */
 export function castsOf(battle: Battle, fighter: Fighter, as: Use['as'], paid?: SpellsAction): Use[] {
-  const lists = [...spellLists(fighter, as), ...(as === 'legendary' ? [] : storedLists(battle, fighter))];
+  const lists = [
+    ...spellLists(fighter, as),
+    ...(as === 'legendary' ? [] : [...storedLists(battle, fighter), ...listsKept(fighter)]),
+  ];
   return castsIn(battle, fighter, as, lists, paid);
 }
 
@@ -1792,7 +1843,12 @@ function castsIn(
       castings.set(known.by, casting);
       return casting;
     };
-    for (const known of [...action.spells, ...swaps, ...wishedOf(battle, action)]) {
+    for (const known of [
+      ...action.spells,
+      ...swaps,
+      ...wishedOf(battle, action),
+      ...pulledOf(battle, fighter, action),
+    ]) {
       const written = armed(fighter, reaching(fighter, known, battle.spellOf(known.spell)));
       if (!written) continue;
       const plain = asKnown(written, known);
@@ -1843,6 +1899,10 @@ function castsIn(
         found.push(...ritualCasts(waysOf(battle, fighter, spell), known, asked, { as, action }));
       for (const slot of slotsLeft(fighter, action, known.slot)) {
         for (const cast of waysAt(slot)) add({ ...cast, known, level: slot, slot, ...asked });
+        if (!growsWithSlot(spell)) break;
+      }
+      for (const { slot, rod } of slotsLent(battle, fighter, action, known.slot)) {
+        for (const cast of waysAt(slot)) add({ ...cast, known, level: slot, slot, rod, ...asked });
         if (!growsWithSlot(spell)) break;
       }
     }
@@ -1959,6 +2019,8 @@ function wayForOne(battle: Battle, caster: Fighter, { spell, way = '' }: SpellCa
 
 /** A spell as long as it lasts cast at a level, and kept up without concentrating where that is so then. */
 export function lastingAt(spell: Spell, level: number): Spell {
+  const more = (spell.slot?.places ?? 0) * Math.max(0, level - spell.level);
+  if (more > 0 && spell.places) spell = { ...spell, places: { ...spell.places, most: spell.places.most + more } };
   const longer = spell.slot?.longer?.filter(({ from }) => level >= from).pop();
   if (!longer) return spell;
   return { ...spell, lasts: longer.lasts, ...(longer.free ? { concentration: undefined } : {}) };
@@ -2076,12 +2138,16 @@ export function slotsOfLevelLeft(fighter: Fighter, level: number): number {
  */
 export function isReady(fighter: Fighter, action: CreatureAction): boolean {
   if (!isOfShape(action, shiftOf(fighter))) return false;
-  if (action.whileOn && !fighter.effects.some((one) => one.name === action.whileOn)) return false;
+  const isOn = ({ name, condition }: EffectOn): boolean => name === action.whileOn && condition === undefined;
+  if (action.whileOn && !fighter.effects.some(isOn)) return false;
   if (!isAtHand(fighter, action)) return false;
   if (action.kind === 'attack' && action.inForms?.includes(formIn(fighter, heldAs(action.name))) === false)
     return false;
   if (fighter.awaits?.[action.pool ?? action.name]) return false;
   if (action.drains !== undefined && usesLeftOf(fighter, action.drains) < 1) return false;
+  if (action.whileLeft !== undefined && usesLeftOf(fighter, action.whileLeft) < 1) return false;
+  if (action.whileWhole !== undefined && (fighter.used[action.whileWhole] ?? 0) > 0) return false;
+  if (action.afterDoing !== undefined && !fighter.spent.did?.includes(action.afterDoing)) return false;
   if (action.withThing !== undefined && !hasThing(fighter, action.withThing)) return false;
   const used = fighter.used[action.pool ?? action.name] ?? 0;
   if (action.nth !== undefined && used !== action.nth - 1) return false;
@@ -2109,6 +2175,9 @@ export function spend(fighter: Fighter, use: Use): void {
     fighter.used[key] = (fighter.used[key] ?? 0) + usesTaken(use);
   }
   if (action.drains !== undefined) fighter.used[action.drains] = (fighter.used[action.drains] ?? 0) + 1;
+  if (action.restores !== undefined) {
+    fighter.used[action.restores] = Math.max(0, (fighter.used[action.restores] ?? 0) - 1);
+  }
   if (!cast) return;
   if (drawsOnSlots(action)) fighter.spent.slot = true;
   if (isStored(action)) fighter.stored = undefined;
@@ -2117,11 +2186,13 @@ export function spend(fighter: Fighter, use: Use): void {
     fighter.used[`spell:${cast.spell.id}`] = (fighter.used[`spell:${cast.spell.id}`] ?? 0) + 1;
   }
   payForBends(fighter, cast.bends ?? []);
+  if (cast.known.keptIn) takeOutOfThing(fighter, cast.known.keptIn);
   if (cast.keeps?.slot) {
     const key = slotKeyOf(undefined, cast.keeps.slot);
     fighter.used[key] = (fighter.used[key] ?? 0) + 1;
   }
-  if (cast.slot) {
+  if (cast.slot && cast.rod) spendLent(fighter, cast.rod, cast.slot);
+  else if (cast.slot) {
     const key = slotKeyOf(action.kind === 'spells' ? action : undefined, cast.slot);
     fighter.used[key] = (fighter.used[key] ?? 0) + 1;
     if (!cast.spell.notSpell) fighter.spent.slot = true;
@@ -2366,15 +2437,27 @@ function weaponBlow(fighter: Fighter, cast: SpellCast, feet: number | undefined)
   return { ...weapon, ...struck, bonus: weapon.bonus + shift, hit: { ...weapon.hit, ...spell.hit, damage } };
 }
 
+/**
+ * The blow of a weapon that strikes by itself out of the hand of whoever let go of it, as they would strike it with one
+ * hand; nothing for one whose blow the spell tells of.
+ */
+function blowOfItself(fighter: Fighter, { name, releases, hit }: Spell): AttackAction | undefined {
+  const own = hit ? undefined : weaponsOf(fighter).find((one) => one.name === releases);
+  if (!own) return undefined;
+  const { to: _to, range: _range, returns: _returns, ...blow } = asImbued(fighter, own);
+  const damage = (blow.hit?.damage ?? []).filter(({ instead }) => instead !== 'twoHands');
+  return { ...blow, name, to: 'melee', reach: 5, struckWith: own.name, hit: { ...blow.hit, damage } };
+}
+
 /** The attack a spell makes, in the shape of any other; `feet` is how far off what it is made on stands. */
 export function attackOfSpell(fighter: Fighter, cast: SpellCast, feet?: number): AttackAction {
   const { spell } = cast;
   const better = harderBy(fighter, cast.known) > 0 ? { better: true as const } : {};
-  const blow = spell.blow ? weaponBlow(fighter, cast, feet) : undefined;
+  const blow = spell.blow ? weaponBlow(fighter, cast, feet) : spell.releases ? blowOfItself(fighter, spell) : undefined;
   if (blow) return { ...blow, ...better };
   const range = rangeOfSpell(spell);
   const near = spell.to === 'melee' || (range <= 5 && spell.to !== 'ranged');
-  const reach = spell.hand || spell.stays?.as === 'bonus' ? 5 : Math.max(5, range);
+  const reach = spell.hand || spell.stays?.as === 'bonus' ? (spell.stays?.reaches ?? 5) : Math.max(5, range);
   return {
     kind: 'attack',
     name: spell.name,
@@ -2477,10 +2560,13 @@ export function caughtIn(
     (one) =>
       !one.dead &&
       !one.gone &&
-      (one.id !== source.id || one.body !== undefined || (area.shape !== 'emanation' && (area.range ?? 0) > 0)) &&
+      (one.id !== source.id ||
+        one.body !== undefined ||
+        area.itself === true ||
+        (area.shape !== 'emanation' && (area.range ?? 0) > 0)) &&
       (!foesOnly || one.side !== source.side) &&
       takesHoldOf(battle, source, one, asked) &&
-      catchesIn(battle, source, set, asItStands(one)) &&
+      ((area.itself && one === source) || catchesIn(battle, source, set, asItStands(one))) &&
       reachesUpTo(battle.ground, area, source, at, asItStands(one))
   );
   return { cells, caught };
@@ -2769,6 +2855,28 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
   return isSpell && affectsFoe(battle, caster, beats) ? [...beats, ...endByDoing(caster, 'castsAtFoe')] : beats;
 }
 
+/**
+ * What a spell asks of all it catches that deals them damage divided among them (see `Spell.parted`): as much of that to
+ * each as to any other.
+ */
+function partedAmong(
+  battle: Battle,
+  caster: Fighter,
+  { id, parted, fail, save = 'dex', sure }: Spell,
+  caught: readonly Fighter[],
+  draw: Draw,
+  tell: ReturnType<typeof tellOf>
+): SaveAsked {
+  const { dice, times } = parted ?? { dice: '1', times: 1 };
+  const whole = throwFor(battle, caster, dice, id, draw, tell).total * times;
+  const each = `${Math.floor(whole / Math.max(1, caught.length))}`;
+  return {
+    save,
+    ...(sure ? { sure } : {}),
+    fail: { damage: [{ dice: each, type: fail?.damage?.[0]?.type ?? 'force' }] },
+  };
+}
+
 /** What somebody does of its own as a spell is cast, which is nothing the spell does to it. */
 const OWN_DOING: ReadonlySet<Beat['is']> = new Set(['use', 'attack']);
 
@@ -2912,7 +3020,8 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
     sendHand(battle, caster, spell, { one: aimed[0], at: aim.at }, { standing, left: leftBy(caster, cast) });
   if (spell.hand && !made) return beats;
   if (made) beats.push(...made.beats);
-  const struckThere = goesOut ? pickedToStrike(battle, caster, use, at, aim) : undefined;
+  const waits = spell.stays?.waits === true && !again;
+  const struckThere = goesOut && !waits ? pickedToStrike(battle, caster, use, at, aim) : undefined;
   const hand = made ? handSpaceOf(made.hand) : goesOut ? sentSpace(battle, at, struckThere) : undefined;
   const isNew = !again && !released;
   const takesIn =
@@ -3059,6 +3168,14 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
     case 'save':
       if (isNew && spell.on === 'self' && spell.gives) beats.push(...grant(battle, caster, spell.gives, granted, draw));
       if (hit && size.hits) beats.push(...addToHit(battle, caster, cast, hit, aimed[0], granted, draw));
+      if (area && spell.places?.each) {
+        for (const spot of spots) {
+          const { caught } = caughtIn(battle, caster, area, spot, spell, false);
+          const way = { ...asking, origin: originOf(area, caster, spot) };
+          beats.push(...askSaves(battle, caster, caught, asked, way, draw));
+        }
+        break;
+      }
       if (area) {
         const pick = areaPickOf(caster, use);
         const { cells, caught, placeOf } = caughtOver(battle, caster, area, spots, spell, goesByFoes(spell, area));
@@ -3070,7 +3187,8 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
         const foes = foesAmong(battle, caster, chosen);
         const onAll = rethrows && ((throws: readonly DamageThrown[]) => rethrows(throws, foes));
         const doneTo = onRolls(battle, caster, { name: spell.id, rethrows: onAll }, draw, tell);
-        const shared = sharedRollsOf(asked, draw, doneTo);
+        const asPut = spell.parted ? partedAmong(battle, caster, spell, chosen, draw, tell) : asked;
+        const shared = sharedRollsOf(asPut, draw, doneTo);
         if (isFiery(asked.fail) && !area.unoccupied) beats.push(...exposeToFire(battle, cells));
         for (const one of chosen.filter((each) => reflects(each, spell))) {
           const turned = turnedAside(one, caster, spell, sent, draw);
@@ -3079,7 +3197,7 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
           const back = caughtIn(battle, one, area, caster.at, spell, false).caught;
           const along = wayToward(battle.ground.grid, one, caster.at);
           const way = { ...asking, along, origin: originOf(area, one, caster.at) };
-          beats.push(...askSaves(battle, caster, back, asked, way, draw, shared));
+          beats.push(...askSaves(battle, caster, back, asPut, way, draw, shared));
         }
         if (spell.stays?.quiet && !again) beats.push(...bendAgainst(battle, caster, cast, asked, chosen, draw));
         if (!spell.stays?.quiet) {
@@ -3089,7 +3207,7 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
           const { healed, seared } = litBy(battle, caster, spell, taken);
           const lit = { ...cast, plus: cast.plus + gentleOf(battle, caster, cast) };
           beats.push(...healed.flatMap((one) => healInLight(battle, caster, one, lit, draw)));
-          beats.push(...askSaves(battle, caster, seared, asked, over, draw, shared));
+          beats.push(...askSaves(battle, caster, seared, asPut, over, draw, shared));
           beats.push(...harmThings(battle, caster, struck, asked.fail, harmBy, { ...harmWhen, shared }, draw));
           if (spell.stays?.once) appeared = chosen.map((one) => one.id);
           if (spell.shoves) beats.push(...shoveAbout(battle, caster, spell, cells));
@@ -3328,7 +3446,21 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
       if (spell.on === 'self' && spell.gives) beats.push(...grant(battle, caster, spell.gives, granted, draw));
       break;
     case 'text':
-    case 'works':
+    case 'works': {
+      const castIt = (next: Use, to: Aim): Beat[] => castHere(battle, caster, next, to, draw);
+      if (spell.works?.does === 'draws') {
+        beats.push(...drawFate(battle, caster, { ...use, cast }, draw, castIt));
+        break;
+      }
+      if (spell.works?.does === 'uncorks') {
+        beats.push(...uncork(battle, caster, { ...use, cast }, castIt));
+        break;
+      }
+      if (spell.works?.does === 'wonders') {
+        const table = wondersOf(spell.works.by, battle.edition);
+        beats.push(...castWonder(battle, caster, { ...use, cast }, table, aim, draw, castIt));
+        break;
+      }
       beats.push(
         ...castOutside(
           battle,
@@ -3340,6 +3472,7 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
         )
       );
       break;
+    }
     case 'cure':
     case 'counter':
       break;
@@ -3352,6 +3485,13 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
   const ofIt = (one: EffectOn): boolean => one.name === spell.id && one.from === caster.id;
   if (spell.madeEnds && !targets.some((one) => one.effects.some(ofIt)))
     beats.push(...endSpell(battle, caster.id, spell.id));
+  const over = area
+    ? cellsOfArea(battle.ground, area, caster, at)
+    : [
+        ...(battle.standing.at(-1)?.from === caster.id ? (battle.standing.at(-1)?.wall?.cells ?? []) : []),
+        ...targets.flatMap((one) => (isStruckThing(one) ? [] : footprintOf(battle.ground.grid, one))),
+      ];
+  beats.push(...wearBarriers(battle, spell.id, caster, over, draw));
   if (spell.quenches && spell.kind !== 'light' && area) {
     const cover = new Set(cellsOfArea(battle.ground, area, caster, at));
     beats.push(...quenchIn(battle, cover, spell.quenches, spell.id));
@@ -3369,8 +3509,11 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
     const left: StandingSpell = {
       ...leftBy(caster, cast),
       ...(spares ? { spares } : {}),
-      ...(spell.stays.as === 'bonus' ? { at: spell.releases ? (hoverBeside(battle, caster) ?? at) : at } : {}),
+      ...(spell.stays.as === 'bonus'
+        ? { at: spell.releases && !goesOut ? (hoverBeside(battle, caster) ?? at) : at }
+        : {}),
       ...(goesOut && hand?.up ? { up: hand.up } : {}),
+      ...(spell.stays.strikes && struckThere ? { struck: 1 } : {}),
       ...(spell.stays.as === 'again' && !spell.tide && !spell.stays.fallen ? { centre: caster.at } : {}),
       ...(spell.stays.fallen && targets[0] ? { marks: targets[0].id } : {}),
       ...(spell.sheds && 'from' in spell.sheds && spell.sheds.from === 'caster' ? { carried: caster.id } : {}),
@@ -3825,8 +3968,10 @@ export function doSave(
     ...(action.anew ? letGoOf(battle, fighter, action.name) : []),
   ];
   if (holds) fighter.holding = action.name;
-  const asks = (): Beat[] =>
-    askSaves(battle, fighter, chosen, action, { name: action.name, ...(holds ? { held: true } : {}), origin }, draw);
+  const { goesOn } = action;
+  const turns = goesOn && goesOn.rounds * (goesOn.times ? rollDice(goesOn.times, draw).total : 1);
+  const lasting = { ...(holds ? { held: true } : {}), ...(turns ? { turns } : {}) };
+  const asks = (): Beat[] => askSaves(battle, fighter, chosen, action, { name: action.name, ...lasting, origin }, draw);
   const strikes = (by: AttackAction): Beat[] => chosen.flatMap((one) => strike(battle, fighter, by, one, draw));
   const taken = blow ? planToStrike(battle, fighter, blow, undefined, false) : null;
   return [

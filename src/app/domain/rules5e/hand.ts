@@ -328,6 +328,10 @@ export interface HandUse {
   readonly charges?: { readonly count: number; readonly level: number };
   /** The magic item a spell is cast with, where it is out of none of the caster's own, by what that goes by. */
   readonly castWith?: string;
+  /** The rod whose energy its slot is made of, where it is none of the fighter's own. */
+  readonly rod?: string;
+  /** The level it was cast into the thing at that it is cast out of now (see `listsKept`). */
+  readonly keptAt?: number;
   /** Whether what is left of it are minutes it goes on for, and not times it may be done (see `SmallAction.byMinutes`). */
   readonly byMinutes?: true;
   /** Whether the spell is cast as a ritual, ten minutes longer and out of no slot. */
@@ -1106,9 +1110,9 @@ function plainKeyOf({ as, action, cast, standing, trade, way, into, hurried, mak
  * What tells the casts of a spell by what they take: the slot, or how many charges, and the thing whose those are, two
  * of which may cast the same spell.
  */
-function levelKeyOf({ name }: CreatureAction, { slot, restores, charges, spell }: SpellCast): string {
+function levelKeyOf({ name }: CreatureAction, { slot, restores, charges, spell, rod, known }: SpellCast): string {
   const by = spell.notSpell || !magicItemOf(name) ? '' : `@${name.replaceAll('/', '.')}`;
-  return `${slot ?? restores ?? 0}${charges ? `*${charges}` : ''}${by}`;
+  return `${slot ?? restores ?? 0}${charges ? `*${charges}` : ''}${rod ? `~${rod}` : ''}${known.keptIn ? `.${known.keptIn.nth}` : ''}${by}`;
 }
 
 /** The names of everything an attack of several may be begun by: what its steps are made of, or are given up for. */
@@ -1249,6 +1253,8 @@ export function told(
     ...(action.asked ? { from: action.name } : {}),
     ...awaitedBy(fighter, action),
     ...(slot ? { slot } : {}),
+    ...(cast?.rod ? { rod: cast.rod } : {}),
+    ...(cast?.known.keptIn ? { keptAt: cast.level } : {}),
     ...(cast?.charges ? { charges: { count: cast.charges, level: cast.level } } : {}),
     ...(cast && !cast.spell.notSpell && isOfItem(action) ? { castWith: action.name } : {}),
     ...(action.kind === 'gives' && action.byMinutes ? { byMinutes: true as const } : {}),
@@ -1391,6 +1397,7 @@ function askedBy(battle: Battle, fighter: Fighter, use: Use): Pick<HandUse, 'ask
     case 'attack':
       return { asks: 'foe', most: 1 };
     case 'save':
+      if (action.drunk) return { asks: 'ally', most: 1 };
       if (action.anybodys || action.fail?.jars) return { asks: 'anyone', most: 1 };
       if (action.onto) return { asks: 'place', most: 1 };
       if (action.sharing) return { asks: 'nothing', most: 1 };
@@ -1404,7 +1411,7 @@ function askedBy(battle: Battle, fighter: Fighter, use: Use): Pick<HandUse, 'ask
     case 'crosses':
       return action.brings ? { asks: 'ally', most: action.brings, alone: true } : { asks: 'nothing', most: 1 };
     case 'ends':
-      if (action.letsGoOne) return { asks: 'anyone', most: 1 };
+      if (action.letsGoOne === true) return { asks: 'anyone', most: 1 };
       return { asks: action.sendsAway?.one ? 'ally' : 'nothing', most: 1 };
     case 'companion':
       return { asks: action.range === undefined ? 'nothing' : 'place', most: 1 };
@@ -1666,7 +1673,7 @@ export function reaches(battle: Battle, fighter: Fighter, { use, plain, at }: Fo
   const { action, cast, standing } = use;
   if (action.kind === 'lifts') return mayLift(battle, fighter, target);
   if (action.kind === 'charge' || action.kind === 'berries') return mayHandTo(battle, fighter, target);
-  if (action.kind === 'orders' || (action.kind === 'ends' && action.letsGoOne)) return true;
+  if (action.kind === 'orders' || (action.kind === 'ends' && action.letsGoOne === true)) return true;
   if (cast?.spell.hand) return handFor(battle, fighter, use, target) !== undefined;
   if (standing && cast?.spell.kind === 'shape') return true;
   if (standing && cast?.spell.fail?.lofts) return away <= rangeOfSpell(cast.spell);

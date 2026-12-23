@@ -5,7 +5,7 @@ import { letFall } from '@axe/domain/rules5e/aloft';
 import { answered } from '@axe/domain/rules5e/answering';
 import { decide, decides } from '@axe/domain/rules5e/asking';
 import { avertEyes, lookBack, mayLookAgain } from '@axe/domain/rules5e/averting';
-import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat, EffectOn, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
 import {
   boonsOf,
   canAct,
@@ -24,7 +24,7 @@ import {
 import { cellsOfArea, feetBetween, footprintOf, hasSight, reachesUpTo } from '@axe/domain/rules5e/battle-ground';
 import { againstWhatLies, rollSave } from '@axe/domain/rules5e/battle-rolls';
 import { meetBeasts } from '@axe/domain/rules5e/beasts-met';
-import { goBerserk } from '@axe/domain/rules5e/berserk';
+import { comeRound, goBerserk } from '@axe/domain/rules5e/berserk';
 import { doSave, isReady, takesHoldOf } from '@axe/domain/rules5e/blows';
 import { goBreathless } from '@axe/domain/rules5e/breath';
 import { burnAround, burnInWebs, burnTies } from '@axe/domain/rules5e/burning-webs';
@@ -119,6 +119,7 @@ import { driftStanding, enterWhereMoved, leftBehind, standIn } from '@axe/domain
 import { endedBeside } from '@axe/domain/rules5e/startled';
 import { comeOutOfPull, goToFace } from '@axe/domain/rules5e/stone-faces';
 import { countStoppedTurn } from '@axe/domain/rules5e/stopped-time';
+import { usesLeftOf } from '@axe/domain/rules5e/stores';
 import { comeAlong } from '@axe/domain/rules5e/summons';
 import { rageThroughSurprise } from '@axe/domain/rules5e/surprise';
 import { takeSide } from '@axe/domain/rules5e/swaying';
@@ -227,7 +228,7 @@ function openTurn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
   cryOn(battle, fighter, draw);
   beats.push(...commandKin(battle, fighter));
   beats.push(...comeAlong(battle, fighter, draw));
-  beats.push(...goBerserk(fighter, draw));
+  beats.push(...comeRound(battle, fighter), ...goBerserk(fighter, draw));
   beats.push(...eatenThrough(battle, fighter));
   beats.push(...harmAround(battle, fighter, 'start', draw));
   for (const other of battle.fighters) beats.push(...askedNear(battle, other, fighter, draw));
@@ -514,6 +515,14 @@ function askedNear(battle: Battle, source: Fighter, fighter: Fighter, draw: Draw
   return beats;
 }
 
+/** Has what goes on spreading about whoever let it out reach farther, as so many more rounds have gone by. */
+function spreadOn(battle: Battle, standing: StandingSpell): void {
+  const { swells, area, lasts } = battle.spellOf(standing.spell) ?? {};
+  if (!swells || !area || standing.settled) return;
+  const gone = (lasts ?? 0) - standing.turns;
+  standing.spread = Math.min(swells.most - area.size, Math.floor(gone / swells.every) * swells.by);
+}
+
 /**
  * What the aura of a fighter does to those in it as its own turn starts, or ends, by when it does it, no save asked.
  */
@@ -556,6 +565,8 @@ function isKeptUp(fighter: Fighter, { whileAble }: CreatureTrait): boolean {
 function isInAura(battle: Battle, source: Fighter, other: Fighter, trait: CreatureTrait): boolean {
   const { area, choosy, grips, whileAble, whileSeeing, whileUnder } = trait;
   if (source === other || !isUp(source) || (choosy && source.side === other.side)) return false;
+  if (trait.whileLeft !== undefined && usesLeftOf(source, trait.whileLeft) < 1) return false;
+  if (trait.whileRidden && !battle.fighters.some(({ riding }) => riding?.on === source.id)) return false;
   if ((whileAble && !canAct(source)) || (whileUnder && !isUnderwater(battle, source))) return false;
   if (whileSeeing && !battle.fighters.some((one) => one !== source && isUp(one) && canSee(battle, source, one)))
     return false;
@@ -824,7 +835,11 @@ export function wearOff(battle: Battle, who: string, draw: Draw): Beat[] {
   }
   growCharges(battle, who);
   soothesNoMore(battle);
-  for (const standing of battle.standing) if (standing.from === who) standing.turns--;
+  for (const standing of battle.standing) {
+    if (standing.from !== who) continue;
+    standing.turns--;
+    spreadOn(battle, standing);
+  }
   beats.push(...burnLying(battle, 1, who));
   fillTrenches(battle);
   beats.push(...settleStone(battle));

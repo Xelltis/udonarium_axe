@@ -1,6 +1,7 @@
 import type { Battle, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
 import { FEET_A_CELL, feetBetween, type Footing, footprintOf, type Place } from '@axe/domain/rules5e/battle-ground';
 import { domesShutTo, isShutByDome } from '@axe/domain/rules5e/domes';
+import { barriersShutTo, isStoppedByBarrier } from '@axe/domain/rules5e/force-cubes';
 import { countsAsOneOf } from '@axe/domain/rules5e/kin';
 import type { AttackAction, Spell } from '@axe/domain/rules5e/rules-data';
 import type { Sheet } from '@axe/domain/rules5e/wall-heights';
@@ -22,6 +23,11 @@ function hedgesAbout(battle: Battle, fighter: Fighter): StandingSpell[] {
       return spell !== undefined && standing.from !== fighter.id && isHedged(spell, fighter);
     })
     .concat(domesShutTo(battle, fighter));
+}
+
+/** Those, and the barriers of cubes of force that do not let it through (see `barriersShutTo`). */
+function shutAbout(battle: Battle, fighter: Fighter): StandingSpell[] {
+  return [...hedgesAbout(battle, fighter), ...barriersShutTo(battle, fighter)];
 }
 
 /** Whether going from one space to another comes over the edge of an area: into it, or out of all of it. */
@@ -50,7 +56,7 @@ function isAcross(
  */
 export function hedgedOff(battle: Battle, fighter: Fighter, up = fighter.up): (from: number, to: number) => boolean {
   const { span } = fighter;
-  const areas = hedgesAbout(battle, fighter)
+  const areas = shutAbout(battle, fighter)
     .filter((standing) => isAmong(heightsIn(battle, standing, span), up))
     .map((standing) => ({ standing, area: new Set(coveredCells(battle, standing)) }));
   if (areas.length === 0) return () => false;
@@ -64,7 +70,7 @@ export function hedgedOff(battle: Battle, fighter: Fighter, up = fighter.up): (f
  */
 export function hedgedOver(battle: Battle, fighter: Fighter): Sheet[] {
   const own = footprintOf(battle.ground.grid, fighter);
-  return hedgesAbout(battle, fighter).flatMap((standing): Sheet[] => {
+  return shutAbout(battle, fighter).flatMap((standing): Sheet[] => {
     const reached = heightsIn(battle, standing, fighter.span);
     const cells = new Set(openCells(battle, standing, coveredCells(battle, standing)));
     const inside = isAmong(reached, fighter.up) ? own.filter((cell) => cells.has(cell)).length : 0;
@@ -76,10 +82,11 @@ export function hedgedOver(battle: Battle, fighter: Fighter): Sheet[] {
 /**
  * Whether a blow a creature strikes at another would have it reach over the edge of an area that hedges it off: one
  * struck up close with nothing longer than its arm, and not a spell or a shot; or over that of a dome that lets neither
- * it nor anything it looses through.
+ * it nor anything it looses through, or of the barrier of a cube of force that stops what it strikes with.
  */
 export function reachesOver(battle: Battle, by: Fighter, target: Footing, blow: Partial<AttackAction>): boolean {
   if (!blow.spell && isShutByDome(battle, by, target)) return true;
+  if (isStoppedByBarrier(battle, by, target, blow)) return true;
   if (blow.spell || blow.to === 'ranged' || (blow.reach ?? NEAR) > NEAR) return false;
   const { grid } = battle.ground;
   if (blow.range && feetBetween(grid, by, target) > NEAR) return false;

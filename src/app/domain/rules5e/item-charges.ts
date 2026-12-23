@@ -1,4 +1,5 @@
 import { type Battle, type Beat, type Fighter, type RollAid, type StoreWait } from '@axe/domain/rules5e/battle';
+import { foundInFlask } from '@axe/domain/rules5e/captives';
 import { allOn } from '@axe/domain/rules5e/conditions';
 import { knowsDevices } from '@axe/domain/rules5e/device-lore';
 import { tellOf } from '@axe/domain/rules5e/harm';
@@ -6,8 +7,9 @@ import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { trueName } from '@axe/domain/rules5e/item-names';
 import { isOfItsWearer, type ItemStore, wholeOfPart } from '@axe/domain/rules5e/item-stores';
 import { storeNamed, storesOf } from '@axe/domain/rules5e/magic-items';
-import type { Creature, RulesEdition } from '@axe/domain/rules5e/rules-data';
+import type { Creature, RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
 import { type Draw, rollDice } from '@axe/domain/rules5e/rules-dice';
+import { spellsFound } from '@axe/domain/rules5e/spells-in-things';
 import { itemOfBlow } from '@axe/domain/rules5e/weapons';
 
 const HOUR_S = 60 * 60;
@@ -215,9 +217,28 @@ export function stateGiven(fighter: Holding, id: string, edition: RulesEdition, 
 }
 
 /** How something stands as it is found: as good as new, but for what the book throws dice for how much is left of. */
-export function asFound(id: string, edition: RulesEdition, draw: Draw): ItemState | undefined {
-  const states = [...storesOf(id, edition)].flatMap(([name, { most, found }]) => {
-    const used = found === undefined ? 0 : most - rollDice(found, draw).total;
+export function asFound(
+  id: string,
+  edition: RulesEdition,
+  draw: Draw,
+  spells: readonly Spell[] = []
+): ItemState | undefined {
+  const states = [...storesOf(id, edition)].flatMap(([name, { most, found, filled, spells: levels, captive }]) => {
+    if (captive) {
+      const inIt = foundInFlask(edition, draw);
+      return inIt ? [[name, { used: 1, spells: [inIt] }] as const] : [];
+    }
+    if (levels !== undefined) {
+      const inIt = spellsFound(spells, Math.min(most, Math.max(0, rollDice(levels, draw).total)), most, draw);
+      const used = inIt.reduce((sum, { known }) => sum + (known.level ?? 0), 0);
+      return used > 0 ? [[name, { used, spells: inIt }] as const] : [];
+    }
+    const used =
+      filled !== undefined
+        ? rollDice(filled, draw).total
+        : found === undefined
+          ? 0
+          : most - rollDice(found, draw).total;
     return used > 0 ? [[name, { used }] as const] : [];
   });
   return states.length > 0 ? Object.fromEntries(states) : undefined;

@@ -455,10 +455,23 @@ export const BY_POWER = 'Power of ';
 /** What anybody strikes with who strikes with nothing, by its name in the books. */
 export const UNARMED = 'Unarmed Strike';
 
+/** What the blows go by with something magic that is no weapon of the tables by its own name: its id, and one of those. */
+const AS_THING = /^[~?]?([a-z]+(?:-[a-z]+)*), [A-Z][A-Za-z ]*$/;
+
+/** What each thing that turns into weapons of several kinds is at first, by which it is one thing with all of them. */
+const CHANGING: Readonly<Record<string, string>> = { 'rod-of-lordly-might': 'Mace' };
+
+/** What the blows go by with something magic that is struck with as a weapon it is not called by. */
+export function blowOfThing(id: string, as: string): string {
+  return `${id}, ${as}`;
+}
+
 /** The name of the weapon a blow is struck with, whichever hand that is in and whatever its magic does with it. */
 export function heldAs(name: string): string {
   const before = [OFF_HAND, BY_POWER].find((one) => name.startsWith(one)) ?? '';
-  return name.slice(before.length);
+  const held = name.slice(before.length);
+  const [, thing = ''] = AS_THING.exec(held) ?? [];
+  return Object.hasOwn(CHANGING, thing) ? blowOfThing(thing, CHANGING[thing]) : held;
 }
 
 /**
@@ -469,12 +482,9 @@ export function blowOfItem(id: string): string {
   return id.replace('/', ' ');
 }
 
-/** What the blows with a staff end with that does more than strike, as `staff-of-power, Quarterstaff` does. */
-const AS_STAFF = ', Quarterstaff';
-
 /** What the blows with a magic staff go by that is no weapon of the tables by its own name, but is struck with as one. */
 export function blowOfStaff(id: string): string {
-  return `${id}${AS_STAFF}`;
+  return blowOfThing(id, 'Quarterstaff');
 }
 
 /** What the name of a blow with something magic begins with, before that of the weapon it is made as. */
@@ -483,7 +493,8 @@ const OF_ITEM = /^[~?]?[a-z]+(?:-[a-z0-9]+)* (?=[^a-z\s])/;
 /** The magic weapon a blow is struck with, by the name of the blow, or nothing for any other (see {@link blowOfItem}). */
 export function itemOfBlow(name: string): string | undefined {
   const own = heldAs(name);
-  if (own.endsWith(AS_STAFF)) return own.slice(0, -AS_STAFF.length);
+  const at = AS_THING.test(own) ? own.indexOf(',') : -1;
+  if (at > 0) return own.slice(0, at);
   return OF_ITEM.test(own) ? own.replace(' ', '/') : undefined;
 }
 
@@ -498,7 +509,7 @@ export function isWithAny(name: string, weapons: readonly string[]): boolean {
  * of it lets it do besides, or with its other hand where it goes about with but the one of it.
  */
 export function isStruckWith({ arms }: Pick<Creature, 'arms'>, blow: AttackAction, name: string): boolean {
-  if (blow.name === name || blow.name === `${BY_POWER}${name}`) return true;
+  if (blow.name === name || (!blow.name.startsWith(OFF_HAND) && heldAs(blow.name) === name)) return true;
   if (!blow.offHand || heldAs(blow.name) !== name) return false;
   const isIt = itemOfBlow(name) !== undefined;
   const some =

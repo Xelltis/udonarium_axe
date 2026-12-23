@@ -33,6 +33,8 @@ const idOf = (base: string, { rarity, of, kinds }: GearBook, blow = 'Longsword')
   const plus = rarity.length > 1 ? `${base}-1` : base;
   if (of === 'blow') return `${plus}/${blow}`;
   if (of === 'dragon') return `${plus}/red`;
+  if (of === 'beads') return `${plus}/blessing+curing`;
+  if (of === 'ability') return `${plus}/str`;
   return of === 'harm' ? `${plus}/${(kinds ?? WARDED_KINDS)[0]}` : plus;
 };
 
@@ -93,7 +95,7 @@ describe('everything magic there is to wear and to hold', () => {
         language
       ).toEqual([]);
       for (const [base, { of }] of Object.entries(GEAR)) {
-        if (!['blow', 'harm', 'dragon'].includes(of ?? ''))
+        if (!['blow', 'harm', 'dragon', 'beads'].includes(of ?? ''))
           expect(does[base], `${language} ${base}`).not.toContain('{{of}}');
       }
     }

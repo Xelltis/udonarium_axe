@@ -16,6 +16,7 @@ import {
   scrollOf,
   takenOffFor,
 } from '@axe/domain/rules5e/magic-items';
+import { beadsDrawn } from '@axe/domain/rules5e/magic-wonders';
 import type { Creature, RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
 
 /**
@@ -88,11 +89,12 @@ export function kitGained(
       (id) =>
         gearRefusal(creature, on, id, edition, apart) === null && takenOffFor(on, id).length < 1 && !isAsArmed(on, id)
     );
-    const wear = pick(fits);
-    if (wear !== undefined) {
+    const picked = pick(fits);
+    if (picked !== undefined) {
+      const wear = beadsDrawn(picked, draw);
       on.push(wear);
       gained.push(wear);
-      const state = asFound(wear, edition, draw);
+      const state = asFound(wear, edition, draw, spells);
       if (state) stands[wear] = state;
       continue;
     }

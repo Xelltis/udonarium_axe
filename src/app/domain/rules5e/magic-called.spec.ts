@@ -6,6 +6,7 @@ import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
 import { CALLING_GEAR, CALLING_GEMS, CALLING_THINGS, spellOfItem } from '@axe/domain/rules5e/magic-called';
 import { gearOf, gearRefusal, magicItemOf, potionsOf, withGear } from '@axe/domain/rules5e/magic-items';
 import { type Creature, RULES_EDITIONS, type RulesEdition } from '@axe/domain/rules5e/rules-data';
+import { wondrousCreatureOf } from '@axe/domain/rules5e/wondrous-creatures';
 import { battleOf, dummy, fighterIn, rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
 
 const hero = (role: AdventurerRole, level = 3, edition: RulesEdition = '5.2.1'): Creature =>
@@ -40,7 +41,7 @@ describe('the things that call a creature up', () => {
         expect(spell, id).toMatchObject({ id, kind: 'summon', cast: 'action', level: 0 });
         expect(spellOf(id), id).toEqual(spell);
         for (const called of spell.summon!.ways.flatMap(({ ids }) => ids ?? []))
-          expect(monster(called).id).toBe(called);
+          expect((wondrousCreatureOf(called, edition) ?? monster(called)).id).toBe(called);
         expect(magicItemOf(id), id).toMatchObject({ base: id });
       }
       expect(spellOf('fireball')).toMatchObject({ id: 'fireball', level: 3 });

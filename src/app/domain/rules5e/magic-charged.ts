@@ -1,3 +1,5 @@
+import { BRILLIANT_HELM, HELM_OF_BRILLIANCE } from '@axe/domain/rules5e/brilliant-helm';
+import { CUBE_FACES, FORCE_CUBE } from '@axe/domain/rules5e/cube-faces';
 import { wearsAnyones } from '@axe/domain/rules5e/device-lore';
 import {
   type GearBook,
@@ -12,11 +14,13 @@ import {
   withBoonHeld,
   withResists,
   withTag,
+  withTrait,
   withWebs,
 } from '@axe/domain/rules5e/gear-kit';
 import { AMONG_STARS, CAPE_SMOKE, RAM, SCINTILLATING } from '@axe/domain/rules5e/item-spells';
 import type { ItemStore } from '@axe/domain/rules5e/item-stores';
 import { partOf } from '@axe/domain/rules5e/item-stores';
+import { LORDLY_MIGHT, LORDLY_ROD } from '@axe/domain/rules5e/lordly-rod';
 import { playsWinds } from '@axe/domain/rules5e/proficiencies';
 import {
   type AttackAction,
@@ -47,6 +51,7 @@ import {
   STAFF_OF_POWER,
   STAFF_OF_STORMS,
   STAFF_OF_THE_MAGI,
+  STAFF_OF_WITHERING,
   STAFF_OF_WOODLANDS,
   THUNDER_HIT,
   TREE_FORM,
@@ -589,6 +594,49 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
       return able.reduce((all, one) => withAction(all, one), creature);
     },
   },
+  [STAFF_OF_WITHERING]: {
+    name: 'Staff of Withering',
+    rarity: ['rare'],
+    where: 'hand',
+    strikes: wielded(0),
+    attuned: BOTH,
+    suits: always,
+    attunes: (creature, of, edition) =>
+      edition !== '5.1' || isOneOf(['cleric', 'druid', 'warlock'])(creature, of, edition),
+    holds: THREE,
+    does: (creature) => withAction(creature, casting(STAFF_OF_WITHERING, [{ spell: STAFF_OF_WITHERING }], fixed(15))),
+  },
+  [LORDLY_ROD]: LORDLY_MIGHT,
+  [BRILLIANT_HELM]: HELM_OF_BRILLIANCE,
+  [FORCE_CUBE]: {
+    name: 'Cube of Force',
+    rarity: ['rare'],
+    where: 'bag',
+    attuned: BOTH,
+    suits: always,
+    holds: (edition) => ({
+      most: edition === '5.1' ? 36 : 10,
+      back: 'dawn',
+      dice: edition === '5.1' ? '1d20' : '1d6',
+      charges: true,
+    }),
+    does: (creature, _, __, edition) => {
+      const faces: SpellKnown[] = CUBE_FACES.map(([face, cost]) => ({ spell: partOf(FORCE_CUBE, face), cost }));
+      const spells: SpellKnown[] = [
+        { spell: 'mage-armor' },
+        { spell: 'shield' },
+        { spell: 'tiny-hut', cost: 3 },
+        { spell: 'private-sanctum', cost: 4 },
+        { spell: 'resilient-sphere', cost: 4 },
+        { spell: 'wall-of-force', cost: 5 },
+      ];
+      const { dc, bonus } = fixed(17);
+      return withAction(
+        creature,
+        casting(FORCE_CUBE, edition === '5.1' ? faces : spells, { pool: FORCE_CUBE, dc, bonus })
+      );
+    },
+  },
   [RAM]: caster(
     'Ring of the Ram',
     ['rare'],
@@ -784,12 +832,12 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
   'periapt-of-health': {
     name: 'Periapt of Health',
     rarity: ['uncommon'],
-    older: [],
     where: 'neck',
     attuned: NEWER,
     suits: always,
-    holds: ONCE,
-    does: (creature) => {
+    holds: (edition) => (edition === '5.1' ? undefined : ONCE),
+    does: (creature, _, __, edition, ___, id) => {
+      if (edition === '5.1') return withTrait(withBoon(creature, id, { stillsIll: true }), id, 'noDisease');
       const mend: SmallAction = {
         kind: 'heal',
         name: 'periapt-of-health',

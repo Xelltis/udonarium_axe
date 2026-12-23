@@ -1,4 +1,5 @@
 import { listOf, parsed, recordOf, strings, whole } from '@axe/domain/adventure/run-text';
+import type { SpellStored } from '@axe/domain/rules5e/battle';
 import type { Goods } from '@axe/domain/rules5e/gear-goods';
 import type { ItemState, StoreState } from '@axe/domain/rules5e/item-charges';
 
@@ -39,6 +40,8 @@ export interface RunPouch {
   readonly attuned?: Readonly<Record<string, readonly string[]>>;
   /** What each of them is under the curse of, worn or not. */
   readonly cursed?: Readonly<Record<string, readonly string[]>>;
+  /** What each of them has for good by a book they read or a card they drew, by what that goes by. */
+  readonly learnt?: Readonly<Record<string, readonly string[]>>;
   /** How those of what nobody wears stand that are not as good as new, one for each. */
   readonly kept?: Readonly<Record<string, readonly ItemState[]>>;
   /** What each of them gives their next short rest to. */
@@ -74,6 +77,7 @@ export function readRunPouch(raw: unknown): RunPouch {
     worn: listsOf(read['worn']),
     ...(read['attuned'] ? { attuned: listsOf(read['attuned']) } : {}),
     ...filled('cursed', listsOf(read['cursed'])),
+    ...filled('learnt', listsOf(read['learnt'])),
     ...filled('kept', readKept(read['kept'])),
     ...filled('focus', readFocus(read['focus'])),
     ...filled('apart', readApart(read['apart'])),
@@ -119,7 +123,7 @@ function readKept(raw: unknown): Record<string, ItemState[]> {
 }
 
 function readStore(raw: unknown): StoreState | null {
-  const { used, waits, unused } = recordOf(raw);
+  const { used, waits, unused, spells } = recordOf(raw);
   const count = whole(used, 0, MOST_SPENT, 0);
   const left = listOf(waits).filter((one): one is number => typeof one === 'number' && one > 0);
   if (count < 1) return null;
@@ -127,7 +131,22 @@ function readStore(raw: unknown): StoreState | null {
     used: count,
     ...(left.length > 0 ? { waits: left } : {}),
     ...(typeof unused === 'number' && unused > 0 ? { unused } : {}),
+    ...readSpellsIn(spells),
   };
+}
+
+/** The spells cast into something, one that tells no spell or no level left out. */
+function readSpellsIn(raw: unknown): Pick<StoreState, 'spells'> {
+  const spells = listOf(raw).flatMap((one): SpellStored[] => {
+    const { known, by, dc, bonus, plus } = recordOf(one);
+    const { spell, level, way, cr } = recordOf(known);
+    if (typeof spell !== 'string' || typeof level !== 'number') return [];
+    const number = (value: unknown, none: number): number => (typeof value === 'number' ? value : none);
+    const told = { ...(typeof way === 'string' ? { way } : {}), ...(typeof cr === 'number' ? { cr } : {}) };
+    const numbers = { dc: number(dc, 13), bonus: number(bonus, 5), plus: number(plus, 3) };
+    return [{ known: { spell, level, ...told }, by: typeof by === 'string' ? by : '', ...numbers }];
+  });
+  return spells.length > 0 ? { spells } : {};
 }
 
 function readFocus(raw: unknown): Record<string, GearFocus> {

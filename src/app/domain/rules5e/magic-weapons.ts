@@ -2,14 +2,12 @@ import { acrobatic, ACROBATS_STAFF, asAcrobats, DEFLECTION } from '@axe/domain/r
 import { shootingEnergy } from '@axe/domain/rules5e/energy-bow';
 import { SUN_BLADE } from '@axe/domain/rules5e/feature-spells';
 import {
-  blowNamed,
   finesse,
   type GearBook,
   guarded,
   harder,
   isOwn,
   isTagged,
-  type Rarity,
   sharpened,
   withAction,
   withArm,
@@ -18,122 +16,31 @@ import {
   withScore,
 } from '@axe/domain/rules5e/gear-kit';
 import { STRIKING } from '@axe/domain/rules5e/item-spells';
-import { type ItemStore, partOf } from '@axe/domain/rules5e/item-stores';
-import { lightOf } from '@axe/domain/rules5e/kindled-weapons';
-import { mayTakeUp, struckAnew } from '@axe/domain/rules5e/magic-arms';
+import { partOf } from '@axe/domain/rules5e/item-stores';
+import {} from '@axe/domain/rules5e/kindled-weapons';
+import { struckAnew } from '@axe/domain/rules5e/magic-arms';
 import {
   type AttackAction,
-  type BoonGiven,
   type Creature,
-  type CreatureTrait,
   type DamageRoll,
   type Mending,
-  RULES_EDITIONS,
-  type RulesEdition,
   type SaveAction,
   type SaveAsked,
-  type SpellKnown,
 } from '@axe/domain/rules5e/rules-data';
 import { QUAKE, thundering } from '@axe/domain/rules5e/thunderous-greatclub';
 import { coating } from '@axe/domain/rules5e/venomous-dagger';
+import {
+  ANY_SWORD,
+  asking,
+  BLADES,
+  CUTTING,
+  dealing,
+  litBy,
+  ONCE,
+  weapon,
+  whileHeld,
+} from '@axe/domain/rules5e/weapon-kit';
 import { type WeaponId, weaponNamed } from '@axe/domain/rules5e/weapons';
-
-const BOTH = RULES_EDITIONS;
-
-/** What the older edition calls any sword. */
-const ANY_SWORD = /sword|scimitar|rapier/i;
-/** The swords and the like the newer edition makes most of its blades as. */
-const BLADES = /glaive|greatsword|longsword|rapier|scimitar|shortsword/i;
-/** The blades that cut, of either edition. */
-const CUTTING = /glaive|greatsword|longsword|scimitar/i;
-
-type Change = (blow: AttackAction, edition: RulesEdition, id: string) => AttackAction;
-
-interface WeaponSheet {
-  name: string;
-  rarity: readonly Rarity[];
-  older?: readonly Rarity[];
-  attuned?: boolean;
-  /** What the name of its blow has to have in it, in the newer edition and in the older. */
-  blow?: RegExp;
-  olderBlow?: RegExp;
-  /** Whether it is struck hand to hand only. */
-  melee?: boolean;
-  /** Who else it is no good to. */
-  suits?: (creature: Creature) => boolean;
-  /** Whom alone it lets be attuned to it, where the books ask something of them (see `GearBook.attunes`). */
-  attunes?: GearBook['attunes'];
-  /** What it does only so often, and when it can again (see `ItemStore`). */
-  holds?: GearBook['holds'];
-  /** Its blow, changed. */
-  change: Change;
-  /** What else it does for whoever holds it. */
-  also?: (creature: Creature, blow: AttackAction, id: string, edition: RulesEdition) => Creature;
-}
-
-/** A weapon by what it does to the blow it is struck as, and to whoever holds it besides. */
-function weapon(base: string, sheet: WeaponSheet): [string, GearBook] {
-  const { name, rarity, older, attuned, blow, olderBlow, melee, suits, attunes, holds, change, also } = sheet;
-  return [
-    base,
-    {
-      name,
-      rarity,
-      ...(older ? { older } : {}),
-      of: 'blow',
-      where: 'weapon',
-      ...(attuned ? { attuned: BOTH } : {}),
-      ...(blow ? { blow } : {}),
-      ...(olderBlow ? { olderBlow } : {}),
-      ...(attunes ? { attunes } : {}),
-      ...(holds ? { holds } : {}),
-      suits: (creature, of, edition) => mayTakeUp(creature, of, edition, melee) && (suits?.(creature) ?? true),
-      does: (creature, _, of, edition, called) => {
-        const id = `${base}/${of}`;
-        const armed = withArm(creature, called, (struck) => change(struck, edition, id));
-        const struck = blowNamed(armed, called);
-        return also && struck ? also(armed, struck, id, edition) : armed;
-      },
-    },
-  ];
-}
-
-/** A blow whose own dice deal another kind of harm. */
-function dealing(blow: AttackAction, type: DamageRoll['type']): AttackAction {
-  const [first, ...rest] = blow.hit?.damage ?? [];
-  return first ? { ...blow, magical: true, hit: { ...blow.hit, damage: [{ ...first, type }, ...rest] } } : blow;
-}
-
-/** A blow whose magic asks a save of whoever it hits, besides any the blow asks by itself. */
-function asking(blow: AttackAction, then: SaveAsked): AttackAction {
-  return { ...blow, magical: true, asks: [...(blow.asks ?? []), { ...then, byMagic: true }] };
-}
-
-/** A creature given something for as long as it has a weapon of its in hand, by the name of the blows with that. */
-function whileHeld(
-  creature: Creature,
-  { name: holding }: AttackAction,
-  id: string,
-  boon: BoonGiven,
-  more: Pick<CreatureTrait, 'lends' | 'douses'> = {}
-): Creature {
-  const trait: CreatureTrait = { name: id, text: '', holding, boon, ...more };
-  return { ...creature, traits: [...(creature.traits ?? []), trait] };
-}
-
-/** A creature that may light a weapon of its and put it out again (see `kindledWeaponOf`). */
-function litBy(creature: Creature, id: string, ahead?: SpellKnown['ahead']): Creature {
-  const light = lightOf(id);
-  return withAction(creature, {
-    kind: 'spells',
-    name: light,
-    text: '',
-    spells: [{ spell: light, ...(ahead ? { ahead } : {}) }],
-  });
-}
-
-/** What is done once, and again from the next dawn on. */
-const ONCE: ItemStore = { most: 1, back: 'dawn' };
 
 /** What a blade of luck holds, as parts of what that goes by: its luck, its wishes, and that there is one of those a day. */
 const LUCK = 'luck';

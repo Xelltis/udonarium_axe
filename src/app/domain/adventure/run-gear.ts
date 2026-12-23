@@ -25,7 +25,7 @@ import {
   suitsWearer,
   takenOffFor,
 } from '@axe/domain/rules5e/magic-items';
-import type { Creature, RulesEdition } from '@axe/domain/rules5e/rules-data';
+import type { Creature, RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 
 /**
@@ -47,6 +47,16 @@ export function cursedBy({ cursed = {} }: RunPouch, mark: string): readonly stri
   return Object.hasOwn(cursed, mark) ? cursed[mark] : [];
 }
 
+/** What one of the party has for good by a book they read or a card they drew. */
+export function learntBy({ learnt = {} }: RunPouch, mark: string): readonly string[] {
+  return Object.hasOwn(learnt, mark) ? learnt[mark] : [];
+}
+
+/** The pouch with one of the party having something more for good. */
+export function withLearnt(pouch: RunPouch, mark: string, id: string): RunPouch {
+  return withList(pouch, 'learnt', mark, [...learntBy(pouch, mark), id]);
+}
+
 /**
  * What of all somebody of the party has on them does anything to them, for {@link withGear} to dress them in: what
  * asks for no attunement or has it, and the curses they are under. A magic weapon, suit of armour or shield nobody
@@ -60,6 +70,7 @@ export function gearAtWork(pouch: RunPouch, mark: string, edition: RulesEdition)
       isAtWork(id) ? [id] : isPlainlyOfUse(id, edition) ? [asOnlyWeapon(id)] : []
     ),
     ...cursedBy(pouch, mark).map(curseOf),
+    ...learntBy(pouch, mark),
   ];
 }
 
@@ -116,7 +127,7 @@ function named(
   return Object.fromEntries(marks.flatMap((mark) => (listOf(mark).length > 0 ? [[mark, listOf(mark)]] : [])));
 }
 
-function withList<K extends 'worn' | 'attuned' | 'cursed'>(
+function withList<K extends 'worn' | 'attuned' | 'cursed' | 'learnt'>(
   pouch: RunPouch,
   key: K,
   mark: string,
@@ -176,9 +187,15 @@ export function putAway(pouch: RunPouch, id: string, state: ItemState | undefine
 }
 
 /** The pouch with what was found in something in it, each as it stands as it is found (see `asFound`). */
-export function foundInto(pouch: RunPouch, { gold, items }: Loot, edition: RulesEdition, draw: Draw): RunPouch {
+export function foundInto(
+  pouch: RunPouch,
+  { gold, items }: Loot,
+  edition: RulesEdition,
+  draw: Draw,
+  spells: readonly Spell[] = []
+): RunPouch {
   const held = intoPouch(pouch, { gold, items: [] });
-  return items.reduce((all, id) => putAway(all, id, asFound(id, edition, draw)), held);
+  return items.reduce((all, id) => putAway(all, id, asFound(id, edition, draw, spells)), held);
 }
 
 /** The pouch without the state of the fullest there is of something in it, and that; nothing for one as good as new. */

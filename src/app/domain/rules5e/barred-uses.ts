@@ -2,7 +2,9 @@ import { isOutOfShot } from '@axe/domain/rules5e/ammo';
 import type { Battle, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
 import { boonsOf } from '@axe/domain/rules5e/battle';
 import type { Footing } from '@axe/domain/rules5e/battle-ground';
+import { isBesideTheFrenzy } from '@axe/domain/rules5e/berserk';
 import type { Use } from '@axe/domain/rules5e/blows';
+import { calledStill } from '@axe/domain/rules5e/called-out-of';
 import { isCloud, turnsForm } from '@axe/domain/rules5e/cloud-forms';
 import { isInCompany } from '@axe/domain/rules5e/company';
 import { attacksLeftOf, isHeldBack } from '@axe/domain/rules5e/conditions';
@@ -80,6 +82,7 @@ export function barsOn(battle: Battle, fighter: Fighter): (use: Use) => boolean 
   return (use) => {
     const { action, as, cast } = use;
     if ((as === 'action' || as === 'bonus') && !action.free && isHeld[as]) return true;
+    if (as === 'action' && !action.free && isBesideTheFrenzy(battle, fighter, action)) return true;
     if (isPledged && as === 'action' && (cast !== undefined || !isAttackAction(action))) return true;
     if (isKeptFrom(action)) return true;
     if (use.pending && isStillLoading(fighter, action)) return true;
@@ -112,6 +115,7 @@ export function barsOn(battle: Battle, fighter: Fighter): (use: Use) => boolean 
 function isUnfitFor(battle: Battle, fighter: Fighter, action: CreatureAction): boolean {
   if (action.emptyHanded && holdsAnybody(battle, fighter)) return true;
   if (action.amid && !isInCompany(battle, fighter, action.amid)) return true;
+  if (action.whileCalled !== undefined && calledStill(battle, fighter, action.whileCalled).length < 1) return true;
   switch (action.kind) {
     case 'attack':
       if (isLostWith(battle, fighter, action) || hasNoHandsFor(battle, fighter, action)) return true;

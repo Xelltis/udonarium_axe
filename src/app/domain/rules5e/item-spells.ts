@@ -13,6 +13,11 @@ export const STRIKING = 'staff-of-striking';
 export const SCINTILLATING = 'robe-of-scintillating-colors';
 export const BEAD_OF_FORCE = 'bead-of-force';
 
+/** The motes a ring of shooting stars lets fly, and what a wand of secrets points at. */
+export const SHOOTING_STARS = 'ring-of-shooting-stars:stars';
+export const LIGHTNING_SPHERES = 'ring-of-shooting-stars:spheres';
+export const SECRETS = 'wand-of-secrets';
+
 /** The smoke a cape of the mountebank leaves where it takes its wearer out of, and into. */
 export const CAPE_SMOKE = 'cape-of-the-mountebank:smoke';
 
@@ -141,6 +146,56 @@ const DEEDS: Readonly<Record<string, (edition: RulesEdition) => Spell>> = {
     heeds: 'see',
     fail: { conditions: [{ is: 'stunned', until: 'sourceEnd' }] },
     gives: { hardToHit: true, sheds: { bright: 30, dim: 30 }, until: 'sourceEnd' },
+    notSpell: true,
+    text: '',
+  }),
+  [SHOOTING_STARS]: (edition) => ({
+    id: SHOOTING_STARS,
+    name: 'Shooting Stars',
+    level: 1,
+    school: 'evocation',
+    cast: 'action',
+    range: 60,
+    lasts: 0,
+    kind: 'save',
+    save: 'dex',
+    area: { shape: 'cube', size: 15 },
+    places: { most: 1, each: true },
+    slot: { places: 1 },
+    fail: { damage: [{ dice: '5d4', type: edition === '5.1' ? 'fire' : 'radiant' }] },
+    half: true,
+    notSpell: true,
+    text: '',
+  }),
+  [LIGHTNING_SPHERES]: () => ({
+    id: LIGHTNING_SPHERES,
+    name: 'Lightning Spheres',
+    level: 1,
+    school: 'evocation',
+    cast: 'action',
+    range: 120,
+    lasts: 10,
+    concentration: true,
+    kind: 'light',
+    sheds: { bright: 0, dim: 30 },
+    places: { most: 4 },
+    area: { shape: 'sphere', size: 30 },
+    stays: { as: 'zone', moves: { feet: 30, as: 'bonus' } },
+    sparks: true,
+    notSpell: true,
+    text: '',
+  }),
+  [SECRETS]: (edition) => ({
+    id: SECRETS,
+    name: 'Wand of Secrets',
+    level: 0,
+    school: 'divination',
+    cast: 'action',
+    range: 0,
+    lasts: 0,
+    kind: 'works',
+    on: 'self',
+    works: { does: 'tells', telling: { what: 'where', of: ['traps'], within: edition === '5.1' ? 30 : 60 } },
     notSpell: true,
     text: '',
   }),

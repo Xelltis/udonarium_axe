@@ -34,10 +34,14 @@ export function settleUnworn(battle: Battle): Beat[] {
   });
 }
 
+/** The spells that end as a thing they are cast with is taken off. */
+const ENDS_AS_OFF: Readonly<Record<string, string>> = { 'disguise-self': 'hat-of-disguise' };
+
 /** Ends what some things gave one who has just taken them off, or put others on in their place (see `settleUnworn`). */
 export function endUnworn(fighter: Fighter, off: readonly string[]): Beat[] {
   const gone = off.map(wholeOf);
-  return endGivenBy(fighter, (id) => gone.includes(id));
+  const cast = dropEffects(fighter, ({ name, from }) => from === fighter.id && gone.includes(ENDS_AS_OFF[name]));
+  return [...cast, ...endGivenBy(fighter, (id) => gone.includes(id))];
 }
 
 /** Ends what the things somebody has given to itself by have laid on it, those that are off by what they go by. */

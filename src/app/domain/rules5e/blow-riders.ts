@@ -6,6 +6,7 @@ import { isUnarmed, isWeaponBlow } from '@axe/domain/rules5e/blows';
 import { traitOf } from '@axe/domain/rules5e/conditions';
 import { isSizedBlow } from '@axe/domain/rules5e/growing';
 import { fallsOn, isRolled, rollsOf } from '@axe/domain/rules5e/harm';
+import { isSworn, SWORN_HARM } from '@axe/domain/rules5e/oaths';
 import type { AttackAction, BoonGiven, DamageRoll, HitEffect, RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { diceOf, diceText, type RollMode } from '@axe/domain/rules5e/rules-dice';
 import { decidesEachTime } from '@axe/domain/rules5e/standing-answers';
@@ -193,6 +194,7 @@ export function ridersOf(
       ...lent.flatMap((one) => one.boon?.hits ?? []),
       ...own.flatMap((boon) => boon.hits ?? []),
       ...marked.flatMap((one) => one.boon?.marked ?? []),
+      ...(isSworn(attacker, target, action) ? [SWORN_HARM] : []),
       ...(every?.hit?.damage ?? []),
       ...twentyOf(attacker),
       ...once.preyed,

@@ -1,5 +1,5 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
-import { canAct, fighterOf, settleBack } from '@axe/domain/rules5e/battle';
+import { canAct, fighterOf, hasBoon, settleBack } from '@axe/domain/rules5e/battle';
 import { FEET_A_CELL, isInside } from '@axe/domain/rules5e/battle-ground';
 import { dropEffects, feetLeft, isChained, isProofAgainst, letGo } from '@axe/domain/rules5e/conditions';
 import type { SaveAsked, Swallowing } from '@axe/domain/rules5e/rules-data';
@@ -181,5 +181,7 @@ export function isMouthFull(battle: Battle, fighter: Fighter, name: string): boo
  */
 export function isRooted(fighter: Fighter): boolean {
   const isHeld = fighter.effects.some(({ rooted }) => rooted === true);
-  return isHeld || swallowedOn(fighter)?.swallowed.rooted === true || isChained(fighter);
+  return (
+    isHeld || swallowedOn(fighter)?.swallowed.rooted === true || isChained(fighter) || hasBoon(fighter, 'planebound')
+  );
 }

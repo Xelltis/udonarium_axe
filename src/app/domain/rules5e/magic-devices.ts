@@ -4,6 +4,7 @@ import { highestSlotOf, spend, type Use, usesTaken } from '@axe/domain/rules5e/b
 import { knowsDevices } from '@axe/domain/rules5e/device-lore';
 import { rollForLast, spareCharges } from '@axe/domain/rules5e/item-charges';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { wearOutRod } from '@axe/domain/rules5e/slots-lent';
 
 /**
  * The check somebody makes to cast the spell of a level off a scroll, or null where it takes none: one of what it casts
@@ -30,5 +31,7 @@ export function spendOn(battle: Battle, fighter: Fighter, use: Use, draw: Draw):
   spend(fighter, use);
   const { name, pool = name } = use.action;
   const spared = spareCharges(battle, fighter, pool, usesTaken(use), draw);
-  return [...spared, ...rollForLast(battle, fighter, pool, draw)];
+  const rod = use.cast?.rod;
+  const worn = rod === undefined ? [] : wearOutRod(battle, fighter, rod);
+  return [...spared, ...rollForLast(battle, fighter, pool, draw), ...worn];
 }

@@ -9,6 +9,7 @@ import {
   groundIs,
   mayBeCarried,
 } from '@axe/domain/rules5e/battle-ground';
+import { graspable, letDance } from '@axe/domain/rules5e/dancing-swords';
 import { armsOfOwn, countLeft, gripOf, isMissedBy } from '@axe/domain/rules5e/grips';
 import { countHandled, handlesLeft, handsLeft } from '@axe/domain/rules5e/hands';
 import { isGlowing } from '@axe/domain/rules5e/heated';
@@ -211,16 +212,17 @@ export function farthestDrop(battle: Battle, mover: Footing, target: Fighter, fe
 }
 
 /**
- * The weapons of its own a fighter may pick up where it stands: those lying in its space, but none that fell into a
+ * The weapons of its own a fighter may pick up where it stands: those that hover beside it (see `graspable`), and those lying in its space, but none that fell into a
  * drop it is not down in, or up where it is not, none once it has handled something in its turn, and none with no hand free where its hands are
  * counted (see `planToFree`).
  */
 export function pickUpsOf(battle: Battle, fighter: Fighter): DroppedWeapon[] {
   if (armsOfOwn(fighter) ? !mayTakeUp(battle, fighter) : fighter.spent.handled) return [];
   const space = new Set(footprintOf(battle.ground.grid, fighter));
-  return droppedBy(battle, fighter).filter(
+  const lying = droppedBy(battle, fighter).filter(
     ({ at, on }) => on === undefined && space.has(at) && !isBeyondGrasp(battle, fighter, at)
   );
+  return [...lying, ...graspable(battle, fighter)];
 }
 
 /** Whether a fighter whose hands are counted has one free for a weapon, and may handle one yet as its turn stands. */
@@ -245,10 +247,11 @@ export function pickUp(battle: Battle, fighter: Fighter, name: string): Beat[] {
   const found = pickUpsOf(battle, fighter).find((one) => one.name === name);
   if (!found) return [];
   const grip = gripOf(battle, fighter);
+  const caught = battle.dropped?.includes(found) ? [] : letDance(battle, fighter, name);
   battle.dropped = (battle.dropped ?? []).filter((one) => one !== found);
   if (armsOfOwn(fighter)) fighter.grip = [name, ...grip];
   countHandled(battle, fighter.spent, 1);
-  return [{ is: 'pickUp', who: fighter.id, name }];
+  return [...caught, { is: 'pickUp', who: fighter.id, name }];
 }
 
 /**

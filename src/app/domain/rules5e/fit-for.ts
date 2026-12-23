@@ -127,7 +127,7 @@ export function isNoLarger({ creature: { size } }: Fighter, most: CreatureSize |
 
 /** Whether a blow at somebody lands with no roll (see `AttackAction.sureOn`). */
 export function landsSurely(by: Fighter, target: Fighter, { name, sureOn }: AttackAction): boolean {
-  return sureOn === 'held' && isHeldBy(target, by, name);
+  return sureOn === 'any' || (sureOn === 'held' && isHeldBy(target, by, name));
 }
 
 /** Whether somebody is in the grip of another, or has it fastened on it, by something of a name where one is given. */

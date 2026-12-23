@@ -177,7 +177,7 @@ export function cellsSpread(battle: Battle, standing: StandingSpell, when?: Zone
     const cells = openCells(battle, standing, side ? [...standing.cells, ...side] : standing.cells);
     return new Set(unshutCells(battle.ground, cells, standing.centre));
   }
-  const spell = battle.spellOf(standing.spell);
+  const spell = spellLeft(battle.spellOf, standing);
   const source = fighterOf(battle, standing.from);
   const area = spell?.stays?.as === 'zone' ? areaOfSpell(spell, standing.level) : undefined;
   if (!area || !source) return new Set();

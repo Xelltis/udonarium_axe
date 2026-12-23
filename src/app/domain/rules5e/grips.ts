@@ -97,7 +97,7 @@ export function isHeldThing({ creature: { gear = [] } }: Fighter, id: string): b
  * blows, which is one thing with it however it is used.
  */
 export function gripNameOf({ creature: { actions = [] } }: Pick<Fighter, 'creature'>, id: string): string {
-  const blow = blowOfStaff(id);
+  const blow = heldAs(blowOfStaff(id));
   return actions.some(({ name }) => name === blow) ? blow : id;
 }
 

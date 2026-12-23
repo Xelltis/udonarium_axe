@@ -3,7 +3,7 @@ import type { Battle, Beat, Fighter, RollShown } from '@axe/domain/rules5e/battl
 import { canReact, homeOf, isUp, takeReaction } from '@axe/domain/rules5e/battle';
 import { FEET_A_CELL, feetBetween, type Footing } from '@axe/domain/rules5e/battle-ground';
 import { type AttackRolled, rangeOfBlow, rollSave } from '@axe/domain/rules5e/battle-rolls';
-import { isReady } from '@axe/domain/rules5e/blows';
+import { isReady, strikesWith } from '@axe/domain/rules5e/blows';
 import { armourOf, canSee, isChained, scoreOf, takesAttack } from '@axe/domain/rules5e/conditions';
 import { landsSurely, mayStrikeAt } from '@axe/domain/rules5e/fit-for';
 import { grant, letGoAll } from '@axe/domain/rules5e/harm';
@@ -164,7 +164,9 @@ export function drawnAside(
     const trait = one.creature.traits?.find(({ catches }) => catches);
     if (!trait?.catches || one === target || one === attacker || !isUp(one)) continue;
     const { feet, forced, weapon } = trait.catches;
-    if ((weapon && action.spell) || feetBetween(grid, one, target) > feet) continue;
+    if (weapon && (action.spell || (weapon === 'shot' && strikesWith(battle, action, false, true).far !== 'shot')))
+      continue;
+    if (feetBetween(grid, one, target) > feet) continue;
     if (!mayStrikeAt(battle, attacker, one, action)) continue;
     if (!forced) {
       if (one.side !== target.side || !canReact(one)) continue;

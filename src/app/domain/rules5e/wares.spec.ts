@@ -162,7 +162,8 @@ describe('what magic a shop has', () => {
   it('is by the newer one what the size of the place lets it have, besides what is sold everywhere', () => {
     const potions = (market: Market) => idsOf(stock('5.2.1', market), 'potion');
     expect(potions('none')).toEqual(['magic/potion-of-healing']);
-    expect(potions('town')).toEqual(['magic/potion-of-healing', 'magic/potion-of-climbing']);
+    const common = ['magic/potion-of-healing', 'magic/potion-of-climbing', 'magic/bead-of-nourishment'];
+    expect(potions('town')).toEqual(common);
     expect(potions('city')).toContain('magic/potion-of-heroism');
     expect(potions('city')).not.toContain('magic/potion-of-speed');
     expect(potions('wondrous')).toContain('magic/potion-of-speed');

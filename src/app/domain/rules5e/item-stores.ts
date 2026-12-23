@@ -51,6 +51,12 @@ export interface ItemStore {
   readonly last?: LastCharge;
   /** How much there is in it as it is found, as dice, where that is not the most there may be (see `asFound`). */
   readonly found?: string;
+  /** How much of it is spent as it is found, as dice. */
+  readonly filled?: string;
+  /** How many levels of spells are in it as it is found, as dice, for what spells are cast into (see `spellsFound`). */
+  readonly spells?: string;
+  /** Whether a creature may be in it as it is found, for what one is shut in (see `foundInFlask`). */
+  readonly captive?: true;
 }
 
 /** What the last charge of something being spent brings, by the d20 rolled for it. */

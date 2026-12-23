@@ -9,6 +9,7 @@ export const STAFF_OF_CHARMING = 'staff-of-charming';
 export const STAFF_OF_INSECTS = 'staff-of-swarming-insects';
 export const STAFF_OF_STORMS = 'staff-of-thunder-and-lightning';
 export const STAFF_OF_WOODLANDS = 'staff-of-the-woodlands';
+export const STAFF_OF_WITHERING = 'staff-of-withering';
 
 /** What a staff of power adds to a hit struck with it, by the older book alone. */
 export const POWER_STRIKE = partOf(STAFF_OF_POWER, 'strike');
@@ -82,6 +83,16 @@ export const STAFF_DEEDS: Readonly<Record<string, (edition: RulesEdition) => Spe
     rooted: true,
     notSpell: true,
     text: '',
+  }),
+  [STAFF_OF_WITHERING]: () => ({
+    ...addedTo(STAFF_OF_WITHERING),
+    id: STAFF_OF_WITHERING,
+    name: 'Withering',
+    school: 'necromancy',
+    kind: 'save',
+    save: 'con',
+    gives: { hits: [{ dice: '2d10', type: 'necrotic' }], hitsBy: 'melee', once: true },
+    fail: { gives: { savesBadly: ['str', 'con'], checksBadly: ['str', 'con'], until: 'hour' } },
   }),
   [LIGHTNING_HIT]: () => ({
     ...addedTo(STAFF_OF_STORMS),

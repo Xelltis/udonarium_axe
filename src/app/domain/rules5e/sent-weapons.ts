@@ -31,11 +31,10 @@ const FROM_WEAPON = 5;
 
 /**
  * Whether a spell sends something out that is put in a space of its caster's choice and strikes from there, a weapon of
- * force or a spirit, and that goes on and strikes again as a bonus action after that. A weapon that hovers of itself
- * and goes to whomever it strikes is none of them (see `Spell.releases`).
+ * force, a spirit or a sword tossed into the air, and that goes on and strikes again as a bonus action after that.
  */
 export function isSent(spell: Spell): boolean {
-  return spell.kind === 'attack' && spell.stays?.as === 'bonus' && !spell.releases && !spell.hand;
+  return spell.kind === 'attack' && spell.stays?.as === 'bonus' && !spell.hand;
 }
 
 /** The space of something of one cell that a spell sent out, as many feet up as it is. */
@@ -66,7 +65,7 @@ export interface SendingOut {
 export function sendingOut(battle: Battle, caster: Fighter, spell: Spell, standing?: StandingSpell): SendingOut {
   const { ground } = battle;
   const { grid } = ground;
-  const { to, speed = 0 } = spell.stays ?? {};
+  const { to, speed = 0, leash = Infinity, reaches } = spell.stays ?? {};
   const isSeen = standing ? to !== undefined : spell.spotSeen === true;
   const from = standing && spaceOfSent(standing.at ?? caster.at, standing.up);
   const flown = from && to !== 'free' ? new Set([from.at, ...barredReach(battle, from.at, speed).cells]) : undefined;
@@ -78,6 +77,7 @@ export function sendingOut(battle: Battle, caster: Fighter, spell: Spell, standi
   const may = (space: Footing): boolean =>
     !groundIs(ground, space.at, GROUND.solid | GROUND.door) &&
     comesTo(space) &&
+    feetBetween(grid, caster, space) <= leash &&
     (!isSeen || canSeeAt(battle, caster, space)) &&
     (to !== 'free' || isOpenSpace(battle, space));
   const strikes = (cell: number, whoever = false): (Fighter | StruckThing)[] => {
@@ -88,7 +88,7 @@ export function sendingOut(battle: Battle, caster: Fighter, spell: Spell, standi
         !one.dead &&
         !one.gone &&
         (whoever || !isOurs(one)) &&
-        isBeside(battle, cell, one) &&
+        isBeside(battle, cell, one, reaches) &&
         !isLoathTo(battle, caster, one) &&
         takesHoldOf(battle, caster, one, spell) &&
         may(spaceOfSent(cell, one.up))
@@ -110,11 +110,11 @@ export function sendingOut(battle: Battle, caster: Fighter, spell: Spell, standi
 }
 
 /** Whether something in a cell, as high up as another is, is near enough to strike that one with nothing between. */
-function isBeside({ ground }: Battle, cell: number, one: Fighter | StruckThing): boolean {
+function isBeside({ ground }: Battle, cell: number, one: Fighter | StruckThing, feet = FROM_WEAPON): boolean {
   const isSection = isStruckThing(one) && one.section !== undefined;
   return (isStruckThing(one) ? one.spots : [one]).some((spot) => {
     const space = spaceOfSent(cell, spot.up);
-    return feetBetween(ground.grid, space, spot) <= FROM_WEAPON && (isSection || hasLine(ground, space, spot));
+    return feetBetween(ground.grid, space, spot) <= feet && (isSection || hasLine(ground, space, spot));
   });
 }
 
@@ -169,7 +169,7 @@ export function pickedToStrike(
   if (!cast) return undefined;
   const { spell } = cast;
   const named = namedIn(battle, aim);
-  if (named) return isBeside(battle, cell, named) ? named : undefined;
+  if (named) return isBeside(battle, cell, named, spell.stays?.reaches) ? named : undefined;
   const near = sendingOut(battle, caster, spell, standing).strikes(cell, aim.whoever);
   const ones = near.filter((one): one is Fighter => !isStruckThing(one));
   if (near.length < 2 && ones.length === near.length) return ones[0];

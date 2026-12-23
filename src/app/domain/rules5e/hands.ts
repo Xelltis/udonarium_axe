@@ -260,7 +260,8 @@ export function letGoThrown(
   at: number
 ): void {
   const name = heldAs(action.struckWith ?? action.name);
-  if (!armsOfOwn(fighter) || action.returns || !(name === IMPROVISED || sheetIn(battle, action)?.thrown)) return;
+  const isThrown = name === IMPROVISED || action.hurled || sheetIn(battle, action)?.thrown;
+  if (!armsOfOwn(fighter) || action.returns || !isThrown) return;
   if (!came.some((one) => one.is === 'attack' && one.who === fighter.id && one.far)) return;
   fighter.grip = without(gripOf(battle, fighter), name);
   if (name === IMPROVISED) return;

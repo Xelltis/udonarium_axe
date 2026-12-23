@@ -534,6 +534,11 @@ export interface Festering {
    * whatever goes on harming that one and has such a save.
    */
   closes?: { save: Ability; dc: number };
+  /**
+   * The save made as each turn of the one it is on ends, which takes one of its dice off what it deals from then on,
+   * where it is made: with none of them left it is over, and whatever came with it.
+   */
+  wanes?: { save: Ability; dc: number };
   /** Whether the hit points lost to it come back by rest alone (see `kept-wounds`). */
   seals?: true;
   /** Whether it is poison at work, which whatever ends the poisoned condition ends as well. */
@@ -699,6 +704,8 @@ export interface ConditionGiven extends Ailing {
   is: ConditionName;
   /** What going without has brought it, for a level of exhaustion nothing takes off till that is had (see `EffectOn.owed`). */
   owed?: 'food' | 'water';
+  /** Whether it takes hold of one that is proof against the condition as well, being brought on it otherwise. */
+  despite?: true;
   until?: EffectEnd;
   /**
    * The condition of the same blow, spell or save it lies on one under alone: it is not brought on one that was not
@@ -839,7 +846,7 @@ export interface Raging {
  * poison, a spell, one aimed at it alone and at no area, any magic at all, what turns creatures away, or plants that
  * magic has get in the way.
  */
-export type SaveTopic = ConditionName | 'poison' | 'spell' | 'aimedSpell' | 'magic' | 'turning' | 'plants';
+export type SaveTopic = ConditionName | 'poison' | 'vapours' | 'spell' | 'aimedSpell' | 'magic' | 'turning' | 'plants';
 
 /** What looking away from somebody comes to: not seeing that one, or striking the worse at it alone. */
 export type LooksAway = 'unseen' | 'worse';
@@ -852,7 +859,7 @@ export type LooksAway = 'unseen' | 'worse';
 export type StruckWell = 'hurt' | 'held' | 'surprised' | 'waiting';
 
 /** The form a weapon that changes its form is in: its own, that of a pole ten feet long, or of a rod of six inches. */
-export type WeaponForm = 'own' | 'pole' | 'rod';
+export type WeaponForm = 'own' | 'pole' | 'rod' | 'axe' | 'spear' | 'blade' | 'shortBlade' | 'ram';
 
 /** What fills a weapon for a while, or what a creature strikes unarmed with. */
 export interface Imbued {
@@ -920,6 +927,15 @@ export interface Veil {
   unlet?: true;
   /** Whether spells alone are kept off. */
   spells?: true;
+}
+
+/** What a face of a cube of force has nothing of go through its barrier: air and mist, what lives or does not, or spells. */
+export type CubeFace = 'gas' | 'matter' | 'life' | 'spells' | 'all';
+
+/** Whom somebody has sworn to bring down, and on what weapon, by what the blows with it go by. */
+export interface Sworn {
+  readonly to: string;
+  readonly blow: string;
 }
 
 /**
@@ -1141,6 +1157,16 @@ export interface BoonGiven extends Ailing {
   dazzledBy?: Readonly<Record<string, number>>;
   /** Whether whoever has it never looks away from anything (see `CreatureTrait.averts`), whatever its own eyes do. */
   stares?: true;
+  /** Whether the light of a lantern about it is covered but for a little that is dim (see `lightOfLantern`). */
+  hooded?: true;
+  /** Whether it goes nowhere by teleporting, nor to another plane, whatever else it does. */
+  planebound?: true;
+  /** The slots of a level it casts out of at no cost, being of one of some callings (see `slotsLent`). */
+  freeSlots?: { readonly level: number; readonly of: readonly string[] };
+  /** Whether whoever has it has the sphere of annihilation do as it likes the better (see `controlSphere`). */
+  mastersSphere?: true;
+  /** How many pounds of what those of its side carry weigh nothing (see `burdenOf`). */
+  stows?: number;
   /** Whether whoever has it holds a mirror up, in which a creature may see itself (see `SaveAsked.mirrored`). */
   mirrors?: true;
   /**
@@ -1232,6 +1258,8 @@ export interface BoonGiven extends Ailing {
   tillDown?: true;
   /** The name of the Magic action by which the one it is on may end it. */
   shed?: string;
+  /** Whether putting an end to it so takes a bonus action, and no action. */
+  shedAs?: 'bonus';
   /**
    * Whether the one it is on is a wisp of cloud, which may do nothing with an action but dash and turn back, or is itself
    * again for now and may turn into one once more: either takes a minute (see `beginTurning`).
@@ -1277,6 +1305,36 @@ export interface BoonGiven extends Ailing {
   noMagic?: 'items' | 'actions';
   /** The ability scores the one it is on has instead of its own while it lasts. */
   scores?: Partial<Record<Ability, number>>;
+  /** Whether those are no worse than its own: one that has a higher one keeps it. */
+  onlyRaises?: true;
+  /**
+   * The spells the one it is on casts at will by it, with an action, and how hard they are to resist; or how many
+   * wishes there are in it.
+   */
+  casts?: { readonly dc: number; readonly spells: readonly SpellKnown[]; readonly wishes?: number };
+  /** Whether each hit die it spends gives back all that die may (see `rollHitDice`). */
+  diceMost?: true;
+  /** The one it has sworn to bring down, by its id, and the weapon it swore that on (see `oaths.ts`). */
+  sworn?: Sworn;
+  /**
+   * The weapon it will strike with and no other, all others being struck with disadvantage: at all times, or only with
+   * a foe it sees or hears no farther off than so many feet.
+   */
+  clingsTo?: { readonly blow: string; readonly within?: number };
+  /** The creatures it strikes, and saves against the spells and deeds of, with disadvantage: by their kinds or tags. */
+  cowedBy?: readonly string[];
+  /** Whether it takes half of what weapons deal it from afar: any of them, or those made for that alone. */
+  resistsShots?: 'afar' | 'shot';
+  /** Whether the next creature the one it is on sees charms it for an hour (see `settleSmitten`). */
+  smitten?: true;
+  /** The creatures it strikes with advantage, by their kinds or their own ids, and that strike it with disadvantage. */
+  baneOf?: readonly string[];
+  /** Whether rubble, rocks and dirt are no hard going for it. */
+  overRubble?: true;
+  /** Whether it breathes in any place at all, in what air there is or in none. */
+  breathesAnything?: true;
+  /** The thing it lasts only for as long as is in a hand of the one it is on. */
+  whileHeld?: string;
   /** The spells that end it, cast on the one it is on. */
   curedBy?: string[];
   /** Whether its ability checks are rolled with disadvantage: all of them, or those of the abilities it names. */
@@ -1326,10 +1384,14 @@ export interface BoonGiven extends Ailing {
    * them but wander off as a d8 has it.
    */
   addled?: boolean | 'babble' | 'insane';
+  /** The creatures of the books, by their ids, that are indifferent to it. */
+  befriends?: readonly string[];
   /** The feet from the one it is from beyond which it rolls every d20 test with disadvantage (see `isFarFromDear`). */
   dear?: number;
   /** Whether it lays aside whatever madness is on it for as long, as what `suspends` conditions does those. */
   stillsMad?: true;
+  /** Whether the diseases on it do nothing to it for as long as it has this (see `settleHale`). */
+  stillsIll?: true;
   /** What it adds to its saves of each ability, a penalty being below nothing. */
   saves?: Partial<Record<Ability, number>>;
   /** What it adds to every save alike, a death save among them. */
@@ -1670,8 +1732,8 @@ export interface HitEffect {
   pins?: true;
   /** What of what the one it is dealt to wears or holds is the worse for it, till that is mended (see `Corroding`). */
   corrodes?: Corroding;
-  /** Whether the one who dealt it regains what was taken: all of it, or the damage of one kind of what it dealt. */
-  drain?: true | DamageKind;
+  /** Whether the one who dealt it regains what was taken: all of it, half, or the damage of one kind of what it dealt. */
+  drain?: true | 'half' | DamageKind;
   /**
    * Whether the most hit points of the one it is dealt to are fewer by the damage it took, or by the damage of one kind
    * of that, till a long rest: the damage of the blow it follows, where it deals none itself. One left with none dies.
@@ -1695,6 +1757,8 @@ export interface HitEffect {
   festers?: Festering;
   /** The save it asks at the next midnight, doing nothing till then: a poison, which what ends one ends as well. */
   midnight?: SaveAsked;
+  /** Whether it shuts the one it is dealt to in the thing it is done with, to be let out again (see `captives.ts`). */
+  captures?: string;
   /** What it gives the one who deals it. */
   self?: BoonGiven;
   /** What it does in place of all the rest to one with so many hit points or fewer. */
@@ -1806,6 +1870,8 @@ export interface EffectArea {
   seen?: boolean;
   /** Whether it goes through walls and all, about whoever makes it. */
   pervades?: true;
+  /** Whether whoever it starts from is in it too, for what goes out all about somebody. */
+  itself?: true;
 }
 
 /** How whoever turns something on somebody has to perceive that one: by sight, or by sight or hearing. */
@@ -1874,6 +1940,13 @@ export interface SaveAsked extends Fitting {
   /** Whether the one who asks it is asked it as well where it sees itself in a mirror (see `seesItself`). */
   mirrored?: true;
   only?: CreatureType[];
+  /** The creatures alone it is asked of, by their own ids. */
+  onlyIds?: readonly string[];
+  /** Whether it takes hold of those alone that swim, having a speed for it. */
+  swimmers?: true;
+  /** Whether it takes hold of those alone that stand on the ground, and those of one alignment. */
+  grounded?: true;
+  alignedTo?: 'good' | 'evil';
   /**
    * Whether one who makes it is asked it no more, inured to it for the day; as well one who ends what failing it laid
    * by making it again (`saved`), or one whom that is `over` for by whatever. Inured to it of the one who asks it
@@ -1890,6 +1963,11 @@ export interface SaveAsked extends Fitting {
   mostInt?: number;
   /** Whether whoever does it chooses whom of those in its area it is asked of, and leaves its friends out. */
   choosy?: boolean;
+  /**
+   * How many feet about whoever a blow hits it is asked of everybody, and not of that one alone; but of the one who
+   * struck it where it says so (`sparesSelf`).
+   */
+  around?: number;
   /** Whether it is no save but a contest of the ability (see `Spell.contested`): of a blow, of the striker's own. */
   contested?: boolean;
   /** Whether each rolls that check with what they are practised at: strength as athletics, dexterity as acrobatics. */
@@ -2009,6 +2087,8 @@ export interface SpellKnown {
   sure?: true;
   /** Whether it is cast only out of bright light, where the one who casts it is. */
   unlit?: true;
+  /** The thing it was cast into that it is cast out of, and which of the spells in that it is (see `listsKept`). */
+  keptIn?: { readonly name: string; readonly nth: number };
   /** Whether it may be cast as a ritual whether or not what casts it lets the others be. */
   asRitual?: true;
   /**
@@ -2059,12 +2139,29 @@ interface ActionBase {
   minutes?: string;
   /** Whether it takes a word of command, which has to be spoken aloud by the older rules and may be signed by the newer. */
   spoken?: true;
+  /** Whether it is done to whoever drinks what it goes by, the one who has it or another they give it to. */
+  drunk?: true;
+  /** How hard the constitution save is that its doer makes to do it again before a long rest, not to be the more exhausted. */
+  strains?: number;
   /** How many legendary actions it takes. */
   cost?: number;
   /** What it shares its uses with, where several things are drawn from one store. */
   pool?: string;
   /** What else doing it takes one use of, and is not done without: something counted by another name. */
   drains?: string;
+  /** What has to have something left in it for this to be done, by what that is counted under, though it takes none. */
+  whileLeft?: string;
+  /** What has to have nothing taken out of it yet for this to be done, by what that is counted under. */
+  whileWhole?: string;
+  /**
+   * How often in a hundred it breaks what it is done with: as it is done, harming whoever does it (`harm`); or so many
+   * times more often each time since that filled again (`each`), in which case nothing comes of it (see `risking.ts`).
+   */
+  risks?: { readonly chance: number; readonly each?: true; readonly harm?: DamageRoll };
+  /** What has to have been done already in the same turn for this to be done, by the name of that. */
+  afterDoing?: string;
+  /** What has to have been called up by a thing or a spell, and be there yet, for this to be done, by the name of that. */
+  whileCalled?: string;
   /** How many of its uses doing it once takes, where that is more than one. */
   takes?: number;
   /**
@@ -2106,6 +2203,8 @@ interface ActionBase {
   daysFor?: number;
   /** Whether the spells it casts are asked for through it alone, and told apart from those at hand. */
   asked?: true;
+  /** What is there again as it is done, by what that is counted under. */
+  restores?: string;
   /** Whether it is done only as the turn of whoever does it starts, before anything else. */
   atStart?: true;
   /**
@@ -2166,6 +2265,10 @@ export interface AttackAction extends ActionBase, Fitting {
    * whoever hurls it and the one at the end of that; or of that one too, in place of any attack roll (`forgoes`).
    */
   bolts?: SaveAsked & { forgoes?: true };
+  /** Whether magic has what it is struck with be thrown, though it is not made for that. */
+  hurled?: true;
+  /** What whoever strikes with it may swear on it, by what that is counted under (see `oaths.ts`). */
+  swears?: string;
   /** Whether magic has what it is struck with make what it shoots, so that it takes no ammunition. */
   makesShots?: true;
   /** Whether it deals no damage at all, whatever else would add any to it. */
@@ -2186,8 +2289,8 @@ export interface AttackAction extends ActionBase, Fitting {
   noLarger?: CreatureSize;
   /** Whether the book has it struck at a creature, and at no thing. */
   creaturesOnly?: true;
-  /** Whom it hits with no roll: one held in the grip of it. */
-  sureOn?: 'held';
+  /** Whom it hits with no roll: one held in the grip of it, or anybody. */
+  sureOn?: 'held' | 'any';
   /** The weapon of the table it is struck with, for one who keeps track of its weapons (see `Creature.arms`). */
   arm?: WeaponId;
   /** Whether whoever strikes it with the other hand may do so as part of the Attack action (see `Mastery`: `nick`). */
@@ -2285,6 +2388,8 @@ export interface LeapOnto {
 }
 
 export interface SaveAction extends ActionBase, SaveAsked {
+  /** How many rounds what it lays lasts, or that many times what some dice come to, thrown once for all. */
+  goesOn?: { readonly rounds: number; readonly times?: string };
   kind: 'save';
   dc: number;
   /** The dice of hit points one creature in its area that whoever does it chooses regains. */
@@ -2502,6 +2607,12 @@ export interface Inscribing {
 export type SpellPart = 'verbal' | 'somatic' | 'material';
 
 export interface SpellsAction extends ActionBase {
+  /**
+   * Whether it casts what whoever does it does not know, out of their own slots and by a check (see `pulledOf`); and how
+   * hard a check of their wits is that it asks of them for the spell to come off (see `misfire`).
+   */
+  pulls?: true;
+  asksWits?: number;
   kind: 'spells';
   /** What it casts them without, though the spells take it. */
   without?: SpellPart[];
@@ -2727,6 +2838,8 @@ export interface SmallAction extends ActionBase {
   /** The conditions it ends on whoever it heals, and what else; or but one thing of all that (`endsOne`). */
   conditions?: ConditionName[];
   lifts?: Lifted[];
+  /** Whether it takes off every level of exhaustion there is, and not one alone. */
+  liftsAll?: true;
   endsOne?: true;
   /** The kinds of creature it does nothing for (see `isOfKind`). */
   spares?: string[];
@@ -2748,14 +2861,15 @@ export interface SmallAction extends ActionBase {
   still?: boolean;
   /** Whether what it gives lasts as long as whoever does it concentrates on it, as on a spell. */
   holds?: boolean;
-  /** How many rounds what it gives lasts. */
+  /** How many rounds what it gives lasts, or how many times over that, by dice thrown as it is done. */
   lasts?: number;
+  lastsTimes?: string;
   /** What it puts an end to of what the one who does it gave itself, by the names of the actions that gave it. */
   ends?: string[];
   /** What it puts an end to of what the one who does it laid on others, by the name of the action that laid it. */
   letsGo?: string;
-  /** Whether it lets go of one of those alone, that whoever does it picks. */
-  letsGoOne?: true;
+  /** Whether it lets go of one of those alone: that whoever does it picks, or the one it has had the longest. */
+  letsGoOne?: true | 'oldest';
   /**
    * What it sends away of what its doer called up, by the id of what called that: every one of them, or `one` that is
    * pointed at; what hovers out of its hands comes back to them (see `Spell.releases`).
@@ -3023,7 +3137,7 @@ export interface CreatureTrait extends Partial<SaveAsked> {
    * How near somebody has to be for an attack from afar at them to go at the one who has it instead: with its reaction,
    * as it likes, or, being `forced`, whether it will or not; those with a weapon alone, where it is of those (`weapon`).
    */
-  catches?: { readonly feet: number; readonly forced?: true; readonly weapon?: true };
+  catches?: { readonly feet: number; readonly forced?: true; readonly weapon?: 'afar' | 'shot' };
   /**
    * What it does with its reaction about a spell another casts: cancels it (see `absorbedBy`), one `aimed` at it alone
    * and of a level no higher than `most` where either is said. A staff has as many charges more for that, and `bursts`
@@ -3040,6 +3154,18 @@ export interface CreatureTrait extends Partial<SaveAsked> {
    * though it had cast it itself (see `keptOff`).
    */
   castsBack?: readonly string[];
+  /** How many levels of spells it keeps in all that are cast into it, and of what level each may be at the most (see `keeperFor`). */
+  keepsSpells?: { readonly levels: number; readonly most: number };
+  /** Up to what level it makes slots, for whoever holds it, out of the spells it took in (see `slotsLent`). */
+  lendsSlots?: number;
+  /** How many feet it flies in the dark with both hands free (see `settleHeldUp`). */
+  gloomWings?: number;
+  /** The hit points it gives back each so many minutes to one who has any left, as dice. */
+  closes?: { readonly dice: string; readonly minutes: number };
+  /** The days it takes for a part of the body that was cut off to grow back, as dice. */
+  limbs?: string;
+  /** Whether it is about whoever has it only as long as somebody rides that one. */
+  whileRidden?: true;
   /** How many feet less it may be moved along the ground against its will, with its reaction (see `bracedBy`). */
   braces?: number;
   /**
@@ -3145,6 +3271,8 @@ export interface CreatureTrait extends Partial<SaveAsked> {
   boon?: BoonGiven;
   /** When that counts, where it is not at all times. */
   counts?: TraitCounts;
+  /** What has to have something left in it for it to do anything, by what that is counted under. */
+  whileLeft?: string;
   /** What it has to have in its hands for that to count: a weapon by its blows, another magic thing by its id. */
   holding?: string;
   /** The forms that weapon has to be in for it to count, where not any will do. */
@@ -3212,6 +3340,11 @@ export interface CreatureTrait extends Partial<SaveAsked> {
   onCrit?: string;
   /** What an attack roll it makes at a creature and misses with lays on that creature. */
   onMiss?: BoonGiven;
+  /**
+   * How it drives whoever has it to a frenzy: harmed by another, or by a foe alone, it saves against so much with
+   * wisdom, and failing that goes for whoever is nearest with the weapon told (see `berserk.ts`).
+   */
+  crazes?: { readonly dc: number; readonly blow: string; readonly by: 'foes' | 'any' };
   /** What it may do about d20 tests once they have come up. */
   mends?: readonly Mending[];
   /** What some of its d20 tests come to at the least. */
@@ -3842,6 +3975,8 @@ export interface SummonAsked {
   after?: boolean;
   /** Whether what it calls turns on the caster's side once the caster stops concentrating, rather than going. */
   turnsOn?: boolean;
+  /** Whether a die picks which of the creatures its ways name comes, each as likely as another. */
+  byDie?: true;
   /** Whether what it calls does nothing of its own, and only stands by. */
   idle?: boolean;
   /**
@@ -3987,6 +4122,11 @@ export interface SummonCommands {
  * goes about in one more way, the one its caller chose.
  */
 export interface CalledMade {
+  /** How many hit points it has, and whether it is a terror to ride against (see `CreatureTrait.whileRidden`). */
+  hp?: number;
+  dreadful?: true;
+  /** What has had it before, that it saves against with advantage for that. */
+  wiseTo?: string;
   wits?: number;
   /** What it cannot be brought under besides, and what it perceives with so many feet off. */
   unmoved?: readonly ConditionName[];
@@ -4009,6 +4149,8 @@ export interface SummonTie {
   within?: number;
   /** Whether its caller finishing a long rest does so too. */
   rest?: boolean;
+  /** Whether the sun rising does. */
+  dawn?: boolean;
   /** Whether any harm done to it does so. */
   unhurt?: boolean;
 }
@@ -4193,6 +4335,10 @@ export interface Spell {
   /** Whether its caster may put an end to it before its time with an action, as it says itself (see `dismissable`). */
   dismissed?: true;
   only?: CreatureType[];
+  /** The creatures alone it takes hold of, by their own ids. */
+  onlyIds?: readonly string[];
+  /** Whether it takes hold of those alone that swim, having a speed for it. */
+  swimmers?: true;
   /** The largest it takes hold of. */
   maxSize?: CreatureSize;
   /** Who of those it reaches it takes hold of, by how they take in its caster; all of them where nothing. */
@@ -4364,6 +4510,20 @@ export interface Spell {
    * light and of dim light at once, neither of them past the least nor the most.
    */
   resizes?: { by: number; least: number; most: number };
+  /** The damage of the one kind it deals that is divided among all it catches: so many times what some dice come to. */
+  parted?: { readonly dice: string; readonly times: number };
+  /** By how much its save has to be failed for what is `worse` to come at once (see `SaveAsked.skipsBy`). */
+  skipsBy?: number;
+  /**
+   * How it spreads about whoever it is about: so many feet more each so many rounds, up to so many; and how many rounds
+   * it lies on where it is as its caster puts an end to it.
+   */
+  swells?: { readonly by: number; readonly every: number; readonly most: number };
+  lingers?: number;
+  /** What the barrier it puts up about its caster lets nothing of through (see `force-cubes.ts`). */
+  barrier?: CubeFace;
+  /** Whether the lights it puts up are spheres of lightning, that go off at whoever comes near (see `settleSpheres`). */
+  sparks?: true;
   /** The several places it is put at one by one, where it comes in several (see {@link PlacesAsked}). */
   places?: PlacesAsked;
   /** What it puts there that goes off later, all it does coming then alone (see {@link ChargeAsked}). */
@@ -4585,6 +4745,8 @@ export interface Spell {
     /** Whether those dice go to what it bursts with (see `Spell.burst`), and not to what its attack deals. */
     burst?: true;
     rays?: number;
+    /** How many places more it is put at (see `Spell.places`). */
+    places?: number;
     targets?: number;
     darts?: number;
     tempHp?: number;
@@ -4648,6 +4810,8 @@ export interface RaiseAsked {
  * is `sun`, and only where it is so cold as to freeze, where it is `freezing`.
  */
 export type Shed = ({ bright: number; dim: number; from?: 'caster' } | { fills: 'bright' | 'dim' }) & {
+  /** Whether what is invisible is seen in the bright light of it (see `isRevealed`). */
+  reveals?: true;
   sun?: boolean;
   freezing?: true;
 };
@@ -4755,6 +4919,15 @@ export interface StaysAsked {
   inRange?: boolean;
   fallen?: true;
   tether?: number;
+  /** Whether what is sent out strikes nobody as it comes, but only once it is sent on; and how far it reaches from there. */
+  waits?: true;
+  reaches?: number;
+  /**
+   * How far from whoever sent it out it may be, in feet, being sent on no farther and falling where they are; and how
+   * many times it strikes before it goes back to the hand it left (see `dancing-swords.ts`).
+   */
+  leash?: number;
+  strikes?: number;
   holdsOne?: boolean;
   intoSpace?: boolean;
   atWill?: boolean;
@@ -4897,6 +5070,8 @@ export interface CircleAsked {
  */
 export interface PlacesAsked {
   most: number;
+  /** Whether what it does at each place it does by itself, to one there is at two of them twice. */
+  each?: true;
   least?: number;
   apart?: number;
   joined?: 'faces' | 'touching';
@@ -4998,6 +5173,8 @@ export type SpellWay = {
     | 'prisonElsewhere'
     | 'endsOne'
     | 'objects'
+    | 'ladders'
+    | 'planted'
   >
 >;
 
@@ -5096,6 +5273,8 @@ export type Metal = 'silvered' | 'adamantine';
 export interface Struck {
   /** A spell, a weapon somebody wields, or a part of its body. */
   by: 'spell' | 'weapon' | 'body';
+  /** Whether it is struck from afar, and with a weapon made for that alone (`'shot'`) or with any other. */
+  far?: 'afar' | 'shot';
   metal?: Metal;
   /** The kind of damage it deals that no resistance makes less of (see `AttackAction.through`). */
   through?: DamageKind;

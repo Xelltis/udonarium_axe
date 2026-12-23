@@ -176,13 +176,16 @@ export function calledBy(battle: Battle, caster: Fighter, cast: SpellCast, draw?
           },
         }
       : undefined;
+    const picked = asked.byDie && draw && way.ids?.[rollDie(way.ids.length, draw) - 1];
     const creature = called
       ? bestiary.of(called)
-      : strongest(
-          way.ids
-            ? way.ids.flatMap((id) => bestiary.of({ id }) ?? [])
-            : bestiary.all.filter((one) => mayCome(asked, one, way.cr ?? 0))
-        );
+      : picked
+        ? bestiary.of({ id: picked })
+        : strongest(
+            way.ids
+              ? way.ids.flatMap((id) => bestiary.of({ id }) ?? [])
+              : bestiary.all.filter((one) => mayCome(asked, one, way.cr ?? 0))
+          );
     if (!creature) continue;
     const count = way.count * many;
     const might = mightOf(creature) * count;
@@ -511,6 +514,12 @@ export function sendOffAtRest(battle: Battle, rested: readonly Fighter[]): Beat[
   const isOver = ({ calledBy, effects }: Fighter): boolean =>
     rested.some(({ id }) => id === calledBy) && goesAtRest(effects);
   for (const one of rested) if (one.pocketed && goesAtRest(one.pocketed.effects)) one.pocketed = undefined;
+  return battle.fighters.filter(isOver).flatMap((one) => vanish(one));
+}
+
+/** Has those who came for no longer than till the sun rises go, as it has. */
+export function sendOffAtDawn(battle: Battle): Beat[] {
+  const isOver = ({ effects }: Fighter): boolean => effects.some(({ binds, tied }) => binds && tied?.dawn);
   return battle.fighters.filter(isOver).flatMap((one) => vanish(one));
 }
 

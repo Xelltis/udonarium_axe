@@ -95,6 +95,10 @@ describe('what the books have that is done only so often', () => {
           for (const { back } of wearer.things ?? []) {
             if (typeof back === 'object' && 'store' in back) drawn.add(back.store);
           }
+          for (const { name, lendsSlots, keepsSpells } of wearer.traits ?? []) {
+            if (lendsSlots) drawn.add(partOf(name, 'spent'));
+            if (keepsSpells) drawn.add(name);
+          }
           for (const one of doingsOf(wearer)) {
             const store = 'store' in one ? one.store : undefined;
             if (store) drawn.add(one.pool ?? one.name);
