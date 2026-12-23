@@ -449,6 +449,15 @@
         <input type="checkbox" name="board-see-through" [(ngModel)]="settings.isSeeThrough" />
         {{ 'feature.whiteBoard.settings.seeThrough' | transloco }}
       </label>
+      <label class="flex cursor-pointer items-center gap-1.5" [class.opacity-40]="!settings.setsTables">
+        <input
+          type="checkbox"
+          name="board-every-table"
+          [disabled]="!settings.setsTables"
+          [(ngModel)]="settings.standsOnEveryTable"
+        />
+        {{ 'feature.whiteBoard.settings.everyTable' | transloco }}
+      </label>
       <label class="flex items-center justify-between gap-2">
         <span class="text-ui-muted">{{ 'feature.whiteBoard.settings.pitch' | transloco }}</span>
         <input

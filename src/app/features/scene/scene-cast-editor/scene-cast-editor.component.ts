@@ -132,7 +132,7 @@ export class SceneCastEditorComponent {
     const picture = scenePictureIn(this.scene().floorImageIdentifier);
     const floor = picture === undefined ? table.imageIdentifier : picture;
     this.objectChange.collectionOf(WhiteBoard.aliasName)();
-    const stages = table.whiteBoards.filter(isStage).map((stage) => {
+    const stages = table.boardsShown.filter(isStage).map((stage) => {
       this.objectChange.versionOf(stage.identifier)();
       return {
         identifier: stage.identifier,

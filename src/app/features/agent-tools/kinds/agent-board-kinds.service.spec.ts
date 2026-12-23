@@ -584,6 +584,23 @@ describe('AgentBoardKinds', () => {
     });
   });
 
+  describe('white-board on every table', () => {
+    it('sets a board on every table and back for a seat that may change the tables, and refuses a player who may not', () => {
+      const made = make('white-board');
+      const board = ObjectStore.instance.get<WhiteBoard>(made.id)!;
+
+      expect(made).toMatchObject({ every_table: false });
+      expect(change('white-board', made.id, { every_table: true })).toMatchObject({ every_table: true });
+      expect(board.standsOnEveryTable).toBe(true);
+
+      const permission = TestBed.inject(RolePermissionService);
+      const spy = vi.spyOn(permission, 'canEditBoard').mockReturnValue(false);
+      onTestFinished(() => spy.mockRestore());
+      expect(() => change('white-board', made.id, { every_table: false })).toThrow(/may change the tables/);
+      expect(board.standsOnEveryTable).toBe(true);
+    });
+  });
+
   describe('white-board set out as a place for characters', () => {
     it('sets out a bench beside the map and a stage on it, and tells each from a board to draw on', () => {
       const [drawn, bench, stage] = [

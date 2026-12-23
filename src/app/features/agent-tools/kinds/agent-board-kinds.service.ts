@@ -1610,6 +1610,21 @@ export class AgentBoardKinds {
             board.color = value;
           }
         ),
+        {
+          ...flagField<WhiteBoard>(
+            'every_table',
+            'Whether it stands on every table of the room, in the same place on each, with whoever waits or stands on it, rather than on the table it was made on alone. Taking that table away leaves it on another.',
+            'write',
+            (board) => board.standsOnEveryTable,
+            (board, value) => {
+              board.standsOnEveryTable = value;
+            }
+          ),
+          refuse: () =>
+            this.permission.canEditBoard()
+              ? null
+              : 'Only a seat that may change the tables sets a board on every table.',
+        },
         flagField<WhiteBoard>(
           'drop_shadow',
           'Whether it casts a shadow on the table.',

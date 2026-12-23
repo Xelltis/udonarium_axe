@@ -40,6 +40,7 @@ import {
   replayVisionOf,
 } from '@axe/domain/replay/replay-vision-scene';
 import { isPutOutOfSight, waitsOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { isEveryTableMark } from '@axe/domain/tabletop/every-table';
 import {
   floorPictureOpacityOf,
   floorPictureOrder,
@@ -412,11 +413,17 @@ function benchOf(snapshot: ReplayObjectSnapshot): string {
   return benchIdOf({ location: { bench: typeof bench === 'string' ? bench : '' } });
 }
 
-/** Whether a piece waits on the bench of a table other than the one in view, where it is not drawn. */
+/**
+ * Whether a piece waits on the bench of a table other than the one in view, where it is not drawn; a bench
+ * set to stand on every table (`isEveryTableMark`) stands on the one in view too.
+ */
 function waitsByAnotherTable(snapshot: ReplayObjectSnapshot, board: BoardReading): boolean {
   const bench = benchOf(snapshot);
   if (bench === '') return false;
-  return board.otherTables.has(String(board.board.get(bench)?.syncData['parentIdentifier'] ?? ''));
+  const held = board.board.get(bench)?.syncData;
+  if (held === undefined) return false;
+  if (isEveryTableMark(syncValueOf(held, 'everyTable'))) return false;
+  return board.otherTables.has(String(held['parentIdentifier'] ?? ''));
 }
 
 /** Whether a piece is set out, as `GameCharacter.isSetOut` has it. */

@@ -248,9 +248,26 @@ export class GameTable extends ObjectNode {
     return this.children.filter((o): o is LightSource => o instanceof LightSource);
   }
 
-  /** The boards standing on this table. */
+  /**
+   * The boards this table holds: those made on it, and one set to stand on every table that came to it
+   * when the table it was made on was taken away. They are saved, copied and taken away with the table;
+   * what the table shows is {@link boardsShown}.
+   */
   get whiteBoards(): WhiteBoard[] {
     return this.children.filter((o): o is WhiteBoard => o instanceof WhiteBoard);
+  }
+
+  /**
+   * The boards that stand on this table while it is in view: its own ({@link whiteBoards}), then those
+   * the room's other tables hold that are set to stand on every table (`WhiteBoard.standsOnEveryTable`).
+   * Whatever looks for a board on the table in view, a bench, a stage or a free spot, looks among these,
+   * the table's own first. A board put out of sight is held by no table, and stands on none.
+   */
+  get boardsShown(): WhiteBoard[] {
+    const others = ObjectStore.instance
+      .getObjects(WhiteBoard)
+      .filter((board) => board.parent !== this && boardStandsOn(board, this));
+    return others.length > 0 ? [...this.whiteBoards, ...others] : this.whiteBoards;
   }
 
   /** The area effects, such as a marsh or a vent in the ground, laid over this table. */
@@ -311,3 +328,13 @@ export class GameTable extends ObjectNode {
 }
 
 const SHARED_VIEW_ATTRIBUTE = 'sharedViewPiece';
+
+/**
+ * Whether a board stands on a table, as `GameTable.boardsShown` lists them: held by the table, or set to
+ * stand on every table (`WhiteBoard.standsOnEveryTable`) and held by one. A board put out of sight is held
+ * by no table and stands on none.
+ */
+export function boardStandsOn(board: WhiteBoard, table: GameTable | null): boolean {
+  if (table === null) return false;
+  return board.parent === table || (board.standsOnEveryTable && board.parent instanceof GameTable);
+}

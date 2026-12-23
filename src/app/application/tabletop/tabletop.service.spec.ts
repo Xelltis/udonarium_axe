@@ -31,6 +31,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { locationOnBench } from '@axe/domain/tabletop/table-surface';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
@@ -289,6 +290,48 @@ describe('TabletopService', () => {
 
       here.destroy();
       there.destroy();
+    });
+  });
+
+  describe('the boards of another table', () => {
+    let here: GameTable;
+    let there: GameTable;
+    let bench: WhiteBoard;
+    let waiting: GameCharacter;
+
+    beforeEach(async () => {
+      here = new GameTable();
+      here.initialize();
+      there = new GameTable();
+      there.initialize();
+      bench = WhiteBoard.create('控え', 4, 1, 1);
+      bench.place = 'bench';
+      bench.location = { name: 'table', x: 0, y: 0 };
+      there.appendChild(bench);
+      waiting = GameCharacter.create('待つ人', 1, '');
+      waiting.location = locationOnBench({ name: 'table', x: 0, y: 0 }, bench.identifier);
+      TableSelecter.instance.viewTableIdentifier = here.identifier;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    afterEach(() => {
+      for (const object of [waiting, bench, here, there]) object.destroy();
+    });
+
+    it('brings a bench set on every table, and whoever waits on it, to the table in view, and takes them away again', async () => {
+      const service = TestBed.inject(TabletopService);
+      expect(service.whiteBoards).toEqual([]);
+      expect(service.characters).not.toContain(waiting);
+
+      bench.standsOnEveryTable = true;
+      await waitFor(() => service.whiteBoards.includes(bench) && service.characters.includes(waiting), {
+        description: 'the bench and the piece waiting on it to stand on the table in view',
+      });
+
+      bench.standsOnEveryTable = false;
+      await waitFor(() => !service.whiteBoards.includes(bench) && !service.characters.includes(waiting), {
+        description: 'the bench and the piece waiting on it to leave the table in view',
+      });
     });
   });
 

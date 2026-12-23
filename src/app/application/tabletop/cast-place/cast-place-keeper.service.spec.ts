@@ -65,6 +65,16 @@ describe('CastPlaceKeeperService', () => {
     expect(room.cellOf(waiting)).toEqual([0, 25]);
   });
 
+  it('moves a bench of another table set on every table along behind a deepening one', () => {
+    const bench = room.place('bench', 0, 21, 2);
+    const behind = room.placeOnEveryTable('bench', 0, 23, 2);
+    for (const name of ['a', 'b', 'c', 'd', 'e']) room.piece(name, 0, 21, 1, bench);
+
+    keeper.layOut(bench);
+
+    expect(behind.location.y).toBe(25 * CAST_CELL);
+  });
+
   it('brings a rider along on its mount, taking no cell of its own', () => {
     const bench = room.place('bench', 0, 21, 6);
     const mount = room.piece('mount', 2, 21, 2, bench);

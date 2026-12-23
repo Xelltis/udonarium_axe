@@ -7203,7 +7203,8 @@
         "takeOff": "Take off",
         "gather": "Take up what lies over it",
         "clear": "Take everything off",
-        "seeThrough": "See-through board"
+        "seeThrough": "See-through board",
+        "everyTable": "Show on every table"
       },
       "tool": {
         "select": "Select",
@@ -9093,7 +9094,9 @@
         "takes": "Who waits here",
         "takesHint": "Chooses the pieces that come here on “Back to waiting” and when scenes change. Any piece can be carried in by hand",
         "seenBy": "Who sees it",
-        "seenByHint": "“GM only” keeps the frame and the pieces in it off everyone else’s screen. They are seen once they enter"
+        "seenByHint": "“GM only” keeps the frame and the pieces in it off everyone else’s screen. They are seen once they enter",
+        "everyTable": "Show on every table",
+        "everyTableHint": "When on, it stands in the same place on every table, with the pieces waiting on it. When off, it shows only on the table it was made on. If that table is deleted, it moves to a table that remains"
       },
       "takes": {
         "any": "Anyone",

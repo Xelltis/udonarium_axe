@@ -1,4 +1,5 @@
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isEveryTableMark } from '@axe/domain/tabletop/every-table';
 import { boardSurfaceOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import {
   clampBoardPitch,
@@ -59,6 +60,39 @@ describe('WhiteBoard', () => {
     copy.parseAttributes(savedAttributes(board.toAttributes()));
 
     expect(copy.identifier).toBe(fresh);
+  });
+
+  it('stands on its own table alone until set on every table, and keeps the setting through a save', () => {
+    expect(board.standsOnEveryTable).toBe(false);
+
+    board.standsOnEveryTable = true;
+    const saved = savedAttributes(board.toAttributes());
+    ObjectStore.instance.remove(board);
+    board = new WhiteBoard();
+    board.parseAttributes(saved);
+
+    expect(board.everyTable).toBe('all');
+    expect(board.standsOnEveryTable).toBe(true);
+    board.standsOnEveryTable = false;
+    expect(board.everyTable).toBe('');
+  });
+
+  it('reads a save from before the setting, and a mark it does not know, as its own table alone', () => {
+    board.standsOnEveryTable = true;
+    const written: Record<string, string | number> = { ...board.toAttributes() };
+    expect(written['everyTable']).toBe('all');
+    delete written['everyTable'];
+    ObjectStore.instance.remove(board);
+    board = new WhiteBoard();
+    board.parseAttributes(savedAttributes(written));
+
+    expect(board.standsOnEveryTable).toBe(false);
+    expect([
+      isEveryTableMark('all'),
+      isEveryTableMark('yes'),
+      isEveryTableMark(true),
+      isEveryTableMark(undefined),
+    ]).toEqual([true, false, false, false]);
   });
 
   it('holds to angles a board can actually be at', () => {

@@ -89,4 +89,38 @@ describe('GameTableService', () => {
     expect(ObjectStore.instance.get(second.identifier)).toBe(second);
     expect(piece.location).toEqual({ name: 'table', x: 30, y: 40, surface: board.identifier });
   });
+
+  it('hands a board set on every table to a table that stays, with the piece on it where it stands', () => {
+    const second = table();
+    const board = WhiteBoard.create('board', 4, 3, 1);
+    board.location = { name: 'table', x: 100, y: 200 };
+    board.standsOnEveryTable = true;
+    second.appendChild(board);
+    const piece = GameCharacter.create('piece', 1, '');
+    piece.location = { name: 'table', x: 30, y: 40, surface: board.identifier };
+
+    expect(tables.boardsGoingWith(second)).toEqual([]);
+    expect(tables.remove(second)).toBe(true);
+
+    expect(ObjectStore.instance.get(second.identifier)).toBeNull();
+    expect(ObjectStore.instance.get(board.identifier)).toBe(board);
+    expect(board.parent).toBe(first);
+    expect(piece.location).toEqual({ name: 'table', x: 30, y: 40, surface: board.identifier });
+  });
+
+  it('takes a table away even where a board set on every table holds a piece this seat may not handle', () => {
+    const second = table();
+    const board = WhiteBoard.create('board', 4, 3, 1);
+    board.standsOnEveryTable = true;
+    second.appendChild(board);
+    const piece = GameCharacter.create('piece', 1, '');
+    piece.location = { name: 'table', x: 30, y: 40, surface: board.identifier };
+    const permission = TestBed.inject(RolePermissionService);
+    const handles = permission.canHandle.bind(permission);
+    const spy = vi.spyOn(permission, 'canHandle').mockImplementation((object) => object !== piece && handles(object));
+    onTestFinished(() => spy.mockRestore());
+
+    expect(tables.remove(second)).toBe(true);
+    expect(board.parent).toBe(first);
+  });
 });

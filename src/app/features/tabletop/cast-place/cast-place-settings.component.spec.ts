@@ -75,6 +75,25 @@ describe('CastPlaceSettingsComponent', () => {
     expect(bench.benchSeenBy).toBe('gm');
   });
 
+  it('sets a place on every table and back from its box, for a seat that may change the tables alone', () => {
+    const tables = vi.spyOn(TestBed.inject(RolePermissionService), 'canEditBoard').mockReturnValue(true);
+    held<HTMLInputElement>('cast-place-every-table')!.click();
+    expect(bench.standsOnEveryTable).toBe(true);
+    expect(held<HTMLInputElement>('cast-place-every-table')!.checked).toBe(true);
+
+    held<HTMLInputElement>('cast-place-every-table')!.click();
+    expect(bench.standsOnEveryTable).toBe(false);
+
+    tables.mockReturnValue(false);
+    fixture = TestBed.createComponent(CastPlaceSettingsComponent);
+    fixture.componentInstance.bindTo(bench);
+    const box = held<HTMLInputElement>('cast-place-every-table')!;
+    expect(box.disabled).toBe(true);
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    expect(bench.standsOnEveryTable).toBe(false);
+  });
+
   it('asks nothing of a stage about who waits on it', () => {
     bench.place = 'stage';
 

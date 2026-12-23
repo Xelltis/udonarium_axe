@@ -16,6 +16,11 @@ export interface CastPlaceRoom {
   seat(role: PeerRole): void;
   /** Sets out a bench or a stage at a cell. */
   place(kind: 'bench' | 'stage', col: number, row: number, width: number, height?: number): WhiteBoard;
+  /**
+   * Sets out a bench or a stage at a cell of another table, set on every table, so that this table
+   * shows it at the same cell.
+   */
+  placeOnEveryTable(kind: 'bench' | 'stage', col: number, row: number, width: number, height?: number): WhiteBoard;
   /** Stands a piece on the floor at a cell, on a bench where one is given. */
   piece(name: string, col: number, row: number, size?: number, bench?: WhiteBoard): GameCharacter;
   /** The cell a piece stands at, counted from the corner of the table. */
@@ -29,6 +34,7 @@ export function castPlaceRoom(): CastPlaceRoom {
   const wasMe = PeerCursor.myCursor;
   const wasView = TableSelecter.instance.viewTableIdentifier;
   const pieces: GameCharacter[] = [];
+  let elsewhere: GameTable | null = null;
   const table = new GameTable();
   table.width = 20;
   table.height = 20;
@@ -54,6 +60,19 @@ export function castPlaceRoom(): CastPlaceRoom {
       table.appendChild(board);
       return board;
     },
+    placeOnEveryTable(kind, col, row, width, height = 1) {
+      if (!elsewhere) {
+        elsewhere = new GameTable();
+        elsewhere.width = table.width;
+        elsewhere.height = table.height;
+        elsewhere.gridSize = CAST_CELL;
+        elsewhere.initialize();
+      }
+      const board = room.place(kind, col, row, width, height);
+      board.standsOnEveryTable = true;
+      elsewhere.appendChild(board);
+      return board;
+    },
     piece(name, col, row, size = 1, bench) {
       const piece = GameCharacter.create(name, size, '');
       piece.location = { name: 'table', x: col * CAST_CELL, y: row * CAST_CELL };
@@ -69,6 +88,7 @@ export function castPlaceRoom(): CastPlaceRoom {
       PeerCursor.myCursor = wasMe;
       for (const piece of pieces) piece.destroy();
       table.destroy();
+      elsewhere?.destroy();
       TableSelecter.instance.viewTableIdentifier = wasView;
     },
   };

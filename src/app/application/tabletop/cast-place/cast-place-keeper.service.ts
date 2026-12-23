@@ -176,7 +176,7 @@ export class CastPlaceKeeperService {
     const height = Math.max(1, rows, Math.floor(Number(bench.benchRows)) || 1);
     if (height === bench.height || !this.permission.canHandle(bench)) return;
     const cellPx = table.gridSize;
-    const behind = benchesBehind(bench, table.whiteBoards.filter(isBench), cellPx);
+    const behind = benchesBehind(bench, table.boardsShown.filter(isBench), cellPx);
     const by = (height - bench.height) * cellPx;
     const turn = (bench.rotate * Math.PI) / 180;
     const { x, y } = deepenedBench(bench, height, cellPx);

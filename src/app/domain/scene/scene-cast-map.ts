@@ -16,7 +16,7 @@ export interface MapPoint {
 /** The table a map of a scene is drawn of. */
 export type MapTable = Pick<
   GameTable,
-  'width' | 'height' | 'gridSize' | 'gridType' | 'gridSnap' | 'gridSnapStyle' | 'squareSpan' | 'whiteBoards'
+  'width' | 'height' | 'gridSize' | 'gridType' | 'gridSnap' | 'gridSnapStyle' | 'squareSpan' | 'boardsShown'
 >;
 
 /**
@@ -71,7 +71,7 @@ function snapped(table: MapTable, piece: GameCharacter, corner: MapPoint, width:
 
 function faceOf(table: MapTable, surface: string): Pick<SurfaceFrame, 'origin' | 'u' | 'v'> {
   const cellPx = table.gridSize;
-  const board = table.whiteBoards.find(({ identifier }) => identifier === surface);
+  const board = table.boardsShown.find(({ identifier }) => identifier === surface);
   if (board) return whiteBoardFrame(board, cellPx);
   const face = TABLE_SURFACES.includes(surface as TableSurface) ? (surface as TableSurface) : 'floor';
   return surfaceFrame(face, { widthPx: table.width * cellPx, depthPx: table.height * cellPx, wallHeightPx: 0 });

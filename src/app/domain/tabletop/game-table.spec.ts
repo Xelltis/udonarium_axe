@@ -2,9 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { tableBgmModeOf } from '@axe/domain/media/table-bgm';
-import { FilterType, GameTable, GridType } from '@axe/domain/tabletop/game-table';
+import { boardStandsOn, FilterType, GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
 import { DEFAULT_TABLETOP_DISPLAY_SETTINGS, resolveTabletopDisplay } from '@axe/domain/tabletop/tabletop-display';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 describe('GameTable', () => {
   let store: ObjectStore;
@@ -42,6 +43,61 @@ describe('GameTable', () => {
       expect(table.width).toBe(12);
       expect(table.sharedViewPiece).toBe('');
       table.destroy();
+    });
+  });
+
+  describe('the boards it shows', () => {
+    const made: GameTable[] = [];
+    const tableOf = () => {
+      const table = new GameTable();
+      table.initialize();
+      made.push(table);
+      return table;
+    };
+    const boardOn = (table: GameTable, every = false) => {
+      const board = WhiteBoard.create('board', 4, 3, 1);
+      board.standsOnEveryTable = every;
+      table.appendChild(board);
+      return board;
+    };
+
+    afterEach(() => {
+      for (const table of made.splice(0)) table.destroy();
+    });
+
+    it('shows its own boards first, then those of other tables set on every table, and no other', () => {
+      const first = tableOf();
+      const second = tableOf();
+      const ownOfFirst = boardOn(first);
+      const everyOfFirst = boardOn(first, true);
+      const ownOfSecond = boardOn(second);
+
+      expect(second.boardsShown).toEqual([ownOfSecond, everyOfFirst]);
+      expect(first.boardsShown).toEqual([ownOfFirst, everyOfFirst]);
+      expect(second.whiteBoards).toEqual([ownOfSecond]);
+    });
+
+    it('stops showing a board on other tables once it is set back to its own', () => {
+      const first = tableOf();
+      const second = tableOf();
+      const board = boardOn(first, true);
+
+      board.standsOnEveryTable = false;
+
+      expect(second.boardsShown).toEqual([]);
+      expect(boardStandsOn(board, second)).toBe(false);
+      expect(boardStandsOn(board, first)).toBe(true);
+    });
+
+    it('stands a board set on every table on no table while no table holds it', () => {
+      const first = tableOf();
+      const board = WhiteBoard.create('loose', 4, 3, 1);
+      board.standsOnEveryTable = true;
+
+      expect(boardStandsOn(board, first)).toBe(false);
+      expect(first.boardsShown).toEqual([]);
+      expect(boardStandsOn(board, null)).toBe(false);
+      board.destroy();
     });
   });
 

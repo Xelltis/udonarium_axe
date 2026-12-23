@@ -1043,7 +1043,7 @@ export class AgentMapKinds {
         access: 'write',
         take: (table) => {
           if (this.tables.remove(table)) return;
-          const kept = table.whiteBoards.some((board) => !this.boards.mayTakeDown(board));
+          const kept = this.tables.boardsGoingWith(table).some((board) => !this.boards.mayTakeDown(board));
           throw new AgentToolError(
             'not_allowed',
             kept

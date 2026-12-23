@@ -114,6 +114,51 @@ describe('SceneCastService', () => {
       expect(pieces.map((piece) => piece.location.bench)).toEqual([bench.identifier, bench.identifier]);
     });
 
+    it('sends those who leave to a bench of another table set on every table, laid out on it', () => {
+      const bench = room.placeOnEveryTable('bench', 0, 21, 6);
+      const pieces = [room.piece('a', 3, 3), room.piece('b', 4, 3)];
+
+      expect(putOn([])).toEqual({ came: 0, benched: 2, stored: 0 });
+
+      expect(placesOf(pieces)).toEqual([
+        ['table', 0, 21, bench.identifier],
+        ['table', 1, 21, bench.identifier],
+      ]);
+    });
+
+    it('leaves who waits on a bench of another table set on every table waiting there, beside a bench of this table', () => {
+      room.place('bench', 0, 23, 6);
+      const bench = room.placeOnEveryTable('bench', 0, 21, 6);
+      const waiting = room.piece('waiting', 0, 21, 1, bench);
+
+      expect(putOn([])).toEqual({ came: 0, benched: 0, stored: 0 });
+      expect(waiting.location.bench).toBe(bench.identifier);
+    });
+
+    it('closes the gap one coming in leaves on a bench of another table set on every table', () => {
+      const bench = room.placeOnEveryTable('bench', 0, 21, 6);
+      const [coming, waiting] = [room.piece('coming', 0, 21, 1, bench), room.piece('waiting', 1, 21, 1, bench)];
+
+      putOn([member(coming, [3, 3])]);
+
+      expect(room.cellOf(waiting)).toEqual([0, 21]);
+    });
+
+    it('stands one on a board of another table set on every table', () => {
+      const elsewhere = new GameTable();
+      elsewhere.initialize();
+      onTestFinished(() => elsewhere.destroy());
+      const board = WhiteBoard.create('board', 4, 4, 1);
+      board.location = { name: 'table', x: 0, y: 0 };
+      board.standsOnEveryTable = true;
+      elsewhere.appendChild(board);
+      const player = room.piece('player', 6, 5);
+
+      putOn([member(player, [2, 2], { surface: board.identifier })]);
+
+      expect(player.location.surface).toBe(board.identifier);
+    });
+
     it('leaves alone who was not in the scene: out of the stage, put away, buried, or hidden by hand', () => {
       room.place('bench', 0, 21, 6);
       room.place('stage', 2, 2, 4, 4);

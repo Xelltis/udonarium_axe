@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { GameTable } from '@axe/domain/tabletop/game-table';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { CAST_CELL, type CastPlaceRoom, castPlaceRoom } from '@axe/testing/cast-place-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -66,6 +68,32 @@ describe('CastPlaceService', () => {
     castPlaces.settle([piece]);
     expect(piece.location.name).toBe(CONCEALED_LOCATION);
     expect(castPlaces.keepsCast()).toBe(true);
+  });
+
+  it('sends a piece leaving the scene to a bench of another table set on every table, one of the table in view first', () => {
+    const elsewhere = new GameTable();
+    elsewhere.initialize();
+    onTestFinished(() => elsewhere.destroy());
+    const theirs = WhiteBoard.create('bench', 6, 1, 0.2);
+    theirs.place = 'bench';
+    elsewhere.appendChild(theirs);
+    const piece = room.piece('piece', 3, 3);
+
+    expect(castPlaces.benchFor(piece)).toBeNull();
+    theirs.standsOnEveryTable = true;
+    expect(castPlaces.benchFor(piece)).toBe(theirs);
+    expect(castPlaces.places()).toEqual([theirs]);
+
+    const own = room.place('bench', 0, 21, 6);
+    expect(castPlaces.benchFor(piece)).toBe(own);
+  });
+
+  it('counts those on a stage of another table set on every table in the scene, and those off it out', () => {
+    const [on, off] = [room.piece('on', 3, 3), room.piece('off', 12, 3)];
+
+    room.placeOnEveryTable('stage', 2, 2, 6, 3);
+
+    expect([on, off].map((piece) => castPlaces.isInScene(piece))).toEqual([true, false]);
   });
 
   it('leaves pieces alone on a table with no bench', () => {

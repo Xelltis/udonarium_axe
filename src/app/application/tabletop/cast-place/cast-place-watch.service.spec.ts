@@ -65,6 +65,21 @@ describe('CastPlaceWatchService', () => {
     expect(room.cellOf(piece)).toEqual([3, 22]);
   });
 
+  it('brings those on a stage of another table set on every table along as this seat turns it', () => {
+    const stage = room.placeOnEveryTable('stage', 0, 0, 4, 1);
+    const piece = room.piece('a', 0, 0);
+    watched();
+    const transient = TestBed.inject(TransientPlacementService);
+    transient.place(stage.identifier, { surface: 'floor', x: 0, y: 0, z: 0 });
+
+    stage.rotate = 180;
+    tell(stage, true);
+    transient.release(stage.identifier);
+    vi.advanceTimersByTime(150);
+
+    expect(room.cellOf(piece)).not.toEqual([0, 0]);
+  });
+
   it('puts what another seat changed in order once that seat is done, on one seat alone', () => {
     const bench = room.place('bench', 0, 21, 6);
     const [a, b] = [room.piece('a', 0, 21, 1, bench), room.piece('b', 1, 21, 1, bench)];

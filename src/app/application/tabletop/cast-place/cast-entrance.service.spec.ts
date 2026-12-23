@@ -59,6 +59,27 @@ describe('CastEntranceService', () => {
     expect(coming.every((piece) => castPlaces.isInScene(piece))).toBe(true);
   });
 
+  it('brings them in on a stage of another table set on every table, as on one of this table', () => {
+    const bench = room.place('bench', 0, 21, 6);
+    room.placeOnEveryTable('stage', 8, 4, 2, 2);
+    const coming = [0, 1].map((col) => room.piece(`piece ${col}`, col, 21, 1, bench));
+
+    entrance.enter(coming);
+
+    for (const piece of coming) expect(['8,4', '9,4', '8,5', '9,5']).toContain(String(room.cellOf(piece)));
+    expect(coming.every((piece) => castPlaces.isInScene(piece))).toBe(true);
+  });
+
+  it('brings one in at the middle of a stage of another table set on every table, with no one in the scene', () => {
+    const bench = room.place('bench', 0, 21, 6);
+    room.placeOnEveryTable('stage', 4, 2, 9, 9);
+    const coming = room.piece('coming', 0, 21, 1, bench);
+
+    entrance.enter([coming]);
+
+    expect(room.cellOf(coming)).toEqual([8, 6]);
+  });
+
   it('shows a piece that waited on a bench only the master sees once it is in', () => {
     const bench = room.place('bench', 0, 21, 6);
     bench.benchSeenBy = 'gm';

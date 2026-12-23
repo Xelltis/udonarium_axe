@@ -71,6 +71,10 @@ export class CastPlaceSettingsComponent {
   });
   /** Whether this seat may say who sees a bench, which is the master's to say. */
   protected readonly setsSight = computed(() => this.permission.isGameMaster());
+  /** Whether the place stands on every table of the room (`WhiteBoard.standsOnEveryTable`). */
+  protected readonly everyTable = computed(() => this.board()?.standsOnEveryTable ?? false);
+  /** Whether this seat may set the place on every table, which changes what every table shows. */
+  protected readonly setsTables = computed(() => this.permission.canEditBoard());
 
   protected rename(name: string): void {
     const board = this.target();
@@ -85,6 +89,11 @@ export class CastPlaceSettingsComponent {
   protected showTo(seenBy: '' | 'gm'): void {
     const board = this.target();
     if (board && this.permission.isGameMaster()) board.benchSeenBy = seenBy;
+  }
+
+  protected standOnEveryTable(every: boolean): void {
+    const board = this.target();
+    if (board && this.permission.canEditBoard()) board.standsOnEveryTable = every;
   }
 
   protected paint(colour: string): void {

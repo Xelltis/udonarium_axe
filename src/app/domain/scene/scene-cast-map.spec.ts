@@ -48,6 +48,16 @@ describe('the map of a scene', () => {
     expect(onBoard[1]).toBeCloseTo(8.5);
   });
 
+  it('shows a piece on a board of another table set on every table on the ground the board covers', () => {
+    const piece = room.piece('one', 0, 0);
+    const board = room.placeOnEveryTable('stage', 6, 6, 4, 4);
+
+    const onBoard = inCells(middleOnMap(room.table, standing(1, 2, { surface: board.identifier }), piece));
+
+    expect(onBoard[0]).toBeCloseTo(7.5);
+    expect(onBoard[1]).toBeCloseTo(8.5);
+  });
+
   it('puts a piece down on the cell under the point, as the table snaps one, and just there when free', () => {
     const [one, two] = [room.piece('one', 0, 0), room.piece('two', 0, 0, 2)];
 
