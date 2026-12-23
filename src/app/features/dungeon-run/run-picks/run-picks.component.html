@@ -1,0 +1,111 @@
+@if (heroes().length > 0) {
+  <details class="group" (toggle)="fold($event)">
+    <summary
+      class="text-ui-accent flex cursor-pointer list-none items-center gap-0.5 text-[13px] select-none [&::-webkit-details-marker]:hidden"
+      data-testid="run-picks"
+    >
+      <i class="material-icons text-[18px]! transition-transform group-open:rotate-90" aria-hidden="true"
+        >chevron_right</i
+      >
+      {{ 'feature.dungeonRun.pick.title' | transloco }}
+    </summary>
+    @if (isOpen()) {
+      <div class="flex flex-col gap-3 pt-2">
+        @if (heroes().length > 1) {
+          <div
+            class="flex flex-wrap gap-1.5"
+            role="group"
+            [attr.aria-label]="'feature.dungeonRun.pick.who' | transloco"
+            data-testid="run-picks-who"
+          >
+            @for (hero of heroes(); track $index) {
+              <button
+                class="rounded-ui-sm m-0 cursor-pointer border border-solid px-2 py-1.5 text-[13px] leading-tight whitespace-nowrap transition-[background,color]"
+                type="button"
+                [class]="
+                  at() === $index
+                    ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                    : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+                "
+                [attr.aria-pressed]="at() === $index"
+                [attr.data-testid]="'run-picks-' + hero.place.role + '-' + hero.place.number"
+                (click)="turn($index)"
+              >
+                {{ hero.name }}
+              </button>
+            }
+          </div>
+        }
+        @for (shown of levels(); track shown.level) {
+          <details
+            class="group/level border-ui-border-panel rounded-ui-sm border border-solid"
+            [open]="unfolded().has(shown.level)"
+            [attr.data-testid]="'run-picks-level-' + shown.level"
+            (toggle)="unfold(shown.level, $event)"
+          >
+            <summary
+              class="hover:bg-ui-hover flex cursor-pointer list-none flex-wrap items-center gap-x-1 p-1.5 select-none [&::-webkit-details-marker]:hidden"
+            >
+              <i
+                class="material-icons text-ui-muted text-[18px]! transition-transform group-open/level:rotate-90"
+                aria-hidden="true"
+                >chevron_right</i
+              >
+              <span class="text-[13px] font-semibold whitespace-nowrap" [id]="'run-picks-level-' + shown.level">{{
+                shown.name
+              }}</span>
+              <span class="text-ui-muted ml-auto pr-1 text-[11.5px]">{{ shown.count }}</span>
+            </summary>
+            @if (shown.groups; as groups) {
+              @for (group of groups; track group.id) {
+                @if (group.name) {
+                  <div
+                    class="text-ui-text border-ui-border-panel mx-2 mt-1.5 mb-1 border-0 border-b border-solid pb-0.5 text-[12px] font-semibold"
+                    [id]="'run-picks-group-' + group.id"
+                  >
+                    {{ group.name }}
+                  </div>
+                }
+                <div
+                  class="grid gap-x-2 gap-y-1.5 px-2 pt-0.5 pb-2 @min-[360px]:grid-cols-2"
+                  role="group"
+                  [attr.aria-labelledby]="group.id ? 'run-picks-group-' + group.id : 'run-picks-level-' + shown.level"
+                >
+                  @for (choice of group.picks; track choice.id) {
+                    <label class="flex min-w-0 flex-col gap-0.5">
+                      <span class="text-ui-muted truncate text-[11.5px]" [title]="choice.label">{{
+                        choice.label
+                      }}</span>
+                      <select
+                        class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm m-0 box-border w-full border border-solid px-2 py-1.5 text-[13px] outline-none disabled:opacity-50"
+                        [attr.data-testid]="'run-pick-' + choice.id"
+                        [disabled]="disabled()"
+                        [ngModel]="choice.value"
+                        (ngModelChange)="pick(choice.id, $event)"
+                        [ngModelOptions]="{ standalone: true }"
+                      >
+                        @for (shelf of choice.shelves; track shelf.name) {
+                          @if (shelf.name) {
+                            <optgroup [label]="shelf.name">
+                              @for (option of shelf.options; track option.id) {
+                                <option [ngValue]="option.id">{{ option.name }}</option>
+                              }
+                            </optgroup>
+                          } @else {
+                            @for (option of shelf.options; track option.id) {
+                              <option [ngValue]="option.id">{{ option.name }}</option>
+                            }
+                          }
+                        }
+                      </select>
+                    </label>
+                  }
+                </div>
+              }
+            }
+          </details>
+        }
+      </div>
+    }
+  </details>
+}

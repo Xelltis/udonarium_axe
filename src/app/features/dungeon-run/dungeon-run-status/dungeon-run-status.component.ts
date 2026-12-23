@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { AdventureBeginService } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AtHandService } from '@axe/application/adventure/at-hand.service';
@@ -35,6 +35,7 @@ import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { OwnHeroFormComponent } from '@axe/features/dungeon-run/own-hero-form/own-hero-form.component';
 import { RunAgainComponent } from '@axe/features/dungeon-run/run-again/run-again.component';
 import { RunChoiceComponent } from '@axe/features/dungeon-run/run-choice/run-choice.component';
+import { RunGoodsComponent } from '@axe/features/dungeon-run/run-goods/run-goods.component';
 import { RunPouchComponent } from '@axe/features/dungeon-run/run-pouch/run-pouch.component';
 import { RunSwitchesComponent } from '@axe/features/dungeon-run/run-switches/run-switches.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -79,6 +80,7 @@ interface RestNote {
     TranslocoModule,
     RunAgainComponent,
     RunChoiceComponent,
+    RunGoodsComponent,
     RunPouchComponent,
     RunSwitchesComponent,
   ],
@@ -94,6 +96,9 @@ export class DungeonRunStatusComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly permission = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
+
+  /** The party goes to the shop. */
+  readonly shops = output();
 
   protected readonly run = this.adventure.run;
   protected readonly leads = computed(() => this.adventure.barred() === null);
@@ -150,7 +155,7 @@ export class DungeonRunStatusComponent {
 
   /**
    * The rests the party may take, what each is called, and what is said under it: what it does, how long the
-   * party would wait for a long one first, or why there is no resting now.
+   * party would wait for a long one first or how much is left of one that was broken off, or why there is no resting now.
    */
   protected readonly rests = computed(() => {
     const resting = this.atHand.resting();
@@ -159,6 +164,8 @@ export class DungeonRunStatusComponent {
     const noteOf = (doing: 'shortRest' | 'longRest'): RestNote => {
       if (bar !== null) return { key: bar === 'fight' ? 'noRest' : 'noRestFoes', params: {} };
       if (doing === 'longRest' && hours > 0) return { key: 'waitNote', params: { hours } };
+      if (doing === 'longRest' && resting?.goesOn)
+        return { key: 'goesOnNote', params: { hours: Math.ceil(resting.left / HOUR_S) } };
       const isEarlier = doing === 'longRest' && this.edition() === '5.1';
       return { key: isEarlier ? 'longRestNoteEarlier' : `${doing}Note`, params: {} };
     };

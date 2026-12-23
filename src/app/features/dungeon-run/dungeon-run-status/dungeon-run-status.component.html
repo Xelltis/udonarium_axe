@@ -158,6 +158,7 @@
     </section>
 
     <run-pouch />
+    <run-goods (shops)="shops.emit()" />
 
     @if (ended()) {
       <run-again />

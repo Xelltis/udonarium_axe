@@ -19,6 +19,7 @@
 <span
   class="tight-band:max-w-13 line-clamp-3 max-w-15.5 min-w-min leading-tight text-balance group-aria-disabled:opacity-40"
   data-testid="deed-name"
+  [class.line-through]="isStruck()"
   >{{ name() }}</span
 >
 <ng-content />

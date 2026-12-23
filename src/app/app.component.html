@@ -94,6 +94,13 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when adventure.isAsked()) {
+    @if (adventure.isAsked()) {
+      <ask-band />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when portraitStage.staged()) {
     <chat-portrait-stage />
   } @error {

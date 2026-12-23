@@ -1,0 +1,57 @@
+@if (height(); as height) {
+  <span
+    class="inline-flex items-center gap-1.5"
+    role="group"
+    [attr.aria-label]="'feature.dungeonRun.hand.aloft.name' | transloco"
+  >
+    <span class="text-[12px] whitespace-nowrap text-[#c9b994]" aria-hidden="true">{{
+      'feature.dungeonRun.hand.aloft.name' | transloco
+    }}</span>
+    <button
+      type="button"
+      class="touch-target m-0 inline-flex size-6.5 cursor-pointer items-center justify-center rounded-full border border-solid border-[#6b5a3c] bg-transparent p-0 text-[#f3ead9] shadow-none hover:bg-white/15 hover:shadow-none disabled:cursor-default disabled:opacity-40"
+      [disabled]="height.up <= height.least"
+      [attr.aria-label]="'feature.dungeonRun.hand.aloft.lower' | transloco"
+      data-testid="turn-hand-aloft-lower"
+      (click)="raise(-STEP_FEET, $event)"
+    >
+      <i class="material-icons text-[15px]!" aria-hidden="true">remove</i>
+    </button>
+    <span
+      class="min-w-17 text-center text-[12px] whitespace-nowrap text-[#f3ead9] tabular-nums"
+      aria-live="polite"
+      data-testid="turn-hand-aloft"
+      >{{
+        (height.up > 0 ? 'feature.dungeonRun.hand.aloft.up' : 'feature.dungeonRun.hand.aloft.onGround')
+          | transloco: { feet: height.up }
+      }}</span
+    >
+    <button
+      type="button"
+      class="touch-target m-0 inline-flex size-6.5 cursor-pointer items-center justify-center rounded-full border border-solid border-[#6b5a3c] bg-transparent p-0 text-[#f3ead9] shadow-none hover:bg-white/15 hover:shadow-none disabled:cursor-default disabled:opacity-40"
+      [disabled]="height.up >= height.most"
+      [attr.aria-label]="'feature.dungeonRun.hand.aloft.higher' | transloco"
+      data-testid="turn-hand-aloft-higher"
+      (click)="raise(STEP_FEET, $event)"
+    >
+      <i class="material-icons text-[15px]!" aria-hidden="true">add</i>
+    </button>
+    @if (height.up !== height.now) {
+      <button
+        type="button"
+        class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center gap-1 rounded-full border border-solid border-transparent bg-[#ffd166] px-2.5 text-[12px] font-bold whitespace-nowrap text-[#1b1406] shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-40"
+        [disabled]="!height.isOpen"
+        data-testid="turn-hand-aloft-go"
+        (click)="go($event)"
+      >
+        <i class="material-icons text-[15px]!" aria-hidden="true">{{
+          height.up > height.now ? 'arrow_upward' : 'arrow_downward'
+        }}</i>
+        {{
+          (height.up > height.now ? 'feature.dungeonRun.hand.aloft.rise' : 'feature.dungeonRun.hand.aloft.sink')
+            | transloco
+        }}
+      </button>
+    }
+  </span>
+}

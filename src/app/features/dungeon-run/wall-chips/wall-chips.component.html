@@ -1,0 +1,135 @@
+@for (choice of choices(); track choice.head) {
+  <span
+    class="inline-flex flex-wrap items-center justify-center gap-1.5"
+    role="group"
+    [attr.aria-label]="'feature.dungeonRun.hand.wall.' + choice.head | transloco"
+  >
+    <span class="text-[12px] whitespace-nowrap text-[#c9b994]" aria-hidden="true">{{
+      'feature.dungeonRun.hand.wall.' + choice.head | transloco
+    }}</span>
+    @for (chip of choice.chips; track chip.key) {
+      <button
+        type="button"
+        class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center rounded-full border border-solid px-2.5 text-[12px] whitespace-nowrap shadow-none hover:shadow-none"
+        [class]="
+          chip.isOn
+            ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+            : 'border-[#6b5a3c] bg-transparent text-[#f3ead9] hover:bg-white/15'
+        "
+        [attr.aria-pressed]="chip.isOn"
+        [attr.data-testid]="'turn-hand-wall-' + chip.key"
+        (click)="press(chip, $event)"
+      >
+        {{ 'feature.dungeonRun.hand.wall.chips.' + chip.key | transloco }}
+      </button>
+    }
+  </span>
+}
+@if (height(); as height) {
+  <span
+    class="inline-flex items-center justify-center gap-1.5"
+    role="group"
+    [attr.aria-label]="'feature.dungeonRun.hand.wall.height' | transloco"
+  >
+    <span class="text-[12px] whitespace-nowrap text-[#c9b994]" aria-hidden="true">{{
+      'feature.dungeonRun.hand.wall.height' | transloco
+    }}</span>
+    <button
+      type="button"
+      class="touch-target m-0 inline-flex size-6.5 cursor-pointer items-center justify-center rounded-full border border-solid border-[#6b5a3c] bg-transparent p-0 text-[#f3ead9] shadow-none hover:bg-white/15 hover:shadow-none disabled:cursor-default disabled:opacity-40"
+      [disabled]="height.isLowest"
+      [attr.aria-label]="'feature.dungeonRun.hand.wall.lower' | transloco"
+      data-testid="turn-hand-wall-lower"
+      (click)="raise(-STEP_FEET, $event)"
+    >
+      <i class="material-icons text-[15px]!" aria-hidden="true">remove</i>
+    </button>
+    <span
+      class="min-w-17 text-center text-[12px] whitespace-nowrap text-[#f3ead9] tabular-nums"
+      aria-live="polite"
+      data-testid="turn-hand-wall-up"
+      >{{
+        (height.up > 0 ? 'feature.dungeonRun.hand.wall.up' : 'feature.dungeonRun.hand.wall.onFloor')
+          | transloco: { feet: height.up }
+      }}</span
+    >
+    <button
+      type="button"
+      class="touch-target m-0 inline-flex size-6.5 cursor-pointer items-center justify-center rounded-full border border-solid border-[#6b5a3c] bg-transparent p-0 text-[#f3ead9] shadow-none hover:bg-white/15 hover:shadow-none disabled:cursor-default disabled:opacity-40"
+      [disabled]="height.isHighest"
+      [attr.aria-label]="'feature.dungeonRun.hand.wall.higher' | transloco"
+      data-testid="turn-hand-wall-higher"
+      (click)="raise(STEP_FEET, $event)"
+    >
+      <i class="material-icons text-[15px]!" aria-hidden="true">add</i>
+    </button>
+  </span>
+}
+@for (one of lifts(); track one.who) {
+  <span
+    class="inline-flex flex-wrap items-center justify-center gap-1.5"
+    role="group"
+    [attr.aria-label]="nameOf()(one.who)"
+    [attr.data-testid]="'turn-hand-wall-lift-' + one.who"
+  >
+    <span class="max-w-30 truncate text-[12px] text-[#c9b994]" aria-hidden="true">{{ nameOf()(one.who) }}</span>
+    @for (chip of one.chips; track chip.key) {
+      <button
+        type="button"
+        class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center rounded-full border border-solid px-2.5 text-[12px] whitespace-nowrap shadow-none hover:shadow-none"
+        [class]="
+          chip.isOn
+            ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+            : 'border-[#6b5a3c] bg-transparent text-[#f3ead9] hover:bg-white/15'
+        "
+        [attr.aria-pressed]="chip.isOn"
+        [attr.data-testid]="'turn-hand-wall-lift-' + chip.key"
+        (click)="press(chip, $event)"
+      >
+        {{ 'feature.dungeonRun.hand.wall.chips.' + chip.key | transloco }}
+      </button>
+    }
+  </span>
+}
+@if (walls.choices()?.spares) {
+  <button
+    type="button"
+    class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center gap-1 rounded-full border border-solid px-2.5 text-[12px] whitespace-nowrap shadow-none hover:shadow-none"
+    [class]="
+      isSparing()
+        ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+        : 'border-[#6b5a3c] bg-transparent text-[#f3ead9] hover:bg-white/15'
+    "
+    [attr.aria-pressed]="isSparing()"
+    data-testid="turn-hand-wall-spares"
+    (click)="spare($event)"
+  >
+    {{ 'feature.dungeonRun.hand.wall.spares' | transloco: { count: sparedCount() } }}
+  </button>
+  @for (one of near(); track one.who) {
+    <button
+      type="button"
+      class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center gap-1 rounded-full border border-solid border-[#6b5a3c] bg-transparent px-2.5 text-[12px] whitespace-nowrap text-[#f3ead9] shadow-none hover:bg-white/15 hover:shadow-none"
+      [class.opacity-60]="!one.isOn"
+      [attr.aria-pressed]="one.isOn"
+      [attr.data-testid]="'turn-hand-wall-spare-' + one.who"
+      (click)="toggle(one.who, $event)"
+    >
+      @if (one.isOn) {
+        <i class="material-icons text-[14px]! text-[#ffd166]" aria-hidden="true">check</i>
+      }
+      <span class="max-w-30 truncate">{{ nameOf()(one.who) }}</span>
+    </button>
+  }
+}
+@if (walls.mayUndo()) {
+  <button
+    type="button"
+    class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center gap-1 rounded-full border border-solid border-[#6b5a3c] bg-transparent px-2.5 text-[12px] whitespace-nowrap text-[#f3ead9] shadow-none hover:bg-white/15 hover:shadow-none"
+    data-testid="turn-hand-wall-undo"
+    (click)="undo($event)"
+  >
+    <i class="material-icons text-[15px]!" aria-hidden="true">undo</i>
+    {{ 'feature.dungeonRun.hand.wall.undo' | transloco }}
+  </button>
+}

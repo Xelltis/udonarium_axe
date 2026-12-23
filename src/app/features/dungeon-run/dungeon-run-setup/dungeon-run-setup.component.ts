@@ -21,6 +21,7 @@ import { Logger } from '@axe/core/logging/logger';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ADVENTURE_ZONE_IDS, type AdventureZoneId, adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
+import { RUN_ALTITUDES, RUN_CLIMATES } from '@axe/domain/adventure/run-clime';
 import {
   FOE_LOOKS,
   MOST_RUN_TRAPS,
@@ -35,6 +36,7 @@ import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter-grades';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
 import { OwnHeroesComponent } from '@axe/features/dungeon-run/own-heroes/own-heroes.component';
 import { RunChoiceComponent, type RunChoiceOption } from '@axe/features/dungeon-run/run-choice/run-choice.component';
+import { RunPicksComponent } from '@axe/features/dungeon-run/run-picks/run-picks.component';
 import { RunSwitchesComponent } from '@axe/features/dungeon-run/run-switches/run-switches.component';
 import { UiNumberStepperComponent } from '@axe/ui/components/number-stepper/number-stepper.component';
 import { UiRangeNumberFieldComponent } from '@axe/ui/components/range-number-field/range-number-field.component';
@@ -61,6 +63,7 @@ const RULES_NOTICES: Readonly<Record<string, string>> = {
     OwnHeroesComponent,
     TranslocoModule,
     RunChoiceComponent,
+    RunPicksComponent,
     RunSwitchesComponent,
     UiNumberStepperComponent,
     UiRangeNumberFieldComponent,
@@ -85,6 +88,8 @@ export class DungeonRunSetupComponent {
   protected readonly treasures = named(RUN_TREASURES, 'treasure');
   protected readonly paces = named(RUN_PACES, 'pace');
   protected readonly foeLooks = named(FOE_LOOKS, 'foeLook');
+  protected readonly climates = named(RUN_CLIMATES, 'climate');
+  protected readonly altitudes = named(RUN_ALTITUDES, 'altitude');
   protected readonly editions = RULES_EDITIONS.map((value) => ({ value, label: value }));
   protected readonly mostLevel = MOST_LEVEL;
 

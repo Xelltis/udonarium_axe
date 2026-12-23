@@ -1,0 +1,177 @@
+@for (choice of sheet().picks; track choice.id) {
+  <pick-select
+    [label]="choice.label"
+    [value]="choice.value"
+    [shelves]="choice.shelves"
+    [testId]="choice.id"
+    (picked)="pick(choice.id, $event)"
+  />
+}
+
+<div
+  class="box-border flex min-w-0 flex-wrap items-end gap-1.5 rounded-2xl border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-3 py-2 sm:col-span-2"
+  role="group"
+  [attr.aria-label]="'feature.dungeonRun.camp.travel' | transloco"
+  data-testid="camp-travel"
+>
+  <label class="flex min-w-0 grow basis-36 flex-col gap-1">
+    <span class="truncate text-[#c9b994]">{{ 'feature.dungeonRun.camp.countryLabel' | transloco }}</span>
+    <select
+      class="m-0 box-border min-h-7.5 w-full min-w-0 cursor-pointer rounded-lg border border-solid border-[#6b5a3c] bg-[#0b0d12] px-1.5 py-0 text-[12.5px] text-[#f3ead9] outline-none focus:border-[#ffd166]"
+      data-testid="camp-country"
+      [ngModel]="country()"
+      (ngModelChange)="country.set($event)"
+    >
+      @for (one of sheet().countries; track one.id) {
+        <option [ngValue]="one.id">{{ one.name }}</option>
+      }
+    </select>
+  </label>
+  <label class="flex min-w-0 grow basis-24 flex-col gap-1">
+    <span class="truncate text-[#c9b994]">{{ 'feature.dungeonRun.camp.hoursLabel' | transloco }}</span>
+    <select
+      class="m-0 box-border min-h-7.5 w-full min-w-0 cursor-pointer rounded-lg border border-solid border-[#6b5a3c] bg-[#0b0d12] px-1.5 py-0 text-[12.5px] text-[#f3ead9] outline-none focus:border-[#ffd166]"
+      data-testid="camp-hours"
+      [ngModel]="hours()"
+      (ngModelChange)="hours.set($event)"
+    >
+      @for (one of hoursOffered; track one) {
+        <option [ngValue]="one">{{ 'feature.dungeonRun.camp.hours' | transloco: { hours: one } }}</option>
+      }
+    </select>
+  </label>
+  <button
+    type="button"
+    class="touch-target m-0 inline-flex min-h-7.5 cursor-pointer items-center rounded-full border border-solid px-3 py-0 text-[12px] whitespace-nowrap shadow-none hover:shadow-none"
+    [class]="
+      road()
+        ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+        : 'border-[#6b5a3c] bg-transparent text-[#f3ead9] hover:border-[#ffd166]'
+    "
+    [attr.aria-pressed]="road()"
+    data-testid="camp-road"
+    (click)="road.set(!road()); $event.stopPropagation()"
+  >
+    {{ 'feature.dungeonRun.camp.road' | transloco }}
+  </button>
+  @if (sheet().gallop; as gallops) {
+    <button
+      type="button"
+      class="touch-target m-0 inline-flex min-h-7.5 cursor-pointer items-center rounded-full border border-solid px-3 py-0 text-[12px] whitespace-nowrap shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-40"
+      [class]="
+        gallop() && gallops === 'may'
+          ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+          : 'border-[#6b5a3c] bg-transparent text-[#f3ead9] enabled:hover:border-[#ffd166]'
+      "
+      [attr.aria-pressed]="gallop() && gallops === 'may'"
+      [disabled]="gallops === 'tired'"
+      data-testid="camp-gallop"
+      (click)="gallop.set(!gallop()); $event.stopPropagation()"
+    >
+      {{ (gallops === 'may' ? 'feature.dungeonRun.camp.gallop' : 'feature.dungeonRun.camp.gallopTired') | transloco }}
+    </button>
+  }
+  <button
+    type="button"
+    class="touch-target m-0 ml-auto inline-flex min-h-7.5 shrink-0 cursor-pointer items-center rounded-full border-none bg-[#ffd166] px-3 py-0 text-[12px] font-bold whitespace-nowrap text-[#1b1406] shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-40"
+    data-testid="camp-go"
+    [disabled]="isBarred()"
+    (click)="travel($event)"
+  >
+    {{ 'feature.dungeonRun.camp.travel' | transloco }}
+  </button>
+</div>
+
+@for (choice of sheet().stays; track choice.id) {
+  <pick-select
+    [label]="choice.label"
+    [value]="choice.value"
+    [shelves]="choice.shelves"
+    [testId]="choice.id"
+    (picked)="pick(choice.id, $event)"
+  />
+}
+
+<div
+  class="box-border flex min-w-0 flex-wrap items-end gap-1.5 rounded-2xl border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-3 py-2 sm:col-span-2"
+  role="group"
+  [attr.aria-label]="'feature.dungeonRun.camp.stay' | transloco"
+  data-testid="camp-stay"
+>
+  <label class="flex min-w-0 grow basis-36 flex-col gap-1">
+    <span class="truncate text-[#c9b994]">{{ 'feature.dungeonRun.camp.daysLabel' | transloco }}</span>
+    <select
+      class="m-0 box-border min-h-7.5 w-full min-w-0 cursor-pointer rounded-lg border border-solid border-[#6b5a3c] bg-[#0b0d12] px-1.5 py-0 text-[12.5px] text-[#f3ead9] outline-none focus:border-[#ffd166]"
+      data-testid="camp-days"
+      [ngModel]="days()"
+      (ngModelChange)="days.set($event)"
+    >
+      @for (one of daysOffered(); track one.days) {
+        <option [ngValue]="one.days">
+          {{
+            (one.isTillDone ? 'feature.dungeonRun.camp.tillDone' : 'feature.dungeonRun.camp.days')
+              | transloco: { days: one.days }
+          }}
+        </option>
+      }
+    </select>
+  </label>
+  <span
+    class="min-w-0 grow basis-32 self-center leading-snug tabular-nums"
+    [class]="cost().isPaid ? 'text-[#c9b994]' : 'text-[#ff9c8a]'"
+    data-testid="camp-cost"
+  >
+    {{
+      (cost().isPaid ? 'feature.dungeonRun.camp.costs' : 'feature.dungeonRun.camp.short')
+        | transloco: { cost: cost().cost, coins: cost().coins }
+    }}
+  </span>
+  <button
+    type="button"
+    class="touch-target m-0 ml-auto inline-flex min-h-7.5 shrink-0 cursor-pointer items-center rounded-full border-none bg-[#ffd166] px-3 py-0 text-[12px] font-bold whitespace-nowrap text-[#1b1406] shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-40"
+    data-testid="camp-spend"
+    [disabled]="isBarred() || !cost().isPaid"
+    (click)="stay($event)"
+  >
+    {{ 'feature.dungeonRun.camp.stay' | transloco }}
+  </button>
+</div>
+
+@if (shut() !== null) {
+  <div
+    class="box-border flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-3 py-2 sm:col-span-2"
+    data-testid="camp-shop"
+  >
+    <span class="min-w-0 grow basis-40 leading-snug text-[#c9b994]" data-testid="camp-shop-note">{{
+      'feature.dungeonRun.shop.' + (shut() ? 'shut.' + shut() : 'openNote') | transloco
+    }}</span>
+    <button
+      type="button"
+      class="touch-target m-0 ml-auto inline-flex min-h-7.5 shrink-0 cursor-pointer items-center rounded-full border-none bg-[#ffd166] px-3 py-0 text-[12px] font-bold whitespace-nowrap text-[#1b1406] shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-40"
+      data-testid="camp-shops"
+      [disabled]="shut() !== ''"
+      (click)="shop($event)"
+    >
+      {{ 'feature.dungeonRun.shop.open' | transloco }}
+    </button>
+  </div>
+}
+
+@if (isBarred() || sheet().left.length > 0) {
+  <p
+    class="m-0 box-border min-w-0 rounded-2xl border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-3 py-1.5 leading-snug text-[#c9b994] sm:col-span-2"
+    data-testid="camp-left"
+  >
+    @if (isBarred()) {
+      <span class="block text-[#ff9c8a]">{{ 'feature.dungeonRun.camp.barred' | transloco }}</span>
+    }
+    @if (sheet().left.length > 0) {
+      <span class="tabular-nums">
+        {{ 'feature.dungeonRun.camp.left' | transloco }}
+        @for (one of sheet().left; track one) {
+          <span class="ml-2 inline-block text-[#f3ead9]">{{ one }}</span>
+        }
+      </span>
+    }
+  </p>
+}

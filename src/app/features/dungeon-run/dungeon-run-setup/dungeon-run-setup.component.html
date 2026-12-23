@@ -130,6 +130,7 @@
             (valueChange)="choose({ level: $event })"
           />
         </div>
+        <run-picks [draft]="draft()" [seed]="seed()" [disabled]="busy()" (changed)="choose($event)" />
       }
     </section>
 
@@ -204,6 +205,22 @@
             [value]="draft().options.foeLook"
             [disabled]="busy()"
             (chosen)="change({ foeLook: $event })"
+          />
+          <run-choice
+            labelKey="feature.dungeonRun.setup.climate"
+            testIdPrefix="run-climate"
+            [options]="climates"
+            [value]="draft().options.climate"
+            [disabled]="busy()"
+            (chosen)="change({ climate: $event })"
+          />
+          <run-choice
+            labelKey="feature.dungeonRun.setup.altitude"
+            testIdPrefix="run-altitude"
+            [options]="altitudes"
+            [value]="draft().options.altitude"
+            [disabled]="busy()"
+            (chosen)="change({ altitude: $event })"
           />
           <run-switches [options]="draft().options" [disabled]="busy()" (changed)="change($event)" />
           <run-choice

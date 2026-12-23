@@ -94,7 +94,8 @@ describe('AgentDungeonTools', () => {
     const wish = wishOf(begin);
     expect(wish).toMatchObject({ zone: 'cathedral', floor: 1, edition: '5.2.1', grade: 'moderate', own: [] });
     expect(wish.options).toEqual(DEFAULT_RUN_OPTIONS);
-    expect(wish.heroes).toEqual(wishOfDraft(DEFAULT_RUN_DRAFT, 0).heroes);
+    const ready = wishOfDraft(DEFAULT_RUN_DRAFT, 0).heroes;
+    expect(wish.heroes).toEqual(ready.map(({ role, level }) => ({ role, level })));
     expect(Number.isInteger(wish.seed)).toBe(true);
   });
 

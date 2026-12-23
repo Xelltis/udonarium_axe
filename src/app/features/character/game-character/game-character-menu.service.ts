@@ -475,10 +475,27 @@ export class GameCharacterMenuService {
   private fightEntriesOf(char: GameCharacter, zoneModel: ZoneMenuModel): ContextMenuAction[] {
     return [
       ...buildAdventureContextMenu(
-        { hand: this.adventure.handOn(char), sneaks: this.adventure.sneaks(char) },
+        {
+          hand: this.adventure.handOn(char),
+          sneaks: this.adventure.sneaks(char),
+          isAway: this.adventure.isAway(char),
+          imprisonedTill: this.adventure.imprisonedTill(char),
+          hasLair: this.adventure.hasLair(char),
+          maySettle: this.adventure.maySettle(char),
+          rises: this.adventure.risesAs(char),
+          mayInspire: this.adventure.mayInspire(char),
+          handsOnTo: this.adventure.mayHandOnTo(char).map((one) => ({ mark: one.sceneKey, name: this.shownName(one) })),
+        },
         {
           actsByItself: (byItself) => this.adventure.setActsByItself(char, byItself),
           sneaks: (quietly) => this.adventure.ask(quietly ? 'sneak' : 'walkOpenly', char.sceneKey),
+          recall: () => this.adventure.ask('recall', char.sceneKey),
+          hasLair: (isHere) => this.adventure.setLair(char, isHere),
+          settle: () => this.objectPanels.openSettling(char),
+          bury: () => this.adventure.ask('bury', char.sceneKey),
+          quell: () => this.adventure.ask('quell', char.sceneKey),
+          inspire: () => this.adventure.ask('inspire', char.sceneKey),
+          handOn: (to) => this.adventure.ask('handOn', char.sceneKey, to),
         },
         this.translateFn
       ),

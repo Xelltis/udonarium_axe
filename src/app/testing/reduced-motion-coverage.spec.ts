@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, resolve } from 'path';
 
 /** Animations left running with motion stopped, since they tell of something going on. */
-const KEPT_RUNNING = ['animate-spin', 'animate-pulse', 'animate-writing-dot', 'animate-none'];
+const KEPT_RUNNING = ['animate-spin', 'animate-pulse', 'animate-writing-dot', 'animate-limit-glow', 'animate-none'];
 
 /** Every class the rules for stopped motion name. */
 function stoppedClasses(): Set<string> {
@@ -15,10 +15,14 @@ function stoppedClasses(): Set<string> {
   return stopped;
 }
 
+/** The layers that put no class on anything, where `animate-*` is the name of a spell. */
+const WITHOUT_CLASSES = ['core', 'domain'].map((layer) => resolve(process.cwd(), 'src/app', layer));
+
 /** Every `animate-*` class the application's templates and code put on an element. */
 function animationsInUse(dir = resolve(process.cwd(), 'src/app'), found = new Set<string>()): Set<string> {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
+    if (WITHOUT_CLASSES.includes(path)) continue;
     if (statSync(path).isDirectory()) {
       animationsInUse(path, found);
     } else if (/\.(html|ts)$/.test(name) && !name.endsWith('.spec.ts')) {

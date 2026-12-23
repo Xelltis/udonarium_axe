@@ -16,6 +16,7 @@ import { DeedTileComponent } from '@axe/features/dungeon-run/deed-tile/deed-tile
       name="隠れる"
       picture="hide.webp"
       [isUp]="isUp()"
+      [isStruck]="isStruck()"
       (focus)="come($event)"
       (pointerenter)="come($event)"
     >
@@ -29,6 +30,7 @@ import { DeedTileComponent } from '@axe/features/dungeon-run/deed-tile/deed-tile
 })
 class OneTileComponent {
   readonly isUp = signal(false);
+  readonly isStruck = signal(false);
   readonly place = signal<PeekPlace | null>(null);
   readonly range = { left: 100, right: 900 };
 
@@ -61,6 +63,14 @@ describe('a tile of something to do', () => {
     fixture.componentInstance.isUp.set(true);
     fixture.detectChanges();
     expect(button().className).toContain('text-[#ffd166]');
+  });
+
+  it('has its name struck through while what it is struck with is out of hand, and only then', () => {
+    const name = () => fixture.nativeElement.querySelector('[data-testid="deed-name"]') as HTMLElement;
+    expect(name().classList.contains('line-through')).toBe(false);
+    fixture.componentInstance.isStruck.set(true);
+    fixture.detectChanges();
+    expect(name().classList.contains('line-through')).toBe(true);
   });
 
   it('is told of as a mouse comes over it, over the middle of it and within the table’s part of the screen', () => {

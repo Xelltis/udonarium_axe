@@ -1,12 +1,12 @@
-import { lineOfUse } from '@axe/application/adventure/hand-about';
+import { lineOfUse, lineOfWeapon } from '@axe/application/adventure/hand-about';
 import type { HandTurn } from '@axe/application/adventure/hand-turn.service';
+import { readBentKey } from '@axe/domain/rules5e/bent-keys';
+import { minutesAside, secondsAside, usedUpAside } from '@axe/domain/rules5e/casting-aside';
 import { HAND_STAND, type HandUse } from '@axe/domain/rules5e/hand';
-import {
-  deedPicture,
-  deedSlugOf,
-  isPicturedDeed,
-  pictureOfUse,
-} from '@axe/features/dungeon-run/deed-tile/deed-picture';
+import type { HandAgain } from '@axe/domain/rules5e/hand-again';
+import { deedPicture, deedSlugOf, isToldDeed, pictureOfUse } from '@axe/features/dungeon-run/deed-tile/deed-picture';
+
+const MINUTE_S = 60;
 
 /** Says something of the turn in the language of the screen, by the end of its key. */
 export type SayOfHand = (key: string, params?: Record<string, number | string>) => string;
@@ -21,24 +21,36 @@ export interface HandTile {
   readonly use: HandUse | null;
   readonly isBonus: boolean;
   readonly isReady: boolean;
-  /** How often it may still be done, where that is counted for itself. */
+  /** How often it may still be done, or how many charges are left for it, where that is counted for itself. */
   readonly count: number | null;
   /** How many blows it comes to. */
   readonly times: number;
-  /** What it only waits for before it can be done, or nothing. */
+  /**
+   * What it only waits for before it can be done, the minutes it may still go on for, or the magic item a spell is cast
+   * with; or nothing.
+   */
   readonly note: string;
   readonly isScroll: boolean;
+  /** The icon of what it does with a spell that is still going on, or nothing for anything else. */
+  readonly again: string;
+  /** Whether it is struck with a weapon that is out of hand, or ruined, which it cannot be (see `HandUse.lost`). */
+  readonly isLost: boolean;
 }
 
-/** A spell, with every way there is to cast it: without a slot, and at each level there is a slot for. */
+/** What may be done more ways than one, or at more than one level: a spell, or something else that takes a slot. */
 export interface SpellTile extends HandTile {
   readonly ways: readonly HandUse[];
-  /** The level it is written at. */
+  /** The level a spell is written at, nought for a cantrip and for what is no spell. */
   readonly level: number;
 }
 
-/** The spells written at one level, under how often they may still be cast. */
+/**
+ * The spells written at one level, under how often they may still be cast; or those of them asked for through something
+ * (see `HandUse.from`), under how often that may still be done.
+ */
 export interface SpellShelf {
+  /** What tells it from the rest. */
+  readonly key: string;
   readonly level: number;
   readonly name: string;
   readonly left: string;
@@ -47,65 +59,271 @@ export interface SpellShelf {
 
 /** Everything a turn offers, each where it is drawn. */
 export interface HandSpread {
-  /** What the one whose turn it is does that not anybody could, with getting up before it. */
+  /**
+   * What the one whose turn it is does that not anybody could, with getting up, letting go of whom it holds and picking up
+   * its weapons before it.
+   */
   readonly own: readonly HandTile[];
   readonly spells: readonly SpellShelf[];
+  /** The spells cast immediately after the hit just struck, on what it struck (see `HandUse.struck`). */
+  readonly afterHit: readonly SpellTile[];
   readonly items: readonly HandTile[];
   /** What anybody may do. */
   readonly plain: readonly HandTile[];
 }
 
-export const NOTHING_SPREAD: HandSpread = { own: [], spells: [], items: [], plain: [] };
+export const NOTHING_SPREAD: HandSpread = { own: [], spells: [], afterHit: [], items: [], plain: [] };
 
-export function spreadOf(turn: HandTurn, say: SayOfHand): HandSpread {
+/** Everything a turn offers to do now, or to get ready to do where that is being chosen (see `poisesOf`). */
+export function spreadOf(whole: HandTurn, say: SayOfHand, isPoising = false): HandSpread {
+  const turn = isPoising ? { ...whole, uses: whole.poises, mayStand: false } : whole;
   const of = (...sorts: readonly HandUse['sort'][]): HandTile[] =>
     turn.uses.filter(({ sort }) => sorts.includes(sort)).map((use) => tileOf(turn, use, say));
   const standing = turn.mayStand ? [standTile(say)] : [];
+  const pickUps = turn.uses.filter(({ sort }) => sort === 'pickUp').map((use) => weaponTile(turn, use, say));
+  const handles = turn.uses.filter(({ sort }) => sort === 'draw' || sort === 'stow');
+  const atSomebody = turn.uses.filter(({ sort }) => sort === 'release' || sort === 'mount');
+  const abouts = atSomebody.map((use) => somebodyTile(turn, use, say));
   return {
-    own: [...standing, ...of('blow', 'deed')],
+    own: [...standing, ...abouts, ...pickUps, ...deedTilesOf(turn, say)],
     spells: shelvesOf(turn, say),
-    items: of('item'),
-    plain: of('plain'),
+    afterHit: spellTilesOf(
+      turn,
+      turn.uses.filter(({ asks }) => asks === 'hit'),
+      say
+    ),
+    items: itemTilesOf(turn, say),
+    plain: [
+      ...of('plain', 'poise', 'dismiss', 'gather', 'anoint', 'dress'),
+      ...handles.map((use) => weaponTile(turn, use, say)),
+    ],
   };
+}
+
+/** The sorts of things that are told of all alike, whatever each goes by. */
+const TOLD_BY_SORT: readonly HandUse['sort'][] = [
+  'pickUp',
+  'draw',
+  'stow',
+  'gather',
+  'release',
+  'mount',
+  'poise',
+  'dismiss',
+  'anoint',
+  'dress',
+];
+
+/** How long some seconds are, as it is said: to the minute, but for those that are less. */
+export function lastingName(seconds: number, say: SayOfHand): string {
+  if (seconds < MINUTE_S) return say('aside.seconds', { count: seconds });
+  const whole = Math.round(seconds / MINUTE_S);
+  const hours = Math.floor(whole / 60);
+  const minutes = whole % 60;
+  if (hours < 1) return say('aside.minutes', { count: minutes });
+  return minutes < 1 ? say('aside.hours', { count: hours }) : say('aside.hoursAndMinutes', { hours, minutes });
+}
+
+/** What something done with no fight on takes: the time that goes by, and what it uses up that has a price. */
+export function takesAside(
+  { battle, board: { words }, current: { fighter } }: HandTurn,
+  { key }: HandUse,
+  say: SayOfHand
+): string {
+  const dice = minutesAside(battle, fighter, key);
+  const time = dice ? say('aside.minutes', { count: dice }) : lastingName(secondsAside(battle, fighter, key), say);
+  const used = usedUpAside(battle, fighter, key).map((one) => words.material(one));
+  return used.length > 0
+    ? say('aside.takesMaterial', { time, what: used.join(say('listed')) })
+    : say('aside.takes', { time });
 }
 
 /** What is told of a tile beside it: what it takes of the turn, what it does, and with what numbers. */
 export function toldOfTile(turn: HandTurn, { use, count, times, note, isBonus }: HandTile, say: SayOfHand): string[] {
   if (!use) return [say('about.stand')];
   const takes = [
-    use.isFree ? '' : say(isBonus ? 'bonus' : 'action'),
+    turn.isAside ? takesAside(turn, use, say) : use.isFree ? '' : say(takenBy(use, isBonus)),
     note,
     count === null ? '' : say('uses', { count }),
   ];
   const slug = deedSlugOf(use.name);
-  const isDeed = (use.sort === 'deed' || use.sort === 'plain') && isPicturedDeed(slug);
+  const isDeed = (use.sort === 'deed' || use.sort === 'plain') && isToldDeed(slug);
   return [
     takes.filter((one) => one !== '').join('・'),
-    isDeed ? say(`about.${slug}`) : '',
+    isDeed ? say(`about.${slug}`) : TOLD_BY_SORT.includes(use.sort) ? say(`about.${use.sort}`) : '',
     lineOfUse(turn, use),
+    lineOfWeapon(turn, use),
+    use.chants ? say('chantsNote') : '',
     times > 1 ? say('blows', { count: times }) : '',
   ].filter((line) => line !== '');
 }
 
-/** The level a spell is cast at, or that it takes no slot. */
-export function slotName({ slot }: HandUse, say: SayOfHand): string {
+/** What of the turn something takes: the bonus action, the action more of one hastened, or the action. */
+function takenBy({ hurried }: HandUse, isBonus: boolean): string {
+  if (isBonus) return 'bonus';
+  return hurried ? 'hurriedTakes' : 'action';
+}
+
+/**
+ * The level a spell is cast at, or that it takes no slot, or that it is cast as a ritual, which takes none either; or how
+ * many charges of a thing go into it, with the level a spell is cast at by that.
+ */
+export function slotName({ slot, ritual, charges, castWith }: HandUse, say: SayOfHand): string {
+  if (ritual) return say('ritual');
+  if (charges) return say(castWith && charges.level > 0 ? 'chargesAt' : 'charges', charges);
   return slot ? say('slot', { level: slot }) : say('noSlot');
 }
 
-function tileOf({ board: { words } }: HandTurn, use: HandUse, say: SayOfHand): HandTile {
-  const { key, as, sort, name, times, left, after, isReady, isFree, scroll } = use;
+/**
+ * What a use is called, under the name of whoever does it where that is not the fighter itself: a mount it rides, a
+ * chain it has brought to life or its familiar. What is `taken` up is told of in more words (see {@link deedOfUse}).
+ */
+export function nameOfUse(turn: HandTurn, use: HandUse, say: SayOfHand, taken = false): string {
+  const what = deedOfUse(turn, use, say, taken);
+  return use.by === undefined ? what : say('by', { who: pieceNameOf(turn, use.by), what });
+}
+
+/**
+ * What is done in a use: a spell or an action by its name, and the pointing or the ending of a spell, the evoking again
+ * of what one put in the hand, what is done with one still going on, or the one attack more of one hastened, as that. A
+ * spell cast with a magic item is called by that as well where what is `taken` up is told.
+ */
+function deedOfUse({ board: { words } }: HandTurn, use: HandUse, say: SayOfHand, taken: boolean): string {
+  const { sort, name, steers, evokes, again, hurried, castWith } = use;
+  if (hurried === 'ahead') return say('hurried', { what: words.action(name) });
+  if (sort === 'dismiss') return say('dismiss', { spell: words.spell(name) });
+  if (sort !== 'spell') return words.action(name);
+  if (evokes) return say('evoke', { spell: words.spell(name) });
+  if (again) return say(`goesOn.${again}`, { spell: words.spell(name) });
+  if (taken && castWith) return say('castWith', { spell: words.spell(name), what: words.action(castWith) });
+  return steers ? say('steer', { spell: words.spell(name) }) : words.spell(name);
+}
+
+function tileOf(turn: HandTurn, use: HandUse, say: SayOfHand): HandTile {
+  const { key, as, times, left, after, isReady, isFree, scroll, byMinutes, castWith } = use;
   return {
     key: `use-${key}`,
-    name: sort === 'spell' ? words.spell(name) : words.action(name),
+    name: nameOfUse(turn, use, say),
     picture: pictureOfUse(use),
     use,
-    isBonus: as === 'bonus' && !isFree,
+    isBonus: as === 'bonus' && !isFree && !turn.isAside,
     isReady,
-    count: left ?? null,
+    count: byMinutes ? null : (left ?? null),
     times,
-    note: after ? say(after === 'blow' ? 'afterBlow' : 'afterAction') : '',
+    note: use.lost
+      ? say(use.ruined ? 'ruined' : 'lost')
+      : use.lacks
+        ? say('lacks', {
+            what: use.lacks.map((one) => turn.board.words.material(one)).join(say('listed')),
+          })
+        : use.unsaddled
+          ? say('unsaddled')
+          : after
+            ? say(after === 'blow' ? 'afterBlow' : 'afterAction')
+            : use.awaits
+              ? awaitedNote(use.awaits, say)
+              : use.chants
+                ? say('chants', { turns: use.chants })
+                : byMinutes
+                  ? say('minutesLeft', { count: left ?? 0 })
+                  : castWith
+                    ? turn.board.words.action(castWith)
+                    : '',
     isScroll: scroll !== undefined,
+    again: use.again ? AGAIN_ICONS[use.again] : '',
+    isLost: use.lost === true,
   };
+}
+
+/** The little picture over that of a spell for what is done with it while it is still going on. */
+const AGAIN_ICONS: Readonly<Record<HandAgain, string>> = {
+  moves: 'open_with',
+  turns: 'rotate_right',
+  strikes: 'gavel',
+  hurls: 'near_me',
+  calls: 'flash_on',
+  changes: 'swap_horiz',
+  again: 'replay',
+};
+
+/** Picking up a weapon of the fighter's own, taking one in hand or putting it away, by what the weapon is called. */
+function weaponTile(turn: HandTurn, use: HandUse, say: SayOfHand): HandTile {
+  return { ...tileOf(turn, use, say), name: say(use.sort, { what: turn.board.words.action(use.name) }) };
+}
+
+/** The letting go of somebody the fighter holds, or the getting on somebody's back, by what that one is called. */
+function somebodyTile(turn: HandTurn, use: HandUse, say: SayOfHand): HandTile {
+  const does = use.sort === 'release' ? 'release' : use.leads ? 'leads' : 'rides';
+  return { ...tileOf(turn, use, say), name: say(does, { who: pieceNameOf(turn, use.name) }) };
+}
+
+/** What the piece of somebody in the fight is called, by its mark. */
+function pieceNameOf({ board }: HandTurn, mark: string): string {
+  return board.cast.find((one) => one.mark === mark)?.piece.name ?? '';
+}
+
+/**
+ * The spells among some uses, each with every way it may be cast, and those a magic item casts apart for each of those.
+ * One is taken up the cheapest way it can be cast now: without a slot, at the lowest level there is a slot left for, or
+ * with the fewest charges.
+ */
+function spellTilesOf(turn: HandTurn, uses: readonly HandUse[], say: SayOfHand): SpellTile[] {
+  const ways = new Map<string, HandUse[]>();
+  for (const use of uses) {
+    if (use.sort !== 'spell') continue;
+    const isQuick = readBentKey(use.key).ids.includes('quickened');
+    const by = use.castWith ?? use.from ?? '';
+    const key = `${isQuick ? 'action' : use.as}/${by}/${use.name}/${use.again ?? ''}`;
+    ways.set(key, [...(ways.get(key) ?? []), use]);
+  }
+  return [...ways.values()].map((each): SpellTile => {
+    const sorted = [...each].sort(byCost);
+    const use = sorted.find(({ isReady }) => isReady) ?? sorted[0];
+    const tile = tileOf(turn, use, say);
+    const level = turn.board.shelf.spellOf(use.name)?.level ?? 0;
+    return { ...tile, count: use.slot || use.from ? null : tile.count, ways: sorted, level };
+  });
+}
+
+/** The ways of casting a spell by the level of slot they take, and by how many charges after that. */
+function byCost(one: HandUse, other: HandUse): number {
+  return (one.slot ?? 0) - (other.slot ?? 0) || (one.charges?.count ?? 0) - (other.charges?.count ?? 0);
+}
+
+/**
+ * The blows and the deeds a turn offers, each once however many ways it may be done: taken up the first way it can be
+ * done now, at the lowest level of slot where it takes one.
+ */
+function deedTilesOf(turn: HandTurn, say: SayOfHand): HandTile[] {
+  const ways = new Map<string, HandUse[]>();
+  for (const use of turn.uses) {
+    if (use.sort !== 'blow' && use.sort !== 'deed') continue;
+    const key = `${use.as}/${use.by ?? ''}/${use.hurried === 'ahead' ? 'hurried' : use.sort}/${use.name}`;
+    ways.set(key, [...(ways.get(key) ?? []), use]);
+  }
+  return [...ways.values()].map((each): HandTile => {
+    if (each.length < 2 && each[0].slot === undefined) return tileOf(turn, each[0], say);
+    const sorted = [...each].sort(byCost);
+    const use = sorted.find(({ isReady }) => isReady) ?? sorted[0];
+    const tile: SpellTile = { ...tileOf(turn, use, say), ways: sorted, level: 0 };
+    return tile;
+  });
+}
+
+/** What the party carries, each once however many ways it may be used: a scroll whose spell is cast one of several. */
+function itemTilesOf(turn: HandTurn, say: SayOfHand): HandTile[] {
+  const ways = new Map<string, HandUse[]>();
+  for (const use of turn.uses) {
+    if (use.sort !== 'item') continue;
+    const key = `${use.as}/${use.name}`;
+    ways.set(key, [...(ways.get(key) ?? []), use]);
+  }
+  return [...ways.values()].map((each): HandTile => {
+    const tile = tileOf(turn, each.find(({ isReady }) => isReady) ?? each[0], say);
+    if (each.length < 2) return tile;
+    const several: SpellTile = { ...tile, ways: each, level: 0 };
+    return several;
+  });
 }
 
 function standTile(say: SayOfHand): HandTile {
@@ -120,35 +338,56 @@ function standTile(say: SayOfHand): HandTile {
     times: 1,
     note: '',
     isScroll: false,
+    again: '',
+    isLost: false,
   };
 }
 
-/**
- * The spells by the level each is written at. One is taken up the cheapest way it can be cast now: without
- * a slot, or at the lowest level there is a slot left for.
- */
+/** The spells by the level each is written at, but those cast immediately after a hit, which are drawn apart. */
 function shelvesOf(turn: HandTurn, say: SayOfHand): SpellShelf[] {
-  const ways = new Map<string, HandUse[]>();
-  for (const use of turn.uses) {
-    if (use.sort !== 'spell') continue;
-    const key = `${use.as}/${use.name}`;
-    ways.set(key, [...(ways.get(key) ?? []), use]);
-  }
-  const tiles = [...ways.values()].map((uses): SpellTile => {
-    const sorted = [...uses].sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
-    const use = sorted.find(({ isReady }) => isReady) ?? sorted[0];
-    const tile = tileOf(turn, use, say);
-    const level = turn.board.shelf.spellOf(use.name)?.level ?? 0;
-    return { ...tile, count: use.slot ? null : tile.count, ways: sorted, level };
-  });
-  const levels = [...new Set(tiles.map(({ level }) => level))].sort((a, b) => a - b);
-  return levels.map((level) => {
+  const tiles = spellTilesOf(
+    turn,
+    turn.uses.filter(({ asks }) => asks !== 'hit'),
+    say
+  );
+  const own = levelled(tiles.filter(({ use }) => use?.from === undefined)).map(([level, among]): SpellShelf => {
     const slot = turn.uses.find((use) => use.sort === 'spell' && use.slot === level && level > 0);
     return {
+      key: `${level}`,
       level,
       name: level > 0 ? say('slot', { level }) : say('cantrips'),
       left: level < 1 ? say('always') : slot ? say('slotsLeft', { count: slot.left ?? 0 }) : '',
-      tiles: tiles.filter((one) => one.level === level),
+      tiles: among,
     };
   });
+  const through = [...new Set(tiles.flatMap(({ use }) => use?.from ?? []))];
+  const asked = through.flatMap((from) =>
+    levelled(tiles.filter(({ use }) => use?.from === from)).map(([level, among]): SpellShelf => {
+      const { use } = among[0];
+      const what = turn.board.words.action(from);
+      return {
+        key: `${from}/${level}`,
+        level,
+        name: say('askedThrough', { what, level: level > 0 ? say('slot', { level }) : say('cantrips') }),
+        left: use?.awaits
+          ? awaitedNote(use.awaits, say)
+          : use?.isFree
+            ? ''
+            : say('slotsLeft', { count: use?.left ?? 0 }),
+        tiles: among,
+      };
+    })
+  );
+  return [...own, ...asked];
+}
+
+/** Some spells by the level each is written at, the lowest first. */
+function levelled(tiles: readonly SpellTile[]): [level: number, among: SpellTile[]][] {
+  const levels = [...new Set(tiles.map(({ level }) => level))].sort((a, b) => a - b);
+  return levels.map((level) => [level, tiles.filter((one) => one.level === level)]);
+}
+
+/** What it takes for something to come back that one long rest does not give back. */
+function awaitedNote({ rests, days }: NonNullable<HandUse['awaits']>, say: SayOfHand): string {
+  return rests === undefined ? say('awaitsDays', { count: days ?? 0 }) : say('awaitsRests', { count: rests });
 }

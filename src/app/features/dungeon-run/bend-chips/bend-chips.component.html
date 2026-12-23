@@ -1,0 +1,39 @@
+@if (chips().length > 0 || kinds().length > 0) {
+  <span class="text-[12px] text-[#c9b994]" aria-hidden="true">{{ 'feature.dungeonRun.hand.bend' | transloco }}</span>
+  @for (chip of chips(); track chip.way) {
+    <button
+      type="button"
+      class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center gap-1 rounded-full border border-solid px-2.5 text-[12px] whitespace-nowrap shadow-none hover:shadow-none"
+      [class]="
+        chip.isOn
+          ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+          : 'border-[#6b5a3c] bg-transparent text-[#f3ead9] hover:bg-white/15'
+      "
+      [attr.aria-pressed]="chip.isOn"
+      [attr.data-testid]="'turn-hand-bend-' + chip.way"
+      (click)="press(chip, $event)"
+    >
+      {{ chip.name }}
+      <span class="text-[11px]" [class]="chip.isOn ? 'text-[#4a3a12]' : 'text-[#c9b994]'">{{
+        chip.uses > 0
+          ? ('feature.dungeonRun.hand.bendTakes' | transloco: { count: chip.uses })
+          : ('feature.dungeonRun.hand.bendFree' | transloco)
+      }}</span>
+    </button>
+  }
+  @if (kinds().length > 0) {
+    <select
+      class="m-0 h-7 max-w-full rounded-full border border-solid border-[#6b5a3c] bg-[#1b1406] px-2.5 text-[12px] text-[#f3ead9]"
+      [attr.aria-label]="turning()"
+      data-testid="turn-hand-bend-transmuted"
+      [ngModel]="armedKey()"
+      (ngModelChange)="pick($event)"
+      (click)="$event.stopPropagation()"
+    >
+      <option [ngValue]="plainKey()">{{ turning() }}</option>
+      @for (kind of kinds(); track kind.key) {
+        <option [ngValue]="kind.key">{{ kind.from }} → {{ kind.to }}</option>
+      }
+    </select>
+  }
+}

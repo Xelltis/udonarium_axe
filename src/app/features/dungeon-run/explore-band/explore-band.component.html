@@ -18,6 +18,15 @@
           {{ unaware }}
         </p>
       }
+      @for (finding of findings(); track finding.key) {
+        <p
+          class="m-0 flex items-center justify-center gap-1.5 text-[12.5px] font-bold"
+          data-testid="explore-band-finding"
+        >
+          <i class="material-icons text-[17px]! text-[#c9b6ff]" aria-hidden="true">auto_awesome</i>
+          {{ finding.says }}
+        </p>
+      }
       <div
         class="flex gap-y-1.5 max-sm:pointer-events-auto max-sm:scrollbar-none max-sm:justify-center-safe max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1 sm:flex-wrap sm:justify-center"
         data-testid="explore-band-tiles"
@@ -95,7 +104,21 @@
   }
 }
 
+@if (atHand.choosing(); as sheet) {
+  <afresh-band
+    [people]="atHand.preparers()"
+    [sheet]="sheet"
+    [shut]="atHand.shopShut()"
+    (chosen)="atHand.choose($event)"
+    (closed)="atHand.prepare(null)"
+    (shops)="goShopping()"
+    (turned)="atHand.prepare($event)"
+  />
+}
+
 <door-marks />
+<sensed-marks />
+<standing-marks />
 
 @if (peek(); as peek) {
   <deed-peek data-testid="explore-peek" [lines]="peek.lines" [name]="peek.name" [place]="peek.place" />

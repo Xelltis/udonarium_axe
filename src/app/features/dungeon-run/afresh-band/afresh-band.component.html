@@ -1,0 +1,238 @@
+<div
+  class="table-centre-x table-bottom-28 max-sm:table-bottom-14 pointer-events-none fixed flex w-max max-w-[min(96vw,var(--axe-table-width))] -translate-x-1/2 flex-col items-center gap-2 text-[12px] text-[#f3ead9] select-none max-sm:w-[calc(var(--axe-table-width)-1rem)] max-sm:max-w-none max-sm:gap-1.5"
+  data-testid="afresh-band"
+  appTableTool
+  appFootBand
+  role="group"
+  [attr.aria-label]="'feature.dungeonRun.explore.afresh.label' | transloco: { name: name() }"
+  [style.zIndex]="zIndex"
+>
+  <div class="flex max-w-full flex-wrap items-center justify-center gap-1.5">
+    @if (people().length > 1) {
+      <span
+        class="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5"
+        role="group"
+        [attr.aria-label]="'feature.dungeonRun.hand.aside.who' | transloco"
+      >
+        @for (one of people(); track one.id) {
+          <button
+            type="button"
+            class="touch-target pointer-events-auto m-0 inline-flex min-h-7.5 max-w-40 cursor-pointer items-center rounded-full border border-solid px-3 py-0 text-[12px] whitespace-nowrap shadow-none hover:shadow-none"
+            [class]="
+              one.id === sheet().mark
+                ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+                : 'border-[#6b5a3c] bg-[#0b0d12e6] text-[#f3ead9] hover:border-[#ffd166]'
+            "
+            [attr.aria-pressed]="one.id === sheet().mark"
+            [attr.data-testid]="'afresh-who-' + one.id"
+            (click)="turn(one.id, $event)"
+          >
+            <span class="truncate">{{ one.name }}</span>
+          </button>
+        }
+      </span>
+    }
+    <button
+      type="button"
+      class="touch-target pointer-events-auto m-0 inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-full border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-3 py-0 text-[12px] whitespace-nowrap text-[#f3ead9] shadow-none hover:border-[#ffd166] hover:shadow-none"
+      data-testid="afresh-close"
+      (click)="close($event)"
+    >
+      <i class="material-icons text-[15px]!" aria-hidden="true">arrow_back</i>
+      {{ 'feature.dungeonRun.hand.aside.end' | transloco }}
+    </button>
+  </div>
+
+  @if (isBoth()) {
+    <span
+      class="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5"
+      role="group"
+      [attr.aria-label]="'feature.dungeonRun.explore.afresh.parts' | transloco"
+    >
+      @for (one of parts; track one.id) {
+        <button
+          type="button"
+          class="touch-target pointer-events-auto m-0 inline-flex min-h-7.5 cursor-pointer items-center rounded-full border border-solid px-3 py-0 text-[12px] whitespace-nowrap shadow-none hover:shadow-none"
+          [class]="
+            one.id === part()
+              ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+              : 'border-[#6b5a3c] bg-[#0b0d12e6] text-[#f3ead9] hover:border-[#ffd166]'
+          "
+          [attr.aria-pressed]="one.id === part()"
+          [attr.data-testid]="'afresh-part-' + one.id"
+          (click)="show(one.id, $event)"
+        >
+          {{ one.name | transloco }}
+        </button>
+      }
+    </span>
+  }
+
+  <div
+    class="pointer-events-auto grid max-h-[38vh] w-full gap-1.5 overflow-y-auto sm:w-140 sm:max-w-full sm:grid-cols-2"
+    data-testid="afresh-rows"
+  >
+    @if (camp(); as camp) {
+      <camp-rows [sheet]="camp" [shut]="shut()" (chosen)="chosen.emit($event)" (shops)="shops.emit()" />
+    } @else {
+      <ng-container [ngTemplateOutlet]="own" />
+    }
+  </div>
+</div>
+
+<ng-template #own>
+  @if (sheet().isGrown) {
+    <div
+      class="box-border flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-solid border-[#ffd166] bg-[#0b0d12e6] px-3 py-2 sm:col-span-2"
+      data-testid="afresh-grown"
+    >
+      <span class="min-w-0 grow basis-52 leading-snug">
+        <b class="block">{{ 'feature.dungeonRun.explore.afresh.grown' | transloco }}</b>
+        <span class="text-[#c9b994]">{{ 'feature.dungeonRun.explore.afresh.grownAbout' | transloco }}</span>
+      </span>
+      <button
+        type="button"
+        class="touch-target m-0 inline-flex min-h-7.5 shrink-0 cursor-pointer items-center rounded-full border-none bg-[#ffd166] px-3 py-0 text-[12px] font-bold whitespace-nowrap text-[#1b1406] shadow-none hover:shadow-none"
+        data-testid="afresh-settle"
+        (click)="settle($event)"
+      >
+        {{ 'feature.dungeonRun.explore.afresh.settle' | transloco }}
+      </button>
+    </div>
+  }
+
+  @for (choice of picks(); track choice.id) {
+    <pick-select
+      [label]="choice.label"
+      [value]="choice.value"
+      [shelves]="choice.shelves"
+      [testId]="'afresh-pick-' + choice.id"
+      (picked)="pick(choice.id, $event)"
+    />
+  }
+
+  @for (row of spells(); track row.by) {
+    <div
+      class="box-border flex min-w-0 flex-col gap-1 rounded-2xl border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-3 py-2 sm:col-span-2"
+      role="group"
+      [attr.aria-labelledby]="'afresh-' + row.by"
+    >
+      <span class="flex min-w-0 items-baseline justify-between gap-2">
+        <span class="truncate text-[#c9b994]" [id]="'afresh-' + row.by">{{
+          'feature.dungeonRun.explore.afresh.by.' + row.by | transloco
+        }}</span>
+        @if (row.takes) {
+          <span
+            class="shrink-0 whitespace-nowrap text-[#c9b994] tabular-nums"
+            [attr.data-testid]="'afresh-takes-' + row.by"
+            >{{ row.takes }}</span
+          >
+        }
+      </span>
+      <span class="flex min-w-0 flex-wrap items-center gap-1.5">
+        <select
+          class="m-0 box-border min-h-7.5 min-w-0 grow basis-36 cursor-pointer rounded-lg border border-solid border-[#6b5a3c] bg-[#0b0d12] px-1.5 py-0 text-[12.5px] text-[#f3ead9] outline-none focus:border-[#ffd166]"
+          [attr.aria-label]="'feature.dungeonRun.explore.afresh.gone' | transloco"
+          [attr.data-testid]="'afresh-gone-' + row.by"
+          [ngModel]="row.gone"
+          (ngModelChange)="takeUp(row.by, { gone: $event })"
+        >
+          @for (shelf of row.mayGo; track shelf.name) {
+            <optgroup [label]="shelf.name">
+              @for (spell of shelf.options; track spell.id) {
+                <option [ngValue]="spell.id">{{ spell.name }}</option>
+              }
+            </optgroup>
+          }
+        </select>
+        <i class="material-icons shrink-0 text-[16px]! text-[#c9b994]" aria-hidden="true">arrow_forward</i>
+        <select
+          class="m-0 box-border min-h-7.5 min-w-0 grow basis-36 cursor-pointer rounded-lg border border-solid border-[#6b5a3c] bg-[#0b0d12] px-1.5 py-0 text-[12.5px] text-[#f3ead9] outline-none focus:border-[#ffd166]"
+          [attr.aria-label]="'feature.dungeonRun.explore.afresh.come' | transloco"
+          [attr.data-testid]="'afresh-come-' + row.by"
+          [ngModel]="row.come"
+          (ngModelChange)="takeUp(row.by, { come: $event })"
+        >
+          <option [ngValue]="''">{{ 'feature.dungeonRun.explore.afresh.choose' | transloco }}</option>
+          @for (shelf of row.mayCome; track shelf.name) {
+            <optgroup [label]="shelf.name">
+              @for (spell of shelf.options; track spell.id) {
+                <option [ngValue]="spell.id">{{ spell.name }}</option>
+              }
+            </optgroup>
+          }
+        </select>
+        <button
+          type="button"
+          class="touch-target m-0 inline-flex min-h-7.5 shrink-0 cursor-pointer items-center rounded-full border-none bg-[#ffd166] px-3 py-0 text-[12px] font-bold whitespace-nowrap text-[#1b1406] shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-40"
+          [attr.data-testid]="'afresh-change-' + row.by"
+          [disabled]="!row.come"
+          (click)="change(row, $event)"
+        >
+          {{ 'feature.dungeonRun.explore.afresh.change' | transloco }}
+        </button>
+      </span>
+    </div>
+  }
+
+  @if (copies(); as copies) {
+    @if (copies.length > 0) {
+      <div
+        class="box-border flex min-w-0 flex-col gap-1.5 rounded-2xl border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-3 py-2 sm:col-span-2"
+        role="group"
+        aria-labelledby="afresh-copies"
+      >
+        <span class="truncate text-[#c9b994]" id="afresh-copies">{{
+          'feature.dungeonRun.explore.afresh.copies' | transloco
+        }}</span>
+        @for (one of copies; track one.id) {
+          <span class="flex min-w-0 items-center justify-between gap-2">
+            <span class="min-w-0 leading-tight">
+              <b class="mr-1.5">{{ one.name }}</b>
+              <span class="text-[#c9b994] tabular-nums">{{ one.takes }}</span>
+            </span>
+            <button
+              type="button"
+              class="touch-target m-0 inline-flex min-h-7.5 shrink-0 cursor-pointer items-center rounded-full border border-solid border-[#6b5a3c] bg-transparent px-3 py-0 text-[12px] whitespace-nowrap text-[#f3ead9] shadow-none hover:border-[#ffd166] hover:shadow-none"
+              [attr.data-testid]="'afresh-copy-' + one.id"
+              (click)="copy(one.id, $event)"
+            >
+              {{ 'feature.dungeonRun.explore.afresh.copy' | transloco }}
+            </button>
+          </span>
+        }
+      </div>
+    }
+  }
+
+  @if (names(); as names) {
+    <div
+      class="box-border flex min-w-0 flex-col gap-1.5 rounded-2xl border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-3 py-2 sm:col-span-2"
+      role="group"
+      aria-labelledby="afresh-names"
+    >
+      <span class="truncate text-[#c9b994] tabular-nums" id="afresh-names">{{
+        'feature.dungeonRun.explore.afresh.names' | transloco: { count: names.count, most: names.most }
+      }}</span>
+      <span class="flex min-w-0 flex-wrap items-center gap-1.5">
+        @for (one of names.all; track one.id) {
+          <button
+            type="button"
+            class="touch-target m-0 inline-flex min-h-7.5 max-w-40 cursor-pointer items-center rounded-full border border-solid px-3 py-0 text-[12px] whitespace-nowrap shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-40"
+            [class]="
+              one.isIn
+                ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+                : 'border-[#6b5a3c] bg-transparent text-[#f3ead9] hover:bg-white/15'
+            "
+            [attr.aria-pressed]="one.isIn"
+            [attr.data-testid]="'afresh-name-' + one.id"
+            [disabled]="!one.isIn && names.isFull"
+            (click)="write(one.id, $event)"
+          >
+            <span class="truncate">{{ one.name }}</span>
+          </button>
+        }
+      </span>
+    </div>
+  }
+</ng-template>

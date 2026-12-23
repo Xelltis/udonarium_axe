@@ -20,6 +20,7 @@ export interface CarryTip {
 const STOP_SAID: Readonly<Record<WalkStop, string>> = {
   held: 'feature.dungeonRun.carry.held',
   snare: 'feature.dungeonRun.carry.snare',
+  filth: 'feature.dungeonRun.carry.filth',
   door: 'feature.dungeonRun.carry.door',
   unseen: 'feature.dungeonRun.carry.unseen',
   noticed: 'feature.dungeonRun.carry.noticed',

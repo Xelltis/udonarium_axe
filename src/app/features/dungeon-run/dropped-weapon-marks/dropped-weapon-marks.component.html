@@ -1,0 +1,27 @@
+<!--
+  Each weapon lying on the table: its picture over the middle of its cell, and under it whose it is and what it is,
+  that it lies there once the pointer is over it. Nothing of it takes a press, which goes to the table under it.
+-->
+@for (mark of marks(); track mark.key) {
+  @let isOver = hovered() === mark.key;
+  <span
+    class="pointer-events-none fixed flex -translate-x-1/2 flex-col items-center gap-0.5"
+    data-testid="dropped-weapon"
+    [style.left.px]="mark.x"
+    [style.top.px]="mark.y - size / 2"
+    [style.zIndex]="zIndex"
+  >
+    <span
+      class="block overflow-hidden rounded-md border-2 border-solid border-[#ffd166] bg-[#0b0d12cc] [box-shadow:0_0_8px_#ffd16688]"
+      [style.width.px]="size"
+      [style.height.px]="size"
+    >
+      <img class="size-full scale-118" alt="" draggable="false" [src]="mark.picture" />
+    </span>
+    <span
+      class="rounded-md bg-[#0b0d12d9] px-1.5 py-px text-[11px]/4 whitespace-nowrap text-[#f3ead9]"
+      data-testid="dropped-weapon-name"
+      >{{ isOver ? lyingOf(mark) : mark.name }}</span
+    >
+  </span>
+}

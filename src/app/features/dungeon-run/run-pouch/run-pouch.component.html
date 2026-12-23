@@ -1,9 +1,12 @@
 <section class="flex flex-col gap-2" data-testid="run-pouch">
   <p class="m-0 flex items-baseline justify-between gap-2">
     <span class="font-bold">{{ 'feature.dungeonRun.pouch.title' | transloco }}</span>
-    <span class="text-ui-muted text-right text-[12px] tabular-nums" data-testid="run-gold">{{
-      'feature.dungeonRun.pouch.gold' | transloco: { count: gold() }
-    }}</span>
+    <span class="text-ui-muted flex flex-wrap justify-end gap-x-1.5 text-[12px] tabular-nums" data-testid="run-gold">
+      <span>{{ 'feature.dungeonRun.pouch.gold' | transloco: { count: gold() } }}</span>
+      @for (one of change(); track one.sort) {
+        <span>{{ 'feature.dungeonRun.pouch.' + one.sort | transloco: { count: one.count } }}</span>
+      }
+    </span>
   </p>
 
   @if (wearers().length > 0) {
@@ -13,18 +16,37 @@
         <li class="flex flex-wrap items-center gap-1 text-[12px]">
           <span class="max-w-32 truncate font-semibold">{{ one.name }}</span>
           @for (worn of one.worn; track worn.id) {
+            @let mayTakeOff = one.isMine && !isFighting() && !worn.isStuck;
             <span
               class="border-ui-border-panel bg-ui-input inline-flex max-w-full items-center gap-0.5 rounded-full border border-solid py-0.5 pr-0.5 pl-2"
-              [class.pr-2]="!one.isMine || isFighting()"
+              [class.pr-2]="!mayTakeOff"
               [title]="worn.does"
+              [attr.data-testid]="'run-worn-' + worn.key"
             >
+              @if (worn.bond) {
+                <i
+                  class="material-icons shrink-0 text-[14px]!"
+                  [class]="worn.bond === 'attuned' ? 'text-ui-accent' : 'text-ui-muted'"
+                  [title]="'feature.dungeonRun.pouch.bond.' + worn.bond | transloco"
+                  aria-hidden="true"
+                  >{{ worn.bond === 'attuned' ? 'link' : worn.bond === 'unattuned' ? 'link_off' : 'help_outline' }}</i
+                >
+              }
               <span class="min-w-0 truncate">{{ worn.name }}</span>
-              @if (one.isMine && !isFighting()) {
+              @if (worn.left) {
+                <span class="text-ui-muted shrink-0 text-[11px] tabular-nums">{{ worn.left }}</span>
+              }
+              @if (worn.isStuck) {
+                <span class="text-ui-muted shrink-0 text-[11px]">{{
+                  'feature.dungeonRun.pouch.stuck' | transloco
+                }}</span>
+              }
+              @if (mayTakeOff) {
                 <button
                   class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0"
                   type="button"
                   [attr.aria-label]="'feature.dungeonRun.pouch.takeOff' | transloco: { what: worn.name }"
-                  [attr.data-testid]="'run-take-off-' + worn.id"
+                  [attr.data-testid]="'run-take-off-' + worn.key"
                   (click)="takeOff(one, worn.id)"
                 >
                   <i class="material-icons text-[15px]!" aria-hidden="true">close</i>
@@ -32,9 +54,35 @@
               }
             </span>
           }
+          @if (one.quiver) {
+            <span
+              class="text-ui-muted min-w-0 tabular-nums"
+              [title]="'feature.dungeonRun.pouch.quiver' | transloco"
+              data-testid="run-quiver"
+              >{{ one.quiver }}</span
+            >
+          }
+          @if (one.bonds) {
+            <span class="text-ui-dim w-full text-[11px]/snug" data-testid="run-bonds">{{ one.bonds }}</span>
+          }
         </li>
       }
     </ul>
+  }
+
+  @if (maySeeTruth()) {
+    <button
+      class="rounded-ui border-ui-border-panel text-ui-muted hover:bg-ui-hover m-0 inline-flex min-h-8 cursor-pointer items-center gap-1 self-start border border-solid bg-transparent px-2 py-0.5 text-[11.5px]"
+      type="button"
+      [attr.aria-pressed]="isTruthShown()"
+      data-testid="run-truth"
+      (click)="isTruthShown.set(!isTruthShown())"
+    >
+      <i class="material-icons text-[15px]!" aria-hidden="true">{{
+        isTruthShown() ? 'visibility_off' : 'visibility'
+      }}</i>
+      {{ (isTruthShown() ? 'feature.dungeonRun.pouch.hideTruth' : 'feature.dungeonRun.pouch.showTruth') | transloco }}
+    </button>
   }
 
   @if (items().length > 0) {
@@ -45,42 +93,54 @@
           class="rounded-ui border border-solid"
           [class]="isTaken ? 'border-ui-accent bg-ui-accent-bg' : 'border-ui-border-panel bg-ui-input'"
         >
-          @if (item.sort !== 'scroll' && !item.thrown && !isFighting()) {
+          @if (isOpenable(item)) {
             <button
               class="text-ui-text rounded-ui hover:bg-ui-hover m-0 flex w-full cursor-pointer flex-col items-start gap-0.5 border-none bg-transparent px-2.5 py-1.5 text-left"
               type="button"
               [attr.aria-expanded]="isTaken"
-              [attr.data-testid]="'run-item-' + item.id"
+              [attr.data-testid]="'run-item-' + item.key"
               (click)="choose(item)"
             >
               <ng-container *ngTemplateOutlet="told; context: { $implicit: item, isOpen: isTaken, canOpen: true }" />
             </button>
           } @else {
-            <div class="flex flex-col gap-0.5 px-2.5 py-1.5" [attr.data-testid]="'run-item-' + item.id">
+            <div class="flex flex-col gap-0.5 px-2.5 py-1.5" [attr.data-testid]="'run-item-' + item.key">
               <ng-container *ngTemplateOutlet="told; context: { $implicit: item, isOpen: false, canOpen: false }" />
             </div>
           }
-          @if (isTaken && choices().length > 0) {
-            <div #whoFor class="flex flex-col gap-1 px-2.5 pb-2" data-testid="run-item-for">
-              <span class="text-ui-muted text-[11px]">{{
-                'feature.dungeonRun.pouch.' + (item.sort === 'potion' ? 'whoDrinks' : 'whoWears') | transloco
-              }}</span>
-              <div class="grid grid-cols-2 gap-1">
-                @for (one of choices(); track one.mark) {
-                  <button
-                    class="rounded-ui border-ui-border-panel bg-ui-panel text-ui-text enabled:hover:bg-ui-hover m-0 flex min-h-9 min-w-0 flex-col items-start justify-center border border-solid px-2 py-1 text-left enabled:cursor-pointer disabled:opacity-50"
-                    type="button"
-                    data-testid="run-item-who"
-                    [disabled]="!one.isOpen"
-                    (click)="give(one)"
-                  >
-                    <span class="max-w-full truncate font-semibold">{{ one.name }}</span>
-                    @if (one.note) {
-                      <span class="text-ui-dim max-w-full truncate text-[11px]">{{ one.note }}</span>
+          @if (isTaken && (doings().length > 0 || taster())) {
+            <div #whoFor class="flex flex-col gap-1.5 px-2.5 pb-2" data-testid="run-item-for">
+              @if (taster(); as who) {
+                <button
+                  class="rounded-ui border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 min-h-9 cursor-pointer border border-solid px-2 py-1 text-left font-semibold"
+                  type="button"
+                  data-testid="run-taste"
+                  (click)="taste(who)"
+                >
+                  {{ 'feature.dungeonRun.pouch.taste' | transloco }}
+                </button>
+              }
+              @for (doing of doings(); track doing.is) {
+                <div class="flex flex-col gap-1" [attr.data-testid]="'run-doing-' + doing.is">
+                  <span class="text-ui-muted text-[11px]">{{ doing.asks | transloco }}</span>
+                  <div class="grid grid-cols-2 gap-1">
+                    @for (one of doing.choices; track one.mark + (one.on ?? '')) {
+                      <button
+                        class="rounded-ui border-ui-border-panel bg-ui-panel text-ui-text enabled:hover:bg-ui-hover m-0 flex min-h-9 min-w-0 flex-col items-start justify-center border border-solid px-2 py-1 text-left enabled:cursor-pointer disabled:opacity-50"
+                        type="button"
+                        [attr.data-testid]="doing.is === 'given' ? 'run-item-who' : 'run-doing-who'"
+                        [disabled]="!one.isOpen"
+                        (click)="give(doing, one)"
+                      >
+                        <span class="max-w-full truncate font-semibold">{{ one.name }}</span>
+                        @if (one.note) {
+                          <span class="text-ui-dim max-w-full truncate text-[11px]">{{ one.note }}</span>
+                        }
+                      </button>
                     }
-                  </button>
-                }
-              </div>
+                  </div>
+                </div>
+              }
             </div>
           }
         </li>
@@ -112,6 +172,12 @@
     }
   </span>
   <span class="text-ui-dim text-[11px]/snug">{{ item.does }}</span>
+  @if (item.left) {
+    <span class="text-ui-dim text-[11px]/snug tabular-nums">{{ item.left }}</span>
+  }
+  @if (truthOf(item); as truth) {
+    <span class="text-ui-muted text-[11px]/snug" data-testid="run-truth-of">{{ truth }}</span>
+  }
   @if (item.readers) {
     <span class="text-ui-dim text-[11px]/snug">{{ item.readers }}</span>
   }

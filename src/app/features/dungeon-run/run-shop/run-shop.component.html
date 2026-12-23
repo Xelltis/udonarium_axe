@@ -1,0 +1,288 @@
+<div data-panel-sections class="text-ui-text flex flex-col gap-3 px-3.5 py-3 text-[13px]" data-testid="run-shop">
+  <button
+    class="rounded-ui border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 inline-flex min-h-9 cursor-pointer items-center gap-1.5 self-start border border-solid px-3 py-1 font-semibold"
+    type="button"
+    data-testid="shop-back"
+    (click)="closed.emit()"
+  >
+    <i class="material-icons text-[17px]!" aria-hidden="true">arrow_back</i>
+    {{ 'feature.dungeonRun.shop.back' | transloco }}
+  </button>
+
+  @if (shopping()?.bar; as bar) {
+    <p class="text-ui-muted m-0 text-xs/relaxed" data-testid="shop-shut">
+      {{ 'feature.dungeonRun.shop.shut.' + bar | transloco }}
+    </p>
+  } @else if (people().length > 0) {
+    <section class="flex flex-col gap-1.5">
+      <p class="m-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <span class="text-base/snug font-bold">{{ 'feature.dungeonRun.shop.title' | transloco }}</span>
+        <span class="font-semibold tabular-nums" data-testid="shop-purse">{{ purse() }}</span>
+      </p>
+      @if (burden(); as burden) {
+        <div class="flex flex-col gap-1" data-testid="shop-load">
+          <span class="text-[12px] tabular-nums" [class]="burden.isLaden ? 'text-ui-danger' : 'text-ui-muted'">{{
+            'feature.dungeonRun.shop.load' | transloco: { load: burden.now, most: burden.most }
+          }}</span>
+          <span class="bg-ui-input block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+            <span
+              class="block h-full rounded-full transition-[width] duration-300"
+              [class]="burden.isLaden ? 'bg-ui-danger' : 'bg-ui-accent'"
+              [style.width.%]="burden.share * 100"
+            ></span>
+          </span>
+          @if (burden.isLaden) {
+            <span class="text-ui-danger text-[11.5px]/snug" data-testid="shop-laden">{{
+              'feature.dungeonRun.shop.laden' | transloco
+            }}</span>
+          }
+        </div>
+      }
+    </section>
+
+    <run-choice
+      labelKey="feature.dungeonRun.shop.way.label"
+      testIdPrefix="shop-way"
+      [options]="ways()"
+      [value]="way()"
+      (chosen)="chooseWay($event)"
+    />
+
+    <label class="flex flex-col gap-1">
+      <span class="text-ui-muted text-xs font-semibold">{{ 'feature.dungeonRun.shop.who' | transloco }}</span>
+      <select
+        class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm m-0 box-border min-h-9 w-full border border-solid px-2 py-1.5 text-[13px] outline-none"
+        data-testid="shop-who"
+        [ngModel]="who()"
+        (ngModelChange)="turn($event)"
+      >
+        @for (one of people(); track one.mark) {
+          <option [ngValue]="one.mark">{{ one.name }}</option>
+        }
+      </select>
+      <span class="text-ui-dim text-[11px]/snug">{{ 'feature.dungeonRun.shop.whoNote' | transloco }}</span>
+    </label>
+
+    @if (way() === 'buy') {
+      <div
+        class="flex flex-wrap gap-1.5"
+        role="group"
+        [attr.aria-label]="'feature.dungeonRun.shop.shelf.label' | transloco"
+      >
+        @for (one of shelves(); track one) {
+          <button
+            class="m-0 inline-flex min-h-9 cursor-pointer items-center rounded-full border border-solid px-3 py-1 text-[12.5px]/tight whitespace-nowrap"
+            type="button"
+            [class]="
+              shelf() === one && query() === ''
+                ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+            "
+            [attr.aria-pressed]="shelf() === one && query() === ''"
+            [attr.data-testid]="'shop-shelf-' + one"
+            (click)="chooseShelf(one)"
+          >
+            {{ 'feature.dungeonRun.shop.shelf.' + one | transloco }}
+          </button>
+        }
+      </div>
+    } @else if (way() === 'silver') {
+      <p class="text-ui-dim m-0 text-[11.5px]/snug">{{ 'feature.dungeonRun.shop.silverNote' | transloco }}</p>
+    }
+    @if (way() !== 'silver') {
+      <input
+        class="border-ui-border-panel bg-ui-input text-ui-text placeholder:text-ui-dim focus:border-ui-accent rounded-ui-sm m-0 box-border min-h-9 w-full border border-solid px-2.5 py-1.5 text-[13px] outline-none"
+        type="search"
+        autocomplete="off"
+        data-testid="shop-query"
+        [attr.aria-label]="'feature.dungeonRun.shop.search' | transloco"
+        [placeholder]="'feature.dungeonRun.shop.search' | transloco"
+        [ngModel]="query()"
+        (ngModelChange)="seek($event)"
+      />
+    }
+
+    <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="shop-rows">
+      @for (row of laidOut(); track row.id) {
+        @let isOpen = opened() === row.id;
+        <li
+          class="rounded-ui border border-solid"
+          [class]="isOpen ? 'border-ui-accent bg-ui-accent-bg' : 'border-ui-border-panel bg-ui-input'"
+        >
+          <button
+            class="text-ui-text rounded-ui hover:bg-ui-hover m-0 flex min-h-10 w-full cursor-pointer flex-col items-start gap-0.5 border-none bg-transparent px-2.5 py-1.5 text-left"
+            type="button"
+            [attr.aria-expanded]="isOpen"
+            [attr.data-testid]="'shop-row-' + row.key"
+            (click)="open(row)"
+          >
+            <span class="flex w-full items-center gap-1.5">
+              <span class="min-w-0 flex-1 text-[12.5px] font-semibold">{{ row.name }}</span>
+              @if (row.price) {
+                <span class="shrink-0 text-[12.5px] whitespace-nowrap tabular-nums">{{ row.price }}</span>
+              }
+              <i class="material-icons text-ui-muted shrink-0 text-[18px]!" aria-hidden="true">{{
+                isOpen ? 'expand_less' : 'expand_more'
+              }}</i>
+            </span>
+            @if (row.note) {
+              <span class="text-[11px]/snug" [class]="way() === 'sell' ? 'text-ui-muted' : 'text-ui-accent'">{{
+                row.note
+              }}</span>
+            }
+            <span class="text-ui-dim text-[11px]/snug" [class.line-clamp-1]="!isOpen">{{ doesOf(row) }}</span>
+          </button>
+          @if (isOpen && doing(); as doing) {
+            <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-2" data-testid="shop-doing">
+              @if (doing.most > 0) {
+                <span
+                  class="inline-flex shrink-0 items-center gap-1"
+                  role="group"
+                  [attr.aria-label]="'feature.dungeonRun.shop.count' | transloco"
+                >
+                  <button
+                    class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text enabled:hover:bg-ui-hover m-0 inline-flex size-9 items-center justify-center border border-solid p-0 enabled:cursor-pointer disabled:opacity-50"
+                    type="button"
+                    data-testid="shop-fewer"
+                    [disabled]="doing.count <= doing.step"
+                    [attr.aria-label]="'feature.dungeonRun.shop.fewer' | transloco"
+                    (click)="step(-1)"
+                  >
+                    <i class="material-icons text-[17px]!" aria-hidden="true">remove</i>
+                  </button>
+                  <span class="min-w-8 text-center font-semibold tabular-nums" data-testid="shop-count">{{
+                    doing.count
+                  }}</span>
+                  <button
+                    class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text enabled:hover:bg-ui-hover m-0 inline-flex size-9 items-center justify-center border border-solid p-0 enabled:cursor-pointer disabled:opacity-50"
+                    type="button"
+                    data-testid="shop-more"
+                    [disabled]="doing.count >= doing.most"
+                    [attr.aria-label]="'feature.dungeonRun.shop.more' | transloco"
+                    (click)="step(1)"
+                  >
+                    <i class="material-icons text-[17px]!" aria-hidden="true">add</i>
+                  </button>
+                  @if (way() !== 'buy' && doing.most > doing.step) {
+                    <button
+                      class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 min-h-9 cursor-pointer border border-solid px-2 py-1 whitespace-nowrap"
+                      type="button"
+                      data-testid="shop-all"
+                      (click)="takeAll()"
+                    >
+                      {{ 'feature.dungeonRun.shop.all' | transloco }}
+                    </button>
+                  }
+                </span>
+              }
+              @if (doing.most < 1 || doing.bar === 'poor') {
+                @if (doing.bar) {
+                  <span class="text-ui-muted min-w-0 text-xs/snug" data-testid="shop-bar">{{
+                    (doing.bar === 'poor' || doing.bar === 'tooMuch'
+                      ? 'feature.dungeonRun.shop.' + doing.bar
+                      : 'feature.dungeonRun.shop.bar.' + doing.bar
+                    ) | transloco
+                  }}</span>
+                }
+              } @else {
+                <button
+                  class="rounded-ui border-ui-accent bg-ui-accent-bg text-ui-text hover:bg-ui-hover m-0 ml-auto min-h-9 cursor-pointer border border-solid px-3 py-1 font-semibold tabular-nums"
+                  type="button"
+                  data-testid="shop-settle"
+                  (click)="settle()"
+                >
+                  @if (isHanded()) {
+                    {{ 'feature.dungeonRun.shop.master.give' | transloco }}
+                  } @else {
+                    {{ 'feature.dungeonRun.shop.' + way() + 'For' | transloco: { price: doing.price } }}
+                  }
+                </button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    @if (isEmpty()) {
+      <p class="text-ui-dim m-0 text-[11.5px]/snug" data-testid="shop-empty">
+        {{
+          'feature.dungeonRun.shop.' +
+            (query() || way() === 'buy' ? 'nothing' : way() === 'sell' ? 'nothingToSell' : 'nothingToSilver')
+            | transloco
+        }}
+      </p>
+    }
+    @if (isMore()) {
+      <button
+        class="rounded-ui border-ui-border-panel text-ui-text hover:bg-ui-hover m-0 min-h-9 cursor-pointer border border-solid bg-transparent px-3 py-1"
+        type="button"
+        data-testid="shop-lay-more"
+        (click)="layMore()"
+      >
+        {{ 'feature.dungeonRun.shop.layMore' | transloco }}
+      </button>
+    }
+
+    @if (shopping()?.isLed) {
+      <section
+        class="border-ui-border-panel flex flex-col gap-2 border-0 border-t border-solid pt-3"
+        data-testid="shop-master"
+      >
+        <p class="text-ui-muted m-0 text-xs font-semibold">{{ 'feature.dungeonRun.shop.master.label' | transloco }}</p>
+        @if (isNewer()) {
+          <label class="flex flex-col gap-1">
+            <span class="text-[12.5px]">{{ 'feature.dungeonRun.shop.master.market' | transloco }}</span>
+            <select
+              class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm m-0 box-border min-h-9 w-full border border-solid px-2 py-1.5 text-[13px] outline-none"
+              data-testid="shop-market"
+              [ngModel]="options().market"
+              (ngModelChange)="chooseMarket($event)"
+            >
+              @for (one of markets; track one) {
+                <option [ngValue]="one">{{ 'feature.dungeonRun.shop.market.' + one | transloco }}</option>
+              }
+            </select>
+            <span class="text-ui-dim text-[11px]/snug">{{
+              'feature.dungeonRun.shop.master.marketNote' | transloco
+            }}</span>
+          </label>
+        }
+        <label class="flex min-h-9 cursor-pointer items-center gap-2 text-[13px] leading-snug select-none">
+          <input
+            class="size-4 shrink-0 cursor-pointer accent-(--ui-accent)"
+            type="checkbox"
+            data-testid="shop-free"
+            [checked]="isFree()"
+            (change)="setFree($event)"
+          />
+          <span>{{ 'feature.dungeonRun.shop.master.free' | transloco }}</span>
+        </label>
+        <div class="flex flex-wrap items-end gap-1.5">
+          <label class="flex min-w-0 grow basis-32 flex-col gap-1">
+            <span class="text-[12.5px]">{{ 'feature.dungeonRun.shop.master.coins' | transloco }}</span>
+            <input
+              class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm m-0 box-border min-h-9 w-full border border-solid px-2 py-1.5 text-[13px] outline-none"
+              type="number"
+              min="0"
+              step="any"
+              inputmode="decimal"
+              data-testid="shop-coins"
+              [ngModel]="coins()"
+              (ngModelChange)="coins.set($event)"
+            />
+          </label>
+          @for (by of givesAndTakes; track by) {
+            <button
+              class="rounded-ui border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 min-h-9 shrink-0 cursor-pointer border border-solid px-3 py-1 whitespace-nowrap"
+              type="button"
+              [attr.data-testid]="by > 0 ? 'shop-give-coins' : 'shop-take-coins'"
+              (click)="hand(by)"
+            >
+              {{ 'feature.dungeonRun.shop.master.' + (by > 0 ? 'give' : 'takeCoins') | transloco }}
+            </button>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

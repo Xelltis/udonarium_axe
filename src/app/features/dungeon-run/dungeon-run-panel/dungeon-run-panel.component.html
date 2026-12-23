@@ -1,5 +1,7 @@
-@if (run()) {
-  <dungeon-run-status />
-} @else {
+@if (!run()) {
   <dungeon-run-setup />
+} @else if (shop.isIn()) {
+  <run-shop (closed)="shop.leave()" />
+} @else {
+  <dungeon-run-status (shops)="shop.enter()" />
 }

@@ -1,0 +1,27 @@
+<!--
+  Each creature sensed out of sight, and each thing a spell finds: a ring over the middle of where it stands, and under
+  it what is known of it.
+  Nothing of it takes a press, which goes to the table under it.
+-->
+@for (mark of marks(); track mark.key) {
+  <span
+    class="pointer-events-none fixed flex -translate-x-1/2 flex-col items-center gap-0.5"
+    data-testid="sensed-mark"
+    [style.left.px]="mark.x"
+    [style.top.px]="mark.y - size / 2"
+    [style.zIndex]="zIndex"
+  >
+    <span
+      class="flex items-center justify-center rounded-full border-2 border-dashed border-[#c9b6ff] bg-[#0b0d1299] [box-shadow:0_0_10px_#c9b6ff99]"
+      [style.width.px]="size"
+      [style.height.px]="size"
+    >
+      <i class="material-icons text-[18px]! text-[#c9b6ff]" aria-hidden="true">{{ mark.icon }}</i>
+    </span>
+    <span
+      class="rounded-md bg-[#0b0d12d9] px-1.5 py-px text-[11px]/4 whitespace-nowrap text-[#f3ead9]"
+      data-testid="sensed-mark-name"
+      >{{ mark.name }}</span
+    >
+  </span>
+}
