@@ -296,7 +296,7 @@ describe('gear laid on the ground', () => {
   it('is no matter of care to one shoved over it', () => {
     const [battle, hero, , friend] = fightWith('5.1', { caltrops: 1 });
     does(battle, hero, { key: 'action/gear/caltrops/lay', at: friend.at + 1 });
-    const beats = shove(battle, { ...hero, at: friend.at - 1 } as Fighter, friend, 5, rolls());
+    const beats = shove(battle, { ...hero, at: friend.at - 1 } as Fighter, friend, 5, { name: 'x' }, rolls());
     enterWhereMoved(battle, beats, rolls(FAILS));
     expect([friend.at, friend.hp]).toEqual([hero.at + 21, 199]);
   });

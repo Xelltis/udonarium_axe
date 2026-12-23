@@ -9,6 +9,7 @@ import {
   ROPED,
   withAction,
   withBoon,
+  withBoonHeld,
   withResists,
   withTag,
   withWebs,
@@ -262,7 +263,7 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
     holds: staffOf('2d8+4', { breaks: 'weapon-2/Quarterstaff', regains: '1d8+2' }, 20),
     does: (creature) =>
       withAction(
-        spellsBetter(guarded(creature, 2, 2), 2),
+        withBoonHeld(creature, 'staff-of-power', { ac: 2, everySave: 2, spellsHit: 2 }),
         casting('staff-of-power', [
           { spell: 'magic-missile' },
           { spell: 'ray-of-enfeeblement' },
@@ -283,7 +284,7 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
     holds: staffOf('4d6+2', { regains: '1d12+1' }, 50),
     does: (creature) =>
       withAction(
-        spellsBetter(creature, 2),
+        withBoonHeld(creature, 'staff-of-the-magi', { spellsHit: 2 }),
         casting('staff-of-the-magi', [
           { spell: 'flaming-sphere', cost: 2 },
           { spell: 'invisibility', cost: 2 },
@@ -321,7 +322,7 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
       edition === '5.1' ? staffOf('1d6+4', { breaks: 'plain' }) : staffOf('1d6', { breaks: 'plain' }, 6),
     does: (creature) =>
       withAction(
-        spellsBetter(creature, 2),
+        withBoonHeld(creature, 'staff-of-the-woodlands', { spellsHit: 2 }),
         casting('staff-of-the-woodlands', [
           { spell: 'barkskin', cost: 2 },
           { spell: 'wall-of-thorns', cost: 6 },
@@ -510,8 +511,13 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
       ['rare'],
       'feet',
       BOTH,
-      () => ({
-        ...givesSelf('boots-of-speed', { speedTimes: 2, leavesWell: true }, 10 * MINUTE, { takes: 'bonus' }),
+      (_, edition) => ({
+        ...givesSelf(
+          'boots-of-speed',
+          { ...(edition === '5.1' ? { walkTimes: 2 } : { speedTimes: 2 }), leavesWell: true },
+          10 * MINUTE,
+          { takes: 'bonus' }
+        ),
         byMinutes: true,
       }),
       'bonus'
@@ -579,13 +585,3 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
     }))
   ),
 };
-
-/** One whose spells strike so much better. */
-function spellsBetter(creature: Creature, plus: number): Creature {
-  return {
-    ...creature,
-    actions: creature.actions?.map((action) =>
-      action.kind === 'spells' && action.bonus !== undefined ? { ...action, bonus: action.bonus + plus } : action
-    ),
-  };
-}

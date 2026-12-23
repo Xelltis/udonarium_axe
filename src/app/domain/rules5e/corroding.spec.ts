@@ -1,14 +1,14 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
-import { freshTurn, isTagged } from '@axe/domain/rules5e/battle';
+import { freshTurn } from '@axe/domain/rules5e/battle';
 import { strike } from '@axe/domain/rules5e/blows';
 import { takeStep } from '@axe/domain/rules5e/choose';
 import { armourOf } from '@axe/domain/rules5e/conditions';
 import { corrodiblesOf } from '@axe/domain/rules5e/corroding';
 import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
 import type { AttackAction, Creature, RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
-import { CLANKING } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { usesOf } from '@axe/domain/rules5e/uses';
+import { isLoud } from '@axe/domain/rules5e/wearing';
 import { askedThrough } from '@axe/testing/rules5e-asks';
 import { casterOf, dealtTo, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
 import { does, HIT, type Met, met, ONE, TWENTY } from '@axe/testing/rules5e-met';
@@ -24,8 +24,8 @@ const blow = (name: string, more: Partial<AttackAction> = {}): AttackAction => (
   ...more,
 });
 const armed = (...names: string[]): Partial<Creature> => ({ actions: names.map((name) => blow(name)) });
-const PLATED = { wears: 'plate', ac: 18, tags: [CLANKING] } satisfies Partial<Creature>;
-const CORRODIBLE = { ...PLATED, ac: 20, tags: [CLANKING, 'shield'], ...armed('Longsword') } satisfies Partial<Creature>;
+const PLATED = { wears: 'plate', ac: 18 } satisfies Partial<Creature>;
+const CORRODIBLE = { ...PLATED, ac: 20, tags: ['shield'], ...armed('Longsword') } satisfies Partial<Creature>;
 
 const corroded = (beats: readonly Beat[]) =>
   beats.flatMap((beat) => {
@@ -72,7 +72,7 @@ describe('a pseudopod that corrodes armour', () => {
     const each = Array.from({ length: 5 }, () => corroded(does(at, 'Pseudopod', TWENTY)));
     const one = (less: number) => ({ who: 'a', what: 'armour', less });
     expect(each).toEqual([[one(1)], [one(2)], [one(3)], [{ ...one(4), ruined: true }], []]);
-    expect([armourOf(at.a), isTagged(at.a, CLANKING)]).toEqual([10, false]);
+    expect([armourOf(at.a), isLoud(at.a)]).toEqual([10, false]);
   });
 
   it('does so to one it brings down, and does not by a miss', () => {

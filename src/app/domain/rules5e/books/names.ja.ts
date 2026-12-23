@@ -1005,6 +1005,7 @@ export const NAMES_JA: RulesNames = {
     Dismount: '降りる',
     'Take the Reins': '手綱を取る',
     'Give Free Rein': '好きにさせる',
+    'Don Shield': '盾を着ける',
   },
   traits: {
     Abduct: '連れ去り',
@@ -1467,6 +1468,7 @@ export const NAMES_JA: RulesNames = {
     'Undead Restoration': '不死の復活',
     'Underwater Camouflage': '水中の保護色',
     'Untrained Armor': '不慣れな鎧',
+    'Untrained Shield': '不慣れな盾',
     'Use Magic Device': '魔法の道具使い',
     'Vampire Weakness': '吸血鬼の弱み',
     'Vampire Weaknesses': '吸血鬼の弱み',
@@ -1990,8 +1992,6 @@ export const NAMES_JA: RulesNames = {
       '自分より大きい相手のいるマスを通り抜けられます。そこに止まることはできません。',
     'Cast after each long rest with a level 1 slot, it makes its armor class 13 + its dexterity modifier. Both are already counted in.':
       '長い休憩のあとに1レベルの呪文枠で唱えてあり、ACが13＋敏捷力修正になります。ACも使った枠も計算済みです。',
-    'Cast after each long rest, it makes its armor class 13 + its dexterity modifier. Already counted in.':
-      '長い休憩のあとに唱えてあり、ACが13＋敏捷力修正になります。計算済みです。',
     'Casts any ritual spell of its book as a ritual without having it ready.':
       '呪文書にある儀式呪文を、準備していなくても儀式として唱えられます。',
     'Climbing costs it no extra movement, and it jumps as many feet further as its dexterity modifier with a run up.':
@@ -2289,8 +2289,8 @@ export const NAMES_JA: RulesNames = {
       '鎧を着ず盾も持たないあいだ、移動速度が10フィート増え、6・10・14・18レベルでさらに5フィートずつ増えます。計算済みです。',
     'Its speed is 10 feet more while it wears no heavy armor. Already counted in.':
       '重い鎧を着ていないあいだ、移動速度が10フィート増えます。計算済みです。',
-    'Its speed is 10 feet more, and it climbs and swims as fast. Already counted in.':
-      '移動速度が10フィート増え、登るのも泳ぐのも同じ速さになります。計算済みです。',
+    'Its speed is 10 feet more while it wears no heavy armor, and it climbs and swims as fast. Already counted in.':
+      '重い鎧を着ていないあいだ、移動速度が10フィート増え、登るのも泳ぐのも同じ速さになります。計算済みです。',
     'Its speed is 15 feet more while it wears no armor and carries no shield, and 5 feet more again at levels 10, 14 and 18. Already counted in. It can also move along walls and across water on its turn, without falling as it moves.':
       '鎧を着ず盾も持たないあいだ、移動速度が15フィート増え、10・14・18レベルでさらに5フィートずつ増えます。計算済みです。自分の手番に壁づたいや水の上を、落ちずに移動できます。',
     'Its spell slots are all of one level, and all come back at a short rest.':

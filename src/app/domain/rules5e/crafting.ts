@@ -1,8 +1,10 @@
 import type { Battle } from '@axe/domain/rules5e/battle';
+import { clothed } from '@axe/domain/rules5e/clothing';
 import { goodOf } from '@axe/domain/rules5e/gear-goods';
 import { castsOfOwn, type GearPlace, RARITIES, type Rarity } from '@axe/domain/rules5e/gear-kit';
 import { itemSpellOf } from '@axe/domain/rules5e/item-spells';
 import {
+  clothesAmong,
   curseOn,
   gearOf,
   type MagicItem,
@@ -34,6 +36,7 @@ import {
   WEAPONS,
   type WeaponSheet,
 } from '@axe/domain/rules5e/weapons';
+import { clothesOf } from '@axe/domain/rules5e/wearing';
 
 /**
  * What adventurers make by the day between adventures: weapons, ammunition and other goods with no magic in them and
@@ -402,7 +405,7 @@ function wrought(shop: Workshop, creature: Creature): Making[] {
   return RARITIES.flatMap((rarity) => {
     const row = MAGIC[rarity];
     if (!row) return [];
-    const ids = [...potionsOf(rarity, edition, party), ...gearOf(rarity, edition, party)];
+    const ids = [...potionsOf(rarity, edition, party), ...gearOf(rarity, edition, party, true)];
     return [...new Set(ids)].flatMap((id): Making[] => {
       const item = id === HEALING ? null : magicItemOf(id);
       if (!item || curseOn(id) || item.takenFor) return [];
@@ -425,7 +428,15 @@ function toolsFor(item: MagicItem, edition: RulesEdition): readonly Tool[] {
   if (ROPES.test(base)) return ROPED_WITH;
   const weapon = toldBy === 'blow' ? weaponNamed(edition, heldAs(of)) : undefined;
   if (weapon) return toolsForWeapon(weapon);
+  const like = item.suit ?? (placeOf(item) === 'shield' ? 'shield' : undefined);
+  if (like) return (Object.keys(MADE_WITH) as Tool[]).filter((tool) => MADE_WITH[tool]?.includes(like));
   return FORGED.includes(base) ? SMITHS : (WORN_WITH[placeOf(item)] ?? TINKERS);
+}
+
+/** Somebody in the armour or with the shield something magic is, for what that does to be told. */
+function clothedFor(wearer: Creature, id: string, edition: RulesEdition): Creature {
+  const { armour, shield } = clothesAmong([id]);
+  return armour || shield ? clothed(wearer, { ...clothesOf(wearer), ...clothesAmong([id]) }, edition) : wearer;
 }
 
 /** What {@link castsOf} worked out, by the book and by what each thing goes by: a thing never casts anything else. */
@@ -442,7 +453,7 @@ function castsOf({ id, sort }: MagicItem, edition: RulesEdition, party: readonly
   if (known) return known;
   for (const { bare, ...plain } of party) {
     const wearer = bare ?? plain;
-    const geared = withGear(wearer, [id], edition);
+    const geared = withGear(clothedFor(wearer, id, edition), [id], edition);
     if (geared === wearer) continue;
     const own = new Set(wearer.actions?.map(({ name }) => name));
     const given = (geared.actions ?? []).filter(({ name }) => !own.has(name));

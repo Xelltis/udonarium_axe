@@ -12,7 +12,7 @@ import { slipAnchors } from '@axe/domain/rules5e/climbing-gear';
 import { settleTurning } from '@axe/domain/rules5e/cloud-forms';
 import { allOn, stopHolding } from '@axe/domain/rules5e/conditions';
 import { trailBehind } from '@axe/domain/rules5e/conjured-helpers';
-import { settleDonned } from '@axe/domain/rules5e/donning';
+import { settleDonned, settleShields, settleUnworn } from '@axe/domain/rules5e/donning';
 import { settleEngrossed } from '@axe/domain/rules5e/engrossed';
 import { washOff } from '@axe/domain/rules5e/envenoming';
 import { unpin } from '@axe/domain/rules5e/grappling';
@@ -57,7 +57,9 @@ import { blowAway } from '@axe/domain/rules5e/winds';
  * `settleLamps`), what of the webs has burnt for long enough is gone (see `burnDown`), what lasts only in its caster's
  * sight ends out of that (see `loseSight`), a dome whose caster has left it is over (see `leaveDomes`), those bonded
  * that are too far apart are no more (see `settleBonds`), a mark is free to go on from one that has fallen (see
- * `settleMarks`), what is for one without armour ends on one that has put some on (see `settleDonned`), those out of
+ * `settleMarks`), what is for one without armour ends on one that has put some on (see `settleDonned`), what something
+ * gave whoever wore it ends once that is off them (see `settleUnworn`), a
+ * shield that hovers about somebody no more is on their arm or on the floor (see `settleShields`), those out of
  * hearing of whoever they were taken up with are so no more (see `settleEngrossed`), those who find nothing behind an
  * image make it out (see `settleImages`), magic is stilled or wakes on those who have come where all of it is stilled
  * or gone from there (see `settleStilled`), the lights put up beyond their range of their casters go out (see
@@ -102,6 +104,8 @@ export function settleStanding(battle: Battle, draw: Draw): Beat[] {
     ...settleBonds(battle),
     ...settleMarks(battle),
     ...settleDonned(battle),
+    ...settleUnworn(battle),
+    ...settleShields(battle),
     ...settleEngrossed(battle),
     ...settleImages(battle),
     ...settleStilled(battle),

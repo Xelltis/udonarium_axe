@@ -1,3 +1,4 @@
+import { ARMOURS } from '@axe/domain/rules5e/gear-armour';
 import {
   allOf,
   countOf,
@@ -10,7 +11,6 @@ import {
   without,
 } from '@axe/domain/rules5e/gear-goods';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
-import { ARMOURS } from '@axe/domain/rules5e/wearing';
 import { describe, expect, it } from 'vitest';
 
 /** What some goods of a book cost and weigh, one after another. */

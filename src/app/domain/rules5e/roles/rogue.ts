@@ -13,8 +13,8 @@ import {
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
 import { armedWith } from '@axe/domain/rules5e/arming';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import { WITHDRAW, WITHDRAWS } from '@axe/domain/rules5e/cunning-strikes';
-import { ARMOURED, IN_STUDDED } from '@axe/domain/rules5e/gear-kit';
 import { armsChoices, kitOf, masteredBy, trainedOf } from '@axe/domain/rules5e/kits';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
 import { DODGES, EVADES, expertFrom, MASTERS_WEAPONS } from '@axe/domain/rules5e/roles/shared-features';
@@ -228,7 +228,7 @@ const AIM: CreatureAction = {
 };
 
 function rogue(numbers: Numbers): Made {
-  const { level, edition, mod, picks } = numbers;
+  const { level, edition, picks } = numbers;
   const newer = edition === '5.2.1';
   const armed = armedWith(numbers, {
     trained: trainedOf('Rogue', numbers),
@@ -243,8 +243,7 @@ function rogue(numbers: Numbers): Made {
     ...(newer && level >= 5 ? [OFF] : []),
   ];
   return {
-    ac: (level >= 3 ? 12 : 11) + mod[DEX],
-    tags: [ARMOURED, ...(level >= 3 ? [IN_STUDDED] : [])],
+    trainedIn: armourTrainingOf('Rogue', numbers),
     skills: skillsOf(numbers),
     arms: armed.arms,
     actions: [...armed.both, ...armed.blows],

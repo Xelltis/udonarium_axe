@@ -131,7 +131,7 @@ describe('a kit for climbing', () => {
     me.at = at(5, 1);
     does(battle, me, ANCHOR);
     expect(withoutAnchor(me.effects)).toEqual([]);
-    shove(battle, { ...me, at: at(4, 1) } as Fighter, me, 25, rolls());
+    shove(battle, { ...me, at: at(4, 1) } as Fighter, me, 25, { name: 'x' }, rolls());
     settleStanding(battle, rolls());
     expect([me.at, me.effects.length]).toEqual([at(10, 1), 1]);
     me.at = at(11, 1);

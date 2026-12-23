@@ -83,7 +83,7 @@ describe('one that fastens itself on another', () => {
     const beats = goLeft(at, at.a, 4);
     expect(beats).toContainEqual(expect.objectContaining({ is: 'walk', who: 'foe', how: 'along', feet: 0 }));
     expect([feetBetween(at.battle.ground.grid, at.foe, at.a), isStuck(at)]).toEqual([5, true]);
-    shove(at.battle, at.friend, at.a, 20, rolls());
+    shove(at.battle, at.friend, at.a, 20, { name: 'x' }, rolls());
     expect([feetBetween(at.battle.ground.grid, at.foe, at.a), isStuck(at)]).toEqual([5, true]);
   });
 

@@ -53,13 +53,13 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
     }
   });
 
-  it('casts what is ready but for what was cast ahead, the slot of that gone with it', () => {
+  it('casts what is ready out of all the slots of its level, armour by magic among that for a wizard', () => {
     const casting = (role: BookCaster, level: number) =>
       of(role, level).actions!.find((one): one is SpellsAction => one.kind === 'spells')!;
     for (const level of LEVELS) {
-      expect(casting('wizard', level).spells.map(({ spell }) => spell)).not.toContain('mage-armor');
+      expect(casting('wizard', level).spells.map(({ spell }) => spell)).toContain('mage-armor');
     }
-    expect(casting('wizard', 1).slots).toEqual({ '1': isNewer ? 2 : 1 });
+    expect(casting('wizard', 1).slots).toEqual({ '1': 2 });
     expect(casting('cleric', 1).slots).toEqual({ '1': 2 });
     const words = casting('cleric', 1).spells.filter(({ spell }) => spell === 'healing-word');
     expect(words).toEqual(
@@ -104,7 +104,7 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
             [4, 14, 'medium', 30, 20, [7, 1, 6, -1, 1, 0]],
             [1, 14, 'medium', 30, 18, [1, 1, 2, -1, 7, 4]],
             [7, 14, 'small', 30, 16, [-1, 7, 3, 4, 1, 0]],
-            [2, 14, 'medium', 30, 15, [-1, 2, 2, 7, 4, 0]],
+            [2, 14, 'medium', 30, 12, [-1, 2, 2, 7, 4, 0]],
             [1, 14, 'medium', 40, 14, [7, 1, 6, -1, 1, 0]],
             [5, 14, 'medium', 30, 14, [-1, 5, 1, 0, 1, 6]],
             [1, 17, 'small', 30, 17, [-1, 1, 3, 4, 7, 0]],
@@ -116,12 +116,12 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
           ]
         : [
             [2, 14, 'medium', 30, 20, [7, 2, 5, -1, 1, 0]],
-            [0, 14, 'medium', 25, 18, [2, 0, 2, -1, 7, 4]],
+            [0, 14, 'medium', 25, 19, [2, 0, 2, -1, 7, 4]],
             [4, 15, 'small', 25, 16, [-1, 7, 2, 4, 2, 0]],
-            [3, 14, 'medium', 30, 16, [-1, 3, 1, 7, 4, 0]],
+            [3, 14, 'medium', 30, 13, [-1, 3, 1, 7, 4, 0]],
             [1, 14, 'medium', 40, 14, [7, 1, 6, -1, 1, 0]],
             [4, 14, 'medium', 30, 15, [-1, 6, 2, 0, 1, 7]],
-            [1, 16, 'small', 25, 14, [-1, 1, 3, 5, 6, 0]],
+            [1, 16, 'small', 25, 15, [-1, 1, 3, 5, 6, 0]],
             [3, 12, 'medium', 40, 15, [4, 6, 2, 0, 2, -1]],
             [0, 11, 'medium', 30, 20, [4, 0, 1, -1, 4, 6]],
             [4, 15, 'medium', 30, 16, [4, 7, 2, 0, 2, -1]],
@@ -196,16 +196,7 @@ describe.each(RULES_EDITIONS)('somebody grown to the twentieth level by the choi
             if (slot !== undefined) expect([slot, found?.level], spell).toEqual([slot, slot]);
             if (slot !== undefined) expect(slot, spell).toBeLessThanOrEqual(top);
           }
-          expect(casting(made)!.slots, `${seed} ${level}`).toEqual(
-            Object.fromEntries(
-              Object.entries(slotsOf(role, level, edition)).map(([at, count]) => [
-                at,
-                at === '1' && role === 'wizard' && made.traits?.some(({ name }) => name === 'Mage Armor')
-                  ? count - 1
-                  : count,
-              ])
-            )
-          );
+          expect(casting(made)!.slots, `${seed} ${level}`).toEqual(slotsOf(role, level, edition));
           const modifier = Math.floor((made.scores[ability] - 10) / 2);
           const written = new Set(spellsOf.filter(({ slot }) => slot !== undefined).map(({ spell }) => spell));
           expect(written.size, `${seed} ${level}`).toBeGreaterThanOrEqual(

@@ -15,7 +15,7 @@ import {
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
 import { armedWith } from '@axe/domain/rules5e/arming';
-import { ARMOURED, IN_CHAIN, IN_SCALE, SHIELD_TRAINED } from '@axe/domain/rules5e/gear-kit';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import { askedFor } from '@axe/domain/rules5e/interventions';
 import { armsChoices, kitOf, trainedOf } from '@axe/domain/rules5e/kits';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
@@ -30,7 +30,6 @@ import type {
   Spell,
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
-import { CLANKING, METAL_CLAD } from '@axe/domain/rules5e/rules-data';
 
 const HEALS_WELL: Readonly<Record<RulesEdition, string>> = {
   '5.2.1':
@@ -283,24 +282,16 @@ const LIFE_OLDER: readonly (readonly [spell: string, from: number])[] = [
 function cleric(numbers: Numbers): Made {
   const { level, edition, mod, picks } = numbers;
   const isThaumaturge = picks[ORDER] === 'thaumaturge';
+  const isBetterTrained = picks[ORDER] === 'protector';
   const wise = isThaumaturge ? Math.max(1, mod[WIS]) : 0;
   const main = [{ of: isThaumaturge ? 'mace' : 'warhammer', count: 1 } as const];
   const armed = armedWith(numbers, {
-    trained: trainedOf('Cleric', numbers, picks[ORDER] === 'protector'),
+    trained: trainedOf('Cleric', numbers, isBetterTrained),
     focus: { shield: true },
-    pack: kitOf('Cleric', numbers, { main, shield: true, far: [] }),
+    pack: kitOf('Cleric', numbers, { main, shield: true, far: [], isBetterTrained }),
   });
-  const { shield } = armed.arms.pack;
   return {
-    ac: (isThaumaturge ? 14 + Math.min(2, mod[DEX]) : 16) + (shield ? 2 : 0),
-    tags: [
-      ...(shield ? ['shield'] : []),
-      SHIELD_TRAINED,
-      ARMOURED,
-      CLANKING,
-      METAL_CLAD,
-      isThaumaturge ? IN_SCALE : IN_CHAIN,
-    ],
+    trainedIn: armourTrainingOf('Cleric', numbers, isBetterTrained),
     skills: skillsOf(numbers, isThaumaturge ? { arcana: wise, religion: wise } : {}),
     arms: armed.arms,
     actions: [

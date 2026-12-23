@@ -1,6 +1,8 @@
 import { type AskOption, decide } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, DroppedWeapon, Fighter, GearInShape } from '@axe/domain/rules5e/battle';
+import { clothed, lessWorn, shielded } from '@axe/domain/rules5e/clothing';
 import { weaponsOn } from '@axe/domain/rules5e/dropped-weapons';
+import { type Clothes, donningS, SHIELD_S } from '@axe/domain/rules5e/gear-armour';
 import { isHanded } from '@axe/domain/rules5e/grappling';
 import { countLeft, heldThingsOf } from '@axe/domain/rules5e/grips';
 import { emptyArms } from '@axe/domain/rules5e/imbued';
@@ -8,25 +10,15 @@ import { isKeptByChange } from '@axe/domain/rules5e/kept-in-change';
 import { isCurse, magicItemOf, placeOf, withGear } from '@axe/domain/rules5e/magic-items';
 import type { Creature, RulesEdition, ShapeAsked, Spell } from '@axe/domain/rules5e/rules-data';
 import { IMPROVISED } from '@axe/domain/rules5e/weapons';
-import {
-  type ArmourWeight,
-  armourWorn,
-  inArmourOf,
-  lessWorn,
-  outOfArmour,
-  WEIGHT_OF,
-  withShield,
-  type WornApart,
-} from '@axe/domain/rules5e/wearing';
-
-/** The seconds it takes to put some armour on, by its weight, and to put on whatever else there is. */
-const DON_S: Readonly<Record<ArmourWeight, number>> = { light: 60, medium: 300, heavy: 600 };
-const DON_REST_S = 6;
+import { clothesOf, type WornApart } from '@axe/domain/rules5e/wearing';
 
 /** The seconds it takes to put on some of what somebody wears alone (see `Fighter.unworn`). */
 export function secondsToDon(own: Creature, off: readonly WornApart[]): number {
-  const armour = off.includes('armour') ? armourWorn(own) : undefined;
-  return (armour ? DON_S[WEIGHT_OF[armour]] : 0) + (off.includes('shield') ? DON_REST_S : 0);
+  const { armour } = clothesOf(own);
+  return donningS({
+    ...(armour && off.includes('armour') ? { armour } : {}),
+    ...(off.includes('shield') ? { shield: true } : {}),
+  });
 }
 
 /**
@@ -42,12 +34,13 @@ function fitsShape(own: Creature, form: Creature, wears: ShapeAsked['wears'], ed
  * that has hands, and the armour class goes by the armour where that is better than the hide of the shape.
  */
 export function wornInShape(own: Creature, shaped: Creature, form: Creature, edition: RulesEdition): Creature {
-  const { gear = [], tags = [] } = own;
-  const isShielded = tags.includes('shield') && isHanded(form, edition);
-  const plain = isShielded ? withShield(shaped) : shaped;
-  const inHide = withGear(plain, gear, edition);
-  if (!armourWorn(own)) return inHide;
-  const clad = withGear(inArmourOf(plain, own), gear, edition);
+  const { gear = [], trainedIn } = own;
+  const { armour, shield } = clothesOf(own);
+  const isShielded = shield === true && isHanded(form, edition);
+  const inHide = withGear(isShielded ? shielded({ ...shaped, trainedIn }, edition) : shaped, gear, edition);
+  if (!armour) return inHide;
+  const clothes: Clothes = { armour, ...(isShielded ? { shield } : {}) };
+  const clad = withGear(clothed({ ...shaped, trainedIn }, clothes, edition), gear, edition);
   return { ...clad, ac: Math.max(clad.ac, inHide.ac) };
 }
 
@@ -88,8 +81,8 @@ function isUnworn(id: string): boolean {
  */
 export function uncladOf(own: Creature, edition: RulesEdition, unworn?: readonly WornApart[]): Creature {
   const bare = own.bare ?? own;
-  if (unworn) return withGear(lessWorn(bare, unworn), own.gear, edition);
-  return withGear(outOfArmour(bare), own.gear?.filter(isUnworn), edition);
+  if (unworn) return withGear(lessWorn(bare, unworn, edition), own.gear, edition);
+  return withGear(lessWorn(bare, ['armour', 'shield'], edition), own.gear?.filter(isUnworn), edition);
 }
 
 /** Somebody as they go about: without what they have to put on again (see `Fighter.unclad`), where there is any. */
@@ -113,10 +106,10 @@ export function shed(battle: Battle, fighter: Fighter): Beat[] {
   const lying = names.flatMap((name) =>
     Array.from({ length: countLeft(battle, itself, name) }, (): DroppedWeapon => ({ who, name, at, own: true }))
   );
-  const armour = armourWorn(own);
+  const { armour } = clothesOf(own);
   battle.dropped = [...(battle.dropped ?? []), ...lying];
   fighter.grip = [];
-  fighter.unclad = armour ? DON_S[WEIGHT_OF[armour]] : DON_REST_S;
+  fighter.unclad = armour ? donningS({ armour }) : SHIELD_S;
   fighter.unshaped = uncladOf(own, battle.edition);
   return [...names.flatMap((name) => emptyArms(fighter, name)), { is: 'sheds', who }];
 }

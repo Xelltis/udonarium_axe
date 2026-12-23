@@ -8,7 +8,7 @@ import { type BookKey, readRulesKey } from '@axe/domain/adventure/rules-key';
 import type { Ailing } from '@axe/domain/adventure/run-ailments';
 import { readRunCamp, type RunCamp, writeRunCamp } from '@axe/domain/adventure/run-camp';
 import { climeOf } from '@axe/domain/adventure/run-clime';
-import { gearAtWork, gearIdle } from '@axe/domain/adventure/run-gear';
+import { gearAtWork, gearIdle, wear } from '@axe/domain/adventure/run-gear';
 import {
   cladBy,
   coinsIn,
@@ -37,6 +37,7 @@ import { DAY_S, readRunTime, ROUND_S } from '@axe/domain/adventure/run-time';
 import { isSpared } from '@axe/domain/adventure/spared-foes';
 import type { Kit } from '@axe/domain/adventure/starting-kit';
 import type { GameCharacter } from '@axe/domain/character/game-character';
+import { barded } from '@axe/domain/rules5e/barding';
 import {
   type Battle,
   type BattleSide,
@@ -53,6 +54,7 @@ import { type BattleGround, FEET_A_CELL } from '@axe/domain/rules5e/battle-groun
 import { beInShape } from '@axe/domain/rules5e/changing';
 import { asChosen } from '@axe/domain/rules5e/choosing-afresh';
 import { oweNothing } from '@axe/domain/rules5e/fare';
+import type { ClothesOver } from '@axe/domain/rules5e/gear-armour';
 import type { Goods } from '@axe/domain/rules5e/gear-goods';
 import { growInto } from '@axe/domain/rules5e/growing';
 import { FALLEN } from '@axe/domain/rules5e/harm';
@@ -60,7 +62,7 @@ import { isHooved } from '@axe/domain/rules5e/hooves';
 import { stateGiven } from '@axe/domain/rules5e/item-charges';
 import { lairOf } from '@axe/domain/rules5e/lairs';
 import { NO_LIGHTS } from '@axe/domain/rules5e/lamps';
-import { withGear } from '@axe/domain/rules5e/magic-items';
+import { clothesAmong, withGear } from '@axe/domain/rules5e/magic-items';
 import { hasRestingPlace, recoverFromEscape } from '@axe/domain/rules5e/misty-escape';
 import { trulyOf } from '@axe/domain/rules5e/own-shapes';
 import { openingOf } from '@axe/domain/rules5e/passages';
@@ -81,6 +83,7 @@ import { wearsPlainly } from '@axe/domain/rules5e/stilled-magic';
 import { bestiaryOf } from '@axe/domain/rules5e/summon-blocks';
 import { tidedBy } from '@axe/domain/rules5e/tides';
 import { paceKept } from '@axe/domain/rules5e/travel-pace';
+import { walkOf } from '@axe/domain/rules5e/wearing';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 
@@ -90,7 +93,8 @@ export interface BoardRules {
    * The monsters of the books, for what spells call up or turn somebody into; none where there are no books at hand.
    */
   readonly monsters?: readonly Creature[];
-  creatureOf(key: BookKey): Creature | undefined;
+  /** What somebody is by the books, in the clothes that are told where any are, and not in those of its pack. */
+  creatureOf(key: BookKey, clothes?: ClothesOver): Creature | undefined;
   spellOf(id: string): Spell | undefined;
   /** Every spell of the books; none where there are no books at hand. */
   readonly spells?: readonly Spell[];
@@ -134,7 +138,7 @@ export function castOf(
     const gear = gearAtWork(pouch, was?.leftBy ?? mark, edition);
     return called
       ? asTheSheetHasIt(piece!, withGear(called, gear, edition))
-      : piece && creatureOfPiece(piece, rules, gear);
+      : piece && creatureOfPiece(piece, rules, gear, cladBy(pouch, mark));
   };
   const housing = housingOf({ kept, ownOf, edition, standing: standingOf(run), spellOf: rules.spellOf, pouch });
   const take = (mark: string, side: BattleSide, band: RunBand | null, ally = false): void => {
@@ -200,8 +204,9 @@ function inItsShape(fighter: Fighter, bestiary: Bestiary, edition: RulesEdition)
 }
 
 /**
- * What a piece is by the rules as its sheet stands now and with what it wears, or undefined for one they say
- * nothing of: one of the books' with the numbers changed by hand, or a character of somebody's own.
+ * What a piece is by the rules as its sheet stands now and with what it wears, the tack an animal of the party's is
+ * `clad` in among that, or undefined for one they say nothing of: one of the books' with the numbers changed by hand, or
+ * a character of somebody's own.
  *
  * The sheet of one of the books' is written with what it wears on it, so the numbers read off it count that
  * already. Nobody writes over the sheet of somebody's own, so what they wear is added to what that says.
@@ -209,13 +214,34 @@ function inItsShape(fighter: Fighter, bestiary: Bestiary, edition: RulesEdition)
 export function creatureOfPiece(
   piece: GameCharacter,
   rules: Pick<BoardRules, 'creatureOf'>,
-  worn: readonly string[] = []
+  worn: readonly string[] = [],
+  clad: readonly string[] = []
 ): Creature | undefined {
   const key = readRulesKey(piece.rulesKey);
   if (!key) return undefined;
   if ('own' in key) return withGear(ownCreatureOf(piece), worn, key.edition);
-  const creature = rules.creatureOf(key);
-  return creature && asTheSheetHasIt(piece, withGear(creature, worn, key.edition));
+  const creature = creatureClad(rules, key, { gear: worn, clad });
+  return creature && asTheSheetHasIt(piece, creature);
+}
+
+/** What one of the books' has on it: magic things, tack, and clothes besides in place of what its pack has it wear. */
+export interface HasOn {
+  readonly gear?: readonly string[];
+  readonly clad?: readonly string[];
+  readonly clothes?: ClothesOver;
+}
+
+/**
+ * What the books make of one of theirs with some things on: in its clothes first, those that are magic among them, and
+ * then with the magic of all of it.
+ */
+export function creatureClad(
+  rules: Pick<BoardRules, 'creatureOf'>,
+  key: BookKey,
+  { gear = [], clad = [], clothes = {} }: HasOn
+): Creature | undefined {
+  const creature = rules.creatureOf(key, { ...clothesAmong(gear), ...clothes });
+  return creature && withGear(barded(creature, clad, key.edition), gear, key.edition);
 }
 
 /** Those of a party something magic may be for: its adventurers, and what goes with it on hooves (see `isHooved`). */
@@ -285,8 +311,35 @@ export function battleOf(
     spellOf: rules.spellOf,
     ...(rules.spells ? { book: rules.spells } : {}),
     bestiary: bestiaryOf(rules.monsters ?? [], asRulesEdition(run.edition)),
+    redress: (fighter, clothes, taken) => redressed(cast, pouch, rules, fighter, { clothes, taken }),
   };
   return fight ? battle : { ...battle, pace: paceKept(battle, pace) };
+}
+
+/**
+ * What somebody of a cast is with some clothes on in place of what its pack has it wear, and with something magic it takes
+ * up: with a plain shield told of or none, whatever magic one it had is off it (see `Battle.redress`).
+ */
+function redressed(
+  cast: readonly RunCast[],
+  pouch: RunPouch,
+  rules: BoardRules,
+  fighter: Fighter,
+  { clothes, taken }: { readonly clothes: ClothesOver; readonly taken?: string }
+): Creature | undefined {
+  const piece = cast.find(({ mark }) => mark === fighter.id)?.piece;
+  const key = readRulesKey(piece?.rulesKey);
+  if (!piece || !key || !('role' in key)) return undefined;
+  const { edition } = key;
+  const gearIn = (one: RunPouch): string[] => gearAtWork(one, fighter.id, edition);
+  const held = taken === undefined ? pouch : (wear(pouch, fighter.id, taken, edition)?.pouch ?? pouch);
+  const isPlainly = clothes.shield !== undefined && taken === undefined;
+  const now = gearIn(held).filter((id) => !(isPlainly && clothesAmong([id]).shield));
+  const [was, is] = [
+    creatureClad(rules, key, { gear: gearIn(pouch) }),
+    creatureClad(rules, key, { gear: now, clothes }),
+  ];
+  return was && is && asChosen(asTheSheetHasIt(piece, is, was), fighter, rules.spellOf);
 }
 
 /** What the party of an adventure nobody wrote that down for is taken to have (see `goodsOfOldSeat`). */
@@ -589,10 +642,11 @@ const KEPT_AS_IS = [
  */
 function asTheSheetHasIt(piece: GameCharacter, creature: Creature, dressed = creature): Creature {
   const read = (field: RulesField, otherwise: number): number => numberOf(rulesFieldOf(piece, field)?.value, otherwise);
-  const told = Math.floor(dressed.speed.walk / FEET_A_CELL);
+  const goes = walkOf(dressed);
+  const told = Math.floor(goes / FEET_A_CELL);
   const cells = Math.max(0, read('speed', told));
-  const walk = Math.max(0, cells * FEET_A_CELL + creature.speed.walk - dressed.speed.walk);
-  const bare = creature.bare && asTheSheetHasIt(piece, creature.bare, creature);
+  const walk = Math.max(0, cells * FEET_A_CELL + creature.speed.walk - goes);
+  const bare = creature.bare && asTheSheetHasIt(piece, creature.bare, dressed);
   return {
     ...creature,
     ...(bare ? { bare } : {}),

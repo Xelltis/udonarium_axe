@@ -49,9 +49,9 @@ import {
   canAct,
   canSeeAt,
   dropEffects,
+  goesOverIce,
   isProofAgainst,
   stopHolding,
-  traitOf,
 } from '@axe/domain/rules5e/conditions';
 import { domesLeft } from '@axe/domain/rules5e/domes';
 import { doubleReach, feetMoved, sendDouble } from '@axe/domain/rules5e/doubles';
@@ -256,7 +256,7 @@ function goingOf(battle: Battle, spell: Spell, standing: StandingSpell, fighter:
   if (goesWithCare(battle, standing, fighter)) return 'half';
   if (slows === 'ground' && flies(fighter)) return undefined;
   if (madeOf === 'webs' && isAtHomeInWebs(fighter, 'walks')) return undefined;
-  if (madeOf === 'ice' && traitOf(fighter, 'iceWalk')) return undefined;
+  if (madeOf === 'ice' && goesOverIce(fighter)) return undefined;
   return slows === 'half' && isUnbound(fighter) ? undefined : slows;
 }
 

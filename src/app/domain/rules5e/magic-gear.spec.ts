@@ -4,7 +4,7 @@ import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventure
 import { type Battle, type Beat, type Fighter, freshTurn } from '@axe/domain/rules5e/battle';
 import { castAhead, slotsOfLevelLeft } from '@axe/domain/rules5e/blows';
 import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
-import { blowNamed, finesse, type GearBook, IN_PLATE, isKnownAs, WARDED_KINDS } from '@axe/domain/rules5e/gear-kit';
+import { blowNamed, finesse, type GearBook, WARDED_KINDS } from '@axe/domain/rules5e/gear-kit';
 import { heldThingsOf } from '@axe/domain/rules5e/grips';
 import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
 import { saveAgainstDeath } from '@axe/domain/rules5e/harm';
@@ -32,6 +32,7 @@ const hero = (role: AdventurerRole, level = 3, edition: RulesEdition = '5.2.1'):
 const idOf = (base: string, { rarity, of, kinds }: GearBook, blow = 'Longsword'): string => {
   const plus = rarity.length > 1 ? `${base}-1` : base;
   if (of === 'blow') return `${plus}/${blow}`;
+  if (of === 'dragon') return `${plus}/red`;
   return of === 'harm' ? `${plus}/${(kinds ?? WARDED_KINDS)[0]}` : plus;
 };
 
@@ -92,7 +93,8 @@ describe('everything magic there is to wear and to hold', () => {
         language
       ).toEqual([]);
       for (const [base, { of }] of Object.entries(GEAR)) {
-        if (of !== 'blow' && of !== 'harm') expect(does[base], `${language} ${base}`).not.toContain('{{of}}');
+        if (!['blow', 'harm', 'dragon'].includes(of ?? ''))
+          expect(does[base], `${language} ${base}`).not.toContain('{{of}}');
       }
     }
   });
@@ -128,11 +130,11 @@ describe('everything magic there is to wear and to hold', () => {
   it('is found by a party only where somebody of it has a use for it', () => {
     const found = (rarity: Parameters<typeof gearOf>[0], party: Creature[], edition: RulesEdition = '5.2.1') =>
       gearOf(rarity, edition, party);
-    expect(found('veryRare', [hero('fighter', 11)])).toContain('dwarven-plate');
-    expect(found('veryRare', [hero('fighter', 3)])).not.toContain('dwarven-plate');
-    expect(found('rare', [hero('fighter', 3)])).toContain('elven-chain');
-    expect(found('rare', [hero('rogue', 3)])).toEqual(expect.arrayContaining(['glamoured-studded-leather']));
-    expect(found('rare', [hero('wizard', 3)])).not.toContain('glamoured-studded-leather');
+    expect(found('veryRare', [hero('fighter', 11)])).toContain('dwarven-plate/plate');
+    expect(found('veryRare', [hero('rogue', 11)]).filter((id) => id.startsWith('dwarven-plate'))).toEqual([]);
+    expect(found('rare', [hero('fighter', 3)])).toContain('elven-chain/chain-mail');
+    expect(found('rare', [hero('rogue', 3)])).toContain('glamoured-studded-leather/studded-leather');
+    expect(found('rare', [hero('wizard', 3)]).filter((id) => id.startsWith('glamoured'))).toEqual([]);
     expect(found('rare', [hero('wizard', 5)])).toContain('wand-of-fireballs');
     expect(found('rare', [hero('fighter', 5)])).not.toContain('wand-of-fireballs');
     expect(found('veryRare', [hero('fighter', 5)])).toContain('sword-of-sharpness/Longsword');
@@ -148,7 +150,7 @@ describe('everything magic there is to wear and to hold', () => {
     expect(takenOffFor(['ring-of-evasion', 'ring-of-warmth'], 'ring-of-free-action')).toEqual(['ring-of-evasion']);
     expect(takenOffFor(['belt-of-dwarvenkind'], 'belt-of-hill-giant-strength')).toEqual(['belt-of-dwarvenkind']);
     expect(takenOffFor(['wand-of-web'], 'staff-of-fire')).toEqual(['wand-of-web']);
-    expect(gearRefusal(hero('wizard'), [], 'dwarven-plate', '5.2.1')).toBe('unsuited');
+    expect(gearRefusal(hero('wizard'), [], 'dwarven-plate/plate', '5.2.1')).toBe('unsuited');
   });
 });
 
@@ -462,7 +464,7 @@ describe('what wards whoever has it on', () => {
   });
 
   it('is made as the armour somebody is known to wear', () => {
-    expect(isKnownAs(hero('fighter', 11), IN_PLATE)).toBe(true);
+    expect(hero('fighter', 11).wears).toBe('plate');
     const plate = withGear(hero('fighter', 11), ['dwarven-plate']);
     expect(plate.ac).toBe(hero('fighter', 11).ac + 2);
     expect(withGear(hero('fighter', 3), ['dwarven-plate']).ac).toBe(hero('fighter', 3).ac);

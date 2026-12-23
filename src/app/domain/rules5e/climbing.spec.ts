@@ -106,7 +106,7 @@ describe('a pit', () => {
     expect(feetTo(battle, me, at(4))).toBe(30);
     walk(battle, me, [at(2), at(3)], 30, rolls());
     expect([me.at, me.up]).toEqual([at(3), -10]);
-    expect(shove(battle, { ...me, at: at(2) } as Fighter, me, 10, rolls())).toEqual([]);
+    expect(shove(battle, { ...me, at: at(2) } as Fighter, me, 10, { name: 'x' }, rolls())).toEqual([]);
     expect(me.at).toBe(at(3));
   });
 
@@ -194,7 +194,7 @@ describe('one that climbs out of a pit', () => {
     const wide = down(plain(), { edition: '5.1', tier: 1, cells: [at(2), at(3)] });
     walk(wide.battle, wide.me, [at(2), at(3), at(4)], 40, rolls());
     expect([wide.me.at, wide.me.climbing]).toEqual([at(3), true]);
-    shove(wide.battle, { ...wide.me, at: at(4) } as Fighter, wide.me, 5, rolls());
+    shove(wide.battle, { ...wide.me, at: at(4) } as Fighter, wide.me, 5, { name: 'x' }, rolls());
     expect([wide.me.at, wide.me.climbing]).toEqual([at(2), undefined]);
     const { battle, me } = down(plain(), { edition: '5.1', others: [['friend', plain(), 3, 0]] });
     walk(battle, me, [at(2), at(3), at(4)], 30, rolls());

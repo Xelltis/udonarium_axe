@@ -1,6 +1,6 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { boonsOf, flies, hasCondition } from '@axe/domain/rules5e/battle';
-import { feetBetween, hasLine, isUnderground } from '@axe/domain/rules5e/battle-ground';
+import { feetBetween, footprintOf, hasLine, isUnderground } from '@axe/domain/rules5e/battle-ground';
 import { knowsAbout } from '@axe/domain/rules5e/closed-minds';
 import { traitOf } from '@axe/domain/rules5e/conditions';
 import { hasLinePastDoors } from '@axe/domain/rules5e/floor-facts';
@@ -52,12 +52,21 @@ function knownBy(battle: Battle, fighter: Fighter, other: Fighter): NonNullable<
     (!knows.kinds || countsAsOneOf(other.creature, knows.kinds)) &&
     (!knows.bears || bearsIron(battle, other)) &&
     !(knows.heard && isDeafAt(battle, fighter)) &&
+    (!knows.unseen || hasCondition(other, 'invisible')) &&
+    (!knows.foes || other.side !== fighter.side) &&
+    (!knows.within || isAmid(battle, knows.within, other)) &&
     feetBetween(ground.grid, fighter, other) <= knows.feet &&
     (knows.through === true ||
       (knows.through === 'doors' ? hasLinePastDoors(battle, fighter, other) : hasLine(ground, fighter, other)))
       ? [knows]
       : []
   );
+}
+
+/** Whether a creature is in the area something left, by the spell that is of and the cells it is over. */
+function isAmid({ standing, ground: { grid } }: Battle, spell: string, other: Fighter): boolean {
+  const under = footprintOf(grid, other);
+  return standing.some((left) => left.spell === spell && under.some((cell) => left.cells?.includes(cell)));
 }
 
 /**

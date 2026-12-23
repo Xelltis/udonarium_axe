@@ -93,6 +93,15 @@ export function shutIn(battle: Battle, caster: Fighter, spell: Spell, left: Stan
   return [...pushed, ...leaveShell(battle, { ...left, shell: { ...shut.square } }, shut.inside)];
 }
 
+/** Whether force that nothing at all passes stands between two spaces, one of them inside of it (see `ShellAsked`). */
+export function isSealedOff(battle: Battle, one: Footing, other: Footing): boolean {
+  const { cols } = battle.ground.grid;
+  return battle.standing.some((left) => {
+    if (!left.shell || spellLeft(battle.spellOf, left)?.shell?.sealed !== true) return false;
+    return isInShell(cols, left.shell, one) !== isInShell(cols, left.shell, other);
+  });
+}
+
 /** Has a spell shut somebody in with a sphere of force, as large as the space it takes up, that goes with it. */
 export function shutAbout(battle: Battle, left: StandingSpell, whom: Fighter): Beat[] {
   const { at, span, up, id } = whom;
@@ -205,6 +214,7 @@ export function breakOut(battle: Battle, fighter: Fighter, to: number, draw: Dra
   for (const { at, span } of shellsAbout(battle.ground, fighter, there)) {
     const standing = battle.standing.find(({ shell }) => shell?.at === at && shell.span === span);
     const spell = standing && spellLeft(battle.spellOf, standing);
+    if (spell?.shell?.sealed) return { isOut: false, beats: [{ is: 'pent', who: fighter.id, spell: spell.id }] };
     const ability = spell?.shell?.holds;
     if (!standing || !spell || !ability) continue;
     const save = rollSave(

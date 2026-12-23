@@ -12,6 +12,7 @@ import {
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
 import { armedWith } from '@axe/domain/rules5e/arming';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import { armsChoices, kitOf, trainedOf } from '@axe/domain/rules5e/kits';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
 import { RECOVERS } from '@axe/domain/rules5e/roles/shared-features';
@@ -53,18 +54,11 @@ const SIGNATURE = has(
   20
 );
 
-/** What Mage Armor makes of a wizard who has cast it before the fight. */
-export const MAGE_ARMOR_WORN: CreatureTrait = {
-  name: 'Mage Armor',
-  text: 'Cast after each long rest, it makes its armor class 13 + its dexterity modifier. Already counted in.',
-};
-
 export const WIZARD: RoleSheet = {
   name: 'Wizard',
   die: 6,
   saves: [INT, WIS],
   main: [INT, CON, DEX, WIS],
-  unarmoured: true,
   born: {
     '5.2.1': {
       people: 'high-elf',
@@ -134,19 +128,17 @@ export const WIZARD: RoleSheet = {
 };
 
 function wizard(numbers: Numbers): Made {
-  const { edition, mod, ready } = numbers;
+  const { edition } = numbers;
   const armed = armedWith(numbers, {
     trained: trainedOf('Wizard', numbers),
     ...(edition === '5.2.1' ? { focus: { held: ['Quarterstaff'] } } : {}),
     pack: kitOf('Wizard', numbers),
   });
-  const armoured = ready.some(({ spell, isAhead }) => spell === 'mage-armor' && isAhead);
   return {
-    ac: (armoured ? 13 : 10) + mod[DEX],
+    trainedIn: armourTrainingOf('Wizard', numbers),
     skills: skillsOf(numbers),
     arms: armed.arms,
     actions: [...armed.blows, castingOf(numbers, INT)],
     ...(armed.other.length > 0 ? { bonus: armed.other } : {}),
-    ...(armoured ? { traits: [MAGE_ARMOR_WORN] } : {}),
   };
 }

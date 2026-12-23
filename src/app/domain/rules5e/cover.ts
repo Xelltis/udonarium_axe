@@ -1,8 +1,10 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
+import { hasBoon } from '@axe/domain/rules5e/battle';
 import { coverBetween, type Footing } from '@axe/domain/rules5e/battle-ground';
 import { boonsAbout } from '@axe/domain/rules5e/conditions';
 import { isBehindCreatures } from '@axe/domain/rules5e/creature-cover';
 import { coverOfHands } from '@axe/domain/rules5e/made-hands';
+import type { AttackAction } from '@axe/domain/rules5e/rules-data';
 
 /**
  * What cover adds to the armour class of anything, and to the dexterity saves of a creature, for what stands between it
@@ -23,4 +25,12 @@ export function coverFrom(battle: Battle, from: Footing | undefined, target: Fig
   if (from) most = Math.max(most, coverOfHands(battle, from, target)) as 0 | 2 | 5;
   for (const { cover = 0 } of boonsAbout(battle, target)) if (cover > most) most = cover;
   return most;
+}
+
+/**
+ * What of the cover before somebody or something an attack of somebody's goes by: half cover is nothing to a spell of
+ * one who sees past it (see `BoonGiven.spellsPastCover`).
+ */
+export function coverAgainst(attacker: Fighter, { spell }: Pick<AttackAction, 'spell'>, cover: 0 | 2 | 5): 0 | 2 | 5 {
+  return cover === 2 && spell === true && hasBoon(attacker, 'spellsPastCover') ? 0 : cover;
 }

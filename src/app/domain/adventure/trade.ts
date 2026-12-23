@@ -7,7 +7,7 @@ import { allOf, countOf, goodOf, type Goods, unpacked, without } from '@axe/doma
 import { goodsLeft } from '@axe/domain/rules5e/gear-held';
 import { armsOfOwn, isMissedBy } from '@axe/domain/rules5e/grips';
 import { isUnknown, trueName } from '@axe/domain/rules5e/item-names';
-import { itemBehind, magicItemOf } from '@axe/domain/rules5e/magic-items';
+import { clothesAmong, itemBehind, magicItemOf } from '@axe/domain/rules5e/magic-items';
 import type { RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
 import {
   ammoBehind,
@@ -92,7 +92,10 @@ export function readTrade(written: string): TradeAsked | null {
   return id !== '' && count >= 1 && count <= MOST_AT_ONCE ? { is, count, id } : null;
 }
 
-/** Those of a party's things that somebody trades, as they stand now: with the ammunition as it is left. */
+/**
+ * Those of a party's things that somebody trades, as they stand now: with the ammunition as it is left, and without the
+ * armour and the shield they have on that are magic, which are none of those their pack has.
+ */
 export function traderOf(pouch: RunPouch, battle: Battle, fighter: Fighter, worn: readonly string[]): Trader {
   const { goods = {} } = battle;
   const pack = armsOfOwn(fighter)?.pack;
@@ -105,12 +108,15 @@ export function traderOf(pouch: RunPouch, battle: Battle, fighter: Fighter, worn
         return count > 0 ? [[kind, count]] : [];
       })
     );
-  const { ammo: _, silvered: __, ...arms } = pack;
+  const { ammo: _, silvered: __, armour, shield, ...arms } = pack;
+  const magic = clothesAmong(worn);
   const [ammo, silvered] = [left(false), left(true)];
   return {
     pouch: { ...pouch, goods },
     pack: {
       ...arms,
+      ...(armour && !magic.armour ? { armour } : {}),
+      ...(shield && !magic.shield ? { shield } : {}),
       ...(Object.keys(ammo).length > 0 ? { ammo } : {}),
       ...(Object.keys(silvered).length > 0 ? { silvered } : {}),
     },

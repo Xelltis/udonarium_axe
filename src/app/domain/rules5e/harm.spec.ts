@@ -199,15 +199,15 @@ describe('what is brought on somebody', () => {
       { ground }
     );
     const foe = fighterIn(battle, 'foe');
-    shove(battle, fighterIn(battle, 'a'), foe, 10, rolls());
+    shove(battle, fighterIn(battle, 'a'), foe, 10, { name: 'x' }, rolls());
     expect(foe.at).toBe(14);
-    shove(battle, fighterIn(battle, 'a'), foe, 10, rolls());
+    shove(battle, fighterIn(battle, 'a'), foe, 10, { name: 'x' }, rolls());
     expect(foe.at).toBe(14);
-    shove(battle, fighterIn(battle, 'a'), foe, -10, rolls());
+    shove(battle, fighterIn(battle, 'a'), foe, -10, { name: 'x' }, rolls());
     expect(foe.at).toBe(12);
 
     battle.about = battleOf([['foe2', dummy(), 3, 1]], { ground }).fighters;
-    shove(battle, fighterIn(battle, 'a'), foe, 10, rolls());
+    shove(battle, fighterIn(battle, 'a'), foe, 10, { name: 'x' }, rolls());
     expect(foe.at).toBe(12);
   });
 });

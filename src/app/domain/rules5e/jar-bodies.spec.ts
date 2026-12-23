@@ -2,7 +2,8 @@ import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventure
 import { WITH_BOTH } from '@axe/domain/rules5e/arming';
 import { type Fighter, freshTurn } from '@axe/domain/rules5e/battle';
 import { doAside } from '@axe/domain/rules5e/casting-aside';
-import { ROPED, SHIELD_TRAINED } from '@axe/domain/rules5e/gear-kit';
+import { shielded } from '@axe/domain/rules5e/clothing';
+import { ROPED } from '@axe/domain/rules5e/gear-kit';
 import {
   DOFF,
   DOFF_SHIELD,
@@ -16,6 +17,7 @@ import {
 import { curseOf, withGear } from '@axe/domain/rules5e/magic-items';
 import { HIT_DICE, restLong } from '@axe/domain/rules5e/resting';
 import {
+  type ArmourName,
   type Creature,
   type CreatureTrait,
   modifierOf,
@@ -26,7 +28,6 @@ import {
 import { HOSTS, slotKeyOf } from '@axe/domain/rules5e/slot-keys';
 import { usesOf } from '@axe/domain/rules5e/uses';
 import { OFF_HAND } from '@axe/domain/rules5e/weapons';
-import { armourWorn, withShield } from '@axe/domain/rules5e/wearing';
 import { rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 import { flits, housed, jarCaster } from '@axe/testing/rules5e-jars';
 import { armedHero } from '@axe/testing/rules5e-weapons';
@@ -118,12 +119,13 @@ describe.each(EDITIONS)('what somebody is in the body of another, by the rules o
     const isHampered = (role: AdventurerRole, host = inHide): boolean =>
       names(housedAs(host, calling(role, edition), { edition }).traits).includes('Untrained Armor');
     expect((['cleric', 'druid', 'rogue', 'monk'] as const).map((role) => isHampered(role))).toEqual([
-      false,
-      edition === '5.2.1',
-      true,
-      true,
+      ...[false, false],
+      ...[true, true],
     ]);
-    expect(isHampered('druid', { ...inHide, wears: 'leather' })).toBe(false);
+    const magician = { ...calling('druid', edition), trainedIn: { armour: 'light', shield: true } } as const;
+    const isLost = (wears: ArmourName): boolean =>
+      names(housedAs({ ...inHide, wears }, magician, { edition }).traits).includes('Untrained Armor');
+    expect([isLost('hide'), isLost('leather')]).toEqual([true, false]);
   });
 
   it('goes back into the container from there, and does nothing in it but go out', () => {
@@ -176,7 +178,7 @@ describe.each(EDITIONS)('what somebody is in the body of another, by the rules o
     const off = foe.unworn!;
     expect([off.includes('armour'), foe.unclad]).toEqual([true, off.includes('shield') ? 606 : 600]);
     expect([foe.creature.ac < ac, foe.creature.gear]).toEqual([true, ['cloak-of-protection', 'weapon-1/Longsword']]);
-    expect(armourWorn(foe.creature)).toBeUndefined();
+    expect(foe.creature.wears).toBeUndefined();
     expect(foe.creature.tags?.includes('shield')).toBe(foe.unhoused === undefined && !off.includes('shield'));
     restLong(foe, edition);
     expect([foe.unclad, foe.unworn]).toEqual([undefined, undefined]);
@@ -184,16 +186,16 @@ describe.each(EDITIONS)('what somebody is in the body of another, by the rules o
 
   it.each(['druid', 'wizard'] as const)('leaves what a body had off already off, for a %s in it as well', (role) => {
     const fighter = calling('fighter', edition, 5);
-    const shielded = { ...fighter, ...(fighter.tags?.includes('shield') ? {} : withShield(fighter)) };
+    const holding = shielded(fighter, edition);
     const caster = { ...calling(role, edition), actions: castingJar() };
-    const { battle, soul, foe } = housed(edition, { caster, foe: shielded });
+    const { battle, soul, foe } = housed(edition, { caster, foe: holding });
     Object.assign(soul, { unclad: 6, unworn: ['shield'] });
     const beats = doAside(battle, soul, { key: `action/deed/${DOFF}` }, rolls());
     expect(beats).toContainEqual({ is: 'soul', who: 'soul', does: 'doffs', body: 'foe', off: ['armour'] });
-    expect([soul.creature.tags?.includes('shield') ?? false, armourWorn(soul.creature)]).toEqual([false, undefined]);
+    expect([soul.creature.tags?.includes('shield') ?? false, soul.creature.wears]).toEqual([false, undefined]);
     flits(battle, soul, GO_BACK, []);
     expect([foe.unworn, foe.unclad]).toEqual([['shield', 'armour'], 606]);
-    expect([foe.creature.tags?.includes('shield') ?? false, armourWorn(foe.creature)]).toEqual([false, undefined]);
+    expect([foe.creature.tags?.includes('shield') ?? false, foe.creature.wears]).toEqual([false, undefined]);
   });
 
   it('has what magic that body wears work for it, but for what is attuned to whoever’s body it is', () => {
@@ -224,24 +226,15 @@ describe.each(EDITIONS)('what somebody is in the body of another, by the rules o
   it('wears nothing in a body that does not, whatever it wears on its own', () => {
     const clad: Creature = { ...calling('paladin', edition), wears: 'splint' };
     const one = housedAs(wizard, clad, { edition });
-    expect([one.wears, armourWorn(one), one.ac]).toEqual([undefined, undefined, 10 + modifierOf(wizard.scores[1])]);
+    expect([one.wears, one.ac]).toEqual([undefined, 10 + modifierOf(wizard.scores[1])]);
   });
 
-  it('is no better for the magic on the body it left, nor for armour cast on that', () => {
+  it('is no better for the magic on the body it left', () => {
     const plain = calling('wizard', edition);
-    const armoured = {
-      ...plain,
-      traits: [...(plain.traits ?? []), { name: 'Mage Armor', text: '' }],
-      ac: plain.ac + 3,
-    };
-    const dressed = withGear(armoured, ['cloak-of-protection'], edition);
+    const dressed = withGear(plain, ['cloak-of-protection'], edition);
     expect(dressed.everySave).toBe(1);
     const one = housedAs(bandit, dressed, { edition });
-    expect([one.gear, one.everySave, names(one.traits).includes('Mage Armor')]).toEqual([
-      undefined,
-      plain.everySave,
-      false,
-    ]);
+    expect([one.gear, one.everySave]).toEqual([undefined, plain.everySave]);
     expect(one.ac).toBe(housedAs(bandit, plain, { edition }).ac);
     expect([soulOf(dressed, 17).saves, soulOf(dressed, 17).gear]).toEqual([plain.saves, undefined]);
   });
@@ -322,7 +315,7 @@ describe('what somebody is in the body of another, by the older rules alone', ()
     const [druid, warlock, cleric] = [inBodyOf('druid'), inBodyOf('warlock'), inBodyOf('cleric')];
     expect(calling('druid', edition).immune).toEqual(['poison']);
     expect([druid.immune, druid.conditionImmune, druid.tools]).toEqual([undefined, undefined, undefined]);
-    expect(druid.tags).not.toContain(SHIELD_TRAINED);
+    expect(druid.trainedIn).toEqual({});
     expect([warlock.senses, warlock.withstands]).toEqual([{ darkvision: 60 }, undefined]);
     expect([cleric.speed, cleric.resists]).toEqual([{ walk: 25 }, ['poison']]);
     expect([inBodyOf('monk').speed, inBodyOf('barbarian').speed]).toEqual([{ walk: 30 }, { walk: 30 }]);
@@ -348,7 +341,7 @@ describe('what somebody is in the body of another, by the older rules alone', ()
     const druid = housedAs(grimlock, calling('druid', edition), { edition });
     expect([druid.immune, druid.conditionImmune]).toEqual([['poison'], ['blinded', 'poisoned']]);
     expect([druid.tools, druid.tongues]).toEqual([calling('druid', edition).tools, ['undercommon', 'druidic']]);
-    expect(druid.tags).toEqual(['grimlock', SHIELD_TRAINED]);
+    expect([druid.tags, druid.trainedIn]).toEqual([['grimlock'], { armour: 'medium', shield: true, noMetal: true }]);
     const warlock = housedAs(grimlock, calling('warlock', edition), { edition });
     expect([warlock.senses, warlock.withstands]).toEqual([{ ...grimlock.senses, darkSight: 120 }, ['cold']]);
     const mage: Creature = { ...monster('mage'), immune: ['cold'] };
@@ -417,13 +410,13 @@ describe('what somebody is in the body of another, by the older rules alone', ()
 
   it('is hampered by a shield alone it has not learnt to use, which it puts down with an action', () => {
     const rogue = calling('rogue', edition);
-    const shielded = { ...rogue, tags: [...(rogue.tags ?? []), 'shield'], ac: rogue.ac + 2 };
+    const holding = { ...rogue, tags: [...(rogue.tags ?? []), 'shield'], ac: rogue.ac + 2 };
     const bard = calling('bard', edition);
-    const one = housedAs(shielded, bard, { edition });
-    expect(named(one.traits, 'Untrained Armor').boon?.noSpells).toBe(true);
+    const one = housedAs(holding, bard, { edition });
+    expect(named(one.traits, 'Untrained Shield').boon?.noSpells).toBe(true);
     expect(named(one.actions, DOFF_SHIELD).seconds).toBeUndefined();
-    const without = housedAs(shielded, bard, { edition, isDoffed: true });
-    expect([one.ac - without.ac, without.wears, names(without.traits).includes('Untrained Armor')]).toEqual([
+    const without = housedAs(holding, bard, { edition, isDoffed: true });
+    expect([one.ac - without.ac, without.wears, names(without.traits).includes('Untrained Shield')]).toEqual([
       2,
       one.wears,
       false,
@@ -502,8 +495,10 @@ describe('what somebody is in the body of another, by the newer rules alone', ()
   it('wears what the body wears, and holds up its shield where it has learnt to', () => {
     const shielded = { ...monster('bandit'), ac: 14, tags: ['shield'] };
     expect(housedAs(shielded, wizard, { edition }).ac).toBe(12);
-    expect(housedAs(shielded, calling('fighter', edition), { edition }).ac).toBe(14);
-    expect(housedAs(monster('knight'), calling('fighter', edition), { edition }).ac).toBe(18);
+    const fighter = { ...calling('fighter', edition), traits: [] };
+    expect(housedAs(shielded, fighter, { edition }).ac).toBe(14);
+    expect(housedAs(monster('knight'), fighter, { edition }).ac).toBe(18);
+    expect(housedAs(monster('knight'), calling('fighter', edition), { edition }).ac).toBe(19);
   });
 
   it('keeps what else it was, and has the rope that body carries in place of its own', () => {

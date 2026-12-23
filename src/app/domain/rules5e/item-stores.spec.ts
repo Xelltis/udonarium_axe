@@ -1,4 +1,5 @@
 import type { AdventurerRole } from '@axe/domain/rules5e/adventurer-features';
+import { clothed } from '@axe/domain/rules5e/clothing';
 import { RARITIES } from '@axe/domain/rules5e/gear-kit';
 import {
   isOfItsWearer,
@@ -9,8 +10,9 @@ import {
   storesIn,
   wholeOfPart,
 } from '@axe/domain/rules5e/item-stores';
-import { gearOf, storeNamed, storesOf, withGear } from '@axe/domain/rules5e/magic-items';
+import { clothesAmong, gearOf, storeNamed, storesOf, withGear } from '@axe/domain/rules5e/magic-items';
 import { type Creature, RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
+import { clothesOf } from '@axe/domain/rules5e/wearing';
 import { heroOf } from '@axe/testing/rules5e-adventurers';
 
 const WEEKLY: ItemStore = { most: 1, back: 'hours', hours: '168' };
@@ -89,7 +91,9 @@ describe('what the books have that is done only so often', () => {
         const had = new Set(doingsOf(hero).map(({ name }) => name));
         for (const id of RARITIES.flatMap((rarity) => gearOf(rarity, edition, [hero]))) {
           for (const name of storesOf(id, edition).keys()) stores.add(name);
-          for (const one of doingsOf(withGear(hero, [id], edition))) {
+          for (const one of doingsOf(
+            withGear(clothed(hero, { ...clothesOf(hero), ...clothesAmong([id]) }, edition), [id], edition)
+          )) {
             const store = 'store' in one ? one.store : undefined;
             if (store) drawn.add(one.pool ?? one.name);
             else if (one.perDay !== undefined && !had.has(one.name)) untold.push(`${id}: ${one.name}`);

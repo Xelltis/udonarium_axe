@@ -114,6 +114,7 @@ import { study } from '@axe/domain/rules5e/mere-images';
 import { beginAnew, isStillLoading, mayUseOther, noteAttack } from '@axe/domain/rules5e/noting-blows';
 import { fadeInLight } from '@axe/domain/rules5e/phantasms';
 import { broughtAlong, cross, wayBack } from '@axe/domain/rules5e/planes';
+import { uproot, uprootings } from '@axe/domain/rules5e/planted-things';
 import { bidFamiliar, familiarDeeds } from '@axe/domain/rules5e/pocketing';
 import { pounce } from '@axe/domain/rules5e/pouncing';
 import { isCooling, rageOn } from '@axe/domain/rules5e/raging';
@@ -142,6 +143,7 @@ import { search } from '@axe/domain/rules5e/searching';
 import { isSent, pickedToStrike, sendOn, sentSpace, sentTo } from '@axe/domain/rules5e/sent-weapons';
 import { quittingsOf, reshapingsOf } from '@axe/domain/rules5e/shape-casting';
 import { mayKeepUp, sharedWith } from '@axe/domain/rules5e/shared-senses';
+import { doffShield, donShield } from '@axe/domain/rules5e/shields';
 import { liftSphere, rollSphere, sphereDeeds } from '@axe/domain/rules5e/shutting';
 import { repairDeeds } from '@axe/domain/rules5e/simulacra';
 import { SNARE_STOPS } from '@axe/domain/rules5e/snare-rules';
@@ -404,6 +406,7 @@ function openTo(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' | 'lege
       ...torchBlowsOf(battle, fighter),
       ...improvisedOf(fighter),
       ...pinsOf(battle, fighter),
+      ...uprootings(battle, fighter),
       ...mirrorDeeds(battle, fighter),
       ...ordersOf(battle, fighter, 'action'),
       ...sendingsOf(battle, fighter),
@@ -1050,6 +1053,7 @@ function comeOfDeed(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: 
       return [{ is: 'use', who: fighter.id, name: action.name, as, targets }];
     }
     case 'ends': {
+      if (action.uproots) return uproot(battle, fighter);
       const over = endedBy(fighter, action);
       if (action.sendsAway) {
         const { call, one } = action.sendsAway;
@@ -1414,6 +1418,10 @@ function plainly(
       return handle(battle, fighter, 'lock', draw);
     case 'burst':
       return burstBest(battle, fighter, draw, at);
+    case 'don':
+      return donShield(battle, fighter);
+    case 'doff':
+      return doffShield(battle, fighter);
     case 'help': {
       if (!target || !isUp(target)) return [];
       return grant(battle, target, DISTRACTED, { name: HELP, by: fighter.id }, draw);
@@ -1462,6 +1470,8 @@ export const PLAIN_NAMES: Readonly<Record<PlainAction, string>> = {
   disarm: HANDLING.snare,
   unlock: HANDLING.lock,
   burst: BURST,
+  don: 'Don Shield',
+  doff: 'Doff Shield',
 };
 
 /**

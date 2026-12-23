@@ -1,78 +1,38 @@
 import type { Corroded, Corrodible, Fighter } from '@axe/domain/rules5e/battle';
-import { ARMOURED, blowNamed, IN_CHAIN, IN_PLATE, IN_SCALE, IN_STUDDED } from '@axe/domain/rules5e/gear-kit';
+import { acIn, ARMOUR_ASKS, ARMOURS, BARE_AC, type Clothes, SHIELD_AC } from '@axe/domain/rules5e/gear-armour';
+import { blowNamed, IDLE_SHIELD, isKnownAs, MITHRAL, STURDY } from '@axe/domain/rules5e/gear-kit';
 import {
+  ABILITIES,
   type ArmourName,
   type AttackAction,
-  CLANKING,
   type Creature,
   type MadeOf,
-  METAL_CLAD,
   modifierOf,
 } from '@axe/domain/rules5e/rules-data';
-
-/** An armour of the books: the armour class it gives, the most dexterity adds to that, and whether it is of metal. */
-interface ArmourBook {
-  readonly ac: number;
-  readonly most: number;
-  readonly metal?: true;
-}
-
-/** The armours of the books, the same in both. */
-export const ARMOURS: Readonly<Record<ArmourName, ArmourBook>> = {
-  padded: { ac: 11, most: Infinity },
-  leather: { ac: 11, most: Infinity },
-  'studded-leather': { ac: 12, most: Infinity },
-  hide: { ac: 12, most: 2 },
-  'chain-shirt': { ac: 13, most: 2, metal: true },
-  'scale-mail': { ac: 14, most: 2, metal: true },
-  breastplate: { ac: 14, most: 2, metal: true },
-  'half-plate': { ac: 15, most: 2, metal: true },
-  'ring-mail': { ac: 14, most: 0, metal: true },
-  'chain-mail': { ac: 16, most: 0, metal: true },
-  splint: { ac: 17, most: 0, metal: true },
-  plate: { ac: 18, most: 0, metal: true },
-};
-
-/** How heavy some armour is, which tells who wears it well, and how long it takes to put on and off. */
-export type ArmourWeight = 'light' | 'medium' | 'heavy';
-
-export const WEIGHT_OF: Readonly<Record<ArmourName, ArmourWeight>> = {
-  padded: 'light',
-  leather: 'light',
-  'studded-leather': 'light',
-  hide: 'medium',
-  'chain-shirt': 'medium',
-  'scale-mail': 'medium',
-  breastplate: 'medium',
-  'half-plate': 'medium',
-  'ring-mail': 'heavy',
-  'chain-mail': 'heavy',
-  splint: 'heavy',
-  plate: 'heavy',
-};
-
-/** The armour class of one without armour, before its dexterity: armour that gives no more is ruined. */
-const BARE = 10;
-
-/** What a shield adds to the armour class of whoever holds it. */
-const SHIELD_AC = 2;
 
 /** What the fighting style that goes by armour adds to the armour class of one who wears any. */
 const DEFENSE = { trait: 'Defense', ac: 1 } as const;
 
+/** What the armour class of a creature gains by its style of fighting while it wears armour. */
+export function defenseOf({ traits }: Creature): number {
+  return traits?.some(({ name }) => name === DEFENSE.trait) ? DEFENSE.ac : 0;
+}
+
+/** What the shield a creature holds adds to its armour class: nothing where it does nothing for whoever holds it. */
+export function shieldOf({ tags }: Creature): number {
+  return tags?.includes('shield') && !tags.includes(IDLE_SHIELD) ? SHIELD_AC : 0;
+}
+
+/** The armour class of a creature without armour or shield, by its own way of going without where it has one. */
+export function bareAcOf({ scores, guard, tags }: Creature): number {
+  const dex = modifierOf(scores[1]);
+  const isKept = guard !== undefined && !(guard.noShield && tags?.includes('shield'));
+  if (!isKept) return BARE_AC + dex;
+  return guard.base + dex + guard.by.reduce((sum, ability) => sum + modifierOf(scores[ABILITIES.indexOf(ability)]), 0);
+}
+
 /** How much the worse a weapon has to be to be ruined. */
 export const WEAPON_RUINED = 5;
-
-/** The tags an adventurer has of the armour it wears, by the armour each tells. */
-const TOLD_BY_TAG: readonly (readonly [string, ArmourName])[] = [
-  [IN_PLATE, 'plate'],
-  [IN_CHAIN, 'chain-mail'],
-  [IN_SCALE, 'scale-mail'],
-  [IN_STUDDED, 'studded-leather'],
-];
-
-/** The tags that go with the armour one wears. */
-const OF_ARMOUR: ReadonlySet<string> = new Set([ARMOURED, CLANKING, METAL_CLAD, ...TOLD_BY_TAG.map(([tag]) => tag)]);
 
 /** The weapons that are all of wood, but for what holds them together. */
 const WOODEN: readonly string[] = [
@@ -99,71 +59,57 @@ function hasMagicOn({ magicOn, enchanted }: Creature, place: string): boolean {
 
 /** The armour a creature wears that no magic is in; nothing for one that wears none, or magic armour. */
 export function armourOn(creature: Creature): ArmourName | undefined {
-  const { wears, tags = [] } = creature;
-  if (hasMagicOn(creature, 'armour')) return undefined;
-  if (wears || !tags.includes(ARMOURED)) return wears;
-  const told = TOLD_BY_TAG.find(([tag]) => tags.includes(tag));
-  return told?.[1] ?? (tags.includes(METAL_CLAD) ? 'splint' : 'leather');
+  return hasMagicOn(creature, 'armour') ? undefined : creature.wears;
 }
 
-/** The armour a creature wears, magic or not; nothing for one that wears none. */
-export function armourWorn(creature: Creature): ArmourName | undefined {
-  return creature.wears ?? armourOn({ ...creature, magicOn: undefined, enchanted: undefined });
-}
-
-/** A creature in the armour of another, by its own dexterity, over whatever shield it holds. */
-export function inArmourOf(creature: Creature, { tags = [], ...own }: Creature): Creature {
-  const wears = armourWorn({ tags, ...own });
-  if (!wears) return creature;
-  const { ac, most } = ARMOURS[wears];
-  const dex = most > 0 ? Math.min(most, modifierOf(creature.scores[1])) : 0;
-  const shield = creature.tags?.includes('shield') ? SHIELD_AC : 0;
-  const worn = tags.filter((tag) => OF_ARMOUR.has(tag));
-  return { ...creature, wears, ac: ac + dex + shield, tags: [...new Set([...(creature.tags ?? []), ...worn])] };
-}
-
-/** A creature with a shield, where it had none. */
-export function withShield(creature: Creature): Creature {
-  const { tags = [], ac } = creature;
-  return tags.includes('shield') ? creature : { ...creature, ac: ac + SHIELD_AC, tags: [...tags, 'shield'] };
-}
-
-/** A creature that no magic is on without its armour and its shield, left with its own hide. */
-export function outOfArmour(creature: Creature): Creature {
-  const { wears: _, tags, ...rest } = creature;
-  const isClad = armourOn(creature) !== undefined || tags?.includes(ARMOURED) === true;
-  const kept = tags?.filter((tag) => tag !== 'shield' && !OF_ARMOUR.has(tag));
+/** What a creature has on against blows, whatever magic there is in it. */
+export function clothesOf({ wears, tags }: Creature): Clothes {
   return {
-    ...rest,
-    ac: isClad ? BARE + modifierOf(creature.scores[1]) : creature.ac - (holdsPlainShield(creature) ? SHIELD_AC : 0),
-    ...(kept?.length ? { tags: kept } : {}),
+    ...(wears ? { armour: wears } : {}),
+    ...(tags?.includes('shield') ? { shield: true } : {}),
   };
+}
+
+/** Whether a creature goes in armour that makes a noise as it moves, where it is not made so as to make none. */
+export function isLoud({ creature, corroded }: Pick<Fighter, 'creature' | 'corroded'>): boolean {
+  const { wears } = creature;
+  const isNoisy = wears !== undefined && ARMOUR_ASKS[wears]?.loud === true && !isKnownAs(creature, MITHRAL);
+  return isNoisy && !isArmourRuined({ creature, corroded });
+}
+
+/** How many feet slower one goes in armour that takes more strength than it has. */
+const DRAGS_FT = 10;
+
+/** The strength the armour of a creature takes to go as fast as ever in it; nothing where it takes none. */
+function strengthAskedOf(creature: Creature): number {
+  const { wears } = creature;
+  const isEasy = isKnownAs(creature, MITHRAL) || isKnownAs(creature, STURDY);
+  return (wears && !isEasy && ARMOUR_ASKS[wears]?.strength) || 0;
+}
+
+/**
+ * How many feet slower a creature goes for its armour, so strong as it is now: what the books say of how fast a monster
+ * goes in armour of its own counts that already, as long as it is as strong as they have it be.
+ */
+export function armourDragOf(creature: Creature, strength = creature.scores[0]): number {
+  const asked = strengthAskedOf(creature);
+  if (strength >= asked) return 0;
+  return creature.trainedIn || creature.scores[0] >= asked ? DRAGS_FT : 0;
+}
+
+/** How far a creature walks in a turn in what it wears, in feet. */
+export function walkOf(creature: Creature): number {
+  return Math.max(0, creature.speed.walk - armourDragOf(creature));
 }
 
 /** What of what somebody wears may be off them alone: their armour, or their shield. */
 export type WornApart = 'armour' | 'shield';
 
-/** A creature that no magic is on without its armour, its shield or both, the rest of it as it was. */
-export function lessWorn(creature: Creature, off: readonly WornApart[]): Creature {
-  const holds = creature.tags?.includes('shield') === true;
-  if (off.includes('armour')) {
-    const bare = outOfArmour(creature);
-    return holds && !off.includes('shield') ? withShield(bare) : bare;
-  }
-  if (!holds || !off.includes('shield')) return creature;
-  return { ...creature, ac: creature.ac - SHIELD_AC, tags: creature.tags?.filter((tag) => tag !== 'shield') };
-}
-
-/** The tags of a creature that tell of nothing it wears. */
-export function tagsUnworn({ tags = [] }: Creature): string[] {
-  return tags.filter((tag) => tag !== 'shield' && !OF_ARMOUR.has(tag));
-}
-
 /** Whether a fighter wears armour, with magic in it or none, that is not ruined; its own hide is none. */
 export function wearsArmour(fighter: Pick<Fighter, 'creature' | 'corroded'>): boolean {
   const { creature } = fighter;
-  const isClad = creature.wears !== undefined || creature.tags?.includes(ARMOURED) || hasMagicOn(creature, 'armour');
-  return isClad === true && !isArmourRuined(fighter);
+  const isClad = creature.wears !== undefined || hasMagicOn(creature, 'armour');
+  return isClad && !isArmourRuined(fighter);
 }
 
 /**
@@ -171,9 +117,8 @@ export function wearsArmour(fighter: Pick<Fighter, 'creature' | 'corroded'>): bo
  * that is, and what else it wears that is magic.
  */
 export function acBesideBase({ creature, corroded }: Pick<Fighter, 'creature' | 'corroded'>): number {
-  const worn = holdsPlainShield(creature) ? Math.min(SHIELD_AC, corroded?.shield ?? 0) : 0;
-  const shield = creature.tags?.includes('shield') ? SHIELD_AC - worn : 0;
-  return shield + (creature.acMore ?? 0);
+  const worn = holdsPlainShield(creature) ? (corroded?.shield ?? 0) : 0;
+  return Math.max(0, shieldOf(creature) - worn) + (creature.acMore ?? 0);
 }
 
 /** Whether a creature holds a shield that no magic is in. */
@@ -182,9 +127,9 @@ export function holdsPlainShield(creature: Creature): boolean {
 }
 
 /** Whether a creature has its armour or its shield be made of something: a shield is of metal beside metal armour alone. */
-export function isWornOf({ tags, ...creature }: Creature, made: MadeOf, what: 'armour' | 'shield'): boolean {
-  const armour = armourOn({ tags, ...creature });
-  const isMetal = (armour !== undefined && ARMOURS[armour].metal === true) || tags?.includes(METAL_CLAD) === true;
+export function isWornOf(creature: Creature, made: MadeOf, what: 'armour' | 'shield'): boolean {
+  const { wears } = creature;
+  const isMetal = wears !== undefined && ARMOURS[wears].metal === true;
   return isMetal || (made === 'metalOrWood' && what === 'shield');
 }
 
@@ -218,7 +163,7 @@ function armourWearOf({ creature, corroded }: Pick<Fighter, 'creature' | 'corrod
 export function isRuined({ armour, shield = 0, weapons }: Corroded, { what, item = '' }: Corrodible): boolean {
   if (what === 'weapon') return (weapons?.[item] ?? 0) >= WEAPON_RUINED;
   if (what === 'shield') return shield >= SHIELD_AC;
-  return armour !== undefined && ARMOURS[armour.of].ac - armour.less <= BARE;
+  return armour !== undefined && ARMOURS[armour.of].ac - armour.less <= BARE_AC;
 }
 
 /** Whether the armour a fighter wears is ruined. */
@@ -238,13 +183,10 @@ export function isShieldRuined({ creature, corroded = {} }: Pick<Fighter, 'creat
 export function armourLostBy(fighter: Pick<Fighter, 'creature' | 'corroded'>): number {
   const { creature, corroded } = fighter;
   if (!corroded) return 0;
-  const shield = holdsPlainShield(creature) ? Math.min(SHIELD_AC, corroded.shield ?? 0) : 0;
+  const shield = holdsPlainShield(creature) ? Math.min(shieldOf(creature), corroded.shield ?? 0) : 0;
   const armour = armourOn(creature);
   if (!armour || !isArmourRuined(fighter)) return shield + armourWearOf(fighter);
-  const { ac, most } = ARMOURS[armour];
-  const dex = modifierOf(creature.scores[1]);
-  const style = creature.traits?.some(({ name }) => name === DEFENSE.trait) ? DEFENSE.ac : 0;
-  return shield + ac + (most > 0 ? Math.min(most, dex) : 0) + style - (BARE + dex);
+  return shield + acIn(armour, modifierOf(creature.scores[1])) + defenseOf(creature) - bareAcOf(creature);
 }
 
 /** A thing of somebody's that has corroded, how much the worse it is, and whether it is ruined. */
@@ -271,10 +213,10 @@ export function corrodedOf(fighter: Pick<Fighter, 'creature' | 'corroded'>): Cor
   return all.filter(({ less }) => less > 0).map((one) => ({ ...one, ruined: isRuined(corroded, one) }));
 }
 
-/** Whether a tag of a creature's goes with armour or a shield of its that is ruined. */
+/** Whether a tag of a creature's goes with a shield of its that is ruined. */
 export function isTagRuined(fighter: Pick<Fighter, 'creature' | 'corroded'>, tag: string): boolean {
   if (!fighter.corroded) return false;
-  return tag === 'shield' ? isShieldRuined(fighter) : OF_ARMOUR.has(tag) && isArmourRuined(fighter);
+  return tag === 'shield' && isShieldRuined(fighter);
 }
 
 /** Whether a blow of a creature's is struck with a weapon no magic is in for good, if only stilled for now. */

@@ -17,6 +17,7 @@ const PACK: Pack = {
     { of: 'dagger', count: 1, metal: 'silvered' },
   ],
   ammo: { arrow: 20 },
+  armour: 'chain-mail',
   shield: true,
 };
 

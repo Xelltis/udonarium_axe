@@ -11,6 +11,7 @@ import { isUnfound } from '@axe/domain/rules5e/closed-minds';
 import { cellsToward, compassOf, type CompassWay, headingTo } from '@axe/domain/rules5e/compelled';
 import { CREATURE_TYPES, type CreatureType } from '@axe/domain/rules5e/creature-types';
 import { weaponsOn } from '@axe/domain/rules5e/dropped-weapons';
+import type { DragonKind } from '@axe/domain/rules5e/gear-kit';
 import type { Veiled } from '@axe/domain/rules5e/rules-data';
 import { isSet, type Snare, type SnareKind } from '@axe/domain/rules5e/snares';
 import { type WeaponId, weaponNamed } from '@axe/domain/rules5e/weapons';
@@ -42,11 +43,15 @@ export const SOUGHT_THINGS = [
 export type Sought = (typeof SOUGHT_THINGS)[number] | CreatureType;
 
 /**
- * What a spell looks for: anything it may be asked after, a kind of creature by its id, somebody by theirs, or a weapon
- * of a kind, that of one creature alone where it is said whose.
+ * What a spell looks for: anything it may be asked after, a kind of creature by its id, a dragon of a kind, however old,
+ * somebody by theirs, or a weapon of a kind, that of one creature alone where it is said whose.
  */
 export type Quarry =
-  Sought | { readonly kind: string } | { readonly one: string } | { readonly arm: WeaponId; readonly of?: string };
+  | Sought
+  | { readonly kind: string }
+  | { readonly dragon: DragonKind }
+  | { readonly one: string }
+  | { readonly arm: WeaponId; readonly of?: string };
 
 /** The kinds of creature a priest calls mighty, and how hard they are to fight at the least. */
 const MIGHTY: readonly CreatureType[] = ['celestial', 'elemental', 'fey', 'fiend', 'undead'];
@@ -147,7 +152,7 @@ function isThemselves({ form, shift, effects }: Fighter): boolean {
  * those no such spell finds (see `isUnfound`).
  */
 export function spotsOf(battle: Battle, seeker: Fighter, sought: Quarry): Spot[] {
-  const isSorted = typeof sought === 'object' ? 'kind' in sought : sought !== 'foes';
+  const isSorted = typeof sought === 'object' ? 'kind' in sought || 'dragon' in sought : sought !== 'foes';
   const bares: readonly Veiled[] = isSorted ? ['place', 'kind'] : ['place'];
   const isOpen = (one: Fighter): boolean => !isUnfound(battle, one, { by: seeker.id, divines: true }, bares);
   const open = everybody(battle).filter((one) => isUp(one) && isOpen(one));
@@ -158,6 +163,7 @@ export function spotsOf(battle: Battle, seeker: Fighter, sought: Quarry): Spot[]
   if (typeof sought === 'object') {
     if ('arm' in sought) return armsAbout(battle, seeker, sought);
     if ('kind' in sought) return standing(others.filter(({ creature }) => creature.id === sought.kind));
+    if ('dragon' in sought) return standing(others.filter((one) => isDragonOf(one, sought.dragon)));
     return standing(open.filter((one) => one.id === sought.one && isThemselves(one)));
   }
   switch (sought) {
@@ -188,6 +194,11 @@ export function spotsOf(battle: Battle, seeker: Fighter, sought: Quarry): Spot[]
       }
       return asSpots(things().filter(({ kind }) => kind === sought));
   }
+}
+
+/** Whether a creature is a dragon of a kind, however old. */
+function isDragonOf({ creature: { id, type } }: Fighter, kind: DragonKind): boolean {
+  return type === 'dragon' && id.split('-').includes(kind);
 }
 
 /**

@@ -76,6 +76,8 @@ export interface SaveAgainst {
   spell?: boolean;
   /** The level that spell was cast at, its own where nothing is said of it. */
   level?: number;
+  /** Whether that spell is aimed at whoever makes it alone, and at no area. */
+  alone?: boolean;
   /** Whether magic that is no spell does. */
   magic?: boolean;
   /** Whether failing it turns one away, as a god's power turns undead. */
@@ -122,11 +124,11 @@ export interface SaveAgainst {
  */
 export function againstWhatLies(
   battle: Battle,
-  { name, from, magic }: Pick<EffectOn, 'name' | 'from' | 'magic'>,
+  { name, from, magic, alone }: Pick<EffectOn, 'name' | 'from' | 'magic' | 'alone'>,
   more: Partial<SaveAgainst> = {}
 ): SaveAgainst {
   const spell = battle.spellOf(name) !== undefined;
-  return { name, by: from, spell, ...(magic ? { magic } : {}), ...more };
+  return { name, by: from, spell, ...(alone ? { alone } : {}), ...(magic ? { magic } : {}), ...more };
 }
 
 /** What a death save is made against. */
@@ -234,7 +236,7 @@ function auraOver(battle: Battle, fighter: Fighter): number {
 
 /**
  * Whether a creature saves the better for what wards it from the kind of whoever forces the save: from anything of
- * theirs, or from their spells alone where it says so (see `BoonGiven.savesWellFrom`), and from what of theirs charms
+ * theirs, or from their spells or some of their deeds alone where it says so (see `BoonGiven.savesWellFrom`), and from what of theirs charms
  * or frightens it already, where it is protected from their kind (see `BoonGiven.wardedFrom`).
  */
 function isWardedFrom(battle: Battle, fighter: Fighter, { by, name, spell }: SaveAgainst): boolean {
@@ -244,11 +246,17 @@ function isWardedFrom(battle: Battle, fighter: Fighter, { by, name, spell }: Sav
     (one) => one.from === by && one.name === name && (one.condition === 'charmed' || one.condition === 'frightened')
   );
   return boonsOf(fighter).some(
-    ({ savesWellFrom, wardedFrom }) =>
-      (savesWellFrom && countsAsOneOf(other, savesWellFrom.kinds) && (!savesWellFrom.spells || spell === true)) ||
+    ({ savesWellFrom: from, wardedFrom }) =>
+      (from &&
+        countsAsOneOf(other, from.kinds) &&
+        (!from.spells || spell === true) &&
+        (!from.deeds || from.deeds.some((one) => WARDED_DEEDS[one].test(name)))) ||
       (holds && countsAsOneOf(other, wardedFrom ?? []))
   );
 }
+
+/** What of the deeds of a creature something wards from, by what those are called: what it breathes, or its presence. */
+const WARDED_DEEDS = { breath: /\bBreath$/, presence: /^Frightful Presence$/ } as const;
 
 /** The spells that have plants grow in the way of whoever moves, by their ids. */
 const OF_PLANTS: ReadonlySet<string> = new Set(['entangle', 'plant-growth', 'spike-growth', 'wall-of-thorns']);
@@ -260,6 +268,8 @@ function isAgainst(battle: Battle, against: SaveAgainst, what: SaveTopic): boole
       return isPoison(battle, against);
     case 'spell':
       return against.spell === true;
+    case 'aimedSpell':
+      return against.spell === true && against.alone === true;
     case 'magic':
       return against.spell === true || against.magic === true;
     case 'turning':
@@ -315,6 +325,15 @@ export function chanceToSave(
   return lost ? 0 : chanceOfFace(dc - added, mode);
 }
 
+/** A save that was rolled, or settled with no roll: whether it is made, by how much it is missed, and the telling of it. */
+export interface SaveRolled {
+  readonly made: boolean;
+  readonly by: number;
+  readonly beat: Beat;
+  /** What the die it was rolled by stands at. */
+  readonly face?: number;
+}
+
 /**
  * A save rolled, and told of. A creature that may choose to make one does where failing is grave, and one that lets its
  * saves fail rolls none (see `isYielding`).
@@ -326,14 +345,14 @@ export function rollSave(
   dc: number,
   against: SaveAgainst,
   draw: Draw
-): { made: boolean; by: number; beat: Beat } {
+): SaveRolled {
   if (isYielding(battle, fighter)) return { made: false, by: 0, beat: yielded(fighter, against.name, ability) };
   if (against.contest !== undefined) return rollContest(battle, fighter, ability, against, against.contest, draw);
   const { mode: asIs, bonus, lost, sure } = saveOddsOf(battle, fighter, ability, against);
   const { mode, aids } = sure || lost ? { mode: asIs } : modeOfSave(battle, fighter, ability, against, asIs);
   meetsNoMore(fighter, against);
   if (sure) return { made: true, by: 0, beat: { is: 'saveSure', who: fighter.id, name: against.name, ability } };
-  const { name, by, grave, brings } = against;
+  const { name, by, grave, brings, holds } = against;
   const about = {
     name,
     ability,
@@ -341,9 +360,10 @@ export function rollSave(
     ...(by ? { at: by } : {}),
     ...(grave ? { grave } : {}),
     ...(brings ? { brings } : {}),
+    ...(holds ? { holds } : {}),
     ...(aids ? { aids } : {}),
   };
-  const { roll, made: comesOff, chosen } = throwSave(battle, fighter, { mode, added: bonus, dc, ...about }, draw);
+  const { roll, made: comesOff, chosen, face } = throwSave(battle, fighter, { mode, added: bonus, dc, ...about }, draw);
   const made = comesOff === true;
   const beat: Beat = {
     is: 'save',
@@ -355,7 +375,7 @@ export function rollSave(
     made,
     ...(chosen ? { chosen } : {}),
   };
-  return { made, by: dc - roll.total, beat };
+  return { made, by: dc - roll.total, beat, face };
 }
 
 /** How somebody rolls a save, once it has settled whether it spends its inspiration on that (see `rolledInspiredly`). */
@@ -415,7 +435,9 @@ export function rollDeathSave(battle: Battle, fighter: Fighter, draw: Draw): Tes
   let better = battle.edition === '5.2.1' && traitOf(fighter, 'survivor') ? 1 : 0;
   if (boonsAbout(battle, fighter).some(({ savesWell, deathWell }) => savesWell === true || deathWell)) better++;
   const worse = isWornTo(battle, fighter, 'attacksAndSaves') ? 1 : 0;
-  const added = (fighter.creature.everySave ?? 0) + auraOver(battle, fighter) - wornBy(battle, fighter).d20;
+  const lent = boonsOf(fighter).reduce((sum, { everySave = 0 }) => sum + everySave, 0);
+  const own = (fighter.creature.everySave ?? 0) + lent;
+  const added = own + auraOver(battle, fighter) - wornBy(battle, fighter).d20;
   const about = { dc: DEATH_SAVE_DC, dying: true, grave: true };
   const modeWith = (more: 0 | 1): RollMode => modeOf(better + more, worse);
   const rolled = rolledInspiredly(battle, fighter, { is: 'death', who: fighter.id }, modeWith, true);

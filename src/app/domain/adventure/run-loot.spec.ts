@@ -96,8 +96,17 @@ describe('lootOf', () => {
     expect(sortsOf(many({ floor: 16 }), 'potion')).not.toContain('potion-of-healing');
   });
 
+  it('finds armour told by what it wards from in one kind for each of those, however many of the party would have another', () => {
+    const party = [dummy({ scores: [18, 10, 10, 10, 10, 10] }), dummy({ trainedIn: { armour: 'light' } })];
+    const found = sortsOf(many({ party, treasure: 'much', floor: 12 }), 'gear').filter((id) => /^armour-of-r/.test(id));
+    const kindsOf = (harm: string): Set<string> =>
+      new Set(found.filter((id) => id.includes(`/${harm}/`)).map((id) => id.split('/')[2]));
+    expect(new Set(found.map((id) => id.split('/')[2])).size).toBe(2);
+    expect(['fire', 'cold', 'acid'].map((harm) => kindsOf(harm).size <= 1)).toEqual([true, true, true]);
+  });
+
   it('finds nothing nobody of the party has a use for, nor a thing to wear they have already', () => {
-    const [club] = [dummy()];
+    const club = dummy({ trainedIn: {} });
     const found = many({ party: [club], treasure: 'much' });
     expect(sortsOf(found, 'scroll')).toEqual([]);
     const gear = new Set(sortsOf(found, 'gear'));

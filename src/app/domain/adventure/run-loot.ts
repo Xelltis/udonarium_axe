@@ -80,7 +80,7 @@ export function lootOf(asked: LootAsked): Loot {
     gold: has(chance) ? Math.max(1, Math.round(rollDice(dice, draw).total * each * deeper * times)) : 0,
     items: [
       ...(has(potion) ? [aPotion(asked, draw)] : []),
-      ...(has(gear) ? [something(gearOf, asked, draw)] : []),
+      ...(has(gear) ? [something(wornThings(asked), asked, draw)] : []),
       ...(has(scroll) ? [something(scrollsOf, asked, draw)] : []),
     ].flatMap((id) => (id === null ? [] : allFound(id, draw))),
   };
@@ -104,6 +104,11 @@ function aPotion(asked: LootAsked, draw: Draw): string | null {
   return something(others, asked, draw);
 }
 
+/** Everything to wear and to hold of a rarity that one of the party has a use for and none has on already. */
+function wornThings({ had }: LootAsked): Offer {
+  return (rarity, edition, party) => gearOf(rarity, edition, party).filter((id) => !had.includes(id));
+}
+
 /** Every scroll of a rarity that one of the party can make out. */
 function scrollsOf(rarity: Rarity, _: RulesEdition, party: readonly Creature[], spells: readonly Spell[]): string[] {
   return spells
@@ -122,11 +127,11 @@ type Offer = (
  * One of what there is of a rarity drawn for the floor, or of the next rarity there is any of: a little
  * harder to come by first, as nothing to wear is common.
  */
-function something(offer: Offer, { floor, edition, party, spells, had }: LootAsked, draw: Draw): string | null {
+function something(offer: Offer, { floor, edition, party, spells }: LootAsked, draw: Draw): string | null {
   const drawn = RARITIES.indexOf(rarityAt(floor, draw));
   const pick = draw();
   for (const rarity of [...RARITIES.slice(drawn, drawn + 2), ...RARITIES.slice(0, drawn).reverse()]) {
-    const there = offer(rarity, edition, party, spells).filter((id) => offer !== gearOf || !had.includes(id));
+    const there = offer(rarity, edition, party, spells);
     if (there.length > 0) return there[Math.floor(pick * there.length)];
   }
   return null;

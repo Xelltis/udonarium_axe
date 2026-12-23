@@ -1,9 +1,8 @@
 import { matterOf, takesGestures } from '@axe/domain/rules5e/barred-uses';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
-import { isTagged } from '@axe/domain/rules5e/battle';
 import { type Use, weaponsOf } from '@axe/domain/rules5e/blows';
 import { hasFullHands } from '@axe/domain/rules5e/grappling';
-import { armsOfOwn, gripOf, isHeldThing } from '@axe/domain/rules5e/grips';
+import { armsOfOwn, gripOf, hasShieldUp, isHeldThing } from '@axe/domain/rules5e/grips';
 import {
   AS_IT_IS,
   handleWeapons,
@@ -12,6 +11,7 @@ import {
   planToFree,
   planToTake,
 } from '@axe/domain/rules5e/hands';
+import { wholeOfPart } from '@axe/domain/rules5e/item-stores';
 import type { CreatureAction } from '@axe/domain/rules5e/rules-data';
 
 /** The spells whose material component is a holy symbol itself, which has a cost told but is not used up. */
@@ -37,8 +37,9 @@ export function plansToUse(battle: Battle, fighter: Fighter): (use: Use) => Hand
   const taken = new Map<CreatureAction, HandsPlan | null | undefined>();
   const planToHold = (action: CreatureAction): HandsPlan | null | undefined => {
     const { name } = action;
+    const { id: thing } = wholeOfPart(name);
     if (!taken.has(action))
-      taken.set(action, isHeldThing(fighter, name) ? planToTake(battle, fighter, name) : undefined);
+      taken.set(action, isHeldThing(fighter, thing) ? planToTake(battle, fighter, thing) : undefined);
     return taken.get(action);
   };
   let isFull: boolean | undefined;
@@ -72,7 +73,7 @@ export function plansToUse(battle: Battle, fighter: Fighter): (use: Use) => Hand
 function hasFocusUp(battle: Battle, fighter: Fighter): boolean {
   const focus = armsOfOwn(fighter)?.focus;
   if (!focus) return false;
-  if (focus.shield && isTagged(fighter, 'shield')) return true;
+  if (focus.shield && hasShieldUp(fighter)) return true;
   return gripOf(battle, fighter).some((name) => focus.held?.includes(name));
 }
 

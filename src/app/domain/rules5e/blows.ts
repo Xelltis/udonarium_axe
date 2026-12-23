@@ -87,7 +87,7 @@ import {
   traitOf,
 } from '@axe/domain/rules5e/conditions';
 import { corrodeStriker, corrodiblesOf, lashOut } from '@axe/domain/rules5e/corroding';
-import { coverFrom } from '@axe/domain/rules5e/cover';
+import { coverAgainst, coverFrom } from '@axe/domain/rules5e/cover';
 import { doCunningly, strikesCunningly } from '@axe/domain/rules5e/cunning-strikes';
 import { cure, curingOf } from '@axe/domain/rules5e/curing';
 import { guardWith } from '@axe/domain/rules5e/defending';
@@ -119,7 +119,7 @@ import { freezeWater } from '@axe/domain/rules5e/freezing';
 import { gentleOf } from '@axe/domain/rules5e/gentle-healing';
 import { goWhileOpen } from '@axe/domain/rules5e/going-at-once';
 import { bareHanded } from '@axe/domain/rules5e/grappling';
-import { formIn, isAtHand, sheetIn } from '@axe/domain/rules5e/grips';
+import { formIn, gripOf, isAtHand, sheetIn } from '@axe/domain/rules5e/grips';
 import { isStored, storedLists, storeSpell } from '@axe/domain/rules5e/guardian-bond';
 import { hasThing, letGoOf } from '@axe/domain/rules5e/had-things';
 import { goBetween, haul, sendHand } from '@axe/domain/rules5e/hand-deeds';
@@ -187,6 +187,7 @@ import { askPhantasms, goesAtPhantasm, losePhantasms } from '@axe/domain/rules5e
 import { caughtOver, cellsOver } from '@axe/domain/rules5e/places';
 import { mayPossess, reachedWithin } from '@axe/domain/rules5e/possessing';
 import { riseAtWord, wordAt } from '@axe/domain/rules5e/power-words';
+import { harmOnAverage, raisedAgainst } from '@axe/domain/rules5e/protective-fields';
 import { beginQuake, quakeOnce } from '@axe/domain/rules5e/quakes';
 import { fightsOn } from '@axe/domain/rules5e/raging';
 import { raises, raiseUp } from '@axe/domain/rules5e/raising';
@@ -253,7 +254,7 @@ import { castShape, reshape } from '@axe/domain/rules5e/shape-casting';
 import { shapeWaysOf } from '@axe/domain/rules5e/shapes';
 import { asItStands, castingFrom, feetToCast } from '@axe/domain/rules5e/shared-senses';
 import { shotsAt } from '@axe/domain/rules5e/shots';
-import { shutAbout, shutIn } from '@axe/domain/rules5e/shutting';
+import { isSealedOff, shutAbout, shutIn } from '@axe/domain/rules5e/shutting';
 import { layToRest } from '@axe/domain/rules5e/slain-rise';
 import { slotKeyOf } from '@axe/domain/rules5e/slot-keys';
 import { burn, isFiery } from '@axe/domain/rules5e/snares';
@@ -261,6 +262,7 @@ import { soundOf } from '@axe/domain/rules5e/sounds';
 import { bendAgainst, bendAhead, bentBeat, empowering, foesAmong, letMarksGo } from '@axe/domain/rules5e/spell-bent';
 import { isUnmoved, reflects } from '@axe/domain/rules5e/spell-proof';
 import { hasRestedBy, restBySpell } from '@axe/domain/rules5e/spell-rests';
+import { heldBySave } from '@axe/domain/rules5e/spell-turning';
 import { keepsAnother, keptWaysOf } from '@axe/domain/rules5e/spells-kept';
 import { healInLight, litBy } from '@axe/domain/rules5e/spirit-lights';
 import { spreadMark } from '@axe/domain/rules5e/spreading-mark';
@@ -268,7 +270,7 @@ import { settleDying } from '@axe/domain/rules5e/stable';
 import { decidesEachTime } from '@axe/domain/rules5e/standing-answers';
 import { shootingStopped } from '@axe/domain/rules5e/standing-spells';
 import { plainBlow } from '@axe/domain/rules5e/stilled-magic';
-import { caughtBy, coveredBy, putBefore, shieldedBy } from '@axe/domain/rules5e/stood-by';
+import { caughtBy, coveredBy, drawnAside, putBefore, shieldedBy } from '@axe/domain/rules5e/stood-by';
 import { usesLeftOf } from '@axe/domain/rules5e/stores';
 import { broughtAlong, stepBlindly } from '@axe/domain/rules5e/striding';
 import {
@@ -496,13 +498,16 @@ interface StrikeWith {
   /** What is added to one of the hits of a spell, and whether there are more of them to come after it (see `addsNow`). */
   adds?: readonly AddedOnce[];
   isMoreToCome?: boolean;
+  /** Whether nothing comes of it but that it is made (see `raisedAgainst`). */
+  vain?: true;
 }
 
 /**
  * An attack made by a creature on another, with all that comes of it, and with what the one it was made on goes on to
  * do once it is over, having turned it aside or tried to (see `goOnFrom`), having been hit by it (see `lashOut`) or
- * missed (see `turnTide`), and where whoever made it goes right after it (see `goWhileOpen`). It goes at whoever the one
- * it is made on has take its place (see `putBefore`).
+ * missed (see `turnTide`), and where whoever made it goes right after it (see `goWhileOpen`). It goes at whoever draws
+ * it aside to themselves (see `drawnAside`), or whom the one it is made on has take its place (see `putBefore`); and it
+ * is made to no end at one kept by a field that is put up against it (see `raisedAgainst`).
  */
 export function strike(
   battle: Battle,
@@ -518,13 +523,24 @@ export function strike(
   noteAssailed(target, attacker);
   const met = goAt(battle, attacker, action, target, draw, more);
   if (!met.target) return met.beats;
-  const aimed = putBefore(battle, attacker, met.target, action);
+  const assault = { by: attacker, name: action.name, harm: harmOnAverage(action.hit), is: 'aimed' as const };
+  const field = raisedAgainst(battle, [met.target], assault);
+  if (field ? field.isKept(met.target) : isSealedOff(battle, attacker, met.target)) {
+    const beats = strikeAt(battle, attacker, action, met.target, draw, { ...more, vain: true });
+    letGoThrown(battle, attacker, action, beats, met.target.at);
+    return [...met.beats, ...(field?.beats ?? []), ...beats, ...emptyThrown(attacker, action, beats)];
+  }
+  const drawn = drawnAside(battle, attacker, met.target, action, more.origin);
+  if (drawn.target !== met.target) action = { ...action, to: 'ranged', reach: undefined };
+  const aimed = putBefore(battle, attacker, drawn.target, action);
   const isNear = isBlowFromNear(battle, attacker, aimed.target, action);
   const beats = withBlowFromNear(battle, attacker, aimed.target, isNear, () =>
     strikeAt(battle, attacker, action, aimed.target, draw, more)
   );
   const done = [
     ...met.beats,
+    ...(field?.beats ?? []),
+    ...drawn.beats,
     ...aimed.beats,
     ...beats,
     ...goOnFrom(battle, attacker, aimed.target, beats, draw),
@@ -596,12 +612,13 @@ function strikeAt(
     if (!isUp(attacker)) return beats;
   }
   const kinds = kindsForAttack(battle, attacker, target);
-  const drawn = drawnToImage(battle, attacker, target, draw);
+  const isVain = more.vain === true;
+  const drawn = isVain ? undefined : drawnToImage(battle, attacker, target, draw);
   const isMirrored = drawn?.isImage === true;
-  const isSure = !isMirrored && landsSurely(attacker, target, action);
+  const isSure = !isMirrored && !isVain && landsSurely(attacker, target, action);
   if (!isSure) beats.push(...goRecklessly(battle, attacker, action, range, target));
-  const isDecoy = isMirrored || goesAtPhantasm(battle, attacker, target, draw);
-  const isWarded = !isSure && !isMirrored;
+  const isDecoy = isMirrored || isVain || goesAtPhantasm(battle, attacker, target, draw);
+  const isWarded = !isSure && !isMirrored && !isVain;
   const guard = isWarded ? guardedBy(battle, attacker, target, action, range) : null;
   if (guard) beats.push(guard);
   const shielded = isWarded ? shieldedBy(battle, attacker, target, action.name) : null;
@@ -613,14 +630,14 @@ function strikeAt(
     modeOfBlow(battle, attacker, target, range, { action, better, worse, forgoes: isGivenUp });
   const aimedAt: AskAbout = { is: 'attack', who: attacker.id, at: target.id, name: action.name };
   const { mode, aids } = isSure ? { mode: modeWith(0) } : rolledInspiredly(battle, attacker, aimedAt, modeWith);
-  const cover = coverFrom(battle, more.origin ?? attacker, target);
+  const cover = coverAgainst(attacker, action, coverFrom(battle, more.origin ?? attacker, target));
   const warded = range.far ? (traitOf(target, 'missileWard')?.bonus ?? 0) : 0;
   const ac = isMirrored
     ? armourOfImage(target) + cover
     : armourOf(target, attacker) + cover + warded + (shielded?.ac ?? 0);
   const critFrom = leastCritical(attacker, action);
   const shift = strikeShiftOf(attacker, action, battle.edition);
-  const settled = missesSurely(battle, attacker, target, action, range);
+  const settled = isVain || missesSurely(battle, attacker, target, action, range);
   const isBlown = range.far && isTurnedByWind(battle, attacker, target, action);
   const isSpell = battle.spellOf(action.name) !== undefined;
   const about = {
@@ -877,13 +894,13 @@ export function strikeThing(
     modeOfBlowAt(battle, attacker, spot.at, range, action, holdersOf(struck), more);
   const aimedAt: AskAbout = { is: 'attack', who: attacker.id, at: struck.id, name: action.name };
   const { mode, aids } = rolledInspiredly(battle, attacker, aimedAt, modeWith);
-  const { ac } = struck;
+  const ac = struck.ac + coverAgainst(attacker, action, spot.cover);
   const shift = strikeShiftOf(attacker, action, battle.edition);
   const rolled = rollAttack(
     battle,
     attacker,
     action.bonus + shift.hit,
-    ac + spot.cover,
+    ac,
     mode,
     leastCritical(attacker, action),
     draw,
@@ -901,7 +918,7 @@ export function strikeThing(
     target: struck.id,
     name: action.name,
     roll: rolled.roll,
-    ac: ac + spot.cover,
+    ac,
     hit: rolled.hit,
     crit: rolled.hit && rolled.crit,
     far: range.far,
@@ -2949,6 +2966,7 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
     turns: use.standing?.turns ?? roundsOf(spell),
     held: spell.concentration,
     level: cast.level,
+    ...(!area && aimed.length === 1 ? { alone: true as const } : {}),
     plus: (spell.plusAbility ? cast.plus : 0) + addedToAll(toAll),
     origin: hand ?? (area ? originOf(area, caster, at) : caster),
     along,
@@ -3280,10 +3298,17 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
         }
         if (target.side !== caster.side) {
           if (isNew) beats.push(...bendAgainst(battle, caster, cast, asked, [target], draw));
-          const against = { name: spell.id, by: caster.id, spell: true };
-          const save = rollSave(battle, target, spell.save ?? 'dex', cast.dc, against, draw);
-          beats.push(save.beat);
-          if (save.made) continue;
+          const against = {
+            name: spell.id,
+            by: caster.id,
+            spell: true,
+            level: cast.level,
+            alone: targets.length === 1,
+          };
+          const met = heldBySave(battle, caster, target, { save: spell.save ?? 'dex', dc: cast.dc }, against, draw);
+          beats.push(...met.beats);
+          if (met.one) beats.push(...shutAbout(battle, leftBy(caster, cast), met.one));
+          continue;
         }
         beats.push(...shutAbout(battle, leftBy(caster, cast), target));
       }
@@ -3390,6 +3415,7 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
     battle.standing.push(left);
     battle.ground = groundFilledBy(battle.ground, [left], battle.spellOf);
     if (spell.quakes) beats.push(...beginQuake(battle, left, draw));
+    if (spell.planted) caster.grip = gripOf(battle, caster);
     if (spell.circle || spell.forbids) beats.push(...drawCircle(battle, caster, spell, left));
     if (spell.tide && area) beats.push(...ruleWater(battle, caster, cast, left, area, draw));
   }

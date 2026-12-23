@@ -1,4 +1,5 @@
 import { AFTER_HIT } from '@axe/domain/rules5e/after-hit-spells';
+import { type DragonKind, DRAGONS_TOLD } from '@axe/domain/rules5e/gear-kit';
 import { lookedUp } from '@axe/domain/rules5e/looked-up';
 import { spellOfItem } from '@axe/domain/rules5e/magic-called';
 import type { RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
@@ -9,6 +10,17 @@ export const STRIKING = 'staff-of-striking';
 
 /** What takes whoever wears a robe of stars off to the Astral Plane, and back. */
 export const AMONG_STARS = 'robe-of-stars';
+
+/** The field a shield of the cavalier puts up about whoever holds it. */
+export const CAVALIER_FIELD = 'shield-of-the-cavalier:field';
+
+/** The light a rod of alertness sheds planted in the ground, and what it does for those of the side of whoever did it. */
+export const ALERT_AURA = 'rod-of-alertness:aura';
+
+/** What finds the nearest dragon of the kind the scales of a suit of armour are of. */
+export function scalesOf(dragon: DragonKind): string {
+  return `dragon-scale-mail/${dragon}`;
+}
 
 /**
  * What something magic does that whoever does it puts one or more of its charges into, or that follows a hit struck
@@ -43,6 +55,67 @@ const DEEDS: Readonly<Record<string, (edition: RulesEdition) => Spell>> = {
     afterHit: { by: 'melee', with: [STRIKING] },
     gives: { hits: [{ dice: '1d6', type: 'force' }], hitsBy: 'melee', once: true },
     slot: { dice: '1d6' },
+  }),
+  ...Object.fromEntries(
+    DRAGONS_TOLD.map((dragon) => [
+      scalesOf(dragon),
+      (): Spell => ({
+        id: scalesOf(dragon),
+        name: 'Dragon Scale Mail',
+        level: 1,
+        school: 'divination',
+        cast: 'action',
+        range: 0,
+        lasts: 0,
+        kind: 'works',
+        on: 'self',
+        works: { does: 'tells', telling: { what: 'where', of: [{ dragon }], exact: true } },
+        notSpell: true,
+        text: '',
+      }),
+    ])
+  ),
+  [CAVALIER_FIELD]: () => ({
+    id: CAVALIER_FIELD,
+    name: 'Protective Field',
+    level: 1,
+    school: 'abjuration',
+    cast: 'reaction',
+    range: 0,
+    lasts: 10,
+    concentration: true,
+    kind: 'shell',
+    shell: { feet: 15, sealed: true },
+    notSpell: true,
+    text: '',
+  }),
+  [ALERT_AURA]: (edition) => ({
+    id: ALERT_AURA,
+    name: 'Protective Aura',
+    level: 1,
+    school: 'abjuration',
+    cast: 'action',
+    range: 5,
+    lasts: 100,
+    kind: 'zone',
+    area: { shape: 'near', size: 60 },
+    gives: {
+      ac: 1,
+      everySave: 1,
+      until: 'leaves',
+      knows: {
+        feet: 120,
+        through: true,
+        unseen: true,
+        within: ALERT_AURA,
+        ...(edition === '5.1' ? { foes: true as const } : {}),
+      },
+    },
+    stays: { as: 'zone', grants: true },
+    sheds: { bright: 60, dim: 60 },
+    planted: 'rod-of-alertness',
+    notSpell: true,
+    text: '',
   }),
   [AMONG_STARS]: () => ({
     id: AMONG_STARS,

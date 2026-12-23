@@ -13,7 +13,7 @@ import {
   prospectsOf,
 } from '@axe/domain/rules5e/hand';
 import { bring } from '@axe/domain/rules5e/harm';
-import { type ConditionName, METAL_CLAD, type RulesEdition } from '@axe/domain/rules5e/rules-data';
+import type { ConditionName, RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { usesOf } from '@axe/domain/rules5e/uses';
 import { mayStepTo } from '@axe/domain/rules5e/walking';
 import { layWall } from '@axe/domain/rules5e/walls';
@@ -120,7 +120,7 @@ describe('a spell cast at a creature its caster can see', () => {
     for (const edition of EDITIONS) {
       const one = met(edition, 'heat-metal', 2);
       const foe = fighterIn(one.battle, 'foe');
-      foe.creature = { ...foe.creature, tags: ['armoured', METAL_CLAD] };
+      foe.creature = { ...foe.creature, wears: 'plate' };
       expect(casts(one, 'heat-metal', ['foe'])).toBe(true);
       one.lay('me', 'blinded');
       one.me.spent = freshTurn();

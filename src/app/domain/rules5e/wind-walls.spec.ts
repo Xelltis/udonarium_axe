@@ -104,7 +104,7 @@ describe.each(EDITIONS)('a wall of wind by %s', (edition) => {
       const battle = walled(edition, { size, speed });
       const foe = fighterIn(battle, 'foe');
       foe.at = at(17, 10);
-      shove(battle, { ...fighterIn(battle, 'b'), at: at(19, 10) }, foe, 20, rolls());
+      shove(battle, { ...fighterIn(battle, 'b'), at: at(19, 10) }, foe, 20, { name: 'x' }, rolls());
       return foe.at % COLS;
     };
     expect([pushed('small'), pushed('medium'), pushed('small', { walk: 30 })]).toEqual([16, 13, 13]);

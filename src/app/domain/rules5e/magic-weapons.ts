@@ -36,7 +36,7 @@ import {
 } from '@axe/domain/rules5e/rules-data';
 import { QUAKE, thundering } from '@axe/domain/rules5e/thunderous-greatclub';
 import { coating } from '@axe/domain/rules5e/venomous-dagger';
-import { weaponNamed } from '@axe/domain/rules5e/weapons';
+import { type WeaponId, weaponNamed } from '@axe/domain/rules5e/weapons';
 
 const BOTH = RULES_EDITIONS;
 
@@ -529,16 +529,25 @@ export const MAGIC_WEAPONS: Readonly<Record<string, GearBook>> = Object.fromEntr
   }),
 ]);
 
-/** The bows an archer's bracers are made for. */
-const BOWS: readonly string[] = ['longbow', 'shortbow'];
+/** The bows an archer's bracers are made for, and their wearer is trained with. */
+const BOWS: readonly WeaponId[] = ['longbow', 'shortbow'];
 
 /** Whether a blow is one with a bow an archer's bracers are made for, whatever is magic about it. */
 export function isWithBow({ name }: Pick<AttackAction, 'name'>): boolean {
-  const { id = '' } = weaponNamed('5.2.1', name) ?? {};
-  return BOWS.includes(id);
+  const id = weaponNamed('5.2.1', name)?.id;
+  return id !== undefined && BOWS.includes(id);
 }
 
-/** What bracers made for archers add to the blows of a bow. */
+/** One with bracers made for archers on: its blows with a bow deal more, and are struck as by one trained with those. */
 export function bowsHarder(creature: Creature): Creature {
-  return withBlows(creature, (blow) => (isWithBow(blow) ? harder(blow, 2) : blow));
+  const { arms } = creature;
+  const trained = arms?.trained ?? 'all';
+  const fresh = trained === 'all' ? [] : BOWS.filter((one) => !trained.includes(one));
+  const drawn = withBlows(creature, (blow) => {
+    if (!isWithBow(blow)) return blow;
+    const isFresh = blow.arm !== undefined && fresh.includes(blow.arm);
+    return { ...harder(blow, 2), bonus: blow.bonus + (isFresh ? (arms?.skill ?? 0) : 0) };
+  });
+  if (!arms || trained === 'all' || fresh.length < 1) return drawn;
+  return { ...drawn, arms: { ...arms, trained: [...trained, ...fresh] } };
 }

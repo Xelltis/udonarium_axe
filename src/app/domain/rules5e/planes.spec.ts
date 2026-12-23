@@ -2,7 +2,6 @@ import { type Battle, type Beat, type Fighter, foesOf, freshTurn } from '@axe/do
 import { ETHEREAL, feetBetween, GROUND, isEthereal, openGround } from '@axe/domain/rules5e/battle-ground';
 import { bestAim, takeStep, temperOf } from '@axe/domain/rules5e/choose';
 import { canSee, dropEffects, hasCondition } from '@axe/domain/rules5e/conditions';
-import { IN_PLATE } from '@axe/domain/rules5e/gear-kit';
 import { cellsToPutAt, doByHand, handReach, handUsesOf, prospectsOf } from '@axe/domain/rules5e/hand';
 import { bring } from '@axe/domain/rules5e/harm';
 import { withGear } from '@axe/domain/rules5e/magic-items';
@@ -538,7 +537,7 @@ describe('the ethereal plane', () => {
   ] as const)('of %s by armour that takes its wearer there', (edition, turns) => {
     const PLATE = 'plate-armour-of-etherealness';
     const armoured = (): { battle: Battle; me: Fighter } => {
-      const wearer = withGear(dummy({ ...HARDY, tags: [IN_PLATE] }), [PLATE], edition);
+      const wearer = withGear(dummy({ ...HARDY, wears: 'plate' }), [PLATE], edition);
       const battle = battleOf(
         [
           ['me', wearer, 5, 5],

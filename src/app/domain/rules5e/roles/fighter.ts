@@ -14,6 +14,7 @@ import {
   VEX,
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import { armsChoices } from '@axe/domain/rules5e/kits';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
 import {
@@ -224,8 +225,7 @@ function fighter(numbers: Numbers): Made {
     free: true,
   };
   return {
-    ac: arms.ac,
-    tags: arms.tags,
+    trainedIn: armourTrainingOf('Fighter', numbers),
     traits: styleTraits(numbers),
     skills: skillsOf(numbers),
     arms: arms.arms,

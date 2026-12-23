@@ -2,6 +2,7 @@ import { strewnBy } from '@axe/domain/rules5e/ammo';
 import { type Battle, type Fighter, homeOf, isUp } from '@axe/domain/rules5e/battle';
 import { berriesLeft, HANDING_OVER, hasBerriesAbout, withoutBerries } from '@axe/domain/rules5e/berries';
 import { asideUsesOf, type Leisure, leisureOf, secondsAside } from '@axe/domain/rules5e/casting-aside';
+import { armourOf } from '@axe/domain/rules5e/conditions';
 import { missingOf } from '@axe/domain/rules5e/divided-healing';
 import { toAnoint } from '@axe/domain/rules5e/eye-ointment';
 import { familiarWanted } from '@axe/domain/rules5e/familiar-aside';
@@ -20,6 +21,7 @@ import { isPastHealing } from '@axe/domain/rules5e/harm';
 import { GO_HOME } from '@axe/domain/rules5e/jar-bodies';
 import { isSoulInJar, leftBodyOf } from '@axe/domain/rules5e/magic-jar';
 import { heldAgain } from '@axe/domain/rules5e/reasserting';
+import { wearsArmour } from '@axe/domain/rules5e/wearing';
 import { mayDress } from '@axe/domain/rules5e/worn-in-shape';
 
 /** The longest one who acts by itself takes over a casting of its own accord, in seconds. */
@@ -39,14 +41,14 @@ interface Healing {
 /**
  * What one of the party who acts by itself does of its own accord with no fight on, or null for nothing: raises one of
  * them who lies dead, before the time for that runs out (see `raisingOf`); keeps the dead it has made rise under it (see
- * `holdingOn`); and heals whoever of them has lost half
- * their hit points, the worst off first, one who lies fallen before anybody. That takes the least slot that will do,
- * and none at all once half of its slots are spent, but for one who lies fallen. Once that many are gone it does before
- * anything else what gives it some back, where it can; and with nobody to heal, it makes ointment for whoever by it has
- * eyes that rot (see `toAnoint`), puts on again what fell off it (see `dress`), searches for what it shot in the fight
- * (see `gatherUp`), hands berries out to those that have none, casts what it has to beforehand (see `beforehand`), keeps a spell for when it is hurt (see
- * `keptForLater`), and sees to having its familiar with it (see `familiarWanted`). One whose soul is in a container
- * goes back to its own body, unless that lies fallen.
+ * `holdingOn`); and heals whoever of them has lost half their hit points, the worst off first, one who lies fallen
+ * before anybody. That takes the least slot that will do, and none at all once half of its slots are spent, but for one
+ * who lies fallen. Once that many are gone it does before anything else what gives it some back, where it can; and with
+ * nobody to heal, it makes ointment for whoever by it has eyes that rot (see `toAnoint`), puts on again what fell off it
+ * (see `dress`), searches for what it shot in the fight (see `gatherUp`), guards itself for the day (see
+ * `guardingItself`), hands berries out to those that have none, casts what it has to beforehand (see `beforehand`),
+ * keeps a spell for when it is hurt (see `keptForLater`), and sees to having its familiar with it (see
+ * `familiarWanted`). One whose soul is in a container goes back to its own body, unless that lies fallen.
  */
 export function tendingOf(battle: Battle, fighter: Fighter): HandOrder | null {
   if (isSoulInJar(fighter)) return homeward(battle, fighter);
@@ -77,6 +79,7 @@ export function tendingOf(battle: Battle, fighter: Fighter): HandOrder | null {
   if (mayDress(fighter)) return { key: HAND_DRESS };
   if (strewnBy(fighter) > 0) return { key: HAND_GATHER };
   return (
+    guardingItself(at, fresh, uses, look) ??
     sharingBerries(at, fresh, uses, look) ??
     beforehand(at, fresh, uses, look) ??
     keptForLater(fresh, uses, look) ??
@@ -154,6 +157,26 @@ function beforehand(
     if (spell.gives?.cloud) return false;
     if ((spell.seconds ?? 0) > LONGEST_S) return false;
     return !battle.fighters.some((one) => homeOf(one) === homeOf(fighter) && isUnder(one, name));
+  });
+  return found ? { key: found.key, targets: [fighter.id] } : null;
+}
+
+/**
+ * Casting on itself what guards one without armour for hours to come (see `BoonGiven.acBase`), better than it is guarded
+ * without: with the first slot of the day, or with none.
+ */
+function guardingItself(
+  battle: Battle,
+  fighter: Fighter,
+  uses: readonly HandUse[],
+  { behind }: LookedOver
+): HandOrder | null {
+  if (wearsArmour(fighter)) return null;
+  const own = armourOf(fighter);
+  const found = uses.find(({ key, asks, slot }) => {
+    const acBase = behind(key)?.cast?.spell.gives?.acBase;
+    if (acBase === undefined || asks !== 'ally' || (slot && slotShareLeft(fighter) < 1)) return false;
+    return armourOf({ ...fighter, effects: [...fighter.effects, { name: '', from: '', boon: { acBase } }] }) > own;
   });
   return found ? { key: found.key, targets: [fighter.id] } : null;
 }

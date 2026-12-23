@@ -73,6 +73,7 @@ export const HOUSE_NAMES = [
   'forced-march',
   'turn-on-caller',
   'help-caller',
+  'pull-out',
   ...OMEN_NAMES,
   ...MADNESS_NAMES,
 ] as const;

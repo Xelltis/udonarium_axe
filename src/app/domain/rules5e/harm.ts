@@ -27,6 +27,8 @@ import {
   isUndying,
   isUp,
   othersAbout,
+  traitBoonsOf,
+  traitCounts,
 } from '@axe/domain/rules5e/battle';
 import {
   cellsOfArea,
@@ -59,6 +61,7 @@ import {
 } from '@axe/domain/rules5e/battle-rolls';
 import { calmDown } from '@axe/domain/rules5e/berserk';
 import { endAsDown } from '@axe/domain/rules5e/bonds';
+import { bracedBy } from '@axe/domain/rules5e/bracing';
 import { brokenWithCalled } from '@axe/domain/rules5e/broken-with-called';
 import { exposeBeside, igniteTies } from '@axe/domain/rules5e/burning-webs';
 import { calmed, stirUp } from '@axe/domain/rules5e/calming';
@@ -128,6 +131,7 @@ import { placedFor } from '@axe/domain/rules5e/phantasm-places';
 import { askPhantasms, phantasmsOf } from '@axe/domain/rules5e/phantasms';
 import { kindPicked } from '@axe/domain/rules5e/picked-kinds';
 import { endPossession, possess, reachedWithin, throughBody } from '@axe/domain/rules5e/possessing';
+import { harmOnAverage, raisedAgainst } from '@axe/domain/rules5e/protective-fields';
 import { fightsOn } from '@axe/domain/rules5e/raging';
 import { isRisenDead } from '@axe/domain/rules5e/remains';
 import { ROUNDS_A_DAY } from '@axe/domain/rules5e/rounds';
@@ -172,6 +176,7 @@ import { sicken } from '@axe/domain/rules5e/sickening';
 import { noteReturn, noteWaking, returnsItself } from '@axe/domain/rules5e/slain-rise';
 import { burn, fallIn, pitUnder, type Snare } from '@axe/domain/rules5e/snares';
 import { isUnmoved, type SpellBearing } from '@axe/domain/rules5e/spell-proof';
+import { keptOff } from '@axe/domain/rules5e/spell-turning';
 import { splitApart } from '@axe/domain/rules5e/splitting';
 import { settleDying } from '@axe/domain/rules5e/stable';
 import { driveStake } from '@axe/domain/rules5e/staking';
@@ -295,7 +300,7 @@ export function howTaken(target: Fighter, type: DamageKind, magical: boolean, de
   const plain = !magical && struck !== undefined && STEEL.includes(type) && shrugsOff(target.creature, type, struck);
   const isOfWorth = struck !== undefined && struck.by !== 'spell' && (magical || struck.metal === 'silvered');
   if (immune?.includes(type) || absorberOf(target, type) || (plain && immune?.includes('nonmagical'))) return NONE;
-  if (boons.some((boon) => boon.immune?.includes(type))) return NONE;
+  if (boons.some((boon) => boon.immune?.includes(type) || (isPlain && boon.immunePlain))) return NONE;
   const thin = dealt?.sunlit ? undefined : boons.find(({ wisp }) => wisp)?.wisp;
   if (thin === 'mundane' && isPlain) return NONE;
   const twice =
@@ -422,7 +427,10 @@ function feltAlong(battle: Battle, target: Fighter, harmed: readonly Beat[], fro
     });
 }
 
-/** What is dealt a creature, less what a boon takes off it (see `BoonGiven.dulls`), and the telling of that. */
+/**
+ * What is dealt a creature, less what everything on it or worn by it takes off that, each by its own measure (see
+ * `BoonGiven.dulls`), and the telling of that.
+ */
 function dullHarm(
   battle: Battle,
   target: Fighter,
@@ -430,14 +438,32 @@ function dullHarm(
   { loss }: HarmFrom,
   draw: Draw
 ): { parts: DamagePart[]; beats: Beat[] } {
-  if (loss || target.spent.dulled || target.dead || target.gone) return { parts, beats: [] };
-  const isDealt = (kind: DamageKind): boolean => parts.some(({ type, amount }) => type === kind && amount > 0);
-  const effect = target.effects.find(({ boon }) => boon?.dulls && isDealt(boon.dulls.kind));
-  const dulls = effect?.boon?.dulls;
-  if (!effect || !dulls) return { parts, beats: [] };
-  target.spent.dulled = true;
+  if (loss || target.dead || target.gone) return { parts, beats: [] };
+  const worn = traitBoonsOf(target.creature).filter((one) => traitCounts(target, one));
   const beats: Beat[] = [];
-  const { total, sides, faces, plus } = throwFor(battle, target, dulls.dice, effect.name, draw, tellOf(beats));
+  let left = parts;
+  for (const { name, boon } of [...worn, ...target.effects]) {
+    const dulls = boon?.dulls;
+    if (!dulls || (!dulls.each && target.spent.dulled)) continue;
+    if (!left.some(({ type, amount }) => type === dulls.kind && amount > 0)) continue;
+    if (!dulls.each) target.spent.dulled = true;
+    const less = lessenedBy(battle, target, left, { name, dulls }, draw);
+    left = less.parts;
+    beats.push(...less.beats);
+  }
+  return { parts: left, beats };
+}
+
+/** What is dealt a creature less the dice one thing takes off it, off the kind that is of before any other. */
+function lessenedBy(
+  battle: Battle,
+  target: Fighter,
+  parts: DamagePart[],
+  { name, dulls }: { readonly name: string; readonly dulls: NonNullable<BoonGiven['dulls']> },
+  draw: Draw
+): { parts: DamagePart[]; beats: Beat[] } {
+  const beats: Beat[] = [];
+  const { total, sides, faces, plus } = throwFor(battle, target, dulls.dice, name, draw, tellOf(beats));
   let off = total;
   const later = ({ type }: DamagePart): number => (type === dulls.kind ? 0 : 1);
   const left = new Map(parts.map((part) => [part, part.amount]));
@@ -448,10 +474,7 @@ function dullHarm(
   }
   return {
     parts: parts.map((part) => ({ ...part, amount: left.get(part) ?? 0 })),
-    beats: [
-      ...beats,
-      { is: 'dulled', who: target.id, name: effect.name, by: total - off, thrown: [{ sides, faces, plus }] },
-    ],
+    beats: [...beats, { is: 'dulled', who: target.id, name, by: total - off, thrown: [{ sides, faces, plus }] }],
   };
 }
 
@@ -1018,6 +1041,8 @@ export interface EffectFrom {
   level?: number;
   /** Whether it is laid by magic that is no spell (see `SaveAsked.byMagic`). */
   magic?: true;
+  /** Whether it is laid by a spell aimed at whoever it is laid on alone, and at no area. */
+  alone?: true;
   /** Whose doing of it the one it is laid on is inured to once it is over (see `EffectOn.inures`). */
   inures?: readonly string[];
   /** Whose doing of it that one is inured to once it ends it by a save (see `EffectOn.inuresSaved`). */
@@ -1029,8 +1054,8 @@ export interface EffectFrom {
 }
 
 /** What comes of something that lies on a creature is laid as: as that was laid. */
-export function laidAs({ name, from, turns, held, level, magic }: EffectOn): EffectFrom {
-  return { name, by: from, turns, held, level, ...(magic ? { magic } : {}) };
+export function laidAs({ name, from, turns, held, level, magic, alone }: EffectOn): EffectFrom {
+  return { name, by: from, turns, held, level, ...(magic ? { magic } : {}), ...(alone ? { alone } : {}) };
 }
 
 /**
@@ -1061,6 +1086,7 @@ export function lastingOf(
     ...timeOf(battle, until, from, target, given),
     ...(from.level === undefined ? {} : { level: from.level }),
     ...(from.magic ? { magic: true } : {}),
+    ...(from.alone ? { alone: true } : {}),
     ...(from.inures ? { inures: from.inures } : {}),
     ...(from.inuresSaved ? { inuresSaved: from.inuresSaved } : {}),
     ...(from.bound ? { bound: from.bound } : {}),
@@ -1908,7 +1934,7 @@ export function inflict(
     const { name } = from;
     beats.push(...pushAsLiked(battle, attacker, target, effect.pushes, { name, along: when.along }, draw));
   }
-  if (push) beats.push(...shove(battle, attacker, target, push, draw, when.along));
+  if (push) beats.push(...shove(battle, attacker, target, push, { name: from.name, along: when.along }, draw));
   if (effect.ousted) beats.push(...oust(battle, attacker, target, from));
   if (effect.reads && isUnread(battle, target, from, FEELINGS[effect.reads])) beats.push(unmovedBy(target, from));
   else if (effect.reads) {
@@ -1917,7 +1943,9 @@ export function inflict(
     beats.push({ is: 'reads', who: target.id, by: attacker.id, name: from.name, ...learnt });
   }
   if (effect.flung) beats.push(...fling(battle, attacker, target, effect.flung, when.to, from));
-  if (effect.thrust && when.to) beats.push(...thrust(battle, attacker, target, effect.thrust, when.to, draw));
+  if (effect.thrust && when.to) {
+    beats.push(...thrust(battle, attacker, target, effect.thrust, { name: from.name, to: when.to }, draw));
+  }
   if (effect.disarms) {
     const range = battle.spellOf(from.name)?.range ?? 0;
     beats.push(...disarm(battle, attacker, target, effect.disarms.feet, range, when.to));
@@ -2266,13 +2294,34 @@ export function wayShoved(
   return { way, pit: isThrown ? comesDown(at) : pit };
 }
 
+/** What moves a creature: by what name, along what way where not straight away, and whether it is thrown up. */
+interface ShovedBy {
+  readonly name: string;
+  readonly along?: Along;
+  readonly isHurled?: true;
+}
+
 /**
  * Moves a creature straight away from another, or toward it, or `along` a way, as far as that goes (see `wayShoved`):
- * into the pit it comes to, there and then.
+ * into the pit it comes to, there and then. One moved along the ground may brace itself against that (see `bracedBy`).
  */
-export function shove(battle: Battle, from: Fighter, target: Fighter, feet: number, draw: Draw, along?: Along): Beat[] {
+export function shove(
+  battle: Battle,
+  from: Fighter,
+  target: Fighter,
+  feet: number,
+  { name, along, isHurled }: ShovedBy,
+  draw: Draw
+): Beat[] {
   const { way, pit } = wayShoved(battle, from, target, feet, along);
   if (way.length === 1) return [];
+  const { less, beats } = isHurled
+    ? { less: 0, beats: [] }
+    : bracedBy(battle, target, { by: from, name, way, intoPit: pit !== undefined });
+  if (less > 0) {
+    const kept = way.slice(0, way.length - less / FEET_A_CELL);
+    return kept.length > 1 ? [...beats, ...pushTo(battle, target, kept)] : beats;
+  }
   return [...pushTo(battle, target, way), ...(pit ? fallIn(battle, pit, target, draw) : [])];
 }
 
@@ -2333,7 +2382,7 @@ function pushAsLiked(
   const about = { is: 'moves', who: by.id, at: target.id, name } as const;
   const pick = decide(battle, by, about, options, () => (feet > 0 && isEngaged && !pit ? PASS : options[0].id));
   const moved = far.find((one) => id(one) === pick);
-  return moved ? shove(battle, by, target, moved * Math.sign(feet), draw, along) : [];
+  return moved ? shove(battle, by, target, moved * Math.sign(feet), { name, along }, draw) : [];
 }
 
 /**
@@ -2390,7 +2439,8 @@ function hurl(
 ): Beat[] {
   const { grid } = battle.ground;
   const way = WAYS_ABOUT[rollDie(WAYS_ABOUT.length, draw) - 1];
-  const beats = [...loosen(thrower, target), ...shove(battle, thrower, target, feet, draw, way)];
+  const how = { name: from.name, along: way, isHurled: true as const };
+  const beats = [...loosen(thrower, target), ...shove(battle, thrower, target, feet, how, draw)];
   const flown = beats.flatMap((beat) => (beat.is === 'walk' && beat.who === target.id ? beat.way.slice(1) : []));
   const went = flown.length * FEET_A_CELL;
   const next = {
@@ -2467,13 +2517,13 @@ function thrust(
   by: Fighter,
   target: Fighter,
   { feet, up }: NonNullable<HitEffect['thrust']>,
-  to: PutAt,
+  { name, to }: { readonly name: string; readonly to: PutAt },
   draw: Draw
 ): Beat[] {
   if ((to.up && !up) || !mayBeThrustTo(battle, target, feet, to)) return [];
   if (!to.up) {
     const asked = wayOfThrust(battle, target, to.at);
-    return shove(battle, by, target, asked.feet, draw, asked.along);
+    return shove(battle, by, target, asked.feet, { name, along: asked.along }, draw);
   }
   return [...putTo(battle, target, to), ...letGoAll(battle)];
 }
@@ -2565,6 +2615,8 @@ export interface AskedBy extends Partial<EffectFrom> {
   origin?: Footing;
   /** The same for each of those it is asked of, where it comes at them from several places (see `Spell.places`). */
   origins?: (one: Fighter) => Footing;
+  /** Whether it has been turned back at whoever asks it, whom nothing they wear keeps it off then (see `keptOff`). */
+  turned?: true;
   /** Whether it comes with a blow struck at the same one, which has that one roll again what being wronged asks. */
   withBlow?: boolean;
   /** Whether it is rolled at a disadvantage, for how those it is asked of came by it. */
@@ -2627,9 +2679,10 @@ export function againstOf(
     contestHand,
     origin,
     hindered,
+    alone,
   }: Pick<
     AskedBy,
-    'name' | 'spell' | 'level' | 'eased' | 'contest' | 'contestBy' | 'contestHand' | 'origin' | 'hindered'
+    'name' | 'spell' | 'level' | 'eased' | 'contest' | 'contestBy' | 'contestHand' | 'origin' | 'hindered' | 'alone'
   >,
   by: string | undefined,
   brought: readonly (HitEffect | undefined)[] = [fail, worse]
@@ -2641,6 +2694,7 @@ export function againstOf(
     spell,
     eased,
     brings,
+    ...(alone ? { alone } : {}),
     ...(level === undefined ? {} : { level }),
     deals: kindsOf(fail),
     ...(unseats(brought) ? { unseats: true } : {}),
@@ -2725,7 +2779,10 @@ export function askSaves(
   const beats: Beat[] = [];
   const doneTo = onRolls(battle, source, from, draw, tellOf(beats));
   const thrown = new Map(shared ?? sharedRollsOf(asked, draw, doneTo));
-  beats.push(...(from.asks?.(asked, targets) ?? []));
+  const engulfs = { by: source, name: from.name, harm: harmOnAverage(asked.fail), is: 'engulfs' as const };
+  const field = asked.area && !from.turned ? raisedAgainst(battle, targets, engulfs) : null;
+  const those = field ? targets.filter((one) => !field.isKept(one)) : targets;
+  beats.push(...(field?.beats ?? []), ...(from.asks?.(asked, those) ?? []));
   const dc = asked.dc ?? from.dc ?? 10;
   const effectFrom: EffectFrom = {
     name: from.name,
@@ -2737,13 +2794,14 @@ export function askSaves(
     ...(asked.byMagic ? { magic: true } : {}),
     ...(asked.inures?.after === 'over' ? { inures: asked.inures.kin ?? [source.id] } : {}),
     ...(asked.inures?.after === 'saved' ? { inuresSaved: asked.inures.kin ?? [source.id] } : {}),
+    ...(from.alone ? { alone: true } : {}),
     ...(from.bound ? { bound: from.bound } : {}),
   };
   const isMundane = from.spell !== true && !asked.byMagic && !battle.spellOf(from.name);
   const magic = { magical: true, ...(isMundane ? { mundane: true } : {}) };
   const contest = from.contest === undefined ? ownContestOf(source, asked) : {};
   let boosted: SpellRay | undefined;
-  for (const target of targets) {
+  for (const target of those) {
     if (target.dead || target.gone) continue;
     const rider = reachedWithin(battle, target, asked);
     if (rider) {
@@ -2780,10 +2838,18 @@ export function askSaves(
       : known === undefined
         ? rollSave(battle, target, savedBy(battle, target, asked, dc, against), dc, against, draw)
         : { made: known, by: 0 };
+    const isMet = from.spell === true && !from.turned && 'face' in save;
+    const off = isMet ? keptOff(battle, target, source, { ...from, made: save.made, face: save.face }) : undefined;
     const most = asked.mostOn !== undefined && countsAsOneOf(target.creature, asked.mostOn);
     if ('beat' in save) beats.push(save.beat);
     if (save.made && asked.inures) {
       inure(target, from.inuredAs ?? from.name, asked.inures.kin ?? [source.id], asked.inures.forGood);
+    }
+    if (off) {
+      const { asks: _asks, ...rest } = from;
+      beats.push(...off.beats);
+      if (off.isBack) beats.push(...askSaves(battle, source, [source], asked, { ...rest, turned: true }, draw, thrown));
+      continue;
     }
     for (const [at, each] of struck.entries()) {
       throwOnce(thrown, each.fail, draw, doneTo);

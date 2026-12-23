@@ -135,8 +135,8 @@ describe('a glimpse of what is to come', () => {
   });
 
   it('is alone in that, for what takes no more than an action is cast as the fight is near', () => {
-    const { battle, a } = party('5.2.1', 'mage-armor', { hasFoe: false });
-    expect(handUsesOf(battle, a).some(({ name }) => name === 'mage-armor')).toBe(true);
+    const { battle, a } = party('5.2.1', 'longstrider', { hasFoe: false });
+    expect(handUsesOf(battle, a).some(({ name }) => name === 'longstrider')).toBe(true);
     expect(tendingOf(battle, a)).toBeNull();
   });
 });

@@ -1,9 +1,10 @@
 import type { Battle, Beat } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { conditionsOf, feetLeft, hasCondition, speedOf } from '@axe/domain/rules5e/conditions';
+import { MITHRAL } from '@axe/domain/rules5e/gear-kit';
 import { bring, grant } from '@axe/domain/rules5e/harm';
 import { rollToHide } from '@axe/domain/rules5e/hiding';
-import { CLANKING, type CreatureAction } from '@axe/domain/rules5e/rules-data';
+import type { ArmourName, CreatureAction } from '@axe/domain/rules5e/rules-data';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 import { doPlain, perform, standUp, usesOf } from '@axe/domain/rules5e/uses';
 import { walk } from '@axe/domain/rules5e/walking';
@@ -288,12 +289,15 @@ describe('what a turn is spent on', () => {
   });
 
   it('rolls twice for the worse to go unseen in armour that clanks', () => {
-    const [plain, loud] = [undefined, [CLANKING]].map((tags) =>
-      battleOf([['a', dummy({ tags, skills: { stealth: 3 } }), 1, 1]])
-    );
-    const hidden = (battle: Battle) => rollToHide(battle, fighterIn(battle, 'a'), rolls([15, 20], [4, 20]));
-    expect(hidden(plain)).toMatchObject({ faces: [15], bonus: 3, total: 18 });
-    expect(hidden(loud)).toMatchObject({ faces: [15, 4], total: 7 });
+    const hidden = (wears?: ArmourName, tags?: string[]) => {
+      const battle = battleOf([['a', dummy({ wears, tags, skills: { stealth: 3 } }), 1, 1]]);
+      return rollToHide(battle, fighterIn(battle, 'a'), rolls([15, 20], [4, 20]));
+    };
+    for (const quiet of [undefined, 'leather', 'hide', 'chain-shirt', 'breastplate'] as const)
+      expect(hidden(quiet), quiet).toMatchObject({ faces: [15], bonus: 3, total: 18 });
+    for (const loud of ['padded', 'scale-mail', 'half-plate', 'ring-mail', 'chain-mail', 'splint', 'plate'] as const)
+      expect(hidden(loud), loud).toMatchObject({ faces: [15, 4], total: 7 });
+    expect(hidden('plate', [MITHRAL])).toMatchObject({ faces: [15], total: 18 });
   });
 
   it('hides only from those who have no clear line', () => {

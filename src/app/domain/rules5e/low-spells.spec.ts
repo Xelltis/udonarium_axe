@@ -11,7 +11,6 @@ import {
   passivePerceptionOf,
   stopHolding,
 } from '@axe/domain/rules5e/conditions';
-import { ARMOURED } from '@axe/domain/rules5e/gear-kit';
 import { doByHand, handReach, handUsesOf, prospectsOf } from '@axe/domain/rules5e/hand';
 import { grant } from '@axe/domain/rules5e/harm';
 import { emptyArms } from '@axe/domain/rules5e/imbued';
@@ -500,10 +499,10 @@ describe.each(EDITIONS)('an armour of magic by %s', (edition) => {
 
   it('is for one who wears no armour, whatever that is, and not for one who wears any', () => {
     expect(whom({})).toContain('friend');
-    for (const clad of [{ wears: 'leather' }, { tags: [ARMOURED] }, { magicOn: ['armour'] }] as Partial<Creature>[]) {
+    for (const clad of [{ wears: 'leather' }, { magicOn: ['armour'] }] as Partial<Creature>[]) {
       expect(whom(clad)).not.toContain('friend');
     }
-    const { battle, me, friend } = fight(edition, { [ID]: 1 }, { friend: { tags: [ARMOURED] } });
+    const { battle, me, friend } = fight(edition, { [ID]: 1 }, { friend: { wears: 'plate' } });
     cast(battle, me, ID, { targets: ['friend'] });
     expect(friend.effects).toEqual([]);
   });
@@ -534,7 +533,7 @@ describe.each(EDITIONS)('an armour of magic by %s', (edition) => {
 
   it('is cast by one left to itself on whom it does the most for, and on nobody it does nothing for', () => {
     const castOn = (friend: Partial<Creature>): string[] | undefined => {
-      const { battle, me } = fight(edition, { [ID]: 1 }, { me: { ac: 18, ...NIMBLE, tags: [ARMOURED] }, friend });
+      const { battle, me } = fight(edition, { [ID]: 1 }, { me: { ac: 18, ...NIMBLE, wears: 'plate' }, friend });
       const plan = bestPlan(battle, me, 'action', 0, temperOf(me));
       return plan?.use?.cast?.spell.id === ID ? plan.aim.targets : undefined;
     };

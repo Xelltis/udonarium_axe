@@ -208,9 +208,12 @@ describe('what something of magic is made of', () => {
     const forged = made('fighter', 'smiths-tools');
     expect(forged.get('weapon-1/Longsword')).toMatchObject({ days: 10, cost: 20_000 + 1500 });
     expect(forged.get('shield-1')).toMatchObject({ days: 10, cost: 20_000 + 1000 });
-    expect(made('cleric', 'smiths-tools').get('elven-chain')).toMatchObject({ days: 50, cost: 200_000 + 5000 });
-    expect(forged.get('armour-1')).toMatchObject({ days: 50, cost: 200_000 });
-    const scales = made('druid', 'smiths-tools').get('dragon-scale-mail/fire');
+    expect(made('cleric', 'smiths-tools').get('elven-chain/chain-mail')).toMatchObject({
+      days: 50,
+      cost: 200_000 + 7500,
+    });
+    expect(forged.get('armour-1/plate')).toMatchObject({ days: 50, cost: 200_000 + 150_000 });
+    const scales = made('druid', 'smiths-tools').get('dragon-scale-mail/red/scale-mail');
     expect(scales).toMatchObject({ days: 125, cost: 2_000_000 + 5000 });
   });
 
@@ -218,13 +221,13 @@ describe('what something of magic is made of', () => {
     const kinds = ['weapon-1/Longbow', 'weapon-1/Shortsword'];
     expect(kinds.map((id) => made('ranger', 'woodcarvers-tools').has(id))).toEqual([true, false]);
     expect(kinds.map((id) => made('ranger', 'smiths-tools').has(id))).toEqual([false, true]);
-    expect(made('fighter', 'weavers-tools').has('armour-1')).toBe(true);
-    expect(made('cleric', 'weavers-tools').has('elven-chain')).toBe(false);
+    expect([...made('fighter', 'weavers-tools').keys()].filter((id) => id.startsWith('armour-1'))).toEqual([]);
+    expect(made('rogue', 'leatherworkers-tools').has('armour-1/studded-leather')).toBe(true);
     const makers = (id: string, role: Parameters<typeof heroOf>[0] = 'fighter') =>
       (
         ['smiths', 'tinkers', 'woodcarvers', 'carpenters', 'weavers', 'jewelers'].map((one) => `${one}-tools`) as Tool[]
       ).filter((tool) => made(role, tool).has(id));
-    expect(makers('mithral-armour')).toEqual(['smiths-tools']);
+    expect(makers('mithral-armour/plate')).toEqual(['smiths-tools']);
     expect(makers('rope-of-climbing')).toEqual(['tinkers-tools', 'weavers-tools']);
     expect(makers('stone-of-good-luck')).toEqual(['tinkers-tools']);
     expect(makers('elemental-gem-of-air')).toEqual(['tinkers-tools']);

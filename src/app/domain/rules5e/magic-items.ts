@@ -1,9 +1,15 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
+import { isTrainedWithShield, isWillingToWear, lessWorn } from '@axe/domain/rules5e/clothing';
 import { knowsDevices, mostAttunedOf } from '@axe/domain/rules5e/device-lore';
+import { acIn, type Clothes } from '@axe/domain/rules5e/gear-armour';
 import {
   type CurseBook,
+  DRAGONS_TOLD,
+  dragonTold,
   type GearBook,
   type GearPlace,
+  isKnownAs,
+  isOwn,
   type ItemBook,
   ownBlowsOf,
   RARITIES,
@@ -17,8 +23,10 @@ import { isOnlyWeapon, type ItemStore, partOf, stamped, storesIn, wholeOfPart } 
 import { takenUp } from '@axe/domain/rules5e/magic-arms';
 import { CALLING_GEMS } from '@axe/domain/rules5e/magic-called';
 import { GEAR } from '@axe/domain/rules5e/magic-gear';
+import { bestSuitFor, suitIn } from '@axe/domain/rules5e/magic-suits';
 import {
   ABILITIES,
+  type ArmourName,
   type BoonGiven,
   type Creature,
   type CreatureAction,
@@ -33,6 +41,7 @@ import {
   type SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
 import { blowOfItem, itemOfBlow } from '@axe/domain/rules5e/weapons';
+import { shieldOf } from '@axe/domain/rules5e/wearing';
 
 /** What a potion does to whoever drinks it. */
 interface PotionBook extends ItemBook {
@@ -153,9 +162,9 @@ const SCROLL: ItemBook = { name: 'Spell Scroll', rarity: [], of: 'spell' };
 const ROOM_IN: Partial<Record<GearPlace, number>> = { ring: 2, bag: Infinity };
 
 /**
- * Something magic an adventure may turn up. It goes by a name that says all there is to it, as `armour-1`,
- * `weapon-2/Longsword`, `potion-of-resistance/fire` or `spell-scroll/fireball`, so that a list of such
- * names is all that has to be kept of a pouch.
+ * Something magic an adventure may turn up. It goes by a name that says all there is to it, as `armour-1/plate`,
+ * `weapon-2/Longsword`, `armour-of-resistance/fire/hide` or `spell-scroll/fireball`, so that a list of such names is all
+ * that has to be kept of a pouch.
  */
 export interface MagicItem {
   readonly id: string;
@@ -166,7 +175,7 @@ export interface MagicItem {
   readonly name: string;
   /** Its bonus, nothing for what has none. */
   readonly plus: number;
-  /** The kind of harm, the blow or the spell that tells it from others of the name, or nothing. */
+  /** The kind of harm or of dragon, the blow or the spell that tells it from others of the name, or nothing. */
   readonly of: string;
   readonly toldBy?: ToldBy;
   /** Whether it is thrown in a fight, and of no use out of one. */
@@ -175,6 +184,8 @@ export interface MagicItem {
   readonly arms?: 'shot' | 'coats';
   /** The part of what it does that is meant, where only that is (see `partOf`). */
   readonly part?: string;
+  /** Which armour of the tables it is, for a magic suit that says so; one that does not is whatever its wearer wears. */
+  readonly suit?: ArmourName;
   /** What it is taken for by those who have it, by what that goes by: itself, where only its curse is not known. */
   readonly takenFor?: string;
 }
@@ -186,10 +197,14 @@ const ID = /^~?([a-z]+(?:-[a-z]+)*)(?:-([1-3]))?(?:\/([^:]+))?(?::([a-z]+(?:-[a-
  * what it is (see `asUnknown`), of whom {@link itemBehind} tells.
  */
 export function magicItemOf(id: string): MagicItem | null {
-  const [, base = '', plus = '0', of = '', part = ''] = ID.exec(id) ?? [];
+  const [, base = '', plus = '0', said = '', part = ''] = ID.exec(id) ?? [];
   const sort = Object.hasOwn(POTIONS, base) ? 'potion' : Object.hasOwn(GEAR, base) ? 'gear' : 'scroll';
   if (sort === 'scroll' && base !== SCROLL_ID) return null;
   const book = bookOf(sort, base);
+  const told = suitIn(sort === 'gear' ? GEAR[base].made : undefined, said);
+  if (!told) return null;
+  const of = book.of === 'dragon' ? (dragonTold(told.of) ?? '') : told.of;
+  const { suit } = told;
   const isWhole = book.of === undefined ? of === '' : of !== '';
   const bonus = Number(plus);
   if (!isWhole || book.rarity.length > 1 !== bonus > 0) return null;
@@ -207,6 +222,7 @@ export function magicItemOf(id: string): MagicItem | null {
     ...(thrown ? { thrown } : {}),
     ...(arms ? { arms } : {}),
     ...(part ? { part } : {}),
+    ...(suit ? { suit } : {}),
     ...(isMistaken(id) ? { takenFor: book.guise ?? trueName(id) } : {}),
   };
 }
@@ -290,8 +306,35 @@ function isGoodTo({ where, suits }: GearBook, creature: Creature, of: string, ed
   return (where === 'hooves') === isHooved(creature) && suits(creature, of, edition);
 }
 
-/** Everything to wear of an edition that is so hard to come by and any good to somebody of a party, attuned to it too. */
-export function gearOf(rarity: Rarity, edition: RulesEdition, party: readonly Creature[]): string[] {
+/**
+ * Whether something is any good to somebody who may come by it: a shield to one who knows how to use it, and a suit of
+ * armour to one who may go in some armour it is made as.
+ */
+function isOfUse(book: GearBook, creature: Creature, of: string, edition: RulesEdition): boolean {
+  if (book.where === 'shield' && !isOwn(creature) && !isTrainedWithShield(creature)) return false;
+  return isGoodTo(book, creature, of, edition) && suitFor(book, creature, edition) !== undefined;
+}
+
+/**
+ * Which suit a magic one is for somebody: the best of those it is made as that they may use, where they are not better
+ * off with nothing on; blank for one that is no armour, and for one whose sheet is their own, of whom nobody knows.
+ */
+function suitFor(book: GearBook, creature: Creature, edition: RulesEdition): string | undefined {
+  const { made, untrained } = book;
+  if (!made || isOwn(creature)) return '';
+  const suit = bestSuitFor(creature, made[edition], book);
+  if (!suit || !untrained) return suit;
+  const bare = lessWorn(creature.bare ?? creature, ['armour', 'shield'], edition);
+  return acIn(suit, modifierOf(creature.scores[1])) >= bare.ac ? suit : undefined;
+}
+
+/**
+ * Everything to wear of an edition that is so hard to come by and any good to somebody of a party, attuned to it too. A
+ * suit of armour is there as each kind that one of them would have it be, but for one that is told from others of its
+ * name by something else, which is there once for each of those, the kinds taken in turn, unless `every` one is asked
+ * for.
+ */
+export function gearOf(rarity: Rarity, edition: RulesEdition, party: readonly Creature[], every = false): string[] {
   return Object.entries(GEAR).flatMap(([base, book]) =>
     raritiesOf(book, edition).flatMap((one, at, all) => {
       if (one !== rarity) return [];
@@ -299,17 +342,23 @@ export function gearOf(rarity: Rarity, edition: RulesEdition, party: readonly Cr
       const kinds =
         book.of === 'harm'
           ? (book.kinds ?? WARDED_KINDS)
-          : book.of === 'blow'
-            ? [...new Set(party.flatMap(ownBlowsOf))].filter((name) => itemOfBlow(name) === undefined)
-            : [''];
+          : book.of === 'dragon'
+            ? DRAGONS_TOLD
+            : book.of === 'blow'
+              ? [...new Set(party.flatMap(ownBlowsOf))].filter((name) => itemOfBlow(name) === undefined)
+              : [''];
       const { blow, olderBlow } = book;
       const named = edition === '5.1' ? (olderBlow ?? blow) : blow;
       return kinds
         .filter((of) => !named || named.test(of))
-        .filter((of) =>
-          party.some((creature) => isGoodTo(book, creature, of, edition) && mayAttuneBy(book, creature, of, edition))
-        )
-        .map((of) => (of === '' ? bare : `${bare}/${of}`));
+        .flatMap((of, nth) => {
+          const takers = party.filter(
+            (creature) => isOfUse(book, creature, of, edition) && mayAttuneBy(book, creature, of, edition)
+          );
+          const suits = [...new Set(takers.map((creature) => suitFor(book, creature, edition) ?? ''))];
+          const told = every || kinds.length < 2 || suits.length < 2 ? suits : [suits[nth % suits.length]];
+          return told.map((suit) => [bare, of, suit].filter((word) => word !== '').join('/'));
+        });
     })
   );
 }
@@ -336,7 +385,8 @@ export function gearRefusal(
   apart = 0
 ): GearRefusal | null {
   const item = magicItemOf(id);
-  if (item?.sort !== 'gear' || !isGoodTo(GEAR[item.base], creature, item.of, edition)) return 'unsuited';
+  if (item?.sort !== 'gear' || !isOfUse(GEAR[item.base], creature, item.of, edition)) return 'unsuited';
+  if (item.suit && item.suit !== suitFor(GEAR[item.base], creature, edition)) return 'unsuited';
   if (worn.includes(id) && !mayHaveSeveral(id, edition)) return 'worn';
   if (!isAttuned(id, edition)) return null;
   const off = takenOffFor(worn, id);
@@ -376,10 +426,21 @@ export function isAttuned(id: string, edition: RulesEdition): boolean {
   return item?.sort === 'gear' && GEAR[item.base].attuned?.includes(edition) === true;
 }
 
-/** Whether something to wear or to hold is any good to somebody, whatever else they have on. */
+/** The places whose things are what somebody is clad in: armour, and a shield. */
+const CLOTHES: readonly GearPlace[] = ['armour', 'shield'];
+
+/**
+ * Whether something to wear or to hold is any good to somebody, whatever else they have on: anybody may put armour on
+ * and take up a shield, trained in that or not, but for what goes on hooves; the magic of armour that does not say which
+ * it is asks for some it may be to be in.
+ */
 export function suitsWearer(creature: Creature, id: string, edition: RulesEdition): boolean {
   const item = itemBehind(id);
-  return item?.sort === 'gear' && isGoodTo(GEAR[item.base], creature, item.of, edition);
+  if (item?.sort !== 'gear') return false;
+  const book = GEAR[item.base];
+  if (!CLOTHES.includes(book.where)) return isGoodTo(book, creature, item.of, edition);
+  if (item.suit) return !isHooved(creature) && isWillingToWear(creature, item.suit);
+  return book.made ? isWorn(book, creature, undefined, edition) : !isHooved(creature);
 }
 
 /**
@@ -451,7 +512,72 @@ export function storeNamed(name: string, edition: RulesEdition): ItemStore | und
 }
 
 /**
- * A creature with what it wears on it, whatever is no good to it left out, and as it is without (see `Creature.bare`).
+ * Whether something magic is what any of its kind is to one it does nothing for: a weapon to strike with, armour or a
+ * shield to be guarded by.
+ */
+export function isPlainlyOfUse(id: string): boolean {
+  const item = itemBehind(id);
+  return item !== null && (placeOf(item) === 'weapon' || CLOTHES.includes(placeOf(item)));
+}
+
+/** Whether something is made as more than one kind of armour by an edition, so that which it is has to be told. */
+export function isOfSeveral({ sort, base }: Pick<MagicItem, 'sort' | 'base'>, edition: RulesEdition): boolean {
+  return sort === 'gear' && (GEAR[base].made?.[edition].length ?? 0) > 1;
+}
+
+/** What a name among what somebody has on them is of, whatever of that does anything for them (see `isOnlyWeapon`). */
+function wornBehind(name: string): MagicItem | null {
+  return itemBehind(isOnlyWeapon(name) ? wholeOfPart(name).id : name);
+}
+
+/** What somebody wears of the armour of the tables that is magic, whatever its magic does for them. */
+export function clothesAmong(gear: readonly string[]): Clothes {
+  const worn = gear.flatMap((name) => wornBehind(name) ?? []).filter(({ sort, part }) => sort === 'gear' && !part);
+  const suit = worn.find((item) => item.suit)?.suit;
+  const isShielded = worn.some((item) => placeOf(item) === 'shield');
+  return { ...(suit ? { armour: suit } : {}), ...(isShielded ? { shield: true } : {}) };
+}
+
+/**
+ * Whether magic armour or a shield is what somebody wears: the suit it is, or, of one that does not say, any that it may
+ * be; a character of somebody's own is taken to.
+ */
+function isWorn({ where, made }: GearBook, creature: Creature, suit: ArmourName | undefined, edition: RulesEdition) {
+  if (isOwn(creature)) return true;
+  if (where === 'shield') return isKnownAs(creature, 'shield');
+  const { wears } = creature;
+  return wears !== undefined && (suit ? wears === suit : made?.[edition].includes(wears) === true);
+}
+
+/** Whether something somebody has on does anything for them: what they are clad in, or what is any good to them. */
+function countsOn(book: GearBook, creature: Creature, { of, suit }: MagicItem, edition: RulesEdition): boolean {
+  const isClothing = CLOTHES.includes(book.where) && isWorn(book, creature, suit, edition);
+  return (isClothing || !CLOTHES.includes(book.where)) && isGoodTo(book, creature, of, edition);
+}
+
+/** What somebody wears, each once, in the order it is put on (see `GearBook.puts`). */
+function inTurn(worn: readonly string[]): string[] {
+  const turnOf = (name: string): number => {
+    const item = wornBehind(name);
+    const puts = item?.sort === 'gear' ? GEAR[item.base].puts : undefined;
+    return puts === 'first' ? 0 : puts === 'last' ? 2 : 1;
+  };
+  return [...new Set(worn)].sort((a, b) => turnOf(a) - turnOf(b));
+}
+
+/** The place whose things are themselves what the armour class of their wearer goes by (see `Creature.acMore`). */
+const BASES: readonly GearPlace[] = ['armour'];
+
+/** A creature by the best base for one in no armour that anything it wears gives it, where that is better than its own. */
+function onBase(creature: Creature, bases: readonly number[], acMore: number): Creature {
+  if (bases.length < 1 || creature.wears) return creature;
+  const ac = Math.max(...bases) + modifierOf(creature.scores[ABILITIES.indexOf('dex')]) + shieldOf(creature) + acMore;
+  return ac > creature.ac ? { ...creature, ac } : creature;
+}
+
+/**
+ * A creature with what it wears on it, in the clothes it has already (see {@link clothesAmong}), whatever is no good to
+ * it left out, and as it is without (see `Creature.bare`).
  */
 export function withGear(
   creature: Creature,
@@ -460,26 +586,34 @@ export function withGear(
 ): Creature {
   const places = new Set<string>();
   const gear: string[] = [];
+  const bases: number[] = [];
   let acMore = 0;
   const armed = armedBy(creature, worn, edition);
-  const geared = [...new Set(worn)].reduce((dressed, id) => {
-    const item = isOnlyWeapon(id) ? null : magicItemOf(id);
+  const geared = inTurn(worn).reduce((dressed, name) => {
+    const isPlain = isOnlyWeapon(name);
+    const item = isPlain ? wornBehind(name) : magicItemOf(name);
     if (item?.sort !== 'gear') return dressed;
+    const book = GEAR[item.base];
     if (item.part === CURSE) {
-      gear.push(id);
-      return GEAR[item.base].curse?.does?.(dressed, item.plus, item.of, edition) ?? { ...dressed };
+      gear.push(name);
+      return book.curse?.does?.(dressed, item.plus, item.of, edition) ?? { ...dressed };
     }
-    if (!isGoodTo(GEAR[item.base], creature, item.of, edition)) return dressed;
-    places.add(GEAR[item.base].where);
-    gear.push(id);
-    const does = GEAR[item.base].does(dressed, item.plus, item.of, edition, blowOfItem(id));
-    const made = stamped(does, storesOf(id, edition));
-    if (!BASES.includes(GEAR[item.base].where)) acMore += acAdded(dressed, made);
+    if (isPlain) {
+      if (CLOTHES.includes(book.where) && isWorn(book, creature, item.suit, edition)) places.add(book.where);
+      return dressed;
+    }
+    if (!countsOn(book, armed, item, edition)) return dressed;
+    places.add(book.where);
+    gear.push(name);
+    if (book.base !== undefined) bases.push(book.base);
+    const does = book.does(dressed, item.plus, item.of, edition, blowOfItem(name), trueName(name));
+    const made = stamped(does, storesOf(name, edition));
+    if (!BASES.includes(book.where)) acMore += acAdded(dressed, made);
     return made;
   }, armed);
-  if (geared === creature) return creature;
+  if (geared === creature && places.size < 1) return creature;
   return {
-    ...geared,
+    ...onBase(geared, bases, acMore),
     bare: creature,
     unenchanted: armed,
     magicOn: [...places],
@@ -501,9 +635,6 @@ function armedBy(creature: Creature, worn: readonly string[], edition: RulesEdit
     );
   }, creature);
 }
-
-/** The places what is worn on them is what the armour class of its wearer goes by (see `Creature.acMore`). */
-const BASES: readonly string[] = ['armour', 'body'];
 
 /** What something worn adds to the armour class of a creature, but for what comes of making it any quicker. */
 function acAdded(before: Creature, after: Creature): number {

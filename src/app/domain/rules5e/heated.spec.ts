@@ -7,7 +7,6 @@ import { pickUp, weaponsHeldBy, worthFetching } from '@axe/domain/rules5e/droppe
 import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
 import { metalsOf } from '@axe/domain/rules5e/heated';
 import type { AttackAction, Creature, RulesEdition } from '@axe/domain/rules5e/rules-data';
-import { METAL_CLAD } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 import { perform, usesOf } from '@axe/domain/rules5e/uses';
@@ -28,7 +27,7 @@ const SWORD: AttackAction = {
   hit: { damage: [{ dice: '1d8+3', type: 'slashing' }] },
 };
 const CLUB: AttackAction = { ...SWORD, name: 'Club', hit: { damage: [{ dice: '1d4', type: 'bludgeoning' }] } };
-const PLATED: Partial<Creature> = { tags: ['armoured', METAL_CLAD, 'shield'], actions: [SWORD] };
+const PLATED: Partial<Creature> = { wears: 'plate', tags: ['shield'], actions: [SWORD] };
 
 /** One who heats metal with a slot of a level, and a foe in front of it. */
 function fight(edition: RulesEdition, foe: Partial<Creature>, level = 2): Battle {
@@ -117,7 +116,7 @@ describe('a spell that has metal glow', () => {
       return metalsOf(battle, fighterIn(battle, 'foe')).map(({ what }) => what);
     };
     expect(wears(PLATED)).toEqual(['armour', 'shield', 'weapon']);
-    expect(wears({ ...PLATED, tags: ['armoured', 'shield'] })).toEqual(['weapon']);
+    expect(wears({ ...PLATED, wears: 'leather' })).toEqual(['weapon']);
     expect(wears({ ...PLATED, id: 'own' })).toEqual(['weapon']);
   });
 

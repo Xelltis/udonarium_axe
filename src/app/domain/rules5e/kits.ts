@@ -1,8 +1,11 @@
 import type { Numbers } from '@axe/domain/rules5e/adventurer-kit';
 import { type Arming, type CarriedWeapon, type Pack, type Quiver, together } from '@axe/domain/rules5e/arming';
+import { armourAsTrained, armourTrainingOf, type Calling } from '@axe/domain/rules5e/armour-laid-out';
 import { type ChoiceSheet, type ClassPicks, UNSETTLED } from '@axe/domain/rules5e/class-choices';
+import { isArmourName } from '@axe/domain/rules5e/gear-armour';
 import { PAST, PEOPLE, type People } from '@axe/domain/rules5e/origins/origin-kit';
 import { PEOPLES_OLDER } from '@axe/domain/rules5e/origins/peoples-older';
+import type { ArmourName } from '@axe/domain/rules5e/rules-data';
 import { ARMS, FOR_GOLD, LIGHTER, PACK, packChoiceOf, PAST_GEAR } from '@axe/domain/rules5e/starting-packs';
 import {
   type AmmoKind,
@@ -116,21 +119,6 @@ function newer(...more: readonly string[]): ChoiceSheet {
   return { id: FIRST_ARMS, from: 1, edition: '5.2.1', of: [AS_TRAINED, ...more, FOR_GOLD] };
 }
 
-/** A calling whose weapons are told of here, by the name of its sheet. */
-type Calling =
-  | 'Barbarian'
-  | 'Bard'
-  | 'Cleric'
-  | 'Druid'
-  | 'Fighter'
-  | 'Monk'
-  | 'Paladin'
-  | 'Ranger'
-  | 'Rogue'
-  | 'Sorcerer'
-  | 'Warlock'
-  | 'Wizard';
-
 const CHOICES: Readonly<Record<Calling, readonly ChoiceSheet[]>> = {
   Barbarian: [
     older(
@@ -141,7 +129,12 @@ const CHOICES: Readonly<Record<Calling, readonly ChoiceSheet[]>> = {
     newer(),
   ],
   Bard: [older(FIRST_ARMS, SIMPLE('rapier', 'longsword')), newer(BY_THE_BOOK)],
-  Cleric: [HAMMER_OR_MACE, older(SECOND_ARMS, SIMPLE('light-crossbow')), newer(BY_THE_BOOK)],
+  Cleric: [
+    HAMMER_OR_MACE,
+    older(SECOND_ARMS, SIMPLE('light-crossbow')),
+    older(CLAD_IN, [AS_TRAINED, 'scale-mail', 'leather', CHAIN_MAIL]),
+    newer(BY_THE_BOOK),
+  ],
   Druid: [older(FIRST_ARMS, SIMPLE(SHIELD)), older(SECOND_ARMS, SIMPLE_NEAR('scimitar')), newer(BY_THE_BOOK)],
   Fighter: [
     older(FIRST_ARMS, MARTIAL(AS_TRAINED)),
@@ -157,7 +150,12 @@ const CHOICES: Readonly<Record<Calling, readonly ChoiceSheet[]>> = {
     older(THIRD_ARMS, SIMPLE_NEAR(FIVE_JAVELINS)),
     newer(BY_THE_BOOK),
   ],
-  Ranger: [older(FIRST_ARMS, SIMPLE_NEAR(TWO_SHORTSWORDS)), older(SECOND_ARMS, SIMPLE_NEAR()), newer()],
+  Ranger: [
+    older(FIRST_ARMS, SIMPLE_NEAR(TWO_SHORTSWORDS)),
+    older(SECOND_ARMS, SIMPLE_NEAR()),
+    older(CLAD_IN, [AS_TRAINED, 'scale-mail', 'leather']),
+    newer(),
+  ],
   Rogue: [older(FIRST_ARMS, ['shortsword', 'rapier']), older(SECOND_ARMS, ['shortbow', 'shortsword']), newer()],
   Sorcerer: [older(FIRST_ARMS, SIMPLE('light-crossbow')), newer(BY_THE_BOOK)],
   Warlock: [older(FIRST_ARMS, SIMPLE('light-crossbow')), older(SECOND_ARMS, SIMPLE('quarterstaff')), newer()],
@@ -247,15 +245,61 @@ export interface StyleKit {
   readonly main: readonly CarriedWeapon[];
   readonly shield: boolean;
   readonly far: readonly CarriedWeapon[];
+  /** Whether it would rather go in light armour, for a warrior. */
+  readonly isLight?: boolean;
+  /** Whether it chose of its calling to be better trained in armour (see `armourTrainingOf`). */
+  readonly isBetterTrained?: boolean;
 }
 
-/** What somebody carries to fight with: what is told of it, or what its calling and what it chose of it set it out with. */
-export function kitOf(
-  calling: Calling,
-  { edition, picks, pack }: Pick<Numbers, 'edition' | 'picks' | 'pack'>,
-  style?: StyleKit
-): Pack {
-  if (pack) return pack;
+/** What somebody of a calling goes by to be fitted out (see {@link kitOf}). */
+type FittedOut = Pick<Numbers, 'edition' | 'level' | 'picks' | 'scores' | 'mod' | 'pack' | 'clothes'>;
+
+/**
+ * What somebody carries to fight with: what is told of it, or what its calling and what it chose of it set it out with;
+ * in the clothes that are told of it, where any are.
+ */
+export function kitOf(calling: Calling, numbers: FittedOut, style?: StyleKit): Pack {
+  const { pack = setOutWith(calling, numbers, style), clothes } = numbers;
+  if (!clothes) return pack;
+  const { armour: was, shield: had, ...others } = pack;
+  const { armour = was, shield = had } = clothes;
+  return { ...others, ...(armour ? { armour } : {}), ...(shield ? { shield: true } : {}) };
+}
+
+function setOutWith(calling: Calling, numbers: FittedOut, style?: StyleKit): Pack {
+  const armour = armourSetOutIn(calling, numbers, style);
+  return { ...armsSetOutWith(calling, numbers, style), ...(armour ? { armour } : {}) };
+}
+
+/** The armour the newer book lays out for each calling, besides the other of two such. */
+const LAID_OUT_NEWER: Partial<Record<Calling, ArmourName>> = {
+  Bard: 'leather',
+  Cleric: 'chain-shirt',
+  Druid: 'leather',
+  Fighter: 'chain-mail',
+  Paladin: 'chain-mail',
+};
+
+/**
+ * The armour somebody sets out in: what the book lays out for what it chose, for as long as it likes; or what those of
+ * its calling go in at its level, where it has not said; or none, where it took gold for that.
+ */
+function armourSetOutIn(calling: Calling, numbers: FittedOut, style: StyleKit = PLAIN): ArmourName | undefined {
+  const { edition, picks } = numbers;
+  const asked = picks[edition === '5.1' ? CLAD_IN : FIRST_ARMS] ?? AS_TRAINED;
+  if (asked === FOR_GOLD) return undefined;
+  if (asked === LEATHER_AND_LONGBOW) return 'leather';
+  if (asked === BY_THE_BOOK) return LAID_OUT_NEWER[calling];
+  if (asked === BY_THE_BOOK_OTHER) return 'studded-leather';
+  if (isArmourName(asked)) return asked;
+  const training = armourTrainingOf(calling, numbers, style.isBetterTrained);
+  return armourAsTrained(calling, numbers, training, style.isLight);
+}
+
+/** What one goes by that has no style of its own. */
+const PLAIN: StyleKit = { main: [], shield: false, far: [] };
+
+function armsSetOutWith(calling: Calling, { edition, picks }: FittedOut, style?: StyleKit): Pack {
   const [first, second, third] = [FIRST_ARMS, SECOND_ARMS, THIRD_ARMS].map((id) => picks[id]);
   if (edition === '5.1') return kitOfOlder(calling, picks, style, [first, second, third]);
   const own = first === FOR_GOLD ? packed([]) : kitOfNewer(calling, first ?? AS_TRAINED, style);

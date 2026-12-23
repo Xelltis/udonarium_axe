@@ -15,12 +15,13 @@ import {
   curseOf,
   curseOn,
   isAttuned,
-  isMagicArm,
+  isPlainlyOfUse,
   itemBehind,
   learnedName,
   magicItemOf,
   mayAttune,
   mayHaveSeveral,
+  placeOf,
   suitsWearer,
   takenOffFor,
 } from '@axe/domain/rules5e/magic-items';
@@ -48,16 +49,24 @@ export function cursedBy({ cursed = {} }: RunPouch, mark: string): readonly stri
 
 /**
  * What of all somebody of the party has on them does anything to them, for {@link withGear} to dress them in: what
- * asks for no attunement or has it, and the curses they are under. A magic weapon nobody knows, or that they are not
- * attuned to where it asks for that, is as good to them as a plain one.
+ * asks for no attunement or has it, and the curses they are under. A magic weapon, suit of armour or shield nobody
+ * knows, or that they are not attuned to where it asks for that, is as good to them as a plain one.
  */
 export function gearAtWork(pouch: RunPouch, mark: string, edition: RulesEdition): string[] {
   const attuned = attunedTo(pouch, mark, edition);
   const isAtWork = (id: string): boolean => !isUnknown(id) && (!isAttuned(id, edition) || attuned.includes(id));
   return [
-    ...wornBy(pouch, mark).flatMap((id) => (isAtWork(id) ? [id] : isMagicArm(id) ? [asOnlyWeapon(id)] : [])),
+    ...wornBy(pouch, mark).flatMap((id) => (isAtWork(id) ? [id] : isPlainlyOfUse(id) ? [asOnlyWeapon(id)] : [])),
     ...cursedBy(pouch, mark).map(curseOf),
   ];
+}
+
+/** The suit of armour or the shield one of the party has on that is magic, whatever that does for them. */
+export function magicClothesOf(pouch: RunPouch, mark: string, where: 'armour' | 'shield'): string | undefined {
+  return wornBy(pouch, mark).find((id) => {
+    const item = itemBehind(id);
+    return item?.sort === 'gear' && placeOf(item) === where;
+  });
 }
 
 /** What each of the party has on them that does nothing to them as things stand (see {@link gearAtWork}), by their marks. */

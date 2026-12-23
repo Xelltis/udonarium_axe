@@ -14,7 +14,7 @@ import {
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
 import { armedWith } from '@axe/domain/rules5e/arming';
-import { ARMOURED, IN_STUDDED } from '@axe/domain/rules5e/gear-kit';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import { armsChoices, kitOf, trainedOf } from '@axe/domain/rules5e/kits';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
 import { expertFrom } from '@axe/domain/rules5e/roles/shared-features';
@@ -296,8 +296,7 @@ function bard(numbers: Numbers): Made {
   };
   const performs = !newer && level >= 6;
   return {
-    ac: (level >= 3 ? 12 : 11) + mod[DEX],
-    tags: [ARMOURED, ...(level >= 3 ? [IN_STUDDED] : [])],
+    trainedIn: armourTrainingOf('Bard', numbers),
     skills: skillsOf(numbers),
     arms: armed.arms,
     actions: [...armed.blows, castingOf(numbers, CHA), ...(performs ? [performance] : [])],

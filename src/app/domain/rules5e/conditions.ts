@@ -78,7 +78,7 @@ import { type NoticingAt, noticingAt, paceOf } from '@axe/domain/rules5e/travel-
 import { boonsOnSpeed, slipsOutOf } from '@axe/domain/rules5e/unbound';
 import { openCells } from '@axe/domain/rules5e/wards';
 import { exhaustionOf, isLessWorn, isWornTo, wornBy } from '@axe/domain/rules5e/weariness';
-import { acBesideBase, armourLostBy, weaponWearOf, wearsArmour } from '@axe/domain/rules5e/wearing';
+import { acBesideBase, armourDragOf, armourLostBy, weaponWearOf, wearsArmour } from '@axe/domain/rules5e/wearing';
 import { feelsInWeb } from '@axe/domain/rules5e/webs';
 
 export { canAct, hasCondition } from '@axe/domain/rules5e/battle';
@@ -200,14 +200,14 @@ export function armourOf(fighter: Fighter, against?: Fighter): number {
 export function saveBonusOf(fighter: Fighter, ability: Ability): number {
   const at = ABILITIES.indexOf(ability);
   let shift = 0;
-  for (const { saves } of boonsOf(fighter)) shift += saves?.[ability] ?? 0;
+  for (const { saves, everySave = 0 } of boonsOf(fighter)) shift += (saves?.[ability] ?? 0) + everySave;
   return (fighter.creature.saves[at] ?? 0) + scoreShiftOf(fighter, ability) + shift;
 }
 
 /** The bonus a creature adds to a check of an ability, with a skill where it has it. */
 export function checkBonusOf(fighter: Fighter, ability: Ability, skill?: string): number {
-  const { scores, skills } = fighter.creature;
-  const own = (skill ? skills?.[skill] : undefined) ?? modifierOf(scores[ABILITIES.indexOf(ability)]);
+  const { scores, skills, everyCheck = 0 } = fighter.creature;
+  const own = (skill ? skills?.[skill] : undefined) ?? modifierOf(scores[ABILITIES.indexOf(ability)]) + everyCheck;
   return own + halfSkillOf(fighter.creature, ability, skill) + scoreShiftOf(fighter, ability);
 }
 
@@ -222,8 +222,9 @@ export function scoreOf(fighter: Fighter, ability: Ability): number {
 
 /**
  * How much more, or less, a blow somebody strikes hits and harms by, for what is on the ability it is struck with; one
- * with the off hand, which that ability adds nothing to the harm of, only as that takes some of it off; and less for
- * what the weapon has corroded by, which the older book has it harm the less for and the newer hit the less with.
+ * with the off hand, which that ability adds nothing to the harm of, only as that takes some of it off; less for what
+ * the weapon has corroded by, which the older book has it harm the less for and the newer hit the less with; and that of
+ * a spell the better for what makes its spells hit (see `BoonGiven.spellsHit`).
  */
 export function strikeShiftOf(
   fighter: Fighter,
@@ -233,11 +234,12 @@ export function strikeShiftOf(
   const ability = abilityOfBlow(fighter.creature, action, edition);
   const wear = weaponWearOf(fighter, action);
   const less = edition === '5.1' ? { hit: 0, harm: wear } : { hit: wear, harm: 0 };
-  if (!ability) return { hit: -less.hit, harm: -less.harm };
+  const spells = action.spell ? boonsOf(fighter).reduce((sum, { spellsHit = 0 }) => sum + spellsHit, 0) : 0;
+  if (!ability) return { hit: spells - less.hit, harm: -less.harm };
   const shift = scoreShiftOf(fighter, ability);
   const own = modifierOf(fighter.creature.scores[ABILITIES.indexOf(ability)]);
   const harm = addsNone(action) ? Math.min(0, own + shift) - Math.min(0, own) : shift;
-  return { hit: shift - less.hit, harm: harm - less.harm };
+  return { hit: spells + shift - less.hit, harm: harm - less.harm };
 }
 
 /** Has somebody inured to something by a name, of each of those told, for the day or for good (see `Fighter.inured`). */
@@ -317,14 +319,27 @@ export function speedOf(battle: Battle, fighter: Fighter, by?: 'fly' | 'swim' | 
   if (by && !feet && !(by === 'fly' && boonsOf(fighter).some(({ fly }) => fly))) return 0;
   let times = isWornTo(battle, fighter, 'halfSpeed') ? 0.5 : 1;
   let slowed = 0;
+  let more = 0;
+  let onFoot = 1;
   for (const boon of boonsOnSpeed(battle, fighter)) {
     slowed = Math.max(slowed, boon.slows ?? 0);
     if (boon.fly && by !== 'swim' && by !== 'burrow' && drifts === undefined && lofted === undefined)
       feet = Math.max(feet, boon.fly === 'speed' ? speed.walk : boon.fly);
-    if (boon.speed) feet += boon.speed;
+    if (boon.speed) more += boon.speed;
     if (boon.speedTimes !== undefined) times *= boon.speedTimes;
+    if (boon.walkTimes !== undefined) onFoot *= boon.walkTimes;
   }
-  return Math.max(0, Math.floor(((feet - slowed) * times) / 5) * 5 - wornBy(battle, fighter).feet);
+  const dragged = drifts === undefined ? armourDragOf(fighter.creature, scoreOf(fighter, 'str')) : 0;
+  const going = (base: number, by: number): number =>
+    Math.floor(((base + more - slowed - dragged) * times * by) / 5) * 5;
+  const walks = !by && lofted === undefined && drifts === undefined;
+  const best = Math.max(going(feet, 1), walks ? going(speed.walk ?? 0, onFoot) : 0);
+  return Math.max(0, best - wornBy(battle, fighter).feet);
+}
+
+/** Whether what is hard going for being ice or snow is not so for a creature: at home on it, or shod for it. */
+export function goesOverIce(fighter: Fighter): boolean {
+  return traitOf(fighter, 'iceWalk') !== undefined || hasBoon(fighter, 'overIce');
 }
 
 /**

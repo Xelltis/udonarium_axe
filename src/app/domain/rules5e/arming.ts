@@ -11,6 +11,7 @@ import {
   weapon,
 } from '@axe/domain/rules5e/adventurer-kit';
 import type {
+  ArmourName,
   AttackAction,
   HitEffect,
   Mastery,
@@ -43,11 +44,13 @@ export interface CarriedWeapon {
 /** What somebody has to shoot, by the kinds of it. */
 export type Quiver = Readonly<Partial<Record<AmmoKind, number>>>;
 
-/** All somebody carries to fight with: weapons, what they shoot, plain and silvered, and a shield. */
+/** All somebody carries to fight with: weapons, what they shoot, plain and silvered, armour and a shield. */
 export interface Pack {
   readonly weapons: readonly CarriedWeapon[];
   readonly ammo?: Quiver;
   readonly silvered?: Quiver;
+  /** The armour it wears, by the kind of that. */
+  readonly armour?: ArmourName;
   readonly shield?: true;
 }
 
@@ -313,7 +316,7 @@ export function bothHandsOf({ blows, other }: ArmsMade, times: number): MultiAct
   ];
 }
 
-/** What some packs come to together: as many more of what is in more than one of them. */
+/** What some packs come to together: as many more of what is in more than one of them, and the first armour there is. */
 export function together(...packs: readonly Pack[]): Pack {
   const weapons: CarriedWeapon[] = [];
   const ammo: Partial<Record<AmmoKind, number>> = {};
@@ -330,10 +333,12 @@ export function together(...packs: readonly Pack[]): Pack {
     pour(ammo, pack.ammo);
     pour(silvered, pack.silvered);
   }
+  const armour = packs.find((one) => one.armour)?.armour;
   return {
     weapons,
     ...(Object.keys(ammo).length > 0 ? { ammo } : {}),
     ...(Object.keys(silvered).length > 0 ? { silvered } : {}),
+    ...(armour ? { armour } : {}),
     ...(packs.some(({ shield }) => shield) ? { shield: true as const } : {}),
   };
 }

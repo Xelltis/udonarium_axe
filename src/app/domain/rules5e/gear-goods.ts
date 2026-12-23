@@ -1,6 +1,7 @@
-import { ARMOUR_SHEETS } from '@axe/domain/rules5e/gear-armour';
+import { ARMOUR_SHEETS, isArmourName } from '@axe/domain/rules5e/gear-armour';
 import { VIALS } from '@axe/domain/rules5e/poison-vials';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
+import { BARDING } from '@axe/domain/rules5e/tack';
 
 /**
  * Everything the books sell that is no weapon and has no magic in it: the adventuring gear, the tools, the packs, the
@@ -201,6 +202,20 @@ const TACK = {
   saddlebags: [[4 * GP, 8]],
 } satisfies Readonly<Record<string, Row>>;
 
+/**
+ * The armour made for an animal: any there is, for four times what it costs made for people, and twice as heavy.
+ */
+const BARDINGS: Readonly<Record<string, Row>> = Object.fromEntries(
+  Object.entries(ARMOUR_SHEETS).flatMap(([id, row]) =>
+    isArmourName(id) ? [[`${BARDING}${id}`, madeForAnimals(row)]] : []
+  )
+);
+
+function madeForAnimals([older, newer]: Row): Row {
+  const made = (one: Priced | null): Priced | null => one && [one[0] * 4, one[1] * 2];
+  return newer === undefined ? [made(older)] : [made(older), made(newer)];
+}
+
 /** What only comes in a pack, and is sold by itself by neither book. */
 const JUNK = {
   'alms-box': [[0, 0]],
@@ -394,7 +409,7 @@ const TABLE: readonly (readonly [GoodSort, Readonly<Record<string, Row>>])[] = [
   ['focus', FOCI],
   ['pack', PACK_COSTS],
   ['armour', ARMOUR_SHEETS],
-  ['tack', TACK],
+  ['tack', { ...TACK, ...BARDINGS }],
   ['poison', VIALS],
   ['junk', { ...JUNK, ...FOUND }],
 ];

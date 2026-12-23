@@ -49,7 +49,7 @@ const kindsOf = (beats: readonly Beat[]): Beat['is'][] => beats.map(({ is }) => 
 
 /** Pushes one straight away from another, with what lies where it comes to. */
 function push(battle: Battle, from: Fighter, one: Fighter, feet: number): Beat[] {
-  const beats = shove(battle, from, one, feet, rolls());
+  const beats = shove(battle, from, one, feet, { name: 'x' }, rolls());
   return [...beats, ...enterWhereMoved(battle, beats, rolls())];
 }
 

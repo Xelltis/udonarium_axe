@@ -1,4 +1,4 @@
-import { DEX, type Feature, has, type Numbers, type RoleSheet, stepsAt, STR } from '@axe/domain/rules5e/adventurer-kit';
+import { DEX, type Feature, has, type Numbers, type RoleSheet, STR } from '@axe/domain/rules5e/adventurer-kit';
 import { type Armed, armedWith, type Arming, type CarriedWeapon } from '@axe/domain/rules5e/arming';
 import {
   type ChoiceSheet,
@@ -10,24 +10,11 @@ import {
   LAST_LEVEL,
   MOST_BEYOND,
 } from '@axe/domain/rules5e/class-choices';
-import { ARMOURED, IN_CHAIN, IN_PLATE, IN_STUDDED, SHIELD_TRAINED } from '@axe/domain/rules5e/gear-kit';
-import {
-  BY_THE_BOOK,
-  BY_THE_BOOK_OTHER,
-  CHAIN_MAIL,
-  CLAD_IN,
-  FIRST_ARMS,
-  kitOf,
-  LEATHER_AND_LONGBOW,
-  masteredBy,
-  type StyleKit,
-  trainedOf,
-} from '@axe/domain/rules5e/kits';
+import { kitOf, masteredBy, type StyleKit, trainedOf } from '@axe/domain/rules5e/kits';
 import type { BornAs } from '@axe/domain/rules5e/origins/origin-kit';
 import type { Feat } from '@axe/domain/rules5e/roles/feats';
 import { FIGHTS_GUARDED } from '@axe/domain/rules5e/roles/shared-features';
 import type { CreatureTrait, Mastery, RulesEdition } from '@axe/domain/rules5e/rules-data';
-import { CLANKING, METAL_CLAD } from '@axe/domain/rules5e/rules-data';
 
 /** A style of fighting some callings have those of them take; two of them are two cantrips of another calling instead. */
 export type FightingStyle =
@@ -201,12 +188,6 @@ export function suitedTo(sheet: RoleSheet, picks: ClassPicks): RoleSheet {
   };
 }
 
-/** What somebody fights with by its styles and what it chose to set out with, and what it wears for that. */
-export interface Arms extends Armed {
-  ac: number;
-  tags: string[];
-}
-
 /** What the styles somebody has make of its blows, whatever it strikes them with. */
 export function madeByStyles(
   numbers: Pick<Numbers, 'picks' | 'edition'>
@@ -218,11 +199,6 @@ export function madeByStyles(
     ...(styles.includes('great-weapon') ? { lows: numbers.edition === '5.1' ? ('again' as const) : 3 } : {}),
     ...(styles.includes('two-weapon') ? { twofold: true as const } : {}),
   };
-}
-
-/** What they add to the armour class of one in armour. */
-export function guardedBy(numbers: Pick<Numbers, 'picks' | 'edition'>): number {
-  return stylesOf(numbers).includes('defense') ? 1 : 0;
 }
 
 /** The style that says what its hands hold: the first of them that has anything to do with them. */
@@ -253,25 +229,11 @@ function kitOfStyles(styles: readonly FightingStyle[]): StyleKit {
     ...(isBowman ? [] : [{ of: 'javelin', count: 5 } as const]),
     ...(styles.includes('archery') && !isBowman ? [{ of: 'dart', count: 10 } as const] : []),
   ];
-  return { main, shield, far };
+  return { main, shield, far, isLight: isBowman };
 }
 
 function holdsShield(styles: readonly FightingStyle[]): boolean {
   return handledBy(styles) === 'protection';
-}
-
-/** The level from which those who set out in plain leather wear better of the kind. */
-const BETTER_CLAD = 3;
-
-/** What the older book and the newer have a warrior wear by what it chose, where it chose: light armour, or not. */
-function isLightlyClad(
-  { edition, picks }: Pick<Numbers, 'edition' | 'picks'>,
-  styles: readonly FightingStyle[]
-): boolean {
-  const asked = edition === '5.1' ? picks[CLAD_IN] : picks[FIRST_ARMS];
-  if (asked === LEATHER_AND_LONGBOW || asked === BY_THE_BOOK_OTHER) return true;
-  if (asked === CHAIN_MAIL || asked === BY_THE_BOOK) return false;
-  return handledBy(styles) === 'archery';
 }
 
 /**
@@ -282,37 +244,16 @@ export function armsOf(
   numbers: Numbers,
   calling: 'Fighter' | 'Paladin',
   { times = 1, swaps = [] }: { times?: number; swaps?: readonly Mastery[] } = {}
-): Arms {
-  const { mod, level, edition, picks } = numbers;
-  const wanted = setOutFor(numbers);
-  const pack = kitOf(calling, numbers, kitOfStyles(wanted));
-  const isLight = isLightlyClad(numbers, wanted);
-  const isInLeather = edition === '5.1' && picks[CLAD_IN] === LEATHER_AND_LONGBOW && level < BETTER_CLAD;
-  const isOlder = edition === '5.1';
-  const masters = isOlder ? undefined : masteredBy(calling, picks);
-  return {
-    ...armedWith(numbers, {
-      trained: trainedOf(calling, numbers),
-      ...(masters ? { masters } : {}),
-      ...(swaps.length > 0 ? { swaps } : {}),
-      ...madeByStyles(numbers),
-      ...(calling === 'Paladin' ? { focus: { shield: true as const } } : {}),
-      times,
-      pack,
-    }),
-    ac:
-      (isLight ? (isInLeather ? 11 : 12) + mod[DEX] : 16 + stepsAt(level, [5, 11])) +
-      (pack.shield ? 2 : 0) +
-      guardedBy(numbers),
-    tags: [
-      ...(pack.shield ? ['shield'] : []),
-      SHIELD_TRAINED,
-      ARMOURED,
-      ...(isLight
-        ? isInLeather
-          ? []
-          : [IN_STUDDED]
-        : [CLANKING, METAL_CLAD, ...(level >= 11 ? [IN_PLATE] : level >= 5 ? [] : [IN_CHAIN])]),
-    ],
-  };
+): Armed {
+  const pack = kitOf(calling, numbers, kitOfStyles(setOutFor(numbers)));
+  const masters = numbers.edition === '5.1' ? undefined : masteredBy(calling, numbers.picks);
+  return armedWith(numbers, {
+    trained: trainedOf(calling, numbers),
+    ...(masters ? { masters } : {}),
+    ...(swaps.length > 0 ? { swaps } : {}),
+    ...madeByStyles(numbers),
+    ...(calling === 'Paladin' ? { focus: { shield: true as const } } : {}),
+    times,
+    pack,
+  });
 }

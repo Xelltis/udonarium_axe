@@ -4,6 +4,7 @@ import { markRulesField, type RulesField, rulesFieldOf } from '@axe/domain/adven
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import {
   battleOf,
+  type BoardRules,
   castOf,
   cellOf,
   keepAiling,
@@ -12,10 +13,12 @@ import {
   keepFighters,
   keepStands,
 } from '@axe/domain/adventure/run-board';
-import { readRunPouch } from '@axe/domain/adventure/run-pouch';
+import { readRunPouch, writeRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readFightersKept, readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
+import { adventurerOf } from '@axe/domain/rules5e/adventurers';
+import type { Battle } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import type { Creature, Spell, SpellsAction } from '@axe/domain/rules5e/rules-data';
 import { markForScenes } from '@axe/domain/scene/scene-cast';
@@ -164,6 +167,52 @@ describe('run-board', () => {
     ]);
   });
 
+  it('tells what an adventurer is in other clothes, with its magic on and what its sheet was changed to by hand', () => {
+    const { spells } = rulesShelf('5.1');
+    const books: BoardRules = {
+      spellOf: rulesShelf('5.1').spellOf,
+      creatureOf: (key, clothes) =>
+        'role' in key ? adventurerOf(key.role, key.level, key.edition, { spells, pack: key.pack, clothes }) : dummy(),
+    };
+    const [hero, foe] = [piece('戦士', 3, 4), piece('屍鬼', 7, 4)];
+    hero.rulesKey = writeRulesKey({ edition: '5.1', role: 'fighter', level: 1 });
+    const run = runOf([hero], [foe]);
+    run.pouch = writeRunPouch({ gold: 0, items: {}, worn: { [hero.sceneKey]: ['cloak-of-protection'] } });
+    const cast = castOf(run, everybody(), ground.grid, books);
+    const battle = battleOf(run, cast, ground, books, 1);
+    const [me, other] = battle.fighters;
+    const { ac } = me.creature;
+    const shielded = me.creature.tags?.includes('shield') === true;
+    const now = battle.redress!(me, { shield: !shielded });
+    expect([now!.ac - ac, now!.gear]).toEqual([shielded ? -2 : 2, ['cloak-of-protection']]);
+    expect(now!.bare!.ac - me.creature.bare!.ac).toBe(shielded ? -2 : 2);
+    expect(battle.redress!(other, {})).toBeUndefined();
+  });
+
+  it('tells what an adventurer is with a magic shield they take up, or a plain one in place of that', () => {
+    const { spells, spellOf } = rulesShelf('5.1');
+    const books: BoardRules = {
+      spellOf,
+      creatureOf: (key, clothes) =>
+        'role' in key ? adventurerOf(key.role, key.level, key.edition, { spells, pack: key.pack, clothes }) : dummy(),
+    };
+    const hero = piece('戦士', 3, 4);
+    const pack = { weapons: [{ of: 'longsword' as const, count: 1 }], armour: 'chain-mail' as const };
+    hero.rulesKey = writeRulesKey({ edition: '5.1', role: 'fighter', level: 1, pack });
+    const run = runOf([hero], [piece('屍鬼', 7, 4)]);
+    run.pouch = writeRunPouch({ gold: 0, items: { 'shield-2': 1 }, worn: { [hero.sceneKey]: ['shield-1'] } });
+    const battle = battleOf(run, castOf(run, everybody(), ground.grid, books), ground, books, 1);
+    const [me] = battle.fighters;
+    const dressed = (taken?: string) => battle.redress!(me, { shield: true }, taken)!;
+    const bare = battle.redress!(me, { shield: false })!;
+    expect(bare.gear ?? []).toEqual([]);
+    expect([dressed('shield-2'), dressed()].map(({ ac, gear = [] }) => [ac - bare.ac, gear])).toEqual([
+      [4, ['shield-2']],
+      [2, []],
+    ]);
+    expect(battle.redress!(me, {})?.gear).toEqual(['shield-1']);
+  });
+
   it('keeps a fight so that it is read back as it stood, and nothing of what is as it began', () => {
     const hero = piece('戦士', 3, 4);
     const foe = piece('屍鬼', 7, 4);
@@ -200,7 +249,8 @@ describe('run-board', () => {
     });
     expect(readRunFight(run.fight)).toMatchObject({ round: 3, standing: [{ spell: 'web', turns: 9 }] });
     expect(readRunFight(run.fight)).not.toHaveProperty('dropped');
-    expect({ ...read(), bestiary: null }).toEqual({ ...battle, bestiary: null });
+    const told = (one: Battle) => ({ ...one, bestiary: null, redress: null });
+    expect(told(read())).toEqual(told(battle));
 
     battle.dropped = [
       { who: biter.id, name: 'Greatsword', at: 4 },

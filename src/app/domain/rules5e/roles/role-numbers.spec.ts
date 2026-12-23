@@ -227,7 +227,7 @@ describe('what a calling does, by its level and its edition', () => {
       { shape: 'line', size: 30, width: 5 },
     ]);
     expect([NEWER, OLDER].map((edition) => deed(made('paladin', 5, edition), 'Extra Attack'))).toEqual([
-      expect.objectContaining({ swap: { of: ['Breath Weapon (Cone)', 'Breath Weapon (Line)'] } }),
+      expect.objectContaining({ swap: { of: ['Breath Weapon (Cone)', 'Breath Weapon (Line)'], each: true } }),
       expect.not.objectContaining({ swap: expect.anything() }),
     ]);
     expect(breaths(20, OLDER)).toEqual([

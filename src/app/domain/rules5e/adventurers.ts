@@ -15,6 +15,8 @@ import {
   LAST_LEVEL,
   MOST_BEYOND,
 } from '@axe/domain/rules5e/class-choices';
+import { clothed } from '@axe/domain/rules5e/clothing';
+import { BARE_AC, type ClothesOver } from '@axe/domain/rules5e/gear-armour';
 import { ROPED } from '@axe/domain/rules5e/gear-kit';
 import { halfSkillOf } from '@axe/domain/rules5e/half-skill';
 import { cantripOfPeople, type InitiateAsked, initiated } from '@axe/domain/rules5e/initiates';
@@ -53,7 +55,6 @@ import {
   spellsById,
 } from '@axe/domain/rules5e/spell-learning';
 import { FOR_GOLD } from '@axe/domain/rules5e/starting-packs';
-import { outOfArmour } from '@axe/domain/rules5e/wearing';
 import { wishesOf } from '@axe/domain/rules5e/wishing';
 
 export { ADVENTURER_ROLES, type AdventurerRole } from '@axe/domain/rules5e/adventurer-features';
@@ -125,6 +126,8 @@ export interface AdventurerBook {
   picks?: ClassPicks;
   /** All it carries to fight with, where that is no longer what it set out with (see `kitOf`). */
   pack?: Pack;
+  /** What it has on against blows, where that is not what is in its pack. */
+  clothes?: ClothesOver;
 }
 
 /** The levels of the books before anybody drew its choices, which an adventurer without a seed keeps. */
@@ -183,7 +186,7 @@ function built(
   role: AdventurerRole,
   level: number,
   edition: RulesEdition,
-  { spells = [], seed, picks: said = {}, pack }: AdventurerBook
+  { spells = [], seed, picks: said = {}, pack, clothes }: AdventurerBook
 ): Built {
   const lv = Math.min(MOST_LEVEL, Math.max(1, Math.floor(level)));
   const made = new ChoicesMade(said);
@@ -264,17 +267,20 @@ function built(
     picks: made.picks,
     made,
     ...(pack ? { pack } : {}),
+    ...(clothes ? { clothes } : {}),
     book: spells,
     rank: rankingOf(`${drawn}/${role}/${edition}/make`),
   };
   const { traits: ownTraits = [], ...shaped } = sheet.make(numbers);
+  const { armour, shield } = shaped.arms?.pack ?? NOTHING;
+  const isClad = armour !== undefined || shield === true;
   const deeds = people.deeds?.(numbers) ?? {};
   const { toughFrom } = sheet;
   const tough = (people.tough ?? 0) + (toughFrom && lv >= toughFrom[edition] ? 1 : 0);
   const toughness = lv * tough;
   const proficient = sheet.savesAt?.(lv, edition) ?? sheet.saves;
   const taken = feats.flatMap((id) => featOf(id, edition) ?? []).filter(({ kind }) => kind !== 'style');
-  const byCalling = featuresOf(role, lv, edition, mod, made.picks);
+  const byCalling = featuresOf(role, lv, edition, mod, made.picks, isClad);
   const isOfCalling = ({ name }: CreatureTrait): boolean => byCalling.some((one) => one.name === name);
   const traits: CreatureTrait[] = [
     ...traitsOfBirth(birth, numbers).filter((one) => !isOfCalling(one)),
@@ -295,8 +301,9 @@ function built(
   const tools = toolBonuses(practice.all, skill);
   const learnt = sheet.casting || ready.length < 1 ? [] : [castingOf(numbers, ABILITIES.indexOf(ready[0].by ?? 'wis'))];
   const actions = actionsWith([...(shaped.actions ?? []), ...learnt], deeds);
-  const creature: Creature = {
+  const bare: Creature = {
     id: role,
+    ac: BARE_AC,
     name: sheet.name,
     origin: birth.origin,
     size: birth.size,
@@ -326,8 +333,11 @@ function built(
     ...(bonus.length > 0 ? { bonus } : {}),
     ...(reactions.length > 0 ? { reactions } : {}),
   };
-  return { creature: isInGold ? outOfArmour(creature) : creature, made };
+  return { creature: clothed(bare, { ...(armour ? { armour } : {}), ...(shield ? { shield } : {}) }, edition), made };
 }
+
+/** What one carries that carries nothing. */
+const NOTHING: Pack = { weapons: [] };
 
 /** The senses somebody has by one thing or another, each as far as the farthest of them. */
 function farthest(all: readonly Creature['senses'][]): NonNullable<Creature['senses']> {
@@ -404,8 +414,7 @@ interface ReadyAsked {
 /**
  * The spells an adventurer has at hand: those its calling, its people and its past give it, those its past or a feat
  * lets it choose out of a list, the cantrip its people do, and those it chooses by its calling, as many as its level
- * and its ability let it. Mage Armor is cast ahead by one who goes without armour, and its calling may make some of
- * them more after.
+ * and its ability let it. Its calling may make some of them more after.
  */
 function readyOf({ sheet, birth, level, edition, spells, grown, seed, made }: ReadyAsked): ReadyAtHand {
   const casting = sheet.casting;
@@ -455,9 +464,7 @@ function readyOf({ sheet, birth, level, edition, spells, grown, seed, made }: Re
     extraAt: casting.extraAt?.(edition, picks),
   };
   const { ready: learnt, book: spellBook, since } = learntSpells(learning, made);
-  const all = [...given, ...learnt.map(ownOf)].map((one) =>
-    sheet.unarmoured && one.spell === 'mage-armor' ? { ...one, isAhead: true } : one
-  );
+  const all = [...given, ...learnt.map(ownOf)];
   const ready = casting.after ? casting.after(all, { level, spells, picks }) : all;
   const { traded } = people;
   return {
@@ -493,9 +500,9 @@ function mergedReady(ready: readonly SpellReady[]): SpellReady[] {
 }
 
 function pickedOf(one: SpellReady, other: SpellReady): Partial<SpellReady> {
-  const either = (key: 'isExtra' | 'isFree' | 'isAhead' | 'isAtWill'): Partial<SpellReady> =>
+  const either = (key: 'isExtra' | 'isFree' | 'isAtWill'): Partial<SpellReady> =>
     one[key] || other[key] ? { [key]: true } : {};
   const only = one.isOnlyFree && other.isOnlyFree ? { isOnlyFree: true } : {};
   const by = { by: one.by && other.by ? other.by : undefined };
-  return { ...by, ...either('isExtra'), ...either('isFree'), ...either('isAhead'), ...either('isAtWill'), ...only };
+  return { ...by, ...either('isExtra'), ...either('isFree'), ...either('isAtWill'), ...only };
 }

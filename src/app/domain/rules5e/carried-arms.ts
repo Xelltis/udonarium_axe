@@ -1,4 +1,5 @@
 import { type CarriedWeapon, type Pack, type Quiver, together } from '@axe/domain/rules5e/arming';
+import { isArmourName } from '@axe/domain/rules5e/gear-armour';
 import type { Metal } from '@axe/domain/rules5e/rules-data';
 import { AMMO_KINDS, type AmmoKind, isWeaponId, type WeaponId } from '@axe/domain/rules5e/weapons';
 
@@ -23,8 +24,8 @@ export interface AmmoOf {
   readonly silvered?: boolean;
 }
 
-/** Writes all somebody carries to fight with, as `+dagger*2,longsword~silvered,arrow*20,~bolt*10,shield`. */
-export function writePack({ weapons, ammo = {}, silvered = {}, shield }: Pack): string {
+/** Writes all somebody carries to fight with, as `+dagger*2,longsword~silvered,arrow*20,~bolt*10,chain-mail,shield`. */
+export function writePack({ weapons, ammo = {}, silvered = {}, armour, shield }: Pack): string {
   const counted = (what: string, count: number): string => (count === 1 ? what : `${what}${TIMES}${count}`);
   const shots = (of: Quiver, sign: string): string[] =>
     AMMO_KINDS.flatMap((kind) => (of[kind] ? [counted(`${sign}${kind}`, of[kind])] : []));
@@ -32,6 +33,7 @@ export function writePack({ weapons, ammo = {}, silvered = {}, shield }: Pack): 
     ...weapons.map(({ of, metal, count }) => counted(metal ? `${of}${OF_METAL}${metal}` : of, count)),
     ...shots(ammo, ''),
     ...shots(silvered, OF_METAL),
+    ...(armour ? [armour] : []),
     ...(shield ? [SHIELD] : []),
   ];
   return `${PACK_SIGN}${all.join(BETWEEN)}`;
@@ -55,6 +57,7 @@ export function readPack(written: string): Pack | null {
 
 function readPart(part: string): Pack | null {
   if (part === SHIELD) return { weapons: [], shield: true };
+  if (isArmourName(part)) return { weapons: [], armour: part };
   const [what, times = '1', ...more] = part.split(TIMES);
   const count = Number(times);
   if (more.length > 0 || !Number.isInteger(count) || count < 1 || count > MOST) return null;

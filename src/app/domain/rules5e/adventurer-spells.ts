@@ -9,7 +9,6 @@ type Row = readonly [spell: string, level: number, from?: number, to?: number, h
 
 const EXTRA = { isExtra: true };
 const FREE = { isExtra: true, isFree: true };
-const AHEAD = { isAhead: true };
 const ALWAYS = 99;
 
 /**
@@ -78,7 +77,7 @@ const BOOKS: Readonly<Record<BookCaster, Record<RulesEdition, readonly Row[]>>> 
       ['mage-hand', 0, 1, ALWAYS, EXTRA],
       ['prestidigitation', 0, 1, ALWAYS, EXTRA],
       ['minor-illusion', 0, 4],
-      ['mage-armor', 1, 1, ALWAYS, { ...EXTRA, ...AHEAD }],
+      ['mage-armor', 1, 1, ALWAYS, EXTRA],
       ['magic-missile', 1],
       ['burning-hands', 1],
       ['sleep', 1],
@@ -98,7 +97,7 @@ const BOOKS: Readonly<Record<BookCaster, Record<RulesEdition, readonly Row[]>>> 
       ['shocking-grasp', 0],
       ['light', 0, 1, ALWAYS, EXTRA],
       ['mage-hand', 0, 4],
-      ['mage-armor', 1, 1, ALWAYS, AHEAD],
+      ['mage-armor', 1],
       ['magic-missile', 1],
       ['sleep', 1],
       ['shield', 1],

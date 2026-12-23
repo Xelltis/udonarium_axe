@@ -1,4 +1,5 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
+import { lessWorn } from '@axe/domain/rules5e/clothing';
 import { isCopy } from '@axe/domain/rules5e/copy-rests';
 import {
   type AttackAction,
@@ -9,7 +10,6 @@ import {
   type SmallAction,
 } from '@axe/domain/rules5e/rules-data';
 import { UNARMED } from '@axe/domain/rules5e/weapons';
-import { outOfArmour } from '@axe/domain/rules5e/wearing';
 
 /** The spell that makes a copy of somebody out of snow. */
 export const SIMULACRUM = 'simulacrum';
@@ -45,7 +45,7 @@ export function copyOf(original: Creature, edition: RulesEdition): Creature {
 
 /** A creature with none of the armour, the shield and the weapons it had, its bare hands left to strike with. */
 function withoutEquipment(creature: Creature): Creature {
-  const { actions, bonus, reactions, arms, ...rest } = outOfArmour(creature);
+  const { actions, bonus, reactions, arms, ...rest } = lessWorn(creature, ['armour', 'shield'], '5.1');
   return {
     ...rest,
     ...(arms ? { arms: { ...arms, pack: { weapons: [] } } } : {}),

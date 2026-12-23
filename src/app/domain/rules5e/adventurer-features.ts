@@ -47,19 +47,25 @@ export const ROLE_SHEETS: Readonly<Record<AdventurerRole, RoleSheet>> = {
   warlock: WARLOCK,
 };
 
-/** What an adventurer of a level, with its ability modifiers, has about it for its people, its past and its calling. */
+/**
+ * What an adventurer of a level, with its ability modifiers, has about it for its people, its past and its calling, with
+ * something on against blows or nothing (`isClad`).
+ */
 export function featuresOf(
   role: AdventurerRole,
   level: number,
   edition: RulesEdition,
   mod: readonly number[],
-  picks: ClassPicks = {}
+  picks: ClassPicks = {},
+  isClad = false
 ): CreatureTrait[] {
   const features = ROLE_SHEETS[role].features[edition]
     .filter(({ from, to }) => level >= from && level <= (to ?? Infinity))
     .filter(({ picked }) => !picked || picks[picked[0]] === picked[1])
-    .map(({ trait, scale, chosen }) =>
-      scale || chosen ? { ...trait, ...scale?.(level, mod), ...chosen?.(picks) } : trait
+    .map(({ trait, scale, chosen, unclad }) =>
+      scale || chosen || unclad
+        ? { ...trait, ...scale?.(level, mod), ...chosen?.(picks), ...(isClad ? {} : unclad) }
+        : trait
     );
   if (role !== 'rogue') return features;
   const sneak: CreatureTrait = {

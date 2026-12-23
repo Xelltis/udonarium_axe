@@ -1,7 +1,9 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { doAside } from '@axe/domain/rules5e/casting-aside';
+import { armourOf } from '@axe/domain/rules5e/conditions';
 import { withGear } from '@axe/domain/rules5e/magic-items';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
+import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
 import { slotShareLeft, tendingOf } from '@axe/domain/rules5e/tending-aside';
 import { heroOf } from '@axe/testing/rules5e-adventurers';
 import { battleOf, casterOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
@@ -46,6 +48,28 @@ describe('what one who acts by itself does of its own accord with no fight on', 
     expect(tendingOf(battle, me)).toBeNull();
     friend.hp = 0;
     expect(tendingOf(battle, me)).toMatchObject({ targets: ['b'] });
+  });
+
+  it('guards itself by magic for the day out of the first slot of it, where it wears no armour and is better for it', () => {
+    for (const edition of RULES_EDITIONS) {
+      const { battle, me } = pair(heroOf('wizard', 3, edition));
+      const bare = armourOf(me);
+      const order = tendingOf(battle, me)!;
+      expect(order).toEqual({ key: 'action/spell/mage-armor/1', targets: ['a'] });
+      doAside(battle, me, order, rolls());
+      expect([armourOf(me) - bare, me.used['slot:1'], me.effects[0].turns ?? 0]).toEqual([3, 1, expect.any(Number)]);
+      expect(tendingOf(battle, me)?.key ?? '').not.toContain('mage-armor');
+    }
+    const guards = (me: Creature, change: (one: Fighter) => void = () => undefined): boolean => {
+      const one = pair(me);
+      change(one.me);
+      return tendingOf(one.battle, one.me)?.key.includes('mage-armor') ?? false;
+    };
+    const wizard = heroOf('wizard', 3);
+    expect(guards(wizard)).toBe(true);
+    expect(guards(wizard, (one) => (one.used['slot:1'] = 1))).toBe(false);
+    expect(guards({ ...wizard, wears: 'padded' })).toBe(false);
+    expect(guards({ ...wizard, ac: 20 })).toBe(false);
   });
 
   it('gets its slots back by a rite of its own once half of them are spent, before it heals anybody', () => {

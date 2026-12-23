@@ -130,7 +130,7 @@ export function takeOff(fighter: Fighter, action: CreatureAction): void {
   const pending = spent.pending ?? [];
   const found = pending.filter((step) => isOf(step, action)).sort((a, b) => a.of.length - b.of.length)[0];
   if (found) take(found, action.name);
-  else giveUp(fighter);
+  else giveUp(fighter, action.name);
   spent.pending = pending.filter(({ times, of, first }) => times > 0 && of.length > 0 && (!first || found?.first));
   if (spent.pending.length === 0) spent.pending = undefined;
 }
@@ -147,8 +147,11 @@ function take(step: ActionStep, name: string): void {
   if (step.differs) step.of = step.of.filter((one) => one !== name);
 }
 
-/** Gives up as many steps as what was done takes the place of, and the leave to, where that was for one use alone. */
-function giveUp(fighter: Fighter): void {
+/**
+ * Gives up as many steps as what was done takes the place of, and the leave to do that, where it was for one use alone,
+ * or for one of each.
+ */
+function giveUp(fighter: Fighter, name: string): void {
   const { spent } = fighter;
   const { swap } = spent;
   if (!swap) {
@@ -159,7 +162,15 @@ function giveUp(fighter: Fighter): void {
     const [least] = givenUpFor(fighter, swap);
     if (least) least.times--;
   }
-  if (!swap.often) spent.swap = undefined;
+  if (swap.often) return;
+  const own = storeBehind(fighter, name);
+  const of = swap.each ? swap.of.filter((one) => storeBehind(fighter, one) !== own) : [];
+  spent.swap = of.length > 0 ? { ...swap, of } : undefined;
+}
+
+/** What an action of a fighter's of a name draws on, by the name of that, or the name itself. */
+function storeBehind({ creature: { actions = [] } }: Fighter, name: string): string {
+  return actions.find((one) => one.name === name)?.pool ?? name;
 }
 
 /** Lays by one thing more to be done of the turn, to the one alone it may be done to. */

@@ -595,7 +595,7 @@ describe('one that is pushed', () => {
       target.up = up;
       battle.snares = [pit];
       battle.ground = groundAfter(battle.ground, battle.snares);
-      const beats = shove(battle, me, target, feet, rolls([5, 6]), along);
+      const beats = shove(battle, me, target, feet, { name: 'x', along }, rolls([5, 6]));
       return [target.at, told(beats, 'hurt').map(({ amount }) => amount), conditionsOf(target)];
     };
     expect(pushed(dummy())).toEqual([at(6, 0), [5], ['prone']]);
@@ -608,7 +608,7 @@ describe('one that is pushed', () => {
   it('goes through no shut door, and on into a fire, to walk out of it again', () => {
     const past = (row: string, feet = 10): number => {
       const { battle, me, foe } = on(drawn(row), dummy(), [4, 0], { there: [5, 0] });
-      shove(battle, me, foe, feet, rolls());
+      shove(battle, me, foe, feet, { name: 'x' }, rolls());
       return foe.at;
     };
     expect([past('......+.....'), past('......oo....')]).toEqual([at(5, 0), at(7, 0)]);
@@ -629,11 +629,11 @@ describe('one that is pushed', () => {
       foe: sized('large'),
       there: [5, 1],
     });
-    shove(battle, me, foe, 10, rolls());
+    shove(battle, me, foe, 10, { name: 'x' }, rolls());
     expect(foe.at).toBe(at(7, 1));
     foe.at = at(2, 1);
     me.at = at(1, 1);
-    shove(battle, me, foe, 10, rolls());
+    shove(battle, me, foe, 10, { name: 'x' }, rolls());
     expect(foe.at).toBe(at(2, 1));
   });
 });

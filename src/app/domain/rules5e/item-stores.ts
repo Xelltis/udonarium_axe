@@ -47,6 +47,8 @@ export interface LastCharge {
   readonly breaks?: 'gone' | 'plain' | (string & {});
   /** The charges it regains on a 20, as dice. */
   readonly regains?: string;
+  /** Whether it breaks so whatever comes up, with no roll of any die. */
+  readonly always?: true;
 }
 
 /**

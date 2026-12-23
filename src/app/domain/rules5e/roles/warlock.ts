@@ -15,10 +15,10 @@ import {
 } from '@axe/domain/rules5e/adventurer-kit';
 import { ELDRITCH_SMITE, HURL_THROUGH_HELL, LIFEDRINKER, PACT_BLADE } from '@axe/domain/rules5e/after-hit-spells';
 import { armedWith } from '@axe/domain/rules5e/arming';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import type { Art, ArtAsked } from '@axe/domain/rules5e/arts';
 import { familiarBent, FIND_FAMILIAR, PACT_FORMS } from '@axe/domain/rules5e/familiar-forms';
 import { castOfFeature } from '@axe/domain/rules5e/feature-spells';
-import { ARMOURED, IN_STUDDED } from '@axe/domain/rules5e/gear-kit';
 import { armsChoices, kitOf, trainedOf } from '@axe/domain/rules5e/kits';
 import { type Practised, skillsOf } from '@axe/domain/rules5e/proficiencies';
 import { HIT_DICE } from '@axe/domain/rules5e/resting';
@@ -708,8 +708,7 @@ function warlock(numbers: Numbers): Made {
     attackAction: true,
   };
   return {
-    ac: (level >= 3 ? 12 : 11) + mod[DEX],
-    tags: [ARMOURED, ...(level >= 3 ? [IN_STUDDED] : [])],
+    trainedIn: armourTrainingOf('Warlock', numbers),
     ...(options.includes(DEPTHS) ? { speed: { walk, swim: walk } } : {}),
     ...(resisted && newer ? { resists: [resisted] } : resisted ? { withstands: [resisted] } : {}),
     skills: skillsOf(options.includes(BEGUILING) ? { ...numbers, practised: beguiling(numbers) } : numbers),

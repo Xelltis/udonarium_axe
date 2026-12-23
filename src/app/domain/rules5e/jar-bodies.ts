@@ -1,16 +1,16 @@
 import { weapon } from '@axe/domain/rules5e/adventurer-kit';
 import { type Arming, armsMade, blowWithWeapon, bothHandsOf, type Pack, WITH_BOTH } from '@axe/domain/rules5e/arming';
+import { clothed, hampersOf, lessWorn } from '@axe/domain/rules5e/clothing';
 import { isWeaponBlow } from '@axe/domain/rules5e/dropped-weapons';
-import { abilityOfSkill, ROPED, SHIELD_TRAINED } from '@axe/domain/rules5e/gear-kit';
+import { doffingS } from '@axe/domain/rules5e/gear-armour';
+import { abilityOfSkill, ROPED } from '@axe/domain/rules5e/gear-kit';
 import { asOnlyWeapon } from '@axe/domain/rules5e/item-stores';
 import { isAttuned, isCurse, withGear } from '@axe/domain/rules5e/magic-items';
 import {
   ABILITIES,
   type Ability,
   abilityOfBlow,
-  type ArmourName,
   type AttackAction,
-  type BoonGiven,
   type Creature,
   type CreatureAction,
   type CreatureTrait,
@@ -22,16 +22,7 @@ import {
 } from '@axe/domain/rules5e/rules-data';
 import { HOSTS } from '@axe/domain/rules5e/slot-keys';
 import { itemOfBlow, weaponNamed } from '@axe/domain/rules5e/weapons';
-import {
-  type ArmourWeight,
-  armourWorn,
-  inArmourOf,
-  lessWorn,
-  tagsUnworn,
-  WEIGHT_OF,
-  withShield,
-  type WornApart,
-} from '@axe/domain/rules5e/wearing';
+import { clothesOf, type WornApart } from '@axe/domain/rules5e/wearing';
 
 /** How far a soul goes out of the container it is in, and how near that has to be for it to go back, in feet. */
 export const SOUL_FEET = 100;
@@ -45,66 +36,12 @@ export const GO_BACK = 'Return to the Container';
 /** What a soul does in the body of another to have it rid of the armour, or of the shield alone, that hampers it. */
 export const DOFF = 'Doff Armor';
 export const DOFF_SHIELD = 'Doff Shield';
-/** What armour cast on somebody ahead is told by among what they have about them: it lies on the body they had then. */
-const MAGE_ARMOR = 'Mage Armor';
-/** What wearing armour one has not been trained in gives, by its name. */
-const UNTRAINED = 'Untrained Armor';
-
 /** Where the scores of the mind begin among those of a creature: intelligence, wisdom and charisma. */
 const MIND = ABILITIES.indexOf('int');
-
-/** What a shield adds to the armour class of whoever holds it. */
-const SHIELD_AC = 2;
-
-/** The seconds it takes to get out of some armour, by its weight, and to put a shield down. */
-const DOFF_S: Readonly<Record<ArmourWeight, number>> = { light: 60, medium: 60, heavy: 300 };
-const DOFF_SHIELD_S = 6;
-const WEIGHTS: readonly ArmourWeight[] = ['light', 'medium', 'heavy'];
-
-/** What a calling is trained in: the heaviest armour, and whether a shield; whoever is of none, in all of it. */
-interface Trained {
-  readonly armour?: ArmourWeight;
-  readonly shield?: true;
-}
-
-const TRAINED: Readonly<Record<string, Trained>> = {
-  barbarian: { armour: 'medium', shield: true },
-  bard: { armour: 'light' },
-  cleric: { armour: 'medium', shield: true },
-  druid: { armour: 'medium', shield: true },
-  fighter: { armour: 'heavy', shield: true },
-  monk: {},
-  paladin: { armour: 'heavy', shield: true },
-  ranger: { armour: 'medium', shield: true },
-  rogue: { armour: 'light' },
-  sorcerer: {},
-  warlock: { armour: 'light' },
-  wizard: {},
-};
-
-/** What a calling is trained in by the newer rules where that is not what it is by the older. */
-const TRAINED_NEWER: Readonly<Record<string, Trained>> = { druid: { armour: 'light', shield: true } };
 
 /** Whether somebody does as an adventurer does, by a calling it has learnt, and not as the books have a creature do. */
 export function hasCalling({ origin, traits = [] }: Creature): boolean {
   return origin !== undefined || traits.some(({ of }) => of !== undefined);
-}
-
-function trainingOf({ id }: Creature, edition: RulesEdition): Trained | undefined {
-  return (edition === '5.2.1' ? TRAINED_NEWER[id] : undefined) ?? TRAINED[id];
-}
-
-/** Whether somebody has been trained in the armour of another. */
-function isTrainedIn(own: Creature, armour: ArmourName, edition: RulesEdition): boolean {
-  const trained = trainingOf(own, edition);
-  if (!trained) return true;
-  return trained.armour !== undefined && WEIGHTS.indexOf(WEIGHT_OF[armour]) <= WEIGHTS.indexOf(trained.armour);
-}
-
-/** Whether somebody has been trained in the use of a shield. */
-function isTrainedWithShield(own: Creature, edition: RulesEdition): boolean {
-  const trained = trainingOf(own, edition);
-  return !trained || trained.shield === true;
 }
 
 /**
@@ -113,15 +50,7 @@ function isTrainedWithShield(own: Creature, edition: RulesEdition): boolean {
  */
 export function hamperedBy(host: Creature, own: Creature, edition: RulesEdition): WornApart[] {
   if (edition === '5.1' && !hasCalling(host)) return [];
-  const armour = armourWorn(host);
-  return [
-    ...(armour && !isTrainedIn(own, armour, edition) ? ['armour' as const] : []),
-    ...(edition === '5.1' && holdsShield(host) && !isTrainedWithShield(own, edition) ? ['shield' as const] : []),
-  ];
-}
-
-function holdsShield({ tags }: Creature): boolean {
-  return tags?.includes('shield') === true;
+  return hampersOf(own, clothesOf(host), edition);
 }
 
 /** How much more than its score alone a creature has to something of an ability. */
@@ -232,28 +161,6 @@ function doneIn(mind: Creature, blows: readonly CreatureAction[], edition: Rules
   });
 }
 
-/** What wearing armour one is not trained in does to one. */
-function untrained(edition: RulesEdition): CreatureTrait {
-  const boon: BoonGiven = { testsBadly: ['str', 'dex'], noSpells: true };
-  const text =
-    edition === '5.1'
-      ? 'If you wear armor that you lack proficiency with, you have disadvantage on any ability check, saving throw, or attack roll that involves Strength or Dexterity, and you can’t cast spells.'
-      : 'If you wear Light, Medium, or Heavy armor and lack training with it, you have Disadvantage on any D20 Test that involves Strength or Dexterity, and you can’t cast spells.';
-  return { name: UNTRAINED, text, boon };
-}
-
-/**
- * One in a body that is not its own wearing what that does: its armour, and its shield, which by the newer rules does
- * nothing for whoever has not learnt to use one.
- */
-function wearingAs(host: Creature, one: Creature, own: Creature, edition: RulesEdition): Creature {
-  const bare = { ...one, ac: 10 + modifierOf(one.scores[ABILITIES.indexOf('dex')]), tags: tagsUnworn(one) };
-  const shielded = holdsShield(host) ? withShield(bare) : bare;
-  const clad = inArmourOf(shielded, host);
-  const isVain = holdsShield(host) && edition !== '5.1' && !isTrainedWithShield(own, edition);
-  return isVain ? { ...clad, ac: clad.ac - SHIELD_AC } : clad;
-}
-
 /** The scores of a body with the mind of another. */
 function scoresOf(host: Creature, own: Creature): number[] {
   return host.scores.map((score, at) => (at < MIND ? score : own.scores[at]));
@@ -285,14 +192,21 @@ function inborn(host: Creature): CreatureTrait[] {
  */
 function untaught(host: Creature): Creature {
   if (!hasCalling(host)) return host;
-  const { tools: _, withstands: __, immune: ___, conditionImmune: ____, ...rest } = host;
-  const { darkSight: _____, trueForms: ______, ...senses } = host.senses ?? {};
+  const {
+    tools: _,
+    withstands: __,
+    immune: ___,
+    conditionImmune: ____,
+    trainedIn: _____,
+    guard: ______,
+    ...rest
+  } = host;
+  const { darkSight: _______, trueForms: ________, ...senses } = host.senses ?? {};
   return {
     ...rest,
     speed: { ...host.speed, walk: host.bornWith?.walk ?? host.speed.walk },
     senses,
     tongues: [...(host.bornWith?.tongues ?? host.tongues ?? [])],
-    tags: host.tags?.filter((tag) => tag !== SHIELD_TRAINED),
   };
 }
 
@@ -305,12 +219,13 @@ function taughtIn(body: Creature, mind: Creature): Partial<Creature> {
     body[key] || mind[key] ? { [key]: [...new Set<unknown>([...(body[key] ?? []), ...(mind[key] ?? [])])] } : {};
   return {
     ...(mind.tools ? { tools: mind.tools } : {}),
+    ...(mind.trainedIn ? { trainedIn: mind.trainedIn } : {}),
+    ...(mind.guard ? { guard: mind.guard } : {}),
     ...both('withstands'),
     ...both('immune'),
     ...both('conditionImmune'),
     senses: { ...body.senses, ...(darkSight ? { darkSight } : {}), ...(trueForms ? { trueForms } : {}) },
     tongues: [...new Set([...(body.tongues ?? []), ...(mind.tongues ?? []).filter((one) => !born.includes(one))])],
-    tags: [...(body.tags ?? []), ...(mind.tags ?? []).filter((tag) => tag === SHIELD_TRAINED)],
   };
 }
 
@@ -318,11 +233,11 @@ function taughtIn(body: Creature, mind: Creature): Partial<Creature> {
 const BACK: SmallAction = { name: GO_BACK, text: '', kind: 'flits', flits: 'jar', magic: true };
 
 /** Getting out of what the body one is in wears that hampers one: a shield alone by an action, armour in minutes. */
-function doffing(host: Creature, off: readonly WornApart[]): SmallAction {
-  const armour = off.includes('armour') ? armourWorn(host) : undefined;
+function doffing(host: Creature, off: readonly WornApart[], edition: RulesEdition): SmallAction {
   const plain: SmallAction = { name: DOFF, text: '', kind: 'flits', flits: 'doffs' };
-  if (!armour) return { ...plain, name: DOFF_SHIELD };
-  return { ...plain, seconds: DOFF_S[WEIGHT_OF[armour]] + (off.includes('shield') ? DOFF_SHIELD_S : 0) };
+  if (!off.includes('armour')) return { ...plain, name: DOFF_SHIELD };
+  const { armour, shield } = clothesOf(host);
+  return { ...plain, seconds: doffingS({ armour, ...(off.includes('shield') ? { shield } : {}) }, edition) };
 }
 
 /** How somebody is in the body of another. */
@@ -359,7 +274,7 @@ export function housedAs(host: Creature, own: Creature, how: HousedHow): Creatur
   const body = bareOf(host);
   const mind = bareOf(own);
   const hampers = hamperedBy(body, mind, edition);
-  const one = isDoffed ? inBody(lessWorn(body, hampers), mind, [], edition) : inBody(body, mind, hampers, edition);
+  const one = isDoffed ? inBody(lessWorn(body, hampers, edition), mind, edition) : inBody(body, mind, edition);
   return withGear(one, gear, edition);
 }
 
@@ -374,8 +289,9 @@ export function bareOf(creature: Creature): Creature {
   return own.bare ?? own;
 }
 
-/** What somebody is in a body that is not its own and has no magic on it, some of what that wears hampering it. */
-function inBody(host: Creature, mind: Creature, hampers: readonly WornApart[], edition: RulesEdition): Creature {
+/** What somebody is in a body that is not its own and has no magic on it, in what that wears. */
+function inBody(host: Creature, mind: Creature, edition: RulesEdition): Creature {
+  const hampers = hamperedBy(host, mind, edition);
   const scores = scoresOf(host, mind);
   const common = {
     id: mind.id,
@@ -386,9 +302,8 @@ function inBody(host: Creature, mind: Creature, hampers: readonly WornApart[], e
     xp: host.xp,
     everySave: mind.everySave,
   };
-  const more = hampers.length > 0 ? [untrained(edition)] : [];
-  const leaving = [BACK, ...(hampers.length > 0 ? [doffing(host, hampers)] : [])];
-  const known = (mind.traits ?? []).filter(({ name }) => name !== MAGE_ARMOR);
+  const leaving = [BACK, ...(hampers.length > 0 ? [doffing(host, hampers, edition)] : [])];
+  const known = mind.traits ?? [];
   const isOwn = edition === '5.1' && !hasCalling(host);
   const { actions, bonus, arms } = isOwn
     ? { actions: host.actions ?? [], bonus: host.bonus ?? [], arms: undefined }
@@ -406,17 +321,13 @@ function inBody(host: Creature, mind: Creature, hampers: readonly WornApart[], e
       saves: savesBy(scores, of),
       skills: skillsBy(scores, of),
       passivePerception: noticesBy(scores, of),
-      traits: [
-        ...inborn(host).map((trait) => castBy(trait, host, mind)),
-        ...known.filter(({ of }) => of !== 'people'),
-        ...more,
-      ],
+      traits: [...inborn(host).map((trait) => castBy(trait, host, mind)), ...known.filter(({ of }) => of !== 'people')],
       actions: does,
       bonus: aside,
       reactions: [...(isOwn ? (host.reactions ?? []) : []), ...(mind.reactions ?? [])],
       legendary: isOwn ? host.legendary : undefined,
     };
-    return isOwn ? one : wearingAs(host, one, mind, edition);
+    return isOwn ? one : clothed(one, clothesOf(host), edition);
   }
   const dex = ABILITIES.indexOf('dex');
   const { shifts: _, things: __, wears: ___, ...rest } = mind;
@@ -433,11 +344,11 @@ function inBody(host: Creature, mind: Creature, hampers: readonly WornApart[], e
     initiative: mind.initiative + modifierOf(scores[dex]) - modifierOf(mind.scores[dex]),
     saves: savesBy(scores, [mind]),
     skills: skillsBy(scores, [mind]),
-    traits: [...known, ...more],
+    traits: known,
     actions: does,
     bonus: aside,
   };
-  return wearingAs(host, one, mind, edition);
+  return clothed(one, clothesOf(host), edition);
 }
 
 /**

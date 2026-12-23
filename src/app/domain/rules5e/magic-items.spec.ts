@@ -140,7 +140,7 @@ describe('what there is to wear', () => {
     expect(withGear(plain, ['bracers-of-defense', 'nothing-known'])).toEqual(plain);
   });
 
-  it('adds fire to a blow, wards off harm and poison, and helps a spell strike', () => {
+  it('adds fire to a blow, wards off harm and poison, and helps a spell strike while it is held', () => {
     const fiery = withGear(hero('fighter'), ['flame-tongue/Longsword']);
     const blow = fiery.actions!.find(({ name }) => name === 'flame-tongue Longsword') as AttackAction;
     expect(blow.hit!.damage).toEqual([
@@ -150,9 +150,9 @@ describe('what there is to wear', () => {
     expect(fiery.actions!.map(({ name }) => name)).toContain('flame-tongue/Longsword:light');
     const warded = withGear(hero('rogue'), ['ring-of-resistance/fire', 'periapt-of-proof-against-poison']);
     expect(warded).toMatchObject({ resists: ['fire'], immune: ['poison'], conditionImmune: ['poisoned'] });
-    const bonusOf = (of: Creature) => of.actions!.flatMap((one) => (one.kind === 'spells' ? [one.bonus] : []));
-    const [plain] = bonusOf(hero('wizard'));
-    expect(bonusOf(withGear(hero('wizard'), ['wand-of-the-war-mage-1']))).toEqual([plain! + 1]);
+    expect(withGear(hero('wizard'), ['wand-of-the-war-mage-1']).traits).toContainEqual(
+      expect.objectContaining({ holding: 'wand-of-the-war-mage-1', boon: { spellsHit: 1, spellsPastCover: true } })
+    );
   });
 
   it('makes up for loud armour on soft feet, and is the better without', () => {

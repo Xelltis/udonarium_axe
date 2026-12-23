@@ -38,7 +38,8 @@ export const PASS = '-';
  * `quenches` the flames about it by the cold of one it draws; which of several things in a place it `fetches`, and
  * where it `fetchesTo`; what of its own one `coats` with a poison; whether one `lands` on its feet as its mount falls;
  * whom one `unseats`, striking at a mount that leaves its reach or at whoever is on that; whether one `bears` somebody
- * on its back; or whether what one casts on itself alone goes to its `steed` as well.
+ * on its back; whether what one casts on itself alone goes to its `steed` as well; which
+ * shield one `dons`; what one saved against it `deflects` back; what moves one it `braces` itself against; or what of somebody's `engulfs` one.
  */
 export const ASK_SORTS = [
   'attack',
@@ -129,6 +130,10 @@ export const ASK_SORTS = [
   'unseats',
   'bears',
   'steed',
+  'dons',
+  'deflects',
+  'braces',
+  'engulfs',
 ] as const;
 
 /** One of what an ask is about. */

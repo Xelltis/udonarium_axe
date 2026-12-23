@@ -4,6 +4,7 @@ import { type Footing, hasLine } from '@axe/domain/rules5e/battle-ground';
 import { chanceToHit, modeOfBlowAt, rangeOfBlow } from '@axe/domain/rules5e/battle-rolls';
 import { ridersOf, withRiders } from '@axe/domain/rules5e/blow-riders';
 import { strikeShiftOf } from '@axe/domain/rules5e/conditions';
+import { coverAgainst } from '@axe/domain/rules5e/cover';
 import { hasHandsFor } from '@axe/domain/rules5e/hands';
 import { firstKind, rollsOf } from '@axe/domain/rules5e/harm';
 import { asImbued } from '@axe/domain/rules5e/imbued';
@@ -44,7 +45,8 @@ export function outlookAtThing(
     return NONE;
   const mode = modeOfBlowAt(battle, attacker, spot.at, range, action, holdersOf(struck));
   const shift = strikeShiftOf(attacker, action, battle.edition);
-  const chance = chanceToHit(battle, attacker, action.bonus + shift.hit, struck.ac + spot.cover, mode);
+  const ac = struck.ac + coverAgainst(attacker, action, spot.cover);
+  const chance = chanceToHit(battle, attacker, action.bonus + shift.hit, ac, mode);
   const plain = action.hit?.damage ? { damage: action.hit.damage } : {};
   const riders = ridersOf(battle, attacker, undefined, action, { far: range.far, spell: more.magical === true, mode });
   const rolls = rollsOf(battle, withRiders(plain, riders), attacker, undefined, { far: range.far });

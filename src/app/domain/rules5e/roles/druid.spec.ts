@@ -39,13 +39,13 @@ function harmTo(beats: readonly Beat[], who: string): Record<string, number> {
 }
 
 describe('a druid', () => {
-  it('knows more of magic and nature and one cantrip more as a magician, and wears no metal', () => {
+  it('knows more of magic and nature and one cantrip more as a magician, and wears light armour', () => {
     const warden = heroOf('druid', 6);
     const magician = heroOf('druid', 6, '5.2.1', { 'primal-order': 'magician' });
     const wise = modOf(magician, 4);
     expect(magician.skills?.['arcana']).toBe((warden.skills?.['arcana'] ?? 0) + wise);
     expect(magician.skills?.['nature']).toBe(modOf(magician, 3) + wise);
-    expect([warden.ac, magician.ac]).toEqual([16 + Math.min(2, modOf(warden, 1)), 13 + modOf(magician, 1)]);
+    expect([warden.ac, magician.ac]).toEqual([16 + Math.min(2, modOf(warden, 1)), 14 + modOf(magician, 1)]);
     const cantrips = (one: Creature): number => castsOf(one).filter(({ slot, of }) => !slot && of === 'druid').length;
     expect(cantrips(magician)).toBe(cantrips(warden) + 1);
   });

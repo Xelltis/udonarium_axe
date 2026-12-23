@@ -22,6 +22,7 @@ import type { Drawn, DrawnDoes } from '@axe/domain/rules5e/drawn-through';
 import type { Exposure } from '@axe/domain/rules5e/exposure';
 import type { Fare, Larder } from '@axe/domain/rules5e/fare';
 import type { FloorFacts } from '@axe/domain/rules5e/floor-facts';
+import type { ClothesOver } from '@axe/domain/rules5e/gear-armour';
 import type { Goods } from '@axe/domain/rules5e/gear-goods';
 import { isAtHand } from '@axe/domain/rules5e/grips';
 import type { Imprisonment } from '@axe/domain/rules5e/imprisoning';
@@ -221,6 +222,8 @@ export interface EffectOn {
   curedFrom?: number;
   /** The damage it deals as it comes due. */
   later?: DamageRoll[];
+  /** Whether a spell laid it that was aimed at the one it is on alone, and at no area (see `SaveAgainst.alone`). */
+  alone?: true;
   /** Whether it ends as the one who brought it stops concentrating. */
   held?: boolean;
   /** What becomes of one who fails the save a second time. */
@@ -807,7 +810,8 @@ export interface StoreWait {
 
 /**
  * What came of something magic in the doing: it is gone (`gone`), nothing magic any more (`plain`) or something else, by
- * what that goes by; its curse has let go of whoever has it (`uncursed`); or it is known for what it is (`known`).
+ * what that goes by; its curse has let go of whoever has it (`uncursed`); or it is known for what it is (`known`). Of a
+ * plain shield, that somebody has taken it up out of what the party has (`donned`), or put it down there (`doffed`).
  */
 export interface GearCame {
   /** Whose it is, by the mark of their piece; nobody's for what the party carries. */
@@ -1400,6 +1404,12 @@ export interface Battle {
   /** What came of what somebody wears or the party carries since it was read, for whoever writes that down to settle. */
   gearCame?: readonly GearCame[];
   /**
+   * What one of those here is with some clothes on in place of those of its pack, with all else as it is, and with
+   * something magic besides where it takes that up; nothing for one that was not set out by its calling. Told only where
+   * whoever read the board has the means to tell it.
+   */
+  redress?: (fighter: Fighter, clothes: ClothesOver, taken?: string) => Creature | undefined;
+  /**
    * The pieces of gold the party carries, out of which what their spells use up is paid; nobody counts them where
    * nothing is said.
    */
@@ -1514,8 +1524,9 @@ export interface RollAid {
   /** Whether it made the roll come off whatever it came to, or had it rolled with advantage. */
   comes?: boolean;
   eased?: true;
-  /** Whether the charge it takes of a thing stayed in it (see `spareCharges`). */
+  /** Whether the charge it takes of a thing stayed in it (see `spareCharges`), or that broke as its last was spent. */
   spared?: boolean;
+  breaks?: true;
   /** What the die counted as in place of the lower face it had come up, or what all of the roll did. */
   least?: { die: number } | { total: number };
 }
@@ -1849,8 +1860,11 @@ export type Beat =
   | ({ is: 'mend'; who: string; whom: string; name: string } & Corrodible)
   /** A weapon that hit a creature staying stuck to it, out of the hands of whoever struck with it. */
   | { is: 'sticks'; who: string; name: string; on: string }
-  /** All a creature goes about with falling off it as it takes a shape, and its putting that on again. */
-  | { is: 'sheds'; who: string }
+  /**
+   * All a creature goes about with falling off it as it takes a shape, or a shield alone that hovered about it, and its
+   * putting that on again.
+   */
+  | { is: 'sheds'; who: string; what?: 'shield' }
   | { is: 'dresses'; who: string }
   /** A creature picking up a weapon of its own that it lost hold of. */
   | { is: 'pickUp'; who: string; name: string }
@@ -2069,9 +2083,15 @@ export type Beat =
   | { is: 'endures'; who: string; name: string; hp: number }
   /**
    * One a spell does nothing to; and where its hide turned the spell aside, the face of the d6 thrown for that, and
-   * whom it was sent back at, where it was.
+   * whom it was sent back at, where it was; or by what it wears it turned the spell back, and at whom.
    */
-  | { is: 'unmoved'; who: string; name: string; hide?: { face: number; to?: string } }
+  | {
+      is: 'unmoved';
+      who: string;
+      name: string;
+      hide?: { face: number; to?: string };
+      turned?: { by: string; to: string };
+    }
   /** One making a save it never fails, with no roll. */
   | { is: 'saveSure'; who: string; name: string; ability: Ability }
   /** One letting a save fail of its own accord, with no roll; and one that lets all of them fail for now, or no more. */

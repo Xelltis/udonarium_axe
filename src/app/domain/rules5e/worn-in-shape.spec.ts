@@ -3,12 +3,11 @@ import { type Answer, type Asked, AskedNow, askingWith, PASS } from '@axe/domain
 import { type Battle, type Beat, type Fighter, freshTurn } from '@axe/domain/rules5e/battle';
 import { asideUsesOf, doAside, hasAsides, secondsAside } from '@axe/domain/rules5e/casting-aside';
 import { armourOf, dropEffects } from '@axe/domain/rules5e/conditions';
-import { ARMOURED } from '@axe/domain/rules5e/gear-kit';
 import { gripOf, heldThingsOf } from '@axe/domain/rules5e/grips';
 import { doByHand, DRESSES, HAND_PICK, handUsesOf } from '@axe/domain/rules5e/hand';
 import { curseOf, withGear } from '@axe/domain/rules5e/magic-items';
 import { restLong, restShort } from '@axe/domain/rules5e/resting';
-import { type Creature, METAL_CLAD, type RulesEdition } from '@axe/domain/rules5e/rules-data';
+import type { Creature, RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { shapeInto } from '@axe/domain/rules5e/shapes';
 import { tendingOf } from '@axe/domain/rules5e/tending-aside';
 import { usesOf } from '@axe/domain/rules5e/uses';
@@ -120,7 +119,7 @@ describe('what somebody wears as it changes shape', () => {
   });
 
   it.each(EDITIONS)('goes by its armour where that is better than the hide of the shape, by %s', (edition) => {
-    const clad = { ac: 16, wears: 'chain-shirt', tags: ['armoured', METAL_CLAD, 'shield'] } as const;
+    const clad = { ac: 16, wears: 'chain-shirt', tags: ['shield'] } as const;
     const worn = (form: string) => {
       const { a } = turned(edition, 'shapechange', form, { ...clad, tags: [...clad.tags] });
       return [armourOf(a), a.creature.wears, a.creature.tags?.includes('shield') ?? false];
@@ -296,7 +295,7 @@ it('takes somebody in no armour a moment to put on what it wears, and lets go of
 });
 
 describe.each(EDITIONS)('somebody without so much of what they wear, by the %s rules', (edition) => {
-  const own = casterOf({}, { ac: 20, wears: 'plate', tags: ['shield', ARMOURED] });
+  const own = casterOf({}, { ac: 20, wears: 'plate', tags: ['shield'] });
   const worn = ['armour-1', curseOf('armour-1'), 'shield-1', 'ring-of-protection'];
   const without = (...unworn: ('armour' | 'shield')[]): Creature =>
     asTheyGo(withGear(own, worn, edition), { unclad: 1, unworn }, edition);

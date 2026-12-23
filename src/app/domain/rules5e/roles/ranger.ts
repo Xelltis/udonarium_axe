@@ -14,18 +14,12 @@ import {
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
 import { armedWith } from '@axe/domain/rules5e/arming';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import { favoredFrom, foesOfChoice } from '@axe/domain/rules5e/favored-foes';
-import { ARMOURED, IN_STUDDED } from '@axe/domain/rules5e/gear-kit';
+import { isHeavy } from '@axe/domain/rules5e/gear-armour';
 import { armsChoices, kitOf, masteredBy, trainedOf } from '@axe/domain/rules5e/kits';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
-import {
-  guardedBy,
-  madeByStyles,
-  styleChoice,
-  STYLES,
-  stylesOf,
-  styleTraits,
-} from '@axe/domain/rules5e/roles/fighting-styles';
+import { madeByStyles, styleChoice, STYLES, stylesOf, styleTraits } from '@axe/domain/rules5e/roles/fighting-styles';
 import {
   DODGES,
   EVADES,
@@ -145,7 +139,12 @@ export const RANGER: RoleSheet = {
           'Once on each of its turns, when it attacks with a weapon, it can make another attack with it against a different creature within 5 feet of the first and in range, which it has not attacked this turn.'
         )
       ),
-      has('Roving', 'Its speed is 10 feet more, and it climbs and swims as fast. Already counted in.', undefined, 6),
+      has(
+        'Roving',
+        'Its speed is 10 feet more while it wears no heavy armor, and it climbs and swims as fast. Already counted in.',
+        undefined,
+        6
+      ),
       tactics('escape-the-horde', HORDE),
       tactics(
         'multiattack-defense',
@@ -388,10 +387,10 @@ function ranger(numbers: Numbers): Made {
   const atMany = picks[MULTIATTACK] === 'whirlwind-attack' ? whirlwind : volley;
   const vanish: SmallAction = { kind: 'hide', name: 'Vanish', text: 'It hides as a bonus action.' };
   const bonus = [...armed.other, ...(newer && level >= 14 ? [veil] : []), ...(!newer && level >= 14 ? [vanish] : [])];
+  const roams = walk + (isHeavy(armed.arms.pack.armour) ? 0 : 10);
   return {
-    ac: (level >= 3 ? 12 : 11) + mod[DEX] + guardedBy(numbers),
-    tags: [ARMOURED, ...(level >= 3 ? [IN_STUDDED] : [])],
-    ...(newer && level >= 6 ? { speed: { walk: walk + 10, climb: walk + 10, swim: walk + 10 } } : {}),
+    trainedIn: armourTrainingOf('Ranger', numbers),
+    ...(newer && level >= 6 ? { speed: { walk: roams, climb: roams, swim: roams } } : {}),
     ...(newer && level >= 18 ? { senses: { blindsight: 30 } } : {}),
     skills: skillsOf(numbers),
     arms: armed.arms,

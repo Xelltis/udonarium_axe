@@ -30,8 +30,6 @@ export interface SpellReady {
   isOnlyFree?: boolean;
   /** The level it is cast at without a slot, where that is not its own. */
   freeLevel?: number;
-  /** Whether it is cast ahead, before anybody goes down. */
-  isAhead?: boolean;
   /** Whether it may be cast at its lowest level without a slot, as often as it likes. */
   isAtWill?: boolean;
   /** Whether a short rest as well gives back what may be cast without a slot. */
@@ -259,9 +257,7 @@ export function changedAtRest(role: CasterRole, edition: RulesEdition): number |
  * The spells of the first level and up somebody has prepared, or knows, by its own choice out of those of its calling.
  */
 export function chosenOf(ready: readonly SpellReady[]): SpellReady[] {
-  return ready.filter(
-    (one) => one.level >= 1 && !one.isExtra && !one.isFree && !one.isOnlyFree && !one.isAhead && !one.isAtWill
-  );
+  return ready.filter((one) => one.level >= 1 && !one.isExtra && !one.isFree && !one.isOnlyFree && !one.isAtWill);
 }
 
 /** Whether a spell cures whoever it is cast on of something, rather than giving hit points back alone. */

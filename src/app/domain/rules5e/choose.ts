@@ -129,7 +129,7 @@ import {
   traitOf,
 } from '@axe/domain/rules5e/conditions';
 import { mostCorroded, ruinablesOf } from '@axe/domain/rules5e/corroding';
-import { coverAt, coverFrom } from '@axe/domain/rules5e/cover';
+import { coverAgainst, coverAt, coverFrom } from '@axe/domain/rules5e/cover';
 import { gainOfLitThing } from '@axe/domain/rules5e/covering-lights';
 import {
   type Curing,
@@ -228,9 +228,11 @@ import { timesLoaded } from '@axe/domain/rules5e/noting-blows';
 import { worthOfOwnGift } from '@axe/domain/rules5e/own-gifts';
 import { isIdleShape, trulyOf } from '@axe/domain/rules5e/own-shapes';
 import { caughtOver } from '@axe/domain/rules5e/places';
+import { worthOfUprooting } from '@axe/domain/rules5e/planted-things';
 import { bodyOf, isAbleWithin, isBetterOut, isPossessed, leaveBody, mayPossess } from '@axe/domain/rules5e/possessing';
 import { cellsOver, landingsOf } from '@axe/domain/rules5e/pouncing';
 import { wordAt } from '@axe/domain/rules5e/power-words';
+import { letsFieldGo } from '@axe/domain/rules5e/protective-fields';
 import { isCooling } from '@axe/domain/rules5e/raging';
 import { raises } from '@axe/domain/rules5e/raising';
 import { guardMount, rideByItself, type RidingAbout } from '@axe/domain/rules5e/riding-by-itself';
@@ -832,7 +834,7 @@ export function outlookOf(
   const range = blowRangeTo(battle, attacker, action, target, more);
   if (!range) return none;
   if (missesSurely(battle, attacker, target, action, range)) return { ...none, reaches: true };
-  const cover = coverFrom(battle, more.origin ?? attacker, target);
+  const cover = coverAgainst(attacker, action, coverFrom(battle, more.origin ?? attacker, target));
   const mode = modeOfBlow(battle, attacker, target, range, { action });
   const shift = strikeShiftOf(attacker, action, battle.edition);
   const bonus = action.bonus + shift.hit + openingAt(target, attacker) + surerAt(action, target);
@@ -1401,6 +1403,7 @@ function bestAimHere(battle: Battle, fighter: Fighter, use: Use, temper: Temper)
       return { worth: foes.length < 1 ? 0 : action.of === undefined ? 5 : WORTH_KEEPING_ON, aim: {} };
     }
     case 'ends': {
+      if (action.uproots) return { worth: worthOfUprooting(battle, fighter), aim: {} };
       if (turnsForm(action, fighter)) return NOTHING;
       const isAdrift = fighter.effects.some(({ name, boon }) => boon?.bodiless && action.ends?.includes(name));
       const freed = isAdrift && foes.length > 0 && !isBloodied(fighter) ? EMBODIED : 0;
@@ -2287,11 +2290,13 @@ export function likeliestPicks(
 function savesOfCast(fighter: Fighter, cast: SpellCast): { asked: SaveAsked; against: SaveAgainst; plus: number } {
   const { spell } = cast;
   const half = spell.half || isPotent(fighter, spell);
-  const asked: SaveAsked = { ...spell, save: spell.save ?? 'dex', dc: cast.dc, fail: scaled(fighter, cast).fail, half };
+  const { fail, targets } = scaled(fighter, cast);
+  const asked: SaveAsked = { ...spell, save: spell.save ?? 'dex', dc: cast.dc, fail, half };
   const from = {
     name: spell.id,
     spell: true,
     level: cast.level,
+    ...(targets === 1 && !areaOfSpell(spell, cast.level) ? { alone: true as const } : {}),
     eased: spell.eased,
     ...contestOf(cast),
     origin: fighter,
@@ -3226,6 +3231,7 @@ function worthOfGift(
   worth += worthOfWits(battle, gift, one, foes) + worthOfLent(battle, gift, one, foes);
   if (gift.leads) worth += LED * ledIn(battle, one, gift.leads.feet).length;
   if (gift.ac) worth += gift.ac * 1.6;
+  if (gift.everySave) worth += gift.everySave;
   if (gift.cover) worth += gift.cover * 1.6;
   if (gift.attacksWell && !hasBoon(one, 'attacksWell')) worth += canAct(one) ? 4 : 0;
   if (gift.acBase) {
@@ -3700,7 +3706,8 @@ function stepOn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] | null {
     bidNow(battle, fighter, temper, draw);
   if (off) return off;
   if (isUnderground(fighter)) return goThrough(battle, fighter, temper, draw);
-  if (!spent.action && mayDropAll(battle, fighter)) return letDown(battle, fighter, draw);
+  if (!spent.action && (mayDropAll(battle, fighter) || letsFieldGo(battle, fighter)))
+    return letDown(battle, fighter, draw);
   const [first] = [...startUsesOf(battle, fighter), ...alongUsesOf(battle, fighter)]
     .map((use) => ({ use, ...bestAim(battle, fighter, use, temper) }))
     .filter(({ worth }) => worth > 0)

@@ -1,4 +1,5 @@
 import { ownAmmoIn } from '@axe/domain/rules5e/ammo';
+import { bardingAmong } from '@axe/domain/rules5e/barding';
 import { boonsOf, type Fighter } from '@axe/domain/rules5e/battle';
 import { scoreOf } from '@axe/domain/rules5e/conditions';
 import { goodOf, type Goods } from '@axe/domain/rules5e/gear-goods';
@@ -6,7 +7,6 @@ import { armsOfOwn, countCarried } from '@axe/domain/rules5e/grips';
 import { CREATURE_SIZES, type CreatureSize, type RulesEdition, type Spell } from '@axe/domain/rules5e/rules-data';
 import { ammoWare, magicWare, wareOf, weightFor } from '@axe/domain/rules5e/wares';
 import { heldAs, weaponNamed, weaponOf } from '@axe/domain/rules5e/weapons';
-import { armourWorn } from '@axe/domain/rules5e/wearing';
 
 /** How many pounds one carries for each point of its strength, by its size: as many in both books. */
 const A_POINT: Readonly<Record<CreatureSize, number>> = {
@@ -49,7 +49,7 @@ export function weightOfOwn(fighter: Fighter, edition: RulesEdition): number {
     return sum + (ware ? weightFor(ware, count) : 0);
   }, 0);
   const worn = [
-    armourWorn(creature),
+    bardingAmong(fighter.clad ?? []) ? undefined : creature.wears,
     creature.tags?.includes('shield') ? 'shield' : undefined,
     ...(fighter.clad ?? []),
   ];

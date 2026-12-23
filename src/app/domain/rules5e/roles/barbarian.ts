@@ -14,6 +14,8 @@ import {
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
 import { armedWith } from '@axe/domain/rules5e/arming';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
+import { BARE_AC, isHeavy } from '@axe/domain/rules5e/gear-armour';
 import { armsChoices, kitOf, masteredBy, trainedOf } from '@axe/domain/rules5e/kits';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
 import { FORCEFUL_BLOW } from '@axe/domain/rules5e/reckless';
@@ -297,12 +299,17 @@ function barbarian(numbers: Numbers): Made {
     attackAction: true,
   };
   const endless = !newer && level >= 20;
+  const isWeighed = isHeavy(armed.arms.pack.armour);
   const furious: BoonGiven = {
-    savesWell: ['str'],
-    checksWell: ['str'],
-    resists: ['bludgeoning', 'piercing', 'slashing'],
-    hits: [{ dice: `${2 + stepsAt(level, [9, 16])}`, type: 'same' }],
-    hitsBy: newer ? 'anyStrength' : 'strength',
+    ...(isWeighed
+      ? {}
+      : {
+          savesWell: ['str'],
+          checksWell: ['str'],
+          resists: ['bludgeoning', 'piercing', 'slashing'],
+          hits: [{ dice: `${2 + stepsAt(level, [9, 16])}`, type: 'same' }],
+          hitsBy: newer ? 'anyStrength' : 'strength',
+        }),
     noSpells: true,
     ...(level >= 6 ? { proofAgainst: ['charmed', 'frightened'], ...(newer ? {} : { suspends: true }) } : {}),
   };
@@ -394,8 +401,9 @@ function barbarian(numbers: Numbers): Made {
     of: menaces.name,
   };
   return {
-    ac: 10 + mod[DEX] + mod[CON],
-    speed: { walk: walk + (level >= 5 ? 10 : 0) },
+    guard: { base: BARE_AC, by: ['con'] },
+    trainedIn: armourTrainingOf('Barbarian', numbers),
+    speed: { walk: walk + (level >= 5 && !isWeighed ? 10 : 0) },
     skills: skillsOf(numbers),
     arms: armed.arms,
     actions: [
@@ -407,8 +415,7 @@ function barbarian(numbers: Numbers): Made {
     bonus: newer
       ? [
           ...armed.other,
-          rage,
-          ...(level >= 7 ? [pounce] : []),
+          ...(isWeighed ? [] : [rage, ...(level >= 7 ? [pounce] : [])]),
           ...(level >= 9 ? [after] : []),
           ...(level < 15 ? [goOn] : []),
           ...(level >= 14 ? [looms, loomsAgain] : []),

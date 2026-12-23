@@ -1,5 +1,6 @@
 import type { Feature, Numbers } from '@axe/domain/rules5e/adventurer-kit';
 import { type ChoicesMade, chooseBySheet } from '@axe/domain/rules5e/class-choices';
+import { inPlaceOfBlow } from '@axe/domain/rules5e/gear-kit';
 import {
   type BornAs,
   type ByEdition,
@@ -115,14 +116,8 @@ export function actionsWith(
   own: readonly CreatureAction[],
   { actions = [], swaps = [] }: PeopleDeeds
 ): CreatureAction[] {
-  const isSwapped = (one: CreatureAction): boolean => one.kind === 'multi' && one.attackAction === true;
-  if (swaps.length < 1 || !own.some(isSwapped)) return [...own, ...actions];
-  return [
-    ...own.map((one) =>
-      one.kind === 'multi' && isSwapped(one)
-        ? { ...one, swap: { ...one.swap, of: [...(one.swap?.of ?? []), ...swaps] } }
-        : one
-    ),
-    ...actions.map((one) => (swaps.includes(one.name) ? { ...one, stepOnly: true } : one)),
-  ];
+  return actions.reduce<CreatureAction[]>(
+    (all, one) => (swaps.includes(one.name) ? inPlaceOfBlow(all, one) : [...all, one]),
+    [...own]
+  );
 }

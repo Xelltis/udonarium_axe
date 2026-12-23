@@ -1,4 +1,5 @@
 import { has } from '@axe/domain/rules5e/adventurer-kit';
+import { STURDY } from '@axe/domain/rules5e/gear-kit';
 import { ANCESTRY, deedsOfDragonsOlder, dragonChoice, dragonOf, OF_DRAGONS } from '@axe/domain/rules5e/origins/dragons';
 import type { People } from '@axe/domain/rules5e/origins/origin-kit';
 import {
@@ -67,7 +68,7 @@ export const PEOPLES_OLDER = {
       ),
     ],
     tough: 1,
-    tags: ['dwarf'],
+    tags: ['dwarf', STURDY],
   },
   'high-elf': {
     senses: IN_THE_DARK,

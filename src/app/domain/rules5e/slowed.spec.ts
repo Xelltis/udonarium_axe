@@ -10,6 +10,7 @@ import { attacksLeftOf, saveBonusOf } from '@axe/domain/rules5e/conditions';
 import { doByHand } from '@axe/domain/rules5e/hand';
 import { clearAfterFight } from '@axe/domain/rules5e/resting';
 import type {
+  ArmourName,
   AttackAction,
   BoonGiven,
   Creature,
@@ -18,10 +19,10 @@ import type {
   SpellPart,
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
-import { METAL_CLAD } from '@axe/domain/rules5e/rules-data';
 import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
 import { perform, usesOf } from '@axe/domain/rules5e/uses';
 import { watchersOf } from '@axe/domain/rules5e/walking';
+import { isWornOf } from '@axe/domain/rules5e/wearing';
 import { battleOf, dummy, fighterIn, rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 
 /** What slow lays on one who fails its save, as a book has it. */
@@ -494,14 +495,13 @@ describe('shocking grasp', () => {
   }
 
   it('strikes at an advantage one in armour of metal, by the older rules alone', () => {
-    const modeAt = (edition: RulesEdition, tags: string[]) => {
-      const { battle, me, foe } = fight(edition, caster(edition, 'shocking-grasp'), { tags });
+    const modeAt = (edition: RulesEdition, wears?: ArmourName) => {
+      const { battle, me, foe } = fight(edition, caster(edition, 'shocking-grasp'), { wears });
       return modeOfBlow(battle, me, foe, { far: false, long: false }, { action: attackOfSpell(me, castOf(edition)) });
     };
-    expect([modeAt('5.1', [METAL_CLAD]), modeAt('5.1', []), modeAt('5.2.1', [METAL_CLAD])]).toEqual([
+    expect([modeAt('5.1', 'plate'), modeAt('5.1', 'leather'), modeAt('5.1'), modeAt('5.2.1', 'plate')]).toEqual([
       'advantage',
-      'plain',
-      'plain',
+      ...['plain', 'plain', 'plain'],
     ]);
   });
 
@@ -522,7 +522,7 @@ describe('shocking grasp', () => {
   });
 
   it('tells who wears armour of metal: the monsters the older book dresses in it, and the callings that wear it', () => {
-    const clad = (creature: Creature) => creature.tags?.includes(METAL_CLAD) === true;
+    const clad = (creature: Creature) => isWornOf(creature, 'metal', 'armour');
     const { monsters } = rulesShelf('5.1');
     expect(monsters.filter(clad).map(({ id }) => id)).toEqual(
       expect.arrayContaining(['knight', 'veteran', 'guard', 'hobgoblin', 'noble'])

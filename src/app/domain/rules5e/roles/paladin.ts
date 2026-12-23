@@ -13,6 +13,7 @@ import {
   until,
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import { castOfFeature, CLEANSING_TOUCH, holyNimbusOf } from '@axe/domain/rules5e/feature-spells';
 import { armsChoices } from '@axe/domain/rules5e/kits';
@@ -326,8 +327,7 @@ function paladin(numbers: Numbers): Made {
   });
   const shines = level >= 20 ? [nimbus] : [];
   return {
-    ac: arms.ac,
-    tags: arms.tags,
+    trainedIn: armourTrainingOf('Paladin', numbers),
     traits: styleTraits(numbers),
     skills: skillsOf(numbers),
     arms: arms.arms,

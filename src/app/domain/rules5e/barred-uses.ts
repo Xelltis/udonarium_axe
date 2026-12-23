@@ -269,9 +269,11 @@ export function matterOf(use: Use): Spell['material'] {
 
 /**
  * Whether a use activates a magic item: one taken out of the pouch, worn or held that the action of the use goes by
- * the name of, or one whose working the spell of the use is (see `Spell.item`).
+ * the name of, or one whose working the spell of the use is (see `Spell.item`); but not one struck with as one of the
+ * attacks of the Attack action (see `AttackAction.ofAttack`).
  */
 function activatesItem({ action, cast }: Use): boolean {
+  if (action.kind === 'attack' && action.ofAttack) return false;
   return magicItemOf(action.name) !== null || cast?.spell.item === true;
 }
 

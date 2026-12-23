@@ -12,8 +12,10 @@ import {
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
 import { armedWith } from '@axe/domain/rules5e/arming';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import type { ClassPicks } from '@axe/domain/rules5e/class-choices';
 import { castOfFeature, DRACONIC_PRESENCE } from '@axe/domain/rules5e/feature-spells';
+import { BARE_AC } from '@axe/domain/rules5e/gear-armour';
 import { armsChoices, kitOf, trainedOf } from '@axe/domain/rules5e/kits';
 import { dragonChoice, dragonOf } from '@axe/domain/rules5e/origins/dragons';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
@@ -25,6 +27,7 @@ import type {
   RulesEdition,
   SmallAction,
   SpellWay,
+  Unarmoured,
 } from '@axe/domain/rules5e/rules-data';
 
 /**
@@ -469,11 +472,14 @@ function wingsOf(newer: boolean): SmallAction[] {
   ];
 }
 
+/** The armour class of one with the skin of a dragon, by the older rules, before its dexterity. */
+const DRAGON_SCALES = 13;
+
 function sorcerer(numbers: Numbers): Made {
   const { level, edition, mod, skill, arts, picks } = numbers;
   const newer = edition === '5.2.1';
   const armed = armedWith(numbers, { trained: trainedOf('Sorcerer', numbers), pack: kitOf('Sorcerer', numbers) });
-  const scaled = newer ? (level >= 3 ? 10 + mod[CHA] : 10) : 13;
+  const guard: Unarmoured = newer ? { base: BARE_AC, by: level >= 3 ? ['cha'] : [] } : { base: DRAGON_SCALES, by: [] };
   const casting = castingOf(numbers, CHA);
   const presence = castOfFeature('Draconic Presence', DRACONIC_PRESENCE, {
     pool: POINTS,
@@ -489,7 +495,8 @@ function sorcerer(numbers: Numbers): Made {
     ...armed.other,
   ];
   return {
-    ac: scaled + mod[DEX],
+    guard,
+    trainedIn: armourTrainingOf('Sorcerer', numbers),
     ...(newer && level >= AFFINITY_FROM ? { resists: [elementOf(picks, edition)] } : {}),
     skills: skillsOf(numbers),
     arms: armed.arms,

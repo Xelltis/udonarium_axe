@@ -1,8 +1,15 @@
 import type { Battle, Beat, Fighter, TurnSpent } from '@axe/domain/rules5e/battle';
-import { isTagged } from '@axe/domain/rules5e/battle';
 import { dropEffects } from '@axe/domain/rules5e/conditions';
 import { douseAsDrawn } from '@axe/domain/rules5e/frost-drawn';
-import { armsOfOwn, countLeft, gripOf, heldThingsOf, sheetIn, weaponsOwned } from '@axe/domain/rules5e/grips';
+import {
+  armsOfOwn,
+  countLeft,
+  gripOf,
+  hasShieldUp,
+  heldThingsOf,
+  sheetIn,
+  weaponsOwned,
+} from '@axe/domain/rules5e/grips';
 import { isHastened } from '@axe/domain/rules5e/hastened';
 import { emptyArms, isOfTheGrasp } from '@axe/domain/rules5e/imbued';
 import { letLampGo } from '@axe/domain/rules5e/lamps';
@@ -27,7 +34,7 @@ export function heldByHand({ fighters }: Battle, { id }: Fighter): Fighter[] {
 
 /** How many hands a fighter has left by the shield and the light it carries and those it holds, a weapon in one or no. */
 export function handsLeft(battle: Battle, fighter: Fighter): number {
-  const taken = (isTagged(fighter, 'shield') ? 1 : 0) + (fighter.lamp ? 1 : 0);
+  const taken = (hasShieldUp(fighter) ? 1 : 0) + (fighter.lamp ? 1 : 0);
   return HANDS - taken - heldByHand(battle, fighter).length;
 }
 

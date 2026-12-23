@@ -68,7 +68,7 @@ describe.each(EDITIONS)('one imprisoned by %s', (edition) => {
     const { battle, me, foe } = imprison(edition, 'chaining');
     passes(battle, foe, 20);
     expect([foe.gone, hasCondition(foe, 'restrained'), speedOf(battle, foe)]).toEqual([undefined, true, 0]);
-    expect(shove(battle, me, foe, 10, rolls())).toEqual([]);
+    expect(shove(battle, me, foe, 10, { name: 'x' }, rolls())).toEqual([]);
     expect(mayStepTo(battle, foe, at(7, 8), 60)).toBe(false);
     bring(battle, foe, { is: 'grappled' }, { name: 'x', by: 'me' });
     me.at = at(6, 5);

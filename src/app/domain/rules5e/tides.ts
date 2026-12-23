@@ -189,7 +189,7 @@ export function ruleWater(
     (one) =>
       !one.gone && isInWater(battle, one) && feetBetween(battle.ground.grid, one, middle) <= WHIRL_AROUND + DRAWN_FROM
   );
-  return [...beats, ...near.flatMap((one) => shove(battle, middle, one, -DRAWN, draw))];
+  return [...beats, ...near.flatMap((one) => shove(battle, middle, one, -DRAWN, { name: spell.id }, draw))];
 }
 
 /**

@@ -486,7 +486,7 @@ export const FIENDS: readonly Creature[] = [
     name: 'Erinyes',
     size: 'medium',
     type: 'fiend',
-    tags: ['devil', 'metal-clad'],
+    tags: ['devil'],
     alignment: 'lawful evil',
     ac: 18,
     wears: 'plate',

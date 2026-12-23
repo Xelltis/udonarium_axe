@@ -1,8 +1,9 @@
-import { type Battle, type Beat, type Fighter, homeOf } from '@axe/domain/rules5e/battle';
+import { type Battle, type Beat, type Fighter, hasBoon, homeOf } from '@axe/domain/rules5e/battle';
 import { footprintOf } from '@axe/domain/rules5e/battle-ground';
 import { rollSave, type SaveAgainst } from '@axe/domain/rules5e/battle-rolls';
 import { scoreOf, swimOf } from '@axe/domain/rules5e/conditions';
 import { hasWaterBy, waterIn } from '@axe/domain/rules5e/fare';
+import { WEIGHT_OF } from '@axe/domain/rules5e/gear-armour';
 import { goodsLeft } from '@axe/domain/rules5e/gear-held';
 import { bearWorn, bring, takesAs } from '@axe/domain/rules5e/harm';
 import type { HouseName } from '@axe/domain/rules5e/house-names';
@@ -10,7 +11,6 @@ import { depthOfWater, isInWater } from '@axe/domain/rules5e/immersion';
 import { ROUNDS_A_MINUTE, ROUNDS_AN_HOUR } from '@axe/domain/rules5e/rounds';
 import type { DamageKind } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
-import { armourWorn, WEIGHT_OF } from '@axe/domain/rules5e/wearing';
 
 /**
  * What a place does to those who are in it just by being what it is, by the newer rules: cold that freezes, heat that
@@ -129,6 +129,7 @@ export function tire(battle: Battle, fighter: Fighter, dc: number, against: Save
 
 /** Whether cold or heat is nothing to somebody, as it takes little or no harm of it at any time. */
 function isHardened(fighter: Fighter, type: DamageKind): boolean {
+  if (type === 'cold' && hasBoon(fighter, 'warmed')) return true;
   const share = takesAs(fighter, type, true);
   return share === 0 || share === 0.5;
 }
@@ -147,8 +148,8 @@ function hasOne(battle: Battle, fighter: Fighter, id: string): boolean {
 
 /** Whether somebody wears armour that is no light one. */
 function isClad({ creature }: Fighter): boolean {
-  const armour = armourWorn(creature);
-  return armour !== undefined && WEIGHT_OF[armour] !== 'light';
+  const { wears } = creature;
+  return wears !== undefined && WEIGHT_OF[wears] !== 'light';
 }
 
 /** Whether somebody is in water with ice on it, or beside that. */

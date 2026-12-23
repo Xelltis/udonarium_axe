@@ -125,7 +125,7 @@ describe.each(EDITIONS)('a soul out of its body, kept and read again by the rule
 
   /** A soul no calling of which has taught it armour, in the body of an adventurer in plate, which it has got out of. */
   function doffed(): Kept {
-    creatures['caster'] = { ...jarCaster(), id: 'wizard' };
+    creatures['caster'] = { ...jarCaster(), id: 'wizard', trainedIn: {} };
     creatures['foe'] = { ...creatures['foe'], origin: { people: 'hill-dwarf', past: 'own' }, wears: 'plate', ac: 18 };
     const at = fought();
     const housed = fighterIn(at.battle, at.caster);
@@ -146,7 +146,7 @@ describe.each(EDITIONS)('a soul out of its body, kept and read again by the rule
   });
 
   it('is hampered by no armour that body had off already', () => {
-    creatures['caster'] = { ...jarCaster(), id: 'wizard' };
+    creatures['caster'] = { ...jarCaster(), id: 'wizard', trainedIn: {} };
     creatures['foe'] = { ...creatures['foe'], origin: { people: 'hill-dwarf', past: 'own' }, wears: 'plate', ac: 18 };
     const at = fought();
     fighterIn(at.battle, at.foe).unclad = 600;

@@ -49,6 +49,7 @@ import {
   canSee,
   canSeeAt,
   dropEffects,
+  goesOverIce,
   hasCondition,
   isStopped,
   isUnteleported,
@@ -80,7 +81,7 @@ import { type AttackAction, CREATURE_SIZES } from '@axe/domain/rules5e/rules-dat
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { averageOf } from '@axe/domain/rules5e/rules-dice';
 import { feelsStir } from '@axe/domain/rules5e/sensing';
-import { breakOut, leaveSphere } from '@axe/domain/rules5e/shutting';
+import { breakOut, isSealedOff, leaveSphere } from '@axe/domain/rules5e/shutting';
 import { isOffFloor, pitUnder, shutBySnares, spotSnares, stepOnSnares } from '@axe/domain/rules5e/snares';
 import { settleStanding } from '@axe/domain/rules5e/standing-settle';
 import { enterStanding, heightsNow, type Slowing, slowingFor } from '@axe/domain/rules5e/standing-spells';
@@ -260,6 +261,11 @@ export function watchersOf(battle: Battle, fighter: Fighter): Watcher[] {
   });
 }
 
+/** Whether whoever strikes at a fighter for leaving its reach does so at a disadvantage. */
+function isHardToSnap(fighter: Fighter): boolean {
+  return traitOf(fighter, 'escapesHorde') !== undefined || hasBoon(fighter, 'leavesWell');
+}
+
 /**
  * Has those a fighter leaves the reach of strike at it for that, each once, as long as it is not dead (see
  * `watchersOf`).
@@ -280,7 +286,7 @@ export function strikeInPassing(battle: Battle, fighter: Fighter, drawn: readonl
     if (!use) return [];
     snap(foe);
     const { action: struck } = use;
-    const isWorse = traitOf(fighter, 'escapesHorde') !== undefined || hasBoon(fighter, 'leavesWell');
+    const isWorse = isHardToSnap(fighter);
     const action = isWorse && struck.kind === 'attack' ? { ...struck, worse: true as const } : struck;
     const target = struck.kind === 'attack' ? struckInPassing(battle, foe, fighter, struck) : fighter;
     return react(battle, foe, { ...use, action }, { targets: [target.id] }, draw);
@@ -307,7 +313,8 @@ function struckInPassing(battle: Battle, foe: Fighter, mount: Fighter, action: A
 /**
  * Whether a fighter may teleport to a cell so many feet off at the most: one that nobody stands on with room for it,
  * and that it sees with nothing in the way, but for what goes `blindly`, to wherever nobody is known to stand; and
- * neither to nor from where all magic is stilled, nor where nothing teleports it (see `isUnteleported`).
+ * neither to nor from where all magic is stilled, nor where nothing teleports it (see `isUnteleported`), nor past force
+ * that nothing goes through (see `isSealedOff`).
  */
 export function mayStepTo(battle: Battle, fighter: Fighter, at: number, feet: number, blindly = false): boolean {
   const { ground } = battle;
@@ -317,6 +324,7 @@ export function mayStepTo(battle: Battle, fighter: Fighter, at: number, feet: nu
   const from = blindly && !isEthereal(fighter) ? { at: fighter.at, span, up } : fighter;
   if (at === fighter.at || feetBetween(ground.grid, from, spot) > feet) return false;
   if (stillerAt(battle, fighter) || stillerAt(battle, spot) || isUnteleported(battle, fighter)) return false;
+  if (isSealedOff(battle, fighter, spot)) return false;
   if (!blindly && !(hasSight(ground, fighter, spot) && canSeeAt(battle, fighter, spot))) return false;
   const known = othersAbout(battle, alone).filter((other) => !blindly || isKnownTo(battle, fighter, other));
   const cells = footprintOf(ground.grid, spot);
@@ -472,7 +480,7 @@ function dreadFor(
 ): ((from: Footing, to: Footing) => number) | undefined {
   const { grid } = battle.ground;
   const watchers = dreadEach > 0 ? watchersOf(battle, fighter).filter(({ isBest }) => isBest) : [];
-  const each = traitOf(fighter, 'escapesHorde') ? dreadEach / 2 : dreadEach;
+  const each = isHardToSnap(fighter) ? dreadEach / 2 : dreadEach;
   const harms = (fighter.creature.traits ?? []).some(({ entering }) => entering !== undefined);
   const shunned = [...(harms ? own : []), ...(dreadEach > 0 ? taking : [])];
   const trod = dreadEach > 0 ? harmOfTreading(battle, fighter) : undefined;
@@ -603,7 +611,7 @@ function tollsOf(battle: Battle, fighter: Fighter): (up: number | undefined, gai
   );
   const isRoughened = (space: Footing): boolean =>
     roughening.some(({ one, roughens }) => feetBetween(grid, one, space) <= roughens);
-  const isAtHomeOnIce = traitOf(fighter, 'iceWalk') !== undefined;
+  const isAtHomeOnIce = goesOverIce(fighter);
   const isRough = (cell: number): boolean =>
     groundIs(ground, cell, GROUND.rough) && !(isAtHomeOnIce && ground.ices?.has(cell));
   return (up, gait) => {

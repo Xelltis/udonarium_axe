@@ -1,5 +1,5 @@
 import { ADVENTURER_ROLES, adventurerOf } from '@axe/domain/rules5e/adventurers';
-import type { Battle, Beat } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { feetBetween, footprintOf, GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { outlookOf, takeLegendary, takeStep, temperOf } from '@axe/domain/rules5e/choose';
 import { bring } from '@axe/domain/rules5e/harm';
@@ -14,6 +14,13 @@ function turnOf(battle: Battle, id: string, seed = 1): Beat[] {
   const beats = beginTurn(battle, fighter, draw);
   for (let step = takeStep(battle, fighter, draw); step; step = takeStep(battle, fighter, draw)) beats.push(...step);
   return beats;
+}
+
+/** Somebody under the armour of magic it casts on itself of a morning, so that it has no need of that in the fight. */
+function guardedForTheDay(battle: Battle, id: string): Fighter {
+  const fighter = fighterIn(battle, id);
+  fighter.effects.push({ name: 'mage-armor', from: id, boon: { acBase: 13 } });
+  return fighter;
 }
 
 describe('what somebody does left to itself', () => {
@@ -173,7 +180,7 @@ describe('what somebody does left to itself', () => {
       ],
       { ground }
     );
-    const wizard = fighterIn(battle, 'a');
+    const wizard = guardedForTheDay(battle, 'a');
     const isStriking = (beats: readonly Beat[]): boolean => beats.some(({ is }) => is === 'attack' || is === 'save');
     const gone: number[] = [];
     let turns = 0;
@@ -197,9 +204,9 @@ describe('what somebody does left to itself', () => {
       ],
       { ground }
     );
+    const wizard = guardedForTheDay(battle, 'a');
     turnOf(battle, 'a');
-    const [wizard, foe] = [fighterIn(battle, 'a'), fighterIn(battle, 'foe')];
-    expect(feetBetween(ground.grid, wizard, foe)).toBe(30);
+    expect(feetBetween(ground.grid, wizard, fighterIn(battle, 'foe'))).toBe(30);
     expect(wizard.spent.feet).toBeLessThan(60);
   });
 

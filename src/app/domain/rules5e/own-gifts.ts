@@ -3,11 +3,13 @@ import { foesOf, friendsOf, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { canSee, findsOut, hasCondition } from '@axe/domain/rules5e/conditions';
 import { harmOfBlow } from '@axe/domain/rules5e/dropped-weapons';
+import { worthOfProof } from '@axe/domain/rules5e/gift-worth';
+import { hasHandsFor } from '@axe/domain/rules5e/hands';
 import { hears } from '@axe/domain/rules5e/hushed';
 import { imbuable } from '@axe/domain/rules5e/imbued';
 import { countsAsOneOf } from '@axe/domain/rules5e/kin';
 import { worthOfMirror } from '@axe/domain/rules5e/reflections';
-import type { ConditionName, CreatureAction, HitEffect, SmallAction } from '@axe/domain/rules5e/rules-data';
+import type { BoonGiven, ConditionName, CreatureAction, HitEffect, SmallAction } from '@axe/domain/rules5e/rules-data';
 import { feelsStir } from '@axe/domain/rules5e/sensing';
 
 /** What it is worth to have each of its side save with advantage against what the foes there are may bring on it. */
@@ -57,7 +59,27 @@ export function worthOfOwnGift(battle: Battle, fighter: Fighter, action: SmallAc
     );
     return near.length > 0 ? (near.length + 1) * WARDED : 0;
   }
+  if (gives?.shieldAloft) return worthOfFreeHands(battle, fighter, gives);
+  if (gives?.immunePlain || (gives?.immune && !gives.proofAgainst))
+    return worthOfProof(battle, gives, fighter, foesOf(battle, fighter));
   return undefined;
+}
+
+/**
+ * What having its hands free of a shield that hovers is worth to a fighter: what the best blow it has the hands for then
+ * deals more than the best it has them for now.
+ */
+function worthOfFreeHands(battle: Battle, fighter: Fighter, gives: BoonGiven): number {
+  if (!foesOf(battle, fighter).some(isUp)) return 0;
+  const freed = { ...fighter, effects: [...fighter.effects, { name: '', from: fighter.id, boon: gives }] };
+  const bestOf = (one: Fighter): number =>
+    Math.max(
+      0,
+      ...(one.creature.actions ?? []).flatMap((blow) =>
+        blow.kind === 'attack' && !blow.offHand && hasHandsFor(battle, one, blow) ? [harmOfBlow(one, blow.name)] : []
+      )
+    );
+  return Math.max(0, bestOf(freed) - bestOf(fighter));
 }
 
 /**

@@ -149,6 +149,14 @@ describe('what is sold', () => {
     expect([countHad(spent, 'ammo/arrow'), thingsHad(spent)]).toEqual([0, ['weapon/longsword']]);
   });
 
+  it('is none of the armour or the shield somebody has on that is magic, whose kind their pack does not have', () => {
+    const pack: Pack = { ...PACK, armour: 'plate', shield: true };
+    const packOf = (worn: string[]) => before({ pack, worn }).pack;
+    expect(packOf([])).toMatchObject({ armour: 'plate', shield: true });
+    expect(packOf(['armour-1/plate'])).toMatchObject({ shield: true });
+    expect(packOf(['armour-1/plate', 'shield-1'])).toEqual(PACK);
+  });
+
   it('is told why it is not to be sold', () => {
     const of = (trader: Trader, id: string, edition: RulesEdition = '5.1') => sellableOf(trader, id, rules(edition));
     const kit = before({ goods: { 'healers-kit': 13, 'alms-box': 1 } });

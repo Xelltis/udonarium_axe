@@ -344,6 +344,8 @@ export interface Mending {
    * side of whoever does it, the die becomes a `twenty`, or the test `comes` off whatever it came to.
    */
   how: 'again' | 'add' | 'takes' | 'either' | 'twenty' | 'comes';
+  /** What a save has to be against, any one of them: a spell of one of some schools, or what creatures of some kinds do. */
+  against?: { readonly schools?: readonly string[]; readonly kinds?: readonly CreatureType[] };
   dice?: string;
   /** Whether only the die that counts is rolled again, and not the whole test. */
   oneDie?: boolean;
@@ -818,9 +820,10 @@ export interface Raging {
 
 /**
  * What a save may be against, for what has a creature make some of its saves the better: a condition it may bring,
- * poison, a spell, any magic at all, what turns creatures away, or plants that magic has get in the way.
+ * poison, a spell, one aimed at it alone and at no area, any magic at all, what turns creatures away, or plants that
+ * magic has get in the way.
  */
-export type SaveTopic = ConditionName | 'poison' | 'spell' | 'magic' | 'turning' | 'plants';
+export type SaveTopic = ConditionName | 'poison' | 'spell' | 'aimedSpell' | 'magic' | 'turning' | 'plants';
 
 /** What looking away from somebody comes to: not seeing that one, or striking the worse at it alone. */
 export type LooksAway = 'unseen' | 'worse';
@@ -925,6 +928,8 @@ export interface BoonGiven extends Ailing {
   /** What it adds to those besides where whoever has it is in no bright light. */
   checksInDim?: Readonly<Record<string, number>>;
   ac?: number;
+  /** Whether a shield of its own hovers about it and guards it by itself, which leaves it the hand that held it. */
+  shieldAloft?: true;
   /** What cover it has at the least against whatever comes at it, wherever that comes from: half, or three quarters. */
   cover?: 2 | 5;
   /** Whether it rolls for who acts first at an advantage. */
@@ -951,6 +956,10 @@ export interface BoonGiven extends Ailing {
   /** The feet a blow takes off its speed, of which but the most counts however many such blows it took. */
   slows?: number;
   speedTimes?: number;
+  /** How many times as fast it walks, but neither flies nor swims. */
+  walkTimes?: number;
+  /** Whether what is hard going for being ice or snow is not so for it. */
+  overIce?: true;
   /** How many times as far it leaps. */
   leapTimes?: number;
   /** How far it may leap at one bound, once on each of its turns, and the feet of moving that takes. */
@@ -994,6 +1003,10 @@ export interface BoonGiven extends Ailing {
   quickBlows?: string[];
   /** What it adds to its attack rolls and to nothing else. */
   toHit?: number;
+  /** What it adds to the attack rolls of its spells, and to no other. */
+  spellsHit?: number;
+  /** Whether half cover is nothing to the attacks of its spells. */
+  spellsPastCover?: true;
   /** What fills one weapon it holds alone, by the name of the blow struck with that (see `asImbued`). */
   arms?: Imbued & { weapon: string };
   /** What its own blows with a weapon deal more as they hit: all of them, or those of {@link BoonGiven.hitsBy}. */
@@ -1071,9 +1084,19 @@ export interface BoonGiven extends Ailing {
    * The kinds of creature whoever has it knows where they are as near as so many feet, any where none are told,
    * whatever they do to go unnoticed: past what is total cover too where that is said (`through`), or past the wood of
    * a door alone (`'doors'`), though it sees them no better for it; and only as long as it can hear, where it is by that
-   * (`heard`).
+   * (`heard`). Those alone that are invisible, where it says so (`unseen`), or that it fights (`foes`), or that are in
+   * the area something left as well, by the spell that is of (`within`).
    */
-  knows?: { kinds?: CreatureType[]; bears?: 'iron'; feet: number; through?: boolean | 'doors'; heard?: true };
+  knows?: {
+    kinds?: CreatureType[];
+    bears?: 'iron';
+    feet: number;
+    through?: boolean | 'doors';
+    heard?: true;
+    unseen?: true;
+    foes?: true;
+    within?: string;
+  };
   /** What whoever has it finds about it (see `findingsOf`). */
   finds?: readonly Finds[];
   /** The senses by which whoever has it notices things the better, each a check of perception, or all of them. */
@@ -1158,8 +1181,13 @@ export interface BoonGiven extends Ailing {
    * it has been dead, and nothing undead comes of it (see `deadSeconds`).
    */
   reposes?: true;
-  /** The dice taken off all it is dealt at once where that is damage of one kind, no more than once in a turn. */
-  dulls?: { kind: DamageKind; dice: string };
+  /**
+   * The dice taken off all it is dealt at once where that is damage of one kind, no more than once in a turn, or each
+   * time it is dealt any (`each`).
+   */
+  dulls?: { kind: DamageKind; dice: string; each?: true };
+  /** Whether no cold of the weather or of water does anything to it. */
+  warmed?: true;
   /** The feet it falls and takes no damage of it, or fewer, while it is not incapacitated. */
   fallsWell?: number;
   /**
@@ -1174,6 +1202,8 @@ export interface BoonGiven extends Ailing {
   bodiless?: true;
   /** Whether it takes half of whatever damage no magic deals it. */
   resistsPlain?: true;
+  /** Whether no damage does it any harm that no magic deals it. */
+  immunePlain?: true;
   /** Whether it takes half of whatever bludgeoning, piercing or slashing damage no magic deals it. */
   resistsSteel?: true;
   /** Whether it ends as the one it is on drops to 0 hit points. */
@@ -1280,6 +1310,8 @@ export interface BoonGiven extends Ailing {
   stillsMad?: true;
   /** What it adds to its saves of each ability, a penalty being below nothing. */
   saves?: Partial<Record<Ability, number>>;
+  /** What it adds to every save alike, a death save among them. */
+  everySave?: number;
   /** Whether it takes no reactions while it lasts. */
   noReactions?: boolean;
   /** Whether whoever strikes at the one it is on for leaving its reach does so at disadvantage. */
@@ -1407,10 +1439,16 @@ export interface BoonGiven extends Ailing {
   /** The kinds of creature whose blows at the one it is on are at disadvantage, whatever else they do to it. */
   foils?: CreatureType[];
   /**
-   * The kinds of creature whose saves it rolls with advantage: any they force on it, or those against their spells
-   * alone.
+   * The kinds of creature whose saves it rolls with advantage: any they force on it, those against their spells alone,
+   * or those against what they breathe or their frightful presence alone.
    */
-  savesWellFrom?: { kinds: CreatureType[]; spells?: boolean };
+  savesWellFrom?: { kinds: CreatureType[]; spells?: boolean; deeds?: ('breath' | 'presence')[] };
+  /**
+   * Whether spells of the seventh level or lower do nothing to it that it saves against: a spell aimed at it alone, where
+   * the die of that save stands at a 20, which goes at whoever cast it instead (`'twenty'`); or any, where it makes that
+   * save, and one aimed at it alone it may turn back with its reaction besides (`'made'`).
+   */
+  turnsSpells?: 'twenty' | 'made';
   conditions?: ConditionName[];
   /**
    * What the one who has it does that ends it: any of some deeds, or any action, bonus action or reaction (`'any'`),
@@ -1892,6 +1930,8 @@ export interface StepSwap {
   takes?: number;
   /** Whether as many of them may be given up for it as there are, and not once alone. */
   often?: boolean;
+  /** Whether each of the actions may be done so once, those that draw on one store counting as one of them. */
+  each?: boolean;
   /** The spells alone it may be to cast, where it is a use of what casts more. */
   spells?: string[];
   /** Whether it may be done only by one that flies. */
@@ -2182,6 +2222,11 @@ export interface AttackAction extends ActionBase, Fitting {
   worse?: true;
   /** Whether nobody strikes it as it is struck, so that nothing about whoever it is of helps or hinders it. */
   unhanded?: true;
+  /**
+   * Whether it is one of the attacks of the Attack action though something magic lets it be struck, for which it takes no
+   * Magic action.
+   */
+  ofAttack?: true;
 }
 
 /** What a weapon does as the die of its attack comes up 20. */
@@ -2336,7 +2381,9 @@ export type PlainAction =
   | 'study'
   | 'disarm'
   | 'unlock'
-  | 'burst';
+  | 'burst'
+  | 'don'
+  | 'doff';
 
 export interface MultiAction extends ActionBase {
   kind: 'multi';
@@ -2686,6 +2733,8 @@ export interface SmallAction extends ActionBase {
    * pointed at; what hovers out of its hands comes back to them (see `Spell.releases`).
    */
   sendsAway?: { call: string; one?: boolean };
+  /** Whether it pulls out of the ground what somebody planted there (see `uproot`). */
+  uproots?: true;
   /** How it troubles somebody who sleeps through a long rest, for what is done out of a fight alone. */
   haunts?: Haunting;
   /**
@@ -2831,6 +2880,7 @@ export type TraitName =
   | 'swapsInitiative'
   | 'savageAttacker'
   | 'savesAnyway'
+  | 'raisesField'
   | 'sculptSpells'
   | 'sharpCrit'
   | 'shunned'
@@ -2939,6 +2989,13 @@ export interface CreatureTrait extends Partial<SaveAsked> {
   corrodes?: { made?: MadeOf; dealing?: true };
   /** How far around one, in feet, the ground is difficult terrain. */
   roughens?: number;
+  /**
+   * How near somebody has to be for an attack from afar at them to go at the one who has it instead: with its reaction,
+   * as it likes, or, being `forced`, whether it will or not; those with a weapon alone, where it is of those (`weapon`).
+   */
+  catches?: { readonly feet: number; readonly forced?: true; readonly weapon?: true };
+  /** How many feet less it may be moved along the ground against its will, with its reaction (see `bracedBy`). */
+  braces?: number;
   /**
    * How it burrows through rock, which others do not: through natural rock as through earth, leaving no trace
    * (`'glides'`), or at half the speed it has at it (`'tunnels'`).
@@ -3325,14 +3382,28 @@ export type ArmourName =
   | 'splint'
   | 'plate';
 
-/** The tag of one in armour too loud to go quietly in. */
-export const CLANKING = 'clanking';
+/** How heavy some armour is, which tells who wears it well, and how long it takes to put on and off. */
+export type ArmourWeight = 'light' | 'medium' | 'heavy';
+
+/** What the armour class of somebody without armour goes by, besides its dexterity. */
+export interface Unarmoured {
+  readonly base: number;
+  readonly by: readonly Ability[];
+  /** Whether it goes by that only while it holds no shield either. */
+  readonly noShield?: true;
+}
+
+/** What somebody has been trained to wear and to hold against blows. */
+export interface ArmourTraining {
+  /** The heaviest armour; none at all where that is not told. */
+  readonly armour?: ArmourWeight;
+  readonly shield?: true;
+  /** Whether they will wear nothing made of metal, though they could. */
+  readonly noMetal?: true;
+}
 
 /** The dice of a spell that gives back every hit point whoever it heals has lost, whatever they come to. */
 export const ALL_HIT_POINTS = '9999';
-
-/** The tag of one that wears armour made of metal. */
-export const METAL_CLAD = 'metal-clad';
 
 /** A creature as the rules write it: a monster of the books, or an adventurer made to the same shape. */
 export interface Creature {
@@ -3376,6 +3447,8 @@ export interface Creature {
    * What it adds to every save alike, counted in `saves` already: what it adds to a death save, which is of no ability.
    */
   everySave?: number;
+  /** What it adds to every ability check alike, counted in `skills` already: to one those say nothing of. */
+  everyCheck?: number;
   skills?: Record<string, number>;
   /** What it adds to a check with each tool it is proficient with, besides the modifier of an ability. */
   tools?: Record<string, number>;
@@ -3422,8 +3495,12 @@ export interface Creature {
     deafBlindsight?: number;
   };
   passivePerception: number;
-  /** The armour it wears, for one of the books that wears any. */
+  /** The armour it wears, for one that wears any. */
   wears?: ArmourName;
+  /** How it goes without armour, where that has another armour class than the 10 and the dexterity of anybody. */
+  guard?: Unarmoured;
+  /** What an adventurer has been trained to wear, by its calling; one it is not told of knows how to wear all it does. */
+  trainedIn?: ArmourTraining;
   /** The languages it understands, `all` standing for every one there is; nothing for one that understands none. */
   tongues?: string[];
   /** Whether it speaks none of those it understands. */
@@ -4398,6 +4475,11 @@ export interface Spell {
    * The weapon that goes out of its caster's hands to hover where it is put, by the name of the blow struck with it.
    */
   releases?: string;
+  /**
+   * The thing of its caster's that stands planted in the ground by it, by what that goes by: out of their hands till
+   * somebody pulls it out (see `uprootings`).
+   */
+  planted?: string;
   /** Whether what it leaves is gone as its caster is incapacitated or dies, though nobody concentrates on it. */
   whileUp?: true;
   keepsShape?: 'shapechanger' | 'shifted';
@@ -4683,6 +4765,8 @@ export interface ShellAsked {
   beyond?: true;
   /** The save one inside makes to get out by teleporting, which it does not where that fails. */
   holds?: Ability;
+  /** Whether nothing at all goes in or out of it, by teleporting either (see `isSealedOff`). */
+  sealed?: true;
 }
 
 /**

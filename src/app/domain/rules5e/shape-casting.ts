@@ -1,5 +1,4 @@
 import type { Battle, Beat, EffectOn, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
-import { rollSave } from '@axe/domain/rules5e/battle-rolls';
 import type { SpellCast, Use } from '@axe/domain/rules5e/blows';
 import { stopActing, traitOf } from '@axe/domain/rules5e/conditions';
 import type { Creature, SmallAction } from '@axe/domain/rules5e/rules-data';
@@ -7,6 +6,7 @@ import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { reshapedBy, shapeFor } from '@axe/domain/rules5e/shape-ways';
 import { type ShapedBy, shapeInto, takeOn, tempHpOf } from '@axe/domain/rules5e/shapes';
 import { isUnmoved } from '@axe/domain/rules5e/spell-proof';
+import { heldBySave } from '@axe/domain/rules5e/spell-turning';
 import { shield } from '@axe/domain/rules5e/temp-hp';
 import { gearInShape, shed } from '@axe/domain/rules5e/worn-in-shape';
 
@@ -38,11 +38,15 @@ export function castShape(
     const form = shapeFor(battle, caster, cast, target, nth === 0);
     if (!form) continue;
     if (target.side !== caster.side) {
-      const against = { name: spell.id, by: caster.id, spell: true, grave: true };
+      const against = { ...from, spell: true, grave: true, alone: whom.length === 1 };
       beats.push(...bends(target));
-      const save = rollSave(battle, target, spell.save ?? 'wis', cast.dc, against, draw);
-      beats.push(save.beat);
-      if (save.made) continue;
+      const met = heldBySave(battle, caster, target, { save: spell.save ?? 'wis', dc: cast.dc }, against, draw);
+      beats.push(...met.beats);
+      if (met.one !== target) {
+        const own = met.one && shapeFor(battle, caster, cast, met.one, true);
+        if (met.one) beats.push(...turn(battle, caster, cast, met.one, own ?? form));
+        continue;
+      }
     }
     beats.push(...turn(battle, caster, cast, target, form));
   }

@@ -16,9 +16,9 @@ import {
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
 import { armedWith } from '@axe/domain/rules5e/arming';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import { familiarBent, FIND_FAMILIAR } from '@axe/domain/rules5e/familiar-forms';
 import { castOfFeature } from '@axe/domain/rules5e/feature-spells';
-import { ARMOURED, IN_SCALE, SHIELD_TRAINED } from '@axe/domain/rules5e/gear-kit';
 import { groveNamed } from '@axe/domain/rules5e/groves';
 import { armsChoices, kitOf, trainedOf } from '@axe/domain/rules5e/kits';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
@@ -34,7 +34,6 @@ import type {
   SpellKnown,
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
-import { CLANKING, METAL_CLAD } from '@axe/domain/rules5e/rules-data';
 import { KNOWN_FORMS, knownFormsOf, wildShapeAsked, wildShapeOf } from '@axe/domain/rules5e/wild-shapes';
 
 const WILD_SHAPE = 'Wild Shape';
@@ -552,20 +551,13 @@ function druid(numbers: Numbers): Made {
   const armed = armedWith(numbers, {
     trained: trainedOf('Druid', numbers, isWarden),
     ...(newer ? { focus: { held: ['Quarterstaff'] } } : {}),
-    pack: kitOf('Druid', numbers),
+    pack: kitOf('Druid', numbers, { main: [], shield: true, far: [], isBetterTrained: isWarden }),
   });
   const wise = newer && !isWarden ? Math.max(1, mod[WIS]) : 0;
-  const { shield } = armed.arms.pack;
   const shifting = newer ? [...shaping, LEAVING, ...tradesOfDruid(level, uses)] : [LEAVING];
   const bonus = [...(shaping.length > 0 ? shifting : []), ...armed.other];
   return {
-    ac: (isWarden ? 14 + Math.min(2, mod[DEX]) : 11 + mod[DEX]) + (shield ? 2 : 0),
-    tags: [
-      ...(shield ? ['shield'] : []),
-      SHIELD_TRAINED,
-      ARMOURED,
-      ...(isWarden ? [IN_SCALE, CLANKING, METAL_CLAD] : []),
-    ],
+    trainedIn: armourTrainingOf('Druid', numbers, isWarden),
     skills: skillsOf(numbers, wise > 0 ? { arcana: wise, nature: wise } : {}),
     ...(level >= 10
       ? { conditionImmune: ['poisoned'], ...(newer ? { resists: [landOf(picks).resists] } : { immune: ['poison'] }) }

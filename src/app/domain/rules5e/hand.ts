@@ -201,6 +201,7 @@ import { averageOf, type Draw } from '@axe/domain/rules5e/rules-dice';
 import { isSent, sendingOut, sentTo } from '@axe/domain/rules5e/sent-weapons';
 import { isPicked, mayTakeShape, pickedUsesOf, readShapeWay, reshapedBy } from '@axe/domain/rules5e/shape-ways';
 import { castingFrom } from '@axe/domain/rules5e/shared-senses';
+import { mayDoffShield, mayDonShield } from '@axe/domain/rules5e/shields';
 import { groundUnshut, mayLift, mayRollTo, rollingOf, shutInAt } from '@axe/domain/rules5e/shutting';
 import { underSky } from '@axe/domain/rules5e/skies';
 import { slotKeyOf } from '@axe/domain/rules5e/slot-keys';
@@ -622,6 +623,8 @@ const PLAIN: readonly PlainAction[] = [
   'disarm',
   'unlock',
   'burst',
+  'don',
+  'doff',
 ];
 /** Spells nobody casts in their own turn by a hand: what breaks another off, and what only words tell of. */
 const UNASKED = ['counter', 'text'];
@@ -1063,7 +1066,8 @@ const FOR_FRIENDS: Partial<Record<PlainAction, typeof mayFree>> = {
  * somebody of its side from where it stands (see `mayFree`, `mayRouse`, `mayTend`, `mayRope`), as is helping it at a
  * check, or seeing to it as it lies dying or knocked out (see `mayAssist`, `mayAid`); thinking
  * something over only to one that takes an illusion for real (see `toStudy`) or may come on traps, and seeing to a trap
- * or picking a lock only to one that has one to hand (see `toHand`). A wisp of cloud is offered nothing but to dash.
+ * or picking a lock only to one that has one to hand (see `toHand`), and taking a shield up or putting one down only to
+ * one that may (see `mayDonShield`). A wisp of cloud is offered nothing but to dash.
  */
 function isPlainOffered(battle: Battle, fighter: Fighter, plain: PlainAction): boolean {
   if (isCloud(fighter)) return plain === 'dash';
@@ -1072,6 +1076,8 @@ function isPlainOffered(battle: Battle, fighter: Fighter, plain: PlainAction): b
   if (plain === 'disarm') return waysToHand(battle, fighter).length > 0;
   if (plain === 'burst') return waysToBurst(battle, fighter).length > 0;
   if (plain === 'unlock') return toHand(battle, fighter, 'lock') !== undefined;
+  if (plain === 'don') return mayDonShield(battle, fighter);
+  if (plain === 'doff') return mayDoffShield(battle, fighter);
   const may = FOR_FRIENDS[plain];
   return !may || battle.fighters.some((one) => one.side === fighter.side && may(battle, fighter, one));
 }
@@ -1098,7 +1104,7 @@ function plainKeyOf({ as, action, cast, standing, trade, way, into, hurried, mak
  * of which may cast the same spell.
  */
 function levelKeyOf({ name }: CreatureAction, { slot, restores, charges, spell }: SpellCast): string {
-  const by = spell.notSpell || !magicItemOf(name) ? '' : `@${name.replace('/', '.')}`;
+  const by = spell.notSpell || !magicItemOf(name) ? '' : `@${name.replaceAll('/', '.')}`;
   return `${slot ?? restores ?? 0}${charges ? `*${charges}` : ''}${by}`;
 }
 
@@ -1755,7 +1761,9 @@ function outlookOn(battle: Battle, fighter: Fighter, { use, plain, at }: Found, 
     case 'save': {
       const half = spell.half || isPotent(fighter, spell);
       const asked = { ...spell, save: spell.save ?? ('dex' as const), dc: cast.dc, fail: size.fail, half };
-      const from = { name: spell.id, spell: true, eased: spell.eased, ...askedByHand(battle, fighter, use, target) };
+      const alone = size.targets === 1 && !areaOfSpell(spell, cast.level) ? { alone: true as const } : {};
+      const by = { name: spell.id, spell: true, eased: spell.eased, ...alone };
+      const from = { ...by, ...askedByHand(battle, fighter, use, target) };
       return saved(battle, fighter, asked, target, cast.dc, from, plus);
     }
     case 'heal':

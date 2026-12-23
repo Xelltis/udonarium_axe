@@ -1,6 +1,6 @@
+import { isTrainedIn } from '@axe/domain/rules5e/clothing';
 import { wearsAnyones } from '@axe/domain/rules5e/device-lore';
 import {
-  ARMOURED,
   type GearBook,
   type GearPlace,
   isOwn,
@@ -171,7 +171,7 @@ const KEPT: Readonly<Record<string, CallingGear>> = {
     'Bronze',
     'veryRare',
     [4, 14],
-    (creature) => isOwn(creature) || creature.tags?.includes(ARMOURED) === true
+    (creature) => isOwn(creature) || isTrainedIn(creature, 'half-plate')
   ),
   'iron-horn-of-valhalla': horn('Iron', 'legendary', [5, 17], isOneOf(MARTIAL_ARMED)),
 };

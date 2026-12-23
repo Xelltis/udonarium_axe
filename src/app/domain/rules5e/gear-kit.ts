@@ -1,11 +1,12 @@
+import { dexIn } from '@axe/domain/rules5e/gear-armour';
 import type { StoresHeld } from '@axe/domain/rules5e/item-stores';
 import { addsNone } from '@axe/domain/rules5e/off-hand';
 import {
   ABILITIES,
   type Ability,
+  type ArmourName,
   type AttackAction,
   type BoonGiven,
-  CLANKING,
   type Creature,
   type CreatureAction,
   type CreatureTrait,
@@ -13,6 +14,7 @@ import {
   type DamageKind,
   type DamageRoll,
   modifierOf,
+  type MultiAction,
   type RulesEdition,
   type SpellsAction,
   type TraitName,
@@ -30,14 +32,35 @@ export const WARDED_KINDS: readonly DamageKind[] = DAMAGE_KINDS.filter(
   (kind) => !['bludgeoning', 'piercing', 'slashing'].includes(kind)
 );
 
-/** The kinds of harm the scales of a dragon are proof against, one for each colour and metal there is. */
-export const DRAGON_KINDS: readonly DamageKind[] = ['acid', 'cold', 'fire', 'lightning', 'poison'];
+/** The kind of harm the scales of each kind of dragon are proof against. */
+export const DRAGON_SCALES = {
+  black: 'acid',
+  blue: 'lightning',
+  brass: 'fire',
+  bronze: 'lightning',
+  copper: 'acid',
+  gold: 'fire',
+  green: 'poison',
+  red: 'fire',
+  silver: 'cold',
+  white: 'cold',
+} as const satisfies Readonly<Record<string, DamageKind>>;
+export type DragonKind = keyof typeof DRAGON_SCALES;
+export const DRAGONS_TOLD = Object.keys(DRAGON_SCALES) as DragonKind[];
+
+/** The kinds of dragon something told by what its scales are proof against, as it once was, is taken to be of. */
+const DRAGONS_ONCE_TOLD = ['black', 'blue', 'green', 'red', 'white'] as const;
+
+/** The kind of dragon something is told by, by the name of that or by what its scales are proof against. */
+export function dragonTold(told: string): DragonKind | undefined {
+  return DRAGONS_TOLD.find((one) => one === told) ?? DRAGONS_ONCE_TOLD.find((one) => DRAGON_SCALES[one] === told);
+}
 
 /**
- * What tells one thing of a name from another of it: a kind of harm, a blow it is struck by, a spell, or a kind of
- * ammunition, with the kind of creature it slays.
+ * What tells one thing of a name from another of it: a kind of harm, a blow it is struck by, a spell, a kind of
+ * ammunition, with the kind of creature it slays, or a kind of dragon.
  */
-export type ToldBy = 'harm' | 'blow' | 'spell' | 'ammo';
+export type ToldBy = 'harm' | 'blow' | 'spell' | 'ammo' | 'dragon';
 
 /** What the books tell of something magic, whatever sort of thing it is. */
 export interface ItemBook {
@@ -98,6 +121,15 @@ export type GearPlace =
 /** What the books tell of something worn or held. */
 export interface GearBook extends ItemBook {
   readonly where: GearPlace;
+  /**
+   * The kinds of armour it may be, by the edition, for a suit of armour: which of them it is stands at the end of what it
+   * goes by (see `MagicItem.suit`).
+   */
+  readonly made?: Readonly<Record<RulesEdition, readonly ArmourName[]>>;
+  /** Whether it takes no strength to go as fast as ever in it and makes no noise, for a suit of armour. */
+  readonly light?: true;
+  /** Whether nobody has to be trained in it to wear it well, for a suit of armour. */
+  readonly untrained?: true;
   /** The editions it has to be attuned to in, which nobody may be to more than a few things. */
   readonly attuned?: readonly RulesEdition[];
   /** What the name of a blow has to have in it, where it is not any weapon at all. */
@@ -115,21 +147,39 @@ export interface GearBook extends ItemBook {
   readonly holds?: StoresHeld | ((edition: RulesEdition) => StoresHeld | undefined);
   /** The curse on it. */
   readonly curse?: CurseBook;
-  /** Somebody with it on, as an edition has it: a weapon by what the blows with it go by (see `blowOfItem`). */
-  readonly does: (creature: Creature, plus: number, of: string, edition: RulesEdition, blow: string) => Creature;
+  /**
+   * The armour class it gives one who wears no armour, before their dexterity and all that goes beside a base (see
+   * `Creature.acMore`): the best base there is counts, and no two of them.
+   */
+  readonly base?: number;
+  /**
+   * When it is put on among all somebody wears, where that is not as it comes: before all the rest, for what works out
+   * how practised its wearer is from their own numbers (`'first'`); or after it, for what adds to what another may have
+   * set (`'last'`).
+   */
+  readonly puts?: 'first' | 'last';
+  /**
+   * Somebody with it on, as an edition has it: a weapon by what the blows with it go by (see `blowOfItem`), and any thing
+   * by what it goes by itself, which what it does is named by for its store to be found (see `stamped`).
+   */
+  readonly does: (
+    creature: Creature,
+    plus: number,
+    of: string,
+    edition: RulesEdition,
+    blow: string,
+    id: string
+  ) => Creature;
 }
 
-/** The tag of one in armour. */
-export const ARMOURED = 'armoured';
 /** The tag of one who goes without a sound. */
 export const SOFT_FOOTED = 'soft-footed';
-/** The tags of the armours something magic has to be made as. */
-export const IN_PLATE = 'plate';
-export const IN_CHAIN = 'chain-mail';
-export const IN_SCALE = 'scale-mail';
-export const IN_STUDDED = 'studded-leather';
-/** The tag of one who knows how to use a shield, with one on the arm or not. */
-export const SHIELD_TRAINED = 'shield-trained';
+/** The tag of one whose armour is of mithral, which makes no noise and takes no strength. */
+export const MITHRAL = 'mithral';
+/** The tag of one no armour is too heavy for to go as fast as ever in it. */
+export const STURDY = 'sturdy';
+/** The tag of one whose shield does nothing for it, for want of training in the use of one. */
+export const IDLE_SHIELD = 'idle-shield';
 
 /** The skills each ability is added to. */
 const SKILLS_OF: Readonly<Record<Ability, readonly string[]>> = {
@@ -165,6 +215,11 @@ export const ROPE_OF_ITS_OWN = 'rope-of-its-own';
 /** Whether a creature has a tag, which nobody knows of a character of somebody's own: they are taken to have it. */
 export function isTagged(creature: Creature, tag: string): boolean {
   return isOwn(creature) || creature.tags?.includes(tag) === true;
+}
+
+/** Whether a creature wears armour of one of some kinds, taken for granted of a character of somebody's own. */
+export function isClad(creature: Creature, isOf: (armour: ArmourName) => boolean = () => true): boolean {
+  return isOwn(creature) || (creature.wears !== undefined && isOf(creature.wears));
 }
 
 /** Whether a creature has a tag for certain, which a character of somebody's own never has. */
@@ -264,6 +319,36 @@ export function withBoon(creature: Creature, name: string, boon: BoonGiven): Cre
   return { ...creature, traits: [...(creature.traits ?? []), { name, text: '', boon }] };
 }
 
+/** A creature something it has gives something for as long as it has that in a hand (see `CreatureTrait.holding`). */
+export function withBoonHeld(creature: Creature, id: string, boon: BoonGiven): Creature {
+  return { ...creature, traits: [...(creature.traits ?? []), { name: id, text: '', boon, holding: id }] };
+}
+
+/**
+ * A creature whose own spells, however it knows them, strike so much better and are so much harder to resist: what
+ * something it wears casts has numbers of its own.
+ */
+export function withBetterSpells(
+  creature: Creature,
+  { hit = 0, dc = 0 }: { readonly hit?: number; readonly dc?: number }
+): Creature {
+  const better = <T extends { ability?: Ability; dc?: number; bonus?: number }>(one: T): T =>
+    one.ability === undefined
+      ? one
+      : {
+          ...one,
+          ...(one.dc !== undefined ? { dc: one.dc + dc } : {}),
+          ...(one.bonus !== undefined ? { bonus: one.bonus + hit } : {}),
+        };
+  return {
+    ...creature,
+    ...(creature.actions
+      ? { actions: creature.actions.map((one) => (one.kind === 'spells' ? better(one) : one)) }
+      : {}),
+    ...(creature.traits ? { traits: creature.traits.map((one) => (one.kind === 'spells' ? better(one) : one)) } : {}),
+  };
+}
+
 /**
  * A creature with one more thing to do with its action, or with its bonus action, by something magic it has: a save
  * that asks is against magic.
@@ -271,6 +356,19 @@ export function withBoon(creature: Creature, name: string, boon: BoonGiven): Cre
 export function withAction(creature: Creature, action: CreatureAction, as: 'actions' | 'bonus' = 'actions'): Creature {
   const done = action.kind === 'save' ? { ...action, byMagic: true } : action;
   return { ...creature, [as]: [...(creature[as] ?? []), done] };
+}
+
+/**
+ * All somebody does with an action, with one thing more it may do in place of one of the attacks of its Attack action,
+ * once in each: by one that attacks more than once with it as a part of that alone, and else by itself.
+ */
+export function inPlaceOfBlow(own: readonly CreatureAction[], deed: CreatureAction): CreatureAction[] {
+  const isWhole = (one: CreatureAction): one is MultiAction => one.kind === 'multi' && one.attackAction === true;
+  if (!own.some(isWhole)) return [...own, deed];
+  const swapped = own.map((one) =>
+    isWhole(one) ? { ...one, swap: { ...one.swap, of: [...(one.swap?.of ?? []), deed.name], each: true } } : one
+  );
+  return [...swapped, { ...deed, stepOnly: true }];
 }
 
 /** A creature with a tag more. */
@@ -294,11 +392,19 @@ export function guarded(creature: Creature, ac = 1, saves = 1): Creature {
   };
 }
 
+/** What more of a score adds to the armour class of a creature in what it wears. */
+function acGained({ wears, guard, tags }: Creature, ability: Ability, before: number, after: number): number {
+  const [was, is] = [before, after].map(modifierOf);
+  if (ability === 'dex') return dexIn(wears, is) - dexIn(wears, was);
+  const isBare = wears === undefined && !(guard?.noShield && tags?.includes('shield'));
+  return isBare && guard?.by.includes(ability) ? is - was : 0;
+}
+
 /**
  * A creature with one of its scores made another, and all that goes by it with it: the save and the skills
  * of it, the blows struck with it, the spells cast with it where their numbers are written out, who acts
- * first and the armour class of one in no heavy armour for dexterity, the hit points for constitution, and
- * what is noticed without looking for wisdom. A score that would be no higher is left as it was.
+ * first for dexterity, the hit points for constitution, what is noticed without looking for wisdom, and the armour class
+ * as far as its armour, or its own way of going without any, has that go by it. A score that would be no higher is left as it was.
  */
 export function withScore(creature: Creature, ability: Ability, becomes: (score: number) => number): Creature {
   const at = ABILITIES.indexOf(ability);
@@ -333,9 +439,8 @@ export function withScore(creature: Creature, ability: Ability, becomes: (score:
     ...(creature.actions
       ? { actions: creature.actions.map((action) => (action.kind === 'spells' ? cast(action) : action)) }
       : {}),
-    ...(ability === 'dex'
-      ? { initiative: creature.initiative + more, ac: creature.ac + (isKnownAs(creature, CLANKING) ? 0 : more) }
-      : {}),
+    ...(ability === 'dex' ? { initiative: creature.initiative + more } : {}),
+    ac: creature.ac + acGained(creature, ability, before, after),
     ...(ability === 'con' ? { hp: creature.hp + more * Math.max(1, Math.floor(creature.cr)) } : {}),
     ...(ability === 'wis' ? { passivePerception: creature.passivePerception + more } : {}),
   };

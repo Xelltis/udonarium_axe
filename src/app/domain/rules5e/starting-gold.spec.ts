@@ -16,7 +16,7 @@ describe('gold in place of what somebody sets out with', () => {
     for (const role of ROLES) {
       const hero = heroOf(role, picks);
       expect(hero.arms?.pack.weapons, role).toEqual([]);
-      expect(hero.tags ?? [], role).not.toContain('armoured');
+      expect(hero.wears, role).toBeUndefined();
       expect(hero.tags ?? [], role).not.toContain('shield');
       expect(setsOutWith('5.2.1', { role, picks, creature: hero })).toEqual({
         'calligraphers-supplies': 1,

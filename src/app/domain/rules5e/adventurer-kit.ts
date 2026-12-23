@@ -1,6 +1,7 @@
 import type { Pack } from '@axe/domain/rules5e/arming';
 import type { ArtsSheet, ArtTaken } from '@axe/domain/rules5e/arts';
 import type { ChoiceSheet, ChoicesMade, ClassPicks } from '@axe/domain/rules5e/class-choices';
+import type { ClothesOver } from '@axe/domain/rules5e/gear-armour';
 import type { LearningAsked } from '@axe/domain/rules5e/learning-spells';
 import { addsNone } from '@axe/domain/rules5e/off-hand';
 import type { BornAs } from '@axe/domain/rules5e/origins/origin-kit';
@@ -59,13 +60,16 @@ export interface Numbers {
   made: ChoicesMade;
   /** All it carries to fight with, where that is no longer what it set out with (see `kitOf`). */
   pack?: Pack;
+  /** What it has on against blows, where that is not what is in its pack. */
+  clothes?: ClothesOver;
   /** All the spells of the edition. */
   book: readonly Spell[];
   /** What puts whatever else is left to choose in order, the same for the same adventurer. */
   rank: Ranking;
 }
 
-export type Made = Pick<Creature, 'ac' | 'actions' | 'skills'> & Partial<Creature>;
+/** What a calling makes of its sheet; what it wears, and what that gives it, comes of its pack (see `clothed`). */
+export type Made = Pick<Creature, 'actions' | 'skills' | 'trainedIn'> & Partial<Omit<Creature, 'ac' | 'wears'>>;
 
 /** Something an adventurer has about it from a level on, and up to one, where it gives way to another. */
 export interface Feature {
@@ -78,6 +82,8 @@ export interface Feature {
   scale?: (level: number, mod: readonly number[]) => Partial<CreatureTrait>;
   /** What of it goes by what was chosen by its calling, so far as its level has it choose. */
   chosen?: (picks: ClassPicks) => Partial<CreatureTrait>;
+  /** What of it is there only while it wears no armour and carries no shield. */
+  unclad?: Partial<CreatureTrait>;
 }
 
 /** How a calling casts its spells. */
@@ -105,8 +111,6 @@ export interface RoleSheet {
   saves: readonly number[];
   /** The saving throws it is proficient in at a level, where they grow. */
   savesAt?: (level: number, edition: RulesEdition) => readonly number[];
-  /** Whether it goes without armour, so that Mage Armor, where it has it, is cast before a fight. */
-  unarmoured?: boolean;
   /** The abilities it raises when its level lets it, the first of them first. */
   main: readonly number[];
   /** What one of it is by its birth where nobody chose. */
@@ -137,10 +141,16 @@ export function has(
   text: string,
   does?: TraitName,
   from = 1,
-  { scale, chosen, ...more }: Partial<CreatureTrait> & Pick<Feature, 'scale' | 'chosen'> = {}
+  { scale, chosen, unclad, ...more }: Partial<CreatureTrait> & Pick<Feature, 'scale' | 'chosen' | 'unclad'> = {}
 ): Feature {
   const trait = { name, text, ...(does ? { does } : {}), ...more };
-  return { from, trait, ...(scale ? { scale } : {}), ...(chosen ? { chosen } : {}) };
+  return {
+    from,
+    trait,
+    ...(scale ? { scale } : {}),
+    ...(chosen ? { chosen } : {}),
+    ...(unclad ? { unclad } : {}),
+  };
 }
 
 /** The same, only for one who has chosen that. */

@@ -1,19 +1,17 @@
 import type { Corroded } from '@axe/domain/rules5e/battle';
 import { isTagged } from '@axe/domain/rules5e/battle';
 import { armourOf } from '@axe/domain/rules5e/conditions';
-import { ARMOURED, IN_PLATE, IN_STUDDED } from '@axe/domain/rules5e/gear-kit';
+import { ARMOURS } from '@axe/domain/rules5e/gear-armour';
 import type { AttackAction, Creature, RulesEdition } from '@axe/domain/rules5e/rules-data';
-import { CLANKING, METAL_CLAD, modifierOf } from '@axe/domain/rules5e/rules-data';
+import { modifierOf } from '@axe/domain/rules5e/rules-data';
 import {
   armourLostBy,
   armourOn,
-  ARMOURS,
   corrodedOf,
+  isLoud,
   isRuined,
   isWeaponOf,
   isWornOf,
-  lessWorn,
-  tagsUnworn,
   weaponWearOf,
 } from '@axe/domain/rules5e/wearing';
 import { battleOf, dummy, fighterIn, rulesShelf } from '@axe/testing/rules5e-fights';
@@ -21,7 +19,7 @@ import { battleOf, dummy, fighterIn, rulesShelf } from '@axe/testing/rules5e-fig
 const EDITIONS: readonly RulesEdition[] = ['5.1', '5.2.1'];
 const DEX = 1;
 const scoresOf = (dex: number): number[] => [10, dex, 10, 10, 10, 10];
-const PLATED = { wears: 'plate', ac: 18, tags: [ARMOURED, CLANKING, METAL_CLAD] } satisfies Partial<Creature>;
+const PLATED = { wears: 'plate', ac: 18, tags: ['guard'] } satisfies Partial<Creature>;
 const bearing = (corroded: Corroded | undefined, creature: Partial<Creature>) => {
   const fighter = fighterIn(battleOf([['a', dummy(creature), 3, 3]]), 'a');
   fighter.corroded = corroded;
@@ -42,17 +40,9 @@ describe('the armour of the creatures of the books', () => {
     }
   });
 
-  it('is what it is told to wear, or what its tags tell of one who is told no more', () => {
+  it('is what it is told to wear', () => {
     const { monster } = rulesShelf('5.1');
     expect([monster('knight'), monster('rust-monster')].map(armourOn)).toEqual(['plate', undefined]);
-    const told = [[], [ARMOURED], [ARMOURED, METAL_CLAD], [ARMOURED, IN_STUDDED], [ARMOURED, METAL_CLAD, IN_PLATE]];
-    expect(told.map((tags) => armourOn(dummy({ tags })))).toEqual([
-      undefined,
-      'leather',
-      'splint',
-      'studded-leather',
-      'plate',
-    ]);
   });
 
   it('is nothing that may corrode where magic is in it, though that is stilled for now', () => {
@@ -106,13 +96,15 @@ describe('armour that has corroded', () => {
     expect([7, 8].map((less) => lost(less, { ...PLATED, ac: 19, traits }))).toEqual([7, 9]);
   });
 
-  it('is told of its wearer no more once ruined, the shield still on its arm', () => {
-    const tags = [...PLATED.tags, 'shield', 'monk'];
-    const left = (corroded: Corroded): string[] =>
-      tags.filter((tag) => isTagged(bearing(corroded, { ...PLATED, ac: 20, tags }), tag));
-    expect(left({ armour: { of: 'plate', less: 7 }, shield: 1 })).toEqual(tags);
-    expect(left({ armour: { of: 'plate', less: 8 } })).toEqual(['shield', 'monk']);
-    expect(left({ shield: 2 })).toEqual(tags.filter((tag) => tag !== 'shield'));
+  it('makes no noise once ruined, the shield still on its arm', () => {
+    const tags = ['shield', 'monk'];
+    const left = (corroded: Corroded) => {
+      const one = bearing(corroded, { ...PLATED, ac: 20, tags });
+      return [isLoud(one), ...tags.filter((tag) => isTagged(one, tag))];
+    };
+    expect(left({ armour: { of: 'plate', less: 7 }, shield: 1 })).toEqual([true, 'shield', 'monk']);
+    expect(left({ armour: { of: 'plate', less: 8 } })).toEqual([false, 'shield', 'monk']);
+    expect(left({ shield: 2 })).toEqual([true, 'monk']);
   });
 
   it('is none the worse for one who has changed into another, or into magic armour', () => {
@@ -165,23 +157,5 @@ describe('all that has corroded of what somebody has', () => {
     expect([1, 2].map((shield) => ruined({ shield }, 'shield'))).toEqual([false, true]);
     expect([3, 4].map((less) => ruined({ armour: { of: 'scale-mail', less } }, 'armour'))).toEqual([false, true]);
     expect([ruined({}, 'armour'), ruined({}, 'shield'), ruined({}, 'weapon', 'Mace')]).toEqual([false, false, false]);
-  });
-});
-
-describe('a creature with some of what it wears off', () => {
-  it('goes without the armour, the shield or both, and is as it was where it has none of that', () => {
-    const plated = dummy({ ...PLATED, ac: 20, tags: ['shield', ...PLATED.tags], scores: scoresOf(14) });
-    const told = ({ ac, wears, tags = [] }: Creature) => [ac, wears, tags];
-    expect(told(lessWorn(plated, ['shield']))).toEqual([18, 'plate', PLATED.tags]);
-    expect(told(lessWorn(plated, ['armour']))).toEqual([14, undefined, ['shield']]);
-    expect(told(lessWorn(plated, ['armour', 'shield']))).toEqual([12, undefined, []]);
-    const bare = dummy({ ac: 13 });
-    expect(lessWorn(bare, ['shield'])).toBe(bare);
-    expect(lessWorn(plated, [])).toBe(plated);
-  });
-
-  it('has the tags left that tell of nothing it wears', () => {
-    expect(tagsUnworn(dummy({ tags: ['shield', 'rope', ...PLATED.tags] }))).toEqual(['rope']);
-    expect(tagsUnworn(dummy())).toEqual([]);
   });
 });

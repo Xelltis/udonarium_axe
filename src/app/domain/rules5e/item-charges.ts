@@ -282,7 +282,8 @@ export function spareCharges(battle: Battle, fighter: Fighter, name: string, tak
 export function rollForLast(battle: Battle, fighter: Fighter, name: string, draw: Draw): Beat[] {
   const store = storeNamed(name, battle.edition);
   if (!store?.last || (fighter.used[name] ?? 0) < store.most) return [];
-  const { breaks, regains } = store.last;
+  const { breaks, regains, always } = store.last;
+  if (always) return breaks ? breakItem(battle, fighter, name, breaks) : [];
   const beats: Beat[] = [];
   const face = throwFor(battle, fighter, '1d20', name, draw, tellOf(beats)).total;
   const told = { is: 'empties', who: fighter.id, name: wholeOfPart(name).id, face } as const;

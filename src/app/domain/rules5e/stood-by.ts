@@ -1,14 +1,15 @@
 import { type AskAbout, type AskOption, decide, decides, PASS } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, Fighter, RollShown } from '@axe/domain/rules5e/battle';
 import { canReact, homeOf, isUp, takeReaction } from '@axe/domain/rules5e/battle';
-import { FEET_A_CELL, feetBetween } from '@axe/domain/rules5e/battle-ground';
-import { type AttackRolled, rollSave } from '@axe/domain/rules5e/battle-rolls';
+import { FEET_A_CELL, feetBetween, type Footing } from '@axe/domain/rules5e/battle-ground';
+import { type AttackRolled, rangeOfBlow, rollSave } from '@axe/domain/rules5e/battle-rolls';
 import { isReady } from '@axe/domain/rules5e/blows';
 import { armourOf, canSee, isChained, scoreOf, takesAttack } from '@axe/domain/rules5e/conditions';
 import { landsSurely, mayStrikeAt } from '@axe/domain/rules5e/fit-for';
 import { grant, letGoAll } from '@axe/domain/rules5e/harm';
 import type { AttackAction, HitEffect, Reacting, SmallAction } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { hitChance } from '@axe/domain/rules5e/rules-dice';
 
 /** How near a guardian has to be to whoever wears its amulet to shield them. */
 const BESIDE = FEET_A_CELL;
@@ -139,6 +140,43 @@ function guardiansOf(
 function aboutBlow(attacker: Fighter, target: Fighter, name: string, roll?: RollShown): AskAbout {
   const came = roll ? { faces: roll.faces, total: roll.total } : {};
   return { is: 'hit', who: attacker.id, at: target.id, name, ...came };
+}
+
+/**
+ * Whom an attack from afar goes at in the end, where somebody near the one it is made at has it go at themselves (see
+ * `CreatureTrait.catches`): for one of their own side, but where they have no say in it. One left to itself does so for
+ * one likelier to be brought down by it.
+ */
+export function drawnAside(
+  battle: Battle,
+  attacker: Fighter,
+  target: Fighter,
+  action: AttackAction,
+  origin: Footing = attacker
+): { readonly target: Fighter; readonly beats: Beat[] } {
+  const as = { target, beats: [] };
+  const { grid } = battle.ground;
+  if (target.dead || target.gone || attacker.dead) return as;
+  if (rangeOfBlow(action, feetBetween(grid, origin, target))?.far !== true) return as;
+  const riskOf = (one: Fighter, more = 0): number =>
+    hitChance(action.bonus, armourOf(one, attacker) + more, 'plain') / Math.max(1, one.hp + one.tempHp);
+  for (const one of battle.fighters) {
+    const trait = one.creature.traits?.find(({ catches }) => catches);
+    if (!trait?.catches || one === target || one === attacker || !isUp(one)) continue;
+    const { feet, forced, weapon } = trait.catches;
+    if ((weapon && action.spell) || feetBetween(grid, one, target) > feet) continue;
+    if (!mayStrikeAt(battle, attacker, one, action)) continue;
+    if (!forced) {
+      if (one.side !== target.side || !canReact(one)) continue;
+      const about: AskAbout = { is: 'aimed', who: attacker.id, at: target.id, name: action.name };
+      const option: AskOption = { id: trait.name, name: trait.name, reaction: true };
+      if (!decides(battle, one, about, option, () => riskOf(target) > riskOf(one, trait.bonus))) continue;
+      takeReaction(one);
+    }
+    const how = forced ? 'trait' : 'reaction';
+    return { target: one, beats: [{ is: 'use', who: one.id, name: trait.name, as: how, targets: [target.id] }] };
+  }
+  return as;
 }
 
 /**

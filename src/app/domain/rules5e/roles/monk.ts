@@ -15,7 +15,9 @@ import {
 } from '@axe/domain/rules5e/adventurer-kit';
 import { FLURRY_STRIKE, OPEN_HAND, QUIVERING_PALM, STUNNING_STRIKE } from '@axe/domain/rules5e/after-hit-spells';
 import { armedWith } from '@axe/domain/rules5e/arming';
+import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import { castOfFeature } from '@axe/domain/rules5e/feature-spells';
+import { BARE_AC } from '@axe/domain/rules5e/gear-armour';
 import { armsChoices, kitOf, trainedOf } from '@axe/domain/rules5e/kits';
 import { skillsOf } from '@axe/domain/rules5e/proficiencies';
 import { EVADES, EXTRA_ATTACK_TEXT } from '@axe/domain/rules5e/roles/shared-features';
@@ -160,7 +162,7 @@ export const MONK: RoleSheet = {
         'While it wears no armor and carries no shield it can move along walls and across water on its turn, without falling as it moves.',
         undefined,
         9,
-        { crosses: ['liquid', 'wall'] }
+        { unclad: { crosses: ['liquid', 'wall'] } }
       ),
       has(
         'Heightened Focus',
@@ -222,7 +224,7 @@ export const MONK: RoleSheet = {
         'Its speed is 15 feet more while it wears no armor and carries no shield, and 5 feet more again at levels 10, 14 and 18. Already counted in. It can also move along walls and across water on its turn, without falling as it moves.',
         undefined,
         9,
-        { crosses: ['liquid', 'wall'] }
+        { unclad: { crosses: ['liquid', 'wall'] } }
       ),
       has(
         'Deflect Missiles',
@@ -321,12 +323,16 @@ function monk(numbers: Numbers): Made {
   const dc = 8 + skill + mod[WIS];
   const magical = !newer && level >= 6 ? { magical: true } : {};
   const kinds: DamageRoll['type'] = newer && level >= 6 ? ['bludgeoning', 'force'] : 'bludgeoning';
-  const fist = weapon(UNARMED, [`1d${die}`, kinds], deft, { reach: 5 }, magical);
+  const pack = kitOf('Monk', numbers);
+  const isFree = !pack.armour && !pack.shield;
+  const fist = isFree
+    ? weapon(UNARMED, [`1d${die}`, kinds], deft, { reach: 5 }, magical)
+    : weapon(UNARMED, ['1', kinds], { mod: mod[STR], skill, by: 'str' }, { reach: 5 }, magical);
   const times = level >= 5 ? 2 : 1;
   const armed = armedWith(numbers, {
     trained: trainedOf('Monk', numbers),
-    monk: die,
-    pack: kitOf('Monk', numbers),
+    ...(isFree ? { monk: die } : {}),
+    pack,
     times,
   });
   const store = { pool: KI, perDay: level, shortRest: 'all' as const };
@@ -519,8 +525,9 @@ function monk(numbers: Numbers): Made {
     ...(newer ? {} : { after: 'meleeAttack' as const }),
   };
   return {
-    ac: 10 + mod[DEX] + mod[WIS],
-    speed: { walk: walk + (level >= 2 ? 10 + 5 * stepsAt(level, [6, 10, 14, 18]) : 0) },
+    guard: { base: BARE_AC, by: ['wis'], noShield: true },
+    trainedIn: armourTrainingOf('Monk', numbers),
+    speed: { walk: walk + (isFree && level >= 2 ? 10 + 5 * stepsAt(level, [6, 10, 14, 18]) : 0) },
     skills: skillsOf(numbers),
     ...(!newer && level >= 10 ? { immune: ['poison'], conditionImmune: ['poisoned'] } : {}),
     arms: armed.arms,
@@ -535,7 +542,7 @@ function monk(numbers: Numbers): Made {
     ],
     bonus: [
       ...armed.other,
-      bonusFist,
+      ...(isFree ? [bonusFist] : []),
       ...(level >= 2 ? [flurry, flurryStrike, ...patient, ...steps] : []),
       ...(level >= 3 ? [technique] : []),
       ...(level >= 5 ? [stun] : []),

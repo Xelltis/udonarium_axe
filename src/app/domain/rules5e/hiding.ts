@@ -15,8 +15,9 @@ import { canSee, canSeeAt, hasCondition, speedOf, traitOf } from '@axe/domain/ru
 import { SOFT_FOOTED } from '@axe/domain/rules5e/gear-kit';
 import { isUnderwater } from '@axe/domain/rules5e/immersion';
 import { isBright } from '@axe/domain/rules5e/light-sources';
-import { CLANKING, CREATURE_SIZES, type CreatureAction, type QuickAction } from '@axe/domain/rules5e/rules-data';
+import { CREATURE_SIZES, type CreatureAction, type QuickAction } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { isLoud } from '@axe/domain/rules5e/wearing';
 
 /** What a check to hide has to come to by the newer rules, whoever is about. */
 export const HIDES_AT = 15;
@@ -26,7 +27,12 @@ export function rollToHide(battle: Battle, fighter: Fighter, draw: Draw, dc?: nu
   const has = (tag: string): number => (isTagged(fighter, tag) ? 1 : 0);
   const isSlow = traitOf(fighter, 'sneaksSlowly') !== undefined && goesSlowly(battle, fighter);
   const better = has(SOFT_FOOTED) + (isCamouflaged(battle, fighter) ? 1 : 0) + (isSlow ? 1 : 0);
-  return rollCheck(battle, fighter, { ability: 'dex', skill: 'stealth', dc, better, worse: has(CLANKING) }, draw);
+  return rollCheck(
+    battle,
+    fighter,
+    { ability: 'dex', skill: 'stealth', dc, better, worse: isLoud(fighter) ? 1 : 0 },
+    draw
+  );
 }
 
 /** Whether a fighter has moved no more than half as far as it may in the turn. */

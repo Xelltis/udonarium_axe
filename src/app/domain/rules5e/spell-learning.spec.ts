@@ -108,7 +108,6 @@ describe.each(RULES_EDITIONS)('the cures a caster may have ready in place of oth
       { spell: 'command', level: 1, isFree: true },
       { spell: 'sanctuary', level: 1, isAtWill: true },
       { spell: 'heroism', level: 1, isOnlyFree: true },
-      { spell: 'death-ward', level: 4, isAhead: true },
     ];
     const readying = (had: readonly SpellReady[]) => readyingOf({ role: 'cleric', level: 9, edition, spells }, had);
     expect(readying(ready)?.spares).toEqual(['bane', 'bless', 'lesser-restoration', 'cure-wounds']);

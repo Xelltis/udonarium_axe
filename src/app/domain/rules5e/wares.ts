@@ -310,7 +310,7 @@ export function isUsedUp({ sort, base }: MagicItem): boolean {
   return sort === 'potion' && !LASTING.includes(base);
 }
 
-/** The suits of armour whose names tell which kind they are of. */
+/** The suits of armour whose names tell which kind they are of though they do not say so (see `MagicItem.suit`). */
 const SUITS: Partial<Readonly<Record<string, string>>> = {
   'elven-chain': 'chain-shirt',
   'dragon-scale-mail': 'scale-mail',
@@ -318,8 +318,7 @@ const SUITS: Partial<Readonly<Record<string, string>>> = {
 
 /**
  * What the plain thing costs that something magic is made of, or so many pieces of ammunition as there are of it at
- * once, in pieces of gold, as far as its name tells which that is: a suit of armour of no kind of its own is put on the
- * one somebody has.
+ * once, in pieces of gold, as far as what it goes by tells which that is.
  */
 export function costBeneath(item: MagicItem, edition: RulesEdition): number {
   if (item.arms === 'shot') {
@@ -327,7 +326,7 @@ export function costBeneath(item: MagicItem, edition: RulesEdition): number {
     return (price * lotOfMagic(item)) / lot / COPPER;
   }
   const cost = item.toldBy === 'blow' ? weaponNamed(edition, heldAs(item.of))?.cost : undefined;
-  const good = placeOf(item) === 'shield' ? 'shield' : SUITS[item.base];
+  const good = item.suit ?? (placeOf(item) === 'shield' ? 'shield' : SUITS[item.base]);
   return cost ?? (good ? (goodOf(good, edition)?.cost ?? 0) / COPPER : 0);
 }
 
@@ -348,6 +347,7 @@ function weightOfMagic(item: MagicItem, edition: RulesEdition): number {
   if (sort === 'potion') return thrown || arms ? 0 : VIAL_WEIGHT;
   if (item.toldBy === 'blow') return weaponNamed(edition, heldAs(of))?.weight ?? 0;
   if (placeOf(item) === 'shield') return goodOf('shield', edition)?.weight ?? 0;
+  if (item.suit) return goodOf(item.suit, edition)?.weight ?? 0;
   return HELD_WEIGHT.find(([named]) => named.test(base))?.[1] ?? 0;
 }
 
@@ -436,7 +436,7 @@ function magicOf({ edition, party, market, spells, isHanded }: ShopAsked): strin
   return [
     HEALING,
     ...sold.flatMap((rarity) => potionsOf(rarity, edition, party)),
-    ...sold.flatMap((rarity) => gearOf(rarity, edition, party)),
+    ...sold.flatMap((rarity) => gearOf(rarity, edition, party, isHanded)),
     ...scrolls.map(scrollOf),
   ];
 }

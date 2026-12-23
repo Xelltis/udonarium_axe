@@ -8,9 +8,11 @@ import { isFavoredFoe } from '@axe/domain/rules5e/favored-foes';
 import { hears } from '@axe/domain/rules5e/hushed';
 import { INSPIRATION, isInspired, spendInspiration } from '@axe/domain/rules5e/inspiration';
 import { rolledInspired, throwFor } from '@axe/domain/rules5e/inspired-dice';
-import { spareCharges } from '@axe/domain/rules5e/item-charges';
+import { rollForLast, spareCharges } from '@axe/domain/rules5e/item-charges';
+import { countsAsOneOf } from '@axe/domain/rules5e/kin';
 import { resistancesOf } from '@axe/domain/rules5e/lairs';
 import { atLeast, type LeastRolled } from '@axe/domain/rules5e/least-rolls';
+import { storeNamed } from '@axe/domain/rules5e/magic-items';
 import type {
   Ability,
   ConditionName,
@@ -72,6 +74,8 @@ export interface TestRolled {
   readonly grave?: boolean;
   /** The conditions failing it brings. */
   readonly brings?: readonly ConditionName[];
+  /** Whether it is the save one makes to go on concentrating. */
+  readonly holds?: boolean;
   /** What it comes to at the least, by what of whoever rolled it. */
   readonly least?: readonly LeastRolled[];
   /** Whether it fails whatever it comes to, and whether nothing at all comes of what is done about it. */
@@ -309,11 +313,29 @@ function isSureAnyway(mender: Mender, who: Fighter, test: TestRolled, { face, ch
 
 /** Whether what somebody has does anything about a test of that sort, whoever's it is, from where it stands. */
 function bearsOnTest(battle: Battle, mender: Mender, who: Fighter, test: TestRolled): boolean {
-  const { tests, save, brings, spells, favored } = mender.mending;
+  const { tests, save, brings, spells, favored, against } = mender.mending;
   if (!tests.includes(test.kind) || (save && save !== test.ability) || (spells && !test.spell)) return false;
   if (brings && !brings.some((one) => test.brings?.includes(one))) return false;
   if (favored && !isOnFavored(battle, mender.fighter, test)) return false;
+  if (against && !isAgainstAny(battle, against, who, test)) return false;
   return reachesTo(battle, mender, who);
+}
+
+/**
+ * Whether a save is against a spell of one of some schools, or against what a creature of some kinds does to another:
+ * going on concentrating is against neither.
+ */
+function isAgainstAny(
+  battle: Battle,
+  { schools = [], kinds = [] }: NonNullable<Mending['against']>,
+  who: Fighter,
+  { name = '', at, holds }: TestRolled
+): boolean {
+  if (holds) return false;
+  const spell = battle.spellOf(name);
+  if (spell && !spell.notSpell && schools.includes(spell.school)) return true;
+  const by = at === undefined ? undefined : fighterOf(battle, at);
+  return by !== undefined && by !== who && countsAsOneOf(by.creature, kinds);
 }
 
 /** Whether a test is a roll of somebody's own turn at one it hunts before all others. */
@@ -561,7 +583,16 @@ function mend(battle: Battle, mender: Mender, who: Fighter, test: TestRolled, st
   if (mending.keeps && !comesOff(test, standing)) return;
   mender.spend();
   const isSpared = spareCharges(battle, fighter, name, 1, draw).some((beat) => beat.is === 'spares' && beat.isSpared);
-  if (isSpared) standing.aids = standing.aids.map((aid) => (aid.by === name ? { ...aid, spared: true } : aid));
+  const isBroken = !isSpared && isOutForGood(battle, fighter, name);
+  if (isBroken) rollForLast(battle, fighter, name, draw);
+  const more = isSpared ? { spared: true } : isBroken ? { breaks: true as const } : undefined;
+  if (more) standing.aids = standing.aids.map((aid) => (aid.by === name ? { ...aid, ...more } : aid));
+}
+
+/** Whether the last of what a thing holds is spent, and that breaks it with no roll of any die (see `LastCharge`). */
+function isOutForGood({ edition }: Battle, { used }: Fighter, name: string): boolean {
+  const store = storeNamed(name, edition);
+  return store?.last?.always === true && (used[name] ?? 0) >= store.most;
 }
 
 /** Has one of the dice added to a test thrown again, for what it adds or takes off now. */

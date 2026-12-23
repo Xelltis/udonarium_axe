@@ -1,6 +1,7 @@
 import { type Battle, canAct, type Fighter, foesOf, isDown, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { chanceToSave } from '@axe/domain/rules5e/battle-rolls';
+import { isMagical, strikesWith } from '@axe/domain/rules5e/blows';
 import { canSee, hasCondition, isProofAgainst } from '@axe/domain/rules5e/conditions';
 import { harmOfBlow, weaponsHeldBy } from '@axe/domain/rules5e/dropped-weapons';
 import { takesAs } from '@axe/domain/rules5e/harm';
@@ -209,4 +210,30 @@ export function worthOfBond(battle: Battle, giver: Fighter, one: Fighter): numbe
   const isBeset = (who: Fighter): boolean =>
     foesOf(battle, who).some((foe) => isUp(foe) && feetBetween(battle.ground.grid, who, foe) <= 5);
   return giver.hp * 2 > giver.maxHp && isBeset(one) && !isBeset(giver) ? SHARED : 0;
+}
+
+/** How often the best blow of a foe is counted on to land on one who is to be proof against it, and how near that is. */
+const LANDS = 0.6;
+const PROOF_NEAR = 30;
+
+/**
+ * What being proof against some damage for a while is worth to one: what its foes near enough deal it of that with the
+ * best blow each has, for a few rounds, as it takes that now.
+ */
+export function worthOfProof(battle: Battle, gift: BoonGiven, one: Fighter, foes: readonly Fighter[]): number {
+  const proof = { ...one, effects: [...one.effects, { name: '', from: one.id, boon: gift }] };
+  const near = foes.filter((foe) => isUp(foe) && feetBetween(battle.ground.grid, one, foe) <= PROOF_NEAR);
+  const takenOf = (blow: AttackAction, by: Fighter, who: Fighter): number =>
+    (blow.hit?.damage ?? []).reduce((sum, { dice, type, instead }) => {
+      const kind = Array.isArray(type) ? type[0] : type;
+      const dealt = { battle, by, struck: strikesWith(battle, blow) };
+      const share = kind === 'same' ? 1 : takesAs(who, kind, isMagical(by, blow), dealt);
+      return sum + (instead ? 0 : averageOf(dice) * share);
+    }, 0);
+  const sparedBy = (foe: Fighter): number => {
+    const { actions = [], bonus = [] } = foe.creature;
+    const blows = [...actions, ...bonus].filter((action): action is AttackAction => action.kind === 'attack');
+    return Math.max(0, ...blows.map((blow) => takenOf(blow, foe, one) - takenOf(blow, foe, proof)));
+  };
+  return ROUNDS * LANDS * near.reduce((sum, foe) => sum + sparedBy(foe), 0);
 }
