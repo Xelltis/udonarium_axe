@@ -36,6 +36,12 @@ describe('ChatTabSettingComponent', () => {
     component = fixture.componentInstance;
   });
 
+  /** Where word of what was deleted comes out, for a test to have it come when it likes. */
+  const deletions = () =>
+    TestBed.inject(ObjectChangeService) as unknown as {
+      _objectDeleted$: { emit(event: { aliasName: string; identifier: string }): void };
+    };
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
@@ -79,6 +85,9 @@ describe('ChatTabSettingComponent', () => {
       expect(component.selectedTab()).toBe(back);
       expect(component.selectedTabXml).toBe('');
       expect(component.isDeleted).toBe(false);
+
+      deletions()._objectDeleted$.emit({ aliasName: gone.aliasName, identifier: gone.identifier });
+      expect(component.selectedTab()).toBe(back);
     } finally {
       keep.destroy();
       for (const tab of ChatTabList.instance.chatTabs.filter((tab) => tab.name === '作戦')) tab.destroy();
@@ -91,14 +100,11 @@ describe('ChatTabSettingComponent', () => {
     PeerCursor.myCursor.role = PeerRole.GameMaster;
     const gone = ChatTabList.instance.addChatTab('消される');
     const next = ChatTabList.instance.addChatTab('次');
-    const change = TestBed.inject(ObjectChangeService) as unknown as {
-      _objectDeleted$: { emit(event: { aliasName: string; identifier: string }): void };
-    };
     try {
       component.selectedTab.set(gone);
       fixture.detectChanges();
 
-      change._objectDeleted$.emit({ aliasName: gone.aliasName, identifier: gone.identifier });
+      deletions()._objectDeleted$.emit({ aliasName: gone.aliasName, identifier: gone.identifier });
       gone.destroy();
       await fixture.whenStable();
       fixture.detectChanges();

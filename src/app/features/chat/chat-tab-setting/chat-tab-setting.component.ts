@@ -241,10 +241,12 @@ export class ChatTabSettingComponent {
   allowDeleteTab = false;
 
   constructor() {
-    // A tab another seat deleted is let go of; only one this seat deleted is offered back.
+    // A tab another seat deleted is let go of; only one this seat deleted is offered back. Word of a
+    // deletion may come only once the tab is back under its name, which is then the one picked.
     this.objectChange.objectDeleted$.subscribe((e) => {
-      if (e.identifier !== this.selectedTab()?.identifier || this.selectedTabXml) return;
-      this.selectedTab.set(null);
+      const picked = this.selectedTab();
+      if (!picked || e.identifier !== picked.identifier || this.selectedTabXml) return;
+      if (!this.chatTabs.includes(picked)) this.selectedTab.set(null);
     }, this.destroyRef);
     // A room server hands back a tab holding dice it rolled, whispers this seat cannot see among
     // them, which only the game master may delete; the seat is told why the tab came back. One that
