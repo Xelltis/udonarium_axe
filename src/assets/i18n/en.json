@@ -9750,7 +9750,8 @@
           "rider": "one who makes it is immune to this effect for 24 hours",
           "madeKin": "one who succeeds is immune to it from every creature of its kind for 24 hours",
           "over": "one who succeeds, or for whom the effect ends, is immune to it for 24 hours",
-          "overKin": "one who succeeds, or for whom the effect ends, is immune to it from every creature of its kind for 24 hours"
+          "overKin": "one who succeeds, or for whom the effect ends, is immune to it from every creature of its kind for 24 hours",
+          "savedKin": "one who makes the save, the first or one rolled again, is immune to it from every creature of its kind for 24 hours"
         },
         "atMost": "with {{hp}} HP or fewer, {{what}} instead",
         "dies": "dies",
@@ -10063,7 +10064,9 @@
             "during": "while it moves so: {{what}}"
           },
           "upToHalf": "to no more than half its hit points",
-          "shared": "divided as you choose among any number of them"
+          "shared": "divided as you choose among any number of them",
+          "bursts": "Breaks the staff, which bursts the harder the more charges it holds. Whoever is within 30 feet makes a DC 17 dexterity save for half; whoever breaks it is taken off to another plane or takes 16 times its charges in force damage, one as likely as the other. The staff is gone",
+          "uproots": "Takes what stands planted in the ground out of it"
         },
         "quick": {
           "dash": "dashes",
@@ -10460,6 +10463,13 @@
           "turnsSpells": {
             "twenty": "a spell of level 7 or lower aimed at them alone goes back at its caster on a 20 for the save",
             "made": "a spell of level 7 or lower does nothing to them once they save, and one aimed at them alone may be turned back on its caster with a reaction"
+          },
+          "swimsEasily": "Swimming costs no extra movement",
+          "checksTo": {
+            "climb": "climb",
+            "swim": "swim",
+            "plus": "{{by}} to Athletics checks to {{what}}",
+            "better": "Advantage on Athletics checks to {{what}}"
           }
         },
         "holding": "Concentrating: {{spell}}",
@@ -10564,6 +10574,52 @@
             "bash": "Forceful Bash",
             "fells": "Knock it prone",
             "field": "Protective Field"
+          },
+          "staff-of-power": {
+            "strike": "Power Strike",
+            "break": "Retributive Strike"
+          },
+          "staff-of-the-magi": {
+            "absorbs": "Spell Absorption",
+            "free": "spells for no charge",
+            "break": "Retributive Strike"
+          },
+          "staff-of-charming": {
+            "resists": "Resist Enchantment",
+            "reflects": "Reflect Enchantment"
+          },
+          "staff-of-swarming-insects": {
+            "cloud": "Insect Cloud"
+          },
+          "staff-of-the-woodlands": {
+            "free": "Pass without Trace",
+            "tree": "Tree Form",
+            "back": "back into a staff"
+          },
+          "staff-of-thunder-and-lightning": {
+            "lightning": "Lightning",
+            "thunder": "Thunder",
+            "strike": "Lightning Strike",
+            "clap": "Thunderclap",
+            "both": "Thunder and Lightning",
+            "strike-both": "Lightning Strike",
+            "clap-both": "Thunderclap"
+          },
+          "wand-of-binding": {
+            "escape": "Assisted Escape"
+          },
+          "wand-of-fear": {
+            "cone": "Cone of Fear"
+          },
+          "iron-bands": {
+            "release": "release the bands"
+          },
+          "rope-of-entanglement": {
+            "release": "release the rope",
+            "hp": "hit points of the rope"
+          },
+          "cape-of-the-mountebank": {
+            "smoke": "smoke"
           }
         },
         "store": {
@@ -10599,7 +10655,9 @@
             "into": "1 and it is but {{what}}"
           },
           "regains": "20 and {{dice}} come back",
-          "crumbles": "crumbles as the last is spent"
+          "crumbles": "crumbles as the last is spent",
+          "hitPoints": "{{most}} HP",
+          "steady": "1 back every {{minutes}} minutes"
         },
         "itemDoes": {
           "ammunition": "Chosen as what a ranged weapon shoots: +{{plus}} to the attack and to its damage. One that hits is no longer magic",
@@ -10612,9 +10670,9 @@
           "potion-of-invulnerability": "Half of all damage for 10 rounds",
           "potion-of-resistance": "Half of all {{of}} damage until the end of the next fight",
           "potion-of-flying": "A flying speed of 30 feet, to the end of the next fight",
-          "potion-of-climbing": "Climbs as fast as it walks. Until the end of the next fight",
-          "bead-of-force": "Thrown up to 60 feet with an action in a fight. Each creature in a 10-foot-radius sphere takes 5d4 force damage on a failed DC 15 dexterity save",
-          "necklace-of-fireballs": "Thrown with an action in a fight. It bursts as a Fireball of level 3 (DC 15)",
+          "potion-of-climbing": "For an hour you climb as fast as you walk, with advantage on Athletics checks to climb",
+          "bead-of-force": "Thrown up to 60 feet with an action in a fight. Whoever is within 10 feet of it takes 5d4 force damage on a failed DC 15 dexterity save and is shut in a sphere of force for a minute; whoever makes it is pushed out. Those inside may roll the sphere, and others pick it up",
+          "necklace-of-fireballs": "A bead is thrown up to 60 feet with an action in a fight and bursts as a level 3 Fireball (DC 15). Any number may be thrown at once: each more deals 1d6 more fire damage (up to 12d6 by 5.2.1; by 5.1 the Fireball is a level higher)",
           "elemental-gem-of-air": "Broken with an action in a fight. It calls up an Air Elemental for an hour",
           "elemental-gem-of-earth": "Broken with an action in a fight. It calls up an Earth Elemental for an hour",
           "elemental-gem-of-fire": "Broken with an action in a fight. It calls up a Fire Elemental for an hour",
@@ -10623,18 +10681,18 @@
           "brazier-of-commanding-fire-elementals": "Calls up a Fire Elemental for an hour with an action",
           "censer-of-controlling-air-elementals": "Calls up an Air Elemental for an hour with an action",
           "stone-of-controlling-earth-elementals": "Calls up an Earth Elemental for an hour with an action",
-          "staff-of-the-python": "The staff becomes a Giant Constrictor Snake with an action, which fights on your side; at 0 hit points the staff is shattered",
+          "staff-of-the-python": "With an action the staff becomes a Giant Constrictor Snake that fights on your side, and with a bonus action a staff again. At 0 HP the staff shatters",
           "ring-of-djinni-summoning": "Calls up a Djinni with an action, for an hour at most while you concentrate",
           "figurine-of-the-bronze-griffon": "Thrown within 60 feet with an action, it becomes a Griffon for 6 hours",
           "figurine-of-the-golden-lions": "Thrown within 60 feet with an action, one or both become Lions for 1 hour; each can be used again 7 days after",
           "figurine-of-the-marble-elephant": "Thrown within 60 feet with an action, it becomes an Elephant for 24 hours",
-          "figurine-of-the-obsidian-steed": "Thrown within 60 feet with an action, it becomes a Nightmare for 24 hours",
-          "figurine-of-the-onyx-dog": "Thrown within 60 feet with an action, it becomes a Mastiff for 6 hours",
+          "figurine-of-the-obsidian-steed": "Thrown within 60 feet with an action, it becomes a Nightmare for 24 hours, which fights only to defend itself. One time in ten it heeds nobody, and takes whoever mounts it then off to another plane. Touching it, you make it a figurine again with an action",
+          "figurine-of-the-onyx-dog": "Thrown within 60 feet with an action, it becomes a Mastiff for 6 hours, with an intelligence of 8, the Common tongue and blindsight of 60 feet (by 5.1 darkvision, and sight of the invisible). Touching it, you make it a figurine again with an action",
           "figurine-of-the-serpentine-owl": "Thrown within 60 feet with an action, it becomes a Giant Owl for 8 hours",
-          "silver-horn-of-valhalla": "Blown with an action, it calls up 2 Berserker spirits (7 by 5.1) that fight on your side for an hour",
-          "brass-horn-of-valhalla": "Blown with an action, it calls up 3 Berserker spirits (10 by 5.1) that fight on your side for an hour",
-          "bronze-horn-of-valhalla": "Blown with an action, it calls up 4 Berserker spirits (14 by 5.1) that fight on your side for an hour",
-          "iron-horn-of-valhalla": "Blown with an action, it calls up 5 Berserker spirits (17 by 5.1) that fight on your side for an hour",
+          "silver-horn-of-valhalla": "Blown with an action, it calls up 2 Berserker spirits (2d4+2 by 5.1) that fight on your side for an hour",
+          "brass-horn-of-valhalla": "Blown with an action, it calls up 3 Berserker spirits (3d4+3 by 5.1) that fight on your side for an hour. Blown by one not trained in every simple weapon, they attack that one",
+          "bronze-horn-of-valhalla": "Blown with an action, it calls up 4 Berserker spirits (4d4+4 by 5.1) that fight on your side for an hour. Blown by one not trained in medium armour, they attack that one",
+          "iron-horn-of-valhalla": "Blown with an action, it calls up 5 Berserker spirits (5d4+5 by 5.1) that fight on your side for an hour. Blown by one not trained in every martial weapon, they attack that one",
           "potion-of-speed": "+2 AC, double speed and one more attack a turn for 10 rounds",
           "spell-scroll": "Read in a turn to cast the spell, once, by a class that has it",
           "weapon": "+{{plus}} to hit and damage with the {{of}}",
@@ -10714,7 +10772,7 @@
           "boots-of-the-winterlands": "Half of cold damage. Ice and snow are no difficult terrain for you",
           "boots-of-striding-and-springing": "Speed of 30 feet at the least, and long jumps",
           "ring-of-jumping": "Casts Jump on its wearer as often as they like",
-          "gloves-of-swimming-and-climbing": "Climbs and swims as fast as they walk",
+          "gloves-of-swimming-and-climbing": "Climbing and swimming cost you no extra movement, and you have +5 to Athletics checks to climb or swim",
           "slippers-of-spider-climbing": "Climbs walls and ceilings as fast as they walk",
           "rope-of-climbing": "A rope that goes and ties itself where it is told, to climb out of a pit alone",
           "robe-of-the-archmagi": "Without armour AC is 15 + dexterity modifier. Advantage on saves against spells. +2 to spell attacks and save DCs",
@@ -10733,36 +10791,36 @@
           "wand-of-fireballs": "Casts Fireball (DC 15): 1 charge for level 3, and a level higher for each charge more (3 at most by 5.2.1)",
           "wand-of-lightning-bolts": "Casts Lightning Bolt (DC 15): 1 charge for level 3, and a level higher for each charge more (3 at most by 5.2.1)",
           "wand-of-web": "Casts Web",
-          "wand-of-binding": "Hold Person (2) and Hold Monster (5), DC 17",
-          "wand-of-fear": "Command (1) and Fear (3 by 5.2.1, 2 by 5.1), DC 15",
+          "wand-of-binding": "Hold Person (2), Hold Monster (5), DC 17. By 5.1 a charge and your reaction give advantage on a save against being paralyzed or restrained, and a charge on a check to escape a grapple",
+          "wand-of-fear": "Command (flee or grovel alone, 1) and a 60-foot cone of Fear (3 by 5.2.1, 2 by 5.1), DC 15",
           "wand-of-polymorph": "Casts Polymorph (DC 15)",
           "wand-of-paralysis": "One creature within 60 feet is paralyzed for a minute on a failed DC 15 constitution save",
           "staff-of-fire": "Half of fire damage. Burning Hands (1), Fireball (3), Wall of Fire (4)",
-          "staff-of-frost": "Half of cold damage. Ice Storm (4), Wall of Ice (4), Cone of Cold (5)",
+          "staff-of-frost": "Resistance to cold damage. Fog Cloud (1), Ice Storm (4), Wall of Ice (4), Cone of Cold (5)",
           "staff-of-healing": "Cure Wounds (1 charge a level, up to level 4), Lesser Restoration (2), Mass Cure Wounds (5)",
-          "staff-of-power": "While you hold it, +2 to AC, saves and the attack rolls of your spells. Casts spells of battle out of its charges",
-          "staff-of-the-magi": "While you hold it, +2 to the attack rolls of your spells. Casts many spells out of its charges",
-          "staff-of-charming": "Charm Person (1), Command (1)",
-          "staff-of-swarming-insects": "Giant Insect (4), Insect Plague (5)",
-          "staff-of-the-woodlands": "While you hold it, +2 to the attack rolls of your spells. Barkskin (2), wall of thorns (6)",
-          "staff-of-thunder-and-lightning": "A line of 120 feet: 9d6 lightning damage, half on a DC 17 dexterity save",
+          "staff-of-power": "While you hold it, +2 to AC, saves and the attack rolls of your spells. Magic Missile (1), Ray of Enfeeblement (1), Levitate (2), Fireball and Lightning Bolt (each at level 5, 5), Cone of Cold (5), Hold Monster (5), Wall of Force (5), Globe of Invulnerability (6). By 5.1 a hit with the staff may take a charge for 1d6 force damage more. Broken with an action, it bursts with the charges left",
+          "staff-of-the-magi": "While you hold it, +2 to the attack rolls of your spells and advantage on saves against spells. Flaming Sphere, Invisibility, Knock and Web (2 each), Dispel Magic (3), Ice Storm and Wall of Fire (4 each), Passwall and Telekinesis (5 each), Conjure Elemental, Plane Shift, Fireball and Lightning Bolt (both at level 7) (7 each). Arcane Lock, Detect Magic, Enlarge/Reduce, Light, Mage Hand and Protection from Evil and Good take none. Your reaction takes in a spell aimed at you alone, for as many charges as its level: past 50 the staff bursts, as it does when broken with an action",
+          "staff-of-charming": "Charm Person (1), Command (1), Comprehend Languages (1). Once a day a failed save against an enchantment spell aimed at you alone may be made to succeed. When you make one, your reaction and a charge turn the spell back on its caster",
+          "staff-of-swarming-insects": "Giant Insect (4), Insect Plague (5). One charge spreads a cloud of insects 30 feet about you for 10 minutes: nobody but you sees through it. A strong wind scatters it",
+          "staff-of-the-woodlands": "While you hold it, +2 to the attack rolls of your spells. Animal Friendship (1), Speak with Animals (1), Barkskin (2), Locate Animals or Plants (2), Speak with Plants (3), Awaken (5), Wall of Thorns (6), Pass without Trace (2 by 5.2.1, 0 by 5.1). Planted in earth for a charge, it grows into a tree. Touching that, you make it a staff again with an action",
+          "staff-of-thunder-and-lightning": "A hit with the staff may deal 2d6 lightning damage more, or stun its target until the end of your next turn unless it makes a DC 17 constitution save. An action sends out a 120-foot line of lightning, 9d6 (dexterity save for half), or a clap of thunder 60 feet about you, 2d6 and deafened for a minute (constitution save for half alone). Two of them may be used at once (by 5.2.1 both that follow a hit, with a bonus action after one; by 5.1 the lightning and the clap, with an action). Each once a day",
           "ring-of-the-ram": "An attack at +7 within 60 feet: 2d10 force damage and a push of 5 feet for each of the 1 to 3 charges used",
           "ring-of-invisibility": "Invisible with an action till a Bonus Action ends it, by 5.1 also till you attack or cast a spell",
           "cloak-of-invisibility": "Invisible for an hour with an action; may be ended at any time",
-          "cloak-of-arachnida": "Half of poison damage. Casts Web",
+          "cloak-of-arachnida": "Resistance to poison damage. You climb walls and ceilings as fast as you walk, and no web holds you. Once a day it casts Web (DC 13) over twice its normal area",
           "circlet-of-blasting": "Casts Scorching Ray at +5",
-          "cape-of-the-mountebank": "Casts Dimension Door",
+          "cape-of-the-mountebank": "Casts Dimension Door. Thin smoke is left where you stood (by 5.1 where you arrive as well) until the end of your next turn",
           "eyes-of-charming": "Casts Charm Person (DC 13), by 5.2.1 a level higher for each charge more",
           "robe-of-stars": "+1 to saves. Casts Magic Missile at level 5. An action takes you to the Astral Plane, and another back",
-          "robe-of-scintillating-colors": "Attacks against you have disadvantage: to the end of your next turn by 5.2.1, a minute by 5.1",
+          "robe-of-scintillating-colors": "Until the end of your next turn it lights 30 feet about you brightly and attacks on you have disadvantage. Whoever sees you in that light is stunned as long unless they make a DC 15 wisdom save",
           "winged-boots": "Flies: 30 feet for an hour by 5.2.1, by 5.1 as fast as you walk for four hours in all. Comes down slowly as it runs out",
           "wings-of-flying": "Flies 60 feet for an hour with an action; another action ends it early",
-          "broom-of-flying": "Flies 50 feet with an action",
+          "broom-of-flying": "Astride it with an action, you fly 50 feet a turn until you land (30 where you and all you carry weigh over 200 pounds)",
           "boots-of-speed": "A bonus action doubles your speed (by 5.1, your walking speed alone) and has opportunity attacks against you at disadvantage. Another ends it",
           "periapt-of-health": "2d4+2 hit points back. Advantage on saves against poison",
-          "rope-of-entanglement": "One creature within 20 feet is restrained on a failed DC 15 dexterity save",
-          "iron-bands": "Thrown at a creature of size Huge or smaller within 60 feet, which is restrained on a hit",
-          "pipes-of-haunting": "Each enemy within 30 feet is frightened for a minute on a failed DC 15 wisdom save"
+          "rope-of-entanglement": "One creature you see within 20 feet is restrained on a failed DC 15 dexterity save. It gets loose with a DC 15 strength or dexterity check, and you let it go with a bonus action. The rope has AC 20 and 20 HP, one of which comes back every 5 minutes; at 0 it is destroyed",
+          "iron-bands": "Thrown at a Huge or smaller creature within 60 feet: a hit restrains it until you let go with a bonus action. Whoever can touch the bands may break them with an action and a DC 20 strength check, but not try again for 24 hours once they fail",
+          "pipes-of-haunting": "Foes within 30 feet (that hear it, by 5.1) are frightened for a minute on a failed DC 15 wisdom save. One who succeeds is immune to the pipes for 24 hours, whoever plays them. By 5.1 only one proficient with a wind instrument may play them"
         },
         "rangeOne": "range {{feet}} ft.",
         "casting": {
@@ -13316,7 +13374,9 @@
         "shedsShield": "{{who}}’s shield fell to the floor",
         "spellTurned": "{{who}} turned {{what}} back on {{to}} with {{by}}",
         "aidBreaks": "{{line}}, made to succeed by {{by}}, which spent its last charge and crumbled",
-        "uproots": "{{who}} pulled what was planted there out of the ground"
+        "uproots": "{{who}} pulled what was planted there out of the ground",
+        "absorbsSpell": "{{who}} took in {{what}} (level {{level}}) with {{by}}",
+        "unruly": "{{who}} heeds nobody"
       },
       "over": {
         "miss": "Miss",
@@ -14078,7 +14138,8 @@
         "cantrips": "Cantrips",
         "always": "At will",
         "slotsLeft": "{{count}} left",
-        "blows": "{{count}} attacks to the action"
+        "blows": "{{count}} attacks to the action",
+        "pieces": "{{count}} at once"
       },
       "ask": {
         "comesBack": "{{what}}: {{target}} comes back. You choose where",

@@ -10175,7 +10175,8 @@
           "rider": "성공한 자에게는 이 효과가 24시간 미치지 않음",
           "madeKin": "성공한 자에게는 같은 종류의 어느 괴물의 것도 24시간 동안 효과가 없다",
           "over": "성공한 자와 효과가 끝난 자에게는 24시간 동안 효과가 없다",
-          "overKin": "성공한 자와 효과가 끝난 자에게는 같은 종류의 어느 괴물의 것도 24시간 동안 효과가 없다"
+          "overKin": "성공한 자와 효과가 끝난 자에게는 같은 종류의 어느 괴물의 것도 24시간 동안 효과가 없다",
+          "savedKin": "내성에 성공한 자에게는 다시 굴려 성공했을 때도 같은 종류의 어느 괴물의 것도 24시간 동안 효과가 없다"
         },
         "atMost": "HP가 {{hp}} 이하이면 {{what}}",
         "dies": "사망한다",
@@ -10488,7 +10489,9 @@
             "during": "움직이는 동안 {{what}}"
           },
           "upToHalf": "최대 HP의 절반까지",
-          "shared": "여러 명에게 나눌 수 있다(누구에게 몇 점인지 고른다)"
+          "shared": "여러 명에게 나눌 수 있다(누구에게 몇 점인지 고른다)",
+          "bursts": "지팡이를 부러뜨려 폭발시킨다. 남은 충전이 많을수록 강하다. 30피트 안의 자는 민첩 내성(DC 17)으로 절반, 부러뜨린 본인은 반반으로 다른 세계로 날려 가거나 충전의 16배 역장 피해를 받는다. 지팡이는 사라진다",
+          "uproots": "땅에 꽂힌 것을 되돌린다"
         },
         "quick": {
           "dash": "달린다",
@@ -10885,6 +10888,13 @@
           "turnsSpells": {
             "twenty": "자신만을 노린 7레벨 이하 주문은 내성 눈이 20이면 시전자에게 되돌아간다",
             "made": "7레벨 이하 주문은 내성에 성공하면 듣지 않는다. 자신만을 노린 것은 반응으로 시전자에게 되돌릴 수 있다"
+          },
+          "swimsEasily": "헤엄에 추가 이동이 들지 않는다",
+          "checksTo": {
+            "climb": "오르기",
+            "swim": "헤엄",
+            "plus": "{{what}} 운동 판정에 {{by}}",
+            "better": "{{what}} 운동 판정에 이점"
           }
         },
         "holding": "집중: {{spell}}",
@@ -10989,6 +10999,52 @@
             "bash": "강타",
             "fells": "넘어뜨리기",
             "field": "수호의 장"
+          },
+          "staff-of-power": {
+            "strike": "힘의 일격",
+            "break": "지팡이 부러뜨리기"
+          },
+          "staff-of-the-magi": {
+            "absorbs": "주문 흡수",
+            "free": "충전이 필요 없는 주문",
+            "break": "지팡이 부러뜨리기"
+          },
+          "staff-of-charming": {
+            "resists": "환혹 저항",
+            "reflects": "환혹 반사"
+          },
+          "staff-of-swarming-insects": {
+            "cloud": "벌레 구름"
+          },
+          "staff-of-the-woodlands": {
+            "free": "Pass without Trace",
+            "tree": "나무로 바꾸기",
+            "back": "지팡이로 되돌리기"
+          },
+          "staff-of-thunder-and-lightning": {
+            "lightning": "번개",
+            "thunder": "천둥",
+            "strike": "번개 일격",
+            "clap": "천둥 벼락",
+            "both": "천둥과 번개",
+            "strike-both": "번개 일격",
+            "clap-both": "천둥 벼락"
+          },
+          "wand-of-binding": {
+            "escape": "탈출의 도움"
+          },
+          "wand-of-fear": {
+            "cone": "공포의 원뿔"
+          },
+          "iron-bands": {
+            "release": "쇠띠 풀기"
+          },
+          "rope-of-entanglement": {
+            "release": "밧줄 풀기",
+            "hp": "밧줄의 HP"
+          },
+          "cape-of-the-mountebank": {
+            "smoke": "연기"
           }
         },
         "store": {
@@ -11024,7 +11080,9 @@
             "into": "1이면 {{what}}이(가) 됨"
           },
           "regains": "20이면 {{dice}} 회복",
-          "crumbles": "다 쓰면 부서져 사라진다"
+          "crumbles": "다 쓰면 부서져 사라진다",
+          "hitPoints": "HP {{most}}",
+          "steady": "{{minutes}}분마다 1 돌아옴"
         },
         "itemDoes": {
           "ammunition": "사격 무기로 쏠 때 쓸 탄약으로 고를 수 있음. 명중과 피해에 +{{plus}}. 명중하면 평범한 탄약이 됨",
@@ -11037,9 +11095,9 @@
           "potion-of-invulnerability": "10라운드 동안 모든 피해를 절반으로",
           "potion-of-resistance": "다음 전투가 끝날 때까지 {{of}} 피해를 절반으로",
           "potion-of-flying": "비행할 수 있게 됨(30피트). 다음 전투가 끝날 때까지",
-          "potion-of-climbing": "걷는 속도로 기어오를 수 있게 됨. 다음 전투가 끝날 때까지",
-          "bead-of-force": "전투 중 행동으로 60피트까지 던짐. 반경 10피트 구 안은 민첩 내성(DC 15) 실패 시 역장 피해 5d4",
-          "necklace-of-fireballs": "전투 중 행동으로 던짐. 3레벨 Fireball로 폭발(DC 15)",
+          "potion-of-climbing": "1시간 동안 걷는 속도로 오르고, 오르기 위한 운동 판정에 이점",
+          "bead-of-force": "전투 중 행동으로 60피트까지 던짐. 반경 10피트 안의 자는 민첩 내성(DC 15)에 실패하면 역장 5d4를 받고 1분간 역장의 구에 갇힌다. 성공한 자는 밖으로 밀려난다. 구는 안에서 굴리고 밖에서 들어 올릴 수 있다",
+          "necklace-of-fireballs": "전투 중 행동으로 구슬을 60피트까지 던져 3레벨 Fireball로 폭발(DC 15). 몇 개든 한꺼번에 던질 수 있고, 1개 늘 때마다 화염 피해가 1d6 는다(5.2.1은 12d6까지, 5.1은 Fireball의 레벨이 1 오른다)",
           "elemental-gem-of-air": "전투 중 행동으로 깨뜨림. Air Elemental 1체를 1시간 소환",
           "elemental-gem-of-earth": "전투 중 행동으로 깨뜨림. Earth Elemental 1체를 1시간 소환",
           "elemental-gem-of-fire": "전투 중 행동으로 깨뜨림. Fire Elemental 1체를 1시간 소환",
@@ -11048,18 +11106,18 @@
           "brazier-of-commanding-fire-elementals": "행동으로 Fire Elemental 1체를 1시간 소환",
           "censer-of-controlling-air-elementals": "행동으로 Air Elemental 1체를 1시간 소환",
           "stone-of-controlling-earth-elementals": "행동으로 Earth Elemental 1체를 1시간 소환",
-          "staff-of-the-python": "행동으로 지팡이가 Giant Constrictor Snake가 되어 아군으로 싸움. HP가 0이 되면 지팡이는 부서짐",
+          "staff-of-the-python": "행동으로 지팡이가 Giant Constrictor Snake가 되어 아군으로 싸움. 추가 행동으로 지팡이로 돌아온다. HP가 0이 되면 지팡이는 부서진다",
           "ring-of-djinni-summoning": "행동으로 Djinni 1체 소환. 집중, 최대 1시간",
           "figurine-of-the-bronze-griffon": "행동으로 60피트 안에 던지면 Griffon 1체가 됨. 6시간",
           "figurine-of-the-golden-lions": "행동으로 60피트 안에 던지면 Lion이 1체 또는 2체가 됨. 1시간. 1체마다 사용한 지 7일 뒤에 다시 쓸 수 있음",
           "figurine-of-the-marble-elephant": "행동으로 60피트 안에 던지면 Elephant 1체가 됨. 24시간",
-          "figurine-of-the-obsidian-steed": "행동으로 60피트 안에 던지면 Nightmare 1체가 됨. 24시간",
-          "figurine-of-the-onyx-dog": "행동으로 60피트 안에 던지면 Mastiff 1체가 됨. 6시간",
+          "figurine-of-the-obsidian-steed": "행동으로 60피트 안에 던지면 Nightmare 1체가 됨. 24시간. 몸을 지키기 위해서만 싸운다. 열 번에 한 번은 명령을 듣지 않고, 그때 타면 말째 다른 세계로 날려 간다. 닿아서 행동을 쓰면 조각상으로 돌아온다",
+          "figurine-of-the-onyx-dog": "행동으로 60피트 안에 던지면 Mastiff 1체가 됨. 6시간. 지능 8로 공용어를 하고 60피트 맹안(5.1은 암시야와 투명한 것을 보는 눈)을 가진다. 닿아서 행동을 쓰면 조각상으로 돌아온다",
           "figurine-of-the-serpentine-owl": "행동으로 60피트 안에 던지면 Giant Owl 1체가 됨. 8시간",
-          "silver-horn-of-valhalla": "행동으로 불면 Berserker 영혼 2체(5.1은 7체)가 나타나 아군으로 싸움. 1시간",
-          "brass-horn-of-valhalla": "행동으로 불면 Berserker 영혼 3체(5.1은 10체)가 나타나 아군으로 싸움. 1시간",
-          "bronze-horn-of-valhalla": "행동으로 불면 Berserker 영혼 4체(5.1은 14체)가 나타나 아군으로 싸움. 1시간",
-          "iron-horn-of-valhalla": "행동으로 불면 Berserker 영혼 5체(5.1은 17체)가 나타나 아군으로 싸움. 1시간",
+          "silver-horn-of-valhalla": "행동으로 불면 Berserker 영혼 2체(5.1은 2d4+2체)가 나타나 아군으로 싸움. 1시간",
+          "brass-horn-of-valhalla": "행동으로 불면 Berserker 영혼 3체(5.1은 3d4+3체)가 나타나 아군으로 싸움. 1시간. 단순 무기 전부에 숙련되지 않은 자가 불면 영혼들이 그자를 덮친다",
+          "bronze-horn-of-valhalla": "행동으로 불면 Berserker 영혼 4체(5.1은 4d4+4체)가 나타나 아군으로 싸움. 1시간. 평장 갑옷에 숙련되지 않은 자가 불면 영혼들이 그자를 덮친다",
+          "iron-horn-of-valhalla": "행동으로 불면 Berserker 영혼 5체(5.1은 5d4+5체)가 나타나 아군으로 싸움. 1시간. 군용 무기 전부에 숙련되지 않은 자가 불면 영혼들이 그자를 덮친다",
           "potion-of-speed": "10라운드 동안 AC+2, 이동 2배, 턴마다 공격 1회 추가",
           "spell-scroll": "차례에 읽으면 주문이 됨. 그 주문을 쓰는 직업만 읽을 수 있고 한 번이면 사라짐",
           "weapon": "{{of}}의 명중과 피해에 +{{plus}}",
@@ -11139,7 +11197,7 @@
           "boots-of-the-winterlands": "냉기 피해가 절반. 얼음과 눈의 험지를 보통 땅처럼 걷는다",
           "boots-of-striding-and-springing": "속도가 30피트 밑으로 내려가지 않고 멀리 뛸 수 있음",
           "ring-of-jumping": "도약을 자신에게 몇 번이든 시전",
-          "gloves-of-swimming-and-climbing": "걷는 속도로 기어오르고 헤엄칠 수 있음",
+          "gloves-of-swimming-and-climbing": "오르기와 헤엄에 추가 이동이 들지 않는다. 오르거나 헤엄치기 위한 운동 판정에 +5",
           "slippers-of-spider-climbing": "걷는 속도로 벽과 천장을 타고 움직일 수 있음",
           "rope-of-climbing": "명령대로 움직여 스스로 묶이는 밧줄. 구덩이에서 혼자 올라올 수 있음",
           "robe-of-the-archmagi": "갑옷 없이 AC가 15+민첩 수정치. 주문에 대한 내성 유리. 주문 명중과 난이도에 +2",
@@ -11158,36 +11216,36 @@
           "wand-of-fireballs": "Fireball 시전(DC 15). 1충전에 3레벨, 1충전 늘릴 때마다 1레벨 상승(5.2.1은 최대 3충전)",
           "wand-of-lightning-bolts": "Lightning Bolt 시전(DC 15). 1충전에 3레벨, 1충전 늘릴 때마다 1레벨 상승(5.2.1은 최대 3충전)",
           "wand-of-web": "Web 시전",
-          "wand-of-binding": "Hold Person(2), Hold Monster(5). DC 17",
-          "wand-of-fear": "Command(1), Fear(5.2.1은 3, 5.1은 2). DC 15",
+          "wand-of-binding": "Hold Person(2), Hold Monster(5). DC 17. 5.1에서는 마비나 포박에 대한 내성은 반응과 1충전으로, 붙잡기에서 벗어나는 판정은 1충전으로 이점을 얻는다",
+          "wand-of-fear": "Command(도망·엎드리기만, 1), 60피트 원뿔의 Fear(5.2.1은 3, 5.1은 2). DC 15",
           "wand-of-polymorph": "Polymorph 시전(DC 15)",
           "wand-of-paralysis": "60피트 안의 1체는 건강 내성(DC 15) 실패 시 1분간 마비",
           "staff-of-fire": "화염 피해 절반. Burning Hands(1), Fireball(3), Wall of Fire(4)",
-          "staff-of-frost": "냉기 피해 절반. Ice Storm(4), Wall of Ice(4), Cone of Cold(5)",
+          "staff-of-frost": "냉기 피해 절반. Fog Cloud(1), Ice Storm(4), Wall of Ice(4), Cone of Cold(5)",
           "staff-of-healing": "Cure Wounds(1충전당 1레벨, 최대 4레벨), Lesser Restoration(2), Mass Cure Wounds(5)",
-          "staff-of-power": "손에 들고 있는 동안 AC·내성·주문 명중에 +2. 충전으로 공격 주문을 쓴다",
-          "staff-of-the-magi": "손에 들고 있는 동안 주문 명중에 +2. 충전으로 많은 주문을 쓴다",
-          "staff-of-charming": "Charm Person(1), Command(1)",
-          "staff-of-swarming-insects": "Giant Insect(4), Insect Plague(5)",
-          "staff-of-the-woodlands": "손에 들고 있는 동안 주문 명중에 +2. 나무껍질 피부(2), 가시 벽(6)",
-          "staff-of-thunder-and-lightning": "120피트 직선에 전격 9d6(민첩 내성 DC 17 성공 시 절반)",
+          "staff-of-power": "손에 들고 있는 동안 AC·내성·주문 명중에 +2. Magic Missile(1), Ray of Enfeeblement(1), Levitate(2), Fireball과 Lightning Bolt(각각 5레벨, 5), Cone of Cold(5), Hold Monster(5), Wall of Force(5), Globe of Invulnerability(6). 5.1에서는 지팡이로 명중했을 때 1충전으로 역장 1d6을 더한다. 행동으로 부러뜨리면 남은 충전이 폭발한다",
+          "staff-of-the-magi": "손에 들고 있는 동안 주문 명중에 +2, 주문에 대한 내성에 이점. Flaming Sphere·Invisibility·Knock·Web(각 2), Dispel Magic(3), Ice Storm·Wall of Fire(각 4), Passwall·Telekinesis(각 5), Conjure Elemental·Plane Shift·Fireball과 Lightning Bolt(둘 다 7레벨)(각 7). Arcane Lock, Detect Magic, Enlarge/Reduce, Light, Mage Hand, Protection from Evil and Good은 충전 없음. 자신만 노린 주문을 반응으로 흡수해 레벨만큼 충전한다. 50을 넘으면 폭발하고, 행동으로 부러뜨려도 폭발한다",
+          "staff-of-charming": "Charm Person(1), Command(1), Comprehend Languages(1). 자신만 노린 환혹 주문의 내성에 실패하면 하루 1번 성공으로 바꾼다. 성공하면 반응과 1충전으로 시전자에게 되돌린다",
+          "staff-of-swarming-insects": "Giant Insect(4), Insect Plague(5). 1충전으로 자기 주위 30피트에 벌레 구름을 펼친다. 10분간 자신 외에는 안이 보이지 않는다. 강한 바람에 흩어진다",
+          "staff-of-the-woodlands": "손에 들고 있는 동안 주문 명중에 +2. Animal Friendship(1), Speak with Animals(1), Barkskin(2), Locate Animals or Plants(2), Speak with Plants(3), Awaken(5), Wall of Thorns(6), Pass without Trace(5.2.1은 2, 5.1은 0). 1충전으로 흙에 꽂으면 나무가 된다. 나무에 닿아 행동을 쓰면 지팡이로 돌아온다",
+          "staff-of-thunder-and-lightning": "지팡이로 명중하면 번개 2d6을 더하거나, 건강 내성(DC 17)에 실패한 상대를 다음 자기 차례 끝까지 충격 상태로 만든다. 행동으로 120피트 직선에 번개 9d6(민첩 내성으로 절반), 또는 주위 60피트에 천둥 2d6과 1분 청각 상실(건강 내성으로 절반만). 둘을 동시에 쓸 수도 있다(5.2.1은 명중 후 추가 행동으로 타격의 둘, 5.1은 행동으로 번개와 천둥). 각각 하루 1번",
           "ring-of-the-ram": "60피트 안에 명중 +7 공격. 1~3충전을 쓰고, 1충전마다 역장 2d10과 5피트 밀침",
           "ring-of-invisibility": "행동으로 투명해지고 추가 행동으로 돌아온다. 5.1에서는 공격하거나 주문을 시전해도 돌아온다",
           "cloak-of-invisibility": "행동으로 1시간 투명해짐. 언제든 끝낼 수 있음",
-          "cloak-of-arachnida": "독성 피해 절반. Web 시전",
+          "cloak-of-arachnida": "독 피해 절반. 걷는 속도로 벽과 천장을 오르고 거미줄에 걸리지 않는다. 하루 1번 보통의 2배 넓이로 Web(DC 13)을 친다",
           "circlet-of-blasting": "Scorching Ray 시전(명중 +5)",
-          "cape-of-the-mountebank": "Dimension Door 시전",
+          "cape-of-the-mountebank": "Dimension Door로 순간이동. 있던 자리(5.1은 도착한 자리에도)에 다음 자기 차례 끝까지 옅은 연기가 남는다",
           "eyes-of-charming": "Charm Person 시전(DC 13). 5.2.1은 충전을 늘릴 때마다 1레벨 상승",
           "robe-of-stars": "내성에 +1. 5레벨 Magic Missile 시전. 행동으로 아스트랄계에 들어가고, 행동으로 돌아온다",
-          "robe-of-scintillating-colors": "자신에 대한 공격이 불리(5.2.1은 다음 차례 끝까지, 5.1은 1분)",
+          "robe-of-scintillating-colors": "다음 자기 차례 끝까지 주위 30피트를 밝게 비추고, 자신에 대한 공격에 불리. 그 빛 속에서 자신을 보는 자는 지혜 내성(DC 15)에 실패하면 그동안 충격 상태",
           "winged-boots": "비행한다. 5.2.1은 한 번에 1시간, 속도 30피트. 5.1은 합쳐서 4시간, 걷는 속도로. 시간이 다하면 천천히 내려온다",
           "wings-of-flying": "행동으로 1시간 비행(60피트). 행동으로 일찍 끝낼 수 있음",
-          "broom-of-flying": "행동으로 비행(50피트)",
+          "broom-of-flying": "행동으로 올라타 내릴 때까지 난다(50피트. 몸과 짐을 합쳐 200파운드를 넘으면 30피트)",
           "boots-of-speed": "추가 행동으로 이동 속도가 2배가 되고(5.1은 걷는 속도만), 기회 공격이 불리점이 된다. 다시 추가 행동으로 끝난다",
           "periapt-of-health": "HP 2d4+2 회복. 독에 대한 내성 유리",
-          "rope-of-entanglement": "20피트 안의 1체는 민첩 내성(DC 15) 실패 시 포박",
-          "iron-bands": "60피트 안의 초대형 이하 1체에게 던짐. 명중 시 포박",
-          "pipes-of-haunting": "30피트 안의 적은 지혜 내성(DC 15) 실패 시 1분간 공포"
+          "rope-of-entanglement": "20피트 안의 보이는 1체는 민첩 내성(DC 15) 실패 시 포박. 근력이나 민첩 판정(DC 15)으로 빠져나오고, 추가 행동으로 풀어 줄 수 있다. 밧줄은 AC 20, HP 20이며 5분마다 HP가 1 돌아온다. 0이 되면 부서진다",
+          "iron-bands": "60피트 안의 초대형 이하 1체에게 던짐. 명중하면 추가 행동으로 풀 때까지 포박. 닿을 수 있는 자는 행동으로 근력 판정(DC 20)에 성공하면 부수지만, 실패한 자는 24시간 다시 시도할 수 없다",
+          "pipes-of-haunting": "30피트 안의 적(5.1은 소리가 들리는 자)은 지혜 내성(DC 15) 실패 시 1분간 공포. 성공한 자에게는 누가 불어도 24시간 효과가 없다. 5.1에서는 관악기에 숙련된 자만 불 수 있다"
         },
         "rangeOne": "사거리 {{feet}}피트",
         "casting": {
@@ -13741,7 +13799,9 @@
         "shedsShield": "{{who}}의 방패가 바닥에 떨어졌다",
         "spellTurned": "{{who}}은(는) {{by}}(으)로 {{what}}을(를) {{to}}에게 되돌렸다",
         "aidBreaks": "{{line}}, {{by}}(으)로 성공 처리(마지막 충전을 써서 부서졌다)",
-        "uproots": "{{who}}은(는) 꽂혀 있던 것을 땅에서 뽑았다"
+        "uproots": "{{who}}은(는) 꽂혀 있던 것을 땅에서 뽑았다",
+        "absorbsSpell": "{{who}}은(는) {{by}}(으)로 {{what}}({{level}}레벨)을(를) 흡수했다",
+        "unruly": "{{who}}은(는) 명령을 듣지 않는다"
       },
       "over": {
         "miss": "빗나감",
@@ -14503,7 +14563,8 @@
         "cantrips": "초급",
         "always": "몇 번이든",
         "slotsLeft": "{{count}}회 남음",
-        "blows": "행동 한 번에 {{count}}회 공격합니다"
+        "blows": "행동 한 번에 {{count}}회 공격합니다",
+        "pieces": "{{count}}개"
       },
       "ask": {
         "comesBack": "{{what}}: {{target}}이(가) 돌아옵니다. 어디에 나타나게 할지 고를 수 있습니다",

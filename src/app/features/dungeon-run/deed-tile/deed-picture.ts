@@ -494,8 +494,8 @@ function thingPicture(name: string): string | undefined {
 
 /** The picture of something magic one strikes with that is no weapon, or nothing where a blow is with none of those. */
 function thingStruckWith(name: string): string | undefined {
-  const { id } = wholeOfPart(name);
-  return isMagicArm(id) || itemOfBlow(name) !== undefined ? undefined : thingPicture(id);
+  const id = itemOfBlow(name) ?? wholeOfPart(name).id;
+  return isMagicArm(id) ? undefined : thingPicture(id);
 }
 
 /**

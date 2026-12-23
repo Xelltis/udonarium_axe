@@ -166,10 +166,12 @@ function takenBy({ hurried }: HandUse, isBonus: boolean): string {
 
 /**
  * The level a spell is cast at, or that it takes no slot, or that it is cast as a ritual, which takes none either; or how
- * many charges of a thing go into it, with the level a spell is cast at by that.
+ * many charges of a thing go into it, with the level a spell is cast at by that; or how many of what is thrown go at
+ * once.
  */
-export function slotName({ slot, ritual, charges, castWith }: HandUse, say: SayOfHand): string {
+export function slotName({ sort, slot, ritual, charges, castWith }: HandUse, say: SayOfHand): string {
   if (ritual) return say('ritual');
+  if (charges && sort === 'item') return say('pieces', charges);
   if (charges) return say(castWith && charges.level > 0 ? 'chargesAt' : 'charges', charges);
   return slot ? say('slot', { level: slot }) : say('noSlot');
 }
